@@ -29,6 +29,9 @@ const { esc } = require("./signature.html");
 
 const CARD_W = 650;
 const CARD_H = 325;
+/** The top section's height in the original, beside the logo and divider. */
+const TOP_H = 220;
+const BASE_SIZE = { width: CARD_W, height: CARD_H, top: TOP_H };
 
 /**
  * Material Design icons (Apache-2.0), 24×24 viewBox, drawn at 16px.
@@ -76,10 +79,10 @@ const ROWS = ["phone", "email", "address", "po_box", "website"];
  * has nothing extra to fetch. The gradient id is suffixed per row because five
  * `<defs>` in one document would otherwise collide on the first one.
  */
-function icon(name, palette) {
+function icon(name, palette, suffix = "") {
   const def = ICONS[name];
   if (!def) return "";
-  const id = `sig-grad-${name}`;
+  const id = `sig-grad-${name}${suffix}`;
   const [from, to] = def.tone === "warm"
     ? [palette.warm, palette.warmDeep]
     : [palette.ink, palette.glow];
@@ -95,15 +98,16 @@ function icon(name, palette) {
  * it is transcribed CSS — keeping it readable as CSS is what lets someone diff
  * it against the generator it came from.
  */
-function css(palette, fonts, embeddedFontCss) {
+function css(palette, fonts, embeddedFontCss, dims = BASE_SIZE) {
   const p = palette;
+  const H = dims.height;
   return `${embeddedFontCss || ""}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:${CARD_W}px;height:${CARD_H}px;background:${p.paper}}
+html,body{width:${CARD_W}px;height:${H}px;background:${p.paper}}
 body{font-family:'${fonts.body}',sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
-.card{width:${CARD_W}px;height:${CARD_H}px;background:linear-gradient(135deg,${p.paper} 40%,${p.surface} 100%);position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:22px 28px 16px 24px;overflow:hidden;border-radius:14px;box-shadow:0 8px 26px ${p.cardShadow};border:1px solid ${p.cardBorder}}
+.card{width:${CARD_W}px;height:${H}px;background:linear-gradient(135deg,${p.paper} 40%,${p.surface} 100%);position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:22px 28px 16px 24px;overflow:hidden;border-radius:14px;box-shadow:0 8px 26px ${p.cardShadow};border:1px solid ${p.cardBorder}}
 .top-accent-bar{position:absolute;top:0;left:0;width:100%;height:5px;background:linear-gradient(90deg,${p.ink} 0%,${p.glow} 50%,${p.warm} 100%)}
-.top-section{display:flex;align-items:center;justify-content:space-between;height:220px;margin-top:4px;z-index:2}
+.top-section{display:flex;align-items:center;justify-content:space-between;height:${dims.top}px;margin-top:4px;z-index:2}
 .left-brand{width:225px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-right:12px}
 .logo-img{max-width:205px;max-height:180px;object-fit:contain;filter:drop-shadow(0 3px 8px ${p.logoShadow})}
 .logo-fallback{font-size:20px;font-weight:800;color:${p.ink};letter-spacing:0.5px;line-height:1.2}
@@ -118,6 +122,7 @@ body{font-family:'${fonts.body}',sans-serif;-webkit-font-smoothing:antialiased;-
 .contact-icon{width:22px;height:22px;display:flex;align-items:center;justify-content:flex-start;margin-right:8px;flex-shrink:0}
 .contact-text{white-space:nowrap}
 .contact-web{color:${p.ink};font-weight:700}
+.office-label{font-size:9.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${p.ink};line-height:1;padding-left:30px;margin:3px 0 -3px}
 .sig-banner{width:100%;height:52px;background:linear-gradient(90deg,${p.surface} 0%,${p.surfaceDeep} 50%,${p.surface} 100%);border:1px solid ${p.pillBorder};border-radius:50px;display:flex;align-items:center;justify-content:center;padding:0 18px;text-align:center;margin-top:auto;box-shadow:0 3px 12px ${p.pillShadow};z-index:2}
 .banner-text{font-family:'${fonts.motto}',cursive;font-size:26px;color:${p.ink};letter-spacing:0.5px;line-height:1;padding-top:4px;white-space:nowrap}`;
 }
@@ -150,14 +155,23 @@ function fields(model) {
 
   return {
     name: person.full_name || person.person_line || company.legal_name || "",
-    title: person.job_title || person.department || "",
+    // A shared mailbox has no job title, so its title line is the company,
+    // which is what the approved General Enquiries card carries.
+    title: person.job_title || person.department || (m.team ? company.legal_name || "" : ""),
     phone: phones.join(" \u00a0|\u00a0 "),
     email: contact.email || "",
     // The street on its own — `address_line` is the joined string the email
     // table wants, and would repeat the P.O. Box row underneath it.
     address: company.street_line || company.address_line || "",
     po_box: company.po_box_line || "",
-    website: company.website || "",
+    // Every office, each with its rows and (on a card with two or more) its
+    // label. A model built before offices existed gets the two rows above.
+    offices: Array.isArray(company.offices) && company.offices.length
+      ? company.offices
+      : [{ label: null, lines: [company.street_line || company.address_line, company.po_box_line].filter(Boolean) }],
+    // Shown as people type it, without the scheme: "www.smartlsgroup.com",
+    // never "https://smartlsgroup.com/". The link keeps its scheme elsewhere.
+    website: displayWebsite(company.website),
     motto: company.motto || "",
     // `logo_data` before `logo_url`: only inlined bytes load in headless
     // Chromium, which has no page origin to resolve a relative URL against.
@@ -166,11 +180,66 @@ function fields(model) {
   };
 }
 
-function contactRow(name, value, palette) {
+function contactRow(name, value, palette, suffix = "") {
   if (!value) return "";
   const cls = name === "website" ? "contact-text contact-web" : "contact-text";
-  return `<div class="contact-item"><div class="contact-icon">${icon(name, palette)}</div>`
+  return `<div class="contact-item"><div class="contact-icon">${icon(name, palette, suffix)}</div>`
     + `<span class="${cls}">${esc(value)}</span></div>`;
+}
+
+function displayWebsite(v) {
+  return String(v || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+}
+
+/**
+ * The contact list, as items: rows with an icon, and the office labels that
+ * head a group of address rows. Each office's first row takes the address pin
+ * and its second (the P.O. Box) the po_box pin, as the original drew them; the
+ * gradient ids carry the office's index because two `<defs>` with one id in a
+ * document resolve to the first.
+ */
+function items(f) {
+  const out = [];
+  if (f.phone) out.push({ kind: "row", icon: "phone", text: f.phone });
+  if (f.email) out.push({ kind: "row", icon: "email", text: f.email });
+  f.offices.forEach((o, i) => {
+    const lines = (o.lines || []).filter(Boolean);
+    if (!lines.length) return;
+    if (o.label) out.push({ kind: "label", text: o.label });
+    lines.forEach((text, j) => out.push({
+      kind: "row", icon: j === 0 ? "address" : "po_box", text, suffix: i ? `-${i}` : "",
+    }));
+  });
+  if (f.website) out.push({ kind: "row", icon: "website", text: f.website });
+  return out;
+}
+
+/** Heights the CSS above produces, measured in Chromium, so the card can grow
+ *  by exactly what extra rows need and not a pixel more. */
+const ROW_H = 22;
+const LABEL_H = 9.5;
+const GAP = 6.5;
+const NAME_H = 32.75;      // 25px × 1.15, plus its 4px margin
+const TITLE_H = 33.5;      // the title row and its 14px margin
+const TOP_SLACK = 14;      // breathing room the original keeps above and below
+
+/**
+ * The card's size for this model. Five rows fit the original 650 × 325 with
+ * room to spare, and any card that fits stays exactly that size. A second
+ * office adds rows and labels, and the card grows downward by what they need:
+ * the logo stays centred beside them and nothing else moves.
+ */
+function size(model) {
+  const m = model || {};
+  const f = fields(m);
+  const list = items(f);
+  const rows = list.filter((x) => x.kind === "row").length;
+  const labels = list.length - rows;
+  const hasTitle = Boolean(f.title) || !m.team;
+  const need = NAME_H + (hasTitle ? TITLE_H : 0)
+    + rows * ROW_H + labels * LABEL_H + Math.max(0, list.length - 1) * GAP + TOP_SLACK;
+  const extra = Math.max(0, Math.ceil(need - TOP_H));
+  return { width: CARD_W, height: CARD_H + extra, top: TOP_H + extra };
 }
 
 /**
@@ -190,7 +259,9 @@ function body(model, palette, options = {}) {
     // empty 225px column, which would leave the card visibly lopsided.
     : `<div class="logo-fallback">${esc(f.legal_name)}</div>`;
 
-  const rows = ROWS.map((name) => contactRow(name, f[name], palette)).join("");
+  const rows = items(f).map((x) => (x.kind === "label"
+    ? `<div class="office-label">${esc(x.text)}</div>`
+    : contactRow(x.icon, x.text, palette, x.suffix))).join("");
 
   const banner = showMotto
     ? `<div class="sig-banner"><div class="banner-text">${esc(f.motto)}</div></div>`
@@ -219,8 +290,8 @@ function body(model, palette, options = {}) {
  * for the screenshot function.
  */
 function document(model, palette, fonts, embeddedFontCss = "") {
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${css(palette, fonts, embeddedFontCss)}</style></head>`
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${css(palette, fonts, embeddedFontCss, size(model))}</style></head>`
     + `<body>${body(model, palette)}</body></html>`;
 }
 
-module.exports = { document, body, css, fields, icon, ICONS, ROWS, CARD_W, CARD_H };
+module.exports = { document, body, css, fields, items, size, icon, ICONS, ROWS, CARD_W, CARD_H };

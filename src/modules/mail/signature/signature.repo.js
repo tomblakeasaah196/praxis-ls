@@ -208,17 +208,56 @@ const ENTITY_SELECT = `
     ) a ON true`;
 
 async function loadEntity(client, entityId) {
-  if (!entityId) {
-    const { rows } = await client.query(
+  const { rows } = entityId
+    ? await client.query(`${ENTITY_SELECT} WHERE ce.entity_id = $1`, [entityId])
+    : await client.query(
       `${ENTITY_SELECT} WHERE ce.is_active IS DISTINCT FROM false ORDER BY ce.created_at LIMIT 1`,
     );
-    return decorateEntity(rows[0] || null);
+  const entity = decorateEntity(rows[0] || null);
+  if (entity) {
+    // Only the rows somebody ticked for the signature. None ticked is the
+    // ordinary case, and the card then shows the canonical address above,
+    // exactly as it always has.
+    entity.offices = (await listAddresses(client, entity.entity_id))
+      .filter((a) => a.on_signature)
+      .map((a) => ({ ...a, country: a.country_code }));
   }
-  const { rows } = await client.query(
-    `${ENTITY_SELECT} WHERE ce.entity_id = $1`,
-    [entityId],
-  );
-  return decorateEntity(rows[0] || null);
+  return entity;
+}
+
+/**
+ * Every active address of an entity, in the letterhead's order (REGISTERED,
+ * then primary, then oldest), with its signature marker and labels.
+ */
+async function listAddresses(client, entityId) {
+  if (!entityId) return [];
+  try {
+    const { rows } = await client.query(
+      `SELECT address_id, type, line1, line2, city, postal_code, po_box, country_code,
+              on_signature, signature_label_en AS label_en, signature_label_fr AS label_fr
+         FROM entity_address
+        WHERE entity_id = $1 AND is_active
+        ORDER BY (type = 'REGISTERED') DESC, is_primary DESC, created_at`,
+      [entityId],
+    );
+    return rows;
+  } catch {
+    /* @silent:storage before 14740 there is no marker, and the card falls back
+       to the canonical address, which is what it drew before the marker existed. */
+    return [];
+  }
+}
+
+/** Write the signature marker and labels on an entity's own address rows. */
+async function saveAddressMarks(client, entityId, marks) {
+  for (const m of marks) {
+    await client.query(
+      `UPDATE entity_address
+          SET on_signature = $3, signature_label_en = $4, signature_label_fr = $5, updated_at = now()
+        WHERE address_id = $1 AND entity_id = $2`,
+      [m.address_id, entityId, Boolean(m.on_signature), m.label_en || null, m.label_fr || null],
+    );
+  }
 }
 
 function decorateEntity(row) {
@@ -368,6 +407,7 @@ module.exports = {
   listTemplates, getTemplate, getTemplateByKey, defaultTemplate, updateTemplate,
   setCompanyDefault,
   getProfile, upsertProfile, loadPerson, loadEntity, loadBranding, listSignatureStaff,
+  listAddresses, saveAddressMarks,
   getCached, putCached, deleteCachedForUser, deleteCachedForIdentity,
   deleteAllIdentityCached, deleteAllCached,
   usersForEntity,

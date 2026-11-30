@@ -131,8 +131,11 @@ function cardHtml({ width, p, c, co, model }) {
     .map((v) => link(`tel:${telHref(v)}`, v, "color:#334155"))
     .join('<span style="color:#cbd5e1"> &nbsp;|&nbsp; </span>');
 
+  // The image cell already leaves 14px under the card.
+  const notices = noticeRows(co, ink, src ? 0 : 14);
+
   if (src) {
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:${width}px;border-collapse:collapse;max-width:${width}px">${image}</table>`;
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:${width}px;border-collapse:collapse;max-width:${width}px">${image}${notices}</table>`;
   }
 
   const rows = [
@@ -149,13 +152,10 @@ function cardHtml({ width, p, c, co, model }) {
       && `<div style="font-family:${CARD_FONT};font-size:12px;line-height:18px;padding-top:6px">${phoneLine}</div>`,
     c.email
       && `<div style="font-family:${CARD_FONT};font-size:12px;line-height:18px">${link(`mailto:${c.email}`, c.email, "color:#334155")}</div>`,
-    co.address_line
-      && `<div style="font-family:${CARD_FONT};font-size:12px;color:#64748b;line-height:18px">${esc(co.address_line)}</div>`,
+    ...officeLines(co, model.language).map((t) => `<div style="font-family:${CARD_FONT};font-size:12px;color:#64748b;line-height:18px">${esc(t)}</div>`),
     co.website
       && `<div style="font-family:${CARD_FONT};font-size:12px;line-height:18px;padding-top:2px">`
-        + `${link(webHref(co.website), co.website, `color:${ink};font-weight:bold`)}</div>`,
-    co.confidentiality
-      && `<div style="font-family:${CARD_FONT};font-size:10px;color:#94a3b8;line-height:15px;padding-top:8px">${esc(co.confidentiality)}</div>`,
+        + `${link(webHref(co.website), displayWebsite(co.website), `color:${ink};font-weight:bold`)}</div>`,
   ].filter(Boolean).join("");
 
   // A 3px rule in the brand colour, then the block. Two cells rather than a
@@ -172,8 +172,53 @@ function cardHtml({ width, p, c, co, model }) {
         <td style="vertical-align:top">${rows}</td>
       </tr>
     </table>
-  </td></tr>
+  </td></tr>${notices}
 </table>`;
+}
+
+/**
+ * The offices as text lines, for the fallback. A labelled office reads
+ * "European Office: Rheingoldstr. 103, ...", one line each, so a recipient with
+ * images off still knows which address is which.
+ */
+function officeLines(co, language) {
+  // French sets a space before a colon.
+  const colon = language === "fr" ? " : " : ": ";
+  const offices = Array.isArray(co.offices) && co.offices.length
+    ? co.offices
+    : [{ label: null, lines: [co.address_line].filter(Boolean) }];
+  return offices
+    .map((o) => {
+      const text = (o.lines || []).filter(Boolean).join(", ");
+      return text && (o.label ? `${o.label}${colon}${text}` : text);
+    })
+    .filter(Boolean);
+}
+
+/**
+ * The domain notice and the confidentiality notice, as live text under the
+ * card, in the email-safe stack. They are text and never part of the picture:
+ * legal wording has to be readable on a phone, searchable, and present when a
+ * client blocks images. A leading "Label:" is set bold, so "New domain:" and
+ * "CONFIDENTIALITY NOTICE:" read as headings without anyone typing markup.
+ */
+function noticeRows(co, ink, gapAbove = 14) {
+  const para = (text, style, labelColour) => {
+    const m = /^([^:\n]{1,40}):\s*([\s\S]*)$/.exec(text);
+    const body = m
+      ? `<strong style="color:${labelColour}">${esc(m[1])}:</strong> ${esc(m[2])}`
+      : esc(text);
+    return `<tr><td style="${style}">${body}</td></tr>`;
+  };
+  return [
+    co.notice && para(co.notice, `padding:${gapAbove}px 0 0 0;font-family:${FONT};font-size:12px;line-height:18px;color:#334155`, ink),
+    co.confidentiality && para(co.confidentiality, `padding:${co.notice ? 10 : gapAbove}px 0 0 0;font-family:${FONT};font-size:10px;line-height:15px;color:#64748b`, "#64748b"),
+  ].filter(Boolean).join("");
+}
+
+/** A website as people type it: no scheme, no trailing slash. */
+function displayWebsite(v) {
+  return String(v || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
 }
 
 /** A bare domain is not a link until it has a scheme. */
@@ -215,6 +260,7 @@ function classicHtml({ width, brand, accent, p, c, co, model }) {
     + line(co.address_line, "color:#6b7280;font-size:12px;line-height:18px")
     + line(joinPhoneWeb(co), "color:#6b7280;font-size:12px;line-height:18px")
     + line(co.legal_line, "color:#6b7280;font-size:11px;line-height:16px;margin-top:6px")
+    + line(co.notice, "color:#374151;font-size:11px;line-height:16px;margin-top:8px")
     + line(co.confidentiality, "color:#9ca3af;font-size:10px;line-height:14px;margin-top:8px");
 
   const motto = model.show_motto_bar && co.motto

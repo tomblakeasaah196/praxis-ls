@@ -2,13 +2,18 @@
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 
+const BRAND_KEYS = ["primary", "secondary", "accent", "accentDeep", "accentGlow"];
+const roleColour = z.union([
+  z.enum(BRAND_KEYS),
+  z.string().regex(/^#[0-9a-fA-F]{6}$/, "A colour is #rrggbb"),
+]).nullable().optional();
+
 const schemas = {
   profile: z.object({
     signature_template_id: z.string().guid().nullable().optional(),
     phone_desk: z.string().trim().max(40).nullable().optional(),
     phone_mobile: z.string().trim().max(40).nullable().optional(),
     whatsapp: z.string().trim().max(40).nullable().optional(),
-    pronouns: z.string().trim().max(40).nullable().optional(),
     credentials: z.string().trim().max(120).nullable().optional(),
     booking_url: z.string().trim().max(500).nullable().optional(),
     language: z.enum(["en", "fr"]).nullable().optional(),
@@ -25,25 +30,47 @@ const schemas = {
     message: "Provide a motto for at least one language",
   }),
   /**
-   * WHICH BRAND COLOUR PAINTS WHICH PART OF THE CARD.
+   * WHICH COLOUR PAINTS WHICH PART OF THE CARD.
    *
-   * An ENUM of brand-colour NAMES, never a colour. That is the whole control:
-   * a hex here would be a second place to set the brand, and the first place
-   * for the brand and the signature to disagree. `null` hands the role back to
-   * its default mapping.
+   * A brand-colour NAME (the colour then follows Appearance), or a `#rrggbb`
+   * of the signature's own for a colour the app theme does not carry. `null`
+   * hands the role back to its default mapping.
    *
    * The keys are repeated rather than imported from signature.palette so this
-   * file stays a plain schema module — and `mail-signature-card.test.js` asserts
-   * the two lists are the same, which is the guard that matters.
+   * file stays a plain schema module, and `mail-signature-card.test.js` asserts
+   * the two lists are the same.
    */
   palette: z.object({
-    ink: z.enum(["primary", "secondary", "accent", "accentDeep", "accentGlow"]).nullable().optional(),
-    glow: z.enum(["primary", "secondary", "accent", "accentDeep", "accentGlow"]).nullable().optional(),
-    warm: z.enum(["primary", "secondary", "accent", "accentDeep", "accentGlow"]).nullable().optional(),
+    ink: roleColour,
+    glow: roleColour,
+    warm: roleColour,
   }).strict().refine(
     (v) => v.ink !== undefined || v.glow !== undefined || v.warm !== undefined,
     { message: "Name at least one role to change" },
   ),
+  /**
+   * The two notices printed as live text under the card, per language. Blank
+   * clears one. Capped because they sit under every email anyone sends.
+   */
+  notices: z.object({
+    notice: z.object({ en: z.string().max(400).optional(), fr: z.string().max(400).optional() }).strict().optional(),
+    confidentiality: z.object({ en: z.string().max(800).optional(), fr: z.string().max(800).optional() }).strict().optional(),
+  }).strict().refine((v) => v.notice !== undefined || v.confidentiality !== undefined, {
+    message: "Provide a notice or a confidentiality text",
+  }),
+  /**
+   * Which of the entity's addresses the signature shows, and what each is
+   * called on it. Every row of the entity is sent, so the choice is explicit.
+   */
+  addresses: z.object({
+    entity_id: z.string().guid(),
+    addresses: z.array(z.object({
+      address_id: z.string().guid(),
+      on_signature: z.boolean(),
+      label_en: z.string().trim().max(60).nullable().optional(),
+      label_fr: z.string().trim().max(60).nullable().optional(),
+    }).strict()).max(50),
+  }).strict(),
   templatePatch: z.object({
     name: z.string().trim().min(1).max(200).optional(),
     description: z.string().trim().max(2000).nullable().optional(),
@@ -78,5 +105,6 @@ const mw = (k) => (req, _res, next) => {
 
 module.exports = {
   profile: mw("profile"), templatePatch: mw("templatePatch"), motto: mw("motto"),
-  palette: mw("palette"), png: mw("png"), batch: mw("batch"), schemas,
+  palette: mw("palette"), notices: mw("notices"), addresses: mw("addresses"),
+  png: mw("png"), batch: mw("batch"), schemas,
 };

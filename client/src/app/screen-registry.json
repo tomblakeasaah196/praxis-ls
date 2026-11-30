@@ -1873,7 +1873,7 @@
       "route": "/comms/setup",
       "area": "comms",
       "module_key": "MOD-72",
-      "purpose": "How this company's email is configured, in two tabs. My Mailbox: connect, test, sync and disconnect your own address, and set your own email signature (typed phones, pronouns, PNG download). Company Mail: every mailbox and who may work it, which address each section of the product sends from, the system email login, and the signature templates with batch generation for staff.",
+      "purpose": "How this company's email is configured, in two tabs. My Mailbox: connect, test, sync and disconnect your own address, and set your own email signature (typed phones, PNG download). Company Mail: every mailbox and who may work it, which address each section of the product sends from, the system email login, and the signature templates with batch generation for staff.",
       "actions": [
         "save_my_signature",
         "list_signature_staff",

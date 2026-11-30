@@ -24,6 +24,14 @@
  * same card. Formal / legal IS offered: it is a different layout, and a company
  * that wants its registration lines on every signature can choose it.
  *
+ * ── NOTICES AND ADDRESSES ──────────────────────────────────────────────────
+ *
+ * The notices (a change of domain, the confidentiality notice) are the
+ * company's words, like the motto, and print as text under the card. The
+ * addresses are the entity's own rows: this screen only chooses which ones the
+ * signature shows and what each is called on it, so the signature can never
+ * disagree with the company record.
+ *
  * ── COLOURS ARE NOT HERE ────────────────────────────────────────────────────
  *
  * The card takes its colours from Appearance: one brand, set once. Which brand
@@ -38,6 +46,9 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Segmented } from "@/components/ui/segmented";
 import { useDeepLinkEdit, useFieldHighlight } from "@/lib/use-url-tab";
 import { useToast } from "@/components/ui/toast";
 import { tr } from "@/lib/i18n";
@@ -152,6 +163,224 @@ function MottoModal({
   );
 }
 
+type Lang = "en" | "fr";
+
+/** The two notices under the card, one language at a time. */
+function NoticesModal({
+  template,
+  onClose,
+  onSaved,
+}: {
+  template: api.SignatureTemplate;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const [lang, setLang] = React.useState<Lang>("en");
+  const [form, setForm] = React.useState<api.SignatureNotices | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let live = true;
+    api
+      .getSignatureNotices(template.signature_template_id)
+      .then((n) => live && setForm(n))
+      .catch((e) => live && setError(errMsg(e)));
+    return () => {
+      live = false;
+    };
+  }, [template.signature_template_id]);
+
+  const set = (key: "notice" | "confidentiality", value: string) =>
+    setForm((f) => (f ? { ...f, [key]: { ...f[key], [lang]: value } } : f));
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.saveSignatureNotices(template.signature_template_id, {
+        notice: form.notice,
+        confidentiality: form.confidentiality,
+      });
+      toast.success(tr("Notices saved"));
+      onSaved();
+      onClose();
+    } catch (err) {
+      reportActionError(err);
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={tr("Notices")}
+      description={tr(
+        "Printed as text under the card. Start with a label and a colon to set it in bold. A language left blank uses the other one.",
+      )}
+    >
+      <form className="space-y-4" onSubmit={save}>
+        {error && <Callout tone="bad" title={tr("Could not save")}>{error}</Callout>}
+        <Segmented
+          label={tr("Language")}
+          value={lang}
+          onChange={(v) => setLang(v)}
+          options={[
+            { value: "en", label: tr("English") },
+            { value: "fr", label: tr("French") },
+          ]}
+        />
+        <Field label={tr("Notice")}>
+          <Textarea
+            rows={3}
+            maxLength={400}
+            disabled={!form}
+            value={form ? form.notice[lang] : ""}
+            onChange={(e) => set("notice", e.target.value)}
+            placeholder="New domain: we have moved to example.com."
+          />
+        </Field>
+        <Field label={tr("Confidentiality Notice")}>
+          <Textarea
+            rows={4}
+            maxLength={800}
+            disabled={!form}
+            value={form ? form.confidentiality[lang] : ""}
+            onChange={(e) => set("confidentiality", e.target.value)}
+            placeholder="CONFIDENTIALITY NOTICE: This email is confidential."
+          />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            {tr("Cancel")}
+          </Button>
+          <Button type="submit" loading={busy} disabled={busy || !form}>
+            {tr("Save Notices")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Which of the company's addresses the signature shows, and their labels. */
+function AddressesModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [data, setData] = React.useState<api.SignatureAddresses | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let live = true;
+    api
+      .getSignatureAddresses()
+      .then((d) => live && setData(d))
+      .catch((e) => live && setError(errMsg(e)));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const rows = data ? data.addresses : [];
+  const shown = rows.filter((a) => a.on_signature).length;
+  const patch = (id: string, change: Partial<api.SignatureAddress>) =>
+    setData((d) =>
+      d
+        ? { ...d, addresses: d.addresses.map((a) => (a.address_id === id ? { ...a, ...change } : a)) }
+        : d,
+    );
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!data) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.saveSignatureAddresses({
+        entity_id: data.entity.entity_id,
+        addresses: data.addresses.map(({ address_id, on_signature, label_en, label_fr }) => ({
+          address_id,
+          on_signature,
+          label_en,
+          label_fr,
+        })),
+      });
+      toast.success(tr("Addresses saved"));
+      onSaved();
+      onClose();
+    } catch (err) {
+      reportActionError(err);
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={tr("Signature Addresses")}
+      description={tr(
+        "From the company's addresses in Master Data. Labels show only when the signature carries more than one. A blank label on the registered office reads Head Office.",
+      )}
+    >
+      <form className="space-y-4" onSubmit={save}>
+        {error && <Callout tone="bad" title={tr("Could not save")}>{error}</Callout>}
+        {data === null && !error && <SkeletonTable />}
+        {data && rows.length === 0 && (
+          <Callout tone="info" title={tr("No addresses on the company record")}>
+            {tr("Add them to the company in Master Data first.")}
+          </Callout>
+        )}
+        {rows.map((a) => (
+          <div key={a.address_id} className="space-y-2 rounded-md border p-3">
+            <Checkbox
+              checked={a.on_signature}
+              label={a.text || tr("Address with no street line")}
+              onCheckedChange={(v) => patch(a.address_id, { on_signature: v })}
+            />
+            {a.on_signature && shown > 1 && (
+              <div className="grid gap-2 pl-6 sm:grid-cols-2">
+                <Field label={tr("Label (EN)")}>
+                  <Input
+                    value={a.label_en}
+                    maxLength={60}
+                    placeholder={a.type === "REGISTERED" ? "Head Office" : "European Office"}
+                    onChange={(e) => patch(a.address_id, { label_en: e.target.value })}
+                  />
+                </Field>
+                <Field label={tr("Label (FR)")}>
+                  <Input
+                    value={a.label_fr}
+                    maxLength={60}
+                    placeholder={a.type === "REGISTERED" ? "Siège social" : "Bureau européen"}
+                    onChange={(e) => patch(a.address_id, { label_fr: e.target.value })}
+                  />
+                </Field>
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            {tr("Cancel")}
+          </Button>
+          <Button type="submit" loading={busy} disabled={busy || !data || rows.length === 0}>
+            {tr("Save Addresses")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export function TemplatesTab() {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
@@ -165,6 +394,8 @@ export function TemplatesTab() {
   // The row it names is the template that drew that person's signature, which
   // is the company layout now, so it opens the same motto either way.
   const [motto, setMotto] = React.useState<api.SignatureTemplate | null>(null);
+  const [notices, setNotices] = React.useState<api.SignatureTemplate | null>(null);
+  const [addresses, setAddresses] = React.useState(false);
   const deepEdit = useDeepLinkEdit("motto");
   React.useEffect(() => {
     if (!deepEdit.open || !templates.length) return;
@@ -205,6 +436,10 @@ export function TemplatesTab() {
     (current && typeof current.copy_en?.motto === "string" && current.copy_en.motto) ||
     (current && typeof current.copy_fr?.motto === "string" && current.copy_fr.motto) ||
     "";
+  const noticeText =
+    (current && typeof current.copy_en?.notice === "string" && current.copy_en.notice) ||
+    (current && typeof current.copy_fr?.notice === "string" && current.copy_fr.notice) ||
+    "";
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -241,6 +476,38 @@ export function TemplatesTab() {
           </Button>
         </div>
       </Field>
+
+      <Field label={tr("Notices")}>
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-sm" title={noticeText || undefined}>
+            {noticeText || <span className="text-muted-foreground">{tr("No notice")}</span>}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!current}
+            onClick={() => current && setNotices(current)}
+          >
+            {tr("Edit Notices")}
+          </Button>
+        </div>
+      </Field>
+
+      <Field label={tr("Addresses")}>
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+            {tr("From the company record")}
+          </span>
+          <Button size="sm" variant="outline" onClick={() => setAddresses(true)}>
+            {tr("Choose Addresses")}
+          </Button>
+        </div>
+      </Field>
+
+      {notices && (
+        <NoticesModal template={notices} onClose={() => setNotices(null)} onSaved={reload} />
+      )}
+      {addresses && <AddressesModal onClose={() => setAddresses(false)} onSaved={reload} />}
 
       {motto && (
         <MottoModal

@@ -1285,7 +1285,6 @@ export type SignatureProfile = {
     phone_desk?: string | null;
     phone_mobile?: string | null;
     whatsapp?: string | null;
-    pronouns?: string | null;
     credentials?: string | null;
     booking_url?: string | null;
     language?: "en" | "fr" | null;
@@ -1339,6 +1338,48 @@ export const saveSignatureMotto = (
     method: "POST",
     body,
   });
+
+/** The two notices printed as live text under the card, per language. */
+export type SignatureNotices = {
+  signature_template_id: string;
+  notice: { en: string; fr: string };
+  confidentiality: { en: string; fr: string };
+};
+
+export const getSignatureNotices = (templateId: string) =>
+  tenant<SignatureNotices>(`/mail/signature/templates/${templateId}/notices`);
+
+export const saveSignatureNotices = (
+  templateId: string,
+  body: Partial<Pick<SignatureNotices, "notice" | "confidentiality">>,
+) =>
+  tenant<SignatureNotices>(`/mail/signature/templates/${templateId}/notices`, {
+    method: "POST",
+    body,
+  });
+
+/** One of the entity's addresses, and whether and how the signature shows it. */
+export type SignatureAddress = {
+  address_id: string;
+  type: string;
+  text: string;
+  on_signature: boolean;
+  label_en: string;
+  label_fr: string;
+};
+
+export type SignatureAddresses = {
+  entity: { entity_id: string; name: string | null };
+  addresses: SignatureAddress[];
+};
+
+export const getSignatureAddresses = () =>
+  tenant<SignatureAddresses>("/mail/signature/addresses");
+
+export const saveSignatureAddresses = (body: {
+  entity_id: string;
+  addresses: Pick<SignatureAddress, "address_id" | "on_signature" | "label_en" | "label_fr">[];
+}) => tenant<SignatureAddresses>("/mail/signature/addresses", { method: "PUT", body });
 
 export async function downloadSignaturePng(opts: { language?: string; scale?: 1 | 2 | 3 } = {}) {
   const q = new URLSearchParams();
@@ -1404,9 +1445,11 @@ export type BrandColorKey =
 export type SignatureRole = {
   role: "ink" | "glow" | "warm";
   paints: string;
-  source: BrandColorKey;
+  /** "custom" when the role carries a colour of the signature's own. */
+  source: BrandColorKey | "custom";
   default_source: BrandColorKey;
   is_repointed: boolean;
+  is_custom: boolean;
   hex: string;
 };
 
@@ -1439,9 +1482,10 @@ export type SignaturePalette = {
 export const getSignaturePalette = () =>
   tenant<SignaturePalette>("/mail/signature/palette");
 
+/** A brand key, a `#rrggbb` of the signature's own, or `null` for the default. */
 export const saveSignaturePalette = (
   templateId: string,
-  roles: Partial<Record<"ink" | "glow" | "warm", BrandColorKey | null>>,
+  roles: Partial<Record<"ink" | "glow" | "warm", BrandColorKey | string | null>>,
 ) =>
   tenant<SignaturePalette>(`/mail/signature/templates/${templateId}/palette`, {
     method: "PUT",

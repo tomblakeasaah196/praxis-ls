@@ -16,8 +16,11 @@ const BASE_H = 325;
 
 function dimensions(model, scale) {
   const s = [1, 2, 3].includes(Number(scale)) ? Number(scale) : 1;
-  const w = Number(model && model.width_px) || BASE_W;
-  const h = Number(model && model.height_px) || BASE_H;
+  // The card grows when it carries more offices (signature.card.size), so its
+  // size is the card's own answer rather than the template's fixed 650 × 325.
+  const cardSize = isCard(model) ? card.size(model) : null;
+  const w = cardSize ? cardSize.width : (Number(model && model.width_px) || BASE_W);
+  const h = cardSize ? cardSize.height : (Number(model && model.height_px) || BASE_H);
   return { width: w * s, height: h * s, cssWidth: w, cssHeight: h, scale: s };
 }
 

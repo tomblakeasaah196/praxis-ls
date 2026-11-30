@@ -79,8 +79,10 @@ function employeeOf(person) {
  *       unrelated moved — which is the exact "shipping a fix did nothing"
  *       failure this constant was introduced for. It costs one re-render per
  *       person on their next send.
+ *   5 — the card carries every office ticked for the signature, grows to fit
+ *       them, prints the notices under the image and drops pronouns.
  */
-const RENDERER_VERSION = 4;
+const RENDERER_VERSION = 5;
 
 function inputsFor(person, entity, profile, template, mailbox, language, identity, system, branding, team = null) {
   return {
@@ -105,6 +107,10 @@ function inputsFor(person, entity, profile, template, mailbox, language, identit
     // brand colour saw the old palette on every cached signature until something
     // else happened to change — the exact staleness `source_hash` exists to stop.
     branding: branding || null,
+    // Ticking an address for the signature, or renaming its label, writes
+    // `entity_address`, which moves no `updated_at` above. The offices are
+    // what the card prints, so they are hashed as they are.
+    offices: (entity && entity.offices) || null,
   };
 }
 
@@ -618,8 +624,8 @@ async function cardPreview(client, { userId, language = "en", can = {} } = {}) {
   return {
     kind: "card",
     document: cardMod.document(r.model, r.model.palette, r.model.fonts, fontsCss),
-    width: cardMod.CARD_W,
-    height: cardMod.CARD_H,
+    width: cardMod.size(r.model).width,
+    height: cardMod.size(r.model).height,
     palette: r.model.palette,
     fonts: r.model.fonts,
     language: r.language,
@@ -708,23 +714,30 @@ async function savePalette(client, templateId, roles = {}, actor = {}) {
   if (!template) throw new AppError("NOT_FOUND", "template not found", 404);
 
   const layout = { ...(template.layout || {}) };
-  let changed = false;
+  const before = JSON.stringify(layout);
   for (const { role } of paletteMod.CARD_ROLES) {
     const next = roles[role];
     if (next === undefined) continue;
-    const key = paletteMod.sourceKey(role);
-    // A pinned `<role>_color` is deliberately LEFT ALONE — see the precedence
-    // note in signature.palette.js. The re-point already outranks it, and
-    // keeping it is what makes clearing one a true undo.
+    const from = paletteMod.sourceKey(role);
+    const pin = paletteMod.pinKey(role);
+    const custom = paletteMod.hex(next);
     if (next === null) {
-      if (layout[key] === undefined) continue;
-      delete layout[key];
+      // Back to the brand default: neither a re-point nor a colour of its own.
+      delete layout[from];
+      delete layout[pin];
+    } else if (custom) {
+      // A colour of the signature's own. The re-point outranks a pin, so it has
+      // to go or the colour just chosen would never paint.
+      delete layout[from];
+      layout[pin] = custom;
     } else {
-      if (layout[key] === next) continue;
-      layout[key] = next;
+      // A brand colour by name. A pin is left in place under it, so clearing
+      // the re-point later is a true undo (the precedence note in
+      // signature.palette.js).
+      layout[from] = next;
     }
-    changed = true;
   }
+  const changed = JSON.stringify(layout) !== before;
 
   const branding = await repo.loadBranding(client);
   if (!changed) return paletteFor(template, branding);
@@ -782,6 +795,81 @@ async function saveMotto(client, templateId, { en, fr } = {}, actor = {}) {
   return getMotto(client, templateId);
 }
 
+/**
+ * THE TWO NOTICES under the card: a short notice (a change of domain, a move)
+ * and the confidentiality notice. Per language, merged into the copy blobs on
+ * the server for the reason `saveMotto` gives: a client that writes the whole
+ * blob back erases whatever it did not send.
+ */
+async function getNotices(client, templateId) {
+  const t = await repo.getTemplate(client, templateId);
+  if (!t) throw new AppError("NOT_FOUND", "template not found", 404);
+  const en = t.copy_en || {};
+  const fr = t.copy_fr || {};
+  return {
+    signature_template_id: t.signature_template_id,
+    notice: { en: en.notice || "", fr: fr.notice || "" },
+    confidentiality: { en: en.confidentiality || "", fr: fr.confidentiality || "" },
+  };
+}
+
+async function saveNotices(client, templateId, body = {}, actor = {}) {
+  const t = await repo.getTemplate(client, templateId);
+  if (!t) throw new AppError("NOT_FOUND", "template not found", 404);
+  const next = { copy_en: { ...(t.copy_en || {}) }, copy_fr: { ...(t.copy_fr || {}) } };
+  for (const key of ["notice", "confidentiality"]) {
+    const v = body[key];
+    if (!v) continue;
+    if (v.en !== undefined) next.copy_en[key] = String(v.en).trim();
+    if (v.fr !== undefined) next.copy_fr[key] = String(v.fr).trim();
+  }
+  await updateTemplate(client, templateId, next, actor);
+  return getNotices(client, templateId);
+}
+
+/**
+ * WHICH ADDRESSES THE SIGNATURE SHOWS. They are the entity's own rows,
+ * pulled from it rather than typed here, so the signature cannot drift from
+ * the company record. What this screen owns is the choice and the label.
+ *
+ * The entity is the caller's (their staff record's), else the company's first.
+ * When nothing has been ticked yet, the canonical row reads as ticked, because
+ * that is what the card shows: saving then writes the choice out explicitly.
+ */
+async function getAddresses(client, { userId, entityId = null } = {}) {
+  const person = entityId ? null : await repo.loadPerson(client, userId);
+  const entity = await repo.loadEntity(client, entityId || (person && person.entity_id) || null);
+  if (!entity) throw new AppError("NOT_FOUND", "No company entity to take addresses from", 404);
+  const rows = await repo.listAddresses(client, entity.entity_id);
+  const anyTicked = rows.some((a) => a.on_signature);
+  return {
+    entity: { entity_id: entity.entity_id, name: entity.legal_name || entity.trading_name || null },
+    addresses: rows.map((a, i) => ({
+      address_id: a.address_id,
+      type: a.type,
+      text: resolveMod.officesOf({ offices: [{ ...a, country: a.country_code }] }, "en")
+        .map((o) => o.lines.join(", ")).join(""),
+      on_signature: anyTicked ? Boolean(a.on_signature) : i === 0,
+      label_en: a.label_en || "",
+      label_fr: a.label_fr || "",
+    })),
+  };
+}
+
+async function saveAddresses(client, { entity_id: entityId, addresses = [] } = {}, actor = {}) {
+  const known = new Set((await repo.listAddresses(client, entityId)).map((a) => a.address_id));
+  const marks = addresses.filter((a) => known.has(a.address_id));
+  if (!marks.length) throw new AppError("NOT_FOUND", "None of those addresses belong to this entity", 404);
+  await repo.saveAddressMarks(client, entityId, marks);
+  await repo.deleteAllCached(client);
+  await emitEvent(client, {
+    eventTypeKey: events.CACHE_INVALIDATED, moduleKey: events.ADMIN_MODULE,
+    entityRef: `corporate_entity:${entityId}`, actorUserId: actor.user_id || null,
+    payload: { reason: "signature.addresses", shown: marks.filter((m) => m.on_signature).length },
+  }).catch(() => { /* @silent:storage the marks are saved; the audit row is best effort */ });
+  return getAddresses(client, { entityId });
+}
+
 async function listStaff(client, query) {
   return repo.listSignatureStaff(client, query || {});
 }
@@ -823,10 +911,13 @@ async function updateTemplate(client, id, fields, actor = {}) {
      * silently drop the motto from every signature. */
     const previous = await repo.defaultTemplate(client, {});
     await repo.setCompanyDefault(client, id);
+    // The motto and both notices are the company's words, not the layout's.
     const carried = {};
     for (const k of ["copy_en", "copy_fr"]) {
-      const motto = previous && previous[k] && previous[k].motto;
-      if (motto) carried[k] = { ...(before[k] || {}), motto };
+      const from = (previous && previous[k]) || {};
+      const words = {};
+      for (const w of ["motto", "notice", "confidentiality"]) if (from[w]) words[w] = from[w];
+      if (Object.keys(words).length) carried[k] = { ...(before[k] || {}), ...words };
     }
     // eslint-disable-next-line no-unused-vars -- taken out: the swap above owns them
     const { is_default, scope_kind, scope_value, ...rest } = fields;
@@ -903,5 +994,6 @@ module.exports = {
   tenantNamespace, tenantMediaOrigin,
   resolveFor, teamOf, renderPng, renderBatch, listStaff, cardPreview, getOwnProfile, saveOwnProfile,
   listTemplates, updateTemplate, getMotto, saveMotto, getPalette, savePalette,
+  getNotices, saveNotices, getAddresses, saveAddresses,
   invalidateForUser, invalidateForEntity, bake,
 };

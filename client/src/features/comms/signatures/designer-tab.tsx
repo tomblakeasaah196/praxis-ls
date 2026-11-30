@@ -42,11 +42,12 @@ type Lang = "en" | "fr";
  * row, which is the point: one number, one place, and payroll or a contract can
  * read it too.
  *
- * WhatsApp and pronouns have no employee column and are signature-only
- * preferences, so they stay on `user_signature_profile`.
+ * WhatsApp has no employee column and is a signature-only preference, so it
+ * stays on `user_signature_profile`. Pronouns are not offered: the company's
+ * signature carries none.
  */
 type PhoneKey = "phone_desk" | "phone_mobile";
-type ProfileKey = "whatsapp" | "pronouns";
+type ProfileKey = "whatsapp";
 
 const PHONES: { key: PhoneKey; label: string }[] = [
   { key: "phone_desk", label: "Desk Phone" },
@@ -55,7 +56,6 @@ const PHONES: { key: PhoneKey; label: string }[] = [
 
 const PROFILE_ONLY: { key: ProfileKey; label: string; hint: string }[] = [
   { key: "whatsapp", label: "WhatsApp", hint: "Shown only if the template asks for it" },
-  { key: "pronouns", label: "Pronouns", hint: "Shown only if the template asks for it" },
 ];
 
 export function DesignerTab() {

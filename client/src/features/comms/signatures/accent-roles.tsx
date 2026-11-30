@@ -17,13 +17,20 @@
  * itself, which would move that colour everywhere else in the product too. The
  * gap was never a missing colour, it was a missing mapping.
  *
+ * CUSTOM, FOR A SIGNATURE THE THEME DOES NOT CARRY. Smart LS's approved card
+ * is deep blue and cyan on a tenant whose Appearance is all orange, so no brand
+ * colour could paint it. "Custom" stores a colour on the template alone; the
+ * app theme is untouched.
+ *
  * EVERYONE ON THE TEMPLATE, NOT JUST YOU. The mapping lives on
  * `signature_template.layout`, so it is MOD-70 and it moves every card rendered
  * from that template at once. The footer says so in words rather than leaving it
  * to be discovered from someone else's mail.
  */
 import { AccessLink } from "@/components/ui/access-link";
+import { entityCommon } from "@shared";
 import * as React from "react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
@@ -79,12 +86,52 @@ const ROLE_COPY: Record<
   },
 };
 
-/** What is chosen on screen. Only ever a brand key — clearing a role back to
- *  the default is a save of `null`, not a draft state. */
-type Draft = Partial<Record<api.SignatureRole["role"], api.BrandColorKey>>;
+type Role = api.SignatureRole["role"];
+type Choice = api.BrandColorKey | "custom";
 
-/** The write shape: `null` hands a role back to the default mapping. */
-type Roles = Partial<Record<api.SignatureRole["role"], api.BrandColorKey | null>>;
+/** What is chosen on screen: a brand key, or "custom" with its colour in
+ *  `hexDraft`. Clearing a role back to the default is a save of `null`. */
+type Draft = Partial<Record<Role, Choice>>;
+
+/** The write shape: a brand key, a `#rrggbb`, or `null` for the default. */
+type Roles = Partial<Record<Role, api.BrandColorKey | string | null>>;
+
+/** A swatch that opens the system picker, and the code beside it. */
+function CustomColour({
+  value,
+  label,
+  disabled,
+  onChange,
+}: {
+  value: string;
+  label: string;
+  disabled: boolean;
+  onChange: (next: string) => void;
+}) {
+  const resolved = entityCommon.colourInput(value);
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        type="color"
+        value={resolved || "#000000"}
+        disabled={disabled}
+        aria-label={`${label}: ${tr("picker")}`}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 w-9 flex-none cursor-pointer rounded border bg-transparent p-0.5"
+      />
+      <Input
+        value={value}
+        placeholder="#0D5C8A"
+        disabled={disabled}
+        aria-label={label}
+        aria-invalid={(value.trim() !== "" && !resolved) || undefined}
+        className="max-w-[140px] font-mono"
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => resolved && resolved !== value && onChange(resolved)}
+      />
+    </div>
+  );
+}
 
 export function AccentRoles({
   /** Re-fetch the preview next door: the card is server-rendered, so a saved
@@ -106,7 +153,11 @@ export function AccentRoles({
    * choice in front of them instead of snapping back to the server's.
    */
   const [draft, setDraft] = React.useState<Draft>({});
-  React.useEffect(() => setDraft({}), [data]);
+  const [hexDraft, setHexDraft] = React.useState<Partial<Record<Role, string>>>({});
+  React.useEffect(() => {
+    setDraft({});
+    setHexDraft({});
+  }, [data]);
 
   const roles = React.useMemo(
     () => (data && !Array.isArray(data) ? data.roles : []) || [],
@@ -118,9 +169,21 @@ export function AccentRoles({
   );
   const template = data && !Array.isArray(data) ? data.template : null;
 
-  const sourceOf = (r: api.SignatureRole) => draft[r.role] ?? r.source;
-  const dirty = roles.some((r) => draft[r.role] && draft[r.role] !== r.source);
-  const repointed = roles.filter((r) => r.is_repointed);
+  const sourceOf = (r: api.SignatureRole): Choice => draft[r.role] ?? r.source;
+  const hexOf = (r: api.SignatureRole) => hexDraft[r.role] ?? (r.is_custom ? r.hex : "");
+  /** The value a role would save as, or undefined when it is unchanged. */
+  const nextOf = (r: api.SignatureRole): string | undefined => {
+    const chosen = sourceOf(r);
+    if (chosen !== "custom") return chosen !== r.source ? chosen : undefined;
+    const hex = entityCommon.colourInput(hexOf(r));
+    if (!hex) return undefined;
+    return r.is_custom && hex.toLowerCase() === r.hex.toLowerCase() ? undefined : hex;
+  };
+  const changes = Object.fromEntries(
+    roles.map((r) => [r.role, nextOf(r)]).filter(([, v]) => v !== undefined),
+  ) as Roles;
+  const dirty = Object.keys(changes).length > 0;
+  const repointed = roles.filter((r) => r.is_repointed || r.is_custom);
 
   async function save(next: Roles) {
     if (!template) return;
@@ -150,8 +213,8 @@ export function AccentRoles({
   if (data === null) return <SkeletonTable />;
   if (!template) return null;
 
-  const options = brand.map((b) => ({
-    value: b.key,
+  const brandOptions = brand.map((b) => ({
+    value: b.key as Choice,
     label: (
       <span className="whitespace-nowrap">
         {tr(BRAND_LABEL[b.key] ?? b.key)}
@@ -168,9 +231,7 @@ export function AccentRoles({
       <div>
         <h2 className="text-sm font-semibold">{tr("Card colours")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {tr(
-            "Choose which of your brand colours paints each part of the card. The colours themselves stay in Appearance, so changing one there moves it everywhere at once.",
-          )}{" "}
+          {tr("A brand colour from Appearance, or a custom colour for the signature alone.")}{" "}
           <AccessLink className="underline" to="/settings/appearance">
             {tr("Open Appearance")}
           </AccessLink>
@@ -192,13 +253,22 @@ export function AccentRoles({
           const copy = ROLE_COPY[r.role];
           const chosen = sourceOf(r);
           const swatch = brand.find((b) => b.key === chosen);
+          const customHex = entityCommon.colourInput(hexOf(r));
+          const options = [
+            ...brandOptions,
+            {
+              value: "custom" as Choice,
+              label: <span className="whitespace-nowrap">{tr("Custom")}</span>,
+              swatch: customHex || (r.is_custom ? r.hex : "#ffffff"),
+            },
+          ];
           return (
             <div key={r.role} className="space-y-2">
               <div className="flex flex-wrap items-baseline gap-2">
                 <h3 className="text-sm font-medium">
                   {tr(copy ? copy.title : r.role)}
                 </h3>
-                {r.is_repointed && (
+                {(r.is_repointed || r.is_custom) && (
                   <Pill tone="blue">{tr("changed")}</Pill>
                 )}
               </div>
@@ -210,20 +280,28 @@ export function AccentRoles({
                 aria-label={tr(copy ? copy.title : r.role)}
                 value={chosen}
                 disabled={busy}
-                onValueChange={(v) =>
-                  setDraft((d) => ({ ...d, [r.role]: v as api.BrandColorKey }))
-                }
+                onValueChange={(v) => setDraft((d) => ({ ...d, [r.role]: v as Choice }))}
                 options={options}
               />
+              {chosen === "custom" && (
+                <CustomColour
+                  value={hexOf(r)}
+                  label={`${tr(copy ? copy.title : r.role)}: ${tr("Custom")}`}
+                  disabled={busy}
+                  onChange={(v) => setHexDraft((d) => ({ ...d, [r.role]: v }))}
+                />
+              )}
               {/* The chosen colour in words and in hex. Without it the row's
                   state rests on a ring around a swatch, which is not something
                   a screen reader or a printout carries. */}
               <p className="text-xs text-muted-foreground">
                 {tr("Now:")}{" "}
                 <span className="font-medium text-foreground">
-                  {tr(BRAND_LABEL[chosen] ?? chosen)}
+                  {chosen === "custom" ? tr("Custom") : tr(BRAND_LABEL[chosen] ?? chosen)}
                 </span>{" "}
-                <span className="font-mono">{swatch ? swatch.hex : ""}</span>
+                <span className="font-mono">
+                  {chosen === "custom" ? customHex || "" : swatch ? swatch.hex : ""}
+                </span>
                 {chosen === r.default_source && ` · ${tr("the default")}`}
               </p>
             </div>
@@ -242,7 +320,7 @@ export function AccentRoles({
             {tr("Back to brand defaults")}
           </Button>
         )}
-        <Button size="sm" loading={busy} disabled={busy || !dirty} onClick={() => save(draft)}>
+        <Button size="sm" loading={busy} disabled={busy || !dirty} onClick={() => save(changes)}>
           {tr("Save colours")}
         </Button>
       </div>

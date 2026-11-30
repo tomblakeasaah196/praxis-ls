@@ -1802,7 +1802,7 @@ const AREAS: Area[] = [
               user_full_name: "Amina Ndoumbe",
               job_title: "Directrice Générale",
             },
-            profile: { phone_desk: "+237 233 42 00 00", pronouns: "she/her" },
+            profile: { phone_desk: "+237 233 42 00 00" },
             preview: {
               html: "<p>Amina Ndoumbe</p>",
               text: "Amina Ndoumbe",
