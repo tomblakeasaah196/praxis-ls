@@ -49,6 +49,67 @@ function hex(c) {
   return null;
 }
 
+/**
+ * A country as a reader names it. Addresses store an ISO code ("CM"), and a
+ * signature reading "Douala, CM" is a form field, not an address. Anything that
+ * is not a two-letter code is already a name and is kept as typed.
+ */
+function countryName(value, lang) {
+  const s = String(value || "").trim();
+  if (!/^[A-Za-z]{2}$/.test(s)) return s || null;
+  try {
+    return new Intl.DisplayNames([lang === "fr" ? "fr" : "en"], { type: "region" }).of(s.toUpperCase()) || s;
+  } catch {
+    /* @silent:render an unknown region code still reads better as itself than as nothing */
+    return s;
+  }
+}
+
+/** The default label of an office on a signature with more than one. Only the
+ *  registered office has one; any other address is named by the tenant. */
+const DEFAULT_OFFICE_LABEL = {
+  REGISTERED: { en: "Head Office", fr: "Siège social" },
+};
+
+/**
+ * The offices a signature shows, as display rows.
+ *
+ * An address with a P.O. Box takes two rows, the street and then the box with
+ * the town, as the card always drew them. One without takes a single row. A
+ * label is printed only when there is more than one office: a lone address
+ * needs no name, and a tenant with one address gets exactly the card it had.
+ */
+function officesOf(entity, language) {
+  const rows = Array.isArray(entity.offices) && entity.offices.length
+    ? entity.offices
+    : [{
+      type: "REGISTERED",
+      line1: entity.street_line || entity.address_line,
+      po_box: entity.po_box,
+      postal_code: entity.postal_code,
+      city: entity.city,
+      country: entity.country,
+    }];
+  const many = rows.length > 1;
+  return rows.map((a) => {
+    const street = join([a.line1, a.line2], ", ");
+    const town = join([a.postal_code, a.city], " ");
+    const country = countryName(a.country, language);
+    const lines = a.po_box
+      ? [street, join([a.po_box, town, country], ", ")]
+      : [join([street, town, country], ", ")];
+    const own = language === "fr" ? (a.label_fr || a.label_en) : (a.label_en || a.label_fr);
+    const fallback = (DEFAULT_OFFICE_LABEL[a.type] || {})[language] || null;
+    return {
+      label: many ? (String(own || "").trim() || fallback) : null,
+      lines: lines.filter(Boolean),
+    };
+  }).filter((o) => o.lines.length);
+}
+
+/** Two spellings of one number are one number. */
+const digits = (v) => String(v || "").replace(/[^\d]/g, "");
+
 function httpsUrl(v) {
   const s = String(v || "").trim();
   if (!s) return null;
@@ -128,15 +189,17 @@ function resolve(input = {}, lang = "en") {
   // line in the corporate block is the number to call.
   // Override → master → blank; see PHONE PRECEDENCE in the header.
   const phoneDesk = impersonal ? null : (profile.phone_desk || employee.phone_desk || null);
-  const phoneMobile = impersonal ? null : (profile.phone_mobile || employee.phone_mobile || null);
+  const mobile = impersonal ? null : (profile.phone_mobile || employee.phone_mobile || null);
+  // The same number typed as desk AND mobile printed it twice on one row.
+  const same = mobile && phoneDesk && digits(mobile) !== "" && digits(mobile) === digits(phoneDesk);
+  const phoneMobile = same ? null : mobile;
   const whatsapp = impersonal ? null : (profile.whatsapp || null);
-  const pronouns = impersonal ? null : (profile.pronouns || null);
   const credentials = impersonal ? null : (profile.credentials || null);
   const bookingUrl = impersonal ? null : httpsUrl(profile.booking_url);
 
   const companyName = entity.legal_name || entity.trading_name || null;
   const addressLine = join(
-    [entity.address_line, entity.po_box, join([entity.postal_code, entity.city], " "), entity.country],
+    [entity.address_line, entity.po_box, join([entity.postal_code, entity.city], " "), countryName(entity.country, language)],
     ", ",
   ) || null;
   // The card gives the street and the P.O. Box their own rows with their own
@@ -145,9 +208,10 @@ function resolve(input = {}, lang = "en") {
   // set of inputs.
   const streetLine = entity.street_line || entity.address_line || null;
   const poBoxLine = join(
-    [entity.po_box, join([entity.postal_code, entity.city], " "), entity.country],
+    [entity.po_box, join([entity.postal_code, entity.city], " "), countryName(entity.country, language)],
     ", ",
   ) || null;
+  const offices = officesOf(entity, language);
   const companyPhone = entity.phone || null;
   const website = entity.website || null;
 
@@ -178,7 +242,11 @@ function resolve(input = {}, lang = "en") {
     : null;
 
   const motto = pick(language, copy.motto, copy.motto) || "";
-  const confidentiality = copy.confidentiality || "";
+  // The two notices under the card. A language left blank borrows the other
+  // one's: a legal notice in English beats no notice on a French email.
+  const other = language === "fr" ? (template.copy_en || {}) : (template.copy_fr || {});
+  const confidentiality = String(copy.confidentiality || other.confidentiality || "").trim();
+  const notice = String(copy.notice || other.notice || "").trim();
 
   const contactLine = join([
     phoneDesk && (language === "fr" ? `Tél. ${phoneDesk}` : `T ${phoneDesk}`),
@@ -188,7 +256,7 @@ function resolve(input = {}, lang = "en") {
 
   const personLine = team
     ? (team.label || companyName)
-    : join([fullName, pronouns && `(${pronouns})`, credentials]);
+    : join([fullName, credentials]);
 
   return {
     language,
@@ -216,7 +284,6 @@ function resolve(input = {}, lang = "en") {
       full_name: fullName,
       job_title: jobTitle,
       department,
-      pronouns,
       credentials,
       person_line: personLine || null,
     },
@@ -242,9 +309,13 @@ function resolve(input = {}, lang = "en") {
       logo_data: logoData,
       street_line: streetLine,
       po_box_line: poBoxLine,
+      // Every office the signature shows, each with its own rows and, when
+      // there is more than one, its label. The card draws these.
+      offices,
       legal_line: legalLine,
       motto: motto || null,
       confidentiality: confidentiality || null,
+      notice: notice || null,
     },
     empty: [
       !fullName && !impersonal ? "full_name" : null,
@@ -299,10 +370,11 @@ function textContent(model) {
     co.website,
     co.legal_line,
     co.motto,
+    co.notice,
     co.confidentiality,
   ].map((x) => (x === null || x === undefined ? "" : String(x).trim())).filter(Boolean).join("\n");
 }
 
 module.exports = {
-  resolve, sourceHash, textContent, join, departmentLabel, CLASSIC_LAYOUT,
+  resolve, sourceHash, textContent, join, departmentLabel, countryName, officesOf, CLASSIC_LAYOUT,
 };

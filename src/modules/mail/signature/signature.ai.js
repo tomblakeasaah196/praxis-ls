@@ -7,8 +7,9 @@
  *
  * ── WHAT IS DELIBERATELY LEFT OUT ──────────────────────────────────────────
  *
- * The template, motto and palette writes are BRAND DESIGN — which brand colour
- * paints which part of the card, and the line of copy under everyone's name.
+ * The template, motto, palette, notices and address writes are BRAND DESIGN:
+ * which colour paints which part of the card, the copy under everyone's name,
+ * and which offices the company signs with.
  * That is the same thing `branding` carries an `// ai:none` for: a tenant's
  * look is theirs to choose in the screen built for choosing it, and handing a
  * model the paintbrush gains nothing. They stay on the settings screen.
@@ -16,7 +17,7 @@
  * `renderPng` / `renderBatch` are left out for a plainer reason: they return
  * image bytes, which a tool result cannot usefully carry.
  *
- * `save_my_signature` IS here — phone, pronouns, credentials, booking link are
+ * `save_my_signature` IS here — phone, credentials, booking link are
  * data entry about oneself, which is exactly what dictating to an assistant is
  * good for. It writes the CALLER's own profile: the user id comes from the
  * actor, never from the payload, so it cannot be pointed at a colleague.
@@ -53,7 +54,7 @@ module.exports = {
       schema: validator.schemas.profile,
       permission: { module: MOD, action: "view" },
       confirm: true,
-      describe: "Update the CALLER's own email signature details (desk and mobile numbers, WhatsApp, pronouns, credentials, booking link, language, or switch it off). It only ever writes the caller's own profile.",
+      describe: "Update the CALLER's own email signature details (desk and mobile numbers, WhatsApp, credentials, booking link, language, or switch it off). It only ever writes the caller's own profile.",
     },
   ],
 };

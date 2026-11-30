@@ -221,10 +221,16 @@ describe("palette — pointing a role at another brand colour", () => {
    * lists the same — an enum that drifts is an endpoint that refuses a colour
    * the editor is offering.
    */
-  test("the wire schema accepts exactly the brand colours the palette knows", () => {
+  test("the wire schema accepts exactly the brand colours the palette knows, or a hex", () => {
     const { schemas } = require("../../src/modules/mail/signature/signature.validator");
-    const accepted = schemas.palette.shape.ink.unwrap().unwrap().options;
-    expect([...accepted].sort()).toEqual([...palette.BRAND_KEYS].sort());
+    for (const key of palette.BRAND_KEYS) {
+      expect(schemas.palette.safeParse({ ink: key }).success).toBe(true);
+    }
+    expect(schemas.palette.safeParse({ ink: "notABrandColour" }).success).toBe(false);
+    expect(schemas.palette.safeParse({ ink: "#0D5C8A" }).success).toBe(true);
+    expect(schemas.palette.safeParse({ ink: "#0D5C8" }).success).toBe(false);
+    expect(schemas.palette.safeParse({ ink: "red" }).success).toBe(false);
+    expect(schemas.palette.safeParse({ ink: null }).success).toBe(true);
   });
 
   /** PRAXIS_FALLBACK is the role-shaped view of BRAND_FALLBACK. Two literals

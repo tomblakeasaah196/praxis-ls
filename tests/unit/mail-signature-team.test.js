@@ -121,14 +121,20 @@ describe("html and card: the company line stands in for the personal numbers", (
     const m = teamModel({ label: "General Enquiries" }, "en", { template: { layout: { kind: "card" } } });
     const f = card.fields(m);
     expect(f.name).toBe("General Enquiries");
-    expect(f.title).toBe("");
+    // The approved General Enquiries card: the company on the title line.
+    expect(f.title).toBe("Smart Logistics SARL");
     expect(f.phone).toBe("+237 233 00 00 00");
   });
 
-  test("card body drops the empty title row on a team-only card, and keeps it with a Sent by", () => {
+  test("a team-only card titles itself with the company, and a Sent by line replaces it", () => {
     const layout = { template: { layout: { kind: "card" } } };
     const bare = card.body(teamModel({ label: "General Enquiries" }, "en", layout), {});
-    expect(bare).not.toContain("person-title-row");
+    expect(bare).toContain("person-title-row");
+    expect(bare).toContain("Smart Logistics SARL");
+    // With no company name either, there is nothing to say and no row.
+    const nameless = teamModel({ label: "General Enquiries" }, "en", layout);
+    nameless.company.legal_name = null;
+    expect(card.body(nameless, {})).not.toContain("person-title-row");
     const signed = card.body(teamModel({ label: "General Enquiries", signed_by: "Marie Nguema" }, "en", layout), {});
     expect(signed).toContain("person-title-row");
     expect(signed).toContain("Sent by Marie Nguema");

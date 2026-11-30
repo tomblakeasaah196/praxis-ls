@@ -95,6 +95,17 @@ const DEFAULT_SOURCE = Object.fromEntries(CARD_ROLES.map((r) => [r.role, r.sourc
 const sourceKey = (role) => `${role}_from`;
 
 /**
+ * The layout key carrying a role's OWN colour. `ink` → `ink_color`.
+ *
+ * A signature may need a colour the app's theme does not carry: Smart LS's
+ * approved card is deep blue and cyan on a tenant whose Appearance is all
+ * orange, and re-pointing can only choose among Appearance colours. So the
+ * editor offers "Custom" beside the brand swatches, and what it saves is this
+ * pin. The re-point still outranks it, which is why saving one clears the other.
+ */
+const pinKey = (role) => `${role}_color`;
+
+/**
  * Which brand colour a role is pointed at, or null for the default mapping.
  *
  * Anything that is not one of the five keys reads as "not set" rather than as an
@@ -315,12 +326,15 @@ function roles(branding = {}, layout = {}) {
   const p = resolve(branding, layout);
   return CARD_ROLES.map(({ role, source, paints }) => {
     const from = sourceOf(layout, role);
+    // A pin only paints when no re-point outranks it (see `resolve`).
+    const custom = from ? null : hex((layout || {})[pinKey(role)]);
     return {
       role,
       paints,
-      source: from || source,
+      source: from || (custom ? "custom" : source),
       default_source: source,
       is_repointed: Boolean(from),
+      is_custom: Boolean(custom),
       hex: p[role],
     };
   });
@@ -328,7 +342,7 @@ function roles(branding = {}, layout = {}) {
 
 module.exports = {
   resolve, fonts, hex, tint, shade, alpha, rgb,
-  roles, swatches, sourceOf, sourceKey, brandHex,
+  roles, swatches, sourceOf, sourceKey, pinKey, brandHex,
   PRAXIS_FALLBACK, BRAND_FALLBACK, BRAND_KEYS, CARD_ROLES, DEFAULT_SOURCE,
   NEUTRAL, DEFAULT_FONTS,
 };

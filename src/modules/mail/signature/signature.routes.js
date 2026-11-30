@@ -48,4 +48,14 @@ router.patch("/signature/templates/:id", requireFeature("mail.signatures"), requ
 router.get("/signature/templates/:id/motto", requireFeature("mail.signatures"), requirePermission("MOD-70", "view"), c.motto);
 router.post("/signature/templates/:id/motto", requireFeature("mail.signatures"), requirePermission("MOD-70", "edit"), v.motto, c.saveMotto);
 
+// The two notices printed under the card, per language, merged server-side
+// like the motto.
+router.get("/signature/templates/:id/notices", requireFeature("mail.signatures"), requirePermission("MOD-70", "view"), c.notices);
+router.post("/signature/templates/:id/notices", requireFeature("mail.signatures"), requirePermission("MOD-70", "edit"), v.notices, c.saveNotices);
+
+// Which of the entity's addresses the signature shows, and their labels. The
+// addresses themselves stay on the entity; this is the signature's choice.
+router.get("/signature/addresses", requireFeature("mail.signatures"), requirePermission("MOD-70", "view"), c.addresses);
+router.put("/signature/addresses", requireFeature("mail.signatures"), requirePermission("MOD-70", "edit"), v.addresses, c.saveAddresses);
+
 module.exports = { basePath: "/mail", feature: null, router };

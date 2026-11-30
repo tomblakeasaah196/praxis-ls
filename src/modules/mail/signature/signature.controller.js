@@ -71,6 +71,20 @@ module.exports = {
   // for the same reason the motto's are: the mapping lives inside the template's
   // `layout` blob, and a client that merges that blob itself is a client that
   // erases a font family or a `show_logo` the day someone adds one.
+  notices: asyncHandler(async (req, res) => res.json({
+    data: await req.identityDb((c) => service.getNotices(c, req.params.id)),
+  })),
+  saveNotices: asyncHandler(async (req, res) => res.json({
+    data: await req.identityDb((c) => service.saveNotices(c, req.params.id, req.body, actor(req))),
+  })),
+  addresses: asyncHandler(async (req, res) => res.json({
+    data: await req.identityDb((c) => service.getAddresses(c, {
+      userId: actor(req).user_id, entityId: req.query.entity_id || null,
+    })),
+  })),
+  saveAddresses: asyncHandler(async (req, res) => res.json({
+    data: await req.identityDb((c) => service.saveAddresses(c, req.body, actor(req))),
+  })),
   palette: asyncHandler(async (req, res) => res.json({
     data: await req.identityDb((c) => service.getPalette(c, { userId: actor(req).user_id })),
   })),
