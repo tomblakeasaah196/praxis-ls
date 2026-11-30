@@ -42,6 +42,7 @@ import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { dateTimeFmt } from "@/lib/format";
 import { tr } from "@/lib/i18n";
+import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { Dialog } from "@/components/ui/dialog";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import type { Attachment, Label, MailFolder, MailStream, Message, ThreadDetail } from "@/lib/mail-api";
@@ -834,6 +835,21 @@ export function ThreadView({
   const [replying, setReplying] = React.useState<null | "REPLY" | "REPLY_ALL" | "FORWARD">(null);
   React.useEffect(() => { setReplying(null); }, [thread?.email_thread_id]);
 
+  /* Opening Reply brings the composer into view. It lives at the END of the
+   * scrolling correspondence (see the note where it renders), so on a long
+   * thread it starts below the fold. Its wrapper exists before the lazy
+   * composer resolves, and growing downward does not move its top, so one
+   * scroll on open is enough. */
+  const composerRef = React.useRef<HTMLDivElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  React.useEffect(() => {
+    if (!replying) return;
+    composerRef.current?.scrollIntoView({
+      block: "start",
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }, [replying, reducedMotion]);
+
   /* ── WHAT IS LEFT OF THE WORK PANEL (tenant review, 16 Nov 2026) ───────────
    *
    * There was a 22rem column beside every conversation: claim, assign, status,
@@ -1135,6 +1151,46 @@ export function ThreadView({
             onRepaired={onRepaired}
           />
         ))}
+        {/* THE COMPOSER SCROLLS WITH THE CONVERSATION (30 Nov 2026). It was a
+            `shrink-0` footer under this list. From `lg` up the page itself does
+            not scroll (see inbox/index.tsx), and a reply composer is taller
+            than a laptop's reading pane: the editor alone is 14.4rem. So the
+            footer took the whole pane, the correspondence shrank to a sliver,
+            Send was clipped off the bottom and nothing anywhere could scroll.
+            At the end of the list, as Gmail places it, the one scrollbar
+            reaches every part of it at any window height. Loaded lazily:
+            TipTap and ProseMirror are ~150 kB gzipped and most of the time
+            somebody is reading, not writing (see vite.config.ts). */}
+        {replying && (
+          <div ref={composerRef} className="scroll-mt-3 pt-1">
+            <React.Suspense fallback={<LoadingRow label={tr("Opening the composer…")} />}>
+              <Composer
+                // Remounted when the mode changes, so switching from Reply to
+                // Reply all actually re-seeds the recipients. `initialTo` is read
+                // once, on mount — without the key, the second choice would open
+                // the first choice's composer and quietly lose the Cc.
+                key={replying}
+                connectionId={thread.email_connection_id}
+                mailboxKind={thread.mailbox_kind || null}
+                threadId={thread.email_thread_id}
+                replyToMessageId={messages[lastIndex]?.email_message_id || null}
+                kind={replying}
+                initialTo={replying === "FORWARD" ? [] : replyTo}
+                initialCc={replying === "REPLY_ALL" ? replyAllCc : []}
+                initialSubject={replying === "FORWARD" ? forwardSubject : replySubject}
+                quotedHtml={
+                  (messages[lastIndex] && repaired[messages[lastIndex].email_message_id])
+                  || messages[lastIndex]?.body_html
+                  || null
+                }
+                quotedText={messages[lastIndex]?.body_text || null}
+                entityRef={thread.entity_ref || null}
+                onClose={() => setReplying(null)}
+                onSent={onReplied}
+              />
+            </React.Suspense>
+          </div>
+        )}
       </div>
 
       {linking && (
@@ -1161,15 +1217,6 @@ export function ThreadView({
         />
       )}
 
-      {/* The composer, when the reader opens it, and NOTHING when they have
-          not. Lazily: TipTap and ProseMirror are ~150 kB gzipped and most of
-          the time somebody is reading, not writing — see the isEditorPackage
-          note in vite.config.ts.
-
-          The Reply / Reply all / Forward row that used to live here has moved
-          to the command strip at the top of the pane; see the note on it. An
-          empty footer renders no border and takes no height, so the
-          correspondence gets the space back. */}
       {/* A `mailto:` link inside a message, as Outlook and Gmail handle one:
           their own composer, from the mailbox this conversation is on. */}
       {mailto && (
@@ -1185,36 +1232,6 @@ export function ThreadView({
         />
       )}
 
-      {replying && (
-        <footer className="shrink-0 border-t border-border px-4 py-3">
-          <React.Suspense fallback={<LoadingRow label={tr("Opening the composer…")} />}>
-            <Composer
-              // Remounted when the mode changes, so switching from Reply to
-              // Reply all actually re-seeds the recipients. `initialTo` is read
-              // once, on mount — without the key, the second choice would open
-              // the first choice's composer and quietly lose the Cc.
-              key={replying}
-              connectionId={thread.email_connection_id}
-              mailboxKind={thread.mailbox_kind || null}
-              threadId={thread.email_thread_id}
-              replyToMessageId={messages[lastIndex]?.email_message_id || null}
-              kind={replying}
-              initialTo={replying === "FORWARD" ? [] : replyTo}
-              initialCc={replying === "REPLY_ALL" ? replyAllCc : []}
-              initialSubject={replying === "FORWARD" ? forwardSubject : replySubject}
-              quotedHtml={
-                (messages[lastIndex] && repaired[messages[lastIndex].email_message_id])
-                || messages[lastIndex]?.body_html
-                || null
-              }
-              quotedText={messages[lastIndex]?.body_text || null}
-              entityRef={thread.entity_ref || null}
-              onClose={() => setReplying(null)}
-              onSent={onReplied}
-            />
-          </React.Suspense>
-        </footer>
-      )}
     </div>
   );
 }
