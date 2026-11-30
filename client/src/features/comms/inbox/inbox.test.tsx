@@ -468,6 +468,25 @@ describe("the conversation view", () => {
     expect(props.onMove).toHaveBeenCalledWith("ARCHIVE");
   });
 
+  it("PUTS THE REPLY COMPOSER INSIDE THE SCROLLING CONVERSATION", async () => {
+    // From `lg` up the page does not scroll, and the composer used to be a
+    // `shrink-0` footer under the message list. Taller than a laptop's reading
+    // pane, it took the whole pane, clipped Send off the bottom and left
+    // nothing that could scroll (30 Nov 2026). It now sits at the end of the
+    // list, under the same scrollbar as the messages, and opening it scrolls
+    // to it.
+    const spy = vi.spyOn(Element.prototype, "scrollIntoView");
+    renderView(<ThreadView thread={detail()} {...props} folder="INBOX" />);
+    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    const composer = await screen.findByLabelText("Subject");
+    const scroller = screen.getAllByRole("article")[0].closest(".overflow-y-auto");
+    expect(scroller).not.toBeNull();
+    expect(scroller!.contains(composer)).toBe(true);
+    expect(composer.closest("footer")).toBeNull();
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
   it("does not offer a move to the folder already being read", async () => {
     // The same rule ThreadList's BULK list applies: moving a conversation to
     // the folder it is in is a no-op dressed as an action.
