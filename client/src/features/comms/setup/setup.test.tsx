@@ -33,6 +33,7 @@ vi.mock("../setup", () => ({ SystemEmailSection: () => <div>system email</div> }
 vi.mock("./my-mailbox", () => ({ MyMailboxTab: () => <h2>My mailbox</h2> }));
 vi.mock("./mailboxes", () => ({ MailboxesTab: () => <div>mailbox inventory</div> }));
 vi.mock("./send-points", () => ({ SendPointsSection: () => <div>sending addresses</div> }));
+vi.mock("./undo-window", () => ({ UndoWindowSection: () => <div>undo window</div> }));
 vi.mock("../signatures/designer-tab", () => ({ DesignerTab: () => <div>my signature card</div> }));
 vi.mock("../signatures", () => ({ SignaturesSection: () => <div>signature templates</div> }));
 
@@ -107,6 +108,7 @@ describe("tab gating", () => {
     (await screen.findByRole("button", { name: "Company Mail" })).click();
     await screen.findByText("mailbox inventory");
     expect(screen.getByText("sending addresses")).toBeInTheDocument();
+    expect(screen.getByText("undo window")).toBeInTheDocument();
     expect(screen.getByText("system email")).toBeInTheDocument();
     expect(screen.getByText("signature templates")).toBeInTheDocument();
   });

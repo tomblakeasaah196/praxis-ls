@@ -58,13 +58,96 @@ const PROFILE_ONLY: { key: ProfileKey; label: string; hint: string }[] = [
   { key: "whatsapp", label: "WhatsApp", hint: "Shown only if the template asks for it" },
 ];
 
+/**
+ * True once `ref` has come within a screen of the viewport, and true for good
+ * after that. Where there is no IntersectionObserver (tests, old browsers) it
+ * is true at once, so nothing is ever withheld.
+ */
+function useSeen(ref: React.RefObject<HTMLElement>) {
+  const [seen, setSeen] = React.useState(() => typeof IntersectionObserver === "undefined");
+  React.useEffect(() => {
+    const el = ref.current;
+    if (seen || !el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setSeen(true);
+      },
+      { rootMargin: "400px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref, seen]);
+  return seen;
+}
+
+/**
+ * The live card and its gaps, fetched only once scrolled near.
+ *
+ * The card document carries both embedded fonts (about 265 KB) and the logo,
+ * and it was fetched the moment the page opened, under the mailbox list a
+ * phone shows first. Now it waits until someone scrolls toward it. A language
+ * already looked at comes back from the query cache instead of the network.
+ */
+function LivePreview({
+  version,
+  lang,
+  setLang,
+}: {
+  version: number;
+  lang: Lang;
+  setLang: (l: Lang) => void;
+}) {
+  const { data: card, error: cardError } = useResource(
+    () => api.getSignatureCard(lang),
+    [lang, version],
+  );
+  const gaps = (card && !Array.isArray(card) && card.gaps) || [];
+
+  return (
+    <>
+      {gaps.length > 0 && <GapsPanel gaps={gaps} />}
+
+      <div className="lux-card space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold">{tr("Live preview")}</h2>
+          <Segmented
+            label={tr("Signature language")}
+            value={lang}
+            onChange={(v) => setLang(v)}
+            options={[
+              { value: "en", label: tr("English") },
+              { value: "fr", label: tr("French") },
+            ]}
+          />
+        </div>
+
+        {cardError ? (
+          <ErrorState message={cardError} />
+        ) : (
+          <CardPreview
+            loading={card === null}
+            document={card?.document ?? null}
+            width={card?.width ?? 650}
+            height={card?.height ?? 325}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
 export function DesignerTab() {
   // The two phone inputs already carry `data-field`; nothing ran the
   // highlight, so `?field=phone_desk` landed on the tab and stopped there.
   useFieldHighlight();
   const toast = useToast();
-  const [lang, setLang] = React.useState<Lang>("en");
   const [busy, setBusy] = React.useState(false);
+  const [lang, setLang] = React.useState<Lang>("en");
+  // Bumped after a save, so the server-rendered card is asked for again.
+  const [cardVersion, setCardVersion] = React.useState(0);
+  const reloadCard = () => setCardVersion((v) => v + 1);
+  const previewRef = React.useRef<HTMLDivElement>(null);
+  const seen = useSeen(previewRef);
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const { data: me, error, reload } = useResource(() => api.getSignatureProfile(), []);
@@ -72,11 +155,6 @@ export function DesignerTab() {
     () => api.getMyEmployee().catch(() => ({ linked: false, employee: null })),
     [],
   );
-  const {
-    data: card,
-    error: cardError,
-    reload: reloadCard,
-  } = useResource(() => api.getSignatureCard(lang), [lang]);
 
   const profile = ((me && !Array.isArray(me) ? me.profile : null) ||
     {}) as Partial<Record<ProfileKey | PhoneKey, string | null>>;
@@ -84,7 +162,6 @@ export function DesignerTab() {
     {}) as Partial<Record<"employee_full_name" | "user_full_name" | "job_title", string | null>>;
   const staff = (mine && !Array.isArray(mine) ? mine.employee : null) || null;
   const linked = Boolean(mine && !Array.isArray(mine) && mine.linked);
-  const gaps = (card && !Array.isArray(card) && card.gaps) || [];
 
   /**
    * A phone typed into `user_signature_profile` before `12759` still wins over
@@ -149,8 +226,11 @@ export function DesignerTab() {
   if (me === null) return <SkeletonTable />;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-      <div className="space-y-4">
+    // `minmax(0,1fr)`, and `min-w-0` on each column: a grid track otherwise
+    // grows to the widest thing in it, and the 650px card made the whole
+    // column wider than a phone, cutting off everything beside it.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-4">
         <div className="lux-card space-y-3 p-4">
           <h2 className="text-sm font-semibold">{tr("Your details")}</h2>
 
@@ -253,36 +333,8 @@ export function DesignerTab() {
         </div>
       </div>
 
-      <div className="space-y-4">
-        {gaps.length > 0 && <GapsPanel gaps={gaps} />}
-
-        <div className="lux-card space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">{tr("Live preview")}</h2>
-            <Segmented
-              label={tr("Signature language")}
-              value={lang}
-              onChange={(v) => setLang(v)}
-              options={[
-                { value: "en", label: tr("English") },
-                { value: "fr", label: tr("French") },
-              ]}
-            />
-          </div>
-
-          {cardError ? (
-            <ErrorState message={cardError} />
-          ) : (
-            <div className="overflow-x-auto">
-              <CardPreview
-                loading={card === null}
-                document={card?.document ?? null}
-                width={card?.width ?? 650}
-                height={card?.height ?? 325}
-              />
-            </div>
-          )}
-        </div>
+      <div ref={previewRef} className="min-w-0 space-y-4">
+        {seen ? <LivePreview version={cardVersion} lang={lang} setLang={setLang} /> : <SkeletonTable />}
 
         <div className="lux-card space-y-3 p-4">
           <h2 className="text-sm font-semibold">{tr("Download as an image")}</h2>

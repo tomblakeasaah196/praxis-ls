@@ -45,7 +45,7 @@ const presend = require("./presend");
 const events = require("./mail.events");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent } = require("../../../shared/events/emit");
-const { getSetting } = require("../../../shared/config/settings");
+const { getSetting, putSetting } = require("../../../shared/config/settings");
 const { logger } = require("../../../config/logger");
 
 const MODULE = "MOD-72";
@@ -53,8 +53,13 @@ const MODULE = "MOD-72";
 const ATTACH_MAX_BYTES = 25 * 1024 * 1024;
 /** Above this the composer offers a secure link instead — PR-5 wires it. */
 const SECURE_LINK_HINT_BYTES = 10 * 1024 * 1024;
-const UNDO_CHOICES = [0, 10, 20, 30];
-const DEFAULT_UNDO_SECONDS = 20;
+const UNDO_CHOICES = [0, 5, 10, 20, 30];
+/**
+ * Five seconds, not twenty. Twenty was long enough that people thought sending
+ * had hung (tenant, 1 Dec 2026); five still catches the "wrong recipient" and
+ * "forgot the attachment" a moment after pressing Send.
+ */
+const DEFAULT_UNDO_SECONDS = 5;
 const MAX_ATTEMPTS = 3;
 
 const qRef = (id) => `email_send_queue:${id}`;
@@ -73,6 +78,26 @@ async function undoSeconds(client) {
   if (raw === undefined || raw === null || raw === "") return DEFAULT_UNDO_SECONDS;
   const n = Number(raw);
   return UNDO_CHOICES.includes(n) ? n : DEFAULT_UNDO_SECONDS;
+}
+
+/** The company's undo window, for the Company Mail setting. */
+async function getUndoWindow(client) {
+  return { seconds: await undoSeconds(client), choices: UNDO_CHOICES, default: DEFAULT_UNDO_SECONDS };
+}
+
+/**
+ * Set it. Merged into `mail.limits` rather than written over it, because the
+ * same row carries the send caps and sync depth, and replacing the blob would
+ * quietly reset them.
+ */
+async function setUndoWindow(client, seconds, actor = {}) {
+  const n = Number(seconds);
+  if (!UNDO_CHOICES.includes(n)) {
+    throw new AppError("VALIDATION_ERROR", `The undo window must be one of ${UNDO_CHOICES.join(", ")} seconds`, 422);
+  }
+  const limits = (await getSetting(client, "mail", "limits", {})) || {};
+  await putSetting(client, { section: "mail", key: "limits", value: { ...limits, undo_send_seconds: n }, actor });
+  return getUndoWindow(client);
 }
 
 /* ── Drafts ───────────────────────────────────────────────────────────────── */
@@ -762,7 +787,7 @@ async function resolveSignature(client, actor, input) {
 
 module.exports = {
   MODULE, ATTACH_MAX_BYTES, SECURE_LINK_HINT_BYTES, UNDO_CHOICES, DEFAULT_UNDO_SECONDS, MAX_ATTEMPTS,
-  undoSeconds, saveDraft, getDraft, listDrafts, discardDraft,
+  undoSeconds, getUndoWindow, setUndoWindow, saveDraft, getDraft, listDrafts, discardDraft,
   assertRoomFor, validateSend, send, cancel, listQueued, retry,
   retryPlan, PERMANENT_CODES, flushOne, flush, stripStyleBlocks, stripTags,
 };

@@ -27,7 +27,10 @@ jest.mock("../../src/modules/mail/mail/access", () => ({
   assertCanSend: jest.fn(async () => true),
   recordSentAs: jest.fn(async () => ({})),
 }));
-jest.mock("../../src/shared/config/settings", () => ({ getSetting: jest.fn(async () => ({})) }));
+jest.mock("../../src/shared/config/settings", () => ({
+  getSetting: jest.fn(async () => ({})),
+  putSetting: jest.fn(async () => ({})),
+}));
 jest.mock("../../src/shared/events/emit", () => ({
   resolveActorId: async (c, id) => id || null,
   emitEvent: jest.fn(async () => ({})),
@@ -42,7 +45,7 @@ const repo = require("../../src/modules/mail/mail/outbox.repo");
 const mailRepo = require("../../src/modules/mail/mail/mail.repo");
 const mailbox = require("../../src/modules/mail/mail/mailbox.service");
 const access = require("../../src/modules/mail/mail/access");
-const { getSetting } = require("../../src/shared/config/settings");
+const { getSetting, putSetting } = require("../../src/shared/config/settings");
 const { emitEvent } = require("../../src/shared/events/emit");
 const outbox = require("../../src/modules/mail/mail/outbox.service");
 
@@ -100,7 +103,7 @@ describe("send() queues rather than sending", () => {
     const res = await outbox.send({}, ME, BASE);
     expect(mockSendEmail).not.toHaveBeenCalled();
     expect(repo.enqueue).toHaveBeenCalled();
-    expect(res).toMatchObject({ email_send_queue_id: "q-1", status: "HELD", undo_seconds: 20 });
+    expect(res).toMatchObject({ email_send_queue_id: "q-1", status: "HELD", undo_seconds: 5 });
   });
 
   test("sandbox schedules freeze a test-sink marker and label the response", async () => {
@@ -114,8 +117,8 @@ describe("send() queues rather than sending", () => {
     const before = Date.now();
     const res = await outbox.send({}, ME, BASE);
     const delta = new Date(res.release_at).getTime() - before;
-    expect(delta).toBeGreaterThan(19000);
-    expect(delta).toBeLessThan(21000);
+    expect(delta).toBeGreaterThan(4000);
+    expect(delta).toBeLessThan(6000);
   });
 
   test("THE PAYLOAD IS FROZEN AT ENQUEUE", async () => {
@@ -374,7 +377,12 @@ describe("stripTags", () => {
 /* ── The undo window ──────────────────────────────────────────────────────── */
 
 describe("the undo window", () => {
-  test.each([0, 10, 20, 30])("%ss is offered", async (n) => {
+  test("THE DEFAULT IS FIVE SECONDS: twenty read as sending having hung", async () => {
+    getSetting.mockResolvedValue({});
+    expect(await outbox.undoSeconds({})).toBe(5);
+  });
+
+  test.each([0, 5, 10, 20, 30])("%ss is offered", async (n) => {
     getSetting.mockResolvedValue({ undo_send_seconds: n });
     expect(await outbox.undoSeconds({})).toBe(n);
   });
@@ -390,12 +398,33 @@ describe("the undo window", () => {
     // A typo that produced a 200-second hold would look exactly like sending
     // being broken, and the user would have no way to tell the difference.
     getSetting.mockResolvedValue({ undo_send_seconds: bad });
-    expect(await outbox.undoSeconds({})).toBe(20);
+    expect(await outbox.undoSeconds({})).toBe(5);
   });
 
   test("a per-send override is honoured only for an offered value", async () => {
     expect((await outbox.send({}, ME, { ...BASE, undo_seconds: 10 })).undo_seconds).toBe(10);
-    expect((await outbox.send({}, ME, { ...BASE, undo_seconds: 999 })).undo_seconds).toBe(20);
+    expect((await outbox.send({}, ME, { ...BASE, undo_seconds: 999 })).undo_seconds).toBe(5);
+  });
+
+  test("setting it keeps the other limits in the same row", async () => {
+    getSetting.mockResolvedValue({ send_limit_daily: 500, undo_send_seconds: 20 });
+    await outbox.setUndoWindow({}, 10, { user_id: "u-admin" });
+    expect(putSetting).toHaveBeenCalledWith({}, {
+      section: "mail", key: "limits",
+      value: { send_limit_daily: 500, undo_send_seconds: 10 },
+      actor: { user_id: "u-admin" },
+    });
+  });
+
+  test("a value that is not offered is refused, not stored", async () => {
+    putSetting.mockClear();
+    await expect(outbox.setUndoWindow({}, 15)).rejects.toMatchObject({ status: 422 });
+    expect(putSetting).not.toHaveBeenCalled();
+  });
+
+  test("the wire schema offers exactly the service's choices", () => {
+    const v = require("../../src/modules/mail/mail/mail.validator");
+    expect(v.UNDO_CHOICES).toEqual(outbox.UNDO_CHOICES);
   });
 });
 

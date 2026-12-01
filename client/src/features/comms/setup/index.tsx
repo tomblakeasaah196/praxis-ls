@@ -49,6 +49,7 @@ import { SendPointsSection } from "./send-points";
 import { SystemEmailSection } from "../setup";
 import { DesignerTab } from "../signatures/designer-tab";
 import { SignaturesSection } from "../signatures";
+import { UndoWindowSection } from "./undo-window";
 
 type TabKey = "mine" | "company";
 
@@ -309,6 +310,7 @@ export function CommsSetupPage() {
         <div className="space-y-5">
           <MailboxesTab canCreate={canCreate} notice={notice} />
           <SendPointsSection />
+          <UndoWindowSection />
           <SystemEmailSection />
           <SignaturesSection />
         </div>

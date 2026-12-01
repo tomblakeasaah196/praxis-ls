@@ -382,6 +382,14 @@ module.exports = {
   })),
   accessAudit: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => access.listAudit(c, { connectionId: req.query.connection_id || null, limit: req.query.limit })) })),
 
+  // ── The undo window: how long Send waits before it cannot be taken back ──
+  undoWindow: asyncHandler(async (req, res) => res.json({
+    data: await req.identityDb((c) => outbox.getUndoWindow(c)),
+  })),
+  saveUndoWindow: asyncHandler(async (req, res) => res.json({
+    data: await req.identityDb((c) => outbox.setUndoWindow(c, req.body.seconds, actor(req))),
+  })),
+
   // ── PR-0: send points ──
   sendPoints: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => sendPoints.listResolved(c, { entityId: req.query.entity_id || null })) })),
   bindSendPoint: asyncHandler(async (req, res) => res.json({
