@@ -28,6 +28,10 @@ const { makeLimiter } = require("../../../shared/http/rate-limit");
 const { asyncHandler } = require("../../../utils/errors");
 const service = require("./careers.service");
 const validator = require("./careers.validator");
+// The candidate's own upload page (14760). Its service lives with the candidate
+// page it feeds; it is MOUNTED here because this is the tenant's one public
+// surface, and a candidate has no account.
+const candidatePublic = require("../candidate/candidate.public");
 // The bot check (Cloudflare Turnstile) in front of both applications. Off until
 // the tenant enters its keys in Settings › Website › Messages.
 const { requireHuman } = require("../../../shared/http/human-check");
@@ -51,6 +55,11 @@ const applyLimiter = makeLimiter({ name: "careers-apply", max: 5, windowMs: 60 *
 // from a phone and then a laptop — so the ceiling is higher than applying and
 // far below anything worth a flood.
 const alertLimiter = makeLimiter({ name: "careers-alert", max: 20, windowMs: 60 * 60 * 1000 });
+// A candidate sending the documents a recruiter asked for (14760): one file per
+// call, a checklist rarely longer than six items, and a retry or two on a slow
+// line. Thirty an hour from one address covers that with room, and is far
+// below anything worth flooding.
+const documentLimiter = makeLimiter({ name: "careers-documents", max: 30, windowMs: 60 * 60 * 1000 });
 
 const router = express.Router();
 
@@ -95,6 +104,23 @@ router.get("/settings/public", readLimiter, asyncHandler(async (req, res) =>
 router.post("/open-application", applyLimiter, validator.openApplication, requireHuman("careers"), asyncHandler(async (req, res) =>
   res.status(201).json({
     data: await service.applyOpen(req, { data: req.body, slug: req.tenant.slug }),
+  })));
+
+/* ── A candidate sending requested documents (14760) ──────────────────────
+ *
+ * Two segments and four, so neither collides with `GET /:token` (one) or
+ * `POST /:token/apply` (two, but a POST on a different second word). The
+ * token here is a DOCUMENT REQUEST's, not a vacancy's; the two never share a
+ * lookup. */
+router.get("/documents/:token", readLimiter, asyncHandler(async (req, res) =>
+  res.json({ data: await candidatePublic.view(req, req.params.token) })));
+
+router.post("/documents/:token/items/:itemId", documentLimiter, validator.documentUpload, asyncHandler(async (req, res) =>
+  res.status(201).json({
+    data: await candidatePublic.upload(req, {
+      token: req.params.token, itemId: req.params.itemId,
+      dataUrl: req.body.data_url, filename: req.body.filename,
+    }),
   })));
 
 /** Tell me when something opens. */

@@ -8,7 +8,7 @@ import { pageShell } from "@/lib/layout";
 import { SplitPane } from "@/components/ui/split-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +32,14 @@ import { tokenStore } from "@/lib/token-store";
 import { enumLabel, withScheme } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { LoadingRow } from "@/components/ui/states";
-import { ApplicantDrawer, CriteriaEditor } from "./applicant-drawer";
+import { CriteriaEditor } from "./applicant-drawer";
+import { CandidatesList } from "./candidates-list";
+import { TemplateEditor } from "./candidate/template-editor";
+import { Segmented } from "@/components/ui/segmented";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { useNavigate } from "react-router-dom";
+import { useToast } from "@/components/ui/toast";
+import { deleteVacancyPermanently } from "@/lib/candidate-api";
 import { VacancyWizard } from "./vacancy-wizard";
 import { VacancyEditor } from "./vacancy-editor";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -315,7 +322,7 @@ function AddApplicantForm({
             // reading an 80 MB file into memory to be told no afterwards.
             if (picked && picked.size > CV_MAX_BYTES) {
               setCvError(
-                "That file is over 8 MB. Send a smaller PDF or photo.",
+                "That file is over 8 MB. Send a smaller file.",
               );
               return;
             }
@@ -324,9 +331,9 @@ function AddApplicantForm({
             setCvDone(false);
             setCv(picked);
           }}
-          accept="application/pdf,image/png,image/jpeg"
+          accept="application/pdf,image/png,image/jpeg,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           label="CV"
-          hint="PDF or a photo, up to 8 MB. Without one the AI score stays an estimate."
+          hint="PDF, Word or a photo, up to 8 MB."
           error={cvError}
           disabled={busy}
         />
@@ -471,11 +478,14 @@ function NewVacancyForm({
 function Pipeline({
   vacancy: initial,
   onChanged,
+  onDeleted,
   onEdit,
   careersBase,
 }: {
   vacancy: api.Vacancy;
   onChanged: () => void;
+  /** The vacancy was deleted for good: the page drops it from the list. */
+  onDeleted: () => void;
   /** Opens the advert itself. The kanban shows a title and a pipeline; the
    *  description a candidate reads is only reachable through here. */
   onEdit: () => void;
@@ -487,6 +497,9 @@ function Pipeline({
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-11", transitionActions.vacancyStatus);
+  const can = useCan("MOD-11");
+  const navigate = useNavigate();
+  const toast = useToast();
   const [vacancy, setVacancy] = React.useState(initial);
   React.useEffect(() => setVacancy(initial), [initial]);
   const applicants = useResource(
@@ -496,8 +509,6 @@ function Pipeline({
   const [adding, setAdding] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [openApplicant, setOpenApplicant] =
-    React.useState<api.Applicant | null>(null);
   const [copied, setCopied] = React.useState(false);
   const [rescored, setRescored] = React.useState<string | null>(null);
   const [criteriaOpen, setCriteriaOpen] = React.useState(false);
@@ -586,6 +597,47 @@ function Pipeline({
           r.skipped ? `, ${r.skipped} not reached` : ""
         }.`,
       );
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /**
+   * Delete for good (owner request, 1 Dec 2026). Offered only where the server
+   * allows it: a DRAFT, or a role nobody applied to. Anything else can only be
+   * closed, and the button is simply not drawn.
+   */
+  const applicantCount = (applicants.data || []).length;
+  const deletable =
+    !applicants.loading &&
+    !applicants.error &&
+    (vacancy.status === "DRAFT" || applicantCount === 0);
+  async function deleteForGood() {
+    const ok = await confirm({
+      title: tr("Delete this vacancy for good?"),
+      body:
+        applicantCount > 0
+          ? tv(
+              "{{title}} and its {{n}} hand-added applicants are deleted permanently and will not appear anywhere again, including the recycle bin. This cannot be undone.",
+              { title: vacancy.title || tr("This vacancy"), n: String(applicantCount) },
+            )
+          : tv(
+              "{{title}} is deleted permanently and will not appear anywhere again, including the recycle bin. This cannot be undone.",
+              { title: vacancy.title || tr("This vacancy") },
+            ),
+      confirmLabel: tr("Delete Permanently"),
+      cancelLabel: tr("Keep Vacancy"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy("delete");
+    setError(null);
+    try {
+      await deleteVacancyPermanently(vacancy.vacancy_id);
+      toast.success(tr("Vacancy deleted."));
+      onDeleted();
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -753,6 +805,17 @@ function Pipeline({
           <Button size="sm" onClick={() => setAdding(true)}>
             Add applicant
           </Button>
+          {can("delete") && deletable && (
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={busy === "delete"}
+              disabled={Boolean(busy)}
+              onClick={() => void deleteForGood()}
+            >
+              {tr("Delete Permanently")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -818,7 +881,7 @@ function Pipeline({
                       and makes the whole card one confused tab stop. */}
                     <button
                       type="button"
-                      onClick={() => setOpenApplicant(a)}
+                      onClick={() => navigate(`/hr/candidates/${encodeURIComponent(a.applicant_id)}`)}
                       className="block w-full truncate text-left text-sm font-medium text-foreground hover:underline"
                     >
                       {a.full_name}
@@ -884,19 +947,21 @@ function Pipeline({
           onSaved={applicants.reload}
         />
       )}
-      {openApplicant && (
-        <ApplicantDrawer
-          applicant={openApplicant}
-          onClose={() => setOpenApplicant(null)}
-          onChanged={applicants.reload}
-        />
-      )}
     </div>
   );
 }
 
+/** The two views of the page. `?view=list` is a deep link to the candidates. */
+const VIEW_TABS = ["board", "list"] as const;
+type View = (typeof VIEW_TABS)[number];
+/** The query parameter, named once: `?view=`, not the hub's `?tab=`. */
+const VIEW_PARAM = "view";
+
 export function VacanciesPage() {
   const can = useCan("MOD-11");
+  const [view, setView] = useUrlTab<View>(VIEW_TABS, "board", VIEW_PARAM);
+  const [roleFilter, setRoleFilter] = React.useState("");
+  const [templatesOpen, setTemplatesOpen] = React.useState(false);
   const vacancies = useResource(() => api.listVacancies(), []);
   /* Once for the screen, not once per role: it is a fact about the tenant, not
      about the vacancy, and a recruiter clicks through a list of them. */
@@ -932,11 +997,33 @@ export function VacanciesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
         title={tr("Vacancies")}
-        description="Recruitment pipeline — move applicants through the hiring stages."
-        action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New vacancy")}</Button>}
+        description="Recruitment pipeline: move applicants through the hiring stages, or see every candidate across roles in the list."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {can("edit") && (
+              <Button variant="outline" onClick={() => setTemplatesOpen(true)}>
+                {tr("Email Templates")}
+              </Button>
+            )}
+            {can("create") && <Button onClick={() => setCreating(true)}>{tr("New vacancy")}</Button>}
+          </div>
+        }
       />
       <HubTabs />{" "}
-      {vacancies.error ? (
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <Segmented
+          label={tr("View")}
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "board", label: tr("Board") },
+            { value: "list", label: tr("Candidates") },
+          ]}
+        />
+      </div>
+      {view === "list" ? (
+        <CandidatesList vacancies={all} roleFilter={roleFilter} onRoleFilter={setRoleFilter} />
+      ) : vacancies.error ? (
         <ErrorState message={vacancies.error} />
       ) : (
         <SplitPane
@@ -1009,6 +1096,10 @@ export function VacanciesPage() {
             <Pipeline
               vacancy={selected}
               onChanged={vacancies.reload}
+              onDeleted={() => {
+                setSelId(null);
+                vacancies.reload();
+              }}
               onEdit={() => setEditing(selected)}
               careersBase={careers.data?.base || ""}
             />
@@ -1053,6 +1144,7 @@ export function VacanciesPage() {
           onSaved={() => vacancies.reload()}
         />
       )}
+      {templatesOpen && <TemplateEditor onClose={() => setTemplatesOpen(false)} />}
       <ScreenAi path="hr/vacancies" />
     </section>
   );

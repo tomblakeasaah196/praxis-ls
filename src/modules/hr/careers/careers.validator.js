@@ -93,7 +93,17 @@ const alert = z.object({
  */
 const unsubscribe = z.object({}).strict();
 
-const schemas = { apply, openApplication, alert, unsubscribe };
+/**
+ * A candidate sending one requested document (14760). One file per call, so
+ * each item has its own progress bar and one bad file costs only itself. The
+ * outer bound is the same ~11 MB of base64 the CV takes.
+ */
+const documentUpload = z.object({
+  data_url: z.string().min(1).max(12_000_000),
+  filename: z.string().trim().max(200).optional(),
+}).strict();
+
+const schemas = { apply, openApplication, alert, unsubscribe, documentUpload };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -114,5 +124,6 @@ module.exports = {
   openApplication: mw("openApplication"),
   alert: mw("alert"),
   unsubscribe: mw("unsubscribe"),
+  documentUpload: mw("documentUpload"),
   schemas,
 };

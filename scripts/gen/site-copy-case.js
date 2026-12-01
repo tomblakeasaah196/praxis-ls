@@ -398,6 +398,14 @@ const CASES = {
     ],
   },
   "site.announce": LABEL,
+  // The candidate's document upload page (14760).
+  "site.candidateDocs": {
+    LABEL: ["title", "choose", "send", "received", "replace"],
+    PROSE: [
+      "hello", "introRole", "intro", "due", "formats", "sending", "allDone",
+      "allDoneNote", "gone", "goneNote", "test",
+    ],
+  },
   "site.careers": {
     LABEL: [
       "title", "titleMain", "titleAccent", "list", "empty", "quietCta", "openTitle",
@@ -415,6 +423,7 @@ const CASES = {
       "unsubNote", "closeNote", "closed", "closedHint", "testPosting", "salaryFrom",
       "salaryUpTo", "years", "coverHint", "cvHint", "cvRequired", "sending",
       "sentTitle", "sentCv", "sentNoCv", "sentNote", "err", "limited", "moreLead",
+      "fileTypeWord",
     ],
   },
   "site.chrome": {

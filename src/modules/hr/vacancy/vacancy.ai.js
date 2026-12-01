@@ -60,6 +60,14 @@ module.exports = {
       describe: "Advance a vacancy (DRAFT → OPEN → CLOSED).",
     },
     {
+      key: "delete_vacancy_permanently",
+      service: (c, p, actor) => service.deletePermanently(c, { id: p.vacancy_id, actor }),
+      schema: validator.schemas.aiDelete,
+      permission: { module: "MOD-11", action: "delete" },
+      confirm: true,
+      describe: "Delete a vacancy for good. Only a DRAFT, or a vacancy nobody applied to; anything else must be closed instead.",
+    },
+    {
       key: "add_applicant",
       service: (c, p, actor) => (({ vacancy_id, ...data }) => service.addApplicant(c, { vacancyId: vacancy_id, data, actor }))(p),
       schema: validator.schemas.aiApplicant,

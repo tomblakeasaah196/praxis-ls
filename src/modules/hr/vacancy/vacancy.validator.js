@@ -206,7 +206,8 @@ const aiUpdate = createShape.partial().extend({ vacancy_id: z.string().guid() })
 const aiStatus = status.extend({ vacancy_id: z.string().guid() });
 const aiApplicant = applicant.extend({ vacancy_id: z.string().guid() });
 const aiApplicantStatus = applicantStatus.extend({ vacancy_id: z.string().guid(), applicant_id: z.string().guid() });
-const schemas = { create, update, status, applicant, applicantStatus, consider, criterion, question, answer, publish, cover, intake, transcribe, placeSearch, aiUpdate, aiStatus, aiApplicant, aiApplicantStatus };
+const aiDelete = z.object({ vacancy_id: z.string().guid() }).strict();
+const schemas = { create, update, status, applicant, applicantStatus, consider, criterion, question, answer, publish, cover, intake, transcribe, placeSearch, aiUpdate, aiStatus, aiApplicant, aiApplicantStatus, aiDelete };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);

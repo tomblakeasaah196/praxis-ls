@@ -19,11 +19,22 @@ const vault = require("../../vault/document_vault/document_vault.service");
 // archived, the attempt booked in the outbox). Slot `vacancy-cover`.
 const siteMedia = require("../../site/site_settings/site_settings.media");
 const { logger } = require("../../../config/logger");
+// The candidate page's timeline (14760). A stage move on the board is the same
+// event as one on the page, so it is written here, where both arrive.
+const candidateActivity = require("../candidate/candidate.activity");
 
 /** Matches the careers form's limits — the same document either way, so a file
  *  a stranger could upload must not be one a recruiter cannot. */
 const CV_MAX_BYTES = 8 * 1024 * 1024;
-const CV_TYPES = ["application/pdf", "image/png", "image/jpeg"];
+/* Word joined PDF and images on 1 Dec 2026: most CVs in the corridor are
+ * written in Word, and refusing one sent the candidate away to find a PDF
+ * converter. The vault sniffs .docx as a ZIP container and .doc as an OLE one
+ * (document_vault.service), so a renamed executable is still refused. */
+const CV_TYPES = [
+  "application/pdf", "image/png", "image/jpeg",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/msword",
+];
 
 // Recruitment: vacancy head + applicant pipeline. Vacancy lifecycle
 // DRAFT → OPEN ⇄ PAUSED → CLOSED; applicants move through their own pipeline.
@@ -57,6 +68,55 @@ module.exports = {
     await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, before, after: row });
     return row;
+  },
+
+  /**
+   * Delete a vacancy for good (owner request, 1 Dec 2026).
+   *
+   * Allowed in exactly two cases: the role is still a DRAFT (it never opened,
+   * so nothing outside this workspace ever saw it), or nobody applied. Anything
+   * with even one applicant can only be CLOSED, because the applicants are
+   * people who sent us their CV for THIS role, and the role is what their
+   * application means.
+   *
+   * Not the soft archive `DELETE /:id` performs. That one writes a recycle-bin
+   * row a restore can bring back; this writes none, so the vacancy cannot
+   * reappear in any list. The audit ledger still records WHO deleted WHAT
+   * (title, status, applicant count), because "it was here yesterday" must
+   * stay answerable; the ledger is not a list anybody browses vacancies from.
+   *
+   * A published role loses its careers link with the row, and the careers
+   * photograph is archived through the media pipeline first so the public
+   * image route stops serving it in the same transaction.
+   */
+  async deletePermanently(client, { id, actor = {} }) {
+    const before = await repo.findById(client, id);
+    if (!before) return null;
+    const applicants = await repo.countApplicants(client, id);
+    if (before.status !== "DRAFT" && applicants > 0) {
+      throw new AppError(
+        "VACANCY_HAS_APPLICANTS",
+        `This vacancy has ${applicants} applicant${applicants === 1 ? "" : "s"}, so it can only be closed. Only a draft or a vacancy nobody applied to can be deleted.`,
+        422,
+      );
+    }
+    if (before.cover_vault_id) {
+      await siteMedia.remove(client, { slot: "vacancy-cover", ownerId: id, actor });
+    }
+    await repo.hardDelete(client, id);
+    const entityRef = `vacancy:${id}`;
+    await emitEvent(client, { eventTypeKey: events.DELETED_PERMANENTLY, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null });
+    await audit(client, {
+      actorUserId: actor.user_id || null,
+      action: events.DELETED_PERMANENTLY,
+      moduleKey: events.MODULE,
+      entityRef,
+      // Named fields, not the row: the row carries the careers token, which is
+      // a credential and must not be written into a ledger people export.
+      before: { title: before.title, status: before.status, department: before.department, applicants },
+      after: null,
+    });
+    return { deleted: true, vacancy_id: id, applicants_removed: applicants };
   },
 
   async addApplicant(client, { vacancyId, data, actor }) {
@@ -105,6 +165,17 @@ module.exports = {
     const entityRef = `vacancy:${vacancyId}`;
     await emitEvent(client, { eventTypeKey: events.APPLICANT_ADDED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id, action: events.APPLICANT_ADDED, moduleKey: events.MODULE, entityRef, after: row });
+    // Only when a member of staff put them here. An application from the
+    // careers page is the timeline's own first line, read from `applied_at`.
+    if (actor && actor.user_id) {
+      await candidateActivity.log(client, row.applicant_id, {
+        kind: "applied",
+        summary: data.sourced_from_applicant_id || data.sourced_from_talent_pool_id
+          ? `Put forward for ${vacancy.title || "this role"} from the talent pool`
+          : `Added to ${vacancy.title || "this role"} by hand`,
+        actor,
+      });
+    }
     return row;
   },
 
@@ -221,6 +292,14 @@ module.exports = {
     const entityRef = `vacancy:${vacancyId}`;
     await emitEvent(client, { eventTypeKey: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id, action: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef, before, after: row });
+    if (before.status !== status) {
+      await candidateActivity.log(client, applicantId, {
+        kind: "stage",
+        summary: `Moved from ${candidateActivity.STAGE_WORD[before.status] || before.status} to ${candidateActivity.STAGE_WORD[status] || status}`,
+        detail: { from: before.status, to: status },
+        actor,
+      });
+    }
 
     // Hiring an applicant provisions the employee record the rest of the system
     // builds on (payroll, contracts, dispatch). Only on the transition INTO HIRED
@@ -447,6 +526,9 @@ module.exports = {
     const row = await repo.updateApplicant(client, applicantId, { ...result, ai_scored_at: new Date() });
     const entityRef = `vacancy:${vacancyId}`;
     await audit(client, { actorUserId: actor.user_id || null, action: events.APPLICANT_SCORED, moduleKey: events.MODULE, entityRef, before: applicant, after: row });
+    await candidateActivity.log(client, applicantId, {
+      kind: "score", summary: `Scored by AI: ${row.ai_score}% match`, detail: { score: row.ai_score }, actor,
+    });
     return row;
   },
 

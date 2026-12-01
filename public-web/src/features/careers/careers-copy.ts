@@ -116,7 +116,8 @@ export const en = {
       coverHint:
         "Two paragraphs is plenty. Say what you have run, not what you have read.",
       cv: "Your CV",
-      cvHint: "PDF, PNG or JPG, up to 8 MB.",
+      cvHint: "PDF, Word, PNG or JPG, up to 8 MB.",
+      fileTypeWord: "That file type is not accepted. Send a PDF, a Word document, a PNG or a JPEG.",
       cvRequired: "This role asks for a CV.",
       optional: "optional",
       submit: "Send application",
@@ -204,7 +205,8 @@ export const fr = {
       coverHint:
         "Deux paragraphes suffisent. Dites ce que vous avez piloté, pas ce que vous avez lu.",
       cv: "Votre CV",
-      cvHint: "PDF, PNG ou JPG, 8 Mo maximum.",
+      cvHint: "PDF, Word, PNG ou JPG, 8 Mo maximum.",
+      fileTypeWord: "Ce type de fichier n’est pas accepté. Envoyez un PDF, un document Word, un PNG ou un JPEG.",
       cvRequired: "Ce poste exige un CV.",
       optional: "facultatif",
       submit: "Envoyer la candidature",

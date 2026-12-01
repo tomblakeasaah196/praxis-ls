@@ -70,6 +70,11 @@ const FEATURE_DICTS = [
     mount: "site.careers",
   },
   {
+    // A candidate's document upload page (14760), its own chunk.
+    file: path.join(SRC, "features/careers/documents-copy.ts"),
+    mount: "site.candidateDocs",
+  },
+  {
     // The client portal — ~300 strings only a signed-in client can reach.
     file: path.join(SRC, "features/portal/portal-copy.ts"),
     mount: "portal",

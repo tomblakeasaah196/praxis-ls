@@ -140,6 +140,10 @@ async function listThreads(client, userId, q = {}) {
   if (q.stream) where.push(`t.stream = ${add(q.stream)}`);
   if (q.vip) where.push("t.is_vip");
   if (q.entityRef) where.push(`t.entity_ref = ${add(q.entityRef)}`);
+  // citext[], so the match is case-insensitive without lower() defeating the
+  // column's own comparison. Still inside `accessible(1)` and `vis(1)` above:
+  // a filter can only ever narrow what this caller may already read.
+  if (q.participant) where.push(`${add(q.participant)}::citext = ANY(t.participants)`);
   if (q.folder) {
     where.push(`EXISTS (SELECT 1 FROM email_message m2 WHERE m2.email_thread_id = t.email_thread_id AND m2.folder = ${add(q.folder)})`);
   }
