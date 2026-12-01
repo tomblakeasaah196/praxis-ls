@@ -102,6 +102,7 @@ export function NewMessageDialog({
   cc = [],
   subject = null,
   bodyText = null,
+  bodyHtml = null,
   vaultAttachments = [],
   recipientExtras = [],
   entityRef = null,
@@ -117,6 +118,8 @@ export function NewMessageDialog({
   cc?: string[];
   subject?: string | null;
   bodyText?: string | null;
+  /** A formatted starting body (a filled recruitment template). */
+  bodyHtml?: string | null;
   vaultAttachments?: { vault_id: string; filename?: string | null }[];
   recipientExtras?: ExtraRecipient[];
   /** Files the message to a record — the thread then shows on that record. */
@@ -238,6 +241,7 @@ export function NewMessageDialog({
                 initialCc={cc}
                 initialSubject={subject}
                 initialBodyText={bodyText}
+                initialBodyHtml={bodyHtml}
                 initialVaultAttachments={vaultAttachments}
                 recipientExtras={recipientExtras}
                 entityRef={entityRef}

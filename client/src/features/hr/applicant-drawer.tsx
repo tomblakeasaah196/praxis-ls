@@ -101,7 +101,7 @@ function ScoreBar({
  * screen-reader announcement come from the platform instead of from handlers
  * somebody has to remember to write. The stars are the visual layer over them.
  */
-function Stars({
+export function Stars({
   value,
   onChange,
   name,
@@ -182,7 +182,7 @@ function Stars({
 
 /* ── The AI assessment block ─────────────────────────────────────────────── */
 
-function Assessment({
+export function Assessment({
   applicant,
   onScored,
 }: {
@@ -329,7 +329,7 @@ function Assessment({
 
 /* ── The interview scorecard ─────────────────────────────────────────────── */
 
-function Scorecard({
+export function Scorecard({
   applicant,
   onRated,
 }: {

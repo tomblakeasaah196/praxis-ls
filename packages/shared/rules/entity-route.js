@@ -85,6 +85,9 @@ const DETAIL = {
   cash_request: { prefix: "/costing/cash-requests/" },
   corporate_entity: { prefix: "/master/corporate-entities/" },
   treasury_account: { prefix: "/master/treasury-accounts/" },
+  // A candidate's own page (14760): an @mention, a booked interview and a
+  // "documents received" notice all open the person, not the board.
+  applicant: { prefix: "/hr/candidates/" },
   insight_article: { prefix: "/settings/website/articles/" },
   // Not a path segment: the inbox reads `?thread=` as its initial selection
   // (features/comms/inbox/index.tsx) and strips it afterwards, so a refresh

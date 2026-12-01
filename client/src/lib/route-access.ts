@@ -121,6 +121,19 @@ export function moduleForPath(pathname: string): string | null | undefined {
 const OWN_ACCOUNT = ["/security/my-security", "/notifications"];
 
 /**
+ * Pages whose server grants access PER RECORD, beyond the module grant.
+ *
+ * A candidate's page opens for anyone with recruitment access AND, read-only
+ * for fourteen days, for a colleague a note @mentioned (a hiring manager in
+ * Operations with no HR grant at all; candidate.access.js). Gated here by the
+ * HR area, that colleague would click the notification and be told "Human
+ * Capital is not part of your access" about a page the server would have
+ * served them. The server is the boundary: a person with neither the grant
+ * nor a live view gets its 403, and the page says so.
+ */
+const RECORD_GRANTED = ["/hr/candidates"];
+
+/**
  * Every module that would open this path. EMPTY means "no grant is required" —
  * an ungated route, an unregistered one, or an area with nothing gated in it.
  *
@@ -132,6 +145,7 @@ const OWN_ACCOUNT = ["/security/my-security", "/notifications"];
 export function gatingModulesForPath(pathname: string): string[] {
   const path = pathname.split("?")[0].split("#")[0].replace(/\/+$/, "");
   if (OWN_ACCOUNT.some((p) => path === p || path.startsWith(p + "/"))) return [];
+  if (RECORD_GRANTED.some((p) => path.startsWith(p + "/"))) return [];
   const direct = moduleForPath(pathname);
   if (direct) return [direct];
   if (direct === null) return []; // registered and deliberately ungated

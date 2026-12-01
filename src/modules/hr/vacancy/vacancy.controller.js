@@ -43,6 +43,11 @@ module.exports = {
     if (!row) throw new AppError("NOT_FOUND", "Vacancy not found", 404);
     res.json({ data: row });
   }),
+  deletePermanently: asyncHandler(async (req, res) => {
+    const out = await req.tenantDb((c) => service.deletePermanently(c, { id: req.params.id, actor: actor(req) }));
+    if (!out) throw new AppError("NOT_FOUND", "Vacancy not found", 404);
+    res.json({ data: out });
+  }),
   listApplicants: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => service.listApplicants(c, req.params.id)) });
   }),

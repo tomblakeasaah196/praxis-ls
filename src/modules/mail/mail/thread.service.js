@@ -43,6 +43,11 @@ function queryFrom(q = {}) {
     stream: (q.stream || f.stream || undefined) && String(q.stream || f.stream).toUpperCase(),
     label: q.label || f.label || undefined,
     entityRef: q.entity_ref || undefined,
+    // One address on the thread, exactly (14760): a candidate's mail trail is
+    // "every conversation with marie@… in a mailbox I can read". An exact
+    // match, not the search box's substring, so marie@acme.cm does not also
+    // pull in annemarie@acme.cm.
+    participant: typeof q.participant === "string" && q.participant.includes("@") ? q.participant.trim().slice(0, 320) : undefined,
     vip: bool(q.vip) ?? f.vip ?? undefined,
     unread: bool(q.unread) ?? f.unread ?? undefined,
     starred: bool(q.starred) ?? f.starred ?? undefined,

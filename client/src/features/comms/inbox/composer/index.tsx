@@ -111,6 +111,14 @@ export type ComposerProps = {
   /** Plain text to open the body on — a covering note the operator then edits. */
   initialBodyText?: string | null;
   /**
+   * Formatted HTML to open the body on: a recruitment template filled in for
+   * one candidate (14760), with its list of interview details and its upload
+   * link. Wins over `initialBodyText` when both are passed. It goes through
+   * the editor's own schema, so anything the serializer cannot send is
+   * dropped here rather than silently at the server.
+   */
+  initialBodyHtml?: string | null;
+  /**
    * Files already in the vault to hang off this draft the moment it exists.
    *
    * The document case: the PDF is rendered and vaulted BEFORE the composer
@@ -160,6 +168,7 @@ export function Composer({
   initialBcc = [],
   initialSubject = null,
   initialBodyText = null,
+  initialBodyHtml = null,
   initialVaultAttachments = [],
   recipientExtras = [],
   quotedHtml = null,
@@ -431,12 +440,19 @@ export function Composer({
      into state, for the reason `setBodyText` documents. */
   const bodySeeded = React.useRef(false);
   React.useEffect(() => {
-    if (bodySeeded.current || !editor || !initialBodyText) return;
+    if (bodySeeded.current || !editor || (!initialBodyText && !initialBodyHtml)) return;
     bodySeeded.current = true;
-    setBodyText(initialBodyText);
+    if (initialBodyHtml) {
+      // `emitUpdate: true` so the editor's own onUpdate records the document
+      // the autosave writes, exactly as typing would.
+      editor.commands.setContent(initialBodyHtml, true);
+      editor.commands.focus("start");
+    } else if (initialBodyText) {
+      setBodyText(initialBodyText);
+    }
     dirtyRef.current.body_json = docRef.current;
     touch();
-  }, [editor, initialBodyText, setBodyText, touch]);
+  }, [editor, initialBodyText, initialBodyHtml, setBodyText, touch]);
 
   /** Which attachment is going up, and how far. */
   const [attaching, setAttaching] = React.useState<{

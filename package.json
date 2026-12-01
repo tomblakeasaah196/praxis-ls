@@ -101,6 +101,7 @@
     "ioredis": "^5.4.1",
     "jsonwebtoken": "^9.0.2",
     "mailparser": "^3.7.1",
+    "mammoth": "^1.11.0",
     "maxmind": "^4.3.24",
     "multer": "^2.3.0",
     "node-cron": "^3.0.3",

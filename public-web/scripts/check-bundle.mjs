@@ -183,8 +183,19 @@ const KB = (n) => (n / 1024).toFixed(1) + " kB";
  * policies, small print and social row, and their styles
  * (`footer-extras.css`), load after paint; the not-found photograph is lazy.
  * Three tenths of a kilobyte, so the headroom stays thin.
+ *
+ * ── A FOURTH TIME, 131.8 → 132.0, FOR A PAGE THAT IS NOT A STRANGER'S ──────
+ *
+ * The candidate's document upload page (14760, owner request 1 Dec 2026): a
+ * recruiter asks an applicant for a diploma or an ID and the applicant gets a
+ * private link to send them. The page itself is a lazy chunk (9.6 kB, its copy
+ * in its own `documents-copy.ts`, out of the careers chunk); what the entry
+ * gains is only what no lazy route can hold: one route in the router table
+ * and its five Title Case label keys in `label-keys.generated.ts`. Measured
+ * 108 bytes over 131.8 (131.905 kB). Nothing else on the first paint moved,
+ * and the careers chunk went DOWN (16.5 → 16.0 kB) in the same change.
  */
-const FIRST_PAINT_BUDGET_KB = 131.8;
+const FIRST_PAINT_BUDGET_KB = 132.0;
 
 /**
  * The DEFERRED budget — §5.6, and the thing that keeps a WebGL set piece honest
@@ -217,8 +228,17 @@ const FIRST_PAINT_BUDGET_KB = 131.8;
  * the first-paint budget did NOT move). What a visitor gets for it is a role
  * that arrives with a photograph. One kilobyte, not a round number with room in
  * it: the point of this budget is that the next raise has to say why too.
+ *
+ * ── 221 → 224.2, FOR THE CANDIDATE'S UPLOAD PAGE (14760) ─────────────────
+ *
+ * A new public page, not growth in an existing one: the link a candidate gets
+ * when a recruiter asks for a diploma, an ID or references, with one upload
+ * per item, a preview, a percentage and a tick. Its chunk is 3.3 kB gzipped
+ * (the page and its own `documents-copy.ts`); nothing else deferred moved, and
+ * the careers chunk shrank because that copy was taken out of it. Sized to the
+ * measured total plus two tenths, so the next feature still has to say why.
  */
-const DEFERRED_BUDGET_KB = 221;
+const DEFERRED_BUDGET_KB = 224.2;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

@@ -4,6 +4,10 @@ import {
   fr as careersFr,
 } from "@/features/careers/careers-copy";
 import {
+  en as candidateDocsEn,
+  fr as candidateDocsFr,
+} from "@/features/careers/documents-copy";
+import {
   en as portalEn,
   fr as portalFr,
 } from "@/features/portal/portal-copy";
@@ -84,12 +88,12 @@ import {
  */
 export const en = {
   ...baseEn,
-  site: { ...baseEn.site, careers: careersEn, quoteSteps: quoteStepsEn, quoteEngine: quoteEngineEn, profile: profileEn, quotation: quotationEn, trackPage: trackPageEn, corridor: corridorEn, brand: brandEn, aboutPage: aboutPageEn, partnersPage: partnersPageEn, trust: trustEn, legal: legalEn, share: shareEn },
+  site: { ...baseEn.site, careers: careersEn, candidateDocs: candidateDocsEn, quoteSteps: quoteStepsEn, quoteEngine: quoteEngineEn, profile: profileEn, quotation: quotationEn, trackPage: trackPageEn, corridor: corridorEn, brand: brandEn, aboutPage: aboutPageEn, partnersPage: partnersPageEn, trust: trustEn, legal: legalEn, share: shareEn },
   portal: { ...baseEn.portal, ...portalEn },
 };
 
 export const fr = {
   ...baseFr,
-  site: { ...baseFr.site, careers: careersFr, quoteSteps: quoteStepsFr, quoteEngine: quoteEngineFr, profile: profileFr, quotation: quotationFr, trackPage: trackPageFr, corridor: corridorFr, brand: brandFr, aboutPage: aboutPageFr, partnersPage: partnersPageFr, trust: trustFr, legal: legalFr, share: shareFr },
+  site: { ...baseFr.site, careers: careersFr, candidateDocs: candidateDocsFr, quoteSteps: quoteStepsFr, quoteEngine: quoteEngineFr, profile: profileFr, quotation: quotationFr, trackPage: trackPageFr, corridor: corridorFr, brand: brandFr, aboutPage: aboutPageFr, partnersPage: partnersPageFr, trust: trustFr, legal: legalFr, share: shareFr },
   portal: { ...baseFr.portal, ...portalFr },
 };

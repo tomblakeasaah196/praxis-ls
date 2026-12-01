@@ -97,6 +97,26 @@ module.exports = {
     return rows;
   },
 
+  /** How many people applied. A count, not the rows: the permanent-delete rule
+   *  only needs to know whether the answer is zero. */
+  countApplicants(client, vacancyId) {
+    return client
+      .query("SELECT count(*)::int AS n FROM job_applicant WHERE vacancy_id = $1", [vacancyId])
+      .then((r) => (r.rows[0] ? r.rows[0].n : 0));
+  },
+  /**
+   * Remove the vacancy row itself. Its criteria, questions and (for a draft)
+   * any hand-added applicants go with it through their ON DELETE CASCADE keys
+   * (0360, 0525); a contract that named it keeps itself and loses the pointer
+   * (0700, ON DELETE SET NULL). The rule for WHEN this is allowed lives in the
+   * service, not here.
+   */
+  hardDelete(client, vacancyId) {
+    return client
+      .query("DELETE FROM vacancy WHERE vacancy_id = $1 RETURNING vacancy_id", [vacancyId])
+      .then((r) => r.rowCount > 0);
+  },
+
   /* ── Talent pool search (0525) ──────────────────────────────────────────
    * Everyone previously seen who was NOT hired and is not still live in a
    * pipeline. Deliberately spans vacancies — the whole value of the pool is
