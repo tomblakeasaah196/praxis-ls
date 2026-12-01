@@ -88,8 +88,9 @@ async function cardLogo(dataUri) {
         .toBuffer();
       out = `data:image/webp;base64,${buf.toString("base64")}`;
     }
-  } catch {
-    /* @silent:render the original logo is still the right logo, only heavier */
+  } catch (err) {
+    // The original logo is still the right logo, only heavier: draw it and say so.
+    logger.warn({ err: err && err.message }, "signature: card logo could not be resized; using the original");
   }
   if (logoMemo.size > 32) logoMemo.clear();
   logoMemo.set(key, out);
