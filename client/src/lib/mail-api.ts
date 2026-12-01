@@ -1389,6 +1389,26 @@ export const saveSignatureAddresses = (body: {
   addresses: Pick<SignatureAddress, "address_id" | "on_signature" | "label_en" | "label_fr">[];
 }) => tenant<SignatureAddresses>("/mail/signature/addresses", { method: "PUT", body });
 
+/** The whole signature as sent mail carries it: card image plus notices. */
+export type SignatureForUse = { html: string; text: string; language: string };
+
+/** The caller's own, for pasting into Outlook or Gmail. */
+export const getSignatureForUse = (lang: string) =>
+  tenant<SignatureForUse>(`/mail/signature/copy?lang=${encodeURIComponent(lang)}`);
+
+/** A colleague's, for an administrator (MOD-70 view). */
+export const getStaffSignatureForUse = (userId: string, lang: string) =>
+  tenant<SignatureForUse>(
+    `/mail/signature/staff/${encodeURIComponent(userId)}/copy?lang=${encodeURIComponent(lang)}`,
+  );
+
+/** Email a colleague their own signature from the caller's mailbox (MOD-70 edit). */
+export const sendSignatureToStaff = (userId: string, language: string) =>
+  tenant<{ to: string; from: string }>(
+    `/mail/signature/staff/${encodeURIComponent(userId)}/send`,
+    { method: "POST", body: { language } },
+  );
+
 export async function downloadSignaturePng(opts: { language?: string; scale?: 1 | 2 | 3 } = {}) {
   const q = new URLSearchParams();
   if (opts.language) q.set("lang", opts.language);

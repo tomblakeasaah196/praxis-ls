@@ -356,7 +356,9 @@ async function send(client, actor, input = {}) {
   // under the whole thread. The first serialization above stays the one the
   // empty-body check reads: a signature is not a body.
   try {
-    const sig = await resolveSignature(client, actor, input);
+    // `no_signature`: set only by server code that sends somebody ELSE's
+    // signature (signature.sendSignatureTo). Never on the wire.
+    const sig = input.no_signature ? null : await resolveSignature(client, actor, input);
     if (sig && input.body_json) {
       const signatures = require("../signature/signature.html");
       const out = compose.serialize(input.body_json, {

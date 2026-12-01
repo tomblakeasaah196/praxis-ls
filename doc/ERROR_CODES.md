@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (745)
+## All codes (746)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -406,7 +406,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 789× | — |
+| `NOT_FOUND` | 404, 422 | 791× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -464,6 +464,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ITEMS` | 422 | 2× | — |
 | `NO_JOURNAL` | 422 | 1× | — |
 | `NO_LINES` | 422 | 11× | — |
+| `NO_MAILBOX` | 422 | 1× | — |
 | `NO_MODULE` | 422 | 2× | — |
 | `NO_NETWORK` | 422 | 2× | — |
 | `NO_OPEN_PERIOD` | 422 | 1× | — |

@@ -808,3 +808,25 @@ describe("the 25 MB rule", () => {
     expect(r.offer_secure_link).toBe(false);
   });
 });
+
+/* ── Sending somebody ELSE's signature ────────────────────────────────────── */
+
+describe("no_signature", () => {
+  const signatures = require("../../src/modules/mail/signature/signature.service");
+  const featureOn = { query: async () => ({ rows: [{ state: "on" }] }) };
+  afterEach(() => jest.restoreAllMocks());
+
+  test("the sender's own signature is baked in by default", async () => {
+    const resolve = jest.spyOn(signatures, "resolveFor").mockResolvedValue({ html: "<p>MY SIG</p>", text: "MY SIG" });
+    await outbox.send(featureOn, ME, BASE);
+    expect(resolve).toHaveBeenCalled();
+  });
+
+  test("IS LEFT OFF when the message carries a colleague's signature already", async () => {
+    const resolve = jest.spyOn(signatures, "resolveFor").mockResolvedValue({ html: "<p>MY SIG</p>", text: "MY SIG" });
+    await outbox.send(featureOn, ME, { ...BASE, no_signature: true });
+    expect(resolve).not.toHaveBeenCalled();
+    const queued = repo.enqueue.mock.calls.at(-1)[1];
+    expect(JSON.stringify(queued)).not.toContain("MY SIG");
+  });
+});

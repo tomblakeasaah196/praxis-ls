@@ -17,6 +17,10 @@
  * `renderPng` / `renderBatch` are left out for a plainer reason: they return
  * image bytes, which a tool result cannot usefully carry.
  *
+ * `signatureForUse` and `sendSignatureTo` are left out too: one returns markup
+ * for a person's clipboard, and the other sends mail from the caller's own
+ * mailbox, which an administrator does by choice on the staff list.
+ *
  * `save_my_signature` IS here — phone, credentials, booking link are
  * data entry about oneself, which is exactly what dictating to an assistant is
  * good for. It writes the CALLER's own profile: the user id comes from the
