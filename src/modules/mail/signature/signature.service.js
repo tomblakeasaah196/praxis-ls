@@ -8,6 +8,7 @@
  */
 "use strict";
 
+const crypto = require("crypto");
 const repo = require("./signature.repo");
 const resolveMod = require("./signature.resolve");
 const paletteMod = require("./signature.palette");
@@ -52,6 +53,47 @@ function employeeOf(person) {
     phone_desk: person.employee_phone_desk || null,
     phone_mobile: person.employee_phone_mobile || null,
   };
+}
+
+/**
+ * The logo the card inlines, no bigger than the card ever draws it.
+ *
+ * The stored logo is the tenant's original (Smart LS's is 1920 px wide), and it
+ * was inlined as-is into every preview and every screenshot: the preview a
+ * phone downloaded carried the full file as base64 every time it opened. The
+ * card draws the logo at most 205 px wide, 615 px in a 3x PNG, so 640 px is
+ * every pixel any render can use.
+ *
+ * Resized only, and lossless: a brand logo is never tone-corrected or
+ * re-quantised (the `brand` profile rule), so the colours stay the tenant's.
+ * Memoised per logo, because the same logo is drawn on every signature.
+ */
+const LOGO_MAX_PX = 640;
+const logoMemo = new Map();
+
+async function cardLogo(dataUri) {
+  const m = /^data:image\/(png|jpeg|webp|gif);base64,(.+)$/i.exec(String(dataUri || ""));
+  if (!m) return dataUri; // SVG scales on its own; a URL is not ours to fetch
+  const key = crypto.createHash("sha1").update(m[2]).digest("hex");
+  if (logoMemo.has(key)) return logoMemo.get(key);
+  let out = dataUri;
+  try {
+    const sharp = require("sharp");
+    const img = sharp(Buffer.from(m[2], "base64"));
+    const meta = await img.metadata();
+    if ((meta.width || 0) > LOGO_MAX_PX || (meta.height || 0) > LOGO_MAX_PX) {
+      const buf = await img
+        .resize({ width: LOGO_MAX_PX, height: LOGO_MAX_PX, fit: "inside", withoutEnlargement: true })
+        .webp({ lossless: true })
+        .toBuffer();
+      out = `data:image/webp;base64,${buf.toString("base64")}`;
+    }
+  } catch {
+    /* @silent:render the original logo is still the right logo, only heavier */
+  }
+  if (logoMemo.size > 32) logoMemo.clear();
+  logoMemo.set(key, out);
+  return out;
 }
 
 /**
@@ -279,7 +321,7 @@ async function resolveFor(client, {
   const branding = await repo.loadBranding(client);
   // Bytes, not a reference: the card renders in headless Chromium, which cannot
   // resolve a relative /media URL. See services/brand-logo.service.js.
-  const logo = await brandLogo.entityLogo(client, entity);
+  const logo = await cardLogo(await brandLogo.entityLogo(client, entity));
 
   const hash = resolveMod.sourceHash(
     inputsFor(person, entity, profile, template, mailbox, language, identity, system, branding, team),
@@ -995,5 +1037,5 @@ module.exports = {
   resolveFor, teamOf, renderPng, renderBatch, listStaff, cardPreview, getOwnProfile, saveOwnProfile,
   listTemplates, updateTemplate, getMotto, saveMotto, getPalette, savePalette,
   getNotices, saveNotices, getAddresses, saveAddresses,
-  invalidateForUser, invalidateForEntity, bake,
+  invalidateForUser, invalidateForEntity, bake, cardLogo,
 };

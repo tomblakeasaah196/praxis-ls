@@ -2,6 +2,10 @@
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 
+/** The undo-window choices, repeated from outbox.service so this stays a plain
+ *  schema module. `mail-outbox.test.js` asserts the two lists are the same. */
+const UNDO_CHOICES = [0, 5, 10, 20, 30];
+
 /* ── Recipient lists ────────────────────────────────────────────────────────
  *
  * WHAT THE CLIENT ACTUALLY SENDS IS NOT ALWAYS AN ARRAY OF BARE ADDRESSES.
@@ -341,6 +345,12 @@ const schemas = {
     sync_depth_days: z.coerce.number().int().min(0).max(3650).nullable().optional(),
   }),
 
+  undoWindow: z.object({
+    seconds: z.coerce.number().refine((n) => UNDO_CHOICES.includes(n), {
+      message: "seconds must be 0, 5, 10, 20 or 30",
+    }),
+  }).strict(),
+
   tenantMailSettings: z.object({
     send_limit_hourly: z.coerce.number().int().min(1).max(100000).optional(),
     send_limit_daily: z.coerce.number().int().min(1).max(1000000).optional(),
@@ -461,10 +471,10 @@ const schemas = {
     in_reply_to: z.string().max(998).nullable().optional(),
     references: z.array(z.string().max(998)).max(200).optional(),
     sendPoint: z.string().trim().max(64).nullable().optional(),
-    // Only the four offered values. A typo that produced a 200-second hold would
+    // Only the offered values. A typo that produced a 200-second hold would
     // look exactly like sending being broken.
-    undo_seconds: z.coerce.number().refine((n) => [0, 10, 20, 30].includes(n), {
-      message: "undo_seconds must be 0, 10, 20 or 30",
+    undo_seconds: z.coerce.number().refine((n) => UNDO_CHOICES.includes(n), {
+      message: "undo_seconds must be 0, 5, 10, 20 or 30",
     }).optional(),
     idempotency_key: z.string().trim().max(200).nullable().optional(),
 
@@ -599,6 +609,7 @@ module.exports = {
   catalogueToggle: mw("catalogueToggle"), memberGrant: mw("memberGrant"),
   handover: mw("handover"), mailboxLimits: mw("mailboxLimits"),
   tenantMailSettings: mw("tenantMailSettings"), sendPointBinding: mw("sendPointBinding"),
+  undoWindow: mw("undoWindow"), UNDO_CHOICES,
   threadBulk: mw("threadBulk"), threadMove: mw("threadMove"), threadFlag: mw("threadFlag"),
   folderEmpty: mw("folderEmpty"),
   threadStream: mw("threadStream"), label: mw("label"), labelApply: mw("labelApply"),
