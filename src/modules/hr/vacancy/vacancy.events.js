@@ -4,6 +4,8 @@ module.exports = {
   CREATED: "vacancy.created",
   UPDATED: "vacancy.updated",
   ARCHIVED: "vacancy.archived",
+  // 1 Dec 2026: a draft, or a role nobody applied to, removed for good.
+  DELETED_PERMANENTLY: "vacancy.deleted_permanently",
   STATUS_CHANGED: "vacancy.status_changed",
   APPLICANT_ADDED: "vacancy.applicant_added",
   APPLICANT_UPDATED: "vacancy.applicant_updated",

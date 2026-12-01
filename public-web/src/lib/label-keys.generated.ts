@@ -11,7 +11,7 @@ export const LABEL_KEYS: Readonly<Record<string, true | readonly string[]>> = {
   "site.aboutPage": true,
   "site.announce": true,
   "site.brand": ["downloadPdf","email","forPartners","memberNumber","phone","read","requestQuote","talkToUs"],
-  "site.careers": ["address","alertCta","alertEmail","alertName","alertTitle","anotherRole","apply","applyTitle","back","coverNote","cultureMore","cultureTitle","cv","email","empty","expectedSalary","experience","fullName","list","lookingFor","moreTitle","openCta","openFormTitle","openSubmit","openTitle","openWanted","optional","phone","portfolio","published","quietCta","seeOther","submit","title","titleAccent","titleMain","unsubTitle"],
+  "site.careers": ["address","alertCta","alertEmail","alertName","alertTitle","anotherRole","apply","applyTitle","back","coverNote","cultureMore","cultureTitle","cv","docsChoose","docsReceived","docsReplace","docsSend","docsTitle","email","empty","expectedSalary","experience","fullName","list","lookingFor","moreTitle","openCta","openFormTitle","openSubmit","openTitle","openWanted","optional","phone","portfolio","published","quietCta","seeOther","submit","title","titleAccent","titleMain","unsubTitle"],
   "site.chrome": ["closeMenu","home","language","login","menu","portalEntry","skip","theme","themeDark","themeLight"],
   "site.contact": ["attach","bandCta","coverageKicker","coverageTitle","covers","email","kicker","message","offices","officesTitle","otherGo","otherTitle","phone","promise.*.t","send","subject","title","titleAccent","titleMain","type","typeCareers","typeGeneral","typeMedia","typePartnership"],
   "site.corridor": ["eyebrow","title"],

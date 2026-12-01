@@ -249,6 +249,7 @@ export function CandidateForm({
           hint={t("site.careers.cvHint")}
           value={cv}
           onChange={setCv}
+          allowWord
         />
         {/* The SERVER's verdict on the file, which `FileInput` cannot know: the
             vault sniffs the bytes and can refuse a .exe renamed .pdf that passed

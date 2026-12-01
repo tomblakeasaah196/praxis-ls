@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 820 keys in 36 sections.
+ * 837 keys in 36 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -98,8 +98,24 @@ exports.SITE_COPY_ENTRIES = [
   ["site.careers.cultureMore","careers","Culture More","Read the post","Lire l’article"],
   ["site.careers.cultureTitle","careers","Culture Title","Life here","La vie ici"],
   ["site.careers.cv","careers","Cv","Your CV","Votre CV"],
-  ["site.careers.cvHint","careers","Cv Hint","PDF, PNG or JPG, up to 8 MB.","PDF, PNG ou JPG, 8 Mo maximum."],
+  ["site.careers.cvHint","careers","Cv Hint","PDF, Word, PNG or JPG, up to 8 MB.","PDF, Word, PNG ou JPG, 8 Mo maximum."],
   ["site.careers.cvRequired","careers","Cv Required","This role asks for a CV.","Ce poste exige un CV."],
+  ["site.careers.docsAllDone","careers","Docs All Done","Thank you. We have everything we asked for.","Merci. Nous avons tout ce que nous avions demandé."],
+  ["site.careers.docsAllDoneNote","careers","Docs All Done Note","The team has been told. You can close this page.","L’équipe a été prévenue. Vous pouvez fermer cette page."],
+  ["site.careers.docsChoose","careers","Docs Choose","Choose a file","Choisir un fichier"],
+  ["site.careers.docsDue","careers","Docs Due","Please send them by {{date}}.","Merci de les envoyer avant le {{date}}."],
+  ["site.careers.docsFormats","careers","Docs Formats","PDF, Word, PNG or JPG, up to 8 MB each. A clear phone photo is fine.","PDF, Word, PNG ou JPG, 8 Mo maximum par fichier. Une photo nette prise au téléphone convient."],
+  ["site.careers.docsGone","careers","Docs Gone","This link is no longer active.","Ce lien n’est plus actif."],
+  ["site.careers.docsGoneNote","careers","Docs Gone Note","It may have expired, or everything was already received. Please contact the person who sent it.","Il a peut-être expiré, ou tout a déjà été reçu. Merci de contacter la personne qui vous l’a envoyé."],
+  ["site.careers.docsHello","careers","Docs Hello","Hello {{name}},","Bonjour {{name}},"],
+  ["site.careers.docsIntro","careers","Docs Intro","to move your application forward, please send us the documents below.","pour faire avancer votre candidature, merci de nous transmettre les documents ci-dessous."],
+  ["site.careers.docsIntroRole","careers","Docs Intro Role","to move your application for {{role}} forward, please send us the documents below.","pour faire avancer votre candidature au poste de {{role}}, merci de nous transmettre les documents ci-dessous."],
+  ["site.careers.docsReceived","careers","Docs Received","Received","Reçu"],
+  ["site.careers.docsReplace","careers","Docs Replace","Send a new version","Envoyer une nouvelle version"],
+  ["site.careers.docsSend","careers","Docs Send","Send","Envoyer"],
+  ["site.careers.docsSending","careers","Docs Sending","Sending, {{percent}}%","Envoi en cours, {{percent}} %"],
+  ["site.careers.docsTest","careers","Docs Test","This is a test request. Files sent here go to the test workspace.","Ceci est une demande de test. Les fichiers envoyés ici vont dans l’espace de test."],
+  ["site.careers.docsTitle","careers","Docs Title","Send your documents","Envoyez vos documents"],
   ["site.careers.email","careers","Email","Email","Courriel"],
   ["site.careers.empty","careers","Empty","No open roles right now","Aucun poste ouvert pour l’instant"],
   ["site.careers.emptyHint","careers","Empty Hint","Every role we publish appears here, and each closes itself on its date — so this is the current list, not one somebody forgot to take down.","Chaque poste que nous publions apparaît ici, et chacun se ferme à sa date — c’est donc la liste du jour, pas une page oubliée."],
@@ -511,6 +527,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quote.fileRemove","quote","File Remove","Remove the attachment","Retirer la pièce jointe"],
   ["site.quote.fileTooLarge","quote","File Too Large","That file is {{size}} — the limit is {{limit}}.","Ce fichier fait {{size}} — la limite est de {{limit}}."],
   ["site.quote.fileType","quote","File Type","That file type is not accepted. Send a PDF, a PNG or a JPEG.","Ce type de fichier n’est pas accepté. Envoyez un PDF, un PNG ou un JPEG."],
+  ["site.quote.fileTypeWord","quote","File Type Word","That file type is not accepted. Send a PDF, a Word document, a PNG or a JPEG.","Ce type de fichier n’est pas accepté. Envoyez un PDF, un document Word, un PNG ou un JPEG."],
   ["site.quote.fileUnreadable","quote","File Unreadable","That file could not be read. Try another copy of it.","Ce fichier n’a pas pu être lu. Essayez une autre copie."],
   ["site.quote.incoterm","quote","Incoterm","Incoterm","Incoterm"],
   ["site.quote.incotermHint","quote","Incoterm Hint","The delivery term agreed with your supplier. Ask them if you are not sure.","L’incoterm convenu avec votre fournisseur. Demandez-lui en cas de doute."],

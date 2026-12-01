@@ -100,6 +100,18 @@ const RAISED = [
     why: "A job applicant's CV, base64'd by careers-api.fileToDataUrl.",
   },
   {
+    name: "candidate-documents",
+    /* POST /api/tenant/vacancies/:id/applicants (a CV added by hand: it was
+       left on the 2 MB default, so a CV over ~1.5 MB failed with a bare 413)
+       POST /api/tenant/candidates/:id/documents (a diploma, an ID, a reference)
+       POST /api/tenant/careers/documents/:token/items/:itemId (the candidate's
+       own upload, from the link in a document request; 14760) */
+    path: /^\/api\/(v\d+\/)?tenant\/(vacancies\/[^/]+\/applicants|candidates\/[^/]+\/documents|careers\/documents\/[^/]+\/items\/[^/]+)\/?$/,
+    limit: "12mb",
+    advertises: 8 * 1024 * 1024,
+    why: "A candidate's CV and supporting documents, base64'd in a JSON body.",
+  },
+  {
     name: "employee-documents",
     /* POST /api/tenant/employees and POST /api/tenant/employees/:id/documents */
     path: /^\/api\/(v\d+\/)?tenant\/employees(\/[^/]+\/documents)?\/?$/,

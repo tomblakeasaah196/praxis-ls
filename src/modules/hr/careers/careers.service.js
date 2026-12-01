@@ -42,7 +42,13 @@ const { logger } = require("../../../config/logger");
 
 /** A CV is a document, not a media library. */
 const CV_MAX_BYTES = 8 * 1024 * 1024;
-const CV_TYPES = ["application/pdf", "image/png", "image/jpeg"];
+/** PDF, an image, or Word (1 Dec 2026). The vault sniffs every one of them, so
+ *  the label a stranger's browser declared is checked against the bytes. */
+const CV_TYPES = [
+  "application/pdf", "image/png", "image/jpeg",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/msword",
+];
 
 /**
  * The public shape of a vacancy.

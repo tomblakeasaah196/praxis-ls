@@ -138,5 +138,9 @@ router.patch("/:id", requirePermission(M, "edit"), validator.update,
 // selects its own gate.
 router.post("/:id/status", validator.status, requireTransitionPermission(M, TRANSITION_ACTION, { field: "status" }), controller.setStatus);
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
+/* For good: no recycle-bin row, so it never reappears. Only a DRAFT or a role
+ * nobody applied to; the service refuses anything else with a 422 naming the
+ * applicant count. `delete`, the same grant as the archive above. */
+router.delete("/:id/permanent", requirePermission(M, "delete"), controller.deletePermanently);
 
 module.exports = { basePath: "/vacancies", feature: "hr.recruitment", router };

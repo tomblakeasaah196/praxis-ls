@@ -407,6 +407,8 @@ const CASES = {
       "applyTitle", "fullName", "email", "phone", "address", "experience",
       "expectedSalary", "portfolio", "coverNote", "cv", "optional", "submit",
       "anotherRole", "moreTitle",
+      // 14760: the candidate's document upload page.
+      "docsTitle", "docsChoose", "docsSend", "docsReceived", "docsReplace",
     ],
     PROSE: [
       "sub", "emptyHint", "quietNote", "openLead", "openWantedHint", "openSentTitle",
@@ -415,6 +417,8 @@ const CASES = {
       "unsubNote", "closeNote", "closed", "closedHint", "testPosting", "salaryFrom",
       "salaryUpTo", "years", "coverHint", "cvHint", "cvRequired", "sending",
       "sentTitle", "sentCv", "sentNoCv", "sentNote", "err", "limited", "moreLead",
+      "docsHello", "docsIntro", "docsIntroRole", "docsDue", "docsFormats", "docsSending",
+      "docsAllDone", "docsAllDoneNote", "docsGone", "docsGoneNote", "docsTest",
     ],
   },
   "site.chrome": {
@@ -646,6 +650,7 @@ const CASES = {
       "stepDocuments",
     ],
     PROSE: [
+      "fileTypeWord",
       "sub", "bandLead", "servicePlaceholder", "originPlaceholder",
       "destinationPlaceholder", "cargoHint", "stepHint_need", "stepHint_route",
       "stepHint_details", "stepHint_contact", "modeSEAHint", "modeAIRHint",

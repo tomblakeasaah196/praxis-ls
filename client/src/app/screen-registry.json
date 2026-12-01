@@ -746,7 +746,7 @@
       "route": "/hr/vacancies",
       "area": "hr",
       "module_key": "MOD-11",
-      "purpose": "Recruitment vacancies and applicant pipeline.",
+      "purpose": "Recruitment vacancies and applicant pipeline: a board per role, and a list of every candidate across roles with filters and bulk moves.",
       "actions": [
         "list_vacancies",
         "get_vacancy",
@@ -756,9 +756,25 @@
         "update_vacancy",
         "set_vacancy_status",
         "add_applicant",
-        "set_applicant_status"
+        "set_applicant_status",
+        "delete_vacancy_permanently",
+        "list_candidates"
       ],
       "title_fr": "Postes vacants"
+    },
+    {
+      "id": "hr_candidate",
+      "title": "Candidate",
+      "route": "/hr/candidates/:applicantId",
+      "area": "hr",
+      "module_key": "MOD-11",
+      "purpose": "One candidate on their own page: the CV (PDF, image or Word) beside the profile, the AI assessment and interview scorecard, team notes with @mentions, interviews with each panelist's verdict, the mail trail and composer, extra documents and document requests, follow-up reminders and the timeline. Also opens, read-only, for a colleague a note mentioned (a fourteen-day view).",
+      "actions": [
+        "get_candidate",
+        "candidate_timeline",
+        "candidate_interviews"
+      ],
+      "title_fr": "Candidat"
     },
     {
       "id": "hr_contract_dossier",
@@ -3632,6 +3648,90 @@
         "coordonnées",
         "fiche"
       ]
+    },
+    {
+      "id": "candidate_overview",
+      "source": "client/src/features/hr/candidate-page.tsx",
+      "value": "overview",
+      "title": "Overview",
+      "title_fr": "Vue d'ensemble",
+      "record_types": [
+        "applicant"
+      ]
+    },
+    {
+      "id": "candidate_cv",
+      "source": "client/src/features/hr/candidate-page.tsx",
+      "value": "cv",
+      "title": "CV",
+      "title_fr": "CV",
+      "record_types": [
+        "applicant"
+      ]
+    },
+    {
+      "id": "candidate_notes",
+      "source": "client/src/features/hr/candidate-page.tsx",
+      "value": "notes",
+      "title": "Notes",
+      "title_fr": "Notes",
+      "record_types": [
+        "applicant"
+      ]
+    },
+    {
+      "id": "candidate_interviews",
+      "source": "client/src/features/hr/candidate-page.tsx",
+      "value": "interviews",
+      "title": "Interviews",
+      "title_fr": "Entretiens",
+      "record_types": [
+        "applicant"
+      ]
+    },
+    {
+      "id": "candidate_mail",
+      "source": "client/src/features/hr/candidate-page.tsx",
+      "value": "mail",
+      "title": "Mail",
+      "title_fr": "Courriels",
+      "record_types": [
+        "applicant"
+      ]
+    },
+    {
+      "id": "candidate_documents",
+      "source": "client/src/features/hr/candidate-page.tsx",
+      "value": "documents",
+      "title": "Documents",
+      "title_fr": "Documents",
+      "record_types": [
+        "applicant"
+      ]
+    },
+    {
+      "id": "candidate_timeline",
+      "source": "client/src/features/hr/candidate-page.tsx",
+      "value": "timeline",
+      "title": "Timeline",
+      "title_fr": "Historique",
+      "record_types": [
+        "applicant"
+      ]
+    },
+    {
+      "id": "vacancies_board",
+      "source": "client/src/features/hr/vacancy.tsx",
+      "value": "board",
+      "title": "Vacancies: Board",
+      "title_fr": "Postes vacants : tableau"
+    },
+    {
+      "id": "vacancies_list",
+      "source": "client/src/features/hr/vacancy.tsx",
+      "value": "list",
+      "title": "Candidates",
+      "title_fr": "Candidats"
     }
   ]
 }

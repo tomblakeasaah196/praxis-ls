@@ -908,6 +908,8 @@ export type ThreadQuery = {
   stream?: MailStream;
   label?: string;
   entity_ref?: string;
+  /** One address on the thread, exactly: a candidate's mail trail (14760). */
+  participant?: string;
   unread?: boolean;
   starred?: boolean;
   vip?: boolean;

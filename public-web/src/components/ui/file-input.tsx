@@ -39,6 +39,31 @@ export const ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024;
 export const ATTACHMENT_TYPES = ["application/pdf", "image/png", "image/jpeg"];
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg";
 
+/**
+ * Word, for the surfaces whose server takes it (1 Dec 2026): a CV on the
+ * careers page, and a document a recruiter asked a candidate for. Opt-in,
+ * because the quote form's server does not accept Word and widening the
+ * shared list would let a visitor pick a file the API then refuses.
+ */
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const DOC = "application/msword";
+export const WORD_TYPES = [DOCX, DOC];
+const WORD_ACCEPT = `.doc,.docx,${DOCX},${DOC}`;
+
+/**
+ * The type to send. Some systems report an empty `file.type` for a .docx, and
+ * `readAsDataURL` would then label the bytes `application/octet-stream`, which
+ * the server refuses; the extension decides in that one case. The server still
+ * sniffs the bytes, so a renamed file is refused there.
+ */
+function typeOf(file: File, allowWord: boolean): string {
+  if (file.type) return file.type;
+  const name = file.name.toLowerCase();
+  if (allowWord && name.endsWith(".docx")) return DOCX;
+  if (allowWord && name.endsWith(".doc")) return DOC;
+  return "";
+}
+
 export type Attachment = {
   dataUrl: string;
   filename: string;
@@ -71,6 +96,7 @@ export function FileInput({
   value,
   onChange,
   className,
+  allowWord = false,
 }: {
   id: string;
   label: React.ReactNode;
@@ -78,6 +104,8 @@ export function FileInput({
   value: Attachment | null;
   onChange: (a: Attachment | null) => void;
   className?: string;
+  /** Also take .doc and .docx. See WORD_TYPES. */
+  allowWord?: boolean;
 }) {
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -94,10 +122,13 @@ export function FileInput({
   async function pick(file: File | undefined) {
     setError(null);
     if (!file) return;
-    if (!ATTACHMENT_TYPES.includes(file.type)) {
-      setError(tStatic("site.quote.fileType"));
+    const type = typeOf(file, allowWord);
+    const allowed = allowWord ? [...ATTACHMENT_TYPES, ...WORD_TYPES] : ATTACHMENT_TYPES;
+    if (!allowed.includes(type)) {
+      setError(tStatic(allowWord ? "site.quote.fileTypeWord" : "site.quote.fileType"));
       return;
     }
+    if (type !== file.type) file = new File([file], file.name, { type });
     // The type check comes first, then compression, then the SIZE check —
     // against the compressed bytes. A 14 MB photo of a CV taken on a phone is
     // under the limit once resized, and refusing it before trying would turn a
@@ -191,7 +222,7 @@ export function FileInput({
           ref={inputRef}
           id={id}
           type="file"
-          accept={ACCEPT}
+          accept={allowWord ? `${ACCEPT},${WORD_ACCEPT}` : ACCEPT}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           disabled={busy}

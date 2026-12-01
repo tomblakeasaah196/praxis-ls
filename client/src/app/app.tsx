@@ -183,6 +183,12 @@ const ContractPage = lazyNamed(
   () => import("@/features/hr/contract-page"),
   "ContractPage",
 );
+// Candidate 360 (14760): the CV beside notes, interviews, mail and documents.
+// Its own chunk for the same reason: the rich text editor and pdf.js.
+const CandidatePage = lazyNamed(
+  () => import("@/features/hr/candidate-page"),
+  "CandidatePage",
+);
 const FinanceHub = lazyNamed(
   () => import("@/features/finance/hub"),
   "FinanceHub",
@@ -686,6 +692,7 @@ export function App() {
                   here is for the reader rather than the matcher — but a
                   contract id must never be read as a hub section. */}
               <Route path="hr/contracts/:contractId" element={<ContractPage />} />
+              <Route path="hr/candidates/:applicantId" element={<CandidatePage />} />
               <Route path="hr/:section" element={<HrHub />} />
               {/* Finance — one hub, deep-linkable tabs (per-section routes still resolve) */}
               <Route path="finance" element={<FinanceHub />} />
