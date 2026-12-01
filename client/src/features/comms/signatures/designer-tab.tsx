@@ -28,6 +28,9 @@ import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useFieldHighlight } from "@/lib/use-url-tab";
 import { reportActionError } from "@/lib/action-error";
+import { InfoHint } from "@/components/ui/info-hint";
+import { copyRich } from "@/lib/copy-rich";
+import { useSeen } from "@/lib/use-seen";
 import { CardPreview } from "./card-preview";
 import { GapsPanel } from "./gaps-panel";
 
@@ -57,28 +60,6 @@ const PHONES: { key: PhoneKey; label: string }[] = [
 const PROFILE_ONLY: { key: ProfileKey; label: string; hint: string }[] = [
   { key: "whatsapp", label: "WhatsApp", hint: "Shown only if the template asks for it" },
 ];
-
-/**
- * True once `ref` has come within a screen of the viewport, and true for good
- * after that. Where there is no IntersectionObserver (tests, old browsers) it
- * is true at once, so nothing is ever withheld.
- */
-function useSeen(ref: React.RefObject<HTMLElement>) {
-  const [seen, setSeen] = React.useState(() => typeof IntersectionObserver === "undefined");
-  React.useEffect(() => {
-    const el = ref.current;
-    if (seen || !el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setSeen(true);
-      },
-      { rootMargin: "400px 0px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref, seen]);
-  return seen;
-}
 
 /**
  * The live card and its gaps, fetched only once scrolled near.
@@ -146,8 +127,7 @@ export function DesignerTab() {
   // Bumped after a save, so the server-rendered card is asked for again.
   const [cardVersion, setCardVersion] = React.useState(0);
   const reloadCard = () => setCardVersion((v) => v + 1);
-  const previewRef = React.useRef<HTMLDivElement>(null);
-  const seen = useSeen(previewRef);
+  const [seen, previewRef] = useSeen();
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const { data: me, error, reload } = useResource(() => api.getSignatureProfile(), []);
@@ -204,6 +184,21 @@ export function DesignerTab() {
     } catch (err) {
       reportActionError(err);
       setSaveError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** The whole signature, card and notices, as Praxis mail carries it. */
+  async function copySignature() {
+    setBusy(true);
+    try {
+      const sig = await api.getSignatureForUse(lang);
+      if (!(await copyRich(sig.html, sig.text))) throw new Error(tr("The browser refused to copy"));
+      toast.success(tr("Signature copied: paste it into Outlook or Gmail signature settings"));
+    } catch (err) {
+      reportActionError(err);
+      toast.error(errMsg(err));
     } finally {
       setBusy(false);
     }
@@ -337,30 +332,30 @@ export function DesignerTab() {
         {seen ? <LivePreview version={cardVersion} lang={lang} setLang={setLang} /> : <SkeletonTable />}
 
         <div className="lux-card space-y-3 p-4">
-          <h2 className="text-sm font-semibold">{tr("Download as an image")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {tr(
-              "Paste into Outlook, Gmail or webmail. 2× is the right choice for most screens.",
-            )}
-          </p>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-sm font-semibold">{tr("Use Outside Praxis")}</h2>
+            <InfoHint label={tr("About using the signature outside Praxis")}>
+              {tr(
+                "Mail sent from Praxis carries this signature already. Copy Signature takes the card and both notices, for pasting into Outlook or Gmail signature settings. A PNG is the card alone, without the notices.",
+              )}
+            </InfoHint>
+          </div>
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy} onClick={() => void copySignature()}>
+              {tr("Copy Signature")}
+            </Button>
             {([1, 2, 3] as const).map((s) => (
               <Button
                 key={s}
                 size="sm"
-                variant={s === 2 ? "default" : "outline"}
+                variant="outline"
                 disabled={busy}
                 onClick={() => downloadPng(s)}
               >
-                {tr("Download PNG")} {s}×
+                PNG {s}×
               </Button>
             ))}
           </div>
-          <Callout tone="info" title={tr("Your emails already carry this")}>
-            {tr(
-              "Mail sent from Praxis adds this signature on its own. The download is for mail clients you use outside the system.",
-            )}
-          </Callout>
         </div>
       </div>
     </div>

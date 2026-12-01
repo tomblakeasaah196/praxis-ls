@@ -24,6 +24,9 @@ router.get("/signature/preview", requireFeature("mail.signatures"), c.preview);
 router.get("/signature/card", requireFeature("mail.signatures"), c.card);
 router.post("/signature/png", requireFeature("mail.signatures"), v.png, c.png);
 router.get("/signature/png", requireFeature("mail.signatures"), c.png);
+// The whole signature (card and notices) as the HTML sent mail carries, for
+// pasting into Outlook or Gmail. The caller's own, like /signature/png.
+router.get("/signature/copy", requireFeature("mail.signatures"), c.forUse);
 
 // Generating other people's identity assets is brand governance, not a personal
 // preference, so the batch surfaces sit behind the same MOD-70 gate the template
@@ -31,6 +34,10 @@ router.get("/signature/png", requireFeature("mail.signatures"), c.png);
 router.get("/signature/diagnose", requireFeature("mail.signatures"), requirePermission("MOD-70", "view"), c.diagnose);
 router.get("/signature/staff", requireFeature("mail.signatures"), requirePermission("MOD-70", "view"), c.staff);
 router.post("/signature/batch", requireFeature("mail.signatures"), requirePermission("MOD-70", "edit"), v.batch, c.batch);
+// One colleague's whole signature: copied by an administrator, or emailed to
+// that colleague from the administrator's own mailbox.
+router.get("/signature/staff/:userId/copy", requireFeature("mail.signatures"), requirePermission("MOD-70", "view"), c.forUseOf);
+router.post("/signature/staff/:userId/send", requireFeature("mail.signatures"), requirePermission("MOD-70", "edit"), v.sendTo, c.sendTo);
 
 // The card's colour ROLES — which brand colour paints the name, the edges and
 // the accent marks. MOD-70 like the rest of template administration: the mapping

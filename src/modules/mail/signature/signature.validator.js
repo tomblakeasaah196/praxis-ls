@@ -82,6 +82,9 @@ const schemas = {
     is_default: z.boolean().optional(),
     is_active: z.boolean().optional(),
   }).strict(),
+  sendTo: z.object({
+    language: z.enum(["en", "fr"]).optional(),
+  }).strict(),
   png: z.object({
     language: z.enum(["en", "fr"]).optional(),
     scale: z.coerce.number().refine((n) => [1, 2, 3].includes(n), { message: "scale must be 1, 2 or 3" }).optional(),
@@ -106,5 +109,5 @@ const mw = (k) => (req, _res, next) => {
 module.exports = {
   profile: mw("profile"), templatePatch: mw("templatePatch"), motto: mw("motto"),
   palette: mw("palette"), notices: mw("notices"), addresses: mw("addresses"),
-  png: mw("png"), batch: mw("batch"), schemas,
+  png: mw("png"), batch: mw("batch"), sendTo: mw("sendTo"), schemas,
 };

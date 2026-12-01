@@ -913,6 +913,86 @@ async function saveAddresses(client, { entity_id: entityId, addresses = [] } = {
   return getAddresses(client, { entityId });
 }
 
+/**
+ * THE WHOLE SIGNATURE, FOR USE OUTSIDE PRAXIS.
+ *
+ * A downloaded PNG is the card alone, so a signature pasted into Outlook from
+ * it lost the domain notice and the confidentiality notice, which are live text
+ * under the card (tenant, 1 Dec 2026). This is the exact HTML Praxis bakes into
+ * sent mail: the card image, hosted on the tenant's own host, with both notices
+ * beneath it as text. Pasted into Outlook's or Gmail's signature settings it is
+ * the same signature mail from Praxis carries.
+ */
+async function signatureForUse(client, { userId, language = "en" } = {}) {
+  // Through module.exports so a test can stand in for the full render.
+  const r = await module.exports.resolveFor(client, { userId, language, format: "HTML" });
+  if (!r || r.disabled || !r.html) {
+    throw new AppError("NOT_FOUND", "There is no signature for this person yet", 404);
+  }
+  return { html: r.html, text: r.text, language: r.language };
+}
+
+const SEND_COPY = {
+  en: {
+    subject: "Your email signature",
+    hello: (n) => (n ? `Hello ${n},` : "Hello,"),
+    lead: "Here is your email signature, ready for Outlook or Gmail:",
+    steps: [
+      "Select everything between the two lines below and copy it.",
+      "Outlook: File, Options, Mail, Signatures, New, then paste. Outlook on the web: Settings, Mail, Compose and reply. Gmail: Settings, See all settings, Signature, Create new.",
+      "Save it, and choose it for new messages and for replies.",
+    ],
+  },
+  fr: {
+    subject: "Votre signature e-mail",
+    hello: (n) => (n ? `Bonjour ${n},` : "Bonjour,"),
+    lead: "Voici votre signature e-mail, prête pour Outlook ou Gmail :",
+    steps: [
+      "Sélectionnez tout ce qui se trouve entre les deux lignes ci-dessous et copiez-le.",
+      "Outlook : Fichier, Options, Courrier, Signatures, Nouveau, puis collez. Outlook sur le web : Paramètres, Courrier, Composer et répondre. Gmail : Paramètres, Voir tous les paramètres, Signature, Créer.",
+      "Enregistrez-la et choisissez-la pour les nouveaux messages et les réponses.",
+    ],
+  },
+};
+
+/**
+ * Email a member of staff their own complete signature, from the sender's own
+ * mailbox, so they install it themselves. The sender's signature is left off:
+ * a message whose whole point is somebody else's signature must not end with a
+ * second one.
+ */
+async function sendSignatureTo(client, { userId, language = "en" } = {}, actor = {}) {
+  const person = await repo.loadPerson(client, userId);
+  const to = person && (person.employee_email || person.user_email);
+  if (!to) throw new AppError("NOT_FOUND", "This person has no email address to send to", 404);
+
+  const mailboxes = await require("../mail/mailbox.service").listForUser(client, actor.user_id);
+  const from = (mailboxes || []).find((m) => m.kind === "PERSONAL");
+  if (!from) {
+    throw new AppError("NO_MAILBOX", "Connect your own mailbox under My Mailbox to send from it", 422);
+  }
+
+  const sig = await module.exports.signatureForUse(client, { userId, language });
+  const copy = SEND_COPY[sig.language === "fr" ? "fr" : "en"];
+  const first = String((person.employee_full_name || person.user_full_name || "").trim()).split(/\s+/)[0] || "";
+  const rule = '<hr style="border:0;border-top:1px solid #cbd5e1;margin:16px 0">';
+  const html = `<div style="font-family:sans-serif;font-size:14px;line-height:20px;color:#1e293b">`
+    + `<p>${htmlMod.esc(copy.hello(first))}</p><p>${htmlMod.esc(copy.lead)}</p>`
+    + `<ol>${copy.steps.map((s) => `<li>${htmlMod.esc(s)}</li>`).join("")}</ol></div>`
+    + `${rule}${sig.html}${rule}`;
+  const text = [copy.hello(first), "", copy.lead, ...copy.steps.map((s, i) => `${i + 1}. ${s}`), "", "----", sig.text, "----"].join("\n");
+
+  const queued = await require("../mail/outbox.service").send(client, actor, {
+    connectionId: from.email_connection_id,
+    to: [to],
+    subject: copy.subject,
+    html,
+    text,
+    no_signature: true,
+  });
+  return { to, from: from.email_address, ...queued };
+}
+
 async function listStaff(client, query) {
   return repo.listSignatureStaff(client, query || {});
 }
@@ -1037,6 +1117,6 @@ module.exports = {
   tenantNamespace, tenantMediaOrigin,
   resolveFor, teamOf, renderPng, renderBatch, listStaff, cardPreview, getOwnProfile, saveOwnProfile,
   listTemplates, updateTemplate, getMotto, saveMotto, getPalette, savePalette,
-  getNotices, saveNotices, getAddresses, saveAddresses,
+  getNotices, saveNotices, getAddresses, saveAddresses, signatureForUse, sendSignatureTo,
   invalidateForUser, invalidateForEntity, bake, cardLogo,
 };

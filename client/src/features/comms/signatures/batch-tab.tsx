@@ -28,6 +28,7 @@ import { tr } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
+import { copyRich } from "@/lib/copy-rich";
 
 type Lang = "en" | "fr";
 
@@ -41,6 +42,37 @@ export function BatchTab() {
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [lang, setLang] = React.useState<Lang>("en");
   const [busy, setBusy] = React.useState(false);
+  /** The row a Copy or Send is running on, so only that row's buttons wait. */
+  const [rowBusy, setRowBusy] = React.useState<string | null>(null);
+
+  /** One colleague's whole signature (card and notices), onto the clipboard. */
+  async function copyFor(s: api.SignatureStaff) {
+    setRowBusy(s.user_id);
+    try {
+      const sig = await api.getStaffSignatureForUse(s.user_id, lang);
+      if (!(await copyRich(sig.html, sig.text))) throw new Error(tr("The browser refused to copy"));
+      toast.success(tr("{name}'s signature copied").replace("{name}", s.full_name));
+    } catch (err) {
+      reportActionError(err);
+      toast.error(errMsg(err));
+    } finally {
+      setRowBusy(null);
+    }
+  }
+
+  /** Email it to them from your mailbox, so they install it themselves. */
+  async function sendTo(s: api.SignatureStaff) {
+    setRowBusy(s.user_id);
+    try {
+      const out = await api.sendSignatureToStaff(s.user_id, lang);
+      toast.success(tr("Signature sent to {email}").replace("{email}", out.to));
+    } catch (err) {
+      reportActionError(err);
+      toast.error(errMsg(err));
+    } finally {
+      setRowBusy(null);
+    }
+  }
 
   const { data: staff, error } = useResource(() => api.listSignatureStaff(), []);
   const rows = React.useMemo(() => {
@@ -166,6 +198,9 @@ export function BatchTab() {
                 <th scope="col" className="p-3">{tr("Name")}</th>
                 <th scope="col" className="p-3">{tr("Job title")}</th>
                 <th scope="col" className="p-3">{tr("Department")}</th>
+                <th scope="col" className="p-3">
+                  <span className="sr-only">{tr("Actions")}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -192,6 +227,28 @@ export function BatchTab() {
                   </td>
                   <td className="p-3 text-muted-foreground">{s.job_title || "—"}</td>
                   <td className="p-3 text-muted-foreground">{s.department || "—"}</td>
+                  <td className="p-3">
+                    <span className="flex justify-end gap-2 whitespace-nowrap">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={rowBusy !== null}
+                        aria-label={tr("Copy {name}'s signature").replace("{name}", s.full_name)}
+                        onClick={() => void copyFor(s)}
+                      >
+                        {tr("Copy")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={rowBusy !== null || !s.email}
+                        aria-label={tr("Send {name} their signature").replace("{name}", s.full_name)}
+                        onClick={() => void sendTo(s)}
+                      >
+                        {tr("Send to Them")}
+                      </Button>
+                    </span>
+                  </td>
                 </tr>
               ))}
             </tbody>
