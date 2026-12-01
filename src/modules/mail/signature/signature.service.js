@@ -976,7 +976,7 @@ async function sendSignatureTo(client, { userId, language = "en" } = {}, actor =
   const copy = SEND_COPY[sig.language === "fr" ? "fr" : "en"];
   const first = String((person.employee_full_name || person.user_full_name || "").trim()).split(/\s+/)[0] || "";
   const rule = '<hr style="border:0;border-top:1px solid #cbd5e1;margin:16px 0">';
-  const html = `<div style="font-family:Arial, Helvetica, sans-serif;font-size:14px;line-height:20px;color:#1e293b">`
+  const html = `<div style="font-family:sans-serif;font-size:14px;line-height:20px;color:#1e293b">`
     + `<p>${htmlMod.esc(copy.hello(first))}</p><p>${htmlMod.esc(copy.lead)}</p>`
     + `<ol>${copy.steps.map((s) => `<li>${htmlMod.esc(s)}</li>`).join("")}</ol></div>`
     + `${rule}${sig.html}${rule}`;
