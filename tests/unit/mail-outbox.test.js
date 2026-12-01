@@ -826,7 +826,7 @@ describe("no_signature", () => {
     const resolve = jest.spyOn(signatures, "resolveFor").mockResolvedValue({ html: "<p>MY SIG</p>", text: "MY SIG" });
     await outbox.send(featureOn, ME, { ...BASE, no_signature: true });
     expect(resolve).not.toHaveBeenCalled();
-    const queued = repo.enqueue.mock.calls.at(-1)[1];
-    expect(JSON.stringify(queued)).not.toContain("MY SIG");
+    const enqueued = repo.enqueue.mock.calls.at(-1)[1];
+    expect(JSON.stringify(enqueued)).not.toContain("MY SIG");
   });
 });
