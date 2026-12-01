@@ -3724,14 +3724,20 @@
       "source": "client/src/features/hr/vacancy.tsx",
       "value": "board",
       "title": "Vacancies: Board",
-      "title_fr": "Postes vacants : tableau"
+      "title_fr": "Postes vacants : tableau",
+      "record_types": [
+        "applicant"
+      ]
     },
     {
       "id": "vacancies_list",
       "source": "client/src/features/hr/vacancy.tsx",
       "value": "list",
       "title": "Candidates",
-      "title_fr": "Candidats"
+      "title_fr": "Candidats",
+      "record_types": [
+        "applicant"
+      ]
     }
   ]
 }

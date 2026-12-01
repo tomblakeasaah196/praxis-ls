@@ -125,7 +125,7 @@ export function FileInput({
     const type = typeOf(file, allowWord);
     const allowed = allowWord ? [...ATTACHMENT_TYPES, ...WORD_TYPES] : ATTACHMENT_TYPES;
     if (!allowed.includes(type)) {
-      setError(tStatic(allowWord ? "site.quote.fileTypeWord" : "site.quote.fileType"));
+      setError(tStatic(allowWord ? "site.careers.fileTypeWord" : "site.quote.fileType"));
       return;
     }
     if (type !== file.type) file = new File([file], file.name, { type });

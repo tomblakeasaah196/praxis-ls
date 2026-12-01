@@ -33,6 +33,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { useDocumentMeta } from "@/lib/use-document-meta";
 import { cn } from "@/lib/cn";
 import "./careers-i18n";
+import "./documents-i18n";
 
 /** dd/mm/yyyy in either language: the corridor reads dates day-first. */
 function dayFirst(iso: string, lang: "en" | "fr"): string {
@@ -87,7 +88,7 @@ function ItemRow({
         {received && (
           <span className="flex items-center gap-2 text-sm text-ok">
             <span aria-hidden>✓</span>
-            {t("site.careers.docsReceived", { lng: lang })}
+            {t("site.candidateDocs.received", { lng: lang })}
           </span>
         )}
       </div>
@@ -95,14 +96,14 @@ function ItemRow({
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
           <span className="truncate text-xs text-muted-foreground">{item.filename}</span>
           <button type="button" className="text-xs underline" onClick={() => setReplacing(true)}>
-            {t("site.careers.docsReplace", { lng: lang })}
+            {t("site.candidateDocs.replace", { lng: lang })}
           </button>
         </div>
       ) : (
         <div className="mt-3 space-y-3">
           <FileInput
             id={`doc-${item.id}`}
-            label={t("site.careers.docsChoose", { lng: lang })}
+            label={t("site.candidateDocs.choose", { lng: lang })}
             value={file}
             onChange={(a) => {
               setFile(a);
@@ -115,8 +116,8 @@ function ItemRow({
             <div className="flex flex-wrap items-center gap-3">
               <Button size="sm" onClick={() => void send()} disabled={sending}>
                 {sending
-                  ? t("site.careers.docsSending", { lng: lang, percent: String(percent) })
-                  : t("site.careers.docsSend", { lng: lang })}
+                  ? t("site.candidateDocs.sending", { lng: lang, percent: String(percent) })
+                  : t("site.candidateDocs.send", { lng: lang })}
               </Button>
               {percent !== null && (
                 <span
@@ -150,7 +151,7 @@ export function CandidateDocumentsPage() {
   const [view, setView] = React.useState<api.DocumentRequestView | null>(null);
   const [gone, setGone] = React.useState(false);
   const [allDone, setAllDone] = React.useState(false);
-  useDocumentMeta({ title: t("site.careers.docsTitle", { lng: view?.language }) });
+  useDocumentMeta({ title: t("site.candidateDocs.title", { lng: view?.language }) });
 
   const load = React.useCallback(() => {
     api
@@ -166,7 +167,7 @@ export function CandidateDocumentsPage() {
   const lang = view?.language || "en";
 
   return (
-    <PageShell overlayHeader label={t("site.careers.docsTitle", { lng: lang })} footer>
+    <PageShell overlayHeader label={t("site.candidateDocs.title", { lng: lang })} footer>
       <PageHero slot="careers-hero" fallback={<BgMap />}>
         <PageContainer className="relative">
           <BadgePill onDark>{t("site.careers.list", { lng: lang })}</BadgePill>
@@ -175,7 +176,7 @@ export function CandidateDocumentsPage() {
             as="h1"
             titleClass="hero-title"
             onDark
-            title={<StagedLines paintImmediately text={t("site.careers.docsTitle", { lng: lang })} />}
+            title={<StagedLines paintImmediately text={t("site.candidateDocs.title", { lng: lang })} />}
           />
         </PageContainer>
       </PageHero>
@@ -184,9 +185,9 @@ export function CandidateDocumentsPage() {
           {!view && !gone && <PageSkeleton />}
           {gone && (
             <Card className="p-8 text-center sm:p-10">
-              <p className="font-medium">{t("site.careers.docsGone", { lng: lang })}</p>
+              <p className="font-medium">{t("site.candidateDocs.gone", { lng: lang })}</p>
               <p className="mx-auto mt-2 max-w-measure text-sm text-muted-foreground">
-                {t("site.careers.docsGoneNote", { lng: lang })}
+                {t("site.candidateDocs.goneNote", { lng: lang })}
               </p>
             </Card>
           )}
@@ -194,24 +195,24 @@ export function CandidateDocumentsPage() {
             <Card className="space-y-5 p-6 sm:p-8">
               {view.environment !== "live" && (
                 <p className="rounded-[var(--radius)] bg-warn/10 px-3 py-2 text-sm">
-                  {t("site.careers.docsTest", { lng: lang })}
+                  {t("site.candidateDocs.test", { lng: lang })}
                 </p>
               )}
               <div className="space-y-2">
-                <p className="font-medium">{t("site.careers.docsHello", { lng: lang, name: view.full_name })}</p>
+                <p className="font-medium">{t("site.candidateDocs.hello", { lng: lang, name: view.full_name })}</p>
                 <p className="text-sm text-muted-foreground">
                   {view.role
-                    ? t("site.careers.docsIntroRole", { lng: lang, role: view.role })
-                    : t("site.careers.docsIntro", { lng: lang })}
-                  {view.due_on ? ` ${t("site.careers.docsDue", { lng: lang, date: dayFirst(view.due_on, lang) })}` : ""}
+                    ? t("site.candidateDocs.introRole", { lng: lang, role: view.role })
+                    : t("site.candidateDocs.intro", { lng: lang })}
+                  {view.due_on ? ` ${t("site.candidateDocs.due", { lng: lang, date: dayFirst(view.due_on, lang) })}` : ""}
                 </p>
                 {view.message && <p className="whitespace-pre-wrap rounded-[var(--radius)] bg-[rgb(var(--ink)/0.04)] px-3 py-2 text-sm">{view.message}</p>}
-                <p className="text-xs text-muted-foreground">{t("site.careers.docsFormats", { lng: lang })}</p>
+                <p className="text-xs text-muted-foreground">{t("site.candidateDocs.formats", { lng: lang })}</p>
               </div>
               {allDone ? (
                 <div className="rounded-[var(--radius)] border border-ok/40 bg-ok/5 p-5 text-center">
-                  <p className="font-medium">{t("site.careers.docsAllDone", { lng: lang })}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">{t("site.careers.docsAllDoneNote", { lng: lang })}</p>
+                  <p className="font-medium">{t("site.candidateDocs.allDone", { lng: lang })}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{t("site.candidateDocs.allDoneNote", { lng: lang })}</p>
                 </div>
               ) : (
                 <ul className="space-y-3">

@@ -77,6 +77,11 @@ const FEATURE_DICTS = [
     mount: "careers",
   },
   {
+    // A candidate's document upload page (14760), its own chunk.
+    file: path.join(WEB_SRC, "features", "careers", "documents-copy.ts"),
+    mount: "candidateDocs",
+  },
+  {
     // The quote steps the website's wizard and the client portal share
     // (meeting 6, PR 2) — read only inside lazy chunks.
     file: path.join(WEB_SRC, "components", "quote", "quote-steps-copy.ts"),
