@@ -6,7 +6,6 @@
  * one installs a stand-in observer and mounts the box LATE, as the real tab does.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import * as React from "react";
 import { act, render, screen } from "@testing-library/react";
 import { useSeen } from "./use-seen";
 
