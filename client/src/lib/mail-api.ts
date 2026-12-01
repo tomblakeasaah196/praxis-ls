@@ -1341,6 +1341,14 @@ export const saveSignatureMotto = (
     body,
   });
 
+/** How long Send waits before a message cannot be taken back, company-wide. */
+export type UndoWindow = { seconds: number; choices: number[]; default: number };
+
+export const getUndoWindow = () => tenant<UndoWindow>("/mail/settings/undo-window");
+
+export const saveUndoWindow = (seconds: number) =>
+  tenant<UndoWindow>("/mail/settings/undo-window", { method: "PUT", body: { seconds } });
+
 /** The two notices printed as live text under the card, per language. */
 export type SignatureNotices = {
   signature_template_id: string;

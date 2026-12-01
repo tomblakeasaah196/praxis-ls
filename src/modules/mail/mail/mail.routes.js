@@ -197,6 +197,11 @@ router.post("/mailboxes/:id/members", requirePermission(M, "edit"), v.memberGran
 router.delete("/mailboxes/:id/members/:userId", requirePermission(M, "edit"), c.revokeMember);
 router.get("/access-log", requirePermission(M, "view"), c.accessAudit);
 
+// The company's undo window. Reading it is everyone's who can see mail setup;
+// changing it changes Send for the whole company, so it is an admin's.
+router.get("/settings/undo-window", requirePermission(M, "view"), c.undoWindow);
+router.put("/settings/undo-window", requirePermission(M, "edit"), v.undoWindow, c.saveUndoWindow);
+
 // Send-point routing
 router.get("/send-points", requirePermission(M, "view"), c.sendPoints);
 router.put("/send-points/:key", requirePermission(M, "edit"), v.sendPointBinding, c.bindSendPoint);

@@ -60,7 +60,7 @@ function countryName(value, lang) {
   try {
     return new Intl.DisplayNames([lang === "fr" ? "fr" : "en"], { type: "region" }).of(s.toUpperCase()) || s;
   } catch {
-    /* @silent:render an unknown region code still reads better as itself than as nothing */
+    /* @silent:parse an unknown region code still reads better as itself than as nothing */
     return s;
   }
 }

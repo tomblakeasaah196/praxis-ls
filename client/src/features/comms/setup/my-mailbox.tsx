@@ -60,6 +60,8 @@ import { Input } from "@/components/ui/input";
 import { Field, Modal } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { InfoHint } from "@/components/ui/info-hint";
+import { ChevronIcon } from "@/components/ui/icons";
+import { cn } from "@/lib/cn";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { PageHeader } from "@/components/data-list";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -288,6 +290,9 @@ function TrustedSenders() {
   const list = useResource(() => api.listImageTrust(), []);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  // Closed by default: the list only grows, and open it pushed My Signature a
+  // full phone screen down (tenant, 1 Dec 2026). The count says what is inside.
+  const [open, setOpen] = React.useState(false);
   const rows = list.data || [];
 
   async function remove(id: string) {
@@ -310,23 +315,50 @@ function TrustedSenders() {
   return (
     <div>
       <div className="flex items-center gap-1.5">
-        <h3 className="text-sm font-medium">{tr("Trusted Senders")}</h3>
+        <h3 className="text-sm font-medium">
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls="trusted-senders-list"
+            className="flex items-center gap-1.5"
+          >
+            <ChevronIcon
+              width={14}
+              height={14}
+              className={cn(
+                "shrink-0 text-muted-foreground transition-transform duration-150",
+                !open && "-rotate-90",
+              )}
+            />
+            {tr("Trusted Senders")}
+            {rows.length > 0 && (
+              <span className="num text-xs text-muted-foreground">({rows.length})</span>
+            )}
+          </button>
+        </h3>
+        {/* A sibling of the heading, never inside it: inside, its label would
+            join the button's accessible name. */}
         <InfoHint label={tr("About trusted senders")}>
           {tr("Remote images from these senders load without asking. Clients, suppliers and colleagues are trusted automatically, and a sender who fails verification never is.")}
         </InfoHint>
       </div>
       {list.error && <ErrorState message={list.error} />}
       {error && <ErrorState message={error} />}
-      {rows.length > 0 && (
-        <ul className="mt-2 space-y-2">
+      {open && rows.length > 0 && (
+        <ul id="trusted-senders-list" className="mt-2 space-y-2">
           {rows.map((r) => (
-            <li key={r.email_image_trust_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
-              <span className="num text-sm">{r.sender_address}</span>
-              <span className="num text-xs text-muted-foreground">{dateFmt(r.created_at)}</span>
+            <li key={r.email_image_trust_id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2">
+              <span className="num min-w-0 flex-1 truncate text-sm" title={r.sender_address}>
+                {r.sender_address}
+              </span>
+              <span className="num hidden shrink-0 text-xs text-muted-foreground sm:inline">
+                {dateFmt(r.created_at)}
+              </span>
               <Button
                 size="sm"
                 variant="ghost"
-                className="ml-auto"
+                className="shrink-0"
                 disabled={busy === r.email_image_trust_id}
                 onClick={() => void remove(r.email_image_trust_id)}
               >

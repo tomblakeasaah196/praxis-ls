@@ -17,6 +17,7 @@
  * tenant-supplied motto and a tenant-supplied logo, and there is no reason for
  * a preview to be able to run script or navigate anything.
  */
+import * as React from "react";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { tr } from "@/lib/i18n";
 
@@ -25,8 +26,9 @@ export function CardPreview({
   width,
   height,
   loading = false,
-  /** Shrink to fit narrow columns. The card is a fixed 650 × 325. */
-  scale = 1,
+  /** A fixed scale. Left out, the card shrinks to fit its column, which is
+   *  what keeps a 650px card from pushing a phone screen sideways. */
+  scale,
 }: {
   document: string | null;
   width: number;
@@ -34,36 +36,43 @@ export function CardPreview({
   loading?: boolean;
   scale?: number;
 }) {
-  if (loading) return <SkeletonTable />;
-  if (!doc) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {tr("No signature to preview yet.")}
-      </p>
-    );
-  }
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  const [room, setRoom] = React.useState<number | null>(null);
+  React.useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => setRoom(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const s = scale ?? (room ? Math.min(1, room / width) : 1);
 
   return (
-    <div
-      className="overflow-hidden"
-      style={{ width: width * scale, height: height * scale }}
-    >
-      <iframe
-        title={tr("Email signature preview")}
-        srcDoc={doc}
-        sandbox=""
-        scrolling="no"
-        width={width}
-        height={height}
-        style={{
-          border: 0,
-          // Scale rather than resize: the card's geometry is fixed, so laying it
-          // out at another width would not shrink it, it would clip it.
-          transform: scale === 1 ? undefined : `scale(${scale})`,
-          transformOrigin: "top left",
-          display: "block",
-        }}
-      />
+    <div ref={boxRef} className="w-full min-w-0">
+      {loading ? (
+        <SkeletonTable />
+      ) : !doc ? (
+        <p className="text-sm text-muted-foreground">{tr("No signature to preview yet.")}</p>
+      ) : (
+        <div className="overflow-hidden" style={{ width: width * s, height: height * s }}>
+          <iframe
+            title={tr("Email signature preview")}
+            srcDoc={doc}
+            sandbox=""
+            scrolling="no"
+            width={width}
+            height={height}
+            style={{
+              border: 0,
+              // Scale rather than resize: the card's geometry is fixed, so laying it
+              // out at another width would not shrink it, it would clip it.
+              transform: s === 1 ? undefined : `scale(${s})`,
+              transformOrigin: "top left",
+              display: "block",
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }
