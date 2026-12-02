@@ -193,7 +193,8 @@ export type TransitOrder = {
 };
 
 export type TransitOrderInput = {
-  entity_id?: string;
+  /** On an edit, `null` means "from the file": the server re-reads it. */
+  entity_id?: string | null;
   dossier_id?: string;
   customs_regime?: string | null;
   customs_regime_other?: string | null;

@@ -15,7 +15,7 @@
  * helper, not a mounted module.
  */
 "use strict";
-const { insertOne, updateOne, getById, page, ident } = require("../../../shared/db/query-helpers");
+const { insertOne, updateOne, getById, page } = require("../../../shared/db/query-helpers");
 const { audit, emitEvent } = require("../../../shared/events/emit");
 const { requirePermission } = require("../../../middleware/rbac");
 const { asyncHandler, AppError } = require("../../../utils/errors");
@@ -28,6 +28,7 @@ void taxRegimes;
 const { canSeeFinancials, canSeeRegistrations, maskBank } = require("./confidential");
 const { inTransaction } = require("../../../shared/db/tx");
 const changeRequest = require("./change-request.service");
+const { demoteOtherPrimaries: demotePrimaries } = require("./primary");
 const numbering = require("../../../services/documents/numbering.service");
 // PR-07 (CE-11): the attachment outbox. The vault-side service only — the
 // vault's own service is not needed here, and this file must not depend on
@@ -104,21 +105,9 @@ function buildResource(cfg) {
   const updateAllow = writable.filter((field) => !immutable.includes(field));
 
   /**
-   * Leave exactly one row flying the `is_primary` flag.
-   *
-   * "Primary" is read with `.find(x => x.is_primary)` in half a dozen places —
-   * the letterhead's address block, its identifier list, the contact a document
-   * is addressed to. Nothing stopped a second row being ticked, and with two the
-   * `find` returns whichever the list's ORDER BY happened to put first: the
-   * letterhead silently printed one of two RCCM numbers with nothing to say it
-   * had chosen. Ticking a new primary now demotes the old one in the SAME
-   * transaction, which is what the checkbox has always claimed to do.
-   *
-   * `primaryScope` names the columns the flag is scoped BY — `["country_code"]`
-   * for a registration, whose label reads "Primary for this country", and `[]`
-   * for a contact, where there is one primary per entity. `IS NOT DISTINCT
-   * FROM` rather than `=` because those columns are nullable, and two rows with
-   * no country are still two rows in the same scope.
+   * One primary per scope: the rule and its history are in `./primary.js`,
+   * shared with the maker-checker apply path so an approved bank change obeys
+   * it too.
    *
    * Only a request that ASSERTS primacy demotes anything (`asserted`): an edit
    * to a primary row's phone number is not a statement about any other row, and
@@ -127,18 +116,8 @@ function buildResource(cfg) {
    * primary behind it.
    */
   async function demoteOtherPrimaries(c, row, asserted) {
-    if (!primaryScope || asserted !== true || row.is_primary !== true) return;
-    const params = [row[parentCol], row[pk]];
-    const scoped = primaryScope.map((col) => {
-      params.push(row[col] ?? null);
-      return `${ident(col)} IS NOT DISTINCT FROM $${params.length}`;
-    });
-    await c.query(
-      `UPDATE ${table} SET is_primary = false${touch ? `, ${ident("updated_at")} = now()` : ""}
-        WHERE ${ident(parentCol)} = $1 AND ${ident(pk)} <> $2 AND is_primary
-              ${scoped.length ? `AND ${scoped.join(" AND ")}` : ""}`,
-      params,
-    );
+    if (!primaryScope || asserted !== true) return;
+    await demotePrimaries(c, { table, pk, parentCol, scope: primaryScope, touch }, row);
   }
 
   async function assertParent(c, parentId) {
@@ -398,6 +377,10 @@ function buildResource(cfg) {
       try {
         await c.query(`DELETE FROM ${table} WHERE ${pk} = $1`, [id]);
         await audit(c, { actorUserId: actor.user_id || null, action: `${label}.deleted`, moduleKey, entityRef: `${label}:${id}`, before });
+        // A removed bank account is a bank change like any other: the same HIGH
+        // BEC signal a create or an edit raises, so "the account we paid last
+        // month has gone" is never silent.
+        if (isBank) await afterWrite(c, { op: "delete", row: before, actor });
         await c.query("COMMIT");
         return { deleted: true, id };
       } catch (e) {
@@ -432,9 +415,12 @@ function buildResource(cfg) {
  */
 function resourceSpecs(kind) {
   return [
-    { seg: "contacts", table: `${kind}_contact`, pk: "contact_id", create: partyCommon.contactCreate, update: partyCommon.contactUpdate, touch: true, writable: ["name", "title", "email", "phone", "role_tags", "is_primary", "language", "timezone", "portal_access", "is_active"] },
-    { seg: "addresses", table: `${kind}_address`, pk: "address_id", create: partyCommon.addressCreate, update: partyCommon.addressUpdate, touch: true, writable: ["line1", "line2", "city", "region", "postal_code", "country_code", "type", "is_primary", "is_active"] },
-    { seg: "banks", table: `${kind}_bank_account`, pk: "bank_account_id", create: partyCommon.bankCreate, update: partyCommon.bankUpdate, touch: true, isBank: true, governed: { create: "BANK_CREATE", update: "BANK_UPDATE" }, writable: ["beneficiary_name", "bank_name", "branch", "account_number", "iban", "swift_bic", "routing_code", "currency", "momo_network", "momo_number", "is_primary", "is_active"] },
+    // One primary per party for contacts, addresses and bank accounts
+    // (`primaryScope: []`): the 360 sorts by `is_primary DESC` and the Set as
+    // Primary action promises the others are demoted, so the write does it.
+    { seg: "contacts", table: `${kind}_contact`, pk: "contact_id", create: partyCommon.contactCreate, update: partyCommon.contactUpdate, touch: true, primaryScope: [], writable: ["name", "title", "email", "phone", "role_tags", "is_primary", "language", "timezone", "portal_access", "is_active"] },
+    { seg: "addresses", table: `${kind}_address`, pk: "address_id", create: partyCommon.addressCreate, update: partyCommon.addressUpdate, touch: true, primaryScope: [], writable: ["line1", "line2", "city", "region", "postal_code", "country_code", "type", "is_primary", "is_active"] },
+    { seg: "banks", table: `${kind}_bank_account`, pk: "bank_account_id", create: partyCommon.bankCreate, update: partyCommon.bankUpdate, touch: true, primaryScope: [], isBank: true, governed: { create: "BANK_CREATE", update: "BANK_UPDATE" }, writable: ["beneficiary_name", "bank_name", "branch", "account_number", "iban", "swift_bic", "routing_code", "currency", "momo_network", "momo_number", "is_primary", "is_active"] },
     {
       seg: "documents", table: `${kind}_document`, pk: "document_id",
       create: partyCommon.documentCreate, update: partyCommon.documentUpdate,
@@ -459,6 +445,7 @@ function partyResource(kind, seg) {
     parentTable: `${kind}_master`, parentPk: `${kind}_id`, moduleKey: kind === "client" ? "MOD-03" : "MOD-04",
     label: r.table, writable: r.writable, touch: r.touch, isBank: r.isBank, isDocument: r.isDocument,
     numberingKey: r.numberingKey, immutable: r.immutable, kind, governed: r.governed, rowRules: r.rowRules,
+    primaryScope: r.primaryScope,
   }).service;
 }
 
@@ -526,6 +513,7 @@ function mountNested(router, { kind, moduleKey, parentTable, parentPk }) {
       parentTable, parentPk, moduleKey, label: r.table, writable: r.writable,
       touch: r.touch, isBank: r.isBank, isDocument: r.isDocument, numberingKey: r.numberingKey,
       immutable: r.immutable, kind, governed: r.governed, rowRules: r.rowRules,
+      primaryScope: r.primaryScope,
     });
     // Bank numbers are masked in the list unless the caller has finance
     // visibility (gate 14) — masking in the serializer, never in the client.

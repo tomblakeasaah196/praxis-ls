@@ -36,7 +36,10 @@ import { ScanAttachment, ScanCardActions } from "@/components/scan-attachment";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { MiniTable, Th, Td } from "./mini-table";
-import { DropdownItem } from "@/components/ui/dropdown-menu";
+import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { withClears } from "@/lib/clear-on-edit";
 import {
   SCAN_ACCEPT,
   scanFileProblem,
@@ -51,7 +54,7 @@ import { ClientChatPanel } from "@/features/portal/client-chat-panel";
 import { ClientQuoteRequestsTab } from "@/features/sales/client-quote-requests";
 import { AccountManagerCard } from "@/features/portal/account-manager";
 import { ClientSentFiles, RequestFromClientDialog } from "@/features/portal/client-kyc";
-import { useCanUseModule } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 import { ComposeIconButton as MailIconButton } from "@/features/comms/inbox/composer/compose-icon-button";
 import {
   KpiDetailsModal,
@@ -160,19 +163,31 @@ type FieldSpec = {
   placeholder?: string;
 };
 
-/** Generic "add a nested item" modal — one implementation for every collection. */
+/** Generic "add a nested item" modal — one implementation for every collection.
+ *  Edit is the same form opened with `initial` (the row's values) and its own
+ *  title and button, so the two can never drift apart. */
 function AddModal({
   title,
+  about,
   fields,
+  initial,
+  submitLabel,
   onClose,
   onSubmit,
 }: {
   title: string;
+  /** Behind the title's ⓘ (FRONTEND_GUIDE 3.17). */
+  about?: string;
   fields: FieldSpec[];
+  /** The record being edited. Absent on Add. */
+  initial?: Record<string, unknown>;
+  submitLabel?: string;
   onClose: () => void;
   onSubmit: (values: Record<string, unknown>) => Promise<void>;
 }) {
-  const [values, setValues] = React.useState<Record<string, unknown>>({});
+  const [values, setValues] = React.useState<Record<string, unknown>>(
+    () => initial ?? {},
+  );
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const set = (k: string, v: unknown) => setValues((s) => ({ ...s, [k]: v }));
@@ -191,7 +206,7 @@ function AddModal({
   }
 
   return (
-    <Modal open onClose={onClose} title={title}>
+    <Modal open onClose={onClose} title={title} description={about}>
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map((f) => (
           <label
@@ -262,10 +277,267 @@ function AddModal({
           Cancel
         </Button>
         <Button loading={busy} onClick={save}>
-          Add
+          {submitLabel ?? "Add"}
         </Button>
       </div>
     </Modal>
+  );
+}
+
+/* ── Contacts, addresses and bank accounts: one form each, for Add AND Edit ── */
+
+const CONTACT_FIELDS: FieldSpec[] = [
+  { key: "name", label: "Name" },
+  { key: "title", label: "Title" },
+  { key: "email", label: "Email", type: "email" },
+  {
+    key: "phone",
+    label: "Phone (E.164)",
+    placeholder: "+237690000000",
+  },
+  { key: "timezone", label: "Timezone", type: "timezone" },
+  { key: "is_primary", label: "Primary", type: "checkbox" },
+];
+const ADDRESS_FIELDS: FieldSpec[] = [
+  { key: "line1", label: "Line 1" },
+  { key: "city", label: "City" },
+  { key: "region", label: "Region" },
+  { key: "postal_code", label: "Postal Code" },
+  { key: "country_code", label: "Country", type: "country" },
+  {
+    key: "type",
+    label: "Type",
+    type: "select",
+    options: ADDRESS_TYPES.map((t) => ({
+      value: t,
+      label: enumLabel(t),
+    })),
+  },
+];
+const BANK_FIELDS: FieldSpec[] = [
+  { key: "beneficiary_name", label: "Beneficiary" },
+  { key: "bank_name", label: "Bank" },
+  { key: "account_number", label: "Account Number" },
+  { key: "iban", label: "IBAN" },
+  { key: "swift_bic", label: "SWIFT/BIC" },
+  { key: "currency", label: "Currency", placeholder: "XAF" },
+];
+/** What the API masks for a caller without finance visibility
+ *  (master/_shared/confidential.js `maskBank`). */
+const MASKED_BANK_KEYS = ["account_number", "iban", "swift_bic"] as const;
+
+/** The keys an Edit may empty, per collection: every optional field on the
+ *  form. The shared `*Update` schemas accept `null` for each (party-common.js
+ *  `clearableOf`). A contact's name is required and is never on the list. */
+const CLEARABLE = {
+  contact: ["title", "email", "phone", "timezone"],
+  address: ["line1", "city", "region", "postal_code", "country_code", "type"],
+  bank: [
+    "beneficiary_name",
+    "bank_name",
+    "account_number",
+    "iban",
+    "swift_bic",
+    "currency",
+  ],
+} as const;
+
+type ChildKind = keyof typeof CLEARABLE;
+type Editing =
+  | { kind: "contact"; row: api.Contact }
+  | { kind: "address"; row: api.Address }
+  | { kind: "bank"; row: api.BankAccount };
+
+/** The form's starting values for a row: the fields it shows, nulls as blanks. */
+function formValues(
+  fields: FieldSpec[],
+  row: object,
+): Record<string, unknown> {
+  const r = row as Record<string, unknown>;
+  return Object.fromEntries(
+    fields.map((f) => [
+      f.key,
+      f.type === "checkbox" ? r[f.key] === true : (r[f.key] ?? ""),
+    ]),
+  );
+}
+
+/**
+ * The PATCH body for an edit: only what changed, with `null` for an optional
+ * field the operator emptied while the row held a value (`withClears`).
+ *
+ * `before` is what the FORM started from, not the raw row. For a masked bank
+ * row the hidden numbers are not in it, so a box left blank there is "keep it",
+ * never "clear it", and the mask itself is never sent back as a number.
+ */
+function editPatch(
+  values: Record<string, unknown>,
+  before: Record<string, unknown>,
+  clearable: readonly string[],
+): Record<string, unknown> {
+  const withNulls = withClears(values, before, clearable);
+  const same = (a: unknown, b: unknown) =>
+    a === b || (a ?? "") === (b ?? "");
+  return Object.fromEntries(
+    Object.entries(withNulls).filter(
+      ([k, v]) =>
+        v !== undefined &&
+        !(typeof v === "string" && v.trim() === "") &&
+        !same(v, before[k]),
+    ),
+  );
+}
+
+/** A maker-checker answer (LIVE bank change): queued, not applied. */
+const isPending = (r: unknown) =>
+  !!r && typeof r === "object" && (r as { pending?: unknown }).pending === true;
+
+const CHILD_API = {
+  contact: api.contacts,
+  address: api.addresses,
+  bank: api.banks,
+} as const;
+
+const childId = (e: Editing): string =>
+  e.kind === "contact"
+    ? e.row.contact_id
+    : e.kind === "address"
+      ? e.row.address_id
+      : e.row.bank_account_id;
+
+/** The words for one collection's row actions. A function, not a constant, so
+ *  `tr()` runs at render time in the reader's language. */
+function childCopy(k: ChildKind) {
+  if (k === "contact")
+    return {
+      menu: tr("Contact Actions"),
+      edit: tr("Edit Contact"),
+      remove: tr("Remove Contact"),
+      removeAsk: tr("Remove this contact?"),
+      noOtherPrimary: tr("It is the primary contact, and no other contact becomes primary in its place."),
+      updated: tr("Contact updated"),
+      removed: tr("Contact removed"),
+      primarySet: tr("Primary contact set"),
+    };
+  if (k === "address")
+    return {
+      menu: tr("Address Actions"),
+      edit: tr("Edit Address"),
+      remove: tr("Remove Address"),
+      removeAsk: tr("Remove this address?"),
+      noOtherPrimary: tr("It is the primary address, and no other address becomes primary in its place."),
+      updated: tr("Address updated"),
+      removed: tr("Address removed"),
+      primarySet: tr("Primary address set"),
+    };
+  return {
+    menu: tr("Bank Account Actions"),
+    edit: tr("Edit Bank Account"),
+    remove: tr("Remove Bank Account"),
+    removeAsk: tr("Remove this bank account?"),
+    noOtherPrimary: tr("It is the primary bank account, and no other account becomes primary in its place."),
+    updated: tr("Bank account updated"),
+    removed: tr("Bank account removed"),
+    primarySet: tr("Primary bank account set"),
+  };
+}
+
+/**
+ * The Edit form for a row: the Add form's fields, the row's values, and the
+ * keys an emptied box clears.
+ *
+ * A MASKED BANK ROW (no finance visibility) arrives with `••••1234` in
+ * account_number / iban / swift_bic. Those boxes start BLANK, show the mask as
+ * their placeholder, and are left out of `initial` and `clearable`: blank means
+ * "keep the real number", and only a number the operator types is sent. The
+ * shared schema refuses the mask glyph as a second line (party-common.js).
+ */
+function editForm(e: Editing): {
+  title: string;
+  about?: string;
+  fields: FieldSpec[];
+  initial: Record<string, unknown>;
+  clearable: readonly string[];
+} {
+  const c = childCopy(e.kind);
+  if (e.kind === "contact")
+    return {
+      title: c.edit,
+      fields: CONTACT_FIELDS,
+      initial: formValues(CONTACT_FIELDS, e.row),
+      clearable: CLEARABLE.contact,
+    };
+  if (e.kind === "address")
+    return {
+      title: c.edit,
+      fields: ADDRESS_FIELDS,
+      initial: formValues(ADDRESS_FIELDS, e.row),
+      clearable: CLEARABLE.address,
+    };
+  const row = e.row;
+  if (!row.masked)
+    return {
+      title: c.edit,
+      fields: BANK_FIELDS,
+      initial: formValues(BANK_FIELDS, row),
+      clearable: CLEARABLE.bank,
+    };
+  const hidden = new Set<string>(MASKED_BANK_KEYS);
+  const initial = formValues(BANK_FIELDS, row);
+  for (const k of hidden) initial[k] = "";
+  return {
+    title: c.edit,
+    about: tr("Account numbers are hidden for your role. Leave a number blank to keep it, or type the full number to replace it."),
+    fields: BANK_FIELDS.map((f) =>
+      hidden.has(f.key)
+        ? { ...f, placeholder: (row[f.key as keyof api.BankAccount] as string) || undefined }
+        : f,
+    ),
+    initial,
+    clearable: CLEARABLE.bank.filter((k) => !hidden.has(k)),
+  };
+}
+
+/**
+ * Edit, Set as Primary and Remove for one contact, address or bank row, behind
+ * the row's `⋯` (MoreMenu: destructive last, after a separator). Each item asks
+ * for the grant its route checks; with none of them the menu is not drawn.
+ */
+function RowMenu({
+  label,
+  className,
+  canEdit,
+  canDelete,
+  isPrimary,
+  disabled,
+  onEdit,
+  onPrimary,
+  onRemove,
+}: {
+  label: string;
+  className?: string;
+  canEdit: boolean;
+  canDelete: boolean;
+  isPrimary: boolean;
+  disabled?: boolean;
+  onEdit: () => void;
+  onPrimary: () => void;
+  onRemove: () => void;
+}) {
+  if (!canEdit && !canDelete) return null;
+  return (
+    <MoreMenu label={label} disabled={disabled} className={className}>
+      {canEdit && <DropdownItem onSelect={onEdit}>{tr("Edit")}</DropdownItem>}
+      {canEdit && !isPrimary && (
+        <DropdownItem onSelect={onPrimary}>{tr("Set as Primary")}</DropdownItem>
+      )}
+      {canEdit && canDelete && <DropdownSeparator />}
+      {canDelete && (
+        <DropdownItem destructive onSelect={onRemove}>
+          {tr("Remove")}
+        </DropdownItem>
+      )}
+    </MoreMenu>
   );
 }
 
@@ -1433,6 +1705,14 @@ export function PartyDossier({
     null,
   );
   const [revealed, setRevealed] = React.useState<Record<string, string>>({});
+  // Edit on a contact, address or bank row: the Add form, prefilled.
+  const [editing, setEditing] = React.useState<Editing | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+  // The child collections are mounted on the master's own router
+  // (`mountNested`), so every write asks for the master's grant: MOD-03 for a
+  // client, MOD-04 for a supplier. POST is `create`, PATCH `edit`, DELETE
+  // `delete` (master/_shared/nested.js).
+  const canWrite = useCan(kind === "client" ? "MOD-03" : "MOD-04");
   const [aging, setAging] = React.useState<{
     bucket: api.AgingBucket;
     label: string;
@@ -1452,12 +1732,15 @@ export function PartyDossier({
   useRefreshEvent((d) => {
     if (d.scope === "screen" || (d.scope === "client" && d.clientId === partyId)) dossier.reload();
   });
-  async function act(fn: () => Promise<unknown>, ok: string) {
+  async function act(
+    fn: () => Promise<unknown>,
+    ok: string | ((result: unknown) => string),
+  ) {
     setBusy(true);
     setError(null);
     try {
-      await fn();
-      toast.success(ok);
+      const result = await fn();
+      toast.success(typeof ok === "function" ? ok(result) : ok);
       reload();
     } catch (e) {
       setError(errMsg(e));
@@ -1510,6 +1793,68 @@ export function PartyDossier({
       vault_id: vaultId,
     });
     toast.success("Scan attached: the document is now marked scanned.");
+    reload();
+  }
+
+  /* ── Edit, Set as Primary and Remove on a contact, address or bank row ── */
+
+  /** A bank write in LIVE is a maker-checker change request (§8): it is
+   *  queued for a second person, so the toast must not say it happened. */
+  const savedOr = (done: string) => (result: unknown) =>
+    isPending(result)
+      ? tr("Sent for approval: a second person must approve a bank change")
+      : done;
+
+  function setPrimary(k: ChildKind, id: string) {
+    void act(
+      () => CHILD_API[k].update(kind, partyId, id, { is_primary: true }),
+      savedOr(childCopy(k).primarySet),
+    );
+  }
+
+  async function removeChild(
+    k: ChildKind,
+    id: string,
+    what: string,
+    wasPrimary: boolean,
+  ) {
+    const c = childCopy(k);
+    const agreed = await confirm({
+      title: c.removeAsk,
+      body: [
+        tv("{{what}} is deleted from this record. This cannot be undone.", {
+          what,
+        }),
+        wasPrimary ? c.noOtherPrimary : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      confirmLabel: c.remove,
+      destructive: true,
+    });
+    if (!agreed) return;
+    await act(() => CHILD_API[k].remove(kind, partyId, id), c.removed);
+    if (k === "bank") forgetReveal(id);
+  }
+
+  /** A revealed number is for the row as it was; after an edit it may lie. */
+  function forgetReveal(bankId: string) {
+    setRevealed((s) => {
+      if (!(bankId in s)) return s;
+      const next = { ...s };
+      delete next[bankId];
+      return next;
+    });
+  }
+
+  async function saveEdit(e: Editing, values: Record<string, unknown>) {
+    const form = editForm(e);
+    const patch = editPatch(values, form.initial, form.clearable);
+    if (Object.keys(patch).length === 0) return;
+    const id = childId(e);
+    const result = await CHILD_API[e.kind].update(kind, partyId, id, patch);
+    toast.success(savedOr(childCopy(e.kind).updated)(result));
+    if (e.kind === "bank") forgetReveal(id);
     reload();
   }
 
@@ -1928,7 +2273,7 @@ export function PartyDossier({
         <Section
           title={tr("KYC / Compliance Documents")}
           about={tr("A PDF or clear photo. Add the details now and attach the file later from the row. Verify once you have checked it against the original.")}
-          onAdd={() => setAdding("document")}
+          onAdd={canWrite("create") ? () => setAdding("document") : undefined}
           extra={
             // The portal asks the client; the client portal's grant (MOD-29)
             // is what the endpoint checks, so only its holders see the button.
@@ -2041,7 +2386,7 @@ export function PartyDossier({
       {tab === "Contacts" && (
         <Section
           title="Contacts"
-          onAdd={() => setAdding("contact")}
+          onAdd={canWrite("create") ? () => setAdding("contact") : undefined}
           onCopy={linkedId ? () => copySection("contacts") : undefined}
         >
           {d.contacts.length === 0 ? (
@@ -2063,6 +2408,24 @@ export function PartyDossier({
                         {enumLabel(t)}
                       </Pill>
                     ))}
+                    <RowMenu
+                      label={childCopy("contact").menu}
+                      className="ml-auto"
+                      canEdit={canWrite("edit")}
+                      canDelete={canWrite("delete")}
+                      isPrimary={!!c.is_primary}
+                      disabled={busy}
+                      onEdit={() => setEditing({ kind: "contact", row: c })}
+                      onPrimary={() => setPrimary("contact", c.contact_id)}
+                      onRemove={() =>
+                        void removeChild(
+                          "contact",
+                          c.contact_id,
+                          c.name || tr("This contact"),
+                          !!c.is_primary,
+                        )
+                      }
+                    />
                   </div>
                   <p className="mt-1 micro">
                     {[c.title, c.email, c.phone, c.timezone]
@@ -2120,7 +2483,7 @@ export function PartyDossier({
       {tab === "Addresses" && (
         <Section
           title="Addresses"
-          onAdd={() => setAdding("address")}
+          onAdd={canWrite("create") ? () => setAdding("address") : undefined}
           onCopy={linkedId ? () => copySection("addresses") : undefined}
         >
           {d.addresses.length === 0 ? (
@@ -2135,6 +2498,25 @@ export function PartyDossier({
                   <div className="flex items-center gap-2">
                     {a.type && <Pill tone="mute">{enumLabel(a.type)}</Pill>}
                     {a.is_primary && <Pill tone="blue">{tr("Primary")}</Pill>}
+                    <RowMenu
+                      label={childCopy("address").menu}
+                      className="ml-auto"
+                      canEdit={canWrite("edit")}
+                      canDelete={canWrite("delete")}
+                      isPrimary={!!a.is_primary}
+                      disabled={busy}
+                      onEdit={() => setEditing({ kind: "address", row: a })}
+                      onPrimary={() => setPrimary("address", a.address_id)}
+                      onRemove={() =>
+                        void removeChild(
+                          "address",
+                          a.address_id,
+                          [a.line1, a.city].filter(Boolean).join(", ") ||
+                            tr("This address"),
+                          !!a.is_primary,
+                        )
+                      }
+                    />
                   </div>
                   <p className="mt-1 text-sm text-foreground">
                     {[
@@ -2158,7 +2540,7 @@ export function PartyDossier({
       {tab === "Banks" && (
         <Section
           title="Bank Accounts"
-          onAdd={() => setAdding("bank")}
+          onAdd={canWrite("create") ? () => setAdding("bank") : undefined}
           onCopy={linkedId ? () => copySection("banks") : undefined}
         >
           <MiniTable
@@ -2169,13 +2551,25 @@ export function PartyDossier({
                 <Th>{tr("Bank")}</Th>
                 <Th>{tr("Account")}</Th>
                 <Th>{tr("Verified")}</Th>
+                {(canWrite("edit") || canWrite("delete")) && (
+                  <Th r>
+                    <span className="sr-only">{tr("Actions")}</span>
+                  </Th>
+                )}
               </>
             }
           >
             {d.banks.map((b: api.BankAccount) => (
               <tr key={b.bank_account_id}>
                 <Td>{b.beneficiary_name || "—"}</Td>
-                <Td>{b.bank_name || "—"}</Td>
+                <Td>
+                  {b.bank_name || "—"}
+                  {b.is_primary && (
+                    <Pill tone="blue" className="ml-2">
+                      {tr("Primary")}
+                    </Pill>
+                  )}
+                </Td>
                 <Td>
                   {revealed[b.bank_account_id] ||
                     b.account_number ||
@@ -2199,6 +2593,30 @@ export function PartyDossier({
                     <Pill tone="warn">{tr("Unverified")}</Pill>
                   )}
                 </Td>
+                {(canWrite("edit") || canWrite("delete")) && (
+                  <Td r>
+                    <RowMenu
+                      label={childCopy("bank").menu}
+                      className="ml-auto"
+                      canEdit={canWrite("edit")}
+                      canDelete={canWrite("delete")}
+                      isPrimary={!!b.is_primary}
+                      disabled={busy}
+                      onEdit={() => setEditing({ kind: "bank", row: b })}
+                      onPrimary={() => setPrimary("bank", b.bank_account_id)}
+                      onRemove={() =>
+                        void removeChild(
+                          "bank",
+                          b.bank_account_id,
+                          [b.bank_name, b.account_number || b.iban || b.momo_number]
+                            .filter(Boolean)
+                            .join(" ") || tr("This bank account"),
+                          !!b.is_primary,
+                        )
+                      }
+                    />
+                  </Td>
+                )}
               </tr>
             ))}
           </MiniTable>
@@ -2208,7 +2626,7 @@ export function PartyDossier({
       {tab === "Registrations" && (
         <Section
           title="Registrations / Tax IDs"
-          onAdd={() => setAdding("registration")}
+          onAdd={canWrite("create") ? () => setAdding("registration") : undefined}
         >
           <MiniTable
             empty={d.registrations.length === 0}
@@ -2234,7 +2652,7 @@ export function PartyDossier({
       )}
 
       {tab === "Owners" && (
-        <Section title={tr("Beneficial Owners")} onAdd={() => setAdding("owner")}>
+        <Section title={tr("Beneficial Owners")} onAdd={canWrite("create") ? () => setAdding("owner") : undefined}>
           <MiniTable
             empty={d.beneficial_owners.length === 0}
             head={
@@ -2439,23 +2857,25 @@ export function PartyDossier({
           </MiniTable>
         ))}
 
+      {confirmDialog}
+      {editing && (
+        <AddModal
+          title={editForm(editing).title}
+          about={editForm(editing).about}
+          fields={editForm(editing).fields}
+          initial={editForm(editing).initial}
+          submitLabel={tr("Save")}
+          onClose={() => setEditing(null)}
+          onSubmit={(v) => saveEdit(editing, v)}
+        />
+      )}
+
       {/* Add modals */}
       {adding === "contact" && (
         <AddModal
           title="Add Contact"
           onClose={() => setAdding(null)}
-          fields={[
-            { key: "name", label: "Name" },
-            { key: "title", label: "Title" },
-            { key: "email", label: "Email", type: "email" },
-            {
-              key: "phone",
-              label: "Phone (E.164)",
-              placeholder: "+237690000000",
-            },
-            { key: "timezone", label: "Timezone", type: "timezone" },
-            { key: "is_primary", label: "Primary", type: "checkbox" },
-          ]}
+          fields={CONTACT_FIELDS}
           onSubmit={async (v) => {
             await api.contacts.create(kind, partyId, v as Partial<api.Contact>);
             toast.success("Contact added");
@@ -2467,22 +2887,7 @@ export function PartyDossier({
         <AddModal
           title="Add Address"
           onClose={() => setAdding(null)}
-          fields={[
-            { key: "line1", label: "Line 1" },
-            { key: "city", label: "City" },
-            { key: "region", label: "Region" },
-            { key: "postal_code", label: "Postal Code" },
-            { key: "country_code", label: "Country", type: "country" },
-            {
-              key: "type",
-              label: "Type",
-              type: "select",
-              options: ADDRESS_TYPES.map((t) => ({
-                value: t,
-                label: enumLabel(t),
-              })),
-            },
-          ]}
+          fields={ADDRESS_FIELDS}
           onSubmit={async (v) => {
             await api.addresses.create(
               kind,
@@ -2498,14 +2903,7 @@ export function PartyDossier({
         <AddModal
           title="Add Bank Account"
           onClose={() => setAdding(null)}
-          fields={[
-            { key: "beneficiary_name", label: "Beneficiary" },
-            { key: "bank_name", label: "Bank" },
-            { key: "account_number", label: "Account Number" },
-            { key: "iban", label: "IBAN" },
-            { key: "swift_bic", label: "SWIFT/BIC" },
-            { key: "currency", label: "Currency", placeholder: "XAF" },
-          ]}
+          fields={BANK_FIELDS}
           onSubmit={async (v) => {
             await api.banks.create(
               kind,
@@ -2720,7 +3118,8 @@ function Section({
   /** What this section is for, behind an ⓘ on the heading rather than as a
    *  paragraph above the rows. See FRONTEND_GUIDE 3.17. */
   about?: string;
-  onAdd: () => void;
+  /** Absent when the reader may not create here: no "+ Add" is drawn. */
+  onAdd?: () => void;
   onCopy?: () => void;
   /** Another action beside "+ Add" — "Request from client" on Documents. */
   extra?: React.ReactNode;
@@ -2747,9 +3146,11 @@ function Section({
             </Button>
           )}
           {extra}
-          <Button size="sm" variant="outline" onClick={onAdd}>
-            + Add
-          </Button>
+          {onAdd && (
+            <Button size="sm" variant="outline" onClick={onAdd}>
+              + Add
+            </Button>
+          )}
         </div>
       </div>
       {children}

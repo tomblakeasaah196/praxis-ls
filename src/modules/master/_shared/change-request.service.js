@@ -22,6 +22,7 @@
 const { insertOne, updateOne } = require("../../../shared/db/query-helpers");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { demoteOtherPrimaries } = require("./primary");
 
 const KIND = {
   client: { table: "client_master", pk: "client_id", moduleKey: "MOD-03" },
@@ -91,11 +92,17 @@ async function applyChange(c, { request, actor = {} }) {
     const merge = require("../party_merge/party_merge.service");
     return merge.executeMerge(c, { kind: request.party_kind, survivorId: partyId, loserId: payload.loser_id, actor });
   }
-  if (request.change_type === "BANK_CREATE") {
-    return insertOne(c, request.target_table, { ...payload, [pk]: partyId }, "*", [...BANK_COLS, pk]);
-  }
-  if (request.change_type === "BANK_UPDATE") {
-    return updateOne(c, request.target_table, "bank_account_id", request.target_id, payload, "*", BANK_COLS, { touch: "updated_at" });
+  if (request.change_type === "BANK_CREATE" || request.change_type === "BANK_UPDATE") {
+    const row = request.change_type === "BANK_CREATE"
+      ? await insertOne(c, request.target_table, { ...payload, [pk]: partyId }, "*", [...BANK_COLS, pk])
+      : await updateOne(c, request.target_table, "bank_account_id", request.target_id, payload, "*", BANK_COLS, { touch: "updated_at" });
+    // One primary bank account per party, exactly as the direct (TEST) path in
+    // nested.js keeps it: an approved "Set as Primary" demotes the old primary
+    // in the approval's own transaction. Only when the change ASKED for primacy.
+    if (payload.is_primary === true) {
+      await demoteOtherPrimaries(c, { table: request.target_table, pk: "bank_account_id", parentCol: pk, scope: [], touch: true }, row);
+    }
+    return row;
   }
   if (request.change_type === "TAX_REGISTRATION") {
     if (request.target_id) return updateOne(c, "party_registration", "registration_id", request.target_id, payload, "*", REG_COLS);

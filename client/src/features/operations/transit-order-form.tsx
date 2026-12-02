@@ -39,6 +39,7 @@ import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { money } from "@/lib/format";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
+import { transitOrderSaveBody } from "./transit-order-model";
 import { cn } from "@/lib/cn";
 import { ShipmentDetailsPanel } from "./shipment-details";
 import { DossierDocuments } from "./components";
@@ -279,7 +280,11 @@ export function TransitForm({
     };
     try {
       if (isNew) await api.createTransitOrder(body);
-      else await api.updateTransitOrder(row!.transit_order_id, body);
+      else
+        await api.updateTransitOrder(
+          row!.transit_order_id,
+          transitOrderSaveBody(body, { isNew, locked }),
+        );
       onSaved();
       onClose();
     } catch (err) {

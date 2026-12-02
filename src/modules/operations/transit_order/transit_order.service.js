@@ -337,6 +337,16 @@ async function update(client, { id, patch = {}, lines = null, actor = {} }) {
     throw new AppError("LOCKED", `Cargo lines cannot change on a ${before.status} transit order.`, 422);
   }
 
+  // `entity_id: null` is "From the file" on an edit: the same default create
+  // applies to a blank, looked up again. Before this a blank was dropped, so
+  // switching back to "From the file" kept whatever entity was picked earlier.
+  // The file is the one the order will END UP on, when the patch moves it.
+  if (patch.entity_id === null) {
+    const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id;
+    const brief = dossierId ? await repo.dossierBrief(client, dossierId) : null;
+    patch = { ...patch, entity_id: brief ? brief.entity_id || null : null };
+  }
+
   const fields = {};
   const copy = [
     "entity_id", "dossier_id", "customs_regime", "customs_regime_other", "service_direction",
