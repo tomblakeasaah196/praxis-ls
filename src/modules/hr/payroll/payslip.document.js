@@ -62,6 +62,40 @@ function periodEnd(code) {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * The flat fields the in-app document page reads (client
+ * components/document-view.tsx, the generic card view): the period, the
+ * employee as a party, the earnings and deductions as two lists, and the three
+ * totals. The PDF reads `slip`; this is the same figures in the shape the
+ * screen already knows, so opening a payslip in the app shows what it prints.
+ */
+function screenFields(data) {
+  const s = data.slip || {};
+  const ee = s.employee || {};
+  const e = data.employee || {};
+  const earnings = [{ label: "Base salary", amount: Number(s.base || 0) }]
+    .concat((s.cash_lines || []).map((l) => ({ label: l.label, amount: Number(l.amount || 0) })));
+  if (s.absence_deduction) earnings.push({ label: "Absence and lateness", amount: -Number(s.absence_deduction) });
+  if (s.unpaid_leave_deduction) earnings.push({ label: "Unpaid leave", amount: -Number(s.unpaid_leave_deduction) });
+  const deductions = [
+    ["CNPS pension", ee.cnps_pension], ["IRPP", ee.irpp], ["CAC", ee.cac],
+    ["CFC", ee.cfc], ["RAV", ee.rav], ["TDL", ee.tdl],
+  ].filter(([, v]) => Number(v) > 0).map(([label, amount]) => ({ label, amount: Number(amount) }))
+    .concat((s.post_tax_deductions || []).filter((x) => Number(x.amount) > 0)
+      .map((x) => ({ label: x.label, amount: Number(x.amount) })));
+  return {
+    period: data.period_code,
+    staff_no: e.staff_no || null,
+    department: e.department || null,
+    party: { name: e.name || "", lines: [e.job_title, e.cnps_number && `CNPS ${e.cnps_number}`].filter(Boolean) },
+    earnings,
+    deductions,
+    gross: Number(s.gross || 0),
+    total_deductions: deductions.reduce((n, x) => n + x.amount, 0),
+    net: Number(s.net_pay || 0),
+  };
+}
+
 async function optional(what, fn, fallback) {
   try {
     return await fn();
@@ -123,46 +157,44 @@ async function payslipData(client, itemId) {
     : null;
   const type = CONTRACT_TYPE[String(it.employment_type || "").toUpperCase()];
 
-  return {
-    entity_id: it.entity_id,
-    data: {
-      number: `BP-${it.period_code}-${String(it.staff_no || it.payroll_run_item_id).slice(0, 12)}`,
-      period_code: it.period_code,
-      period_from: `${it.period_code}-01`,
-      period_to: periodEnd(it.period_code),
-      weekly_hours: Number(terms.weekly_hours) > 0 ? Number(terms.weekly_hours) : null,
-      currency: it.salary_currency || "XAF",
-      // The employee reads their own payslip: their contract's language first,
-      // then the entity default through template.service.resolveDocLanguage.
-      reader_language: lang,
-      employer: {
-        cnps_number: employerBlock.cnps_number || null,
-        collective_agreement: settings && settings.collective_agreement ? settings.collective_agreement : null,
-      },
-      employee: {
-        name: it.full_name,
-        staff_no: it.staff_no,
-        cnps_number: it.cnps_number,
-        niu: it.niu,
-        job_title: it.job_title,
-        department: it.department,
-        category: contract ? contract.professional_category : null,
-        hired_on: it.hired_on,
-        contract: type ? type : (it.employment_type || null),
-        marital_status: it.marital_status,
-        dependent_children: it.dependent_children,
-      },
-      leave,
-      payment: {
-        method: it.payment_method || null,
-        date: it.run_status === "DISBURSED" && it.run_updated_at
-          ? new Date(it.run_updated_at).toISOString().slice(0, 10)
-          : null,
-        account: maskAccount(it.bank_block, it.payment_method),
-      },
-      slip,
+  const data = {
+    number: `BP-${it.period_code}-${String(it.staff_no || it.payroll_run_item_id).slice(0, 12)}`,
+    period_code: it.period_code,
+    period_from: `${it.period_code}-01`,
+    period_to: periodEnd(it.period_code),
+    weekly_hours: Number(terms.weekly_hours) > 0 ? Number(terms.weekly_hours) : null,
+    currency: it.salary_currency || "XAF",
+    // The employee reads their own payslip: their contract's language first,
+    // then the entity default through template.service.resolveDocLanguage.
+    reader_language: lang,
+    employer: {
+      cnps_number: employerBlock.cnps_number || null,
+      collective_agreement: settings && settings.collective_agreement ? settings.collective_agreement : null,
     },
+    employee: {
+      name: it.full_name,
+      staff_no: it.staff_no,
+      cnps_number: it.cnps_number,
+      niu: it.niu,
+      job_title: it.job_title,
+      department: it.department,
+      category: contract ? contract.professional_category : null,
+      hired_on: it.hired_on,
+      contract: type ? type : (it.employment_type || null),
+      marital_status: it.marital_status,
+      dependent_children: it.dependent_children,
+    },
+    leave,
+    payment: {
+      method: it.payment_method || null,
+      date: it.run_status === "DISBURSED" && it.run_updated_at
+        ? new Date(it.run_updated_at).toISOString().slice(0, 10)
+        : null,
+      account: maskAccount(it.bank_block, it.payment_method),
+    },
+    slip,
   };
+  return { entity_id: it.entity_id, data: { ...data, ...screenFields(data) } };
 }
 
-module.exports = { payslipData, maskAccount, periodEnd, CONTRACT_TYPE };
+module.exports = { payslipData, screenFields, maskAccount, periodEnd, CONTRACT_TYPE };

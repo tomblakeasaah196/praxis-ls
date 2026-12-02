@@ -31,7 +31,6 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "payroll_run:" + id;
-const round = (n) => Math.round(Number(n) * 100) / 100;
 
 const TRANSITIONS = {
   OPEN: ["COMPUTED", "REJECTED"],
@@ -171,7 +170,9 @@ async function compute(client, { id, config = null, actor = {} }) {
         recovered += d.amount;
       }
       const plan = (plansByEmployee[emp.employee_id] || []).find((x) => x.salary_advance_id === planId);
-      if (plan) d.outstanding_after = Math.max(0, Math.round(Number(plan.outstanding) - d.amount));
+      // What the plan still holds once this month is taken: the payslip prints
+      // it beside the line, and the employee reads it as "still owed".
+      if (plan) Object.assign(d, { outstanding_after: Math.max(0, Math.round(Number(plan.outstanding) - d.amount)) });
     }
 
     // What the run page lists before anybody submits: each one names the

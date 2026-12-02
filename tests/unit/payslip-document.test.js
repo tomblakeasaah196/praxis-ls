@@ -21,7 +21,7 @@
 const registry = require("../../src/services/documents/templates/registry");
 const kit = require("../../src/services/documents/templates/kit");
 const { computePayslip } = require("../../src/modules/hr/payroll/payroll.rules");
-const { maskAccount, periodEnd } = require("../../src/modules/hr/payroll/payslip.document");
+const { maskAccount, periodEnd, screenFields } = require("../../src/modules/hr/payroll/payslip.document");
 const { resolveDocLanguage } = require("../../src/modules/documents/template/template.service");
 
 const TPL = registry.get("PAYSLIP");
@@ -108,12 +108,12 @@ describe("what a payslip must state (Arrêté 16/MTPS/1968, CGI art. 81)", () =>
     expect(html).toContain("Avance sur salaire");
     expect(html).toContain("Retenue pour dommage");
     expect(html).toContain("Écran de bureau endommagé le 12/06/2026");
-    expect(html).toMatch(/Reste dû: 30 000/);
+    expect(html).toMatch(/Reste dû: 30\u00a0000/);
   });
 
   it("carries the year to date, the leave balance and how it was paid", () => {
     expect(html).toContain("Cumuls 2026");
-    expect(html).toMatch(/3 456 000/);
+    expect(html).toMatch(/3\u00a0456\u00a0000/);
     expect(html).toContain("solde <b>12 j</b>");
     expect(html).toContain("Virement bancaire le 05/08/2026");
     expect(html).toContain("···· 4821");
@@ -216,6 +216,17 @@ describe("the loader's helpers", () => {
     expect(maskAccount({ bank_name: "Afriland", account_number: "10005 00001 12345678901 23" }, "BANK_TRANSFER")).toBe("Afriland ···· 0123");
     expect(maskAccount({ mobile_money_operator: "MTN", mobile_money_number: "677 12 34 56" }, "MOBILE_MONEY")).toBe("MTN ···· 3456");
     expect(maskAccount({}, "CASH")).toBeNull();
+  });
+
+  it("hands the in-app document page the same figures the PDF prints", () => {
+    const f = screenFields(TPL.sampleData);
+    const s = TPL.sampleData.slip;
+    expect(f.gross).toBe(s.gross);
+    expect(f.net).toBe(s.net_pay);
+    // Every deduction the employee bears, statutory and other, adds up to the gap.
+    expect(f.gross - f.total_deductions).toBe(s.net_pay);
+    expect(f.earnings.reduce((n, e) => n + e.amount, 0)).toBe(s.gross);
+    expect(f.party.name).toBe("Jean Mballa");
   });
 
   it("knows the last day of a month", () => {
