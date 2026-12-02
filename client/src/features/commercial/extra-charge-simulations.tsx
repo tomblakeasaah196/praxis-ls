@@ -49,8 +49,6 @@ import { Pill } from "@/components/ui/pill";
 import { Panel } from "@/components/ui/panel";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { EmptyState, ErrorState } from "@/components/ui/states";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import {
   errMsg,
   useList,
@@ -64,21 +62,6 @@ import { cn } from "@/lib/cn";
 import { listCurrencies } from "@/lib/masterdata-api";
 import { Modal } from "@/components/ui/modal";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
-
-const EXTRA_AI: AiAction[] = [
-  {
-    label: "Explain the charge",
-    kind: "assist",
-    describe:
-      "Explain an extra-charge estimate — which containers drive which family, and which days fall in which band.",
-  },
-  {
-    label: "Draft the dispute letter",
-    kind: "assist",
-    describe:
-      "Draft a letter contesting a carrier's demurrage invoice against this simulation's day count.",
-  },
-];
 
 /** The five families the legacy computed, in the order it listed them. */
 const FAMILIES = [
@@ -1157,7 +1140,6 @@ export function ExtraChargeSimulationsPage() {
         onSaved={() => setRatesVersion((v) => v + 1)}
       />
 
-      <AiActions actions={EXTRA_AI} />
     </PageContainer>
   );
 }

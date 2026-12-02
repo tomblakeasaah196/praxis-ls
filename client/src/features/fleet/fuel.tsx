@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt } from "@/lib/format";
@@ -273,7 +272,6 @@ export function FuelLogPage() {
           onSaved={fills.reload}
         />
       )}
-      <ScreenAi path="fleet/fuel" />
     </section>
   );
 }

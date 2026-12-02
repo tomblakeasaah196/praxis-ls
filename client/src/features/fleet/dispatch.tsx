@@ -15,7 +15,6 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { num, dateFmt } from "@/lib/format";
@@ -355,7 +354,6 @@ export function DispatchPage() {
           onSaved={disp.reload}
         />
       )}
-      <ScreenAi path="fleet/dispatch" />
     </section>
   );
 }

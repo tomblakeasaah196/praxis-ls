@@ -16,7 +16,6 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
@@ -384,7 +383,6 @@ export function InboundPage() {
           onSaved={grns.reload}
         />
       )}
-      <ScreenAi path="wms/inbound" />
     </section>
   );
 }

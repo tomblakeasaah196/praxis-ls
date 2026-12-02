@@ -120,7 +120,7 @@ unless you choose to adopt it.
    primary action, table from the spec columns, row actions → drawer/modal forms,
    all four states — **styled to Pixie's polish level on Praxis tokens**.
 4. Gate controls with `rbac.ts` (`view`/`create`/`edit`/`delete`).
-5. **If the spec declares `ai` actions**, drop `<PraxisActions suggestions={…} context="<screen>" onApplied={reload} />` into the header — that is where Praxis drafts/suggests/carries out this screen's actions (see below). Screens with no `ai` block (e.g. all master data) get none.
+5. **No per-screen AI panel.** The assistant is reached from ⌘K and the shell; do not add an "AI actions" block or button to the screen (see below).
 6. Replace the route's `<Planned/>` in `app.tsx` with the real page.
 7. Update `screen-specs.ts` / `screen-registry.json`.
 
@@ -128,23 +128,13 @@ unless you choose to adopt it.
 and refetch, controls respect permissions, **looks finished (glass, pills, money
 formatting, spacing)**, no console errors.
 
-## In-screen Praxis (per-screen AI actions)
+## In-screen Praxis: removed
 
-Praxis surfaces **on the screens that declare `ai` actions** in `screen-specs.ts`
-(kind `read`/`write`/`assist`) — it drafts, suggests, or carries out _that screen's_
-actions. This is distinct from any general chat. Master-data screens declare **no**
-`ai` actions, so they correctly show no Praxis; it lights up on Commercial, Sales,
-Costing, Procurement, Vault (and one each in Operations/Finance).
-
-Wiring is a drop-in: `components/praxis-actions.tsx` (`<PraxisActions>`) + `lib/ai-api.ts`.
-
-- The page passes the screen's spec `ai` entries as `suggestions` (label + prompt + kind)
-  and a `context` hint; the panel sends them to `POST /ai/ask`.
-- Proposed **write** actions return `AWAITING_CONFIRM` and run only when the user hits
-  **Confirm** (`/ai/actions/:id/confirm`, or batch) — permission-inheriting, so Praxis
-  can never exceed the user. `onApplied` refetches the list.
-- Praxis's _knowledge_ of each screen comes from `screen-registry.json` (keep it current);
-  this component is just the UI to invoke it in place.
+Screens used to carry a per-screen AI panel (`<AiActions>`, `<ScreenAi>`, and the
+`<PraxisActions>` drop-in) fed by `ai` lists in `screen-specs.ts`. All of it was removed on
+the tenant's instruction (Dec 2026): the panel printed on every list and took space for
+something the assistant already offers from ⌘K. The assistant's knowledge of each module comes
+from the `<module>.ai.js` manifests and `screen-registry.json`, which are unchanged.
 
 ## Sequence — follow the flow, spine first
 
@@ -238,10 +228,7 @@ group is a set of registries/sub-screens:
 - **RBAC is untouched** — each tab still calls its own module; per-module matrix +
   org-workflow keep referencing the same `MOD-xx` keys.
 
-**In-screen Praxis** on screens whose `screen-specs.ts` declares `ai` actions: drop
-`<PraxisActions suggestions={…} context="…" onApplied={reload} />` into the header
-(`lib/ai-api.ts` + `components/praxis-actions.tsx`). Screens with no `ai` block get
-none (e.g. all master data).
+**No in-screen Praxis panel.** The assistant is reached from ⌘K and the shell only.
 
 **Client-facing text:** never show internal `MOD-xx` codes in UI strings.
 

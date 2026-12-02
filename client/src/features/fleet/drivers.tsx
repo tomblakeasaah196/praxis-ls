@@ -12,7 +12,6 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { dateFmt, expiryStatus, type ExpiryLevel } from "@/lib/format";
@@ -328,7 +327,6 @@ export function DriversPage() {
           onSaved={rows.reload}
         />
       )}
-      <ScreenAi path="fleet/drivers" />
     </section>
   );
 }

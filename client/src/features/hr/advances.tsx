@@ -27,7 +27,6 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { money } from "@/lib/format";
@@ -440,7 +439,6 @@ export function AdvancesPage() {
         />
       )}
       {creating && <NewAdvanceForm onClose={() => setCreating(false)} onSaved={q.reload} />}
-      <ScreenAi path="hr/advances" />
     </section>
   );
 }

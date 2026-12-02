@@ -21,7 +21,6 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import {
   DepartmentSelect,
@@ -1145,7 +1144,6 @@ export function VacanciesPage() {
         />
       )}
       {templatesOpen && <TemplateEditor onClose={() => setTemplatesOpen(false)} />}
-      <ScreenAi path="hr/vacancies" />
     </section>
   );
 }

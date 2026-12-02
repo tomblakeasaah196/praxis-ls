@@ -18,7 +18,6 @@ import {
   LineTable,
   type Transition,
 } from "@/components/ui/workflow";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { num, dateFmt } from "@/lib/format";
@@ -384,7 +383,6 @@ export function OutboundPage() {
           onChanged={orders.reload}
         />
       )}
-      <ScreenAi path="wms/outbound" />
     </section>
   );
 }

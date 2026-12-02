@@ -30,7 +30,6 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { ScreenAi } from "@/components/screen-ai";
 import { useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { serviceScope } from "@shared";
@@ -234,7 +233,6 @@ export function ServiceTypesPage() {
         </SplitPane>
       )}
 
-      <ScreenAi path="master/service-types" />
 
       {editing !== undefined && (
         <ServiceTypeForm

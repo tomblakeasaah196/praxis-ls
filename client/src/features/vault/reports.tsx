@@ -14,8 +14,6 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { LoadingRow, EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import { errMsg, useList, useRefresh, type Row } from "@/lib/use-resource";
 import { cell, dateFmt } from "@/lib/format";
 import { StatusPill } from "@/components/ui/pill";
@@ -24,21 +22,6 @@ import { Segmented } from "@/components/ui/segmented";
 import { isGated } from "./shared";
 
 /* ═══════════════════════════════════ REPORTS ═══════════════════════════════════ */
-
-const REPORTS_AI: AiAction[] = [
-  {
-    label: "Run a Report",
-    kind: "read",
-    describe:
-      "Run any catalogue report and summarise the result in plain language.",
-  },
-  {
-    label: "Explain a Movement",
-    kind: "assist",
-    describe:
-      "Explain a change in a report (e.g. why receivables ageing shifted).",
-  },
-];
 
 const PARAM_FIELDS: { key: string; label: string; placeholder: string }[] = [
   { key: "from", label: "From", placeholder: "2026-01-01" },
@@ -515,7 +498,6 @@ export function ReportsPage() {
         </div>
       )}
 
-      <AiActions actions={REPORTS_AI} />
 
       <RunReportModal
         report={running}

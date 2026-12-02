@@ -14,7 +14,6 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons } from "@/components/ui/workflow";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { dateTimeFmt, enumLabel } from "@/lib/format";
@@ -276,7 +275,6 @@ export function IncidentsPage() {
           onSaved={inc.reload}
         />
       )}
-      <ScreenAi path="fleet/incidents" />
     </section>
   );
 }

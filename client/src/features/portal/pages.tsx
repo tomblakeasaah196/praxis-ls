@@ -38,22 +38,11 @@ import { useToast } from "@/components/ui/toast";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { RowActions } from "@/components/ui/row-actions";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import { errMsg, useList, useRefresh, type Row } from "@/lib/use-resource";
 import { cell, dateFmt, todayISO } from "@/lib/format";
 import { useIsCompact } from "@/lib/use-media-query";
 import { DataView } from "@/components/ui/data-view";
 import { useCan } from "@/lib/route-access";
-
-const PORTAL_AI: AiAction[] = [
-  {
-    label: "Review access",
-    kind: "read",
-    describe:
-      "Summarise who currently has investor or auditor portal access and when grants expire.",
-  },
-];
 
 type ExternalPortal = "INVESTOR" | "AUDITOR";
 const PORTAL_LABEL: Record<ExternalPortal, string> = { INVESTOR: "Investor", AUDITOR: "Auditor" };
@@ -578,7 +567,6 @@ export function PortalAccessPage() {
         </div>
       )}
 
-      <AiActions actions={PORTAL_AI} />
 
       <GrantModal open={grantOpen} onClose={() => setGrantOpen(false)} onSaved={reload} />
       <PreviewModal

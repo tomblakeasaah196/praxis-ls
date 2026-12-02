@@ -20,8 +20,6 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Modal } from "@/components/ui/modal";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import { errMsg, useList } from "@/lib/use-resource";
 import { cell, dateFmt, money } from "@/lib/format";
 import { Pill, StatusPill, type Tone } from "@/components/ui/pill";
@@ -55,14 +53,6 @@ type FinanceRow = SalesRow & {
     match_status?: string;
   }[];
 };
-
-const PV_AI: AiAction[] = [
-  {
-    label: "Flag at-risk files",
-    kind: "assist",
-    describe: "Summarise operations files whose pricing variance is amber/red and why.",
-  },
-];
 
 const PV_FILTERS = [
   { value: "", label: "All" },
@@ -328,7 +318,6 @@ export function PricingVariancePage() {
         />
       )}
 
-      <AiActions actions={PV_AI} />
       {selected && (
         <VarianceDetail
           row={selected}

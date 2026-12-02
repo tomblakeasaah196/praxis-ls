@@ -35,7 +35,6 @@ import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { tr } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
-import { ScreenAi } from "@/components/screen-ai";
 import { Button } from "@/components/ui/button";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { Input } from "@/components/ui/input";
@@ -922,7 +921,6 @@ export function ExpenseRatesPage() {
           onClose={() => setSettings(false)}
         />
       )}
-      <ScreenAi path="master/expense-rates" />
     </section>
   );
 }

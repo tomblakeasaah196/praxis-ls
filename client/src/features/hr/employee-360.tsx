@@ -27,7 +27,6 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { workSchedule } from "@shared";
 import { tokenStore } from "@/lib/token-store";
@@ -2428,7 +2427,6 @@ export function EmployeesPage() {
           }}
         />
       )}
-      <ScreenAi path="hr/employees" />
     </section>
   );
 }

@@ -12,7 +12,6 @@ import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
-import { ScreenAi } from "@/components/screen-ai";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
@@ -780,7 +779,6 @@ export function PurchaseOrdersPage() {
           onSaved={reload}
         />
       )}
-      <ScreenAi path="procurement/purchase-orders" />
     </section>
   );
 }

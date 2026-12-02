@@ -16,7 +16,6 @@ import { ListPage } from "@/components/list-page";
 import type { Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { useRecordOpener } from "@/lib/record-360";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
@@ -188,7 +187,6 @@ export function DeliveryNotesPage() {
           onChanged={refresh}
         />
       )}
-      <ScreenAi path="operations/delivery-notes" />
     </ListPage>
   );
 }

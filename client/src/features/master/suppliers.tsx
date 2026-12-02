@@ -19,24 +19,8 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import { EntityPicker } from "@/components/entity-picker";
 import { useCan } from "@/lib/route-access";
-
-const SUPPLIER_AI: AiAction[] = [
-  {
-    label: "Find duplicate suppliers",
-    kind: "assist",
-    describe: "Scan the supplier master for likely duplicates by name / NIU.",
-  },
-  {
-    label: "Summarise supplier",
-    kind: "read",
-    describe:
-      "Summarise a supplier's payment method, rating and recent activity.",
-  },
-];
 
 const PAYMENT_METHODS = ["", "BANK", "CASH", "MOBILE_MONEY", "CHEQUE"];
 
@@ -317,7 +301,6 @@ export function SuppliersPage() {
         </Table>
       )}
 
-      <AiActions actions={SUPPLIER_AI} />
 
       <SupplierForm
         open={formOpen}

@@ -14,7 +14,6 @@ import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { LineTable } from "@/components/ui/workflow";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { num, dateFmt } from "@/lib/format";
@@ -286,7 +285,6 @@ export function CycleCountsPage() {
           onSaved={counts.reload}
         />
       )}
-      <ScreenAi path="wms/cycle-counts" />
     </section>
   );
 }

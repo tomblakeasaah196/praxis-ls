@@ -209,12 +209,12 @@ export async function apiClientMock() {
  *
  *   vi.mock("@/app/auth/auth-context", async () => authContextMock());
  *
- * Screens rarely read auth directly — five files in the tree do — but almost all
- * of them import `AiActions`, whose `useAiEnabled()` calls `useAuth()`. Without
- * this, every screen in the register throws "useAuth must be used within
- * AuthProvider" before rendering a single row.
+ * Screens rarely read auth directly, but the shell pieces and hooks they pull
+ * in do (`useAiEnabled()` in the shell and the assistant). Without this, a screen
+ * in the register can throw "useAuth must be used within AuthProvider" before
+ * rendering a row.
  *
- * `ai_enabled: true` is deliberate: it renders the AI panels, so they are inside
+ * `ai_enabled: true` is deliberate: it renders any AI affordance, so it is inside
  * the axe scan rather than gated out of it. A gate that skips a surface is a
  * gate that will eventually be told that surface is clean.
  */
