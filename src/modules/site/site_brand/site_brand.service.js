@@ -169,6 +169,26 @@ function snapshotOf(doc) {
 }
 
 /**
+ * A value as JSON with every object's keys sorted, so two snapshots compare by
+ * what they say and not by the order their keys were written in. The published
+ * copy comes back from a jsonb column, and jsonb keeps keys in its own order
+ * (shortest first): a language read back is { body, title, summary } and the
+ * languages are de, en, fr. Compared as plain JSON.stringify output, a document
+ * published a second ago read CHANGED forever (owner's report, 2 Dec 2026).
+ */
+function canonical(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value)
+      .filter((k) => value[k] !== undefined)
+      .sort()
+      .map((k) => JSON.stringify(k) + ":" + canonical(value[k]))
+      .join(",") + "}";
+  }
+  return JSON.stringify(value === undefined ? null : value);
+}
+
+/**
  * Where a document stands, in the three words the settings screen shows:
  * DRAFT (never published, or withdrawn), PUBLISHED (the site shows exactly the
  * draft), CHANGED (published, and the draft has moved on since).
@@ -177,7 +197,7 @@ function statusOf(doc) {
   if (!doc.published) return "DRAFT";
   const now = snapshotOf(doc);
   const was = doc.published;
-  return JSON.stringify(now) === JSON.stringify({
+  return canonical(now) === canonical({
     langs: was.langs || {},
     version_label: was.version_label || null,
     effective_on: was.effective_on || null,
