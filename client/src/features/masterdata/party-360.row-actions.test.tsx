@@ -17,7 +17,6 @@
  *   - every item follows the grant its route checks (MOD-03 for a client,
  *     MOD-04 for a supplier).
  */
-import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
