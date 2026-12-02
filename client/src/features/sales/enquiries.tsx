@@ -45,8 +45,6 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { pageShell } from "@/lib/layout";
 import { cell, dateFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import { ManageEnquiryModal } from "./enquiry-forms";
 
 /** TOTAL plus one count per status; `OTHER` only ever appears if a row carries
@@ -87,27 +85,6 @@ const TYPE_LABEL: Record<string, string> = {
   CAREERS: "Careers",
   MEDIA: "Media",
 };
-
-const ENQUIRY_AI: AiAction[] = [
-  {
-    label: "Draft a reply",
-    kind: "assist",
-    describe:
-      "Read the enquiry and draft an answer for a human to edit. Nothing is sent until someone confirms the wording.",
-  },
-  {
-    label: "Classify the unread pile",
-    kind: "assist",
-    describe:
-      "Suggest an enquiry_type (GENERAL_ENQUIRY / PARTNERSHIP / CAREERS / MEDIA) for every message still sitting in New.",
-  },
-  {
-    label: "Route to a lead",
-    kind: "write",
-    describe:
-      "Raise a lead from an enquiry (human-confirmed before the write runs).",
-  },
-];
 
 function KpiCard({ label, value, accent }: { label: string; value: number; accent: string }) {
   return (
@@ -254,7 +231,6 @@ export function EnquiriesPage() {
 
       <ManageEnquiryModal enquiry={managing} onClose={() => setManaging(null)} onDone={reload} />
 
-      <AiActions actions={ENQUIRY_AI} />
     </section>
   );
 }

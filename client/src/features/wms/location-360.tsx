@@ -19,7 +19,6 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { PageHeader } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useListPaged, useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
@@ -721,7 +720,6 @@ export function LocationsPage() {
           onSaved={locs.reload}
         />
       )}
-      <ScreenAi path="wms/locations" />
     </section>
   );
 }

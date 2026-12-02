@@ -12,8 +12,6 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import {
   errMsg,
   useList,
@@ -26,15 +24,6 @@ import { cell, smartCell } from "@/lib/format";
 import { StatusPill } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
 import { Segmented } from "@/components/ui/segmented";
-
-const COMPLIANCE_AI: AiAction[] = [
-  {
-    label: "Triage Open Flags",
-    kind: "assist",
-    describe:
-      "Summarise open compliance flags by severity and suggest what to fix first.",
-  },
-];
 
 const SEVERITY_FILTERS = [
   { value: "", label: "All" },
@@ -267,7 +256,6 @@ export function ComplianceFlagsPage() {
         </div>
       )}
 
-      <AiActions actions={COMPLIANCE_AI} />
     </section>
   );
 }

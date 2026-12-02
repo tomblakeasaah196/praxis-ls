@@ -9,7 +9,6 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
-import { ScreenAi } from "@/components/screen-ai";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
@@ -527,7 +526,6 @@ export function SuppliersPage() {
         onClose={() => setSettings(false)}
         initialSide="SUPPLIER"
       />
-      <ScreenAi path="master/suppliers" />
     </section>
   );
 }

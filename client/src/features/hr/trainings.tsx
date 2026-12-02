@@ -38,7 +38,6 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { EmployeePicker } from "@/components/employee-picker";
 import { Markdown } from "@/components/markdown";
@@ -1059,7 +1058,6 @@ export function TrainingsPage() {
           }}
         />
       )}
-      <ScreenAi path="hr/trainings" />
     </section>
   );
 }

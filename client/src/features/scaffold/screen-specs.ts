@@ -1,24 +1,17 @@
 /**
  * Screen catalogue for un-built screens (rendered by ScreenScaffold / <Planned/>).
- * Each entry is the *planned* structure of a screen: header, tabs, table columns,
- * primary actions and the AI actions that apply there. This doubles as the
- * machine-readable source for doc/FE_IA_BUILD_MAP.md.
+ * Each entry is the *planned* structure of a screen: header, tabs, table columns
+ * and primary actions. This doubles as the machine-readable source for
+ * doc/FE_IA_BUILD_MAP.md.
  *
  * BE status:
  *   ready    — backend endpoints exist; screen just needs FE wiring
  *   partial  — some endpoints exist (create/list) but the flow isn't complete
  *   readonly — backend is read-only today
  *   none     — no backend endpoint yet (BE dev must build it)
- *
- * AI kind:
- *   read   — the assistant can query this screen's data (no side effects)
- *   write  — the assistant can perform an action here (human-confirmed)
- *   assist — an LLM-generative / inference step (draft, triage, reconcile, verify)
  */
 
 export type BeStatus = "ready" | "partial" | "readonly" | "none";
-export type AiKind = "read" | "write" | "assist";
-export type AiAction = { label: string; kind: AiKind; describe: string };
 export type ScreenTab = {
   label: string;
   columns?: string[];
@@ -34,7 +27,6 @@ export type ScreenSpec = {
   columns?: string[];
   actions?: string[];
   tabs?: ScreenTab[];
-  ai?: AiAction[];
 };
 
 export const SPECS: ScreenSpec[] = [
@@ -100,24 +92,6 @@ export const SPECS: ScreenSpec[] = [
         columns: ["Charge", "Tier", "Days", "Rate", "Estimate"],
       },
     ],
-    ai: [
-      {
-        label: "List quotations",
-        kind: "read",
-        describe: "List quotations (filter status/client/operations file).",
-      },
-      {
-        label: "Draft quotation",
-        kind: "write",
-        describe: "Draft a quotation with lines + totals.",
-      },
-      {
-        label: "Send / accept quotation",
-        kind: "write",
-        describe:
-          "Transition or accept a quotation (optionally convert to a final invoice).",
-      },
-    ],
   },
   {
     path: "commercial/margin-simulation",
@@ -143,25 +117,6 @@ export const SPECS: ScreenSpec[] = [
       "Reject",
       "Create quotation",
     ],
-    ai: [
-      {
-        label: "List margin simulations",
-        kind: "read",
-        describe: "List margin simulations.",
-      },
-      {
-        label: "Price from costing",
-        kind: "read",
-        describe:
-          "Import a costing's lines as the cost base for a new simulation.",
-      },
-      {
-        label: "Compute margin simulation",
-        kind: "write",
-        describe:
-          "Compute + persist a margin simulation (margin on services only).",
-      },
-    ],
   },
   {
     path: "commercial/extra-charge-simulation",
@@ -180,18 +135,6 @@ export const SPECS: ScreenSpec[] = [
       "Total TTC",
     ],
     actions: ["Save simulation", "Rate configuration", "Re-apply"],
-    ai: [
-      {
-        label: "List extra-charge simulations",
-        kind: "read",
-        describe: "List demurrage/detention simulations.",
-      },
-      {
-        label: "Compute estimate",
-        kind: "write",
-        describe: "Compute + persist a tiered demurrage/detention estimate.",
-      },
-    ],
   },
   {
     path: "commercial/pricing-variance",
@@ -210,14 +153,6 @@ export const SPECS: ScreenSpec[] = [
       "As of",
     ],
     actions: [],
-    ai: [
-      {
-        label: "List pricing variance",
-        kind: "read",
-        describe:
-          "Sales pricing-variance list derived from operations file reconciliations (R/Y/G flag + quote; never raw cost).",
-      },
-    ],
   },
 
   /* ───────────────────────────── Sales / CRM ─────────────────────────────
@@ -245,25 +180,6 @@ export const SPECS: ScreenSpec[] = [
         actions: ["Triage"],
       },
     ],
-    ai: [
-      {
-        label: "List leads",
-        kind: "read",
-        describe: "List sales leads (filter status/owner).",
-      },
-      { label: "Capture lead", kind: "write", describe: "Capture a new lead." },
-      {
-        label: "Advance / convert lead",
-        kind: "write",
-        describe:
-          "Advance a lead (contacted/qualified/lost) or convert a qualified lead into a client.",
-      },
-      {
-        label: "Triage inbound enquiry",
-        kind: "assist",
-        describe: "Triage an enquiry (optionally convert to a lead).",
-      },
-    ],
   },
   {
     path: "sales/inbound-intake",
@@ -280,13 +196,6 @@ export const SPECS: ScreenSpec[] = [
         actions: ["Triage → lead"],
       },
     ],
-    ai: [
-      {
-        label: "Triage enquiry",
-        kind: "assist",
-        describe: "Triage an enquiry (optionally convert to a lead).",
-      },
-    ],
   },
   {
     path: "sales/meetings",
@@ -298,18 +207,6 @@ export const SPECS: ScreenSpec[] = [
     status: "ready",
     columns: ["Title", "With", "Date", "Owner", "Notes"],
     actions: ["Schedule meeting", "Add minutes"],
-    ai: [
-      {
-        label: "Schedule meeting",
-        kind: "write",
-        describe: "Schedule a meeting.",
-      },
-      {
-        label: "Add note / minutes",
-        kind: "write",
-        describe: "Add a note or minutes to a meeting.",
-      },
-    ],
   },
   {
     path: "sales/success-stories",
@@ -321,18 +218,6 @@ export const SPECS: ScreenSpec[] = [
     status: "ready",
     columns: ["Title", "Client", "Status", "Published"],
     actions: ["Draft with AI", "Publish"],
-    ai: [
-      {
-        label: "Draft success story",
-        kind: "assist",
-        describe: "Draft a success story (AI-assisted).",
-      },
-      {
-        label: "Publish",
-        kind: "write",
-        describe: "Publish a signed-off success story.",
-      },
-    ],
   },
 
   /* ───────────────────────────── Operations ───────────────────────────── */
@@ -366,18 +251,6 @@ export const SPECS: ScreenSpec[] = [
         actions: ["New delivery note"],
       },
     ],
-    ai: [
-      {
-        label: "List / get operations files",
-        kind: "read",
-        describe: "List operations files or fetch one.",
-      },
-      {
-        label: "Open / advance a file",
-        kind: "write",
-        describe: "Open an operations file, update it, or advance its status.",
-      },
-    ],
   },
   {
     path: "operations/milestones",
@@ -400,20 +273,6 @@ export const SPECS: ScreenSpec[] = [
     status: "ready",
     columns: ["Service", "Territory", "Milestones", "Status"],
     actions: ["New service type", "Publish milestone template", "Archive"],
-    ai: [
-      {
-        label: "List service types",
-        kind: "read",
-        describe:
-          "List the service taxonomy and which service types have an active milestone template.",
-      },
-      {
-        label: "Get service type 360",
-        kind: "read",
-        describe:
-          "Full 360 for one service type: templates, dictionary items, operations files, margin sims, money rollup.",
-      },
-    ],
   },
   {
     path: "operations/transit-orders",
@@ -491,23 +350,6 @@ export const SPECS: ScreenSpec[] = [
         columns: ["Document", "PR", "PO", "GRN", "Match"],
       },
     ],
-    ai: [
-      {
-        label: "List supplier invoices",
-        kind: "read",
-        describe: "List supplier invoices or fetch one with lines.",
-      },
-      {
-        label: "Run three-way match",
-        kind: "assist",
-        describe: "Run the three-way match (PR↔PO↔GRN↔invoice).",
-      },
-      {
-        label: "Post to GL",
-        kind: "write",
-        describe: "Post to GL (Dr expense+VAT / Cr supplier net of WHT + WHT).",
-      },
-    ],
   },
 
   /* ───────────────────────────── Costing ───────────────────────────── */
@@ -528,20 +370,6 @@ export const SPECS: ScreenSpec[] = [
       {
         label: "Cost tracking",
         columns: ["Line", "Budget", "Actual", "Variance"],
-      },
-    ],
-    ai: [
-      {
-        label: "List / get costing",
-        kind: "read",
-        describe:
-          "List operations file costings or fetch one with lines + computed margin.",
-      },
-      {
-        label: "Create / advance costing",
-        kind: "write",
-        describe:
-          "Create a DRAFT costing, edit it, or advance (validate/approve/reject).",
       },
     ],
   },
@@ -570,25 +398,6 @@ export const SPECS: ScreenSpec[] = [
         actions: ["Earmark to item"],
       },
     ],
-    ai: [
-      {
-        label: "Master-ledger matrix",
-        kind: "read",
-        describe:
-          "Files × cost items with TOTAL SPEND / TOTAL BALANCE — 'which file is bleeding on Demurrage' at a glance.",
-      },
-      {
-        label: "Reconcile a file",
-        kind: "assist",
-        describe: "Budget vs actual reconciliation for an operations file.",
-      },
-      {
-        label: "Record cost",
-        kind: "write",
-        describe:
-          "Record an actual operations file cost and post it to the ledger (débours→4731).",
-      },
-    ],
   },
   {
     path: "costing/reconciliation",
@@ -600,19 +409,6 @@ export const SPECS: ScreenSpec[] = [
     status: "ready",
     columns: ["Item", "Budget (HT)", "Actual (HT)", "Variance", "Provenance", "Proof"],
     actions: ["Draft reconciliation", "Submit", "Validate", "Reject"],
-    ai: [
-      {
-        label: "Get reconciliation",
-        kind: "read",
-        describe:
-          "One reconciliation: quoted/budget/actual, the three variances, per-line detail and pending match proposals.",
-      },
-      {
-        label: "Latest reconciliation",
-        kind: "read",
-        describe: "The latest reconciliation for an operations file.",
-      },
-    ],
   },
   {
     path: "costing/cash-requests",
@@ -624,25 +420,6 @@ export const SPECS: ScreenSpec[] = [
     status: "ready",
     columns: ["Ref", "Requester", "Method", "Amount", "Status", "Date"],
     actions: ["New request", "Submit", "Approve", "Disburse", "Justify"],
-    ai: [
-      {
-        label: "List / get cash requests",
-        kind: "read",
-        describe:
-          "List cash requests / disbursals or fetch one with lines + payments.",
-      },
-      {
-        label: "Draft / transition request",
-        kind: "write",
-        describe: "Create, edit, submit/approve/reject a cash request.",
-      },
-      {
-        label: "Disburse / justify",
-        kind: "write",
-        describe:
-          "Disburse (Dr 581 / Cr treasury) or record spend and close (JUSTIFIED).",
-      },
-    ],
   },
   {
     path: "costing/regie",
@@ -654,19 +431,6 @@ export const SPECS: ScreenSpec[] = [
     status: "ready",
     columns: ["Holder", "Advance", "Justified", "Outstanding", "Status"],
     actions: ["Issue advance", "Age advances"],
-    ai: [
-      {
-        label: "List régie advances",
-        kind: "read",
-        describe: "List regie d'avances (cash advances).",
-      },
-      {
-        label: "Issue / age advance",
-        kind: "write",
-        describe:
-          "Issue a cash advance (Dr 581 / Cr 521) or reclassify unjustified advances past their window.",
-      },
-    ],
   },
 
   /* ───────────────────────────── Finance (new) ───────────────────────────── */
@@ -680,20 +444,6 @@ export const SPECS: ScreenSpec[] = [
     status: "ready",
     columns: ["Lender", "Type", "Principal", "Outstanding", "Rate", "Status"],
     actions: ["Record engagement", "Drawdown", "Repay"],
-    ai: [
-      {
-        label: "List / get debt",
-        kind: "read",
-        describe:
-          "List debt engagements or fetch one with repayments + outstanding.",
-      },
-      {
-        label: "Create / drawdown / repay",
-        kind: "write",
-        describe:
-          "Record an engagement, post a drawdown (Dr treasury / Cr 162) or a repayment (Dr 162 + interest / Cr treasury).",
-      },
-    ],
   },
 
   /* ───────────────────────────── Master data ───────────────────────────── */
@@ -823,14 +573,6 @@ export const SPECS: ScreenSpec[] = [
       },
       { label: "Dashboard tiles", columns: ["Tile", "Position", "Visible"] },
     ],
-    ai: [
-      {
-        label: "Report catalogue",
-        kind: "read",
-        describe:
-          "List available reports and run one by key (statements, ageing, operations file 360…).",
-      },
-    ],
   },
 
   /* ───────────────────────────── Comms ───────────────────────────── */
@@ -852,23 +594,6 @@ export const SPECS: ScreenSpec[] = [
         label: "Direct",
         columns: ["With", "Unread", "Last activity"],
         actions: ["New message"],
-      },
-    ],
-    ai: [
-      {
-        label: "My channels / unread",
-        kind: "read",
-        describe: "Channels the user belongs to, with unread counts.",
-      },
-      {
-        label: "Search messages",
-        kind: "assist",
-        describe: "Search messages across the user's channels.",
-      },
-      {
-        label: "Post message",
-        kind: "write",
-        describe: "Post a message to a channel.",
       },
     ],
   },
@@ -980,25 +705,6 @@ export const SPECS: ScreenSpec[] = [
         columns: ["Income statement", "Cash position"],
       },
     ],
-    ai: [
-      {
-        label: "List grants",
-        kind: "read",
-        describe: "List active portal access grants (client/investor/auditor).",
-      },
-      {
-        label: "Grant access",
-        kind: "write",
-        describe:
-          "Grant a client/investor/auditor portal access (auditor time-boxed).",
-      },
-      {
-        label: "Client / investor view",
-        kind: "read",
-        describe:
-          "A client's scoped files, invoices and ageing, or the investor income-statement + cash terminal.",
-      },
-    ],
   },
 
   /* ───────────────────────────── People & HR ───────────────────────────── */
@@ -1010,20 +716,6 @@ export const SPECS: ScreenSpec[] = [
       "Employee profile 360 — record + HR history (contracts, payslips, attendance, leave, appraisals) with active/suspend lifecycle.",
     module: "MOD-16",
     status: "ready",
-    ai: [
-      {
-        label: "List / get employees",
-        kind: "read",
-        describe:
-          "List employees or open one profile (contract, payslips, attendance, leave).",
-      },
-      {
-        label: "Suspend / activate employee",
-        kind: "write",
-        describe:
-          "Set an employee active or suspended (drives payroll, contract and dispatch eligibility).",
-      },
-    ],
   },
   {
     path: "hr/payroll",
@@ -1033,19 +725,6 @@ export const SPECS: ScreenSpec[] = [
       "Run workstation — OPEN → Compute → Submit → Approve → Validate (posts GL) → Disburse, with segregation of duties.",
     module: "MOD-17",
     status: "ready",
-    ai: [
-      {
-        label: "List runs / payslips",
-        kind: "read",
-        describe: "List payroll runs or drill into a run's payslips.",
-      },
-      {
-        label: "Run payroll",
-        kind: "write",
-        describe:
-          "Create a run, compute payslips, then submit / approve / validate (posts GL) / disburse.",
-      },
-    ],
   },
   {
     path: "hr/vacancies",
@@ -1055,19 +734,6 @@ export const SPECS: ScreenSpec[] = [
       "Recruitment kanban — applicant pipeline across stages, with a DRAFT → OPEN → CLOSED vacancy head.",
     module: "MOD-18",
     status: "ready",
-    ai: [
-      {
-        label: "List vacancies / applicants",
-        kind: "read",
-        describe: "List vacancies or an applicant pipeline.",
-      },
-      {
-        label: "Advance applicant",
-        kind: "write",
-        describe:
-          "Add an applicant or move them across stages (shortlist / interview / hire / reject).",
-      },
-    ],
   },
   {
     path: "hr/contracts",
@@ -1077,19 +743,6 @@ export const SPECS: ScreenSpec[] = [
       "Contract lifecycle — issue a contract and move it DRAFT → ISSUED → SIGNED → ENDED.",
     module: "MOD-19",
     status: "ready",
-    ai: [
-      {
-        label: "List contracts",
-        kind: "read",
-        describe: "List employment contracts or fetch one.",
-      },
-      {
-        label: "Issue / advance contract",
-        kind: "write",
-        describe:
-          "Issue a contract or move it DRAFT → ISSUED → SIGNED → ENDED.",
-      },
-    ],
   },
   {
     path: "hr/appraisals",
@@ -1099,19 +752,6 @@ export const SPECS: ScreenSpec[] = [
       "Performance review + reward — score KPIs and recommend a performance reward that feeds the next payroll run.",
     module: "MOD-20",
     status: "ready",
-    ai: [
-      {
-        label: "List appraisals",
-        kind: "read",
-        describe: "List performance appraisals or fetch one.",
-      },
-      {
-        label: "Record appraisal / reward",
-        kind: "write",
-        describe:
-          "Score an appraisal or recommend a performance reward (a PENDING payroll earning).",
-      },
-    ],
   },
   {
     path: "hr/attendance",
@@ -1121,20 +761,6 @@ export const SPECS: ScreenSpec[] = [
       "Time-clock manager view — the day's geofenced clock-ins with lateness + on-site status, absences and worksite geofences.",
     module: "MOD-21",
     status: "ready",
-    ai: [
-      {
-        label: "Attendance overview",
-        kind: "read",
-        describe:
-          "The day's clock-ins, lateness, on-site status and who's absent.",
-      },
-      {
-        label: "Log / correct a punch",
-        kind: "write",
-        describe:
-          "Record or correct a clock-in / clock-out (geofence-checked).",
-      },
-    ],
   },
   {
     path: "hr/leave",
@@ -1144,19 +770,6 @@ export const SPECS: ScreenSpec[] = [
       "Request queue — leave / advance / mission requests come in REQUESTED and are decided once (approve / reject); balances.",
     module: "MOD-15",
     status: "ready",
-    ai: [
-      {
-        label: "List leave requests / balances",
-        kind: "read",
-        describe:
-          "List leave, advance and mission requests, or a person's balances.",
-      },
-      {
-        label: "Decide / raise request",
-        kind: "write",
-        describe: "Approve or reject a request, or raise a new one.",
-      },
-    ],
   },
   {
     path: "hr/trainings",
@@ -1166,18 +779,6 @@ export const SPECS: ScreenSpec[] = [
       "Session + roster — schedule a session (SCHEDULED → DONE | CANCELLED) and manage its attendance roster.",
     module: "MOD-22",
     status: "ready",
-    ai: [
-      {
-        label: "List sessions / rosters",
-        kind: "read",
-        describe: "List training sessions or a session's attendee roster.",
-      },
-      {
-        label: "Schedule / mark training",
-        kind: "write",
-        describe: "Schedule a session, advance it, or mark who attended.",
-      },
-    ],
   },
 
   /* ───────────────────────────── Fleet & Vehicles ───────────────────────────── */
@@ -1189,19 +790,6 @@ export const SPECS: ScreenSpec[] = [
       "Vehicle 360 — registry card + status ladder (Active ⇄ Inactive → Disposed) and maintenance / dispatch / compliance / fuel / incident history.",
     module: "MOD-23",
     status: "ready",
-    ai: [
-      {
-        label: "List / get vehicles",
-        kind: "read",
-        describe:
-          "List vehicles or open one 360 (compliance, work orders, dispatch, fuel, incidents).",
-      },
-      {
-        label: "Set vehicle status",
-        kind: "write",
-        describe: "Move a vehicle Active ⇄ Inactive → Disposed.",
-      },
-    ],
   },
   {
     path: "fleet/compliance",
@@ -1211,18 +799,6 @@ export const SPECS: ScreenSpec[] = [
       "Expiry board — insurance and visite-technique records flagged valid / due-soon / expired, with one-click Renew.",
     module: "MOD-23",
     status: "ready",
-    ai: [
-      {
-        label: "List compliance / expiries",
-        kind: "read",
-        describe: "Insurance and visite-technique records flagged by expiry.",
-      },
-      {
-        label: "Renew compliance",
-        kind: "write",
-        describe: "Push a compliance record's expiry forward.",
-      },
-    ],
   },
   {
     path: "fleet/work-orders",
@@ -1232,19 +808,6 @@ export const SPECS: ScreenSpec[] = [
       "Maintenance workstation — OPEN → IN_PROGRESS → DONE with parts logged line by line and cost rolled up.",
     module: "MOD-24",
     status: "ready",
-    ai: [
-      {
-        label: "List work orders / parts",
-        kind: "read",
-        describe: "List work orders or a job's parts and cost.",
-      },
-      {
-        label: "Open / advance work order",
-        kind: "write",
-        describe:
-          "Open a work order, add parts, or move OPEN → IN_PROGRESS → DONE.",
-      },
-    ],
   },
   {
     path: "fleet/dispatch",
@@ -1254,19 +817,6 @@ export const SPECS: ScreenSpec[] = [
       "Dispatch board — assign vehicle + driver, then check out / check in (odometer) through ASSIGNED → OUT → RETURNED.",
     module: "MOD-24",
     status: "ready",
-    ai: [
-      {
-        label: "List dispatches",
-        kind: "read",
-        describe: "List dispatch assignments and their status.",
-      },
-      {
-        label: "Dispatch a vehicle",
-        kind: "write",
-        describe:
-          "Assign vehicle + driver, then check out / check in (odometer).",
-      },
-    ],
   },
   {
     path: "fleet/fuel",
@@ -1276,19 +826,6 @@ export const SPECS: ScreenSpec[] = [
       "Fuel capture + efficiency — log fills (odometer-guarded) and a vehicle's L/100km consumption stats.",
     module: "MOD-24",
     status: "ready",
-    ai: [
-      {
-        label: "Fuel / efficiency",
-        kind: "read",
-        describe:
-          "List fills or a vehicle's litres / cost / distance / L-100km stats.",
-      },
-      {
-        label: "Log a fill",
-        kind: "write",
-        describe: "Record a fuel fill (odometer-guarded from going backwards).",
-      },
-    ],
   },
   {
     path: "fleet/drivers",
@@ -1298,18 +835,6 @@ export const SPECS: ScreenSpec[] = [
       "Licence expiry board — driver licences and certs flagged valid / due-soon / expired, with one-click Renew.",
     module: "MOD-23",
     status: "ready",
-    ai: [
-      {
-        label: "List licences / expiries",
-        kind: "read",
-        describe: "Driver licences and certs flagged by expiry.",
-      },
-      {
-        label: "Renew licence",
-        kind: "write",
-        describe: "Push a licence's expiry forward.",
-      },
-    ],
   },
   {
     path: "fleet/incidents",
@@ -1319,18 +844,6 @@ export const SPECS: ScreenSpec[] = [
       "Incident workflow — report an incident against a vehicle/driver and move it OPEN → UNDER_REVIEW → CLOSED (claims attach to a reviewed incident).",
     module: "MOD-24",
     status: "ready",
-    ai: [
-      {
-        label: "List incidents",
-        kind: "read",
-        describe: "List fleet incidents or fetch one.",
-      },
-      {
-        label: "Report / advance incident",
-        kind: "write",
-        describe: "Report an incident or move it OPEN → UNDER_REVIEW → CLOSED.",
-      },
-    ],
   },
 
   /* ───────────────────────────── Warehouse / WMS ───────────────────────────── */
@@ -1342,19 +855,6 @@ export const SPECS: ScreenSpec[] = [
       "Location 360 — slots grouped by zone; open one for its stock, parked equipment, cycle-count history and capacity utilisation.",
     module: "MOD-25",
     status: "ready",
-    ai: [
-      {
-        label: "List / get locations",
-        kind: "read",
-        describe:
-          "List warehouse slots or open one (stock, equipment, counts, utilisation).",
-      },
-      {
-        label: "Create location",
-        kind: "write",
-        describe: "Add a zone / aisle / rack / bin slot.",
-      },
-    ],
   },
   {
     path: "wms/inventory",
@@ -1364,19 +864,6 @@ export const SPECS: ScreenSpec[] = [
       "Stock ledger — on-hand by item/location with Move (receive / issue / transfer / adjust), state transitions and the append-only movement journal.",
     module: "MOD-25",
     status: "ready",
-    ai: [
-      {
-        label: "Stock on-hand / movements",
-        kind: "read",
-        describe: "On-hand by item/location or the movement journal.",
-      },
-      {
-        label: "Move stock",
-        kind: "write",
-        describe:
-          "Receive / issue / transfer / adjust, or change stock state (QA hold, damaged).",
-      },
-    ],
   },
   {
     path: "wms/inbound",
@@ -1386,18 +873,6 @@ export const SPECS: ScreenSpec[] = [
       "Receiving + QA gate — a goods-received note opens on HOLD; QA passes it (choosing putaway) or rejects it.",
     module: "MOD-25",
     status: "ready",
-    ai: [
-      {
-        label: "List GRNs",
-        kind: "read",
-        describe: "List goods-received notes or fetch one.",
-      },
-      {
-        label: "QA a GRN",
-        kind: "write",
-        describe: "Pass a GRN (choose a putaway location) or reject it.",
-      },
-    ],
   },
   {
     path: "wms/outbound",
@@ -1407,19 +882,6 @@ export const SPECS: ScreenSpec[] = [
       "Pick / pack / dispatch workstation — CREATED → Picking → Packed → Dispatched with lines picked and packed item by item.",
     module: "MOD-25",
     status: "ready",
-    ai: [
-      {
-        label: "List orders / lines",
-        kind: "read",
-        describe: "List outbound orders or an order's pick lines.",
-      },
-      {
-        label: "Pick / pack / dispatch",
-        kind: "write",
-        describe:
-          "Add lines, mark picked / packed, or move CREATED → PICKING → PACKED → DISPATCHED.",
-      },
-    ],
   },
   {
     path: "wms/equipment",
@@ -1429,20 +891,6 @@ export const SPECS: ScreenSpec[] = [
       "Allocation board — handling equipment grouped by status; check out to an operator, return, send to maintenance or retire.",
     module: "MOD-25",
     status: "ready",
-    ai: [
-      {
-        label: "List equipment",
-        kind: "read",
-        describe:
-          "Handling equipment grouped by status (available / in-use / maintenance).",
-      },
-      {
-        label: "Allocate equipment",
-        kind: "write",
-        describe:
-          "Check out to an operator, return, send to maintenance, or retire.",
-      },
-    ],
   },
   {
     path: "wms/cycle-counts",
@@ -1452,19 +900,6 @@ export const SPECS: ScreenSpec[] = [
       "Count sheet — pick a location, count each item against expected on-hand, see variance live, submit (a discrepancy raises the reconciliation).",
     module: "MOD-25",
     status: "ready",
-    ai: [
-      {
-        label: "List cycle counts",
-        kind: "read",
-        describe: "List cycle counts or a count's result.",
-      },
-      {
-        label: "Run a count",
-        kind: "write",
-        describe:
-          "Start a count, enter counted vs expected, submit (raises a discrepancy to reconcile).",
-      },
-    ],
   },
 ];
 

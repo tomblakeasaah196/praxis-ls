@@ -34,18 +34,11 @@ import { Avatar } from "@/components/ui/avatar";
 import { Pill } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import { listLeads, VIEW_LABEL, type LeadListQuery, type LeadRow, type LeadView } from "@/lib/lead-api";
 import { lead as leadShape } from "@shared";
 import { CaptureLeadDialog } from "./lead-capture";
 import { DueDate, LeadRecordView } from "./lead-360";
 import { LeadsBoard } from "./leads-board";
-
-const LEADS_AI: AiAction[] = [
-  { label: "Suggest next action", kind: "assist", describe: "Suggest the next best step for a company that has gone quiet, from its history." },
-  { label: "Draft outreach", kind: "write", describe: "Draft a first-contact email for a new company (human-confirmed before send)." },
-];
 
 const PAGE = 50;
 const VIEWS = leadShape.VIEWS as readonly LeadView[];
@@ -260,7 +253,6 @@ export function LeadsPage() {
           navigate(`/sales/leads/${id}`);
         }}
       />
-      <AiActions actions={LEADS_AI} />
     </section>
   );
 }

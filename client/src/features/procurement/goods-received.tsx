@@ -11,7 +11,6 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
-import { ScreenAi } from "@/components/screen-ai";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
@@ -364,7 +363,6 @@ export function GoodsReceivedPage() {
         }}
       />
       {open && <GrnForm onClose={() => setOpen(false)} onSaved={reload} />}
-      <ScreenAi path="procurement/goods-received" />
     </section>
   );
 }

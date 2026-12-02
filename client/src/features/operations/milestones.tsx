@@ -31,7 +31,6 @@ import { ErrorState, EmptyState } from "@/components/ui/states";
 import { TabList, TabsRoot, TabsContent, type TabItem } from "@/components/ui/tabs";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { cn } from "@/lib/cn";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { num, dateTimeFmt } from "@/lib/format";
@@ -723,7 +722,6 @@ export function MilestonesPage() {
         </TabsContent>
       </TabsRoot>
 
-      <ScreenAi path="operations/milestones" />
     </PageContainer>
   );
 }

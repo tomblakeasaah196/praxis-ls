@@ -36,7 +36,6 @@ import { tr } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { useSearchParams } from "react-router-dom";
 import { useFieldHighlight } from "@/lib/use-url-tab";
-import { ScreenAi } from "@/components/screen-ai";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
@@ -1141,7 +1140,6 @@ export function CorporateEntitiesPage() {
           }}
         />
       )}
-      <ScreenAi path="master/corporate-entities" />
     </section>
   );
 }

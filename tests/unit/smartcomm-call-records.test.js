@@ -1678,8 +1678,22 @@ describe("quiet hours (audit A11)", () => {
     settled("callee", 1);
     mockStore.current.calls.set(CALL, endedCall({ caller_parts_declared: 2, callee_parts_declared: 1 }));
     llmReply({ summary: "Done.", key_points: [], follow_ups: [] });
-    mockStore.current.prefs = { [U1]: { quiet_hours: { from: "00:00", to: "23:59" } } };
-    await pipeline.finaliseCall({ withDb: db().withDb, callId: CALL, tenantMeta, env: "live", origin: "complete" });
+    /* Pin the clock: "00:00" to "23:59" used to stand for "always", but a
+       window cannot cover all 24 hours (an equal pair is no window), so the
+       minute 23:59 company time was outside it and the test failed whenever
+       CI ran then (22:59Z in Douala). Only Date is faked; the pipeline's real
+       timers and microtasks keep running. 12:00Z is 12:00 or 13:00 in any
+       timezone the company may resolve to here, inside 09:00 to 17:00. */
+    jest.useFakeTimers({
+      now: new Date("2026-09-25T12:00:00Z"),
+      doNotFake: ["hrtime", "nextTick", "performance", "queueMicrotask", "requestAnimationFrame", "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback", "setImmediate", "clearImmediate", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    try {
+      mockStore.current.prefs = { [U1]: { quiet_hours: { from: "09:00", to: "17:00" } } };
+      await pipeline.finaliseCall({ withDb: db().withDb, callId: CALL, tenantMeta, env: "live", origin: "complete" });
+    } finally {
+      jest.useRealTimers();
+    }
     const [, ids, opts] = notifications.notifyMany.mock.calls[0];
     expect(ids).toEqual([U1]);
     expect(opts.silentFor).toEqual([U1]);

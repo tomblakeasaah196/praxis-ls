@@ -19,7 +19,6 @@ import {
   LineTable,
   type Transition,
 } from "@/components/ui/workflow";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt, enumLabel } from "@/lib/format";
@@ -410,7 +409,6 @@ export function WorkOrdersPage() {
           onSaved={orders.reload}
         />
       )}
-      <ScreenAi path="fleet/work-orders" />
     </section>
   );
 }

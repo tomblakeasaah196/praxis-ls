@@ -14,7 +14,6 @@ import { Modal, Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { AttendanceDaysView } from "./attendance-days";
 import { AttendanceHistory, PeriodChips } from "./attendance-history";
@@ -1083,7 +1082,6 @@ export function AttendancePage() {
       ) : (
         <AttendanceDaysView />
       )}
-      <ScreenAi path="hr/attendance" />
     </section>
   );
 }

@@ -18,7 +18,6 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt, dateTimeFmt, enumLabel } from "@/lib/format";
@@ -525,7 +524,6 @@ export function VehiclesPage() {
           )}
         </SplitPane>
       )}
-      <ScreenAi path="fleet/vehicles" />
     </section>
   );
 }

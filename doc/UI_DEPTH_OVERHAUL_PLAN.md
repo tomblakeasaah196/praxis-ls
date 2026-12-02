@@ -102,7 +102,7 @@ Legend for priority: 🔴 high (core daily workflow, most value) · 🟠 medium 
 
 - **Remove edit/delete where a reversal/transition belongs.** Accounting-connected and lifecycle rows should never show a raw delete; they get status transitions or reversals (mirror the ledger's immutability discipline).
 - **Field-visibility / RBAC** — salaries, margins, cost rates must respect the server masks on these screens (already enforced server-side; the new UIs must not assume full data).
-- **AI affordances** — keep the `ScreenAi`/`AiActions` gate on each rebuilt screen (per the Praxis AI gate rule).
+- **AI affordances** — no per-screen AI panel (removed Dec 2026); anything AI checks `useAiEnabled()` so it disappears when the tenant has AI off.
 - **Reference mock** — check the Lovable `v-<area>` section before building each area (per the FE conventions rule).
 
 ## Suggested sequence (most daily value first)

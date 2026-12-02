@@ -13,7 +13,6 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/wms-api";
@@ -362,7 +361,6 @@ export function EquipmentPage() {
           onSaved={equipment.reload}
         />
       )}
-      <ScreenAi path="wms/equipment" />
     </section>
   );
 }
