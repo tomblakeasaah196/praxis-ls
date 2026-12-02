@@ -26,8 +26,7 @@ this doc in step with it.
 
 Every un-built route now renders a **finished skeleton** instead of the old generic "Coming
 soon" card. The skeleton shows the real intended structure — header + primary action buttons,
-tabs, the planned table columns, an "awaiting backend integration" state, and the **AI actions**
-that apply on that screen. This makes the whole IA reviewable end-to-end before any data is
+tabs, the planned table columns and an "awaiting backend integration" state. This makes the whole IA reviewable end-to-end before any data is
 wired, and gives design a concrete surface to pull inspiration onto.
 
 - Component: `client/src/features/scaffold/screen-scaffold.tsx`
@@ -179,19 +178,20 @@ Praxis has a **central AI assistant** (`POST /api/tenant/ai/ask`, feature-flagge
 `ai.assistant.backend`) that reaches every module through a per-module tool registry
 (`<module>.ai.js`, exposing `reads` + `writes`). Every module below registers its service
 functions as assistant-callable tools; **writes require human confirmation**
-(`POST /ai/actions/:id/confirm`, or batch confirm). So AI can be invoked in two ways:
+(`POST /ai/actions/:id/confirm`, or batch confirm). AI is invoked through the assistant
+(⌘K → "Ask", or the chat panel): it can list, fetch, and, with confirm, act on any
+screen's data. Genuine LLM-generative / inference steps are marked **assist** below.
 
-1. **Globally** — the assistant (surface it on ⌘K → "Ask", or a chat panel). It can list,
-   fetch, and — with confirm — act on any screen's data.
-2. **In-context** — an "AI actions" affordance on each screen (the scaffold already renders the
-   list per screen). Genuine LLM-generative / inference steps are marked **assist** below.
+There is **no per-screen "AI actions" panel**. One used to print under every list; it was
+removed on the tenant's instruction (Dec 2026) and must not come back. The table below is a
+map of what the assistant can do, not of anything drawn on the screens.
 
 Governance & keys: `GET/PUT /ai/governance/vendors` (provider keys, encrypted, write-only) is
 surfaced as **Settings → API Keys & Secrets** (built). Feature toggles, per-user grants and
 spend caps live under the same `ai/governance` module (`/features`, `/grants`, `/budget`,
 `/usage`).
 
-### Screens/tabs with in-context AI (assist = LLM generative/inference)
+### What the assistant can do, by screen (assist = LLM generative/inference)
 
 | Screen / tab                               | AI action                                                         | Kind         | What it does                                                  |
 | ------------------------------------------ | ----------------------------------------------------------------- | ------------ | ------------------------------------------------------------- |

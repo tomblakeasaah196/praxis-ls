@@ -32,8 +32,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import {
   errMsg,
   useList,
@@ -49,21 +47,6 @@ import { DictionaryFinder } from "@/components/dictionary-finder";
 import { listCurrencies } from "@/lib/masterdata-api";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { withClears } from "@/lib/clear-on-edit";
-
-const MARGIN_AI: AiAction[] = [
-  {
-    label: "Suggest pricing",
-    kind: "assist",
-    describe:
-      "Suggest unit prices to hit a target margin on the service lines.",
-  },
-  {
-    label: "Price from costing",
-    kind: "read",
-    describe:
-      "Import a costing's lines as the cost base for a new simulation.",
-  },
-];
 
 type MLine = {
   dictionary_item_id: string | null;
@@ -1135,7 +1118,6 @@ export function MarginSimulationsPage() {
         }}
       />
 
-      <AiActions actions={MARGIN_AI} />
       <MarginSimForm
         open={formOpen}
         editing={editing}

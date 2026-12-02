@@ -10,7 +10,6 @@ import { IndexRow } from "@/components/ui/index-row";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
-import { ScreenAi } from "@/components/screen-ai";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
@@ -207,7 +206,6 @@ export function ClientsPage() {
           <ClientRequestsPanel />
         </Modal>
       ) : null}
-      <ScreenAi path="master/clients" />
     </section>
   );
 }

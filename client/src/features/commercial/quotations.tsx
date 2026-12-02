@@ -23,8 +23,6 @@ import { AccessLink } from "@/components/ui/access-link";
 import { ListPage } from "@/components/list-page";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import type { Column } from "@/components/data-list";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import { useCan } from "@/lib/route-access";
 import { tenant } from "@/lib/api-client";
 import { dateFmt, money } from "@/lib/format";
@@ -33,12 +31,6 @@ import { listQuotationPage, quotationHref, type QuotationListRow } from "@/lib/q
 import { stageLabel } from "@/lib/lead-api";
 import { useStartQuotation } from "@/features/sales/new-quotation";
 import { STATUS_CHIPS, statusLabel, statusTone } from "./quotation-words";
-
-const QUOTATION_AI: AiAction[] = [
-  { label: "Draft Sections", kind: "assist", describe: "Draft Your Needs and Our Solution from the latest discovery and the published Company Profile." },
-  { label: "Quote a Costing", kind: "write", describe: "Create a draft quotation straight from a validated or approved costing, priced at the target margin." },
-  { label: "Send or Accept", kind: "write", describe: "Send a quotation, or record that the client accepted it." },
-];
 
 const PAGE = 50;
 
@@ -152,7 +144,6 @@ function QuotationsList() {
       filtered={filtered}
       pagination={data ? { page, pageSize: PAGE, total: data.total, hasMore: (page + 1) * PAGE < data.total, onPageChange: setPage } : undefined}
     >
-      <AiActions actions={QUOTATION_AI} />
       <NewQuotationDialog open={creating} onClose={() => setCreating(false)} />
     </ListPage>
   );

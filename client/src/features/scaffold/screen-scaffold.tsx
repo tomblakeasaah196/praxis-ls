@@ -1,20 +1,18 @@
 /**
  * ScreenScaffold — a finished-looking skeleton for screens whose backend
  * integration is still pending. Renders the real intended structure (header +
- * primary actions, tabs, the planned table columns, and the AI actions that
- * apply on this screen) so the IA is reviewable end-to-end (and design-ready for
- * Pixie inspo) before any data is wired. Replaces the old generic ComingSoon.
+ * primary actions, tabs and the planned table columns) so the IA is reviewable
+ * end-to-end (and design-ready for Pixie inspo) before any data is wired. Replaces the old generic ComingSoon.
  *
  * The screen catalogue lives in ./screen-specs.ts; <Planned/> resolves the spec
  * for the current route so app.tsx can point every un-built route at one wrapper.
- * Full map + AI-integration table: doc/FE_IA_BUILD_MAP.md.
+ * Full map: doc/FE_IA_BUILD_MAP.md.
  */
 import { pageShell } from "@/lib/layout";
 import * as React from "react";
 import { useLocation, Link } from "react-router-dom";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { AiActions } from "@/components/ai-actions";
 import { TabList, TabsRoot, TabsContent } from "@/components/ui/tabs";
 import { SPECS_BY_PATH, type ScreenSpec, type BeStatus } from "./screen-specs";
 
@@ -128,8 +126,6 @@ export function ScreenScaffold({ spec }: { spec: ScreenSpec }) {
             </TBody>
           </Table>
         </TabsContent>
-
-        <AiActions actions={spec.ai} />
 
         <p className="mt-6 text-sm">
           <Link

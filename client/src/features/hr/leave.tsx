@@ -30,7 +30,6 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { money, dateFmt } from "@/lib/format";
@@ -572,7 +571,6 @@ export function LeavePage() {
       {creating && (
         <NewRequestForm onClose={() => setCreating(false)} onSaved={q.reload} />
       )}
-      <ScreenAi path="hr/leave" />
     </section>
   );
 }

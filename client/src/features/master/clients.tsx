@@ -21,31 +21,8 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
-import { AiActions } from "@/components/ai-actions";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import { EntityPicker } from "@/components/entity-picker";
 import { useCan } from "@/lib/route-access";
-
-const CLIENT_AI: AiAction[] = [
-  {
-    label: "Find duplicate clients",
-    kind: "assist",
-    describe:
-      "Scan the client master for likely duplicates by name / NIU and suggest merges.",
-  },
-  {
-    label: "Check credit status",
-    kind: "read",
-    describe:
-      "Summarise a client's credit limit, receivables and available headroom.",
-  },
-  {
-    label: "Draft KYC follow-up",
-    kind: "write",
-    describe:
-      "Draft a message requesting missing KYC documents (human-confirmed before send).",
-  },
-];
 
 function ClientForm({
   open,
@@ -374,7 +351,6 @@ export function ClientsPage() {
         </Table>
       )}
 
-      <AiActions actions={CLIENT_AI} />
 
       <ClientForm
         open={formOpen}

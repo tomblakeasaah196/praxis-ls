@@ -13,7 +13,6 @@ import { Modal, Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { ScreenAi } from "@/components/screen-ai";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { AppraisalReviewModal } from "./appraisal-review";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -340,7 +339,6 @@ export function AppraisalsPage() {
           onSaved={list.reload}
         />
       )}
-      <ScreenAi path="hr/appraisals" />
     </section>
   );
 }

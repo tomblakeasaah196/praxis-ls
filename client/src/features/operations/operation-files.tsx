@@ -28,7 +28,6 @@ import { ErrorState } from "@/components/ui/states";
 import { ListPage } from "@/components/list-page";
 import type { Column } from "@/components/data-list";
 import { Pill } from "@/components/ui/pill";
-import { AiActions } from "@/components/ai-actions";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { useList, useListPaged } from "@/lib/use-resource";
 import { useFocusRow } from "@/lib/use-focus-row";
@@ -38,7 +37,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { money0 } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
-import type { AiAction } from "@/features/scaffold/screen-specs";
 import { DossierForm } from "./dossier-form";
 import { DossierWizard } from "./dossier-wizard";
 import { OperationFile360Modal } from "./file-360";
@@ -46,19 +44,6 @@ import { routeLabel, serviceLabel, tone } from "./shared";
 import { MilestoneCell } from "./components";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
-
-const OPS_FILES_AI: AiAction[] = [
-  {
-    label: "List / get operations files",
-    kind: "read",
-    describe: "List operations files or fetch one.",
-  },
-  {
-    label: "Open / advance a file",
-    kind: "write",
-    describe: "Open an operations file, update it, or advance its status.",
-  },
-];
 
 const PAGE_SIZE = 25;
 /** Status chips, in lifecycle order. `null` is "all". */
@@ -380,7 +365,6 @@ export function OperationsFilesPage() {
           onChanged={list.reload}
         />
       )}
-      <AiActions actions={OPS_FILES_AI} />
     </ListPage>
   );
 }

@@ -14,7 +14,7 @@ feature flag (`ai_feature_flag` table; the whole `/ai/*` router is already mount
 appears in any module, for any user.**
 
 The FE now routes every AI affordance through one gate
-(`client/src/components/ai-actions.tsx` → `useAiEnabled()` / `<AiGate>` / `<AiActions>`).
+(`client/src/components/ai-actions.tsx` → `useAiEnabled()`).
 That gate reads **`user.ai_enabled`** off the auth session. Until the BE sends it, the
 gate defaults **off** (fail-safe — AI is opt-in, so nothing leaks early).
 
@@ -49,9 +49,9 @@ re-login, also return `ai_enabled` from the refresh path and we'll thread it in.
 
 ## FE (done)
 
-- `useAiEnabled()` / `<AiGate>` / `<AiActions>` — `client/src/components/ai-actions.tsx`
+- `useAiEnabled()` — `client/src/components/ai-actions.tsx`
 - `User.ai_enabled?: boolean` — `client/src/app/auth/auth-context.tsx`
-- All 47 scaffold AI panels + the new master-data screens already gate on it.
+- The per-screen "AI actions" panels that used to gate on it were removed (Dec 2026); the shell, the assistant drawer and the AI workspace gate on it.
 
 ## Implementation (BE, 2026-07-16)
 
