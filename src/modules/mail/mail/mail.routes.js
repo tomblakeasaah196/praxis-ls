@@ -210,6 +210,9 @@ router.delete("/send-points/:key", requirePermission(M, "edit"), c.unbindSendPoi
 // cPanel preset — a read that touches nothing; the first tenant runs cPanel and
 // this turns a five-field form into a two-field one.
 router.get("/cpanel-preset", requirePermission(M, "view"), c.cpanel);
+// Zoho preset: the same kind of read, by MX for any domain. A hit means the
+// address can be connected with just its password.
+router.get("/zoho-preset", requirePermission(M, "view"), c.zoho);
 
 /* ── PR-1A: conversations ─────────────────────────────────────────────────
  *

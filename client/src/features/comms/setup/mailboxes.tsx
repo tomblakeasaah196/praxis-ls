@@ -21,7 +21,9 @@
  * "Operations", "Customer Support" and "New shared mailbox" were all buttons
  * that led to an authentication failure with no way round it. They now open
  * `<ConnectMethodModal>`, the same chooser the personal screen uses, and the
- * password form is what is behind ONE of its two answers.
+ * password form is what is behind ONE of its answers. A Zoho address gets the
+ * three-field `<ZohoConnectForm>`, from the chooser's Zoho card or by itself
+ * when the address typed into the long form turns out to be on Zoho.
  *
  * ── MEMBERS ARE THE POINT OF A SHARED MAILBOX ───────────────────────────────
  *
@@ -49,6 +51,8 @@ import { reportActionError } from "@/lib/action-error";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { SmtpSignInFields } from "@/components/mail/smtp-sign-in-fields";
 import { ConnectMethodModal } from "@/components/mail/connect-method-modal";
+import { ZohoConnectForm } from "@/components/mail/zoho-connect-form";
+import { useZohoDetect } from "@/components/mail/use-zoho-detect";
 import {
   BLANK_SMTP_SIGN_IN,
   smtpSignInFrom,
@@ -82,11 +86,13 @@ const statusTone = (s?: string | null): Tone => {
 /* ── Create a shared mailbox from a catalogue slot ───────────────────────── */
 
 function CreateSharedModal({
-  slot, onClose, onDone,
+  slot, onClose, onDone, onZoho,
 }: {
   slot: api.CatalogueEntry | null;
   onClose: () => void;
   onDone: () => void;
+  /** The address turned out to be on Zoho: hand over to the short form. */
+  onZoho: (email: string, displayName: string) => void;
 }) {
   const [f, setF] = React.useState({
     email_address: "",
@@ -103,6 +109,13 @@ function CreateSharedModal({
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF((s) => ({ ...s, [k]: e.target.value }));
+
+  // An address on Zoho needs none of the server fields below: switch to the
+  // Zoho form by itself, carrying what has been typed so far.
+  const onZohoAddress = useZohoDetect(f.email_address);
+  React.useEffect(() => {
+    if (onZohoAddress) onZoho(f.email_address.trim(), f.display_name);
+  }, [onZohoAddress]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function preset() {
     if (!f.email_address) return;
@@ -426,6 +439,8 @@ export function MailboxesTab({
    */
   const [choosing, setChoosing] = React.useState<api.CatalogueEntry | null | undefined>(undefined);
   const [creating, setCreating] = React.useState<api.CatalogueEntry | null | undefined>(undefined);
+  /** The Zoho form for a team address: the slot it fills, and anything already typed. */
+  const [zoho, setZoho] = React.useState<{ slot: api.CatalogueEntry | null; email: string; displayName: string } | null>(null);
   const [members, setMembers] = React.useState<api.Mailbox | null>(null);
   const [limits, setLimits] = React.useState<api.Mailbox | null>(null);
   const [handover, setHandover] = React.useState<api.Mailbox | null>(null);
@@ -582,12 +597,29 @@ export function MailboxesTab({
           description={choosing?.description_en || tr("A team address several people work together. First: where does this company's email live?")}
           onClose={() => setChoosing(undefined)}
           onChooseSmtp={() => { setCreating(choosing ?? null); setChoosing(undefined); }}
+          onChooseZoho={() => { setZoho({ slot: choosing ?? null, email: "", displayName: "" }); setChoosing(undefined); }}
         />
       )}
       {creating !== undefined && canCreate && (
         <CreateSharedModal
           slot={creating}
           onClose={() => setCreating(undefined)}
+          onDone={reload}
+          onZoho={(email, displayName) => { setZoho({ slot: creating, email, displayName }); setCreating(undefined); }}
+        />
+      )}
+      {zoho && canCreate && (
+        <ZohoConnectForm
+          scope={{
+            kind: "shared",
+            catalogue_key: zoho.slot?.catalogue_key ?? null,
+            department: zoho.slot?.department ?? null,
+            label: zoho.slot?.label_en ?? null,
+          }}
+          title={zoho.slot ? `${tr("Set up")} ${zoho.slot.label_en}` : undefined}
+          initialEmail={zoho.email}
+          initialDisplayName={zoho.displayName}
+          onClose={() => setZoho(null)}
           onDone={reload}
         />
       )}

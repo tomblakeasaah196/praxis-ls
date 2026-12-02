@@ -39,12 +39,23 @@
  * their own mail. A Microsoft 365 *shared mailbox* proper — the unlicensed kind
  * nobody can sign in to, reached by delegation — is a different mechanism and
  * is not what this connects; the note says that too.
+ *
+ * ── ZOHO, AND "MAKE THIS MY DEFAULT" ────────────────────────────────────────
+ *
+ * A fourth answer since 2 Dec 2026: "Sign in with Zoho" opens a three-field
+ * form (`<ZohoConnectForm>`) because every server setting of a Zoho mailbox can
+ * be worked out from its address. And because a person may now connect several
+ * mailboxes of their own, the chooser carries the "Make this my default" tick
+ * box for a personal connect by somebody who already has one. It is here, not
+ * only on the forms, because Microsoft and Google have no form: their answer
+ * has to travel through consent, in the signed state.
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
+import { Checkbox } from "@/components/ui/checkbox";
 import { MailIcon, KeyIcon, ArrowRightIcon } from "@/components/ui/icons";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { tr } from "@/lib/i18n";
@@ -113,6 +124,8 @@ export function ConnectMethodModal({
   description,
   onClose,
   onChooseSmtp,
+  onChooseZoho,
+  offerDefault = false,
 }: {
   open: boolean;
   scope: ConnectScope;
@@ -121,7 +134,11 @@ export function ConnectMethodModal({
   description?: string;
   onClose: () => void;
   /** Take the password route: the caller opens whichever form it already had. */
-  onChooseSmtp: () => void;
+  onChooseSmtp: (makeDefault: boolean) => void;
+  /** Take the Zoho route: the caller opens `<ZohoConnectForm>`. */
+  onChooseZoho: (makeDefault: boolean) => void;
+  /** Offer "Make this my default": a personal connect by somebody who already has a mailbox. */
+  offerDefault?: boolean;
 }) {
   const methods = useResource(
     () => (open ? api.connectMethods() : Promise.resolve(null)),
@@ -129,6 +146,9 @@ export function ConnectMethodModal({
   );
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
+  // Off unless ticked (owner, 2 Dec 2026): unticked, the default stays put.
+  const [makeDefault, setMakeDefault] = React.useState(false);
+  const askDefault = offerDefault && scope.kind === "personal";
 
   const ms = methods.data?.microsoft_graph;
   const gg = methods.data?.google_gmail;
@@ -153,9 +173,10 @@ export function ConnectMethodModal({
             display_name: scope.label ?? null,
           }
         : null;
+      const personalOpts = askDefault && makeDefault ? { make_default: true } : {};
       const r = provider === "google"
-        ? sharedOpts ? await api.startGoogleShared(sharedOpts) : await api.startGoogle()
-        : sharedOpts ? await api.startMicrosoftShared(sharedOpts) : await api.startMicrosoft();
+        ? sharedOpts ? await api.startGoogleShared(sharedOpts) : await api.startGoogle(personalOpts)
+        : sharedOpts ? await api.startMicrosoftShared(sharedOpts) : await api.startMicrosoft(personalOpts);
       // A full navigation, not a popup: consent lands back on our own callback,
       // which redirects to Comms → Setup with the outcome in the query.
       window.location.href = r.url;
@@ -182,6 +203,17 @@ export function ConnectMethodModal({
       <div className="space-y-3">
         {error != null && <ErrorState message={errMsg(error)} />}
         {methods.error && <ErrorState message={methods.error} />}
+
+        {/* First, so it is answered before a card is pressed: Microsoft and
+            Google leave the page the moment their card is. */}
+        {askDefault && (
+          <Checkbox
+            checked={makeDefault}
+            onCheckedChange={setMakeDefault}
+            label={tr("Make this my default")}
+            disabled={busy}
+          />
+        )}
 
         {/* Microsoft first, and deliberately so. For a mailbox on Microsoft 365
             it is not the better route, it is the ONLY one that exists — the
@@ -239,13 +271,23 @@ export function ConnectMethodModal({
         )}
 
         <MethodCard
+          icon={<MailIcon />}
+          title={tr("Sign in with Zoho")}
+          lede={tr("The company's email is on Zoho Mail, including a custom domain hosted there.")}
+          detail={tr("You give the address and its password. The server settings are filled in for you.")}
+          onClick={() => onChooseZoho(askDefault && makeDefault)}
+          disabled={busy}
+        />
+
+        <MethodCard
           icon={<KeyIcon />}
           title={tr("Use a custom domain (SMTP)")}
           lede={tr("The company runs its own mail server — cPanel, a host, or an SMTP relay.")}
           detail={tr("You give the incoming and outgoing servers and the mailbox password. If the server runs cPanel, the settings are filled in for you.")}
-          onClick={onChooseSmtp}
+          onClick={() => onChooseSmtp(askDefault && makeDefault)}
           disabled={busy}
         />
+
       </div>
     </Modal>
   );

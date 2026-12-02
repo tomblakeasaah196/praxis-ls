@@ -14,7 +14,19 @@ module.exports = {
   module_key: "MOD-64",
   screens: [],
   reads: [
-    { key: "list_mail_connections", service: service.listConnections, permission: { module: "MOD-72", action: "view" }, describe: "List connected mailboxes and their sync status." },
+    // Scoped to the person asking, exactly as GET /mail/connections is. A
+    // person may have several PERSONAL mailboxes (14780), each private to them,
+    // and the bare `service.listConnections` with no owner is the unscoped
+    // internal listing: it handed the copilot every mailbox in the company.
+    // No caller, no list.
+    {
+      key: "list_mail_connections",
+      service: (c, p, actor) => (actor && actor.user_id
+        ? service.listConnections(c, { ...(p || {}), ownerUserId: actor.user_id })
+        : Promise.resolve([])),
+      permission: { module: "MOD-72", action: "view" },
+      describe: "List the caller's own connected mailboxes (a person may have several; is_default marks the one mail is sent from by default) and their sync status.",
+    },
     { key: "list_mail_thread", service: service.listThread, permission: { module: "MOD-72", action: "view" }, describe: "List recent email (optionally filtered by connection_id) for reading or summarizing a thread." },
     { key: "client_mail_timeline", service: service.clientTimeline, permission: { module: "MOD-72", action: "view" }, describe: "All email to/from a client (client_id) — the CRM mail timeline." },
   ],

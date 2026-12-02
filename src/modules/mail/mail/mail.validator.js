@@ -185,6 +185,35 @@ const requireSmtpSignIn = (val, ctx) => {
   }
 };
 
+/**
+ * "Sign in with Zoho" and "Make this my default".
+ *
+ * `preset: "zoho"` is the short form: the server fills in every host, port and
+ * username itself (mail.service `zohoTransport`), so only the address and the
+ * password have to arrive, and the password is required because there is no
+ * other credential. `make_default` is the tick box on a personal connect; on a
+ * team address it means nothing and the service ignores it.
+ */
+const CONNECT_CHOICES = {
+  preset: z.enum(["zoho"]).optional(),
+  make_default: z.boolean().optional(),
+};
+
+const requirePresetPassword = (val, ctx) => {
+  if (val.preset === "zoho" && !val.password) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["password"],
+      message: "the Zoho password is required",
+    });
+  }
+};
+
+const connectRefine = (val, ctx) => {
+  requireSmtpSignIn(val, ctx);
+  requirePresetPassword(val, ctx);
+};
+
 const schemas = {
   // SEC H3 guard. The two provider webhooks passed req.body straight into the
   // notification handlers with nothing checking it.
@@ -251,7 +280,8 @@ const schemas = {
     auth_user: z.string().optional(),
     password: z.string().min(1).max(4000).optional(),
     ...SMTP_SIGN_IN,
-  }).superRefine(requireSmtpSignIn),
+    ...CONNECT_CHOICES,
+  }).superRefine(connectRefine),
   // Edit an existing IMAP/SMTP connection — everything optional (blank password
   // keeps the current one). email_address stays optional so a rename is allowed.
   connectPatch: z.object({
@@ -266,6 +296,7 @@ const schemas = {
     auth_user: z.string().optional(),
     password: z.string().min(1).max(4000).optional(),
     ...SMTP_SIGN_IN,
+    preset: CONNECT_CHOICES.preset,
     // NOT superRefined. On an edit a blank SMTP password is legitimate — it
     // keeps the stored one, the same convention `password` above already has —
     // and only the server can tell "keeping a stored secret" from "storing
@@ -309,7 +340,8 @@ const schemas = {
     auth_user: z.string().trim().max(320).optional(),
     password: z.string().max(1024).optional(),
     ...SMTP_SIGN_IN,
-  }).superRefine(requireSmtpSignIn),
+    preset: CONNECT_CHOICES.preset,
+  }).superRefine(connectRefine),
 
   catalogueEntry: z.object({
     catalogue_key: z.string().trim().min(1).max(64),

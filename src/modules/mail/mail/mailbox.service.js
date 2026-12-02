@@ -7,12 +7,14 @@
  * it fulfil, who may work it, what happens when the person leaves, and how hard
  * may it be pushed before its host suspends it.
  *
- * ── THE ONE-PERSONAL-MAILBOX RULE ───────────────────────────────────────────
+ * ── SEVERAL PERSONAL MAILBOXES, ONE DEFAULT ─────────────────────────────────
  *
- * Enforced by a partial unique index in 10723, not by this file. The check here
- * exists to turn a 23505 into a sentence a person can act on; if it is ever
- * skipped the database still refuses. That order matters — a rule that lives only
- * in a service is a convention, and conventions lose to a direct write.
+ * Until 14780 a person had at most one personal mailbox, enforced by a unique
+ * index from 10723. The owner lifted that on 2 Dec 2026: somebody with two
+ * working addresses connects both as their own, and both stay private to them.
+ * What is still one-per-person is the DEFAULT (0522's
+ * `ux_email_connection_owner_default`), so anything here that retires or hands
+ * over a personal mailbox hands the default on to the person's next live one.
  *
  * ── HANDOVER IS DELIBERATE, NEVER AUTOMATIC ─────────────────────────────────
  *
@@ -25,6 +27,7 @@
 "use strict";
 
 const repo = require("./mailbox.repo");
+const mailRepo = require("./mail.repo");
 const access = require("./access");
 const limits = require("./limits");
 const { AppError } = require("../../../utils/errors");
@@ -115,7 +118,7 @@ async function listAll(client, q = {}) {
   }));
 }
 
-/** What one person can actually open: their personal mailbox and their grants. */
+/** What one person can actually open: their personal mailboxes and their grants. */
 async function listForUser(client, userId) {
   const rows = await repo.listForUser(client, userId);
   return rows.map((r) => ({ ...r, health: limits.health(r) }));
@@ -124,19 +127,14 @@ async function listForUser(client, userId) {
 /* ── Lifecycle ───────────────────────────────────────────────────────────── */
 
 /**
- * Refuse a second personal mailbox with a sentence rather than a constraint
- * violation. The index is the real enforcement; this is the manners.
+ * If a person's default mailbox has just stopped being theirs (retired, or
+ * handed to a team), make their next live personal mailbox the default. A
+ * person with several mailboxes must not be left with none marked, because
+ * compose and the mail page both open on the default.
  */
-async function assertNoPersonalMailbox(client, userId) {
-  const existing = await repo.personalFor(client, userId);
-  if (existing) {
-    throw new AppError(
-      "PERSONAL_MAILBOX_EXISTS",
-      `You already have a personal mailbox (${existing.email_address}). Each person has one. Edit that mailbox to change its address, or ask an administrator to set up a shared mailbox if you need a second address.`,
-      409,
-      { email_address: existing.email_address, email_connection_id: existing.email_connection_id },
-    );
-  }
+async function passOnDefault(client, conn) {
+  if (!conn || !conn.is_default || !conn.owner_user_id) return;
+  await mailRepo.ensureDefaultConnection(client, conn.owner_user_id);
 }
 
 /**
@@ -178,6 +176,7 @@ async function archive(client, id, actor = {}) {
   const row = await repo.updateConnection(client, id, {
     status: "ARCHIVED", archived_at: new Date(), is_default: false,
   });
+  await passOnDefault(client, conn);
   const members = await repo.listMembers(client, id);
   const revokedBy = await resolveActorId(client, actor.user_id);
   for (const m of members) await repo.revokeMember(client, id, m.user_id, revokedBy);
@@ -322,6 +321,7 @@ async function handover(client, id, { catalogueKey = null, department = null, ac
     department: department || conn.department || null,
     is_default: false,
   });
+  await passOnDefault(client, conn);
   if (actor.user_id) {
     await access.grant(client, { connectionId: id, userId: actor.user_id, role: "MANAGER", actor });
   }
@@ -345,13 +345,14 @@ async function handover(client, id, { catalogueKey = null, department = null, ac
 }
 
 /**
- * Everything mail-related that must happen when somebody leaves: their personal
- * mailbox is archived and every shared-mailbox grant they held is withdrawn.
- * Idempotent, so it is safe to call from an offboarding flow that may retry.
+ * Everything mail-related that must happen when somebody leaves: EVERY personal
+ * mailbox they own is archived (a person may have several since 14780) and
+ * every shared-mailbox grant they held is withdrawn. Idempotent, so it is safe
+ * to call from an offboarding flow that may retry.
  */
 async function offboardUser(client, userId, actor = {}) {
-  const personal = await repo.personalFor(client, userId);
-  if (personal) await archive(client, personal.email_connection_id, actor);
+  const personal = await repo.personalAllFor(client, userId);
+  for (const p of personal) await archive(client, p.email_connection_id, actor);
   const revoked = await repo.revokeAllForUser(client, userId, await resolveActorId(client, actor.user_id));
   for (const r of revoked) {
     await repo.recordAccessAudit(client, {
@@ -360,7 +361,7 @@ async function offboardUser(client, userId, actor = {}) {
       detail: { reason: "offboarding" },
     });
   }
-  return { archived_personal: Boolean(personal), grants_revoked: revoked.length };
+  return { archived_personal: personal.length > 0, personal_archived: personal.length, grants_revoked: revoked.length };
 }
 
 /* ── Limits ──────────────────────────────────────────────────────────────── */
@@ -411,7 +412,7 @@ module.exports = {
   MODULE,
   listCatalogue, addCatalogueEntry, setCatalogueEnabled,
   listAll, listForUser,
-  assertNoPersonalMailbox, classify, archive, disconnect, handover, offboardUser,
+  classify, archive, disconnect, handover, offboardUser,
   setLimits, checkSendAllowance, recordSent, markSyncSuccess, markSyncFailure,
   tenantLimits, tenantPolicy,
 };

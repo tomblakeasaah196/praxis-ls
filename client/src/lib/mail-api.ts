@@ -218,11 +218,46 @@ export const connectImap = (body: {
   smtp_auth?: SmtpAuthMode;
   smtp_user?: string | null;
   smtp_password?: string;
+  /** "Make this my default". Unticked, the current default stays. */
+  make_default?: boolean;
 }) =>
   tenant<Connection & { test?: TestResult }>("/mail/connections", {
     method: "POST",
     body,
   });
+/**
+ * "Sign in with Zoho": the address and its password, nothing else. The server
+ * reads the domain's MX, picks the Zoho data centre and fills in every host,
+ * port and username itself, then runs the same create-and-test as any other
+ * mailbox. `make_default` is the "Make this my default" tick box.
+ */
+export const connectZoho = (body: {
+  email_address: string;
+  display_name?: string;
+  password: string;
+  make_default?: boolean;
+}) =>
+  tenant<Connection & { test?: TestResult }>("/mail/connections", {
+    method: "POST",
+    body: { ...body, provider: "imap_smtp", preset: "zoho" },
+  });
+
+/** The same short form for a team address, through the shared-mailbox route. */
+export const createZohoSharedMailbox = (body: {
+  email_address: string;
+  display_name?: string;
+  password: string;
+  catalogue_key?: string | null;
+  department?: string | null;
+}) => createSharedMailbox({ ...body, preset: "zoho" });
+
+/** A new password for a Zoho mailbox whose test was refused; re-tests it. */
+export const retryZohoPassword = (id: string, password: string) =>
+  tenant<Connection & { test?: TestResult }>(`/mail/connections/${id}`, {
+    method: "PATCH",
+    body: { preset: "zoho", password },
+  });
+
 export const testConnection = (id: string) =>
   tenant<TestResult>(`/mail/connections/${id}/test`, { method: "POST" });
 export const syncConnection = (id: string) =>
@@ -292,7 +327,7 @@ export const microsoftStartUrl = () => "/api/tenant/mail/oauth/microsoft/start";
 export const googleStartUrl = () => "/api/tenant/mail/oauth/google/start";
 
 /** Consent for the caller's OWN mailbox. MOD-72 `edit`. */
-export const startMicrosoft = (opts: { display_name?: string } = {}) =>
+export const startMicrosoft = (opts: { display_name?: string; make_default?: boolean } = {}) =>
   tenant<{ url: string }>(`/mail/oauth/microsoft/start${qs(opts)}`);
 
 /**
@@ -314,7 +349,7 @@ export const startMicrosoftShared = (opts: {
   tenant<{ url: string }>(`/mail/oauth/microsoft/start/shared${qs(opts)}`);
 
 /** Consent for the caller's OWN Gmail / Google Workspace mailbox. MOD-72 `edit`. */
-export const startGoogle = (opts: { display_name?: string } = {}) =>
+export const startGoogle = (opts: { display_name?: string; make_default?: boolean } = {}) =>
   tenant<{ url: string }>(`/mail/oauth/google/start${qs(opts)}`);
 
 /** Consent for a TEAM address over Google. MOD-72 `create` — see startMicrosoftShared. */
@@ -721,6 +756,22 @@ export const unbindSendPoint = (key: string, entityId?: string) =>
     `/mail/send-points/${encodeURIComponent(key)}${entityId ? `?entity_id=${entityId}` : ""}`,
     { method: "DELETE" },
   );
+
+/**
+ * Is this address's mail on Zoho? Answered from the domain's MX, for any
+ * domain. `zoho: false` also when DNS could not say, so a miss never blocks
+ * anybody: they simply stay on the form they were on.
+ */
+export type ZohoPreset = {
+  email: string;
+  zoho: boolean;
+  data_centre?: string;
+  account?: "personal" | "organisation";
+  imap_host?: string;
+  smtp_host?: string;
+};
+export const zohoPreset = (email: string) =>
+  tenant<ZohoPreset>(`/mail/zoho-preset?email=${encodeURIComponent(email)}`);
 
 /* cPanel preset — the first tenant runs cPanel, so this is the fast path. */
 export const cpanelPreset = (email: string) =>

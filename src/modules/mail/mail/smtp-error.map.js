@@ -254,7 +254,46 @@ function describeImapFailure(err, where) {
   };
 }
 
+/**
+ * What to do when ZOHO refuses a sign-in, said at the moment it matters.
+ *
+ * A refused Zoho sign-in is usually not a mistyped password. Zoho will not
+ * accept an IMAP sign-in at all until "IMAP Access" is ticked for that address
+ * in Zoho Mail, and an account with two-step verification needs an
+ * app-specific password rather than the one the person signs in to Zoho with
+ * (zoho.com/mail/help/imap-access.html and two-factor-authentication.html,
+ * checked 2 Dec 2026). Neither is visible from here, and both look exactly
+ * like a wrong password, so the sentence names them in the order they are met.
+ */
+const ZOHO_SIGN_IN_ADVICE =
+  "Zoho refused the sign-in. Check three things in Zoho: IMAP access is switched on for this "
+  + "address (Zoho Mail, Settings, Mail Accounts, IMAP Access); if two-step verification is on, "
+  + "use an app-specific password from Zoho Accounts (Security, App Passwords) instead of your "
+  + "usual password; and if your company's Zoho administrator has blocked IMAP, ask them to allow it.";
+
+/** Is this mailbox served by Zoho, judged by the hosts it signs in to? */
+function isZohoMailbox(conn) {
+  const hosts = `${(conn && conn.imap_host) || ""} ${(conn && conn.smtp_host) || ""}`.toLowerCase();
+  return /(^|[.\s])zoho(cloud)?\./.test(hosts);
+}
+
+/**
+ * A test result with Zoho's advice in front of a refused sign-in. Anything
+ * else (success, an unreachable host, a mailbox that is not on Zoho) comes
+ * back untouched. The original sentence is kept after the advice because it
+ * carries SIGN_IN_REFUSED_MARK, which the sync brake reads back.
+ */
+function withZohoAdvice(result, conn) {
+  if (!result || result.ok) return result;
+  if (result.code !== "IMAP_AUTH_FAILED" && result.code !== "SMTP_AUTH_FAILED") return result;
+  if (!isZohoMailbox(conn)) return result;
+  return { ...result, error: `${ZOHO_SIGN_IN_ADVICE} ${result.error || ""}`.trim(), provider_hint: "zoho" };
+}
+
 module.exports = {
+  ZOHO_SIGN_IN_ADVICE,
+  isZohoMailbox,
+  withZohoAdvice,
   mapSmtpError,
   smtpCodeFromMessage,
   isSmtpError,
