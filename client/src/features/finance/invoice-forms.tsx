@@ -379,6 +379,10 @@ export function InvoiceEditForm({
   const { opts: clients } = useOptions(fin.loadClients, open);
 
   const [clientId, setClientId] = React.useState("");
+  /** The draft held a client when it opened. A client can then be swapped for
+   *  another but never removed, so "No client" is not offered: an invoice
+   *  that has been billed to someone does not go back to billing nobody. */
+  const [hadClient, setHadClient] = React.useState(false);
   // Read-only here (the edit form does not move an invoice between files), but
   // it is what pre-fills the finder's equipment step from the dossier's boxes.
   const [dossierId, setDossierId] = React.useState("");
@@ -397,6 +401,7 @@ export function InvoiceEditForm({
       .then((inv) => {
         if (!live) return;
         setClientId(inv.client_id ? String(inv.client_id) : "");
+        setHadClient(Boolean(inv.client_id));
         setDossierId(inv.dossier_id ? String(inv.dossier_id) : "");
         const ls = (inv.lines || []).map((l) => ({
           dictionary_item_id: l.dictionary_item_id
@@ -487,7 +492,7 @@ export function InvoiceEditForm({
               value={clientId}
               onChange={(e) => setClientId(e.target.value)}
             >
-              <option value="">No client</option>
+              {!hadClient && <option value="">No client</option>}
               {clients.map((o) => (
                 <option key={o.id} value={o.id}>
                   {optionLabel(o)}

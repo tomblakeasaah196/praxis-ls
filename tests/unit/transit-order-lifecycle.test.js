@@ -511,3 +511,50 @@ describe("the write surface refuses what it cannot honour", () => {
     for (const key of WRITTEN) expect(accepted).toContain(key);
   });
 });
+
+/* ── "From the file" on an edit ──────────────────────────────────────────── */
+
+describe('an edit back to "From the file" re-reads the file\'s entity', () => {
+  it("null resolves to the entity of the file the order is on", async () => {
+    const c = fakeClient();
+    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, entity_id: "e-picked" });
+    const brief = jest.spyOn(repo, "dossierBrief").mockResolvedValue({ entity_id: "e-file", ref: "F-1" });
+    const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER });
+
+    await service.update(c, { id: "to-1", patch: { entity_id: null } });
+
+    expect(brief).toHaveBeenCalledWith(c, "d-1");
+    expect(update.mock.calls[0][2]).toEqual({ entity_id: "e-file" });
+  });
+
+  it("follows the file the patch moves the order to", async () => {
+    const c = fakeClient();
+    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER });
+    const brief = jest.spyOn(repo, "dossierBrief").mockResolvedValue({ entity_id: "e-2", ref: "F-2" });
+    const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER });
+
+    await service.update(c, { id: "to-1", patch: { entity_id: null, dossier_id: "d-2" } });
+
+    expect(brief).toHaveBeenCalledWith(c, "d-2");
+    expect(update.mock.calls[0][2]).toMatchObject({ entity_id: "e-2", dossier_id: "d-2" });
+  });
+
+  it("an absent entity is still left alone", async () => {
+    const c = fakeClient();
+    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER });
+    const brief = jest.spyOn(repo, "dossierBrief");
+    const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER });
+
+    await service.update(c, { id: "to-1", patch: { instructions: "Handle with care" } });
+
+    expect(brief).not.toHaveBeenCalled();
+    expect(update.mock.calls[0][2]).not.toHaveProperty("entity_id");
+  });
+
+  it("an issued order still refuses an entity change", async () => {
+    const c = fakeClient();
+    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
+    await expect(service.update(c, { id: "to-1", patch: { entity_id: null } }))
+      .rejects.toMatchObject({ code: "LOCKED" });
+  });
+});
