@@ -18,7 +18,10 @@ const item = z.object({
 const header = {
   currency: z.string().length(3).optional(),
   delivery_on: d,
-  delivery_location: z.string().optional(),
+  // Nullable so a DRAFT's edit form can clear them, not only replace them: it
+  // sends null for a field the operator emptied, and refusing that is what kept
+  // deleted remarks coming back.
+  delivery_location: z.string().optional().nullable(),
   payment_means: z.enum(["BANK", "CASH", "MOBILE_MONEY", "CHEQUE"]).optional(),
   pay_days: z.number().int().nonnegative().optional(),
   bank_block: z.object({
@@ -30,8 +33,8 @@ const header = {
   }).optional(),
   air_rate: z.number().nonnegative().optional(),
   adv_paid: z.number().nonnegative().optional(),
-  terms: z.string().optional(),
-  remarks: z.string().optional(),
+  terms: z.string().optional().nullable(),
+  remarks: z.string().optional().nullable(),
 };
 const schemas = {
   create: z.object({ pr_id: z.string().guid().optional().nullable(), supplier_id: z.string().guid().optional().nullable(), dossier_id: z.string().guid().optional().nullable(), expense_category: z.enum(["OPERATIONS", "OVERHEAD"]).optional(), items: z.array(item).optional(), ...header }),

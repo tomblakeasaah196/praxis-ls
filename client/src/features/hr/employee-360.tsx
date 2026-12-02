@@ -62,7 +62,7 @@ import {
   DRIVER_LICENCE_CODE,
   driverLicenceGap,
   draftFrom,
-  draftToPayload,
+  draftToPatch,
   fileToDataUrl,
   fileTooLarge,
   type EmployeeDraft,
@@ -1099,7 +1099,7 @@ export function EditEmployeeForm({
       onSaved(
         await api.updateEmployee(
           employee.employee_id,
-          draftToPayload(f, dept, reportsTo),
+          draftToPatch(employee, f, dept, reportsTo),
         ),
       );
       onClose();

@@ -52,6 +52,28 @@ import {
   type ClientMatch,
   type QuoteServiceOption,
 } from "@/lib/quote-request-api";
+import { withClears } from "@/lib/clear-on-edit";
+
+/**
+ * What an edit may empty: the boxes the form shows, every one a nullable
+ * column (`staffUpdate` takes null for each). The Incoterm is NOT NULL and the
+ * value and service carry their own null handling, so none of those is here.
+ */
+const QUOTE_REQUEST_CLEARABLE = [
+  "requester_name",
+  "requester_company",
+  "requester_email",
+  "requester_phone",
+  "origin_location",
+  "destination_location",
+  "collection_location",
+  "delivery_location",
+  "warehouse_location",
+  "warehouse_duration",
+  "estimated_weight",
+  "cargo_description",
+  "title",
+] as const;
 
 /** The order the service picker groups by — the wizard's cards, then "Other services". */
 const CARD_ORDER = ["SEA", "AIR", "RAIL", "ROAD", "STORAGE", "CUSTOMS", "OTHER"];
@@ -220,7 +242,7 @@ export function QuoteRequestForm({
     setBusy(true);
     setError(null);
     setErrors({});
-    const payload: Record<string, unknown> = {
+    const built: Record<string, unknown> = {
       requester_name: requesterName || undefined,
       requester_company: requesterCompany || undefined,
       requester_email: requesterEmail || undefined,
@@ -244,6 +266,9 @@ export function QuoteRequestForm({
       currency: value.trim() === "" ? undefined : currency.trim() || undefined,
       ...(!editing && initial?.lead_id ? { lead_id: initial.lead_id } : {}),
     };
+    // On an edit, a box the desk emptied is sent as null, or the PATCH would
+    // keep the old value (see clear-emptied.ts).
+    const payload = withClears(built, editing, QUOTE_REQUEST_CLEARABLE);
     // The API's own shape (@shared quoteRequest), so a field it refuses is
     // named here rather than learned from a 422 after Save.
     const parsed = (editing ? quoteRequest.staffUpdate : quoteRequest.staffCreate).safeParse(payload);

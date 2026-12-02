@@ -45,7 +45,8 @@ const advanceUpdate = z.object({
   // SETTLED is absent on purpose: a plan settles when it is fully recovered,
   // not because somebody said so. Writing one off is the deliberate act.
   status: z.enum(["ACTIVE", "SUSPENDED", "WRITTEN_OFF"]).optional(),
-  note: z.string().max(1000).optional(),
+  // Nullable: emptying the note on the schedule form clears it (absent keeps it).
+  note: z.string().max(1000).optional().nullable(),
 });
 
 // AI-facing: payroll_run_id in the payload → list_payroll_runs picker.

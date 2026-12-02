@@ -134,12 +134,17 @@ const schemas = {
     secret: z.string().min(1).max(4000).optional(),
   }),
   vapidGenerate: z.object({ subject: z.string().min(3).optional() }),
+  // `null` CLEARS a column (all four are nullable on ai_vendor_credential):
+  // an emptied model falls back to `default_model`, an emptied endpoint to the
+  // deploy's env config. Absent leaves the column alone, so without null the
+  // console could not clear either one: a blank was sent as absent and the old
+  // value came back on the next open.
   aiVendorSet: z.object({
     api_key: z.string().min(1).optional(),
-    display_name: z.string().optional(),
-    endpoint_url: z.string().optional(),
-    default_model: z.string().optional(),
-    current_model: z.string().optional(),
+    display_name: z.string().nullable().optional(),
+    endpoint_url: z.string().nullable().optional(),
+    default_model: z.string().nullable().optional(),
+    current_model: z.string().nullable().optional(),
     is_active: z.boolean().optional(),
   }),
 };

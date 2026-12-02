@@ -305,19 +305,20 @@ describe("mailboxes that cannot take a password", () => {
   });
 });
 
-describe("one personal mailbox, enforced on connect", () => {
-  test("a second personal connect is refused before any row is written", async () => {
+describe("several personal mailboxes per person (14780)", () => {
+  test("a second personal connect is accepted as another mailbox of theirs", async () => {
     mailboxRepo.personalFor.mockResolvedValue({
       email_connection_id: "old",
       email_address: "ada@t.cm",
     });
-    await expect(
-      service.connect(clientWithFlag("off"), {
-        email_address: "b@t.cm",
-        actor: { user_id: "ada" },
-      }),
-    ).rejects.toMatchObject({ code: "PERSONAL_MAILBOX_EXISTS" });
-    expect(mailRepo.insertConnection).not.toHaveBeenCalled();
+    await service.connect(clientWithFlag("off"), {
+      email_address: "b@t.cm",
+      actor: { user_id: "ada" },
+    });
+    expect(mailRepo.insertConnection).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ email_address: "b@t.cm", kind: "PERSONAL", owner_user_id: "ada" }),
+    );
   });
 
   test("a SHARED connect is not blocked by the caller's own personal mailbox", async () => {

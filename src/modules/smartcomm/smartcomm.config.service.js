@@ -63,8 +63,12 @@ async function setWhatsapp(client, { phone_id, api_version, token, actor = {} })
 async function setEmail(client, { smtp_host, smtp_port, smtp_user, from, reply_to, smtp_pass, actor = {} }) {
   const current = (await getSetting(client, "email", "default", null)) || {};
   const next = { ...current };
+  // Absent = leave alone; null (or a blank) = clear, which removes the key so
+  // getConfig falls back to the deploy default rather than reading "".
   for (const [k, v] of Object.entries({ smtp_host, smtp_port, smtp_user, from, reply_to })) {
-    if (v !== undefined) next[k] = v;
+    if (v === undefined) continue;
+    if (v === null || v === "") delete next[k];
+    else next[k] = v;
   }
   // Never persist the plaintext password in the plain setting — it goes to the vault.
   delete next.smtp_pass;

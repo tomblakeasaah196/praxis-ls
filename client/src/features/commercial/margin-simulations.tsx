@@ -48,6 +48,7 @@ import { Pill, StatusPill, type Tone } from "@/components/ui/pill";
 import { DictionaryFinder } from "@/components/dictionary-finder";
 import { listCurrencies } from "@/lib/masterdata-api";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { withClears } from "@/lib/clear-on-edit";
 
 const MARGIN_AI: AiAction[] = [
   {
@@ -393,7 +394,12 @@ function MarginSimForm({
             })
           ).margin_simulation_id;
       if (editing) {
-        await tenant(`/margin-simulations/${id}`, { method: "PATCH", body });
+        // A file or costing unlinked on screen is sent as null, or the PATCH
+        // would keep the old link (see clear-emptied.ts).
+        await tenant(`/margin-simulations/${id}`, {
+          method: "PATCH",
+          body: withClears(body, editing, ["dossier_id", "costing_id"]),
+        });
       }
       if (andSubmit) {
         // §2.5 — submitting at or below cost needs a written reason. Ask for it

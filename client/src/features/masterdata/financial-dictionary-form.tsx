@@ -33,6 +33,21 @@ import * as fin from "@/lib/finance-api";
 import { useAuth } from "@/app/auth/auth-context";
 import { PostingSuggestionPanel } from "./posting-suggestion";
 import { dictionaryPosting } from "@shared";
+import { withClears } from "@/lib/clear-on-edit";
+
+/**
+ * What the edit may empty: the nullable optional text and picks. `currency`
+ * is NOT NULL with a default, and the labels, category and direction are
+ * required, so none of those is listed.
+ */
+const DICT_CLEARABLE = [
+  "label_en",
+  "description",
+  "subcategory",
+  "unit_of_measure",
+  "provider_kind",
+  "proof_source",
+] as const;
 
 type Ctx = api.PostingContext;
 type RuleRow = {
@@ -665,7 +680,13 @@ export function DictForm({
     setError(null);
     try {
       if (isNew) await api.createDict(payload());
-      else await api.updateDict(row!.dictionary_item_id, payload());
+      else
+        // An emptied box is sent as null, or the update (which merges onto the
+        // stored row) would keep the old value (see clear-emptied.ts).
+        await api.updateDict(
+          row!.dictionary_item_id,
+          withClears(payload(), row, DICT_CLEARABLE),
+        );
       clearDraft();
       toast.success(isNew ? "Dictionary item created" : "Changes saved");
       onSaved();

@@ -55,6 +55,8 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { ContractTextEditor } from "./contract-text-editor";
 import { useContractEditor } from "./use-contract-editor";
+import { CONTRACT_TERMS_CLEARABLE } from "./clear-on-edit";
+import { withClears } from "@/lib/clear-on-edit";
 
 const numOrUndef = (v: string) => (v === "" ? undefined : Number(v));
 
@@ -352,7 +354,9 @@ export function ContractPage() {
     try {
       const { title, ...rest } = terms();
       await api.updateContract(contractId, {
-        ...rest,
+        // A term the operator emptied goes as null, so it is cleared rather
+        // than read as "leave it alone" and kept.
+        ...withClears(rest, c, CONTRACT_TERMS_CLEARABLE),
         // The wording, title included, only travels while the contract is a
         // DRAFT. Past that the server refuses it, and sending it back
         // unchanged would make every "record the terms" save depend on the

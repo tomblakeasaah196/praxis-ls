@@ -15,12 +15,21 @@
  * before the @, so the preset fills that in and says so rather than letting the
  * user discover it from a rejection.
  *
- * ── AND WHY THERE IS NO "ADD ANOTHER" BUTTON ────────────────────────────────
+ * ── SEVERAL MAILBOXES OF YOUR OWN ───────────────────────────────────────────
  *
- * One personal mailbox per person is a rule enforced by a unique index in the
- * database. Offering a control that can only ever fail would teach people to
- * distrust the ones that work, so the page shows the mailbox they have and how
- * to change it instead.
+ * There used to be no "add another" button, because one personal mailbox per
+ * person was a unique index in the database. The owner lifted that on 2 Dec
+ * 2026 (migration 14780): somebody with two working addresses connects both,
+ * each private to them. So every personal mailbox is listed with its own Test,
+ * Sync Now and actions, "Add Mailbox" opens the same chooser, and the chooser
+ * offers "Make this my default" (off unless ticked; a first mailbox becomes
+ * the default by itself).
+ *
+ * ── ZOHO IS NOTICED, NOT ONLY CHOSEN ────────────────────────────────────────
+ *
+ * The chooser has a "Sign in with Zoho" card, and the long form below also
+ * switches to the Zoho form by itself the moment the address it is given turns
+ * out to be on Zoho (`useZohoDetect`, by MX, for any domain).
  *
  * ── AND WHY "CONNECT" NOW ASKS A QUESTION FIRST ─────────────────────────────
  *
@@ -71,6 +80,9 @@ import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { DisconnectMailboxDialog } from "@/components/mail/disconnect-mailbox-dialog";
 import { SmtpSignInFields } from "@/components/mail/smtp-sign-in-fields";
 import { ConnectMethodModal } from "@/components/mail/connect-method-modal";
+import { ZohoConnectForm } from "@/components/mail/zoho-connect-form";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useZohoDetect } from "@/components/mail/use-zoho-detect";
 import {
   BLANK_SMTP_SIGN_IN,
   smtpSignInBody,
@@ -87,9 +99,25 @@ import { useMailboxOps } from "./use-mailbox-ops";
 
 /* ── The three-step personal connect ─────────────────────────────────────── */
 
-function ConnectWizard({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+function ConnectWizard({
+  onClose, onDone, onZoho, offerDefault = false, initialMakeDefault = false,
+}: {
+  onClose: () => void;
+  onDone: () => void;
+  /** The address turned out to be on Zoho: hand over to the short form. */
+  onZoho: (email: string, makeDefault: boolean) => void;
+  offerDefault?: boolean;
+  initialMakeDefault?: boolean;
+}) {
   const [step, setStep] = React.useState<1 | 2 | 3>(1);
   const [email, setEmail] = React.useState("");
+  const [makeDefault, setMakeDefault] = React.useState(initialMakeDefault);
+  // Typing an address whose mail is on Zoho switches to the Zoho form by
+  // itself: none of the server settings below would need typing.
+  const onZohoAddress = useZohoDetect(email, { enabled: step === 1 });
+  React.useEffect(() => {
+    if (onZohoAddress) onZoho(email.trim(), makeDefault);
+  }, [onZohoAddress]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
   const [note, setNote] = React.useState<string | null>(null);
@@ -153,6 +181,7 @@ function ConnectWizard({ onClose, onDone }: { onClose: () => void; onDone: () =>
         smtp_host: f.smtp_host, smtp_port: Number(f.smtp_port), smtp_secure: String(f.smtp_secure) !== "false",
         auth_user: f.auth_user || email, password: f.password,
         ...smtpSignInBody(smtpAuth),
+        ...(offerDefault ? { make_default: makeDefault } : {}),
       });
       setResult(conn as unknown as api.Mailbox);
       setStep(3);
@@ -233,6 +262,14 @@ function ConnectWizard({ onClose, onDone }: { onClose: () => void; onDone: () =>
               because a person who needs it needs it BEFORE the test in step 3
               refuses them. */}
           <SmtpSignInFields value={smtpAuth} onChange={setSmtpAuth} disabled={busy} />
+          {offerDefault && (
+            <Checkbox
+              checked={makeDefault}
+              onCheckedChange={setMakeDefault}
+              label={tr("Make this my default")}
+              disabled={busy}
+            />
+          )}
           {error != null && (
             <>
               <ErrorState message={errMsg(error)} />
@@ -271,10 +308,114 @@ function ConnectWizard({ onClose, onDone }: { onClose: () => void; onDone: () =>
   );
 }
 
-/* ── The page ────────────────────────────────────────────────────────────── */
-
 const tone = (s?: string | null): Tone =>
   String(s).toUpperCase() === "CONNECTED" ? "ok" : String(s).toUpperCase() === "PENDING" ? "warn" : "bad";
+
+/* ── One personal mailbox ────────────────────────────────────────────────── */
+
+/**
+ * One of the person's own mailboxes, with the buttons a person with a mail
+ * problem presses. A component since 14780, because there can be several.
+ */
+function PersonalMailboxCard({
+  mailbox, canChooseDefault, ops, busy, onEdit, onMakeDefault, onDisconnect,
+}: {
+  mailbox: api.Mailbox;
+  /** "Make Default" and the Default pill only mean something with more than one mailbox. */
+  canChooseDefault: boolean;
+  ops: ReturnType<typeof useMailboxOps>;
+  busy: boolean;
+  onEdit: () => void;
+  onMakeDefault: () => void;
+  onDisconnect: () => void;
+}) {
+  const allowance = useResource(
+    () => api.sendAllowance(mailbox.email_connection_id),
+    [mailbox.email_connection_id],
+  );
+  return (
+    <div className="rounded-xl border border-border p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="num text-base font-medium">{mailbox.email_address}</span>
+            {/* One pill. A connected mailbox says how it is doing; one
+                that is not says what state it is in instead. */}
+            {mailbox.status === "CONNECTED"
+              ? <HealthPill health={mailbox.health} showReason />
+              : <Pill tone={tone(mailbox.status)}>{mailbox.status}</Pill>}
+            {mailbox.is_default && canChooseDefault && <Pill tone="mute">{tr("Default")}</Pill>}
+          </div>
+          <p className="micro mt-1 text-muted-foreground">
+            {mailbox.display_name ? `${tr("Sending as")} “${mailbox.display_name}”. ` : ""}
+            {/* With the time: "15 Oct 2026" could not say whether the last
+                good sync was a minute ago or this morning. */}
+            {mailbox.last_success_at
+              ? `${tr("Last synced")} ${dateTimeFmt(mailbox.last_success_at)}.`
+              : tr("Not synced yet.")}
+          </p>
+          {mailbox.last_error && (
+            <p className="micro mt-1 text-[rgb(var(--danger))]">{mailbox.last_error}</p>
+          )}
+          {/* The last failure outlives the recovery (14420), so "why did it
+              say no mailbox an hour ago?" has an answer after the fact. */}
+          {!mailbox.last_error && mailbox.last_failure_at && mailbox.last_failure_reason && (
+            <p className="micro mt-1 text-muted-foreground">
+              {tv("Last failed sync {{time}}: {{reason}}", {
+                time: dateTimeFmt(mailbox.last_failure_at),
+                reason: mailbox.last_failure_reason,
+              })}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col items-end gap-2 text-right">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={ops.busyId === mailbox.email_connection_id}
+              onClick={() => void ops.test(mailbox.email_connection_id)}
+            >
+              {tr("Test")}
+            </Button>
+            <Button
+              size="sm"
+              loading={ops.busyId === mailbox.email_connection_id}
+              onClick={() => void ops.sync(mailbox.email_connection_id)}
+            >
+              {tr("Sync Now")}
+            </Button>
+            {/* The once-in-a-while actions, the irreversible one last. */}
+            <MoreMenu label={tr("Mailbox actions")} disabled={busy}>
+              {mailbox.provider === "imap_smtp" && (
+                <DropdownItem onSelect={onEdit}>{tr("Edit Settings")}</DropdownItem>
+              )}
+              {!mailbox.is_default && canChooseDefault && (
+                <DropdownItem onSelect={onMakeDefault}>{tr("Make Default")}</DropdownItem>
+              )}
+              {(mailbox.provider === "imap_smtp" || (!mailbox.is_default && canChooseDefault)) && (
+                <DropdownSeparator />
+              )}
+              <DropdownItem destructive onSelect={onDisconnect}>
+                {tr("Disconnect")}
+              </DropdownItem>
+            </MoreMenu>
+          </div>
+          {/* Only when sending is actually paused. `=== false`, not a
+              falsy check: an answer with no verdict in it is not a pause. */}
+          {allowance.data?.allowed === false && (
+            <p className="micro text-muted-foreground">
+              {`${tr("Sending paused until")} ${dateFmt(allowance.data.retryAt || undefined)}`}
+            </p>
+          )}
+        </div>
+      </div>
+      <MailboxOpsNote ops={ops} id={mailbox.email_connection_id} />
+    </div>
+  );
+}
+
+/* ── The page ────────────────────────────────────────────────────────────── */
 
 /**
  * Whose remote images load without asking, for this person (§5.6.3).
@@ -425,13 +566,14 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
   }
 
   const rows = mine.data || [];
-  const personal = rows.find((m) => m.kind === "PERSONAL") || null;
+  // Several since 14780: every personal mailbox the person owns, default first.
+  const personals = rows
+    .filter((m) => m.kind === "PERSONAL")
+    .sort((a, b) => Number(!!b.is_default) - Number(!!a.is_default));
   const shared = rows.filter((m) => m.kind !== "PERSONAL");
-
-  const allowance = useResource(
-    () => (personal ? api.sendAllowance(personal.email_connection_id) : Promise.resolve(null)),
-    [personal?.email_connection_id],
-  );
+  /** The Zoho form, opened from the chooser or by the long form noticing Zoho. */
+  const [zoho, setZoho] = React.useState<{ email: string; makeDefault: boolean } | null>(null);
+  const [wizardDefault, setWizardDefault] = React.useState(false);
 
   return (
     <section className="space-y-5">
@@ -444,7 +586,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
       />
       <PageHeader
         title={tr("My Mailbox")}
-        description={tr("Your own professional address, and the team mailboxes you have been given access to. Each person has one personal mailbox: to move to a different address, disconnect this one and connect the new one, and the mail already here stays.")}
+        description={tr("Your own professional addresses, and the team mailboxes you have been given access to. You can connect more than one address of your own; each stays private to you, and the default is the one mail is sent from unless you choose another.")}
       />
 
       {/* The outcome of a Microsoft consent round trip, handed down by the page
@@ -454,7 +596,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
       {mine.error && <ErrorState message={mine.error} />}
       {error && <ErrorState message={error} />}
 
-      {!personal && !mine.loading && (
+      {personals.length === 0 && !mine.loading && (
         <div className="rounded-xl border border-dashed border-border p-6 text-center">
           <div className="text-sm font-medium">{tr("You have not connected your mailbox yet")}</div>
           <p className="micro mx-auto mt-1 max-w-md text-muted-foreground">
@@ -464,84 +606,22 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
         </div>
       )}
 
-      {personal && (
-        <div className="rounded-xl border border-border p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="num text-base font-medium">{personal.email_address}</span>
-                {/* One pill. A connected mailbox says how it is doing; one
-                    that is not says what state it is in instead. */}
-                {personal.status === "CONNECTED"
-                  ? <HealthPill health={personal.health} showReason />
-                  : <Pill tone={tone(personal.status)}>{personal.status}</Pill>}
-                {personal.is_default && rows.length > 1 && <Pill tone="mute">{tr("Default")}</Pill>}
-              </div>
-              <p className="micro mt-1 text-muted-foreground">
-                {personal.display_name ? `${tr("Sending as")} “${personal.display_name}”. ` : ""}
-                {/* With the time: "15 Oct 2026" could not say whether the last
-                    good sync was a minute ago or this morning. */}
-                {personal.last_success_at
-                  ? `${tr("Last synced")} ${dateTimeFmt(personal.last_success_at)}.`
-                  : tr("Not synced yet.")}
-              </p>
-              {personal.last_error && (
-                <p className="micro mt-1 text-[rgb(var(--danger))]">{personal.last_error}</p>
-              )}
-              {/* The last failure outlives the recovery (14420), so "why did it
-                  say no mailbox an hour ago?" has an answer after the fact. */}
-              {!personal.last_error && personal.last_failure_at && personal.last_failure_reason && (
-                <p className="micro mt-1 text-muted-foreground">
-                  {tv("Last failed sync {{time}}: {{reason}}", {
-                    time: dateTimeFmt(personal.last_failure_at),
-                    reason: personal.last_failure_reason,
-                  })}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col items-end gap-2 text-right">
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={ops.busyId === personal.email_connection_id}
-                  onClick={() => void ops.test(personal.email_connection_id)}
-                >
-                  {tr("Test")}
-                </Button>
-                <Button
-                  size="sm"
-                  loading={ops.busyId === personal.email_connection_id}
-                  onClick={() => void ops.sync(personal.email_connection_id)}
-                >
-                  {tr("Sync Now")}
-                </Button>
-                {/* The once-in-a-while actions, the irreversible one last. */}
-                <MoreMenu label={tr("Mailbox actions")} disabled={busy}>
-                  {personal.provider === "imap_smtp" && (
-                    <DropdownItem onSelect={() => setEditing(personal)}>{tr("Edit Settings")}</DropdownItem>
-                  )}
-                  {!personal.is_default && rows.length > 1 && (
-                    <DropdownItem onSelect={() => void makeDefault(personal)}>{tr("Make Default")}</DropdownItem>
-                  )}
-                  {(personal.provider === "imap_smtp" || (!personal.is_default && rows.length > 1)) && (
-                    <DropdownSeparator />
-                  )}
-                  <DropdownItem destructive onSelect={() => setConfirmTarget(personal)}>
-                    {tr("Disconnect")}
-                  </DropdownItem>
-                </MoreMenu>
-              </div>
-              {/* Only when sending is actually paused. `=== false`, not a
-                  falsy check: an answer with no verdict in it is not a pause. */}
-              {allowance.data?.allowed === false && (
-                <p className="micro text-muted-foreground">
-                  {`${tr("Sending paused until")} ${dateFmt(allowance.data.retryAt || undefined)}`}
-                </p>
-              )}
-            </div>
-          </div>
-          <MailboxOpsNote ops={ops} id={personal.email_connection_id} />
+      {personals.map((m) => (
+        <PersonalMailboxCard
+          key={m.email_connection_id}
+          mailbox={m}
+          canChooseDefault={rows.length > 1}
+          ops={ops}
+          busy={busy}
+          onEdit={() => setEditing(m)}
+          onMakeDefault={() => void makeDefault(m)}
+          onDisconnect={() => setConfirmTarget(m)}
+        />
+      ))}
+
+      {personals.length > 0 && (
+        <div>
+          <Button variant="outline" onClick={() => setChooser(true)}>{tr("Add Mailbox")}</Button>
         </div>
       )}
 
@@ -576,7 +656,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
         </div>
       )}
 
-      {personal && <TrustedSenders />}
+      {personals.length > 0 && <TrustedSenders />}
 
       {managedMailbox && (
         <MembersModal
@@ -587,10 +667,31 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
       <ConnectMethodModal
         open={chooser}
         scope={{ kind: "personal" }}
+        title={personals.length > 0 ? tr("Add a Mailbox") : undefined}
+        offerDefault={personals.length > 0}
         onClose={() => setChooser(false)}
-        onChooseSmtp={() => { setChooser(false); setWizard(true); }}
+        onChooseSmtp={(makeDefaultChoice) => { setChooser(false); setWizardDefault(makeDefaultChoice); setWizard(true); }}
+        onChooseZoho={(makeDefaultChoice) => { setChooser(false); setZoho({ email: "", makeDefault: makeDefaultChoice }); }}
       />
-      {wizard && <ConnectWizard onClose={() => setWizard(false)} onDone={() => mine.reload()} />}
+      {wizard && (
+        <ConnectWizard
+          offerDefault={personals.length > 0}
+          initialMakeDefault={wizardDefault}
+          onClose={() => setWizard(false)}
+          onDone={() => mine.reload()}
+          onZoho={(email, makeDefaultChoice) => { setWizard(false); setZoho({ email, makeDefault: makeDefaultChoice }); }}
+        />
+      )}
+      {zoho && (
+        <ZohoConnectForm
+          scope={{ kind: "personal" }}
+          initialEmail={zoho.email}
+          offerDefault={personals.length > 0}
+          initialMakeDefault={zoho.makeDefault}
+          onClose={() => setZoho(null)}
+          onDone={() => mine.reload()}
+        />
+      )}
       {editing && (
         <EditMailboxSettings
           connectionId={editing.email_connection_id}

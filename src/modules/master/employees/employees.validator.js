@@ -35,11 +35,14 @@ const base = {
   // Line manager (0493). Cycles are rejected in the service, not here — the
   // check needs the tree.
   reports_to: z.string().guid().optional().nullable(),
-  department: z.string().max(120).optional(),
-  job_title: z.string().max(120).optional(),
-  email: z.string().email().optional().or(z.literal("")),
-  employment_type: z.union([z.enum(EMPLOYMENT_TYPES), z.string().max(40)]).optional(),
-  cnps_number: z.string().max(40).optional(),
+  department: z.string().max(120).optional().nullable(),
+  job_title: z.string().max(120).optional().nullable(),
+  email: z.string().email().optional().nullable().or(z.literal("")),
+  employment_type: z.union([z.enum(EMPLOYMENT_TYPES), z.string().max(40)]).optional().nullable(),
+  // Nullable so HR can clear a number, not just replace it: the edit form sends
+  // null for a field it emptied, and refusing that is what kept a deleted CNPS
+  // number coming back.
+  cnps_number: z.string().trim().max(40).optional().nullable(),
   // Numéro d'Identifiant Unique (13775) — the DGI identifier the DIPE return,
   // the payslip IRPP line and the annual certificate of earnings are filed
   // against. Uppercased because the card prints it that way and a lowercase
@@ -53,7 +56,7 @@ const base = {
   // accrual job has no anchor without it; the migration backfills it from
   // created_at and this is how a real start date replaces that proxy.
   hired_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in the form YYYY-MM-DD").optional().nullable(),
-  base_salary: z.number().nonnegative().optional(),
+  base_salary: z.number().nonnegative().optional().nullable(),
   risk_class_rate: z.number().min(0).max(1).optional(),
   bank_block: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   signatory_name: z.string().max(160).optional(),

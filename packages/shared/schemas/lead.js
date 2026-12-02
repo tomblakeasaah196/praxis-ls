@@ -94,9 +94,29 @@ const capture = z.object({
   details: z.record(z.string(), z.any()).optional(),
 }).strict().refine(hasContactWay, { message: "Give a phone number or an email", path: ["phone"] });
 
+/**
+ * The text an edit may CLEAR. `optionalText` reads `null` as "not given",
+ * which is right for a capture and was wrong here: Edit Company sends `null`
+ * for a box the operator emptied, the preprocess turned it into an absent key,
+ * and the PATCH left the old email or NIU in place. On an update `null` stays
+ * `null` ("empty it"); `""` is still "not given". `company_name` is required.
+ */
+const clearableText = (max) => z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().max(max).nullable().optional());
+const clearableEmail = z.preprocess(
+  (v) => (v === "" ? undefined : v),
+  z.string().trim().email().max(255).nullable().optional(),
+);
 /** Edit the company. The status, the client link and the next step have their own verbs. */
 const update = z.object({
   ...Object.fromEntries(Object.entries(companyFields).map(([k, v]) => [k, v.optional()])),
+  contact_name: clearableText(255),
+  email: clearableEmail,
+  phone: clearableText(60),
+  country: clearableText(120),
+  address: clearableText(500),
+  niu: clearableText(60),
+  rccm: clearableText(60),
+  service_interest: clearableText(255),
 }).strict();
 
 /** "Already here?" — any of the three keys, as the capture form types them. */

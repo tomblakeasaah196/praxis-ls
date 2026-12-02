@@ -12,14 +12,21 @@ const create = z.object({
   requires_analytic: z.boolean().optional(),
   entity_id: z.string().guid().optional(),
 });
+/**
+ * An edit may CLEAR the English label and the parent by sending `null` (an
+ * absent key is "leave it alone", so an emptied box used to come back). A blank
+ * is read as the same clear: `""` is not a parent account, and writing it
+ * would hit the parent_code foreign key.
+ */
+const clearable = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().nullable().optional());
 const update = z.object({
   label_fr: z.string().min(1).optional(),
-  label_en: z.string().optional(),
+  label_en: clearable,
   normal_balance: z.enum(["D", "C"]).optional(),
   is_postable: z.boolean().optional(),
   requires_analytic: z.boolean().optional(),
   is_active: z.boolean().optional(),
-  parent_code: z.string().optional(),
+  parent_code: clearable,
 });
 // AI-facing: this module is keyed by `code`, not a uuid — so the AI supplies the
 // account code (no list-read picker; it's a free-text account code).

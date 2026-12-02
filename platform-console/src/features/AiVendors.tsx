@@ -208,9 +208,13 @@ function VendorCard({ v, onSaved }: { v: AiVendor; onSaved: () => void }) {
   const save = async () => {
     setBusy(true);
     try {
+      // A field emptied here travels as null, which clears it (the model falls
+      // back to the vendor default, the endpoint to the deploy's env config).
+      // Absent means "leave it alone", so a blank sent as absent came back.
+      // Only sent when the row held a value, so nothing unset is touched.
       await platform.setAiVendor(v.vendor, {
-        current_model: f.current_model || undefined,
-        endpoint_url: f.endpoint_url || undefined,
+        current_model: f.current_model.trim() || (v.current_model ? null : undefined),
+        endpoint_url: f.endpoint_url.trim() || (v.endpoint_url ? null : undefined),
         api_key: f.api_key || undefined,
         is_active: f.is_active,
       });

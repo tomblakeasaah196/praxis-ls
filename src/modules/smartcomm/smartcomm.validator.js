@@ -140,7 +140,12 @@ const schemas = {
   // validator, so the patch body was never checked at all.
   quickReplyPatch: z.object({ label: z.string().trim().min(1).max(120).optional(), body: z.string().trim().min(1).max(10000).optional() }).strict(),
   whatsappConfig: z.object({ phone_id: z.string().min(1).optional(), api_version: z.string().min(1).optional(), token: z.string().min(1).max(4000).optional() }),
-  emailConfig: z.object({ smtp_host: z.string().min(1).optional(), smtp_port: z.coerce.number().int().positive().optional(), smtp_user: z.string().optional(), smtp_pass: z.string().min(1).max(4000).optional(), from: z.string().optional(), reply_to: z.string().optional() }),
+  // `null` CLEARS a field (the tenant's own value is removed, so the deploy's
+  // default applies again); absent leaves it alone. Without null the System
+  // Email form could not empty the SMTP user: a blank was sent as "absent" and
+  // the old login came back on the next open. The password stays non-nullable:
+  // blank means "keep the stored secret", the vault convention.
+  emailConfig: z.object({ smtp_host: z.string().min(1).nullable().optional(), smtp_port: z.coerce.number().int().positive().nullable().optional(), smtp_user: z.string().nullable().optional(), smtp_pass: z.string().min(1).max(4000).optional(), from: z.string().nullable().optional(), reply_to: z.string().nullable().optional() }),
   /**
    * 1:1 call transitions (PR-1). The dial names a channel — the DIRECT
    * conversation the icon sits on — never a person, so the callee is resolved

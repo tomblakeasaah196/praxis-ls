@@ -14,6 +14,7 @@
  */
 import { workSchedule, type WorkSchedule } from "@shared";
 import { compressImage } from "@/lib/image-compress";
+import { held } from "@/lib/clear-on-edit";
 import type {
   Employee,
   EmployeeInput,
@@ -422,6 +423,52 @@ export function draftToPayload(
     salary_currency: t(f.salary_currency),
     bank_block: Object.keys(bank_block).length ? bank_block : undefined,
   };
+}
+
+/**
+ * Never cleared by the edit form, whatever the draft says: the entity is a
+ * picker with no blank option, the status and the driver flag always carry a
+ * value, and the name is required.
+ */
+const NOT_CLEARABLE = new Set([
+  "full_name",
+  "entity_id",
+  "status",
+  "is_driver",
+]);
+
+/**
+ * The PATCH the edit form sends: `draftToPayload`, plus an explicit `null` for
+ * every field the operator EMPTIED.
+ *
+ * `draftToPayload` turns a blank into "absent", which is right for the wizard
+ * (nothing to clear on a new record) and was wrong here: an absent key is "leave
+ * it alone" to the API, so deleting a NIU or a CNPS number and saving left the
+ * old one in place, and it came back on the next open. A blank is only sent as
+ * `null` when the record HELD a value, so a field the caller cannot see (a
+ * salary redacted for their role arrives as absent) is never wiped by a save.
+ */
+export function draftToPatch(
+  original: Employee,
+  f: EmployeeDraft,
+  dept: { scope_id: string | null; department: string | null },
+  reportsTo: string,
+): EmployeeInput & { full_name: string } {
+  const payload = draftToPayload(f, dept, reportsTo) as Record<string, unknown>;
+  const before = original as unknown as Record<string, unknown>;
+  for (const [k, v] of Object.entries(payload)) {
+    if (v !== undefined || NOT_CLEARABLE.has(k) || k === "bank_block") continue;
+    if (held(before[k])) payload[k] = null;
+  }
+  // The bank block is replaced whole, so a partly-emptied one already clears
+  // what was emptied. Only "every bank field emptied" needs saying out loud.
+  if (payload.bank_block === undefined) {
+    const bank = (original.bank_block || {}) as Record<string, unknown>;
+    if ([...FORM_BANK_KEYS].some((col) => held(bank[col]))) {
+      payload.bank_block = {};
+    }
+  }
+  return payload as EmployeeInput & { full_name: string };
 }
 
 /**

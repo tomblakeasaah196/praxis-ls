@@ -336,6 +336,16 @@ type Blankable<T> = z.ZodType<T | undefined, T | "" | undefined>;
 type BlankableNumeric = z.ZodType<number | undefined, number | string | undefined>;
 
 /**
+ * A field an EDIT may clear: `null` in, `null` out ("empty this column"), as
+ * well as everything the blankable field takes. See CLEARABLE in
+ * schemas/client-master.js and schemas/supplier-master.js.
+ */
+type Clearable<S> = S extends z.ZodType<infer O, infer I> ? z.ZodType<O | null, I | null> : never;
+type ClearableShape<Shape, K extends keyof Shape> = Omit<Shape, K> & { [P in K]: Clearable<Shape[P]> };
+type ClientClearable = "entity_id" | "trading_name" | "niu" | "rccm" | "email" | "payment_terms_days" | "credit_limit";
+type SupplierClearable = "entity_id" | "trading_name" | "supplier_type_id" | "niu" | "rccm" | "email" | "rating";
+
+/**
  * The shared identity/terms fields of a client payload. `create` uses it as-is;
  * `update` loosens `name` and adds the lifecycle flags. Declared as a shape type
  * so the two cannot drift.
@@ -385,7 +395,7 @@ type RegistrationStatus = z.ZodOptional<
 export declare namespace clientMaster {
   const create: z.ZodObject<ClientBaseShape>;
   const update: z.ZodObject<
-    Omit<ClientBaseShape, "name"> & {
+    Omit<ClearableShape<ClientBaseShape, ClientClearable>, "name"> & {
       name: z.ZodOptional<z.ZodString>;
       is_active: z.ZodOptional<z.ZodBoolean>;
       registration_status: RegistrationStatus;
@@ -467,7 +477,7 @@ type SupplierBaseShape = {
 export declare namespace supplierMaster {
   const create: z.ZodObject<SupplierBaseShape>;
   const update: z.ZodObject<
-    Omit<SupplierBaseShape, "name"> & {
+    Omit<ClearableShape<SupplierBaseShape, SupplierClearable>, "name"> & {
       name: z.ZodOptional<z.ZodString>;
       is_active: z.ZodOptional<z.ZodBoolean>;
       registration_status: RegistrationStatus;
@@ -1468,6 +1478,17 @@ export type StaffQuoteRequest = {
   currency?: string | null;
 };
 
+/** An edit: the free-text fields may also be `null`, which clears them. */
+export type StaffQuoteRequestUpdate = {
+  [K in keyof StaffQuoteRequest]: K extends
+    | "requester_name" | "requester_company" | "requester_email" | "requester_phone"
+    | "service_category" | "service_type" | "origin_location" | "destination_location"
+    | "collection_location" | "delivery_location" | "warehouse_location"
+    | "cargo_description" | "additional_notes" | "title"
+    ? StaffQuoteRequest[K] | null
+    : StaffQuoteRequest[K];
+};
+
 export type QuoteRequestStage = "NEW" | "CONTACTED" | "MEETING" | "QUOTED" | "WON" | "LOST";
 export type LostReason = "PRICE" | "TIMING" | "COMPETITOR" | "NO_RESPONSE" | "OTHER";
 
@@ -1490,7 +1511,7 @@ export declare namespace quoteRequest {
   /** The channels whose wizards ask for an Incoterm, so one is owed. */
   const INCOTERM_REQUIRED_CHANNELS: ReadonlyArray<QuoteIntakeChannel>;
   const staffCreate: z.ZodType<StaffQuoteRequest, unknown>;
-  const staffUpdate: z.ZodType<StaffQuoteRequest, unknown>;
+  const staffUpdate: z.ZodType<StaffQuoteRequestUpdate, unknown>;
   const moveStage: z.ZodType<
     { stage: Exclude<QuoteRequestStage, "WON">; lost_reason_code?: LostReason; lost_reason?: string | null }, unknown
   >;
@@ -1519,6 +1540,9 @@ export type LeadActivityKind = "CALL" | "EMAIL" | "WHATSAPP" | "VISIT" | "NOTE";
 
 /** A next step: what to do and when (an ISO day, or a day and a time). */
 export type LeadNextStep = { action: string; due_at: string; assigned_to?: string | null };
+
+/** The optional text Edit Company may clear with `null`. */
+type LeadClearable = "contact_name" | "email" | "phone" | "country" | "address" | "niu" | "rccm" | "service_interest";
 
 export type LeadCompany = {
   company_name: string;
@@ -1562,7 +1586,11 @@ export declare namespace lead {
   const DEFAULT_NEXT_STEP_ACTION: string;
   const nextStep: z.ZodType<LeadNextStep, unknown>;
   const capture: z.ZodType<LeadCapture, unknown>;
-  const update: z.ZodType<Partial<LeadCompany>, unknown>;
+  /** An edit: the optional text may also be `null`, which clears it. */
+  const update: z.ZodType<
+    Omit<Partial<LeadCompany>, LeadClearable> & Partial<Record<LeadClearable, string | null>>,
+    unknown
+  >;
   const duplicatesQuery: z.ZodType<{ company_name?: string; email?: string; phone?: string; exclude_id?: string }, unknown>;
   const activity: z.ZodType<LeadActivity, unknown>;
   const done: z.ZodType<{ task_id?: string; activity: LeadActivity; next_step: LeadNextStep | null }, unknown>;

@@ -71,7 +71,23 @@ const renew = z.object({
   end_on: d.optional(),
 });
 
-const update = create.partial();
+/* The terms a contract page can CLEAR. An absent key is "leave it alone", so
+ * an HR officer who empties a probation period or an end date sends null, and
+ * the update schema has to accept it. Every one is a nullable column (0700,
+ * 14402); `update` in the service already recomputes `probation_ends_on` from
+ * an explicit null. Create keeps the plain optional shape: nothing to clear. */
+const clearableTerms = {
+  effective_on: d.nullable().optional(),
+  end_on: d.nullable().optional(),
+  professional_category: z.string().max(160).nullable().optional(),
+  job_title: z.string().max(160).nullable().optional(),
+  gross_salary: z.number().nonnegative().nullable().optional(),
+  probation_months: z.number().int().min(0).max(24).nullable().optional(),
+  notice_days: z.number().int().min(0).max(365).nullable().optional(),
+  working_hours: z.string().max(200).nullable().optional(),
+  place_of_work: z.string().max(200).nullable().optional(),
+};
+const update = create.partial().extend(clearableTerms);
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ hr_contract_id: z.string().guid() });
 const aiStatus = status.extend({ hr_contract_id: z.string().guid() });

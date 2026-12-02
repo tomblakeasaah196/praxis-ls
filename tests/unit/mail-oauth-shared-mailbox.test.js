@@ -97,6 +97,7 @@ jest.mock("../../src/modules/mail/mail/mail.repo", () => ({
   updateConnection: jest.fn(async () => ({})),
   setError: jest.fn(async () => {}),
   ensureDefaultConnection: jest.fn(async () => {}),
+  setDefaultConnection: jest.fn(async () => []),
   claimConnectionIfUnowned: jest.fn(async () => {}),
   hasSmtpCredentials: jest.fn(async () => false),
 }));
@@ -281,7 +282,7 @@ describe("a team address connected by consent", () => {
 
   /* THE REGRESSION. The only people who set up a team address are
    * administrators, and an administrator has a personal mailbox — which is
-   * precisely the row `ux_email_connection_one_personal` refuses a second of.
+   * precisely the row 10723's one-personal index (dropped by 14780) refused a second of.
    * A row inserted without its kind is a second PERSONAL mailbox for its
    * creator at the moment the index is evaluated. */
   test("an owner of a personal mailbox can still connect one", async () => {
@@ -335,17 +336,28 @@ describe("a personal mailbox connected by consent", () => {
     expect(mailRepo.ensureDefaultConnection).toHaveBeenCalledWith(expect.anything(), "u1");
   });
 
-  /* Applied where the address is known, so the refusal can name the mailbox
-   * already held rather than arriving as a 23505 the browser renders as "A
-   * record with these values already exists". */
-  test("a SECOND one is refused by name once Microsoft has said which mailbox it is", async () => {
+  /* 14780: a person may have several personal mailboxes. A second consent for
+   * a NEW address is a second mailbox of their own, not a refusal, and the
+   * default they already have stays where it is unless they ticked the box. */
+  test("a SECOND one is connected as another personal mailbox of theirs", async () => {
     mailboxRepo.personalFor.mockResolvedValue({
       email_connection_id: "own-1", email_address: "me@smartls.cm",
     });
-    await expect(roundTrip({})).rejects.toMatchObject({
-      code: "PERSONAL_MAILBOX_EXISTS", status: 409,
-    });
-    expect(mailRepo.insertConnection).not.toHaveBeenCalled();
+    await expect(roundTrip({})).resolves.toMatchObject({ result: { status: "CONNECTED", kind: "PERSONAL" } });
+    expect(inserted()).toMatchObject({ kind: "PERSONAL", owner_user_id: "u1" });
+    expect(mailRepo.setDefaultConnection).not.toHaveBeenCalled();
+  });
+
+  test("\"Make this my default\" rides through consent in the signed state", async () => {
+    const { state } = await roundTrip({ make_default: true });
+    expect(jwt.verify(state, config.JWT_ACCESS_SECRET)).toMatchObject({ make_default: true });
+    expect(mailRepo.setDefaultConnection).toHaveBeenCalledWith(expect.anything(), "new-1", "u1");
+  });
+
+  test("a team address never carries \"make default\", even if asked", async () => {
+    const { state } = await roundTrip({ kind: "SHARED", catalogue_key: "OPERATIONS", make_default: true });
+    expect(jwt.verify(state, config.JWT_ACCESS_SECRET)).toMatchObject({ make_default: false });
+    expect(mailRepo.setDefaultConnection).not.toHaveBeenCalled();
   });
 
   /* THE REPAIR PATH. An OAuth mailbox has no password to re-enter, so consent

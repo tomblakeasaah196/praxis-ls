@@ -256,12 +256,24 @@ async function setDefaultConnection(client, id, ownerUserId) {
   return rows;
 }
 
-/** Give the owner a default if they have none — their oldest connection. Idempotent. */
+/**
+ * Give the owner a default if they have none: their oldest LIVE PERSONAL
+ * mailbox. Idempotent.
+ *
+ * Personal and live, because a person may now have several of their own
+ * mailboxes (14780) and this is what runs when the default one is retired or
+ * handed over: the next default must be one of THEIR mailboxes that still
+ * works, never an archived row and never a team address they happen to have
+ * created (the password path stamps the creator as `owner_user_id` on a SHARED
+ * row too). It never moves an existing default, so connecting a second or
+ * third mailbox leaves the current one alone.
+ */
 async function ensureDefaultConnection(client, ownerUserId) {
   if (!ownerUserId) return;
   await client.query(
     "UPDATE email_connection SET is_default = true " +
-      "WHERE email_connection_id = (SELECT email_connection_id FROM email_connection WHERE owner_user_id = $1 ORDER BY created_at ASC LIMIT 1) " +
+      "WHERE email_connection_id = (SELECT email_connection_id FROM email_connection " +
+      "WHERE owner_user_id = $1 AND kind = 'PERSONAL' AND status <> 'ARCHIVED' ORDER BY created_at ASC LIMIT 1) " +
       "AND NOT EXISTS (SELECT 1 FROM email_connection WHERE owner_user_id = $1 AND is_default)",
     [ownerUserId],
   );

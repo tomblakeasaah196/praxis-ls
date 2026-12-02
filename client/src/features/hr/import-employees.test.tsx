@@ -4,7 +4,6 @@
  * an ambiguous name asks who it is instead of guessing, and the page is
  * axe-clean in the state people actually spend time in (the preview).
  */
-import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { axe } from "jest-axe";

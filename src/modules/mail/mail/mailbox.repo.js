@@ -95,12 +95,14 @@ const getConnection = (client, id) => getById(client, "email_connection", "email
 const updateConnection = (client, id, patch) =>
   updateOne(client, "email_connection", "email_connection_id", id, patch);
 
-const personalFor = (client, userId) =>
+/** Every live personal mailbox one person owns, oldest first (14780: there may be several). */
+const personalAllFor = (client, userId) =>
   client.query(
     `SELECT * FROM email_connection
-      WHERE owner_user_id = $1 AND kind = 'PERSONAL' AND status <> 'ARCHIVED'`,
+      WHERE owner_user_id = $1 AND kind = 'PERSONAL' AND status <> 'ARCHIVED'
+      ORDER BY created_at ASC`,
     [userId],
-  ).then((r) => r.rows[0] || null);
+  ).then((r) => r.rows);
 
 const connectionForCatalogue = (client, key) =>
   client.query(
@@ -249,7 +251,7 @@ const sweepSendWindows = (client) =>
 
 module.exports = {
   listCatalogue, getCatalogueEntry, upsertCatalogueEntry, updateCatalogueEntry,
-  listAll, listForUser, getConnection, updateConnection, personalFor, connectionForCatalogue,
+  listAll, listForUser, getConnection, updateConnection, personalAllFor, connectionForCatalogue,
   listMembers, liveMember, insertMember, setMemberRole, revokeMember, revokeAllForUser,
   recordAccessAudit, listAccessAudit,
   sendCounts, bumpSendWindow, sweepSendWindows,

@@ -22,6 +22,7 @@ import { money, num, dateFmt, todayISO } from "@/lib/format";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/finance-api";
 import { useCan } from "@/lib/route-access";
+import { debtPatch } from "./edit-patch";
 
 const shell = pageShell.wide;
 const TONES: Record<string, Tone> = {
@@ -74,13 +75,8 @@ function DebtForm({
           due_on: f.due_on || undefined,
         });
       } else {
-        await api.updateDebt(row!.debt_engagement_id, {
-          lender_name: f.lender_name || undefined,
-          interest_rate:
-            f.interest_rate === "" ? undefined : Number(f.interest_rate),
-          started_on: f.started_on || undefined,
-          due_on: f.due_on || undefined,
-        });
+        // An emptied term is sent as null so it clears (see debtPatch).
+        await api.updateDebt(row!.debt_engagement_id, debtPatch(row!, f));
       }
       onSaved();
       onClose();

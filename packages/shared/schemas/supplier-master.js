@@ -125,9 +125,26 @@ const base = {
   primary_address: partyCommon.addressCreate.optional(),
 };
 
+/**
+ * The fields an edit may CLEAR, by sending `null` (see client-master.js: `""`
+ * is "not filled in", `null` is "empty it"). `payment_methods` clears with an
+ * empty list, which the array already accepts.
+ */
+const CLEARABLE = [
+  "entity_id",
+  "trading_name",
+  "supplier_type_id",
+  "niu",
+  "rccm",
+  "email",
+  "rating",
+];
+const clearable = Object.fromEntries(CLEARABLE.map((k) => [k, base[k].nullable()]));
+
 const create = z.object(base);
 const update = z.object({
   ...base,
+  ...clearable,
   name: requiredText("Supplier name").optional(),
   is_active: z.boolean().optional(),
   registration_status: registrationStatus.optional(),
