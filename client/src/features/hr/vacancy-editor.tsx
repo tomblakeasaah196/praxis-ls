@@ -49,6 +49,8 @@ import { fetchObjectUrl } from "@/lib/api-client";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
+import { VACANCY_CLEARABLE } from "./clear-on-edit";
+import { withClears } from "@/lib/clear-on-edit";
 
 const EMPLOYMENT = [
   "Full-time",
@@ -434,7 +436,9 @@ export function VacancyEditor({
     setError(null);
     try {
       onSaved(
-        await api.updateVacancy(vacancy.vacancy_id, {
+        // The older fields below still go absent when blank; withClears turns
+        // an emptied one into null so it is cleared rather than kept.
+        await api.updateVacancy(vacancy.vacancy_id, withClears({
           title: f.title,
           scope_id: dept.scope_id,
           department: dept.department || undefined,
@@ -467,7 +471,7 @@ export function VacancyEditor({
           target_start_date: f.target_start_date || null,
           salary_hidden: salaryHidden,
           apply_config: apply,
-        }),
+        }, vacancy, VACANCY_CLEARABLE)),
       );
       onClose();
     } catch (e) {

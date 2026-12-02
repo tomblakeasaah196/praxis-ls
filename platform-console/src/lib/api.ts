@@ -396,7 +396,8 @@ export type AiVendor = {
   /** Answers /chat/completions, so CAN be primary. Computed by the API from the runtime's list. */
   chat_capable: boolean;
 };
-export type AiVendorInput = { api_key?: string; display_name?: string; endpoint_url?: string; default_model?: string; current_model?: string; is_active?: boolean };
+/** `null` clears a column; absent leaves it alone. */
+export type AiVendorInput = { api_key?: string; display_name?: string | null; endpoint_url?: string | null; default_model?: string | null; current_model?: string | null; is_active?: boolean };
 
 export type PlatformSetting = {
   section: string;

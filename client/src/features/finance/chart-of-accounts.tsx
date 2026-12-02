@@ -18,6 +18,7 @@ import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
+import { withClears } from "@/lib/clear-on-edit";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -85,14 +86,23 @@ function AccountForm({
           requires_analytic: f.requires_analytic,
         });
       } else {
-        await api.updateAccount(row!.code, {
-          label_fr: f.label_fr,
-          label_en: f.label_en || undefined,
-          normal_balance: f.normal_balance as "D" | "C",
-          is_postable: f.is_postable,
-          requires_analytic: f.requires_analytic,
-          parent_code: f.parent_code || undefined,
-        });
+        // An emptied English label or parent is sent as null (never "",
+        // which is not an account), or the PATCH would keep the old value.
+        await api.updateAccount(
+          row!.code,
+          withClears(
+            {
+              label_fr: f.label_fr,
+              label_en: f.label_en.trim() || undefined,
+              normal_balance: f.normal_balance as "D" | "C",
+              is_postable: f.is_postable,
+              requires_analytic: f.requires_analytic,
+              parent_code: f.parent_code.trim() || undefined,
+            },
+            row,
+            ["label_en", "parent_code"],
+          ),
+        );
       }
       onSaved();
       onClose();

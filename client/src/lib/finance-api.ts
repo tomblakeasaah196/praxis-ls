@@ -433,15 +433,14 @@ export const listDebt = () => tenant<DebtEngagement[]>("/financing");
 export const getDebt = (id: string) => tenant<DebtDetail>(`/financing/${id}`);
 export const createDebt = (body: DebtInput) =>
   tenant<DebtEngagement>("/financing", { method: "POST", body });
-export const updateDebt = (
-  id: string,
-  body: Partial<
-    Pick<
-      DebtInput,
-      "lender_name" | "interest_rate" | "due_on" | "started_on" | "dossier_id"
-    >
-  >,
-) => tenant<DebtEngagement>(`/financing/${id}`, { method: "PATCH", body });
+/** An edit: `null` clears a term, an absent key leaves it alone. */
+export type DebtPatch = {
+  [K in "lender_name" | "interest_rate" | "due_on" | "started_on" | "dossier_id"]?:
+    | DebtInput[K]
+    | null;
+};
+export const updateDebt = (id: string, body: DebtPatch) =>
+  tenant<DebtEngagement>(`/financing/${id}`, { method: "PATCH", body });
 export const deleteDebt = (id: string) =>
   tenant<{ ok: boolean }>(`/financing/${id}`, { method: "DELETE" });
 export const drawdownDebt = (
@@ -521,7 +520,7 @@ export const createOfficeExpense = (body: OfficeExpenseInput) =>
   tenant<OfficeExpense>("/office-expenses", { method: "POST", body });
 export const updateOfficeExpense = (
   id: string,
-  body: Partial<OfficeExpenseInput>,
+  body: Partial<Omit<OfficeExpenseInput, "notes">> & { notes?: string | null },
 ) => tenant<OfficeExpense>(`/office-expenses/${id}`, { method: "PATCH", body });
 export const postOfficeExpense = (
   id: string,

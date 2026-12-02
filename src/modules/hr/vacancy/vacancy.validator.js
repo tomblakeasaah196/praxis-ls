@@ -82,8 +82,25 @@ const absent = (v) => v === undefined || v === null;
 const salaryOrder = (v) => absent(v.salary_min) || absent(v.salary_max) || v.salary_max >= v.salary_min;
 const SALARY_ORDER_ERROR = { message: "The top of the salary band must not be below the bottom", path: ["salary_max"] };
 
+/* The older advert fields the editor can CLEAR. The 0684 ones above are
+ * already nullish; these went absent when emptied, and an absent key is "leave
+ * it alone", so a deleted description or salary bound came back. Each is a
+ * nullable column. `.nullable()` wraps the coercion on purpose: z.coerce turns
+ * null into 0, which would store a zero bound instead of no bound. `headcount`
+ * is NOT NULL DEFAULT 1 and stays out. */
+const clearable = {
+  description: z.string().nullable().optional(),
+  employment_type: z.string().max(60).nullable().optional(),
+  location: z.string().max(160).nullable().optional(),
+  experience_years_min: z.coerce.number().int().min(0).max(60).nullable().optional(),
+  salary_min: z.coerce.number().nonnegative().nullable().optional(),
+  salary_max: z.coerce.number().nonnegative().nullable().optional(),
+  closes_on: z.string().date().nullable().optional(),
+};
+const updateShape = createShape.partial().extend(clearable);
+
 const create = createShape.refine(salaryOrder, SALARY_ORDER_ERROR);
-const update = createShape.partial().refine(salaryOrder, SALARY_ORDER_ERROR);
+const update = updateShape.refine(salaryOrder, SALARY_ORDER_ERROR);
 
 /** The transition endpoint's target state. Must list every state `createShape`
  *  allows: this schema runs BEFORE the permission gate picks an action from the
@@ -202,7 +219,7 @@ const placeSearch = z.object({
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 // `update` is a ZodEffects (it carries the salary-order refinement), which has
 // no `.extend()` — so the AI variant is built from the object and re-refined.
-const aiUpdate = createShape.partial().extend({ vacancy_id: z.string().guid() }).refine(salaryOrder, SALARY_ORDER_ERROR);
+const aiUpdate = updateShape.extend({ vacancy_id: z.string().guid() }).refine(salaryOrder, SALARY_ORDER_ERROR);
 const aiStatus = status.extend({ vacancy_id: z.string().guid() });
 const aiApplicant = applicant.extend({ vacancy_id: z.string().guid() });
 const aiApplicantStatus = applicantStatus.extend({ vacancy_id: z.string().guid(), applicant_id: z.string().guid() });

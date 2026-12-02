@@ -34,6 +34,7 @@ import { enumLabel } from "@/lib/format";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/finance-api";
 import { useOptions, optionLabel } from "./shared";
+import { officeExpenseNotesPatch } from "./edit-patch";
 import { useCan } from "@/lib/route-access";
 
 const shell = pageShell.wide;
@@ -81,7 +82,11 @@ function ExpenseForm({
       if (isNew) {
         await api.createOfficeExpense({ ...body, entity_id: f.entity_id });
       } else {
-        await api.updateOfficeExpense(row!.office_expense_id, body);
+        // Emptied notes are sent as null so they clear.
+        await api.updateOfficeExpense(row!.office_expense_id, {
+          ...body,
+          ...officeExpenseNotesPatch(row, f.notes),
+        });
       }
       onSaved();
       onClose();

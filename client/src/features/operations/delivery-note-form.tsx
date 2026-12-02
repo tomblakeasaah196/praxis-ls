@@ -39,6 +39,7 @@ import * as api from "@/lib/operations-api";
 import { ShipmentDetailsPanel } from "./shipment-details";
 import { DeliveryProgressPanel } from "./delivery-progress";
 import { useDeliveryProgress } from "./use-delivery-progress";
+import { deliveryNotePatch } from "./delivery-note-model";
 
 type GoodsLine = {
   inventory_item_id: string;
@@ -566,7 +567,8 @@ export function DeliveryForm({
         containers,
       };
 
-      if (editing && note) await api.updateDeliveryNote(note.delivery_note_id, body);
+      // On an edit, an emptied field is sent as null so it clears.
+      if (editing && note) await api.updateDeliveryNote(note.delivery_note_id, deliveryNotePatch(note, body));
       else await api.createDeliveryNote(body);
 
       onSaved();

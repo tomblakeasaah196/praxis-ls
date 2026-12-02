@@ -33,6 +33,8 @@ import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { money } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
+import { ADVANCE_CLEARABLE } from "./clear-on-edit";
+import { withClears } from "@/lib/clear-on-edit";
 
 const shell = pageShell.wide;
 
@@ -95,13 +97,21 @@ function ScheduleModal({
     setBusy(true);
     setError(null);
     try {
-      await api.updateAdvance(advance.salary_advance_id, {
-        instalments: months,
-        instalment_amount: each,
-        first_period_code: f.first_period_code,
-        note: f.note || undefined,
-        ...(activate ? { status: "ACTIVE" as const } : {}),
-      });
+      await api.updateAdvance(
+        advance.salary_advance_id,
+        // An emptied note is sent as null so it is cleared, not kept.
+        withClears(
+          {
+            instalments: months,
+            instalment_amount: each,
+            first_period_code: f.first_period_code,
+            note: f.note.trim() ? f.note : undefined,
+            ...(activate ? { status: "ACTIVE" as const } : {}),
+          },
+          advance,
+          ADVANCE_CLEARABLE,
+        ),
+      );
       onSaved();
       onClose();
     } catch (err) {

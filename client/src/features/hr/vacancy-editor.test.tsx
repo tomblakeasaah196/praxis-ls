@@ -187,6 +187,35 @@ describe("the vacancy editor", () => {
     expect(patch.days_on_site).toBeNull();
   });
 
+  it("clears the older advert fields too: location, experience, salary bound", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.clear(screen.getByLabelText("Location Line"));
+    await user.clear(screen.getByLabelText("Minimum Experience"));
+    await user.clear(screen.getByLabelText("Salary from (XAF/month)"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    const patch = updateVacancy.mock.calls[0][1];
+    expect(patch.location).toBeNull();
+    expect(patch.experience_years_min).toBeNull();
+    expect(patch.salary_min).toBeNull();
+    // Untouched fields keep their values; headcount is never cleared.
+    expect(patch.salary_max).toBe(250000);
+    expect(patch.headcount).toBe(3);
+  });
+
+  it("does not wipe a field the record never carried (redacted or unset)", async () => {
+    const user = userEvent.setup();
+    // A salary redacted for the caller's role arrives absent, so shows blank.
+    view({ ...DRAFT, salary_min: undefined, salary_max: undefined, closes_on: null });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    const patch = updateVacancy.mock.calls[0][1];
+    expect(patch.salary_min).toBeUndefined();
+    expect(patch.salary_max).toBeUndefined();
+    expect(patch.closes_on).toBeUndefined();
+  });
+
   it("carries the confidential-salary flag and what applicants must send", async () => {
     const user = userEvent.setup();
     view();

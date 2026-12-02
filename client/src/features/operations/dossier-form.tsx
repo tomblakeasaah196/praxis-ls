@@ -55,6 +55,7 @@ import {
   type DetailValues,
   type DetailDisplays,
 } from "./detail-fields";
+import { dossierBody } from "./dossier-form-model";
 
 export function DossierForm({
   row,
@@ -156,12 +157,13 @@ export function DossierForm({
     // that column, and `foldDetails` lets an explicit body key win over the
     // folded patch — so sending it from this form would overwrite whatever the
     // picker chose with whatever this form last thought.
-    const body: api.DossierInput & { details?: DetailValues } = {
-      entity_id: entityId,
-      client_id: clientId || undefined,
-      service_type_id: serviceTypeId || undefined,
-      details: values,
-    };
+    // On an edit, a client taken off the file is sent as null (see dossierBody).
+    const body = dossierBody(row, {
+      entityId,
+      clientId,
+      serviceTypeId,
+      values,
+    });
     try {
       if (isNew) await api.createDossier(body);
       else await api.updateDossier(row!.dossier_id, body);
@@ -227,7 +229,11 @@ export function DossierForm({
               value={serviceTypeId}
               onChange={(e) => setServiceTypeId(e.target.value)}
             >
-              <option value="">—</option>
+              {/* A file's service type can be changed, not removed: the API
+                  keeps it on a blank, so a blank on a typed file is not offered. */}
+              <option value="" disabled={!isNew && !!row?.service_type_id}>
+                —
+              </option>
               {(serviceTypes || []).map((s) => (
                 <option key={s.service_type_id} value={s.service_type_id}>
                   {s.name_en || s.name_fr}

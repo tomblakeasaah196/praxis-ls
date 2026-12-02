@@ -740,7 +740,10 @@ function MailboxSettingsForm({
     try {
       const body = {
         email_address: f.email_address,
-        display_name: f.display_name || undefined,
+        // Emptied on this edit: null clears it. Absent would leave the old
+        // name in place and it would come back on the next open.
+        display_name:
+          f.display_name.trim() || (existing?.display_name ? null : undefined),
         imap_host: f.imap_host,
         imap_port: Number(f.imap_port) || undefined,
         smtp_host: f.smtp_host,

@@ -161,8 +161,24 @@ const staffCreate = z.object({ ...staffFields }).superRefine((v, ctx) => {
     ctx.addIssue({ code: "custom", path: ["incoterm"], message: "Required" });
   }
 });
+/**
+ * The free-text fields an edit may CLEAR, by sending `null`. An absent key is
+ * "leave it alone" to the PATCH, so a requester phone or a cargo description
+ * the desk deleted came straight back on the next open; `null` is "empty it".
+ * Every one is a nullable column; `incoterm` (NOT NULL) is not listed.
+ */
+const CLEARABLE_TEXT = [
+  "requester_name", "requester_company", "requester_email", "requester_phone",
+  "service_category", "service_type", "origin_location", "destination_location",
+  "collection_location", "delivery_location", "warehouse_location",
+  "cargo_description", "additional_notes", "title",
+];
+
 /** Edit one. Every field optional; the service refuses a terminal request. */
-const staffUpdate = z.object({ ...staffFields });
+const staffUpdate = z.object({
+  ...staffFields,
+  ...Object.fromEntries(CLEARABLE_TEXT.map((k) => [k, staffFields[k].nullable()])),
+});
 
 /** A lost deal says why: one of five reasons, and a line. */
 const lostReason = {

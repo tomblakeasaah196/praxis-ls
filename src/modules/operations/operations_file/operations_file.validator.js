@@ -3,7 +3,9 @@ const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 const create = z.object({
   entity_id: z.string().guid(),
-  client_id: z.string().guid().optional(),
+  // Nullable so an edit can take the client off a file: the form sends null for
+  // a client it emptied, and refusing that kept the old client on save.
+  client_id: z.string().guid().optional().nullable(),
   service_type_id: z.string().guid().optional(),
   // The human label for the job, as opposed to `ref` (the allocated number).
   // Added with migration 0508: both places that open a dossier from a won

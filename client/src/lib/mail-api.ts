@@ -465,7 +465,8 @@ export const updateImapConnection = (
   id: string,
   body: {
     email_address?: string;
-    display_name?: string;
+    /** `null` clears the name. */
+    display_name?: string | null;
     imap_host?: string;
     imap_port?: number;
     imap_secure?: boolean;

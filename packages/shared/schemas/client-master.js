@@ -129,9 +129,30 @@ const base = {
   primary_address: partyCommon.addressCreate.optional(),
 };
 
+/**
+ * The fields an edit may CLEAR, by sending `null`.
+ *
+ * `""` still means "not filled in" (undefined, so a PATCH leaves the column
+ * alone); `null` means "empty it". The edit form sends `null` for a box the
+ * operator emptied on a record that held a value, which an absent key could
+ * never say: a deleted email or NIU came straight back on the next open. Only
+ * the nullable columns the forms can empty are listed; `name` never is.
+ */
+const CLEARABLE = [
+  "entity_id",
+  "trading_name",
+  "niu",
+  "rccm",
+  "email",
+  "payment_terms_days",
+  "credit_limit",
+];
+const clearable = Object.fromEntries(CLEARABLE.map((k) => [k, base[k].nullable()]));
+
 const create = z.object(base);
 const update = z.object({
   ...base,
+  ...clearable,
   name: requiredText("Client name").optional(),
   is_active: z.boolean().optional(),
   registration_status: registrationStatus.optional(),

@@ -226,12 +226,13 @@ export type TestResult = {
 
 export const getCommsConfig = () => tenant<CommsConfig>("/smartcomm/config");
 export const setEmailConfig = (body: {
-  smtp_host?: string;
-  smtp_port?: number;
-  smtp_user?: string;
+  /** `null` clears the tenant's value (the deploy default applies again). */
+  smtp_host?: string | null;
+  smtp_port?: number | null;
+  smtp_user?: string | null;
   smtp_pass?: string;
-  from?: string;
-  reply_to?: string;
+  from?: string | null;
+  reply_to?: string | null;
 }) => tenant<CommsConfig>("/smartcomm/config/email", { method: "PUT", body });
 export const testEmail = () =>
   tenant<TestResult>("/smartcomm/config/email/test", { method: "POST" });

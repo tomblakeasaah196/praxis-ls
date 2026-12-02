@@ -29,6 +29,8 @@ import {
   type RegValues,
 } from "./country-registration-fields";
 import { DedupeHint } from "./dedupe-hint";
+import { SUPPLIER_CLEARABLE, emptiedRegistrations } from "./clear-emptied";
+import { withClears } from "@/lib/clear-on-edit";
 import { Pill } from "@/components/ui/pill";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { enumLabel } from "@/lib/format";
@@ -79,13 +81,12 @@ function SupplierForm({
    * for invoices and mobile money for small disbursements records both; the
    * server mirrors the first entry onto the legacy scalar for old readers.
    */
-  const [methods, setMethods] = React.useState<string[]>(() =>
-    row?.payment_methods?.length
-      ? row.payment_methods
-      : row?.payment_method
-        ? [row.payment_method]
-        : [],
-  );
+  const loadedMethods: string[] = row?.payment_methods?.length
+    ? row.payment_methods
+    : row?.payment_method
+      ? [row.payment_method]
+      : [];
+  const [methods, setMethods] = React.useState<string[]>(loadedMethods);
   const [rating, setRating] = React.useState(
     row?.rating != null ? String(row.rating) : "",
   );
@@ -178,10 +179,17 @@ function SupplierForm({
     try {
       if (isNew) await api.createSupplier(body);
       else
-        await api.updateSupplier(row!.supplier_id, {
-          ...body,
-          is_active: active,
-        });
+        // An emptied box is sent as null (an unticked set as []), or the PATCH
+        // would keep the old value (see clear-emptied.ts). The methods the
+        // form loaded are the "before", legacy scalar included.
+        await api.updateSupplier(
+          row!.supplier_id,
+          withClears(
+            { ...body, is_active: active },
+            { ...row, payment_methods: loadedMethods },
+            [...SUPPLIER_CLEARABLE, ...emptiedRegistrations(regs)],
+          ),
+        );
       onSaved();
       onClose();
     } catch (err) {

@@ -33,6 +33,8 @@ import { money } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
+import { HR_RULE_CLEARABLE } from "./clear-on-edit";
+import { withClears } from "@/lib/clear-on-edit";
 
 const KIND_TONE: Record<string, Tone> = {
   LATENESS: "warn",
@@ -323,9 +325,10 @@ function RuleEditor({
     setBusy(true);
     setError(null);
     try {
-      await api.updateHrRule(rule.hr_rule_id, {
+      await api.updateHrRule(rule.hr_rule_id, withClears({
         name: f.name,
-        description: f.description || undefined,
+        // Emptied: sent as null by withClears, so the old text is cleared.
+        description: f.description.trim() ? f.description : undefined,
         effect: f.effect,
         effect_value: f.effect_value === "" ? null : Number(f.effect_value),
         auto_query: f.auto_query,
@@ -335,7 +338,7 @@ function RuleEditor({
         // an empty string would fail the uuid check rather than clearing it.
         sop_document_id: f.sop_document_id || null,
         ...(isLateness ? { tiers } : {}),
-      });
+      }, rule, HR_RULE_CLEARABLE));
       onSaved();
       onClose();
     } catch (err) {

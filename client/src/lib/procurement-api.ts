@@ -110,7 +110,18 @@ export const getPurchaseOrder = (id: string) =>
   tenant<PurchaseOrder & { items?: PoItem[] }>(`/purchase-orders/${id}`);
 export const createPurchaseOrder = (body: PurchaseOrderInput) =>
   tenant<PurchaseOrder>("/purchase-orders", { method: "POST", body });
-export const updatePurchaseOrder = (id: string, body: PurchaseOrderInput) =>
+type PoClearable =
+  | "supplier_id"
+  | "dossier_id"
+  | "delivery_on"
+  | "delivery_location"
+  | "terms"
+  | "remarks";
+/** An edit: `null` clears one of these, an absent key leaves it alone. */
+export type PurchaseOrderPatch = Omit<PurchaseOrderInput, PoClearable> & {
+  [K in PoClearable]?: PurchaseOrderInput[K] | null;
+};
+export const updatePurchaseOrder = (id: string, body: PurchaseOrderPatch) =>
   tenant<PurchaseOrder>(`/purchase-orders/${id}`, {
     method: "PATCH",
     body,

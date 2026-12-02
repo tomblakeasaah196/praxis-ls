@@ -14,6 +14,7 @@
  */
 import { workSchedule, type WorkSchedule } from "@shared";
 import { compressImage } from "@/lib/image-compress";
+import { held } from "@/lib/clear-on-edit";
 import type {
   Employee,
   EmployeeInput,
@@ -424,8 +425,6 @@ const NOT_CLEARABLE = new Set([
 /** The bank-block keys the form edits (see `draftToPayload`). */
 const BANK_FORM_KEYS = ["bank_name", "branch", "account_number", "iban", "swift"];
 
-const held = (v: unknown) =>
-  v !== null && v !== undefined && !(typeof v === "string" && v.trim() === "");
 
 /**
  * The PATCH the edit form sends: `draftToPayload`, plus an explicit `null` for
