@@ -37,6 +37,10 @@ const {
 } = require("./helpers");
 
 const REFERENCE_SHEET = "Reference";
+// The instructions sheet an import template may lead with. Reserved, like
+// Reference: parseWorkbook skips it, so a template can put its rules FIRST
+// (where a person opens the file) without the parser reading them as data.
+const GUIDE_SHEET = "Rules";
 const POWERED_BY_URL = "https://praxisls.com";
 // Sandbox stamp colour. Deliberately NOT the tenant brand: a Test file must be
 // recognisable as Test even for a tenant whose primary is also orange (the
@@ -59,6 +63,10 @@ const SANDBOX_STAMP = "FFB91C1C";
  * @property {boolean} [wrap]    Wrap text in data cells (long reason strings).
  * @property {boolean} [emphasis] Data-cell font in the brand primary (the
  *                                "why rejected" column of an import error file).
+ * @property {boolean} [asText]   Format the column's cells as Text ("@"), so a
+ *                                RIB, phone or ID number typed into the
+ *                                template keeps its leading zeros instead of
+ *                                becoming a number in scientific notation.
  */
 
 /** Minor units for a code: the context catalogue (tenant row composed with
@@ -413,6 +421,79 @@ function addReferenceSheet(wb, context, colors, blocks, lang) {
   return refLetters;
 }
 
+/* ── Guide sheet ─────────────────────────────────────────────────────────── */
+
+/**
+ * The instructions an import template opens on. Two parts: numbered rule
+ * paragraphs under headings, then an optional table (the column dictionary,
+ * which callers GENERATE from their column list so the two cannot disagree).
+ * Plain text cells only: a person reads this, nothing parses it.
+ */
+function addGuideSheet(wb, taken, context, colors, guide) {
+  const ws = wb.addWorksheet(sheetName(GUIDE_SHEET, { taken }), {
+    properties: { tabColor: { argb: colors.primary } },
+    views: [{ showGridLines: false }],
+  });
+  const table = guide.table || null;
+  const widths = table ? table.columns.map((c) => c.width || 20) : [110];
+  widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  const span = Math.max(widths.length, 1);
+  const face = firstFamily(context.tenant.fontDisplay) || firstFamily(context.tenant.fontBody);
+  let r = 1;
+
+  const mergedLine = (text, style = {}) => {
+    const cell = ws.getCell(r, 1);
+    cell.value = textOut(text);
+    if (span > 1) ws.mergeCells(r, 1, r, span);
+    cell.alignment = { wrapText: true, vertical: "top" };
+    Object.assign(cell, style);
+    // Merged cells do not grow to fit wrapped text: estimate the line count
+    // from the merged width so a long rule is not clipped to one line.
+    const chars = widths.reduce((a, b) => a + b, 0) * 1.1;
+    const lines = Math.max(1, Math.ceil(String(text).length / chars));
+    ws.getRow(r).height = Math.max(16, lines * 15);
+    r += 1;
+    return cell;
+  };
+
+  mergedLine(guide.title || "", { font: { size: 18, bold: true, color: { argb: colors.ink }, ...(face ? { name: face } : {}) } });
+  ws.getRow(1).height = 28;
+  if (guide.subtitle) mergedLine(guide.subtitle, { font: { color: { argb: "FF6B7280" } } });
+  r += 1;
+
+  for (const section of guide.sections || []) {
+    mergedLine(section.heading, { font: { size: 13, bold: true, color: { argb: colors.primary } } });
+    (section.lines || []).forEach((line, i) => mergedLine(`${i + 1}. ${line}`));
+    r += 1;
+  }
+
+  if (table) {
+    mergedLine(table.title || "", { font: { size: 13, bold: true, color: { argb: colors.primary } } });
+    const head = ws.getRow(r);
+    table.columns.forEach((c, i) => {
+      const cell = head.getCell(i + 1);
+      cell.value = textOut(c.header);
+      cell.font = { bold: true, color: { argb: colors.foreground } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: colors.primary } };
+      cell.alignment = { wrapText: true, vertical: "middle" };
+    });
+    head.height = 30;
+    r += 1;
+    for (const values of table.rows || []) {
+      const row = ws.getRow(r);
+      values.forEach((v, i) => {
+        const cell = row.getCell(i + 1);
+        cell.value = textOut(v);
+        cell.alignment = { wrapText: true, vertical: "top" };
+      });
+      r += 1;
+    }
+  }
+  ws.pageSetup = { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  ws.protect(undefined, { selectLockedCells: true, selectUnlockedCells: true });
+  return ws;
+}
+
 /* ── Builder ─────────────────────────────────────────────────────────────── */
 
 /**
@@ -428,9 +509,15 @@ function addReferenceSheet(wb, context, colors, blocks, lang) {
  * @param {boolean} [opts.cover]   Emit a Cover sheet first. Reports and the AI
  *        workspace export use it; import TEMPLATES must not — their row 1 is
  *        the header contract the parser keys on.
+ * @param {{title:string, subtitle?:string,
+ *          sections:{heading:string, lines:string[]}[],
+ *          table?:{title:string, columns:{header:string,width?:number}[], rows:string[][]}}} [opts.guide]
+ *        Emit a Rules sheet FIRST: the instructions an import template opens
+ *        on. Safe for templates, unlike the cover, because the parser skips it
+ *        by name.
  * @returns {Promise<Buffer>}
  */
-async function buildWorkbook({ sheets, reference = [], context, cover = false } = {}) {
+async function buildWorkbook({ sheets, reference = [], context, cover = false, guide = null } = {}) {
   const ctx = context || neutralContext();
   const colors = palette(ctx);
   const lang = ctx.language;
@@ -448,6 +535,7 @@ async function buildWorkbook({ sheets, reference = [], context, cover = false } 
   const taken = new Set();
   if (reference.length) taken.add(REFERENCE_SHEET.toLowerCase());
   if (cover) addCoverSheet(wb, taken, ctx, colors);
+  if (guide) addGuideSheet(wb, taken, ctx, colors, guide);
 
   // Data sheets FIRST, reference last: parseUpload reads the first sheet, so
   // a template whose Reference sheet led would parse guidance as data rows.
@@ -462,7 +550,7 @@ async function buildWorkbook({ sheets, reference = [], context, cover = false } 
       header: headerText(c, specs[i]),
       key: c.key,
       width: c.width ?? 20,
-      style: specs[i].fmt ? { numFmt: specs[i].fmt } : undefined,
+      style: c.asText ? { numFmt: "@" } : specs[i].fmt ? { numFmt: specs[i].fmt } : undefined,
     }));
     styleHeaderRow(ws, colors, sheet.freeze);
 
@@ -551,4 +639,5 @@ module.exports = {
   num,
   textOut,
   REFERENCE_SHEET,
+  GUIDE_SHEET,
 };

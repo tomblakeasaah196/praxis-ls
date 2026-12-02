@@ -38,6 +38,10 @@ function suggestRiskClass({ is_driver, department, employment_type } = {}) {
 const BANK_FIELDS = [
   "bank_name", "branch", "account_name", "account_number", "beneficiary_name",
   "iban", "swift", "swift_bic", "sort_code", "currency",
+  // Salary paid to a wallet rather than an account (the employee import's
+  // Mobile Money columns): the same block, because it is the same question,
+  // "where does this person's pay go", and the same salary mask covers it.
+  "mobile_money_operator", "mobile_money_number", "mobile_money_name",
 ];
 
 function normaliseBankBlock(block) {

@@ -196,9 +196,30 @@ const aiSetActive = setActive.extend({ employee_id: z.string().guid() });
 // concurrent edit gets clobbered by a stale value.
 const allowancePatch = allowanceBody.partial();
 
+/**
+ * Bulk import (employees.import.service). The file travels as a base64 data
+ * URL, the convention every importer and the vault share. Commit sends the
+ * FILE again plus the reviewer's choices, never the previewed values: the
+ * server re-plans, so what is written is what buildPlan decides.
+ *
+ * `decisions` keys are sheet row numbers; a value is an employee id (update
+ * that person), "new" or "skip". Capped well above the row ceiling.
+ */
+const importUpload = z.object({
+  file: z.string().min(1),
+  filename: z.string().max(260).optional(),
+});
+const importCommit = importUpload.extend({
+  decisions: z
+    .record(z.string().regex(/^\d{1,5}$/), z.union([z.string().guid(), z.enum(["new", "skip"])]))
+    .refine((d) => Object.keys(d).length <= 5000, "Too many decisions")
+    .optional(),
+});
+
 const schemas = {
   create, update, setActive, setStatus, updateMine, aiUpdate, aiSetActive,
   document: documentBody, allowance: allowanceBody, allowancePatch,
+  importUpload, importCommit,
 };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -210,6 +231,7 @@ module.exports = {
   create: mw("create"), update: mw("update"), setActive: mw("setActive"),
   setStatus: mw("setStatus"), updateMine: mw("updateMine"),
   document: mw("document"), allowance: mw("allowance"), allowancePatch: mw("allowancePatch"),
+  importUpload: mw("importUpload"), importCommit: mw("importCommit"),
   schemas, EMPLOYMENT_TYPES, CIVILITIES, GENDERS, MARITAL_STATUSES,
   PAYMENT_METHODS, EMPLOYEE_STATUSES, ALLOWANCE_KINDS, PERIODICITIES,
   NAME_CHANGE_STATUSES,

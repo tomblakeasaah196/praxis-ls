@@ -35,7 +35,7 @@
 "use strict";
 const registry = require("../../services/tenant/registry.service");
 const repo = require("../../modules/hr/leave_allowance/leave_allowance.repo");
-const rules = require("../../modules/hr/leave_allowance/leave.rules");
+const { accrueEmployee } = require("../../modules/hr/leave_allowance/leave.accrual");
 const { logger } = require("../../config/logger");
 
 /** Accrue for one already-open tenant connection. Exported for tests. */
@@ -53,41 +53,7 @@ async function accrueOn(client, { today = new Date() } = {}) {
 
   for (const emp of roster) {
     for (const type of types) {
-      const rate = Number(type.accrual_days_per_month);
-      const cap = type.max_days_per_year === null ? null : Number(type.max_days_per_year);
-
-      // What this employee has already accrued this year, so the cap is
-      // enforced against the ledger rather than against a count of months.
-      const entries = await repo.ledgerFor(client, {
-        employeeId: emp.employee_id,
-        leaveTypeId: type.leave_type_id,
-        year,
-      });
-      let accrued = rules.balanceFrom(entries).accrued;
-
-      const months = rules.accrualMonths({ hired_on: emp.hired_on, upto, year });
-      for (const m of months) {
-        const room = cap === null ? rate : Math.min(rate, cap - accrued);
-        // At the ceiling. Nothing to post — and nothing to record either, since
-        // the ledger's CHECK refuses a zero movement. A later run re-evaluates
-        // it, which is right: the cap can be raised.
-        if (!(room > 0)) break;
-        const row = await repo.insertAccrual(client, {
-          employee_id: emp.employee_id,
-          leave_type_id: type.leave_type_id,
-          period_year: m.year,
-          period_month: m.month,
-          days: Math.round(room * 100) / 100,
-          note: `Accrual ${String(m.month).padStart(2, "0")}/${m.year}`,
-        });
-        // Null = this month was already posted (the ON CONFLICT above). The
-        // ledger read at the top of the loop already counted it, so `accrued`
-        // must not move again.
-        if (row) {
-          posted += 1;
-          accrued += Number(row.days);
-        }
-      }
+      posted += await accrueEmployee(client, { emp, type, upto, year });
     }
   }
 
@@ -103,3 +69,4 @@ module.exports = async function leaveAccrual(job) {
 };
 
 module.exports.accrueOn = accrueOn;
+module.exports.accrueEmployee = accrueEmployee;

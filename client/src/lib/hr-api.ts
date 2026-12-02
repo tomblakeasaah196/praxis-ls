@@ -2636,3 +2636,87 @@ export const employeeTeam = (id: string) =>
   tenant<Employee[]>(`/employees/${id}/team`);
 export const employeeManagers = (id: string) =>
   tenant<Employee[]>(`/employees/${id}/managers`);
+
+/* ── Employee bulk import ──────────────────────────────────────────────────
+ * Download the template, preview a filled one (writes nothing), then load.
+ * Load sends the FILE again with the reviewer's choices, never the previewed
+ * values: the server re-plans, so it can only write what the preview showed. */
+export type EmployeeImportAction =
+  | "create"
+  | "update"
+  | "unchanged"
+  | "review"
+  | "skip"
+  | "blocked";
+export type EmployeeImportChange = {
+  key: string;
+  column: string;
+  before: string | number | boolean | null;
+  after: string | number | boolean | null;
+  /** The reader's role may not see this field's values (salary, identity). */
+  masked?: boolean;
+};
+export type EmployeeImportCandidate = {
+  employee_id: string;
+  staff_no: string | null;
+  full_name: string;
+  job_title: string | null;
+  date_of_birth: string | null;
+};
+export type EmployeeImportRow = {
+  row: number;
+  action: EmployeeImportAction;
+  employee_id: string | null;
+  staff_no: string | null;
+  full_name: string | null;
+  changes: EmployeeImportChange[];
+  errors: string[];
+  warnings: string[];
+  candidates: EmployeeImportCandidate[];
+};
+export type EmployeeImportPreview = {
+  summary: Record<EmployeeImportAction | "total" | "fields_changed", number>;
+  rows: EmployeeImportRow[];
+  unknown_headers: string[];
+};
+/** Sheet row number → an employee id, "new" or "skip". */
+export type EmployeeImportDecisions = Record<string, string>;
+export type EmployeeImportResult = {
+  summary: {
+    created: number;
+    updated: number;
+    unchanged: number;
+    skipped: number;
+    not_loaded: number;
+    failed: number;
+  };
+  results: {
+    row: number;
+    status: string;
+    employee_id?: string;
+    staff_no?: string | null;
+    full_name?: string | null;
+    message?: string | null;
+  }[];
+};
+export const downloadEmployeeImportTemplate = () =>
+  tenantDownload("/employees/import/template", "employee-import-template.xlsx");
+export const previewEmployeeImport = (
+  file: string,
+  filename: string,
+  onProgress: (percent: number) => void,
+) =>
+  tenantWithProgress<EmployeeImportPreview>(
+    "/employees/import/preview",
+    { file, filename },
+    onProgress,
+  );
+export const commitEmployeeImport = (
+  file: string,
+  filename: string,
+  decisions: EmployeeImportDecisions,
+) =>
+  tenant<EmployeeImportResult>("/employees/import/commit", {
+    method: "POST",
+    body: { file, filename, decisions },
+  });
