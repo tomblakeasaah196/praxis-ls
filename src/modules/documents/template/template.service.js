@@ -269,11 +269,12 @@ async function savedConfig(client, docType, entityId) {
  */
 const DOC_DEFAULT_LANGUAGE = { COSTING: "en" };
 
-function resolveDocLanguage(picked, saved, entityDefault, docType = null, recordLanguage = null) {
+function resolveDocLanguage(picked, saved, entityDefault, docType = null, recordLanguage = null, readerLanguage = null) {
   return (
     asLang(recordLanguage)
     || asLang(picked)
     || (docType && DOC_DEFAULT_LANGUAGE[docType])
+    || asLang(readerLanguage)
     || asLang(saved && saved.language)
     || asLang(entityDefault)
     || "en"
@@ -304,6 +305,22 @@ function recordLanguageFor(docType, data) {
 }
 
 /**
+ * The language the document's READER reads, as a default the operator's pick
+ * still overrides (14790).
+ *
+ * A payslip is addressed to one person, and the owner's decision (2 Dec 2026)
+ * is that it prints in the language of that employee's current contract,
+ * falling back to the entity's default. It is a statement of figures, like an
+ * invoice, so unlike a contract the operator may still print it in the other
+ * language on request; it just never comes out in English for a francophone
+ * driver because the HR officer's screen is in English.
+ */
+function readerLanguageFor(docType, data) {
+  if (docType !== "PAYSLIP") return null;
+  return (data && data.reader_language) || null;
+}
+
+/**
  * `entity.default_language`, in isolation, before the full entity load.
  *
  * The full `resolveEntity` reads the corporate_entity row and every related
@@ -331,14 +348,14 @@ async function peekEntityDefaultLanguage(client, entityId) {
   }
 }
 
-async function resolveCfg(client, docType, entityId, override, { language = null, recordLanguage = null } = {}) {
+async function resolveCfg(client, docType, entityId, override, { language = null, recordLanguage = null, readerLanguage = null } = {}) {
   const saved = await savedConfig(client, docType, entityId);
   // Language, decided BEFORE the entity, in one call rather than two: operator's
   // pick, then the Studio's saved doc-type language, then the entity's own
   // default_language, then 'en'. The entity is then resolved IN that language,
   // so address_lines and identifiers come out matching the sheet they print on.
   const entityDefault = await peekEntityDefaultLanguage(client, entityId);
-  const picked = resolveDocLanguage(language, saved, entityDefault, docType, recordLanguage);
+  const picked = resolveDocLanguage(language, saved, entityDefault, docType, recordLanguage, readerLanguage);
   const { entity, brand } = await resolveEntity(client, entityId, { language: picked });
   const fromEntity = entityLetterheadCfg(entity);
   // `language` is forced onto the merged cfg (rather than spread conditionally
@@ -1851,33 +1868,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "PAYSLIP") {
-    const { rows } = await client.query(
-      "SELECT i.*, r.period_code, r.entity_id, e.full_name, e.job_title, e.cnps_number FROM payroll_run_item i " +
-        "JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id LEFT JOIN employee e ON e.employee_id = i.employee_id WHERE i.payroll_run_item_id = $1",
-      [recordId],
-    );
-    const it = rows[0];
-    if (!it) return null;
-    const b = it.breakdown || {};
-    const ded = b.employee || {};
-    const earnings = [{ label: "Salaire de base", amount: Number(b.base || 0) }].concat(
-      (b.earning_lines || []).map((l) => ({ label: l.label || "Prime", amount: Number(l.amount || 0) })),
-    );
-    const deductions = [
-      { label: "CNPS pension", amount: Number(ded.cnps_pension || 0) },
-      { label: "IRPP", amount: Number(ded.irpp || 0) },
-      { label: "CAC", amount: Number(ded.cac || 0) },
-      { label: "CFC", amount: Number(ded.cfc || 0) },
-    ].filter((d) => d.amount);
-    const totalDed = deductions.reduce((s2, d) => s2 + d.amount, 0);
-    return {
-      entity_id: it.entity_id,
-      data: {
-        number: String(it.payroll_run_item_id).slice(0, 8), period: it.period_code, staff_no: null,
-        employee_name: it.full_name || "—", job_title: it.job_title, cnps_number: it.cnps_number,
-        earnings, deductions, gross: Number(it.gross), total_deductions: totalDed, net: Number(it.net_pay), currency: null,
-      },
-    };
+    // Everything the bulletin must state, from one place (14790).
+    return require("../../hr/payroll/payslip.document").payslipData(client, recordId);
   }
 
   return null;
@@ -2073,7 +2065,7 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
       signedRef = `${docType.toLowerCase()}:${recordId}`;
     }
   }
-  const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: recordLanguageFor(docType, data) });
+  const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
   cfg.wet_print = await wetPrintBlockFor(client, { entityRef: signedRef });
   const verify = await verifyBlockFor(client, { entityRef: signedRef, origin, env });
   // The preview must show the seal the PDF will carry, or the operator checks
@@ -2117,7 +2109,7 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
   const rec = recordId ? await loadRecord(client, docType, recordId, { variant }) : null;
   const data = rec ? rec.data : tpl.sampleData;
   const ent = entityId || (rec && rec.entity_id);
-  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data) });
+  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
   const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
   const key = `documents/${docType}/${recordId || "adhoc"}-${Date.now()}.pdf`;
   // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
@@ -2259,7 +2251,7 @@ async function composePrefill(client, { docType, recordId, entityId = null, acto
   if (!rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
   const data = rec.data;
   const ent = entityId || rec.entity_id;
-  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data) });
+  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
 
   // The artifact, vaulted. Not best-effort: a compose window that opens with
   // nothing attached is worse than an error, because the operator will write

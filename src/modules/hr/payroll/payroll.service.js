@@ -19,8 +19,10 @@ const earningRepo = require("./earning.repo");
 const advances = require("./salary_advance.service");
 const events = require("./payroll.events");
 const { computePayslip, DEFAULTS } = require("./payroll.rules");
+const inputs = require("./payroll.inputs");
+const posting = require("./payroll.posting");
+const { logger } = require("../../../config/logger");
 const payrollRates = require("../../../services/accounting/payroll-rates");
-const employeeService = require("../../master/employees/employees.service");
 const journal = require("../../finance/journal_entry/journal_entry.service");
 const executor = require("../../../services/workflow/executor");
 const onApproved = require("../../../services/workflow/on-approved");
@@ -50,7 +52,7 @@ async function createRun(client, { data, actor = {} }) {
   return row;
 }
 
-/** Compute payslips for every active employee in the run's entity. Re-runnable while OPEN/COMPUTED. */
+/** Compute a payslip for everybody employed during the month. Re-runnable while OPEN/COMPUTED. */
 async function compute(client, { id, config = null, actor = {} }) {
   const run = await repo.findRun(client, id);
   if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
@@ -81,65 +83,67 @@ async function compute(client, { id, config = null, actor = {} }) {
   const stored = await repo.configForPeriod(client, run.entity_id, asOf);
   const override = stored ? stored.config : config || {};
   const cfg = { ...DEFAULTS, ...fromTax, ...override };
-  const roster = await employeeService.roster(client, { entity_id: run.entity_id });
+  const bounds = inputs.periodBounds(run.period_code);
+  // Employed for at least one day of the month: a leaver's last days are owed
+  // and a hire for next month is not (repo.payrollRoster).
+  const roster = await repo.payrollRoster(client, { entityId: run.entity_id, from: bounds.from, to: bounds.to });
   await repo.deleteItems(client, id);
   // A recompute starts from clean: instalments this run had merely PROPOSED are
   // dropped, so a second pass cannot stack a second bite onto the same month.
   // APPLIED ones are untouched — that period was validated and is not reopened.
   await advances.clearPending(client, { payrollRunId: id });
 
-  // Variable pay (appraisal rewards etc.) → added to GROSS so statutory
-  // withholdings apply. Read-only here; the run marks them APPLIED on validate.
+  const ids = roster.map((e) => e.employee_id);
+  // Variable pay (appraisal rewards etc.): taxed and contributory like salary.
+  // Read-only here; the run marks them APPLIED on validate.
   const earnings = await earningRepo.pendingByEntityPeriod(client, run.entity_id, run.period_code);
-  const bonusByEmployee = {};
-  for (const e of earnings) bonusByEmployee[e.employee_id] = { total: Number(e.total || 0), lines: e.lines || [] };
+  const earningsByEmployee = {};
+  for (const e of earnings) earningsByEmployee[e.employee_id] = e.lines || [];
+  // Standing pay lines (12765): transport, housing, responsibility. Until
+  // 14790 nothing read them, so a contract's allowances were printed on the
+  // contract and never paid.
+  const allowances = await repo.allowancesForPeriod(client, { employeeIds: ids, from: bounds.from, to: bounds.to });
 
   /* ── What the month actually did (0697/0698) ────────────────────────────
    *
-   * The run used to be `base_salary + earnings`, full stop. Attendance
-   * reconciled its deductions into rows nothing read, unpaid leave prorated
-   * nothing, and an approved salary advance was never recovered.
-   *
-   * The two sides go to different places, and this is the distinction the
-   * whole change turns on: TIME NOT WORKED comes off GROSS (the employee did
-   * not earn it, so CNPS and IRPP are computed on the smaller figure), while
-   * an ADVANCE comes off NET (they earned the full salary and were taxed on it
-   * — they merely received part of it early). Getting it backwards overtaxes
-   * or undertaxes every affected employee.
+   * TIME NOT WORKED comes off GROSS (the employee did not earn it, so CNPS and
+   * IRPP are computed on the smaller figure), while a DEDUCTION comes off NET
+   * (they earned the full salary and were taxed on it). Getting it backwards
+   * overtaxes or undertaxes every affected employee.
    */
   const attendance = await repo.attendanceInputs(client, run.period_code);
   const reconciled = await repo.periodReconciled(client, run.period_code);
+  // EVERY plan due, in the order the cap is spent in. Keyed by employee as a
+  // list: the map it replaced kept one plan per person, so somebody repaying an
+  // advance and a loan had one of them silently skipped every month.
   const dueList = await advances.dueForPeriod(client, { periodCode: run.period_code, entityId: run.entity_id });
-  const advanceByEmployee = {};
-  for (const a of dueList) advanceByEmployee[a.employee_id] = a;
+  const plansByEmployee = {};
+  for (const a of dueList) (plansByEmployee[a.employee_id] ||= []).push(a);
+  const ytdBefore = await repo.yearToDate(client, { employeeIds: ids, entityId: run.entity_id, periodCode: run.period_code });
 
-  let totalGross = 0, totalNet = 0, totalEmployer = 0, count = 0;
-  let totalAttendance = 0, totalUnpaidLeave = 0, totalRecovered = 0;
+  const totals = {
+    gross: 0, net: 0, employer_charges: 0, attendance_deduction: 0, unpaid_leave_deduction: 0,
+    advance_recovery: 0, cnps_employee: 0, cnps_employer: 0, irpp: 0, cac: 0, cfc_employee: 0,
+    cfc_employer: 0, fne: 0, rav: 0, tdl: 0, benefits_in_kind: 0,
+  };
+  const warnings = [];
+  let count = 0;
   for (const emp of roster) {
-    const bonus = bonusByEmployee[emp.employee_id] || { total: 0, lines: [] };
-    const att = attendance[emp.employee_id] || {};
-    const base = round(Number(emp.base_salary || 0));
-    const attendanceDeduction = round(Number(att.attendance_deduction || 0));
-    const unpaidLeave = round(Number(att.unpaid_leave_deduction || 0));
-
-    // Never below zero: a month of nothing but unpaid leave is a gross of zero,
-    // not a negative salary the statutory engine would then compute tax on.
-    const gross = round(Math.max(0, base + bonus.total - attendanceDeduction - unpaidLeave));
-
-    const advance = advanceByEmployee[emp.employee_id] || null;
-    const slip = computePayslip(emp, {
-      gross,
-      config: cfg,
-      post_tax_deductions: advance ? [{ label: "Salary advance", amount: advance.due }] : [],
+    const built = inputs.buildInputs({
+      emp,
+      periodCode: run.period_code,
+      allowances: allowances[emp.employee_id] || [],
+      earnings: earningsByEmployee[emp.employee_id] || [],
+      attendance: attendance[emp.employee_id] || {},
+      plans: plansByEmployee[emp.employee_id] || [],
     });
-    slip.base = base;
-    slip.earnings = round(bonus.total);
-    slip.earning_lines = bonus.lines;
-    slip.attendance_deduction = attendanceDeduction;
-    slip.unpaid_leave_deduction = unpaidLeave;
+    if (built.employed.days <= 0) continue;
+    const slip = computePayslip(emp, { ...built.opts, config: cfg });
+    const att = attendance[emp.employee_id] || {};
+    slip.employment = built.employed;
     // The counts behind the figures, so a payslip explains itself without a
-    // second query — and so "why is this less than last month?" is answerable
-    // on the slip rather than by opening attendance.
+    // second query, and "why is this less than last month?" is answerable on
+    // the slip rather than by opening attendance.
     slip.attendance = {
       reconciled,
       late_days: Number(att.late_days || 0),
@@ -147,46 +151,71 @@ async function compute(client, { id, config = null, actor = {} }) {
       unpaid_leave_days: Number(att.unpaid_leave_days || 0),
       waived_days: Number(att.waived_days || 0),
     };
+    const ytd = ytdBefore[emp.employee_id] || {};
+    // Year to date INCLUDING this month, which is what a payslip prints.
+    slip.ytd = {
+      gross: Math.round(Number(ytd.gross || 0)) + slip.gross,
+      taxable: Math.round(Number(ytd.taxable || 0)) + slip.taxable_gross,
+      cnps: Math.round(Number(ytd.cnps || 0)) + slip.employee.cnps_pension,
+      irpp: Math.round(Number(ytd.irpp || 0)) + slip.employee.irpp + slip.employee.cac,
+      net: Math.round(Number(ytd.net || 0)) + slip.net_pay,
+    };
 
-    // What was actually taken may be less than what was due — the engine caps
-    // recovery at the net available rather than producing a negative payslip.
-    const recovered = round(slip.total_post_tax_deductions || 0);
-    if (advance && recovered > 0) {
-      await advances.schedule(client, {
-        advanceId: advance.salary_advance_id,
-        periodCode: run.period_code,
-        payrollRunId: id,
-        amount: recovered,
-      });
-      slip.advance = {
-        salary_advance_id: advance.salary_advance_id,
-        due: advance.due,
-        recovered,
-        outstanding_after: round(Number(advance.outstanding) - recovered),
-      };
+    // What the run intends to take from each plan. PENDING until validated.
+    let recovered = 0;
+    for (const d of slip.post_tax_deductions) {
+      const planId = d.ref && d.ref.startsWith("salary_advance:") ? d.ref.slice("salary_advance:".length) : null;
+      if (!planId) continue;
+      if (d.amount > 0) {
+        await advances.schedule(client, { advanceId: planId, periodCode: run.period_code, payrollRunId: id, amount: d.amount });
+        recovered += d.amount;
+      }
+      const plan = (plansByEmployee[emp.employee_id] || []).find((x) => x.salary_advance_id === planId);
+      if (plan) d.outstanding_after = Math.max(0, Math.round(Number(plan.outstanding) - d.amount));
     }
+
+    // What the run page lists before anybody submits: each one names the
+    // employee, so the screen can link straight to the line.
+    const mine = [...built.warnings];
+    for (const d of slip.post_tax_deductions) {
+      if (d.legal_warning) mine.push({ code: d.legal_warning, label: d.label, ref: d.ref });
+      if (d.limited_by && d.amount < d.requested) mine.push({ code: d.limited_by === "LEGAL_CAP" ? "CAPPED_BY_LAW" : "CAPPED_BY_NET", label: d.label, ref: d.ref, requested: d.requested, amount: d.amount });
+    }
+    if (slip.withholding_shortfall > 0) mine.push({ code: "WITHHOLDING_SHORTFALL", amount: slip.withholding_shortfall });
+    slip.warnings = mine;
+    for (const w of mine) warnings.push({ ...w, employee_id: emp.employee_id, employee_name: emp.full_name });
 
     await repo.insertItem(client, {
       payroll_run_id: id,
       employee_id: emp.employee_id,
       gross: slip.gross,
       net_pay: slip.net_pay,
-      attendance_deduction: attendanceDeduction,
-      unpaid_leave_deduction: unpaidLeave,
+      attendance_deduction: slip.absence_deduction,
+      unpaid_leave_deduction: slip.unpaid_leave_deduction,
       advance_recovery: recovered,
       breakdown: slip,
     });
-    totalGross += slip.gross;
-    totalNet += slip.net_pay;
-    totalEmployer += slip.total_employer_charges;
-    totalAttendance += attendanceDeduction;
-    totalUnpaidLeave += unpaidLeave;
-    totalRecovered += recovered;
+    totals.gross += slip.gross;
+    totals.net += slip.net_pay;
+    totals.employer_charges += slip.total_employer_charges;
+    totals.attendance_deduction += slip.absence_deduction;
+    totals.unpaid_leave_deduction += slip.unpaid_leave_deduction;
+    totals.advance_recovery += slip.total_post_tax_deductions;
+    totals.cnps_employee += slip.employee.cnps_pension;
+    totals.cnps_employer += slip.employer.pension + slip.employer.family + slip.employer.injury;
+    totals.irpp += slip.employee.irpp;
+    totals.cac += slip.employee.cac;
+    totals.cfc_employee += slip.employee.cfc;
+    totals.cfc_employer += slip.employer.cfc;
+    totals.fne += slip.employer.fne;
+    totals.rav += slip.employee.rav;
+    totals.tdl += slip.employee.tdl;
+    totals.benefits_in_kind += slip.benefits_in_kind.reduce((n, l) => n + l.amount, 0);
     count += 1;
   }
 
   const updated = await repo.updateRun(client, id, { status: "COMPUTED", config_snapshot: cfg });
-  await emitEvent(client, { eventTypeKey: events.COMPUTED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { employees: count, totalGross, totalNet } });
+  await emitEvent(client, { eventTypeKey: events.COMPUTED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { employees: count, totalGross: totals.gross, totalNet: totals.net } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.COMPUTED, moduleKey: events.MODULE, entityRef: ref(id), after: updated });
   return {
     run: updated,
@@ -195,14 +224,8 @@ async function compute(client, { id, config = null, actor = {} }) {
     // reconciled days produces zero deductions, and that is "nobody looked",
     // not "nobody was late" — the screen must be able to say which.
     attendance_reconciled: reconciled,
-    totals: {
-      gross: round(totalGross),
-      net: round(totalNet),
-      employer_charges: round(totalEmployer),
-      attendance_deduction: round(totalAttendance),
-      unpaid_leave_deduction: round(totalUnpaidLeave),
-      advance_recovery: round(totalRecovered),
-    },
+    totals,
+    warnings,
   };
 }
 
@@ -239,51 +262,30 @@ async function setStatus(client, { id, status, actor = {}, viaChain = false }) {
   // to payroll.status_changed). No workflow bound → autoApproved; the manual
   // APPROVED transition path is unchanged (BUILD_CONVENTIONS §2).
   if (status === "SUBMITTED") {
-    await executor.start(client, { eventTypeKey: "payroll.status_changed", entityRef: ref(id), amountXaf: row.net_total === null || row.net_total === undefined ? null : Number(row.net_total) });
+    // The chain's amount thresholds read the month's net payroll. It is a sum
+    // of the items: `payroll_run` has no total column, and reading one that
+    // does not exist sent every run up the chain as "no amount".
+    const totals = await repo.runWithTotals(client, id);
+    await executor.start(client, { eventTypeKey: "payroll.status_changed", entityRef: ref(id), amountXaf: totals ? Number(totals.net_total) : null });
   }
   await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.status, to: status } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   return row;
 }
 
-/** Build a balanced payroll entry and post it; swallow config errors (degrade). */
+/**
+ * Post the run's balanced entry (payroll.posting) and return its id, or null.
+ *
+ * Degrades rather than failing the run when the ledger is not configured (no
+ * journal, no open period): payroll is recorded without an entry_id and the
+ * run page says so. The failure is LOGGED, not swallowed, because twice
+ * before this posting died silently on a defect (an unpostable 447, a missing
+ * source_doc_ref) and nobody knew payroll had never reached the ledger.
+ */
 async function tryPost(client, run, actor) {
   const items = await repo.listItems(client, run.payroll_run_id);
-  if (!items.length) return null;
-  let gross = 0, cnps = 0, taxes = 0, net = 0, employer = 0;
-  for (const it of items) {
-    const b = it.breakdown || {};
-    const emp = b.employee || {};
-    const er = b.employer || {};
-    gross += Number(it.gross || 0);
-    net += Number(it.net_pay || 0);
-    cnps += Number(emp.cnps_pension || 0) + Number(er.pension || 0) + Number(er.family || 0) + Number(er.injury || 0);
-    taxes += Number(emp.cfc || 0) + Number(emp.irpp || 0) + Number(emp.cac || 0) + Number(er.cfc || 0) + Number(er.fne || 0);
-    employer += Number(b.total_employer_charges || 0);
-  }
-  // 661 gross + 664 employer charges (debit); credit 431 CNPS, 4471 payroll
-  // withholding, 422 net payable. Credits = gross + employer by construction.
-  //
-  // 4471, NOT 447. 447 "État, impôts retenus à la source" is a 3-digit grouping
-  // with is_postable=false (9000:68) and three children (4471/4472/4474), so
-  // assert_line_valid (0640:150) raised 'account 447 is not postable (KB §23.3)'
-  // and took the whole payroll posting with it. 4471 "Impôt sur traitements et
-  // salaires (IRPP+CAC)" (9000:122) is the payroll leaf, and it is exactly what
-  // `taxes` sums above: cfc + irpp + cac (employee) + cfc + fne (employer).
-  // Caught by tests/unit/postable-account-defaults.test.js. This is the SECOND
-  // defect to silently kill this posting — see the note below.
-  const employeeDeductions = round(gross - net); // CNPS_ee + taxes_ee
-  // NOTE: buildAndInsert expects `account_code` (not `account`) and requires a
-  // source_doc_ref to validate — both were missing, so this post silently threw
-  // and degraded to null (payroll never hit the GL). Fixed.
-  const lines = [
-    { account_code: "661", debit: round(gross), credit: 0 },
-    { account_code: "664", debit: round(employer), credit: 0 },
-    { account_code: "431", debit: 0, credit: round(cnps) },
-    { account_code: "4471", debit: 0, credit: round(taxes) },
-    { account_code: "422", debit: 0, credit: round(gross + employer - cnps - taxes) },
-  ];
-  void employeeDeductions;
+  const lines = posting.entryLines(items);
+  if (!lines.length) return null;
   try {
     const entry = await journal.post(client, {
       entityId: run.entity_id,
@@ -296,8 +298,11 @@ async function tryPost(client, run, actor) {
       actor,
     });
     return entry ? entry.entry_id || entry.entryId || null : null;
-  } catch {
-    return null; // ledger not configured — degrade gracefully
+  } catch (err) {
+    // The run is validated without an entry; the run page shows "not posted"
+    // from the null entry_id.
+    logger.warn({ err, run: run.payroll_run_id }, "[payroll] ledger posting failed; run validated without an entry");
+    return null;
   }
 }
 

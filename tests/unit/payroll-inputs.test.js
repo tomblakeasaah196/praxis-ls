@@ -59,33 +59,34 @@ describe("an advance comes off net", () => {
     expect(withRecovery.total_post_tax_deductions).toBe(50000);
   });
 
-  it("never produces a negative payslip", () => {
-    // An instalment larger than the month's net must take what is there and no
-    // more. The rest stays owing — the recovery plan is the record of it — and
-    // the employee takes home zero rather than seeing a debt on a payslip.
+  it("never takes more than the law allows, and never goes negative", () => {
+    // An instalment larger than the month's net takes what décret 94/197 art. 2
+    // lets it take and no more: at this pay, everything above the first 100,000.
+    // The rest stays owing (the recovery plan is the record of it).
     const slip = computePayslip(EMP, {
       post_tax_deductions: [{ label: "Salary advance", amount: 10_000_000 }],
     });
-    expect(slip.net_pay).toBe(0);
-    expect(slip.total_post_tax_deductions).toBe(slip.net_before_recovery);
+    expect(slip.total_post_tax_deductions).toBe(slip.seizable_cap);
+    expect(slip.net_pay).toBe(100000);
     // What was ASKED for is kept beside what was taken, so the caller can see
     // the shortfall rather than believing the instalment was met.
     expect(slip.post_tax_deductions[0].requested).toBe(10_000_000);
-    expect(slip.post_tax_deductions[0].amount).toBeLessThan(10_000_000);
+    expect(slip.post_tax_deductions[0].limited_by).toBe("LEGAL_CAP");
   });
 
   it("stops taking once nothing is left, rather than going negative on the second line", () => {
+    // Acomptes on pay already earned sit outside the cap, so only the net limits them.
     const slip = computePayslip(EMP, {
       post_tax_deductions: [
-        { label: "Advance A", amount: 400000 },
-        { label: "Advance B", amount: 400000 },
+        { label: "Acompte A", amount: 400000, capped: false },
+        { label: "Acompte B", amount: 400000, capped: false },
       ],
     });
     expect(slip.net_pay).toBe(0);
     expect(slip.total_post_tax_deductions).toBe(slip.net_before_recovery);
     // The second line is capped at the remainder, not dropped and not doubled.
-    const taken = slip.post_tax_deductions.reduce((n, d) => n + d.amount, 0);
-    expect(Math.round(taken * 100) / 100).toBe(slip.net_before_recovery);
+    expect(slip.post_tax_deductions[1].amount).toBe(slip.net_before_recovery - 400000);
+    expect(slip.post_tax_deductions[1].limited_by).toBe("NET");
   });
 
   it("ignores a zero or negative instalment rather than crediting it", () => {

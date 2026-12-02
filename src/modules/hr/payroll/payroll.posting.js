@@ -1,0 +1,93 @@
+/**
+ * The payroll journal entry for a validated run (MOD-17 → MOD-55): pure.
+ *
+ * ── THE ENTRY ──────────────────────────────────────────────────────────────
+ *
+ *   Dr 661  Rémunérations directes      the cash gross
+ *   Dr 664  Charges sociales            every employer charge
+ *       Cr 4313 CNPS caisse de retraite   pension (both halves) and family
+ *       Cr 4312 CNPS accidents du travail work injury
+ *       Cr 4471 Impôt sur salaires        IRPP, CAC, CFC (both), FNE, RAV, TDL
+ *       Cr 4211 Personnel, avances        advances, acomptes and loans recovered
+ *       Cr 758  Produits divers           damage and other recoveries
+ *       Cr 661  (reduces the wage)        an overpayment recovered
+ *       Cr 422  Rémunérations dues        the rest: net pay, plus what is paid
+ *                                         on the employee's behalf (a court
+ *                                         attachment, a standing deduction)
+ *
+ * The accounts are those the seeded tax codes credit (9010, repaired by 90999),
+ * so the payroll entry and the tax screen say the same thing.
+ *
+ * ── WHAT IT FIXES ──────────────────────────────────────────────────────────
+ *
+ * Before 14790 the entry credited 422 with the net BEFORE recovery, so an
+ * advance recovered on the payslip was paid out again in the ledger and 4211
+ * never came down. RAV and TDL were withheld on the slip and posted nowhere.
+ * Benefits in kind are not in the entry: nothing is paid for them, and their
+ * cost is already wherever the house or the car is booked; only the tax they
+ * attract moves, and that is in the withholdings above.
+ */
+"use strict";
+
+const RECOVERY_ACCOUNT = {
+  ADVANCE: "4211",
+  ACOMPTE: "4211",
+  LOAN: "4211",
+  DAMAGE: "758",
+  OTHER: "758",
+  OVERPAYMENT: "661",
+};
+
+const ACCOUNTS = ["661", "664", "4313", "4312", "4471", "4211", "758", "422"];
+
+const n = (v) => Math.round(Number(v) || 0);
+
+/** Balanced lines for a run's items. Returns [] when there is nothing to post. */
+function entryLines(items = []) {
+  const t = { gross: 0, employer: 0, cnps: 0, injury: 0, state: 0, net: 0, recovered: {} };
+  for (const it of items) {
+    const b = it.breakdown || {};
+    const ee = b.employee || {};
+    const er = b.employer || {};
+    t.gross += n(it.gross ?? b.gross);
+    t.employer += n(b.total_employer_charges);
+    t.cnps += n(ee.cnps_pension) + n(er.pension) + n(er.family);
+    t.injury += n(er.injury);
+    t.state += n(ee.irpp) + n(ee.cac) + n(ee.cfc) + n(ee.rav) + n(ee.tdl) + n(er.cfc) + n(er.fne);
+    t.net += n(it.net_pay ?? b.net_pay);
+    for (const d of b.post_tax_deductions || []) {
+      const account = RECOVERY_ACCOUNT[d.kind];
+      if (account && n(d.amount) > 0) t.recovered[account] = (t.recovered[account] || 0) + n(d.amount);
+    }
+  }
+  if (!t.gross && !t.employer) return [];
+
+  const lines = [
+    { account_code: "661", debit: t.gross, credit: 0 },
+    { account_code: "664", debit: t.employer, credit: 0 },
+    { account_code: "4313", debit: 0, credit: t.cnps },
+    { account_code: "4312", debit: 0, credit: t.injury },
+    { account_code: "4471", debit: 0, credit: t.state },
+  ];
+  let recovered = 0;
+  for (const [account, amount] of Object.entries(t.recovered)) {
+    lines.push({ account_code: account, debit: 0, credit: amount });
+    recovered += amount;
+  }
+  // Everything still owed on the employees' account. By construction this is
+  // net pay plus what was withheld for a third party; computing it as the
+  // balancing figure rather than summing `net_pay` keeps the entry balanced to
+  // the franc even when a payslip was clamped at zero.
+  const debits = t.gross + t.employer;
+  const credits = t.cnps + t.injury + t.state + recovered;
+  // Negative only when withholdings on benefits in kind exceeded a month's cash
+  // (payroll.rules `withholding_shortfall`): the employee then owes the
+  // difference, which is a debit on the same account.
+  const balance = debits - credits;
+  lines.push(balance >= 0
+    ? { account_code: "422", debit: 0, credit: balance }
+    : { account_code: "422", debit: -balance, credit: 0 });
+  return lines.filter((l) => l.debit > 0 || l.credit > 0);
+}
+
+module.exports = { entryLines, RECOVERY_ACCOUNT, ACCOUNTS };

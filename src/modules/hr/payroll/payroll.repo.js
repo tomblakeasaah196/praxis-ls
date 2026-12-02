@@ -30,11 +30,141 @@ async function listRuns(client, q = {}) {
   if (q.entity_id) { params.push(q.entity_id); wh.push("entity_id = $" + params.length); }
   if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  /* The totals ride on each run because Run History is a list of months and
+   * the question it answers is "what did each month cost". They are SUMS of
+   * the items, never stored: a recompute replaces the items and a stored total
+   * would then describe a payroll that no longer exists. */
   const { rows } = await client.query(
-    `SELECT * FROM payroll_run ${where} ORDER BY period_code DESC, created_at DESC LIMIT $1 OFFSET $2`,
+    `SELECT r.*, ce.legal_name AS entity_name,
+            coalesce(t.headcount, 0)::int AS headcount,
+            coalesce(t.gross_total, 0)::numeric(18,2) AS gross_total,
+            coalesce(t.net_total, 0)::numeric(18,2) AS net_total,
+            coalesce(t.employer_total, 0)::numeric(18,2) AS employer_total
+       FROM payroll_run r
+       LEFT JOIN corporate_entity ce ON ce.entity_id = r.entity_id
+       LEFT JOIN LATERAL (
+         SELECT count(*) AS headcount, sum(i.gross) AS gross_total, sum(i.net_pay) AS net_total,
+                sum(coalesce((i.breakdown->>'total_employer_charges')::numeric, 0)) AS employer_total
+           FROM payroll_run_item i WHERE i.payroll_run_id = r.payroll_run_id
+       ) t ON true
+      ${where.replace(/\b(entity_id|status) =/g, "r.$1 =")}
+      ORDER BY r.period_code DESC, r.created_at DESC LIMIT $1 OFFSET $2`,
     params,
   );
   return rows;
+}
+
+/** One run with the same totals the list carries. */
+async function runWithTotals(client, id) {
+  const { rows } = await client.query(
+    `SELECT r.*, ce.legal_name AS entity_name,
+            coalesce(t.headcount, 0)::int AS headcount,
+            coalesce(t.gross_total, 0)::numeric(18,2) AS gross_total,
+            coalesce(t.net_total, 0)::numeric(18,2) AS net_total
+       FROM payroll_run r
+       LEFT JOIN corporate_entity ce ON ce.entity_id = r.entity_id
+       LEFT JOIN LATERAL (
+         SELECT count(*) AS headcount, sum(i.gross) AS gross_total, sum(i.net_pay) AS net_total
+           FROM payroll_run_item i WHERE i.payroll_run_id = r.payroll_run_id
+       ) t ON true
+      WHERE r.payroll_run_id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Who is paid for a month (14790).
+ *
+ * Not the active roster. Somebody who left on the 12th is inactive by the time
+ * the run is computed and is owed twelve days; somebody hired for next month is
+ * active and is owed nothing yet. So: employed for at least one day of the
+ * period, judged from `hired_on` and `terminated_on`, with `is_active` deciding
+ * only when there is no termination date to go on.
+ */
+async function payrollRoster(client, { entityId, from, to }) {
+  const params = [from, to];
+  let entity = "";
+  if (entityId) { params.push(entityId); entity = `AND e.entity_id = $${params.length}`; }
+  const { rows } = await client.query(
+    `SELECT e.employee_id, e.entity_id, e.full_name, e.department, e.job_title,
+            e.employment_type, e.cnps_number, e.base_salary, e.risk_class_rate,
+            e.bank_block, e.hired_on, e.terminated_on, e.is_active
+       FROM employee e
+      WHERE (e.hired_on IS NULL OR e.hired_on <= $2::date)
+        AND (e.terminated_on IS NULL OR e.terminated_on >= $1::date)
+        AND (e.is_active OR e.terminated_on BETWEEN $1::date AND $2::date)
+        ${entity}
+      ORDER BY e.full_name ASC`,
+    params,
+  );
+  return rows;
+}
+
+/**
+ * The standing pay lines (12765) in force on any day of the period, for many
+ * employees at once. Bounded by the period on BOTH sides, so a line that ended
+ * on the 10th is still paid for ten days.
+ */
+async function allowancesForPeriod(client, { employeeIds, from, to }) {
+  if (!employeeIds.length) return {};
+  const { rows } = await client.query(
+    `SELECT * FROM employee_allowance
+      WHERE employee_id = ANY($1::uuid[])
+        AND (effective_on IS NULL OR effective_on <= $3::date)
+        AND (ends_on IS NULL OR ends_on >= $2::date)
+      ORDER BY kind ASC, label ASC`,
+    [employeeIds, from, to],
+  );
+  const byEmployee = {};
+  for (const r of rows) (byEmployee[r.employee_id] ||= []).push(r);
+  return byEmployee;
+}
+
+/**
+ * Year to date for a set of employees, BEFORE this period: the months already
+ * paid this calendar year in runs that went through (VALIDATED or DISBURSED).
+ * The payslip adds this month on top.
+ */
+async function yearToDate(client, { employeeIds, entityId, periodCode }) {
+  if (!employeeIds.length) return {};
+  const year = String(periodCode).slice(0, 4);
+  const { rows } = await client.query(
+    `SELECT i.employee_id,
+            sum(i.gross)::numeric(18,2) AS gross,
+            sum(i.net_pay)::numeric(18,2) AS net,
+            sum(coalesce((i.breakdown->>'taxable_gross')::numeric, i.gross))::numeric(18,2) AS taxable,
+            sum(coalesce((i.breakdown->'employee'->>'irpp')::numeric, 0)
+              + coalesce((i.breakdown->'employee'->>'cac')::numeric, 0))::numeric(18,2) AS irpp,
+            sum(coalesce((i.breakdown->'employee'->>'cnps_pension')::numeric, 0))::numeric(18,2) AS cnps
+       FROM payroll_run_item i
+       JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id
+      WHERE i.employee_id = ANY($1::uuid[])
+        AND r.entity_id = $2
+        AND r.status IN ('VALIDATED','DISBURSED')
+        AND r.period_code LIKE $3 AND r.period_code < $4
+      GROUP BY i.employee_id`,
+    [employeeIds, entityId, `${year}-%`, periodCode],
+  );
+  const byEmployee = {};
+  for (const r of rows) byEmployee[r.employee_id] = r;
+  return byEmployee;
+}
+
+/** The same employee's item in the run for the period before, for "change vs last month". */
+async function previousItems(client, { entityId, periodCode }) {
+  const { rows } = await client.query(
+    `SELECT i.employee_id, i.gross, i.net_pay, r.period_code
+       FROM payroll_run_item i
+       JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id
+      WHERE r.entity_id = $1
+        AND r.period_code = (SELECT max(period_code) FROM payroll_run
+                              WHERE entity_id = $1 AND period_code < $2 AND status <> 'REJECTED')`,
+    [entityId, periodCode],
+  );
+  const byEmployee = {};
+  for (const r of rows) byEmployee[r.employee_id] = r;
+  return byEmployee;
 }
 
 const deleteItems = (client, runId) =>
@@ -191,7 +321,8 @@ async function listConfig(client, entityId) {
 }
 
 module.exports = {
-  createRun, findRun, runByPeriod, updateRun, listRuns, deleteItems, insertItem, listItems,
+  createRun, findRun, runByPeriod, updateRun, listRuns, runWithTotals, deleteItems, insertItem, listItems,
+  payrollRoster, allowancesForPeriod, yearToDate, previousItems,
   payslipsForEmployee, itemBelongsToEmployee, attendanceInputs, periodReconciled,
   configForPeriod, upsertConfig, listConfig,
 };

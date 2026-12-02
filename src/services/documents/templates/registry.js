@@ -13,6 +13,7 @@ const { groupLines } = require("./client-headings");
 const costingDocument = require("./costing-document");
 const companyProfileDocument = require("./company-profile-document");
 const quotationDocument = require("./quotation-document");
+const payslipDocument = require("./payslip");
 
 const has = (v) => v !== undefined && v !== null;
 
@@ -1640,28 +1641,10 @@ const TEMPLATES = {
   },
 
   /* ── Phase 4 — HR & remaining operational documents ──────────────────────── */
-  PAYSLIP: {
-    docType: "PAYSLIP", title: { fr: "Bulletin de paie", en: "Payslip" }, module: "hr/payroll", fields: ["statutory breakdown"],
-    build: (d, cfg, entity, verify) => {
-      const ccy = d.currency || cfg.base_currency || "XAF";
-      const col = [{ key: "label", label: { fr: "Libellé", en: "Item" } }, { key: "amount", label: { fr: "Montant", en: "Amount" }, num: true }];
-      const map = (arr) => (arr || []).map((e) => ({ label: e.label, amount: k.money(e.amount, ccy, cfg) }));
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Bulletin de paie", en: "Payslip" }, number: d.number, meta: [[{ fr: "Période", en: "Period" }, d.period], [{ fr: "Matricule", en: "Staff no." }, d.staff_no]] }),
-        k.parties([{ label: { fr: "Salarié", en: "Employee" }, name: d.employee_name, lines: [d.job_title, d.cnps_number && `CNPS ${d.cnps_number}`].filter(Boolean) }], cfg),
-        k.section({ fr: "Gains", en: "Earnings" }, k.lineTable(col, map(d.earnings), cfg), cfg),
-        k.section({ fr: "Retenues", en: "Deductions" }, k.lineTable(col, map(d.deductions), cfg), cfg),
-        k.totals([
-          [{ fr: "Salaire brut", en: "Gross" }, k.money(d.gross, ccy, cfg)],
-          [{ fr: "Total retenues", en: "Total deductions" }, k.money(d.total_deductions, ccy, cfg)],
-          [{ fr: "Net à payer", en: "Net pay" }, k.money(d.net, ccy, cfg), { grand: true }],
-        ], cfg),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell("Payslip " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "BP-2026-07-014", period: "Juillet 2026", staff_no: "EMP-014", employee_name: "Jean Mballa", job_title: "Chef de quai", cnps_number: "CM-88231", earnings: [{ label: "Salaire de base", amount: 750000 }, { label: "Prime de rendement", amount: 100000 }], deductions: [{ label: "CNPS pension (4,2%)", amount: 31500 }, { label: "IRPP", amount: 62000 }, { label: "CAC (10% IRPP)", amount: 6200 }, { label: "CFC (1%)", amount: 8500 }], gross: 850000, total_deductions: 108200, net: 741800, currency: "XAF" },
-  },
+  // The bulletin de paie lives in its own file (14790): it is the one HR
+  // document with a fit model and a statutory table, and it is long enough
+  // that reading it inside this registry would cost more than it saves.
+  PAYSLIP: payslipDocument,
 
   /**
    * The employment document, in ONE language (14402).
