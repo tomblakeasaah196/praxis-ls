@@ -132,18 +132,17 @@ describe("kind is written by the INSERT, not by the statement after it", () => {
     expect(insertedKind()).toBe("SHARED");
   });
 
-  /* The other half of the same rule, and the reason `kind` in the INSERT is not
-   * enough on its own: the guard must still refuse a SECOND personal mailbox
-   * with a sentence rather than letting the index answer with a constraint. */
-  test("a second personal mailbox is still refused, by name", async () => {
+  /* 14780 lifted the one-personal rule: a second personal mailbox is now
+   * accepted, and is still born PERSONAL and owned by the person. */
+  test("a second personal mailbox is accepted, and born PERSONAL", async () => {
     mailboxRepo.personalFor.mockResolvedValue({
       email_connection_id: "own-1", email_address: "me@t.cm",
     });
 
     await expect(
       service.connect(client, { ...CONNECT, actor: { user_id: "u1" } }),
-    ).rejects.toMatchObject({ code: "PERSONAL_MAILBOX_EXISTS", status: 409 });
-    expect(mailRepo.insertConnection).not.toHaveBeenCalled();
+    ).resolves.toBeTruthy();
+    expect(insertedKind()).toBe("PERSONAL");
   });
 });
 

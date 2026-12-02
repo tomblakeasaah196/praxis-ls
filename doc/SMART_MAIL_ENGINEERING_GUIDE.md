@@ -96,7 +96,7 @@ that change what the later chapters may take for granted:
 
 | #   | Decision                                                                                                                                                                                |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | One personal mailbox per user, enforced by a unique index, with a deliberate handover action.                                                                                           |
+| P1  | Several personal mailboxes per user since 14780 (owner, 2 Dec 2026), each private, one of them the default; a deliberate handover action. Was one per user (10723).                     |
 | P2  | Seven seeded shared mailboxes, not twelve — documents, customs, fleet and warehouse fold into Operations; careers folds into HR; accounts folds into Procurement; Claims is not seeded. |
 | P3  | Access is VIEWER / AGENT / MANAGER, not one membership flag.                                                                                                                            |
 | P4  | Gmail and Microsoft are kept and tested but gated off — server-side, not only in the UI.                                                                                                |
@@ -466,7 +466,7 @@ things made that untenable:
 
 | #   | Question                      | Decision                                                                                                                                                                                                                               |
 | --- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | One personal mailbox per user | Database constraint plus a UI handover action. Offboarding archives; converting a personal mailbox to shared is deliberate, never automatic.                                                                                           |
+| 1   | One personal mailbox per user | Superseded 2 Dec 2026: a person may connect several (14780 drops the index), one default each (0522). Offboarding archives them all; converting a personal mailbox to shared is deliberate, never automatic.                           |
 | 2   | The shared-mailbox catalogue  | **Seven** seeded slots: Operations (with documents, customs, fleet and warehouse folded in), Billing, Sales, Support, Procurement & Accounts, Human Resources (with careers), General Enquiries. Free-form entries allowed. No Claims. |
 | 3   | Access model                  | VIEWER / AGENT / MANAGER, granted through the employee picker, audited, auto-revoked on deactivation.                                                                                                                                  |
 | 4   | Gmail and Microsoft           | Kept, tested, and gated off behind `mail.provider.oauth`. Hidden in the UI **and** refused server-side.                                                                                                                                |

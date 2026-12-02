@@ -11,7 +11,7 @@ const commands = require("./commands.service");
 const body = require("./body.service");
 const imageTrust = require("./image-trust.service");
 const remoteImages = require("./remote-image.service");
-const { cpanelPreset } = require("./autodiscover");
+const { cpanelPreset, zohoPreset } = require("./autodiscover");
 const msOAuth = require("./providers/microsoftOAuth");
 const googleOAuth = require("./providers/googleOAuth");
 const { asyncHandler, AppError } = require("../../../utils/errors");
@@ -365,6 +365,9 @@ module.exports = {
   setMailboxLimits: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => mailbox.setLimits(c, req.params.id, req.body || {}, actor(req))) })),
   sendAllowance: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => mailbox.checkSendAllowance(c, req.params.id, Number(req.query.count) || 1)) })),
   cpanel: asyncHandler(async (req, res) => res.json({ data: cpanelPreset(req.query.email) })),
+  // Is this address's mail on Zoho? Read off its MX, for any domain; the
+  // connect forms switch to the short Zoho form when it is.
+  zoho: asyncHandler(async (req, res) => res.json({ data: await zohoPreset(req.query.email) })),
 
   // ── PR-0: access grants ──
   members: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => access.listMembers(c, req.params.id, { includeRevoked: req.query.include_revoked === "true" })) })),
@@ -409,6 +412,7 @@ module.exports = {
     return res.json({
       data: await req.identityDb((c) => service.startMicrosoftOAuth(c, {
         slug: slugOf(req), redirectUri, display_name: req.query.display_name, actor: actor(req),
+        make_default: req.query.make_default === "true",
       })),
     });
   }),
@@ -496,6 +500,7 @@ module.exports = {
     return res.json({
       data: await req.identityDb((c) => service.startGoogleOAuth(c, {
         slug: slugOf(req), redirectUri, display_name: req.query.display_name, actor: actor(req),
+        make_default: req.query.make_default === "true",
       })),
     });
   }),

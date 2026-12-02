@@ -22,7 +22,7 @@ const { logger } = require("../../../config/logger");
 // Shared SMTP-error classifier — the connection-test path and the system-email
 // paths (email.service, platform probes) share one map so the UI's fix guides
 // key off the same codes everywhere. See smtp-error.map.js.
-const { mapSmtpError, isSmtpError, describeImapFailure } = require("./smtp-error.map");
+const { mapSmtpError, isSmtpError, describeImapFailure, withZohoAdvice } = require("./smtp-error.map");
 const { config } = require("../../../config/env");
 const { ImapSmtpProvider } = require("./providers/imapSmtp.provider");
 const { MicrosoftGraphProvider } = require("./providers/microsoftGraph.provider");
@@ -31,7 +31,7 @@ const msOAuth = require("./providers/microsoftOAuth");
 const googleOAuth = require("./providers/googleOAuth");
 const documentVault = require("../../vault/document_vault/document_vault.service");
 const { publishMailEvent } = require("../../../realtime/mail-bus");
-const { autodiscover, hostedProviderOf } = require("./autodiscover");
+const { autodiscover, hostedProviderOf, zohoPreset, zohoSettings } = require("./autodiscover");
 const routeCheck = require("../deliverability/route-check");
 // PR-0 foundation. The engine now asks three questions before it sends: may this
 // person send as this mailbox (access), is the mailbox within its host's rate
@@ -503,25 +503,92 @@ async function assertSmtpCredentialsComplete(client, connectionId, input = {}) {
   }
 }
 
-async function connect(client, input = {}) {
+/**
+ * The server settings for "Sign in with Zoho", worked out here and never taken
+ * from the browser.
+ *
+ * The short form sends a display name, an address and a password, nothing
+ * else. Where the mail lives is read off the domain's MX (`zohoPreset`), which
+ * names the data centre; when DNS cannot say, the person still told us it is
+ * Zoho, so the US organisation hosts are used with the plain ones as the
+ * fallback, the same pair a detected domain gets. Any host, port or username
+ * that did arrive with the request is overwritten, because this route promises
+ * the person they do not have to know them.
+ */
+async function zohoTransport(email) {
+  const z = await zohoPreset(email);
+  const s = z.zoho ? z : zohoSettings(email);
+  return {
+    transport: {
+      imap_host: s.imap_host, imap_port: s.imap_port, imap_secure: s.imap_secure,
+      smtp_host: s.smtp_host, smtp_port: s.smtp_port, smtp_secure: s.smtp_secure,
+      auth_user: email,
+    },
+    fallback: s.fallback || null,
+  };
+}
+
+/** A refused sign-in, as opposed to a server that could not be reached. */
+const isRefusedSignIn = (test) => Boolean(test && !test.ok
+  && (test.code === "IMAP_AUTH_FAILED" || test.code === "SMTP_AUTH_FAILED"));
+
+/**
+ * Zoho runs one pair of hosts for paid organisations and another for free ones
+ * and personal accounts, and nothing public says which a domain is on (see
+ * `zohoSettings`). The paid pair goes first; if Zoho refuses the sign-in there,
+ * the other pair is tried once before the person is told anything. When both
+ * refuse, the first pair is put back, because a paid plan is by far the
+ * likelier, and the person sees the first refusal with Zoho's advice.
+ *
+ * Used by create AND by the "try another password" edit, because the second is
+ * where somebody lands after switching IMAP access on in Zoho, and on a free
+ * plan only the plain hosts will ever let them in.
+ */
+async function retryOnZohoFallback(client, id, test, primary, fallback) {
+  if (!fallback || !isRefusedSignIn(test)) return test;
+  await repo.updateConnection(client, id, fallback);
+  const retry = await testConnection(client, id);
+  if (retry.ok) return retry;
+  await repo.updateConnection(client, id, { imap_host: primary.imap_host, smtp_host: primary.smtp_host });
+  await repo.setError(client, id, test.error || "verify failed");
+  return test;
+}
+
+async function connect(client, rawInput = {}) {
+  let input = rawInput;
+  // "Sign in with Zoho": fill the transport in before anything reads it, and
+  // drop any separate sending sign-in (Zoho signs in to both legs with the
+  // same address and password).
+  let zohoFallback = null;
+  let zohoPrimary = null;
+  if (input.preset === "zoho" && (input.provider || "imap_smtp") === "imap_smtp" && input.email_address) {
+    const z = await zohoTransport(input.email_address);
+    zohoPrimary = z.transport;
+    zohoFallback = z.fallback;
+    const rest = { ...input };
+    delete rest.smtp_auth;
+    delete rest.smtp_user;
+    delete rest.smtp_password;
+    input = { ...rest, provider: "imap_smtp", ...z.transport };
+  }
   const { email_address, provider = "imap_smtp", display_name, password, actor = {} } = input;
   if (!email_address) throw new AppError("VALIDATION_ERROR", "email_address is required", 422);
   await assertProviderEnabled(client, provider);
   // Before any row is written or any secret is vaulted: a Microsoft/Google
   // mailbox cannot be reached with a password, whatever was typed into the form.
   await assertPasswordAuthPossible({ email_address, provider });
-  // One personal mailbox per person (PR-0 Q1). The partial unique index in 10723
-  // is the enforcement; this turns a 23505 into a sentence naming the mailbox
-  // they already have and what to do instead.
+  // A person may connect several of their own mailboxes (14780, owner's
+  // decision of 2 Dec 2026), so there is no "you already have one" refusal
+  // here any more. The live-address check below still stops the same address
+  // being connected twice.
   const kind = input.kind === "SHARED" ? "SHARED" : "PERSONAL";
-  if (kind === "PERSONAL" && actor.user_id) await mailbox.assertNoPersonalMailbox(client, actor.user_id);
   // Before the row exists: on CREATE there is no stored secret to fall back on,
   // so an incomplete separate sign-in is refused here rather than producing a
   // mailbox that is in "different credentials" mode with no credential. First
   // because it is the only one of the two that needs no query.
   await assertSmtpCredentialsComplete(client, null, input);
   // The other way this INSERT can hit a unique index, turned into a sentence for
-  // the same reason `assertNoPersonalMailbox` is one: 23505 reaches the user as
+  // the same reason every refusal here is a sentence: 23505 reaches the user as
   // "A record with these values already exists", which names neither the address
   // nor what to do. `ux_email_connection_address_live` (13776) is the authority;
   // this only says out loud what it is about to refuse. An ARCHIVED row does not
@@ -550,18 +617,12 @@ async function connect(client, input = {}) {
     owner_user_id: actor.user_id || null,
     // The row must be BORN with its kind. `classify` below stamps the rest of the
     // classification (catalogue slot, entity, department, visibility) and can do
-    // that a statement later — but `kind` cannot wait, because
-    // `ux_email_connection_one_personal` is a partial index ON THIS INSERT:
-    //
-    //   UNIQUE (owner_user_id) WHERE kind = 'PERSONAL' AND status <> 'ARCHIVED'
-    //
-    // and `email_connection.kind` DEFAULTS to 'PERSONAL' (10723). Omitting it
-    // therefore made every new row — a team address included — momentarily a
-    // second personal mailbox for its creator, which the index rejects. Anyone
-    // who already had a personal mailbox could not create a SHARED one at all:
-    // the INSERT raised 23505 and the error handler rendered it as "A record
-    // with these values already exists", naming neither the mailbox in the way
-    // nor the rule. The guard above deliberately skips SHARED; the index did not.
+    // that a statement later, but `kind` must not wait: `email_connection.kind`
+    // DEFAULTS to 'PERSONAL' (10723), so a team address inserted without it is
+    // for a moment one person's private mailbox. While 10723's one-personal
+    // index stood (dropped by 14780) that moment raised 23505 for anybody who
+    // already had a personal mailbox; it is still the wrong thing for a row to
+    // be, even briefly.
     kind,
     status: "PENDING",
   });
@@ -578,7 +639,8 @@ async function connect(client, input = {}) {
   // BEFORE the test: the test is what tells the operator whether the credentials
   // work, so it has to run against the ones they just typed.
   await applySmtpCredentialMode(client, conn.email_connection_id, input, actor);
-  const test = await testConnection(client, conn.email_connection_id);
+  let test = await testConnection(client, conn.email_connection_id);
+  test = await retryOnZohoFallback(client, conn.email_connection_id, test, zohoPrimary, zohoFallback);
   // Stamp WHAT this mailbox is (personal vs a team address, which entity it
   // belongs to, who may work it). The transport row above knows how to reach the
   // server; this is the part administration cares about.
@@ -589,7 +651,15 @@ async function connect(client, input = {}) {
     department: input.department || null,
     actor,
   });
-  if (kind === "PERSONAL") await repo.ensureDefaultConnection(client, actor.user_id);
+  if (kind === "PERSONAL") {
+    // A person's first mailbox becomes their default by itself. A second or
+    // third one does only when they ticked "Make this my default"; unticked,
+    // the default they already have stays where it is.
+    await repo.ensureDefaultConnection(client, actor.user_id);
+    if (input.make_default === true && actor.user_id) {
+      await repo.setDefaultConnection(client, conn.email_connection_id, actor.user_id);
+    }
+  }
   const created = await repo.getConnection(client, conn.email_connection_id);
   return {
     ...created,
@@ -602,12 +672,27 @@ async function connect(client, input = {}) {
 
 /** Edit an IMAP/SMTP connection's transport/credentials, then re-test. OAuth
  *  mailboxes are provider-managed and not editable here. Owner-scoped. */
-async function updateImapConnection(client, id, input = {}) {
+async function updateImapConnection(client, id, rawInput = {}) {
+  let input = rawInput;
   const conn = await repo.getConnection(client, id);
   if (!conn) throw new AppError("NOT_FOUND", "connection not found", 404);
   if (conn.provider !== "imap_smtp") throw new AppError("NOT_EDITABLE", "Only IMAP/SMTP mailboxes can be edited; Microsoft/Google mailboxes are managed by the provider.", 400);
   if (input.ownerUserId && conn.owner_user_id && conn.owner_user_id !== input.ownerUserId) {
     throw new AppError("FORBIDDEN", "You can only edit your own mailboxes", 403);
+  }
+  // "Try another password" on the Zoho form: the hosts are worked out again
+  // from the address, starting from the paid pair, exactly as on create.
+  let zohoPrimary = null;
+  let zohoFallback = null;
+  if (input.preset === "zoho") {
+    const z = await zohoTransport(input.email_address || conn.email_address);
+    zohoPrimary = z.transport;
+    zohoFallback = z.fallback;
+    const rest = { ...input };
+    delete rest.smtp_auth;
+    delete rest.smtp_user;
+    delete rest.smtp_password;
+    input = { ...rest, ...z.transport };
   }
   // Refused BEFORE anything is written, so a half-typed separate sign-in cannot
   // leave the mailbox with a host change applied and a credential missing.
@@ -631,7 +716,8 @@ async function updateImapConnection(client, id, input = {}) {
     if (!conn.secret_key) await repo.updateConnection(client, id, { secret_key });
   }
   await applySmtpCredentialMode(client, id, input, input.actor || {});
-  const test = await testConnection(client, id);
+  let test = await testConnection(client, id);
+  test = await retryOnZohoFallback(client, id, test, zohoPrimary, zohoFallback);
   const updated = await repo.getConnection(client, id);
   return { ...updated, ...(await smtpAuthShape(client, id)), status: test.ok ? "CONNECTED" : "ERROR", test };
 }
@@ -677,6 +763,8 @@ async function testConnection(client, id) {
     if (mapped) result.code = mapped.code;
   }
   if (!result.ok) result.smtp_auth = separateSmtpCredentials ? "separate" : "same";
+  // A refusal from Zoho has two causes the password cannot fix, so it names them.
+  result = withZohoAdvice(result, conn);
   if (result.ok) {
     // A test that passes is a success like any other: the failure count goes
     // back to zero, which is what releases the sync brake (sync-brake.js). It
@@ -1773,6 +1861,7 @@ function assertRedirectUriIsCallback(provider, redirectUri, callbackPath) {
 async function startOAuth(client, provider, {
   slug, redirectUri, display_name = null, actor = {},
   kind: rawKind = null, catalogue_key = null, department = null,
+  make_default = false,
 }) {
   const o = OAUTH[provider];
   if (!o) throw new AppError("PROVIDER_UNSUPPORTED", `Unknown OAuth provider '${provider}'`, 400);
@@ -1794,13 +1883,8 @@ async function startOAuth(client, provider, {
   // after they have already typed their password at the provider.
   assertRedirectUriIsCallback(provider, redirectUri, o.callbackPath);
   const kind = rawKind === "SHARED" ? "SHARED" : "PERSONAL";
-  // NOT the place to refuse a second personal mailbox, however tempting it is
-  // to fail before the redirect: which mailbox this is, is not known until
-  // Microsoft says so. Re-running consent is also the ONLY way to reconnect an
-  // OAuth mailbox whose tokens have gone stale — there is no password to
-  // re-enter — so a guard here would lock a person out of repairing the very
-  // mailbox they already own. `completeOAuth` asks once the address is known,
-  // where it can tell "a second mailbox" apart from "the same one again".
+  // `make_default` rides in the state for the same reason `kind` does: the
+  // callback cannot ask. It only means anything for a person's own mailbox.
   const state = jwt.sign(
     {
       purpose: o.purpose, provider, slug, user_id: actor.user_id || null,
@@ -1808,6 +1892,7 @@ async function startOAuth(client, provider, {
       kind,
       catalogue_key: kind === "SHARED" ? catalogue_key || null : null,
       department: kind === "SHARED" ? department || null : null,
+      make_default: kind === "PERSONAL" && make_default === true,
     },
     config.JWT_ACCESS_SECRET, { expiresIn: OAUTH_STATE_TTL },
   );
@@ -1901,29 +1986,17 @@ async function completeOAuth(client, provider, { code, state, slug, webhookUrl }
   const connected = await atomically(client, async () => {
     let conn = await repo.findByAddress(client, who.email, provider);
     const isNew = !conn;
-    // Now that the address is known, the one-personal-mailbox rule can be applied
-    // the way it is meant to be: a NEW second mailbox is refused with a sentence
-    // naming the one already held, while re-consenting to a mailbox the person
-    // already owns — the only way to refresh a stale OAuth token — goes through.
-    // Without this the 23505 from `ux_email_connection_one_personal` reaches the
-    // browser as the error handler's generic "A record with these values already
-    // exists", on the far side of a redirect, naming nothing.
-    if (isNew && kind === "PERSONAL" && claims.user_id) {
-      await mailbox.assertNoPersonalMailbox(client, claims.user_id);
-    }
+    // No "you already have a personal mailbox" refusal: a person may connect
+    // several (14780). Re-consenting to a mailbox they already own is still the
+    // way to refresh a stale token, and lands on the `else` branch below.
     if (!conn) {
       conn = await repo.insertConnection(client, {
         email_address: who.email, provider, display_name: claims.display_name || null,
         owner_user_id: ownerUserId,
-        // Stamped on the INSERT, not by `classify` a statement later. 10723 gives
-        // `kind` a DEFAULT of 'PERSONAL' and a partial unique index over it —
-        // UNIQUE (owner_user_id) WHERE kind = 'PERSONAL' AND status <> 'ARCHIVED'
-        // — so a row that arrives without its kind is momentarily a SECOND
-        // personal mailbox for whoever created it, and the index refuses it with
-        // a 23505 the error handler renders as "A record with these values
-        // already exists". That is the exact defect 82d02ec fixed on the password
-        // path (tests/unit/mail-shared-mailbox-kind.test.js); this path inserts
-        // its own row and never went through `connect()`, so it still had it.
+        // Stamped on the INSERT, not by `classify` a statement later: 10723
+        // gives `kind` a DEFAULT of 'PERSONAL', so a team address inserted
+        // without it is for a moment somebody's private mailbox. Same reasoning
+        // as `connect()` (tests/unit/mail-shared-mailbox-kind.test.js).
         kind,
         status: "CONNECTED", token_expires_at: new Date(expires_at),
       });
@@ -1968,7 +2041,13 @@ async function completeOAuth(client, provider, { code, state, slug, webhookUrl }
     }
     // "Which mailbox do I send from by default" is a question about a person's
     // own mailboxes. A team address is not one of them.
-    if (kind !== "SHARED") await repo.ensureDefaultConnection(client, claims.user_id);
+    if (kind !== "SHARED") {
+      await repo.ensureDefaultConnection(client, claims.user_id);
+      // Ticked "Make this my default" before going to Microsoft or Google.
+      if (claims.make_default === true && claims.user_id) {
+        await repo.setDefaultConnection(client, conn.email_connection_id, claims.user_id);
+      }
+    }
     return conn;
   });
   await setupPush(client, connected.email_connection_id, provider, { webhookUrl }).catch(() => { /* @silent:storage push optional; polling covers it */ });

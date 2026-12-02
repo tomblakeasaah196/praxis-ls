@@ -98,6 +98,116 @@ function cpanelPreset(email) {
   };
 }
 
+/* ── Zoho ────────────────────────────────────────────────────────────────── */
+
+/**
+ * Zoho Mail's data centres, keyed by the domain Zoho runs each one under.
+ *
+ * Zoho publishes its IMAP and SMTP hosts for the US centre only
+ * (zoho.com/mail/help/imap-access.html, checked 2 Dec 2026). Every other centre
+ * uses the same host names under its own domain, which is also the domain its
+ * MX records sit under (`mx.zoho.eu` for the EU centre). So the centre is read
+ * off the MX host and the hosts are built from it. An MX that mentions Zoho
+ * under a domain not in this list falls back to the US centre rather than to a
+ * guess: a wrong guess is a host that does not resolve, while the US hosts at
+ * least answer.
+ */
+const ZOHO_DATA_CENTRES = {
+  "zoho.com": "US",
+  "zoho.eu": "EU",
+  "zoho.in": "IN",
+  "zoho.com.au": "AU",
+  "zoho.jp": "JP",
+  "zohocloud.ca": "CA",
+  "zoho.sa": "SA",
+  "zoho.uk": "UK",
+  "zoho.com.cn": "CN",
+};
+
+/** Addresses Zoho itself issues: a personal Zoho account, not an organisation. */
+const ZOHO_PERSONAL_DOMAINS = new Set(["zoho.com", "zohomail.com", "zoho.eu", "zohomail.eu", "zoho.in", "zohomail.in", "zoho.com.au", "zohomail.com.au", "zoho.jp", "zohomail.jp"]);
+
+/** The Zoho data-centre domain an MX host belongs to, or null if it is not Zoho's. */
+function zohoDomainOfMx(mxHost) {
+  const h = String(mxHost || "").trim().toLowerCase().replace(/\.$/, "");
+  if (!/zoho/.test(h)) return null;
+  // Longest suffix first, so `zoho.com.au` is not read as `zoho.com`.
+  const known = Object.keys(ZOHO_DATA_CENTRES).sort((a, b) => b.length - a.length)
+    .find((d) => h === d || h.endsWith(`.${d}`));
+  return known || "zoho.com";
+}
+
+/**
+ * The server settings for a Zoho mailbox, worked out from where its mail lives.
+ *
+ * Zoho runs two pairs of hosts and the wrong one refuses the sign-in:
+ *
+ *   · `imappro.<dc>` / `smtppro.<dc>` for a PAID organisation's domain address
+ *     (you@yourcompany.com on Mail Lite, Premium and the rest),
+ *   · `imap.<dc>` / `smtp.<dc>` for a personal Zoho account and for an
+ *     organisation on Zoho's FREE plan.
+ *
+ * Nothing public says which plan a domain is on, so a domain address is given
+ * the paid hosts first, because a business that connects its mail to an ERP is
+ * almost always on a paid plan, and the plain hosts as `fallback`. The connect
+ * path tries the fallback by itself if Zoho refuses the first pair, so the
+ * person never has to know which plan they are on. A Zoho-issued address
+ * (@zoho.com, @zohomail.com) only ever uses the plain hosts.
+ *
+ * Ports and encryption are the same everywhere: IMAP 993 over SSL, SMTP 465
+ * over SSL. The username is the full address.
+ */
+function zohoSettings(email, { dcDomain = "zoho.com", personal = false } = {}) {
+  const plain = {
+    imap_host: `imap.${dcDomain}`, imap_port: 993, imap_secure: true,
+    smtp_host: `smtp.${dcDomain}`, smtp_port: 465, smtp_secure: true,
+  };
+  const pro = {
+    imap_host: `imappro.${dcDomain}`, imap_port: 993, imap_secure: true,
+    smtp_host: `smtppro.${dcDomain}`, smtp_port: 465, smtp_secure: true,
+  };
+  return {
+    email,
+    source: "zoho-preset",
+    zoho: true,
+    data_centre: ZOHO_DATA_CENTRES[dcDomain] || "US",
+    account: personal ? "personal" : "organisation",
+    ...(personal ? plain : pro),
+    auth_user: email,
+    fallback: personal ? null : plain,
+  };
+}
+
+/**
+ * Is this address's mail on Zoho, and if so with what settings?
+ *
+ * By MX for ANY domain, not a list of known customers: a company moves its mail
+ * to Zoho without telling us, and the first we should know of it is the form
+ * getting shorter. `{ zoho: false }` when it is not, or when DNS could not say.
+ * Like `hostedProviderOf`, a resolver failure is "could not tell", which leaves
+ * the person on the ordinary form rather than blocking them.
+ */
+async function zohoPreset(email) {
+  const address = String(email || "").trim();
+  const domain = address.split("@").pop().toLowerCase();
+  if (!address.includes("@") || !domain.includes(".")) {
+    throw new AppError("VALIDATION_ERROR", "A full email address is needed to check whether its mail is on Zoho.", 422);
+  }
+  if (ZOHO_PERSONAL_DOMAINS.has(domain)) {
+    const dc = domain.replace(/^zohomail\./, "zoho.");
+    return zohoSettings(address, { dcDomain: ZOHO_DATA_CENTRES[dc] ? dc : "zoho.com", personal: true });
+  }
+  let mx = [];
+  try {
+    mx = (await dns.resolveMx(domain)).map((m) => String(m.exchange || "").toLowerCase());
+  } catch {
+    return { email: address, zoho: false };
+  }
+  const dcDomain = mx.map(zohoDomainOfMx).find(Boolean);
+  if (!dcDomain) return { email: address, zoho: false };
+  return zohoSettings(address, { dcDomain });
+}
+
 /** TLS-connect probe: true if host:port accepts a TLS handshake within `ms`. */
 function probe(host, port, ms = 2500) {
   return new Promise((resolve) => {
@@ -128,6 +238,15 @@ async function autodiscover({ email } = {}) {
   // convention guess below, which is the defined fallback for exactly this case.
   try { mxHosts = (await dns.resolveMx(domain)).map((m) => m.exchange.toLowerCase()).join(" "); } catch { /* @silent:parse no MX; the convention guess below is the fallback */ }
   const hosted = MX_PROVIDERS.find((p) => p.match.test(mxHosts));
+  if (hosted && hosted.key === "zoho") {
+    // The data centre and the paid-plan hosts, not the one US personal pair.
+    const z = zohoSettings(email, { dcDomain: mxHosts.split(" ").map(zohoDomainOfMx).find(Boolean) || "zoho.com" });
+    return {
+      source: "mx:zoho",
+      imap_host: z.imap_host, imap_port: z.imap_port, imap_secure: z.imap_secure,
+      smtp_host: z.smtp_host, smtp_port: z.smtp_port, smtp_secure: z.smtp_secure,
+    };
+  }
   if (hosted) return { source: `mx:${hosted.key}`, ...hosted.settings };
 
   // Convention: prefer a host that actually answers TLS on 993 / 465.
@@ -142,4 +261,4 @@ async function autodiscover({ email } = {}) {
   };
 }
 
-module.exports = { autodiscover, cpanelPreset, hostedProviderOf };
+module.exports = { autodiscover, cpanelPreset, hostedProviderOf, zohoPreset, zohoSettings, zohoDomainOfMx, ZOHO_DATA_CENTRES };

@@ -38,7 +38,7 @@ jest.mock("../../src/modules/mail/mail/mailbox.repo", () => ({
     email_connection_id: id,
     ...p,
   })),
-  personalFor: jest.fn(async () => null),
+  personalAllFor: jest.fn(async () => []),
   connectionForCatalogue: jest.fn(async () => null),
   listMembers: jest.fn(async () => []),
   liveMember: jest.fn(async () => null),
@@ -57,7 +57,14 @@ jest.mock("../../src/modules/mail/mail/mailbox.repo", () => ({
   })),
 }));
 
+// The default mailbox lives in mail.repo; mailbox.service asks it to pass the
+// default on when a person's default mailbox is retired or handed over.
+jest.mock("../../src/modules/mail/mail/mail.repo", () => ({
+  ensureDefaultConnection: jest.fn(async () => {}),
+}));
+
 const repo = require("../../src/modules/mail/mail/mailbox.repo");
+const mailRepo = require("../../src/modules/mail/mail/mail.repo");
 const mailbox = require("../../src/modules/mail/mail/mailbox.service");
 
 const C = {};
@@ -75,7 +82,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockGetSetting.mockResolvedValue({});
   mockRemoveSecret.mockResolvedValue({ deleted: true });
-  repo.personalFor.mockResolvedValue(null);
+  repo.personalAllFor.mockResolvedValue([]);
   repo.connectionForCatalogue.mockResolvedValue(null);
   repo.getCatalogueEntry.mockResolvedValue(null);
   repo.revokeAllForUser.mockResolvedValue([]);
@@ -85,24 +92,34 @@ beforeEach(() => {
   repo.listCatalogue.mockResolvedValue([]);
 });
 
-describe("one personal mailbox per person", () => {
-  test("passes when the person has none", async () => {
-    await expect(
-      mailbox.assertNoPersonalMailbox(C, "ada"),
-    ).resolves.toBeUndefined();
+describe("several personal mailboxes per person (14780)", () => {
+  test("the one-personal refusal is gone from the service", () => {
+    expect(mailbox.assertNoPersonalMailbox).toBeUndefined();
   });
 
-  test("refuses a second, naming the one they already have and what to do instead", async () => {
-    repo.personalFor.mockResolvedValue(PERSONAL);
-    await expect(
-      mailbox.assertNoPersonalMailbox(C, "ada"),
-    ).rejects.toMatchObject({
-      code: "PERSONAL_MAILBOX_EXISTS",
-      status: 409,
-    });
-    const err = await mailbox.assertNoPersonalMailbox(C, "ada").catch((e) => e);
-    expect(err.message).toContain("ada@t.cm");
-    expect(err.message).toMatch(/shared mailbox/i);
+  test("retiring the DEFAULT mailbox hands the default to the person's next one", async () => {
+    repo.getConnection.mockResolvedValue({ ...PERSONAL, is_default: true });
+    await mailbox.archive(C, "c1", { user_id: "ada" });
+    expect(repo.updateConnection).toHaveBeenCalledWith(
+      C, "c1", expect.objectContaining({ status: "ARCHIVED", is_default: false }),
+    );
+    expect(mailRepo.ensureDefaultConnection).toHaveBeenCalledWith(C, "ada");
+  });
+
+  test("retiring a mailbox that was NOT the default leaves the default alone", async () => {
+    repo.getConnection.mockResolvedValue({ ...PERSONAL, is_default: false });
+    await mailbox.archive(C, "c1", { user_id: "ada" });
+    expect(mailRepo.ensureDefaultConnection).not.toHaveBeenCalled();
+  });
+
+  test("handing the default mailbox to a team gives the previous owner a new default", async () => {
+    // Read once as the personal mailbox it was, then as the team address it
+    // has become (the MANAGER grant reads it back).
+    repo.getConnection
+      .mockResolvedValueOnce({ ...PERSONAL, is_default: true })
+      .mockResolvedValue({ ...PERSONAL, kind: "SHARED", is_default: false });
+    await mailbox.handover(C, "c1", { actor: { user_id: "admin" } });
+    expect(mailRepo.ensureDefaultConnection).toHaveBeenCalledWith(C, "ada");
   });
 });
 
@@ -312,18 +329,31 @@ describe("handover", () => {
 
 describe("offboardUser", () => {
   test("archives their mailbox and withdraws every grant they held", async () => {
-    repo.personalFor.mockResolvedValue(PERSONAL);
+    repo.personalAllFor.mockResolvedValue([PERSONAL]);
     repo.getConnection.mockResolvedValue(PERSONAL);
     repo.revokeAllForUser.mockResolvedValue([
       { email_connection_id: "c-shared" },
     ]);
     const r = await mailbox.offboardUser(C, "ada", { user_id: "admin" });
-    expect(r).toEqual({ archived_personal: true, grants_revoked: 1 });
+    expect(r).toEqual({ archived_personal: true, personal_archived: 1, grants_revoked: 1 });
+  });
+
+  test("archives EVERY personal mailbox somebody owns, not just the first", async () => {
+    const second = { ...PERSONAL, email_connection_id: "c2", email_address: "ada.two@t.cm" };
+    const third = { ...PERSONAL, email_connection_id: "c3", email_address: "ada.three@t.cm" };
+    repo.personalAllFor.mockResolvedValue([PERSONAL, second, third]);
+    repo.getConnection.mockImplementation(async (_c, id) => [PERSONAL, second, third].find((m) => m.email_connection_id === id));
+    const r = await mailbox.offboardUser(C, "ada", { user_id: "admin" });
+    expect(r).toEqual({ archived_personal: true, personal_archived: 3, grants_revoked: 0 });
+    const archived = repo.updateConnection.mock.calls
+      .filter(([, , patch]) => patch.status === "ARCHIVED")
+      .map(([, id]) => id);
+    expect(archived).toEqual(["c1", "c2", "c3"]);
   });
 
   test("is safe to run for somebody with no mailbox at all", async () => {
     const r = await mailbox.offboardUser(C, "nobody", { user_id: "admin" });
-    expect(r).toEqual({ archived_personal: false, grants_revoked: 0 });
+    expect(r).toEqual({ archived_personal: false, personal_archived: 0, grants_revoked: 0 });
   });
 });
 
