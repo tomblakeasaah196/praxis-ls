@@ -57,6 +57,25 @@ describe("trust documents: draft and published", () => {
     expect(service.statusOf({ ...DRAFT, published })).toBe("PUBLISHED");
   });
 
+  test("a published copy read back from the database still reads PUBLISHED", () => {
+    // What a jsonb column hands back: every object's keys re-sorted, shortest
+    // first and then bytewise, whatever order they were written in.
+    const jsonbOrder = (v) =>
+      v && typeof v === "object" && !Array.isArray(v)
+        ? Object.fromEntries(
+            Object.keys(v)
+              .sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))
+              .map((k) => [k, jsonbOrder(v[k])]),
+          )
+        : v;
+    const twoLanguages = { ...DRAFT, title_fr: "Politique qualité", summary_fr: null, body_fr: "## Portée\n\nChaque dossier." };
+    const stored = jsonbOrder(service.snapshotOf(twoLanguages));
+    expect(Object.keys(stored.langs.en)).toEqual(["body", "title", "summary"]);
+    expect(service.statusOf({ ...twoLanguages, published: stored })).toBe("PUBLISHED");
+    // ...and a real edit still shows, read back the same way.
+    expect(service.statusOf({ ...twoLanguages, summary_en: "A longer summary.", published: stored })).toBe("CHANGED");
+  });
+
   test("editing after publishing reads CHANGED, and the published copy is untouched", () => {
     const published = service.snapshotOf(DRAFT);
     const edited = { ...DRAFT, body_en: "## Scope\n\nEvery file, every time.", published };
