@@ -28,6 +28,7 @@ module.exports = {
   // parse
   parseWorkbook: require("./parse").parseWorkbook,
   parseUpload: require("./parse").parseUpload,
+  looksLikeXlsx: require("./parse").looksLikeXlsx,
   // context (brand + currency resolution, once per request/job)
   ...require("./context"),
   // money (dual-column declaration + MOD-08 conversion)

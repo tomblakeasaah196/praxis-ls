@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (749)
+## All codes (753)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -283,6 +283,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `IDEMPOTENCY_KEY_REUSED` | 422 | 1× | — |
 | `IMAGE_PROCESSING_FAILED` | 422 | 1× | — |
 | `IMAGE_TOO_LARGE` | 413 | 6× | — |
+| `IMPORT_EMPTY` | 422 | 1× | — |
+| `IMPORT_EMPTY_FILE` | 400 | 1× | — |
+| `IMPORT_ROW_INVALID` | 422 | 1× | — |
+| `IMPORT_TOO_LARGE` | 422 | 1× | — |
 | `IMPORT_UNREADABLE` | 422 | 2× | — |
 | `INACTIVE_SERVICE_TYPE` | 422 | 1× | — |
 | `INCOMPLETE` | — | 2× | — |

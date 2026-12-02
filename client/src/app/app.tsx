@@ -189,6 +189,11 @@ const CandidatePage = lazyNamed(
   () => import("@/features/hr/candidate-page"),
   "CandidatePage",
 );
+// Employee bulk import: the template, the preview of every change, the load.
+const ImportEmployeesPage = lazyNamed(
+  () => import("@/features/hr/import-employees"),
+  "ImportEmployeesPage",
+);
 const FinanceHub = lazyNamed(
   () => import("@/features/finance/hub"),
   "FinanceHub",
@@ -693,6 +698,7 @@ export function App() {
                   contract id must never be read as a hub section. */}
               <Route path="hr/contracts/:contractId" element={<ContractPage />} />
               <Route path="hr/candidates/:applicantId" element={<CandidatePage />} />
+              <Route path="hr/employees/import" element={<ImportEmployeesPage />} />
               <Route path="hr/:section" element={<HrHub />} />
               {/* Finance — one hub, deep-linkable tabs (per-section routes still resolve) */}
               <Route path="finance" element={<FinanceHub />} />

@@ -741,6 +741,17 @@
       "title_fr": "Employés"
     },
     {
+      "id": "hr_employees_import",
+      "title": "Import Employees",
+      "route": "/hr/employees/import",
+      "area": "hr",
+      "module_key": "MOD-02",
+      "purpose": "Load the whole staff list from the Excel template: rules on sheet one, columns on sheet two. Each row is matched by Matricule, then by name; a preview shows every new hire and every changed field before anything is saved, and an update changes only the fields that differ.",
+      "actions": [],
+      "title_fr": "Importer des employés",
+      "synonyms": ["bulk import", "upload staff", "excel employees", "import du personnel"]
+    },
+    {
       "id": "hr_vacancies",
       "title": "Vacancies",
       "route": "/hr/vacancies",

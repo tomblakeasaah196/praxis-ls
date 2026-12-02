@@ -207,6 +207,11 @@ export type EmployeeDraft = {
   bank_account_number: string;
   bank_iban: string;
   bank_swift: string;
+  /** Bank-block keys this form has no input for (the account holder, the
+   *  mobile-money wallet the employee import writes). Carried through
+   *  untouched, because the payload REPLACES the block and a save would
+   *  otherwise erase them without anyone having seen them. */
+  bank_extra: Record<string, string>;
 };
 
 export const emptyDraft = (): EmployeeDraft => ({
@@ -263,7 +268,11 @@ export const emptyDraft = (): EmployeeDraft => ({
   bank_account_number: "",
   bank_iban: "",
   bank_swift: "",
+  bank_extra: {},
 });
+
+/** The bank-block keys the form edits; anything else rides in `bank_extra`. */
+const FORM_BANK_KEYS = new Set(["bank_name", "branch", "account_number", "iban", "swift"]);
 
 /** Seed the form from a saved record — the sectioned edit form's entry point. */
 export function draftFrom(e: Employee): EmployeeDraft {
@@ -321,6 +330,11 @@ export function draftFrom(e: Employee): EmployeeDraft {
     bank_account_number: s(bank.account_number),
     bank_iban: s(bank.iban),
     bank_swift: s(bank.swift),
+    bank_extra: Object.fromEntries(
+      Object.entries(bank)
+        .filter(([k, v]) => !FORM_BANK_KEYS.has(k) && v !== null && v !== undefined && String(v).trim() !== "")
+        .map(([k, v]) => [k, String(v)]),
+    ),
   };
 }
 
@@ -342,7 +356,7 @@ export function draftToPayload(
   dept: { scope_id: string | null; department: string | null },
   reportsTo: string,
 ): EmployeeInput & { full_name: string } {
-  const bank_block: Record<string, string> = {};
+  const bank_block: Record<string, string> = { ...(f.bank_extra || {}) };
   if (t(f.bank_name)) bank_block.bank_name = f.bank_name.trim();
   if (t(f.bank_branch)) bank_block.branch = f.bank_branch.trim();
   if (t(f.bank_account_number))

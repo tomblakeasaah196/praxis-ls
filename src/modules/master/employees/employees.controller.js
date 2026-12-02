@@ -4,8 +4,11 @@
  *  HTTP-only — internal callers (payroll roster) use the service and see real pay. */
 "use strict";
 const service = require("./employees.service");
+const importer = require("./employees.import.service");
+const { COLUMN } = require("./employees.import.rules");
+const { exportFilename } = require("../../../services/spreadsheet");
 const self = require("./employees.self");
-const { maskForUserVia, maskedKeysFor } = require("../../../shared/rbac/field-mask");
+const { maskForUserVia, maskedKeysFor, maskedPropsFor } = require("../../../shared/rbac/field-mask");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
@@ -126,4 +129,59 @@ module.exports = {
   // will apply to it.
   readinessRequirements: asyncHandler(async (_req, res) => res.json({ data: service.readinessRequirements() })),
   account: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.account(c, req.params.id)) })),
+
+  /* ── Bulk import ───────────────────────────────────────────────────────── */
+  // Departments are scopes, which live in the identity schema (0490), so they
+  // are read on req.identityDb here and handed to the service as a list.
+  importTemplate: asyncHandler(async (req, res) => {
+    const departments = await importDepartments(req);
+    const buffer = await req.tenantDb((c) => importer.template(c, { departments }));
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base: "employee-import-template", env: req.env, extension: "xlsx" })}"`);
+    res.send(Buffer.from(buffer));
+  }),
+  importPreview: asyncHandler(async (req, res) => {
+    const departments = await importDepartments(req);
+    const data = await req.tenantDb((c) => importer.preview(c, { buffer: decodeUpload(req.body.file), departments }));
+    res.json({ data: { ...data, rows: maskImportRows(data.rows, await maskedKeysFor(req.identityDb, req.user)) } });
+  }),
+  importCommit: asyncHandler(async (req, res) => {
+    const departments = await importDepartments(req);
+    const data = await req.tenantDb((c) => importer.commit(c, {
+      buffer: decodeUpload(req.body.file),
+      departments,
+      decisions: req.body.decisions || {},
+      slug: req.tenant && req.tenant.slug,
+      actor: actor(req),
+    }));
+    res.json({ data });
+  }),
 };
+
+async function importDepartments(req) {
+  return req.identityDb(async (c) => (await c.query("SELECT scope_id, code, name FROM scope ORDER BY name")).rows);
+}
+
+/** Base64 data URL → Buffer (the vault's and every importer's upload shape). */
+function decodeUpload(file) {
+  const m = /^data:([^;]+);base64,(.+)$/s.exec(String(file || ""));
+  const buffer = Buffer.from(m ? m[2] : String(file || ""), "base64");
+  if (buffer.length === 0) throw new AppError("IMPORT_EMPTY_FILE", "Upload the filled .xlsx template", 400);
+  return buffer;
+}
+
+/**
+ * The preview shows before/after VALUES, so it is masked like every other
+ * employee read: a role that may not see salaries (or identity details) sees
+ * that the field changes, not what it changes from or to. A bank or mobile
+ * money column falls under `bank_block`, which is what the salary mask names.
+ */
+function maskImportRows(rows, maskedKeys) {
+  const props = maskedPropsFor(maskedKeys);
+  if (!props.size) return rows;
+  const hidden = (key) => props.has(key) || (props.has("bank_block") && COLUMN.get(key) && COLUMN.get(key).target === "bank");
+  return rows.map((r) => ({
+    ...r,
+    changes: r.changes.map((c) => (hidden(c.key) ? { ...c, before: null, after: null, masked: true } : c)),
+  }));
+}

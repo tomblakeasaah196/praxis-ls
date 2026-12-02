@@ -2297,7 +2297,18 @@ export function EmployeesPage() {
         eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
         title={tr("Employees")}
         description="The staff master — pick a person for their full HR record and history."
-        action={can("create") && <Button onClick={() => setCreating(true)}>New employee</Button>}
+        action={
+          can("create") && (
+            <div className="flex flex-wrap gap-2">
+              {can("edit") && (
+                <Button variant="outline" onClick={() => navigate("/hr/employees/import")}>
+                  {tr("Import")}
+                </Button>
+              )}
+              <Button onClick={() => setCreating(true)}>New employee</Button>
+            </div>
+          )
+        }
       />
       <HubTabs />{" "}
       {employees.error ? (

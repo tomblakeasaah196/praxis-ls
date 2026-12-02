@@ -23,6 +23,14 @@ router.get("/mine", controller.mine);
 router.patch("/mine", validator.updateMine, controller.updateMine);
 
 router.get("/roster", requirePermission(MODULE, "view"), controller.roster);
+// Bulk import from the Excel template. Before `/:id`, like `/mine`, so
+// "import" is never read as an id. Preview writes nothing but still needs
+// `create` AND `edit`: it reports salaries and identity numbers it is about to
+// change, and a role that could not make the change has no business reading
+// the diff. Commit needs both because one file creates and updates.
+router.get("/import/template", requirePermission(MODULE, "create"), controller.importTemplate);
+router.post("/import/preview", requirePermission(MODULE, "create"), requirePermission(MODULE, "edit"), validator.importUpload, controller.importPreview);
+router.post("/import/commit", requirePermission(MODULE, "create"), requirePermission(MODULE, "edit"), validator.importCommit, controller.importCommit);
 router.get("/drivers", requirePermission(MODULE, "view"), controller.drivers);
 // The staff-document registry (12764), and the contract-requirement list the
 // creation wizard scores an unsaved draft against. Both before `/:id`, same

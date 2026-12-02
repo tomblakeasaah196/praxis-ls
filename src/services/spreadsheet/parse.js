@@ -15,6 +15,10 @@ const { cellValue } = require("./helpers");
 const { parseCsv } = require("./csv");
 
 const REFERENCE_SHEET = "Reference";
+// An import template's instructions sheet (build.js GUIDE_SHEET). Guidance,
+// never data, and it comes FIRST, so parseUpload must not take it as the
+// data sheet.
+const GUIDE_SHEET = "Rules";
 
 /* ── Upload ceilings ────────────────────────────────────────────────────────
  * An .xlsx is a ZIP: a small buffer can expand into an enormous document.
@@ -39,7 +43,7 @@ function tooLarge(limitMb) {
  * Parse an uploaded workbook into { sheetName: rows[] }, where each row is an
  * object keyed by the (trimmed) header cells. Blank rows are skipped; cell
  * values are coerced to primitives (rich text / formula results unwrapped).
- * The Reference sheet is skipped — it is guidance, never data.
+ * The Reference and Rules sheets are skipped — they are guidance, never data.
  * @param {Buffer} buffer
  * @returns {Promise<Record<string, Object[]>>}
  */
@@ -55,7 +59,7 @@ async function parseWorkbook(buffer) {
   const out = {};
   let total = 0;
   wb.eachSheet((ws) => {
-    if (ws.name === REFERENCE_SHEET) return; // read-only guidance, never data
+    if (ws.name === REFERENCE_SHEET || ws.name === GUIDE_SHEET) return; // guidance, never data
     const headers = [];
     ws.getRow(1).eachCell((cell, col) => {
       if (col > MAX_COLS) return;
@@ -80,7 +84,11 @@ async function parseWorkbook(buffer) {
         if (v !== null && v !== undefined && v !== "") any = true;
         obj[key] = v;
       });
-      if (any) rows.push(obj);
+      // The sheet row number, NON-enumerable: blank rows are skipped, so an
+      // array index is not the row a person sees, and an importer that wants
+      // to say "row 14" needs the real one. Non-enumerable so every caller that
+      // walks Object.entries(row) is unaffected.
+      if (any) rows.push(Object.defineProperty(obj, "__row", { value: rowNumber, enumerable: false }));
     });
     out[ws.name] = rows;
   });
