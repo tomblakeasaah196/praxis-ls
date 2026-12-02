@@ -66,7 +66,6 @@ const SECTIONS = [
   { key: "leave", title: "Leave" },
 ];
 
-/* eslint-disable max-len */
 const IMPORT_COLUMNS = [
   // ── Identity ─────────────────────────────────────────────────────────────
   { key: "staff_no", header: "Matricule", section: "identity", type: "upper", target: "employee", width: 14,
@@ -193,7 +192,6 @@ const IMPORT_COLUMNS = [
   { key: "annual_leave_balance", header: "Annual leave balance (days)", section: "leave", type: "number", min: -60, max: 365, target: "leave", width: 12,
     help: "Days earned and not yet taken, as of today. Blank means 0 for a new hire and no change for somebody already in the system.", example: "12.5" },
 ];
-/* eslint-enable max-len */
 
 /** The workbook's sheet names. The data sheet is found BY NAME, not position. */
 const SHEET_DATA = "Employees";
