@@ -40,7 +40,7 @@ const registry = require("./services/tenant/registry.service");
 const publicHead = require("./shared/http/public-head");
 const publicWebPaths = require("./shared/http/public-web-paths");
 const { resolveHostSurface } = require("./shared/http/host-surface");
-const { seoRoutes, INDEXNOW_KEY_PATH } = require("./shared/http/seo-routes");
+const { seoRoutes, INDEXNOW_KEY_PATH, SITE_ICON_PATHS } = require("./shared/http/seo-routes");
 const inlineScriptHashes = require("./shared/http/inline-script-hashes");
 const { setSpaCacheHeaders } = require("./shared/http/spa-cache");
 
@@ -694,6 +694,10 @@ function buildApp() {
     app.get("/llms-full.txt", seo.llmsFullTxt);
     // The IndexNow key file, per public host (shared/http/indexnow.js).
     app.get(INDEXNOW_KEY_PATH, seo.indexNowKey);
+    // The tenant's own icon at /favicon.ico and friends, for the search result
+    // beside its name (shared/http/public-icons.js). Falls through when the
+    // tenant has none, so no host is ever handed the Praxis mark.
+    app.get(SITE_ICON_PATHS, seo.siteIcon);
 
     /**
      * Resolve the host's surface once, before either mount reads it. Which

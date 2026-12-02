@@ -18,6 +18,7 @@ const paths = require("./public-web-paths");
 const { resolveHostSurface, hostOf } = require("./host-surface");
 const { logger } = require("../../config/logger");
 const indexNow = require("./indexnow");
+const publicIcons = require("./public-icons");
 
 /**
  * @param {{ servePublicWeb: boolean }} opts  SERVE_PUBLIC_WEB: whether a
@@ -84,7 +85,40 @@ function seoRoutes({ servePublicWeb }) {
     res.type("text/plain").set("Cache-Control", "public, max-age=86400").send(key);
   }
 
-  return { robotsTxt, sitemapXml, llmsTxt: llms(false), llmsFullTxt: llms(true), indexNowKey };
+  /**
+   * /favicon.ico, the square PNGs and the touch icon, drawn from the TENANT's
+   * favicon or logo (public-icons.js). Falls through whenever the host serves
+   * no public site or its tenant has no picture, so a tenant's domain without
+   * one keeps its 404 and the platform's own hosts answer exactly as before:
+   * nothing here ever serves the Praxis mark.
+   *
+   * A day at the edge with an ETag, like the share card: the address is fixed,
+   * so a new icon is picked up on the next revalidation rather than never.
+   */
+  async function siteIcon(req, res, next) {
+    if (!(await servesPublic(req))) return next();
+    const host = hostOf(req);
+    let file = null;
+    try {
+      file = await publicIcons.fileFor(host, req.path);
+    } catch (err) {
+      logger.warn({ err, host }, "site icon failed - falling through");
+    }
+    if (!file) return next();
+    res
+      .type(file.type)
+      .set("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800")
+      .set("ETag", file.etag)
+      .set("X-Content-Type-Options", "nosniff")
+      .send(file.body);
+  }
+
+  return { robotsTxt, sitemapXml, llmsTxt: llms(false), llmsFullTxt: llms(true), indexNowKey, siteIcon };
 }
 
-module.exports = { seoRoutes, INDEXNOW_KEY_PATH: /^\/[0-9a-f]{32}\.txt$/ };
+module.exports = {
+  seoRoutes,
+  INDEXNOW_KEY_PATH: /^\/[0-9a-f]{32}\.txt$/,
+  // The addresses `siteIcon` answers, for server.js to register.
+  SITE_ICON_PATHS: publicIcons.PATHS,
+};
