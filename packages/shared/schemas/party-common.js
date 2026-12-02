@@ -56,6 +56,24 @@ const addressType = z.enum([
 /** A partial made optional field-by-field — the PATCH shape of any create schema. */
 const patchOf = (shape) => z.object(shape).partial();
 
+/**
+ * The PATCH shape with `null` accepted on the listed keys: CLEARING A FIELD IS
+ * `null`, the same rule entity-common.js states for the entity's own nested
+ * collections. `""` still means "not filled in" (blankToUndefined), so an edit
+ * form that wants to empty a column sends `null` for it (client
+ * `lib/clear-on-edit.ts`, `withClears`). Only columns that are NULLABLE in 0511
+ * are listed; a NOT NULL one (a contact's name, role_tags) refuses a `null`
+ * with a 422 naming the field instead of a 23502 from Postgres.
+ *
+ * Create shapes are left as they were: there is nothing to clear on a create,
+ * and `primary_contact` / `primary_address` on the master create reuse them.
+ */
+const clearableOf = (shape, keys) =>
+  patchOf({
+    ...shape,
+    ...Object.fromEntries(keys.map((k) => [k, shape[k].nullable()])),
+  });
+
 // ── Contact (2.8) ───────────────────────────────────────────────────────────
 const contactShape = {
   name: requiredText("Contact name"),
@@ -72,7 +90,13 @@ const contactShape = {
   is_active: z.boolean().optional(),
 };
 exports.contactCreate = z.object(contactShape);
-exports.contactUpdate = patchOf(contactShape);
+exports.contactUpdate = clearableOf(contactShape, [
+  "title",
+  "email",
+  "phone",
+  "language",
+  "timezone",
+]);
 
 // ── Address (2.9) ───────────────────────────────────────────────────────────
 const addressShape = {
@@ -87,18 +111,43 @@ const addressShape = {
   is_active: z.boolean().optional(),
 };
 exports.addressCreate = z.object(addressShape);
-exports.addressUpdate = patchOf(addressShape);
+exports.addressUpdate = clearableOf(addressShape, [
+  "line1",
+  "line2",
+  "city",
+  "region",
+  "postal_code",
+  "country_code",
+  "type",
+]);
 
 // ── Bank / payment account (2.10) ───────────────────────────────────────────
 // is_verified / verified_by / verified_at are set by the service on the
 // maker-checker path, never taken from the body.
+//
+// A MASKED NUMBER IS NOT A NUMBER. Without finance visibility the API serves
+// account_number / iban / swift_bic as `••••1234` (master/_shared/confidential
+// maskAccount). An edit form prefilled from that row, saved unchanged, would
+// write the mask over the real account and every later payment would go to
+// "••••1234". The form leaves those boxes blank for a masked row; this is the
+// guarantee for any other caller. No real identifier contains the mask glyph.
+const MASK_GLYPH = "\u2022";
+const bankIdentifier = blankToUndefined(
+  z
+    .string()
+    .trim()
+    .refine(
+      (v) => !v.includes(MASK_GLYPH),
+      "Type the full number: a hidden value cannot be saved.",
+    ),
+);
 const bankShape = {
   beneficiary_name: optionalText,
   bank_name: optionalText,
   branch: optionalText,
-  account_number: optionalText,
-  iban: optionalText,
-  swift_bic: optionalText,
+  account_number: bankIdentifier,
+  iban: bankIdentifier,
+  swift_bic: bankIdentifier,
   routing_code: optionalText,
   currency: optionalCurrency,
   momo_network: optionalText,
@@ -107,7 +156,18 @@ const bankShape = {
   is_active: z.boolean().optional(),
 };
 exports.bankCreate = z.object(bankShape);
-exports.bankUpdate = patchOf(bankShape);
+exports.bankUpdate = clearableOf(bankShape, [
+  "beneficiary_name",
+  "bank_name",
+  "branch",
+  "account_number",
+  "iban",
+  "swift_bic",
+  "routing_code",
+  "currency",
+  "momo_network",
+  "momo_number",
+]);
 
 // ── Document (2.7) ──────────────────────────────────────────────────────────
 // A document may be saved paper-only (physical_ref, no vault_id): the digital
