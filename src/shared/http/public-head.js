@@ -35,6 +35,7 @@ const shareCopy = require("./public-head-share");
 const shareCard = require("../../services/share-card/share-card.service");
 const publicBody = require("./public-body");
 const aiProfile = require("../../modules/site/site_settings/site_ai_profile");
+const siteIcons = require("./public-icons");
 
 /**
  * Hosts that must answer `noindex` and a blanket robots Disallow.
@@ -663,6 +664,10 @@ async function headFor(host, urlPath, origin, base) {
     // Every page has a card now, so every page is a large-image card.
     '<meta name="twitter:card" content="summary_large_image" />',
   ];
+  // The tenant's icon, where a search engine's favicon fetcher reads it: in
+  // the HTML, at fixed square sizes (public-icons.js). Only when the tenant
+  // has a picture to draw it from; otherwise nothing, never the vendor's.
+  if (await siteIcons.forHost(host).catch(() => null)) tags.push(...siteIcons.LINKS);
   if (noindex) {
     // `noindex, nofollow` and not merely a robots.txt Disallow: a Disallow
     // stops a crawler READING the page but not INDEXING a URL it found linked

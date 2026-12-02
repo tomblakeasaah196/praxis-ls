@@ -74,10 +74,11 @@
          the mode is known. White is the light ground every tenant ships with. -->
     <meta name="theme-color" content="#ffffff" />
     <!--
-      Title, description and the favicon are tenant-owned and are set at runtime
-      from GET /branding (app/branding.tsx). What is here is the fallback for the
-      frame before that fetch resolves — and for a route with no tenant, which is
-      what a crawler sees first.
+      Title, description and the favicon are tenant-owned. The server writes
+      them into this head per request (src/shared/http/public-head.js, and the
+      icon links from public-icons.js); app/branding.tsx sets them at runtime
+      only where the server wrote none. What is here is the fallback for the
+      frame before that fetch resolves, and for a route with no tenant.
     -->
     <title>Praxis</title>
     <meta

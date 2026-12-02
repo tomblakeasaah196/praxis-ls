@@ -95,17 +95,15 @@ function paintDocumentIdentity(b: Branding): void {
     document.title = b.name;
   }
 
-  if (b.faviconUrl) {
-    let link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
-    if (!link) {
-      link = document.createElement("link");
-      link.rel = "icon";
-      document.head.appendChild(link);
-    }
-    // No fixed `type`: a tenant's favicon is as often a PNG as an .ico, and a
-    // mismatched type is how a configured icon silently never shows.
-    link.removeAttribute("type");
+  // Only where the server wrote no icon. Its links (src/shared/http/public-icons.js)
+  // are square sizes drawn from this same favicon and are what a search engine
+  // reads; repointing one at the raw upload left a `sizes` that lied about it.
+  // No `type`: a tenant's favicon is as often a PNG as an .ico.
+  if (b.faviconUrl && !document.querySelector('link[rel~="icon"]')) {
+    const link = document.createElement("link");
+    link.rel = "icon";
     link.href = b.faviconUrl;
+    document.head.appendChild(link);
   }
 }
 
