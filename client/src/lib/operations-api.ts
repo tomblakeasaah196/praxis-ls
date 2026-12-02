@@ -51,7 +51,8 @@ export type Dossier = {
 };
 export type DossierInput = {
   entity_id: string;
-  client_id?: string;
+  // Nullable: an edit that takes the client off a file sends null.
+  client_id?: string | null;
   service_type_id?: string;
   incoterm?: string;
   bl_mawb?: string;
@@ -486,13 +487,14 @@ export type DeliveryNote = {
 export type DeliveryNoteInput = {
   entity_id?: string;
   dossier_id?: string;
-  consignee?: string;
-  city_zone?: string;
-  contact_person?: string;
-  address?: string;
-  phone?: string;
+  /* `null` clears the field on an edit; an absent key leaves it alone. */
+  consignee?: string | null;
+  city_zone?: string | null;
+  contact_person?: string | null;
+  address?: string | null;
+  phone?: string | null;
   /** ISO `YYYY-MM-DD`. */
-  delivery_date?: string;
+  delivery_date?: string | null;
   reservations?: string;
   /**
    * G23 — `inventory_item_id` was REQUIRED here, which is the dropped-line bug

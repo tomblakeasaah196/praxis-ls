@@ -51,7 +51,8 @@ const EFFECTS = ["DEDUCT_PCT_DAY", "DEDUCT_FIXED", "BONUS_FIXED", "BONUS_PCT_SAL
 
 const ruleShape = {
   name: z.string().min(1).max(160),
-  description: z.string().max(2000).optional(),
+  // Nullable: emptying it on the rule editor clears it (absent keeps it).
+  description: z.string().max(2000).optional().nullable(),
   kind: z.enum(KINDS),
   metric: z.string().max(60).optional().nullable(),
   comparator: z.enum(["gte", "lte"]).optional().nullable(),

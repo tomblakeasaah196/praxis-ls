@@ -735,7 +735,7 @@ export const updateAdvance = (
     instalment_amount?: number;
     first_period_code?: string;
     status?: "ACTIVE" | "SUSPENDED" | "WRITTEN_OFF";
-    note?: string;
+    note?: string | null;
   },
 ) => tenant<SalaryAdvance>(`/payroll/advances/${id}`, { method: "PATCH", body });
 
@@ -1832,15 +1832,17 @@ export const updateVacancy = (
     title?: string;
     scope_id?: string | null;
     department?: string;
-    description?: string;
-    employment_type?: string;
-    location?: string;
+    // Nullable for the same reason as the 0684 fields below: the editor sends
+    // null for one the operator emptied (see features/hr/clear-on-edit).
+    description?: string | null;
+    employment_type?: string | null;
+    location?: string | null;
     headcount?: number;
-    experience_years_min?: number;
-    salary_min?: number;
-    salary_max?: number;
+    experience_years_min?: number | null;
+    salary_min?: number | null;
+    salary_max?: number | null;
     skills_required?: string[];
-    closes_on?: string;
+    closes_on?: string | null;
     // 0684. Nullable, not just optional: clearing a working pattern is as real
     // an edit as setting one, and `undefined` would leave the old value.
     work_mode?: string | null;

@@ -24,7 +24,8 @@ import { PageError } from "./shared";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useCan } from "@/lib/route-access";
 
-function GatewayForm({
+/** Exported for its test (`payment-gateways.test.tsx`). */
+export function GatewayForm({
   open,
   onClose,
   onSaved,
@@ -62,7 +63,9 @@ function GatewayForm({
         method: "POST",
         body: {
           provider: provider.trim(),
-          role: role.trim() || undefined,
+          // An absent role is "keep the stored one" to the upsert, so a role
+          // emptied on an edit travels as null or it comes back.
+          role: role.trim() || (editing?.role ? null : undefined),
           active,
           credentials: credentials.trim() || undefined,
         },

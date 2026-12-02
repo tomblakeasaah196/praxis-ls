@@ -26,6 +26,8 @@ import {
   type RegValues,
 } from "./country-registration-fields";
 import { DedupeHint } from "./dedupe-hint";
+import { CLIENT_CLEARABLE, emptiedRegistrations } from "./clear-emptied";
+import { withClears } from "@/lib/clear-on-edit";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { useList } from "@/lib/use-resource";
@@ -191,7 +193,16 @@ export function ClientForm({
               : {}),
           };
           if (isNew) await api.createClient(body);
-          else await api.updateClient(row!.client_id, body);
+          else
+            // An emptied box is sent as null, or the PATCH would keep the old
+            // value (see clear-emptied.ts).
+            await api.updateClient(
+              row!.client_id,
+              withClears(body, row, [
+                ...CLIENT_CLEARABLE,
+                ...emptiedRegistrations(regs),
+              ]),
+            );
           toast.success(isNew ? "Client created" : "Client saved");
           onSaved();
           onClose();

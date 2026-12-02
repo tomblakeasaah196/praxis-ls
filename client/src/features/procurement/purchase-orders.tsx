@@ -32,6 +32,7 @@ import { money, num, dateFmt, todayISO } from "@/lib/format";
 import type { Entity, Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
 import { map, shell, tone } from "./shared";
+import { purchaseOrderPatch } from "./purchase-order-model";
 import { useCan } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 
@@ -100,6 +101,28 @@ function PoForm({
     setItems((its) => its.map((it, j) => (j === i ? { ...it, ...p } : it)));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /*
+   * The list row an edit opens from carries no items. Saving it as it was
+   * replaced the order's lines with the one blank line the form starts with,
+   * that is, with none. So the edit loads them, and until they are here the
+   * save leaves the lines alone rather than restating them.
+   */
+  const [itemsReady, setItemsReady] = React.useState(!initial || !!initial.items);
+  React.useEffect(() => {
+    if (!initial || initial.items) return;
+    let live = true;
+    api
+      .getPurchaseOrder(initial.po_id)
+      .then((po) => {
+        if (!live) return;
+        if (po.items?.length) setItems(po.items.map((it) => ({ ...it })));
+        setItemsReady(true);
+      })
+      .catch((e) => live && setError(errMsg(e)));
+    return () => {
+      live = false;
+    };
+  }, [initial]);
 
   const payload = (): api.PurchaseOrderInput => {
     const bankBlock: api.BankBlock | undefined =
@@ -139,7 +162,10 @@ function PoForm({
     setError(null);
     try {
       if (initial) {
-        await api.updatePurchaseOrder(initial.po_id, payload());
+        const body = payload();
+        if (!itemsReady) delete body.items;
+        // An emptied field is sent as its clear value (see purchaseOrderPatch).
+        await api.updatePurchaseOrder(initial.po_id, purchaseOrderPatch(initial, body));
       } else {
         await api.createPurchaseOrder(payload());
       }

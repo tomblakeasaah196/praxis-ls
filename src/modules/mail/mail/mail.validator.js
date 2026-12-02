@@ -286,7 +286,9 @@ const schemas = {
   // keeps the current one). email_address stays optional so a rename is allowed.
   connectPatch: z.object({
     email_address: z.string().email().optional(),
-    display_name: z.string().optional(),
+    // Nullable so the edit form can CLEAR the name: a blank used to be sent as
+    // absent, and absent leaves the column alone.
+    display_name: z.string().nullable().optional(),
     imap_host: z.string().min(1).optional(),
     imap_port: z.coerce.number().int().positive().optional(),
     imap_secure: z.boolean().optional(),

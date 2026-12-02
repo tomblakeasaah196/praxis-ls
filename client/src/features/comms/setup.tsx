@@ -39,6 +39,39 @@ function TestLine({ result }: { result: scapi.TestResult | null }) {
   );
 }
 
+type EmailForm = {
+  smtp_host: string;
+  smtp_port: string;
+  smtp_user: string;
+  smtp_pass: string;
+};
+
+/**
+ * The PUT body for the System Email form.
+ *
+ * An absent key is "leave it alone" to the API, so a field the operator EMPTIED
+ * has to travel as `null` or the old value comes back on the next open (an SMTP
+ * user deleted to move to an unauthenticated relay stayed in place). A blank is
+ * only sent as `null` when the saved config HELD a value; the password is
+ * write-only, so a blank one always means "keep the stored secret".
+ */
+function emailConfigBody(f: EmailForm, saved: scapi.CommsConfig["email"] | undefined) {
+  const held = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
+  const text = (typed: string, before: unknown) =>
+    typed.trim() || (held(before) ? null : undefined);
+  return {
+    smtp_host: text(f.smtp_host, saved?.smtp_host),
+    smtp_port:
+      f.smtp_port.trim() === ""
+        ? held(saved?.smtp_port)
+          ? null
+          : undefined
+        : Number(f.smtp_port),
+    smtp_user: text(f.smtp_user, saved?.smtp_user),
+    smtp_pass: f.smtp_pass || undefined,
+  };
+}
+
 export function SystemEmailSection() {
   const [guideOpen, setGuideOpen] = React.useState(false);
   const cfg = useResource(() => scapi.getCommsConfig(), []);
@@ -69,12 +102,7 @@ export function SystemEmailSection() {
     setEmErr(null);
     setEmTest(null);
     try {
-      await scapi.setEmailConfig({
-        smtp_host: emF.smtp_host || undefined,
-        smtp_port: emF.smtp_port === "" ? undefined : Number(emF.smtp_port),
-        smtp_user: emF.smtp_user || undefined,
-        smtp_pass: emF.smtp_pass || undefined,
-      });
+      await scapi.setEmailConfig(emailConfigBody(emF, em));
       setEmF((s) => ({ ...s, smtp_pass: "" }));
       cfg.reload();
     } catch (err) {
