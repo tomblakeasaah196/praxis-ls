@@ -219,6 +219,16 @@ const DOC_TYPES = {
    * one document in this module that is meant to be READ by everybody it binds.
    */
   SOP_DOCUMENT:          { label: "Standard operating procedure", module: "hr/sop_onboarding",           moduleKey: "MOD-16" },
+  /*
+   * The payslip and the evidence behind a deduction from it (14790). The
+   * payslip template has existed since documents/templates shipped and was
+   * never registered here, so rendering or reopening one was gated on SETTINGS:
+   * the payroll officer who ran the month could not download the payslips it
+   * produced unless they also administered the application, while anyone
+   * holding Settings could read every employee's pay. Reading follows Payroll.
+   */
+  PAYSLIP:               { label: "Payslip",                  module: "hr/payroll",                    moduleKey: "MOD-17" },
+  PAYROLL_DEDUCTION_EVIDENCE: { label: "Payroll deduction evidence", module: "hr/payroll",            moduleKey: "MOD-17" },
   ENTITY_DOCUMENT:       { label: "Entity document scan",     module: "master/corporate_entity",       moduleKey: "MOD-01" },
   CLIENT_DOCUMENT:       { label: "Client KYC scan",          module: "master/client_master",          moduleKey: "MOD-03" },
   SUPPLIER_DOCUMENT:     { label: "Supplier KYC scan",        module: "master/supplier_master",        moduleKey: "MOD-04" },
