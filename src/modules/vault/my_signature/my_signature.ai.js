@@ -16,7 +16,7 @@ const sigService = require("../document_signature/document_signature.service");
 module.exports = {
   entity: "signature_mark",
   module_key: "MOD-64",
-  screens: ["/my-signature"],
+  screens: ["/workspace/my-signature"],
   reads: [
     {
       key: "my_signing_history",

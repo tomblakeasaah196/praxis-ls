@@ -454,7 +454,7 @@ export function TemplateStudioPage() {
               <Field label={tr("Company Seal")}>
                 <p className="text-sm">
                   {tr("Each company's seal is kept on My Signature, with who may apply it.")}{" "}
-                  <AccessLink to="/my-signature">{tr("Open My Signature")}</AccessLink>
+                  <AccessLink to="/workspace/my-signature">{tr("Open My Signature")}</AccessLink>
                 </p>
               </Field>
               <Field label="Watermark">

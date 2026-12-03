@@ -1,6 +1,7 @@
 /**
  * An employee asks for a salary advance and signs the agreement in the same
- * dialog; HR approves or declines it from Deductions (14810, 3 Dec 2026).
+ * dialog, with Apply My Signature (their saved signature, and their name stamp
+ * when they have one); HR approves or declines it from Deductions (14810).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -8,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { apiClientMock, renderScreen } from "@/test/screen-harness";
 import { AdvanceRequestQueue, MyAdvanceRequests, RequestAdvanceModal } from "./advance-request";
 import type { AdvanceRequest } from "@/lib/hr-api";
+import { ApiError } from "@/lib/api-client";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 
@@ -31,14 +33,26 @@ vi.mock("@/lib/hr-api", async (orig) => ({
 vi.mock("@/components/signing/use-signing-proof", () => ({
   useSigningProof: () => [m.confirmSign, null],
 }));
-// A canvas cannot be drawn on in jsdom: one button stands in for a signature.
-vi.mock("@/features/public/signature-pad", () => ({
-  SignaturePad: ({ onChange }: { onChange: (v: string | null) => void }) => (
-    <button type="button" onClick={() => onChange("data:image/png;base64,AAAA")}>
-      draw
-    </button>
-  ),
-}));
+/** What My Signature holds for the employee: a signature, and a name stamp or not. */
+function signatureRoutes({ signature = true, stamp = false, stampDefault = false } = {}) {
+  const mark = (kind: string, image: string) => ({
+    mark_id: kind, kind, source: "UPLOADED", image, set_at: "2026-12-01T09:00:00Z", proof_method: "PASSKEY",
+  });
+  return {
+    "/my-signature/apply-options": {
+      has_signature: signature,
+      has_name_stamp: stamp,
+      seals: [],
+      defaults: { require_seal: false, name_stamp: stampDefault, company_seal: false },
+    },
+    "/my-signature": {
+      signature: signature ? mark("SIGNATURE", "data:image/png;base64,SIG") : null,
+      name_stamp: stamp ? mark("NAME_STAMP", "data:image/png;base64,STAMP") : null,
+      seals: [],
+      can_manage_seals: false,
+    },
+  };
+}
 
 function req(over: Partial<AdvanceRequest> = {}): AdvanceRequest {
   return {
@@ -101,36 +115,84 @@ describe("Request an Advance", () => {
     expect(screen.getByText(/Sandbox Logistics SARL/)).toBeInTheDocument();
   });
 
-  it("signs with the drawn mark and the passkey proof, and sends it to HR", async () => {
+  it("applies the saved signature with the passkey proof, and sends it to HR", async () => {
     const onDone = vi.fn();
     const onClose = vi.fn();
-    renderScreen(<RequestAdvanceModal existing={req()} onClose={onClose} onDone={onDone} />);
+    renderScreen(<RequestAdvanceModal existing={req()} onClose={onClose} onDone={onDone} />, { routes: signatureRoutes() });
     const user = userEvent.setup();
 
-    const send = screen.getByRole("button", { name: "Sign and Send" });
-    expect(send).toBeDisabled(); // nothing drawn yet
-    await user.click(screen.getByRole("button", { name: "draw" }));
-    await user.click(send);
+    // The saved signature, as it prints; nothing to draw.
+    const img = await screen.findByRole("img", { name: "Your Signature" });
+    expect(img).toHaveAttribute("src", "data:image/png;base64,SIG");
+    expect(screen.queryByRole("img", { name: "Signature drawing area" })).not.toBeInTheDocument();
+    // No name stamp saved: the tick is not offered at all.
+    expect(screen.queryByRole("checkbox", { name: "Add My Name Stamp" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Apply My Signature" }));
 
     expect(m.confirmSign).toHaveBeenCalledWith({
       entityRef: "salary_advance_agreement:req-1",
       docType: "SALARY_ADVANCE_AGREEMENT",
     });
     expect(m.signAdvanceRequest).toHaveBeenCalledWith("req-1", {
-      mark_image_b64: "data:image/png;base64,AAAA",
+      add_name_stamp: false,
       proof: { passkey: { id: "pk" } },
     });
     expect(onDone).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("offers the name stamp when one is saved, shows it beside the signature, and sends the tick", async () => {
+    renderScreen(<RequestAdvanceModal existing={req()} onClose={vi.fn()} onDone={vi.fn()} />, {
+      routes: signatureRoutes({ stamp: true }),
+    });
+    const user = userEvent.setup();
+
+    const tick = await screen.findByRole("checkbox", { name: "Add My Name Stamp" });
+    expect(tick).not.toBeChecked();
+    expect(screen.queryByRole("img", { name: "Name Stamp" })).not.toBeInTheDocument();
+    await user.click(tick);
+    expect(screen.getByRole("img", { name: "Name Stamp" })).toHaveAttribute("src", "data:image/png;base64,STAMP");
+
+    await user.click(screen.getByRole("button", { name: "Apply My Signature" }));
+    expect(m.signAdvanceRequest).toHaveBeenCalledWith("req-1", {
+      add_name_stamp: true,
+      proof: { passkey: { id: "pk" } },
+    });
+  });
+
+  it("ticks the name stamp when Settings › Signatures says so for the agreement", async () => {
+    renderScreen(<RequestAdvanceModal existing={req()} onClose={vi.fn()} onDone={vi.fn()} />, {
+      routes: signatureRoutes({ stamp: true, stampDefault: true }),
+    });
+    expect(await screen.findByRole("checkbox", { name: "Add My Name Stamp" })).toBeChecked();
+  });
+
+  it("sends them to My Signature when no signature is saved", async () => {
+    renderScreen(<RequestAdvanceModal existing={req()} onClose={vi.fn()} onDone={vi.fn()} />, {
+      routes: signatureRoutes({ signature: false }),
+    });
+    expect(await screen.findByText("Add your signature first.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open My Signature" })).toHaveAttribute("href", "/workspace/my-signature");
+    expect(screen.getByRole("button", { name: "Apply My Signature" })).toBeDisabled();
+    expect(screen.queryByRole("img", { name: "Your Signature" })).not.toBeInTheDocument();
+  });
+
+  it("says the same when the server finds the signature gone", async () => {
+    m.signAdvanceRequest.mockRejectedValue(new ApiError("NO_SIGNATURE_ON_FILE", "No signature", 422));
+    renderScreen(<RequestAdvanceModal existing={req()} onClose={vi.fn()} onDone={vi.fn()} />, { routes: signatureRoutes() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Apply My Signature" }));
+    expect(await screen.findByText("Add your signature first.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apply My Signature" })).toBeDisabled();
+  });
+
   it("sends nothing when the employee backs out of the fingerprint", async () => {
     m.confirmSign.mockResolvedValue(null);
     const onClose = vi.fn();
-    renderScreen(<RequestAdvanceModal existing={req()} onClose={onClose} onDone={vi.fn()} />);
+    renderScreen(<RequestAdvanceModal existing={req()} onClose={onClose} onDone={vi.fn()} />, { routes: signatureRoutes() });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "draw" }));
-    await user.click(screen.getByRole("button", { name: "Sign and Send" }));
+    await user.click(await screen.findByRole("button", { name: "Apply My Signature" }));
     expect(m.signAdvanceRequest).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

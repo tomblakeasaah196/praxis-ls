@@ -1726,8 +1726,8 @@
     {
       "id": "my_signature",
       "title": "My Signature",
-      "route": "/my-signature",
-      "area": "security",
+      "route": "/workspace/my-signature",
+      "area": "home",
       "module_key": null,
       "purpose": "Your own signature and name stamp, the company seals you may apply, and every signature you made with its IP address and device. Report one that was not you. Self-service; administrators of signature settings also manage each company's seal here.",
       "actions": ["my_signing_history"],
@@ -2857,6 +2857,11 @@
       "route": "/settings/pipeline-stages",
       "to": "/sales/leads",
       "why": "Stages are fixed since the lean revamp (D3); the board is on the Leads list."
+    },
+    {
+      "route": "/my-signature",
+      "to": "/workspace/my-signature",
+      "why": "My Signature became a tab of My Workspace (3 Dec 2026), after My HR; the query string is kept."
     },
     {
       "route": "/my-hr",

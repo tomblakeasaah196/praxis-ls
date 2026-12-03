@@ -501,7 +501,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SENDER` | 409 | 1× | — |
 | `NO_SERVICE_TYPE` | — | 1× | — |
 | `NO_SIGNATORIES` | 422 | 1× | — |
-| `NO_SIGNATURE_ON_FILE` | — | 1× | — |
+| `NO_SIGNATURE_ON_FILE` | — | 2× | — |
 | `NO_SIGNED_COPY` | 422 | 2× | — |
 | `NO_SLUG` | 422 | 1× | — |
 | `NO_STANDING_OVERRIDE` | 409 | 1× | — |

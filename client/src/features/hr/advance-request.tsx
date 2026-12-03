@@ -10,18 +10,25 @@
  *
  * ── TWO STEPS IN ONE DIALOG ────────────────────────────────────────────────
  *
- * Ask (amount, months, first month), then Sign (the agreement, a drawn
- * signature, the fingerprint or face). The request is created between the two,
+ * Ask (amount, months, first month), then Sign (the agreement, Apply My
+ * Signature, the fingerprint or face). The request is created between the two,
  * because the signature is made on a numbered document that has to exist
  * first. Closing the dialog at the second step leaves the request waiting for
  * the signature, and the Overview's "Waiting on You" brings it back.
  *
- * ── WHY THE SIGNATURE IS DRAWN AND THEN CONFIRMED ──────────────────────────
+ * ── WHY IT IS THEIR SAVED SIGNATURE, AND THEN CONFIRMED ────────────────────
  *
  * Code du travail art. 75(1)(c): an advance comes back out of pay only under
- * the employee's own voluntary assignment. The drawn mark is what prints on
- * the agreement; the passkey (or the emailed code) is what proves it was the
- * employee who drew it, on this exact version of the document.
+ * the employee's own voluntary assignment. The employee's saved signature (My
+ * Signature, 14800) is what prints on the agreement, with their name stamp when
+ * they have one and tick it: the same Apply My Signature a payslip's receipt
+ * uses, so nobody draws their signature again for each advance. The server
+ * loads the marks from the session, never from this screen. The passkey (or
+ * the password, or the emailed code) is what proves it was the employee who
+ * applied it, on this exact version of the document.
+ *
+ * No saved signature: the same Callout Payroll's Confirm Receipt shows, linking
+ * to My Signature. The request waits in "Waiting on You" until they are back.
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
@@ -29,13 +36,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
-import { ErrorState } from "@/components/ui/states";
+import { ErrorState, LoadingRow } from "@/components/ui/states";
+import { Callout } from "@/components/ui/callout";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AccessLink } from "@/components/ui/access-link";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
-import { SignaturePad } from "@/features/public/signature-pad";
-import { errMsg } from "@/lib/use-resource";
+import { ApiError } from "@/lib/api-client";
+import { errMsg, useResource } from "@/lib/use-resource";
+import { getApplyOptions, getMySignature } from "@/lib/my-signature-api";
 import { money, dateFmt } from "@/lib/format";
 import * as hrApi from "@/lib/hr-api";
 import { nextPeriodCode, periodLabel, thisMonth } from "./payroll-shared";
@@ -94,9 +105,32 @@ export function RequestAdvanceModal({
     first_period_code: nextPeriodCode(thisMonth()),
   });
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const [mark, setMark] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  // Apply My Signature (14800): what this person has saved, and whether this
+  // document type ticks the name stamp by default (Settings › Signatures).
+  // Fresh, so a signature saved on My Signature a moment ago is seen.
+  const mine = useResource(
+    () =>
+      Promise.all([
+        getMySignature(),
+        getApplyOptions(hrApi.AGREEMENT_DOC_TYPE).catch(() => {
+          /* @silent:parse: without the options only the stamp's default tick is lost. */
+          return null;
+        }),
+      ]),
+    [],
+    { fresh: true },
+  );
+  const signature = mine.data?.[0]?.signature?.image ? mine.data[0].signature : null;
+  const stamp = mine.data?.[0]?.name_stamp?.image ? mine.data[0].name_stamp : null;
+  const stampDefault = Boolean(mine.data?.[1]?.defaults?.name_stamp);
+  const [addStamp, setAddStamp] = React.useState<boolean | null>(null);
+  const withStamp = Boolean(stamp) && (addStamp ?? stampDefault);
+  // The server said there is none (removed on another tab since this opened).
+  const [noSignature, setNoSignature] = React.useState(false);
+  const canApply = Boolean(signature) && !noSignature;
 
   const amount = Number(f.amount) || 0;
   const months = Math.max(1, Math.trunc(Number(f.instalments) || 1));
@@ -125,18 +159,19 @@ export function RequestAdvanceModal({
 
   async function sign(e: React.FormEvent) {
     e.preventDefault();
-    if (!req || !mark) return;
+    if (!req || !canApply) return;
     setError(null);
     const proof = await confirmSign({ entityRef: req.agreement_ref, docType: hrApi.AGREEMENT_DOC_TYPE });
     if (!proof) return; // they backed out of the fingerprint
     setBusy(true);
     try {
-      await hrApi.signAdvanceRequest(req.salary_advance_request_id, { mark_image_b64: mark, proof });
+      await hrApi.signAdvanceRequest(req.salary_advance_request_id, { add_name_stamp: withStamp, proof });
       toast.success(tr("Signed and sent to HR."));
       onDone();
       onClose();
     } catch (err) {
-      setError(errMsg(err));
+      if (err instanceof ApiError && err.code === "NO_SIGNATURE_ON_FILE") setNoSignature(true);
+      else setError(errMsg(err));
     } finally {
       setBusy(false);
     }
@@ -255,16 +290,52 @@ export function RequestAdvanceModal({
           <Button type="button" variant="ghost" size="sm" onClick={() => void readAgreement()}>
             {tr("Read the Full Agreement")}
           </Button>
-          <Field label={tr("Your Signature")} required>
-            <SignaturePad onChange={setMark} clearLabel={tr("Clear")} />
-          </Field>
+          <div role="group" aria-labelledby="advance-signature-label" className="space-y-1.5">
+            <p id="advance-signature-label" className="text-sm font-medium text-foreground">
+              {tr("Your Signature")}
+            </p>
+            {mine.loading ? (
+              <LoadingRow />
+            ) : mine.error ? (
+              <ErrorState message={mine.error} />
+            ) : canApply && signature ? (
+              <div className="flex flex-col gap-3">
+                {/* As it prints: the signature, the name stamp to its right. Same frame as My Signature. */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <img
+                    src={signature.image}
+                    alt={tr("Your Signature")}
+                    className="h-24 max-w-xs rounded-md border bg-background object-contain p-2"
+                  />
+                  {withStamp && stamp && (
+                    <img
+                      src={stamp.image}
+                      alt={tr("Name Stamp")}
+                      className="h-20 max-w-xs rounded-md border bg-background object-contain p-2"
+                    />
+                  )}
+                </div>
+                {stamp && (
+                  <Checkbox label={tr("Add My Name Stamp")} checked={withStamp} onCheckedChange={setAddStamp} />
+                )}
+              </div>
+            ) : (
+              <Callout
+                tone="warn"
+                title={tr("Add your signature first.")}
+                action={<AccessLink to="/workspace/my-signature">{tr("Open My Signature")}</AccessLink>}
+              >
+                {tr("Your saved signature is what signs the agreement.")}
+              </Callout>
+            )}
+          </div>
           {error && <ErrorState message={error} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {tr("Later")}
             </Button>
-            <Button type="submit" loading={busy} disabled={busy || !mark}>
-              {tr("Sign and Send")}
+            <Button type="submit" loading={busy} disabled={busy || !canApply}>
+              {tr("Apply My Signature")}
             </Button>
           </div>
         </form>

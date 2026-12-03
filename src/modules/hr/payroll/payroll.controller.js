@@ -133,9 +133,13 @@ module.exports = {
     // The passkey is verified on the identity connection BEFORE the tenant
     // transaction (signing-proof.fromRequest), as every signing route does.
     const proof = await signingProof.fromRequest(req);
+    // Apply My Signature (14800), as a payslip's receipt does: the employee's
+    // own marks, loaded on the identity connection from the SESSION's user.
+    const marks = await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id));
     const data = await req.tenantDb((c) => advanceRequests.signMine(c, {
       id: req.params.requestId,
-      markImageB64: req.body.mark_image_b64,
+      marks,
+      addNameStamp: req.body.add_name_stamp === true,
       proof,
       actor: actor(req),
       // Captured from the connection, never from the body (§3.13).
