@@ -16,7 +16,7 @@ vi.mock("@/app/auth/auth-context", () => ({
 
 const overview = vi.fn();
 const history = vi.fn();
-const disown = vi.fn(async () => ({ signature_id: "s-1" }));
+const disown = vi.fn(async (id: string) => ({ signature_id: id }));
 const sealBoard = vi.fn(async () => ({ companies: [], people: [] }));
 vi.mock("@/lib/my-signature-api", async () => {
   const real = await vi.importActual<typeof import("@/lib/my-signature-api")>("@/lib/my-signature-api");
