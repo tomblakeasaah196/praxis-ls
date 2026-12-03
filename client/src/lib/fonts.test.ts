@@ -17,10 +17,10 @@ import {
 beforeEach(() => __resetFontCache());
 
 describe("the library", () => {
-  it("ships the agreed seventeen families, with unique ids and names", () => {
+  it("ships the agreed eighteen families, with unique ids and names", () => {
     expect(FONTS).toHaveLength(18);
-    expect(new Set(FONTS.map((f) => f.id)).size).toBe(17);
-    expect(new Set(FONTS.map((f) => f.name)).size).toBe(17);
+    expect(new Set(FONTS.map((f) => f.id)).size).toBe(18);
+    expect(new Set(FONTS.map((f) => f.name)).size).toBe(18);
   });
 
   /**
