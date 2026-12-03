@@ -52,6 +52,8 @@
  */
 "use strict";
 
+const crypto = require("crypto");
+const argon2 = require("argon2");
 const canonical = require("../../../services/signatures/canonical");
 const otp = require("../../../services/signatures/otp");
 const otpRepo = require("../signature_request/signature_request.repo");
@@ -62,12 +64,33 @@ const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
 const KIND = "signing";
+/**
+ * The pseudo document a My Signature change is proved against (14800): setting
+ * or replacing a signature or name stamp asks for the same proof as signing,
+ * bound to `signature_mark:<the person's own user id>`. Never a window: a mark
+ * change always asks afresh.
+ */
+const MARK_DOC_TYPE = "SIGNATURE_MARK";
+const markRef = (userId) => "signature_mark:" + userId;
+
+/*
+ * The password as a signing proof (owner decision, Dec 2026): ranked BELOW a
+ * passkey and an emailed code (AES_PASSWORD), and guarded. Five wrong
+ * passwords inside the half hour pause signing for that person for fifteen
+ * minutes, whatever proof they try next: somebody guessing at a password is
+ * not stopped by switching them to a code they cannot read.
+ */
+const PASSWORD_MAX_FAILS = 5;
+const PASSWORD_FAIL_WINDOW_MIN = 30;
+const PAUSE_MINUTES = 15;
 /** Set only by fromRequest: the session a proof came from (see the header). */
 const FROM_REQUEST = Symbol("signing-proof.from-request");
 const fromSession = (proof) => (proof && proof[FROM_REQUEST]) || null;
 
 /** The document's canonical hash as it stands, on the connection given. */
 async function currentHash(client, { docType, entityRef, doc = null }) {
+  // A mark change has no document: the binding is the person's own ref.
+  if (docType === MARK_DOC_TYPE) return crypto.createHash("sha256").update(String(entityRef)).digest("hex");
   const templateSvc = require("../../documents/template/template.service");
   let live = doc;
   if (!live) {
@@ -169,6 +192,97 @@ async function verifyPasskey(identityClient, { userId, assertion, challengeToken
   };
 }
 
+/** Is signing paused for this person? Throws 423 SIGNING_PAUSED while it is. */
+async function assertNotPaused(identityClient, userId) {
+  if (!userId) return;
+  const { rows } = await identityClient.query(
+    "SELECT paused_until FROM signing_password_guard WHERE user_id = $1 AND paused_until > now()",
+    [userId],
+  );
+  if (rows[0]) {
+    const until = new Date(rows[0].paused_until);
+    const minutes = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60000));
+    throw new AppError(
+      "SIGNING_PAUSED",
+      `Signing is paused after repeated wrong passwords. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+      423,
+      { paused_until: until.toISOString() },
+    );
+  }
+}
+
+/** One wrong password. Returns true when this one paused signing. */
+async function recordPasswordFailure(identityClient, userId) {
+  const { rows } = await identityClient.query(
+    `INSERT INTO signing_password_guard (user_id, failures, last_failed_at)
+     VALUES ($1, 1, now())
+     ON CONFLICT (user_id) DO UPDATE
+        SET failures = CASE
+              WHEN signing_password_guard.last_failed_at > now() - make_interval(mins => $2::int)
+              THEN signing_password_guard.failures + 1 ELSE 1 END,
+            last_failed_at = now()
+     RETURNING failures`,
+    [userId, PASSWORD_FAIL_WINDOW_MIN],
+  );
+  const failures = rows[0] ? Number(rows[0].failures) : 0;
+  if (failures < PASSWORD_MAX_FAILS) return false;
+  await identityClient.query(
+    `UPDATE signing_password_guard
+        SET paused_until = now() + make_interval(mins => $2::int), failures = 0
+      WHERE user_id = $1`,
+    [userId, PAUSE_MINUTES],
+  );
+  try {
+    const { audit } = require("../../../shared/events/emit");
+    await audit(identityClient, {
+      actorUserId: userId,
+      action: "document_signature.signing_paused",
+      moduleKey: "MOD-64",
+      entityRef: "app_user:" + userId,
+      after: { reason: "repeated_wrong_password", minutes: PAUSE_MINUTES },
+    });
+  } catch (err) {
+    logger.warn({ err, user_id: userId }, "[signing-proof] pause could not be audited");
+  }
+  return true;
+}
+
+/**
+ * The login password as a signing proof. Verified on the identity connection
+ * (the password is identity, like a passkey); a wrong one is counted, and the
+ * count commits whatever happens next because the identity connection runs
+ * statements on their own, not inside the signing transaction.
+ */
+async function verifyPassword(identityClient, { userId, password }) {
+  if (!userId) throw new AppError("NO_ACTOR", "Sign in to sign", 401);
+  await assertNotPaused(identityClient, userId);
+  const { rows } = await identityClient.query(
+    "SELECT password_hash, status FROM app_user WHERE user_id = $1",
+    [userId],
+  );
+  const user = rows[0];
+  const ok = user && user.status === "ACTIVE" && user.password_hash
+    ? await argon2.verify(user.password_hash, String(password || "")).catch(() => false)
+    : false;
+  if (!ok) {
+    const paused = await recordPasswordFailure(identityClient, userId);
+    if (paused) {
+      throw new AppError(
+        "SIGNING_PAUSED",
+        `Too many wrong passwords. Signing is paused for ${PAUSE_MINUTES} minutes.`,
+        423,
+      );
+    }
+    // 403, not 401: the session is fine, the password typed is not.
+    throw new AppError("SIGNING_PASSWORD_INVALID", "That's not your password.", 403);
+  }
+  await identityClient.query(
+    "UPDATE signing_password_guard SET failures = 0 WHERE user_id = $1",
+    [userId],
+  );
+  return { method: "PASSWORD", user_id: String(userId), verified_at: new Date().toISOString() };
+}
+
 /** Send (or resend) the emailed code for one document, to the signer's own address. */
 async function sendOtp(client, { actor = {}, docType, entityRef }) {
   if (!actor.user_id) throw new AppError("NO_ACTOR", "Sign in to sign", 401);
@@ -204,7 +318,7 @@ async function sendOtp(client, { actor = {}, docType, entityRef }) {
  * is written — document_signature.service signInternal).
  */
 async function settle(client, { actor = {}, docType, entityRef, doc = null, proof }) {
-  if (!proof || (!proof.passkey && !proof.otp_code && !proof.window)) {
+  if (!proof || (!proof.passkey && !proof.otp_code && !proof.window && !proof.password)) {
     throw new AppError(
       "SIGNING_PROOF_REQUIRED",
       "Confirm with your fingerprint or face to sign.",
@@ -214,6 +328,20 @@ async function settle(client, { actor = {}, docType, entityRef, doc = null, proo
   }
   const hash = await currentHash(client, { docType, entityRef, doc });
   const session = fromSession(proof);
+  const isMark = docType === MARK_DOC_TYPE;
+  if (isMark && entityRef !== markRef(actor.user_id)) {
+    throw new AppError("SIGNING_PROOF_INVALID", "Only you can change your own signature.", 403);
+  }
+
+  if (proof.window && isMark) {
+    // A signature or stamp change always asks afresh (owner decision, Dec 2026).
+    throw new AppError(
+      "SIGNING_PROOF_REQUIRED",
+      "Confirm it's you to change your signature.",
+      428,
+      { doc_type: docType, entity_ref: entityRef },
+    );
+  }
 
   if (proof.window) {
     // Only a proof built from a signed-in request names a session; anything
@@ -228,7 +356,7 @@ async function settle(client, { actor = {}, docType, entityRef, doc = null, proo
     }
     const w = await signingWindow.use(client, { userId: actor.user_id, sessionId: session.sessionId });
     return {
-      assurance: w.proof_method === "PASSKEY" ? "AES_PASSKEY_WINDOW" : "AES_OTP_WINDOW",
+      assurance: WINDOW_LEVEL[w.proof_method] || "AES_OTP_WINDOW",
       otpChallengeId: w.otp_challenge_id || null,
       passkeyCredentialId: w.passkey_credential_id || null,
       signingWindowId: w.window_id,
@@ -237,10 +365,25 @@ async function settle(client, { actor = {}, docType, entityRef, doc = null, proo
     };
   }
   // A proof made from a session opens that session's window when it signs.
+  // A mark change never does: it is not a signature.
   const opens = (method, ids) =>
-    session && session.sessionId && actor.user_id
+    !isMark && session && session.sessionId && actor.user_id
       ? { userId: actor.user_id, sessionId: session.sessionId, method, ...ids }
       : null;
+
+  if (proof.password) {
+    // Verified on the identity connection by fromRequest; only its binding
+    // reaches here. A bare `{ password: "…" }` (an AI payload, a forged body)
+    // carries no verification and is refused.
+    const b = proof.password;
+    if (!session || !b || typeof b !== "object" || b.method !== "PASSWORD" || String(b.user_id) !== String(actor.user_id)) {
+      throw new AppError("SIGNING_PROOF_INVALID", "Confirm with your password again.", 400);
+    }
+    return {
+      assurance: "AES_PASSWORD", otpChallengeId: null, passkeyCredentialId: null,
+      opensWindow: opens("PASSWORD", {}),
+    };
+  }
 
   if (proof.passkey) {
     const b = proof.passkey;
@@ -271,8 +414,19 @@ async function settle(client, { actor = {}, docType, entityRef, doc = null, proo
  * to the service as `proof`. An emailed code passes straight through.
  */
 async function fromRequest(req) {
-  const p = req.body && req.body.proof;
+  let p = req.body && req.body.proof;
+  // A multipart request (a signature upload) carries the proof as a JSON field.
+  if (typeof p === "string") {
+    try {
+      p = JSON.parse(p);
+    } catch {
+      throw new AppError("SIGNING_PROOF_INVALID", "The confirmation could not be read. Try again.", 400);
+    }
+  }
   if (!p) return null;
+  const userId = req.user && req.user.user_id;
+  // Repeated wrong passwords pause EVERY way of signing for this person.
+  await req.identityDb((c) => assertNotPaused(c, userId));
   // The session this request is signed in under — the access token's `sid`
   // (auth middleware). Null for a token that names none (an API token, a
   // token minted before SEC-C2): such a request can prove, but never opens or
@@ -295,7 +449,17 @@ async function fromRequest(req) {
     return mark({ passkey: verified });
   }
   if (p.otp_code) return mark({ otp_code: String(p.otp_code) });
+  if (typeof p.password === "string" && p.password) {
+    const verified = await req.identityDb((c) => verifyPassword(c, { userId, password: p.password }));
+    return mark({ password: verified });
+  }
   return null;
 }
 
-module.exports = { currentHash, passkeyOptions, verifyPasskey, sendOtp, settle, fromRequest, KIND };
+/** The window's assurance, by the proof that opened it (14345, 14800). */
+const WINDOW_LEVEL = { PASSKEY: "AES_PASSKEY_WINDOW", OTP: "AES_OTP_WINDOW", PASSWORD: "AES_PASSWORD_WINDOW" };
+
+module.exports = {
+  currentHash, passkeyOptions, verifyPasskey, verifyPassword, assertNotPaused, sendOtp, settle, fromRequest,
+  KIND, MARK_DOC_TYPE, markRef, PASSWORD_MAX_FAILS, PAUSE_MINUTES, WINDOW_LEVEL,
+};

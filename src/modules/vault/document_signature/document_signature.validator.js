@@ -18,15 +18,26 @@ const signInternal = z
   .object({
     entity_ref: z.string().min(1).max(200),
     doc_type: z.string().min(1).max(64),
-    preset_code: z.string().min(1).max(32),
+    // Optional with Apply My Signature, which takes the drawn card where the
+    // document type offers it (document_signature.service signInternal).
+    preset_code: z.string().min(1).max(32).optional(),
     sign_reason: z.string().max(64).optional(),
+    // "Apply My Signature" and its two ticks (14800). The images come from the
+    // signer's own My Signature, loaded from the session; never from here.
+    apply_my_signature: z.boolean().optional(),
+    add_name_stamp: z.boolean().optional(),
+    add_company_seal: z.boolean().optional(),
     // DRAWN only. Capped well under the 2 MB body limit: a signature pad
     // producing more than this is a pad that needs downscaling, not a bigger cap.
     mark_image_b64: z.string().max(300_000).regex(/^data:image\/(png|jpeg);base64,/).optional(),
     // The signer's fingerprint / face (or emailed code): signing-proof.service.
     proof: signingProofSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine((b) => b.preset_code || b.apply_my_signature, {
+    message: "Choose a signature card, or apply your signature.",
+    path: ["preset_code"],
+  });
 
 /** The document a proof is asked for: which one, of which kind. */
 const proofTarget = z.object({

@@ -4,6 +4,7 @@
 const service = require("./document_signature.service");
 const signingProof = require("./signing-proof.service");
 const signingWindow = require("./signing-window.service");
+const mySignature = require("../my_signature/my_signature.service");
 const { asyncHandler } = require("../../../utils/errors");
 
 const lang = (req) => (req.validatedQuery && req.validatedQuery.lang) || req.query.lang || "fr";
@@ -66,6 +67,10 @@ module.exports = {
   sign: asyncHandler(async (req, res) => {
     const b = req.body;
     const proof = await signingProof.fromRequest(req);
+    // The signer's own My Signature, from the session's user on the identity
+    // connection: only when they ask to apply it or a stamp, or the type may
+    // require the company seal (resolveMarks decides).
+    const marks = await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id));
     const data = await req.tenantDb(async (c) => service.signInternal(c, {
       settled: await signingProof.settle(c, { actor: req.user || {}, docType: b.doc_type, entityRef: b.entity_ref, proof }),
       entityRef: b.entity_ref,
@@ -73,6 +78,10 @@ module.exports = {
       presetCode: b.preset_code,
       signReason: b.sign_reason || null,
       markImageB64: b.mark_image_b64 || null,
+      marks,
+      applyMySignature: b.apply_my_signature === true,
+      addNameStamp: b.add_name_stamp === true,
+      addCompanySeal: b.add_company_seal === true,
       actor: req.user || {},
       // §3.13: captured server-side from the connection, never from the body.
       ip: req.ip,

@@ -5,6 +5,7 @@
  *
  *   { passkey: { assertion, challenge_token } }   fingerprint / face
  *   { otp_code: "123456" }                        emailed code (fallback)
+ *   { password: "…" }                             the login password
  *   { window: true }                              this session's 5-minute
  *                                                 signing window (meeting 6, F6)
  */
@@ -21,6 +22,10 @@ const signingProofSchema = z.union([
     }).strict(),
   }).strict(),
   z.object({ otp_code: z.string().regex(/^\d{6}$/) }).strict(),
+  // The login password (14800), ranked below a passkey and a code. Verified on
+  // the identity connection by signing-proof.fromRequest, and counted: repeated
+  // wrong ones pause signing for the person.
+  z.object({ password: z.string().min(1).max(256) }).strict(),
   // Honoured only for the signed-in session that opened the window
   // (signing-proof.service settle); anything else is asked for a proof.
   z.object({ window: z.literal(true) }).strict(),
