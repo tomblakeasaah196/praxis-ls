@@ -18,9 +18,11 @@
 const ExcelJS = require("exceljs");
 const {
   buildTablesWorkbook,
+  answerFromTables,
   coerce,
   sheetName,
 } = require("../../src/modules/ai/assistant/assistant.export");
+const { ROW } = require("../../src/modules/ai/assistant/answer-workbook");
 
 describe("coerce — markdown cell to spreadsheet value", () => {
   it("reads grouped amounts as numbers", () => {
@@ -77,41 +79,91 @@ describe("sheetName", () => {
   });
 });
 
-describe("buildTablesWorkbook", () => {
+describe("buildTablesWorkbook: the Table pane's download", () => {
   const tables = [
     {
       title: "Revenue (from trial balance)",
       header: ["Account", "Amount (XAF)"],
       rows: [
-        ["7064 — Services rendered", "18,000,000"],
+        ["7064 \u2014 Services rendered", "18,000,000"],
         ["**Total revenue (HT)**", "**18,000,000**"],
       ],
     },
     {
       title: "Receivables (from ageing)",
       header: ["Bucket", "Amount (XAF)"],
-      rows: [["Current", "21,465,000"]],
+      rows: [
+        ["Current", "21,465,000"],
+        ["31\u201360 days", "1 250 000"],
+      ],
     },
   ];
 
-  it("writes one sheet per table, named after its heading", async () => {
+  it("writes one sheet per table, named after its heading, then About This File", async () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await buildTablesWorkbook(tables));
     expect(wb.worksheets.map((w) => w.name)).toEqual([
-      "Revenue (from trial balance)",
-      "Receivables (from ageing)",
+      "Revenue (from Trial Balance)",
+      "Receivables (from Ageing)",
+      "About This File",
     ]);
   });
 
-  it("lands amounts as numbers and labels as text", async () => {
+  it("lands amounts as numbers in the currency's format, and labels as text", async () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await buildTablesWorkbook(tables));
     const ws = wb.getWorksheet(1);
-    expect(ws.getCell("B2").value).toBe(18000000);
-    expect(typeof ws.getCell("B2").value).toBe("number");
-    // Row 3 is the total: emphasis stripped from the label, value still numeric.
-    expect(ws.getCell("A3").value).toBe("Total revenue (HT)");
-    expect(ws.getCell("B3").value).toBe(18000000);
+    expect(ws.getCell(ROW.header, 2).value).toBe("Amount (XAF)");
+    expect(ws.getCell(ROW.data, 2).value).toBe(18000000);
+    expect(ws.getCell(ROW.data, 2).numFmt).toBe("#,##0;[Red]-#,##0");
+    // The model's dash is rewritten; the reference before it is untouched.
+    expect(ws.getCell(ROW.data, 1).value).toBe("7064: Services rendered");
+    // The model's own Total row: emphasis stripped, value still numeric, row
+    // in bold, and no second computed Total under it.
+    expect(ws.getCell(ROW.data + 1, 1).value).toBe("Total revenue (HT)");
+    expect(ws.getCell(ROW.data + 1, 2).value).toBe(18000000);
+    expect(ws.getCell(ROW.data + 1, 1).font.bold).toBe(true);
+    expect(ws.getCell(ROW.data + 2, 2).value).toBeNull();
+  });
+
+  it("adds a live Total under a table the model did not total", async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await buildTablesWorkbook(tables));
+    const ws = wb.getWorksheet(2);
+    expect(ws.getCell(ROW.data + 1, 1).value).toBe("31-60 days");
+    expect(ws.getCell(ROW.data + 1, 2).value).toBe(1250000);
+    const total = ws.getCell(ROW.data + 2, 2).value;
+    expect(total.formula).toBe(`SUBTOTAL(109,B${ROW.data}:B${ROW.data + 1})`);
+    expect(total.result).toBe(22715000);
+  });
+
+  it("reads percentages, day-first dates and codes for what they are", () => {
+    const answer = answerFromTables([
+      {
+        title: "Mixed",
+        header: ["Account", "Margin", "Due", "Year", "Containers"],
+        rows: [
+          ["411000", "19.25%", "03/07/2026", "2026", "4"],
+          ["401100", "(5%)", "2026-07-15", "2025", "12"],
+        ],
+      },
+    ]);
+    const [t] = answer.tables;
+    expect(t.columns.map((c) => c.type)).toEqual(["text", "percent", "date", "text", "integer"]);
+    // 03/07 is the 3rd of July: the product writes dates day-first.
+    expect(t.rows[0]).toEqual({ c0: "411000", c1: 19.25, c2: "2026-07-03", c3: "2026", c4: 4 });
+    expect(t.rows[1].c1).toBe(-5);
+  });
+
+  it("passes the question and the asker through to About This File", async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(
+      await buildTablesWorkbook(tables, null, { question: "How did November close?", askedBy: "Carine Fokou" }),
+    );
+    const about = wb.getWorksheet("About This File");
+    const text = [];
+    about.eachRow((row) => row.eachCell((cell) => typeof cell.value === "string" && text.push(cell.value)));
+    expect(text).toEqual(expect.arrayContaining(["How did November close?", "Carine Fokou", "Table in the Answer"]));
   });
 
   it("disambiguates two tables that share a heading", async () => {
@@ -120,7 +172,7 @@ describe("buildTablesWorkbook", () => {
     await wb.xlsx.load(await buildTablesWorkbook(dup));
     const [a, b] = wb.worksheets.map((w) => w.name);
     expect(a).not.toBe(b);
-    expect(wb.worksheets).toHaveLength(2);
+    expect(wb.worksheets).toHaveLength(3);
   });
 
   it("produces a real xlsx (a zip) rather than an empty buffer", async () => {
