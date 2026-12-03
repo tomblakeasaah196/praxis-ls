@@ -503,7 +503,7 @@ function UserMenu({
           </span>
         </DropdownLabel>
         <DropdownSeparator />
-        <DropdownItem to="/my-hr">
+        <DropdownItem to="/workspace/my-hr">
           <HrIcon /> {t("shell.myHr")}
         </DropdownItem>
         <DropdownItem to="/security/my-security">

@@ -1,23 +1,57 @@
 /**
- * My HR — the employee's self-service view of everything HR concerning them:
- * disciplinary queries they can respond to, sanctions on record, and their KPI
- * appraisals. Reads the self-scoped /mine endpoints (no admin grant needed).
+ * My HR: everything HR holds about the person signed in, as a tab of My
+ * Workspace (3 Dec 2026).
+ *
+ * ── TWO PAGES BECAME ONE ───────────────────────────────────────────────────
+ *
+ * There were two. `/my-hr`, from the account menu, was one long page of nine
+ * sections (attendance, queries, sanctions, reviews, appraisals, balances,
+ * requests, payslips, contracts) with no way to download a payslip. And
+ * `/self-service`, reached only from Settings, had the payslip PDFs, the
+ * leave request form and the advances. Each was missing what the other had,
+ * and nobody could say which one was "My HR". Both addresses now open this
+ * page, on the tab that matches what they used to show.
+ *
+ * ── WHY A TAB OF MY WORKSPACE ──────────────────────────────────────────────
+ *
+ * The owner's words: "accessible from the My Workspace... they see overview, My
+ * Attendance, My Leaves, My Payslips etc. as separate tabs... not just the drop
+ * down". My Workspace is already the page that is about the person signed in,
+ * so My HR sits beside Today, Tasks and Calendar, and the account menu link
+ * opens the same place. It is ungated (`module_key: null`): every endpoint it
+ * reads is a `/mine` endpoint, and the server resolves the employee from the
+ * token, so there is nothing to grant.
+ *
+ * ── THE OVERVIEW ANSWERS "WHAT DO I HAVE TO DO" FIRST ──────────────────────
+ *
+ * A query with a deadline, a review waiting for the employee's response: those
+ * have consequences if missed, so they come before any figure. Then the four
+ * numbers people come to check (leave left, last net pay, what is still owed on
+ * an advance, this month's attendance), each opening the tab behind it.
  */
-import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
 import * as React from "react";
-import { Textarea } from "@/components/ui/textarea";
-import { tenant } from "@/lib/api-client";
+import { pageShell } from "@/lib/layout";
+import { tr, tv } from "@/lib/i18n";
+import { tenant, tenantDownload } from "@/lib/api-client";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
-import { Modal, Field } from "@/components/ui/modal";
+import { Textarea } from "@/components/ui/textarea";
+import { Modal, Field, Select } from "@/components/ui/modal";
+import { DateField } from "@/components/ui/date-field";
+import { Panel } from "@/components/ui/panel";
+import { SectionTabs } from "@/components/ui/section-tabs";
+import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { PageHeader } from "@/components/data-list";
 import { EmptyState, ErrorState } from "@/components/ui/states";
-import { money, dateFmt } from "@/lib/format";
+import { money, num, dateFmt } from "@/lib/format";
 import * as hrApi from "@/lib/hr-api";
 import { MyReviewCard } from "./appraisal-review";
 import { AttendanceHistory } from "./attendance-history";
+import { DEDUCTION_KIND_LABEL, periodLabel } from "./payroll-shared";
+
+/* ── what the /mine endpoints return ──────────────────────────────────────── */
 
 type Query = {
   hr_query_id: string;
@@ -55,24 +89,13 @@ type Leave = {
   days?: number | string | null;
   amount?: number | null;
   status: string;
-};
-/** One row per leave type — what this employee has earned, taken and has left
- *  (0696). Their own figure, so it takes no MOD-15 grant to read. */
-type Balance = {
-  leave_type_id: string;
-  name: string;
-  is_paid: boolean;
-  period_year: number;
-  accrued: number;
-  carried: number;
-  taken: number;
-  balance: number;
+  reason?: string | null;
 };
 type Payslip = {
   payroll_run_item_id: string;
   period_code?: string | null;
-  gross?: number | null;
-  net_pay?: number | null;
+  gross?: number | string | null;
+  net_pay?: number | string | null;
   status?: string | null;
 };
 type Contract = {
@@ -83,36 +106,134 @@ type Contract = {
   end_on?: string | null;
 };
 
-const leaveTone = (s: string): Tone =>
-  s === "APPROVED" ? "ok" : s === "REJECTED" ? "bad" : "warn";
-const contractTone = (s: string): Tone =>
-  s === "SIGNED" ? "ok" : s === "ISSUED" ? "blue" : "mute";
+/* ── the tabs ─────────────────────────────────────────────────────────────── */
 
+export const MY_HR_TABS = [
+  "overview",
+  "attendance",
+  "leave",
+  "pay",
+  "reviews",
+  "contracts",
+  "discipline",
+] as const;
+export type MyHrTab = (typeof MY_HR_TABS)[number];
+
+const TAB_LABEL: Record<MyHrTab, string> = {
+  overview: "Overview",
+  attendance: "Attendance",
+  leave: "Leave",
+  pay: "Pay",
+  reviews: "Reviews",
+  contracts: "Contracts",
+  discipline: "Discipline",
+};
+
+/* ── labels for the codes the server sends ────────────────────────────────── */
+
+const LEAVE_STATUS_LABEL: Record<string, string> = {
+  REQUESTED: "Requested",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  CANCELLED: "Cancelled",
+  TAKEN: "Taken",
+};
+const RUN_STATUS_LABEL: Record<string, string> = {
+  APPROVED: "Approved",
+  VALIDATED: "Validated",
+  DISBURSED: "Paid",
+};
+const QUERY_STATUS_LABEL: Record<string, string> = {
+  OPEN: "Awaiting You",
+  RESPONDED: "Answered",
+  CLOSED: "Closed",
+};
+const SEVERITY_LABEL: Record<string, string> = {
+  INFO: "Information",
+  WARNING: "Warning",
+  SERIOUS: "Serious",
+};
+const ADVANCE_STATUS_LABEL: Record<string, string> = {
+  ACTIVE: "Being Repaid",
+  SUSPENDED: "On Hold",
+  SETTLED: "Repaid",
+  WRITTEN_OFF: "Written Off",
+};
+const CONTRACT_STATUS_LABEL: Record<string, string> = {
+  DRAFT: "Draft",
+  ISSUED: "Issued",
+  SIGNED: "Signed",
+  ENDED: "Ended",
+  TERMINATED: "Terminated",
+};
+
+const leaveTone = (s: string): Tone =>
+  s === "APPROVED" || s === "TAKEN" ? "ok" : s === "REJECTED" ? "bad" : s === "CANCELLED" ? "mute" : "warn";
 const severityTone = (s: string): Tone =>
   s === "SERIOUS" ? "bad" : s === "WARNING" ? "warn" : "blue";
-const queryStatusTone = (s: string): Tone =>
+const queryTone = (s: string): Tone =>
   s === "OPEN" ? "warn" : s === "RESPONDED" ? "blue" : "mute";
-const sanctionTone = (t: string): Tone =>
-  t === "FINE" ? "orange" : t === "WARNING" ? "warn" : "bad";
+const contractTone = (s: string): Tone =>
+  s === "SIGNED" ? "ok" : s === "ISSUED" ? "blue" : "mute";
+const advanceTone = (s: string): Tone =>
+  s === "ACTIVE" ? "warn" : s === "SETTLED" ? "ok" : s === "WRITTEN_OFF" ? "mute" : "blue";
 
-function Section({
-  title,
-  count,
+/** "EMPLOYMENT_CONTRACT" → "Employment contract", for codes with no label map. */
+const humanize = (code?: string | null) => {
+  const s = String(code || "").replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+const labelFor = (map: Record<string, string>, code?: string | null) =>
+  code ? tr(map[code] || humanize(code)) : "";
+const n = (v: unknown) => (v == null ? 0 : Number(v));
+
+/** The first and last day of the current month, as the attendance reads want them. */
+function thisMonthWindow() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return { from: `${y}-${m}-01`, to: `${y}-${m}-${day}` };
+}
+
+/* ── data ─────────────────────────────────────────────────────────────────── */
+
+/**
+ * Everything the page reads, loaded once at the top so the Overview, the tab
+ * counts and the tabs themselves agree, and switching tab costs no request.
+ */
+function useMyHr() {
+  const queries = useResource<Query[]>(() => tenant("/hr/queries/mine"), []);
+  const sanctions = useResource<Sanction[]>(() => tenant("/hr/sanctions/mine"), []);
+  const appraisals = useResource<Appraisal[]>(() => tenant("/appraisals/mine"), []);
+  // The half of an appraisal that did not exist (0701). A performance record
+  // that may later justify a dismissal had only ever been seen by the person
+  // who wrote it.
+  const reviews = useResource(() => hrApi.myReviews(), []);
+  const leave = useResource<Leave[]>(() => tenant("/leave/mine"), []);
+  const balances = useResource(() => hrApi.myLeaveBalances(), []);
+  const payslips = useResource<Payslip[]>(() => tenant("/payroll/mine"), []);
+  const advances = useResource(() => hrApi.myAdvances(), []);
+  const contracts = useResource<Contract[]>(() => tenant("/contracts/mine"), []);
+  return { queries, sanctions, appraisals, reviews, leave, balances, payslips, advances, contracts };
+}
+type MyHrData = ReturnType<typeof useMyHr>;
+
+/* ── shared pieces ────────────────────────────────────────────────────────── */
+
+function List<T>({
+  res,
+  empty,
   children,
 }: {
-  title: string;
-  count?: number;
-  children: React.ReactNode;
+  res: { data?: T[] | null; error?: string | null; loading?: boolean };
+  empty: string;
+  children: (rows: T[]) => React.ReactNode;
 }) {
-  return (
-    <div>
-      <p className="micro mb-3">
-        {title}
-        {typeof count === "number" && count > 0 ? ` · ${count}` : ""}
-      </p>
-      {children}
-    </div>
-  );
+  if (res.error) return <ErrorState message={res.error} />;
+  const rows = res.data || [];
+  if (!rows.length && !res.loading) return <EmptyState title={empty} />;
+  return <div className="flex flex-col gap-2">{children(rows)}</div>;
 }
 
 function RespondModal({
@@ -145,416 +266,559 @@ function RespondModal({
     }
   }
   return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Respond to query"
-      description={query.subject}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button
-            onClick={submit}
-            loading={busy}
-            disabled={busy || !text.trim()}
-          >
-            Submit response
-          </Button>
-        </>
-      }
-    >
+    <Modal open onClose={onClose} title={tr("Answer the Query")} description={query.subject}>
       <form onSubmit={submit} className="space-y-4">
-        <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
-          {query.body}
-        </div>
-        <Field label="Your Response" required>
-          <Textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={5}
-
-            placeholder="Explain your side…"
-          />
+        <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">{query.body}</div>
+        <Field label={tr("Your Response")} required>
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} />
         </Field>
         {error && <ErrorState message={error} />}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button type="submit" loading={busy} disabled={busy || !text.trim()}>
+            {tr("Send Response")}
+          </Button>
+        </div>
       </form>
     </Modal>
   );
 }
 
-export function MyHrPage() {
-  const queries = useResource<Query[]>(() => tenant("/hr/queries/mine"), []);
-  const sanctions = useResource<Sanction[]>(
-    () => tenant("/hr/sanctions/mine"),
-    [],
-  );
-  const appraisals = useResource<Appraisal[]>(
-    () => tenant("/appraisals/mine"),
-    [],
-  );
-  const leave = useResource<Leave[]>(() => tenant("/leave/mine"), []);
-  const balances = useResource<Balance[]>(() => tenant("/leave/mine/balances"), []);
-  // The half of an appraisal that did not exist (0701). A performance record
-  // that may later justify a dismissal had only ever been seen by the person
-  // who wrote it.
-  const reviews = useResource(() => hrApi.myReviews(), []);
-  const payslips = useResource<Payslip[]>(() => tenant("/payroll/mine"), []);
-  const contracts = useResource<Contract[]>(
-    () => tenant("/contracts/mine"),
-    [],
-  );
-  const [respondTo, setRespondTo] = React.useState<Query | null>(null);
+/**
+ * Ask for leave. The types offered are the ones this person holds a balance
+ * in, which is what they can take; with none yet, the server books it as
+ * annual leave.
+ */
+export function RequestLeaveForm({
+  balances,
+  onClose,
+  onSaved,
+}: {
+  balances: hrApi.LeaveBalance[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [f, setF] = React.useState({
+    leave_type_id: balances[0]?.leave_type_id || "",
+    starts_on: "",
+    ends_on: "",
+    reason: "",
+  });
+  const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const chosen = balances.find((b) => b.leave_type_id === f.leave_type_id);
+  const backwards = Boolean(f.starts_on && f.ends_on && f.ends_on < f.starts_on);
 
-  const qs = queries.data || [];
-  const ss = sanctions.data || [];
-  const as = appraisals.data || [];
-  const lv = leave.data || [];
-  // Types nobody has any standing in are noise on an employee's own page — a
-  // row of zeroes for compassionate leave says nothing. Anything with movement
-  // in either direction is shown.
-  const bl = (balances.data || []).filter(
-    (b) => b.balance !== 0 || b.accrued !== 0 || b.taken !== 0,
-  );
-  const ps = payslips.data || [];
-  const cs = contracts.data || [];
-  const openQueries = qs.filter((q) => q.status === "OPEN").length;
-  const rv = reviews.data || [];
-  const awaitingMe = rv.filter((r) => r.status === "SUBMITTED").length;
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await tenant("/leave/mine", {
+        method: "POST",
+        body: {
+          kind: "leave",
+          leave_type_id: f.leave_type_id || undefined,
+          starts_on: f.starts_on,
+          ends_on: f.ends_on,
+          reason: f.reason.trim() || undefined,
+        },
+      });
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <section className={pageShell.standard}>
-      <PageHeader
-        eyebrow="My HR"
-        title="My HR"
-        description="Everything HR concerning you — your attendance, queries to respond to, sanctions on record, and your appraisals."
-      />
-
-      <div className="flex flex-col gap-8">
-        {/* FIRST, and self-scoped. My HR had no attendance at all: an employee
-            could be charged for a late arrival, read the query about it here,
-            and have nowhere in the product to see the month it came from. The
-            widget is the same one HR reads, pointed at `/mine` — so the figure
-            an employee disputes is the figure their manager is looking at. */}
-        <Section title={tr("My Attendance")}>
-          <AttendanceHistory scope="self" />
-        </Section>
-
-        <Section title={tr("Queries")} count={qs.length}>
-          {queries.error ? (
-            <ErrorState message={queries.error} />
-          ) : qs.length === 0 && !queries.loading ? (
-            <EmptyState
-              title="No queries"
-              hint="Disciplinary queries addressed to you will appear here."
-            />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {openQueries > 0 && (
-                <p className="text-xs text-[rgb(var(--warn))]">
-                  You have {openQueries} query{openQueries > 1 ? "ies" : ""}{" "}
-                  awaiting your response.
-                </p>
-              )}
-              {qs.map((q) => (
-                <div key={q.hr_query_id} className="lux-card p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-foreground">
-                          {q.subject}
-                        </span>
-                        <Pill tone={severityTone(q.severity)}>
-                          {q.severity}
-                        </Pill>
-                        <Pill tone={queryStatusTone(q.status)}>{q.status}</Pill>
-                      </div>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {q.body}
-                      </p>
-                      {q.response && (
-                        <p className="mt-2 rounded-md border-l-2 border-[rgb(var(--primary))] bg-muted/40 px-3 py-1.5 text-sm">
-                          <span className="micro mb-0.5 block">
-                            Your response
-                          </span>
-                          {q.response}
-                        </p>
-                      )}
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {dateFmt(q.created_at)}
-                      </p>
-                    </div>
-                    {q.status === "OPEN" && (
-                      <Button size="sm" onClick={() => setRespondTo(q)}>
-                        Respond
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+    <Modal open onClose={onClose} title={tr("Request Leave")}>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {balances.length > 0 && (
+            <Field label={tr("Type")} className="sm:col-span-2">
+              <Select value={f.leave_type_id} onChange={(e) => set("leave_type_id", e.target.value)}>
+                {balances.map((b) => (
+                  <option key={b.leave_type_id} value={b.leave_type_id}>
+                    {b.name} ({tv("{{n}} days left", { n: num(b.balance) })})
+                  </option>
+                ))}
+              </Select>
+            </Field>
           )}
-        </Section>
+          <Field label={tr("From")} required>
+            <DateField required value={f.starts_on} onChange={(v) => set("starts_on", v)} />
+          </Field>
+          <Field label={tr("To")} required error={backwards ? tr("The leave ends before it starts.") : undefined}>
+            <DateField required min={f.starts_on || undefined} value={f.ends_on} onChange={(v) => set("ends_on", v)} />
+          </Field>
+          <Field label={tr("Reason")} className="sm:col-span-2">
+            <Textarea rows={2} maxLength={2000} value={f.reason} onChange={(e) => set("reason", e.target.value)} />
+          </Field>
+        </div>
+        {chosen?.requires_document && (
+          <p className="text-sm text-muted-foreground">{tr("This leave needs a document. HR will ask you for it.")}</p>
+        )}
+        {error && <ErrorState message={error} />}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button type="submit" loading={busy} disabled={busy || !f.starts_on || !f.ends_on || backwards}>
+            {tr("Send Request")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
-        <Section title={tr("Sanctions")} count={ss.length}>
-          {sanctions.error ? (
-            <ErrorState message={sanctions.error} />
-          ) : ss.length === 0 && !sanctions.loading ? (
-            <EmptyState
-              title="No sanctions"
-              hint="Nothing on your disciplinary record."
-            />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {ss.map((s) => (
-                <div
-                  key={s.hr_sanction_id}
-                  className="lux-card flex flex-wrap items-center justify-between gap-3 p-4"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Pill tone={sanctionTone(s.type)}>{s.type}</Pill>
-                      <Pill tone={s.status === "ACTIVE" ? "bad" : "ok"}>
-                        {s.status}
-                      </Pill>
-                      {s.amount_xaf ? (
-                        <span className="num text-sm font-semibold">
-                          {money(s.amount_xaf)}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {s.reason}
+/* ── Overview ─────────────────────────────────────────────────────────────── */
+
+function Overview({
+  d,
+  onTab,
+  onAnswer,
+  onRequestLeave,
+}: {
+  d: MyHrData;
+  onTab: (t: MyHrTab) => void;
+  onAnswer: (q: Query) => void;
+  onRequestLeave: () => void;
+}) {
+  const month = React.useMemo(thisMonthWindow, []);
+  const attendance = useResource(() => hrApi.myAttendanceAnalytics(month), [month.from, month.to]);
+
+  const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN");
+  const toAnswer = (d.reviews.data || []).filter((r) => r.status === "SUBMITTED");
+  const balances = d.balances.data || [];
+  const annual = balances.find((b) => b.code === "ANNUAL") || balances.find((b) => b.is_paid);
+  const latest = (d.payslips.data || [])[0];
+  const owed = (d.advances.data || [])
+    .filter((a) => a.status === "ACTIVE" || a.status === "SUSPENDED")
+    .reduce((t, a) => t + n(a.outstanding), 0);
+  const k = attendance.data?.kpis;
+  const waitingLoaded = !d.queries.loading && !d.reviews.loading;
+
+  return (
+    <div className="space-y-6">
+      <Panel title={tr("Waiting on You")}>
+        {openQueries.length === 0 && toAnswer.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {waitingLoaded ? tr("Nothing is waiting on you.") : tr("Loading…")}
+          </p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {openQueries.map((q) => (
+              <li key={q.hr_query_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Pill tone="warn">{tr("Query")}</Pill>
+                    <span className="truncate text-sm font-medium text-foreground">{q.subject}</span>
+                  </div>
+                  {q.due_at && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {tv("Answer by {{date}}", { date: dateFmt(q.due_at) })}
                     </p>
-                  </div>
-                  <div className="text-right text-[11px] text-muted-foreground">
-                    <div>From {dateFmt(s.effective_date)}</div>
-                    {s.end_date && <div>To {dateFmt(s.end_date)}</div>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Section>
-
-        <Section title="Performance Reviews" count={rv.length}>
-          {reviews.error ? (
-            <ErrorState message={reviews.error} />
-          ) : rv.length === 0 && !reviews.loading ? (
-            <EmptyState
-              title="No reviews yet"
-              hint="A review appears here once your manager has submitted it and the cycle is released."
-            />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {awaitingMe > 0 && (
-                <p className="text-xs text-[rgb(var(--warn))]">
-                  {awaitingMe} review{awaitingMe > 1 ? "s" : ""} waiting for your
-                  response.
-                </p>
-              )}
-              {rv.map((r) => (
-                <MyReviewCard
-                  key={r.appraisal_review_id}
-                  review={r}
-                  onSaved={reviews.reload}
-                />
-              ))}
-            </div>
-          )}
-        </Section>
-
-        <Section title={tr("Appraisals")} count={as.length}>
-          {appraisals.error ? (
-            <ErrorState message={appraisals.error} />
-          ) : as.length === 0 && !appraisals.loading ? (
-            <EmptyState
-              title="No appraisals"
-              hint="Your performance appraisals will show here."
-            />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {as.map((a) => (
-                <div
-                  key={a.appraisal_id}
-                  className="lux-card flex flex-wrap items-center justify-between gap-3 p-4"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-foreground">
-                        {a.period_code || "—"}
-                      </span>
-                      {a.metric && (
-                        <span className="text-sm text-muted-foreground">
-                          {a.metric}
-                        </span>
-                      )}
-                    </div>
-                    {a.comments && (
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {a.comments}
-                      </p>
-                    )}
-                  </div>
-                  {a.rating != null && (
-                    <span className="num text-lg font-semibold">
-                      {a.rating}
-                    </span>
                   )}
                 </div>
-              ))}
-            </div>
-          )}
-        </Section>
-        <Section title={tr("Leave Balance")} count={bl.length}>
-          {balances.error ? (
-            <ErrorState message={balances.error} />
-          ) : bl.length === 0 && !balances.loading ? (
-            <EmptyState
-              title="No entitlement yet"
-              hint="Leave accrues monthly. Your balance appears here once the first month of service is complete."
-            />
-          ) : (
+                <Button size="sm" onClick={() => onAnswer(q)}>
+                  {tr("Answer")}
+                </Button>
+              </li>
+            ))}
+            {toAnswer.map((r) => (
+              <li key={r.appraisal_review_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Pill tone="blue">{tr("Review")}</Pill>
+                  <span className="truncate text-sm font-medium text-foreground">
+                    {r.cycle_name || r.cycle_code || tr("Performance review")}
+                  </span>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => onTab("reviews")}>
+                  {tr("Respond")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <KpiRow fit="content">
+        <KpiTile
+          label={tr("Leave Left")}
+          value={annual ? tv("{{n}} days", { n: num(annual.balance) }) : "—"}
+          hint={annual?.name}
+          onClick={() => onTab("leave")}
+        />
+        <KpiTile
+          label={tr("Last Net Pay")}
+          value={latest ? money(latest.net_pay) : "—"}
+          hint={latest ? periodLabel(latest.period_code) : undefined}
+          onClick={() => onTab("pay")}
+        />
+        <KpiTile
+          label={tr("Advance Owed")}
+          value={money(owed)}
+          tone={owed > 0 ? "warn" : "ok"}
+          onClick={() => onTab("pay")}
+        />
+        <KpiTile
+          label={tr("Attendance This Month")}
+          value={k && k.expected_days > 0 ? tv("{{d}} of {{of}} days", { d: k.attended_days, of: k.expected_days }) : "—"}
+          tone={k && k.absent_days > 0 ? "warn" : "info"}
+          onClick={() => onTab("attendance")}
+        />
+      </KpiRow>
+
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={onRequestLeave}>{tr("Request Leave")}</Button>
+      </div>
+    </div>
+  );
+}
+
+/* ── the other tabs ───────────────────────────────────────────────────────── */
+
+function LeaveTab({ d, onRequestLeave }: { d: MyHrData; onRequestLeave: () => void }) {
+  // A row of zeroes for a type nobody has any standing in says nothing.
+  const balances = (d.balances.data || []).filter((b) => b.balance !== 0 || b.accrued !== 0 || b.taken !== 0);
+  return (
+    <div className="space-y-6">
+      <Panel title={tr("Leave Balance")}>
+        <List res={{ ...d.balances, data: balances }} empty={tr("No leave earned yet.")}>
+          {(rows) => (
             <div className="grid gap-2 sm:grid-cols-2">
-              {bl.map((b) => (
+              {rows.map((b) => (
                 <div key={b.leave_type_id} className="lux-card flex items-baseline justify-between gap-3 p-4">
                   <div>
                     <p className="text-sm font-semibold text-foreground">{b.name}</p>
-                    {/* Where the number came from, so "you have 4 days" never
-                        has to be taken on trust. */}
-                    <p className="text-[11px] text-muted-foreground">
-                      {b.accrued + b.carried} earned · {b.taken} taken · {b.period_year}
+                    {/* Where the number came from, so "you have 4 days" is never taken on trust. */}
+                    <p className="text-xs text-muted-foreground">
+                      {tv("{{earned}} earned, {{taken}} taken, {{year}}", {
+                        earned: num(b.accrued + b.carried),
+                        taken: num(b.taken),
+                        year: b.period_year,
+                      })}
                     </p>
                   </div>
-                  <span
-                    className={`num text-lg font-semibold ${b.balance <= 0 ? "text-[rgb(var(--bad))]" : "text-foreground"}`}
-                  >
-                    {b.balance}
+                  <span className={`num text-lg font-semibold ${b.balance <= 0 ? "text-[rgb(var(--bad))]" : "text-foreground"}`}>
+                    {num(b.balance)}
                   </span>
                 </div>
               ))}
             </div>
           )}
-        </Section>
+        </List>
+      </Panel>
 
-        <Section title="Leave & Allowances" count={lv.length}>
-          {leave.error ? (
-            <ErrorState message={leave.error} />
-          ) : lv.length === 0 && !leave.loading ? (
-            <EmptyState
-              title="No requests"
-              hint="Your leave and allowance requests will show here."
-            />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {lv.map((l) => (
-                <div
-                  key={l.leave_request_id}
-                  className="lux-card flex flex-wrap items-center justify-between gap-3 p-4"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold capitalize text-foreground">
-                      {l.leave_type_name || (l.kind || "leave").replace(/_/g, " ")}
-                    </span>
-                    <Pill tone={leaveTone(l.status)}>{l.status}</Pill>
-                    {l.amount ? (
-                      <span className="num text-sm">{money(l.amount)}</span>
-                    ) : null}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {dateFmt(l.starts_on)}{" "}
-                    {l.ends_on ? `→ ${dateFmt(l.ends_on)}` : ""}
-                    {/* What it cost them, which is the first thing anyone
-                        checks against their own balance above. */}
-                    {Number(l.days) > 0 ? ` · ${Number(l.days)} d` : ""}
-                  </div>
+      <Panel
+        title={tr("My Requests")}
+        action={
+          <Button size="sm" onClick={onRequestLeave}>
+            {tr("Request Leave")}
+          </Button>
+        }
+      >
+        <List res={d.leave} empty={tr("You have not asked for leave yet.")}>
+          {(rows) =>
+            rows.map((l) => (
+              <div key={l.leave_request_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-foreground">
+                    {l.leave_type_name || humanize(l.kind || "leave")}
+                  </span>
+                  <Pill tone={leaveTone(l.status)}>{labelFor(LEAVE_STATUS_LABEL, l.status)}</Pill>
+                  {l.amount ? <span className="num text-sm">{money(l.amount)}</span> : null}
                 </div>
-              ))}
-            </div>
-          )}
-        </Section>
+                <div className="num text-xs text-muted-foreground">
+                  {dateFmt(l.starts_on)}
+                  {l.ends_on ? ` → ${dateFmt(l.ends_on)}` : ""}
+                  {Number(l.days) > 0 ? `, ${tv("{{n}} days", { n: Number(l.days) })}` : ""}
+                </div>
+              </div>
+            ))
+          }
+        </List>
+      </Panel>
+    </div>
+  );
+}
 
-        <Section title="Payslips" count={ps.length}>
-          {payslips.error ? (
-            <ErrorState message={payslips.error} />
-          ) : ps.length === 0 && !payslips.loading ? (
-            <EmptyState
-              title="No payslips"
-              hint="Your pay history appears here once payroll runs are approved."
-            />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {ps.map((p) => (
-                <div
-                  key={p.payroll_run_item_id}
-                  className="lux-card flex flex-wrap items-center justify-between gap-3 p-4"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">
-                      {p.period_code || "—"}
-                    </span>
-                    {p.status && (
-                      <Pill tone={p.status === "DISBURSED" ? "ok" : "blue"}>
-                        {p.status}
-                      </Pill>
-                    )}
+function PayTab({ d }: { d: MyHrData }) {
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  async function download(p: Payslip) {
+    setBusy(p.payroll_run_item_id);
+    setError(null);
+    try {
+      // @date-format:filename an ISO month in a filename sorts, and "/" is not legal in one.
+      await tenantDownload(`/payroll/mine/${p.payroll_run_item_id}/pdf`, `payslip-${p.period_code}.pdf`);
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Panel title={tr("Payslips")}>
+        {error && (
+          <div className="mb-3">
+            <ErrorState message={error} />
+          </div>
+        )}
+        <List res={d.payslips} empty={tr("No payslip yet. It appears once your first payroll is approved.")}>
+          {(rows) =>
+            rows.map((p) => (
+              <div key={p.payroll_run_item_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-foreground">{periodLabel(p.period_code)}</span>
+                  {p.status && (
+                    <Pill tone={p.status === "DISBURSED" ? "ok" : "blue"}>{labelFor(RUN_STATUS_LABEL, p.status)}</Pill>
+                  )}
+                </div>
+                <div className="flex items-center gap-5 text-right">
+                  <div>
+                    <div className="micro">{tr("Gross")}</div>
+                    <div className="num text-sm">{money(p.gross)}</div>
+                  </div>
+                  <div>
+                    <div className="micro">{tr("Net")}</div>
+                    <div className="num text-sm font-semibold">{money(p.net_pay)}</div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={busy === p.payroll_run_item_id}
+                    onClick={() => void download(p)}
+                  >
+                    {tr("Download PDF")}
+                  </Button>
+                </div>
+              </div>
+            ))
+          }
+        </List>
+      </Panel>
+
+      <Panel title={tr("Advances and Deductions")}>
+        <List res={d.advances} empty={tr("Nothing is being taken from your pay.")}>
+          {(rows) =>
+            rows.map((a) => {
+              const kind = (a.kind || "ADVANCE") as hrApi.DeductionKind;
+              return (
+                <div key={a.salary_advance_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">{tr(DEDUCTION_KIND_LABEL[kind])}</span>
+                      <Pill tone={advanceTone(a.status)}>{labelFor(ADVANCE_STATUS_LABEL, a.status)}</Pill>
+                    </div>
+                    <p className="num mt-0.5 text-xs text-muted-foreground">
+                      {tv("{{n}} × {{each}} from {{month}}", {
+                        n: a.instalments,
+                        each: money(a.instalment_amount),
+                        month: periodLabel(a.first_period_code),
+                      })}
+                    </p>
+                    {a.reason && <p className="mt-0.5 truncate text-xs text-muted-foreground">{a.reason}</p>}
                   </div>
                   <div className="flex items-center gap-5 text-right">
                     <div>
-                      <div className="micro">{tr("Gross")}</div>
-                      <div className="num text-sm">{money(p.gross)}</div>
+                      <div className="micro">{tr("Amount")}</div>
+                      <div className="num text-sm">{money(a.amount)}</div>
                     </div>
                     <div>
-                      <div className="micro">{tr("Net")}</div>
-                      <div className="num text-sm font-semibold">
-                        {money(p.net_pay)}
-                      </div>
+                      <div className="micro">{tr("Still Owed")}</div>
+                      <div className="num text-sm font-semibold">{money(a.outstanding)}</div>
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </Section>
+              );
+            })
+          }
+        </List>
+      </Panel>
+    </div>
+  );
+}
 
-        <Section title={tr("Contracts")} count={cs.length}>
-          {contracts.error ? (
-            <ErrorState message={contracts.error} />
-          ) : cs.length === 0 && !contracts.loading ? (
-            <EmptyState
-              title="No contracts"
-              hint="Your employment contracts will show here."
-            />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {cs.map((c) => (
-                <div
-                  key={c.hr_contract_id}
-                  className="lux-card flex flex-wrap items-center justify-between gap-3 p-4"
-                >
+function ReviewsTab({ d }: { d: MyHrData }) {
+  return (
+    <div className="space-y-6">
+      <Panel title={tr("Performance Reviews")}>
+        <List res={d.reviews} empty={tr("No review yet. One appears once your manager has written it and the cycle is released.")}>
+          {(rows) => rows.map((r) => <MyReviewCard key={r.appraisal_review_id} review={r} onSaved={d.reviews.reload} />)}
+        </List>
+      </Panel>
+      <Panel title={tr("Appraisals")}>
+        <List res={d.appraisals} empty={tr("No appraisal yet.")}>
+          {(rows) =>
+            rows.map((a) => (
+              <div key={a.appraisal_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold capitalize text-foreground">
-                      {(c.kind || "contract").replace(/_/g, " ").toLowerCase()}
-                    </span>
-                    <Pill tone={contractTone(c.status)}>{c.status}</Pill>
+                    <span className="text-sm font-semibold text-foreground">{a.period_code || "—"}</span>
+                    {a.metric && <span className="text-sm text-muted-foreground">{a.metric}</span>}
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {dateFmt(c.effective_on)}{" "}
-                    {c.end_on ? `→ ${dateFmt(c.end_on)}` : ""}
-                  </div>
+                  {a.comments && <p className="mt-1 text-sm text-muted-foreground">{a.comments}</p>}
                 </div>
-              ))}
+                {a.rating != null && <span className="num text-lg font-semibold">{a.rating}</span>}
+              </div>
+            ))
+          }
+        </List>
+      </Panel>
+    </div>
+  );
+}
+
+function ContractsTab({ d }: { d: MyHrData }) {
+  return (
+    <Panel title={tr("Contracts")}>
+      <List res={d.contracts} empty={tr("No contract on file yet.")}>
+        {(rows) =>
+          rows.map((c) => (
+            <div key={c.hr_contract_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-foreground">{humanize(c.kind || "contract")}</span>
+                <Pill tone={contractTone(c.status)}>{labelFor(CONTRACT_STATUS_LABEL, c.status)}</Pill>
+              </div>
+              <div className="num text-xs text-muted-foreground">
+                {dateFmt(c.effective_on)}
+                {c.end_on ? ` → ${dateFmt(c.end_on)}` : ""}
+              </div>
             </div>
-          )}
-        </Section>
+          ))
+        }
+      </List>
+    </Panel>
+  );
+}
+
+function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => void }) {
+  return (
+    <div className="space-y-6">
+      <Panel title={tr("Queries")}>
+        <List res={d.queries} empty={tr("No query on file.")}>
+          {(rows) =>
+            rows.map((q) => (
+              <div key={q.hr_query_id} className="lux-card p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">{q.subject}</span>
+                      <Pill tone={severityTone(q.severity)}>{labelFor(SEVERITY_LABEL, q.severity)}</Pill>
+                      <Pill tone={queryTone(q.status)}>{labelFor(QUERY_STATUS_LABEL, q.status)}</Pill>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">{q.body}</p>
+                    {q.response && (
+                      <div className="mt-2 rounded-md border-l-2 border-[rgb(var(--primary))] bg-muted/40 px-3 py-1.5 text-sm">
+                        <span className="micro mb-0.5 block">{tr("Your Response")}</span>
+                        {q.response}
+                      </div>
+                    )}
+                    <p className="num mt-1 text-xs text-muted-foreground">
+                      {dateFmt(q.created_at)}
+                      {q.status === "OPEN" && q.due_at ? `, ${tv("answer by {{date}}", { date: dateFmt(q.due_at) })}` : ""}
+                    </p>
+                  </div>
+                  {q.status === "OPEN" && (
+                    <Button size="sm" onClick={() => onAnswer(q)}>
+                      {tr("Answer")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))
+          }
+        </List>
+      </Panel>
+
+      <Panel title={tr("Sanctions")}>
+        <List res={d.sanctions} empty={tr("Nothing on your disciplinary record.")}>
+          {(rows) =>
+            rows.map((s) => (
+              <div key={s.hr_sanction_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Pill tone={s.status === "ACTIVE" ? "bad" : "mute"}>{humanize(s.type)}</Pill>
+                    {s.amount_xaf ? <span className="num text-sm font-semibold">{money(s.amount_xaf)}</span> : null}
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">{s.reason}</p>
+                </div>
+                <div className="num text-right text-xs text-muted-foreground">
+                  {dateFmt(s.effective_date)}
+                  {s.end_date ? ` → ${dateFmt(s.end_date)}` : ""}
+                </div>
+              </div>
+            ))
+          }
+        </List>
+      </Panel>
+    </div>
+  );
+}
+
+/* ── the page ─────────────────────────────────────────────────────────────── */
+
+export function MyHrPage() {
+  const [tab, setTab] = useUrlTab(MY_HR_TABS, "overview");
+  const d = useMyHr();
+  const [answering, setAnswering] = React.useState<Query | null>(null);
+  const [requestingLeave, setRequestingLeave] = React.useState(false);
+
+  const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN").length;
+  const toAnswer = (d.reviews.data || []).filter((r) => r.status === "SUBMITTED").length;
+  // A count on a tab only where it is something to DO, so a number always
+  // means "go here".
+  const count: Partial<Record<MyHrTab, number>> = {
+    reviews: toAnswer || undefined,
+    discipline: openQueries || undefined,
+  };
+
+  return (
+    <section className={pageShell.wide}>
+      <PageHeader
+        title={tr("My HR")}
+        description={tr(
+          "Your attendance, leave, pay, reviews, contracts and disciplinary record. Only you and HR see this page.",
+        )}
+      />
+      <div className="mb-4">
+        <SectionTabs
+          label={tr("My HR sections")}
+          value={tab}
+          onChange={setTab}
+          tabs={MY_HR_TABS.map((t) => ({ value: t, label: tr(TAB_LABEL[t]), count: count[t] }))}
+        />
       </div>
 
-      {respondTo && (
-        <RespondModal
-          query={respondTo}
-          onClose={() => setRespondTo(null)}
-          onDone={() => queries.reload()}
+      {tab === "overview" && (
+        <Overview d={d} onTab={setTab} onAnswer={setAnswering} onRequestLeave={() => setRequestingLeave(true)} />
+      )}
+      {tab === "attendance" && <AttendanceHistory scope="self" />}
+      {tab === "leave" && <LeaveTab d={d} onRequestLeave={() => setRequestingLeave(true)} />}
+      {tab === "pay" && <PayTab d={d} />}
+      {tab === "reviews" && <ReviewsTab d={d} />}
+      {tab === "contracts" && <ContractsTab d={d} />}
+      {tab === "discipline" && <DisciplineTab d={d} onAnswer={setAnswering} />}
+
+      {answering && (
+        <RespondModal query={answering} onClose={() => setAnswering(null)} onDone={d.queries.reload} />
+      )}
+      {requestingLeave && (
+        <RequestLeaveForm
+          balances={d.balances.data || []}
+          onClose={() => setRequestingLeave(false)}
+          onSaved={d.leave.reload}
         />
       )}
     </section>

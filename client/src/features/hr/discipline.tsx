@@ -1,7 +1,7 @@
 /**
  * HR Discipline (MOD-71) — manager screens to raise and track disciplinary
  * queries and sanctions per employee. Employees see/respond to their own via
- * My HR (/my-hr). Two hub tabs: Queries and Sanctions.
+ * My HR (/workspace/my-hr?tab=discipline). Two hub tabs: Queries and Sanctions.
  */
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
