@@ -80,9 +80,14 @@ const profileFields = {
  * is applied in the services (users.service, provisioning.service). Both halves
  * are needed: this one alone would let a breached-but-complex password through.
  */
+// The length comes from the policy itself. It was a literal 12 here, so when
+// the policy moved to 8 (3 Dec 2026, #672) the console's New User and Set
+// Password forms accepted an 8-character password and this refused it:
+// "VALIDATION_ERROR: password" in Faults, twice the same evening.
+const { MIN_LENGTH: PASSWORD_MIN } = require("../../shared/security/password-policy");
 const strongPassword = z
   .string()
-  .min(12, "at least 12 characters")
+  .min(PASSWORD_MIN, `at least ${PASSWORD_MIN} characters`)
   .regex(/[a-z]/, "a lowercase letter")
   .regex(/[A-Z]/, "an uppercase letter")
   .regex(/[0-9]/, "a number")

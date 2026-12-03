@@ -5,6 +5,8 @@ import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Button, ConfirmModal, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { useToast } from "@/components/Toast";
+import { PasswordField } from "@/components/PasswordField";
+import { passwordNeeds } from "@/lib/password";
 import { PersonAvatar, ProfileModal } from "@/components/Profile";
 import { localTime, roleName, setMe, useMe, whatsappLink } from "@/lib/profile";
 
@@ -140,12 +142,12 @@ function UserForm({ user, roleCodes, onClose, onSaved }: { user: PlatformUser | 
     <Modal
       title={editing ? `Edit ${user!.email}` : "New platform user"}
       onClose={onClose}
-      footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" onClick={submit} loading={busy} disabled={editing ? !name : (!email || password.length < 8)}>{editing ? "Save" : "Create"}</Button></>}
+      footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" onClick={submit} loading={busy} disabled={editing ? !name : (!email || passwordNeeds(password).length > 0)}>{editing ? "Save" : "Create"}</Button></>}
     >
       <div className="stack" style={{ gap: 13 }}>
         {!editing && <Field label="Email"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>}
         <Field label="Full name"><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        {!editing && <Field label="Password" hint="at least 8 characters"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>}
+        {!editing && <PasswordField label="Password" value={password} onChange={setPassword} />}
         <Field label="Role">
           <select value={role} onChange={(e) => setRole(e.target.value)}>
             {roleOptions.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -173,9 +175,9 @@ function PasswordForm({ user, onClose, onSaved }: { user: PlatformUser; onClose:
     <Modal
       title={`Set password · ${user.email}`}
       onClose={onClose}
-      footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" onClick={submit} loading={busy} disabled={password.length < 8}>Set password</Button></>}
+      footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" onClick={submit} loading={busy} disabled={passwordNeeds(password).length > 0}>Set password</Button></>}
     >
-      <Field label="New password" hint="at least 8 characters"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+      <PasswordField label="New Password" value={password} onChange={setPassword} />
     </Modal>
   );
 }
