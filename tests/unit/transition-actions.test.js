@@ -124,7 +124,7 @@ describe("the routes mount the shared map, not a copy", () => {
 
   it("the screens read the same maps", () => {
     const SCREENS = {
-      "client/src/features/hr/payroll.tsx": "payrollStatus",
+      "client/src/features/hr/payroll-run.tsx": "payrollStatus",
       "client/src/features/procurement/purchase-orders.tsx": "purchaseOrderTransition",
       "client/src/features/procurement/purchase-requests.tsx": "purchaseRequestTransition",
       "client/src/features/fleet/work-orders.tsx": "workOrderStatus",

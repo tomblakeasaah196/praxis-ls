@@ -1,0 +1,200 @@
+/**
+ * The payroll run page (14790): what a payroll officer reads before submitting,
+ * and the side-panel payslip a line opens. Rendered from the run detail the API
+ * returns, through the real hooks, so the pre-flight filter, the deep link and
+ * the confirm before posting are tested as a person meets them.
+ */
+import { describe, expect, it, vi } from "vitest";
+import { screen, within, fireEvent, waitFor } from "@testing-library/react";
+import { Route, Routes, useLocation } from "react-router-dom";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { PayrollRunPage } from "./payroll-run";
+
+vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+const RUN = "run-1";
+
+const slip = (over: Record<string, unknown> = {}) => ({
+  base: 450000,
+  gross: 475000,
+  net_pay: 390000,
+  cash_lines: [{ label: "Transport", amount: 25000, taxable: false }],
+  benefits_in_kind: [],
+  employee: { cnps_pension: 18900, irpp: 40000, cac: 4000, cfc: 4750, rav: 1950, tdl: 2500 },
+  employer: { pension: 18900, family: 31500, injury: 8313, cfc: 7125, fne: 4750 },
+  total_employee_deductions: 72100,
+  total_post_tax_deductions: 0,
+  employer_cost: 545588,
+  employment: { days: 30, period_days: 30 },
+  post_tax_deductions: [],
+  warnings: [],
+  ...over,
+});
+
+const items = [
+  {
+    payroll_run_item_id: "i-1",
+    employee_id: "e-1",
+    employee_name: "Ada Mbarga",
+    job_title: "Dispatcher",
+    staff_no: "S-001",
+    gross: "475000.00",
+    net_pay: "390000.00",
+    previous_net: "390000.00",
+    breakdown: slip(),
+  },
+  {
+    payroll_run_item_id: "i-2",
+    employee_id: "e-2",
+    employee_name: "Ben Fotso",
+    job_title: "Driver",
+    staff_no: "S-002",
+    gross: "300000.00",
+    net_pay: "250000.00",
+    previous_net: null,
+    breakdown: slip({
+      gross: 300000,
+      net_pay: 250000,
+      warnings: [{ code: "NO_CNPS_NUMBER" }],
+    }),
+  },
+];
+
+const checks = [
+  { key: "computed", ok: true, count: 0 },
+  { key: "attendance", ok: true, count: 0 },
+  { key: "base_salary", ok: true, count: 0 },
+  { key: "cnps_number", ok: false, count: 1 },
+  { key: "legal_instrument", ok: true, count: 0 },
+  { key: "deductions_taken", ok: true, count: 0 },
+  { key: "withholding", ok: true, count: 0 },
+  { key: "one_off_dated", ok: true, count: 0 },
+];
+
+const totals = {
+  headcount: 2,
+  gross: 775000,
+  taxable_gross: 750000,
+  benefits_in_kind: 0,
+  absence: 0,
+  unpaid_leave: 0,
+  cnps_employee: 30000,
+  irpp: 60000,
+  cac: 6000,
+  cfc_employee: 7750,
+  rav: 3900,
+  tdl: 5000,
+  cnps_employer_pension: 30000,
+  cnps_family: 52500,
+  cnps_injury: 13563,
+  cfc_employer: 11625,
+  fne: 7750,
+  other_deductions: 0,
+  net: 640000,
+  employee_statutory: 112650,
+  employer_charges: 115438,
+  employer_cost: 890438,
+};
+
+const detail = (status: string) => ({
+  payroll_run_id: RUN,
+  entity_id: "ent-1",
+  entity_name: "Acme Logistics SA",
+  period_code: "2026-11",
+  status,
+  items,
+  summary: {
+    totals,
+    remittance: {
+      cnps: { lines: [{ key: "pension", employee: 30000, employer: 30000, total: 60000 }], total: 60000 },
+      tax: { lines: [{ key: "irpp", employee: 60000, employer: 0, total: 60000 }], total: 60000 },
+      net_pay: 640000,
+      retained: 0,
+      cash_out: 760000,
+      balances: true,
+    },
+    change: null,
+    checks,
+    warnings: [{ code: "NO_CNPS_NUMBER", employee_id: "e-2", employee_name: "Ben Fotso", item_id: "i-2" }],
+  },
+});
+
+/** Where the router is, so the deep link is asserted rather than assumed. */
+function Where() {
+  const loc = useLocation();
+  return <output data-testid="where">{loc.pathname + loc.search}</output>;
+}
+
+function renderRun(status: string, path = `/hr/payroll/runs/${RUN}`) {
+  return renderScreen(
+    <>
+      <Routes>
+        <Route path="/hr/payroll/runs/:runId" element={<PayrollRunPage />} />
+      </Routes>
+      <Where />
+    </>,
+    { path, routes: { [`/payroll/${RUN}`]: detail(status) } },
+  );
+}
+
+describe("payroll run page", () => {
+  it("heads the page with the month and lists everybody on the run", async () => {
+    renderRun("COMPUTED");
+    expect(await screen.findByRole("heading", { level: 1, name: "November 2026 Payroll" })).toBeInTheDocument();
+    expect(screen.getAllByText("Ada Mbarga").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ben Fotso").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Submit for Approval" })).toBeInTheDocument();
+    // Ben had no payslip last month.
+    expect(screen.getAllByText("New").length).toBeGreaterThan(0);
+  });
+
+  it("narrows the table to the people a failing check is about", async () => {
+    renderRun("COMPUTED");
+    const check = await screen.findByRole("button", { name: "1 without a CNPS number" });
+    fireEvent.click(check);
+    expect(check).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryAllByText("Ada Mbarga")).toHaveLength(0);
+    expect(screen.getAllByText("Ben Fotso").length).toBeGreaterThan(0);
+    expect(screen.getByText("1 of 2 employees")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show Everyone" }));
+    expect(screen.getAllByText("Ada Mbarga").length).toBeGreaterThan(0);
+  });
+
+  it("opens a line's payslip beside the run and puts the employee in the address", async () => {
+    renderRun("COMPUTED");
+    fireEvent.click((await screen.findAllByText("Ada Mbarga"))[0]);
+    const panel = await screen.findByRole("dialog", { name: "Ada Mbarga" });
+    expect(screen.getByTestId("where")).toHaveTextContent(`/hr/payroll/runs/${RUN}?employee=e-1`);
+    expect(within(panel).getByText("Statutory Deductions")).toBeInTheDocument();
+    expect(within(panel).getByText("390,000 XAF")).toBeInTheDocument();
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Next employee" }));
+    const ben = await screen.findByRole("dialog", { name: "Ben Fotso" });
+    expect(screen.getByTestId("where")).toHaveTextContent("?employee=e-2");
+    expect(within(ben).getByText("No CNPS number on the employee record.")).toBeInTheDocument();
+    expect(within(ben).getByRole("button", { name: "Next employee" })).toBeDisabled();
+  });
+
+  it("opens straight onto a payslip from a deep link", async () => {
+    renderRun("COMPUTED", `/hr/payroll/runs/${RUN}?employee=e-2`);
+    expect(await screen.findByRole("dialog", { name: "Ben Fotso" })).toBeInTheDocument();
+  });
+
+  it("asks before posting, naming the cost, and posts nothing when the officer backs out", async () => {
+    renderRun("APPROVED");
+    fireEvent.click(await screen.findByRole("button", { name: "Validate and Post" }));
+    const ask = await screen.findByRole("dialog", { name: "Validate and post the November 2026 payroll?" });
+    expect(within(ask).getByText(/890,438 XAF/)).toBeInTheDocument();
+    fireEvent.click(within(ask).getByRole("button", { name: "Not Yet" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Validate and Post" })).toBeEnabled();
+  });
+
+  it("offers to start a rejected month again", async () => {
+    renderRun("REJECTED");
+    expect(await screen.findByText("This run was rejected")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start November 2026 Again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit for Approval" })).not.toBeInTheDocument();
+  });
+});

@@ -67,6 +67,8 @@ const SYNONYMS = Object.freeze([
   // Pages with no record type of their own — still one thing, many words.
   { key: "settings", words: ["settings", "parametres", "reglages", "configuration", "preferences", "admin", "administration"] },
   { key: "payroll", words: ["payroll", "paie", "bulletin", "bulletins", "salary", "salaire", "salaires"] },
+  // Everything taken from net pay (14790): the Deductions tab of Payroll.
+  { key: "payroll_deduction", words: ["deduction", "deductions", "retenue", "retenues", "retenue sur salaire", "salary advance", "salary advances", "avance sur salaire", "avances sur salaire", "acompte", "acomptes", "staff loan", "pret au personnel"] },
   { key: "tax", words: ["tax", "taxes", "impot", "impots", "fiscalite", "tva", "vat", "dsf"] },
   { key: "journal", words: ["journal", "journals", "journaux", "ecriture", "ecritures", "journal entry", "ledger", "grand livre"] },
   { key: "approval", words: ["approval", "approvals", "approbation", "approbations", "validation", "validations", "a valider"] },

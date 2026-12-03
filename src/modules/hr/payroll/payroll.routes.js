@@ -11,6 +11,7 @@ const { requireTransitionPermission } = require("../../../shared/http/transition
 const { transitionActions } = require("@praxis/shared");
 const controller = require("./payroll.controller");
 const validator = require("./payroll.validator");
+const { singleFile } = require("../../../shared/http/upload.middleware");
 
 const M = "MOD-17";
 const router = express.Router();
@@ -36,6 +37,11 @@ router.get("/advances", requirePermission(M, "view"), controller.listAdvances);
 router.post("/advances", requirePermission(M, "approve"), validator.advance, controller.createAdvance);
 router.get("/advances/:advanceId", requirePermission(M, "view"), controller.getAdvance);
 router.patch("/advances/:advanceId", requirePermission(M, "approve"), validator.advanceUpdate, controller.updateAdvance);
+// The evidence behind a deduction (14790). Filing it is part of recording the
+// deduction, so the same `approve`; reading it is `view`, the same as the
+// deduction itself, so payroll does not also need the vault's own grant.
+router.post("/advances/:advanceId/evidence", requirePermission(M, "approve"), singleFile("file"), controller.attachEvidence);
+router.get("/advances/:advanceId/evidence", requirePermission(M, "view"), controller.evidence);
 
 /* One employee's payslips across runs — the profile 360's Payroll tab
  * (10708). `view`, ordinary management information, and declared before

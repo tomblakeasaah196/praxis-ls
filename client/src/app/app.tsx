@@ -177,6 +177,12 @@ const WarehouseHub = lazyNamed(
   "WarehouseHub",
 );
 const HrHub = lazyNamed(() => import("@/features/hr/hub"), "HrHub");
+// One payroll run on its own page (14790): opened from Run History and from
+// the Current Run tab's cards, and linkable from the ledger and approvals.
+const PayrollRunPage = lazyNamed(
+  () => import("@/features/hr/payroll-run"),
+  "PayrollRunPage",
+);
 // Contract 360 — the page a contract is drafted on. Its own chunk: it carries
 // the rich text editor, which nothing else in the HR hub needs.
 const ContractPage = lazyNamed(
@@ -699,6 +705,12 @@ export function App() {
               <Route path="hr/contracts/:contractId" element={<ContractPage />} />
               <Route path="hr/candidates/:applicantId" element={<CandidatePage />} />
               <Route path="hr/employees/import" element={<ImportEmployeesPage />} />
+              <Route path="hr/payroll/runs/:runId" element={<PayrollRunPage />} />
+              {/* Advances became the Deductions tab of Payroll (14790). */}
+              <Route
+                path="hr/advances"
+                element={<Navigate to="/hr/payroll?tab=deductions" replace />}
+              />
               <Route path="hr/:section" element={<HrHub />} />
               {/* Finance — one hub, deep-linkable tabs (per-section routes still resolve) */}
               <Route path="finance" element={<FinanceHub />} />

@@ -191,6 +191,62 @@ async function update(client, { id, patch, actor = {} }) {
   return after;
 }
 
+/* ── Evidence (14790) ──────────────────────────────────────────────────────
+ *
+ * The scan behind a deduction: the damage report, the signed assignment, the
+ * court order. Filed through Payroll rather than POST /documents because the
+ * person who records a deduction holds the Payroll grant, not the vault
+ * administrator's, and the document belongs to the deduction (its doc type is
+ * gated on MOD-17 in document_vault.types).
+ *
+ * A PDF or a photograph, nothing else: evidence somebody may one day show a
+ * labour inspector should be something an inspector can open. Contents are
+ * sniffed, so a renamed executable is refused rather than stored. */
+const EVIDENCE_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+const EVIDENCE_MAX_BYTES = 15 * 1024 * 1024;
+
+async function attachEvidence(client, { id, file = null, dataUrl = null, originalName = null, slug, actor = {} }) {
+  const before = await get(client, id);
+  if (!before) return null;
+  const vault = require("../../vault/document_vault/document_vault.service");
+  const doc = await vault.createDocument(client, {
+    entityRef: ref(id),
+    docType: "PAYROLL_DEDUCTION_EVIDENCE",
+    file,
+    dataUrl,
+    originalName: originalName || (file && file.originalname) || null,
+    fileContext: before.reason || before.note || null,
+    maxBytes: EVIDENCE_MAX_BYTES,
+    allowedTypes: EVIDENCE_TYPES,
+    sniff: true,
+    slug,
+    actor,
+  });
+  const actorId = await resolveActorId(client, actor.user_id);
+  await client.query(
+    "UPDATE salary_advance SET evidence_document_id = $2, updated_at = now() WHERE salary_advance_id = $1",
+    [id, doc.doc_id],
+  );
+  const after = await get(client, id);
+  await audit(client, {
+    actorUserId: actorId,
+    action: "salary_advance.evidence_attached",
+    moduleKey: MODULE,
+    entityRef: ref(id),
+    before: { evidence_document_id: before.evidence_document_id || null },
+    after: { evidence_document_id: doc.doc_id },
+  });
+  return after;
+}
+
+/** The evidence's bytes, for whoever may view the deduction. Null when there is none. */
+async function evidence(client, id) {
+  const row = await get(client, id);
+  if (!row || !row.evidence_document_id) return null;
+  const vault = require("../../vault/document_vault/document_vault.service");
+  return vault.fetchBytes(client, row.evidence_document_id);
+}
+
 /**
  * What each employee should repay in a period.
  *
@@ -287,6 +343,6 @@ async function applyForRun(client, { payrollRunId, actor = {} }) {
 }
 
 module.exports = {
-  KINDS, LEGAL_BASES, legalWarning,
-  list, get, mine, create, update, dueForPeriod, schedule, clearPending, applyForRun,
+  KINDS, LEGAL_BASES, EVIDENCE_TYPES, legalWarning,
+  list, get, mine, create, update, attachEvidence, evidence, dueForPeriod, schedule, clearPending, applyForRun,
 };

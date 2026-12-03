@@ -1,0 +1,765 @@
+/**
+ * Deductions (14790): everything payroll takes from net pay, with its reason,
+ * its authority and its evidence. The Deductions tab of Payroll.
+ *
+ * ── WHERE THIS CAME FROM ──────────────────────────────────────────────────
+ *
+ * This was the Salary Advances screen (0698). The owner asked on 2 Dec 2026
+ * for one place that holds every amount taken from pay, "so someone destroys
+ * office material and there is a deduction we can put there and put the reason
+ * and all". An advance is already exactly that shape (an amount, a schedule,
+ * PENDING until the run is validated, a balance derived from what was
+ * APPLIED), so the plan grew a `kind` and this screen grew the columns that
+ * say why.
+ *
+ * ── WHAT THE LAW ALLOWS, AND WHAT THE SCREEN DOES ABOUT IT ────────────────
+ *
+ * Code du travail art. 75 makes the permitted deductions a closed list and
+ * art. 30 forbids fines, so there is no fine here. A damage recovery or a
+ * repayment needs a voluntary assignment or a court order. The owner's
+ * decision is to WARN and not block: a deduction with no instrument still
+ * runs, inside the décret 94/197 cap, and this screen and the run page say so
+ * in amber. The employee's payslip never carries the warning.
+ *
+ * ── THE PRIMARY JOB ───────────────────────────────────────────────────────
+ *
+ * Not "record a deduction". It is: look at what is owed, agree a schedule with
+ * the person, file the paper that authorises it, and activate it. The backfill
+ * of advances approved before recovery existed arrives SUSPENDED, because a
+ * migration must not start taking money out of anybody's next payslip.
+ */
+import { tr } from "@/lib/i18n";
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Modal, Field, Select } from "@/components/ui/modal";
+import { DateField } from "@/components/ui/date-field";
+import { Pill, type Tone } from "@/components/ui/pill";
+import { Callout } from "@/components/ui/callout";
+import { ErrorState } from "@/components/ui/states";
+import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { DataList, type Column } from "@/components/data-list";
+import { FilePicker, UploadList } from "@/components/ui/image-upload";
+import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useUpload } from "@/lib/use-upload";
+import { money, num, dateFmt } from "@/lib/format";
+import * as api from "@/lib/hr-api";
+import { useCan } from "@/lib/route-access";
+import { ADVANCE_CLEARABLE } from "./clear-on-edit";
+import { DEDUCTION_KIND_LABEL, legalWarningFor } from "./payroll-shared";
+import { withClears } from "@/lib/clear-on-edit";
+
+const STATUS_TONE: Record<string, Tone> = {
+  ACTIVE: "ok",
+  SETTLED: "mute",
+  SUSPENDED: "warn",
+  WRITTEN_OFF: "bad",
+};
+const STATUS_LABEL: Record<string, string> = {
+  ACTIVE: "Active",
+  SETTLED: "Settled",
+  SUSPENDED: "On Hold",
+  WRITTEN_OFF: "Written Off",
+};
+
+const LEGAL_BASIS_LABEL: Record<api.LegalBasis, string> = {
+  NONE: "None on File",
+  ASSIGNMENT: "Voluntary Assignment",
+  COURT_ORDER: "Court Order",
+};
+
+/** Kinds the employee did not ask for: these must say what happened (payroll.validator NEEDS_REASON). */
+const NEEDS_REASON = new Set<api.DeductionKind>(["GARNISHMENT", "DAMAGE", "OVERPAYMENT", "OTHER"]);
+/** Kinds that happened on a day worth recording. */
+const HAS_INCIDENT = new Set<api.DeductionKind>(["DAMAGE", "OVERPAYMENT", "OTHER"]);
+
+const EVIDENCE_ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
+const EVIDENCE_MAX_BYTES = 15 * 1024 * 1024;
+
+const n = (v: unknown) => (v == null ? 0 : Number(v));
+const kindOf = (a: api.SalaryAdvance): api.DeductionKind => (a.kind as api.DeductionKind) || "ADVANCE";
+const basisOf = (a: api.SalaryAdvance): api.LegalBasis => (a.legal_basis as api.LegalBasis) || "NONE";
+
+/** Next month: where recovery normally starts, the advance having just been paid. */
+function nextPeriod() {
+  const d = new Date();
+  const y = d.getUTCMonth() === 11 ? d.getUTCFullYear() + 1 : d.getUTCFullYear();
+  const m = d.getUTCMonth() === 11 ? 1 : d.getUTCMonth() + 2;
+  return `${y}-${String(m).padStart(2, "0")}`;
+}
+
+type Employee = { employee_id: string; full_name?: string | null; entity_id?: string | null };
+
+/**
+ * The evidence picker, deferred: the scan is previewed and compressed the
+ * moment it is picked, and sent only once the deduction it belongs to has been
+ * saved, because the upload is filed AGAINST that deduction.
+ */
+function useEvidenceUpload() {
+  const target = React.useRef<string | null>(null);
+  const upload = useUpload<api.SalaryAdvance>({
+    profile: "document",
+    autoStart: false,
+    maxBytes: EVIDENCE_MAX_BYTES,
+    send: (file, ctx) => {
+      if (!target.current) throw new Error(tr("Save the deduction first."));
+      return api.uploadDeductionEvidence(target.current, file, ctx);
+    },
+  });
+  /** Send the picked scan, if there is one, against this deduction. */
+  const sendFor = React.useCallback(
+    async (id: string) => {
+      target.current = id;
+      return upload.start();
+    },
+    [upload],
+  );
+  return { upload, sendFor };
+}
+
+function EvidenceField({
+  upload,
+  existing,
+  advanceId,
+}: {
+  upload: ReturnType<typeof useEvidenceUpload>["upload"];
+  existing?: string | null;
+  advanceId?: string;
+}) {
+  const [error, setError] = React.useState<string | null>(null);
+  return (
+    <Field
+      label={tr("Evidence")}
+      about={tr(
+        "The scan behind the deduction: the damage report, the signed assignment or the court order. A PDF or a photograph, up to 15 MB. It is filed against the deduction and only people with Payroll access can open it.",
+      )}
+      className="sm:col-span-2"
+    >
+      <div className="space-y-2">
+        {existing && advanceId && (
+          <div className="flex items-center gap-2 text-sm">
+            <Pill tone="ok">{tr("On File")}</Pill>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                api.openDeductionEvidence(advanceId).catch((e) => setError(errMsg(e)))
+              }
+            >
+              {tr("Open")}
+            </Button>
+          </div>
+        )}
+        <FilePicker
+          accept={EVIDENCE_ACCEPT}
+          label={existing ? tr("Replace the scan") : tr("Attach a scan")}
+          onPick={(files) => void upload.pick(files)}
+        />
+        <UploadList items={upload.items} onRemove={upload.remove} onRetry={upload.retry} />
+        {error && <ErrorState message={error} />}
+      </div>
+    </Field>
+  );
+}
+
+/** Reason, date and authority: what an inspector would ask for. */
+function JustificationFields({
+  kind,
+  f,
+  set,
+}: {
+  kind: api.DeductionKind;
+  f: Record<string, string>;
+  set: (k: string, v: string) => void;
+}) {
+  const basis = (f.legal_basis || "NONE") as api.LegalBasis;
+  const warning = legalWarningFor(kind, basis);
+  return (
+    <>
+      <Field
+        label={tr("Reason")}
+        required={NEEDS_REASON.has(kind)}
+        about={tr(
+          "What happened, in plain words. The employee will ask about it and a labour inspector will read it.",
+        )}
+        className="sm:col-span-2"
+      >
+        <Textarea
+          rows={2}
+          value={f.reason || ""}
+          placeholder={kind === "DAMAGE" ? tr("Broke the office printer on the loading dock") : undefined}
+          onChange={(e) => set("reason", e.target.value)}
+        />
+      </Field>
+      {HAS_INCIDENT.has(kind) && (
+        <Field label={tr("Date of the Incident")}>
+          <DateField value={f.incident_on || ""} onChange={(v) => set("incident_on", v)} />
+        </Field>
+      )}
+      <Field
+        label={tr("Legal Basis")}
+        about={tr(
+          "A voluntary assignment (cession volontaire) is signed by the employee before the court president or notified to the labour inspector. A court attachment (saisie-arrêt) arrives as a court order. Code du travail art. 75, décret 94/197.",
+        )}
+      >
+        <Select value={basis} onChange={(e) => set("legal_basis", e.target.value)}>
+          {api.LEGAL_BASES.map((b) => (
+            <option key={b} value={b}>
+              {tr(LEGAL_BASIS_LABEL[b])}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {basis !== "NONE" && (
+        <>
+          <Field label={tr("Reference")}>
+            <Input
+              value={f.legal_ref || ""}
+              placeholder={basis === "COURT_ORDER" ? "N° 123/ORD/TPI" : undefined}
+              onChange={(e) => set("legal_ref", e.target.value)}
+            />
+          </Field>
+          <Field label={tr("Checked On")}>
+            <DateField value={f.legal_verified_on || ""} onChange={(v) => set("legal_verified_on", v)} />
+          </Field>
+        </>
+      )}
+      {warning && (
+        <div className="sm:col-span-2">
+          <Callout tone="warn" title={tr(warning === "COURT_ORDER_MISSING" ? "No court order on file" : "No signed instrument on file")}>
+            {tr("This deduction still runs, within the legal cap, but it can be challenged. The run page will flag it.")}
+          </Callout>
+        </div>
+      )}
+    </>
+  );
+}
+
+function DeductionModal({
+  advance,
+  onClose,
+  onSaved,
+}: {
+  advance: api.SalaryAdvance;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const kind = kindOf(advance);
+  const [f, setF] = React.useState<Record<string, string>>({
+    instalments: String(advance.instalments),
+    instalment_amount: String(n(advance.instalment_amount)),
+    first_period_code: advance.first_period_code,
+    note: advance.note || "",
+    reason: advance.reason || "",
+    incident_on: advance.incident_on || "",
+    legal_basis: basisOf(advance),
+    legal_ref: advance.legal_ref || "",
+    legal_verified_on: advance.legal_verified_on || "",
+  });
+  const { upload, sendFor } = useEvidenceUpload();
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+
+  const outstanding = n(advance.outstanding);
+  const months = Number(f.instalments) || 1;
+  const each = Number(f.instalment_amount) || 0;
+  const covers = each * months >= outstanding;
+  const reasonMissing = NEEDS_REASON.has(kind) && !f.reason.trim();
+
+  // Editing the number of months re-divides; editing the amount does not, so
+  // an employer can agree either "over six months" or "40,000 a month" without
+  // the other field fighting them.
+  function setMonths(v: string) {
+    const m = Number(v) || 1;
+    setF((s) => ({
+      ...s,
+      instalments: v,
+      instalment_amount: String(Math.ceil(outstanding / m)),
+    }));
+  }
+
+  async function submit(e: React.FormEvent, activate: boolean) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateAdvance(
+        advance.salary_advance_id,
+        // An emptied note or reference is sent as null so it is cleared, not kept.
+        withClears(
+          {
+            instalments: months,
+            instalment_amount: each,
+            first_period_code: f.first_period_code,
+            note: f.note.trim() ? f.note : undefined,
+            reason: f.reason.trim() ? f.reason.trim() : undefined,
+            incident_on: f.incident_on || undefined,
+            legal_basis: f.legal_basis as api.LegalBasis,
+            legal_ref: f.legal_basis !== "NONE" && f.legal_ref.trim() ? f.legal_ref.trim() : undefined,
+            legal_verified_on:
+              f.legal_basis !== "NONE" && f.legal_verified_on ? f.legal_verified_on : undefined,
+            ...(activate ? { status: "ACTIVE" as const } : {}),
+          },
+          advance,
+          ADVANCE_CLEARABLE,
+        ),
+      );
+      const sent = await sendFor(advance.salary_advance_id);
+      if (!sent.ok) {
+        setError(tr("The deduction is saved but the scan did not upload. Try it again from the list."));
+        onSaved();
+        return;
+      }
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="lg"
+      title={tr(DEDUCTION_KIND_LABEL[kind])}
+      description={`${advance.employee_name || tr("This employee")}: ${money(outstanding)} ${tr("outstanding")}`}
+    >
+      <form className="space-y-4" onSubmit={(e) => submit(e, false)}>
+        {advance.status === "SUSPENDED" && (
+          <Callout tone="warn" title={tr("Nothing is being recovered")}>
+            {tr("This deduction is on hold. Agree the schedule, then activate it: payroll takes the instalment from the first period named here.")}
+          </Callout>
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Over How Many Months")}>
+            <Input
+              type="number"
+              min="1"
+              max="60"
+              className="num text-right"
+              value={f.instalments}
+              onChange={(e) => setMonths(e.target.value)}
+            />
+          </Field>
+          <Field
+            label={tr("Each Month")}
+            error={covers ? undefined : tr("These instalments never clear the deduction.")}
+          >
+            <Input
+              type="number"
+              min="0"
+              step="1"
+              className="num text-right"
+              value={f.instalment_amount}
+              onChange={(e) => set("instalment_amount", e.target.value)}
+            />
+          </Field>
+          <Field label={tr("Starting")}>
+            <Input
+              type="month"
+              value={f.first_period_code}
+              onChange={(e) => set("first_period_code", e.target.value)}
+            />
+          </Field>
+          <Field label={tr("Note")}>
+            <Input value={f.note} onChange={(e) => set("note", e.target.value)} />
+          </Field>
+          <JustificationFields kind={kind} f={f} set={set} />
+          <EvidenceField
+            upload={upload}
+            existing={advance.evidence_document_id}
+            advanceId={advance.salary_advance_id}
+          />
+        </div>
+
+        {error && <ErrorState message={error} />}
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button type="submit" variant="outline" loading={busy} disabled={!covers || reasonMissing}>
+            {tr("Save")}
+          </Button>
+          {advance.status !== "ACTIVE" && (
+            <Button
+              type="button"
+              loading={busy}
+              disabled={!covers || reasonMissing}
+              onClick={(e) => submit(e, true)}
+            >
+              {tr("Save and Activate")}
+            </Button>
+          )}
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function RecordDeductionForm({
+  onClose,
+  onSaved,
+}: {
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { rows: employees } = useList<Employee>("/employees");
+  const [f, setF] = React.useState<Record<string, string>>({
+    employee_id: "",
+    kind: "ADVANCE",
+    amount: "",
+    instalments: "1",
+    first_period_code: nextPeriod(),
+    note: "",
+    reason: "",
+    incident_on: "",
+    legal_basis: "NONE",
+    legal_ref: "",
+    legal_verified_on: "",
+  });
+  const { upload, sendFor } = useEvidenceUpload();
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const kind = f.kind as api.DeductionKind;
+  const reasonMissing = NEEDS_REASON.has(kind) && !f.reason.trim();
+  const amount = Number(f.amount) || 0;
+  const months = Number(f.instalments) || 1;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const emp = (employees || []).find((x) => x.employee_id === f.employee_id);
+      const created = await api.createAdvance({
+        employee_id: f.employee_id,
+        entity_id: emp?.entity_id || undefined,
+        kind,
+        amount,
+        // An acompte is pay already earned and paid early: it is settled in
+        // full on the next payslip, never spread.
+        instalments: kind === "ACOMPTE" ? 1 : months,
+        first_period_code: f.first_period_code,
+        note: f.note.trim() || undefined,
+        reason: f.reason.trim() || undefined,
+        incident_on: HAS_INCIDENT.has(kind) ? f.incident_on || undefined : undefined,
+        legal_basis: f.legal_basis as api.LegalBasis,
+        legal_ref: f.legal_basis !== "NONE" ? f.legal_ref.trim() || undefined : undefined,
+        legal_verified_on: f.legal_basis !== "NONE" ? f.legal_verified_on || undefined : undefined,
+      });
+      const sent = await sendFor(created.salary_advance_id);
+      onSaved();
+      if (!sent.ok) {
+        setError(tr("The deduction is saved but the scan did not upload. Try it again from the list."));
+        return;
+      }
+      onClose();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open onClose={onClose} size="lg" title={tr("Record a Deduction")}>
+      <form className="space-y-4" onSubmit={submit}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Employee")} required className="sm:col-span-2">
+            <Select value={f.employee_id} onChange={(e) => set("employee_id", e.target.value)}>
+              <option value="">{tr("Choose an employee")}</option>
+              {(employees || []).map((em) => (
+                <option key={em.employee_id} value={em.employee_id}>
+                  {em.full_name || em.employee_id}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label={tr("Kind")}
+            required
+            about={tr(
+              "An acompte is pay already earned, paid early, and comes back in full on the next payslip. Every other kind is spread over the months you set and, all together, never takes more than the share of pay the law allows (décret 94/197). Fines are not allowed (Code du travail art. 30).",
+            )}
+          >
+            <Select value={f.kind} onChange={(e) => set("kind", e.target.value)}>
+              {api.DEDUCTION_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {tr(DEDUCTION_KIND_LABEL[k])}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={tr("Amount (XAF)")} required>
+            <Input
+              type="number"
+              min="1"
+              step="1"
+              className="num text-right"
+              value={f.amount}
+              onChange={(e) => set("amount", e.target.value)}
+            />
+          </Field>
+          {kind !== "ACOMPTE" && (
+            <Field label={tr("Over How Many Months")}>
+              <Input
+                type="number"
+                min="1"
+                max="60"
+                className="num text-right"
+                value={f.instalments}
+                onChange={(e) => set("instalments", e.target.value)}
+              />
+            </Field>
+          )}
+          <Field label={tr("Starting")} required>
+            <Input
+              type="month"
+              value={f.first_period_code}
+              onChange={(e) => set("first_period_code", e.target.value)}
+            />
+          </Field>
+          {amount > 0 && kind !== "ACOMPTE" && (
+            <p className="num text-sm text-muted-foreground sm:col-span-2" aria-live="polite">
+              {months} × {money(Math.ceil(amount / months))}
+            </p>
+          )}
+          <JustificationFields kind={kind} f={f} set={set} />
+          <EvidenceField upload={upload} />
+          <Field label={tr("Note")} className="sm:col-span-2">
+            <Input value={f.note} onChange={(e) => set("note", e.target.value)} />
+          </Field>
+        </div>
+        {error && <ErrorState message={error} />}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button
+            type="submit"
+            loading={busy}
+            disabled={!f.employee_id || amount <= 0 || !f.first_period_code || reasonMissing || busy}
+          >
+            {tr("Record Deduction")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+type KindFilter = "ALL" | api.DeductionKind;
+
+/** The Deductions tab. `creating` is owned by the page, whose header holds the button. */
+export function DeductionsTab({
+  creating,
+  onCreatingChange,
+}: {
+  creating: boolean;
+  onCreatingChange: (open: boolean) => void;
+}) {
+  const can = useCan("MOD-17");
+  const [kind, setKind] = React.useState<KindFilter>("ALL");
+  const q = useResource(() => api.listAdvances(), []);
+  const [editing, setEditing] = React.useState<api.SalaryAdvance | null>(null);
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const all = q.data || [];
+  const rows = kind === "ALL" ? all : all.filter((a) => kindOf(a) === kind);
+  const live = all.filter((a) => a.status === "ACTIVE" || a.status === "SUSPENDED");
+  const outstanding = live.reduce((t, a) => t + n(a.outstanding), 0);
+  const unscheduled = all.filter((a) => a.status === "SUSPENDED").length;
+  const unbacked = live.filter((a) => legalWarningFor(kindOf(a), basisOf(a))).length;
+  const monthly = all
+    .filter((a) => a.status === "ACTIVE")
+    .reduce((t, a) => t + Math.min(n(a.instalment_amount), n(a.outstanding)), 0);
+
+  async function toggle(a: api.SalaryAdvance) {
+    setBusy(a.salary_advance_id);
+    setError(null);
+    try {
+      await api.updateAdvance(a.salary_advance_id, {
+        status: a.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE",
+      });
+      q.reload();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const cols: Column<api.SalaryAdvance>[] = [
+    {
+      key: "emp",
+      label: tr("Employee"),
+      render: (a) => (
+        <span className="font-medium text-foreground">{a.employee_name || tr("Unknown")}</span>
+      ),
+    },
+    {
+      key: "kind",
+      label: tr("Deduction"),
+      render: (a) => (
+        <div className="min-w-0 max-w-[22rem]">
+          <div className="text-sm text-foreground">{tr(DEDUCTION_KIND_LABEL[kindOf(a)])}</div>
+          {(a.reason || a.incident_on) && (
+            <div className="truncate text-xs text-muted-foreground" title={a.reason || undefined}>
+              {[a.incident_on ? dateFmt(a.incident_on) : null, a.reason].filter(Boolean).join(" · ")}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    { key: "amount", label: tr("Amount"), className: "num text-right", render: (a) => money(a.amount) },
+    {
+      key: "outstanding",
+      label: tr("Outstanding"),
+      className: "num text-right",
+      render: (a) => (
+        <span className={n(a.outstanding) > 0 ? "num font-semibold text-foreground" : "num text-muted-foreground"}>
+          {money(a.outstanding)}
+        </span>
+      ),
+    },
+    {
+      key: "plan",
+      label: tr("Plan"),
+      render: (a) => (
+        <span className="num text-xs text-muted-foreground">
+          {a.instalments} × {money(a.instalment_amount)} · {a.first_period_code}
+        </span>
+      ),
+    },
+    {
+      key: "legal",
+      label: tr("Authority"),
+      render: (a) => {
+        const w = legalWarningFor(kindOf(a), basisOf(a));
+        if (w) return <Pill tone="warn">{tr(w === "COURT_ORDER_MISSING" ? "No Court Order" : "No Instrument")}</Pill>;
+        const b = basisOf(a);
+        return b === "NONE" ? (
+          <span className="text-xs text-muted-foreground">{tr("Not Needed")}</span>
+        ) : (
+          <Pill tone="ok">{tr(LEGAL_BASIS_LABEL[b])}</Pill>
+        );
+      },
+    },
+    {
+      key: "evidence",
+      label: tr("Evidence"),
+      render: (a) =>
+        a.evidence_document_id ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={(e) => {
+              e.stopPropagation();
+              api.openDeductionEvidence(a.salary_advance_id).catch((err) => setError(errMsg(err)));
+            }}
+          >
+            {tr("Open")}
+          </Button>
+        ) : (
+          <span className="text-xs text-muted-foreground">{tr("None")}</span>
+        ),
+    },
+    {
+      key: "status",
+      label: tr("Status"),
+      render: (a) => <Pill tone={STATUS_TONE[a.status] || "mute"}>{tr(STATUS_LABEL[a.status] || a.status)}</Pill>,
+    },
+    {
+      key: "_a",
+      label: "",
+      render: (a) =>
+        a.status === "SETTLED" || a.status === "WRITTEN_OFF" || !can("approve") ? null : (
+          <div className="flex justify-end gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              loading={busy === a.salary_advance_id}
+              onClick={(e) => {
+                e.stopPropagation();
+                void toggle(a);
+              }}
+            >
+              {a.status === "ACTIVE" ? tr("Pause") : tr("Resume")}
+            </Button>
+          </div>
+        ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <KpiRow fit="content">
+        <KpiTile label={tr("Outstanding")} value={money(outstanding)} />
+        <KpiTile label={tr("Next Payroll Takes")} value={money(monthly)} tone="info" />
+        <KpiTile label={tr("On Hold")} value={num(unscheduled)} tone={unscheduled ? "warn" : "ok"} />
+        <KpiTile label={tr("Without Authority")} value={num(unbacked)} tone={unbacked ? "warn" : "ok"} />
+      </KpiRow>
+
+      {unscheduled > 0 && (
+        // The backfill. These are real debts nobody agreed a plan for, and
+        // saying so is better than leaving them looking like paused decisions
+        // somebody made on purpose.
+        <Callout tone="warn" title={tr("Deductions waiting for a schedule")}>
+          {tr("Nothing is taken from anybody's pay until a schedule is agreed and activated. Open one to set it.")}
+        </Callout>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-sm text-muted-foreground" htmlFor="deduction-kind-filter">
+          {tr("Kind")}
+        </label>
+        <Select
+          id="deduction-kind-filter"
+          className="w-56"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as KindFilter)}
+        >
+          <option value="ALL">{tr("All Kinds")}</option>
+          {api.DEDUCTION_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {tr(DEDUCTION_KIND_LABEL[k])}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      {error && <ErrorState message={error} />}
+      <DataList
+        columns={cols}
+        rows={q.data ? rows : null}
+        error={q.error}
+        loading={q.loading}
+        rowKey={(a) => a.salary_advance_id}
+        // A settled or written-off deduction is history: its evidence still
+        // opens from the row, but its schedule is not reopened by a click.
+        onRowClick={
+          can("approve")
+            ? (a) => {
+                if (a.status !== "SETTLED" && a.status !== "WRITTEN_OFF") setEditing(a);
+              }
+            : undefined
+        }
+        empty={{ title: tr("No deductions") }}
+      />
+      {editing && (
+        <DeductionModal advance={editing} onClose={() => setEditing(null)} onSaved={q.reload} />
+      )}
+      {creating && (
+        <RecordDeductionForm onClose={() => onCreatingChange(false)} onSaved={q.reload} />
+      )}
+    </div>
+  );
+}

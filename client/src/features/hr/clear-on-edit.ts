@@ -8,8 +8,10 @@
  * column (a vacancy's headcount) and a select with no blank option (a
  * contract's currency) are left out on purpose. */
 
-/** Recovery schedule of a salary advance (`salary_advance.note`). */
-export const ADVANCE_CLEARABLE = ["note"] as const;
+/** A deduction's schedule and its authority (`salary_advance`, 14790). The
+ *  reason is not here: a damage recovery with its reason wiped is a deduction
+ *  nobody can explain, so the reason is edited, never emptied. */
+export const ADVANCE_CLEARABLE = ["note", "incident_on", "legal_ref", "legal_verified_on"] as const;
 
 /** The terms on a contract page. `title` is the contract's name and the
  *  currency is a select with no blank, so neither is here. */

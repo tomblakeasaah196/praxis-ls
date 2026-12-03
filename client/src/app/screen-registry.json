@@ -928,28 +928,15 @@
       "title_fr": "Vivier de talents"
     },
     {
-      "id": "hr_advances",
-      "title": "Advances",
-      "route": "/hr/advances",
-      "area": "hr",
-      "module_key": "MOD-17",
-      "purpose": "Every deduction from net pay: salary advances, acomptes, staff loans, damage recoveries, court attachments and overpayments, with the reason, the legal basis and the schedule that recovers them.",
-      "actions": ["list_payroll_deductions", "record_payroll_deduction", "update_payroll_deduction"],
-      "title_fr": "Avances"
-    },
-    {
       "id": "hr_payroll",
       "title": "Payroll",
       "route": "/hr/payroll",
       "area": "hr",
       "module_key": "MOD-17",
-      "purpose": "Monthly payroll runs: compute CNPS/IRPP/CAC/CFC/FNE, approve, post to the ledger.",
+      "purpose": "Payroll for the month: the run in progress for each entity, or a card to start the next month. Three tabs: Current Run, Run History and Deductions.",
       "actions": [
         "list_payroll_runs",
-        "get_payroll_run",
-        "create_payroll_run",
-        "compute_payroll",
-        "set_payroll_status"
+        "create_payroll_run"
       ],
       "title_fr": "Paie",
       "synonyms": [
@@ -957,6 +944,44 @@
         "paie",
         "salaires"
       ]
+    },
+    {
+      "id": "hr_payroll_history",
+      "title": "Run History",
+      "route": "/hr/payroll?tab=history",
+      "area": "hr",
+      "module_key": "MOD-17",
+      "purpose": "Every payroll run by month and entity, with its headcount, gross, net and employer cost. Each opens on its own page.",
+      "actions": [],
+      "title_fr": "Historique de la paie"
+    },
+    {
+      "id": "hr_payroll_deductions",
+      "title": "Deductions",
+      "route": "/hr/payroll?tab=deductions",
+      "area": "hr",
+      "module_key": "MOD-17",
+      "purpose": "Every deduction from net pay: salary advances, acomptes, staff loans, damage recoveries, court attachments and overpayments, with the reason, the legal basis, the evidence and the schedule that recovers them.",
+      "actions": [
+        "list_payroll_deductions",
+        "record_payroll_deduction",
+        "update_payroll_deduction"
+      ],
+      "title_fr": "Retenues sur salaire"
+    },
+    {
+      "id": "hr_payroll_run",
+      "title": "Payroll Run",
+      "route": "/hr/payroll/runs/:runId",
+      "area": "hr",
+      "module_key": "MOD-17",
+      "purpose": "One month's payroll on its own page: where it is in the approval chain, the pre-flight checks, the totals, what is owed to CNPS and the tax office, the change against last month, and every employee's payslip in a side panel. `get_payroll_run` is the run's unique read; `list_payroll_runs` lives on Payroll.",
+      "actions": [
+        "get_payroll_run",
+        "compute_payroll",
+        "set_payroll_status"
+      ],
+      "title_fr": "Paie du mois"
     },
     {
       "id": "finance_assets",
@@ -2749,6 +2774,11 @@
   ],
   "redirects": [
     {
+      "route": "/hr/advances",
+      "to": "/hr/payroll",
+      "why": "Advances became the Deductions tab of Payroll (14790); the redirect opens ?tab=deductions."
+    },
+    {
       "route": "/commercial/quotations",
       "to": "/sales/quotations",
       "why": "Quotations moved to Sales & CRM (meeting 6, G6); the query string is kept."
@@ -3739,6 +3769,30 @@
       "record_types": [
         "applicant"
       ]
+    },
+    {
+      "id": "payroll_current",
+      "source": "client/src/features/hr/payroll.tsx",
+      "value": "current",
+      "title": "Payroll: Current Run",
+      "title_fr": "Paie : mois en cours",
+      "record_types": []
+    },
+    {
+      "id": "payroll_history",
+      "source": "client/src/features/hr/payroll.tsx",
+      "value": "history",
+      "title": "Payroll: Run History",
+      "title_fr": "Paie : historique",
+      "record_types": []
+    },
+    {
+      "id": "payroll_deductions",
+      "source": "client/src/features/hr/payroll.tsx",
+      "value": "deductions",
+      "title": "Payroll: Deductions",
+      "title_fr": "Paie : retenues",
+      "record_types": []
     },
     {
       "id": "vacancies_list",

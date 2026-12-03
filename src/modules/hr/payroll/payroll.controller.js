@@ -4,6 +4,7 @@
 const service = require("./payroll.service");
 const advances = require("./salary_advance.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { readUpload } = require("../../../shared/http/upload.middleware");
 const actor = (req) => req.user || { user_id: null };
 
 module.exports = {
@@ -52,6 +53,31 @@ module.exports = {
   }),
   createAdvance: asyncHandler(async (req, res) =>
     res.status(201).json({ data: await req.tenantDb((c) => advances.create(c, { data: req.body, actor: actor(req) })) })),
+  /* The scan behind a deduction (14790). Multipart on `file`; the legacy base64
+     body on `data_url` still works, as it does on POST /documents. */
+  attachEvidence: asyncHandler(async (req, res) => {
+    // readUpload takes the multipart file, or a legacy data URL and its name.
+    const file = readUpload(req);
+    if (!file) throw new AppError("BAD_FILE", "Choose a file to attach as evidence", 400);
+    const row = await req.tenantDb((c) => advances.attachEvidence(c, {
+      id: req.params.advanceId,
+      file,
+      slug: req.tenant && req.tenant.slug,
+      actor: actor(req),
+    }));
+    if (!row) throw new AppError("NOT_FOUND", "Deduction not found", 404);
+    res.status(201).json({ data: row });
+  }),
+  evidence: asyncHandler(async (req, res) => {
+    const out = await req.tenantDb((c) => advances.evidence(c, req.params.advanceId));
+    if (!out) throw new AppError("NOT_FOUND", "No evidence is filed for this deduction", 404);
+    const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
+    const meta = fileMeta(out.doc);
+    res.setHeader("Content-Type", meta.contentType);
+    res.setHeader("Content-Disposition", `inline; filename="${meta.filename}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(out.buffer);
+  }),
   updateAdvance: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => advances.update(c, { id: req.params.advanceId, patch: req.body, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Advance not found", 404);

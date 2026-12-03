@@ -1,0 +1,922 @@
+/**
+ * One payroll run, on its own page (14790): /hr/payroll/runs/:runId, and the
+ * same view inside Payroll's Current Run tab while a month is unfinished.
+ *
+ * ── WHAT THE PAGE ANSWERS, TOP TO BOTTOM ────────────────────────────────────
+ *
+ *   where is it          the lifecycle, OPEN to Paid, and the one or two
+ *                        actions this reader may take next
+ *   can it go            the pre-flight list: a missing CNPS number, a
+ *                        deduction with no legal instrument, a deduction the
+ *                        law capped. Each one filters the table to its people.
+ *   what does it cost    gross, net, the employer's cost, against last month
+ *   who is owed what     CNPS, the tax office, the employees, and what the
+ *                        employer keeps. The four add back to the employer's
+ *                        cost to the franc, and the panel says so.
+ *   each person          a row each; a click opens the payslip in a side panel,
+ *                        deep-linked as ?employee=, with previous and next
+ *
+ * Every figure comes from the slips the run stored (payroll.summary folds
+ * them on the server). Nothing here recomputes a tax: a page that disagreed
+ * with the payslip would be worse than no page.
+ */
+import * as React from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { tr, tv, currentLocale } from "@/lib/i18n";
+import { pageShell } from "@/lib/layout";
+import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
+import { DocButton } from "@/components/doc-button";
+import { Modal } from "@/components/ui/modal";
+import { Pill } from "@/components/ui/pill";
+import { Panel } from "@/components/ui/panel";
+import { Callout } from "@/components/ui/callout";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/states";
+import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { StepBar } from "@/components/ui/workflow";
+import { AccessLink } from "@/components/ui/access-link";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
+import { DataList, type Column } from "@/components/data-list";
+import { useResource, errMsg } from "@/lib/use-resource";
+import { num } from "@/lib/format";
+import * as api from "@/lib/hr-api";
+import { useCan } from "@/lib/route-access";
+import { transitionActions } from "@praxis/shared";
+import {
+  DEDUCTION_KIND_LABEL,
+  RUN_STATUS_LABEL,
+  RUN_STATUS_TONE,
+  francs,
+  periodLabel,
+} from "./payroll-shared";
+
+/* ── shared bits ──────────────────────────────────────────────────────────── */
+
+const STEPS = ["OPEN", "COMPUTED", "SUBMITTED", "APPROVED", "VALIDATED", "DISBURSED"];
+
+const n = (v: unknown) => (v == null || v === "" ? 0 : Number(v));
+
+/** A change, signed, in whole francs. */
+function signed(v: number): string {
+  const r = Math.round(v);
+  if (r === 0) return "0";
+  return `${r > 0 ? "+" : "-"}${Math.abs(r).toLocaleString(currentLocale())}`;
+}
+
+/* ── the actions ──────────────────────────────────────────────────────────── */
+
+type Act = {
+  key: string;
+  label: string;
+  kind: "compute" | "status";
+  to?: string;
+  variant?: "default" | "outline";
+};
+function actionsFor(status: string): Act[] {
+  switch (status) {
+    case "OPEN":
+      return [{ key: "compute", label: "Compute Payslips", kind: "compute" }];
+    case "COMPUTED":
+      return [
+        { key: "compute", label: "Recompute", kind: "compute", variant: "outline" },
+        { key: "submit", label: "Submit for Approval", kind: "status", to: "SUBMITTED" },
+      ];
+    case "SUBMITTED":
+      return [
+        { key: "reject", label: "Reject", kind: "status", to: "REJECTED", variant: "outline" },
+        { key: "approve", label: "Approve", kind: "status", to: "APPROVED" },
+      ];
+    case "APPROVED":
+      return [
+        { key: "reject", label: "Reject", kind: "status", to: "REJECTED", variant: "outline" },
+        { key: "validate", label: "Validate and Post", kind: "status", to: "VALIDATED" },
+      ];
+    case "VALIDATED":
+      return [{ key: "paid", label: "Mark as Paid", kind: "status", to: "DISBURSED" }];
+    default:
+      return [];
+  }
+}
+
+/* ── pre-flight ───────────────────────────────────────────────────────────── */
+
+/** The warning codes behind each check, mirroring payroll.summary CHECKS. */
+const CHECK_CODES: Record<string, string[]> = {
+  base_salary: ["NO_BASE_SALARY"],
+  cnps_number: ["NO_CNPS_NUMBER"],
+  legal_instrument: ["NO_INSTRUMENT", "COURT_ORDER_MISSING"],
+  deductions_taken: ["CAPPED_BY_LAW", "CAPPED_BY_NET"],
+  withholding: ["WITHHOLDING_SHORTFALL"],
+  one_off_dated: ["ONE_OFF_UNDATED"],
+};
+/** What each check says, passed and failed. Messages, so sentence case. */
+const CHECK_TEXT: Record<string, { ok: string; bad: string }> = {
+  computed: { ok: "Payslips computed", bad: "Not computed yet" },
+  attendance: { ok: "Attendance reconciled", bad: "Attendance was not reconciled, so no lateness or absence was applied" },
+  base_salary: { ok: "Every employee has a base salary", bad: "{{n}} without a base salary" },
+  cnps_number: { ok: "Every employee has a CNPS number", bad: "{{n}} without a CNPS number" },
+  legal_instrument: { ok: "Every deduction has its legal instrument", bad: "{{n}} with a deduction and no legal instrument" },
+  deductions_taken: { ok: "Every deduction taken in full", bad: "{{n}} with a deduction cut by the legal cap or by the net" },
+  withholding: { ok: "Pay covers every withholding", bad: "{{n}} whose pay does not cover the withholding" },
+  one_off_dated: { ok: "Every one-off allowance is dated", bad: "{{n}} with an undated one-off allowance" },
+};
+/** One line per warning, for the side panel. */
+const WARNING_TEXT: Record<string, string> = {
+  NO_BASE_SALARY: "No base salary on the employee record.",
+  NO_CNPS_NUMBER: "No CNPS number on the employee record.",
+  NO_INSTRUMENT: "No signed assignment or court order on file for this deduction.",
+  COURT_ORDER_MISSING: "A court attachment with no court order on file.",
+  CAPPED_BY_LAW: "Cut to the share of pay the law allows (décret 94/197).",
+  CAPPED_BY_NET: "Cut to what the net pay could cover.",
+  WITHHOLDING_SHORTFALL: "The pay does not cover the statutory withholding.",
+  ONE_OFF_UNDATED: "A one-off allowance with no date, so it was not paid.",
+};
+
+function Preflight({
+  summary,
+  filter,
+  onFilter,
+}: {
+  summary: api.PayrollSummary;
+  filter: string | null;
+  onFilter: (key: string | null) => void;
+}) {
+  const failing = summary.checks.filter((c) => !c.ok).length;
+  return (
+    <Panel
+      title={tr("Pre-flight Checks")}
+      subtitle={failing ? tv("{{n}} to look at", { n: failing }) : tr("All clear")}
+    >
+      <ul className="space-y-1">
+        {summary.checks.map((c) => {
+          const text = CHECK_TEXT[c.key];
+          if (!text) return null;
+          const clickable = !c.ok && !!CHECK_CODES[c.key];
+          const body = (
+            <>
+              <span
+                aria-hidden
+                className={cn(
+                  "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                  c.ok ? "bg-[rgb(var(--ok))]" : "bg-[rgb(var(--warn))]",
+                )}
+              />
+              <span className={cn("text-sm", c.ok ? "text-muted-foreground" : "text-foreground")}>
+                {c.ok ? tr(text.ok) : tv(text.bad, { n: c.count })}
+              </span>
+            </>
+          );
+          return (
+            <li key={c.key}>
+              {clickable ? (
+                <button
+                  type="button"
+                  aria-pressed={filter === c.key}
+                  onClick={() => onFilter(filter === c.key ? null : c.key)}
+                  className={cn(
+                    "flex w-full items-start gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-accent",
+                    filter === c.key && "bg-accent",
+                  )}
+                >
+                  {body}
+                </button>
+              ) : (
+                <div className="flex items-start gap-2 px-2 py-1">{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
+/* ── who is owed what ─────────────────────────────────────────────────────── */
+
+const REMIT_LABEL: Record<string, string> = {
+  pension: "Old Age Pension",
+  family: "Family Allowances",
+  injury: "Work Injury",
+  irpp: "IRPP",
+  cac: "CAC",
+  cfc: "Crédit Foncier (CFC)",
+  fne: "FNE",
+  rav: "Audiovisual Fee (RAV)",
+  tdl: "Local Development Tax (TDL)",
+};
+
+function RemitGroup({
+  title,
+  lines,
+  total,
+}: {
+  title: string;
+  lines: { key: string; employee: number; employer: number; total: number }[];
+  total: number;
+}) {
+  return (
+    <tbody>
+      <tr>
+        <th scope="rowgroup" colSpan={4} className="pb-1 pt-3 text-left text-micro uppercase text-muted-foreground">
+          {title}
+        </th>
+      </tr>
+      {lines
+        .filter((l) => l.total !== 0)
+        .map((l) => (
+          <tr key={l.key} className="border-t border-border/60">
+            <th scope="row" className="py-1 pr-2 text-left font-normal">
+              {tr(REMIT_LABEL[l.key] || l.key)}
+            </th>
+            <td className="num py-1 text-right text-muted-foreground">{l.employee ? num(l.employee) : ""}</td>
+            <td className="num py-1 text-right text-muted-foreground">{l.employer ? num(l.employer) : ""}</td>
+            <td className="num py-1 text-right">{num(l.total)}</td>
+          </tr>
+        ))}
+      <tr className="border-t">
+        <th scope="row" className="py-1 pr-2 text-left font-semibold">
+          {tr("Total")}
+        </th>
+        <td />
+        <td />
+        <td className="num py-1 text-right font-semibold">{num(total)}</td>
+      </tr>
+    </tbody>
+  );
+}
+
+function Remittance({ summary }: { summary: api.PayrollSummary }) {
+  const r = summary.remittance;
+  return (
+    <Panel title={tr("Who Is Owed What")} subtitle={tr("XAF")}>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-micro uppercase text-muted-foreground">
+            <th scope="col" className="text-left font-normal">
+              <span className="sr-only">{tr("Item")}</span>
+            </th>
+            <th scope="col" className="text-right font-normal">{tr("Employee")}</th>
+            <th scope="col" className="text-right font-normal">{tr("Employer")}</th>
+            <th scope="col" className="text-right font-normal">{tr("Total")}</th>
+          </tr>
+        </thead>
+        <RemitGroup title={tr("CNPS")} lines={r.cnps.lines} total={r.cnps.total} />
+        <RemitGroup title={tr("Tax Office")} lines={r.tax.lines} total={r.tax.total} />
+        <tbody>
+          <tr>
+            <th scope="rowgroup" colSpan={4} className="pb-1 pt-3 text-left text-micro uppercase text-muted-foreground">
+              {tr("Employees")}
+            </th>
+          </tr>
+          <tr className="border-t border-border/60">
+            <th scope="row" className="py-1 pr-2 text-left font-normal">{tr("Net Pay")}</th>
+            <td />
+            <td />
+            <td className="num py-1 text-right">{num(r.net_pay)}</td>
+          </tr>
+          {r.retained > 0 && (
+            <tr className="border-t border-border/60">
+              <th scope="row" className="py-1 pr-2 text-left font-normal">{tr("Kept by the Employer")}</th>
+              <td />
+              <td />
+              <td className="num py-1 text-right text-muted-foreground">{num(r.retained)}</td>
+            </tr>
+          )}
+          <tr className="border-t-2">
+            <th scope="row" className="py-1.5 pr-2 text-left font-semibold">{tr("Employer Cost")}</th>
+            <td />
+            <td />
+            <td className="num py-1.5 text-right font-semibold">{num(summary.totals.employer_cost)}</td>
+          </tr>
+        </tbody>
+      </table>
+      {!r.balances && (
+        <div className="mt-3">
+          <Callout tone="warn" title={tr("These do not add back to the employer cost")}>
+            {tr("A payslip's withholding is larger than its pay. Open the flagged employees.")}
+          </Callout>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/* ── the month against the last one ───────────────────────────────────────── */
+
+function Change({ summary, items }: { summary: api.PayrollSummary; items: api.PayrollItem[] }) {
+  const c = summary.change;
+  if (!c) return null;
+  const names = (ids: string[]) =>
+    ids
+      .map((id) => items.find((i) => i.employee_id === id)?.employee_name)
+      .filter(Boolean)
+      .join(", ");
+  return (
+    <Panel title={tr("Against Last Month")} subtitle={periodLabel(c.period_code)}>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <dt className="text-muted-foreground">{tr("Headcount")}</dt>
+        <dd className="num text-right">
+          {num(c.headcount.before)} → {num(c.headcount.now)}
+        </dd>
+        <dt className="text-muted-foreground">{tr("Gross")}</dt>
+        <dd className="num text-right">{signed(c.gross.delta)}</dd>
+        <dt className="text-muted-foreground">{tr("Net Pay")}</dt>
+        <dd className="num text-right">{signed(c.net.delta)}</dd>
+        <dt className="text-muted-foreground">{tr("Joined")}</dt>
+        <dd className="text-right">
+          {c.joiners.length ? `${num(c.joiners.length)}: ${names(c.joiners)}` : "0"}
+        </dd>
+        <dt className="text-muted-foreground">{tr("Left")}</dt>
+        <dd className="num text-right">{num(c.leavers.length)}</dd>
+        <dt className="text-muted-foreground">{tr("Paid Differently")}</dt>
+        <dd className="num text-right">{num(c.moved)}</dd>
+      </dl>
+    </Panel>
+  );
+}
+
+/* ── the payslip, in a side panel ─────────────────────────────────────────── */
+
+function Line({
+  label,
+  value,
+  detail,
+  strong,
+  muted,
+}: {
+  label: React.ReactNode;
+  value: number | null;
+  detail?: React.ReactNode;
+  strong?: boolean;
+  muted?: boolean;
+}) {
+  return (
+    <div className={cn("flex items-baseline justify-between gap-3 py-1", strong && "border-t pt-1.5 font-semibold")}>
+      <div className="min-w-0">
+        <div className={cn("text-sm", muted && "text-muted-foreground")}>{label}</div>
+        {detail && <div className="text-xs text-muted-foreground">{detail}</div>}
+      </div>
+      <div className={cn("num shrink-0 text-sm", muted && "text-muted-foreground")}>
+        {value == null ? "" : num(Math.round(value))}
+      </div>
+    </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-0.5">
+      <h3 className="text-micro uppercase text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function PayslipBody({ item }: { item: api.PayrollItem }) {
+  const s = item.breakdown || {};
+  const ee = s.employee || {};
+  const er = s.employer || {};
+  const att = s.attendance;
+  const days = s.employment;
+  const partial = days && days.days < days.period_days;
+  const deductions = (s.post_tax_deductions || []).filter((d) => d.amount > 0 || d.requested);
+  const warnings = (s.warnings || []).filter((w) => WARNING_TEXT[w.code]);
+
+  return (
+    <div className="space-y-5">
+      {warnings.length > 0 && (
+        <Callout tone="warn" title={tr("Look at this before submitting")}>
+          <ul className="list-disc space-y-0.5 pl-4">
+            {warnings.map((w, i) => (
+              <li key={`${w.code}-${i}`}>
+                {w.label ? `${w.label}: ` : ""}
+                {tr(WARNING_TEXT[w.code])}
+              </li>
+            ))}
+          </ul>
+        </Callout>
+      )}
+
+      <Group title={tr("Pay")}>
+        <Line
+          label={tr("Base Salary")}
+          value={s.base ?? null}
+          detail={partial ? tv("{{d}} of {{of}} days", { d: days!.days, of: days!.period_days }) : undefined}
+        />
+        {(s.cash_lines || []).map((l, i) => (
+          <Line
+            key={`c${i}`}
+            label={l.label}
+            value={l.amount}
+            detail={l.taxable === false ? tr("Not taxed") : undefined}
+          />
+        ))}
+        {(s.benefits_in_kind || []).map((l, i) => (
+          <Line key={`k${i}`} label={l.label} value={l.amount} detail={tr("In kind, taxed, not paid in cash")} muted />
+        ))}
+        {n(s.absence_deduction) > 0 && (
+          <Line
+            label={tr("Absence and Lateness")}
+            value={-n(s.absence_deduction)}
+            detail={att ? tv("{{late}} late, {{absent}} absent", { late: att.late_days, absent: att.absent_days }) : undefined}
+          />
+        )}
+        {n(s.unpaid_leave_deduction) > 0 && (
+          <Line
+            label={tr("Unpaid Leave")}
+            value={-n(s.unpaid_leave_deduction)}
+            detail={att ? tv("{{d}} days", { d: att.unpaid_leave_days }) : undefined}
+          />
+        )}
+        <Line label={tr("Gross Pay")} value={n(s.gross)} strong />
+      </Group>
+
+      <Group title={tr("Statutory Deductions")}>
+        <Line label={tr("CNPS Pension")} value={n(ee.cnps_pension)} />
+        <Line label={tr("IRPP")} value={n(ee.irpp)} />
+        <Line label={tr("CAC")} value={n(ee.cac)} />
+        <Line label={tr("Crédit Foncier (CFC)")} value={n(ee.cfc)} />
+        {n(ee.rav) > 0 && <Line label={tr("Audiovisual Fee (RAV)")} value={n(ee.rav)} />}
+        {n(ee.tdl) > 0 && <Line label={tr("Local Development Tax (TDL)")} value={n(ee.tdl)} />}
+        <Line label={tr("Total")} value={n(s.total_employee_deductions)} strong />
+      </Group>
+
+      {deductions.length > 0 && (
+        <Group title={tr("Other Deductions")}>
+          {deductions.map((d, i) => (
+            <Line
+              key={`d${i}`}
+              label={d.kind ? `${tr(DEDUCTION_KIND_LABEL[d.kind as api.DeductionKind] || d.label)}` : d.label}
+              value={d.amount}
+              detail={[
+                d.reason,
+                d.requested && d.amount < d.requested ? tv("{{a}} of {{r}} due", { a: num(d.amount), r: num(d.requested) }) : null,
+                d.outstanding_after != null
+                  ? d.outstanding_after > 0
+                    ? tv("{{x}} still owed", { x: num(d.outstanding_after) })
+                    : tr("Settled")
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          ))}
+        </Group>
+      )}
+
+      <div className="flex items-baseline justify-between rounded-lg bg-muted/50 px-3 py-2.5">
+        <span className="font-semibold">{tr("Net Pay")}</span>
+        <span className="num text-title font-semibold">{francs(s.net_pay)}</span>
+      </div>
+
+      <Group title={tr("Employer Contributions")}>
+        <Line label={tr("CNPS Pension")} value={n(er.pension)} />
+        <Line label={tr("Family Allowances")} value={n(er.family)} />
+        <Line label={tr("Work Injury")} value={n(er.injury)} />
+        <Line label={tr("Crédit Foncier (CFC)")} value={n(er.cfc)} />
+        <Line label={tr("FNE")} value={n(er.fne)} />
+        <Line label={tr("Employer Cost")} value={n(s.employer_cost)} strong />
+      </Group>
+
+      {s.ytd && (
+        <Group title={tr("Year to Date")}>
+          <Line label={tr("Gross")} value={s.ytd.gross} />
+          <Line label={tr("Taxable")} value={s.ytd.taxable} />
+          <Line label={tr("CNPS Pension")} value={s.ytd.cnps} />
+          <Line label={tr("IRPP and CAC")} value={s.ytd.irpp} />
+          <Line label={tr("Net Pay")} value={s.ytd.net} strong />
+        </Group>
+      )}
+    </div>
+  );
+}
+
+function PayslipPanel({
+  items,
+  employeeId,
+  onOpen,
+  onClose,
+}: {
+  items: api.PayrollItem[];
+  employeeId: string;
+  onOpen: (id: string) => void;
+  onClose: () => void;
+}) {
+  const idx = items.findIndex((i) => i.employee_id === employeeId);
+  const item = idx >= 0 ? items[idx] : null;
+  const prev = idx > 0 ? items[idx - 1] : null;
+  const next = idx >= 0 && idx < items.length - 1 ? items[idx + 1] : null;
+
+  // Arrow keys step through the run, the way a payroll officer reads it.
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if (e.key === "ArrowLeft" && prev) onOpen(prev.employee_id);
+      if (e.key === "ArrowRight" && next) onOpen(next.employee_id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [prev, next, onOpen]);
+
+  if (!item) return null;
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      placement="right"
+      size="lg"
+      title={item.employee_name || tr("Employee")}
+      description={[item.job_title, item.staff_no].filter(Boolean).join(" · ") || undefined}
+      headerRight={
+        <div className="flex items-center gap-1">
+          <span className="num mr-1 text-xs text-muted-foreground">
+            {idx + 1}/{items.length}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!prev}
+            aria-label={tr("Previous employee")}
+            onClick={() => prev && onOpen(prev.employee_id)}
+          >
+            ‹
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!next}
+            aria-label={tr("Next employee")}
+            onClick={() => next && onOpen(next.employee_id)}
+          >
+            ›
+          </Button>
+        </div>
+      }
+      footer={
+        <>
+          <AccessLink
+            to={`/hr/employees?focus=${encodeURIComponent(item.employee_id)}`}
+            className="mr-auto text-sm text-primary-ink underline-offset-2 hover:underline"
+          >
+            {tr("Open Employee")}
+          </AccessLink>
+          {item.payroll_run_item_id && (
+            <DocButton
+              docType="PAYSLIP"
+              id={item.payroll_run_item_id}
+              title={`${tr("Payslip")} ${item.employee_name || ""}`.trim()}
+              label={tr("Payslip PDF")}
+              variant="default"
+            />
+          )}
+        </>
+      }
+    >
+      <PayslipBody item={item} />
+    </Modal>
+  );
+}
+
+/* ── the view ─────────────────────────────────────────────────────────────── */
+
+export function RunView({
+  runId,
+  embedded = false,
+  onChanged,
+}: {
+  runId: string;
+  /** Inside Payroll's Current Run tab rather than on its own page. */
+  embedded?: boolean;
+  /** Tell the host the run moved, so a list beside it can refresh. */
+  onChanged?: () => void;
+}) {
+  const can = useCan("MOD-17");
+  const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
+  const [params, setParams] = useSearchParams();
+  const run = useResource(() => api.getPayrollRun(runId), [runId]);
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [filter, setFilter] = React.useState<string | null>(null);
+
+  const d = run.data;
+  const items = React.useMemo(() => d?.items || [], [d]);
+  const summary = d?.summary;
+  const month = periodLabel(d?.period_code);
+  const openEmployee = params.get("employee");
+
+  const open = React.useCallback(
+    (employeeId: string) => {
+      const first = !params.get("employee");
+      setParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          p.set("employee", employeeId);
+          return p;
+        },
+        // The first open is a step Back can undo; stepping through the run is not.
+        { replace: !first },
+      );
+    },
+    [params, setParams],
+  );
+  const close = React.useCallback(() => {
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        p.delete("employee");
+        return p;
+      },
+      { replace: true },
+    );
+  }, [setParams]);
+
+  const flagged = React.useMemo(() => {
+    if (!filter || !summary) return null;
+    const codes = new Set(CHECK_CODES[filter] || []);
+    return new Set(summary.warnings.filter((w) => codes.has(w.code)).map((w) => w.employee_id));
+  }, [filter, summary]);
+  const rows = flagged ? items.filter((i) => flagged.has(i.employee_id)) : items;
+
+  async function act(a: Act) {
+    if (!d) return;
+    if (a.key === "reject") {
+      const ok = await confirm({
+        title: tv("Reject the {{month}} payroll?", { month }),
+        body: tr("The run stops here and nothing is posted. Starting the month again reopens it and computes it from scratch."),
+        confirmLabel: tr("Reject Run"),
+        cancelLabel: tr("Keep It"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    if (a.key === "validate") {
+      const ok = await confirm({
+        title: tv("Validate and post the {{month}} payroll?", { month }),
+        body: (
+          <div className="space-y-2">
+            <p>{tv("This posts the payroll journal for {{amount}} to the ledger.", { amount: francs(summary?.totals.employer_cost) })}</p>
+            <p>{tr("It also settles this month's deduction instalments. Neither can be undone from this page.")}</p>
+          </div>
+        ),
+        confirmLabel: tr("Validate and Post"),
+        cancelLabel: tr("Not Yet"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    if (a.key === "paid") {
+      const ok = await confirm({
+        title: tv("Mark the {{month}} payroll as paid?", { month }),
+        body: tr("Every payslip will show today as the payment date."),
+        confirmLabel: tr("Mark as Paid"),
+        cancelLabel: tr("Cancel"),
+      });
+      if (!ok) return;
+    }
+    setBusy(a.key);
+    setError(null);
+    try {
+      if (a.kind === "compute") {
+        const out = await api.computePayroll(runId);
+        toast.success(tv("{{n}} payslips computed", { n: out.item_count }));
+      } else {
+        await api.setPayrollStatus(runId, a.to!);
+      }
+      run.reload();
+      onChanged?.();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function restart() {
+    if (!d?.entity_id) return;
+    setBusy("restart");
+    setError(null);
+    try {
+      await api.createPayrollRun({ entity_id: d.entity_id, period_code: d.period_code });
+      run.reload();
+      onChanged?.();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (run.error) return <ErrorState message={run.error} />;
+  if (!d) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-72" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  }
+
+  // Computing is `edit`; a status change asks for whatever its target state
+  // asks for on the route. A clerk who may submit is not shown Approve.
+  const offered = actionsFor(d.status).filter((a) =>
+    can(a.kind === "compute" ? "edit" : transitionActions.actionFor(transitionActions.payrollStatus, a.to)),
+  );
+  const Heading = embedded ? "h2" : "h1";
+  const t = summary?.totals;
+  const change = summary?.change;
+
+  const cols: Column<api.PayrollItem>[] = [
+    {
+      key: "emp",
+      label: tr("Employee"),
+      render: (it) => {
+        const w = it.breakdown?.warnings?.length || 0;
+        return (
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 font-medium text-foreground">
+              <span className="truncate">{it.employee_name || tr("Unknown")}</span>
+              {w > 0 && (
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full bg-[rgb(var(--warn))]"
+                  role="img"
+                  aria-label={tv("{{n}} to look at", { n: w })}
+                />
+              )}
+            </div>
+            <div className="truncate text-xs text-muted-foreground">
+              {[it.job_title, it.staff_no].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "days",
+      label: tr("Days"),
+      className: "num text-right",
+      render: (it) => {
+        const e = it.breakdown?.employment;
+        return e ? `${e.days}/${e.period_days}` : "";
+      },
+    },
+    { key: "gross", label: tr("Gross"), className: "num text-right", render: (it) => num(Math.round(n(it.gross))) },
+    {
+      key: "statutory",
+      label: tr("Statutory"),
+      className: "num text-right",
+      render: (it) => num(Math.round(n(it.breakdown?.total_employee_deductions))),
+    },
+    {
+      key: "other",
+      label: tr("Other Deductions"),
+      className: "num text-right",
+      render: (it) => {
+        const v = n(it.breakdown?.total_post_tax_deductions);
+        return v ? num(Math.round(v)) : "";
+      },
+    },
+    {
+      key: "net",
+      label: tr("Net Pay"),
+      className: "num text-right",
+      render: (it) => <span className="font-semibold text-foreground">{num(Math.round(n(it.net_pay)))}</span>,
+    },
+    {
+      key: "delta",
+      label: tr("Vs Last Month"),
+      className: "num text-right",
+      render: (it) =>
+        it.previous_net == null ? (
+          <Pill tone="blue">{tr("New")}</Pill>
+        ) : (
+          <span className="text-muted-foreground">{signed(n(it.net_pay) - n(it.previous_net))}</span>
+        ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {confirmDialog}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Heading className="text-xl font-semibold">{tv("{{month}} Payroll", { month })}</Heading>
+            <Pill tone={RUN_STATUS_TONE[d.status] || "mute"}>{tr(RUN_STATUS_LABEL[d.status] || d.status)}</Pill>
+            {d.entry_id && <Pill tone="ok">{tr("Posted to the Ledger")}</Pill>}
+            {d.status === "VALIDATED" && !d.entry_id && <Pill tone="warn">{tr("Not Posted")}</Pill>}
+          </div>
+          {d.entity_name && <p className="text-sm text-muted-foreground">{d.entity_name}</p>}
+          {d.status !== "REJECTED" && <StepBar steps={STEPS.map((k) => ({ key: k, label: tr(RUN_STATUS_LABEL[k]) }))} current={d.status} />}
+        </div>
+        {offered.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {offered.map((a) => (
+              <Button
+                key={a.key}
+                variant={a.variant || "default"}
+                loading={busy === a.key}
+                disabled={!!busy}
+                onClick={() => void act(a)}
+              >
+                {tr(a.label)}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {d.status === "REJECTED" && (
+        <Callout tone="bad" title={tr("This run was rejected")}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{tr("Nothing was posted. Start the month again to compute it from scratch.")}</span>
+            {can("create") && d.entity_id && (
+              <Button size="sm" loading={busy === "restart"} onClick={() => void restart()}>
+                {tv("Start {{month}} Again", { month })}
+              </Button>
+            )}
+          </div>
+        </Callout>
+      )}
+      {error && <ErrorState message={error} />}
+
+      {t && items.length > 0 && (
+        <KpiRow fit="content">
+          <KpiTile label={tr("Employees")} value={num(t.headcount)} />
+          <KpiTile
+            label={tr("Gross")}
+            value={francs(t.gross)}
+            delta={change && change.gross.delta ? { value: signed(change.gross.delta), dir: change.gross.delta > 0 ? "up" : "down" } : undefined}
+          />
+          <KpiTile
+            label={tr("Net Pay")}
+            value={francs(t.net)}
+            delta={change && change.net.delta ? { value: signed(change.net.delta), dir: change.net.delta > 0 ? "up" : "down" } : undefined}
+          />
+          <KpiTile label={tr("Employer Cost")} value={francs(t.employer_cost)} tone="info" />
+        </KpiRow>
+      )}
+
+      {summary && items.length > 0 && (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
+          <Preflight summary={summary} filter={filter} onFilter={setFilter} />
+          <Remittance summary={summary} />
+          <Change summary={summary} items={items} />
+        </div>
+      )}
+
+      {items.length === 0 ? (
+        <Callout tone="info" title={tr("No payslips yet")}>
+          {tr("Compute the run to work out everybody employed during the month.")}
+        </Callout>
+      ) : (
+        <div className="space-y-2">
+          {flagged && (
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="text-muted-foreground">
+                {tv("{{n}} of {{of}} employees", { n: rows.length, of: items.length })}
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => setFilter(null)}>
+                {tr("Show Everyone")}
+              </Button>
+            </div>
+          )}
+          <DataList
+            columns={cols}
+            rows={rows}
+            loading={false}
+            error={null}
+            rowKey={(it) => it.employee_id}
+            onRowClick={(it) => open(it.employee_id)}
+            highlightRowKey={openEmployee}
+          />
+        </div>
+      )}
+
+      {openEmployee && (
+        <PayslipPanel items={rows.some((r) => r.employee_id === openEmployee) ? rows : items} employeeId={openEmployee} onOpen={open} onClose={close} />
+      )}
+    </div>
+  );
+}
+
+/** /hr/payroll/runs/:runId */
+export function PayrollRunPage() {
+  const { runId = "" } = useParams();
+  return (
+    <section className={`${pageShell.wide} space-y-4`}>
+      <div className="text-sm">
+        <Link to="/hr/payroll?tab=history" className="text-muted-foreground hover:text-foreground">
+          ‹ {tr("Run History")}
+        </Link>
+      </div>
+      <RunView runId={runId} />
+    </section>
+  );
+}
+
+export default PayrollRunPage;

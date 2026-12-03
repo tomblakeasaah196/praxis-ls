@@ -21,6 +21,7 @@ const events = require("./payroll.events");
 const { computePayslip, DEFAULTS } = require("./payroll.rules");
 const inputs = require("./payroll.inputs");
 const posting = require("./payroll.posting");
+const summary = require("./payroll.summary");
 const { logger } = require("../../../config/logger");
 const payrollRates = require("../../../services/accounting/payroll-rates");
 const journal = require("../../finance/journal_entry/journal_entry.service");
@@ -44,6 +45,21 @@ const TRANSITIONS = {
 
 async function createRun(client, { data, actor = {} }) {
   const existing = await repo.runByPeriod(client, data.entity_id, data.period_code);
+  /* A REJECTED month is started again, not refused (14790). One run per entity
+   * and period is a unique key, and REJECTED is terminal, so before this a
+   * month that was turned down at approval could never be paid at all: "Start
+   * December run" answered "already exists" for ever. Nothing reached the
+   * ledger (posting happens at VALIDATED, which a rejected run never reached)
+   * and nothing was recovered (instalments stay PENDING until then), so
+   * clearing the computed lines and reopening the same row is safe, and it
+   * keeps the rejection in the audit trail under the same reference. */
+  if (existing && existing.status === "REJECTED") {
+    await repo.deleteItems(client, existing.payroll_run_id);
+    await advances.clearPending(client, { payrollRunId: existing.payroll_run_id });
+    const row = await repo.updateRun(client, existing.payroll_run_id, { status: "OPEN", config_snapshot: {} });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.RUN_REOPENED, moduleKey: events.MODULE, entityRef: ref(row.payroll_run_id), before: existing, after: row });
+    return row;
+  }
   if (existing) throw new AppError("RUN_EXISTS", `A payroll run for ${data.period_code} already exists`, 409);
   const row = await repo.createRun(client, { entity_id: data.entity_id, period_code: data.period_code, status: "OPEN" });
   await emitEvent(client, { eventTypeKey: events.RUN_CREATED, moduleKey: events.MODULE, entityRef: ref(row.payroll_run_id), actorUserId: actor.user_id || null });
@@ -307,11 +323,21 @@ async function tryPost(client, run, actor) {
   }
 }
 
+/**
+ * One run, as its page reads it (14790): the run with its entity and totals,
+ * every employee line with what the same person was paid the run before, and
+ * the summary (payroll.summary) the page draws above the table.
+ */
 async function get(client, id) {
-  const run = await repo.findRun(client, id);
+  const run = await repo.runWithTotals(client, id);
   if (!run) return null;
-  const items = await repo.listItems(client, id);
-  return { ...run, items };
+  const rows = await repo.listItems(client, id);
+  const previous = await repo.previousItems(client, { entityId: run.entity_id, periodCode: run.period_code });
+  const items = rows.map((i) => {
+    const p = previous[i.employee_id];
+    return { ...i, previous_gross: p ? Number(p.gross) : null, previous_net: p ? Number(p.net_pay) : null };
+  });
+  return { ...run, items, summary: summary.summarize(items, previous) };
 }
 const list = (client, q) => repo.listRuns(client, q);
 const myPayslips = (client, employeeId) => (employeeId ? repo.payslipsForEmployee(client, employeeId) : Promise.resolve([]));
