@@ -55,6 +55,7 @@ const DOC_TYPES = [
   "DELIVERY_NOTE",
   "TRANSIT_ORDER",
   "EMPLOYMENT_CONTRACT",
+  "PAYSLIP",
 ];
 
 const humanDocType = (t: string) =>

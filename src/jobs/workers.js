@@ -219,6 +219,10 @@ const PROCESSORS = [
   // concurrency 2: each job is one message, and its own stamps keep a retry
   // from sending twice.
   { name: "site-enquiry-mail", concurrency: 2, handler: require("./handlers/site-enquiry-mail") },
+  // Payslips (14820): each employee's sealed PDF once the run is marked Paid.
+  // concurrency 1: each job renders a whole run, and the per-payslip stamp is
+  // what keeps a retry from sending twice, not a lock.
+  { name: "payslip-mail", concurrency: 1, handler: require("./handlers/payslip-mail") },
   { name: "careers-alerts-scheduler", concurrency: 1, handler: require("./handlers/careers-alerts-scheduler") },
   // Sandbox auto-wipe (G3, PRD §5.5): daily fan-out honouring each tenant's
   // sandbox_wipe_days + the rebuild worker. concurrency 1 — two concurrent

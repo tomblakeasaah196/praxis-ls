@@ -128,6 +128,29 @@ module.exports = {
     paid_to_date: 1848495.01, balance: 1038210.29,
     method: "CASH", treasury_account: "Caisse principale",
   },
+  /*
+   * The payslip (14820). Awkward on purpose: an allowance with a fractional
+   * amount, a non-cash line that must not reach the cash list, a deduction
+   * with a reason, and the three things the payload must IGNORE (the payment
+   * date, the leave balance, the job title), set so that the test that moves
+   * them proves the digest does not.
+   */
+  PAYSLIP: {
+    number: "BP-2026-07-EMP-014", period_code: "2026-07", currency: "XAF",
+    employer: { name: "SMART LOGISTICS AND SERVICES LTD", cnps_number: "312-0045678-K" },
+    employee: { name: "Jean Mballa", staff_no: "EMP-014", cnps_number: "1 85 07 1234567 8", job_title: "Chef de quai" },
+    payment: { method: "BANK_TRANSFER", date: "2026-08-05" },
+    leave: { accrued: 10.5, carried: 7.5, taken: 6, balance: 12 },
+    slip: {
+      base: 450000,
+      cash_lines: [{ label: "Prime de responsabilité", amount: 50000.004 }, { label: "Indemnité de transport", amount: 25000 }],
+      absence_deduction: 20455, unpaid_leave_deduction: 0,
+      gross: 504545, taxable_gross: 572045,
+      employee: { cnps_pension: 23490, irpp: 41230, cac: 4123, cfc: 5720, rav: 1950, tdl: 2520 },
+      post_tax_deductions: [{ label: "Avance sur salaire", kind: "ADVANCE", amount: 50000, reason: "x" }],
+      net_pay: 375512, employer_cost: 598311.5,
+    },
+  },
 
   /*
    * An employee's salary advance agreement (14810). 100,000 over three months

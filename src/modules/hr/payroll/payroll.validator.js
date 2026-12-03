@@ -19,7 +19,14 @@ const saveConfig = z.object({
 });
 const status = z.object({
   status: z.enum(["OPEN", "COMPUTED", "SUBMITTED", "APPROVED", "VALIDATED", "DISBURSED", "REJECTED"]),
+  // The validator's one confirmation for the run's seals (14820). Its shape is
+  // signing-proof's (passkey, password, code or the window), read there.
+  proof: z.any().optional(),
 });
+// The employee's acknowledgement of their own payslip (14820): a proof only.
+const acknowledge = z.object({ proof: z.any() }).strict();
+// Send the run's payslips again: nothing in the body.
+const sendPayslips = z.object({}).strict();
 
 /* ── Salary advances (0698) ────────────────────────────────────────────────
  *
@@ -107,7 +114,7 @@ const aiAdvanceUpdate = advanceUpdate.extend({ salary_advance_id: z.string().gui
 const aiAdvanceRequestApprove = z.object({ salary_advance_request_id: z.string().guid() });
 const aiAdvanceRequestDecline = advanceRequestDecline.extend({ salary_advance_request_id: z.string().guid() });
 const schemas = {
-  createRun, compute, status, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate,
+  createRun, compute, status, acknowledge, sendPayslips, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate,
   advanceRequest, advanceRequestSign, advanceRequestDecline, advanceRequestNoBody,
   aiAdvanceRequestApprove, aiAdvanceRequestDecline,
 };
@@ -122,6 +129,8 @@ module.exports = {
   compute: mw("compute"),
   saveConfig: mw("saveConfig"),
   status: mw("status"),
+  acknowledge: mw("acknowledge"),
+  sendPayslips: mw("sendPayslips"),
   advance: mw("advance"),
   advanceUpdate: mw("advanceUpdate"),
   advanceRequest: mw("advanceRequest"),

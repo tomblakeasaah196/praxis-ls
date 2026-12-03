@@ -248,7 +248,7 @@ describe("the summary is the document AS SIGNED — Q12 = B", () => {
 
   test("an unregistered doc type shows the verdicts and the signer only", async () => {
     withLiveDoc(null);
-    const client = makeClient({ signature: makeSignature({ doc_type: "PAYSLIP" }) });
+    const client = makeClient({ signature: makeSignature({ doc_type: "SALARY_CERTIFICATE" }) });
     const out = await service.resolve(client, { code: CODE, lang: "en" });
     expect(out.as_signed).toBeNull();
     expect(out.signature.signed.name).toBe("Jean Mbarga");

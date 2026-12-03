@@ -9,6 +9,11 @@ const { enqueueDocument } = require("../../../services/documents/generate");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { readUpload } = require("../../../shared/http/upload.middleware");
 const actor = (req) => req.user || { user_id: null };
+const mySignature = require("../../vault/my_signature/my_signature.service");
+const payslipSeal = require("./payslip.seal");
+const payslipMail = require("./payslip.mail");
+/** The host the employee opens the acknowledgement link on: the one the payroll officer is using. */
+const origin = (req) => `${req.protocol}://${req.get("host")}`;
 
 module.exports = {
   list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
@@ -40,7 +45,45 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.effectiveRates(c, { entityId: req.query.entity_id, asOf: req.query.as_of || null })) })),
   saveConfig: asyncHandler(async (req, res) =>
     res.status(201).json({ data: await req.tenantDb((c) => service.saveConfig(c, { entityId: req.body.entity_id, effectiveDate: req.body.effective_date, config: req.body.config || {}, actor: actor(req) })) })),
-  setStatus: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, actor: actor(req) })) })),
+  /*
+   * Validating seals every payslip in the validator's own name (14820), so
+   * their My Signature is read here, on the identity connection, from the
+   * session's user and never from the body; and their one confirmation is
+   * verified here too, before the tenant transaction. Marking the run Paid
+   * queues the payslip emails AFTER the transaction has committed.
+   */
+  setStatus: asyncHandler(async (req, res) => {
+    const status = req.body.status;
+    const proof = status === "VALIDATED" ? await signingProof.fromRequest(req) : null;
+    const marks = status === "VALIDATED" && req.user && req.user.user_id
+      ? await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id))
+      : null;
+    const data = await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status, actor: actor(req), marks, proof }));
+    if (status === "DISBURSED") {
+      await payslipMail.queueRun({ tenantMeta: req.tenant, env: req.env || "live", runId: req.params.id, origin: origin(req) });
+    }
+    res.json({ data });
+  }),
+  /* Send the run's payslips that have not gone yet (a fixed address, a mail
+     server that was down). The same job, the same once-each stamp. */
+  sendPayslips: asyncHandler(async (req, res) => {
+    const run = await req.tenantDb((c) => service.get(c, req.params.id));
+    if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
+    if (run.status !== "DISBURSED") throw new AppError("RUN_NOT_PAID", "Payslips are emailed once the run is marked Paid.", 422);
+    await payslipMail.queueRun({ tenantMeta: req.tenant, env: req.env || "live", runId: req.params.id, origin: origin(req) });
+    res.status(202).json({ data: { queued: true } });
+  }),
+  /* The employee confirms receipt of their own payslip, with their own
+     signature (14820). Ownership is checked in the service. */
+  acknowledgePayslip: asyncHandler(async (req, res) => {
+    const proof = await signingProof.fromRequest(req);
+    const marks = await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id));
+    const data = await req.tenantDb((c) => payslipSeal.acknowledge(c, {
+      runItemId: req.params.runItemId, actor: req.user || {}, marks, proof,
+      ip: req.ip || null, userAgent: req.get("user-agent") || null,
+    }));
+    res.status(201).json({ data });
+  }),
 
   /* ── Salary advances (0698) ── */
   listAdvances: asyncHandler(async (req, res) =>

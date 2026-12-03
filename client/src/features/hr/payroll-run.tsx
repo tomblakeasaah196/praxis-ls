@@ -38,10 +38,13 @@ import { StepBar } from "@/components/ui/workflow";
 import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
+import { useSigningProof } from "@/components/signing/use-signing-proof";
+import { getApplyOptions } from "@/lib/my-signature-api";
 import { DataList, type Column } from "@/components/data-list";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { num } from "@/lib/format";
 import * as api from "@/lib/hr-api";
+import type { SigningProof } from "@/lib/signing-proof";
 import { useCan } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import {
@@ -596,6 +599,7 @@ export function RunView({
   const can = useCan("MOD-17");
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
+  const [confirmSign, signUi] = useSigningProof();
   const [params, setParams] = useSearchParams();
   const run = useResource(() => api.getPayrollRun(runId), [runId]);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -653,13 +657,29 @@ export function RunView({
       });
       if (!ok) return;
     }
+    let proof: SigningProof | null = null;
     if (a.key === "validate") {
+      // Validating seals every payslip in YOUR name, with the company seal
+      // (14820). Say so before, when you have not been given the seal.
+      const opts = await getApplyOptions("PAYSLIP").catch(() => {
+        /* @silent:parse: without the options the dialog only loses its
+           warning about the seal; the server still decides what is sealed. */
+        return null;
+      });
+      const seals = Array.isArray(opts?.seals) ? opts.seals : null;
+      const hasSeal = !!seals && seals.some((x) => x.entity_id === d.entity_id);
       const ok = await confirm({
         title: tv("Validate and post the {{month}} payroll?", { month }),
         body: (
           <div className="space-y-2">
             <p>{tv("This posts the payroll journal for {{amount}} to the ledger.", { amount: francs(summary?.totals.employer_cost) })}</p>
             <p>{tr("It also settles this month's deduction instalments. Neither can be undone from this page.")}</p>
+            <p>{tr("Every payslip is sealed in your name.")}</p>
+            {seals && !hasSeal && (
+              <p className="text-warn">
+                {tr("You have not been given this company's seal, so the payslips will be validated without it.")}
+              </p>
+            )}
           </div>
         ),
         confirmLabel: tr("Validate and Post"),
@@ -667,6 +687,13 @@ export function RunView({
         destructive: true,
       });
       if (!ok) return;
+      // One confirmation for the run, against its first payslip (the server
+      // settles it against the same one: payslip.seal settleForRun).
+      const first = items.map((i) => i.payroll_run_item_id).filter((x): x is string => !!x).sort()[0];
+      if (first) {
+        proof = await confirmSign({ entityRef: `payslip:${first}`, docType: "PAYSLIP" });
+        if (!proof) return;
+      }
     }
     if (a.key === "paid") {
       const ok = await confirm({
@@ -684,7 +711,18 @@ export function RunView({
         const out = await api.computePayroll(runId);
         toast.success(tv("{{n}} payslips computed", { n: out.item_count }));
       } else {
-        await api.setPayrollStatus(runId, a.to!);
+        const out = await api.setPayrollStatus(runId, a.to!, proof);
+        const sealing = out.sealing;
+        if (sealing && sealing.failed > 0) {
+          toast.error(
+            sealing.reason === "COMPANY_SEAL_REQUIRED"
+              ? tr("Validated. The payslips are not sealed: you have not been given this company's seal.")
+              : tv("Validated. {{n}} payslips could not be sealed.", { n: sealing.failed }),
+          );
+        } else if (sealing && sealing.sealed > 0) {
+          toast.success(tv("{{n}} payslips sealed", { n: sealing.sealed }));
+        }
+        if (a.to === "DISBURSED") toast.success(tr("Sending the payslips by email"));
       }
       run.reload();
       onChanged?.();
@@ -802,6 +840,7 @@ export function RunView({
   return (
     <div className="space-y-4">
       {confirmDialog}
+      {signUi}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -869,6 +908,10 @@ export function RunView({
         </div>
       )}
 
+      {d.status === "DISBURSED" && items.length > 0 && (
+        <PayslipEmails runId={runId} items={items} canSend={can("approve")} />
+      )}
+
       {items.length === 0 ? (
         <Callout tone="info" title={tr("No payslips yet")}>
           {tr("Compute the run to work out everybody employed during the month.")}
@@ -901,6 +944,67 @@ export function RunView({
         <PayslipPanel items={rows.some((r) => r.employee_id === openEmployee) ? rows : items} employeeId={openEmployee} onOpen={open} onClose={close} />
       )}
     </div>
+  );
+}
+
+/**
+ * Where the payslip emails stand once the run is paid (14820): how many went,
+ * how many employees confirmed receipt, and by name everyone the email could
+ * not reach, most often for want of an address on file.
+ */
+function PayslipEmails({ runId, items, canSend }: { runId: string; items: api.PayrollItem[]; canSend: boolean }) {
+  const toast = useToast();
+  const [busy, setBusy] = React.useState(false);
+  const sent = items.filter((i) => i.payslip_emailed_at).length;
+  const confirmed = items.filter((i) => i.acknowledged_at).length;
+  const noEmail = items.filter((i) => i.has_email === false);
+  const failed = items.filter((i) => !i.payslip_emailed_at && i.has_email !== false && i.payslip_email_error);
+  async function send() {
+    setBusy(true);
+    try {
+      await api.sendPayslips(runId);
+      toast.success(tr("Sending the payslips by email"));
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Panel
+      title={tr("Payslip Emails")}
+      action={
+        canSend && sent < items.length - noEmail.length ? (
+          <Button size="sm" variant="outline" loading={busy} onClick={() => void send()}>
+            {tr("Send Payslips")}
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-sm">
+          {tv("{{sent}} of {{n}} sent, {{confirmed}} confirmed receipt", { sent, n: items.length, confirmed })}
+        </p>
+        {noEmail.length > 0 && (
+          <Callout tone="warn" title={tv("{{n}} with no email on file", { n: noEmail.length })}>
+            <ul className="list-inside list-disc">
+              {noEmail.map((i) => (
+                <li key={i.employee_id}>{i.employee_name || tr("Unknown")}</li>
+              ))}
+            </ul>
+          </Callout>
+        )}
+        {failed.length > 0 && (
+          <Callout tone="bad" title={tv("{{n}} could not be sent", { n: failed.length })}>
+            <ul className="list-inside list-disc">
+              {failed.map((i) => (
+                <li key={i.employee_id}>{i.employee_name || tr("Unknown")}</li>
+              ))}
+            </ul>
+          </Callout>
+        )}
+      </div>
+    </Panel>
   );
 }
 

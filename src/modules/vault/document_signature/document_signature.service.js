@@ -305,6 +305,13 @@ async function signInternal(client, opts) {
     applyMySignature = false,
     addNameStamp = false,
     addCompanySeal = false,
+    /*
+     * The RECEIVING party's signature (14820): an employee acknowledging their
+     * payslip. A type's "requires the company seal" binds whoever issues the
+     * document in the company's name, never the person receiving it, who has
+     * no company seal to give.
+     */
+    receipt = false,
   } = opts;
 
   if (!entityRef) throw new AppError("NO_ENTITY_REF", "entity_ref is required", 422);
@@ -409,7 +416,7 @@ async function signInternal(client, opts) {
 
   // The marks this signature prints, snapshotted onto the row (14800).
   const applied = await resolveMarks(client, {
-    docType, entityRef, liveDoc, card, marks, applyMySignature, addNameStamp, addCompanySeal, markImageB64,
+    docType, entityRef, liveDoc, card, marks, applyMySignature, addNameStamp, addCompanySeal, markImageB64, receipt,
   });
 
   if (supersedeStep && signReason) {
@@ -538,10 +545,10 @@ async function docEntityId(client, { docType, entityRef, liveDoc }) {
  * written. An automatic seal (a hand-off sealed on the session, `marks` null)
  * prints no images at all: only a person's own Apply My Signature does.
  */
-async function resolveMarks(client, { docType, entityRef, liveDoc, card, marks, applyMySignature, addNameStamp, addCompanySeal, markImageB64 }) {
+async function resolveMarks(client, { docType, entityRef, liveDoc, card, marks, applyMySignature, addNameStamp, addCompanySeal, markImageB64, receipt = false }) {
   const out = { markImage: card.visual_mark === "DRAWN" ? markImageB64 || null : null, nameStamp: null, sealImage: null, sealEntityId: null };
   const policy = await stampDefaults(client, docType);
-  const wantSeal = Boolean(addCompanySeal) || (policy.require_seal && (applyMySignature || Boolean(marks)));
+  const wantSeal = Boolean(addCompanySeal) || (!receipt && policy.require_seal && (applyMySignature || Boolean(marks)));
 
   if (applyMySignature) {
     if (!marks || !marks.signature || !marks.signature.image) {

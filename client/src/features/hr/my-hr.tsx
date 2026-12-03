@@ -32,7 +32,7 @@
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
-import { tenant, tenantDownload } from "@/lib/api-client";
+import { ApiError, tenant, tenantDownload } from "@/lib/api-client";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -50,6 +50,12 @@ import * as hrApi from "@/lib/hr-api";
 import { MyReviewCard } from "./appraisal-review";
 import { AttendanceHistory } from "./attendance-history";
 import { DEDUCTION_KIND_LABEL, periodLabel } from "./payroll-shared";
+import { useSearchParams } from "react-router-dom";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
+import { Callout } from "@/components/ui/callout";
+import { AccessLink } from "@/components/ui/access-link";
+import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { MyAdvanceRequests, RequestAdvanceModal } from "./advance-request";
 
 /* ── what the /mine endpoints return ──────────────────────────────────────── */
@@ -98,6 +104,8 @@ type Payslip = {
   gross?: number | string | null;
   net_pay?: number | string | null;
   status?: string | null;
+  /** When you confirmed receipt with your own signature (14820). */
+  acknowledged_at?: string | null;
 };
 type Contract = {
   hr_contract_id: string;
@@ -586,6 +594,56 @@ function PayTab({
 }) {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [noSignature, setNoSignature] = React.useState(false);
+  const [params, setParams] = useSearchParams();
+  const [confirm, confirmDialog] = useConfirm();
+  const [confirmSign, signUi] = useSigningProof();
+  const toast = useToast();
+
+  /*
+   * Confirming receipt (14820): your own signature on your own payslip, in its
+   * "Reçu par le salarié" box. The payslip email links here with
+   * ?acknowledge=<payslip>, which asks once and then leaves the address.
+   */
+  const acknowledge = React.useCallback(async (p: Payslip) => {
+    setError(null);
+    setNoSignature(false);
+    const proof = await confirmSign({ entityRef: `payslip:${p.payroll_run_item_id}`, docType: "PAYSLIP" });
+    if (!proof) return;
+    setBusy(`ack:${p.payroll_run_item_id}`);
+    try {
+      await hrApi.acknowledgePayslip(p.payroll_run_item_id, proof);
+      toast.success(tr("Receipt confirmed"));
+      d.payslips.reload();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "NO_SIGNATURE_ON_FILE") setNoSignature(true);
+      else setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }, [confirmSign, d.payslips, toast]);
+
+  const asked = params.get("acknowledge");
+  const rows = d.payslips.data;
+  React.useEffect(() => {
+    if (!asked || !rows) return;
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("acknowledge");
+      return next;
+    }, { replace: true });
+    const p = rows.find((x) => x.payroll_run_item_id === asked);
+    if (!p || p.acknowledged_at) return;
+    void (async () => {
+      const ok = await confirm({
+        title: tv("Confirm receipt of your {{month}} payslip?", { month: periodLabel(p.period_code) }),
+        body: tr("Your signature is added to the payslip, in the employee's box."),
+        confirmLabel: tr("Apply My Signature"),
+        cancelLabel: tr("Not Now"),
+      });
+      if (ok) await acknowledge(p);
+    })();
+  }, [asked, rows, setParams, confirm, acknowledge]);
 
   async function download(p: Payslip) {
     setBusy(p.payroll_run_item_id);
@@ -602,10 +660,23 @@ function PayTab({
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
+      {signUi}
       <Panel title={tr("Payslips")}>
         {error && (
           <div className="mb-3">
             <ErrorState message={error} />
+          </div>
+        )}
+        {noSignature && (
+          <div className="mb-3">
+            <Callout
+              tone="warn"
+              title={tr("Add your signature first.")}
+              action={<AccessLink to="/my-signature">{tr("Open My Signature")}</AccessLink>}
+            >
+              {tr("Your signature is what confirms receipt.")}
+            </Callout>
           </div>
         )}
         <List res={d.payslips} empty={tr("No payslip yet. It appears once your first payroll is approved.")}>
@@ -627,6 +698,19 @@ function PayTab({
                     <div className="micro">{tr("Net")}</div>
                     <div className="num text-sm font-semibold">{money(p.net_pay)}</div>
                   </div>
+                  {p.acknowledged_at ? (
+                    <Pill tone="ok">{tr("Receipt Confirmed")}</Pill>
+                  ) : (p.status === "VALIDATED" || p.status === "DISBURSED") && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={busy === `ack:${p.payroll_run_item_id}`}
+                      disabled={!!busy}
+                      onClick={() => void acknowledge(p)}
+                    >
+                      {tr("Confirm Receipt")}
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"

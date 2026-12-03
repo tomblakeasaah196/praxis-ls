@@ -1,0 +1,174 @@
+/**
+ * Each employee's payslip, emailed when the run is marked Paid (14820).
+ *
+ * Run from a background job (jobs/handlers/payslip-mail), never inside the
+ * status change: rendering forty PDFs is minutes of headless Chrome, and a
+ * mail server that is slow must not hold the payroll transaction open.
+ *
+ * ── WHAT EACH EMAIL IS ─────────────────────────────────────────────────────
+ *
+ *   in the employee's contract language, falling back to the company's
+ *   from their company's own address: send point `payslip.sent`, per entity
+ *   with the sealed PDF attached, rendered after the run was marked Paid so
+ *       it carries the payment date
+ *   with NO AMOUNTS in the body. A phone's lock screen shows the first line
+ *       of a message to anybody standing beside it; the figures are in the
+ *       attachment, behind the phone's own lock.
+ *   with one link, which opens the payslip on Apply My Signature so the
+ *       employee confirms receipt (payslip.seal acknowledge).
+ *
+ * ── ONCE EACH ──────────────────────────────────────────────────────────────
+ *
+ * Every payslip that leaves is stamped (`payslip_emailed_at`), and only the
+ * unstamped are sent, so a retry after a half-finished run never sends one
+ * twice. One that cannot be sent records why (`payslip_email_error`): NO_EMAIL
+ * for an employee with no address on file, which the run page lists.
+ */
+"use strict";
+const { logger } = require("../../../config/logger");
+
+const MONTHS = {
+  fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+};
+
+const esc = (v) => String(v ?? "")
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function monthOf(code, lang) {
+  const [y, m] = String(code || "").split("-").map(Number);
+  if (!y || !m || m < 1 || m > 12) return String(code || "");
+  return `${MONTHS[lang][m - 1]} ${y}`;
+}
+
+/** Where the link lands: My HR, the Pay tab, with this payslip to acknowledge. */
+const acknowledgeLink = (origin, itemId) =>
+  `${String(origin || "").replace(/\/+$/, "")}/workspace/my-hr?tab=pay&acknowledge=${encodeURIComponent(itemId)}`;
+
+/**
+ * The email itself. Exported for the test that pins its two promises: no
+ * amount anywhere in it, and one link to acknowledge.
+ */
+function compose({ lang, name, period, employer, link }) {
+  const fr = lang === "fr";
+  const month = monthOf(period, fr ? "fr" : "en");
+  const first = String(name || "").trim().split(/\s+/)[0] || "";
+  const subject = fr ? `Votre bulletin de paie de ${month}` : `Your payslip for ${month}`;
+  const hello = fr ? `Bonjour ${esc(first)},` : `Hello ${esc(first)},`;
+  const line = fr
+    ? `Votre bulletin de paie de ${esc(month)} est joint à ce message.`
+    : `Your payslip for ${esc(month)} is attached to this message.`;
+  const ask = fr
+    ? "Merci de confirmer que vous l'avez bien reçu."
+    : "Please confirm that you have received it.";
+  const button = fr ? "Confirmer la réception" : "Confirm Receipt";
+  const sign = employer ? `<p style="margin:20px 0 0;font-size:13px;color:#6b7a90">${esc(employer)}</p>` : "";
+  const html = `<!doctype html><html><body style="margin:0;font-family:Roboto,'Noto Sans',sans-serif;color:#101e34">
+  <div style="max-width:520px;margin:0 auto;padding:24px">
+    <p style="margin:0 0 12px;font-size:15px">${hello}</p>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.5">${line}</p>
+    <p style="margin:0 0 20px;font-size:15px;line-height:1.5">${ask}</p>
+    <p style="margin:0"><a href="${esc(link)}" style="display:inline-block;padding:11px 20px;border-radius:8px;background:#101e34;color:#ffffff;text-decoration:none;font-weight:600">${button}</a></p>
+    ${sign}
+  </div></body></html>`;
+  return { subject, html };
+}
+
+/** The items of a run still to send, with what each email needs. */
+async function pending(client, runId) {
+  const { rows } = await client.query(
+    `SELECT pri.payroll_run_item_id, pr.entity_id, pr.period_code,
+            e.full_name, NULLIF(btrim(e.email::text), '') AS email,
+            ce.legal_name, ce.default_language
+       FROM payroll_run_item pri
+       JOIN payroll_run pr ON pr.payroll_run_id = pri.payroll_run_id
+       LEFT JOIN employee e ON e.employee_id = pri.employee_id
+       LEFT JOIN corporate_entity ce ON ce.entity_id = pr.entity_id
+      WHERE pri.payroll_run_id = $1 AND pri.payslip_emailed_at IS NULL AND pr.status = 'DISBURSED'
+      ORDER BY e.full_name`,
+    [runId],
+  );
+  return rows;
+}
+
+const stamp = (client, itemId, error) => client.query(
+  error
+    ? "UPDATE payroll_run_item SET payslip_email_error = $2 WHERE payroll_run_item_id = $1"
+    : "UPDATE payroll_run_item SET payslip_emailed_at = now(), payslip_email_error = NULL WHERE payroll_run_item_id = $1",
+  error ? [itemId, String(error).slice(0, 200)] : [itemId],
+);
+
+/**
+ * Send every payslip of a run that has not gone yet. Returns the counts.
+ * `deps` is for the test; production uses the real services.
+ */
+async function deliverRun(client, { runId, origin = null, env = "live" }, deps = {}) {
+  const templateSvc = deps.templateSvc || require("../../documents/template/template.service");
+  const vault = deps.vault || require("../../vault/document_vault/document_vault.service");
+  const email = deps.email || require("../../../services/email.service");
+  const out = { sent: 0, no_email: 0, failed: 0 };
+  for (const it of await pending(client, runId)) {
+    const id = it.payroll_run_item_id;
+    if (!it.email) {
+      await stamp(client, id, "NO_EMAIL");
+      out.no_email += 1;
+      continue;
+    }
+    try {
+      const rendered = await templateSvc.generate(client, { docType: "PAYSLIP", recordId: id, actor: {}, origin, env });
+      const { buffer } = await vault.fetchBytes(client, rendered.doc_id);
+      // The language the PDF was printed in is the one the email speaks.
+      const rec = await templateSvc.loadRecord(client, "PAYSLIP", id);
+      const lang = (rec && rec.data && rec.data.reader_language) || it.default_language || "fr";
+      const { subject, html } = compose({
+        lang, name: it.full_name, period: it.period_code, employer: it.legal_name, link: acknowledgeLink(origin, id),
+      });
+      const sent = await email.send(client, {
+        to: it.email,
+        subject,
+        html,
+        attachments: [{ filename: `bulletin-${it.period_code}.pdf`, content: buffer, contentType: "application/pdf" }],
+        purpose: "NOTIFICATIONS",
+        moduleKey: "MOD-17",
+        sendPoint: "payslip.sent",
+        entityId: it.entity_id || null,
+        entityRef: `payslip:${id}`,
+        language: lang === "en" ? "en" : "fr",
+      });
+      if (sent && sent.suppressed) {
+        await stamp(client, id, "SUPPRESSED");
+        out.failed += 1;
+        continue;
+      }
+      await stamp(client, id, null);
+      out.sent += 1;
+    } catch (err) {
+      out.failed += 1;
+      logger.warn({ err: err && err.message, payroll_run_item_id: id }, "[payroll] payslip email failed; it can be sent again from the run page");
+      await stamp(client, id, (err && err.code) || "SEND_FAILED");
+    }
+  }
+  return out;
+}
+
+/**
+ * Hand a run's emails to the worker, after the transaction that marked it Paid
+ * has committed. If the queue cannot take the job, send in this process after
+ * the response instead: a slower email beats none.
+ */
+async function queueRun({ tenantMeta, env = "live", runId, origin = null }) {
+  const data = { tenantMeta, env, runId, origin };
+  try {
+    const { enqueue } = require("../../../jobs/queue-producer");
+    await enqueue("payslip-mail", "deliver", data, { jobId: `payslip-mail:${tenantMeta && tenantMeta.slug}:${runId}:${Date.now()}` });
+  } catch (err) {
+    logger.warn({ err: { message: err && err.message } }, "[payroll] could not queue the payslip emails; sending in-process");
+    const handler = require("../../../jobs/handlers/payslip-mail");
+    setImmediate(() => {
+      handler({ data }).catch((e) =>
+        logger.error({ err: { message: e && e.message } }, "[payroll] payslip emails failed in-process"));
+    });
+  }
+}
+
+module.exports = { deliverRun, queueRun, compose, acknowledgeLink, monthOf };

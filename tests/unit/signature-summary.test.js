@@ -61,7 +61,7 @@ describe("the disclosure rules", () => {
   test("an unregistered doc type returns null, never a dump of the payload", () => {
     // §5.4: "A fallback that dumps whatever columns exist is exactly how a
     // disclosure decision gets made by accident."
-    expect(summary.summarise("PAYSLIP", { gross_salary: 900000 }, "en")).toBeNull();
+    expect(summary.summarise("SALARY_CERTIFICATE", { gross_salary: 900000 }, "en")).toBeNull();
     expect(summary.summarise("SOMETHING_NEW", { secret: "x" }, "en")).toBeNull();
   });
 
@@ -162,5 +162,27 @@ describe("the amendment panel names what changed, and shows values only where it
 
   test("v and type are not reported as changes", () => {
     expect(changes({ v: 1, type: "A" }, { v: 1, type: "A" })).toEqual([]);
+  });
+});
+
+describe("the payslip publishes its figures, unlike the contract (14820)", () => {
+  const payload = canonical.canonical("PAYSLIP", fixtures.PAYSLIP);
+
+  test("states the employee, the employer, the month, the gross and the net", () => {
+    const out = summary.summarise("PAYSLIP", payload, "fr");
+    const by = Object.fromEntries(out.fields.map((x) => [x.key, x.value]));
+    expect(by.employee).toBe("Jean Mballa");
+    expect(by.employer).toBe("SMART LOGISTICS AND SERVICES LTD");
+    expect(by.period).toBe("juillet 2026");
+    expect(by.gross).toBe("504 545 XAF");
+    expect(by.net_pay).toBe("375 512 XAF");
+    expect(summary.summarise("PAYSLIP", payload, "en").fields.find((x) => x.key === "period").value).toBe("July 2026");
+  });
+
+  test("does not publish the breakdown or the CNPS numbers", () => {
+    const text = JSON.stringify(summary.summarise("PAYSLIP", payload, "fr"));
+    expect(text).not.toContain("1 85 07 1234567 8");
+    expect(text).not.toContain("Avance sur salaire");
+    expect(text).not.toContain("41230");
   });
 });

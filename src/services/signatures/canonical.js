@@ -432,6 +432,67 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
   }),
 
   /**
+   * The payslip (bulletin de paie), sealed at Validate and Post (14820).
+   *
+   * WHAT IT ATTESTS TO: the month's FIGURES as the run computed them, line by
+   * line, because a payslip whose salary was altered on paper is the forgery
+   * this seal exists to catch. Every amount is read from the run's own
+   * breakdown (payslip.document), which is frozen once the run is validated.
+   *
+   * WHAT IT DELIBERATELY DOES NOT, and why each would be a false alarm:
+   *   the payment date   printed once the run is marked Paid, which happens
+   *                      AFTER the seal. Hashing it would turn every sealed
+   *                      payslip AMENDED the day the salaries go out.
+   *   the leave balance  read from the leave ledger as it stands at render
+   *                      time; next month's accrual is not an alteration.
+   *   job, category,     the employee row as it stands now. A promotion in
+   *   family status      June does not rewrite May's payslip.
+   *   the year to date   a running total, not this month's commitment.
+   */
+  PAYSLIP: (d) => {
+    const s = d.slip || {};
+    const ee = s.employee || {};
+    const e = d.employee || {};
+    const er = d.employer || {};
+    return {
+      v: 1,
+      type: "PAYSLIP",
+      number: str(d.number),
+      period: str(d.period_code),
+      currency: str(d.currency || "XAF"),
+      employer: str(er.name),
+      employer_cnps: str(er.cnps_number),
+      employee: str(e.name),
+      staff_no: str(e.staff_no),
+      employee_cnps: str(e.cnps_number),
+      base: money(s.base),
+      earnings: (Array.isArray(s.cash_lines) ? s.cash_lines : []).map((l) => ({
+        label: str(l && l.label),
+        amount: money(l && l.amount),
+      })),
+      absence_deduction: money(s.absence_deduction),
+      unpaid_leave_deduction: money(s.unpaid_leave_deduction),
+      gross: money(s.gross),
+      taxable_gross: money(s.taxable_gross),
+      withholdings: {
+        cnps_pension: money(ee.cnps_pension),
+        irpp: money(ee.irpp),
+        cac: money(ee.cac),
+        cfc: money(ee.cfc),
+        rav: money(ee.rav),
+        tdl: money(ee.tdl),
+      },
+      other_deductions: (Array.isArray(s.post_tax_deductions) ? s.post_tax_deductions : []).map((x) => ({
+        label: str(x && x.label),
+        kind: str(x && x.kind),
+        amount: money(x && x.amount),
+      })),
+      net_pay: money(s.net_pay),
+      employer_cost: money(s.employer_cost),
+    };
+  },
+
+  /**
    * The employee's own salary advance agreement (14810) — the voluntary
    * assignment Code du travail art. 75(1)(c) requires.
    *
