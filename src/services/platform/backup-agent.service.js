@@ -108,27 +108,57 @@ async function resolveFile(rel) {
 }
 
 /**
- * Bring one place's copies in line with what it says it holds: every listed
- * item is OK there; a set it USED to hold and no longer lists was removed by
- * its ladder. Chunks are never laddered, so a chunk that disappears is FAILED,
- * not REMOVED: it means a place lost documents and must be told.
+ * Bring one place's copies in line with what it says it holds.
+ *
+ * A list that could not be read arrives as `null`, and then NOTHING is
+ * concluded from it: a failed directory or Drive listing is not the same as
+ * an empty one, and treating it as empty once made every chunk look lost.
+ *
+ * Sets a place no longer lists were removed by its ladder (REMOVED). Chunks
+ * are never laddered, so a missing chunk is a loss, but only after it has
+ * been missing from 2 good reports in a row (`misses`); one odd report is a
+ * wobble, not grounds for copying the whole vault again.
  */
 async function syncPlace(place, held) {
-  const setIds = (held.sets || []).map(String);
-  const chunkIds = (held.documents || []).map(String);
-  for (const id of setIds) await sets.recordCopy(id, place, "OK");
-  for (const id of chunkIds) await sets.recordCopy(id, place, "OK");
+  const setIds = Array.isArray(held.sets) ? held.sets.map(String) : null;
+  const chunkIds = Array.isArray(held.documents) ? held.documents.map(String) : null;
 
-  await platformDb.query(
-    `UPDATE platform.backup_copy
-        SET status = CASE WHEN item_id LIKE 'docs-%' THEN 'FAILED' ELSE 'REMOVED' END,
-            error  = CASE WHEN item_id LIKE 'docs-%' THEN 'no longer held by this place' ELSE NULL END,
-            updated_at = now()
-      WHERE place = $1 AND status = 'OK'
-        AND NOT (item_id = ANY($2::text[]))`,
-    [place, setIds.concat(chunkIds)],
-  );
-  return forgetLostChunks();
+  if (setIds) {
+    for (const id of setIds) await sets.recordCopy(id, place, "OK");
+    await platformDb.query(
+      `UPDATE platform.backup_copy
+          SET status = 'REMOVED', error = NULL, updated_at = now()
+        WHERE place = $1 AND status = 'OK' AND item_id NOT LIKE 'docs-%'
+          AND NOT (item_id = ANY($2::text[]))`,
+      [place, setIds],
+    );
+  }
+  if (chunkIds) {
+    for (const id of chunkIds) await sets.recordCopy(id, place, "OK");
+    await platformDb.query(
+      `UPDATE platform.backup_copy
+          SET misses = misses + 1,
+              status = CASE WHEN misses + 1 >= $3 THEN 'FAILED' ELSE status END,
+              error  = CASE WHEN misses + 1 >= $3 THEN 'no longer held by this place' ELSE error END,
+              updated_at = now()
+        WHERE place = $1 AND status = 'OK' AND item_id LIKE 'docs-%'
+          AND NOT (item_id = ANY($2::text[]))`,
+      [place, chunkIds, MISSES_BEFORE_LOST],
+    );
+  }
+  return chunkIds ? forgetLostChunks() : { forgotten_documents: 0, lost_chunks: [] };
+}
+
+/** Good reports in a row a chunk must be missing from before it counts as lost. */
+const MISSES_BEFORE_LOST = 2;
+
+/** What a place could not list this time, as one sentence, or null. */
+function listingError(held) {
+  const missing = [];
+  if (!Array.isArray(held.sets)) missing.push("its backup sets");
+  if (!Array.isArray(held.documents)) missing.push("its document copies");
+  if (!missing.length) return null;
+  return `could not list ${missing.join(" or ")}${held.error ? `: ${String(held.error).slice(0, 300)}` : ""}`;
 }
 
 /**
@@ -198,21 +228,28 @@ async function recordReport(body) {
   await syncPlace("ops", body.ops);
   await upsertPlace("ops", {
     configured: true,
-    sets_held: body.ops.sets.length,
+    sets_held: Array.isArray(body.ops.sets) ? body.ops.sets.length : null,
     bytes_held: body.ops.bytes_held ?? null,
     free_bytes: body.ops.free_bytes ?? null,
     error: body.ops.error || null,
-    detail: { agent_version: body.agent_version || null, documents_held: body.ops.documents.length },
+    detail: {
+      agent_version: body.agent_version || null,
+      documents_held: Array.isArray(body.ops.documents) ? body.ops.documents.length : null,
+      listing_error: listingError(body.ops),
+    },
   });
 
   if (body.drive) {
     if (body.drive.configured) await syncPlace("drive", body.drive);
     await upsertPlace("drive", {
       configured: body.drive.configured,
-      sets_held: body.drive.configured ? body.drive.sets.length : null,
+      sets_held: body.drive.configured && Array.isArray(body.drive.sets) ? body.drive.sets.length : null,
       bytes_held: body.drive.bytes_held ?? null,
       error: body.drive.error || null,
-      detail: { documents_held: body.drive.configured ? body.drive.documents.length : 0 },
+      detail: {
+        documents_held: body.drive.configured && Array.isArray(body.drive.documents) ? body.drive.documents.length : null,
+        listing_error: body.drive.configured ? listingError(body.drive) : null,
+      },
     });
   }
 
@@ -247,4 +284,4 @@ async function recordReport(body) {
   return { recorded: true, test_recorded: testRecorded, pruned_local: pruned ? pruned.removed.length : 0 };
 }
 
-module.exports = { authenticate, catalogue, resolveFile, recordReport, syncPlace };
+module.exports = { authenticate, catalogue, resolveFile, recordReport, syncPlace, listingError, MISSES_BEFORE_LOST };

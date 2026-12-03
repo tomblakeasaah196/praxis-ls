@@ -46,6 +46,7 @@ module.exports = async function backupRun(job) {
     // reason in plain words; throwing here as well puts a FAILED set on the
     // terminal-failure path, where the error reporter keeps the record.
     const r = await require("../../services/platform/backup-set.service").runCycle();
+    if (r.skipped) return { skipped: r.skipped };
     if (r.set.status === "FAILED") throw new Error(`backup set ${r.set.set_id} FAILED: ${r.set.error}`);
     return {
       set_id: r.set.set_id,

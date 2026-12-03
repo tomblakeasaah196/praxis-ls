@@ -871,7 +871,7 @@ else
   # shellcheck disable=SC2086
   if tar -cf - $SETTINGS_FILES 2>/dev/null \
       | timeout 120 docker compose exec -T worker sh -c \
-          'set -e; d="$1"; mkdir -p "$d"; age -r "$2" -o "$d/host-settings.tar.age.partial"; mv "$d/host-settings.tar.age.partial" "$d/host-settings.tar.age"; printf "%s\n" "$2" > "$d/host-settings.recipient"' \
+          'set -e; d="$1"; mkdir -p "$d"; trap '"'"'rm -f "$d/host-settings.tar.age.partial"'"'"' EXIT; age -r "$2" -o "$d/host-settings.tar.age.partial"; mv "$d/host-settings.tar.age.partial" "$d/host-settings.tar.age"; printf "%s\n" "$2" > "$d/host-settings.recipient"' \
           sh "$SETTINGS_DIR" "$SETTINGS_RECIPIENT"; then
     echo "   captured, encrypted to ${SETTINGS_RECIPIENT:0:12}…"
   else

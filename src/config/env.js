@@ -736,9 +736,12 @@ const Schema = z.object({
   BACKUP_ENCRYPTION_KEY: z.string().default(""),
   // The age binary that encrypts and decrypts sets (Alpine package "age").
   AGE_BIN: z.string().default("age"),
-  // Below this much free disk no set is started and no documents chunk is
-  // written (3 Dec 2026: the disk filled and took the deploys down).
-  BACKUP_MIN_FREE_GB: int(5),
+  // Below this much free disk no set is started, no further database is
+  // dumped and no documents chunk is written (3 Dec 2026: the disk filled and
+  // took the deploys down). 15 = deploy.sh's own floor (MIN_FREE_GB, 6) plus
+  // room for a cold build: backups must never be what stops the next deploy,
+  // and the deploy's clean-up cannot free the backup folder.
+  BACKUP_MIN_FREE_GB: int(15),
   // The most new documents one set copies, in MB. The first sets after this
   // ships carry every existing document in slices of this size, so the copy
   // waiting on this server's disk never grows past one slice.

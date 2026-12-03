@@ -171,3 +171,50 @@ describe("the restore test demands a clean pg_restore", () => {
     expect(restoreErrors({ code: 1, err: "out of memory" })).toEqual(["pg_restore exited 1"]);
   });
 });
+
+describe("a listing that failed is not a loss", () => {
+  beforeEach(() => db.opsQuery.mockResolvedValue({ rows: [] }));
+  const sqlOf = () => db.opsQuery.mock.calls.map((c) => c[0]).join("\n---\n");
+
+  test("documents: null changes nothing about chunks and forgets nothing", async () => {
+    await agent.syncPlace("drive", { sets: null, documents: null, error: "lsf failed" });
+    expect(sqlOf()).not.toMatch(/misses/);
+    expect(sqlOf()).not.toMatch(/DELETE FROM platform\.backup_document/);
+    expect(sqlOf()).not.toMatch(/REMOVED/);
+  });
+
+  test("a chunk missing from a good report is counted, and lost only at the second", async () => {
+    await agent.syncPlace("ops", { sets: [], documents: ["docs-20261203T0700Z"] });
+    const call = db.opsQuery.mock.calls.find((c) => /misses \+ 1/.test(c[0]));
+    expect(call).toBeDefined();
+    expect(call[1]).toEqual(["ops", ["docs-20261203T0700Z"], agent.MISSES_BEFORE_LOST]);
+    expect(agent.MISSES_BEFORE_LOST).toBe(2);
+  });
+
+  test("what could not be listed is said plainly", () => {
+    expect(agent.listingError({ sets: [], documents: [] })).toBeNull();
+    expect(agent.listingError({ sets: null, documents: [], error: "permission denied" })).toBe(
+      "could not list its backup sets: permission denied",
+    );
+  });
+});
+
+describe("a place that could not be checked", () => {
+  test("is named as such, not as having lost copies", () => {
+    const now = new Date("2026-12-10T12:00:00Z");
+    const o = {
+      key: { set: true },
+      latest_good_set: { set_id: "20261210T0700Z", finished_at: new Date(now - 4 * 3_600_000).toISOString() },
+      first_set_at: new Date(now - 30 * 86_400_000).toISOString(),
+      settings_captured_at: now.toISOString(),
+      lost_document_chunks: {},
+      places: [
+        { place: "drive", label: "Google Drive", configured: true, last_good_set: "20261210T0700Z", listing_error: "could not list its document copies" },
+      ],
+      last_test: { ok: true, set_id: "x", finished_at: now.toISOString() },
+      recent_sets: [],
+    };
+    const p = problems(o, now);
+    expect(p.map((x) => x.subject)).toEqual(["Google Drive could not be checked"]);
+  });
+});

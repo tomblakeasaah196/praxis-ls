@@ -114,6 +114,7 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
       bytes_held: row.bytes_held ?? null,
       free_bytes: row.free_bytes ?? null,
       error: row.error || null,
+      listing_error: (row.detail && row.detail.listing_error) || null,
       keeps: place === "main" ? `last ${Number(config.BACKUP_MAIN_KEEP_HOURS)} hours` : "the whole ladder",
     };
   });
@@ -194,6 +195,15 @@ function problems(o, now = new Date()) {
         detail: { last_report_at: p.last_report_at },
       });
       continue;
+    }
+    // Said as what it is: the place could not be checked. Not "lost copies",
+    // which nothing in a failed listing shows.
+    if (p.listing_error) {
+      out.push({
+        event: "backup.stale",
+        subject: `${p.label} could not be checked`,
+        detail: p.listing_error,
+      });
     }
     const due = ageH(good.finished_at) > LIMITS.copyHours[p.place];
     const behind = !p.last_good_set || p.last_good_set < good.set_id;

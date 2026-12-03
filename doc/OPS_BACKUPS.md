@@ -64,8 +64,16 @@ screen says the settings are missing.
 
 ## Disk
 
-No set starts, and no documents chunk is written, when the main server would
-drop below `BACKUP_MIN_FREE_GB` (5 GB). That is a `backup.failed` alert.
+No set starts, no further database is dumped and no documents chunk is
+written when the main server would drop below `BACKUP_MIN_FREE_GB` (15 GB:
+the deploy's own 6 GB floor plus room for a build, so backups never stop the
+next deploy). The floor is checked before every dump and every chunk. That is
+a `backup.failed` alert.
+
+A document chunk counts as lost from a place only after 2 good reports in a
+row have not listed it; a listing that fails is reported as "could not be
+checked" and changes nothing. Only one backup cycle runs at a time
+(a Postgres advisory lock).
 
 ## Alerts
 

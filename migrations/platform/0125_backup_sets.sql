@@ -75,6 +75,9 @@ CREATE TABLE IF NOT EXISTS platform.backup_copy (
   item_id         text NOT NULL,                          -- a set_id or a chunk_id
   place           text NOT NULL CHECK (place IN ('main','ops','cloud','drive')),
   status          text NOT NULL CHECK (status IN ('OK','FAILED','REMOVED')),
+  -- Good reports in a row this item was missing from. A document chunk is
+  -- called lost only after 2, so one bad listing never re-copies the vault.
+  misses          integer NOT NULL DEFAULT 0,
   bytes           bigint,
   error           text,
   updated_at      timestamptz NOT NULL DEFAULT now(),

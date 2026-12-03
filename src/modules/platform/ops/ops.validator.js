@@ -74,8 +74,10 @@ const SET_ID = z.string().regex(/^\d{8}T\d{4}Z$/, "invalid set id");
 const CHUNK_ID = z.string().regex(/^docs-\d{8}T\d{4}Z(-legacy)?$/, "invalid document chunk id");
 /** What one place holds. Capped well above the ladder's ~150 sets. */
 const PLACE_HOLDING = z.object({
-  sets: z.array(SET_ID).max(5000),
-  documents: z.array(CHUNK_ID).max(50000),
+  // null = the place could not list this (a failed read is not an empty
+  // list; see backup-agent.service syncPlace).
+  sets: z.array(SET_ID).max(5000).nullable(),
+  documents: z.array(CHUNK_ID).max(50000).nullable(),
   bytes_held: z.number().int().min(0).nullish(),
   free_bytes: z.number().int().min(0).nullish(),
   error: z.string().max(2000).nullish(),

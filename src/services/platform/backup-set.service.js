@@ -395,6 +395,13 @@ function gb(n) {
   return (n / 1024 ** 3).toFixed(1);
 }
 
+/** A sentence when `dir`'s disk is below the floor, else null. */
+async function belowFloor(dir) {
+  const free = await freeBytes(dir);
+  if (free === null || free >= floorBytes()) return null;
+  return `stopped at the disk floor: ${gb(free)} GB free, backups stop below ${config.BACKUP_MIN_FREE_GB} GB`;
+}
+
 /**
  * Write one documents chunk: the listed files from `root`, tarred under their
  * own paths, encrypted. Refuses when writing it would take this disk below the
@@ -517,7 +524,7 @@ async function recordCopy(itemId, place, status, { bytes = null, error = null } 
     `INSERT INTO platform.backup_copy (item_id, place, status, bytes, error, updated_at)
      VALUES ($1,$2,$3,$4,$5, now())
      ON CONFLICT (item_id, place) DO UPDATE
-       SET status = EXCLUDED.status, bytes = EXCLUDED.bytes, error = EXCLUDED.error, updated_at = now()`,
+       SET status = EXCLUDED.status, bytes = EXCLUDED.bytes, error = EXCLUDED.error, misses = 0, updated_at = now()`,
     [itemId, place, status, bytes, error ? String(error).slice(0, 1000) : null],
   );
 }
@@ -682,13 +689,20 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
 
   const finish = async (status, error) => {
     const bytes = files.reduce((n, f) => n + f.bytes, 0);
-    await platformDb.query(
+    // Only a set still RUNNING is finished. One already closed as interrupted
+    // (and its files removed) must never come back as OK.
+    const upd = await platformDb.query(
       `UPDATE platform.backup_set
           SET status=$2, finished_at=now(), bytes=$3, files=$4, databases_ok=$5,
               databases_failed=$6, warnings=$7, error=$8, documents_pending=$9
-        WHERE set_id=$1`,
+        WHERE set_id=$1 AND status='RUNNING'`,
       [setId, status, bytes, JSON.stringify(files), dbOk, dbFailed, JSON.stringify(warnings), error || null, documentsPending],
     );
+    const closedElsewhere = upd && upd.rowCount === 0;
+    if (closedElsewhere) {
+      status = "FAILED";
+      error = "this set was closed as interrupted while it was being made";
+    }
     if (status === "OK" || status === "PARTIAL") await recordCopy(setId, "main", "OK", { bytes });
     return {
       set_id: setId,
@@ -752,9 +766,19 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
   // header of backup.service.js), each one recorded in backup_run as before so
   // per-tenant freshness and the restore paths keep working.
   const failedSlugs = [];
+  let diskStop = null;
   for (const meta of tenants || (await tenantDatabases())) {
     const name = `tenants/${meta.slug}.dump.age`;
     const runId = await backupRuns.startRun({ tenantId: meta.tenant_id, slug: meta.slug, kind: "PG_DUMP" });
+    // The floor again before EVERY dump, not only at the start: a run of large
+    // tenants can otherwise walk the disk below it one dump at a time.
+    diskStop = diskStop || (await belowFloor(root));
+    if (diskStop) {
+      dbFailed++;
+      failedSlugs.push(meta.slug);
+      await backupRuns.finishRun(runId, { status: "FAILED", error: diskStop }).catch(() => {});
+      continue;
+    }
     try {
       const cred = await dbCredentials.resolveCredential(meta);
       const w = await dumpDatabase(
@@ -774,6 +798,7 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
     }
   }
   if (failedSlugs.length) warnings.push(`tenant databases not backed up: ${failedSlugs.join(", ")}`);
+  if (diskStop) warnings.push(diskStop);
 
   // 3. Server settings and roles.
   // Missing settings do not make the set PARTIAL: they are captured at deploy
@@ -909,7 +934,10 @@ async function pruneLocal({ now = new Date() } = {}) {
     removed.push(c.chunk_id);
   }
 
-  return { removed, legacy: await legacyStatus(root) };
+  // The old-layout figures (legacyStatus) walk all of `objects/` and read every
+  // held document row, so they are worked out once per 6-hourly run, in
+  // recordMainPlace, not here: this also runs after every ops report.
+  return { removed };
 }
 
 /**
@@ -972,6 +1000,31 @@ async function pruneCloud({ now = new Date() } = {}) {
  * ladder here and in the cloud, and record this server's state.
  */
 async function runCycle(opts = {}) {
+  // One cycle at a time across every process. Two at once (a second worker,
+  // or Back Up Now during the 6-hourly run) could have one close the other's
+  // set as "interrupted" and remove its files while it was still writing.
+  // The lock is a session lock, so it is held on one dedicated connection and
+  // let go when the cycle ends or the connection dies.
+  const pool = _db.getOpsPool ? _db.getOpsPool() : null;
+  const lockClient = pool ? await pool.connect() : null;
+  try {
+    if (lockClient) {
+      const { rows } = await lockClient.query("SELECT pg_try_advisory_lock(hashtext('praxis-backup-set')) AS got");
+      if (!rows[0].got) {
+        logger.warn("a backup cycle is already running; this one is skipped");
+        return { skipped: "another backup cycle is running", set: null, cloud: {}, prune: {} };
+      }
+    }
+    return await cycleBody(opts);
+  } finally {
+    if (lockClient) {
+      await lockClient.query("SELECT pg_advisory_unlock(hashtext('praxis-backup-set'))").catch(() => {});
+      lockClient.release();
+    }
+  }
+}
+
+async function cycleBody(opts) {
   const set = await makeSet(opts);
   let cloud = { configured: false };
   try {

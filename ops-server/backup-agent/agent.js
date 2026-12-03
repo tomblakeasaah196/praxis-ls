@@ -255,14 +255,20 @@ async function pull(token) {
 
 /* ── 2. the ladder here ──────────────────────────────────────────────────── */
 
+/**
+ * The complete sets on this disk. A tier folder that does not exist yet holds
+ * nothing; any OTHER read error throws, because an unreadable disk reported as
+ * "holds nothing" would tell the main server every copy here was lost.
+ */
 async function heldSets() {
   const out = [];
   for (const tier of ladder.TIERS) {
     let ids = [];
     try {
       ids = await fsp.readdir(path.join(CFG.dataDir, "sets", tier));
-    } catch {
-      continue;
+    } catch (err) {
+      if (err.code === "ENOENT") continue;
+      throw err;
     }
     for (const id of ids) {
       const dir = path.join(CFG.dataDir, "sets", tier, id);
@@ -280,14 +286,26 @@ async function heldSets() {
   return out.sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
+/** The document chunks on this disk; throws on a read error (see heldSets). */
 async function heldChunks() {
   try {
     return (await fsp.readdir(path.join(CFG.dataDir, "documents")))
       .filter((f) => CHUNK_FILE.test(f))
       .map((f) => f.replace(/\.tar\.age$/, ""))
       .sort();
-  } catch {
-    return [];
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+}
+
+/** A list, or null with the reason recorded, when it cannot be read. */
+async function listOrNull(fn, what, errors) {
+  try {
+    return await fn();
+  } catch (err) {
+    errors.push(`could not list ${what}: ${err.message}`);
+    return null;
   }
 }
 
@@ -337,7 +355,7 @@ async function cleanHalfDownloads(now = new Date()) {
   }
   for (const f of files) {
     if (!f.endsWith(".partial")) continue;
-    const id = f.replace(/.tar.age.partial$/, "");
+    const id = f.replace(/\.tar\.age\.partial$/, "");
     if (offered.has(id) || !old(id)) continue;
     await fsp.rm(path.join(CFG.dataDir, "documents", f), { force: true });
     log("half-downloaded documents removed", { chunk: id });
@@ -445,14 +463,22 @@ async function toDrive(now = new Date()) {
   const removed = new Set(remove.map((s) => s.id));
 
   const docs = await rclone(["lsf", "--files-only", `${remote}/documents`]);
-  const documents = docs.code === 0
-    ? docs.out.split("\n").map((l) => l.trim()).filter((l) => CHUNK_FILE.test(l)).map((l) => l.replace(/\.tar\.age$/, ""))
-    : [];
+  let documents = null;
+  if (docs.code === 0) {
+    documents = docs.out.split("\n").map((l) => l.trim()).filter((l) => CHUNK_FILE.test(l)).map((l) => l.replace(/\.tar\.age$/, ""));
+  } else if (/directory not found/i.test(docs.err)) {
+    documents = []; // nothing copied there yet
+  } else {
+    errors.push(`list documents: ${docs.err.trim().split("\n").pop()}`);
+  }
 
+  // A listing that failed is reported as null, never as an empty list: Drive
+  // being unreadable for a minute is not Drive having lost everything.
+  const setsListed = listing.code === 0 || /directory not found/i.test(listing.err);
   return {
     configured: true,
-    sets: complete.filter((s) => !removed.has(s.id)).map((s) => s.id).sort(),
-    documents: documents.sort(),
+    sets: setsListed ? complete.filter((s) => !removed.has(s.id)).map((s) => s.id).sort() : null,
+    documents: documents ? documents.sort() : null,
     error: errors.length ? errors.join("; ").slice(0, 1900) : null,
   };
 }
@@ -708,12 +734,12 @@ async function cycle({ forceTest = false } = {}) {
   const L = lagosNow();
   const due = forceTest || (L.weekday === CFG.testWeekday && L.hour >= CFG.testHour && state.last_test_day !== L.day);
   if (due) {
-    const sets = await heldSets();
+    const sets = (await listOrNull(heldSets, "the sets for the restore test", errors)) || [];
     // The newest COMPLETE set: a PARTIAL one is missing databases, and testing
     // its manifest would prove less than it seems to.
     const latest = sets.filter((x) => x.status === "OK").pop();
     if (latest) {
-      const allChunks = await heldChunks();
+      const allChunks = (await listOrNull(heldChunks, "the document copies for the restore test", errors)) || [];
       const newChunks = allChunks.filter((c) => !state.last_test_chunk || c > state.last_test_chunk);
       const chunks = newChunks.length ? newChunks : allChunks.slice(-1);
       const test = await restoreTest(identity, latest, chunks);
@@ -728,10 +754,11 @@ async function cycle({ forceTest = false } = {}) {
   try {
     drive = await toDrive();
   } catch (err) {
-    drive = { configured: true, sets: [], documents: [], error: err.message };
+    drive = { configured: true, sets: null, documents: null, error: err.message };
   }
 
-  const sets = await heldSets();
+  const sets = await listOrNull(heldSets, "the backup sets on this server", errors);
+  const chunksHeld = await listOrNull(heldChunks, "the document copies on this server", errors);
   let free = null;
   try {
     const st = await fsp.statfs(CFG.dataDir);
@@ -742,16 +769,16 @@ async function cycle({ forceTest = false } = {}) {
   const report = {
     agent_version: VERSION,
     ops: {
-      sets: sets.map((s) => s.id),
-      documents: await heldChunks(),
+      sets: sets ? sets.map((s) => s.id) : null,
+      documents: chunksHeld,
       bytes_held: await duBytes(CFG.dataDir),
       free_bytes: free,
       error: errors.length ? errors.join("; ").slice(0, 1900) : null,
     },
     drive: {
       configured: drive.configured,
-      sets: drive.sets || [],
-      documents: drive.documents || [],
+      sets: drive.configured ? (drive.sets ?? null) : [],
+      documents: drive.configured ? (drive.documents ?? null) : [],
       error: drive.error || null,
     },
     test: state.pending_test || null,
@@ -763,7 +790,10 @@ async function cycle({ forceTest = false } = {}) {
       delete state.pending_test;
     }
     state.last_report_at = new Date().toISOString();
-    log("reported", { sets: report.ops.sets.length, drive: report.drive.configured ? report.drive.sets.length : "not set up" });
+    log("reported", {
+      sets: report.ops.sets ? report.ops.sets.length : "unreadable",
+      drive: report.drive.configured ? (report.drive.sets ? report.drive.sets.length : "unreadable") : "not set up",
+    });
   } catch (err) {
     log("report failed", { error: err.message });
     // The main server raises restore.test.failed when it hears of it. It has
