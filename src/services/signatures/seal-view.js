@@ -157,6 +157,14 @@ async function build(client, signatures, { entity = {}, docRef = "", language = 
       // DRAWN only. A stamp has no image, and `sealBlock` chooses its layout
       // from the presence of this field.
       markImageB64: sig.visual_mark === "DRAWN" ? sig.mark_image_b64 || null : null,
+      // My Signature (14800): the name stamp and the company seal, exactly as
+      // they were when applied (snapshotted on the row), or null.
+      nameStampB64: sig.name_stamp_b64 || null,
+      companySealB64: sig.company_seal_b64 || null,
+      // The signer for the payslip's employee box: which box a seal belongs in
+      // is the template's call, and it needs to know who signed.
+      signerUserId: sig.signer_user_id || null,
+      party: sig.party || null,
     });
   }
   return out;

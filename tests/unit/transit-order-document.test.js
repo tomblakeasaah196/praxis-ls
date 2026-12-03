@@ -163,7 +163,7 @@ describe("the sheet is one page, by construction", () => {
   });
 
   test("the fixed-height model names every block that ignores the fit", () => {
-    for (const key of ["seal", "footVfy"]) {
+    for (const key of ["seal", "stampRow", "footVfy"]) {
       expect(typeof TPL.FIXED_MM[key]).toBe("number");
       expect(TPL.FIXED_MM[key]).toBeGreaterThan(0);
     }
@@ -193,7 +193,7 @@ describe("the sheet is one page, by construction", () => {
     for (const key of [
       "head", "name", "ident", "facts", "cargoHead", "cargoRow", "cargoWrap",
       "cargoFoot", "regime", "liability", "docs", "note", "lodged", "strip",
-      "stampExtra", "foot", "gap",
+      "foot", "gap",
     ]) {
       expect(typeof H[key]).toBe("number");
       expect(H[key]).toBeGreaterThan(0);
@@ -207,14 +207,22 @@ describe("the sheet is one page, by construction", () => {
     expect(k(full)).toBeLessThan(k(bare));
   });
 
-  test("the company cachet is paid for in the estimate", () => {
-    // It is ~17mm of the signatory box and it comes from config, not from the
-    // record — so a template that reads it must also count it, or a tenant that
-    // uploads a stamp gets a second page and nobody connects the two.
-    const data = dataWith({ lines: lines(8), seals: [SEAL] });
-    const k = (cfg) => Number(String(TPL.build(data, cfg, ENTITY, VERIFY)).match(/--k:([\d.]+)/)[1]);
-    expect(k(cfgFor("fr", { signature: { image_url: "data:image/png;base64,AAA" } })))
-      .toBeLessThan(k(cfgFor("fr")));
+  test("a company seal or name stamp is paid for in the estimate (14800)", () => {
+    // In this half-width box a seal's stamps take a row above the signature,
+    // and that row keeps its millimetres. A template that prints it must also
+    // count it, or a signer who ticks "Add Company Seal" gets a second page.
+    const at = (d) => Number(String(TPL.build(d, cfgFor("fr"), ENTITY, VERIFY)).match(/--k:([\d.]+)/)[1]);
+    expect(at(dataWith({ lines: lines(8), seals: [{ ...SEAL, companySealB64: "data:image/png;base64,AAA" }] }))).toBeLessThan(at(dataWith({ lines: lines(8), seals: [SEAL] })));
+  });
+
+  test("the Document Templates stamp image no longer prints: the company seal replaced it", () => {
+    const html = String(TPL.build(dataWith({ lines: lines(8), seals: [SEAL] }), cfgFor("fr", { signature: { image_url: "data:image/png;base64,OLDSTAMP" } }), ENTITY, VERIFY));
+    expect(html).not.toContain("OLDSTAMP");
+  });
+
+  test("an unsigned copy reserves the signature box", () => {
+    const html = String(TPL.build(dataWith({ lines: lines(8), seals: [] }), cfgFor("fr"), ENTITY, null));
+    expect(html).toContain('class="seal-reserve"');
   });
 });
 
@@ -309,7 +317,8 @@ describe("the signatory box, and the engine behind it", () => {
     expect(html).toContain("Jean Mbarga");
     expect(html).toContain("Directeur Commercial");
     expect(html).toContain("Approuvé pour expédition");
-    expect(html).toContain("Vérifié par code e-mail");
+    // The method is on the verification page, not the paper (14800).
+    expect(html).not.toContain("Vérifié par code e-mail");
     expect(html).toContain('<svg id="seal-qr">');
     expect(html).toContain("A4B7-K92M-XQ1P");
   });
@@ -354,13 +363,11 @@ describe("the signatory box, and the engine behind it", () => {
     }
   });
 
-  test("the company cachet prints when configured, and nothing when not", () => {
-    const stamped = body(TPL.build(dataWith(), cfgFor("fr", {
-      signature: { image_url: "data:image/png;base64,IMAGEBYTES" },
-    }), ENTITY, VERIFY));
-    expect(stamped).toContain('class="stamp"');
+  test("the company seal prints inside the signer's seal, as uploaded (14800)", () => {
+    const stamped = body(TPL.build(dataWith({ seals: [{ ...SEAL, companySealB64: "data:image/png;base64,IMAGEBYTES" }] }), cfgFor("fr"), ENTITY, VERIFY));
+    expect(stamped).toContain('class="cseal"');
     expect(stamped).toContain("IMAGEBYTES");
-    expect(body(TPL.build(dataWith(), cfgFor("fr"), ENTITY, VERIFY))).not.toContain('class="stamp"');
+    expect(body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY))).not.toContain('class="cseal"');
   });
 });
 
