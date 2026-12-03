@@ -35,6 +35,8 @@ services:
       start_period: 120s
     volumes:
       - ./watcher.js:/app/watcher.js:ro
+      # The branded email layout both servers share (src/services/platform/alert-mail.js).
+      - ./alert-mail.js:/app/alert-mail.js:ro
       - ./state:/state
     logging:
       driver: json-file

@@ -112,6 +112,36 @@ function localOnlyFallbackFamilies() {
 
 for (const family of localOnlyFallbackFamilies()) allowed.add(family);
 
+/**
+ * ── EMAIL LOADS NO FONTS ──────────────────────────────────────────────────
+ *
+ * The platform's own alert email (src/services/platform/alert-mail.js) is
+ * read in Gmail, Outlook and Apple Mail, which load no font files at all:
+ * Gmail strips @font-face, Outlook ignores it. So no library family can ever
+ * render there, and the only faces an email has are the ones the reader's
+ * device already holds. Outlook on Windows also draws Times New Roman when
+ * the FIRST face in a stack is missing, so the stack has to name a real
+ * system face first rather than lean on a generic keyword.
+ *
+ * Nothing is downloaded, licensed or shipped by naming them, which is the
+ * same reasoning that admits the local-only fallback faces above. Admitted
+ * by name, for the email layouts only: a system face named anywhere else is
+ * still a violation.
+ */
+const EMAIL_LAYOUTS = new Set(["src/services/platform/alert-mail.js"]);
+const EMAIL_SYSTEM_FACES = new Set([
+  "segoe ui",
+  "-apple-system",
+  "blinkmacsystemfont",
+  "roboto",
+  "helvetica neue",
+  "arial",
+  "sfmono-regular",
+  "menlo",
+  "consolas",
+  "liberation mono",
+]);
+
 // Surfaces we control. doc/reference is vendored third-party sample code and
 // node_modules is not ours; the legacy PHP codebase under doc/ is dead.
 //
@@ -198,6 +228,7 @@ for (const file of files) {
       for (const part of stack.split(",")) {
         const family = part.trim().replace(/^["']|["']$/g, "").toLowerCase();
         if (!family || allowed.has(family)) continue;
+        if (EMAIL_LAYOUTS.has(file) && EMAIL_SYSTEM_FACES.has(family)) continue;
         const line = text.slice(0, m.index).split("\n").length;
         violations.push({ file, line, family, stack: stack.trim() });
       }

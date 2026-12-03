@@ -282,10 +282,14 @@ async function deliver(rule, match) {
     try {
 
       const platformMail = require("./platform-mail.service");
+      const { html, text } = renderEmail(match, rule);
       const result = await platformMail.send({
         to: rule.email_recipients,
-        subject: `[PRAXIS-LS] [${String(match.level).toUpperCase()}] ${match.module || "Platform"} — ${String(match.message).slice(0, 80)}`,
-        text: renderEmailBody(match),
+        // The [PRAXIS-LS] [LEVEL] tags are what people filter on; a colon, not
+        // a dash, after the module (CLAUDE.md, sixth rule).
+        subject: `[PRAXIS-LS] [${String(match.level).toUpperCase()}] ${match.module || "Platform"}: ${String(match.message).slice(0, 80)}`,
+        text,
+        html,
       });
       // Record what HAPPENED, not what was attempted. A rule whose recipients
       // are configured but whose relay is not must read as a failure here, or
@@ -352,7 +356,7 @@ async function deliver(rule, match) {
 
       require("../../realtime/platform-ns").broadcastEscalation({ rule_id: rule.id, rule_name: rule.name, ...match });
     } catch {
-      /* The notification row is the delivery; a dead socket changes nothing. */
+      /* @silent:teardown — the notification row is the delivery; a dead socket changes nothing. */
     }
   }
 
@@ -365,18 +369,65 @@ async function deliver(rule, match) {
   return taken;
 }
 
-/** Appendix B email body template. */
+/** Appendix B email body template: the webhook's text, and the email's facts. */
 function renderEmailBody(m) {
   return [
     `Error Level: ${m.level}`,
-    `Module: ${m.module || "—"}`,
-    `Route: ${m.route || "—"}`,
+    `Module: ${m.module || "not recorded"}`,
+    `Route: ${m.route || "not recorded"}`,
     `Occurrence Count: ${m.occurrence_count}`,
     `Last Occurrence: ${m.last_seen}`,
     m.tenant_slug ? `Tenant: ${m.tenant_slug}` : "Scope: platform-wide",
     "",
     m.message,
   ].join("\n");
+}
+
+function lagosTime(at) {
+  const d = new Date(at);
+  if (!at || !Number.isFinite(d.getTime())) return String(at || "not recorded");
+  const t = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Lagos",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+  return `${t} Lagos time`;
+}
+
+/**
+ * The same facts as Appendix B, as the branded email every platform alert
+ * uses (alert-mail.js). The fault's message may be text an outsider posted,
+ * so it is only ever a value the layout escapes, never part of the markup.
+ */
+function renderEmail(m, rule = {}) {
+  const alertMail = require("./alert-mail");
+  const { consoleUrl } = require("./alert-routing.service");
+  const base = consoleUrl();
+  const level = String(m.level || "error").toLowerCase();
+  const word = level === "fatal" ? "Fatal error" : level === "warn" || level === "warning" ? "Warning" : "Error";
+  const n = Number(m.occurrence_count) || 0;
+  return alertMail.render({
+    tone: level === "fatal" || level === "error" ? "urgent" : "notice",
+    title: `${word} in ${m.module || "the platform"}`,
+    lead: String(m.message || "").slice(0, 2000),
+    facts: [
+      ["Level", level],
+      ["Module", m.module || "not recorded"],
+      ["Route", m.route || "not recorded"],
+      ["Occurrences", `${n} ${n === 1 ? "time" : "times"}`],
+      ["Last Seen", lagosTime(m.last_seen)],
+      m.tenant_slug ? ["Organisation", m.tenant_slug] : ["Scope", "The whole platform"],
+      rule && rule.name ? ["Rule", rule.name] : null,
+    ].filter(Boolean),
+    action: { label: "Open in Faults", url: `${base}/#/error-center${m.error_id ? `?id=${encodeURIComponent(m.error_id)}` : ""}` },
+    event: "fault.escalation",
+    sender: "main",
+    reason: "You get this because a fault alert rule names your address. To change it, open the Console, then Faults, then Fault Alerts.",
+    consoleUrl: base,
+  });
 }
 
 /**
@@ -447,6 +498,7 @@ module.exports = {
   matchesFor,
   previewMatches,
   renderEmailBody,
+  renderEmail,
   // Exported for the delay-clock tests — the arming lifecycle is the part of
   // this engine with no HTTP surface, so it is otherwise unreachable.
   recentlyFired,
