@@ -22,6 +22,7 @@
  * names what will stop working.
  */
 import { pageShell } from "@/lib/layout";
+import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 import { dateFmt, fmtRelative } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
@@ -145,7 +146,7 @@ export function MySecurityPage() {
 
   // --- Password ---
   //
-  // The rules are the server's (shared/security/password-policy.js: 12 chars,
+  // The rules are the server's (shared/security/password-policy.js: 8 chars,
   // upper + lower + digit + symbol, then a breach check). They are mirrored here
   // as a live checklist rather than a single "password too weak" after the round
   // trip — the server stays the authority, this just stops the user guessing
@@ -168,7 +169,10 @@ export function MySecurityPage() {
    * One marker for the array rather than four, because the decision is about
    * the array. @prose:keep password rule lines are messages, not names. */
   const pwRules = [
-    { label: "At least 12 characters", ok: newPw.length >= 12 },
+    {
+      label: `At least ${PASSWORD_MIN_LENGTH} characters`,
+      ok: newPw.length >= PASSWORD_MIN_LENGTH,
+    },
     {
       label: "An uppercase and a lowercase letter",
       ok: /[A-Z]/.test(newPw) && /[a-z]/.test(newPw),

@@ -9,9 +9,11 @@
  *     necessarily "". So the form's own default could not be submitted at all,
  *     with a disabled button and nothing on screen saying why.
  *   - The password rules shown are the ones the SERVER enforces. The hint said
- *     eight characters and the gate agreed with it; `password-policy.js` wants
- *     twelve plus complexity. An administrator could type eight, watch the form
- *     accept them, and get back a 422 naming five rules nobody had mentioned.
+ *     eight characters and the gate agreed with it, but said nothing of the
+ *     complexity `password-policy.js` also wants. An administrator could type
+ *     eight letters, watch the form accept them, and get back a 422 naming the
+ *     rules nobody had mentioned. (The server's minimum was twelve until
+ *     3 Dec 2026; it is eight now and the form and the server agree.)
  *   - The employee list is a searchable picker over name, matricule and email,
  *     and it says who already has a login — `app_user.employee_id` has no
  *     unique constraint, so a second account is otherwise one silent click.
@@ -113,22 +115,23 @@ describe("creating a login by invitation", () => {
 });
 
 describe("the password path", () => {
-  it("wants the server's twelve, not the eight the hint used to claim", async () => {
+  it("wants the server's eight, no more and no fewer", async () => {
     const u = setup();
     await openNew(u);
     await u.click(
       dialog().getByRole("checkbox", { name: /Email them an invitation/i }),
     );
     const box = dialog().getByLabelText(/^Password/i);
-    await u.type(box, "Passw0rd!");
-    // Nine characters, and every other rule met — refused on length alone.
+    await u.type(box, "Pw0rd!x");
+    // Seven characters, and every other rule met: refused on length alone.
     expect(dialog().getByRole("button", { name: /Create user/i })).toBeDisabled();
-    expect(dialog().getByText(/At least 12 characters/i)).toBeInTheDocument();
-    await u.type(box, "xyz");
+    expect(dialog().getByText(/At least 8 characters/i)).toBeInTheDocument();
+    await u.type(box, "y");
+    // Exactly eight is enough.
     expect(dialog().getByRole("button", { name: /Create user/i })).toBeEnabled();
   });
 
-  it("refuses twelve characters that miss a rule", async () => {
+  it("refuses a long password that misses a rule", async () => {
     const u = setup();
     await openNew(u);
     await u.click(

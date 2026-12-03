@@ -22,11 +22,23 @@ describe("assertStrongPassword — complexity rules", () => {
     delete global.fetch;
   });
 
-  test("rejects too-short", () => reject("Ab1!xxxx")); // < 12
+  test("exports the minimum as 8", () => expect(policy.MIN_LENGTH).toBe(8));
+  test("rejects 7 characters with every class", () => reject("Ab1!xxx"));
+  test("rejects too-short", () => reject("Ab1!"));
   test("rejects missing uppercase", () => reject("abcdefgh123!"));
   test("rejects missing lowercase", () => reject("ABCDEFGH123!"));
   test("rejects missing digit", () => reject("Abcdefghij!!"));
   test("rejects missing symbol", () => reject("Abcdefghij12"));
+  // The same length as the minimum, one class short each time.
+  test("rejects 8 characters with no uppercase", () => reject("abcdef1!"));
+  test("rejects 8 characters with no lowercase", () => reject("ABCDEF1!"));
+  test("rejects 8 characters with no number", () => reject("Abcdefg!"));
+  test("rejects 8 characters with no symbol", () => reject("Abcdefg1"));
+  test("accepts 8 characters with every class", async () => {
+    await expect(
+      policy.assertStrongPassword("Ab1!cdef", { email: "a@b.com" }),
+    ).resolves.toMatchObject({ breachChecked: true });
+  });
   test("rejects password containing the email local-part", () =>
     reject("Markkelvin99!!", { email: "markkelvin@example.com" }));
 
@@ -66,6 +78,23 @@ describe("assertStrongPassword — HIBP breach check (k-anonymity)", () => {
     global.fetch = jest
       .fn()
       .mockResolvedValue({ ok: true, text: async () => `${suffix}:42\n` });
+    await expect(policy.assertStrongPassword(pw)).rejects.toMatchObject({
+      code: "BREACHED_PASSWORD",
+    });
+  });
+
+  test("rejects a breached 8-character password", async () => {
+    const crypto = require("crypto");
+    const pw = "Ab1!cdef";
+    const suffix = crypto
+      .createHash("sha1")
+      .update(pw)
+      .digest("hex")
+      .toUpperCase()
+      .slice(5);
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, text: async () => `${suffix}:7\n` });
     await expect(policy.assertStrongPassword(pw)).rejects.toMatchObject({
       code: "BREACHED_PASSWORD",
     });

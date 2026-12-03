@@ -91,8 +91,8 @@ fixing `client` is a separate change.
 2. **`incoterm` is required by the schema but labelled optional** in the client
    form ("optional"). Labelled required here, because that is what the server does.
 3. **Password rules.** `client/src/features/portal/portal-auth.tsx` checks a
-   minimum of 8 characters; `src/shared/security/password-policy.js` requires 12,
-   four classes, rejects the email's local part and checks HIBP. Here the copy and
+   minimum of 8 characters; `src/shared/security/password-policy.js` requires 8
+   (12 until 3 Dec 2026), four classes, rejects the email's local part and checks HIBP. Here the copy and
    the client-side check mirror the server, so nobody types a password the API will
    refuse. (Server-side enforcement is unchanged — the client-side check is only to
    avoid a round trip.)

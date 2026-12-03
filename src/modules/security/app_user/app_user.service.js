@@ -41,6 +41,7 @@ const identityCache = require("../../../shared/cache/identity-cache");
 const sessionStore = require("../../../shared/cache/session-store");
 const encryption = require("../../../services/encryption.service");
 const emailService = require("../../../services/email.service");
+const { systemMailHtml } = require("../../../services/mail-layout");
 const storage = require("../../../services/storage.service");
 const imagePipeline = require("../../../services/image-pipeline.service");
 const qr = require("../../../services/signatures/qr");
@@ -959,19 +960,20 @@ async function logout(client, { actor, sessionId }) {
 // ── Self-service password reset (email one-time link) ──
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 
-/** Branded HTML for the reset email. Kept inline (no template engine) and
- *  table-free/simple so it renders in strict mail clients. */
+/** Branded HTML for the reset email, in the shared system-mail frame. */
 function resetEmailHtml({ name, link }) {
-  return `<!doctype html><html><body style="margin:0;background:#f3f6fb;font-family:Roboto,'Noto Sans',sans-serif;color:#101e34">
-  <div style="max-width:520px;margin:0 auto;padding:32px 24px">
-    <div style="background:#ffffff;border-radius:14px;padding:32px;box-shadow:0 4px 12px rgba(16,30,52,.06)">
-      <h1 style="margin:0 0 12px;font-size:20px;color:#101e34">Reset your password</h1>
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#4e6280">Hi ${name}, we received a request to reset your Praxis LS password. Click the button below to choose a new one. This link expires in ${RESET_TTL_MIN} minutes and can be used once.</p>
-      <p style="margin:24px 0"><a href="${link}" style="display:inline-block;background:#F5821F;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;font-size:15px">Reset password</a></p>
-      <p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:#84a0b0">If the button doesn't work, paste this link into your browser:<br><span style="word-break:break-all;color:#1c9bd7">${link}</span></p>
-      <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#84a0b0">Didn't request this? You can safely ignore this email. Your password won't change.</p>
-    </div>
-  </div></body></html>`;
+  return systemMailHtml({
+    brand: "Praxis LS",
+    heading: "Reset your password",
+    preheader: `This link expires in ${RESET_TTL_MIN} minutes and works once.`,
+    lead: [
+      `Hi ${name}, we received a request to reset your Praxis LS password. Choose the button below to set a new one.`,
+      `This link expires in ${RESET_TTL_MIN} minutes and can be used once.`,
+    ],
+    action: { href: link, label: "Reset password" },
+    linkIntro: "If the button does not work, paste this link into your browser:",
+    notes: ["Did not request this? You can safely ignore this email. Your password will not change."],
+  });
 }
 
 async function sendResetEmail(client, { to, name, token, origin }) {
@@ -1005,16 +1007,18 @@ async function sendResetEmail(client, { to, name, token, origin }) {
  * who was not expecting it should be able to tell whether it is real.
  */
 function inviteEmailHtml({ name, link, orgName, hours }) {
-  return `<!doctype html><html><body style="margin:0;background:#f3f6fb;font-family:Roboto,'Noto Sans',sans-serif;color:#101e34">
-  <div style="max-width:520px;margin:0 auto;padding:32px 24px">
-    <div style="background:#ffffff;border-radius:14px;padding:32px;box-shadow:0 4px 12px rgba(16,30,52,.06)">
-      <h1 style="margin:0 0 12px;font-size:20px;color:#101e34">Your ${orgName} account is ready</h1>
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#4e6280">Hi ${name}, an account has been created for you. Choose a password to activate it. This link expires in ${hours} hours and can be used once.</p>
-      <p style="margin:24px 0"><a href="${link}" style="display:inline-block;background:#F5821F;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;font-size:15px">Set my password</a></p>
-      <p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:#84a0b0">If the button doesn't work, paste this link into your browser:<br><span style="word-break:break-all;color:#1c9bd7">${link}</span></p>
-      <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#84a0b0">Not expecting this? Tell your administrator. The account cannot be used until a password is set.</p>
-    </div>
-  </div></body></html>`;
+  return systemMailHtml({
+    brand: orgName,
+    heading: `Your ${orgName} account is ready`,
+    preheader: `Choose a password to activate it. The link works once and expires in ${hours} hours.`,
+    lead: [
+      `Hi ${name}, an account has been created for you. Choose a password to activate it.`,
+      `This link expires in ${hours} hours and can be used once.`,
+    ],
+    action: { href: link, label: "Set my password" },
+    linkIntro: "If the button does not work, paste this link into your browser:",
+    notes: ["Not expecting this? Tell your administrator. The account cannot be used until a password is set."],
+  });
 }
 
 /**

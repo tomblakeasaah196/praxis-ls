@@ -3,7 +3,7 @@
  *
  * ── ONE STATEMENT OF THE RULES, NOT THREE ──────────────────────────────────
  *
- * The server's policy is `src/shared/security/password-policy.js`: twelve
+ * The server's policy is `src/shared/security/password-policy.js`: eight
  * characters, upper AND lower, a digit, a symbol, not the local part of the
  * email, not in the HIBP breach corpus. Every write goes through it — admin
  * create-user, admin set-password, self-service change, and the activation
@@ -26,7 +26,7 @@
  */
 
 /** Mirrors MIN_LENGTH in shared/security/password-policy.js. */
-export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MIN_LENGTH = 8;
 
 export function passwordRules(pw: string) {
   return [
