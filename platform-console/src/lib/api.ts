@@ -79,38 +79,122 @@ export function can(cap: string): boolean {
   return Array.isArray(caps) ? caps.includes(cap) : false;
 }
 
-// De-duped refresh: concurrent 401s share ONE /auth/refresh network call.
-let refreshing: Promise<boolean> | null = null;
-async function tryRefresh(): Promise<boolean> {
-  if (!session.refresh) return false;
-  if (!refreshing) {
-    refreshing = fetch(session.base + "/auth/refresh", {
+/* ── One sign-in shared by every window ─────────────────────────────────────
+ *
+ * The installed app and a browser tab on the same address share localStorage,
+ * and so share one sign-in. On 3 Dec 2026 they did not share its RENEWAL: each
+ * window refreshed with the same refresh token when its access token expired.
+ * The server rotates refresh tokens and read the second use as a stolen copy,
+ * so it ended the whole session; the window that lost cleared the storage, the
+ * other kept a token in memory or none, and went on polling without one (58
+ * unread-count and 27 errors/recent calls refused in 25 minutes) while every
+ * save was refused with "Authorization header missing".
+ *
+ *   1. localStorage is the one truth. Every call re-reads it, so a token
+ *      renewed by another window is used here at once.
+ *   2. Renewing takes a lock shared by every window (navigator.locks). Inside
+ *      it, a window first checks whether another one has already renewed; only
+ *      the first actually calls /auth/refresh. The server also accepts a second
+ *      use of the same refresh token for a few seconds (auth.service
+ *      REFRESH_GRACE_MS), for browsers without the lock.
+ *   3. A session that is really gone ends in every window at once: storage is
+ *      cleared, each window hears it (`storage` event) and goes to sign-in, and
+ *      no call is ever sent without a token.
+ */
+
+/** What a person reads when a call fails because the sign-in is gone. */
+export const SIGNED_OUT_MESSAGE = "Your sign-in expired, please sign in again.";
+export const SESSION_ENDED = "SESSION_ENDED";
+
+/** Take up whatever another window last wrote. */
+function syncFromStorage() {
+  session.token = localStorage.getItem(LS.token);
+  session.refresh = localStorage.getItem(LS.refresh);
+  const u = localStorage.getItem(LS.user);
+  session.user = u ? safeParse<PlatformUser>(u) : null;
+}
+
+/** The pages that work without a console sign-in (the ops server's watch view). */
+const OPEN_WITHOUT_SIGN_IN = /^#\/ops\/server(?:[/?]|$)/;
+
+function goToSignIn() {
+  const h = window.location.hash || "";
+  if (h.startsWith("#/login") || OPEN_WITHOUT_SIGN_IN.test(h)) return;
+  window.location.hash = "#/login";
+}
+
+/** The session is gone: every window signs out together, and polling stops. */
+function endSession(): ApiError {
+  clearSession();
+  goToSignIn();
+  const e = new ApiError(SIGNED_OUT_MESSAGE);
+  e.code = SESSION_ENDED;
+  e.status = 401;
+  e.reauth = true;
+  return e;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (ev) => {
+    if (ev.key !== null && !ev.key.startsWith("praxis_pc_")) return;
+    const had = !!session.token;
+    syncFromStorage();
+    if (had && !session.token) goToSignIn(); // signed out in another window
+    else if (!had && session.token && (window.location.hash || "").startsWith("#/login")) {
+      window.location.hash = "#/overview"; // signed in in another window
+    }
+  });
+}
+
+type Renewal = "renewed" | "refused" | "unreachable" | "failed";
+
+/** One /auth/refresh call with the newest refresh token. */
+async function callRefresh(refreshToken: string): Promise<Renewal> {
+  let r: Response;
+  try {
+    r = await fetch(session.base + "/auth/refresh", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ refresh_token: session.refresh }),
-    })
-      .then(async (r) => {
-        if (!r.ok) return false;
-        const txt = await r.text();
-        const j = txt ? safeParse<{ data?: LoginResult }>(txt) : null;
-        const d = j && j.data;
-        if (d && d.access_token) {
-          session.token = d.access_token;
-          localStorage.setItem(LS.token, d.access_token);
-          if (d.refresh_token) {
-            session.refresh = d.refresh_token;
-            localStorage.setItem(LS.refresh, d.refresh_token);
-          }
-          return true;
-        }
-        return false;
-      })
-      .catch(() => false)
-      .finally(() => {
-        refreshing = null;
-      });
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+  } catch {
+    return "unreachable";
   }
-  return refreshing;
+  // A refusal means the session is over; anything else (a rate limit, a
+  // server error) is not a reason to sign anyone out.
+  if (r.status === 401 || r.status === 403) return "refused";
+  if (!r.ok) return "failed";
+  const txt = await r.text();
+  const j = txt ? safeParse<{ data?: LoginResult }>(txt) : null;
+  const d = j && j.data;
+  if (!d || !d.access_token) return "failed";
+  session.token = d.access_token;
+  localStorage.setItem(LS.token, d.access_token);
+  if (d.refresh_token) {
+    session.refresh = d.refresh_token;
+    localStorage.setItem(LS.refresh, d.refresh_token);
+  }
+  return "renewed";
+}
+
+/**
+ * Renew after `stale` was refused. Under the lock every window shares: if the
+ * stored token is no longer `stale`, another window (or an earlier call here)
+ * already renewed, and that token is used without calling the server.
+ */
+let inWindow: Promise<Renewal> | null = null;
+async function renew(stale: string | null): Promise<Renewal> {
+  const run = async (): Promise<Renewal> => {
+    syncFromStorage();
+    if (session.token && session.token !== stale) return "renewed";
+    if (!session.refresh) return "refused";
+    return callRefresh(session.refresh);
+  };
+  const locks = typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  if (locks && typeof locks.request === "function") return (await locks.request("praxis-pc-refresh", run)) as Renewal;
+  // No shared lock in this browser: at least one renewal per window at a time.
+  if (!inWindow) inWindow = run().finally(() => (inWindow = null));
+  return inWindow;
 }
 
 export class ApiError extends Error {
@@ -144,10 +228,17 @@ export function isMainUnreachable(e: unknown): boolean {
   return e instanceof ApiError && e.code === MAIN_UNREACHABLE;
 }
 
+const isAuthPath = (path: string) => path.startsWith("/auth/");
+
 export async function api<T = unknown>(path: string, opts: ReqOpts = {}): Promise<T> {
+  syncFromStorage();
+  // Never call without a token: that is a certain refusal, and a window
+  // polling that way is what the session loss on 3 Dec 2026 looked like.
+  if (!session.token && !isAuthPath(path)) throw endSession();
+  const sent = session.token;
   const headers: Record<string, string> = { Accept: "application/json" };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
-  if (session.token) headers["Authorization"] = "Bearer " + session.token;
+  if (sent) headers["Authorization"] = "Bearer " + sent;
 
   let res: Response;
   try {
@@ -167,10 +258,12 @@ export async function api<T = unknown>(path: string, opts: ReqOpts = {}): Promis
   }
   reportReachable(true);
 
-  // Access token expired: transparently refresh ONCE and retry before giving up.
-  if (res.status === 401 && session.token && opts.retry !== false && !path.startsWith("/auth/")) {
-    const ok = await tryRefresh();
-    if (ok) return api<T>(path, { ...opts, retry: false });
+  // Access token expired: renew (once, shared by every window) and retry.
+  if (res.status === 401 && !isAuthPath(path)) {
+    const r = opts.retry === false ? "refused" : await renew(sent);
+    if (r === "renewed") return api<T>(path, { ...opts, retry: false });
+    if (r === "unreachable") throw mainUnreachable();
+    if (r === "refused") throw endSession();
   }
 
   const txt = await res.text();
@@ -182,10 +275,6 @@ export async function api<T = unknown>(path: string, opts: ReqOpts = {}): Promis
     e.code = err.code;
     e.status = res.status;
     e.fields = err.fields;
-    if (res.status === 401 && session.token) {
-      clearSession();
-      e.reauth = true;
-    }
     throw e;
   }
   return (json ? (json.data as T) : (null as T));
@@ -200,14 +289,23 @@ export async function api<T = unknown>(path: string, opts: ReqOpts = {}): Promis
 export async function apiUpload<T = unknown>(path: string, file: File, field = "file"): Promise<T> {
   const form = new FormData();
   form.append(field, file, file.name);
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (session.token) headers["Authorization"] = "Bearer " + session.token;
+  syncFromStorage();
+  if (!session.token) throw endSession();
+  const sent = session.token;
+  const headers: Record<string, string> = { Accept: "application/json", Authorization: "Bearer " + sent };
 
-  const res = await fetch(session.base + path, { method: "POST", headers, body: form });
+  let res: Response;
+  try {
+    res = await fetch(session.base + path, { method: "POST", headers, body: form });
+  } catch {
+    throw mainUnreachable();
+  }
 
-  if (res.status === 401 && session.token) {
-    const ok = await tryRefresh();
-    if (ok) return apiUpload<T>(path, file, field);
+  if (res.status === 401) {
+    const r = await renew(sent);
+    if (r === "renewed") return apiUpload<T>(path, file, field);
+    if (r === "unreachable") throw mainUnreachable();
+    if (r === "refused") throw endSession();
   }
 
   const txt = await res.text();

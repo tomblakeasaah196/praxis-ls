@@ -228,6 +228,15 @@ fails quietly and retries, and works again the moment DNS points back.
   server's copy until it updates, and that copy calls the API on admin.praxisls.com. The
   ops server answers those calls with `410 CONSOLE_OUTDATED`, "This copy of the console is
   out of date. Reload the page to update it.", rather than with its own index page.
+- **One sign-in across windows.** On 3 Dec 2026 the installed app and a browser tab
+  renewed the same sign-in at once; the server read the second renewal as a stolen copy
+  and ended the session, and every save failed with 401 while the screens still looked
+  signed in. Now the console renews under a lock every window shares and reads the newest
+  token from storage before each call; the server accepts a second use of the same
+  refresh token for 30 seconds (`REFRESH_GRACE_MS` in `src/services/platform/auth.service.js`)
+  and gives back the same session; and when a session really ends, every window goes to
+  sign-in at once ("Your sign-in expired, please sign in again.") and no call is ever sent
+  without a token.
 - **Push alerts** keep working: they belong to the address admin.praxisls.com, not to the
   server behind it, and the main server still sends them.
 - **The outside watcher's "Admin Console" check** follows the address, so after the move

@@ -90,6 +90,50 @@ function signRefresh(user, { sessionId, jti }) {
   );
 }
 
+/**
+ * How long after a rotation the token it replaced is still accepted.
+ *
+ * The console's installed app and a browser tab share one sign-in. On 3 Dec
+ * 2026 both renewed it with the same refresh token within moments of each
+ * other, the second was read as a stolen copy, and the whole session was ended
+ * for both: every save then failed with 401 while the screens still looked
+ * signed in. The console now renews under a lock shared by its windows; this is
+ * the server's half, for a browser without that lock and for two requests
+ * genuinely in flight together.
+ *
+ * Inside the window, the late caller is handed the CURRENT end of the chain
+ * (the same session the first caller got), not a new branch. After it, a
+ * second use is reuse as before and the chain is killed. Thirty seconds is
+ * long enough for two windows on a slow phone network and short enough that a
+ * token captured from an old request is still useless.
+ */
+const REFRESH_GRACE_MS = 30_000;
+/** A chain this long within the grace window is not two windows; give up. */
+const GRACE_MAX_HOPS = 5;
+
+/**
+ * The live end of the chain `s` was rotated into, if `s` was rotated less than
+ * REFRESH_GRACE_MS ago; otherwise null (the caller treats it as reuse).
+ */
+async function graceTip(s, now = Date.now()) {
+  let id = s.replaced_by;
+  let first = true;
+  for (let hop = 0; id && hop < GRACE_MAX_HOPS; hop += 1) {
+    const n = (await platformDb.query(
+      `SELECT session_id, platform_user_id, refresh_jti, issued_at, expires_at, killed_at, replaced_by
+         FROM platform.platform_session WHERE session_id = $1`,
+      [id],
+    )).rows[0];
+    if (!n || n.killed_at || n.platform_user_id !== s.platform_user_id) return null;
+    // The successor's birth is the moment `s` was rotated.
+    if (first && now - new Date(n.issued_at).getTime() > REFRESH_GRACE_MS) return null;
+    first = false;
+    if (!n.replaced_by) return new Date(n.expires_at).getTime() > now ? n : null;
+    id = n.replaced_by;
+  }
+  return null;
+}
+
 /** Open a session row and return the refresh token bound to it. */
 async function openSession(user, { ip = null, userAgent = null } = {}) {
   const jti = crypto.randomUUID();
@@ -229,15 +273,32 @@ async function refresh({ refreshToken }) {
   }
 
   const s = (await platformDb.query(
-    `SELECT session_id, killed_at, replaced_by, expires_at, refresh_jti
+    `SELECT session_id, platform_user_id, killed_at, replaced_by, expires_at, refresh_jti
        FROM platform.platform_session WHERE session_id = $1`,
     [payload.sid],
   )).rows[0];
+
+  const pair = async (sessionId, jti) => ({
+    access_token: signAccess(user),
+    refresh_token: signRefresh(user, { sessionId, jti }),
+    token_type: "Bearer",
+    expires_in: config.JWT_ACCESS_TTL,
+    user: { ...userPayload(user), capabilities: await loadCaps(user.role) },
+  });
 
   if (!s) throw new AppError("SESSION_REVOKED", "This session no longer exists", 401);
   if (s.killed_at) throw new AppError("SESSION_REVOKED", "This session has been ended", 401);
   if (new Date(s.expires_at) <= new Date()) {
     throw new AppError("SESSION_REVOKED", "This session has expired", 401);
+  }
+  // A second window renewing with the same token moments after the first: hand
+  // it the session the first one got (REFRESH_GRACE_MS).
+  if (s.replaced_by && s.refresh_jti === payload.jti) {
+    const tip = await graceTip(s);
+    if (tip) {
+      logger.info({ platform_user_id: user.platform_user_id, sid: s.session_id }, "platform refresh within the grace window: same session returned");
+      return pair(tip.session_id, tip.refresh_jti);
+    }
   }
   // REUSE: the chain moved on without this token, so this token is a copy.
   if (s.replaced_by || s.refresh_jti !== payload.jti) {
@@ -250,12 +311,25 @@ async function refresh({ refreshToken }) {
   }
 
   const next = await openSession(user);
-  await platformDb.query(
+  // Only if nobody rotated it in the meantime: two requests that both passed
+  // the checks above must not both branch the chain.
+  const won = await platformDb.query(
     `UPDATE platform.platform_session
         SET replaced_by = $2, last_seen_at = now()
-      WHERE session_id = $1`,
+      WHERE session_id = $1 AND replaced_by IS NULL`,
     [s.session_id, next.sessionId],
   );
+  if (!won.rowCount) {
+    await platformDb.query(`UPDATE platform.platform_session SET killed_at = now() WHERE session_id = $1`, [next.sessionId]);
+    const fresh = (await platformDb.query(
+      `SELECT session_id, platform_user_id, killed_at, replaced_by, expires_at, refresh_jti
+         FROM platform.platform_session WHERE session_id = $1`,
+      [s.session_id],
+    )).rows[0];
+    const tip = fresh ? await graceTip(fresh) : null;
+    if (!tip) throw new AppError("SESSION_REVOKED", "This session has been ended", 401);
+    return pair(tip.session_id, tip.refresh_jti);
+  }
 
   return {
     access_token: signAccess(user),
@@ -284,4 +358,4 @@ async function listSessions(platformUserId) {
   return rows;
 }
 
-module.exports = { login, refresh, killSession, listSessions, PLATFORM_REFRESH_TTL };
+module.exports = { login, refresh, killSession, listSessions, PLATFORM_REFRESH_TTL, REFRESH_GRACE_MS };
