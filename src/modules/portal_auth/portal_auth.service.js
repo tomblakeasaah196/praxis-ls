@@ -13,6 +13,7 @@ const jwt = require("jsonwebtoken");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const emailService = require("../../services/email.service");
+const { systemMailHtml } = require("../../services/mail-layout");
 const repo = require("./portal_auth.repo");
 const { AppError } = require("../../utils/errors");
 const passwordPolicy = require("../../shared/security/password-policy");
@@ -243,16 +244,14 @@ async function revokeSession(client, { portalUserId, sessionId }) {
 const codeHash = (portalUserId, code) => sha256(`${portalUserId}:${code}`);
 
 function codeEmailHtml({ name, code, tenantName }) {
-  return `<!doctype html><html><body style="margin:0;background:#f3f6fb;font-family:Roboto,'Noto Sans',sans-serif">
-  <div style="max-width:480px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e3e9f2">
-    <div style="padding:28px 32px">
-      <p style="margin:0 0 6px;font-size:13px;color:#84a0b0">${tenantName}</p>
-      <h1 style="margin:0 0 16px;font-size:20px;color:#0b2030">Your sign-in code</h1>
-      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#42586a">Hi ${name}, enter this code to sign in. It works once and expires in ${CODE_TTL_MIN} minutes.</p>
-      <p style="margin:0 0 22px;font-size:32px;letter-spacing:8px;font-weight:700;color:#0b2030;font-family:'JetBrains Mono',monospace">${code}</p>
-      <p style="margin:0;font-size:13px;line-height:1.5;color:#84a0b0">If you did not ask for this code, you can ignore this email — nobody can sign in without it.</p>
-    </div>
-  </div></body></html>`;
+  return systemMailHtml({
+    brand: tenantName,
+    heading: "Your sign-in code",
+    preheader: `Your code is ${code}. It works once and expires in ${CODE_TTL_MIN} minutes.`,
+    lead: [`Hi ${name}, enter this code to sign in. It works once and expires in ${CODE_TTL_MIN} minutes.`],
+    code,
+    notes: ["If you did not ask for this code, you can ignore this email. Nobody can sign in without it."],
+  });
 }
 
 /**
@@ -400,17 +399,18 @@ async function namesFor(client, { ids = [], emails = [] }) {
 function inviteEmailHtml({ name, link, tenantName, isReset }) {
   const heading = isReset ? "Reset your password" : `You've been given access to ${tenantName}`;
   const lead = isReset
-    ? "Use the link below to choose a new password."
+    ? "Use the button below to choose a new password."
     : `${tenantName} has given you access to their client portal, where you can follow your shipments, documents and invoices.`;
-  return `<!doctype html><html><body style="margin:0;background:#f3f6fb;font-family:Roboto,'Noto Sans',sans-serif">
-  <div style="max-width:520px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e3e9f2">
-    <div style="padding:28px 32px">
-      <h1 style="margin:0 0 12px;font-size:20px;color:#0b2030">${heading}</h1>
-      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#42586a">Hi ${name}, ${lead}</p>
-      <p style="margin:0 0 22px"><a href="${link}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#F5821F;color:#fff;text-decoration:none;font-weight:600;font-size:14px">${isReset ? "Choose a new password" : "Set your password"}</a></p>
-      <p style="margin:0;font-size:13px;line-height:1.5;color:#84a0b0">This link can only be used once${isReset ? `, and expires in ${RESET_TTL_MIN} minutes` : ` and expires in ${INVITE_TTL_HOURS / 24} days`}. If you weren't expecting it, you can ignore this email.</p>
-    </div>
-  </div></body></html>`;
+  const expiry = isReset ? `${RESET_TTL_MIN} minutes` : `${INVITE_TTL_HOURS / 24} days`;
+  return systemMailHtml({
+    brand: tenantName,
+    heading,
+    preheader: `This link works once and expires in ${expiry}.`,
+    lead: [`Hi ${name}, ${lead}`, `This link can only be used once and expires in ${expiry}.`],
+    action: { href: link, label: isReset ? "Choose a new password" : "Set your password" },
+    linkIntro: "If the button does not work, paste this link into your browser:",
+    notes: ["If you were not expecting this email, you can ignore it."],
+  });
 }
 
 async function sendInviteEmail(client, { to, name, token, origin, purpose, tenantName }) {

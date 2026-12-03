@@ -34,7 +34,7 @@ jest.mock("../../src/shared/cache/session-store", () => ({
 }));
 jest.mock("../../src/shared/security/password-policy", () => ({
   assertStrongPassword: jest.fn().mockResolvedValue({ breachChecked: true }),
-  MIN_LENGTH: 12,
+  MIN_LENGTH: 8,
 }));
 jest.mock("../../src/modules/security/app_user/app_user.repo");
 jest.mock("../../src/modules/notification/notification.repo");

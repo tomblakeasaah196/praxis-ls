@@ -49,7 +49,7 @@ describe("ResetPasswordPage", () => {
   it("lists every rule of the shared policy, each with its tick beside its words, and the match", () => {
     open();
     for (const rule of [
-      "At least 12 characters",
+      "At least 8 characters",
       "An uppercase and a lowercase letter",
       "A number",
       "A symbol",
@@ -68,7 +68,7 @@ describe("ResetPasswordPage", () => {
     const submit = screen.getByRole("button", { name: /update password/i });
     expect(submit).toBeDisabled();
 
-    // Twelve characters is no longer enough: no number, no symbol.
+    // Length alone is not enough: no number, no symbol.
     await user.type(screen.getByLabelText("New password"), "abcdefghijkL");
     await user.type(screen.getByLabelText("Confirm password"), "abcdefghijkL");
     expect(submit).toBeDisabled();
@@ -79,6 +79,32 @@ describe("ResetPasswordPage", () => {
     expect(submit).toBeDisabled(); // met, but not yet confirmed
     await user.type(screen.getByLabelText("Confirm password"), STRONG);
     expect(submit).toBeEnabled();
+  });
+
+  it("accepts eight characters with every class, and refuses seven", async () => {
+    const user = userEvent.setup();
+    open();
+    const submit = screen.getByRole("button", { name: /update password/i });
+
+    // Seven characters with every class: one short.
+    await user.type(screen.getByLabelText("New password"), "Ab1!cde");
+    await user.type(screen.getByLabelText("Confirm password"), "Ab1!cde");
+    expect(submit).toBeDisabled();
+
+    // The eighth makes it enough.
+    await user.type(screen.getByLabelText("New password"), "f");
+    await user.type(screen.getByLabelText("Confirm password"), "f");
+    expect(submit).toBeEnabled();
+  });
+
+  it("refuses eight characters that miss a class", async () => {
+    const user = userEvent.setup();
+    open();
+    const submit = screen.getByRole("button", { name: /update password/i });
+    // No symbol.
+    await user.type(screen.getByLabelText("New password"), "Abcdefg1");
+    await user.type(screen.getByLabelText("Confirm password"), "Abcdefg1");
+    expect(submit).toBeDisabled();
   });
 
   it("sends the token and the new password, then says it is done", async () => {

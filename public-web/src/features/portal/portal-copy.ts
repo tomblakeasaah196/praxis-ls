@@ -138,7 +138,7 @@ export const en = {
     badLinkTitle: "This link doesn’t work",
     badLink: "Use the link exactly as it appears in your email, or ask for a new one.",
     rule: {
-      length: "12+ characters",
+      length: "8+ characters",
       upper: "A capital letter",
       lower: "A small letter",
       digit: "A number",
@@ -992,7 +992,7 @@ export const fr = {
     badLinkTitle: "Ce lien ne fonctionne pas",
     badLink: "Utilisez le lien tel qu’il figure dans votre e-mail, ou demandez-en un nouveau.",
     rule: {
-      length: "12 caractères ou plus",
+      length: "8 caractères ou plus",
       upper: "Une majuscule",
       lower: "Une minuscule",
       digit: "Un chiffre",

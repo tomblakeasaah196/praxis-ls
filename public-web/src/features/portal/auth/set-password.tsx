@@ -2,7 +2,7 @@
  * The page an invitation (or a reset) email opens: choose a password, and be
  * signed straight in.
  *
- * The checklist mirrors `src/shared/security/password-policy.js` — twelve
+ * The checklist mirrors `src/shared/security/password-policy.js` — eight
  * characters, upper, lower, digit, symbol — so nobody types a password the
  * server will refuse. The server still decides (it also rejects the email's
  * name and breached passwords); this only saves the round trip.
@@ -18,7 +18,7 @@ import { PasswordField, Switch, errorText, Busy } from "../ui/kit";
 import { CheckIcon, AlertIcon } from "../ui/icons";
 
 const RULES: [string, (p: string) => boolean][] = [
-  ["portal.setPassword.rule.length", (p) => p.length >= 12],
+  ["portal.setPassword.rule.length", (p) => p.length >= 8],
   ["portal.setPassword.rule.upper", (p) => /[A-Z]/.test(p)],
   ["portal.setPassword.rule.lower", (p) => /[a-z]/.test(p)],
   ["portal.setPassword.rule.digit", (p) => /\d/.test(p)],

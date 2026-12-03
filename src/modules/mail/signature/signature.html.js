@@ -20,6 +20,7 @@
 "use strict";
 
 const { textContent } = require("./signature.resolve");
+const { SIGNATURE_SLOT } = require("../../../services/mail-layout");
 
 const FONT = "Arial, Helvetica, sans-serif";
 
@@ -302,6 +303,11 @@ function appendToHtml(html, signatureHtml) {
   if (!signatureHtml) return html || "";
   const block = blockHtml(signatureHtml);
   const src = String(html || "");
+  // A system mail marks where its signature belongs (src/services/mail-layout.js),
+  // so the signature sits inside the same column as the message instead of
+  // pinned to the left edge of a wide page. Anything without the marker is
+  // handled exactly as before.
+  if (src.includes(SIGNATURE_SLOT)) return src.replace(SIGNATURE_SLOT, () => block);
   if (/<\/body>/i.test(src)) return src.replace(/<\/body>/i, `${block}</body>`);
   return src + block;
 }
