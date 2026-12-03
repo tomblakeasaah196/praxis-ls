@@ -55,7 +55,7 @@ async function maskedKeysFor(client, user, onLive) {
  *
  * `fn` is the registry executor (`({ client, user, payload }) => { data }`).
  */
-async function runRead({ fn, client, user, payload = {}, actionKey, maskedKeys = [] }) {
+async function runRead({ fn, client, user, payload = {}, actionKey, maskedKeys = [], maxRows = MAX_ROWS, budgetMs = PAGING_BUDGET_MS }) {
   const mask = (d) => maskData(d, maskedKeys);
   if (!isPageable(actionKey, payload)) {
     const data = dataOf(await fn({ client, user, payload }));
@@ -73,8 +73,8 @@ async function runRead({ fn, client, user, payload = {}, actionKey, maskedKeys =
     const started = Date.now();
     const firstKey = JSON.stringify(rows[0]);
     for (;;) {
-      if (rows.length >= MAX_ROWS) { complete = false; break; }
-      if (Date.now() - started > PAGING_BUDGET_MS) { complete = false; break; }
+      if (rows.length >= maxRows) { complete = false; break; }
+      if (Date.now() - started > budgetMs) { complete = false; break; }
       const next = rowsOf(dataOf(await fn({ client, user, payload: { ...payload, limit: PAGE_SIZE, offset: rows.length } })));
       if (!next || !next.rows.length) break;
       // A service that ignores `offset` hands back the first page again.
@@ -83,7 +83,7 @@ async function runRead({ fn, client, user, payload = {}, actionKey, maskedKeys =
       if (next.rows.length < pageLen) break;
     }
   }
-  const kept = rows.slice(0, MAX_ROWS);
+  const kept = rows.slice(0, maxRows);
   const total = totalOf({ rows, total: r.total });
   return { data: mask(kept), complete: complete && kept.length === rows.length, total };
 }

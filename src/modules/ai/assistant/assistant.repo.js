@@ -87,7 +87,7 @@ async function recentMessages(client, conversationId, limit = 20) {
  */
 async function listMessages(client, conversationId, limit = 200) {
   const { rows } = await client.query(
-    "SELECT ai_message_id, role, content, sources, trace, created_at FROM ai_message " +
+    "SELECT ai_message_id, role, content, sources, trace, visuals, created_at FROM ai_message " +
       "WHERE conversation_id = $1 AND role IN ('user','assistant') " +
       "ORDER BY created_at DESC, ai_message_id DESC LIMIT $2",
     [conversationId, limit],
@@ -205,19 +205,60 @@ async function conversationBelongsToUser(client, conversationId, userId) {
  * other than the orchestrator's answer-save does. They are stringified here
  * rather than at the call site so no caller has to know the column is jsonb.
  */
-async function addMessage(client, { conversationId, role, content, sources, trace }) {
+async function addMessage(client, { conversationId, role, content, sources, trace, visuals }) {
   const { rows } = await client.query(
-    "INSERT INTO ai_message (conversation_id, role, content, sources, trace) VALUES ($1,$2,$3,$4,$5) " +
-      "RETURNING ai_message_id, role, content, sources, trace, created_at",
+    "INSERT INTO ai_message (conversation_id, role, content, sources, trace, visuals) VALUES ($1,$2,$3,$4,$5,$6) " +
+      "RETURNING ai_message_id, role, content, sources, trace, visuals, created_at",
     [
       conversationId,
       role,
       content,
       sources === undefined || sources === null ? null : JSON.stringify(sources),
       trace === undefined || trace === null ? null : JSON.stringify(trace),
+      // What the answer showed (figures, charts, table specs): 14830.
+      visuals === undefined || visuals === null ? null : JSON.stringify(visuals),
     ],
   );
   return rows[0];
+}
+
+/**
+ * How many answers in a thread offered follow-up questions. The owner wants
+ * them on the first two answers of a conversation only (3 Dec 2026).
+ */
+async function followUpAnswers(client, conversationId) {
+  if (!conversationId) return 0;
+  const { rows } = await client.query(
+    "SELECT count(*)::int AS n FROM ai_message WHERE conversation_id = $1 AND role = 'assistant' AND visuals ? 'follow_ups'",
+    [conversationId],
+  );
+  return (rows[0] && rows[0].n) || 0;
+}
+
+/**
+ * One assistant answer, for re-reading its tables (the Excel download), only if
+ * it belongs to a conversation of `userId`. A borrowed id reads nothing.
+ */
+async function answerForUser(client, messageId, userId) {
+  const { rows } = await client.query(
+    `SELECT m.ai_message_id, m.content, m.visuals, m.created_at, c.conversation_id
+       FROM ai_message m
+       JOIN ai_conversation c ON c.conversation_id = m.conversation_id
+      WHERE m.ai_message_id = $1 AND m.role = 'assistant' AND c.user_id = $2 AND c.deleted_at IS NULL`,
+    [messageId, userId],
+  );
+  return rows[0] || null;
+}
+
+/** The question that produced an answer: the user turn just before it. */
+async function questionBefore(client, conversationId, createdAt) {
+  const { rows } = await client.query(
+    `SELECT content FROM ai_message
+      WHERE conversation_id = $1 AND role = 'user' AND created_at <= $2
+      ORDER BY created_at DESC, ai_message_id DESC LIMIT 1`,
+    [conversationId, createdAt],
+  );
+  return rows[0] ? rows[0].content : null;
 }
 
 /**
@@ -450,6 +491,9 @@ module.exports = {
   conversationMeta,
   conversationBelongsToUser,
   addMessage,
+  followUpAnswers,
+  answerForUser,
+  questionBefore,
   startNewConversation,
   updateConversation,
   softDeleteConversation,

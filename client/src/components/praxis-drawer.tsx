@@ -339,6 +339,7 @@ function DrawerBody({
               onConfirmAction={thread.confirmAction}
               confirming={thread.confirming}
               doneActions={thread.doneActions}
+              onAsk={(q) => thread.send(q, composer)}
               // No canvas in the drawer — the button hides rather than opening
               // a pane that does not exist here. That IS the expand button's job.
             />

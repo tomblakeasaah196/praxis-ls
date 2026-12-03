@@ -288,6 +288,9 @@ const ImplWaterfall = React.lazy(() =>
 const ImplTrend = React.lazy(() =>
   import("./chart-impl").then((m) => ({ default: m.TrendChart })),
 );
+const ImplAnswer = React.lazy(() =>
+  import("./chart-impl").then((m) => ({ default: m.AnswerChartImpl })),
+);
 
 /* — Grouped bars — one cluster per label, one bar per series (spend by line).
      A point may override a series' tone (an over-budget line's actual wears
@@ -385,6 +388,31 @@ export function Trend({
         valueLabel={valueLabel}
         benchmarkLabel={benchmarkLabel}
       />
+    </React.Suspense>
+  );
+}
+
+/* — A Praxis AI answer's chart. The points are computed by the server from
+     the answer's data; `kind` is the shape the question called for. — */
+export type AnswerChartKind = "bar" | "horizontal_bar" | "stacked_bar" | "line" | "area" | "donut";
+export type AnswerChartData = {
+  kind: AnswerChartKind;
+  series: Array<{ key: string; label: string }>;
+  points: Array<{ x: string } & Record<string, string | number | null>>;
+};
+
+export function AnswerChart({
+  chart,
+  height,
+  formatValue,
+}: {
+  chart: AnswerChartData;
+  height?: number;
+  formatValue?: (v: number) => string;
+}) {
+  return (
+    <React.Suspense fallback={<ChartFallback height={height} />}>
+      <ImplAnswer chart={chart} height={height} formatValue={formatValue} />
     </React.Suspense>
   );
 }

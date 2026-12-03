@@ -14,19 +14,23 @@
  */
 import {
   Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
   ComposedChart,
   Line,
+  LineChart,
+  Pie,
+  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip as RTooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { CHART_INK, SERIES, type BarsPoint, type BarsSeries, type SeriesTone, type TrendPoint, type WaterfallPoint } from "@/components/ui/chart";
+import { CHART_INK, SERIES, type AnswerChartData, type BarsPoint, type BarsSeries, type SeriesTone, type TrendPoint, type WaterfallPoint } from "@/components/ui/chart";
 import { useIsCompact } from "@/lib/use-media-query";
 
 /* ─── shared bits ───────────────────────────────────────────────────────── */
@@ -335,6 +339,161 @@ export function TrendChart({
           ...(hasBenchmark ? [{ label: benchmarkLabel, color: SERIES.neutral }] : []),
         ]}
       />
+    </div>
+  );
+}
+
+/* ─── a Praxis AI answer's chart ────────────────────────────────────────── */
+
+/**
+ * One chart from an AI answer's Overview page: bar, horizontal bar, stacked
+ * bar, line, area or donut, drawn from points the SERVER computed from the
+ * answer's data (src/services/ai/answer-visuals.js), never from figures a
+ * model typed.
+ *
+ * ONE HUE. An answer can plot up to four series or six donut slices, and the
+ * tenant's brand is one colour. Series are told apart by SHADE of that colour
+ * (full, 70%, 48%, 30%) plus a text legend, and the folded "Other" slice is the
+ * neutral tone: no new colour vocabulary, so a white-labelled tenant's charts
+ * stay in its brand, and identity never rides on colour alone.
+ */
+const SHADES = [1, 0.7, 0.48, 0.3, 0.2, 0.12];
+const shadeOf = (i: number) => SHADES[i % SHADES.length];
+
+function ShadeLegend({ items }: { items: Array<{ label: string; shade: number; neutral?: boolean; value?: string }> }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+      {items.map((it) => (
+        <li key={it.label} className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="inline-block h-2 w-2 rounded-full"
+            style={{ background: it.neutral ? SERIES.neutral : SERIES.accent, opacity: it.neutral ? 1 : it.shade }}
+          />
+          <span className="micro">{it.label}</span>
+          {it.value && <span className="micro num tabular-nums text-foreground">{it.value}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function AnswerChartImpl({
+  chart,
+  height = 240,
+  formatValue,
+}: {
+  chart: AnswerChartData;
+  height?: number;
+  formatValue?: (v: number) => string;
+}) {
+  const compact = useIsCompact();
+  const f = fmt(formatValue);
+  const rows: Array<Record<string, string | number | null> & { x: string }> = chart.points.map((p) => ({ ...p, x: String(p.x) }));
+  const legend = chart.series.map((sr, i) => ({ label: sr.label, shade: shadeOf(i) }));
+  const tip = <ChartTip formatValue={formatValue} />;
+
+  if (chart.kind === "donut") {
+    const key = chart.series[0]?.key ?? "s0";
+    const total = rows.reduce((a, r) => a + (Number(r[key]) || 0), 0);
+    return (
+      <div className="flex h-full min-w-0 flex-col gap-2 overflow-hidden" style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <RTooltip content={tip} />
+            <Pie data={rows} dataKey={key} nameKey="x" innerRadius="55%" outerRadius="85%" paddingAngle={1} stroke="none" isAnimationActive={false}>
+              {rows.map((r, i) => (
+                <Cell key={i} fill={r.x === "Other" ? SERIES.neutral : SERIES.accent} fillOpacity={r.x === "Other" ? 1 : shadeOf(i)} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+        <ShadeLegend
+          items={rows.map((r, i) => {
+            const v = Number(r[key]) || 0;
+            const pct = total ? Math.round((v / total) * 100) : 0;
+            return { label: r.x, shade: shadeOf(i), neutral: r.x === "Other", value: `${f(v)} (${pct}%)` };
+          })}
+        />
+      </div>
+    );
+  }
+
+  if (chart.kind === "line" || chart.kind === "area") {
+    const area = chart.kind === "area";
+    const body = (
+      <>
+        <CartesianGrid stroke={CHART_INK.grid} vertical={false} />
+        <XAxis dataKey="x" tickFormatter={short} tick={AXIS_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+        <YAxis tickFormatter={f} tick={AXIS_TICK} axisLine={false} tickLine={false} width={formatValue ? 84 : 48} />
+        <RTooltip content={tip} />
+      </>
+    );
+    return (
+      <div className="flex h-full min-w-0 flex-col overflow-hidden" style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          {area ? (
+            <AreaChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              {body}
+              {chart.series.map((sr, i) => (
+                <Area key={sr.key} name={sr.label} type="monotone" dataKey={sr.key} stroke={SERIES.accent} strokeOpacity={shadeOf(i)} fill={SERIES.accent} fillOpacity={0.14} strokeWidth={2} isAnimationActive={false} />
+              ))}
+            </AreaChart>
+          ) : (
+            <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              {body}
+              {chart.series.map((sr, i) => (
+                <Line key={sr.key} name={sr.label} type="monotone" dataKey={sr.key} stroke={SERIES.accent} strokeOpacity={shadeOf(i)} strokeWidth={2} dot={rows.length <= 24} isAnimationActive={false} />
+              ))}
+            </LineChart>
+          )}
+        </ResponsiveContainer>
+        {chart.series.length > 1 && <ShadeLegend items={legend} />}
+      </div>
+    );
+  }
+
+  const horizontal = chart.kind === "horizontal_bar";
+  const stacked = chart.kind === "stacked_bar";
+  const crowded = compact && !horizontal && rows.length >= 4;
+  const h = horizontal ? Math.max(height, rows.length * 26 + 32) : height;
+  const longTick = (v: string) => (v.length > 22 ? `${v.slice(0, 21)}…` : v);
+  return (
+    <div className="flex h-full min-w-0 flex-col overflow-hidden" style={{ height: h }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={rows} layout={horizontal ? "vertical" : "horizontal"} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke={CHART_INK.grid} horizontal={!horizontal} vertical={horizontal} />
+          {horizontal ? (
+            <XAxis type="number" tickFormatter={f} tick={AXIS_TICK} axisLine={false} tickLine={false} />
+          ) : (
+            <XAxis dataKey="x" tickFormatter={short} tick={AXIS_TICK} axisLine={false} tickLine={false} interval={crowded ? 0 : "preserveStartEnd"} angle={crowded ? -35 : 0} textAnchor={crowded ? "end" : "middle"} height={crowded ? 58 : 30} />
+          )}
+          {horizontal ? (
+            <YAxis type="category" dataKey="x" width={compact ? 96 : 140} tickFormatter={longTick} tick={AXIS_TICK} axisLine={false} tickLine={false} interval={0} />
+          ) : (
+            <YAxis tickFormatter={f} tick={AXIS_TICK} axisLine={false} tickLine={false} width={formatValue ? 84 : 48} />
+          )}
+          <RTooltip cursor={{ fill: CHART_INK.cursor }} content={tip} />
+          {chart.series.map((sr, i) => (
+            <Bar
+              key={sr.key}
+              name={sr.label}
+              dataKey={sr.key}
+              fill={SERIES.accent}
+              fillOpacity={shadeOf(i)}
+              stackId={stacked ? "stack" : undefined}
+              radius={horizontal ? [0, 3, 3, 0] : [3, 3, 0, 0]}
+              maxBarSize={horizontal ? 18 : 28}
+              isAnimationActive={false}
+            >
+              {rows.map((r, j) => (
+                <Cell key={j} fill={r.x === "Other" ? SERIES.neutral : SERIES.accent} />
+              ))}
+            </Bar>
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+      {chart.series.length > 1 && <ShadeLegend items={legend} />}
     </div>
   );
 }

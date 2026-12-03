@@ -146,9 +146,27 @@ async function removeConversation(client, { user, conversationId, purge }) {
   return { conversation_id: conversationId, purged: purge === true };
 }
 
+/**
+ * One table of one of the caller's answers, read again in full for the Excel
+ * download (`answer-replay.js`). The answer must be in a conversation of the
+ * caller's; otherwise it is "not found", for the reason given above.
+ */
+async function answerTable(client, { user, messageId, n }) {
+  const msg = await repo.answerForUser(client, messageId, user.user_id);
+  const tables = msg && msg.visuals && Array.isArray(msg.visuals.tables) ? msg.visuals.tables : [];
+  const table = tables.find((t) => Number(t.n) === Number(n));
+  if (!table) throw new AppError("NOT_FOUND", "That table is not part of one of your answers.", 404);
+  const { replayTable } = require("../../../services/ai/answer-replay");
+  const governance = require("../governance/governance.service");
+  const data = await replayTable(client, { user, registry, table, onLive: governance.onLedger });
+  const question = await repo.questionBefore(client, msg.conversation_id, msg.created_at);
+  return { ...data, question, answered_at: msg.created_at, figures: (msg.visuals && msg.visuals.figures) || [] };
+}
+
 module.exports = {
   ask,
   askStream,
+  answerTable,
   confirm,
   confirmBatch,
   history,

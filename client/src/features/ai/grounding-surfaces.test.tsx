@@ -101,8 +101,8 @@ describe("the trace disclosure", () => {
     renderTurn(
       turn({
         trace: [
-          "Read receivables ageing — computed",
-          "Read final invoices (status: OVERDUE) — 2 records",
+          "Read receivables ageing: computed",
+          "Read final invoices (status: OVERDUE): 2 records",
         ],
       }),
     );
@@ -116,8 +116,8 @@ describe("the trace disclosure", () => {
     await userEvent.click(summary);
     const steps = screen.getAllByRole("listitem").map((li) => li.textContent);
     expect(steps).toEqual([
-      "Read receivables ageing — computed",
-      "Read final invoices (status: OVERDUE) — 2 records",
+      "Read receivables ageing: computed",
+      "Read final invoices (status: OVERDUE): 2 records",
     ]);
   });
 

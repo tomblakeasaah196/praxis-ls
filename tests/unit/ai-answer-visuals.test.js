@@ -1,0 +1,204 @@
+"use strict";
+/**
+ * The answer's Overview and Table pages (`answer-visuals.js`) and the
+ * download that reads a table again (`answer-replay.js`).
+ *
+ * The property every case here protects: the numbers on screen come from the
+ * data, never from the model. The model names a dataset and columns; figures,
+ * chart points and table rows are computed here.
+ */
+jest.mock("../../src/services/ai/action-authz", () => ({ assertAllowed: jest.fn(async () => true) }));
+
+const D = require("../../src/services/ai/datasets");
+const V = require("../../src/services/ai/answer-visuals");
+const { replayTable } = require("../../src/services/ai/answer-replay");
+const actionAuthz = require("../../src/services/ai/action-authz");
+
+const DEPTS = ["Operations", "Finance", "Sales", "Warehouse", "Human Resources", "Legal", "IT", "Procurement"];
+const staff = (n) =>
+  Array.from({ length: n }, (_, i) => ({
+    employee_id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    full_name: `Employee ${i + 1}`,
+    department: DEPTS[i % DEPTS.length],
+    base_salary: String(200000 + i * 1000) + ".00",
+    hire_date: `202${i % 6}-0${1 + (i % 9)}-15`,
+    notes: "x".repeat(300),
+  }));
+const call = (name, args) => ({ function: { name, arguments: JSON.stringify(args) } });
+const open = async () => true;
+
+function turn(rows = staff(137), hidden = []) {
+  const data = new D.TurnData({ hiddenKeys: hidden });
+  data.ingest({ source: "list_employees", label: "Employees", payload: { status: "ACTIVE" }, data: rows });
+  return { data, visuals: new V.AnswerVisuals({ data }) };
+}
+
+describe("figures", () => {
+  test("a headline figure is computed from the data, whatever the model thinks it is", async () => {
+    const { visuals } = turn();
+    await visuals.run(call("show_figures", { figures: [
+      { label: "Employees", dataset: "d1", op: "count", column: null, filters: null, unit: null },
+      { label: "Monthly payroll", dataset: "d1", op: "sum", column: "base_salary", filters: null, unit: "XAF" },
+    ] }), { canOpen: open });
+    const out = visuals.toJSON();
+    expect(out.figures[0]).toMatchObject({ label: "Employees", value: 137 });
+    expect(out.figures[1].value).toBeCloseTo(staff(137).reduce((a, r) => a + Number(r.base_salary), 0), 2);
+    expect(out.figures[1].unit).toBe("XAF");
+  });
+
+  test("a figure on a column hidden from this person is refused, and nothing is shown", async () => {
+    const { visuals } = turn(staff(10).map((r) => ({ ...r, base_salary: null })), ["base_salary"]);
+    const res = JSON.parse(await visuals.run(call("show_figures", { figures: [{ label: "Payroll", dataset: "d1", op: "sum", column: "base_salary", filters: null, unit: "XAF" }] }), { canOpen: open }));
+    expect(res.error).toMatch(/hidden for this user/);
+    expect(visuals.toJSON()).toBeNull();
+  });
+});
+
+describe("charts", () => {
+  test("headcount by department: aggregate, then chart the aggregate; points are the counts", async () => {
+    const { data, visuals } = turn();
+    D.aggregate(data, { dataset: "d1", group_by: ["department"], metrics: [{ op: "count", column: null }] });
+    await visuals.run(call("show_chart", { title: "Employees by department", dataset: "d1a1", kind: "horizontal_bar", x: "department", series: [{ column: "count", label: "Employees" }], unit: null }), { canOpen: open });
+    const chart = visuals.toJSON().charts[0];
+    expect(chart.kind).toBe("horizontal_bar");
+    expect(chart.points.reduce((a, p) => a + p.s0, 0)).toBe(137);
+    expect(chart.series).toEqual([{ key: "s0", label: "Employees" }]);
+  });
+
+  test("months read as words, day-first everywhere else", () => {
+    expect(V.humanX("2026-03")).toBe("Mar 2026");
+    expect(V.humanX("2026-Q2")).toBe("Q2 2026");
+    expect(V.humanX("2026-03-05")).toBe("05/03/2026");
+  });
+
+  test("a donut keeps 6 slices at most; the rest is one Other slice that still adds up", async () => {
+    const { data, visuals } = turn();
+    D.aggregate(data, { dataset: "d1", group_by: ["department"], metrics: [{ op: "count", column: null }] });
+    await visuals.run(call("show_chart", { title: "Share", dataset: "d1a1", kind: "donut", x: "department", series: [{ column: "count", label: "Employees" }], unit: null }), { canOpen: open });
+    const chart = visuals.toJSON().charts[0];
+    expect(chart.points).toHaveLength(6);
+    expect(chart.points[5].x).toBe("Other");
+    expect(chart.points.reduce((a, p) => a + p.s0, 0)).toBe(137);
+  });
+
+  test("a text column cannot be plotted, and the model is told to aggregate", async () => {
+    const { visuals } = turn();
+    const res = JSON.parse(await visuals.run(call("show_chart", { title: "x", dataset: "d1", kind: "bar", x: "full_name", series: [{ column: "department", label: "x" }], unit: null }), { canOpen: open }));
+    expect(res.error).toMatch(/not a number column/);
+  });
+
+  test("at most four charts", async () => {
+    const { data, visuals } = turn();
+    D.aggregate(data, { dataset: "d1", group_by: ["department"], metrics: [{ op: "count", column: null }] });
+    const c = call("show_chart", { title: "t", dataset: "d1a1", kind: "bar", x: "department", series: [{ column: "count", label: "n" }], unit: null });
+    for (let i = 0; i < 5; i++) await visuals.run(c, { canOpen: open });
+    expect(visuals.toJSON().charts).toHaveLength(4);
+  });
+});
+
+describe("tables", () => {
+  test("every matching row is counted; 200 travel inline; values stay raw (numbers, ISO days)", async () => {
+    const { visuals } = turn(staff(437));
+    const res = JSON.parse(await visuals.run(call("show_table", { title: "All employees", dataset: "d1", columns: ["full_name", "department", "base_salary", "hire_date"], filters: null, sort_by: "base_salary", descending: true }), { canOpen: open }));
+    expect(res.rows).toBe(437);
+    expect(res.note).toMatch(/Excel download has all 437/);
+    const t = visuals.toJSON().tables[0];
+    expect(t.total).toBe(437);
+    expect(t.rows).toHaveLength(200);
+    expect(t.rows[0].base_salary).toBe(636000); // a number, the highest first
+    expect(t.rows[0].hire_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(t.columns.map((c) => c.type)).toEqual(["text", "text", "number", "date"]);
+    expect(t.replay).toMatchObject({ action_key: "list_employees", payload: { status: "ACTIVE" }, ops: [], view: { sort_by: "base_salary", descending: true } });
+  });
+
+  test("a hidden column is never put on the table by default", async () => {
+    const { visuals } = turn(staff(5).map((r) => ({ ...r, base_salary: null })), ["base_salary"]);
+    await visuals.run(call("show_table", { title: "Staff", dataset: "d1", columns: null, filters: null, sort_by: null, descending: null }), { canOpen: open });
+    expect(visuals.toJSON().tables[0].columns.map((c) => c.key)).not.toContain("base_salary");
+  });
+});
+
+describe("navigation and follow-ups", () => {
+  beforeEach(() => V.resetScreens());
+
+  test("'where do I record a fuel log' finds the Fuel Log screen, in French too", async () => {
+    const en = await V.findScreens("where do I record a fuel log", open);
+    expect(en[0]).toMatchObject({ route: "/fleet/fuel", title: "Fuel Log" });
+    const fr = await V.findScreens("journal de carburant", open);
+    expect(fr.map((s) => s.route)).toContain("/fleet/fuel");
+  });
+
+  test("a screen the role cannot open is not offered, and its link is refused", async () => {
+    const denyFleet = async (m) => m !== "MOD-43";
+    expect((await V.findScreens("fuel log", denyFleet)).map((s) => s.route)).not.toContain("/fleet/fuel");
+    const { visuals } = turn();
+    await visuals.run(call("show_links", { links: [{ route: "/fleet/fuel", label: "Open Fuel Log" }, { route: "/not-a-screen", label: "x" }] }), { canOpen: denyFleet });
+    expect(visuals.toJSON()).toBeNull();
+  });
+
+  test("follow-ups: up to three, and none once the thread has had its two", async () => {
+    const { visuals } = turn();
+    await visuals.run(call("suggest_follow_ups", { questions: ["By department?", "By month?", "Who joined last?", "A fourth"] }), { canOpen: open });
+    expect(visuals.toJSON().follow_ups).toHaveLength(3);
+    const { data } = turn();
+    const later = new V.AnswerVisuals({ data, followUpsAllowed: false });
+    await later.run(call("suggest_follow_ups", { questions: ["By department?"] }), { canOpen: open });
+    expect(later.toJSON()).toBeNull();
+    expect(V.visualTools({ followUps: false }).map((t) => t.function.name)).not.toContain("suggest_follow_ups");
+  });
+
+  test("every visual tool is strict with every property required", () => {
+    for (const t of V.visualTools()) {
+      const p = t.function.parameters;
+      expect(t.function.strict).toBe(true);
+      expect(p.additionalProperties).toBe(false);
+      expect([...p.required].sort()).toEqual(Object.keys(p.properties).sort());
+    }
+  });
+
+  test("a round of only presentation calls is the last round", () => {
+    expect(V.onlyPresentation([call("show_chart", {}), call("suggest_follow_ups", {})])).toBe(true);
+    expect(V.onlyPresentation([call("show_chart", {}), call("query_data", {})])).toBe(false);
+    expect(V.onlyPresentation([])).toBe(false);
+  });
+});
+
+describe("the download reads the table again, with today's rights", () => {
+  const ALL = staff(612);
+  const registry = {
+    list_employees: jest.fn(async ({ payload }) => {
+      const limit = Math.min(Number(payload.limit) || 50, 200);
+      const offset = Number(payload.offset) || 0;
+      return { data: ALL.slice(offset, offset + limit) };
+    }),
+  };
+  const client = { query: jest.fn(async () => ({ rows: [{ action_key: "list_employees", required_permission: "MOD-02:view", is_write: false }] })) };
+  const onLive = (c, fn) => fn(c);
+  const user = { user_id: "u1", is_ceo: true };
+
+  test("all 612 rows, not the 200 that were shown, sorted as the answer sorted them", async () => {
+    const { visuals } = turn(ALL.slice(0, 200));
+    await visuals.run(call("show_table", { title: "Staff", dataset: "d1", columns: ["full_name", "base_salary"], filters: null, sort_by: "base_salary", descending: true }), { canOpen: open });
+    const table = visuals.toJSON().tables[0];
+    const out = await replayTable(client, { user, registry, table, onLive });
+    expect(out.total).toBe(612);
+    expect(out.rows).toHaveLength(612);
+    expect(out.rows[0].base_salary).toBe(811000);
+    expect(actionAuthz.assertAllowed).toHaveBeenCalledWith(client, user, expect.objectContaining({ action_key: "list_employees" }));
+  });
+
+  test("an aggregate table is rebuilt from the read, then grouped again", async () => {
+    const { data, visuals } = turn(ALL);
+    D.aggregate(data, { dataset: "d1", group_by: ["department"], metrics: [{ op: "count", column: null }] });
+    await visuals.run(call("show_table", { title: "By department", dataset: "d1a1", columns: null, filters: null, sort_by: null, descending: null }), { canOpen: open });
+    const out = await replayTable(client, { user, registry, table: visuals.toJSON().tables[0], onLive });
+    expect(out.rows.reduce((a, r) => a + r.count, 0)).toBe(612);
+  });
+
+  test("a person who lost the read's permission gets a refusal, not a file", async () => {
+    actionAuthz.assertAllowed.mockRejectedValueOnce(Object.assign(new Error("You do not have permission"), { status: 403 }));
+    const { visuals } = turn(ALL.slice(0, 10));
+    await visuals.run(call("show_table", { title: "Staff", dataset: "d1", columns: null, filters: null, sort_by: null, descending: null }), { canOpen: open });
+    await expect(replayTable(client, { user, registry, table: visuals.toJSON().tables[0], onLive })).rejects.toThrow(/permission/);
+  });
+});

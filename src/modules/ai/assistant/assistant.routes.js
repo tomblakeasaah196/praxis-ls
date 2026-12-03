@@ -57,5 +57,10 @@ router.post("/feedback", validate("feedback"), c.feedback);
 // they were never persisted, so there is no id to GET them by. Reads nothing,
 // so auth + the feature gate on this router are the whole access story.
 router.post("/export/tables", validate("exportTables"), c.exportTables);
+// Excel download of ONE table of a stored answer, every row (up to 25,000),
+// read again with the caller's rights and masks as they stand now
+// (answer-replay.js). POST because it builds a file; the answer must be in one
+// of the caller's own conversations.
+router.post("/answers/:id/tables/:n/export", validate("exportAnswerTable"), c.exportAnswerTable);
 
 module.exports = { basePath: "/ai", feature: "ai.assistant.backend", router };

@@ -41,6 +41,7 @@ import {
   type AiConversationPatch,
   type AiFailure,
   type AiSourceLike,
+  type AiVisuals,
 } from "@/lib/ai-api";
 import { errMsg } from "@/lib/use-resource";
 import type { AiMode } from "./context";
@@ -57,6 +58,13 @@ export type AiTurn = {
   sources?: AiSourceLike[];
   /** Steps taken, when the backend sends them. Renders the trace disclosure. */
   trace?: string[];
+  /**
+   * The answer's Overview and Table pages: figures, charts, tables, Open
+   * buttons and follow-up questions, computed by the server from the data.
+   */
+  visuals?: AiVisuals;
+  /** The stored answer's id: what a table's Excel download is asked for by. */
+  messageId?: string | null;
   /**
    * What the assistant is doing RIGHT NOW, while it is doing it.
    *
@@ -166,6 +174,8 @@ export function useAiThread(
             text: m.content,
             sources: m.sources ?? undefined,
             trace: m.trace ?? undefined,
+            visuals: m.visuals ?? undefined,
+            messageId: m.role === "assistant" ? m.ai_message_id : null,
           })),
         );
       })
@@ -312,6 +322,14 @@ export function useAiThread(
               setTurns((t) =>
                 t.map((x) =>
                   x.id === assistantTurnId ? { ...x, sources: accSources } : x,
+                ),
+              );
+            } else if (event.type === "visuals") {
+              const visuals = event.visuals;
+              const messageId = event.message_id ?? null;
+              setTurns((t) =>
+                t.map((x) =>
+                  x.id === assistantTurnId ? { ...x, visuals, messageId } : x,
                 ),
               );
             } else if (event.type === "trace") {

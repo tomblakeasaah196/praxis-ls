@@ -531,6 +531,7 @@ export function AiWorkspace() {
                       confirming={thread.confirming}
                       doneActions={thread.doneActions}
                       onOpenCanvas={openOutput}
+                      onAsk={(q) => thread.send(q)}
                     />
                   ))}
                   {thread.busy &&
