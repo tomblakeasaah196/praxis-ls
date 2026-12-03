@@ -41,7 +41,7 @@ import { useUrlTab } from "@/lib/use-url-tab";
 import { num } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
-import { DeductionsTab } from "./payroll-deductions";
+import { DeductionsTab, type RecordMode } from "./payroll-deductions";
 import { RunView } from "./payroll-run";
 import {
   RUN_STATUS_LABEL,
@@ -326,11 +326,21 @@ export function PayrollPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useUrlTab(PAYROLL_TABS, "current");
   const [creatingRun, setCreatingRun] = React.useState(false);
-  const [creatingDeduction, setCreatingDeduction] = React.useState(false);
+  const [creatingDeduction, setCreatingDeduction] = React.useState<RecordMode | null>(null);
 
   const action =
     tab === "deductions"
-      ? can("approve") && <Button onClick={() => setCreatingDeduction(true)}>{tr("Record a Deduction")}</Button>
+      ? can("approve") && (
+          // Two doors, because the two jobs ask for different things: an
+          // advance is a schedule the employee agreed, a deduction is an
+          // event with a reason and the paper behind it.
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setCreatingDeduction("deduction")}>
+              {tr("Record a Deduction")}
+            </Button>
+            <Button onClick={() => setCreatingDeduction("advance")}>{tr("Record an Advance")}</Button>
+          </div>
+        )
       : can("create") && (
           <Button variant={tab === "current" ? "outline" : "default"} onClick={() => setCreatingRun(true)}>
             {tr("New Run")}

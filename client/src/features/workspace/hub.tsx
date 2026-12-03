@@ -9,6 +9,10 @@
  *
  * ── WHY THESE FOUR AND NOT MORE ────────────────────────────────────────────
  *
+ * My HR is the fifth (3 Dec 2026): the person's own HR record, with its own
+ * tabs. It is not part of the queue; it is here because this hub is the page
+ * about the person signed in. See features/hr/my-hr.tsx.
+ *
  * Today, Tasks and Calendar are three VIEWS of one queue, not three features,
  * and Analytics is that same queue counted. It earns a section rather than a
  * panel inside Tasks because it answers a different question — how work is
@@ -26,6 +30,7 @@ import { TodayPage } from "./today";
 import { TasksPage } from "./tasks/tasks-page";
 import { CalendarPage } from "./calendar/calendar-page";
 import { AnalyticsPage } from "./analytics/analytics-page";
+import { MyHrPage } from "@/features/hr/my-hr";
 
 export function WorkspaceHub() {
   return (
@@ -37,6 +42,7 @@ export function WorkspaceHub() {
         tasks: TasksPage,
         calendar: CalendarPage,
         analytics: AnalyticsPage,
+        "my-hr": MyHrPage,
       })}
     />
   );

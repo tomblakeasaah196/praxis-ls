@@ -1899,6 +1899,23 @@
       "title_fr": "Analyses"
     },
     {
+      "id": "workspace_my_hr",
+      "title": "My HR",
+      "title_fr": "Mon RH",
+      "route": "/workspace/my-hr",
+      "area": "home",
+      "module_key": null,
+      "purpose": "The signed-in employee's own HR, as tabs: an overview of what is waiting on them (queries to answer, reviews to respond to) and their leave left, last net pay, advance owed and attendance; then attendance, leave balances and requests, payslips with PDF download and advances, performance reviews and appraisals, contracts, and queries and sanctions. Ungated: it reads only the caller's own records.",
+      "actions": [],
+      "synonyms": [
+        "self-service",
+        "my appraisals",
+        "my queries",
+        "mes évaluations",
+        "mes bulletins"
+      ]
+    },
+    {
       "id": "ai_workspace",
       "title": "Praxis AI",
       "route": "/ai",
@@ -2162,16 +2179,6 @@
       "title_fr": "Salle de données des auditeurs"
     },
     {
-      "id": "my_hr",
-      "title": "My HR",
-      "route": "/self-service",
-      "area": "hr",
-      "module_key": null,
-      "purpose": "Employee self-service: own payslips with PDF download, leave balances and requests, salary advances. Ungated — the caller's own data only.",
-      "actions": [],
-      "title_fr": "Mon RH"
-    },
-    {
       "id": "public_site",
       "title": "Public Website",
       "route": "/public",
@@ -2319,21 +2326,6 @@
       "purpose": "The terms that govern use of Praxis LS. Linked from the sign-in page and Google's consent screen.",
       "actions": [],
       "public": true
-    },
-    {
-      "id": "my_hr_queries",
-      "title": "My HR: Queries and Appraisals",
-      "title_fr": "Mon RH : demandes et évaluations",
-      "route": "/my-hr",
-      "area": "hr",
-      "module_key": null,
-      "purpose": "The employee's own HR record: queries to answer, sanctions on file, appraisals.",
-      "actions": [],
-      "synonyms": [
-        "mes évaluations",
-        "my appraisals",
-        "my queries"
-      ]
     },
     {
       "id": "workspace_task_new",
@@ -2862,6 +2854,16 @@
       "route": "/settings/pipeline-stages",
       "to": "/sales/leads",
       "why": "Stages are fixed since the lean revamp (D3); the board is on the Leads list."
+    },
+    {
+      "route": "/my-hr",
+      "to": "/workspace/my-hr",
+      "why": "My HR became a tab of My Workspace (3 Dec 2026); the query string is kept so ?tab= still lands."
+    },
+    {
+      "route": "/self-service",
+      "to": "/workspace/my-hr",
+      "why": "The second My HR page, merged into the first (3 Dec 2026); it opens on ?tab=pay, where its payslip PDFs now are."
     }
   ],
   "section_hubs": [
@@ -3813,6 +3815,62 @@
       "record_types": [
         "applicant"
       ]
+    },
+    {
+      "id": "my_hr_overview",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "overview",
+      "title": "My HR: Overview",
+      "title_fr": "Mon RH : vue d'ensemble",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_attendance",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "attendance",
+      "title": "My HR: Attendance",
+      "title_fr": "Mon RH : présence",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_leave",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "leave",
+      "title": "My HR: Leave",
+      "title_fr": "Mon RH : congés",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_pay",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "pay",
+      "title": "My HR: Pay",
+      "title_fr": "Mon RH : paie",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_reviews",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "reviews",
+      "title": "My HR: Reviews",
+      "title_fr": "Mon RH : évaluations",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_contracts",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "contracts",
+      "title": "My HR: Contracts",
+      "title_fr": "Mon RH : contrats",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_discipline",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "discipline",
+      "title": "My HR: Discipline",
+      "title_fr": "Mon RH : discipline",
+      "record_types": []
     }
   ]
 }

@@ -125,10 +125,6 @@ function KeepQueryRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
   return <Navigate to={`${to}${search}${hash}`} replace />;
 }
-const SelfServicePage = lazyNamed(
-  () => import("@/features/hr/self-service"),
-  "SelfServicePage",
-);
 const DashboardPage = lazyNamed(
   () => import("@/features/dashboard"),
   "DashboardPage",
@@ -331,7 +327,6 @@ const TreasuryDossierPage = lazyNamed(
   () => import("@/features/master/treasury"),
   "TreasuryDossierPage",
 );
-const MyHrPage = lazyNamed(() => import("@/features/hr/my-hr"), "MyHrPage");
 const MySignaturePage = lazyNamed(
   () => import("@/features/vault/my-signature/my-signature-page"),
   "MySignaturePage",
@@ -720,7 +715,9 @@ export function App() {
               <Route path="finance" element={<FinanceHub />} />
               <Route path="finance/:section" element={<FinanceHub />} />
               <Route path="governance" element={<GovernanceHub />} />
-              <Route path="my-hr" element={<MyHrPage />} />
+              {/* My HR became a tab of My Workspace (3 Dec 2026). The old
+                  address keeps its ?tab= so a link to a tab still lands on it. */}
+              <Route path="my-hr" element={<KeepQueryRedirect to="/workspace/my-hr" />} />
               <Route path="my-signature" element={<MySignaturePage />} />
               <Route path="audit" element={<AuditPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
@@ -928,7 +925,9 @@ export function App() {
                 path="settings/commercial"
                 element={<CommercialSettingsPage />}
               />
-              <Route path="self-service" element={<SelfServicePage />} />
+              {/* The second My HR page, merged into the first: it held the
+                  payslip PDFs, so it opens on Pay. */}
+              <Route path="self-service" element={<Navigate to="/workspace/my-hr?tab=pay" replace />} />
               <Route
                 path="settings/catalogue"
                 element={<ModuleCataloguePage />}
