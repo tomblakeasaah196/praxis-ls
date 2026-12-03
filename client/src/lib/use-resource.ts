@@ -300,9 +300,22 @@ export function useListPaged<T = Record<string, unknown>>(
  * `deps` alone is not enough to identify a query: two `useResource` calls in
  * one component with the same deps (`useResource(() => getA(id), [id])` and
  * `useResource(() => getB(id), [id])`) would collide and serve each other's
- * data. The fetcher's source text discriminates them — it is stable per call
- * site across renders, and distinct between different function bodies in both
- * dev and minified builds.
+ * data. The fetcher's source text discriminates them within one file.
+ *
+ * NOT ACROSS FILES IN A MINIFIED BUILD, which is what the CALL SITE is for.
+ * The minifier renames every import to a short alias chosen per chunk, so two
+ * different fetchers in two different chunks can print as the same text. On
+ * 3 Dec 2026 `() => api.myMailboxes()` (Comms → Setup) and the delay
+ * attribution read on an Operations screen both minified to `()=>Js()`. They
+ * shared one cache entry, so opening Setup after that screen handed My Mailbox
+ * an object of delay figures and the page died on `w.filter is not a
+ * function`. Nothing failed in development, where the text is unminified.
+ *
+ * The call site is the file, line and column of the code that called
+ * `useResource`, read off a stack trace once per mounted hook. It is distinct
+ * per call site in every build and the same for every instance of one, so two
+ * copies of a screen still share their cache. Where a runtime gives no stack,
+ * the key is what it was before.
  *
  * ENV IS PART OF THE KEY, same reason as `tenantKey`: without it a LIVE ↔ TEST
  * switch would return the other environment's cached data for `staleTime` and
@@ -310,7 +323,11 @@ export function useListPaged<T = Record<string, unknown>>(
  * a state-driven env change produces a new key on the next render and TanStack
  * fetches fresh under the new env's header.
  */
-function resourceKey(fn: () => unknown, deps: React.DependencyList) {
+function resourceKey(
+  fn: () => unknown,
+  deps: React.DependencyList,
+  site: string | null = null,
+) {
   const serialisedDeps = deps.map((d) => {
     if (d === null || d === undefined) return String(d);
     if (typeof d === "object" || typeof d === "function") {
@@ -326,9 +343,25 @@ function resourceKey(fn: () => unknown, deps: React.DependencyList) {
     TENANT_KEY,
     tokenStore.getEnv(),
     "resource",
+    site ?? "",
     fn.toString(),
     serialisedDeps,
   ] as const;
+}
+
+/**
+ * The stack frame of whoever called `useResource`, or null when the runtime
+ * gives no usable stack. Frame 0 is `useResource` itself (the Error is built in
+ * its body), so frame 1 is the caller. Lines with no `:line:col` (the "Error"
+ * header V8 prints first) are not frames and are skipped.
+ */
+export function callerSite(stack: string | undefined): string | null {
+  if (!stack) return null;
+  const frames = stack
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => /:\d+:\d+\)?$/.test(l));
+  return frames[1] ?? null;
 }
 
 export function useResource<T>(
@@ -353,8 +386,13 @@ export function useResource<T>(
   const fnRef = React.useRef(fn);
   fnRef.current = fn;
 
+  // Read once per mounted hook: a stack trace is not free, and the answer
+  // cannot change for the life of the component. See `resourceKey`.
+  const site = React.useRef<string | null | undefined>(undefined);
+  if (site.current === undefined) site.current = callerSite(new Error().stack);
+
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const key = React.useMemo(() => resourceKey(fn, deps), deps);
+  const key = React.useMemo(() => resourceKey(fn, deps, site.current ?? null), deps);
 
   const q = useQuery({
     queryKey: key,

@@ -42,6 +42,7 @@ const incoterms = require("./data/incoterms");
 const serviceScope = require("./rules/service-scope");
 const quoteEngine = require("./rules/quote-engine");
 const emailDomain = require("./rules/email-domain");
+const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
 const lead = require("./schemas/lead");
 const quotation = require("./schemas/quotation");
@@ -209,6 +210,10 @@ exports.quoteEngine = quoteEngine;
 // webmail domains where it says nothing. The API matches a requester to a
 // client with it; the quote-request form explains why it did not suggest one.
 exports.emailDomain = emailDomain;
+// The System Email sender: is it an address, which address does a From carry,
+// and does it match the SMTP sign-in. The API falls back to the sign-in and
+// warns on Test with it; the System Email form pre-fills and checks with it.
+exports.systemEmail = systemEmail;
 // Quote request payloads for all three doors — the desk, the portal and the
 // public website — so "a valid request" is one definition (meeting 6, PR 2).
 exports.quoteRequest = quoteRequest;

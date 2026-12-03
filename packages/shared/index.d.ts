@@ -1429,6 +1429,27 @@ export declare namespace emailDomain {
 }
 
 /**
+ * The System Email sender: what a From address is, and whether it matches the
+ * SMTP sign-in. See rules/system-email.js.
+ */
+export declare namespace systemEmail {
+  const MAX_ADDRESS: number;
+  const MAX_NAME: number;
+  const ADDRESS_MESSAGE: string;
+  function isEmailAddress(value: unknown): boolean;
+  /** The lower-cased address a From carries (bare or display form), or null. */
+  function addressOf(from: unknown): string | null;
+  /** true same mailbox, false different, null when nothing can be said. */
+  function fromMatchesUser(from: unknown, smtpUser: unknown): boolean | null;
+  function formatFrom(address: unknown, name?: unknown): string | null;
+  const senderFields: {
+    from: z.ZodType<string | null | undefined, string | null | undefined>;
+    from_name: z.ZodType<string | null | undefined, string | null | undefined>;
+    reply_to: z.ZodType<string | null | undefined, string | null | undefined>;
+  };
+}
+
+/**
  * Quote request payloads for the desk, the portal and the public website.
  * See schemas/quote-request.js.
  */

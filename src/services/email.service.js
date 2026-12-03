@@ -39,8 +39,21 @@ const mailFallback = require("./platform/mail-fallback.service");
 const registry = require("./tenant/registry.service");
 const entitlement = require("./platform/entitlement.service");
 const { smtpTimeouts } = require("../shared/mail/smtp-timeouts");
+const { AppError } = require("../utils/errors");
+const { systemEmail } = require("@praxis/shared");
 
 const fmtFrom = (id) => (id.from_name ? `"${id.from_name}" <${id.from_address}>` : id.from_address);
+
+/**
+ * The tenant's own server is set up and nothing says who the mail is from.
+ * Named so the admin can act on it: the fix is a field on one screen.
+ */
+const FROM_MISSING = {
+  code: "MAIL_FROM_MISSING",
+  message:
+    "Your own mail server is set up but has no From address, and its sign-in is not an email address. "
+    + "Add a From address in Comms, Setup, System Email.",
+};
 
 /** Resolve From, SMTP transport and reply-to for a purpose. */
 async function resolveMail(client, { purpose = "NOTIFICATIONS", moduleKey = null, sendPoint = null, entityId = null } = {}) {
@@ -99,14 +112,35 @@ async function resolveMail(client, { purpose = "NOTIFICATIONS", moduleKey = null
   // tenant that has not set up their own host has not verified their domain
   // either, so on the fallback transport the From must be the Praxis one. Only
   // once the tenant supplies their own SMTP host do we trust their From.
-  const tenantFrom = (identity && fmtFrom(identity)) || settings.from || null;
+  const settingsFrom = settings.from ? systemEmail.formatFrom(settings.from, settings.from_name) : null;
+  const tenantFrom = (identity && fmtFrom(identity)) || settingsFrom || null;
   const tenantReply = (identity && identity.reply_to) || settings.reply_to || null;
   const idHost = (identity && identity.smtp_host) || null;
   const tenantHost = idHost || settings.smtp_host || null;
+  // ── THE TENANT TIER'S FROM, when nothing names one (3 Dec 2026) ──────────
+  //
+  // A tenant can save host, port, user and password on System Email and no
+  // From: the screen had no From field until this date. The final fallback
+  // below then handed the tenant's OWN server the Praxis no-reply address, and
+  // a server signed in as `support@acme.example` refuses to send as
+  // `no-reply@praxisls.com` (Zoho: `550 5.7.1 Sender is not allowed to relay`;
+  // Microsoft 365, Gmail and cPanel the same). Every message failed, password
+  // resets included. That borrowed the From from the fallback tier, which is
+  // exactly what the rule above forbids; it was just not visible as a borrow.
+  //
+  // So the tier answers its own From: the sign-in, when the sign-in is an
+  // address, since that is the one From such a server is sure to accept.
+  // When it is not one (an API key, a relay user name) there is no honest
+  // answer, and the send fails with MAIL_FROM_MISSING naming the fix instead
+  // of going out under somebody else's address.
+  const signInFrom = !tenantFrom && tenantHost && systemEmail.isEmailAddress(settings.smtp_user)
+    ? systemEmail.formatFrom(String(settings.smtp_user).trim(), settings.from_name)
+    : null;
   const tenantTier = tenantHost
     ? {
       sender_source: idHost ? "identity" : "settings",
-      from: tenantFrom,
+      from: tenantFrom || signInFrom,
+      from_source: tenantFrom ? (identity && fmtFrom(identity) ? "identity" : "settings") : signInFrom ? "smtp_user" : null,
       reply_to: tenantReply,
       smtp_host: tenantHost,
       // The port belongs to whichever record supplied the host. Reading it off
@@ -167,8 +201,13 @@ async function resolveMail(client, { purpose = "NOTIFICATIONS", moduleKey = null
       "[email] tenant SMTP credentials are configured but no SMTP host is — credentials ignored, sending on the fallback transport",
     );
   }
+  // The Praxis default From belongs to the lower tiers only. On the tenant tier
+  // a missing From stays missing and is reported (see FROM_MISSING above).
+  const defaultFrom = config.MAIL_DEFAULT_FROM || ("no-reply@" + (config.MAIL_FALLBACK_DOMAIN || "praxisls.com"));
   return {
-    from: (tier && tier.from) || config.MAIL_DEFAULT_FROM || ("no-reply@" + (config.MAIL_FALLBACK_DOMAIN || "praxisls.com")),
+    from: tenantTier ? tenantTier.from : (tier && tier.from) || defaultFrom,
+    from_source: tenantTier ? tenantTier.from_source : tier ? "fallback" : "default",
+    config_error: tenantTier && !tenantTier.from ? { ...FROM_MISSING } : null,
     reply_to: (tier && tier.reply_to) || null,
     smtp_host: (tier && tier.smtp_host) || null,
     smtp_port: (tier && tier.smtp_port) || Number(config.SMTP_PORT || 587),
@@ -307,7 +346,7 @@ async function send(client, { to, cc = null, subject, html, text, from, replyTo,
     from: useOverride ? from : cfg.from, replyTo: replyTo || cfg.reply_to || undefined, to, subject, html, text,
     // Copies (a quotation's Send, lean revamp §3.4). Absent unless asked for.
     ...(cc && (!Array.isArray(cc) || cc.length) ? { cc } : {}),
-    messageId: origin.generateMessageId(useOverride ? from : cfg.from),
+    messageId: origin.generateMessageId(systemEmail.addressOf(useOverride ? from : cfg.from) || (useOverride ? from : cfg.from)),
     headers: originHeaders,
     ...(attachments && attachments.length ? { attachments } : {}),
   };
@@ -319,6 +358,13 @@ async function send(client, { to, cc = null, subject, html, text, from, replyTo,
     document_vault_id: documentVaultId || null,
   };
   try {
+    // No From on the tenant's own server (MAIL_FROM_MISSING, see resolveMail).
+    // Inside the try so the catch records it in email_send_log like any other
+    // failure. A caller's own From satisfies the tier, so it is not an error.
+    if (cfg.config_error && !useOverride) {
+      throw new AppError("MAIL_FROM_MISSING", cfg.config_error.message, 422, { smtp_host: cfg.smtp_host });
+    }
+
     // NEVER REPORT A SWALLOWED MESSAGE AS SENT.
     //
     // A relay that hosts the recipient's domain but is not that domain's mail
@@ -399,9 +445,25 @@ async function send(client, { to, cc = null, subject, html, text, from, replyTo,
 async function verifyTransport(client, { purpose = "NOTIFICATIONS" } = {}) {
   const cfg = await resolveMail(client, { purpose });
   if (!cfg.smtp_host) return { ok: false, error: "no SMTP host configured (add an email_identity or SMTP settings)" };
+  // A server that would refuse every message is not "connected", however well
+  // it answers EHLO. Said before the connection is tried, because no
+  // connection can fix it.
+  if (cfg.config_error) {
+    return { ok: false, smtp_host: cfg.smtp_host, smtp_port: cfg.smtp_port, error: cfg.config_error.message, code: cfg.config_error.code };
+  }
   try {
     await transportFrom(cfg).verify();
-    return { ok: true, smtp_host: cfg.smtp_host, smtp_port: cfg.smtp_port, from: cfg.from };
+    return {
+      ok: true,
+      smtp_host: cfg.smtp_host,
+      smtp_port: cfg.smtp_port,
+      from: cfg.from,
+      from_source: cfg.from_source,
+      // false = the From is not the signed-in mailbox. The connection is fine;
+      // the server may still refuse to send unless the From is an alias of it,
+      // so the screen warns rather than failing the Test.
+      from_matches_user: systemEmail.fromMatchesUser(cfg.from, cfg.smtp_user),
+    };
   } catch (err) {
     // Classify SMTP verdicts (550 sender verify, 535 auth, 5xx rejections) so
     // the UI can pick the matching fix guide; plain network failures keep their

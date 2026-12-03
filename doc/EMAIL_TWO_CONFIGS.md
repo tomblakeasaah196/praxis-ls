@@ -30,6 +30,15 @@ from + transport  ← email_identity(purpose)   # tenant's own verified sender
                  → env (SMTP_* / MAIL_*)       # last-resort default
 ```
 
+Each tier answers the whole question, From included. When the tenant has its own
+SMTP host and nothing names a From (no identity, no From on System Email), the
+From is the SMTP sign-in if that is an email address. If it is not one, the send
+fails with `MAIL_FROM_MISSING` ("add a From address in System Email"), recorded
+in `email_send_log`. It never borrows the Praxis no-reply: a tenant's own server
+refuses to send as another domain (`550 5.7.1 Sender is not allowed to relay`),
+which is how every SmartLS email, password resets included, failed until
+3 Dec 2026. System Email's Test warns when the From is not the signed-in account.
+
 When the fallback is used, system emails go out from a Praxis-owned address:
 
 - **`no-reply@praxisls.com`** — transactional (OTP, invites, invoices, documents, notifications)

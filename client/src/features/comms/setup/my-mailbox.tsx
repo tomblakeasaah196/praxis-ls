@@ -565,7 +565,9 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
     }
   }
 
-  const rows = mine.data || [];
+  // A list or nothing. A cached answer from another screen once arrived here
+  // as an object and killed the page (see `resourceKey` in use-resource.ts).
+  const rows = Array.isArray(mine.data) ? mine.data : [];
   // Several since 14780: every personal mailbox the person owns, default first.
   const personals = rows
     .filter((m) => m.kind === "PERSONAL")
