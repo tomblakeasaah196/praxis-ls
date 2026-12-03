@@ -32,7 +32,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { spawn } = require("child_process");
 const { pipeline } = require("stream/promises");
-const { Readable } = require("stream");
+const { Readable, Transform } = require("stream");
 
 // The ladder rules, copied beside this file from src/services/platform/ so
 // both servers apply the same ones. In the repo it is two directories up.
@@ -49,8 +49,7 @@ const ladder = (() => {
 
 const mail = require("./mail.js");
 
-const VERSION = "1.2.0";
-const DOWNLOAD_TIMEOUT_MS = Number(process.env.DOWNLOAD_TIMEOUT_MS || 3 * 3_600_000);
+const VERSION = "1.3.0";
 
 // A document chunk: `docs-<set id>` (new documents) or `docs-<set id>-legacy`
 // (the old layout's copies, archived on the main server).
@@ -164,6 +163,103 @@ async function api(method, route, token, body) {
 
 /* ── 1. pull ─────────────────────────────────────────────────────────────── */
 
+/* Large downloads (3 Dec 2026: a 2 GB chunk was cut off at 96% when a deploy
+ * restarted the main server's API mid-stream).
+ *
+ *   - A STALL timeout, not a total one: a 2 GB file may rightly take an hour,
+ *     but two minutes with no bytes at all means the connection is dead.
+ *   - Retries inside one pull, each resuming from the .partial file with a
+ *     Range request, after 15 s, 1 min and 3 min.
+ *   - A full answer (200) to a Range request truncates the file and starts it
+ *     again; a 206 that does not start where the file ends does the same. Bytes
+ *     are only ever appended where the server said they belong, so the sha256
+ *     check is the last guard, not the only one.
+ */
+const STALL_MS = Number(process.env.DOWNLOAD_STALL_MS || 120_000);
+const RETRY_WAITS_MS = String(process.env.DOWNLOAD_RETRY_WAITS_MS || "15000,60000,180000")
+  .split(",")
+  .map(Number);
+
+function downloadError(message, { retry = true } = {}) {
+  const e = new Error(message);
+  e.retry = retry;
+  return e;
+}
+
+/** What went wrong, in words the Backups screen can show. */
+function plainReason(err) {
+  const m = String((err && (err.message || err.cause?.message)) || err || "");
+  if (/stalled/i.test(m)) return `no data arrived for ${Math.round(STALL_MS / 60_000)} minutes`;
+  if (/terminated|ECONNRESET|socket hang up|other side closed|aborted|ended early/i.test(m)) {
+    return "the connection was cut part-way";
+  }
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|fetch failed/i.test(m)) return "the main server could not be reached";
+  return m.slice(0, 200);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** One attempt. Resolves { restart: true } when the file must start again. */
+async function fetchOnce(token, rel, part) {
+  let have = 0;
+  try {
+    have = (await fsp.stat(part)).size;
+  } catch {
+    have = 0;
+  }
+  const ac = new AbortController();
+  let timer = null;
+  const arm = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => ac.abort(new Error("stalled")), STALL_MS);
+  };
+  arm();
+  try {
+    const res = await fetch(`${CFG.mainUrl}/api/platform/backup-agent/file?path=${encodeURIComponent(rel)}`, {
+      headers: { Authorization: `Bearer ${token}`, ...(have ? { Range: `bytes=${have}-` } : {}) },
+      signal: ac.signal,
+    });
+    if (res.status === 416) {
+      // Our partial file is longer than the file itself: start again.
+      await fsp.rm(part, { force: true });
+      return { restart: true };
+    }
+    if (res.status === 404) throw downloadError("no longer offered by the main server", { retry: false });
+    if (res.status === 401 || res.status === 403) throw downloadError("the main server refused the backup key", { retry: false });
+    if (!res.ok) throw downloadError(`the main server answered ${res.status}`);
+
+    let flags = "w";
+    if (res.status === 206) {
+      const m = /^bytes (\d+)-/.exec(res.headers.get("content-range") || "");
+      if (!m || Number(m[1]) !== have) {
+        await res.body.cancel().catch(() => {});
+        await fsp.rm(part, { force: true });
+        return { restart: true };
+      }
+      flags = "a";
+    } else if (have) {
+      log("the main server sent the whole file; starting it again", { file: rel, had_bytes: have });
+    }
+
+    const expected = Number(res.headers.get("content-length"));
+    let got = 0;
+    const tap = new Transform({
+      transform(chunk, _enc, cb) {
+        arm();
+        got += chunk.length;
+        cb(null, chunk);
+      },
+    });
+    await pipeline(Readable.fromWeb(res.body), tap, fs.createWriteStream(part, { flags, mode: 0o600 }));
+    if (Number.isFinite(expected) && expected > 0 && got !== expected) {
+      throw downloadError("the download ended early");
+    }
+    return { restart: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Download one file, resuming a partial download, and keep it only if its
  * sha256 matches what the main server recorded. A file that does not match is
@@ -174,36 +270,104 @@ async function fetchFile(token, rel, sha256) {
   if (await exists(dest)) return { rel, fetched: false };
   await fsp.mkdir(path.dirname(dest), { recursive: true });
   const part = `${dest}.partial`;
-  let have = 0;
-  try {
-    have = (await fsp.stat(part)).size;
-  } catch {
-    have = 0;
+
+  let restarts = 0;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const r = await fetchOnce(token, rel, part);
+      if (r.restart) {
+        if (++restarts > 2) throw downloadError("the file kept changing size on the main server", { retry: false });
+        attempt--;
+        continue;
+      }
+      break;
+    } catch (err) {
+      const reason = plainReason(err);
+      if (err.retry === false || attempt >= RETRY_WAITS_MS.length) {
+        let have = 0;
+        try {
+          have = (await fsp.stat(part)).size;
+        } catch {
+          have = 0;
+        }
+        const kept = have ? `; ${(have / 1024 ** 3).toFixed(2)} GB kept, the next pull resumes from there` : "";
+        throw new Error(`${reason}${err.retry === false ? "" : ` (${attempt + 1} tries)`}${kept}`);
+      }
+      log("download interrupted, resuming", { file: rel, reason, wait_s: RETRY_WAITS_MS[attempt] / 1000 });
+      await sleep(RETRY_WAITS_MS[attempt]);
+    }
   }
-  const res = await fetch(`${CFG.mainUrl}/api/platform/backup-agent/file?path=${encodeURIComponent(rel)}`, {
-    headers: { Authorization: `Bearer ${token}`, ...(have ? { Range: `bytes=${have}-` } : {}) },
-    // A download that hangs must not hold the agent for ever; what arrived is
-    // kept in the .partial file and the next pull resumes from there.
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
-  });
-  if (res.status === 416) {
-    have = 0; // our partial is longer than the file: start again
-    await fsp.rm(part, { force: true });
-    return fetchFile(token, rel, sha256);
-  }
-  if (!res.ok) throw new Error(`download ${rel}: HTTP ${res.status}`);
-  const append = have > 0 && res.status === 206;
-  await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(part, { flags: append ? "a" : "w", mode: 0o600 }));
+
   if (sha256) {
     const got = await sha256File(part);
     if (got !== sha256) {
       await fsp.rm(part, { force: true });
-      throw new Error(`download ${rel}: checksum mismatch, discarded`);
+      throw new Error("the downloaded file did not match its checksum and was discarded; it is fetched again");
     }
   }
   await fsp.rename(part, dest);
   return { rel, fetched: true };
 }
+
+/* ── one run at a time ───────────────────────────────────────────────────── */
+
+/**
+ * Two runs at once (the container's 30-minute cycle and a hand-started
+ * `--once`, 3 Dec 2026) wrote the same .partial file from two connections,
+ * each truncating what the other had. A lock file in the state folder, holding
+ * the owner's process id, now lets only one run work; a lock whose process has
+ * gone, or that is older than 12 hours, is taken over.
+ */
+const LOCK_FILE = () => path.join(CFG.stateDir, "agent.lock");
+
+function lockHolderAlive(text) {
+  try {
+    const { pid, at } = JSON.parse(text);
+    if (Date.now() - new Date(at).getTime() > 12 * 3_600_000) return false;
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function acquireLock() {
+  await fsp.mkdir(CFG.stateDir, { recursive: true });
+  for (let i = 0; i < 2; i++) {
+    try {
+      await fsp.writeFile(LOCK_FILE(), JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), { flag: "wx" });
+      return true;
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+      const text = await fsp.readFile(LOCK_FILE(), "utf8").catch(() => "");
+      if (lockHolderAlive(text)) return false;
+      await fsp.rm(LOCK_FILE(), { force: true });
+    }
+  }
+  return false;
+}
+
+async function releaseLock() {
+  const text = await fsp.readFile(LOCK_FILE(), "utf8").catch(() => "");
+  try {
+    if (JSON.parse(text).pid === process.pid) await fsp.rm(LOCK_FILE(), { force: true });
+  } catch {
+    /* not ours, or already gone */
+  }
+}
+
+async function lockedCycle(opts) {
+  if (!(await acquireLock())) {
+    log("another run of the agent is working; this one does nothing");
+    return;
+  }
+  try {
+    await cycle(opts);
+  } finally {
+    await releaseLock();
+  }
+}
+
 
 // What the main server offered on the last pull, so the clean-up below never
 // removes a half-downloaded set that can still be finished.
@@ -248,6 +412,7 @@ async function pull(token) {
       }
     } catch (err) {
       errors.push(`${c.chunk_id}: ${err.message}`);
+      log("documents download failed", { chunk: c.chunk_id, reason: err.message });
     }
   }
   return { fetched, errors };
@@ -815,7 +980,7 @@ async function main() {
   const forceTest = process.argv.includes("--test-now");
   log("backup agent starting", { version: VERSION, main: CFG.mainUrl, once, forceTest });
   if (once || forceTest) {
-    await cycle({ forceTest });
+    await lockedCycle({ forceTest });
     return;
   }
   let running = false;
@@ -823,7 +988,7 @@ async function main() {
     if (running) return;
     running = true;
     try {
-      await cycle();
+      await lockedCycle();
     } catch (err) {
       log("cycle failed", { error: err.message });
     } finally {
@@ -841,4 +1006,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { agentToken, lagosNow, readKey, restoreErrors, CFG };
+module.exports = { agentToken, lagosNow, readKey, restoreErrors, fetchFile, plainReason, acquireLock, releaseLock, CFG };

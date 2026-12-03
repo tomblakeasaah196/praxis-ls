@@ -580,6 +580,32 @@ const cloud = {
     if (!cloudConfigured(c)) throw new Error("no cloud backup bucket is set up");
     return s3.getStream(key, c);
   },
+  /**
+   * Open an object, or part of it, for passing on to a downloader.
+   *
+   * `range` is an HTTP Range value (`bytes=N-` or `bytes=N-M`), handed to R2
+   * as is, so a download that was cut off part-way resumes where it stopped
+   * instead of starting a 2 GB file again (3 Dec 2026). Returns the body and
+   * the sizes the response needs: `contentLength` of what is sent, `totalSize`
+   * of the whole object, and `contentRange` when a range was served.
+   */
+  async openForDownload(key, range = null) {
+    const c = await cfg();
+    if (!cloudConfigured(c)) throw new Error("no cloud backup bucket is set up");
+    const { GetObjectCommand } = require("@aws-sdk/client-s3");
+    const client = await s3Client(c);
+    const out = await client.send(
+      new GetObjectCommand({ Bucket: c.s3.bucket, Key: assertSafeKey(key), ...(range ? { Range: range } : {}) }),
+    );
+    const m = /\/(\d+)$/.exec(out.ContentRange || "");
+    const length = out.ContentLength === undefined || out.ContentLength === null ? null : Number(out.ContentLength);
+    return {
+      body: out.Body,
+      contentLength: length,
+      contentRange: out.ContentRange || null,
+      totalSize: m ? Number(m[1]) : length,
+    };
+  },
   async stat(key) {
     const c = await cfg();
     if (!cloudConfigured(c)) return null;

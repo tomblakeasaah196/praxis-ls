@@ -38,6 +38,30 @@ accounts are deliberately not here: this repository is public.
 - **Google Drive** is written from the ops server with rclone (`drive.file`
   scope, copy never sync), and the ladder is applied to Drive's own listing.
 
+### Large transfers
+
+On 3 December 2026 the first live 2 GB documents chunk was cut off at 96%. A
+deploy restarted the main server's API while it was streaming the chunk from
+R2, and nginx, which had spooled part of the response to disk, went on sending
+for two more minutes before closing. A second, hand-started run of the agent
+was also writing the same partial file. The chunk arrived whole on the next
+cycle. Since then:
+
+- the main server passes `Range` on to R2 and answers 206, so a cut download
+  resumes where it stopped (local files always did, through `sendFile`);
+- these responses carry `X-Accel-Buffering: no`, so nginx streams them instead
+  of spooling up to 1 GB onto the main server's disk;
+- the agent gives up on a download after 2 minutes with no data (a stall), not
+  after a fixed total time, and retries inside the same pull after 15 s, 1 min
+  and 3 min, each time resuming;
+- a full (200) answer to a Range request restarts the file, and a 206 that does
+  not start where the file ends does too: bytes are only appended where the
+  server said they belong, with the sha256 check still last;
+- only one run of the agent works at a time (a lock file in its state folder);
+- a failure is reported in plain words ("the connection was cut part-way
+  (4 tries); 2.00 GB kept, the next pull resumes from there"), and the ops
+  server's "Problem" clears with the next report once the file is in.
+
 ## Documents
 
 - A document is copied **once**, in the chunk of the set that first saw it, in
