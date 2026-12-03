@@ -338,7 +338,13 @@ code.tag { background: var(--canvas); border: 1px solid var(--line); padding: 1p
 .rail .brand { display: flex; align-items: center; height: var(--bar); padding: 0 20px; flex: none; }
 .rail .brand img { height: 30px; width: auto; display: block; }
 .rail .brand .env { margin-left: auto; font: 600 11px var(--sans); color: var(--muted); border: 1px solid var(--line); padding: 2px 8px; border-radius: 999px; }
-.rail nav { flex: 1; overflow-y: auto; padding: 8px 12px 16px; scrollbar-width: thin; }
+/* position: relative on every scrolling panel (here and .page-scroll): the
+   hidden help text behind each info icon is position: absolute, and without a
+   positioned panel around it it was placed against the PAGE. On Integrations
+   that made the page 6,331px tall in a 730px window, so focusing a field low
+   down scrolled the page itself and pushed the whole frame up, leaving grey
+   below it (3 Dec 2026). The page never scrolls; the panels do. */
+.rail nav { position: relative; flex: 1; overflow-y: auto; padding: 8px 12px 16px; scrollbar-width: thin; }
 .rail .group { margin-top: 18px; }
 .rail .group-name { font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 12px 6px; }
 .navitem {
@@ -378,7 +384,7 @@ code.tag { background: var(--canvas); border: 1px solid var(--line); padding: 1p
 .areatabs { flex: none; background: var(--paper); border-bottom: 1px solid var(--line); padding: 0 24px; }
 .areatabs .tabs-strip { border-bottom: none; margin: 0; }
 .areatabs .tabs-strip a { min-height: 48px; }
-.page-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.page-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 .main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px 32px 64px; }
 
 /* ── Shell: phone ────────────────────────────────────────────────────────── */
@@ -449,7 +455,7 @@ code.tag { background: var(--canvas); border: 1px solid var(--line); padding: 1p
 }
 .modal > .hd { flex: none; display: block; padding: 18px 20px 14px; border-bottom: none; min-height: 0; }
 .modal > .hd h3 { font-size: 18px; }
-.modal .bd { padding: 4px 20px 20px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.modal .bd { position: relative; padding: 4px 20px 20px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .modal .ft { flex: none; padding: 14px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; background: var(--sunk); }
 .sheet-list { display: flex; flex-direction: column; gap: 2px; }
 .sheet-list .group-name { font-size: 12px; font-weight: 600; color: var(--muted); padding: 14px 12px 4px; }

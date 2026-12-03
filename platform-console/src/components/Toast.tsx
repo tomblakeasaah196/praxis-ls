@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api";
+import { failMessage } from "@/lib/fail-message";
 
 type Toast = { id: number; msg: string; kind: "ok" | "bad" };
 type ToastCtx = {
@@ -31,8 +32,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         toast(e.message, "bad");
         return;
       }
-      const msg = e instanceof Error ? e.message : "Something went wrong";
-      toast(msg, "bad");
+      toast(failMessage(e), "bad");
     },
     [toast],
   );
