@@ -171,6 +171,33 @@ function applyMarks(html, marks = []) {
   return out;
 }
 
+/**
+ * A text run as HTML, with its line breaks kept.
+ *
+ * The editor draws a newline inside a text node as a line break (ProseMirror
+ * is `white-space: pre-wrap`), and such newlines do reach documents: text the
+ * assistant wrote, translated or dictated was put in as paragraphs whose
+ * single newlines stayed inside the text ("Kind regards,\nAda"). HTML folds a
+ * newline into a space, so the composer showed the sign-off on its own line
+ * and the recipient got "...as discussed. Kind regards, Ada" run together (Q-06,
+ * demo of 3 Dec 2026). A newline is therefore a `<br>`, exactly as a hardBreak is.
+ */
+const textHtml = (value) => esc(value).replace(/\r\n?|\n/g, "<br>");
+
+/**
+ * The inline content of a paragraph, with a TRAILING hardBreak kept visible.
+ *
+ * ProseMirror draws a line break at the end of a paragraph as an empty line
+ * under it, so the writer sees a blank line there. A browser, Outlook and Gmail
+ * all ignore a `<br>` that ends a block, so that blank line vanished from the
+ * sent message. One more `<br>` makes the line the writer saw.
+ */
+function paragraphInline(nodes = [], ctx) {
+  const inner = renderInline(nodes, ctx);
+  const last = nodes.length ? nodes[nodes.length - 1] : null;
+  return last && last.type === "hardBreak" ? `${inner}<br>` : inner;
+}
+
 /* ── Blocks ───────────────────────────────────────────────────────────────── */
 
 const ALIGN = new Set(["left", "center", "right", "justify"]);
@@ -185,7 +212,7 @@ function renderNodes(nodes = [], ctx) {
 
 function renderInline(nodes = [], ctx) {
   return nodes.map((n) => {
-    if (n.type === "text") return applyMarks(esc(n.text), n.marks);
+    if (n.type === "text") return applyMarks(textHtml(n.text), n.marks);
     if (n.type === "hardBreak") return "<br>";
     if (n.type === "image") return renderImage(n, ctx);
     if (n.type === "mention") {
@@ -227,7 +254,7 @@ function renderNode(node, ctx) {
       return renderNodes(node.content, ctx);
 
     case "paragraph": {
-      const inner = renderInline(node.content, ctx);
+      const inner = paragraphInline(node.content, ctx);
       // An empty paragraph is a deliberate blank line. `&nbsp;` because an empty
       // `<p>` collapses to nothing in Outlook and the spacing the writer put
       // there disappears.
@@ -335,7 +362,7 @@ function renderNode(node, ctx) {
     }
 
     case "text":
-      return applyMarks(esc(node.text), node.marks);
+      return applyMarks(textHtml(node.text), node.marks);
     case "hardBreak":
       return "<br>";
 

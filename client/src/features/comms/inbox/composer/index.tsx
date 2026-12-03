@@ -45,6 +45,7 @@ import { tr } from "@/lib/i18n";
 import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/mail-api";
 import { useComposerEditor, type JSONContent } from "./use-editor";
+import { textToParagraphs } from "./text-to-doc";
 import { EditorSurface } from "./editor";
 import { ComposerToolbar } from "./toolbar";
 import { SlashMenu } from "./slash-menu";
@@ -276,9 +277,9 @@ export function Composer({
   const setBodyText = React.useCallback(
     (text: string) => {
       if (!editor) return;
-      editor.commands.setContent(
-        text.split(/\n{2,}/).map((p) => ({ type: "paragraph", content: p ? [{ type: "text", text: p }] : [] })),
-      );
+      // A blank line is a paragraph and a single newline a line break, so the
+      // document holds what the editor shows and the server sends (Q-06).
+      editor.commands.setContent(textToParagraphs(text));
       editor.commands.focus("end");
     },
     [editor],

@@ -33,6 +33,7 @@ import { SplitButton } from "@/components/ui/split-button";
 import {
   ArchiveIcon,
   ForwardIcon,
+  ImageIcon,
   MailIcon,
   MailOpenIcon,
   ReplyIcon,
@@ -41,7 +42,7 @@ import {
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { dateTimeFmt } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { Dialog } from "@/components/ui/dialog";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -347,10 +348,11 @@ function AttachmentStrip({ rows, failed, drawn }: { rows: Attachment[] | null; f
  * ── IMAGES ──────────────────────────────────────────────────────────────────
  *
  * Remote images stay blocked until the reader asks, unless the server says
- * this reader trusts the sender (their own list, a party we know, our own
+ * this reader trusts the sender (their own list, a party we know, a saved
+ * contact person, somebody this reader or this mailbox has written to, our own
  * domain, or mail we sent; never a sender who failed verification). "Always
- * show from this sender" is §5.6.3's per-sender switch, stored per user and
- * withdrawn from My Mailbox. Inline `cid:` images are always drawn: they came
+ * Show From" is §5.6.3's per-sender switch, stored per user and withdrawn from
+ * My Mailbox. Inline `cid:` and `data:` images are always drawn: they came
  * with the message.
  *
  * ── REPAIR ON OPEN ──────────────────────────────────────────────────────────
@@ -452,33 +454,29 @@ function MessageBody({
     <div className="space-y-2">
       {blocked > 0 && !showRemote && (
         // Named and counted. "Images blocked" with no number reads as a setting;
-        // "3 images" reads as a message that has something in it.
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
-          <span>
+        // "3 images" reads as a message that has something in it. The way to
+        // see them is a real button, not underlined small print: at the demo of
+        // 3 Dec 2026 a signature hidden behind the old link read as a broken
+        // email (B-12).
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
+          <span className="min-w-0 flex-1">
             {held
               ? tr("Images are held back: this sender could not be verified.")
               : blocked === 1
                 ? tr("One image was not loaded. Remote images can tell the sender you opened this.")
                 : `${blocked} ${tr("images were not loaded. Remote images can tell the sender you opened this.")}`}
+            {trusting === "failed" && <span className="block">{tr("Could not remember this sender. Try again.")}</span>}
           </span>
-          <button
-            type="button"
-            onClick={() => setAsked(true)}
-            className="font-medium text-foreground underline underline-offset-2"
-          >
-            {tr("Show images")}
-          </button>
-          {canTrust && (
-            <button
-              type="button"
-              onClick={trustSender}
-              disabled={trusting === "busy"}
-              className="font-medium text-foreground underline underline-offset-2 disabled:opacity-60"
-            >
-              {`${tr("Always show from")} ${message.from_address}`}
-            </button>
-          )}
-          {trusting === "failed" && <span>{tr("Could not remember this sender. Try again.")}</span>}
+          <span className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" icon={<ImageIcon width={16} height={16} />} onClick={() => setAsked(true)}>
+              {tr("Show Images")}
+            </Button>
+            {canTrust && (
+              <Button size="sm" variant="ghost" loading={trusting === "busy"} onClick={trustSender}>
+                {tv("Always Show From {{sender}}", { sender: message.from_address })}
+              </Button>
+            )}
+          </span>
         </div>
       )}
 
@@ -871,7 +869,7 @@ export function ThreadView({
   // The colours every message frame is drawn against, read once per theme.
   const palette = useEmailPalette();
 
-  // Senders trusted from THIS pane, so "Always show from…" on one message
+  // Senders trusted from THIS pane, so "Always Show From…" on one message
   // shows the images on every other message from them without a reload. The
   // server's own stamp (`image_trust`) covers the rest on the next open.
   const [trustedSenders, setTrustedSenders] = React.useState<Set<string>>(() => new Set());

@@ -187,6 +187,8 @@ export type FilledEmail = {
   subject: string;
   body_html: string;
   language: "en" | "fr";
+  /** The booked interview an Interview Invitation describes; null otherwise. */
+  interview_id?: string | null;
 };
 
 export type TemplateBody = {

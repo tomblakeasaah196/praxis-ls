@@ -200,6 +200,15 @@ describe("renderBody", () => {
     expect(out.blocked).toBe(1);
   });
 
+  it("never holds a signature that came with the message: cid: parts and data: URIs (B-12)", () => {
+    const sig = '<p>Kind regards</p><img src="cid:image001.png@01DB" alt="Logo"><img src="data:image/png;base64,iVBORw0KGgo=" alt="Seal">';
+    const out = renderBody(sig, { showRemote: false, cidUrls: { "image001.png@01DB": "blob:https://app/2" } });
+    expect(out.blocked).toBe(0);
+    expect(out.html).toContain('src="blob:https://app/2"');
+    expect(out.html).toContain('src="data:image/png;base64,iVBORw0KGgo="');
+    expect(out.html).not.toContain("data-blocked-src");
+  });
+
   it("once images are shown, draws each from the proxy's object URL and never from the sender", () => {
     const out = renderBody('<img src="https://t.example/p.gif">', {
       showRemote: true,

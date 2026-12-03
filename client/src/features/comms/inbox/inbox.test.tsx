@@ -748,38 +748,56 @@ describe("the reading pane draws the sender's email", () => {
     view(htmlThread(), { "/mail/image-trust": { email_image_trust_id: "x", sender_address: "client@maersk.cm" } });
     expect(frameOf(/Message from/).getAttribute("srcdoc")).not.toContain(' src="https://track.example/p.gif"');
     expect(fetched).toEqual([]);
-    await userEvent.click(screen.getByRole("button", { name: "Always show from client@maersk.cm" }));
+    await userEvent.click(screen.getByRole("button", { name: "Always Show From client@maersk.cm" }));
     // Trusted from here on: the banner goes and the image arrives through our proxy.
     expect(await screen.findByTitle(/Message from/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Show images" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Images" })).toBeNull();
     const doc = await proxiedSrc();
     expect(fetched).toEqual([PROXIED]);
     expect(doc).not.toContain("https://track.example");
   });
 
-  it("Show images draws the picture from our proxy, and the frame still may not reach the sender", async () => {
+  it("Show Images draws the picture from our proxy, and the frame still may not reach the sender", async () => {
     view(htmlThread());
     expect(screen.getByText("One image was not loaded. Remote images can tell the sender you opened this.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Show images" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show Images" }));
     const doc = await proxiedSrc();
     expect(fetched).toEqual([PROXIED]);
     expect(doc).not.toContain("https://track.example");
     expect(doc).toContain("img-src data: blob:;");
-    expect(screen.queryByRole("button", { name: "Show images" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Images" })).toBeNull();
   });
 
   it("never offers permanent trust to a sender who failed verification", () => {
     view(htmlThread({ auth_verdict: "LIKELY_IMPERSONATION", image_trust: { trusted: false, reason: "held" } }));
     expect(screen.getByText("Images are held back: this sender could not be verified.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Always show from/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Always Show From/ })).toBeNull();
   });
 
   it("shows a trusted sender's images without asking, through the proxy", async () => {
     view(htmlThread({ image_trust: { trusted: true, reason: "party" } }));
-    expect(screen.queryByRole("button", { name: "Show images" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Images" })).toBeNull();
     const doc = await proxiedSrc();
     expect(fetched).toEqual([PROXIED]);
     expect(doc).not.toContain("https://track.example");
+  });
+
+  /* B-12 (owner decision 3 Dec 2026): a saved contact and anybody we have
+     written to are known senders, so their signature logos load by themselves. */
+  it.each(["contact", "written_to"] as const)("a %s sender's images load without asking", async (reason) => {
+    view(htmlThread({ image_trust: { trusted: true, reason } }));
+    expect(screen.queryByRole("button", { name: "Show Images" })).toBeNull();
+    const doc = await proxiedSrc();
+    expect(fetched).toEqual([PROXIED]);
+    expect(doc).not.toContain("https://track.example");
+  });
+
+  it("a signature that came with the message (cid: or data:) is drawn with no Show Images offered", async () => {
+    const inlineSig = '<p>Kind regards</p><img alt="logo" src="data:image/png;base64,iVBORw0KGgo=">';
+    view(htmlThread({ body_html: inlineSig, image_trust: { trusted: false, reason: null } }));
+    expect(frameOf(/Message from/).getAttribute("srcdoc")).toContain('src="data:image/png;base64,iVBORw0KGgo="');
+    expect(screen.queryByRole("button", { name: "Show Images" })).toBeNull();
+    expect(fetched).toEqual([]);
   });
 
   it("repairs a body stored before formatting was kept, and swaps it in", async () => {

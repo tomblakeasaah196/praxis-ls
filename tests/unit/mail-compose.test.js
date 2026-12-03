@@ -400,6 +400,72 @@ describe("the text part is built from the tree, not from the HTML", () => {
   });
 });
 
+/* ── The space around the sign-off (Q-06) ─────────────────────────────────── */
+
+/**
+ * Demo of 3 Dec 2026: the blank space around "Kind regards" in a SENT email
+ * must be what the composer showed. The editor is ProseMirror, which draws a
+ * newline inside a text run as a line break and a hardBreak at the end of a
+ * paragraph as an empty line under it. HTML does neither, so both used to
+ * vanish on the way out.
+ */
+describe("the space around the sign-off is what the composer showed (Q-06)", () => {
+  const br = { type: "hardBreak" };
+  const body = (out) => out.split('<tr><td style="padding:20px">')[1].split("</td></tr></table>")[0].trim();
+  const paras = (out) => body(out).match(/<p[ >]/g) || [];
+
+  test("a newline inside a text run is a line break, as the editor draws it", () => {
+    // What a translated or assistant-written sign-off used to be.
+    const out = html(doc(p(t("As discussed.")), p(t("Kind regards,\nAda Recruiter"))));
+    expect(out).toContain("Kind regards,<br>Ada Recruiter</p>");
+    expect(out).not.toMatch(/Kind regards,\s+Ada/);
+  });
+
+  test("a CRLF is one line break, not two", () => {
+    expect(html(doc(p(t("Kind regards,\r\nAda"))))).toContain("Kind regards,<br>Ada</p>");
+  });
+
+  test("a hardBreak mid-paragraph is exactly one <br>, never doubled", () => {
+    expect(html(doc(p(t("Kind regards,"), br, t("Ada"))))).toContain(">Kind regards,<br>Ada</p>");
+  });
+
+  test("a hardBreak that ends a paragraph keeps the empty line the editor shows under it", () => {
+    // A browser ignores a <br> that ends a block, so one alone draws nothing.
+    expect(html(doc(p(t("Thanks for your time."), br), p(t("Kind regards,"), br, t("Ada")))))
+      .toContain(">Thanks for your time.<br><br></p>");
+  });
+
+  test("one empty paragraph before the sign-off is one blank line, and paragraphs are not padded", () => {
+    const out = html(doc(p(t("Thanks.")), p(), p(t("Kind regards,"), br, t("Ada"))));
+    expect(paras(out)).toHaveLength(3);
+    expect(body(out).match(/&nbsp;/g)).toHaveLength(1);
+    expect(body(out)).not.toMatch(/Thanks\.<br>/);
+    // Every paragraph carries the same spacing: nothing is added before the
+    // sign-off that the editor did not draw.
+    expect(new Set(body(out).match(/<p style="[^"]*"/g)).size).toBe(1);
+  });
+
+  test("the recruitment templates' sign-off survives the round trip unchanged", () => {
+    // candidate.templates: P("Kind regards,<br>{{sender_name}}"), which the
+    // editor parses into text + hardBreak + text.
+    const out = html(doc(p(t("Dear Marie,")), p(t("Kind regards,"), br, t("Ada Recruiter"))));
+    expect(body(out)).toMatch(/>Dear Marie,<\/p><p [^>]*>Kind regards,<br>Ada Recruiter<\/p>$/);
+  });
+
+  test("the signature follows the sign-off directly, with no blank paragraph of its own", () => {
+    const signatures = require("../../src/modules/mail/signature/signature.html");
+    const out = html(doc(p(t("Kind regards,"), br, t("Ada"))), {
+      signatureHtml: signatures.blockHtml("<table><tr><td>Ada Recruiter</td></tr></table>"),
+    });
+    expect(out).toContain('Ada</p><div style="margin-top:16px;padding-top:12px;border-top:1px solid #e5e7eb">');
+  });
+
+  test("the text part keeps the sign-off's line break too", () => {
+    expect(text(doc(p(t("Thanks.")), p(t("Kind regards,"), br, t("Ada"))))).toBe("Thanks.\n\nKind regards,\nAda");
+    expect(text(doc(p(t("Kind regards,\nAda"))))).toBe("Kind regards,\nAda");
+  });
+});
+
 /* ── Quoted history ───────────────────────────────────────────────────────── */
 
 describe("quoted reply history", () => {

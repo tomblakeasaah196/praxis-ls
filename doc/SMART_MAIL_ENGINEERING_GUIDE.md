@@ -1176,8 +1176,10 @@ only privacy control we have left after Q32 removed telemetry — it stops _othe
   a pre-14410 message once from its provider, and backs off a day after a failure.
 - **Images**: inline `cid:` parts resolve (Content-ID and disposition are now captured on all three
   providers). Remote images load without asking for the reader's own list (`email_image_trust`,
-  managed in My Mailbox), clients/suppliers/employees in master data, our own non-consumer domains, and
-  mail we sent; never for a SUSPICIOUS or LIKELY_IMPERSONATION verdict.
+  managed in My Mailbox), clients/suppliers/employees in master data, their saved contact persons
+  (`contact`), anybody this reader or this mailbox has sent mail to (`written_to`, 3 Dec 2026, indexed by
+  14850), our own non-consumer domains, and mail we sent; never for a SUSPICIOUS or LIKELY_IMPERSONATION
+  verdict. `data:` images and `cid:` parts came with the message and are never held.
 - **View source / Download original** read the RFC 822 message live from the provider
   (`GET /mail/thread/:id/source`); it is not stored. `mailto:` links open the Praxis composer.
 

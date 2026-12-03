@@ -13,16 +13,41 @@
  *     stranger's document into the app's own origin.
  *   - The KPI band never adds the AI's number to the interviewers' stars.
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+/* The interview write is recorded; every other call is the real one, served by
+   the fixtures. */
+vi.mock("@/lib/candidate-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/candidate-api")>()),
+  updateInterview: vi.fn(async () => ({})),
+}));
+/* The mail composer is its own suite; this probe stands in for it and sends. */
+vi.mock("./candidate/use-composer", async () => {
+  const React = await import("react");
+  return {
+    useComposer: (_id: string, onSent?: () => void) => {
+      const [email, setEmail] = React.useState<{ subject: string } | null>(null);
+      return {
+        open: (e: { subject: string }) => setEmail(e),
+        element: email ? (
+          <button type="button" onClick={() => { onSent?.(); setEmail(null); }}>
+            {`Probe Send: ${email.subject}`}
+          </button>
+        ) : null,
+      };
+    },
+  };
+});
 
 import { CandidatePage } from "./candidate-page";
 import type { Candidate } from "@/lib/candidate-api";
+import * as candidateApi from "@/lib/candidate-api";
 
 const ID = "c1";
 const base: Candidate = {
@@ -61,11 +86,11 @@ function routes(candidate: Candidate) {
   };
 }
 
-const open = (candidate: Candidate) =>
+const open = (candidate: Candidate, extra: Record<string, unknown> = {}) =>
   renderScreen(<CandidatePage />, {
     path: `/hr/candidates/${ID}`,
     pattern: "/hr/candidates/:applicantId",
-    routes: routes(candidate),
+    routes: { ...routes(candidate), ...extra },
   });
 
 describe("CandidatePage", () => {
@@ -106,5 +131,47 @@ describe("CandidatePage", () => {
   it("says plainly when there is no CV", async () => {
     open(base);
     expect(await screen.findByText("No CV on this application")).toBeInTheDocument();
+  });
+
+  /* B-10: an Interview Invitation opened from Email (no interview named) is
+     filled by the server from the next booked interview, and sending it marks
+     THAT interview "Invite Sent". Any other template marks nothing. */
+  describe("emailing from the page", () => {
+    const TEMPLATES = {
+      fields: [],
+      templates: [
+        { key: "blank", label: { en: "Blank Email", fr: "Message vide" } },
+        { key: "interview_invite", label: { en: "Interview Invitation", fr: "Invitation à un entretien" } },
+      ],
+    };
+    const filled = (interviewId: string | null, subject: string) => ({
+      to: base.email, subject, body_html: "<p>Dear Marie,</p>", language: "en", interview_id: interviewId,
+    });
+    beforeEach(() => vi.mocked(candidateApi.updateInterview).mockClear());
+
+    it("marks the booked interview the invitation was filled from", async () => {
+      const user = userEvent.setup();
+      open(base, {
+        "/candidates/templates": TEMPLATES,
+        [`/candidates/${ID}/email`]: filled("i-next", "Interview for Customs Officer"),
+      });
+      await user.click(await screen.findByRole("button", { name: /^Email$/ }));
+      await user.selectOptions(await screen.findByLabelText("Start From"), "interview_invite");
+      await user.click(screen.getByRole("button", { name: "Open Composer" }));
+      await user.click(await screen.findByRole("button", { name: "Probe Send: Interview for Customs Officer" }));
+      expect(candidateApi.updateInterview).toHaveBeenCalledWith(ID, "i-next", { invite_sent: true });
+    });
+
+    it("marks nothing for a template that is not an invitation", async () => {
+      const user = userEvent.setup();
+      open(base, {
+        "/candidates/templates": TEMPLATES,
+        [`/candidates/${ID}/email`]: filled(null, "Your application for Customs Officer"),
+      });
+      await user.click(await screen.findByRole("button", { name: /^Email$/ }));
+      await user.click(await screen.findByRole("button", { name: "Open Composer" }));
+      await user.click(await screen.findByRole("button", { name: "Probe Send: Your application for Customs Officer" }));
+      expect(candidateApi.updateInterview).not.toHaveBeenCalled();
+    });
   });
 });

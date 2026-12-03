@@ -921,10 +921,12 @@ export type ImageTrust = {
   trusted: boolean;
   /**
    * `sender` the reader's own list · `party` a client, supplier or employee ·
-   * `own_domain` one of our mailbox domains · `sent` we sent it · `held` the
-   * sender failed verification, so nothing is trusted · null a stranger.
+   * `contact` a saved contact person at one of them · `written_to` this reader
+   * or this mailbox has written to them · `own_domain` one of our mailbox
+   * domains · `sent` we sent it · `held` the sender failed verification, so
+   * nothing is trusted · null a stranger.
    */
-  reason: "sender" | "party" | "own_domain" | "sent" | "held" | null;
+  reason: "sender" | "party" | "contact" | "written_to" | "own_domain" | "sent" | "held" | null;
 };
 
 export type ThreadDetail = Thread & { messages: Message[] };

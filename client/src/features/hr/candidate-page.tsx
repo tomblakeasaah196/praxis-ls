@@ -238,10 +238,7 @@ export function CandidatePage() {
           me={me}
           reloadKey={bump}
           onSchedule={() => setDialog({ kind: "schedule" })}
-          onEmailInvite={(interviewId) => {
-            setPendingInvite(interviewId);
-            setDialog({ kind: "email", key: "interview_invite", interviewId });
-          }}
+          onEmailInvite={(interviewId) => setDialog({ kind: "email", key: "interview_invite", interviewId })}
         />
       )}
       {activeTab === "mail" && (
@@ -379,6 +376,10 @@ export function CandidatePage() {
           }}
           onReady={(email) => {
             setDialog(null);
+            // The server names the interview an invitation describes (the one
+            // passed, or the next booked one from the Mail tab) and nothing
+            // for any other template, so only a sent invitation marks one.
+            setPendingInvite(email.interview_id ?? null);
             composer.open(email);
           }}
         />
@@ -393,7 +394,6 @@ export function CandidatePage() {
             toast.success(tr("Interview booked in the panel's calendars."));
             refresh();
             if (canWrite && candidate.email) {
-              setPendingInvite(row.candidate_interview_id);
               setDialog({ kind: "email", key: "interview_invite", interviewId: row.candidate_interview_id });
             } else {
               setDialog(null);
@@ -408,8 +408,10 @@ export function CandidatePage() {
           onCreated={(email) => {
             setDialog(null);
             setBump((n) => n + 1);
-            if (canWrite) composer.open(email);
-            else toast.info(tr("Request saved. You have no mailbox to send it from, so ask a colleague to email the link."));
+            if (canWrite) {
+              setPendingInvite(null);
+              composer.open(email);
+            } else toast.info(tr("Request saved. You have no mailbox to send it from, so ask a colleague to email the link."));
           }}
         />
       )}

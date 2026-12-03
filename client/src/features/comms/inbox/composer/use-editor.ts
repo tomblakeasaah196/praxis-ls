@@ -44,6 +44,25 @@ import TableHeader from "@tiptap/extension-table-header";
 import { ErpBlock } from "./erp-block";
 import { tr } from "@/lib/i18n";
 
+/**
+ * The editor's own classes: spacing as compose.js SENDS it (Q-06).
+ *
+ * `prose` is not a class this app defines (there is no typography plugin), so
+ * the editor used to draw paragraphs with the reset's zero margin at the app's
+ * 13px: lines sat flush in the composer and arrived 12px apart, and the blank
+ * space before a sign-off was bigger in the sent message than in the composer.
+ * So, as sent: 14px at 1.5, 12px under each paragraph and list and none above,
+ * 4px under a bullet with no paragraph margin inside it, a 24px indent, and
+ * the bullets and numbers the reset had hidden. `use-editor.spacing.test.ts`
+ * holds these to the numbers in compose.js.
+ */
+export const EDITOR_CLASS = [
+  "max-w-none min-h-[14.4rem] px-3 py-2 text-[0.875rem] leading-normal focus:outline-none",
+  "[&_p]:mt-0 [&_p]:mb-3 [&_ul]:mt-0 [&_ul]:mb-3 [&_ol]:mt-0 [&_ol]:mb-3",
+  "[&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6",
+  "[&_li]:mt-0 [&_li]:mb-1 [&_li>p]:my-0",
+].join(" ");
+
 export function useComposerEditor({
   initial,
   placeholder,
@@ -92,7 +111,7 @@ export function useComposerEditor({
       onUpdate: ({ editor }) => changeRef.current?.(editor.getJSON()),
       editorProps: {
         attributes: {
-          class: "prose prose-sm max-w-none min-h-[14.4rem] px-3 py-2 focus:outline-none",
+          class: EDITOR_CLASS,
           // Announced as what it is. A contenteditable div with no role is a
           // black hole to a screen reader.
           role: "textbox",

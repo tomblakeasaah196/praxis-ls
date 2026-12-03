@@ -779,8 +779,9 @@ async function resetTemplate(client, { key, language, actor = {} }) {
 /**
  * One template filled in for one candidate, ready for the composer.
  *
- * `interviewId` fills the interview fields from a booked interview; `request`
- * is the object `createRequest` just returned (it carries the one-time upload
+ * `interviewId` fills the interview fields from a booked interview (the
+ * Interview Invitation falls back to the next scheduled one); `request` is the
+ * object `createRequest` just returned (it carries the one-time upload
  * URL, which exists nowhere else).
  */
 async function renderTemplate(client, { id, key, language = "en", interviewId = null, request = null, actor = {}, scopeIds = null, timeZone }) {
@@ -788,7 +789,12 @@ async function renderTemplate(client, { id, key, language = "en", interviewId = 
   const stored = await repo.listTemplates(client);
   const t = templates.resolve(stored, key, language === "fr" ? "fr" : "en");
   if (!t) throw new AppError("NOT_FOUND", "No such template", 404);
-  const interview = interviewId ? await repo.getInterview(client, id, interviewId) : null;
+  // An invitation opened from the Mail tab names no interview. It still means
+  // the one that is booked, so it is filled from the next scheduled one; with
+  // none booked the template says what happens next instead (B-10).
+  const interview = interviewId
+    ? await repo.getInterview(client, id, interviewId)
+    : key === "interview_invite" ? await repo.nextInterview(client, id) : null;
   const company = await repo.companyName(client, applicant.vacancy_id);
   const values = templates.fieldValues({
     applicant, company, sender: nameOf(actor), interview, request, lang: language === "fr" ? "fr" : "en", timeZone,
@@ -798,6 +804,9 @@ async function renderTemplate(client, { id, key, language = "en", interviewId = 
     subject: templates.fill(t.subject, values, { plain: true }),
     body_html: templates.fill(t.body_html, values),
     language: language === "fr" ? "fr" : "en",
+    // Which booked interview an invitation describes, so sending it marks THAT
+    // one "Invite Sent". Null for every other template, whatever was passed.
+    interview_id: key === "interview_invite" && interview ? interview.candidate_interview_id : null,
   };
 }
 
