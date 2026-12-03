@@ -332,6 +332,10 @@ const TreasuryDossierPage = lazyNamed(
   "TreasuryDossierPage",
 );
 const MyHrPage = lazyNamed(() => import("@/features/hr/my-hr"), "MyHrPage");
+const MySignaturePage = lazyNamed(
+  () => import("@/features/vault/my-signature/my-signature-page"),
+  "MySignaturePage",
+);
 
 // Governance leaf screens — all four live in one module, so they share a chunk.
 const AuditPage = lazyNamed(
@@ -717,6 +721,7 @@ export function App() {
               <Route path="finance/:section" element={<FinanceHub />} />
               <Route path="governance" element={<GovernanceHub />} />
               <Route path="my-hr" element={<MyHrPage />} />
+              <Route path="my-signature" element={<MySignaturePage />} />
               <Route path="audit" element={<AuditPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="workflows" element={<WorkflowsPage />} />

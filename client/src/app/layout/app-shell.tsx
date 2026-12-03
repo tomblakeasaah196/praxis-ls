@@ -63,7 +63,7 @@ import { useToast } from "@/components/ui/toast";
 import { useLiveNotifications } from "@/lib/use-live-notifications";
 import { useLiveRefresh, useOpenInApp, useWorkerNavigation } from "@/lib/open-in-app";
 import { ShareAppDialog } from "@/components/pwa/share-app-dialog";
-import { MailIcon, RefreshIcon, SendIcon } from "@/components/ui/icons";
+import { MailIcon, PencilIcon, RefreshIcon, SendIcon } from "@/components/ui/icons";
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
 import { applyPendingUpdate, useUpdateReady } from "@/lib/pwa-update";
 import { playOnce, tierFor } from "@/lib/notif-sound";
@@ -505,6 +505,9 @@ function UserMenu({
         <DropdownSeparator />
         <DropdownItem to="/my-hr">
           <HrIcon /> {t("shell.myHr")}
+        </DropdownItem>
+        <DropdownItem to="/my-signature">
+          <PencilIcon /> {t("shell.mySignature")}
         </DropdownItem>
         <DropdownItem to="/security/my-security">
           <SecurityIcon /> {t("shell.mySecurity")}

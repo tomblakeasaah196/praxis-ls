@@ -1721,6 +1721,16 @@
       "title_fr": "Vue d'ensemble"
     },
     {
+      "id": "my_signature",
+      "title": "My Signature",
+      "route": "/my-signature",
+      "area": "security",
+      "module_key": null,
+      "purpose": "Your own signature and name stamp, the company seals you may apply, and every signature you made with its IP address and device. Report one that was not you. Self-service; administrators of signature settings also manage each company's seal here.",
+      "actions": ["my_signing_history"],
+      "title_fr": "Ma signature"
+    },
+    {
       "id": "security_my_security",
       "title": "My Security",
       "route": "/security/my-security",
