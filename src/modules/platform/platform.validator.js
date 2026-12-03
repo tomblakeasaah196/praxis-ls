@@ -12,6 +12,58 @@ const slug = z
 const onoff = z.enum(["on", "off"]);
 
 /**
+ * A staff profile: what a person does and how to reach them (0131).
+ *
+ * Every field may be cleared, and a blank one IS a clear: the form sends what
+ * is in the box, and "" stored as a job title would print an empty line under
+ * the person's name. The limits are the migration's CHECK, and the console's
+ * copy of them (platform-console/src/lib/profile.ts PROFILE_LIMITS) is held to
+ * these by tests/unit/platform-user-profile.test.js.
+ */
+const PROFILE_LIMITS = Object.freeze({
+  JOB_TITLE_MAX: 80,
+  PHONE_MAX: 32,
+  ADDRESS_MAX: 300,
+  TIME_ZONE_MAX: 64,
+});
+const blankToNull = (v) => (typeof v === "string" && v.trim() === "" ? null : v);
+const profileText = (max) => z.preprocess(blankToNull, z.string().trim().max(max).nullable()).optional();
+// Digits with the separators people actually type: +237 6 99 00 00 00, (0)20 ...
+const PHONE = /^\+?[0-9(][0-9 ().-]{4,30}$/;
+const phoneNumber = z
+  .preprocess(
+    blankToNull,
+    z.string().trim().max(PROFILE_LIMITS.PHONE_MAX)
+      .regex(PHONE, "use digits, spaces and an optional leading +")
+      .nullable(),
+  )
+  .optional();
+/** An IANA zone the runtime knows ("Africa/Douala"), so it can format a time in it. */
+function isTimeZone(v) {
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: v });
+    return true;
+  } catch {
+    return false;
+  }
+}
+const timeZone = z
+  .preprocess(
+    blankToNull,
+    z.string().trim().max(PROFILE_LIMITS.TIME_ZONE_MAX)
+      .refine(isTimeZone, "choose a time zone from the list")
+      .nullable(),
+  )
+  .optional();
+const profileFields = {
+  job_title: profileText(PROFILE_LIMITS.JOB_TITLE_MAX),
+  phone: phoneNumber,
+  whatsapp: phoneNumber,
+  address: profileText(PROFILE_LIMITS.ADDRESS_MAX),
+  time_zone: timeZone,
+};
+
+/**
  * SEC H6. Platform users and tenant admins were validated as
  * `z.string().min(8)` — no complexity, no breach check — while staff app_user
  * paths have always gone through the real policy.
@@ -104,7 +156,14 @@ const schemas = {
     full_name: z.string().optional(),
     role: z.string().optional(),
     is_active: z.boolean().optional(),
+    ...profileFields,
   }),
+  // A person's own profile. No role, no is_active: what they may change about
+  // themselves is what they do and how to reach them, never what they can do.
+  myProfile: z.object({
+    full_name: z.string().trim().min(1).max(120).optional(),
+    ...profileFields,
+  }).strict(),
   userPassword: z.object({ password: strongPassword }),
   // Plans
   planCreate: z.object({
@@ -201,4 +260,4 @@ const validate = (schemaKey) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { validate, validateParams, schemas };
+module.exports = { validate, validateParams, schemas, PROFILE_LIMITS };

@@ -286,7 +286,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `IDEMPOTENCY_KEY_INVALID` | 400 | 1× | — |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | 1× | — |
 | `IMAGE_PROCESSING_FAILED` | 422 | 1× | — |
-| `IMAGE_TOO_LARGE` | 413 | 7× | — |
+| `IMAGE_TOO_LARGE` | 413 | 8× | — |
 | `IMPORT_EMPTY` | 422 | 1× | — |
 | `IMPORT_EMPTY_FILE` | 400 | 1× | — |
 | `IMPORT_ROW_INVALID` | 422 | 1× | — |
@@ -416,7 +416,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 825× | — |
+| `NOT_FOUND` | 404, 422 | 827× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -470,7 +470,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ENVELOPE` | 409 | 4× | — |
 | `NO_EXPENSE_ACCOUNT` | 422, 500 | 5× | — |
 | `NO_FIELD_SET` | 422 | 1× | — |
-| `NO_FILE` | 400 | 2× | — |
+| `NO_FILE` | 400 | 3× | — |
 | `NO_FINGERPRINT` | 422 | 1× | — |
 | `NO_FX_RATE` | 422 | 1× | — |
 | `NO_ITEMS` | 422 | 2× | — |
@@ -770,7 +770,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_STEP_REFERENCE` | 422 | 1× | — |
 | `UNKNOWN_TREASURY_ACCOUNT` | 404 | 1× | — |
 | `UNSUPPORTED_FORMAT` | 422 | 2× | — |
-| `UNSUPPORTED_IMAGE` | 400, 415 | 7× | — |
+| `UNSUPPORTED_IMAGE` | 400, 415 | 8× | — |
 | `UNVERIFIED` | 401 | 2× | — |
 | `UNVERIFIED_PLACE` | — | 1× | — |
 | `USER_INACTIVE` | 401 | 5× | — |

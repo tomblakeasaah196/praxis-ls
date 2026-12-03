@@ -226,3 +226,152 @@ export function AttachmentPicker<T>({
     </div>
   );
 }
+
+/* ── Profile photo ───────────────────────────────────────────────────────── */
+
+/**
+ * Shrink a photo before it leaves the device: longest edge 1024 px, JPEG.
+ *
+ * A phone photo is 3 to 6 MB; the stored avatar is 512 px. Sending the
+ * original costs the person on a corridor connection a minute for bytes the
+ * server throws away. The server still runs its own avatar pass (square
+ * attention crop, enhancement), so this only has to be small, not final.
+ * Anything the browser cannot draw is sent as it is and the server decides.
+ */
+async function compressPhoto(file: File, maxEdge = 1024, quality = 0.86): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close?.();
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", quality));
+    return blob && blob.size < file.size ? blob : file;
+  } catch {
+    return file;
+  }
+}
+
+type PhotoState =
+  | { kind: "idle" }
+  | { kind: "uploading"; pct: number }
+  | { kind: "done" }
+  | { kind: "error"; message: string };
+
+/**
+ * A person's photo with Change and Remove. The engine's three promises, in
+ * the console: the preview shows the moment the picker closes, the upload
+ * counts 0 to 100% and ends on "Upload complete" once the server has answered,
+ * and the photo is compressed before it is sent.
+ */
+export function AvatarUpload<T>({
+  current,
+  fallback,
+  name,
+  upload,
+  onUploaded,
+  onRemove,
+  disabled = false,
+}: {
+  /** The photo now, or null for none. */
+  current: string | null;
+  /** What shows with no photo: the person's initials. */
+  fallback: React.ReactNode;
+  /** Whose photo, for the labels: "Change photo of Ada". */
+  name: string;
+  upload: (file: Blob, onProgress: (pct: number) => void) => Promise<T>;
+  onUploaded: (result: T) => void;
+  onRemove?: () => Promise<void>;
+  disabled?: boolean;
+}) {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = React.useState<string | null>(null);
+  const [state, setState] = React.useState<PhotoState>({ kind: "idle" });
+
+  React.useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  async function pick(files: FileList | null) {
+    const file = files && files[0];
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      setState({ kind: "error", message: "Use a JPEG, PNG or WebP photo." });
+      return;
+    }
+    setPreview(URL.createObjectURL(file));
+    setState({ kind: "uploading", pct: 0 });
+    try {
+      const small = await compressPhoto(file);
+      const result = await upload(small, (pct) => setState({ kind: "uploading", pct }));
+      setState({ kind: "done" });
+      onUploaded(result);
+    } catch (e) {
+      setState({ kind: "error", message: (e as Error)?.message || "That upload did not go through." });
+    }
+  }
+
+  const shown = preview || current;
+  const busy = state.kind === "uploading";
+  return (
+    <div className="row" style={{ gap: 14, alignItems: "center" }}>
+      <span className="avatar lg" aria-hidden="true" style={{ overflow: "hidden", padding: 0 }}>
+        {shown ? <img src={shown} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : fallback}
+      </span>
+      <div className="stack" style={{ gap: 6, minWidth: 0 }}>
+        <div className="row" style={{ gap: 8 }}>
+          <Button size="sm" disabled={disabled || busy} onClick={() => inputRef.current?.click()} aria-label={`Change photo of ${name}`}>
+            {shown ? "Change Photo" : "Add Photo"}
+          </Button>
+          {onRemove && current && !busy && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => {
+                setPreview(null);
+                setState({ kind: "idle" });
+                void onRemove().catch((e) => setState({ kind: "error", message: (e as Error)?.message || "Could not remove it." }));
+              }}
+            >
+              Remove
+            </Button>
+          )}
+        </div>
+        {busy && (
+          <div role="progressbar" aria-label="Uploading photo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.pct}>
+            <div style={{ height: 4, width: 160, background: "var(--line)", borderRadius: 4, overflow: "hidden" }}>
+              <div style={{ height: "100%", width: `${state.pct}%`, background: "var(--accent)" }} />
+            </div>
+            <span className="muted" style={{ fontSize: 12 }}>{state.pct}%</span>
+          </div>
+        )}
+        <span role="status" className="muted" style={{ fontSize: 12 }}>
+          {state.kind === "done" ? "Upload complete" : ""}
+        </span>
+        {state.kind === "error" && (
+          <span role="alert" style={{ fontSize: 12, color: "var(--bad)" }}>{state.message}</span>
+        )}
+      </div>
+      {/* The raw input this file is allowed to own (no-raw-upload exempts it by path). */}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        style={{ display: "none" }}
+        onChange={(e) => {
+          void pick(e.target.files);
+          e.target.value = "";
+        }}
+        aria-hidden
+        tabIndex={-1}
+      />
+    </div>
+  );
+}

@@ -77,6 +77,18 @@ router.post("/users", requireCap("users.write"), validate("userCreate"), c.userC
 router.patch("/users/:id", requireCap("users.write"), validate("userUpdate"), c.userUpdate);
 router.post("/users/:id/password", requireCap("users.write"), validate("userPassword"), c.userSetPassword);
 router.delete("/users/:id", requireCap("users.write"), c.userDelete);
+// Staff profiles (0131). Your own is self-scoped (the handlers read the
+// caller's id, never a path id): see SELF_SCOPED in
+// tests/unit/platform-capability-coverage.test.js. Anyone else's photo is read
+// with users.read, as the Users list is, and changed with users.write.
+router.get("/me/profile", c.myProfile);
+router.patch("/me/profile", validate("myProfile"), c.myProfileUpdate);
+router.get("/me/avatar", c.myAvatarBytes);
+router.post("/me/avatar", singleFile("file"), c.myAvatarSet);
+router.delete("/me/avatar", c.myAvatarClear);
+router.get("/users/:id/avatar", requireCap("users.read"), c.userAvatarBytes);
+router.post("/users/:id/avatar", requireCap("users.write"), singleFile("file"), c.userAvatarSet);
+router.delete("/users/:id/avatar", requireCap("users.write"), c.userAvatarClear);
 
 // Tenants + lifecycle
 router.get("/tenants", requireCap("tenants.read"), c.list);

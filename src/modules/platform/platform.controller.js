@@ -70,8 +70,50 @@ const userCreate = asyncHandler(async (req, res) =>
   res.status(201).json({ data: await users.create({ email: req.body.email, fullName: req.body.full_name, password: req.body.password, role: req.body.role }) }),
 );
 const userUpdate = asyncHandler(async (req, res) =>
-  res.json({ data: await users.update(req.params.id, { fullName: req.body.full_name, role: req.body.role, isActive: req.body.is_active }) }),
+  res.json({
+    data: await users.update(req.params.id, {
+      fullName: req.body.full_name,
+      role: req.body.role,
+      isActive: req.body.is_active,
+      profile: users.pickProfile(req.body),
+      actorId: actor(req),
+    }),
+  }),
 );
+
+// ── Staff profiles (0131): photo, job title and contact details ──
+// Your own profile needs no capability: anyone signed in may say what they do
+// and how to reach them. Someone else's goes through /users/:id (users.write).
+const myProfile = asyncHandler(async (req, res) =>
+  res.json({ data: await users.get(actor(req)) }),
+);
+const myProfileUpdate = asyncHandler(async (req, res) =>
+  res.json({ data: await users.updateProfile(actor(req), req.body) }),
+);
+const myAvatarSet = asyncHandler(async (req, res) =>
+  res.json({ data: await users.setAvatar(actor(req), req.file, actor(req)) }),
+);
+const myAvatarClear = asyncHandler(async (req, res) =>
+  res.json({ data: await users.clearAvatar(actor(req), actor(req)) }),
+);
+const userAvatarSet = asyncHandler(async (req, res) =>
+  res.json({ data: await users.setAvatar(req.params.id, req.file, actor(req)) }),
+);
+const userAvatarClear = asyncHandler(async (req, res) =>
+  res.json({ data: await users.clearAvatar(req.params.id, actor(req)) }),
+);
+/** One person's photo bytes. */
+async function sendAvatar(res, id) {
+  const { buffer, mime } = await users.avatarBytes(id);
+  res.set("Content-Type", mime);
+  // The URL carries ?v=<avatar_updated_at>, so a new photo is a new URL and
+  // the old one may be kept for a day.
+  res.set("Cache-Control", "private, max-age=86400");
+  res.set("X-Content-Type-Options", "nosniff");
+  res.send(buffer);
+}
+const userAvatarBytes = asyncHandler(async (req, res) => sendAvatar(res, req.params.id));
+const myAvatarBytes = asyncHandler(async (req, res) => sendAvatar(res, actor(req)));
 const userSetPassword = asyncHandler(async (req, res) =>
   res.json({ data: await users.setPassword(req.params.id, req.body.password) }),
 );
@@ -447,6 +489,14 @@ module.exports = {
   usersList,
   userCreate,
   userUpdate,
+  myProfile,
+  myProfileUpdate,
+  myAvatarSet,
+  myAvatarBytes,
+  myAvatarClear,
+  userAvatarSet,
+  userAvatarClear,
+  userAvatarBytes,
   userSetPassword,
   userDelete,
   planCreate,

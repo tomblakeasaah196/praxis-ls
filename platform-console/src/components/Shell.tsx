@@ -14,9 +14,10 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { BellRing, ChevronRight, Download, LogOut, Menu, RefreshCw } from "lucide-react";
-import { clearSession, session } from "@/lib/api";
-import { initials, titleCase } from "@/lib/format";
+import { BellRing, ChevronRight, Download, LogOut, Menu, RefreshCw, UserRound } from "lucide-react";
+import { clearSession } from "@/lib/api";
+import { openMyProfile, subtitleFor, useMe } from "@/lib/profile";
+import { PersonAvatar, ProfileEditorHost } from "@/components/Profile";
 import { useToast } from "@/components/Toast";
 import { NotificationBell } from "@/components/NotificationBell";
 import { Modal } from "@/components/ui";
@@ -83,6 +84,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="app">
       {phone ? <PhoneFrame areas={areas} here={here} pathname={pathname} page={page} /> : <DesktopFrame areas={areas} here={here} page={page} pathname={pathname} />}
       <UpdateNotice />
+      <ProfileEditorHost />
     </div>
   );
 }
@@ -188,7 +190,7 @@ function AreaTabs({ area, pathname }: { area: NavArea; pathname: string }) {
 function AccountMenu() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const u = session.user;
+  const u = useMe();
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
@@ -203,12 +205,10 @@ function AccountMenu() {
   return (
     <div className="menu-anchor" ref={box} style={{ display: "block" }}>
       <button type="button" className="me-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="avatar" aria-hidden="true">
-          {initials(u?.full_name, u?.email)}
-        </span>
+        <PersonAvatar user={u} />
         <span className="who">
           <b>{u?.full_name || u?.email || "Signed In"}</b>
-          <span>{roleName(u?.role)}</span>
+          <span>{subtitleFor(u)}</span>
         </span>
       </button>
       {open && (
@@ -223,7 +223,7 @@ function AccountMenu() {
 function AccountBody({ onDone }: { onDone: () => void }) {
   const nav = useNavigate();
   const { toast } = useToast();
-  const u = session.user;
+  const u = useMe();
   const signOut = () => {
     onDone();
     clearSession();
@@ -238,6 +238,19 @@ function AccountBody({ onDone }: { onDone: () => void }) {
           {u?.email}
         </div>
       </div>
+      {/* The menu closes first: the window lives at the frame (ProfileEditorHost),
+          so it outlives the menu it was opened from. */}
+      <button
+        type="button"
+        disabled={!u}
+        onClick={() => {
+          onDone();
+          openMyProfile();
+        }}
+      >
+        <UserRound size={17} strokeWidth={1.7} aria-hidden="true" />
+        Edit Profile
+      </button>
       <hr />
       <AlertsSwitch />
       <hr />
@@ -249,14 +262,13 @@ function AccountBody({ onDone }: { onDone: () => void }) {
   );
 }
 
-const roleName = (role?: string | null) => (role ? titleCase(String(role).replace(/^PLATFORM_/, "").replace(/_/g, " ").toLowerCase()) : "");
 
 /* ── Phone ────────────────────────────────────────────────────────────────── */
 
 function PhoneFrame({ areas, here, pathname, page }: { areas: NavArea[]; here: Here; pathname: string; page: ReactNode }) {
   const [more, setMore] = useState(false);
   const [me, setMe] = useState(false);
-  const u = session.user;
+  const u = useMe();
   const bottom = areas.filter((a) => a.bottom).slice(0, 4);
   const rest = areas.filter((a) => !bottom.includes(a));
   const inMore = !!here.area && rest.includes(here.area);
@@ -277,9 +289,7 @@ function PhoneFrame({ areas, here, pathname, page }: { areas: NavArea[]; here: H
           <div className="tools">
             <NotificationBell />
             <button type="button" className="btn ghost icon" aria-label="Your account" onClick={() => setMe(true)}>
-              <span className="avatar" style={{ width: 32, height: 32, fontSize: 12 }} aria-hidden="true">
-                {initials(u?.full_name, u?.email)}
-              </span>
+              <PersonAvatar user={u} size={32} />
             </button>
           </div>
         </div>
