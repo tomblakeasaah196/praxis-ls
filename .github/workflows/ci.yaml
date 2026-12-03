@@ -1417,6 +1417,21 @@ jobs:
         # runtime stage; the worker stage shares the same base.
         run: docker build --target runtime -t praxis-ls:ci .
 
+      - name: The app runs as node and owns what it ships
+        # The Dockerfile sets ownership with `COPY --chown` rather than a
+        # `chown -R` layer (which held a second copy of /app in every image and
+        # helped fill the production disk on 3 Dec 2026). This proves the files
+        # still end up node's and /app is still writable by the app.
+        run: |
+          docker run --rm --entrypoint sh praxis-ls:ci -c '
+            set -e
+            [ "$(id -un)" = node ]
+            for p in /app /app/node_modules /app/src /app/client/dist /app/public-web/dist /app/platform-console/dist; do
+              [ "$(stat -c %U "$p")" = node ] || { echo "$p is owned by $(stat -c %U "$p")"; exit 1; }
+            done
+            touch /app/.write-probe
+            echo "ownership ok"'
+
       - name: Start the image and wait for liveness
         # TC-CI7. The image was BUILT and never STARTED, so any failure between
         # `docker build` succeeding and the process serving traffic reached

@@ -4,11 +4,20 @@
 .env.*
 !.env.example
 logs/
-media/originals/
-media/processed/
-media/posters/
-uploads/temp/
-uploads/staging/
+# The production checkout IS the build context (scripts/deploy.sh builds in
+# place), so anything the server writes beside the code rides into every image
+# unless it is named here. None of these is tracked in git, so excluding them
+# makes the server's build the same as CI's clean-checkout build.
+#
+# backups/ is the one that filled the disk on 3 Dec 2026: deploy.sh keeps 14
+# pre-deploy pg_dumpall files there (257 MB each, every tenant's data), and
+# `COPY . .` in four stages plus `chown -R` baked each of them into every build
+# and every build-cache entry until the host ran out of space. It also put a
+# full dump of every tenant's database inside the running api container.
+backups/
+.deploy-state/
+media/
+uploads/
 data/
 coverage/
 tests/

@@ -273,6 +273,79 @@ record_deploy "started"
 trap 'rc=$?; if [ "$rc" -ne 0 ]; then record_deploy "failed(rc=$rc)"; fi' EXIT
 
 # ---------------------------------------------------------------------------
+# Disk — BEFORE the backup and the build.
+#
+# 3 Dec 2026: four deploys in a row died inside `docker compose build` with "no
+# space left on device", each after taking its backup, while production kept
+# running the last good build. Two leaks had been filling the host for weeks:
+#
+#   1. backups/ was not in .dockerignore, so every pre-deploy dump (257 MB, 14
+#      kept) went into the image through `COPY . .` in four stages and again
+#      through `chown -R`. Fixed in .dockerignore and the Dockerfile.
+#   2. Nothing ever pruned BuildKit's cache. `docker image prune` below does not
+#      touch it, so every build's layers stayed on disk forever.
+#
+# Cache older than three days goes on every deploy. Below MIN_FREE_GB the whole
+# cache goes, then retained rollback builds down to the two newest (the running
+# one and the one before it). Still below it, the deploy stops HERE, before a
+# backup or a half-finished build, and says why instead of failing as a
+# containerd error 300 lines into the build output.
+# ---------------------------------------------------------------------------
+MIN_FREE_GB="${MIN_FREE_GB:-8}"
+
+# Free space in whole GB on the fullest of the filesystems a deploy writes to
+# (the checkout and Docker's storage), or nothing when none can be measured:
+# an unmeasurable disk must not block a deploy.
+free_gb() {
+  local min="" d kb
+  for d in . "$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)" /var/lib/containerd; do
+    if [ -z "$d" ] || [ ! -d "$d" ]; then continue; fi
+    kb="$(df -Pk "$d" 2>/dev/null | awk 'NR==2 {print $4}' || true)"
+    if [ -z "$kb" ]; then continue; fi
+    if [ -z "$min" ] || [ "$kb" -lt "$min" ]; then min="$kb"; fi
+  done
+  if [ -n "$min" ]; then echo $(( min / 1024 / 1024 )); fi
+}
+
+# Keep the newest $1 tagged builds of each praxis-ls image. `latest` is never
+# removed and is not counted: it is a second name for the newest build, and
+# counting it kept one build fewer than asked. `docker rmi` refuses an image a
+# container is running, so the live build survives even if the ordering were
+# wrong.
+prune_tagged_images() {
+  local keep="$1" svc
+  for svc in api worker uptime-probe; do
+    docker images "praxis-ls-$svc" --format '{{.Tag}} {{.CreatedAt}}' 2>/dev/null \
+      | { grep -v '^latest ' || true; } \
+      | sort -k2 -r | tail -n +$((keep + 1)) | awk '{print $1}' \
+      | while read -r tag; do
+          if [ -n "$tag" ] && [ "$tag" != "latest" ]; then
+            docker rmi "praxis-ls-$svc:$tag" >/dev/null 2>&1 || true
+          fi
+        done
+  done
+}
+
+echo "── disk"
+docker builder prune -f --filter "until=72h" >/dev/null 2>&1 || true
+FREE_GB="$(free_gb)"
+if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
+  echo "   ${FREE_GB} GB free, want ${MIN_FREE_GB}: clearing the build cache and older rollback builds"
+  docker builder prune -af >/dev/null 2>&1 || true
+  docker image prune -f >/dev/null 2>&1 || true
+  prune_tagged_images 2
+  FREE_GB="$(free_gb)"
+fi
+if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
+  announce "DEPLOY ABORTED on ${HOSTNAME_S}: only ${FREE_GB} GB free after clearing Docker's cache (want ${MIN_FREE_GB}). Nothing was built or migrated."
+  echo "!! only ${FREE_GB} GB free after clearing Docker's build cache and older builds."
+  echo "   Nothing was backed up, built or migrated; production is unchanged."
+  echo "   See what is using it: docker system df; du -sh ./backups ./data ./media ./uploads ./logs"
+  exit 1
+fi
+echo "   ${FREE_GB:-unknown} GB free"
+
+# ---------------------------------------------------------------------------
 # Database backup — BEFORE migrations.
 #
 # TEST-D2 / OBS-I3. Migrations are applied to production with no rollback path,
@@ -706,15 +779,9 @@ echo "$BUILD_SHA" > "$STATE_DIR/current"
 # ---------------------------------------------------------------------------
 echo "── pruning (keeping the last $KEEP_IMAGES builds)"
 docker image prune -f --filter "until=168h" >/dev/null 2>&1 || true
-for svc in api worker uptime-probe; do
-  docker images "praxis-ls-$svc" --format '{{.Tag}} {{.CreatedAt}}' 2>/dev/null \
-    | sort -k2 -r | tail -n +$((KEEP_IMAGES + 1)) | awk '{print $1}' \
-    | while read -r tag; do
-        if [ -n "$tag" ] && [ "$tag" != "latest" ]; then
-          docker rmi "praxis-ls-$svc:$tag" >/dev/null 2>&1 || true
-        fi
-      done
-done
+prune_tagged_images "$KEEP_IMAGES"
+# The build cache is not an image, so neither line above ever reached it.
+docker builder prune -f --filter "until=72h" >/dev/null 2>&1 || true
 
 announce "Deploy ✓ ${HOSTNAME_S}: now running ${BUILD_SHA:0:8} (was ${PREVIOUS_SHA:0:8}), by ${DEPLOYER}"
 

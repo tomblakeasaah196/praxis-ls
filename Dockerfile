@@ -104,11 +104,14 @@ RUN npm ci --prefix public-web --no-audit --no-fund \
  && npm run build --prefix public-web
 
 FROM base AS runtime
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-COPY --from=publicwebbuild /app/public-web/dist ./public-web/dist
-COPY --from=clientbuild /app/client/dist ./client/dist
-COPY --from=consolebuild /app/platform-console/dist ./platform-console/dist
+# `--chown` on every COPY rather than a `chown -R` afterwards: same ownership,
+# but `chown -R` rewrites every file into a new layer, so each image carried the
+# whole of /app (node_modules included) twice. See SEC-L1 below.
+COPY --chown=node:node --from=deps /app/node_modules ./node_modules
+COPY --chown=node:node . .
+COPY --chown=node:node --from=publicwebbuild /app/public-web/dist ./public-web/dist
+COPY --chown=node:node --from=clientbuild /app/client/dist ./client/dist
+COPY --chown=node:node --from=consolebuild /app/platform-console/dist ./platform-console/dist
 ENV NODE_ENV=production
 # Build identity (audit TEST-R2 / OBS-I5). A running container could not say
 # which commit it was, so "is the fix deployed?" and "which image do I roll back
@@ -140,18 +143,22 @@ EXPOSE 8080
 # now chowns those four paths to 1000:1000 before bringing containers up. An
 # existing deployment's files are root-owned today, so that first run does the
 # one-off repair.
-RUN chown -R node:node /app
+#
+# The files are already node's (`COPY --chown` above); /app itself was made by
+# WORKDIR as root, so only the directory needs it. Not `chown -R`: that copied
+# every file into a second layer.
+RUN chown node:node /app
 USER node
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "src/server.js"]
 
 FROM base AS worker
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
+COPY --chown=node:node --from=deps /app/node_modules ./node_modules
+COPY --chown=node:node . .
 ENV NODE_ENV=production
 ENV ENABLE_WORKERS=true
 # SEC-L1 — same treatment as `runtime`; the worker mounts the same ./data.
-RUN chown -R node:node /app
+RUN chown node:node /app
 USER node
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "src/jobs/workers.js"]
