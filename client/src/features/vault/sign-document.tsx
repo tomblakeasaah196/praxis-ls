@@ -202,7 +202,7 @@ export function SignDocumentModal({
             ) : mine ? (
               <Callout tone="info">
                 {tr("Set up your signature once, then apply it anywhere with one click.")}{" "}
-                <AccessLink to="/my-signature">{tr("Open My Signature")}</AccessLink>
+                <AccessLink to="/workspace/my-signature">{tr("Open My Signature")}</AccessLink>
               </Callout>
             ) : null}
             <Field label={tr("How Do You Want to Sign?")}>

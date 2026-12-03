@@ -148,8 +148,15 @@ describe("asking (requestMine)", () => {
 });
 
 describe("signing (signMine)", () => {
-  const sign = (actor = employee) => service.signMine(client, {
-    id: "req-1", markImageB64: "data:image/png;base64,AAAA", proof: { otp_code: "123456" }, actor, ip: "1.2.3.4",
+  // The employee's own My Signature, as my_signature.service forSigning loads it.
+  const marks = {
+    user_id: "u-emp",
+    signature: { image: "data:image/png;base64,SIG" },
+    name_stamp: { image: "data:image/png;base64,STAMP" },
+    seals: [],
+  };
+  const sign = (actor = employee, extra = {}) => service.signMine(client, {
+    id: "req-1", marks, proof: { otp_code: "123456" }, actor, ip: "1.2.3.4", ...extra,
   });
 
   it("is the employee's own: somebody else's request reads as not found", async () => {
@@ -157,7 +164,7 @@ describe("signing (signMine)", () => {
     expect(signatures.signInternal).not.toHaveBeenCalled();
   });
 
-  it("seals the agreement with the employee's drawn signature, confirmed by their proof", async () => {
+  it("seals the agreement with the employee's saved signature (Apply My Signature), confirmed by their proof", async () => {
     const order = [];
     vault.capture.mockImplementation(async () => { order.push("vault"); return { doc_id: "vault-1" }; });
     signingProof.settle.mockImplementation(async () => { order.push("proof"); return { assurance: "AES_OTP" }; });
@@ -175,12 +182,31 @@ describe("signing (signMine)", () => {
     }));
     expect(signatures.signInternal).toHaveBeenCalledWith(client, expect.objectContaining({
       entityRef: "salary_advance_agreement:req-1", presetCode: "DRAWN", signReason: "REPAYMENT_AGREED",
-      markImageB64: "data:image/png;base64,AAAA", settled: { assurance: "AES_OTP" }, ip: "1.2.3.4",
+      marks, applyMySignature: true, addNameStamp: false, receipt: true,
+      settled: { assurance: "AES_OTP" }, ip: "1.2.3.4",
     }));
+    // Never an image from the request: the marks are the only source.
+    expect(signatures.signInternal.mock.calls[0][1]).not.toHaveProperty("markImageB64");
     expect(repo.transition).toHaveBeenCalledWith(client, "req-1", expect.objectContaining({
       from: ["AWAITING_SIGNATURE"], patch: expect.objectContaining({ status: "REQUESTED" }),
     }));
     expect(notifications.notifyMany).toHaveBeenCalledWith(client, ["hr-1"], expect.objectContaining({ url: "/hr/payroll?tab=deductions" }));
+  });
+
+  it("adds the name stamp only when the employee ticks it", async () => {
+    await sign(employee, { addNameStamp: true });
+    expect(signatures.signInternal).toHaveBeenCalledWith(client, expect.objectContaining({ addNameStamp: true }));
+  });
+
+  it("refuses an employee with no saved signature before any proof is spent", async () => {
+    for (const none of [null, { ...marks, signature: null }, { ...marks, signature: { image: null } }]) {
+      const err = await sign(employee, { marks: none }).catch((e) => e);
+      expect(err.code).toBe("NO_SIGNATURE_ON_FILE");
+      expect(err.details).toEqual({ settings_route: "/workspace/my-signature" });
+    }
+    expect(signingProof.settle).not.toHaveBeenCalled();
+    expect(vault.capture).not.toHaveBeenCalled();
+    expect(signatures.signInternal).not.toHaveBeenCalled();
   });
 
   it("will not sign twice", async () => {

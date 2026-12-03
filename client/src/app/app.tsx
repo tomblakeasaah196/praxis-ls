@@ -327,10 +327,6 @@ const TreasuryDossierPage = lazyNamed(
   () => import("@/features/master/treasury"),
   "TreasuryDossierPage",
 );
-const MySignaturePage = lazyNamed(
-  () => import("@/features/vault/my-signature/my-signature-page"),
-  "MySignaturePage",
-);
 
 // Governance leaf screens — all four live in one module, so they share a chunk.
 const AuditPage = lazyNamed(
@@ -718,7 +714,8 @@ export function App() {
               {/* My HR became a tab of My Workspace (3 Dec 2026). The old
                   address keeps its ?tab= so a link to a tab still lands on it. */}
               <Route path="my-hr" element={<KeepQueryRedirect to="/workspace/my-hr" />} />
-              <Route path="my-signature" element={<MySignaturePage />} />
+              {/* My Signature became a tab of My Workspace too (3 Dec 2026). */}
+              <Route path="my-signature" element={<KeepQueryRedirect to="/workspace/my-signature" />} />
               <Route path="audit" element={<AuditPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="workflows" element={<WorkflowsPage />} />

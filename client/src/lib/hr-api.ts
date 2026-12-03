@@ -918,7 +918,8 @@ export const requestAdvance = (body: {
 }) => tenant<AdvanceRequest>("/payroll/advance-requests/mine", { method: "POST", body });
 export const signAdvanceRequest = (
   id: string,
-  body: { mark_image_b64: string; proof: SigningProof },
+  /** Apply My Signature: the server takes the marks from the session. */
+  body: { add_name_stamp?: boolean; proof: SigningProof },
 ) =>
   tenant<AdvanceRequest>(`/payroll/advance-requests/mine/${id}/sign`, {
     method: "POST",

@@ -854,6 +854,19 @@ without its own QR (one QR per page), and the payslip's own verification QR left
 the issuer's seal carries it. Both boxes' heights are in the fit solver's fixed millimetres; the
 standard sample sets at k = 0.775.
 
+### 6.2c Salary advance agreements (`14810`)
+
+**Signed with Apply My Signature, as a payslip's receipt is.** The employee asks from My HR and
+signs the `SALARY_ADVANCE_AGREEMENT` in the same dialog with their saved signature, never a fresh
+drawing: `POST /payroll/advance-requests/mine/:id/sign` takes only `{ proof, add_name_stamp? }`
+(strict, so a client still posting `mark_image_b64` is refused), and the controller loads the marks
+with `my_signature.forSigning` from the session's user. `advance_request.signMine` refuses
+`NO_SIGNATURE_ON_FILE` before the proof is settled, so no fingerprint is spent on a signature that
+cannot be made; the dialog says the same thing Payroll's Confirm Receipt does and links to
+My Workspace › My Signature. The name stamp is offered only when one is saved, ticked by
+`stamp_defaults.SALARY_ADVANCE_AGREEMENT.name_stamp`. The employee's own undertaking never needs the
+company seal (`receipt: true`).
+
 ### 6.3a Choosing signatories — the candidates resolver
 
 §6.3 forbids a signer supplying the address their own OTP goes to. The sender typing it *for*

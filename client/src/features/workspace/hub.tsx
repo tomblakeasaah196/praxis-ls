@@ -11,7 +11,9 @@
  *
  * My HR is the fifth (3 Dec 2026): the person's own HR record, with its own
  * tabs. It is not part of the queue; it is here because this hub is the page
- * about the person signed in. See features/hr/my-hr.tsx.
+ * about the person signed in. See features/hr/my-hr.tsx. My Signature is the
+ * sixth, the same day and for the same reason: see
+ * features/vault/my-signature/my-signature-page.tsx.
  *
  * Today, Tasks and Calendar are three VIEWS of one queue, not three features,
  * and Analytics is that same queue counted. It earns a section rather than a
@@ -31,6 +33,7 @@ import { TasksPage } from "./tasks/tasks-page";
 import { CalendarPage } from "./calendar/calendar-page";
 import { AnalyticsPage } from "./analytics/analytics-page";
 import { MyHrPage } from "@/features/hr/my-hr";
+import { MySignaturePage } from "@/features/vault/my-signature/my-signature-page";
 
 export function WorkspaceHub() {
   return (
@@ -43,6 +46,7 @@ export function WorkspaceHub() {
         calendar: CalendarPage,
         analytics: AnalyticsPage,
         "my-hr": MyHrPage,
+        "my-signature": MySignaturePage,
       })}
     />
   );

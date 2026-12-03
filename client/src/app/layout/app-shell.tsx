@@ -506,7 +506,7 @@ function UserMenu({
         <DropdownItem to="/workspace/my-hr">
           <HrIcon /> {t("shell.myHr")}
         </DropdownItem>
-        <DropdownItem to="/my-signature">
+        <DropdownItem to="/workspace/my-signature">
           <PencilIcon /> {t("shell.mySignature")}
         </DropdownItem>
         <DropdownItem to="/security/my-security">
