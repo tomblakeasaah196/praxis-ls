@@ -511,7 +511,11 @@ async function verifyTransport(client, { purpose = "NOTIFICATIONS" } = {}) {
       // false = the From is not the signed-in mailbox. The connection is fine;
       // the server may still refuse to send unless the From is an alias of it,
       // so the screen warns rather than failing the Test.
-      from_matches_user: systemEmail.fromMatchesUser(cfg.from, cfg.smtp_user),
+      // Only about the organisation's own server: the Praxis relay's sign-in
+      // is not theirs to change, so a mismatch there is nothing to warn about.
+      from_matches_user: ["identity", "settings", "smtp_user"].includes(cfg.from_source)
+        ? systemEmail.fromMatchesUser(cfg.from, cfg.smtp_user)
+        : null,
     };
   } catch (err) {
     // Classify SMTP verdicts (550 sender verify, 535 auth, 5xx rejections) so

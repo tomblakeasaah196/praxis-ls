@@ -15,6 +15,8 @@ const { getSetting } = require("../../shared/config/settings");
 const whatsapp = require("../../services/whatsapp.service");
 const email = require("../../services/email.service");
 const { config } = require("../../config/env");
+const { AppError } = require("../../utils/errors");
+const { systemEmail } = require("@praxis/shared");
 
 const WA_TOKEN_KEY = "whatsapp_token";
 const SMTP_PASS_KEY = "email_smtp_pass";
@@ -73,6 +75,11 @@ async function setEmail(client, { smtp_host, smtp_port, smtp_user, from, from_na
   }
   // Never persist the plaintext password in the plain setting — it goes to the vault.
   delete next.smtp_pass;
+  // An own server whose sign-in is not an address needs a From, or every
+  // message fails (the form says the same; @praxis/shared systemEmail).
+  if (systemEmail.fromRequired(next.smtp_host, next.smtp_user, next.from)) {
+    throw new AppError("MAIL_FROM_MISSING", systemEmail.FROM_REQUIRED_MESSAGE, 422, { field: "from" });
+  }
   await settings.put(client, { section: "email", key: "default", value: next, actor });
   if (smtp_pass) {
     await settings.put(client, {

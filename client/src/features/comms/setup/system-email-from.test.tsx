@@ -91,6 +91,14 @@ describe("System Email: From Address", () => {
     expect(fromInput().value).toBe("");
   });
 
+  it("asks for a From when the sign-in is not an address, and does not save without one", async () => {
+    email = { ...ZOHO, smtp_user: "apikey" };
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: /^save/i }));
+    expect(await screen.findByText("Enter the address this server sends from.")).toBeInTheDocument();
+    expect(setEmailConfig).not.toHaveBeenCalled();
+  });
+
   it("refuses a From that is not an address, with the shared message, and does not save", async () => {
     const user = await open();
     await user.clear(fromInput());
@@ -155,6 +163,13 @@ describe("senderFieldsFrom", () => {
       from: "billing@example.com",
       fromFollowsUser: false,
     });
+  });
+  it("keeps following the sign-in when the saved From IS the sign-in", () => {
+    // The form saves the pre-filled sign-in; a later change of SMTP User must
+    // take the From with it, or the server refuses every message.
+    expect(senderFieldsFrom({ ...ZOHO, from: "support@example.com" }).fromFollowsUser).toBe(true);
+    expect(senderFieldsFrom({ ...ZOHO, from: '"Support" <Support@Example.com>' }).fromFollowsUser).toBe(true);
+    expect(senderFieldsFrom({ ...ZOHO, smtp_user: "apikey", from: "support@example.com" }).fromFollowsUser).toBe(false);
   });
   it("prefers a saved From Name over the name inside the From", () => {
     expect(

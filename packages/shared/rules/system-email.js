@@ -111,6 +111,18 @@ function viaDisplayName(orgName) {
 }
 
 const ADDRESS_MESSAGE = "Enter an email address, such as billing@example.com.";
+const FROM_REQUIRED_MESSAGE = "Enter the address this server sends from.";
+
+/**
+ * Must a From be entered? Yes when the organisation has its own mail server
+ * and its sign-in is not an address (an API key, a relay user name), because
+ * then nothing else can stand in for the sender and every message, password
+ * resets included, fails with MAIL_FROM_MISSING. When the sign-in IS an
+ * address, a blank From sends as the sign-in, which its server accepts.
+ */
+function fromRequired(smtpHost, smtpUser, from) {
+  return Boolean(String(smtpHost ?? "").trim()) && !String(from ?? "").trim() && !isEmailAddress(smtpUser);
+}
 
 /** A From or Reply-to as the API stores it: an address (bare or display form),
  *  or null / blank to clear it. */
@@ -137,9 +149,11 @@ module.exports = {
   MAX_ADDRESS,
   MAX_NAME,
   ADDRESS_MESSAGE,
+  FROM_REQUIRED_MESSAGE,
   isEmailAddress,
   addressOf,
   fromMatchesUser,
+  fromRequired,
   formatFrom,
   cleanDisplayName,
   VIA_SUFFIX,
