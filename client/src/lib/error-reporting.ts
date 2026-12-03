@@ -155,6 +155,19 @@ export function reportClientError(r: ClientErrorReport): void {
 }
 
 /**
+ * Browser warnings that arrive through `window.onerror` but are not failures:
+ * a ResizeObserver callback that changed the layout it watched, so the browser
+ * deferred the rest to the next frame. Nothing breaks for the user. The server
+ * drops the same messages (src/routes/client-errors.js `BROWSER_NOISE`).
+ * Matched on the whole message, so a real error mentioning it still reports.
+ */
+const BROWSER_NOISE = /^(uncaught )?(error: )?resizeobserver loop (completed with undelivered notifications|limit exceeded)\.?$/i;
+
+export function isBrowserNoise(message: string | undefined | null): boolean {
+  return BROWSER_NOISE.test(String(message || "").trim());
+}
+
+/**
  * Attach the two global listeners React cannot see. Call once, at boot, before
  * the app renders — an exception during module evaluation still lands here.
  */
@@ -165,6 +178,7 @@ export function installGlobalErrorReporting(): void {
     // Resource load failures (a broken <img>) also fire this with no `error`.
     // They are noise, not crashes.
     if (!e.error && !e.message) return;
+    if (isBrowserNoise(e.message)) return;
     reportClientError({
       kind: "window",
       message: e.message || String(e.error),

@@ -172,6 +172,7 @@ function BiRow({
   required,
   placeholderFr,
   placeholderEn,
+  maxLength,
 }: {
   label: string;
   value: api.Bilingual;
@@ -179,6 +180,8 @@ function BiRow({
   required?: boolean;
   placeholderFr?: string;
   placeholderEn?: string;
+  /** The API's limit for this field, so it cannot be typed past and refused on Save. */
+  maxLength?: number;
 }) {
   const lang: SiteLang = useRequiredSiteLanguage();
   const halves: SiteLang[] = lang === "fr" ? ["fr", "en"] : ["en", "fr"];
@@ -198,6 +201,7 @@ function BiRow({
               value={text}
               onChange={(e) => onChange({ ...value, [half]: e.target.value })}
               placeholder={half === "fr" ? placeholderFr : placeholderEn}
+              maxLength={maxLength}
             />
           </Field>
         );
@@ -412,6 +416,7 @@ function IdentityCard({
         <BiRow
           label={tr("Title")}
           required
+          maxLength={api.SITE_PAGE_LIMITS.TITLE_MAX}
           value={{ fr: form.title_fr, en: form.title_en }}
           onChange={(v) =>
             setForm((s) => ({ ...s, title_fr: v.fr, title_en: v.en ?? "" }))
@@ -443,6 +448,7 @@ function IdentityCard({
         <div id="page-seo" hidden={!seoOpen} className="flex flex-col gap-4">
         <BiRow
           label={tr("Search title")}
+          maxLength={api.SITE_PAGE_LIMITS.META_TITLE_MAX}
           value={{ fr: form.meta_title_fr, en: form.meta_title_en }}
           onChange={(v) =>
             setForm((s) => ({
@@ -455,6 +461,7 @@ function IdentityCard({
 
         <BiRow
           label={tr("Search description")}
+          maxLength={api.SITE_PAGE_LIMITS.META_DESCRIPTION_MAX}
           value={{
             fr: form.meta_description_fr,
             en: form.meta_description_en,

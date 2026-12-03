@@ -19,14 +19,21 @@
 const { z } = require("zod");
 const { body, passthrough } = require("../../../shared/http/validate");
 
+/** MOD-<1 to 4 digits>, an optional letter, an optional -WORD suffix. */
+const MODULE_KEY = /^MOD-\d{1,4}[A-Z]?(?:-[A-Z]{2,20})?$/i;
+
 const grant = z
   .object({
     role_id: z.string().guid(),
-    // "MOD-67" — the shape used everywhere in this codebase.
+    // "MOD-67", and the lettered keys the registry also seeds: MOD-00A and
+    // MOD-00B (the dashboards), MOD-05B, MOD-64C, MOD-01-DOC, MOD-20-INTAKE.
+    // The pattern allowed digits only, so the permission matrix could not save
+    // a single tick on any of those rows: four refused saves on 2 Dec 2026,
+    // each one a box that snapped back with "expected a module key".
     module_key: z
       .string()
       .trim()
-      .regex(/^MOD-\d{1,4}$/i, "expected a module key like MOD-67"),
+      .regex(MODULE_KEY, "expected a module key like MOD-67"),
     can_create: z.boolean().optional(),
     can_read: z.boolean().optional(),
     can_update: z.boolean().optional(),

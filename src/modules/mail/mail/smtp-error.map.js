@@ -179,6 +179,9 @@ function isSmtpError(err) {
  * sentence ends by ruling the password out, because that is what an operator
  * retypes first. Without `where` the text is left exactly as imapflow gave it.
  */
+/** imapflow's words when the server closed the connection before sign-in. */
+const ALREADY_LOGGED_OUT = /^\s*already logged out\s*$/i;
+
 const IMAP_AUTH_SNIFF = /authenticationfailed|invalid credentials|login failed|\[auth\]|authentication failed/i;
 
 /** A failure before the server said anything: DNS, TCP, TLS or the greeting. */
@@ -204,6 +207,13 @@ function isImapUnreachable(err, raw) {
  */
 function isImapAuthFailure(err) {
   if (!err) return false;
+  // imapflow throws its AuthenticationFailure class, flag and all, for
+  // "Already logged out": the server HUNG UP before LOGIN was ever sent. Read
+  // as a refusal it was written to the mailbox as "rejected this mailbox's
+  // sign-in", which tells the owner the password is wrong when it was never
+  // tried, and makes the sync brake stop retrying a mailbox whose password is
+  // fine (sync-brake.js). A dropped line is not a wrong password.
+  if (ALREADY_LOGGED_OUT.test(String(err.message || ""))) return false;
   if (err.authenticationFailed === true) return true;
   if (/AUTH/i.test(String(err.serverResponseCode || ""))) return true;
   const said = `${err.message || err} ${typeof err.response === "string" ? err.response : ""} ${err.responseText || ""}`;

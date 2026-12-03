@@ -428,6 +428,35 @@ describe("OBS-E2 — the browser can report", () => {
     expect(received).toHaveLength(0);
   });
 
+  it("drops the browser's ResizeObserver loop warning, and only that", async () => {
+    // 26 rows from the Mail screen by 3 Dec 2026: a resize callback changed the
+    // layout it observed, so the browser deferred the rest to the next frame.
+    // Nothing breaks for the user. A real error that MENTIONS ResizeObserver
+    // is still ours and still reports.
+    freshReporter();
+    const { router, isBrowserNoise } = require("../../src/routes/client-errors");
+    const app = express();
+    app.use("/api", router);
+
+    for (const message of [
+      "ResizeObserver loop completed with undelivered notifications.",
+      "ResizeObserver loop limit exceeded",
+      "Uncaught Error: ResizeObserver loop completed with undelivered notifications.",
+    ]) {
+      expect(isBrowserNoise({ message })).toBe(true);
+      const res = await request(app).post("/api/client-errors").send({ message, kind: "window" });
+      expect(res.status).toBe(204);
+    }
+    await request(app).post("/api/client-errors").send({
+      message: "TypeError: Cannot read properties of null (reading 'observe') in ResizeObserver setup",
+      kind: "window",
+    });
+    await settle();
+
+    expect(received).toHaveLength(1);
+    expect(received[0].message).toMatch(/reading 'observe'/);
+  });
+
   it("still accepts an error that merely MENTIONS an extension", async () => {
     // The filter matches the URL SCHEME, not the word. A same-origin script an
     // extension happened to trigger is our bug and must still report.

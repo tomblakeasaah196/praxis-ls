@@ -232,6 +232,18 @@ export const COPY_BLOCK_TYPE = "copy_overrides";
  */
 export const COPY_PAGE_KEY = "site-copy";
 
+/**
+ * The page fields' length limits, as the API enforces them
+ * (src/modules/site/site_content/site_content.validator.js). The editor had no
+ * cap on the search title or description, so a long one typed in full and was
+ * refused on Save (VALIDATION_ERROR: meta_description_en, 25 Nov 2026).
+ */
+export const SITE_PAGE_LIMITS = {
+  TITLE_MAX: 160,
+  META_TITLE_MAX: 70,
+  META_DESCRIPTION_MAX: 200,
+} as const;
+
 export const fetchCopyCatalogue = () =>
   tenant<CopyCatalogue>("/site/copy/catalogue");
 
