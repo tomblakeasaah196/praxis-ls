@@ -693,7 +693,7 @@ fi
 # does not stop the deploy; the Status screen shows its file going stale.
 # ---------------------------------------------------------------------------
 echo "── rolling host-stats (host collector)"
-mkdir -p ./data/monitoring
+mkdir -p ./data/monitoring || echo "   ! could not create ./data/monitoring"
 if docker compose up -d --no-deps host-stats; then
   sleep 2
   if [ "$(docker inspect -f '{{.State.Running}}' "$(docker compose ps -q host-stats 2>/dev/null)" 2>/dev/null)" != "true" ]; then

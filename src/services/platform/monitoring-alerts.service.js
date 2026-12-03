@@ -65,11 +65,14 @@ async function deliver({ step, kind, title, detail, path = CONSOLE }) {
   const subject = `${WORD[step]}: ${title}`;
   const out = { email: false, push: 0 };
   try {
+    // raise() sends to every recipient in Integrations → Ops alerts, through
+    // the mail brake, and puts its own "Urgent:" in front, so the email's
+    // subject carries only the follow-up words, never "Urgent: Urgent:".
     const routing = require("./alert-routing.service");
     const r = await routing.raise({
       event: `monitor.${kind}`,
       severity: step === "clear" ? "notify" : "page",
-      subject,
+      subject: step === "urgent" ? title : subject,
       detail: [detail, `Open the console: https://${config.PLATFORM_CONSOLE_HOST || "admin.praxisls.com"}${path}`]
         .filter(Boolean)
         .join("\n"),
@@ -441,8 +444,8 @@ async function brief() {
 /** Where the summary is emailed: every email destination alert routing knows. */
 async function summaryRecipients() {
   const routing = require("./alert-routing.service");
-  const dests = await routing.destinationsFor("notify");
-  return [...new Set(dests.filter((d) => d.kind === "email").flatMap((d) => String(d.to).split(/[,;]/)).map((s) => s.trim()).filter(Boolean))];
+  const list = await routing.recipients("notify");
+  return [...new Set(list.filter((d) => d.kind === "email").map((d) => String(d.to).trim()).filter(Boolean))];
 }
 
 /**
@@ -468,9 +471,18 @@ async function digest({ now = new Date() } = {}) {
     const to = await summaryRecipients();
     let emailed = false;
     if (to.length) {
-      const mail = require("./platform-mail.service");
-      const r = await mail.send({ to: to.join(", "), subject, text });
-      emailed = Boolean(r && r.ok);
+      // Through the same brake as every alert email: one sign-in for all the
+      // recipients, none while the mail server is refusing us.
+      const routing = require("./alert-routing.service");
+      const held = await routing.mailBrake.held();
+      if (held) {
+        logger.warn({ held }, "morning summary email held by the mail brake");
+      } else {
+        const mail = require("./platform-mail.service");
+        const r = await mail.send({ to, subject, text });
+        await routing.mailBrake.record(r);
+        emailed = Boolean(r && r.ok);
+      }
     }
 
     let pushed = 0;

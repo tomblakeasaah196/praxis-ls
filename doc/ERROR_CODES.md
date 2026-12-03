@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (766)
+## All codes (767)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -376,6 +376,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MISSING_FIELDS` | 422 | 1× | — |
 | `MISSING_REQUIRED_FIELDS` | — | 1× | — |
 | `MISSING_VALUE` | 422 | 1× | — |
+| `MONITOR_TARGET_ORDER` | 422 | 1× | — |
 | `MS_AUTH_FAILED` | 502 | 1× | — |
 | `MS_BAD_SECRET` | 502 | 1× | — |
 | `MS_CONSENT_REQUIRED` | 502 | 1× | — |
@@ -776,7 +777,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 335× | — |
+| `VALIDATION_ERROR` | 400, 422 | 336× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |
