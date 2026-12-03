@@ -28,6 +28,7 @@
 
 const fs = require("fs");
 const fsp = require("fs/promises");
+const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { spawn } = require("child_process");
@@ -49,7 +50,7 @@ const ladder = (() => {
 
 const mail = require("./mail.js");
 
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 
 // A document chunk: `docs-<set id>` (new documents) or `docs-<set id>-legacy`
 // (the old layout's copies, archived on the main server).
@@ -219,8 +220,17 @@ async function fetchOnce(token, rel, part) {
       headers: { Authorization: `Bearer ${token}`, ...(have ? { Range: `bytes=${have}-` } : {}) },
       signal: ac.signal,
     });
+    if (!res.ok) {
+      // Nothing more is read from an answer that is not the file: let the
+      // connection go now rather than when the body is garbage-collected.
+      await res.body?.cancel().catch(() => {});
+    }
     if (res.status === 416) {
-      // Our partial file is longer than the file itself: start again.
+      // A partial file exactly as long as the file is the whole file: a run
+      // stopped between the last byte and the checksum. Keep it.
+      const total = /^bytes \*\/(\d+)$/.exec(res.headers.get("content-range") || "");
+      if (total && Number(total[1]) === have) return { restart: false };
+      // Otherwise our partial file is longer than the file itself: start again.
       await fsp.rm(part, { force: true });
       return { restart: true };
     }
@@ -314,58 +324,117 @@ async function fetchFile(token, rel, sha256) {
 /**
  * Two runs at once (the container's 30-minute cycle and a hand-started
  * `--once`, 3 Dec 2026) wrote the same .partial file from two connections,
- * each truncating what the other had. A lock file in the state folder, holding
- * the owner's process id, now lets only one run work; a lock whose process has
- * gone, or that is older than 12 hours, is taken over.
+ * each truncating what the other had. A lock file in the state folder now lets
+ * only one run work.
+ *
+ * The holder proves it is alive by touching the file every minute; a lock
+ * untouched for 5 minutes belongs to a run that has gone and is taken over.
+ * (The first version asked "is that process id alive?", and in a container
+ * the answer is always yes: every run is process 1 of its own container, so a
+ * run killed by a deploy left a lock that blocked every run for 12 hours.)
+ * Each lock carries a random token, and a run removes or touches only its own.
  */
 const LOCK_FILE = () => path.join(CFG.stateDir, "agent.lock");
+const LOCK_STALE_MS = Number(process.env.AGENT_LOCK_STALE_MS || 5 * 60_000);
+const LOCK_BEAT_MS = Number(process.env.AGENT_LOCK_BEAT_MS || 60_000);
 
-function lockHolderAlive(text) {
+let heldLock = null; // { token, timer } while this process holds the lock
+
+function lockToken(text) {
   try {
-    const { pid, at } = JSON.parse(text);
-    if (Date.now() - new Date(at).getTime() > 12 * 3_600_000) return false;
-    process.kill(pid, 0);
-    return true;
+    return JSON.parse(text).token || null;
   } catch {
-    return false;
+    return null; // an empty or half-written lock has no owner to compare
   }
+}
+
+async function lockIsStale() {
+  try {
+    return Date.now() - (await fsp.stat(LOCK_FILE())).mtimeMs > LOCK_STALE_MS;
+  } catch (err) {
+    if (err.code === "ENOENT") return true;
+    throw err;
+  }
+}
+
+async function touchLock() {
+  if (!heldLock) return;
+  const text = await fsp.readFile(LOCK_FILE(), "utf8").catch(() => "");
+  if (lockToken(text) !== heldLock.token) return;
+  const now = new Date();
+  await fsp.utimes(LOCK_FILE(), now, now).catch(() => {});
 }
 
 async function acquireLock() {
   await fsp.mkdir(CFG.stateDir, { recursive: true });
-  for (let i = 0; i < 2; i++) {
+  const token = crypto.randomBytes(12).toString("hex");
+  const body = JSON.stringify({ token, host: os.hostname(), pid: process.pid, at: new Date().toISOString() });
+  for (let i = 0; i < 3; i++) {
     try {
-      await fsp.writeFile(LOCK_FILE(), JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), { flag: "wx" });
+      await fsp.writeFile(LOCK_FILE(), body, { flag: "wx", mode: 0o600 });
+      const timer = setInterval(() => touchLock().catch(() => {}), LOCK_BEAT_MS);
+      timer.unref();
+      heldLock = { token, timer };
       return true;
     } catch (err) {
       if (err.code !== "EEXIST") throw err;
-      const text = await fsp.readFile(LOCK_FILE(), "utf8").catch(() => "");
-      if (lockHolderAlive(text)) return false;
-      await fsp.rm(LOCK_FILE(), { force: true });
+      const seen = await fsp.readFile(LOCK_FILE(), "utf8").catch(() => "");
+      if (!(await lockIsStale())) return false;
+      // Take the stale lock over by moving it aside: of two runs doing this at
+      // once only one rename finds the file. If what was moved is not the
+      // stale lock we read, another run took it over first: put theirs back.
+      const aside = `${LOCK_FILE()}.stale-${token}`;
+      try {
+        await fsp.rename(LOCK_FILE(), aside);
+      } catch (e) {
+        if (e.code === "ENOENT") continue;
+        throw e;
+      }
+      const moved = await fsp.readFile(aside, "utf8").catch(() => "");
+      if (moved !== seen) {
+        await fsp.link(aside, LOCK_FILE()).catch(() => {});
+        await fsp.rm(aside, { force: true });
+        return false;
+      }
+      log("took over a lock left by a run that stopped", { left_by: lockToken(seen) ? JSON.parse(seen).host : "unknown" });
+      await fsp.rm(aside, { force: true });
     }
   }
   return false;
 }
 
 async function releaseLock() {
+  if (!heldLock) return;
+  const { token, timer } = heldLock;
+  clearInterval(timer);
+  heldLock = null;
   const text = await fsp.readFile(LOCK_FILE(), "utf8").catch(() => "");
-  try {
-    if (JSON.parse(text).pid === process.pid) await fsp.rm(LOCK_FILE(), { force: true });
-  } catch {
-    /* not ours, or already gone */
-  }
+  if (lockToken(text) === token) await fsp.rm(LOCK_FILE(), { force: true });
 }
 
+/** On `docker stop` (every deploy): give the lock back before going. */
+function releaseLockSync() {
+  if (!heldLock) return;
+  try {
+    if (lockToken(fs.readFileSync(LOCK_FILE(), "utf8")) === heldLock.token) fs.rmSync(LOCK_FILE(), { force: true });
+  } catch {
+    /* already gone: nothing to give back */
+  }
+  heldLock = null;
+}
+
+/** Resolves true when this run did the cycle, false when another run held the lock. */
 async function lockedCycle(opts) {
   if (!(await acquireLock())) {
     log("another run of the agent is working; this one does nothing");
-    return;
+    return false;
   }
   try {
     await cycle(opts);
   } finally {
     await releaseLock();
   }
+  return true;
 }
 
 
@@ -979,16 +1048,30 @@ async function main() {
   const once = process.argv.includes("--once");
   const forceTest = process.argv.includes("--test-now");
   log("backup agent starting", { version: VERSION, main: CFG.mainUrl, once, forceTest });
+  // Node as process 1 of a container ignores SIGTERM unless it listens for
+  // it, so `docker stop` waited 10 seconds and then killed the run outright,
+  // lock and all. A half-downloaded file is kept and resumed next time.
+  for (const signal of ["SIGTERM", "SIGINT"]) {
+    process.on(signal, () => {
+      log("stopping", { signal });
+      releaseLockSync();
+      process.exit(0);
+    });
+  }
   if (once || forceTest) {
     await lockedCycle({ forceTest });
     return;
   }
   let running = false;
+  let retry = null;
   const tick = async () => {
     if (running) return;
     running = true;
+    clearTimeout(retry);
     try {
-      await lockedCycle();
+      // Held by a run that may have just been killed: look again once its
+      // lock would count as stale, rather than a whole cycle later.
+      if (!(await lockedCycle())) retry = setTimeout(tick, LOCK_STALE_MS + 30_000);
     } catch (err) {
       log("cycle failed", { error: err.message });
     } finally {

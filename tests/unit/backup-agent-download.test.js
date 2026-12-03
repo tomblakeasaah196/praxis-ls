@@ -19,6 +19,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "praxis-agent-dl-"));
 process.env.DATA_DIR = dataDir;
 process.env.STATE_DIR = path.join(dataDir, "state");
 process.env.DOWNLOAD_RETRY_WAITS_MS = "10,10,10";
+process.env.AGENT_LOCK_BEAT_MS = "50";
 
 const BODY = crypto.randomBytes(3 * 1024 * 1024);
 const SHA = crypto.createHash("sha256").update(BODY).digest("hex");
@@ -117,12 +118,83 @@ test("a file the main server no longer offers is not retried", async () => {
   expect(seen).toHaveLength(1);
 });
 
-test("only one run of the agent works at a time", async () => {
+test("a partial file as long as the whole file is kept, not fetched again", async () => {
+  // A run stopped after the last byte and before the checksum: the server
+  // answers 416 with the file's size, which equals what we already have.
+  const rel = "documents/docs-20261204T1300Z.tar.age";
+  const dest = path.join(dataDir, ...rel.split("/"));
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(`${dest}.partial`, BODY);
+  behaviour = (req, res) => {
+    res.writeHead(416, { "Content-Range": `bytes */${BODY.length}` });
+    res.end();
+  };
   const agent = require("../../ops-server/backup-agent/agent.js");
-  expect(await agent.acquireLock()).toBe(true);
-  // Same process id, so a second acquire sees a live holder.
-  expect(await agent.acquireLock()).toBe(false);
-  await agent.releaseLock();
-  expect(await agent.acquireLock()).toBe(true);
-  await agent.releaseLock();
+  const r = await agent.fetchFile("t", rel, SHA);
+  expect(r.fetched).toBe(true);
+  expect(seen).toEqual([`bytes=${BODY.length}-`]);
+  expect(fs.readFileSync(dest).equals(BODY)).toBe(true);
+});
+
+describe("one run of the agent at a time", () => {
+  const lockFile = () => path.join(process.env.STATE_DIR, "agent.lock");
+  const ageLock = (minutes) => {
+    const t = new Date(Date.now() - minutes * 60_000);
+    fs.utimesSync(lockFile(), t, t);
+  };
+  afterEach(() => fs.rmSync(lockFile(), { force: true }));
+
+  test("a second run is refused while the first is working", async () => {
+    const first = require("../../ops-server/backup-agent/agent.js");
+    expect(await first.acquireLock()).toBe(true);
+    jest.resetModules();
+    const second = require("../../ops-server/backup-agent/agent.js");
+    expect(await second.acquireLock()).toBe(false);
+    await first.releaseLock();
+    expect(await second.acquireLock()).toBe(true);
+    await second.releaseLock();
+  });
+
+  test("a lock left by a killed run is taken over, even when its process id looks alive", async () => {
+    // 3 Dec 2026: every run is process 1 of its own container, so a lock left
+    // by a run that a deploy killed read as alive and blocked every run for 12
+    // hours. What counts now is whether the holder still touches the file.
+    fs.mkdirSync(process.env.STATE_DIR, { recursive: true });
+    fs.writeFileSync(lockFile(), JSON.stringify({ token: "gone", host: "old-container", pid: 1, at: new Date().toISOString() }));
+    ageLock(6);
+    const agent = require("../../ops-server/backup-agent/agent.js");
+    expect(await agent.acquireLock()).toBe(true);
+    expect(JSON.parse(fs.readFileSync(lockFile(), "utf8")).token).not.toBe("gone");
+    await agent.releaseLock();
+    expect(fs.existsSync(lockFile())).toBe(false);
+  });
+
+  test("a lock written by the previous version, with no token, is taken over once stale", async () => {
+    fs.mkdirSync(process.env.STATE_DIR, { recursive: true });
+    fs.writeFileSync(lockFile(), JSON.stringify({ pid: 1, at: new Date().toISOString() }));
+    const agent = require("../../ops-server/backup-agent/agent.js");
+    expect(await agent.acquireLock()).toBe(false); // just written: its run may be working
+    ageLock(6);
+    expect(await agent.acquireLock()).toBe(true);
+    await agent.releaseLock();
+  });
+
+  test("a run gives back only its own lock", async () => {
+    const agent = require("../../ops-server/backup-agent/agent.js");
+    expect(await agent.acquireLock()).toBe(true);
+    // Another run took over (this one had stopped touching it).
+    fs.writeFileSync(lockFile(), JSON.stringify({ token: "someone-else", pid: 1 }));
+    await agent.releaseLock();
+    expect(JSON.parse(fs.readFileSync(lockFile(), "utf8")).token).toBe("someone-else");
+  });
+
+  test("the holder keeps its lock fresh while it works", async () => {
+    const agent = require("../../ops-server/backup-agent/agent.js");
+    expect(await agent.acquireLock()).toBe(true);
+    ageLock(4);
+    const before = fs.statSync(lockFile()).mtimeMs;
+    await new Promise((r) => setTimeout(r, 200)); // AGENT_LOCK_BEAT_MS is 50 here
+    expect(fs.statSync(lockFile()).mtimeMs).toBeGreaterThan(before + 60_000);
+    await agent.releaseLock();
+  });
 });
