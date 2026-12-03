@@ -430,6 +430,37 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
     method: str(d.method),
     treasury_account: str(d.treasury_account),
   }),
+
+  /**
+   * The employee's own salary advance agreement (14810) — the voluntary
+   * assignment Code du travail art. 75(1)(c) requires.
+   *
+   * WHAT IT ATTESTS TO: who asks whom for how much, and how it comes back. The
+   * amount, the instalment and both ends of the schedule are hashed because an
+   * agreement whose repayment could be restated afterwards proves nothing
+   * about what the employee agreed to have taken from their pay. The names are
+   * the ones snapshotted on the request, so a later rename does not read as an
+   * amendment.
+   *
+   * NOT the status. HR approving or declining is a decision ABOUT the
+   * agreement; it does not change what the employee signed.
+   */
+  SALARY_ADVANCE_AGREEMENT: (d) => ({
+    v: 1,
+    type: "SALARY_ADVANCE_AGREEMENT",
+    number: str(d.number),
+    date: str(d.date),
+    employer: str(d.employer),
+    employee: str(d.employee),
+    staff_no: str(d.staff_no),
+    currency: str(d.currency || "XAF"),
+    amount: money(d.amount),
+    instalments: Number.isFinite(Number(d.instalments)) ? Number(d.instalments) : 1,
+    instalment_amount: money(d.instalment_amount),
+    last_instalment_amount: money(d.last_instalment_amount),
+    first_period: str(d.first_period),
+    last_period: str(d.last_period),
+  }),
 });
 
 /** The only thing anything looks a builder up in. Insertion order preserved. */

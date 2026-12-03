@@ -73,6 +73,9 @@ const MODULE_TOKENS = {
   "MOD-41": "WO", //  work order
   "MOD-42": "DSP", // dispatch
   "MOD-12": "CTR", // HR contract
+  // An employee's salary advance agreement (14810). Its own counter, not
+  // payroll's: a run is numbered by its period and never allocates here.
+  "MOD-17-ADV": "AVS",
   "MOD-01-DOC": "DOC", // corporate entity administrative document
   "MOD-03": "CL", //  client
   "MOD-20-INTAKE": "SQ", // quote-request intake register (F6). NOT "MOD-20":

@@ -50,6 +50,7 @@ import * as hrApi from "@/lib/hr-api";
 import { MyReviewCard } from "./appraisal-review";
 import { AttendanceHistory } from "./attendance-history";
 import { DEDUCTION_KIND_LABEL, periodLabel } from "./payroll-shared";
+import { MyAdvanceRequests, RequestAdvanceModal } from "./advance-request";
 
 /* ── what the /mine endpoints return ──────────────────────────────────────── */
 
@@ -214,8 +215,10 @@ function useMyHr() {
   const balances = useResource(() => hrApi.myLeaveBalances(), []);
   const payslips = useResource<Payslip[]>(() => tenant("/payroll/mine"), []);
   const advances = useResource(() => hrApi.myAdvances(), []);
+  // What the employee has ASKED for (14810), before HR has made it a deduction.
+  const requests = useResource(() => hrApi.myAdvanceRequests(), []);
   const contracts = useResource<Contract[]>(() => tenant("/contracts/mine"), []);
-  return { queries, sanctions, appraisals, reviews, leave, balances, payslips, advances, contracts };
+  return { queries, sanctions, appraisals, reviews, leave, balances, payslips, advances, requests, contracts };
 }
 type MyHrData = ReturnType<typeof useMyHr>;
 
@@ -385,17 +388,23 @@ function Overview({
   onTab,
   onAnswer,
   onRequestLeave,
+  onRequestAdvance,
+  onSign,
 }: {
   d: MyHrData;
   onTab: (t: MyHrTab) => void;
   onAnswer: (q: Query) => void;
   onRequestLeave: () => void;
+  onRequestAdvance: () => void;
+  onSign: (r: hrApi.AdvanceRequest) => void;
 }) {
   const month = React.useMemo(thisMonthWindow, []);
   const attendance = useResource(() => hrApi.myAttendanceAnalytics(month), [month.from, month.to]);
 
   const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN");
   const toAnswer = (d.reviews.data || []).filter((r) => r.status === "SUBMITTED");
+  // An advance asked for and never signed goes nowhere: HR cannot see it yet.
+  const toSign = (d.requests.data || []).filter((r) => r.status === "AWAITING_SIGNATURE");
   const balances = d.balances.data || [];
   const annual = balances.find((b) => b.code === "ANNUAL") || balances.find((b) => b.is_paid);
   const latest = (d.payslips.data || [])[0];
@@ -403,12 +412,12 @@ function Overview({
     .filter((a) => a.status === "ACTIVE" || a.status === "SUSPENDED")
     .reduce((t, a) => t + n(a.outstanding), 0);
   const k = attendance.data?.kpis;
-  const waitingLoaded = !d.queries.loading && !d.reviews.loading;
+  const waitingLoaded = !d.queries.loading && !d.reviews.loading && !d.requests.loading;
 
   return (
     <div className="space-y-6">
       <Panel title={tr("Waiting on You")}>
-        {openQueries.length === 0 && toAnswer.length === 0 ? (
+        {openQueries.length === 0 && toAnswer.length === 0 && toSign.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {waitingLoaded ? tr("Nothing is waiting on you.") : tr("Loading…")}
           </p>
@@ -445,6 +454,19 @@ function Overview({
                 </Button>
               </li>
             ))}
+            {toSign.map((r) => (
+              <li key={r.salary_advance_request_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Pill tone="warn">{tr("Advance")}</Pill>
+                  <span className="num truncate text-sm font-medium text-foreground">
+                    {tv("Sign for your {{amount}} advance", { amount: money(r.amount) })}
+                  </span>
+                </div>
+                <Button size="sm" onClick={() => onSign(r)}>
+                  {tr("Sign")}
+                </Button>
+              </li>
+            ))}
           </ul>
         )}
       </Panel>
@@ -478,6 +500,9 @@ function Overview({
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={onRequestLeave}>{tr("Request Leave")}</Button>
+        <Button variant="outline" onClick={onRequestAdvance}>
+          {tr("Request an Advance")}
+        </Button>
       </div>
     </div>
   );
@@ -550,7 +575,15 @@ function LeaveTab({ d, onRequestLeave }: { d: MyHrData; onRequestLeave: () => vo
   );
 }
 
-function PayTab({ d }: { d: MyHrData }) {
+function PayTab({
+  d,
+  onRequestAdvance,
+  onSign,
+}: {
+  d: MyHrData;
+  onRequestAdvance: () => void;
+  onSign: (r: hrApi.AdvanceRequest) => void;
+}) {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -606,6 +639,28 @@ function PayTab({ d }: { d: MyHrData }) {
               </div>
             ))
           }
+        </List>
+      </Panel>
+
+      <Panel
+        title={tr("Advance Requests")}
+        action={
+          <Button size="sm" onClick={onRequestAdvance}>
+            {tr("Request an Advance")}
+          </Button>
+        }
+      >
+        <List res={d.requests} empty={tr("You have not asked for an advance.")}>
+          {(rows) => (
+            <MyAdvanceRequests
+              rows={rows}
+              onSign={onSign}
+              onChanged={() => {
+                d.requests.reload();
+                d.advances.reload();
+              }}
+            />
+          )}
         </List>
       </Panel>
 
@@ -774,12 +829,23 @@ export function MyHrPage() {
   const d = useMyHr();
   const [answering, setAnswering] = React.useState<Query | null>(null);
   const [requestingLeave, setRequestingLeave] = React.useState(false);
+  // `existing: null` asks for a new advance; a request opens it at the signature.
+  const [advance, setAdvance] = React.useState<{ existing: hrApi.AdvanceRequest | null } | null>(null);
+  // One request in flight at a time (the server refuses a second). An unsigned
+  // one is reopened at its signature rather than answered with an error.
+  const requestAdvance = () =>
+    setAdvance({
+      existing: (d.requests.data || []).find((r) => r.status === "AWAITING_SIGNATURE") || null,
+    });
+  const signAdvance = (r: hrApi.AdvanceRequest) => setAdvance({ existing: r });
 
   const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN").length;
   const toAnswer = (d.reviews.data || []).filter((r) => r.status === "SUBMITTED").length;
+  const toSign = (d.requests.data || []).filter((r) => r.status === "AWAITING_SIGNATURE").length;
   // A count on a tab only where it is something to DO, so a number always
   // means "go here".
   const count: Partial<Record<MyHrTab, number>> = {
+    pay: toSign || undefined,
     reviews: toAnswer || undefined,
     discipline: openQueries || undefined,
   };
@@ -802,11 +868,18 @@ export function MyHrPage() {
       </div>
 
       {tab === "overview" && (
-        <Overview d={d} onTab={setTab} onAnswer={setAnswering} onRequestLeave={() => setRequestingLeave(true)} />
+        <Overview
+          d={d}
+          onTab={setTab}
+          onAnswer={setAnswering}
+          onRequestLeave={() => setRequestingLeave(true)}
+          onRequestAdvance={requestAdvance}
+          onSign={signAdvance}
+        />
       )}
       {tab === "attendance" && <AttendanceHistory scope="self" />}
       {tab === "leave" && <LeaveTab d={d} onRequestLeave={() => setRequestingLeave(true)} />}
-      {tab === "pay" && <PayTab d={d} />}
+      {tab === "pay" && <PayTab d={d} onRequestAdvance={requestAdvance} onSign={signAdvance} />}
       {tab === "reviews" && <ReviewsTab d={d} />}
       {tab === "contracts" && <ContractsTab d={d} />}
       {tab === "discipline" && <DisciplineTab d={d} onAnswer={setAnswering} />}
@@ -819,6 +892,16 @@ export function MyHrPage() {
           balances={d.balances.data || []}
           onClose={() => setRequestingLeave(false)}
           onSaved={d.leave.reload}
+        />
+      )}
+      {advance && (
+        <RequestAdvanceModal
+          existing={advance.existing}
+          onClose={() => setAdvance(null)}
+          onDone={() => {
+            d.requests.reload();
+            d.advances.reload();
+          }}
         />
       )}
     </section>

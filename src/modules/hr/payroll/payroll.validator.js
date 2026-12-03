@@ -2,6 +2,7 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
+const { signingProofSchema } = require("../../vault/document_signature/signing-proof.schema");
 
 const createRun = z.object({
   entity_id: z.string().guid(),
@@ -77,11 +78,39 @@ const advanceUpdate = z.object({
   ...legal,
 });
 
+/* ── An employee's own advance request (14810) ────────────────────────────
+ *
+ * The employee states the amount, the months and the first month; the
+ * instalment is derived (whole francs, rounded up) so what they sign is what
+ * payroll will take. Signing carries the drawn signature as a PNG or JPEG data
+ * URL (SignaturePad exports PNG, capped at 200 KB) and the signer's proof. */
+const period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM");
+const advanceRequest = z.object({
+  amount: z.number().positive().max(1e12),
+  instalments: z.number().int().min(1).max(60).default(1),
+  first_period_code: period,
+});
+const advanceRequestSign = z.object({
+  mark_image_b64: z.string()
+    .max(300000, "That signature is too large")
+    .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/, "Draw your signature"),
+  proof: signingProofSchema,
+});
+const advanceRequestDecline = z.object({ reason: z.string().trim().min(1, "Say why").max(1000) });
+// Approve and withdraw carry no body; validated so nothing else rides along.
+const advanceRequestNoBody = z.object({});
+
 // AI-facing: payroll_run_id in the payload → list_payroll_runs picker.
 const aiStatus = status.extend({ payroll_run_id: z.string().guid() });
 const aiCompute = compute.extend({ payroll_run_id: z.string().guid() });
 const aiAdvanceUpdate = advanceUpdate.extend({ salary_advance_id: z.string().guid() });
-const schemas = { createRun, compute, status, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate };
+const aiAdvanceRequestApprove = z.object({ salary_advance_request_id: z.string().guid() });
+const aiAdvanceRequestDecline = advanceRequestDecline.extend({ salary_advance_request_id: z.string().guid() });
+const schemas = {
+  createRun, compute, status, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate,
+  advanceRequest, advanceRequestSign, advanceRequestDecline, advanceRequestNoBody,
+  aiAdvanceRequestApprove, aiAdvanceRequestDecline,
+};
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body || {});
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
@@ -95,5 +124,9 @@ module.exports = {
   status: mw("status"),
   advance: mw("advance"),
   advanceUpdate: mw("advanceUpdate"),
+  advanceRequest: mw("advanceRequest"),
+  advanceRequestSign: mw("advanceRequestSign"),
+  advanceRequestDecline: mw("advanceRequestDecline"),
+  advanceRequestNoBody: mw("advanceRequestNoBody"),
   schemas,
 };

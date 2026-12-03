@@ -148,6 +148,16 @@ const CHANGED_FIELD = new Map(Object.entries({
   gross_salary:        { fr: "Rémunération",        en: "Remuneration",     show: false },
   clauses:             { fr: "Clauses",             en: "Clauses",          show: false },
   reserves:            { fr: "Réserves",            en: "Reserves",         show: false },
+  // The salary advance agreement's own keys (14810). The schedule is what the
+  // employee signed for, and their own copy prints it, so it is shown; the
+  // staff number is named only, like the employee it identifies.
+  employer:            { fr: "Employeur",           en: "Employer",         show: true },
+  staff_no:            { fr: "Matricule",           en: "Staff number",     show: false },
+  instalments:         { fr: "Mensualités",         en: "Instalments",      show: true },
+  instalment_amount:   { fr: "Mensualité",          en: "Monthly instalment", show: true },
+  last_instalment_amount: { fr: "Dernière mensualité", en: "Last instalment", show: true },
+  first_period:        { fr: "Première retenue",    en: "First deduction",  show: true },
+  last_period:         { fr: "Dernière retenue",    en: "Last deduction",   show: true },
 }));
 
 /**
@@ -360,6 +370,27 @@ const RESOLVERS = new Map(Object.entries({
       f("dossier_ref", "Dossier", "File", dash(p.dossier_ref)),
       f("amount", "Montant décaissé", "Amount disbursed", money(p.amount, p.currency)),
       f("balance", "Reste à décaisser", "Balance to disburse", money(p.balance, p.currency)),
+    ],
+  }),
+
+  /**
+   * The employee's salary advance agreement (14810).
+   *
+   * WHO SCANS THIS: the employee, HR, or a labour inspector checking that the
+   * deduction on a payslip rests on an assignment the employee really signed.
+   * Each of them needs the amount and the schedule, which is exactly what the
+   * paper in their hand prints. Unlike a contract's salary, an advance is not
+   * a standing fact about somebody's pay, so the amount is shown. The staff
+   * number is not: the name identifies the agreement well enough.
+   */
+  SALARY_ADVANCE_AGREEMENT: (p) => ({
+    title: { fr: "Reconnaissance d'avance sur salaire", en: "Salary Advance Agreement" },
+    fields: [
+      f("number", "Référence", "Reference", dash(p.number)),
+      f("employee", "Salarié", "Employee", dash(p.employee)),
+      f("amount", "Montant de l'avance", "Advance", money(p.amount, p.currency)),
+      f("instalments", "Mensualités", "Instalments", `${Number(p.instalments) || 1} × ${money(p.instalment_amount, p.currency)}`),
+      f("first_period", "Première retenue", "First deduction", dash(p.first_period)),
     ],
   }),
 }));

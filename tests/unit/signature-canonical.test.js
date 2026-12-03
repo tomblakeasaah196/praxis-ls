@@ -48,6 +48,7 @@ const GOLDEN = {
   COSTING: "e95d4f53d1b05af3c9673f0b839ec3416771c5f8843466f660fbd16eca66c6f9",
   CASH_REQUEST: "dd8a5816b357243b43425a8ac9293a144febaacf20d40aa5a99e89a8609934cf",
   CASH_PAYMENT_RECEIPT: "908d7dc3daa5bf663d8151aae6b28152166aa8ee7a949a6c0cff369d7172bef8",
+  SALARY_ADVANCE_AGREEMENT: "41cd48a5822b178c32ed9dea08fc656594b407bea0c8d5b9c0a0d46fdd431e8d",
 };
 
 describe("canonical payload — golden digests", () => {
@@ -106,6 +107,14 @@ describe("canonical payload — the hashed contract", () => {
     const payload = canonical.canonical("EMPLOYMENT_CONTRACT", fixtures.EMPLOYMENT_CONTRACT);
     expect(payload.clauses).toEqual(["Confidentialité", "Non-concurrence", "Clause de mobilité"]);
     expect(JSON.stringify(payload)).not.toMatch(/body|texte integral/i);
+  });
+
+  test("an advance agreement's schedule is part of the attestation, its status is not", () => {
+    // Restating the instalment afterwards must invalidate the employee's
+    // signature; HR approving the request must not.
+    const f = fixtures.SALARY_ADVANCE_AGREEMENT;
+    expect(canonical.hash("SALARY_ADVANCE_AGREEMENT", { ...f, instalment_amount: 50000 })).not.toBe(GOLDEN.SALARY_ADVANCE_AGREEMENT);
+    expect(canonical.hash("SALARY_ADVANCE_AGREEMENT", { ...f, status: "APPROVED" })).toBe(GOLDEN.SALARY_ADVANCE_AGREEMENT);
   });
 
   test("an unregistered doc type throws rather than hashing nothing", () => {
