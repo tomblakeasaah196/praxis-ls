@@ -2,16 +2,17 @@
 /**
  * `llm.chat`'s optional `fallbackVendor` (Smart Comms owner decision A-2).
  *
- * Call summaries go to Gemini first and use DeepSeek only as the last resort.
- * `vendorName: "gemini"` alone gave no DeepSeek hop at all, because the chain
+ * Call summaries go to Gemini first and use Claude only as the last resort.
+ * `vendorName: "gemini"` alone gave no Claude hop at all, because the chain
  * was always `[vendorName, FALLBACK]` and FALLBACK is gemini. These pin both
- * halves: the summary order is gemini → deepseek, and every caller that does
- * not pass `fallbackVendor` keeps today's deepseek → gemini.
+ * halves: the summary order is gemini → anthropic, and every caller that does
+ * not pass `fallbackVendor` keeps today's anthropic → gemini.
  */
+jest.mock("../../src/services/ai/claude.provider", () => require("../helpers/claude-as-openai"));
 jest.mock("axios");
 jest.mock("../../src/services/platform/ai-vendor.service", () => ({ getConfig: jest.fn(async () => null) }));
 
-process.env.DEEPSEEK_API_KEY = "ds-test-key";
+process.env.ANTHROPIC_API_KEY = "an-test-key";
 process.env.GEMINI_API_KEY = "gem-test-key";
 
 const axios = require("axios");
@@ -33,34 +34,34 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-test("gemini first, deepseek as the fallback when the caller asks for it", async () => {
+test("gemini first, anthropic as the fallback when the caller asks for it", async () => {
   axios.post
     .mockRejectedValueOnce({ response: { status: 503 } })
-    .mockResolvedValueOnce(completion("from deepseek"));
+    .mockResolvedValueOnce(completion("from anthropic"));
 
   const res = await llm.chat({
     client: {}, messages: [{ role: "user", content: "hi" }],
-    vendorName: "gemini", fallbackVendor: "deepseek",
+    vendorName: "gemini", fallbackVendor: "anthropic",
   });
 
   expect(axios.post).toHaveBeenCalledTimes(2);
   expect(hostOf(axios.post.mock.calls[0])).toBe("generativelanguage.googleapis.com");
   expect(hostOf(axios.post.mock.calls[1])).not.toBe("generativelanguage.googleapis.com");
-  expect(res.provider).toBe("deepseek");
-  expect(res.text).toBe("from deepseek");
+  expect(res.provider).toBe("anthropic");
+  expect(res.text).toBe("from anthropic");
 });
 
-test("gemini answering means deepseek is never called", async () => {
+test("gemini answering means anthropic is never called", async () => {
   axios.post.mockResolvedValueOnce(completion("from gemini"));
   const res = await llm.chat({
     client: {}, messages: [{ role: "user", content: "hi" }],
-    vendorName: "gemini", fallbackVendor: "deepseek",
+    vendorName: "gemini", fallbackVendor: "anthropic",
   });
   expect(axios.post).toHaveBeenCalledTimes(1);
   expect(res.provider).toBe("gemini");
 });
 
-test("every other caller keeps deepseek → gemini", async () => {
+test("every other caller keeps anthropic → gemini", async () => {
   axios.post
     .mockRejectedValueOnce({ response: { status: 503 } })
     .mockResolvedValueOnce(completion("from gemini"));

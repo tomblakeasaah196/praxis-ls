@@ -242,7 +242,7 @@ describe("a healthy run", () => {
     expect(transcription.transcribe).toHaveBeenCalledTimes(2 + 3);
     expect(gemini.transcribe).toHaveBeenCalledTimes(2);
     // Summaries: each vendor forced, no fallback hop.
-    expect(llm.chat.mock.calls.map((c) => [c[0].vendorName, c[0].singleVendor])).toEqual([["gemini", true], ["deepseek", true]]);
+    expect(llm.chat.mock.calls.map((c) => [c[0].vendorName, c[0].singleVendor])).toEqual([["gemini", true], ["anthropic", true]]);
     // The audio went under the run's own prefix and is gone.
     expect(storage.put.mock.calls.map((c) => c[0])).toEqual([1, 2, 3].map((i) => `tenant_acme/comms/diagnostics/${runId}/part_${i}.webm`));
     expect(storage.delete.mock.calls.map((c) => c[0]).sort()).toEqual(storage.put.mock.calls.map((c) => c[0]).sort());

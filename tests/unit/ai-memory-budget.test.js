@@ -40,6 +40,7 @@ describe("AI_SUMMARY_TIMEOUT_MS", () => {
 /* The vendor config is read from the PLATFORM database, not the tenant client,
  * so it is mocked the same way `ai-llm-body.test.js` does it. Returning a
  * usable row for every vendor name is what lets the fallback hop be observed. */
+jest.mock("../../src/services/ai/claude.provider", () => require("../helpers/claude-as-openai"));
 jest.mock("axios");
 jest.mock("../../src/services/platform/ai-vendor.service", () => ({
   getConfig: jest.fn(async (vendor) => ({

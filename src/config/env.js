@@ -423,6 +423,21 @@ const Schema = z.object({
     .default("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
 
   AI_ENABLED_DEFAULT: bool(false),
+  // Claude (Anthropic), the primary chat vendor since 3 Dec 2026. The key is
+  // entered in the admin console (Integrations > AI providers) and stored
+  // encrypted in platform.ai_vendor_credential; these are only the .env
+  // fallback for a development machine, same rule as every other vendor.
+  ANTHROPIC_API_KEY: z.string().default(""),
+  ANTHROPIC_BASE_URL: z.string().default("https://api.anthropic.com"),
+  ANTHROPIC_MODEL: z.string().default("claude-haiku-5-5"),
+  // Claude's output ceiling. Adaptive thinking counts against it, so it is
+  // sized for thinking plus a long answer; only generated tokens are billed.
+  AI_CLAUDE_MAX_TOKENS: int(16000),
+  // How hard Claude thinks by default (low | medium | high). Owner decision
+  // 3 Dec 2026, "balanced": low for chat and drafting; the assistant raises it
+  // to AI_CLAUDE_EFFORT_DATA for a turn that reads data.
+  AI_CLAUDE_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
+  AI_CLAUDE_EFFORT_DATA: z.enum(["low", "medium", "high"]).default("medium"),
   DEEPSEEK_API_KEY: z.string().default(""),
   DEEPSEEK_BASE_URL: z.string().default("https://api.deepseek.com"),
   DEEPSEEK_MODEL: z.string().default("deepseek-chat"),

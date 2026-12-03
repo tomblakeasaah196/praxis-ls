@@ -1,6 +1,6 @@
 "use strict";
 /**
- * What goes over the wire when Gemini answers — the two things DeepSeek never
+ * What goes over the wire when Gemini answers — the two things Claude never
  * needed and that only surface once Gemini is made primary in the console:
  *
  *   · thinking OFF for 2.5 Flash (`reasoning_effort: "none"`), because thinking
@@ -9,15 +9,16 @@
  *   · tool schemas reduced to Gemini's OpenAPI subset — `exclusiveMinimum`
  *     and uuid/email/date `format`s fail the whole request otherwise.
  *
- * And that DeepSeek's body is unchanged by either.
+ * And that Claude's body is unchanged by either.
  */
+jest.mock("../../src/services/ai/claude.provider", () => require("../helpers/claude-as-openai"));
 jest.mock("axios");
 jest.mock("../../src/services/platform/ai-vendor.service", () => ({
   getConfig: jest.fn(async () => null),
   getChatPrimary: jest.fn(async () => null),
 }));
 
-process.env.DEEPSEEK_API_KEY = "ds-test-key";
+process.env.ANTHROPIC_API_KEY = "an-test-key";
 process.env.GEMINI_API_KEY = "gem-test-key";
 
 const axios = require("axios");
@@ -99,12 +100,12 @@ describe("Gemini as primary — request body", () => {
   });
 });
 
-describe("DeepSeek is unaffected", () => {
+describe("Claude is unaffected", () => {
   test("no reasoning_effort and the tool schema goes through verbatim", async () => {
     platformVendors.getChatPrimary.mockResolvedValue(null);
     await llm.chat({ client: {}, messages: [{ role: "user", content: "hi" }], tools: [TOOL] });
     const body = axios.post.mock.calls[0][1];
-    expect(axios.post.mock.calls[0][0]).toBe("https://api.deepseek.com/chat/completions");
+    expect(axios.post.mock.calls[0][0]).toBe("https://api.anthropic.com/chat/completions");
     expect(body).not.toHaveProperty("reasoning_effort");
     expect(body.tools[0]).toBe(TOOL);
   });

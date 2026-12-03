@@ -147,7 +147,7 @@ async function providerChecks() {
     one("groq", "Transcription via Groq", clips.find((c) => c.provider === "groq")),
     one("gemini_transcribe", "Transcription via Gemini (forced)", clips.find((c) => c.provider === "gemini")),
     one("gemini_summary", "Summary via Gemini", sums.find((c) => c.provider === "gemini")),
-    one("deepseek_summary", "Summary via DeepSeek (forced)", sums.find((c) => c.provider === "deepseek")),
+    one("claude_summary", "Summary via Claude (forced)", sums.find((c) => c.provider === "anthropic")),
   ];
 }
 

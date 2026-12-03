@@ -22,6 +22,7 @@ const platformVendors = require("../platform/ai-vendor.service");
 const { logger } = require("../../config/logger");
 const { KINDS } = require("./health.service");
 const { CHAT_VENDORS, DEFAULT_PRIMARY, DEFAULT_FALLBACK, chainFrom } = require("./chat-vendors");
+const claude = require("./claude.provider");
 
 // Kept under their old names for the callers and docs that read them; they
 // are the DEFAULTS now, not the chain. The chain comes from `resolveChain`.
@@ -38,6 +39,9 @@ const GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta
 
 // .env fallback vendors (OpenAI-compatible endpoints only).
 const ENV_VENDORS = {
+  // Claude speaks its own Messages API, not /chat/completions; `callVendor`
+  // routes it to `claude.provider`, which translates both ways.
+  anthropic: { vendor: "anthropic", api_key: config.ANTHROPIC_API_KEY, endpoint_url: config.ANTHROPIC_BASE_URL, model: config.ANTHROPIC_MODEL },
   deepseek: { vendor: "deepseek", api_key: config.DEEPSEEK_API_KEY, endpoint_url: config.DEEPSEEK_BASE_URL, model: config.DEEPSEEK_MODEL },
   openai: { vendor: "openai", api_key: config.OPENAI_API_KEY, endpoint_url: config.OPENAI_BASE_URL, model: config.OPENAI_MODEL },
   // FALLBACK (audit B2). Before this entry existed resolveVendor("gemini")
@@ -52,7 +56,11 @@ const ENV_VENDORS = {
  *  is kept for signature compatibility but no longer sources the key. */
 async function resolveVendor(client, name) {
   const db = await platformVendors.getConfig(name);
-  if (db && db.is_active !== false && db.api_key && db.endpoint_url) return db;
+  // Switched off in the console means off: not "try the .env key instead".
+  // Without this, deactivating a vendor (DeepSeek, retired 3 Dec 2026) left it
+  // answering on any server whose .env still carried its key.
+  if (db && db.is_active === false) return null;
+  if (db && db.api_key && db.endpoint_url) return db;
   const env = ENV_VENDORS[name];
   if (env && env.api_key && env.endpoint_url) return env;
   return null;
@@ -132,12 +140,17 @@ function supportsPromptCache(vendorName) {
   return promptCacheStyle(vendorName) !== "none";
 }
 
-/** Drop the internal cache hints so they never reach the vendor over the wire. */
+/**
+ * Drop the internal hints so they never reach an OpenAI-shaped vendor over the
+ * wire: the cache hints, and `_claude` (Claude's own content blocks for a tool
+ * round, carried so they can be replayed to Claude; meaningless to Gemini).
+ */
 function stripCacheHints(m) {
-  if (!("cache" in m) && !("cachePrefix" in m)) return m;
+  if (!("cache" in m) && !("cachePrefix" in m) && !("_claude" in m)) return m;
   const copy = { ...m };
   delete copy.cache;
   delete copy.cachePrefix;
+  delete copy._claude;
   return copy;
 }
 
@@ -192,6 +205,18 @@ const GEMINI_NUMBER_FORMATS = new Set(["float", "double", "int32", "int64"]);
 function geminiSchema(node) {
   if (Array.isArray(node)) return node.map(geminiSchema);
   if (!node || typeof node !== "object") return node;
+  // Our own strict tools spell "optional" as `anyOf: [X, { type: "null" }]`
+  // (Claude's strict mode wants every field required). Gemini's schema subset
+  // has no null type; its word for the same thing is `nullable`.
+  if (Array.isArray(node.anyOf)) {
+    const nonNull = node.anyOf.filter((s) => !(s && s.type === "null"));
+    if (nonNull.length < node.anyOf.length) {
+      const { anyOf, ...rest } = node;
+      void anyOf;
+      const base = nonNull.length === 1 ? geminiSchema(nonNull[0]) : { anyOf: nonNull.map(geminiSchema) };
+      return { ...geminiSchema(rest), ...base, nullable: true };
+    }
+  }
   const out = {};
   for (const [k, v] of Object.entries(node)) {
     if (k === "properties" && v && typeof v === "object") {
@@ -213,10 +238,24 @@ function geminiSchema(node) {
   return out;
 }
 
+/**
+ * `strict` is Claude's: it marks our own chart/table/data tools for
+ * schema-guaranteed arguments. An OpenAI-compatible gateway may not know the
+ * field, and one unknown field fails the whole request, so it is dropped for
+ * every vendor that is not Claude (Claude's tools never pass through here).
+ */
+function withoutStrict(t) {
+  if (!t || !t.function || !("strict" in t.function)) return t;
+  const fn = { ...t.function };
+  delete fn.strict;
+  return { ...t, function: fn };
+}
+
 function prepareTools(vendor, tools) {
   if (!tools || !tools.length) return tools;
-  if (!vendor || vendor.vendor !== "gemini") return tools;
-  return tools.map((t) => (t && t.function && t.function.parameters
+  const plain = tools.map(withoutStrict);
+  if (!vendor || vendor.vendor !== "gemini") return plain;
+  return plain.map((t) => (t && t.function && t.function.parameters
     ? { ...t, function: { ...t.function, parameters: geminiSchema(t.function.parameters) } }
     : t));
 }
@@ -283,14 +322,24 @@ function extractInlineToolCalls(content) {
   return { toolCalls: calls, text };
 }
 
-async function callVendor(vendor, { messages, tools, temperature, responseFormat, maxTokens, timeoutMs }) {
+/** True for the vendor that speaks Anthropic's Messages API rather than /chat/completions. */
+const isClaude = (vendor) => Boolean(vendor && vendor.vendor === "anthropic");
+
+async function callVendor(vendor, { messages, tools, temperature, responseFormat, maxTokens, timeoutMs, effort, toolChoice, cacheTail }) {
+  if (isClaude(vendor)) {
+    return claude.call(vendor, { messages, tools, responseFormat, maxTokens, timeoutMs, effort, toolChoice, cacheTail });
+  }
   const base = String(vendor.endpoint_url).replace(/\/$/, "");
   const body = { model: vendor.model, messages: prepareMessages(vendor, messages), temperature, ...vendorExtras(vendor) };
   // Explicit output ceiling — without it the vendor default (often short) caps
   // the reply mid-sentence (audit B1). See config.AI_MAX_TOKENS.
   if (maxTokens) body.max_tokens = maxTokens;
   if (responseFormat) body.response_format = responseFormat;
-  if (tools && tools.length) { body.tools = prepareTools(vendor, tools); body.tool_choice = "auto"; }
+  // `toolChoice: "none"` is how a final pass says "answer, do not reach": for
+  // Claude that must be tool_choice none with the tools still declared (they
+  // are part of the prefix its thinking is bound to). These vendors have no
+  // such binding, so the tools are simply not sent, exactly as before.
+  if (tools && tools.length && toolChoice !== "none") { body.tools = prepareTools(vendor, tools); body.tool_choice = "auto"; }
   const { data } = await axios.post(`${base}/chat/completions`, body, {
     headers: { Authorization: `Bearer ${vendor.api_key}`, "Content-Type": "application/json" },
     // Generous + configurable (audit E1): an `ask` makes several sequential
@@ -350,14 +399,21 @@ async function callVendor(vendor, { messages, tools, temperature, responseFormat
  * the complete text. The orchestrator treats this identically to a stream that
  * produced one delta.
  */
-async function* callVendorStream(vendor, { messages, tools, temperature, maxTokens }) {
+async function* callVendorStream(vendor, { messages, tools, temperature, maxTokens, effort, toolChoice, cacheTail }) {
+  if (isClaude(vendor)) {
+    // No silent drop to a non-streaming retry here: a Claude stream that fails
+    // to open is a vendor failure, and `chatStream` hands the turn to the next
+    // vendor, which is the faster way to an answer.
+    yield* claude.stream(vendor, { messages, tools, maxTokens, effort, toolChoice, cacheTail });
+    return;
+  }
   const base = String(vendor.endpoint_url).replace(/\/$/, "");
   // `stream_options.include_usage` makes OpenAI-compatible vendors emit a final
   // usage chunk on a stream; without it token usage is unknown for every
   // streamed turn and the budget/spend ledger under-counts (audit B4).
   const body = { model: vendor.model, messages: prepareMessages(vendor, messages), temperature, stream: true, stream_options: { include_usage: true }, ...vendorExtras(vendor) };
   if (maxTokens) body.max_tokens = maxTokens;
-  if (tools && tools.length) { body.tools = prepareTools(vendor, tools); body.tool_choice = "auto"; }
+  if (tools && tools.length && toolChoice !== "none") { body.tools = prepareTools(vendor, tools); body.tool_choice = "auto"; }
 
   let response;
   try {
@@ -455,10 +511,14 @@ async function* callVendorStream(vendor, { messages, tools, temperature, maxToke
 const STUB = {
   provider: null,
   model: null,
-  text: "The AI assistant has no chat provider configured yet. An administrator can add one under AI Control > Vendors.",
+  text: "The AI assistant is not connected yet. A Praxis administrator connects it in the admin console, under Integrations, AI providers.",
   toolCalls: [],
   usage: {},
 };
+
+/** What the person reads when every vendor declined the request. */
+const REFUSED_TEXT =
+  "I cannot help with that request. If you think this is a mistake, rephrase the question or ask an administrator.";
 
 /**
  * Classify a vendor error as transient (timeout, 5xx, network → safe to
@@ -482,11 +542,15 @@ const STUB = {
  * responses, so they are counted separately even though they route the same.
  */
 function isTimeoutError(err) {
+  if (claude.isTimeout(err)) return true;
   return err.code === "ECONNABORTED" || err.code === "ETIMEDOUT" || /timeout/i.test(err.message || "");
 }
 
+/** The HTTP status of an axios error or an Anthropic SDK error, or null. */
+const statusOf = (err) => claude.statusOf(err);
+
 function classifyVendorError(err) {
-  const status = err.response && err.response.status;
+  const status = statusOf(err);
   // 401/403 = bad key; 404 = wrong endpoint/model. These are config errors.
   if (status === 401 || status === 403 || status === 404) return "config";
   // 429 = rate limited — transient but worth logging distinctly.
@@ -495,7 +559,25 @@ function classifyVendorError(err) {
   return "transient";
 }
 
-async function chat({ client, messages, tools, temperature = 0.2, vendorName, fallbackVendor, responseFormat, maxTokens = config.AI_MAX_TOKENS, timeoutMs, singleVendor = false }) {
+/**
+ * A call that was billed but whose output was thrown away: a Claude refusal.
+ * Haiku 5.5 has no server-side fallback, so a declined request is retried on
+ * the next vendor here, and the declined call's tokens still cost money. They
+ * ride out on the result as `spent` so the ledger counts them; hiding them
+ * would make the cap lie, exactly as an unpriced vendor would.
+ */
+const spentOf = (out) => ({ provider: out.provider, model: out.model, usage: out.usage || {}, refused: true });
+
+/**
+ * One chat call, walking the vendor chain until a vendor answers.
+ *
+ * Claude-only options, ignored by the other vendors:
+ *   effort      "low" | "medium" | "high" (default `AI_CLAUDE_EFFORT`).
+ *   toolChoice  "none" to keep the tools declared but forbid calling them.
+ *   cacheTail   true when the caller will send this conversation again (a tool
+ *               loop), so the growing tail is cached too.
+ */
+async function chat({ client, messages, tools, temperature = 0.2, vendorName, fallbackVendor, responseFormat, maxTokens = config.AI_MAX_TOKENS, timeoutMs, singleVendor = false, effort, toolChoice, cacheTail = false }) {
   // `singleVendor` drops the fallback hop. Only for calls that are OPTIONAL to
   // the turn (the summariser): trying a second vendor doubles the worst-case
   // wait for work whose failure costs nothing but a retry next turn.
@@ -503,7 +585,7 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
   // chain is the platform's choice (`resolveChain`), read per call so a switch
   // made in the console takes effect on the next turn, no restart.
   // `fallbackVendor` lets a caller that pins a vendor still choose its second
-  // hop (call summaries: gemini → deepseek).
+  // hop (call summaries: gemini → anthropic).
   const { chain } = await resolveChain({ vendorName, fallbackVendor, singleVendor });
   let configError = null;
   // Audit H2. This layer is the ONLY one that can see a fallback happen — by
@@ -511,25 +593,34 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
   // look identical. It has no client-scoped context to persist with, though,
   // so it collects and the orchestrator records (`health.recordAll`).
   const events = [];
+  const spent = [];
+  let refused = null;
   let attempted = 0;
   for (const name of chain) {
     const vendor = await resolveVendor(client, name);
     if (!vendor) continue;
     attempted += 1;
     try {
-      const out = await callVendor(vendor, { messages, tools, temperature, responseFormat, maxTokens, timeoutMs });
+      const out = await callVendor(vendor, { messages, tools, temperature, responseFormat, maxTokens, timeoutMs, effort, toolChoice, cacheTail });
+      if (out.finishReason === "refusal") {
+        events.push({ kind: KINDS.REFUSAL, provider: vendor.vendor, model: out.model, detail: { category: (out.refusal && out.refusal.category) || null } });
+        spent.push(spentOf(out));
+        refused = out;
+        logger.warn({ vendor: name, category: out.refusal && out.refusal.category }, "LLM vendor declined the request, trying the fallback");
+        continue;
+      }
       // Anything tried before the vendor that answered means the turn degraded:
       // this answer, and its cost model, belong to the fallback (audit B2).
       if (attempted > 1) events.push({ kind: KINDS.FALLBACK, provider: vendor.vendor, model: out.model, detail: { after: chain.slice(0, chain.indexOf(name)) } });
       if (out.finishReason === "length") {
         events.push({ kind: KINDS.TRUNCATION, provider: vendor.vendor, model: out.model, detail: { max_tokens: maxTokens } });
       }
-      return { ...out, health: events };
+      return { ...out, health: events, spent };
     } catch (err) {
       const kind = classifyVendorError(err);
       if (isTimeoutError(err)) events.push({ kind: KINDS.TIMEOUT, provider: name, detail: { timeout_ms: timeoutMs || config.AI_REQUEST_TIMEOUT_MS, streaming: false } });
       if (kind === "config") {
-        events.push({ kind: KINDS.VENDOR_CONFIG_ERROR, provider: name, detail: { status: err.response ? err.response.status : null } });
+        events.push({ kind: KINDS.VENDOR_CONFIG_ERROR, provider: name, detail: { status: statusOf(err) } });
         // A bad key/endpoint must be LOUD (audit 3.6 — the operator has to know),
         // but it must NOT strand the turn on the stub while a working fallback
         // exists (audit B2 — "killing the primary key degrades to a WORKING
@@ -537,8 +628,8 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
         // vendor; visibility comes from this log + the startup health check, not
         // from denying the user an answer.
         logger.error({ err, vendor: name, errorKind: kind },
-          `LLM vendor "${name}" CONFIGURATION ERROR (${err.response ? err.response.status : "connection"}) — API key or endpoint is invalid. ` +
-          "Fix in AI Control > Vendors. Trying the fallback so the turn still answers.");
+          `LLM vendor "${name}" CONFIGURATION ERROR (${statusOf(err) || "connection"}) — API key or endpoint is invalid. ` +
+          "Fix it in the admin console, Integrations, AI providers. Trying the fallback so the turn still answers.");
         configError = name;
         continue;
       }
@@ -546,13 +637,17 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
       logger.warn({ err, vendor: name, errorKind: kind }, "LLM vendor failed, trying fallback");
     }
   }
+  // Every vendor that answered declined: say so plainly, and keep the bill.
+  if (refused) {
+    return { ...refused, text: REFUSED_TEXT, toolCalls: [], usage: {}, health: events, spent };
+  }
   // The whole chain is exhausted. If the failures were configuration errors, say
   // so in the stub rather than the generic "no provider configured" message.
   events.push({ kind: KINDS.PROVIDER_EXHAUSTED, detail: { chain, config_error: configError || null } });
   if (configError) {
-    return { ...STUB, provider: null, health: events, text: `The AI providers are unavailable — the "${configError}" credential has a configuration error and no fallback answered. An administrator should check AI Control > Vendors.` };
+    return { ...STUB, provider: null, health: events, spent, text: `The AI providers are unavailable: the "${configError}" key was refused and no fallback answered. A Praxis administrator should check it in the admin console, under Integrations, AI providers.` };
   }
-  return { ...STUB, health: events };
+  return { ...STUB, health: events, spent };
 }
 
 /**
@@ -563,8 +658,12 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
  * `onDelta` is called with each text delta so the orchestrator can accumulate
  * the full text for conversation persistence. The generator also yields the
  * same data, so callers can use either interface.
+ *
+ * A `{ reset: true }` chunk means "throw away the text streamed so far": the
+ * vendor that produced it declined the request partway, and the next vendor is
+ * about to start the answer again.
  */
-async function* chatStream({ client, messages, tools, temperature = 0.2, vendorName, onDelta, maxTokens = config.AI_MAX_TOKENS }) {
+async function* chatStream({ client, messages, tools, temperature = 0.2, vendorName, onDelta, maxTokens = config.AI_MAX_TOKENS, effort, toolChoice, cacheTail = false }) {
   const { chain } = await resolveChain({ vendorName });
   let configError = null;
   // Audit H2 — same collect-here, record-there split as `chat`. The events ride
@@ -574,28 +673,48 @@ async function* chatStream({ client, messages, tools, temperature = 0.2, vendorN
   // user saw tokens from a vendor that then died, and the answer they kept came
   // from a different one.
   const events = [];
+  const spent = [];
+  let refused = null;
   let attempted = 0;
   for (const name of chain) {
     const vendor = await resolveVendor(client, name);
     if (!vendor) continue;
     attempted += 1;
+    let streamed = false;
     try {
-      for await (const chunk of callVendorStream(vendor, { messages, tools, temperature, maxTokens })) {
-        if (!chunk.done && chunk.delta && onDelta) onDelta(chunk.delta);
-        if (chunk.done) {
-          if (attempted > 1) events.push({ kind: KINDS.FALLBACK, provider: vendor.vendor, model: chunk.model, detail: { after: chain.slice(0, chain.indexOf(name)), streaming: true } });
-          if (chunk.finishReason === "length") events.push({ kind: KINDS.TRUNCATION, provider: vendor.vendor, model: chunk.model, detail: { max_tokens: maxTokens, streaming: true } });
-          yield { ...chunk, health: events };
-          return;
+      let declined = false;
+      for await (const chunk of callVendorStream(vendor, { messages, tools, temperature, maxTokens, effort, toolChoice, cacheTail })) {
+        if (!chunk.done) {
+          if (chunk.delta) {
+            streamed = true;
+            if (onDelta) onDelta(chunk.delta);
+          }
+          yield chunk;
+          continue;
         }
-        yield chunk;
+        if (chunk.finishReason === "refusal") {
+          events.push({ kind: KINDS.REFUSAL, provider: vendor.vendor, model: chunk.model, detail: { category: (chunk.refusal && chunk.refusal.category) || null, streaming: true } });
+          spent.push(spentOf(chunk));
+          refused = chunk;
+          declined = true;
+          if (streamed) yield { reset: true, delta: "", done: false };
+          break;
+        }
+        if (attempted > 1) events.push({ kind: KINDS.FALLBACK, provider: vendor.vendor, model: chunk.model, detail: { after: chain.slice(0, chain.indexOf(name)), streaming: true } });
+        if (chunk.finishReason === "length") events.push({ kind: KINDS.TRUNCATION, provider: vendor.vendor, model: chunk.model, detail: { max_tokens: maxTokens, streaming: true } });
+        yield { ...chunk, health: events, spent };
+        return;
       }
+      if (declined) continue;
       return;
     } catch (err) {
+      // Text from a vendor that then failed is not the answer; the next vendor
+      // starts again, so the screen must too.
+      if (streamed) yield { reset: true, delta: "", done: false };
       const kind = classifyVendorError(err);
       if (isTimeoutError(err)) events.push({ kind: KINDS.TIMEOUT, provider: name, detail: { timeout_ms: config.AI_STREAM_TIMEOUT_MS, streaming: true } });
       if (kind === "config") {
-        events.push({ kind: KINDS.VENDOR_CONFIG_ERROR, provider: name, detail: { status: err.response ? err.response.status : null, streaming: true } });
+        events.push({ kind: KINDS.VENDOR_CONFIG_ERROR, provider: name, detail: { status: statusOf(err), streaming: true } });
         // Loud, but fall THROUGH to the fallback — same reasoning as chat()
         // (audit 3.6 visibility + audit B2 working fallback, not the stub).
         logger.error({ err, vendor: name, errorKind: kind },
@@ -606,13 +725,17 @@ async function* chatStream({ client, messages, tools, temperature = 0.2, vendorN
       logger.warn({ err, vendor: name, errorKind: kind }, "LLM streaming vendor failed, trying fallback");
     }
   }
+  if (refused) {
+    yield { delta: REFUSED_TEXT, done: true, toolCalls: [], text: REFUSED_TEXT, usage: {}, provider: refused.provider, model: refused.model, refusal: refused.refusal || { type: "refusal" }, health: events, spent };
+    return;
+  }
   // Chain exhausted — emit a single terminal chunk. A configuration error gets a
   // clearer message than the generic "no provider configured" stub.
   const text = configError
-    ? `The AI providers are unavailable — the "${configError}" credential has a configuration error and no fallback answered. An administrator should check AI Control > Vendors.`
+    ? `The AI providers are unavailable: the "${configError}" key was refused and no fallback answered. A Praxis administrator should check it in the admin console, under Integrations, AI providers.`
     : STUB.text;
   events.push({ kind: KINDS.PROVIDER_EXHAUSTED, detail: { chain, config_error: configError || null, streaming: true } });
-  yield { delta: text, done: true, toolCalls: [], text, usage: {}, provider: null, health: events };
+  yield { delta: text, done: true, toolCalls: [], text, usage: {}, provider: null, health: events, spent };
 }
 
 /**
@@ -696,6 +819,10 @@ async function checkVendorHealth({ client } = {}) {
 module.exports = {
   chat,
   chatStream,
+  // Test seams: the OpenAI-shaped transport on its own, so a suite can stand a
+  // fake Claude on the same mocked HTTP layer (tests/helpers/claude-as-openai.js).
+  _callVendor: callVendor,
+  _callVendorStream: callVendorStream,
   resolveVendor,
   resolveChain,
   checkVendorHealth,

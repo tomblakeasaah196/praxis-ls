@@ -1082,12 +1082,12 @@ async function turnFor(client, { id, actor }) {
 const PROCESSORS = Object.freeze({
   groq: { name: "Groq", country: "United States" },
   gemini: { name: "Google (Gemini)", country: "United States" },
-  deepseek: { name: "DeepSeek", country: "China" },
+  anthropic: { name: "Anthropic (Claude)", country: "United States" },
 });
 
 async function vendorConfigured(vendor) {
   const { config } = require("../../config/env");
-  const envKey = { groq: config.GROQ_API_KEY, gemini: config.GEMINI_API_KEY, deepseek: config.DEEPSEEK_API_KEY }[vendor];
+  const envKey = { groq: config.GROQ_API_KEY, gemini: config.GEMINI_API_KEY, anthropic: config.ANTHROPIC_API_KEY }[vendor];
   try {
     const cfg = await require("../../services/platform/ai-vendor.service").getConfig(vendor);
     if (cfg && cfg.is_active !== false && cfg.api_key) return true;
@@ -1109,7 +1109,7 @@ async function processingDisclosure(client) {
     // connecting no calls at all (audit C13).
     relay_configured: turnConfigured(relay),
     transcription: [...(await pick("groq", "first")), ...(await pick("gemini", "when_first_fails"))],
-    summary: [...(await pick("gemini", "first")), ...(await pick("deepseek", "last_resort"))],
+    summary: [...(await pick("gemini", "first")), ...(await pick("anthropic", "last_resort"))],
     // Connection set-up only (no audio): Google's STUN sees the callers'
     // network addresses when no relay of the company's own is configured.
     network: usesGoogleStun(relay) ? [{ vendor: "google_stun", role: "connection_setup", name: "Google (STUN)", country: "United States" }] : [],

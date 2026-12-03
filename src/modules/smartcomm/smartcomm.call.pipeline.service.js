@@ -1197,9 +1197,10 @@ async function draftSummary({ call, names, rows, parts, language, verdict, diagn
       responseFormat: { type: "json_object" },
       temperature: 0.2,
       maxTokens: SUMMARY_MAX_TOKENS,
-      // Owner decision O2: Gemini first, DeepSeek only as the last resort.
+      // Owner decision O2: Gemini first, a second vendor only as the last resort.
+      // That second vendor is Claude since DeepSeek was retired (3 Dec 2026).
       vendorName: diagnostics && diagnostics.only ? diagnostics.only : "gemini",
-      fallbackVendor: "deepseek",
+      fallbackVendor: "anthropic",
       singleVendor: !!(diagnostics && diagnostics.only),
     });
   } catch (err) {

@@ -26,6 +26,36 @@ const { AppError } = require("../../../utils/errors");
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/**
+ * Run `fn` on the tenant's LIVE connection, whatever environment `client` is in.
+ *
+ * WHY. AI spend is real money in both environments, and the owner decided
+ * (3 Dec 2026) that Test and Live count together: one cap and one spend figure
+ * per organisation. The ledger, the budget periods and the cap therefore live
+ * in the live schema, and a question asked in TEST is metered there too.
+ * Before this, a TEST question landed in the sandbox ledger, which the plan
+ * meter (`entitlement.service`, live only) never read and the sandbox wipe
+ * erased.
+ *
+ * A live client is passed straight through. A sandbox client opens a second,
+ * short-lived connection to the same tenant's live schema. If the tenant cannot
+ * be resolved (a test fixture, a client with no tenant stamp), it falls back to
+ * the client it was given and says so in the log: metering in the wrong schema
+ * is recoverable, refusing to meter is not.
+ */
+async function onLedger(client, fn) {
+  if (!client || client[registry.ENV] !== "sandbox") return fn(client);
+  const tenantId = registry.tenantIdOf(client);
+  let meta = null;
+  try {
+    meta = tenantId ? await registry.resolveById(tenantId) : null;
+  } catch (err) {
+    logger.warn({ err, tenantId }, "ai ledger: live connection unavailable, metering in the sandbox schema");
+  }
+  if (!meta) return fn(client);
+  return registry.withTenantConnection(meta, "live", fn);
+}
+
 // ── Feature flags ──
 const listFeatures = (client) => repo.listFlags(client);
 
@@ -63,17 +93,22 @@ async function revokeAccess(client, { userId, featureKey, reason = null, actor =
 const listGrants = (client, q) => repo.listGrants(client, q);
 
 // ── Budget + the runtime guard ──
+/** The organisation's budget and spend this period, read from the LIVE ledger (`onLedger`). */
 async function budgetStatus(client, { onDate = null } = {}) {
   const date = onDate || today();
-  const period = await repo.activeBudget(client, date);
-  if (!period) return { period: null, spent_xaf: 0, state: "OK" };
-  const spent = await repo.spentInPeriod(client, period.period_id);
-  return { period, spent_xaf: spent, state: capState(spent, period) };
+  return onLedger(client, async (live) => {
+    const period = await repo.activeBudget(live, date);
+    if (!period) return { period: null, spent_xaf: 0, state: "OK" };
+    const spent = await repo.spentInPeriod(live, period.period_id);
+    return { period, spent_xaf: spent, state: capState(spent, period) };
+  });
 }
 
 async function setBudget(client, { periodStart, periodEnd, softCapXaf = null, hardCapXaf = null, actor = {} }) {
   if (Date.parse(periodEnd) < Date.parse(periodStart)) throw new AppError("BAD_WINDOW", "period_end must be >= period_start", 422);
-  const row = await repo.insertBudget(client, { period_start: periodStart, period_end: periodEnd, soft_cap_xaf: softCapXaf, hard_cap_xaf: hardCapXaf, set_by: await resolveActorId(client, actor.user_id) });
+  // The cap is the organisation's, so it is set where it is read: live.
+  const row = await onLedger(client, async (live) =>
+    repo.insertBudget(live, { period_start: periodStart, period_end: periodEnd, soft_cap_xaf: softCapXaf, hard_cap_xaf: hardCapXaf, set_by: await resolveActorId(live, actor.user_id) }));
   await emitEvent(client, { eventTypeKey: events.BUDGET_SET, moduleKey: events.MODULE, entityRef: "ai_budget:" + row.period_id, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.BUDGET_SET, moduleKey: events.MODULE, entityRef: "ai_budget:" + row.period_id, after: row });
   return row;
@@ -231,34 +266,51 @@ async function nativeToBase(client, { amount, code, date }) {
   return 0;
 }
 
-/** Append a usage row against the active budget period (cost accounting). */
-async function recordUsage(client, { userId = null, featureKey = null, conversationId = null, provider = null, model = null, callType = null, inputTokens = 0, outputTokens = 0, audioSeconds = 0, costXaf = null, costNative = 0, costNativeCurrency = null, latencyMs = null, wasSuccessful = true, errorCode = null, errorMessage = null, onDate = null }) {
+/**
+ * Append a usage row against the active budget period (cost accounting).
+ *
+ * Written to the LIVE ledger in both environments (`onLedger`): spend is the
+ * organisation's, and the cap it is counted against is read there too.
+ *
+ * `cacheReadTokens` / `cacheWriteTokens` say how much of `inputTokens` (the
+ * whole prompt) Claude served from, or wrote to, its prompt cache; `turnId`
+ * ties every call of one assistant question together so AI Control can show
+ * what a question cost. A caller that already priced the call (Claude, whose
+ * price depends on the cache split and the prompt size) passes `costNative`;
+ * every other vendor is priced from its per-1K rates here.
+ */
+async function recordUsage(client, { userId = null, featureKey = null, conversationId = null, turnId = null, provider = null, model = null, callType = null, inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0, audioSeconds = 0, costXaf = null, costNative = 0, costNativeCurrency = null, latencyMs = null, wasSuccessful = true, errorCode = null, errorMessage = null, onDate = null }) {
   const date = onDate || today();
-  const period = await repo.activeBudget(client, date);
-  const vendor = provider ? await repo.getVendorSafe(client, provider) : null;
-  // Price the call in the vendor's own currency first (see governance.rules),
-  // unless the caller already priced it.
-  let native = Number(costNative || 0);
-  let nativeCurrency = costNativeCurrency;
-  if (!native && vendor) {
-    native = estimateCostNative({ inputTokens, outputTokens, audioSeconds, vendor });
-    nativeCurrency = nativeCurrency || vendor.cost_native_currency || null;
-  }
-  const cost =
-    costXaf === null || costXaf === undefined
-      ? await nativeToBase(client, { amount: native, code: nativeCurrency, date })
-      : costXaf;
-  const row = await repo.insertUsage(client, {
-    user_id: userId, feature_key: featureKey, conversation_id: conversationId, period_id: period ? period.period_id : null,
-    provider, model: model || (vendor && (vendor.current_model || vendor.default_model)) || null,
-    call_type: callType, audio_seconds: audioSeconds, input_tokens: inputTokens, output_tokens: outputTokens,
-    total_tokens: Number(inputTokens) + Number(outputTokens), cost_native: native, cost_native_currency: nativeCurrency,
-    cost_xaf: cost, latency_ms: latencyMs, was_successful: wasSuccessful, error_code: errorCode, error_message: errorMessage,
+  return onLedger(client, async (live) => {
+    const period = await repo.activeBudget(live, date);
+    const vendor = provider ? await repo.getVendorSafe(live, provider) : null;
+    // Price the call in the vendor's own currency first (see governance.rules),
+    // unless the caller already priced it.
+    let native = Number(costNative || 0);
+    let nativeCurrency = costNativeCurrency;
+    if (!native && vendor) {
+      native = estimateCostNative({ inputTokens, outputTokens, audioSeconds, vendor });
+      nativeCurrency = nativeCurrency || vendor.cost_native_currency || null;
+    }
+    const cost =
+      costXaf === null || costXaf === undefined
+        ? await nativeToBase(live, { amount: native, code: nativeCurrency, date })
+        : costXaf;
+    return repo.insertUsage(live, {
+      user_id: userId, feature_key: featureKey, conversation_id: conversationId, turn_id: turnId || null,
+      period_id: period ? period.period_id : null,
+      provider, model: model || (vendor && (vendor.current_model || vendor.default_model)) || null,
+      call_type: callType, audio_seconds: audioSeconds, input_tokens: inputTokens, output_tokens: outputTokens,
+      cache_read_tokens: Math.max(0, Math.round(Number(cacheReadTokens) || 0)),
+      cache_write_tokens: Math.max(0, Math.round(Number(cacheWriteTokens) || 0)),
+      total_tokens: Number(inputTokens) + Number(outputTokens), cost_native: native, cost_native_currency: nativeCurrency,
+      cost_xaf: cost, latency_ms: latencyMs, was_successful: wasSuccessful, error_code: errorCode, error_message: errorMessage,
+    });
   });
-  return row;
 }
 
-const listUsage = (client, q) => repo.listUsage(client, q);
+/** The usage ledger, read where it is written: live, in both environments. */
+const listUsage = (client, q) => onLedger(client, (live) => repo.listUsage(live, q));
 
 /**
  * A daily audio budget (calls audit §4 item 7): may `seconds` more audio of
@@ -268,13 +320,14 @@ const listUsage = (client, q) => repo.listUsage(client, q);
  */
 async function audioBudget(client, { featureKey, callType, seconds = 0, capMinutes = 0 }) {
   if (!capMinutes || capMinutes <= 0) return { allowed: true, used_seconds: null, cap_seconds: null };
-  const { rows } = await client.query(
+  // The ledger is live in both environments (`onLedger`), so the day's audio is too.
+  const { rows } = await onLedger(client, (live) => live.query(
     `SELECT COALESCE(sum(audio_seconds), 0)::bigint AS used
        FROM ai_usage_ledger
       WHERE feature_key = $1 AND call_type = $2
         AND occurred_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
     [featureKey, callType],
-  );
+  ));
   const used = Number(rows[0] && rows[0].used) || 0;
   const cap = capMinutes * 60;
   return { allowed: used + Math.max(0, seconds) <= cap, used_seconds: used, cap_seconds: cap };
@@ -336,5 +389,6 @@ module.exports = {
   listFeatures, setFeature, testVendor,
   grantAccess, revokeAccess, listGrants,
   budgetStatus, setBudget, canUseFeature, isFeatureEnabled, tenantSwitchFor, recordUsage, listUsage, audioBudget,
+  onLedger,
   listVendors, getVendor, setVendor, getVendorConfig,
 };

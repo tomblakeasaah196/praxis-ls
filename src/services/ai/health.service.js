@@ -69,6 +69,7 @@ const { logger } = require("../../config/logger");
  *                     MAX_DUPLICATE_READS stopped it.
  * STALL_NUDGE         the model announced an action and emitted no tool call,
  *                     so the anti-stall prompt had to fire.
+ * REFUSAL             Claude declined the request; the next vendor answered.
  */
 const KINDS = {
   TRUNCATION: "truncation",
@@ -79,6 +80,10 @@ const KINDS = {
   TOOL_ROUND_CAP: "tool_round_cap",
   GROOVE: "groove",
   STALL_NUDGE: "stall_nudge",
+  // Claude's safety classifiers declined the request (`stop_reason: refusal`).
+  // Claude Haiku 5.5 has no server-side fallback, so the turn moved to the next
+  // vendor; the declined call was still billed.
+  REFUSAL: "refusal",
 };
 
 const KIND_VALUES = new Set(Object.values(KINDS));
