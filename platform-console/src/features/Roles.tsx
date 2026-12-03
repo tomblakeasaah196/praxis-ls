@@ -34,7 +34,7 @@ export function Roles() {
   return (
     <>
       <PageHeader
-        title="Roles & permissions"
+        title="Roles"
         desc="What each console role can do. Root Admin always has full access. Add custom roles as needed."
         actions={writable ? <Button variant="primary" onClick={() => setCreating(true)}>+ New role</Button> : undefined}
       />

@@ -13,6 +13,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Search, Share2, Sparkles } from "lucide-react";
+import { KpiTile } from "@/components/blocks";
 import { fmtDateTime } from "@/lib/format";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -284,8 +286,8 @@ export function ErrorCenter() {
   return (
     <>
       <PageHeader
-        title="Error Command Center"
-        desc="Real-time errors across every tenant and the platform itself — detect, diagnose, explain, share."
+        title="Faults"
+        desc="Real-time errors across every organisation and the platform itself — detect, diagnose, explain, share."
         actions={
           <div className="row" style={{ gap: 8 }}>
             <ConnectionBadge mode={mode} lastEventAt={lastEventAt} />
@@ -404,7 +406,7 @@ export function ErrorCenter() {
               className="row between"
               style={{
                 marginBottom: 10, padding: "8px 12px", borderRadius: 8,
-                background: "var(--panel-2, rgba(0,0,0,.25))", border: "1px solid var(--line-2)",
+                background: "var(--sunk)", border: "1px solid var(--line-2)",
               }}
             >
               <span style={{ fontSize: 12.5, fontWeight: 600 }}>
@@ -412,7 +414,7 @@ export function ErrorCenter() {
               </span>
               <div className="row" style={{ gap: 8 }}>
                 <Button size="sm" variant="primary" onClick={() => void copySelected()}>
-                  📋 Copy {selected.size}
+                  Copy {selected.size}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
               </div>
@@ -472,10 +474,10 @@ export function ErrorCenter() {
 /* ── Connection status (§2.1) ───────────────────────────────────────────── */
 function ConnectionBadge({ mode, lastEventAt }: { mode: string; lastEventAt: string | null }) {
   const map: Record<string, { tone: "ok" | "warn" | "bad" | "mute"; label: string }> = {
-    live: { tone: "ok", label: "🔴 Live" },
-    polling: { tone: "warn", label: "📡 Polling" },
-    connecting: { tone: "mute", label: "Connecting…" },
-    offline: { tone: "bad", label: "⚠ Offline" },
+    live: { tone: "ok", label: "Live" },
+    polling: { tone: "warn", label: "Polling" },
+    connecting: { tone: "mute", label: "Connecting" },
+    offline: { tone: "bad", label: "Offline" },
   };
   const m = map[mode] || map.connecting;
   return (
@@ -489,24 +491,15 @@ function ConnectionBadge({ mode, lastEventAt }: { mode: string; lastEventAt: str
 function StatsCards({ stats }: { stats: ErrorStats | null }) {
   const cards = [
     { value: stats ? stats.total_occurrences.toLocaleString() : "—", label: "Total" },
-    { value: stats ? stats.fatal : "—", label: "Fatal", tone: "#991B1B" },
+    { value: stats ? stats.fatal : "—", label: "Fatal", tone: "var(--bad)" },
     { value: stats ? stats.unique_errors : "—", label: "Unique" },
     { value: stats ? `${stats.resolved_rate}%` : "—", label: "Resolved" },
-    { value: stats ? duration(stats.avg_resolution_seconds) : "—", label: "Avg fix" },
+    { value: stats ? duration(stats.avg_resolution_seconds) : "—", label: "Average Fix" },
   ];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 14 }}>
+    <div className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", marginBottom: 16 }}>
       {cards.map((c) => (
-        <div key={c.label} className="card">
-          <div className="bd" style={{ padding: "12px 14px" }}>
-            <div style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: c.tone || "var(--ink-1)", lineHeight: 1.1 }}>
-              {c.value}
-            </div>
-            <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".04em", marginTop: 3 }}>
-              {c.label}
-            </div>
-          </div>
-        </div>
+        <KpiTile key={c.label} label={c.label} value={c.value} tone={c.tone && stats && stats.fatal > 0 ? "bad" : undefined} />
       ))}
     </div>
   );
@@ -519,8 +512,8 @@ function ActivityChart({ trends }: { trends: Trends }) {
     <div className="card" style={{ marginBottom: 14 }}>
       <div className="bd" style={{ padding: "12px 14px" }}>
         <div className="row between" style={{ marginBottom: 8 }}>
-          <span className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".04em" }}>
-            Activity · last {trends.hours < 48 ? `${trends.hours}h` : `${Math.round(trends.hours / 24)}d`}
+          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--slate)" }}>
+            Activity, Last {trends.hours < 48 ? `${trends.hours} Hours` : `${Math.round(trends.hours / 24)} Days`}
           </span>
           <span className="muted" style={{ fontSize: 11 }}>peak {max.toLocaleString()}</span>
         </div>
@@ -536,7 +529,7 @@ function ActivityChart({ trends }: { trends: Trends }) {
                   height: h,
                   minWidth: 2,
                   borderRadius: 2,
-                  background: p.fatal > 0 ? "#991B1B" : p.occurrences > 0 ? "var(--accent, #4F7CFF)" : "var(--line-2)",
+                  background: p.fatal > 0 ? "var(--bad)" : p.occurrences > 0 ? "var(--series-2)" : "var(--line-2)",
                   opacity: p.occurrences > 0 ? 1 : 0.35,
                 }}
               />
@@ -567,7 +560,7 @@ function ErrorCard({
       className="card"
       style={{
         borderLeft: `3px solid ${st.fg}`,
-        ...(selected ? { outline: "1px solid var(--accent, #3B82F6)", outlineOffset: -1 } : {}),
+        ...(selected ? { outline: "2px solid var(--accent)", outlineOffset: -1 } : {}),
       }}
     >
       <div className="bd" style={{ padding: "12px 14px" }}>
@@ -582,9 +575,10 @@ function ErrorCard({
             />
             <span
               className="pill"
-              style={{ background: st.bg, color: st.fg, border: `1px solid ${st.border}`, fontWeight: 700 }}
+              style={{ background: st.bg, color: st.fg, border: `1px solid ${st.border}` }}
             >
-              {st.badge} {st.label.toUpperCase()} ×{row.occurrence_count}
+              <span className="dot" aria-hidden="true" />
+              {st.label} ×{row.occurrence_count}
             </span>
             <span className="mono muted" style={{ fontSize: 11.5 }}>
               {row.file_path || "—"}{row.line_number ? `:${row.line_number}` : ""}
@@ -608,7 +602,7 @@ function ErrorCard({
           Module: <strong>{row.module || "—"}</strong>
           {row.route ? <> · Route: <span className="mono">{row.route}</span></> : null}
           {" · "}
-          {row.tenant_slug ? <>Tenant: <strong>{row.tenant_slug}</strong></> : <>Scope: <strong>platform-wide</strong></>}
+          {row.tenant_slug ? <>Organisation: <strong>{row.tenant_slug}</strong></> : <>Scope: <strong>platform-wide</strong></>}
           {" · "}First: {ago(row.first_seen)}
         </div>
 
@@ -620,12 +614,12 @@ function ErrorCard({
             in a twenty-row list is twenty model calls one misclick apart. The
             drawer is where the call is made, deliberately one step away.
           */}
-          <Button size="sm" variant="ghost" onClick={onOpen}>🤖 Explain</Button>
-          <Button size="sm" variant="ghost" onClick={onOpen}>🔍 Trace</Button>
-          <Button size="sm" variant="ghost" onClick={onCopy}>📋 Copy</Button>
-          <Button size="sm" variant="ghost" onClick={onShare}>🔗 Share</Button>
+          <Button size="sm" variant="ghost" onClick={onOpen}><Sparkles size={16} aria-hidden="true" />Explain</Button>
+          <Button size="sm" variant="ghost" onClick={onOpen}><Search size={16} aria-hidden="true" />Trace</Button>
+          <Button size="sm" variant="ghost" onClick={onCopy}><Copy size={16} aria-hidden="true" />Copy</Button>
+          <Button size="sm" variant="ghost" onClick={onShare}><Share2 size={16} aria-hidden="true" />Share</Button>
           {canResolve && !row.resolved_at && (
-            <Button size="sm" variant="ghost" onClick={onResolve}>✓ Resolve</Button>
+            <Button size="sm" variant="ghost" onClick={onResolve}><Check size={16} aria-hidden="true" />Resolve</Button>
           )}
         </div>
       </div>

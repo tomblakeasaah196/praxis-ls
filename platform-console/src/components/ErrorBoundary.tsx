@@ -56,7 +56,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (!this.state.error) return this.props.children;
     if (this.props.fallback) return this.props.fallback;
     return (
-      <div role="alert" style={{ padding: 24, border: "1px solid #c33", background: "#2a1010", color: "#f6f6f6", borderRadius: 8, margin: 16 }}>
+      <div role="alert" style={{ padding: 24, border: "1px solid var(--bad)", background: "var(--bad-tint)", color: "var(--ink)", borderRadius: 10, margin: 16 }}>
         <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
           {this.props.name ? `${this.props.name} couldn't be displayed` : "Something went wrong on this screen"}
         </h2>
@@ -68,8 +68,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
           {this.state.error.message}
         </p>
         <div style={{ marginTop: 16, display: "flex", gap: 8 }}>
-          <button type="button" onClick={this.reset} style={{ padding: "6px 12px", borderRadius: 4, background: "#2a5", color: "#fff", border: "none", cursor: "pointer" }}>Try again</button>
-          <button type="button" onClick={() => window.location.reload()} style={{ padding: "6px 12px", borderRadius: 4, background: "transparent", color: "#f6f6f6", border: "1px solid #666", cursor: "pointer" }}>Reload the page</button>
+          <button type="button" onClick={this.reset} style={{ padding: "6px 12px", borderRadius: 4, background: "var(--accent)", color: "var(--ink)", border: "none", cursor: "pointer", fontWeight: 600 }}>Try again</button>
+          <button type="button" onClick={() => window.location.reload()} style={{ padding: "6px 12px", borderRadius: 4, background: "var(--paper)", color: "var(--ink)", border: "1px solid var(--line-strong)", cursor: "pointer" }}>Reload the page</button>
         </div>
       </div>
     );

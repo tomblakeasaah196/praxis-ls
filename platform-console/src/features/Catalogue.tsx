@@ -8,9 +8,9 @@ export function Catalogue() {
   const [tab, setTab] = useState<"modules" | "features">("modules");
   return (
     <>
-      <PageHeader title="Catalogue" desc="The shippable module & feature catalogue — the source of truth for what can be toggled per tenant." />
+      <PageHeader title="Catalogue" desc="The shippable module & feature catalogue — the source of truth for what can be toggled per organisation." />
       <div className="banner info">
-        Reference only. Per-tenant on/off lives on each tenant’s&nbsp;<b>Features</b>&nbsp;tab; this is the master list.
+        Reference only. Each organisation switches features on or off in its own&nbsp;<b>Features</b>&nbsp;tab; this is the master list.
       </div>
       <div className="toolbar">
         <Button size="sm" variant={tab === "modules" ? "primary" : "default"} onClick={() => setTab("modules")}>Modules</Button>

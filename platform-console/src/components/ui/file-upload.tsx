@@ -136,7 +136,7 @@ export function AttachmentPicker<T>({
           disabled={items.length >= max}
           aria-label={label}
         >
-          🖼 {items.length >= max ? `Up to ${max} images` : label}
+          {items.length >= max ? `Up to ${max} images` : label}
         </Button>
       )}
       {/* The one raw input this file is allowed to own — the rule exempts
@@ -189,7 +189,7 @@ export function AttachmentPicker<T>({
                   bottom: 4,
                   fontSize: 10,
                   padding: "1px 6px",
-                  background: it.state === "error" ? "rgba(229,84,75,.2)" : it.state === "done" ? "rgba(40,192,122,.2)" : "var(--panel-2)",
+                  background: it.state === "error" ? "var(--bad-tint)" : it.state === "done" ? "var(--ok-tint)" : "var(--panel-2)",
                 }}
                 title={it.error || undefined}
               >
@@ -217,7 +217,7 @@ export function AttachmentPicker<T>({
                 ×
               </button>
               {it.error && (
-                <div style={{ fontSize: 10.5, color: "#ff9a92", maxWidth: 110, marginTop: 3 }}>{it.error}</div>
+                <div style={{ fontSize: 10.5, color: "var(--bad)", maxWidth: 110, marginTop: 3 }}>{it.error}</div>
               )}
             </li>
           ))}

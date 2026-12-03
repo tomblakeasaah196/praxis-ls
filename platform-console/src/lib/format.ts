@@ -51,7 +51,9 @@ export function initials(name?: string | null, email?: string | null): string {
  *  "tenant.plan_changed" → "Tenant plan changed", "feature.toggled" → "Feature toggled". */
 export function humanizeAction(a?: string | null): string {
   if (!a) return "—";
-  const w = String(a).replace(/[._]+/g, " ").trim();
+  // Audit actions are recorded as "tenant.go_live"; on screen a tenant is an
+  // organisation (owner, 3 Dec 2026). The stored action is not changed.
+  const w = String(a).replace(/[._]+/g, " ").replace(/\btenants?\b/gi, (m) => (m.length > 6 ? "organisations" : "organisation")).trim();
   return w ? w.charAt(0).toUpperCase() + w.slice(1) : "—";
 }
 

@@ -21,7 +21,7 @@ export function Audit() {
 
   return (
     <>
-      <PageHeader title="Audit trail" desc="Every provisioning, feature and lifecycle action taken from this console (append-only, Watch-the-Watcher)." />
+      <PageHeader title="Audit Trail" desc="Every set-up, feature and lifecycle action taken from this console. Nothing here can be edited or deleted." />
       {loading ? (
         <Loading />
       ) : error ? (
@@ -31,13 +31,13 @@ export function Audit() {
       ) : (
         <>
           <div className="toolbar">
-            <input className="search" placeholder="Filter by action, tenant, actor…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="search" placeholder="Filter by action, organisation, actor…" value={q} onChange={(e) => setQ(e.target.value)} />
             <span className="muted">{shown.length} of {rows.length}</span>
           </div>
           <div className="tbl-wrap">
             <table>
               <thead>
-                <tr><th>When</th><th>Action</th><th>Tenant</th><th>Actor</th><th>Ref</th><th>Details</th></tr>
+                <tr><th>When</th><th>Action</th><th>Organisation</th><th>Actor</th><th>Ref</th><th>Details</th></tr>
               </thead>
               <tbody>
                 {shown.map((a) => (

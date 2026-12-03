@@ -1,18 +1,38 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Database, FlaskConical, PlayCircle, Rocket, ShieldOff, Trash2, UserPlus } from "lucide-react";
 import { platform } from "@/lib/api";
 import type { AuditRow, DomainDnsRow, FeatureRow, Plan, TenantDatabase, TenantDetail as TDetail } from "@/lib/types";
 import { useAsync, type AsyncState } from "@/lib/useAsync";
-import { fmtDateTime, humanizeAction } from "@/lib/format";
+import { fmtDateTime, humanizeAction, initials, titleCase } from "@/lib/format";
 import { Button, Card, ConfirmModal, Empty, Field, Loading, Modal, Pill, SourcePill, StatusPill } from "@/components/ui";
 import { useToast } from "@/components/Toast";
+import { ActionMenu, Tabs, type MenuItem } from "@/components/blocks";
+
 
 const CAP_TIERS = ["S", "M", "L", "XL"];
 
 type ConfirmSpec = { title: string; body: ReactNode; confirmLabel: string; danger?: boolean; action: () => Promise<unknown> };
 
+type DetailTab = "overview" | "domains" | "features" | "activity";
+const DETAIL_TABS: ReadonlyArray<{ key: DetailTab; label: string }> = [
+  { key: "overview", label: "Overview" },
+  { key: "domains", label: "Domains" },
+  { key: "features", label: "Features" },
+  { key: "activity", label: "Activity" },
+];
+
+/**
+ * One organisation (owner, 3 Dec 2026): a header that says who it is and what
+ * state it is in, ONE main button, everything else behind Actions with the
+ * destructive ones last and in red, and the record split into tabs instead of
+ * one long page. The tab is in the address (?tab=) so a link can open it.
+ */
 export function TenantDetail() {
   const { slug = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const tab = (DETAIL_TABS.find((t) => t.key === params.get("tab"))?.key ?? "overview") as DetailTab;
+  const setTab = (t: DetailTab) => setParams(t === "overview" ? {} : { tab: t }, { replace: true });
   const { toast, fail } = useToast();
   const tenant = useAsync<TDetail>(() => platform.tenant(slug) as Promise<TDetail>, [slug]);
   const features = useAsync<FeatureRow[]>(() => platform.features(slug) as Promise<FeatureRow[]>, [slug]);
@@ -24,103 +44,140 @@ export function TenantDetail() {
   const reloadAll = () => { tenant.reload(); features.reload(); audit.reload(); };
 
   if (tenant.loading) return <Loading />;
-  if (tenant.error || !tenant.data) return <Empty>Couldn’t load tenant — {tenant.error?.message}</Empty>;
+  if (tenant.error || !tenant.data) return <Empty title="Organisation not loaded">{tenant.error?.message}</Empty>;
 
   const t = tenant.data;
   const db: TenantDatabase = t.database || {};
   const live = !!t.is_live;
   const status = String(t.status || "").toUpperCase();
+  const primaryHost = (t.subdomains || []).find((s) => s.is_primary)?.host || (t.subdomains || [])[0]?.host;
 
   const run = (spec: ConfirmSpec) => setConfirm(spec);
 
+  const goLive = () => run({
+    title: `Take ${t.display_name || t.slug} live?`, confirmLabel: "Go Live",
+    body: <>Marks the organisation Live and <b>hides its Test and Live switch</b>. The console can restore it later.</>,
+    action: () => platform.goLive(slug).then(() => { toast("Organisation is now live"); reloadAll(); }),
+  });
+
+  const actions: MenuItem[] = [
+    ...(live ? [] : [{ label: "Create Admin", icon: UserPlus, onSelect: () => setShowAdmin(true) }]),
+    {
+      label: "Run Migrations", icon: Database, onSelect: () => run({
+        title: `Run migrations for ${t.display_name || t.slug}?`, confirmLabel: "Run Migrations",
+        body: <>Applies any pending database migrations to <code className="tag">{db.db_name || t.slug}</code>.</>,
+        action: () => platform.migrate(slug).then(() => { toast("Migrations applied"); reloadAll(); }),
+      }),
+    },
+    {
+      label: "Seed Sandbox Demo", icon: FlaskConical, onSelect: () => run({
+        title: `Load the demo data into the sandbox?`, confirmLabel: "Seed Sandbox",
+        body: <>Loads the <b>demo business data</b> (employees, clients, operations files, invoices, containers) into the <b>sandbox</b>. Live data is untouched. Safe to run again.</>,
+        action: () => platform.seedSandboxDemo(slug).then(() => { toast("Sandbox demo seeded"); reloadAll(); }),
+      }),
+    },
+    ...(status === "SUSPENDED"
+      ? [{
+          label: "Resume", icon: PlayCircle, onSelect: () => run({
+            title: `Resume ${t.display_name || t.slug}?`, confirmLabel: "Resume",
+            body: <>Gives this organisation&rsquo;s users their access back. Its status returns to Live.</>,
+            action: () => platform.resume(slug).then(() => { toast("Organisation resumed"); reloadAll(); }),
+          }),
+        }]
+      : []),
+    { kind: "separator" },
+    ...(status === "SUSPENDED"
+      ? []
+      : [{
+          label: "Suspend", icon: ShieldOff, danger: true, onSelect: () => run({
+            title: `Suspend ${t.display_name || t.slug}?`, danger: true, confirmLabel: "Suspend",
+            body: <>Blocks <b>all</b> access for this organisation&rsquo;s users until it is resumed.</>,
+            action: () => platform.suspend(slug).then(() => { toast("Organisation suspended"); reloadAll(); }),
+          }),
+        }]),
+    {
+      label: "Wipe Sandbox", icon: Trash2, danger: true, onSelect: () => run({
+        title: `Wipe the sandbox of ${t.display_name || t.slug}?`, danger: true, confirmLabel: "Wipe Sandbox",
+        // The old wording said "truncates … and re-seeds baseline reference
+        // data", which reads like a tidy-up. It is a DROP SCHEMA CASCADE:
+        // every row anyone put in the sandbox is destroyed and not
+        // recoverable from the nightly dump if it was created after 01:00
+        // UTC. Say so before the button, not in an incident review after.
+        body: <>
+          <b>Destroys everything in the sandbox</b>: every record anyone has created or imported in Test mode. It is
+          rebuilt empty from the migrations and baseline data.
+          <br /><br />Live data is untouched. This cannot be undone, and sandbox work created since last night&rsquo;s
+          backup cannot be recovered. The wipe is recorded in the audit trail against your account.
+        </>,
+        action: () => platform.wipeSandbox(slug).then((r) => {
+          const res = r as { audited?: boolean } | null;
+          toast(res && res.audited === false
+            ? "Sandbox wiped, but the audit row FAILED to write. Check the server logs"
+            : "Sandbox wiped (recorded in the audit trail)",
+            res && res.audited === false ? "bad" : "ok");
+          reloadAll();
+        }),
+      }),
+    },
+  ];
+
+  const featureCount = (features.data || []).filter((f) => f.state === "on").length;
+
   return (
     <>
-      <div className="pagehd">
-        <Link to="/tenants" className="btn-link">← All tenants</Link>
-      </div>
+      <Link to="/tenants" className="backlink">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Organisations
+      </Link>
 
-      <div className="between wrap" style={{ marginBottom: 18 }}>
-        <div>
-          <h1 style={{ fontSize: 22 }}>{t.display_name || t.slug}</h1>
-          <div className="row" style={{ gap: 10, marginTop: 6 }}>
+      <div className="recordhd">
+        <span className="avatar lg" aria-hidden="true">{initials(t.display_name, t.slug)}</span>
+        <div className="who">
+          <h1>{t.display_name || t.slug}</h1>
+          <div className="meta">
             <StatusPill status={t.status} isLive={live} />
-            <span className="mono muted">{t.slug}</span>
-            {t.plan_code && <Pill tone="mute">{t.plan_code}</Pill>}
+            {t.plan_code && <Pill tone="accent">{titleCase(t.plan_code)} Plan</Pill>}
+            <span>{primaryHost || t.slug}</span>
           </div>
         </div>
-        <div className="row wrap" style={{ gap: 8, justifyContent: "flex-end" }}>
-          {!live && (
-            <Button size="sm" variant="primary" onClick={() => run({
-              title: `Take '${t.slug}' live?`, confirmLabel: "Go live",
-              body: <>Marks the tenant Live and <b>hides the tenant’s Test/Live toggle</b>. The console can restore it later.</>,
-              action: () => platform.goLive(slug).then(() => { toast("Tenant is now live"); reloadAll(); }),
-            })}>Go live</Button>
-          )}
-          {status === "SUSPENDED" ? (
-            <Button size="sm" onClick={() => run({
-              title: `Resume '${t.slug}'?`, confirmLabel: "Resume",
-              body: <>Restores tenant access (status → Live).</>,
-              action: () => platform.resume(slug).then(() => { toast("Tenant resumed"); reloadAll(); }),
-            })}>Resume</Button>
+        <div className="actions">
+          {live ? (
+            <Button variant="primary" onClick={() => setShowAdmin(true)}>
+              <UserPlus size={18} aria-hidden="true" />
+              Create Admin
+            </Button>
           ) : (
-            <Button size="sm" variant="danger" onClick={() => run({
-              title: `Suspend '${t.slug}'?`, danger: true, confirmLabel: "Suspend",
-              body: <>Blocks <b>all</b> access for this tenant’s users until resumed.</>,
-              action: () => platform.suspend(slug).then(() => { toast("Tenant suspended"); reloadAll(); }),
-            })}>Suspend</Button>
+            <Button variant="primary" onClick={goLive}>
+              <Rocket size={18} aria-hidden="true" />
+              Go Live
+            </Button>
           )}
-          <Button size="sm" variant="primary" onClick={() => setShowAdmin(true)}>Create admin</Button>
-          <Button size="sm" onClick={() => run({
-            title: `Migrate '${t.slug}'?`, confirmLabel: "Run migrations",
-            body: <>Applies any pending tenant DB migrations to <code className="tag">{db.db_name || t.slug}</code>.</>,
-            action: () => platform.migrate(slug).then(() => { toast("Migrations applied"); reloadAll(); }),
-          })}>Run migrations</Button>
-          <Button size="sm" variant="danger" onClick={() => run({
-            title: `Wipe sandbox for '${t.slug}'?`, danger: true, confirmLabel: "Wipe sandbox",
-            // The old wording said "truncates … and re-seeds baseline reference
-            // data", which reads like a tidy-up. It is a DROP SCHEMA CASCADE:
-            // every row anyone put in the sandbox is destroyed and not
-            // recoverable from the nightly dump if it was created after 01:00
-            // UTC. Say so before the button, not in an incident review after.
-            body: <>
-              <b>Destroys everything in the sandbox schema</b> — every record anyone has created or
-              imported in TEST mode — and rebuilds it empty from the migrations and baseline seeds.
-              <br />Live data is untouched. This cannot be undone, and sandbox work created since
-              last night&rsquo;s backup is not recoverable.
-              <br />The wipe is recorded in the audit trail against your account.
-            </>,
-            action: () => platform.wipeSandbox(slug).then((r) => {
-              const res = r as { audited?: boolean } | null;
-              toast(res && res.audited === false
-                ? "Sandbox wiped — but the audit row FAILED to write, check the server logs"
-                : "Sandbox wiped (recorded in the audit trail)",
-                res && res.audited === false ? "bad" : "ok");
-              reloadAll();
-            }),
-          })}>Wipe sandbox</Button>
-          <Button size="sm" onClick={() => run({
-            title: `Seed sandbox demo for '${t.slug}'?`, confirmLabel: "Seed sandbox",
-            body: <>Loads the <b>demo business dataset</b> (employees, clients, operations files, invoices, containers) into the <b>sandbox</b> schema. Live data is untouched. Idempotent — safe to re-run.</>,
-            action: () => platform.seedSandboxDemo(slug).then(() => { toast("Sandbox demo seeded"); reloadAll(); }),
-          })}>Seed sandbox demo</Button>
+          <ActionMenu items={actions} />
         </div>
       </div>
 
-      <div className="grid2">
-        <PlanCard slug={slug} t={t} plans={plans.data || []} onSaved={reloadAll} />
-        <CapacityCard slug={slug} db={db} onSaved={reloadAll} />
-        <SandboxCard slug={slug} t={t} onSaved={reloadAll} />
+      <div style={{ marginTop: 20 }}>
+        <Tabs
+          label="Organisation"
+          value={tab}
+          onChange={setTab}
+          tabs={DETAIL_TABS.map((d) => ({
+            ...d,
+            count: d.key === "domains" ? (t.subdomains || []).length : d.key === "features" && features.data ? featureCount : undefined,
+          }))}
+        />
       </div>
 
-      <DomainsCard slug={slug} t={t} onSaved={reloadAll} />
-
-      <div style={{ marginTop: 16 }}>
-        <FeaturesCard slug={slug} state={features} />
-      </div>
-
-      <div style={{ marginTop: 16 }}>
-        <AuditCard state={audit} />
-      </div>
+      {tab === "overview" && (
+        <div className="grid-auto">
+          <PlanCard slug={slug} t={t} plans={plans.data || []} onSaved={reloadAll} />
+          <CapacityCard slug={slug} db={db} onSaved={reloadAll} />
+          <SandboxCard slug={slug} t={t} onSaved={reloadAll} />
+        </div>
+      )}
+      {tab === "domains" && <DomainsCard slug={slug} t={t} onSaved={reloadAll} />}
+      {tab === "features" && <FeaturesCard slug={slug} state={features} />}
+      {tab === "activity" && <AuditCard state={audit} />}
 
       {confirm && (
         <ConfirmModal
@@ -165,7 +222,7 @@ function CreateAdminModal({ slug, onClose, onDone }: { slug: string; onClose: ()
 
   return (
     <Modal
-      title="Create tenant admin"
+      title="Create organisation admin"
       onClose={onClose}
       footer={
         <>
@@ -206,7 +263,7 @@ function PlanCard({ slug, t, plans, onSaved }: { slug: string; t: TDetail; plans
       <dl className="kv">
         <dt>Current</dt><dd>{current ? <Pill tone="mute">{current}</Pill> : "—"}</dd>
         <dt>Change to</dt>
-        <dd className="row" style={{ gap: 8 }}>
+        <dd className="row wrap" style={{ gap: 8 }}>
           <select value={plan} onChange={(e) => setPlan(e.target.value)} style={{ width: "auto" }}>
             {options.map((code) => <option key={code} value={code}>{code}</option>)}
           </select>
@@ -214,7 +271,7 @@ function PlanCard({ slug, t, plans, onSaved }: { slug: string; t: TDetail; plans
         </dd>
       </dl>
       <p className="muted" style={{ margin: "10px 4px 0", fontSize: 12 }}>
-        Re-projects the plan’s included features. Per-tenant overrides are kept.
+        Re-projects the plan’s included features. Overrides set for this organisation are kept.
       </p>
     </Card>
   );
@@ -229,13 +286,13 @@ function CapacityCard({ slug, db, onSaved }: { slug: string; db: TenantDatabase;
     platform.setCapacity(slug, tier).then(() => { toast("Capacity set to " + tier); onSaved(); }).catch(fail).finally(() => setBusy(false));
   };
   return (
-    <Card title="Database & capacity">
+    <Card title="Database and Capacity">
       <dl className="kv">
         <dt>DB name</dt><dd className="mono">{String(db.db_name || "—")}</dd>
         <dt>Region</dt><dd>{String(db.region || "—")}</dd>
-        <dt>Owned by</dt><dd>{db.tenant_owned ? "Tenant" : "Praxis"}</dd>
+        <dt>Owned by</dt><dd>{db.tenant_owned ? "Organisation" : "Praxis"}</dd>
         <dt>Capacity tier</dt>
-        <dd className="row" style={{ gap: 8 }}>
+        <dd className="row wrap" style={{ gap: 8 }}>
           <select value={tier} onChange={(e) => setTier(e.target.value)} style={{ width: "auto" }}>
             {CAP_TIERS.map((x) => <option key={x}>{x}</option>)}
           </select>
@@ -562,12 +619,12 @@ function SandboxCard({ slug, t, onSaved }: { slug: string; t: TDetail; onSaved: 
   };
   const auto = Number(t.sandbox_wipe_days ?? 0) > 0;
   return (
-    <Card title="Sandbox & lifecycle">
+    <Card title="Sandbox">
       <dl className="kv">
         <dt>Auto-wipe every</dt>
-        <dd className="row" style={{ gap: 8 }}>
+        <dd className="row wrap" style={{ gap: 8 }}>
           <input type="number" min={0} max={365} value={days} onChange={(e) => setDays(e.target.value)} style={{ width: 90 }} />
-          <span className="muted">days — 0 = never (manual only)</span>
+          <span className="muted">days, 0 for manual only</span>
           <Button size="sm" onClick={save} loading={busy}>Set</Button>
         </dd>
         <dt>Wipe mode</dt>
@@ -627,7 +684,7 @@ function FeaturesCard({ slug, state }: { slug: string; state: AsyncState<Feature
                         {r.state === "on" ? "Turn off" : "Turn on"}
                       </Button>
                       {r.source === "override" && (
-                        <Button size="sm" variant="ghost" style={{ marginLeft: 6 }} onClick={() => clear(r)} title="Remove the per-tenant override; revert to plan/default">Clear</Button>
+                        <Button size="sm" variant="ghost" style={{ marginLeft: 6 }} onClick={() => clear(r)} title="Remove this organisation's override and go back to the plan or default">Clear</Button>
                       )}
                     </td>
                   </tr>
@@ -648,7 +705,7 @@ function AuditCard({ state }: { state: AsyncState<AuditRow[]> }) {
     <Card title="Recent platform activity">
       <div style={{ margin: -16 }}>
         {state.loading ? <Loading /> : rows.length === 0 ? (
-          <div className="empty">No platform actions recorded for this tenant yet.</div>
+          <div className="empty">No platform actions recorded for this organisation yet.</div>
         ) : (
           <div className="tbl-wrap" style={{ border: "none" }}>
             <table>

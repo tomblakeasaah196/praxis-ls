@@ -30,7 +30,7 @@ export function Plans() {
       ) : (
         <div className="tbl-wrap">
           <table>
-            <thead><tr><th>Code</th><th>Name</th><th>Setup (XAF)</th><th>Yearly (XAF)</th><th>Features</th><th>Tenants</th><th></th></tr></thead>
+            <thead><tr><th>Code</th><th>Name</th><th>Setup (XAF)</th><th>Yearly (XAF)</th><th>Features</th><th>Organisations</th><th></th></tr></thead>
             <tbody>
               {rows.map((p) => (
                 <tr key={p.code}>
@@ -164,7 +164,7 @@ function FeatureEditor({ plan, onClose, onSaved }: { plan: Plan; onClose: () => 
           </table>
         </div>
       )}
-      <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>Saving re-projects feature_state for every tenant on this plan.</p>
+      <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>Saving re-projects feature_state for every organisation on this plan.</p>
     </Modal>
   );
 }
@@ -197,7 +197,7 @@ function DeletePlan({ plan, plans, onClose, onDone, fail, toast }: { plan: Plan;
           </select>
           <div className="muted" style={{ fontSize: 12 }}>They’ll be re-projected onto the replacement plan.</div>
         </div>
-      ) : <>This plan has no tenants and will be removed.</>}
+      ) : <>This plan has no organisations and will be removed.</>}
     />
   );
 }

@@ -75,7 +75,7 @@ export function ShareErrorModal({ errorId, onClose }: { errorId: string; onClose
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <Channel
-            icon="📱"
+            icon=""
             title="WhatsApp"
             desc="Opens wa.me with the message pre-filled"
             action={
@@ -86,7 +86,7 @@ export function ShareErrorModal({ errorId, onClose }: { errorId: string; onClose
           />
 
           <Channel
-            icon="✉️"
+            icon=""
             title="Email"
             desc="Opens your mail client with subject and body ready"
             action={
@@ -98,7 +98,7 @@ export function ShareErrorModal({ errorId, onClose }: { errorId: string; onClose
 
           <div className="card">
             <div className="bd" style={{ padding: 12 }}>
-              <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 2 }}>🔔 In-house notification</div>
+              <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 2 }}>In-House Notification</div>
               <div className="muted" style={{ fontSize: 11.5, marginBottom: 10 }}>
                 Send to a platform team member — appears in their bell, and stays there until read
               </div>
@@ -113,7 +113,7 @@ export function ShareErrorModal({ errorId, onClose }: { errorId: string; onClose
                 </select>
                 <input placeholder="Optional note…" value={note} onChange={(e) => setNote(e.target.value)} />
                 <Button size="sm" variant="primary" loading={sending} onClick={() => void sendInHouse()}>
-                  🔔 Send notification
+                  Send Notification
                 </Button>
               </div>
             </div>
@@ -122,14 +122,14 @@ export function ShareErrorModal({ errorId, onClose }: { errorId: string; onClose
           <div className="card">
             <div className="bd" style={{ padding: 12 }}>
               <div className="row between" style={{ marginBottom: 8 }}>
-                <div style={{ fontWeight: 600, fontSize: 13 }}>📋 Plain text (for clipboard / AI)</div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>Plain Text, for the Clipboard or AI</div>
                 <Button size="sm" variant="ghost" onClick={() => void copy(targets.plain, "Error")}>Copy</Button>
               </div>
               <pre
                 className="mono"
                 style={{
                   fontSize: 10.5, lineHeight: 1.5, margin: 0, padding: 10, borderRadius: 8,
-                  background: "var(--panel-2, rgba(0,0,0,.25))", maxHeight: 160, overflowY: "auto",
+                  background: "var(--sunk)", maxHeight: 160, overflowY: "auto",
                   whiteSpace: "pre-wrap", wordBreak: "break-word",
                 }}
               >

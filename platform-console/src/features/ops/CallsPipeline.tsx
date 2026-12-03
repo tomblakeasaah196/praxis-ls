@@ -82,7 +82,7 @@ export function CallsPipeline() {
                 {data.history.map((h) => (
                   <span
                     key={h.run_id}
-                    title={`${fmtDateTime(h.started_at)} — ${h.status === "PASSED" ? "passed" : `failed: ${h.failed.join(", ") || "tenant checks"}`}`}
+                    title={`${fmtDateTime(h.started_at)} — ${h.status === "PASSED" ? "passed" : `failed: ${h.failed.join(", ") || "organisation checks"}`}`}
                   >
                     <Pill tone={h.status === "PASSED" ? "ok" : "bad"}>{h.status === "PASSED" ? "✓" : "✗"}</Pill>
                   </span>

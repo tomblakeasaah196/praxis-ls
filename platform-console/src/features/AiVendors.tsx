@@ -39,7 +39,7 @@ export function AiVendorsSection() {
             <span className="muted">→</span>
             <Pill tone="mute">{fallback ? fallback.display_name || fallback.vendor : "—"}</Pill>
             <span className="muted">
-              {primary ? "Chosen here; every tenant's assistant and drafting tries the primary first." : "No primary chosen yet — the code default applies."}
+              {primary ? "Chosen here; every organisation's assistant and drafting tries the primary first." : "No primary chosen yet — the code default applies."}
             </span>
           </div>
         )}
@@ -98,7 +98,7 @@ function MakePrimaryButton({ v, onDone }: { v: AiVendor; onDone: () => void }) {
         variant="ghost"
         size="sm"
         onClick={() => setAsking(true)}
-        title={ready ? `Make ${name} the first chat provider every tenant's AI tries` : `${name} needs a saved key and Active on before it can answer first`}
+        title={ready ? `Make ${name} the first chat provider every organisation's AI tries` : `${name} needs a saved key and Active on before it can answer first`}
       >
         Use as primary
       </Button>
@@ -237,7 +237,7 @@ function VendorCard({ v, onSaved }: { v: AiVendor; onSaved: () => void }) {
   );
   return (
     <Card title={title} actions={<TestButton vendor={v.vendor} />}>
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
+      <div className="cols2">
         <Field label="Model"><input className="in" value={f.current_model} onChange={set("current_model")} placeholder="model id" /></Field>
         <Field label="Endpoint URL"><input className="in" value={f.endpoint_url} onChange={set("endpoint_url")} placeholder="https://api.provider.com/v1" /></Field>
         <Field label="API key" hint={v.has_key ? "A key is saved. Leave blank to keep it." : "No key saved yet."}>
