@@ -52,6 +52,7 @@ const FIELDS = [
   { key: "interview_time", en: "Interview time", fr: "Heure de l'entretien" },
   { key: "interview_format", en: "Interview format", fr: "Format de l'entretien" },
   { key: "interview_location", en: "Where (place or link)", fr: "Lieu ou lien" },
+  { key: "interview_details", en: "Interview details", fr: "Détails de l'entretien" },
   { key: "document_list", en: "Documents requested", fr: "Documents demandés" },
   { key: "upload_link", en: "Upload link", fr: "Lien de dépôt" },
   { key: "due_date", en: "Due date", fr: "Date limite" },
@@ -80,24 +81,28 @@ const DEFAULTS = {
       ].join(""),
     },
   },
+  // The date, time, format and place are ONE field, `{{interview_details}}`,
+  // because what belongs there depends on whether an interview is booked: the
+  // list and "confirm the time suits you" when one is, and what happens next
+  // when none is. Four separate fields in the body opened, with no interview,
+  // on four empty bullets and a subject ending "on" (B-10, demo of 03/12/2026).
+  // The subject carries no date for the same reason: it is in the body.
   interview_invite: {
     en: {
-      subject: "Interview for {{role}} on {{interview_date}}",
+      subject: "Interview for {{role}}",
       body: [
         P("Dear {{first_name}},"),
         P("We enjoyed reading your application for the {{role}} position and would like to invite you to an interview."),
-        "<ul><li><strong>Date:</strong> {{interview_date}}</li><li><strong>Time:</strong> {{interview_time}}</li><li><strong>Format:</strong> {{interview_format}}</li><li><strong>Where:</strong> {{interview_location}}</li></ul>",
-        P("Please reply to this email to confirm that the time suits you, or to suggest another."),
+        "{{interview_details}}",
         P("Kind regards,<br>{{sender_name}}"),
       ].join(""),
     },
     fr: {
-      subject: "Entretien pour le poste de {{role}} le {{interview_date}}",
+      subject: "Entretien pour le poste de {{role}}",
       body: [
         P("Bonjour {{first_name}},"),
         P("Votre candidature au poste de {{role}} a retenu notre attention et nous souhaitons vous rencontrer en entretien."),
-        "<ul><li><strong>Date :</strong> {{interview_date}}</li><li><strong>Heure :</strong> {{interview_time}}</li><li><strong>Format :</strong> {{interview_format}}</li><li><strong>Lieu :</strong> {{interview_location}}</li></ul>",
-        P("Merci de répondre à ce message pour confirmer que l'horaire vous convient, ou pour en proposer un autre."),
+        "{{interview_details}}",
         P("Cordialement,<br>{{sender_name}}"),
       ].join(""),
     },
@@ -207,18 +212,58 @@ function timeOf(iso, lang, timeZone) {
 /** First word of a name, for the salutation. "Marie-Claire Nguema" → "Marie-Claire". */
 const firstNameOf = (full) => String(full || "").trim().split(/\s+/)[0] || "";
 
+/** The words an interview field reads when nothing is booked yet. A tenant's
+ *  own template may still name the four fields one by one, and "Date: to be
+ *  confirmed" is a sentence where "Date: " is a hole. */
+const TBC = { en: "to be confirmed", fr: "à confirmer" };
+
+const DETAIL_LABEL = {
+  en: { date: "Date:", time: "Time:", format: "Format:", where: "Where:" },
+  fr: { date: "Date :", time: "Heure :", format: "Format :", where: "Lieu :" },
+};
+
+const NEXT_STEP = {
+  booked: {
+    en: "Please reply to this email to confirm that the time suits you, or to suggest another.",
+    fr: "Merci de répondre à ce message pour confirmer que l'horaire vous convient, ou pour en proposer un autre.",
+  },
+  unbooked: {
+    en: "We will contact you shortly to agree a date and time. If some days or times are difficult for you, reply to this email and let us know.",
+    fr: "Nous vous contacterons prochainement pour convenir d'une date et d'une heure. Si certains jours ou horaires ne vous conviennent pas, merci de nous l'indiquer en répondant à ce message.",
+  },
+};
+
+/** Where the interview happens, as HTML built from escaped parts. */
+function whereOf(interview, lang) {
+  if (interview.format === "VIDEO" && interview.meeting_url) {
+    return `<a href="${esc(interview.meeting_url)}">${esc(interview.meeting_url)}</a>`;
+  }
+  if (interview.location) return esc(interview.location);
+  if (interview.format === "PHONE") return lang === "fr" ? "Nous vous appellerons" : "We will call you";
+  if (interview.format === "VIDEO") return lang === "fr" ? "Nous vous enverrons le lien" : "We will send you the link";
+  return TBC[lang];
+}
+
 /**
- * Every field's HTML value for this candidate. Text is escaped; the two fields
- * that ARE markup (the document list and the link) are built from escaped
- * parts here, so nothing the candidate typed is ever inserted raw.
+ * Every field's HTML value for this candidate. Text is escaped; the fields
+ * that ARE markup (the interview details, the document list and the link) are
+ * built from escaped parts here, so nothing the candidate typed is ever
+ * inserted raw.
  */
-function fieldValues({ applicant, company, sender, interview, request, lang, timeZone }) {
+function fieldValues({ applicant, company, sender, interview, request, lang: asked, timeZone }) {
+  const lang = asked === "fr" ? "fr" : "en";
   const role = applicant.vacancy_title || (lang === "fr" ? "la candidature spontanée" : "your open application");
-  const where = interview
-    ? interview.format === "VIDEO" && interview.meeting_url
-      ? `<a href="${esc(interview.meeting_url)}">${esc(interview.meeting_url)}</a>`
-      : esc(interview.location || (interview.format === "PHONE" ? (lang === "fr" ? "Nous vous appellerons" : "We will call you") : ""))
-    : "";
+  const tbc = TBC[lang];
+  const date = interview ? esc(dayFirst(interview.starts_at, lang, timeZone)) || tbc : tbc;
+  const time = interview ? esc(timeOf(interview.starts_at, lang, timeZone)) || tbc : tbc;
+  const format = interview ? esc((FORMAT_LABEL[interview.format] || FORMAT_LABEL.IN_PERSON)[lang]) : tbc;
+  const where = interview ? whereOf(interview, lang) : tbc;
+  const L = DETAIL_LABEL[lang];
+  const details = interview
+    ? `<ul><li><strong>${L.date}</strong> ${date}</li><li><strong>${L.time}</strong> ${time}</li>`
+      + `<li><strong>${L.format}</strong> ${format}</li><li><strong>${L.where}</strong> ${where}</li></ul>`
+      + P(NEXT_STEP.booked[lang])
+    : P(NEXT_STEP.unbooked[lang]);
   const items = request && Array.isArray(request.items) ? request.items : [];
   return {
     first_name: esc(firstNameOf(applicant.full_name)),
@@ -226,10 +271,11 @@ function fieldValues({ applicant, company, sender, interview, request, lang, tim
     role: esc(role),
     company: esc(company || ""),
     sender_name: esc(sender || ""),
-    interview_date: interview ? esc(dayFirst(interview.starts_at, lang, timeZone)) : "",
-    interview_time: interview ? esc(timeOf(interview.starts_at, lang, timeZone)) : "",
-    interview_format: interview ? esc((FORMAT_LABEL[interview.format] || FORMAT_LABEL.IN_PERSON)[lang]) : "",
+    interview_date: date,
+    interview_time: time,
+    interview_format: format,
     interview_location: where,
+    interview_details: details,
     document_list: items.length ? `<ul>${items.map((i) => `<li>${esc(i.label)}</li>`).join("")}</ul>` : "",
     upload_link: request && request.upload_url ? `<a href="${esc(request.upload_url)}">${esc(request.upload_url)}</a>` : "",
     due_date: request && request.due_on ? esc(dayFirst(request.due_on, lang, timeZone)) : "",
@@ -240,7 +286,17 @@ function fieldValues({ applicant, company, sender, interview, request, lang, tim
  *  a candidate would read. Subjects are plain text, so their values are the
  *  text (unescaped) and the composer escapes on send. */
 function fill(text, values, { plain = false } = {}) {
-  return String(text || "").replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_m, k) => {
+  let out = String(text || "");
+  // A block field the template editor wrapped in a paragraph of its own
+  // (`<p>{{interview_details}}</p>`, which is what saving a template does to
+  // a field on its own line) takes the paragraph's place. Left inside it, the
+  // list and paragraphs it carries would be a `<p>` holding a `<ul>`, which
+  // every parser splits into blank lines around the details.
+  if (!plain) {
+    out = out.replace(/<p(?:\s[^>]*)?>\s*\{\{\s*(interview_details|document_list)\s*\}\}\s*<\/p>/g, (_m, k) =>
+      (values[k] === null || values[k] === undefined ? "" : String(values[k])));
+  }
+  return out.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_m, k) => {
     const v = values[k] === null || values[k] === undefined ? "" : String(values[k]);
     return plain ? v.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'") : v;
   });

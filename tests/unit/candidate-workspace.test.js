@@ -265,6 +265,121 @@ describe("recruitment templates", () => {
     expect(templates.resolve(own, "rejection", "en")).toMatchObject({ customised: false });
   });
 
+  /* B-10 (demo of 03/12/2026): the Interview Invitation opened from the
+     candidate's Mail tab came out as a skeleton. The tab names no interview,
+     the server looked none up, and the template's four interview fields and
+     its "on {{interview_date}}" subject all filled with nothing. */
+  describe("the Interview Invitation (B-10)", () => {
+    const A = "12121212-1212-4121-8121-121212121212";
+    const I = "34343434-3434-4343-8343-343434343434";
+    const person = { applicant_id: A, full_name: "Marie Nguema", email: "marie@example.cm", vacancy_title: "Driver", vacancy_id: null };
+    const booked = {
+      candidate_interview_id: I, applicant_id: A, status: "SCHEDULED",
+      starts_at: new Date("2026-07-03T08:30:00Z"), format: "VIDEO", meeting_url: "https://meet.example.cm/abc", location: null,
+    };
+    const render = (language, interviewId = null) =>
+      service.renderTemplate(client, { id: A, key: "interview_invite", language, interviewId, actor, timeZone: "Africa/Douala" });
+    const textOf = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
+    beforeEach(() => {
+      jest.spyOn(repo, "get").mockResolvedValue(person);
+      jest.spyOn(repo, "listTemplates").mockResolvedValue([]);
+      jest.spyOn(repo, "companyName").mockResolvedValue("SmartLS");
+    });
+
+    it.each(["en", "fr"])("with nothing booked, says what happens next and leaves no hole (%s)", async (lang) => {
+      jest.spyOn(repo, "nextInterview").mockResolvedValue(null);
+      const out = await render(lang);
+      expect(out.subject).toBe(lang === "fr" ? "Entretien pour le poste de Driver" : "Interview for Driver");
+      const text = textOf(out.body_html);
+      expect(text).toContain(lang === "fr" ? "Bonjour Marie," : "Dear Marie,");
+      expect(text).toContain(lang === "fr" ? "Nous vous contacterons prochainement pour convenir d'une date" : "We will contact you shortly to agree a date and time.");
+      expect(text).toContain("Ada Recruiter");
+      // No label followed by nothing, and no list at all.
+      expect(out.body_html).not.toMatch(/<\/strong>\s*<\/li>/);
+      expect(out.body_html).not.toContain("<ul>");
+      expect(out.body_html).not.toMatch(/\{\{|\}\}/);
+      expect(out.interview_id).toBeNull();
+    });
+
+    it("from the Mail tab, fills from the next booked interview, day-first, with its link", async () => {
+      const next = jest.spyOn(repo, "nextInterview").mockResolvedValue(booked);
+      const out = await render("en");
+      expect(next).toHaveBeenCalledWith(client, A);
+      const text = textOf(out.body_html);
+      expect(text).toContain("Date: 03/07/2026");
+      expect(text).toContain("Time: 09:30");
+      expect(text).toContain("Format: Video call");
+      expect(out.body_html).toContain('<a href="https://meet.example.cm/abc">');
+      expect(text).toContain("Please reply to this email to confirm that the time suits you");
+      expect(out.interview_id).toBe(I);
+    });
+
+    it("in French, reads as French with the same day-first date", async () => {
+      jest.spyOn(repo, "getInterview").mockResolvedValue({ ...booked, format: "IN_PERSON", meeting_url: null, location: "Siège, 2e étage" });
+      const out = await render("fr", I);
+      const text = textOf(out.body_html);
+      expect(text).toContain("Date : 03/07/2026");
+      expect(text).toContain("Heure : 09:30");
+      expect(text).toContain("Format : En présentiel");
+      expect(text).toContain("Lieu : Siège, 2e étage");
+      expect(text).toContain("Merci de répondre à ce message pour confirmer que l'horaire vous convient");
+    });
+
+    it("the interview the caller named wins over the next booked one", async () => {
+      const get = jest.spyOn(repo, "getInterview").mockResolvedValue(booked);
+      const next = jest.spyOn(repo, "nextInterview").mockResolvedValue(null);
+      await render("en", I);
+      expect(get).toHaveBeenCalledWith(client, A, I);
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it("no other template looks an interview up or claims one", async () => {
+      const next = jest.spyOn(repo, "nextInterview").mockResolvedValue(booked);
+      jest.spyOn(repo, "getInterview").mockResolvedValue(booked);
+      const out = await service.renderTemplate(client, { id: A, key: "offer", language: "en", interviewId: I, actor, timeZone: "UTC" });
+      expect(next).not.toHaveBeenCalled();
+      expect(out.interview_id).toBeNull();
+    });
+
+    it("a tenant template naming the fields one by one reads 'to be confirmed', never a blank", () => {
+      const en = templates.fieldValues({ applicant: person, lang: "en", timeZone: "UTC" });
+      const fr = templates.fieldValues({ applicant: person, lang: "fr", timeZone: "UTC" });
+      for (const k of ["interview_date", "interview_time", "interview_format", "interview_location"]) {
+        expect(en[k]).toBe("to be confirmed");
+        expect(fr[k]).toBe("à confirmer");
+      }
+    });
+
+    it("a tenant's saved wording keeps the details out of a paragraph, so no blank lines appear around them", async () => {
+      // Saving in the template editor wraps a field on its own line in <p>.
+      jest.spyOn(repo, "listTemplates").mockResolvedValue([{
+        template_key: "interview_invite", language: "en", subject: "Interview: {{role}}",
+        body_html: "<p>Dear {{first_name}},</p><p>{{interview_details}}</p><p>Kind regards,<br>{{sender_name}}</p>",
+      }]);
+      jest.spyOn(repo, "nextInterview").mockResolvedValue(booked);
+      const out = await render("en");
+      expect(out.body_html).not.toMatch(/<p>\s*<ul>/);
+      expect(out.body_html).toMatch(/<p>Dear Marie,<\/p><ul>/);
+      expect(out.body_html).toContain("Date:</strong> 03/07/2026");
+      expect(out.subject).toBe("Interview: Driver");
+    });
+
+    it("offers the details field to the template editor", () => {
+      expect(templates.FIELDS.map((f) => f.key)).toContain("interview_details");
+    });
+
+    it("the details it writes carry no em dash, booked or not, in either language", () => {
+      for (const lang of ["en", "fr"]) {
+        for (const interview of [null, { ...booked, format: "PHONE", meeting_url: null }, { ...booked, meeting_url: null }]) {
+          const v = templates.fieldValues({ applicant: person, interview, lang, timeZone: "UTC" });
+          expect(`${v.interview_details}${v.interview_location}`).not.toMatch(/—|--/);
+          expect(v.interview_location).not.toBe("");
+        }
+      }
+    });
+  });
+
   it("ships every template in both languages with no em dash", () => {
     for (const key of templates.KEYS) {
       for (const lang of ["en", "fr"]) {

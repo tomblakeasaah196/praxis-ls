@@ -19,10 +19,30 @@
  *   party       the sender is a client, supplier or employee in master data,
  *               matched on the exact address. Leads are NOT included: a lead is
  *               somebody we have not done business with yet.
+ *   contact     the sender is a saved contact person at a client, supplier or
+ *               one of our own companies (`client_contact`, `supplier_contact`,
+ *               `entity_contact`), matched on the exact address. The party row
+ *               holds one address; the people we actually correspond with there
+ *               are its contacts, and their signatures were the ones held back.
+ *   written_to  this reader, or the mailbox the message arrived in, has sent
+ *               mail TO this address (To, Cc or Bcc; drafts do not count). A
+ *               person we chose to write to is a person we know.
  *   own_domain  the sender is on one of the tenant's own mailbox domains. A
  *               consumer domain (gmail.com, yahoo.fr) is never "own", or every
  *               Gmail user on earth would qualify through one connected inbox.
  *   sent        we sent it. Nothing in it reports to anyone but us.
+ *
+ * `contact` and `written_to` are the owner's decision of 3 Dec 2026 (B-12):
+ * signature logos from the people a user deals with every day stayed behind
+ * "Show images", which made every message from them look unfinished.
+ *
+ * Leads are still NOT trusted under any kind (15 Oct decision, kept): a lead is
+ * somebody we have not done business with yet, and many are raised from the
+ * public enquiry form, where anybody can type any address. A lead we have
+ * written to is trusted as `written_to`, because of the writing.
+ *
+ * Images that came WITH the message (`cid:` parts, `data:` URIs) are not
+ * remote and are never held, trusted or not (`message-body.ts`).
  *
  * ── WHO IS NEVER TRUSTED ────────────────────────────────────────────────────
  *
@@ -50,6 +70,9 @@ const CONSUMER = new Set([
   "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "gmx.fr",
   "mail.com", "orange.fr", "free.fr", "laposte.net", "sfr.fr", "wanadoo.fr", "zoho.com",
 ]);
+
+/** Read only: nothing is ever added to it, so one instance serves every empty lookup. */
+const EMPTY = new Set();
 
 const norm = (address) => String(address || "").trim().toLowerCase();
 const domainOf = (address) => {
@@ -91,39 +114,71 @@ async function remove(client, actor, id) {
   return { email_image_trust_id: id, removed: true };
 }
 
-/** Every lookup `annotate` needs, for a set of addresses, in three queries. */
-async function lookups(client, actor, addresses) {
-  const [mine, parties, domains] = await Promise.all([
+/**
+ * Every lookup `annotate` needs, for a set of addresses, in four queries per
+ * conversation opened (never one per message).
+ *
+ * `mailboxId` is the mailbox the conversation arrived in, for `written_to`.
+ */
+async function lookups(client, actor, addresses, mailboxId = null) {
+  const [mine, parties, domains, written] = await Promise.all([
     client.query(
       `SELECT sender_address FROM email_image_trust WHERE user_id = $1 AND sender_address = ANY($2::text[])`,
       [actor.user_id, addresses],
     ),
-    // Matched by the functional indexes from 10736, as knownParty is.
+    // The party rows match the functional indexes from 10736, as knownParty
+    // does; the contact rows match the citext indexes from 14850.
     client.query(
-      `SELECT lower(email) AS address FROM client_master   WHERE lower(email) = ANY($1::text[]) AND is_active
-       UNION SELECT lower(email) FROM supplier_master WHERE lower(email) = ANY($1::text[]) AND is_active
-       UNION SELECT lower(email) FROM employee        WHERE lower(email) = ANY($1::text[]) AND is_active`,
+      `SELECT lower(email) AS address, 'party' AS kind FROM client_master WHERE lower(email) = ANY($1::text[]) AND is_active
+       UNION SELECT lower(email), 'party' FROM supplier_master WHERE lower(email) = ANY($1::text[]) AND is_active
+       UNION SELECT lower(email), 'party' FROM employee        WHERE lower(email) = ANY($1::text[]) AND is_active
+       UNION SELECT lower(email::text), 'contact' FROM client_contact   WHERE email = ANY($1::citext[]) AND is_active
+       UNION SELECT lower(email::text), 'contact' FROM supplier_contact WHERE email = ANY($1::citext[]) AND is_active
+       UNION SELECT lower(email::text), 'contact' FROM entity_contact   WHERE email = ANY($1::citext[]) AND is_active`,
       [addresses],
     ),
     client.query(
       `SELECT DISTINCT lower(split_part(email_address, '@', 2)) AS domain
          FROM email_connection WHERE status <> 'DISABLED'`,
     ),
+    // One probe per sender address, each answered by the GIN index on the
+    // recipients of sent mail (14850) and stopping at the first message found.
+    // Sent by this reader from any mailbox, from a mailbox this reader owns
+    // (mail sent from their phone syncs in with no Praxis author), or from the
+    // mailbox this conversation is in.
+    client.query(
+      `SELECT a.address
+         FROM unnest($1::text[]) AS a(address)
+        WHERE EXISTS (
+          SELECT 1 FROM email_message m
+           WHERE m.direction = 'OUT'
+             AND (m.to_address || m.cc_address || m.bcc_address) @> ARRAY[a.address::citext]
+             AND m.folder <> 'DRAFTS'
+             AND (m.email_connection_id = $2
+                  OR m.origin_user_id = $3
+                  OR m.email_connection_id IN (
+                    SELECT c.email_connection_id FROM email_connection c WHERE c.owner_user_id = $3)))`,
+      [addresses, mailboxId, actor.user_id],
+    ),
   ]);
   return {
     mine: new Set(mine.rows.map((r) => r.sender_address)),
-    parties: new Set(parties.rows.map((r) => r.address)),
+    parties: new Set(parties.rows.filter((r) => r.kind !== "contact").map((r) => r.address)),
+    contacts: new Set(parties.rows.filter((r) => r.kind === "contact").map((r) => r.address)),
     own: new Set(domains.rows.map((r) => r.domain).filter((d) => d && !CONSUMER.has(d))),
+    written: new Set(written.rows.map((r) => norm(r.address))),
   };
 }
 
 /** One message's answer, given the lookups. Pure, so the rules are testable. */
-function decide(message, { mine, parties, own }) {
+function decide(message, { mine, parties, contacts = EMPTY, written = EMPTY, own }) {
   if (message.direction === "OUT") return { trusted: true, reason: "sent" };
   if (HELD.has(message.auth_verdict)) return { trusted: false, reason: "held" };
   const address = norm(message.from_address);
   if (mine.has(address)) return { trusted: true, reason: "sender" };
   if (parties.has(address)) return { trusted: true, reason: "party" };
+  if (contacts.has(address)) return { trusted: true, reason: "contact" };
+  if (written.has(address)) return { trusted: true, reason: "written_to" };
   if (own.has(domainOf(address))) return { trusted: true, reason: "own_domain" };
   return { trusted: false, reason: null };
 }
@@ -139,9 +194,9 @@ async function annotate(client, actor, thread) {
   const messages = (thread && thread.messages) || [];
   if (!messages.length) return thread;
   const addresses = [...new Set(messages.map((m) => norm(m.from_address)).filter(Boolean))];
-  let found = { mine: new Set(), parties: new Set(), own: new Set() };
+  let found = { mine: EMPTY, parties: EMPTY, contacts: EMPTY, written: EMPTY, own: EMPTY };
   try {
-    found = await lookups(client, actor, addresses);
+    found = await lookups(client, actor, addresses, thread.email_connection_id || null);
   } catch (err) {
     logger.warn({ err, thread: thread.email_thread_id }, "[mail] image trust lookup failed; images stay held");
   }

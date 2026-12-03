@@ -179,6 +179,19 @@ module.exports = {
       .query("SELECT * FROM candidate_interview WHERE candidate_interview_id = $1 AND applicant_id = $2", [interviewId, applicantId])
       .then((r) => r.rows[0] || null);
   },
+  /** The candidate's next booked interview, for an invitation opened without
+   *  naming one (the Mail tab's Write Email). Served by
+   *  idx_candidate_interview_applicant (applicant_id, starts_at). */
+  nextInterview(client, applicantId) {
+    return client
+      .query(
+        `SELECT * FROM candidate_interview
+          WHERE applicant_id = $1 AND status = 'SCHEDULED' AND starts_at >= now()
+          ORDER BY starts_at ASC LIMIT 1`,
+        [applicantId],
+      )
+      .then((r) => r.rows[0] || null);
+  },
   insertInterview: (client, row) => insertOne(client, "candidate_interview", row),
   updateInterview: (client, id, patch) => updateOne(client, "candidate_interview", "candidate_interview_id", id, { ...patch, updated_at: new Date() }),
   listFeedback(client, applicantId) {
