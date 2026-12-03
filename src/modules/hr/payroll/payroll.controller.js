@@ -56,11 +56,12 @@ module.exports = {
   /* The scan behind a deduction (14790). Multipart on `file`; the legacy base64
      body on `data_url` still works, as it does on POST /documents. */
   attachEvidence: asyncHandler(async (req, res) => {
+    // readUpload takes the multipart file, or a legacy data URL and its name.
+    const file = readUpload(req);
+    if (!file) throw new AppError("BAD_FILE", "Choose a file to attach as evidence", 400);
     const row = await req.tenantDb((c) => advances.attachEvidence(c, {
       id: req.params.advanceId,
-      file: readUpload(req),
-      dataUrl: req.body?.data_url || null,
-      originalName: req.body?.original_name || null,
+      file,
       slug: req.tenant && req.tenant.slug,
       actor: actor(req),
     }));
