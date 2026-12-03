@@ -113,7 +113,15 @@ export function SearchSelect({
     setLoading(true);
     const h = setTimeout(() => {
       const sep = path.includes("?") ? "&" : "?";
-      const qs = `${sep}${queryParam}=${encodeURIComponent(term)}&limit=${limit}`;
+      // No search word, no `q` at all. `?q=&limit=20` on opening asked for
+      // "matches for nothing", which list endpoints with `q: min(1)` refuse:
+      // the costing picker on Quotation Lines opened empty every time
+      // (VALIDATION_ERROR: q, 21 Nov 2026), its 422 swallowed below as "no
+      // results". Absent is what every list endpoint reads as "all".
+      const word = term.trim();
+      const qs = word
+        ? `${sep}${queryParam}=${encodeURIComponent(word)}&limit=${limit}`
+        : `${sep}limit=${limit}`;
       tenant<Row[]>(`${path}${qs}`)
         .then((d) => {
           if (!live) return;

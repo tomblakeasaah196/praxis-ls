@@ -82,8 +82,11 @@ class ImapSmtpProvider {
   _imapClient() {
      
     const { ImapFlow } = require("imapflow");
+    const { watchImapErrors } = require("../imap-errors");
     const c = this.conn;
-    return new ImapFlow({
+    // A client with no `error` listener turns a mail server hanging up into
+    // an uncaught exception in the worker. See imap-errors.js.
+    return watchImapErrors(new ImapFlow({
       host: c.imap_host,
       port: c.imap_port || 993,
       secure: c.imap_secure !== false,
@@ -92,7 +95,42 @@ class ImapSmtpProvider {
       // A server that has stopped answering is reported in seconds, not after
       // imapflow's ninety-second default. See shared/mail/imap-timeouts.
       ...imapTimeouts(),
+    }), {
+      source: "sync",
+      mailbox: c.email_address || null,
+      connectionId: c.email_connection_id || null,
+      host: c.imap_host,
+      port: c.imap_port || 993,
     });
+  }
+
+  /**
+   * Open a folder on a connected client, or let the connection go.
+   *
+   * `connect()` then `getMailboxLock()` with the logout in a `finally` that
+   * only starts AFTER the lock left the connection open whenever the folder
+   * could not be opened (renamed, removed, or the server hanging up halfway).
+   * Nothing ever closed it; the mail server did, minutes later, onto a client
+   * nobody was listening to any more.
+   */
+  async _lock(imap, box) {
+    try {
+      return await imap.getMailboxLock(box);
+    } catch (err) {
+      await this._hangUp(imap);
+      throw err;
+    }
+  }
+
+  /** Say goodbye, or just drop the line if the server is already gone. */
+  async _hangUp(imap) {
+    try {
+      await imap.logout();
+    } catch {
+      /* @silent:teardown the connection is being discarded either way: a
+         server that will not take LOGOUT is closed from our side below */
+      try { imap.close(); } catch { /* @silent:teardown already closed */ }
+    }
   }
 
   /**
@@ -266,7 +304,7 @@ class ImapSmtpProvider {
   async moveMessage(externalMessageId, destinationPath, fromPath) {
     const imap = this._imapClient();
     await imap.connect();
-    const lock = await imap.getMailboxLock(fromPath || "INBOX");
+    const lock = await this._lock(imap, fromPath || "INBOX");
     try {
       await imap.messageMove({ header: { "message-id": externalMessageId } }, destinationPath);
       return { moved: true };
@@ -292,7 +330,7 @@ class ImapSmtpProvider {
   async deleteMessage(externalMessageId, fromPath) {
     const imap = this._imapClient();
     await imap.connect();
-    const lock = await imap.getMailboxLock(fromPath || "INBOX");
+    const lock = await this._lock(imap, fromPath || "INBOX");
     try {
       const ok = await imap.messageDelete({ header: { "message-id": externalMessageId } });
       return { deleted: ok === true };
@@ -348,7 +386,7 @@ class ImapSmtpProvider {
     const outbound = /^(sent|outbox)/i.test(box) || /\.sent$/i.test(box);
 
     await imap.connect();
-    const lock = await imap.getMailboxLock(box);
+    const lock = await this._lock(imap, box);
     try {
       const uidValidity = Number(imap.mailbox.uidValidity);
       const prior = cursor || {};
@@ -367,7 +405,7 @@ class ImapSmtpProvider {
       nextCursor = { uidvalidity: uidValidity, last_uid: maxUid };
     } finally {
       lock.release();
-      await imap.logout();
+      await this._hangUp(imap);
     }
     return { messages, nextCursor };
   }
@@ -437,13 +475,13 @@ class ImapSmtpProvider {
   async markAsRead(externalMessageId) {
     const imap = this._imapClient();
     await imap.connect();
-    const lock = await imap.getMailboxLock("INBOX");
+    const lock = await this._lock(imap, "INBOX");
     try {
       const uid = await imap.search({ header: { "message-id": externalMessageId } }, { uid: true });
       if (uid && uid.length) await imap.messageFlagsAdd(String(uid[uid.length - 1]), ["\\Seen"], { uid: true });
     } finally {
       lock.release();
-      await imap.logout();
+      await this._hangUp(imap);
     }
   }
 

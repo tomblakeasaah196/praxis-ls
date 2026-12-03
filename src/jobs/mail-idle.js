@@ -26,6 +26,7 @@ const { initRedis, closeRedis } = require("../config/redis");
 const { logger } = require("../config/logger");
 const { imapTimeouts } = require("../shared/mail/imap-timeouts");
 const { isImapAuthFailure } = require("../modules/mail/mail/smtp-error.map");
+const { watchImapErrors } = require("../modules/mail/mail/imap-errors");
 
 const RECONNECT_MS = 15000;
 /** The longest a reconnect is ever put off. */
@@ -69,6 +70,12 @@ async function idleConnection(meta, conn) {
     // Reaching the server only: an idling connection is quiet by design, so the
     // silence timeout is left to imapflow. See shared/mail/imap-timeouts.
     ...imapTimeouts(),
+  });
+  // Without a listener a dropped connection is an uncaught exception that ends
+  // this process. With one, the 'close' handler below reconnects it.
+  watchImapErrors(imap, {
+    source: "idle", mailbox: conn.email_address, connectionId: conn.email_connection_id,
+    host: conn.imap_host, port: conn.imap_port || 993,
   });
   idlers.set(key, imap);
 

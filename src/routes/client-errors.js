@@ -71,6 +71,26 @@ function fromBrowserExtension(b) {
   return EXTENSION_SCHEME.test(String(b.stack || "")) || EXTENSION_SCHEME.test(String(b.filename || ""));
 }
 
+/**
+ * Browser warnings that reach `window.onerror` but are not failures.
+ *
+ * "ResizeObserver loop completed with undelivered notifications" means a
+ * resize callback changed the layout it was observing, so the browser deferred
+ * the rest of the notifications to the next frame. Nothing is lost and nothing
+ * is shown to the user; the spec raises it as an error event only so a page
+ * that loops forever can be noticed. It was 26 rows from the Mail screen by
+ * 3 Dec 2026, filed as faults nobody could act on.
+ *
+ * Matched on the WHOLE message, so a real error that happens to mention
+ * ResizeObserver still reports. The browser reporters drop the same two
+ * messages before sending; this catches tabs still running an older build.
+ */
+const BROWSER_NOISE = /^(uncaught )?(error: )?resizeobserver loop (completed with undelivered notifications|limit exceeded)\.?$/i;
+
+function isBrowserNoise(b) {
+  return BROWSER_NOISE.test(String(b.message || "").trim());
+}
+
 const hostOnly = (v) => String(v || "").toLowerCase().split(":")[0].trim();
 
 /**
@@ -150,7 +170,7 @@ router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", 
   res.status(204).end();
 
   const b = req.body || {};
-  if (fromBrowserExtension(b)) return;
+  if (fromBrowserExtension(b) || isBrowserNoise(b)) return;
 
   const message = str(b.message, 500) || "unknown client error";
   const err = new Error(message);
@@ -178,4 +198,4 @@ router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", 
   });
 });
 
-module.exports = { router };
+module.exports = { router, isBrowserNoise };
