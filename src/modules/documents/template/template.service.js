@@ -316,7 +316,9 @@ function recordLanguageFor(docType, data) {
  * driver because the HR officer's screen is in English.
  */
 function readerLanguageFor(docType, data) {
-  if (docType !== "PAYSLIP") return null;
+  // The salary advance agreement (14810) is the same case: one employee reads
+  // it, so it prints in their contract's language before the entity's.
+  if (docType !== "PAYSLIP" && docType !== "SALARY_ADVANCE_AGREEMENT") return null;
   return (data && data.reader_language) || null;
 }
 
@@ -451,6 +453,7 @@ const SIMPLE = {
   REGIE_ADVANCE: { table: "regie_advance", pk: "regie_advance_id", label: null },
   WORK_ORDER: { table: "work_order", pk: "work_order_id", label: null },
   EMPLOYMENT_CONTRACT: { table: "hr_contract", pk: "hr_contract_id", label: "doc_number" },
+  SALARY_ADVANCE_AGREEMENT: { table: "salary_advance_request", pk: "salary_advance_request_id", label: "doc_number" },
   SOP_DOCUMENT: { table: "sop_document", pk: "sop_document_id", label: "title" },
   DELIVERY_NOTE: { table: "delivery_note", pk: "delivery_note_id", label: "doc_number" },
   TRANSIT_ORDER: { table: "transit_order", pk: "transit_order_id", label: "ot_number" },
@@ -1870,6 +1873,12 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (docType === "PAYSLIP") {
     // Everything the bulletin must state, from one place (14790).
     return require("../../hr/payroll/payslip.document").payslipData(client, recordId);
+  }
+
+  if (docType === "SALARY_ADVANCE_AGREEMENT") {
+    // The employee's own advance request (14810). The same projection the
+    // canonical payload hashes, so the page and the seal cannot disagree.
+    return require("../../hr/payroll/advance_request.document").agreementData(client, recordId);
   }
 
   return null;

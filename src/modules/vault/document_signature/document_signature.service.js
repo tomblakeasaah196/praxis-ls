@@ -306,7 +306,7 @@ async function signInternal(client, opts) {
     addNameStamp = false,
     addCompanySeal = false,
     /*
-     * The RECEIVING party's signature (14810): an employee acknowledging their
+     * The RECEIVING party's signature (14820): an employee acknowledging their
      * payslip. A type's "requires the company seal" binds whoever issues the
      * document in the company's name, never the person receiving it, who has
      * no company seal to give.

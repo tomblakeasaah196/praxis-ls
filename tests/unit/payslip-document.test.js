@@ -182,7 +182,7 @@ describe("one sheet, whatever it carries", () => {
   const budget = kit.fitBudgetMm(kit.mergeCfg({}, {}));
 
   it("prints a typical payslip at a readable size, with its signature box reserved", () => {
-    // 0.893 before the box (14790); 0.775 with it (14810), measured in
+    // 0.893 before the box (14790); 0.775 with it (14820), measured in
     // Chromium on one sheet. The box is the cost of a page that never reflows.
     expect(scaleOf(render(TPL.sampleData, "fr"))).toBeGreaterThanOrEqual(0.77);
   });
@@ -212,7 +212,7 @@ describe("one sheet, whatever it carries", () => {
   });
 });
 
-describe("the two signature boxes (14810)", () => {
+describe("the two signature boxes (14820)", () => {
   const ACK = SEAL({
     reasonCode: "ACKNOWLEDGED", reason: "Accusé de réception", signerName: "Jean Mballa",
     signerRole: "Chef de quai", code: "ZZZZ9999YYYY", companySealB64: null, nameStampB64: null,

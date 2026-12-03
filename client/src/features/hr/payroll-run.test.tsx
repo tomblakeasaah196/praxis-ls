@@ -192,7 +192,7 @@ describe("payroll run page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Validate and Post" }));
     const ask = await screen.findByRole("dialog", { name: "Validate and post the November 2026 payroll?" });
     expect(within(ask).getByText(/890,438 XAF/)).toBeInTheDocument();
-    // Validating seals every payslip in the validator's name (14810), and this
+    // Validating seals every payslip in the validator's name (14820), and this
     // validator has not been given the company's seal, so the dialog says so.
     expect(within(ask).getByText("Every payslip is sealed in your name.")).toBeInTheDocument();
     expect(within(ask).getByText(/payslips will be validated without it/)).toBeInTheDocument();

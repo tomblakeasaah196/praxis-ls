@@ -660,7 +660,7 @@ export function RunView({
     let proof: SigningProof | null = null;
     if (a.key === "validate") {
       // Validating seals every payslip in YOUR name, with the company seal
-      // (14810). Say so before, when you have not been given the seal.
+      // (14820). Say so before, when you have not been given the seal.
       const opts = await getApplyOptions("PAYSLIP").catch(() => {
         /* @silent:parse: without the options the dialog only loses its
            warning about the seal; the server still decides what is sealed. */
@@ -948,7 +948,7 @@ export function RunView({
 }
 
 /**
- * Where the payslip emails stand once the run is paid (14810): how many went,
+ * Where the payslip emails stand once the run is paid (14820): how many went,
  * how many employees confirmed receipt, and by name everyone the email could
  * not reach, most often for want of an address on file.
  */

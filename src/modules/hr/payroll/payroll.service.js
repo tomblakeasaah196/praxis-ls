@@ -250,7 +250,7 @@ async function compute(client, { id, config = null, actor = {} }) {
 /**
  * Move a run along its lifecycle.
  *
- * At VALIDATED every payslip is sealed in the validator's name (14810,
+ * At VALIDATED every payslip is sealed in the validator's name (14820,
  * payslip.seal): `marks` is their own My Signature, loaded by the controller
  * on the identity connection, and `proof` the one confirmation that stands for
  * the whole run. The seals are best-effort and never undo the validation; the

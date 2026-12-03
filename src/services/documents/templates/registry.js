@@ -14,6 +14,7 @@ const costingDocument = require("./costing-document");
 const companyProfileDocument = require("./company-profile-document");
 const quotationDocument = require("./quotation-document");
 const payslipDocument = require("./payslip");
+const salaryAdvanceAgreement = require("./salary-advance-agreement");
 
 const has = (v) => v !== undefined && v !== null;
 
@@ -1642,6 +1643,8 @@ const TEMPLATES = {
   // document with a fit model and a statutory table, and it is long enough
   // that reading it inside this registry would cost more than it saves.
   PAYSLIP: payslipDocument,
+  // What an employee signs when they ask for an advance from My HR (14810).
+  SALARY_ADVANCE_AGREEMENT: salaryAdvanceAgreement,
 
   /**
    * The employment document, in ONE language (14402).

@@ -521,7 +521,7 @@ so a float that renders as `1200.00` and one that renders as `1200.004` hash ide
 
 Doc types get a builder as they gain signing. V1 covers: `FINAL_INVOICE`, `PROFORMA_ADVANCE`,
 `QUOTATION`, `PROPOSAL`, `PURCHASE_ORDER`, `DELIVERY_NOTE`, `TRANSIT_ORDER`, `EMPLOYMENT_CONTRACT`.
-`PAYSLIP` joined in `14810` (§6.2b): it binds the figures the employee is paid on, and deliberately
+`PAYSLIP` joined in `14820` (§6.2b): it binds the figures the employee is paid on, and deliberately
 NOT the payment date, leave balances, job title or year-to-date, which move after issue without the
 payslip having changed.
 An unregistered type throws `422 NO_CANONICAL_PAYLOAD` at signing time — never a silent skip.
@@ -828,7 +828,7 @@ box empty at the height of one seal (`kit.sealsOrReserve`), and `kit.sealsFixedM
 fit solver's fixed millimetres, with a stamp row for each seal that carries stamps in a narrow box.
 Type shrinks only to its readable minimum.
 
-### 6.2b Payslips (`14810`)
+### 6.2b Payslips (`14820`)
 
 **Sealed at Validate.** Moving a run to `VALIDATED` seals every payslip in it, as the validator,
 with reason `ISSUED` and the company seal (`stamp_defaults.PAYSLIP.require_seal = true`). One proof
@@ -2344,7 +2344,7 @@ flags per run, so reconciling a document clears its flag on the next scan with n
 | `14210_signature_passkey.sql` | — ✅ | `passkey_credential_id`; drops the assurance CHECK (the service owns the list) |
 | `14345_signing_window.sql` | meeting 6 ✅ | `signing_window`; `document_signature.signing_window_id / window_opened_at` (§3.3a) |
 | `14800_my_signature.sql` | My Signature ✅ | `signature_mark`, `company_seal`, `company_seal_holder`, `signing_password_guard`; `document_signature.name_stamp_b64 / company_seal_b64 / company_seal_entity_id / disowned_at`; the Document Templates stamp migrated into each company's seal (§3.3, §3.12a) |
-| `14810_payslip_signature.sql` | Payslips ✅ | reason `ISSUED`; `signature_policy.PAYSLIP` and `stamp_defaults.PAYSLIP`; `payroll_run_item.payslip_emailed_at / payslip_email_error`; `payslip.sent` wired (§6.2b) |
+| `14820_payslip_signature.sql` | Payslips ✅ | reason `ISSUED`; `signature_policy.PAYSLIP` and `stamp_defaults.PAYSLIP`; `payroll_run_item.payslip_emailed_at / payslip_email_error`; `payslip.sent` wired (§6.2b) |
 
 > These numbers are a PLAN. Re-check `migrations/tenant/` and run
 > `node scripts/db/check-migration-numbers.js` immediately before writing each file — the range has
@@ -2386,9 +2386,9 @@ POST   /my-signature/marks/:kind/remove   signed in     ← remove it (fresh pro
 GET    /my-signature/seals                MOD-70 edit   ← every company's seal and its holders
 POST   /my-signature/seals/:entityId      MOD-70 edit   ← upload a company's seal (fresh proof)
 PUT    /my-signature/seals/:entityId/holders MOD-70 edit ← who may apply it
-POST   /payroll/:id/status                MOD-17 per step ← VALIDATED seals every payslip (14810)
-POST   /payroll/:id/payslips/send         MOD-17 approve ← email what has not gone (14810)
-POST   /payroll/mine/:runItemId/acknowledge signed in    ← the employee confirms receipt (14810)
+POST   /payroll/:id/status                MOD-17 per step ← VALIDATED seals every payslip (14820)
+POST   /payroll/:id/payslips/send         MOD-17 approve ← email what has not gone (14820)
+POST   /payroll/mine/:runItemId/acknowledge signed in    ← the employee confirms receipt (14820)
 ```
 
 **Public** (no auth; token is the credential; rate-limited; `tenantDbIn("live")`):

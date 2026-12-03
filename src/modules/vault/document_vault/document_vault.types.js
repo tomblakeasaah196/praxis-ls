@@ -229,6 +229,14 @@ const DOC_TYPES = {
    */
   PAYSLIP:               { label: "Payslip",                  module: "hr/payroll",                    moduleKey: "MOD-17" },
   PAYROLL_DEDUCTION_EVIDENCE: { label: "Payroll deduction evidence", module: "hr/payroll",            moduleKey: "MOD-17" },
+  /*
+   * The agreement an employee signs when they ask for an advance (14810): the
+   * voluntary assignment Code du travail art. 75(1)(c) requires before an
+   * advance may be taken back from pay. Reading it follows Payroll, like the
+   * deduction it becomes; the employee reads their own copy through
+   * /payroll/advance-requests/mine/:id/agreement, which checks ownership.
+   */
+  SALARY_ADVANCE_AGREEMENT: { label: "Salary advance agreement", module: "hr/payroll",            moduleKey: "MOD-17" },
   ENTITY_DOCUMENT:       { label: "Entity document scan",     module: "master/corporate_entity",       moduleKey: "MOD-01" },
   CLIENT_DOCUMENT:       { label: "Client KYC scan",          module: "master/client_master",          moduleKey: "MOD-03" },
   SUPPLIER_DOCUMENT:     { label: "Supplier KYC scan",        module: "master/supplier_master",        moduleKey: "MOD-04" },
@@ -317,7 +325,7 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
   CASH_REQUEST:         { signable: true, allowsQes: false, allowsWet: true },
   CASH_PAYMENT_RECEIPT: { signable: true, allowsQes: false, allowsWet: true },
   /*
-   * The payslip (14810): sealed by whoever validates the run, then
+   * The payslip (14820): sealed by whoever validates the run, then
    * acknowledged by the employee. Neither certified nor wet.
    *
    * NOT CERTIFIED: a third-party envelope per employee per month is a cost
@@ -329,6 +337,18 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
    * argument exactly. The employee acknowledges with their own signature.
    */
   PAYSLIP:              { signable: true, allowsQes: false, allowsWet: false },
+  /*
+   * The employee's own salary advance agreement (14810).
+   *
+   * NOT WET. The point of the signature is that the employee gave it
+   * themselves, from their own session and with their own fingerprint or face.
+   * A paper copy signed in ink and scanned back by HR would record that HR
+   * uploaded a scan, which is the one thing art. 75 does not accept.
+   *
+   * NOT CERTIFIED: an internal instrument between an employer and its own
+   * employee, for an amount the employee chose. Nobody outside relies on it.
+   */
+  SALARY_ADVANCE_AGREEMENT: { signable: true, allowsQes: false, allowsWet: false },
 });
 
 const NOT_SIGNABLE = Object.freeze({ signable: false, allowsQes: false, allowsWet: false });

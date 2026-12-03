@@ -219,7 +219,7 @@ const PROCESSORS = [
   // concurrency 2: each job is one message, and its own stamps keep a retry
   // from sending twice.
   { name: "site-enquiry-mail", concurrency: 2, handler: require("./handlers/site-enquiry-mail") },
-  // Payslips (14810): each employee's sealed PDF once the run is marked Paid.
+  // Payslips (14820): each employee's sealed PDF once the run is marked Paid.
   // concurrency 1: each job renders a whole run, and the per-payslip stamp is
   // what keeps a retry from sending twice, not a lock.
   { name: "payslip-mail", concurrency: 1, handler: require("./handlers/payslip-mail") },

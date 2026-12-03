@@ -170,7 +170,7 @@ async function payslipData(client, itemId) {
     // then the entity default through template.service.resolveDocLanguage.
     reader_language: lang,
     employer: {
-      // The employer as the seal names it (14810): the letterhead prints the
+      // The employer as the seal names it (14820): the letterhead prints the
       // entity separately, but the signed payload and the verification page
       // need the name the payslip was issued under.
       name: it.employer_name || null,

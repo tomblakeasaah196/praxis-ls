@@ -62,7 +62,7 @@ const HEIGHT_MM = {
 /*
  * Millimetres that do not shrink with k.
  *
- * The signature box (14810) is reserved on EVERY copy, signed or not, so that
+ * The signature box (14820) is reserved on EVERY copy, signed or not, so that
  * sealing never reflows the sheet: `seal` is one seal (or the empty well that
  * waits for it), `stampedSeal` one carrying a company seal (27mm round, plus
  * the box's padding). The QR is inside the seal now and the foot no longer
@@ -306,7 +306,7 @@ const STYLE = `<style>
   .ps-ln { font-size: calc(7.8pt * var(--k)); line-height: 1.35; }
   .ps-ln + .ps-ln { margin-top: calc(1mm * var(--k)); }
   .ps-ln .k { display: block; font-size: calc(6.2pt * var(--k)); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ps-muted); }
-  /* The two signature boxes (14810): the company's about three quarters of the
+  /* The two signature boxes (14820): the company's about three quarters of the
      width, the employee's about one quarter. */
   .ps-sign .sb:first-child { flex: 3 1 0; }
   .ps-sign .sb:last-child { flex: 1 1 0; }
@@ -411,7 +411,7 @@ const PAYSLIP = {
     ].filter(Boolean).join("");
 
     /*
-     * The seals (14810): the employer's, applied when the run is validated,
+     * The seals (14820): the employer's, applied when the run is validated,
      * and the employee's acknowledgement (reason ACKNOWLEDGED), each in its
      * own box. The employee's prints without a QR: the page carries one, on
      * the employer's seal, and the verification page it opens lists both.

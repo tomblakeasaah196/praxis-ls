@@ -62,6 +62,8 @@ import { useCan } from "@/lib/route-access";
 import { ADVANCE_CLEARABLE } from "./clear-on-edit";
 import { DEDUCTION_KIND_LABEL, legalWarningFor } from "./payroll-shared";
 import { withClears } from "@/lib/clear-on-edit";
+import { Panel } from "@/components/ui/panel";
+import { AdvanceRequestQueue } from "./advance-request";
 
 const STATUS_TONE: Record<string, Tone> = {
   ACTIVE: "ok",
@@ -646,6 +648,12 @@ export function DeductionsTab({
   const can = useCan("MOD-17");
   const [kind, setKind] = React.useState<KindFilter>("ALL");
   const q = useResource(() => api.listAdvances(), []);
+  // Advances employees asked for and signed for themselves (14810). Only the
+  // open ones are a decision; an approved one is already a row of the table.
+  const requests = useResource(() => api.listAdvanceRequests(), []);
+  const openRequests = (requests.data || []).filter(
+    (r) => r.status === "REQUESTED" || r.status === "AWAITING_SIGNATURE",
+  );
   const [editing, setEditing] = React.useState<api.SalaryAdvance | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -779,6 +787,20 @@ export function DeductionsTab({
 
   return (
     <div className="space-y-4">
+      {requests.error && <ErrorState message={requests.error} />}
+      {openRequests.length > 0 && (
+        <Panel title={tr("Advance Requests")}>
+          <AdvanceRequestQueue
+            rows={openRequests}
+            canDecide={can("approve")}
+            onChanged={() => {
+              requests.reload();
+              q.reload();
+            }}
+          />
+        </Panel>
+      )}
+
       <KpiRow fit="content">
         <KpiTile label={tr("Outstanding")} value={money(outstanding)} />
         <KpiTile label={tr("Next Payroll Takes")} value={money(monthly)} tone="info" />

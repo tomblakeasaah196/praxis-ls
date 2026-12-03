@@ -1,0 +1,278 @@
+"use strict";
+
+/**
+ * An employee asks for a salary advance and signs for it; HR only validates
+ * (14810, owner 3 Dec 2026).
+ *
+ * What is pinned here is the legal chain, not the plumbing:
+ *
+ *   · the employee's own signature is DRAWN, confirmed by their proof, and
+ *     made on the agreement's vault row;
+ *   · approving creates the deduction from the SIGNED schedule, with the
+ *     agreement as its legal basis (ASSIGNMENT) and its evidence, so payroll
+ *     recovers exactly what the employee agreed to and shows no warning;
+ *   · declining or withdrawing a signed request revokes the signature, so the
+ *     agreement verifies as void;
+ *   · nobody can sign, withdraw or download somebody else's request.
+ */
+
+jest.mock("../../src/modules/hr/payroll/advance_request.repo");
+jest.mock("../../src/modules/hr/payroll/salary_advance.service");
+jest.mock("../../src/shared/events/emit", () => ({
+  emitEvent: jest.fn(), audit: jest.fn(), resolveActorId: jest.fn(async (_c, id) => id || null),
+}));
+jest.mock("../../src/shared/db/tx", () => ({ atomically: jest.fn(async (_c, fn) => fn()) }));
+jest.mock("../../src/services/documents/numbering.service", () => ({
+  allocate: jest.fn(async () => ({ number: "AVS-2026-0007", seq: 7, year: 2026 })),
+}));
+jest.mock("../../src/modules/vault/document_signature/signing-proof.service", () => ({
+  settle: jest.fn(async () => ({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "cred-1" })),
+}));
+jest.mock("../../src/modules/vault/document_signature/document_signature.service", () => ({
+  signInternal: jest.fn(async () => ({ signature_id: "sig-1" })),
+  supersedeAll: jest.fn(async () => ["sig-1"]),
+}));
+jest.mock("../../src/modules/vault/document_vault/document_vault.service", () => ({
+  capture: jest.fn(async () => ({ doc_id: "vault-1" })),
+  getByRef: jest.fn(async () => ({ doc_id: "vault-1" })),
+  fetchBytes: jest.fn(async () => ({ buffer: Buffer.from("%PDF") })),
+}));
+jest.mock("../../src/modules/notification/notification.service", () => ({ notifyMany: jest.fn(async () => 1) }));
+jest.mock("../../src/modules/notification/notification.repo", () => ({
+  recipientsWithPermission: jest.fn(async () => ["hr-1"]),
+}));
+jest.mock("../../src/modules/documents/template/template.service", () => ({
+  generate: jest.fn(async () => ({ doc_id: "vault-1" })),
+}));
+
+const repo = require("../../src/modules/hr/payroll/advance_request.repo");
+const advances = require("../../src/modules/hr/payroll/salary_advance.service");
+const { emitEvent, audit } = require("../../src/shared/events/emit");
+const numbering = require("../../src/services/documents/numbering.service");
+const signingProof = require("../../src/modules/vault/document_signature/signing-proof.service");
+const signatures = require("../../src/modules/vault/document_signature/document_signature.service");
+const vault = require("../../src/modules/vault/document_vault/document_vault.service");
+const notifications = require("../../src/modules/notification/notification.service");
+const service = require("../../src/modules/hr/payroll/advance_request.service");
+const document = require("../../src/modules/hr/payroll/advance_request.document");
+const canonical = require("../../src/services/signatures/canonical");
+const registry = require("../../src/services/documents/templates/registry");
+
+const client = { query: jest.fn(async () => ({ rows: [{ user_id: "emp-user" }] })) };
+const employee = { user_id: "u-emp", employee_id: "emp-1" };
+const hr = { user_id: "u-hr" };
+const FUTURE = "2099-01";
+
+const row = (over = {}) => ({
+  salary_advance_request_id: "req-1",
+  doc_number: "AVS-2026-0007",
+  employee_id: "emp-1",
+  entity_id: "ent-1",
+  employee_name: "Jean Mballa",
+  staff_no: "SLAS-137",
+  employer_name: "Sandbox Logistics SARL",
+  requested_on: "2026-12-03",
+  currency: "XAF",
+  amount: "100000.00",
+  instalments: 3,
+  instalment_amount: "33334.00",
+  first_period_code: FUTURE,
+  status: "AWAITING_SIGNATURE",
+  verify_code: null,
+  ...over,
+});
+
+const codeOf = async (p) => p.then(() => null, (e) => e.code);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  repo.get.mockResolvedValue(row());
+  repo.transition.mockResolvedValue("req-1");
+  repo.openFor.mockResolvedValue(null);
+  repo.employeeSnapshot.mockResolvedValue({
+    employee_id: "emp-1", full_name: "Jean Mballa", staff_no: "SLAS-137",
+    entity_id: "ent-1", employer_name: "Sandbox Logistics SARL",
+  });
+  repo.insert.mockResolvedValue("req-1");
+  advances.create.mockResolvedValue({ salary_advance_id: "plan-1" });
+});
+
+describe("the schedule the employee signs", () => {
+  it("is whole francs rounded up, with the remainder on the last month", () => {
+    expect(document.scheduleFor({ amount: 100000, instalments: 3, firstPeriodCode: "2026-11" })).toEqual({
+      instalments: 3, instalment_amount: 33334, last_instalment_amount: 33332,
+      first_period: "2026-11", last_period: "2027-01",
+    });
+  });
+
+  it("hashes the same shape the page renders, so the seal attests to what was read", () => {
+    const data = document.fromRow(row({ status: "REQUESTED" }), "fr");
+    const tpl = registry.get("SALARY_ADVANCE_AGREEMENT");
+    const html = tpl.build(data, { language: "fr", show: {} }, {}, null);
+    expect(html).toContain("Jean Mballa");
+    expect(html).toContain("article 75 du Code du travail");
+    // HR's decision is not part of what the employee signed.
+    expect(canonical.hash("SALARY_ADVANCE_AGREEMENT", data))
+      .toBe(canonical.hash("SALARY_ADVANCE_AGREEMENT", { ...data, status: "APPROVED" }));
+  });
+});
+
+describe("asking (requestMine)", () => {
+  const data = { amount: 100000, instalments: 3, first_period_code: FUTURE };
+
+  it("is refused to an account with no employee record", async () => {
+    expect(await codeOf(service.requestMine(client, { data, actor: { user_id: "u-x" } }))).toBe("NO_EMPLOYEE");
+  });
+
+  it("refuses a first month that has passed", async () => {
+    expect(await codeOf(service.requestMine(client, { data: { ...data, first_period_code: "2000-01" }, actor: employee })))
+      .toBe("VALIDATION_ERROR");
+  });
+
+  it("refuses a second request while one is in flight", async () => {
+    repo.openFor.mockResolvedValue({ salary_advance_request_id: "req-0", status: "REQUESTED" });
+    expect(await codeOf(service.requestMine(client, { data, actor: employee }))).toBe("ADVANCE_REQUEST_OPEN");
+    expect(repo.insert).not.toHaveBeenCalled();
+  });
+
+  it("numbers the request and snapshots who it names, deriving the instalment", async () => {
+    const out = await service.requestMine(client, { data, actor: employee });
+    expect(numbering.allocate).toHaveBeenCalledWith(client, expect.objectContaining({ moduleKey: "MOD-17-ADV", entityId: "ent-1" }));
+    expect(repo.insert).toHaveBeenCalledWith(client, expect.objectContaining({
+      doc_number: "AVS-2026-0007", employee_id: "emp-1", employee_name: "Jean Mballa",
+      employer_name: "Sandbox Logistics SARL", amount: 100000, instalments: 3, instalment_amount: 33334,
+      first_period_code: FUTURE, created_by: "u-emp",
+    }));
+    expect(out).toMatchObject({ status: "AWAITING_SIGNATURE", last_instalment_amount: 33332, agreement_ref: "salary_advance_agreement:req-1" });
+  });
+});
+
+describe("signing (signMine)", () => {
+  const sign = (actor = employee) => service.signMine(client, {
+    id: "req-1", markImageB64: "data:image/png;base64,AAAA", proof: { otp_code: "123456" }, actor, ip: "1.2.3.4",
+  });
+
+  it("is the employee's own: somebody else's request reads as not found", async () => {
+    expect(await codeOf(sign({ user_id: "u-other", employee_id: "emp-2" }))).toBe("NOT_FOUND");
+    expect(signatures.signInternal).not.toHaveBeenCalled();
+  });
+
+  it("seals the agreement with the employee's drawn signature, confirmed by their proof", async () => {
+    const order = [];
+    vault.capture.mockImplementation(async () => { order.push("vault"); return { doc_id: "vault-1" }; });
+    signingProof.settle.mockImplementation(async () => { order.push("proof"); return { assurance: "AES_OTP" }; });
+    signatures.signInternal.mockImplementation(async () => { order.push("sign"); return {}; });
+
+    await sign();
+
+    // The vault row exists first, so the signature records the document it was made on.
+    expect(order).toEqual(["vault", "proof", "sign"]);
+    expect(vault.capture).toHaveBeenCalledWith(client, expect.objectContaining({
+      entityRef: "salary_advance_agreement:req-1", docType: "SALARY_ADVANCE_AGREEMENT", status: "PENDING",
+    }));
+    expect(signingProof.settle).toHaveBeenCalledWith(client, expect.objectContaining({
+      docType: "SALARY_ADVANCE_AGREEMENT", entityRef: "salary_advance_agreement:req-1", proof: { otp_code: "123456" },
+    }));
+    expect(signatures.signInternal).toHaveBeenCalledWith(client, expect.objectContaining({
+      entityRef: "salary_advance_agreement:req-1", presetCode: "DRAWN", signReason: "REPAYMENT_AGREED",
+      markImageB64: "data:image/png;base64,AAAA", settled: { assurance: "AES_OTP" }, ip: "1.2.3.4",
+    }));
+    expect(repo.transition).toHaveBeenCalledWith(client, "req-1", expect.objectContaining({
+      from: ["AWAITING_SIGNATURE"], patch: expect.objectContaining({ status: "REQUESTED" }),
+    }));
+    expect(notifications.notifyMany).toHaveBeenCalledWith(client, ["hr-1"], expect.objectContaining({ url: "/hr/payroll?tab=deductions" }));
+  });
+
+  it("will not sign twice", async () => {
+    repo.get.mockResolvedValue(row({ status: "REQUESTED" }));
+    expect(await codeOf(sign())).toBe("ALREADY_SIGNED");
+  });
+});
+
+describe("HR validates (approve)", () => {
+  beforeEach(() => repo.get.mockResolvedValue(row({ status: "REQUESTED", verify_code: "ABCDEFGHJKMN" })));
+
+  it("turns the signed schedule into a deduction with the agreement as its basis and evidence", async () => {
+    await service.approve(client, { id: "req-1", actor: hr });
+    expect(advances.create).toHaveBeenCalledWith(client, expect.objectContaining({
+      data: expect.objectContaining({
+        employee_id: "emp-1", kind: "ADVANCE", amount: 100000, instalments: 3, instalment_amount: 33334,
+        first_period_code: FUTURE, legal_basis: "ASSIGNMENT", evidence_document_id: "vault-1",
+        legal_ref: expect.stringMatching(/^AVS-2026-0007 · /),
+      }),
+      actor: hr,
+    }));
+    // The plan rests on the employee's own instrument, so the run page and the
+    // payslip line raise no "no instrument" warning for it.
+    const { legalWarning } = jest.requireActual("../../src/modules/hr/payroll/salary_advance.service");
+    expect(legalWarning(advances.create.mock.calls[0][1].data)).toBeNull();
+    expect(repo.transition).toHaveBeenCalledWith(client, "req-1", {
+      from: ["REQUESTED"],
+      patch: expect.objectContaining({ status: "APPROVED", salary_advance_id: "plan-1", decided_by: "u-hr" }),
+    });
+    expect(emitEvent).toHaveBeenCalledWith(client, expect.objectContaining({ eventTypeKey: "payroll.advance_request_approved" }));
+  });
+
+  it("refuses a request the employee has not signed", async () => {
+    repo.get.mockResolvedValue(row({ status: "AWAITING_SIGNATURE" }));
+    expect(await codeOf(service.approve(client, { id: "req-1", actor: hr }))).toBe("NOT_SIGNED");
+    expect(advances.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses once the first deduction month has passed, rather than recover on a schedule nobody signed", async () => {
+    repo.get.mockResolvedValue(row({ status: "REQUESTED", first_period_code: "2000-01" }));
+    expect(await codeOf(service.approve(client, { id: "req-1", actor: hr }))).toBe("ADVANCE_REQUEST_STALE");
+    expect(advances.create).not.toHaveBeenCalled();
+  });
+
+  it("fails when somebody else decided first, so the transaction drops the plan it made", async () => {
+    repo.transition.mockResolvedValue(null);
+    expect(await codeOf(service.approve(client, { id: "req-1", actor: hr }))).toBe("INVALID_TRANSITION");
+  });
+});
+
+describe("declining and withdrawing void the agreement", () => {
+  it("needs a reason the employee will read", async () => {
+    expect(await codeOf(service.decline(client, { id: "req-1", reason: "  ", actor: hr }))).toBe("VALIDATION_ERROR");
+  });
+
+  it("revokes the employee's signature when HR declines a signed request", async () => {
+    repo.get.mockResolvedValue(row({ status: "REQUESTED" }));
+    await service.decline(client, { id: "req-1", reason: "Two advances this quarter already", actor: hr });
+    expect(repo.transition).toHaveBeenCalledWith(client, "req-1", expect.objectContaining({
+      patch: expect.objectContaining({ status: "DECLINED", decline_reason: "Two advances this quarter already" }),
+    }));
+    expect(signatures.supersedeAll).toHaveBeenCalledWith(client, expect.objectContaining({
+      entityRef: "salary_advance_agreement:req-1", reason: "Declined: Two advances this quarter already",
+    }));
+  });
+
+  it("has nothing to revoke on a request that was never signed", async () => {
+    await service.decline(client, { id: "req-1", reason: "Stale", actor: hr });
+    expect(signatures.supersedeAll).not.toHaveBeenCalled();
+  });
+
+  it("revokes it when the employee withdraws a signed request", async () => {
+    repo.get.mockResolvedValue(row({ status: "REQUESTED" }));
+    await service.cancelMine(client, { id: "req-1", actor: employee });
+    expect(signatures.supersedeAll).toHaveBeenCalledWith(client, expect.objectContaining({ reason: "Withdrawn by the employee" }));
+    expect(audit).toHaveBeenCalledWith(client, expect.objectContaining({ action: "payroll.advance_request_cancelled" }));
+  });
+
+  it("cannot withdraw a request HR has decided", async () => {
+    repo.get.mockResolvedValue(row({ status: "APPROVED" }));
+    expect(await codeOf(service.cancelMine(client, { id: "req-1", actor: employee }))).toBe("INVALID_TRANSITION");
+  });
+});
+
+describe("reading the agreement back", () => {
+  it("is the employee's own", async () => {
+    expect(await codeOf(service.agreementPdf(client, { id: "req-1", actor: { user_id: "u-2", employee_id: "emp-2" }, own: true })))
+      .toBe("NOT_FOUND");
+  });
+
+  it("renders it now, with every seal it carries", async () => {
+    const out = await service.agreementPdf(client, { id: "req-1", actor: employee, own: true });
+    expect(out).toEqual({ buffer: Buffer.from("%PDF"), number: "AVS-2026-0007" });
+  });
+});

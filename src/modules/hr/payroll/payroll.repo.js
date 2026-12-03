@@ -176,7 +176,7 @@ async function listItems(client, runId) {
   const { rows } = await client.query(
     `SELECT pri.*, e.full_name AS employee_name, e.cnps_number AS cnps_number,
             e.staff_no, e.job_title, e.department,
-            -- 14810: whether the payslip email has somewhere to go, and whether
+            -- 14820: whether the payslip email has somewhere to go, and whether
             -- the employee has confirmed receipt with their own signature.
             (NULLIF(btrim(e.email::text), '') IS NOT NULL) AS has_email,
             (SELECT max(ds.signed_at) FROM document_signature ds

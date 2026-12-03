@@ -129,7 +129,7 @@ module.exports = {
     method: "CASH", treasury_account: "Caisse principale",
   },
   /*
-   * The payslip (14810). Awkward on purpose: an allowance with a fractional
+   * The payslip (14820). Awkward on purpose: an allowance with a fractional
    * amount, a non-cash line that must not reach the cash list, a deduction
    * with a reason, and the three things the payload must IGNORE (the payment
    * date, the leave balance, the job title), set so that the test that moves
@@ -150,5 +150,18 @@ module.exports = {
       post_tax_deductions: [{ label: "Avance sur salaire", kind: "ADVANCE", amount: 50000, reason: "x" }],
       net_pay: 375512, employer_cost: 598311.5,
     },
+  },
+
+  /*
+   * An employee's salary advance agreement (14810). 100,000 over three months
+   * is 33,334 a month and a last instalment of 33,332: the uneven last month
+   * is in the fixture so the digest pins it.
+   */
+  SALARY_ADVANCE_AGREEMENT: {
+    number: "AVS-2026-0001", date: "2026-12-03",
+    employer: "Sandbox Logistics SARL", employee: "Jean Mballa", staff_no: "SLAS-137",
+    currency: "XAF", amount: 100000, instalments: 3,
+    instalment_amount: 33334, last_instalment_amount: 33332,
+    first_period: "2027-01", last_period: "2027-03",
   },
 };

@@ -20,12 +20,33 @@ router.use(authMiddleware);
 // Self-service — the caller's own payslips (My HR). No MOD grant.
 router.get("/mine", controller.mine);
 router.get("/mine/:runItemId/pdf", controller.ownPayslipPdf);
-// Confirming receipt of your own payslip (14810): signed in is enough, the
+// Confirming receipt of your own payslip (14820): signed in is enough, the
 // payslip must be yours (checked in the service), and the proof is yours.
 router.post("/mine/:runItemId/acknowledge", validator.acknowledge, controller.acknowledgePayslip);
 // …and what they still owe. An employee is always entitled to know what is
 // being recovered from their pay and how much is left.
 router.get("/advances/mine", controller.myAdvances);
+
+/* ── An employee's own advance request (14810) ─────────────────────────────
+ *
+ * The employee's half needs no MOD grant: asking for an advance on your own
+ * pay, signing your own agreement and reading it back are yours to do. The
+ * service checks the request is the caller's own. HR's half is the same
+ * authority as recording an advance by hand: `view` to read, `approve` to
+ * decide, because approving creates a deduction plan.
+ *
+ * Declared before `/advances` and `/:id`, and `/mine` before `/:requestId`.
+ */
+router.get("/advance-requests/mine", controller.myAdvanceRequests);
+router.post("/advance-requests/mine", validator.advanceRequest, controller.requestAdvance);
+router.post("/advance-requests/mine/:requestId/sign", validator.advanceRequestSign, controller.signAdvanceRequest);
+router.post("/advance-requests/mine/:requestId/cancel", validator.advanceRequestNoBody, controller.cancelAdvanceRequest);
+router.get("/advance-requests/mine/:requestId/agreement", controller.myAdvanceAgreement);
+router.get("/advance-requests", requirePermission(M, "view"), controller.listAdvanceRequests);
+router.get("/advance-requests/:requestId", requirePermission(M, "view"), controller.getAdvanceRequest);
+router.post("/advance-requests/:requestId/approve", requirePermission(M, "approve"), validator.advanceRequestNoBody, controller.approveAdvanceRequest);
+router.post("/advance-requests/:requestId/decline", requirePermission(M, "approve"), validator.advanceRequestDecline, controller.declineAdvanceRequest);
+router.get("/advance-requests/:requestId/agreement", requirePermission(M, "view"), controller.advanceRequestAgreement);
 
 /* ── Salary advances (0698) ────────────────────────────────────────────────
  *

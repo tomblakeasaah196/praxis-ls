@@ -961,11 +961,14 @@
       "route": "/hr/payroll?tab=deductions",
       "area": "hr",
       "module_key": "MOD-17",
-      "purpose": "Every deduction from net pay: salary advances, acomptes, staff loans, damage recoveries, court attachments and overpayments, with the reason, the legal basis, the evidence and the schedule that recovers them.",
+      "purpose": "Every deduction from net pay: salary advances, acomptes, staff loans, damage recoveries, court attachments and overpayments, with the reason, the legal basis, the evidence and the schedule that recovers them. Advances employees asked for and signed for themselves wait here for approval.",
       "actions": [
         "list_payroll_deductions",
         "record_payroll_deduction",
-        "update_payroll_deduction"
+        "update_payroll_deduction",
+        "list_salary_advance_requests",
+        "approve_salary_advance_request",
+        "decline_salary_advance_request"
       ],
       "title_fr": "Retenues sur salaire"
     },

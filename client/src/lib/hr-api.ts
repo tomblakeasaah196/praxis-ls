@@ -6,8 +6,8 @@ import type { WorkSchedule } from "@shared";
 import { tenant, tenantBlob, tenantDownload, tenantWithProgress, uploadFile } from "./api-client";
 import { tokenStore } from "./token-store";
 import { deviceId } from "./device-id";
-import { submitQueued, type SubmitResult } from "./outbox";
 import type { SigningProof } from "./signing-proof";
+import { submitQueued, type SubmitResult } from "./outbox";
 
 export type WorkSite = {
   work_site_id: string;
@@ -870,6 +870,91 @@ export const updateAdvance = (
   },
 ) => tenant<SalaryAdvance>(`/payroll/advances/${id}`, { method: "PATCH", body });
 
+/* ── An employee's own advance request (14810) ──────────────────────────────
+ * The employee asks and signs from My HR; HR approves or declines on Payroll's
+ * Deductions tab. Approving creates the deduction (a SalaryAdvance) from the
+ * signed schedule, with the signed agreement as its legal basis. */
+export type AdvanceRequestStatus =
+  | "AWAITING_SIGNATURE"
+  | "REQUESTED"
+  | "APPROVED"
+  | "DECLINED"
+  | "CANCELLED";
+export type AdvanceRequest = {
+  salary_advance_request_id: string;
+  doc_number?: string | null;
+  employee_id: string;
+  employee_name: string;
+  staff_no?: string | null;
+  employer_name?: string | null;
+  requested_on: string;
+  currency: string;
+  amount: number | string;
+  instalments: number;
+  instalment_amount: number | string;
+  /** Whole francs rounded up: the last month takes what is left. */
+  last_instalment_amount: number;
+  first_period_code: string;
+  last_period_code: string;
+  status: AdvanceRequestStatus;
+  signed_at?: string | null;
+  /** The deduction an approval created. */
+  salary_advance_id?: string | null;
+  decided_at?: string | null;
+  decline_reason?: string | null;
+  /** The signed agreement's verification code, once signed. */
+  verify_code?: string | null;
+  /** What the signature is made on: `salary_advance_agreement:<id>`. */
+  agreement_ref: string;
+  created_at?: string | null;
+};
+export const AGREEMENT_DOC_TYPE = "SALARY_ADVANCE_AGREEMENT";
+export const myAdvanceRequests = () =>
+  tenant<AdvanceRequest[]>("/payroll/advance-requests/mine");
+export const requestAdvance = (body: {
+  amount: number;
+  instalments: number;
+  first_period_code: string;
+}) => tenant<AdvanceRequest>("/payroll/advance-requests/mine", { method: "POST", body });
+export const signAdvanceRequest = (
+  id: string,
+  body: { mark_image_b64: string; proof: SigningProof },
+) =>
+  tenant<AdvanceRequest>(`/payroll/advance-requests/mine/${id}/sign`, {
+    method: "POST",
+    body,
+  });
+export const cancelAdvanceRequest = (id: string) =>
+  tenant<AdvanceRequest>(`/payroll/advance-requests/mine/${id}/cancel`, {
+    method: "POST",
+    body: {},
+  });
+/** The employee's own copy of the agreement, with every seal it carries. */
+export const downloadMyAdvanceAgreement = (r: AdvanceRequest) =>
+  tenantDownload(
+    `/payroll/advance-requests/mine/${r.salary_advance_request_id}/agreement`,
+    `advance-agreement-${r.doc_number || r.salary_advance_request_id.slice(0, 8)}.pdf`,
+  );
+export const listAdvanceRequests = (p?: { status?: string; employee_id?: string }) =>
+  tenant<AdvanceRequest[]>("/payroll/advance-requests" + qs(p));
+export const approveAdvanceRequest = (id: string) =>
+  tenant<AdvanceRequest>(`/payroll/advance-requests/${id}/approve`, {
+    method: "POST",
+    body: {},
+  });
+export const declineAdvanceRequest = (id: string, reason: string) =>
+  tenant<AdvanceRequest>(`/payroll/advance-requests/${id}/decline`, {
+    method: "POST",
+    body: { reason },
+  });
+/** HR opens the signed agreement in a new tab (bearer token, so not a plain link). */
+export async function openAdvanceAgreement(id: string): Promise<void> {
+  const blob = await tenantBlob(`/payroll/advance-requests/${id}/agreement`);
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank", "noopener");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 /* ── Appraisals + performance rewards ── */
 export type Appraisal = {
   appraisal_id: string;
@@ -1015,7 +1100,7 @@ export type PayrollItem = {
   /** The same employee in the run before, for "change vs last month". Null for a joiner. */
   previous_gross?: number | null;
   previous_net?: number | null;
-  /** 14810: whether the payslip email has an address to go to. */
+  /** 14820: whether the payslip email has an address to go to. */
   has_email?: boolean;
   payslip_emailed_at?: string | null;
   /** Why it did not go: NO_EMAIL, SUPPRESSED, or the sending error's code. */
@@ -1116,7 +1201,7 @@ export const computePayroll = (id: string) =>
       advance_recovery?: number;
     };
   }>(`/payroll/${id}/compute`, { method: "POST", body: {} });
-/** What sealing the payslips did when the run was validated (14810). */
+/** What sealing the payslips did when the run was validated (14820). */
 export type PayslipSealing = { sealed: number; failed: number; reason: string | null };
 export const setPayrollStatus = (id: string, status: string, proof?: SigningProof | null) =>
   tenant<PayrollRun & { sealing?: PayslipSealing }>(`/payroll/${id}/status`, {

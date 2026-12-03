@@ -12,8 +12,8 @@ import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harn
 import { MyHrPage } from "./my-hr";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
-// The Pay tab confirms receipt with Apply My Signature (14810), whose proof
-// sheet reads the signed-in person.
+// The Pay tab's Confirm Receipt and the advance dialog's signing step both
+// read who is signed in.
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const ROUTES = {
@@ -56,6 +56,24 @@ const ROUTES = {
       outstanding: 50000,
     },
   ],
+  // Asked for and never signed: HR cannot see it until the employee signs.
+  "/payroll/advance-requests/mine": [
+    {
+      salary_advance_request_id: "ar1",
+      employee_id: "e1",
+      employee_name: "Awa Nde",
+      requested_on: "2026-12-03",
+      currency: "XAF",
+      amount: 60000,
+      instalments: 2,
+      instalment_amount: 30000,
+      last_instalment_amount: 30000,
+      first_period_code: "2027-01",
+      last_period_code: "2027-02",
+      status: "AWAITING_SIGNATURE",
+      agreement_ref: "salary_advance_agreement:ar1",
+    },
+  ],
   "/contracts/mine": [],
   "/attendance/analytics/mine": { kpis: { expected_days: 20, attended_days: 19, absent_days: 1 } },
 };
@@ -92,13 +110,15 @@ describe("My HR", () => {
     ]);
     expect(within(nav).getByRole("button", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     await screen.findByText("Late arrival on 12/11");
-    expect(names()).toEqual(["Overview", "Attendance", "Leave", "Pay", "Reviews1", "Contracts", "Discipline1"]);
+    await screen.findByText(/Sign for your/);
+    expect(names()).toEqual(["Overview", "Attendance", "Leave", "Pay1", "Reviews1", "Contracts", "Discipline1"]);
   });
 
   it("opens on what is waiting on the employee, then the four figures", async () => {
     open();
     expect(await screen.findByText("Late arrival on 12/11")).toBeInTheDocument();
     expect(screen.getByText("2026 Annual Review")).toBeInTheDocument();
+    expect(await screen.findByText(/Sign for your 60,000(\.00)? XAF advance/)).toBeInTheDocument();
     // The answered query is not waiting on anybody.
     expect(screen.queryByText("Missing timesheet")).not.toBeInTheDocument();
     expect(await screen.findByText("14 days")).toBeInTheDocument();
@@ -122,6 +142,16 @@ describe("My HR", () => {
     expect(await screen.findByText("November 2026")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Download PDF" })).toHaveLength(2);
     expect(screen.getByText("Being Repaid")).toBeInTheDocument();
+    expect(screen.getByText("Awaiting Your Signature")).toBeInTheDocument();
+  });
+
+  it("reopens an unsigned request at its signature instead of asking for a second one", async () => {
+    const user = open();
+    await screen.findByText(/Sign for your/);
+    await user.click(screen.getByRole("button", { name: "Request an Advance" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Sign the Agreement" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Sign and Send" })).toBeDisabled();
   });
 
   it("deep-links to Leave, with the balance and a request form", async () => {

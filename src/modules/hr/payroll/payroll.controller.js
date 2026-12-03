@@ -3,10 +3,12 @@
 "use strict";
 const service = require("./payroll.service");
 const advances = require("./salary_advance.service");
+const advanceRequests = require("./advance_request.service");
+const signingProof = require("../../vault/document_signature/signing-proof.service");
+const { enqueueDocument } = require("../../../services/documents/generate");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { readUpload } = require("../../../shared/http/upload.middleware");
 const actor = (req) => req.user || { user_id: null };
-const signingProof = require("../../vault/document_signature/signing-proof.service");
 const mySignature = require("../../vault/my_signature/my_signature.service");
 const payslipSeal = require("./payslip.seal");
 const payslipMail = require("./payslip.mail");
@@ -44,7 +46,7 @@ module.exports = {
   saveConfig: asyncHandler(async (req, res) =>
     res.status(201).json({ data: await req.tenantDb((c) => service.saveConfig(c, { entityId: req.body.entity_id, effectiveDate: req.body.effective_date, config: req.body.config || {}, actor: actor(req) })) })),
   /*
-   * Validating seals every payslip in the validator's own name (14810), so
+   * Validating seals every payslip in the validator's own name (14820), so
    * their My Signature is read here, on the identity connection, from the
    * session's user and never from the body; and their one confirmation is
    * verified here too, before the tenant transaction. Marking the run Paid
@@ -72,7 +74,7 @@ module.exports = {
     res.status(202).json({ data: { queued: true } });
   }),
   /* The employee confirms receipt of their own payslip, with their own
-     signature (14810). Ownership is checked in the service. */
+     signature (14820). Ownership is checked in the service. */
   acknowledgePayslip: asyncHandler(async (req, res) => {
     const proof = await signingProof.fromRequest(req);
     const marks = await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id));
@@ -120,6 +122,54 @@ module.exports = {
     res.setHeader("Content-Type", meta.contentType);
     res.setHeader("Content-Disposition", `inline; filename="${meta.filename}"`);
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(out.buffer);
+  }),
+  /* ── An employee's own advance request (14810) ── */
+  myAdvanceRequests: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => advanceRequests.mine(c, req.user.employee_id)) })),
+  requestAdvance: asyncHandler(async (req, res) =>
+    res.status(201).json({ data: await req.tenantDb((c) => advanceRequests.requestMine(c, { data: req.body, actor: actor(req) })) })),
+  signAdvanceRequest: asyncHandler(async (req, res) => {
+    // The passkey is verified on the identity connection BEFORE the tenant
+    // transaction (signing-proof.fromRequest), as every signing route does.
+    const proof = await signingProof.fromRequest(req);
+    const data = await req.tenantDb((c) => advanceRequests.signMine(c, {
+      id: req.params.requestId,
+      markImageB64: req.body.mark_image_b64,
+      proof,
+      actor: actor(req),
+      // Captured from the connection, never from the body (§3.13).
+      ip: req.ip,
+      userAgent: req.get("user-agent") || null,
+    }));
+    // The signed agreement's PDF, out of band: a render never sits inside the
+    // signing transaction. It fills the vault row the signature points at.
+    enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "SALARY_ADVANCE_AGREEMENT", recordId: req.params.requestId });
+    res.json({ data });
+  }),
+  cancelAdvanceRequest: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => advanceRequests.cancelMine(c, { id: req.params.requestId, actor: actor(req) })) })),
+  myAdvanceAgreement: asyncHandler(async (req, res) => {
+    const out = await req.tenantDb((c) => advanceRequests.agreementPdf(c, { id: req.params.requestId, actor: actor(req), own: true }));
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="advance-agreement-${out.number}.pdf"`);
+    res.send(out.buffer);
+  }),
+  listAdvanceRequests: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => advanceRequests.list(c, req.query)) })),
+  getAdvanceRequest: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => advanceRequests.get(c, req.params.requestId));
+    if (!row) throw new AppError("NOT_FOUND", "Advance request not found", 404);
+    res.json({ data: row });
+  }),
+  approveAdvanceRequest: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => advanceRequests.approve(c, { id: req.params.requestId, actor: actor(req) })) })),
+  declineAdvanceRequest: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => advanceRequests.decline(c, { id: req.params.requestId, reason: req.body.reason, actor: actor(req) })) })),
+  advanceRequestAgreement: asyncHandler(async (req, res) => {
+    const out = await req.tenantDb((c) => advanceRequests.agreementPdf(c, { id: req.params.requestId, actor: actor(req) }));
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="advance-agreement-${out.number}.pdf"`);
     res.send(out.buffer);
   }),
   updateAdvance: asyncHandler(async (req, res) => {
