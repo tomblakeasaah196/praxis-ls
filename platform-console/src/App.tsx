@@ -22,6 +22,7 @@ import { OpsUptime } from "@/features/ops/OpsUptime";
 import { OpsMaintenance } from "@/features/ops/OpsMaintenance";
 import { OpsCommsCalls } from "@/features/ops/OpsCommsCalls";
 import { OpsUsage } from "@/features/ops/OpsUsage";
+import { OpsServer, OpsServerStandalone } from "@/features/ops/OpsServer";
 import { BuildingBlocks } from "@/features/BuildingBlocks";
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -66,6 +67,11 @@ export default function App() {
           invisible without a metric. */}
       <Route path="/ops/comms" element={<RequireAuth><OpsCommsCalls /></RequireAuth>} />
       <Route path="/ops/usage" element={<RequireAuth><OpsUsage /></RequireAuth>} />
+      {/* Ops Server (doc/OPS_ADMIN_CONSOLE.md): read from the second server,
+          so it opens WITHOUT a console session too, for someone who cannot
+          sign in because the main server is down and holds a watch pass or a
+          one-time link instead. The watch service checks the pass. */}
+      <Route path="/ops/server" element={session.token ? <RequireAuth><OpsServer /></RequireAuth> : <OpsServerStandalone />} />
       {/* The catalogue of the console's building blocks, not in the navigation. */}
       <Route path="/building-blocks" element={<RequireAuth><BuildingBlocks /></RequireAuth>} />
       <Route path="/audit" element={<RequireAuth><Audit /></RequireAuth>} />

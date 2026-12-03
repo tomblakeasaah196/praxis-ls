@@ -65,7 +65,8 @@ export default defineConfig({
         globIgnores: ["**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2"],
         // Hash routing: every screen is index.html, and the API is never cached.
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//],
+        // /watch/ is the ops server's watch service (doc/OPS_ADMIN_CONSOLE.md).
+        navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//, /^\/watch\//],
         clientsClaim: true,
         cleanupOutdatedCaches: true,
       },

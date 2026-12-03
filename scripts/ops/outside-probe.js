@@ -45,6 +45,11 @@ function targets(env = process.env) {
   ];
   if (env.OPS_SERVER_HOST) {
     list.push({ key: "ops", name: "Ops Server", shown: "the ops server", kind: "tcp", host: env.OPS_SERVER_HOST, port: 22, expect: "SSH-" });
+    // The checker's check (PR 3): the ops server's watch service answers 204
+    // while its outside watcher is still writing every minute, 503 when the
+    // watcher has stopped. Plain HTTP by address on purpose: it needs no
+    // certificate and no DNS, so it says the same before and after the move.
+    list.push({ key: "ops-watch", name: "Ops Watcher", shown: "the ops server's watcher", kind: "http", url: `http://${env.OPS_SERVER_HOST}/watch/health`, status: 204 });
   }
   return list;
 }

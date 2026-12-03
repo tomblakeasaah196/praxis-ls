@@ -1,0 +1,112 @@
+# Deploy the ops server (doc/OPS_ADMIN_CONSOLE.md, OPS_PLATFORM_PLAN PR 3).
+#
+# Everything the second server runs, in one bundle: admin.praxisls.com's
+# console files and web server, the watch service, the outside watcher and the
+# backup agent. Until this workflow they were installed by hand.
+#
+# WHEN. After the main Deploy succeeds, so the console that lands here calls an
+# API that already has every endpoint it expects. When the main server is the
+# thing that is down, Deploy cannot succeed: run this one by hand
+# (Actions -> Deploy Ops Server -> Run workflow), which is exactly the moment
+# the ops server may need a fix.
+#
+# HOW. The runner builds the console (its files are the same on any processor,
+# so the ARM server never needs build tools) and pipes ONE archive over SSH to
+# a key that can do nothing else: on the server its authorized_keys line forces
+# /usr/local/sbin/praxis-ops-receive (ops-server/deploy/receive.sh), which
+# unpacks it and runs install-all.sh. That installs only the parts whose files
+# changed, so a console change does not restart the backup agent mid-pull.
+#
+# Images: Caddy and Node are official multi-arch images; the backup agent's is
+# built on the server itself. All run on arm64 as they are.
+#
+# Repository secrets (never in this public file):
+#   OPS_SERVER_HOST     the ops server's address (also read by uptime.yaml)
+#   OPS_DEPLOY_KEY      the deploy key's PRIVATE half; used for nothing else
+#   OPS_KNOWN_HOSTS     the server's host key line, so a stranger answering at
+#                       that address is refused rather than trusted on sight
+name: Deploy Ops Server
+
+on:
+  workflow_run:
+    workflows: ["Deploy"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit SHA or branch to deploy (blank = current main)"
+        required: false
+        type: string
+
+concurrency:
+  group: deploy-ops
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    environment: ops
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.event.workflow_run.head_sha || 'main' }}
+
+      - name: Use Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install the console's dependencies
+        run: npm ci --no-audit --no-fund --prefix platform-console
+
+      - name: Build the bundle
+        # bundle.sh bakes the API address into the console and refuses a build
+        # that does not carry it, so the console can never call the ops server
+        # for data it does not have.
+        env:
+          VITE_PLATFORM_API_BASE: https://praxisls.com/api/platform
+          VITE_OPS_WATCH_BASE: /watch
+        run: bash ops-server/deploy/bundle.sh "$RUNNER_TEMP/ops-bundle.tgz"
+
+      - name: Hand the bundle to the ops server
+        env:
+          OPS_SERVER_HOST: ${{ secrets.OPS_SERVER_HOST }}
+          OPS_DEPLOY_KEY: ${{ secrets.OPS_DEPLOY_KEY }}
+          OPS_KNOWN_HOSTS: ${{ secrets.OPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$OPS_SERVER_HOST" ] || [ -z "$OPS_DEPLOY_KEY" ] || [ -z "$OPS_KNOWN_HOSTS" ]; then
+            echo "::error::OPS_SERVER_HOST, OPS_DEPLOY_KEY and OPS_KNOWN_HOSTS must be set (doc/OPS_ADMIN_CONSOLE.md)."
+            exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$OPS_DEPLOY_KEY" > ~/.ssh/ops_deploy
+          chmod 600 ~/.ssh/ops_deploy
+          printf '%s\n' "$OPS_KNOWN_HOSTS" > ~/.ssh/ops_known_hosts
+          # The server runs its own forced command whatever is asked here; the
+          # bundle arrives on standard input. 20-minute cap: a first install
+          # builds the backup agent's image.
+          timeout 20m ssh -i ~/.ssh/ops_deploy \
+            -o IdentitiesOnly=yes \
+            -o UserKnownHostsFile=~/.ssh/ops_known_hosts \
+            -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=20 \
+            "praxis-deploy@$OPS_SERVER_HOST" < "$RUNNER_TEMP/ops-bundle.tgz"
+
+      - name: Check from outside
+        # The watch service answers by address over plain HTTP whatever the
+        # certificate and DNS state, so this works before and after the move.
+        env:
+          OPS_SERVER_HOST: ${{ secrets.OPS_SERVER_HOST }}
+        run: |
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "http://$OPS_SERVER_HOST/watch/health" || true)"
+          echo "watch service: $code"
+          [ "$code" = "204" ] || { echo "::error::the ops server's watch service answered $code, not 204"; exit 1; }
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/ops_deploy ~/.ssh/ops_known_hosts

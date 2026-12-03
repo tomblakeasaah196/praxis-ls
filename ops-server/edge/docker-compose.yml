@@ -1,0 +1,90 @@
+# The ops server's web front (doc/OPS_ADMIN_CONSOLE.md, OPS_PLATFORM_PLAN PR 3).
+# Installed by ops-server/deploy/install-all.sh into /opt/praxis-ops/edge.
+#
+#   conf/       Caddyfile (from the repo, replaced by every deploy)
+#   local/      tls-mode.caddy (server state: see ops-server/deploy/tls-mode.sh)
+#   console/    releases of the console's static files, and `current`
+#   watch/      the watch service: watch.js, watch-pass.js, backup-ladder.js
+#   state/      the watch service's notes (one-time links already used)
+#
+# Both images are official multi-arch images, so they run on this ARM server
+# unchanged. Only Caddy publishes ports; the watch service is reachable from
+# Caddy alone.
+name: praxis-ops-edge
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: praxis-edge
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    env_file:
+      - path: ./edge.env
+        required: false
+    volumes:
+      - ./conf:/etc/caddy:ro
+      - ./local:/etc/caddy-local:ro
+      - ./console:/srv/console:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - watch
+    networks: [edge]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  watch:
+    image: node:20-alpine
+    container_name: praxis-watch
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "watch.js"]
+    # Root inside the container ONLY to read the root-only backup key and the
+    # backup folders, every one of them mounted read-only. No capabilities, no
+    # privilege escalation, a read-only filesystem, no published port.
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TZ: Africa/Lagos
+      WATCHER_STATUS: /watcher/status.json
+      AGENT_STATE: /backups/state/state.json
+      BACKUP_DATA: /backups/data
+      KEY_FILE: /backups/key
+      WATCH_STATE_DIR: /state
+    env_file:
+      - path: ./edge.env
+        required: false
+    volumes:
+      - ./watch:/app:ro
+      - ./state:/state
+      # Directories, not files: the watcher and the agent replace their files
+      # by renaming, and a file mount would keep showing the old one.
+      - ../monitoring/state:/watcher:ro
+      - ../backups/state:/backups/state:ro
+      - ../backups/data:/backups/data:ro
+      - ../backups/secrets/backup.key:/backups/key:ro
+    # Healthy while it answers at all: a 503 from /watch/health is the
+    # WATCHER having stopped, which the GitHub probe reports, not this.
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8090/watch/health',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks: [edge]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  edge: {}
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -6,10 +6,34 @@
 // access TTL instead of getting kicked out on the next request.
 import type { DomainDnsRow, LoginResult, PlatformUser, SupportAttachment, SupportTicket } from "./types";
 
-const LS = { base: "praxis_pc_apibase", token: "praxis_pc_token", refresh: "praxis_pc_refresh", user: "praxis_pc_user" };
+import { reportReachable } from "./reachability";
+
+const LS = { token: "praxis_pc_token", refresh: "praxis_pc_refresh", user: "praxis_pc_user" };
+
+/**
+ * Where the API is, decided when the console is BUILT, never typed by a person.
+ *
+ * Served by the main server (its fallback copy), the API is the same origin.
+ * Served by the ops server (doc/OPS_ADMIN_CONSOLE.md), the build sets
+ * VITE_PLATFORM_API_BASE to the main server's https://praxisls.com/api/platform:
+ * the ops server has no API, and passing calls through it from Phoenix would
+ * add a transatlantic round trip to every click.
+ *
+ * The login page used to carry an "API Endpoint" box whose value was saved in
+ * the browser. Anyone at the keyboard could point the console, and the
+ * password typed next, at another server. It is gone, and so is the saved
+ * value: a console that remembered admin.praxisls.com/api/platform would call
+ * the ops server for data after the move.
+ */
+const BUILT_BASE = (import.meta.env.VITE_PLATFORM_API_BASE || "").replace(/\/+$/, "");
+try {
+  localStorage.removeItem("praxis_pc_apibase");
+} catch {
+  /* @silent:storage: no storage means nothing old to forget */
+}
 
 function defaultBase(): string {
-  return localStorage.getItem(LS.base) || window.location.origin + "/api/platform";
+  return BUILT_BASE || window.location.origin + "/api/platform";
 }
 
 export const session = {
@@ -27,17 +51,10 @@ function safeParse<T>(s: string | null): T | null {
   }
 }
 
-export function setBase(base: string) {
-  session.base = base;
-  localStorage.setItem(LS.base, base);
-}
-
-export function saveSession(base: string, token: string, refresh: string | null, user: PlatformUser) {
-  session.base = base;
+export function saveSession(token: string, refresh: string | null, user: PlatformUser) {
   session.token = token;
   session.refresh = refresh;
   session.user = user;
-  localStorage.setItem(LS.base, base);
   localStorage.setItem(LS.token, token);
   if (refresh) localStorage.setItem(LS.refresh, refresh);
   else localStorage.removeItem(LS.refresh);
@@ -51,6 +68,8 @@ export function clearSession() {
   localStorage.removeItem(LS.token);
   localStorage.removeItem(LS.refresh);
   localStorage.removeItem(LS.user);
+  // The ops server's watch pass belongs to the same person: signing out ends it.
+  localStorage.removeItem("praxis_pc_watch_pass");
 }
 
 /** Does the signed-in platform user have a capability? (Root Admin gets all,
@@ -107,16 +126,46 @@ export class ApiError extends Error {
 
 type ReqOpts = { method?: string; body?: unknown; retry?: boolean };
 
+/** What nginx says when the API behind it is not running. */
+const GATEWAY_DOWN = new Set([502, 503, 504]);
+
+/** Errors carrying this code mean the main server did not answer at all. */
+export const MAIN_UNREACHABLE = "MAIN_UNREACHABLE";
+
+function mainUnreachable(status = 0): ApiError {
+  reportReachable(false);
+  const e = new ApiError("The main server is not answering. Ops Server still shows whether it is up and the backups held on the second server.");
+  e.code = MAIN_UNREACHABLE;
+  e.status = status;
+  return e;
+}
+
+export function isMainUnreachable(e: unknown): boolean {
+  return e instanceof ApiError && e.code === MAIN_UNREACHABLE;
+}
+
 export async function api<T = unknown>(path: string, opts: ReqOpts = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (session.token) headers["Authorization"] = "Bearer " + session.token;
 
-  const res = await fetch(session.base + path, {
-    method: opts.method || "GET",
-    headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(session.base + path, {
+      method: opts.method || "GET",
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch {
+    // No answer at all: the network, or the main server is down. Say which
+    // server, so a screen shows "unreachable" rather than "Failed to fetch".
+    throw mainUnreachable();
+  }
+  if (GATEWAY_DOWN.has(res.status) && !(res.headers.get("content-type") || "").includes("application/json")) {
+    // nginx answering for an API that is not there (502/503/504 as HTML).
+    throw mainUnreachable(res.status);
+  }
+  reportReachable(true);
 
   // Access token expired: transparently refresh ONCE and retry before giving up.
   if (res.status === 401 && session.token && opts.retry !== false && !path.startsWith("/auth/")) {

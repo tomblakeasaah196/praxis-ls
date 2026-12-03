@@ -21,8 +21,11 @@ import { useToast } from "@/components/Toast";
 import { NotificationBell } from "@/components/NotificationBell";
 import { Modal } from "@/components/ui";
 import { AlertsSwitch } from "@/components/AlertsSwitch";
-import { locate, pageMatches, visibleAreas, type NavArea } from "@/components/nav";
+import { canOpenPath, locate, pageMatches, visibleAreas, type NavArea } from "@/components/nav";
 import { usePwa } from "@/lib/pwa";
+import { useMainReachable } from "@/lib/reachability";
+import { renewPass, watchAvailable } from "@/lib/watch-api";
+import { Callout } from "@/components/blocks";
 import logo from "@/assets/praxis-ls-logo.webp";
 import mark from "@/assets/praxis-ls-mark.webp";
 
@@ -50,9 +53,27 @@ export function Shell({ children }: { children: ReactNode }) {
     scroller.current?.scrollTo({ top: 0 });
   }, [pathname]);
 
+  // Keep this device's pass for the ops server's watch screens fresh while the
+  // main server can issue one (lib/watch-api.ts renews at most once a day).
+  useEffect(() => {
+    void renewPass();
+  }, []);
+
+  const reachable = useMainReachable();
+  const offerOpsServer = watchAvailable() && canOpenPath("/ops/server");
+  // These three say it themselves and show the second server's view instead.
+  const explainsItself = pathname === "/ops" || pathname === "/ops/backups" || pathname === "/ops/server";
+
   const page = (
     <div className="page-scroll" ref={scroller}>
       <main className="main" id="main">
+        {!reachable && !explainsItself && (
+          <div style={{ marginBottom: 16 }} role="status">
+            <Callout tone="bad" action={offerOpsServer ? <Link to="/ops/server">Open Ops Server</Link> : undefined}>
+              The main server is not answering, so this screen cannot load.
+            </Callout>
+          </div>
+        )}
         {children}
       </main>
     </div>

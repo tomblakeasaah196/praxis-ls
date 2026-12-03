@@ -32,6 +32,12 @@ host. Full deploy notes: `doc/DEPLOYMENT.md` §5b.
 The app ships in the Docker image via the `consolebuild` stage; to go live you set
 `PLATFORM_CONSOLE_HOST` and point DNS `admin` at the same A record as the wildcard.
 
+**On the ops server (Dec 2026).** `admin.praxisls.com` moves to the second server, which
+serves a build made with `VITE_PLATFORM_API_BASE=https://praxisls.com/api/platform` (the
+API stays on the main server) and `VITE_OPS_WATCH_BASE=/watch` (its watch service). The
+copy above stays as the fallback. There is no typed API address any more: both settings
+are fixed when the console is built. See `doc/OPS_ADMIN_CONSOLE.md`.
+
 ## Local development
 
 ```

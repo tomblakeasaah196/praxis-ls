@@ -116,6 +116,10 @@ adapted to Docker and to many tenants:
 service run there. Tenant screens still talk to the main API; the Status, Backups and
 Restore screens work even when the main server is down. Then switch the one Cloudflare
 record.
+As built (3 Dec 2026): `doc/OPS_ADMIN_CONSOLE.md`. The owner chose a direct switch with a
+one-to-two-minute certificate gap (no Cloudflare key on the ops server), a GitHub deploy
+key of its own for the ops server, and a 30-day watch pass on each device plus a one-time
+link printed on the ops server for getting in while the main server is down.
 
 **PR 4: the stand-in.** The Restore button that brings Praxis LS up on the ops server
 and switches DNS, with a written runbook and a timed drill.
