@@ -8,6 +8,7 @@
 const repo = require("./notification.repo");
 const pushService = require("../../shared/push/push.service");
 const emailService = require("../../services/email.service");
+const { systemMailHtml } = require("../../services/mail-layout");
 const { logger } = require("../../config/logger");
 const { CATEGORIES, categoryFor, isSecurityCategory } = require("../../shared/notifications/categories");
 const events = require("./notification.events");
@@ -31,15 +32,13 @@ const mine = (client, actor, q) => repo.mine(client, actor.user_id, q);
  */
 function notificationEmailHtml({ name, title, body }) {
   const greeting = name ? `Hi ${String(name).trim().split(/\s+/)[0]},` : "Hi,";
-  return `<!doctype html><html><body style="margin:0;background:#f3f6fb;font-family:Roboto,'Noto Sans',sans-serif;color:#101e34">
-  <div style="max-width:520px;margin:0 auto;padding:32px 24px">
-    <div style="background:#fff;border-radius:14px;padding:28px;box-shadow:0 4px 12px rgba(16,30,52,.06)">
-      <p style="margin:0 0 12px;font-size:13px;color:#84a0b0">${greeting}</p>
-      <h1 style="margin:0 0 10px;font-size:18px;color:#101e34">${title}</h1>
-      ${body ? `<p style="margin:0;font-size:15px;line-height:1.5;color:#4e6280">${body}</p>` : ""}
-      <p style="margin:20px 0 0;font-size:12px;color:#84a0b0">You're receiving this because email is enabled for this kind of alert. Manage it in Notifications → Preferences.</p>
-    </div>
-  </div></body></html>`;
+  return systemMailHtml({
+    brand: "Praxis LS",
+    heading: title,
+    preheader: body || title,
+    lead: [greeting, ...(body ? [body] : [])],
+    footer: "You are receiving this because email is enabled for this kind of alert. Manage it in Notifications, then Preferences.",
+  });
 }
 
 /**

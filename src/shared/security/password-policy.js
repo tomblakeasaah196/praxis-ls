@@ -4,7 +4,9 @@
  * create-user, and admin set-password all call assertStrongPassword()).
  *
  * Policy (decided, doc/PLAN_AUTH_UI_PWA_NOTIFICATIONS.md §1.2):
- *   - min 12 chars, must include lower + upper + digit + symbol
+ *   - min 8 chars, must include lower + upper + digit + symbol (was 12 until
+ *     3 Dec 2026, when the owner cut it to 8 and kept every other rule: a long
+ *     password people cannot remember is a password they reset by email)
  *   - must not contain the local-part of the user's email
  *   - must not appear in the Have I Been Pwned breach corpus
  *
@@ -19,7 +21,7 @@
 const crypto = require("crypto");
 const { AppError } = require("../../utils/errors");
 
-const MIN_LENGTH = 12;
+const MIN_LENGTH = 8;
 const HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/";
 
 /**
