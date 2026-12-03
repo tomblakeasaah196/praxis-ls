@@ -27,6 +27,7 @@ import { OpsCommsCalls } from "@/features/ops/OpsCommsCalls";
 import { OpsUsage } from "@/features/ops/OpsUsage";
 import { OpsServer, OpsServerStandalone } from "@/features/ops/OpsServer";
 import { BuildingBlocks } from "@/features/BuildingBlocks";
+import { MySecurity } from "@/features/MySecurity";
 
 /** Draw again whenever the session changes, in this window or another one. */
 function useSession() {
@@ -135,6 +136,8 @@ export default function App() {
       {/* The catalogue of the console's building blocks, not in the navigation. */}
       <Route path="/building-blocks" element={<RequireAuth><BuildingBlocks /></RequireAuth>} />
       <Route path="/audit" element={<RequireAuth><Audit /></RequireAuth>} />
+      {/* Your own sign-in (password, Quick PIN): opened from the account menu, not the navigation. */}
+      <Route path="/my-security" element={<RequireAuth><MySecurity /></RequireAuth>} />
       <Route path="/support" element={<RequireAuth><Support /></RequireAuth>} />
       <Route path="*" element={<Navigate to={session.token ? "/overview" : "/login"} replace />} />
     </Routes>
