@@ -21,6 +21,7 @@ const events = require("./payroll.events");
 const { computePayslip, DEFAULTS } = require("./payroll.rules");
 const inputs = require("./payroll.inputs");
 const posting = require("./payroll.posting");
+const summary = require("./payroll.summary");
 const { logger } = require("../../../config/logger");
 const payrollRates = require("../../../services/accounting/payroll-rates");
 const journal = require("../../finance/journal_entry/journal_entry.service");
@@ -307,11 +308,21 @@ async function tryPost(client, run, actor) {
   }
 }
 
+/**
+ * One run, as its page reads it (14790): the run with its entity and totals,
+ * every employee line with what the same person was paid the run before, and
+ * the summary (payroll.summary) the page draws above the table.
+ */
 async function get(client, id) {
-  const run = await repo.findRun(client, id);
+  const run = await repo.runWithTotals(client, id);
   if (!run) return null;
-  const items = await repo.listItems(client, id);
-  return { ...run, items };
+  const rows = await repo.listItems(client, id);
+  const previous = await repo.previousItems(client, { entityId: run.entity_id, periodCode: run.period_code });
+  const items = rows.map((i) => {
+    const p = previous[i.employee_id];
+    return { ...i, previous_gross: p ? Number(p.gross) : null, previous_net: p ? Number(p.net_pay) : null };
+  });
+  return { ...run, items, summary: summary.summarize(items, previous) };
 }
 const list = (client, q) => repo.listRuns(client, q);
 const myPayslips = (client, employeeId) => (employeeId ? repo.payslipsForEmployee(client, employeeId) : Promise.resolve([]));
