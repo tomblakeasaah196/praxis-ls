@@ -3,7 +3,7 @@ const { z } = require("zod");
 // The summary's limits come from the shared contract (§4.10) rather than being
 // restated here: the caller's screen validates an edit with the same schema, and
 // two copies of "1200 characters" is how a draft the client accepts gets a 422.
-const { callSummary } = require("@praxis/shared");
+const { callSummary, systemEmail } = require("@praxis/shared");
 const { AppError } = require("../../utils/errors");
 /**
  * A posted attachment descriptor.
@@ -145,7 +145,7 @@ const schemas = {
   // Email form could not empty the SMTP user: a blank was sent as "absent" and
   // the old login came back on the next open. The password stays non-nullable:
   // blank means "keep the stored secret", the vault convention.
-  emailConfig: z.object({ smtp_host: z.string().min(1).nullable().optional(), smtp_port: z.coerce.number().int().positive().nullable().optional(), smtp_user: z.string().nullable().optional(), smtp_pass: z.string().min(1).max(4000).optional(), from: z.string().nullable().optional(), reply_to: z.string().nullable().optional() }),
+  emailConfig: z.object({ smtp_host: z.string().min(1).nullable().optional(), smtp_port: z.coerce.number().int().positive().nullable().optional(), smtp_user: z.string().nullable().optional(), smtp_pass: z.string().min(1).max(4000).optional(), ...systemEmail.senderFields }),
   /**
    * 1:1 call transitions (PR-1). The dial names a channel — the DIRECT
    * conversation the icon sits on — never a person, so the callee is resolved

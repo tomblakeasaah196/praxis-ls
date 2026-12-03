@@ -214,6 +214,8 @@ export type CommsConfig = {
     smtp_port: number;
     smtp_user: string | null;
     from: string | null;
+    /** The display name sent with the From (`"Acme" <billing@...>`). */
+    from_name?: string | null;
     reply_to: string | null;
     pass_set: boolean;
   };
@@ -232,6 +234,7 @@ export const setEmailConfig = (body: {
   smtp_user?: string | null;
   smtp_pass?: string;
   from?: string | null;
+  from_name?: string | null;
   reply_to?: string | null;
 }) => tenant<CommsConfig>("/smartcomm/config/email", { method: "PUT", body });
 export const testEmail = () =>

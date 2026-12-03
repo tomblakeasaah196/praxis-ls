@@ -15,7 +15,7 @@ import { ApiError } from "./api-client";
 import * as apiClient from "./api-client";
 import { makeQueryClient } from "./query-client";
 import { tokenStore } from "./token-store";
-import { errMsg, useList, useResource } from "./use-resource";
+import { callerSite, errMsg, useList, useResource } from "./use-resource";
 
 function wrapper() {
   // A fresh client per test: retries off and no gc, so one test's cache can
@@ -316,5 +316,65 @@ describe("useResource", () => {
           .some((n) => n.textContent === "SECOND-DIFFERENT-BODY"),
       ).toBe(true),
     );
+  });
+
+  /**
+   * The 3 Dec 2026 crash. In the production build two fetchers in two chunks
+   * minified to the same text, `()=>Js()`: My Mailbox (a list) and an
+   * Operations delay read (an object). Keyed on the text alone they shared one
+   * cache entry, and Comms → Setup died on `w.filter is not a function`.
+   * The two screens below reproduce it: different call sites, identical
+   * fetcher text, different answers.
+   */
+  it("keeps identical fetcher TEXT at two call sites apart (the minified-build collision)", async () => {
+    const delays = vi.fn(async () => ({ by_tier: [], by_stage: [] }) as unknown);
+    const mailboxes = vi.fn(async () => [{ kind: "PERSONAL" }] as unknown);
+    function DelayScreen({ Js }: { Js: () => Promise<unknown> }) {
+      const r = useResource(() => Js(), []);
+      return <span data-testid="delays">{r.data ? (Array.isArray(r.data) ? "list" : "object") : "none"}</span>;
+    }
+    function MailboxScreen({ Js }: { Js: () => Promise<unknown> }) {
+      const r = useResource(() => Js(), []);
+      return <span data-testid="mailboxes">{r.data ? (Array.isArray(r.data) ? "list" : "object") : "none"}</span>;
+    }
+    const Wrapper = wrapper();
+    render(
+      <Wrapper>
+        <DelayScreen Js={delays} />
+      </Wrapper>,
+    );
+    await waitFor(() => expect(screen.getByTestId("delays")).toHaveTextContent("object"));
+    render(
+      <Wrapper>
+        <MailboxScreen Js={mailboxes} />
+      </Wrapper>,
+    );
+    await waitFor(() => expect(screen.getByTestId("mailboxes")).toHaveTextContent("list"));
+    expect(mailboxes).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("callerSite", () => {
+  it("reads the caller's frame from a V8 stack", () => {
+    const stack = [
+      "Error",
+      "    at useResource (https://app.example.com/assets/index-a.js:1:200)",
+      "    at Cd (https://app.example.com/assets/hub-b.js:10:5678)",
+      "    at renderWithHooks (https://app.example.com/assets/vendor-c.js:3:99)",
+    ].join("\n");
+    expect(callerSite(stack)).toBe("at Cd (https://app.example.com/assets/hub-b.js:10:5678)");
+  });
+
+  it("reads the caller's frame from a Firefox or Safari stack", () => {
+    const stack = [
+      "useResource@https://app.example.com/assets/index-a.js:1:200",
+      "Cd@https://app.example.com/assets/hub-b.js:10:5678",
+    ].join("\n");
+    expect(callerSite(stack)).toBe("Cd@https://app.example.com/assets/hub-b.js:10:5678");
+  });
+
+  it("gives null when there is no stack, so the key falls back to the fetcher text", () => {
+    expect(callerSite(undefined)).toBeNull();
+    expect(callerSite("Error")).toBeNull();
   });
 });

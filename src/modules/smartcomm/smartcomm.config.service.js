@@ -37,6 +37,7 @@ async function getConfig(client) {
       smtp_port: Number(em.smtp_port || config.SMTP_PORT || 587),
       smtp_user: em.smtp_user || config.SMTP_USER || null,
       from: em.from || null,
+      from_name: em.from_name || null,
       reply_to: em.reply_to || null,
       pass_set: Boolean(emPass || em.smtp_pass || config.SMTP_PASS),
     },
@@ -60,12 +61,12 @@ async function setWhatsapp(client, { phone_id, api_version, token, actor = {} })
   return getConfig(client);
 }
 
-async function setEmail(client, { smtp_host, smtp_port, smtp_user, from, reply_to, smtp_pass, actor = {} }) {
+async function setEmail(client, { smtp_host, smtp_port, smtp_user, from, from_name, reply_to, smtp_pass, actor = {} }) {
   const current = (await getSetting(client, "email", "default", null)) || {};
   const next = { ...current };
   // Absent = leave alone; null (or a blank) = clear, which removes the key so
   // getConfig falls back to the deploy default rather than reading "".
-  for (const [k, v] of Object.entries({ smtp_host, smtp_port, smtp_user, from, reply_to })) {
+  for (const [k, v] of Object.entries({ smtp_host, smtp_port, smtp_user, from, from_name, reply_to })) {
     if (v === undefined) continue;
     if (v === null || v === "") delete next[k];
     else next[k] = v;

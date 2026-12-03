@@ -170,8 +170,9 @@ const ALLOW_LOCAL_SCHEMA = {
   // file is a normal validator that happens to consume one shared rule.
   "src/modules/smartcomm/smartcomm.validator.js":
     "Partly migrated (PR-2). `callSummary.LIMITS` is the shared contract for "
-    + "the caller's edited summary; everything else in this validator is local "
-    + "and unshared.",
+    + "the caller's edited summary, and `systemEmail.senderFields` is the System "
+    + "Email form's From, From Name and Reply-to; everything else in this "
+    + "validator is local and unshared.",
   "src/modules/master/employees/employees.validator.js":
     "Partly migrated (13775). `work_schedule` is `@praxis/shared`'s "
     + "workSchedule.schema — the day vocabulary the form draws its checkboxes "

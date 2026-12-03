@@ -30,12 +30,26 @@ from + transport  ← email_identity(purpose)   # tenant's own verified sender
                  → env (SMTP_* / MAIL_*)       # last-resort default
 ```
 
+Each tier answers the whole question, From included. When the tenant has its own
+SMTP host and nothing names a From (no identity, no From on System Email), the
+From is the SMTP sign-in if that is an email address. If it is not one, the send
+fails with `MAIL_FROM_MISSING` ("add a From address in System Email"), recorded
+in `email_send_log`. It never borrows the Praxis no-reply: a tenant's own server
+refuses to send as another domain (`550 5.7.1 Sender is not allowed to relay`),
+which is how every SmartLS email, password resets included, failed until
+3 Dec 2026. System Email's Test warns when the From is not the signed-in account.
+
 When the fallback is used, system emails go out from a Praxis-owned address:
 
 - **`no-reply@praxisls.com`** — transactional (OTP, invites, invoices, documents, notifications)
 - **`support@praxisls.com`** — the `SUPPORT` purpose
 
-…sent through the deploy-wide SMTP. **That fallback is configured + live-tested
+…sent through the deploy-wide SMTP. The address is always the configured fallback
+From (the host only sends as its own mailboxes), but the display name is the
+organisation's, `"<organisation> via Praxis LS"` (its corporate entity's trading
+name, else legal name, capped at 60 characters), and Reply-To is the entity's
+public email. Without either on file, the fallback's own name and reply-to are
+used (owner decision, 3 Dec 2026). **That fallback is configured + live-tested
 in the Platform Console** (Integrations → System-email fallback sender), stored
 encrypted in the platform `mail.fallback` setting — _not_ in env. The env vars
 (`SMTP_*`, `MAIL_DEFAULT_FROM`, `MAIL_SUPPORT_FROM`, `MAIL_FALLBACK_DOMAIN`) are

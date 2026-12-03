@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (767)
+## All codes (768)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -360,6 +360,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MAILBOX_AUTH_FAILED` | — | 1× | — |
 | `MAILBOX_FORBIDDEN` | 403 | 2× | — |
 | `MAILBOX_OAUTH_REQUIRED` | — | 1× | — |
+| `MAIL_FROM_MISSING` | 422 | 1× | — |
 | `MAIL_ROUTE_TRAPPED` | 422 | 1× | — |
 | `MAIL_SEND_FAILED` | — | 1× | — |
 | `MAIL_SOURCE_UNAVAILABLE` | 404 | 1× | — |
