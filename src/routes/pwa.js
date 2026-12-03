@@ -32,6 +32,7 @@
 const express = require("express");
 const crypto = require("crypto");
 const sharp = require("sharp");
+const { config } = require("../config/env");
 const { hostTenantResolver } = require("../middleware/host-tenent-resolver");
 const { asyncHandler } = require("../utils/errors");
 const registry = require("../services/tenant/registry.service");
@@ -282,6 +283,22 @@ async function iconHandler(req, res, size, maskable) {
 }
 
 const router = express.Router();
+
+/**
+ * NOT ON THE ADMIN HOST. The platform console (admin.praxisls.com) is its own
+ * installable app with its own static manifest and the Praxis LS icons
+ * (platform-console/vite.config.ts). This router is mounted before the console
+ * in server.js, so without this guard it answered the console's
+ * /manifest.webmanifest with the generic platform fallback: name "Praxis LS"
+ * and an orange "P" monogram, which is what the owner's installed admin app
+ * showed on 3 Dec 2026. `next("router")` leaves the whole router, so the
+ * console's own files answer instead.
+ */
+router.use((req, _res, next) => {
+  const consoleHost = String(config.PLATFORM_CONSOLE_HOST || "").toLowerCase();
+  if (consoleHost && String(req.hostname || "").toLowerCase() === consoleHost) return next("router");
+  return next();
+});
 
 router.get(
   "/manifest.webmanifest",
