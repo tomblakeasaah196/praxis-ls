@@ -306,8 +306,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_AMOUNT` | 422 | 7× | — |
 | `INVALID_CHALLENGE` | 400 | 12× | — |
 | `INVALID_CODE` | — | 1× | — |
-| `INVALID_CREDENTIALS` | 401 | 2× | — |
-| `INVALID_CURRENT_PASSWORD` | 403 | 2× | — |
+| `INVALID_CREDENTIALS` | 401 | 3× | — |
+| `INVALID_CURRENT_PASSWORD` | 403 | 3× | — |
 | `INVALID_DATE` | 422 | 1× | — |
 | `INVALID_DAYS` | 422 | 1× | — |
 | `INVALID_FIELD` | — | 1× | — |
@@ -421,7 +421,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 833× | — |
+| `NOT_FOUND` | 404, 422 | 835× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -505,7 +505,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SENDER` | 409 | 1× | — |
 | `NO_SERVICE_TYPE` | — | 1× | — |
 | `NO_SIGNATORIES` | 422 | 1× | — |
-| `NO_SIGNATURE_ON_FILE` | — | 1× | — |
+| `NO_SIGNATURE_ON_FILE` | — | 2× | — |
 | `NO_SIGNED_COPY` | 422 | 2× | — |
 | `NO_SLUG` | 422 | 1× | — |
 | `NO_STANDING_OVERRIDE` | 409 | 1× | — |
@@ -793,7 +793,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VERIFICATION_INCOMPLETE` | — | 3× | — |
 | `VOICE_TOO_LONG` | 422 | 2× | — |
 | `WEAK_PASSWORD` | 422 | 2× | — |
-| `WEAK_PIN` | 422 | 1× | — |
+| `WEAK_PIN` | 422 | 2× | — |
 | `WEBAUTHN_UNAVAILABLE` | 500 | 1× | — |
 | `WEBAUTHN_VERIFICATION_FAILED` | 400 | 8× | — |
 | `WRONG_ACTION_FOR_STEP` | 422 | 1× | — |

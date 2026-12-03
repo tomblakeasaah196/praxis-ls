@@ -24,6 +24,7 @@ import {
   Cpu,
   Gauge,
   House,
+  KeyRound,
   LifeBuoy,
   Layers,
   Phone,
@@ -120,6 +121,18 @@ export const AREAS: NavArea[] = [
     ],
   },
 ];
+
+/**
+ * Pages about YOU rather than the platform, opened from the account menu at the
+ * bottom of the rail (and the phone's account sheet), never from the areas.
+ * Listed so the top bar can still say where you are. Open to every role.
+ */
+export const ACCOUNT_PAGES: NavPage[] = [{ to: "/my-security", label: "My Security", icon: KeyRound }];
+
+/** The account page a path is, if it is one. */
+export function accountPage(path: string): NavPage | null {
+  return ACCOUNT_PAGES.find((p) => pageMatches(p, path)) ?? null;
+}
 
 /** The areas and pages this person may open; an area with none left is dropped. */
 export function visibleAreas(): NavArea[] {

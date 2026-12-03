@@ -248,15 +248,36 @@ async function alertEmail(cfg) {
   if (!valid.length) throw new Error("no alert email address configured");
 
   const platformMail = require("./platform-mail.service");
+  const { consoleUrl } = require("./alert-routing.service");
+  // The same branded layout as every real alert (alert-mail.js), so the test
+  // shows exactly what an alert will look like.
+  const { html, text } = require("./alert-mail").render({
+    tone: "test",
+    title: "Alert email reaches you",
+    lead: "This is a test from Praxis LS. Nothing is wrong. If you can read it, alert email reaches you.",
+    sections: [
+      {
+        title: "What Arrives Here",
+        items: [
+          "Urgent alerts: the app not answering, a full disk, a new serious error",
+          "Failed or late backups and failed restore tests",
+          "Corrupt documents and organisations that cannot serve",
+          "The morning summary at 8am Lagos time",
+        ],
+      },
+    ],
+    action: { label: "Open Integrations", url: `${consoleUrl()}/#/integrations` },
+    event: "alert.test",
+    sender: "main",
+    consoleUrl: consoleUrl(),
+  });
   // One message to the whole list, as a real alert goes: one sign-in, not one
   // per address (the mail host bans an address after repeated failed ones).
   const r = await platformMail.send({
     to: valid,
     subject: "[Praxis LS] Notice: test alert, the alert email works [alert.test]",
-    text:
-      "This is a test alert from Praxis LS. If you can read it, alert email reaches you.\n\n" +
-      "Failed or late backups, failed restore tests, corrupt documents and organisations that " +
-      "cannot serve will arrive here.",
+    text,
+    html,
   });
   const sent = r && r.ok ? valid : [];
 

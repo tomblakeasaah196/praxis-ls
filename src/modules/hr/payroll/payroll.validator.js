@@ -89,8 +89,11 @@ const advanceUpdate = z.object({
  *
  * The employee states the amount, the months and the first month; the
  * instalment is derived (whole francs, rounded up) so what they sign is what
- * payroll will take. Signing carries the drawn signature as a PNG or JPEG data
- * URL (SignaturePad exports PNG, capped at 200 KB) and the signer's proof. */
+ * payroll will take. Signing applies the employee's OWN saved signature (My
+ * Signature, 14800), loaded server-side from the session, never an image in
+ * the body; the body carries only the proof and whether to add their name
+ * stamp. Strict, so a stale client still posting a drawn image is told so
+ * rather than having it silently ignored. */
 const period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM");
 const advanceRequest = z.object({
   amount: z.number().positive().max(1e12),
@@ -98,11 +101,9 @@ const advanceRequest = z.object({
   first_period_code: period,
 });
 const advanceRequestSign = z.object({
-  mark_image_b64: z.string()
-    .max(300000, "That signature is too large")
-    .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/, "Draw your signature"),
+  add_name_stamp: z.boolean().optional(),
   proof: signingProofSchema,
-});
+}).strict();
 const advanceRequestDecline = z.object({ reason: z.string().trim().min(1, "Say why").max(1000) });
 // Approve and withdraw carry no body; validated so nothing else rides along.
 const advanceRequestNoBody = z.object({});

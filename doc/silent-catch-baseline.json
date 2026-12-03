@@ -90,10 +90,6 @@
       "line": 54
     },
     {
-      "file": "src/services/platform/error-escalation.service.js",
-      "line": 354
-    },
-    {
       "file": "src/services/platform/health.service.js",
       "line": 110
     },

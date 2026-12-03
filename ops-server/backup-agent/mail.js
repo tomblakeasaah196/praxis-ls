@@ -30,6 +30,22 @@ const tls = require("tls");
 const os = require("os");
 const crypto = require("crypto");
 
+/**
+ * The branded layout every Praxis LS platform email shares
+ * (src/services/platform/alert-mail.js), copied beside this file like
+ * backup-ladder.js. Optional: without it mail still goes, as plain text.
+ */
+const layout = (() => {
+  for (const p of ["./alert-mail.js", "../../src/services/platform/alert-mail.js"]) {
+    try {
+      return require(p);
+    } catch {
+      /* try the next place */
+    }
+  }
+  return null;
+})();
+
 const FAILURES_BEFORE_BRAKE = 3;
 const BACKOFF_MINUTES = [5, 15, 60, 180, 360];
 const MINUTE_MS = 60_000;
@@ -143,8 +159,24 @@ function dotStuff(body) {
   return body.replace(/\r?\n/g, "\r\n").replace(/^\./gm, "..");
 }
 
+/**
+ * The headers and body after the envelope ones: text and HTML as one
+ * multipart/alternative body, or plain text when there is no HTML or no
+ * layout beside this file.
+ */
+function content({ subject, text, html }) {
+  if (!layout) {
+    return {
+      headers: [`Subject: ${String(subject).replace(/[\r\n]+/g, " ")}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: 8bit"],
+      body: text,
+    };
+  }
+  const m = layout.mime({ text, html });
+  return { headers: [`Subject: ${layout.encodeHeader(subject)}`, "MIME-Version: 1.0", ...m.headers], body: m.body };
+}
+
 /** One sign-in, then one message per recipient. Throws with the server's words. */
-async function deliver(s, { subject, text }, { timeoutMs = 30_000 } = {}) {
+async function deliver(s, { subject, text, html }, { timeoutMs = 30_000 } = {}) {
   const connect = () =>
     new Promise((resolve, reject) => {
       const opts = { host: s.host, port: s.port, servername: s.host };
@@ -173,6 +205,7 @@ async function deliver(s, { subject, text }, { timeoutMs = 30_000 } = {}) {
     }
     const plain = Buffer.from(`\u0000${s.user}\u0000${s.pass}`).toString("base64");
     await c.cmd(`AUTH PLAIN ${plain}`, [235], "AUTH PLAIN");
+    const part = content({ subject, text, html });
     for (const to of s.to) {
       await c.cmd(`MAIL FROM:<${s.from}>`, [250]);
       await c.cmd(`RCPT TO:<${to}>`, [250, 251]);
@@ -180,14 +213,11 @@ async function deliver(s, { subject, text }, { timeoutMs = 30_000 } = {}) {
       const msg = [
         `From: Praxis LS <${s.from}>`,
         `To: <${to}>`,
-        `Subject: ${subject.replace(/[\r\n]+/g, " ")}`,
         `Date: ${new Date().toUTCString()}`,
         `Message-ID: <${crypto.randomUUID()}@${s.host}>`,
-        "MIME-Version: 1.0",
-        "Content-Type: text/plain; charset=utf-8",
-        "Content-Transfer-Encoding: 8bit",
+        ...part.headers,
         "",
-        text,
+        part.body,
       ].join("\r\n");
       await c.cmd(`${dotStuff(msg)}\r\n.`, [250], "message");
     }
@@ -228,4 +258,4 @@ async function send(file, brake, message, now = Date.now(), transport = deliver)
   }
 }
 
-module.exports = { send, deliver, verdict, readSettings, parseEnv, isSignInRefusal, FAILURES_BEFORE_BRAKE, BACKOFF_MINUTES };
+module.exports = { send, deliver, content, layout, verdict, readSettings, parseEnv, isSignInRefusal, FAILURES_BEFORE_BRAKE, BACKOFF_MINUTES };

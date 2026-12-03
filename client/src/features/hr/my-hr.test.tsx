@@ -151,7 +151,10 @@ describe("My HR", () => {
     await user.click(screen.getByRole("button", { name: "Request an Advance" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: "Sign the Agreement" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Sign and Send" })).toBeDisabled();
+    // No signature saved on My Signature here: it says where to add one.
+    expect(await within(dialog).findByText("Add your signature first.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Open My Signature" })).toHaveAttribute("href", "/workspace/my-signature");
+    expect(within(dialog).getByRole("button", { name: "Apply My Signature" })).toBeDisabled();
   });
 
   it("deep-links to Leave, with the balance and a request form", async () => {

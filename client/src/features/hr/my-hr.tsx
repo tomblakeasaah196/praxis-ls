@@ -674,7 +674,7 @@ function PayTab({
             <Callout
               tone="warn"
               title={tr("Add your signature first.")}
-              action={<AccessLink to="/my-signature">{tr("Open My Signature")}</AccessLink>}
+              action={<AccessLink to="/workspace/my-signature">{tr("Open My Signature")}</AccessLink>}
             >
               {tr("Your signature is what confirms receipt.")}
             </Callout>

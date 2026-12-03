@@ -12,9 +12,11 @@
  *   requestMine   the employee states the amount, the months and the first
  *                 month. The request is numbered and AWAITING_SIGNATURE; its
  *                 agreement exists and can be read before anything is signed.
- *   signMine      the employee draws their signature and confirms with their
- *                 fingerprint or face (signing-proof). The agreement is sealed
- *                 with that drawn mark and the request is REQUESTED. HR is told.
+ *   signMine      the employee applies their saved signature (My Signature,
+ *                 14800), with their name stamp if they have one and tick it,
+ *                 and confirms with their fingerprint or face (signing-proof).
+ *                 The agreement is sealed with those marks and the request is
+ *                 REQUESTED. HR is told.
  *   approve       HR validates. The deduction plan is created from the signed
  *                 schedule with the agreement as its legal basis (ASSIGNMENT)
  *                 and its evidence, so it carries no legal warning anywhere.
@@ -199,13 +201,27 @@ async function requestMine(client, { data, actor = {} }) {
 }
 
 /**
- * Sign the agreement. `proof` is what signing-proof.fromRequest produced from
- * the body (passkey or emailed code); `markImageB64` is the drawn signature.
+ * Sign the agreement with Apply My Signature, as a payslip's receipt is signed
+ * (payslip.seal acknowledge). `proof` is what signing-proof.fromRequest produced
+ * from the body (passkey, password or emailed code); `marks` is the employee's
+ * own My Signature, loaded by the controller from the session's user
+ * (my_signature.service forSigning), never from the body.
+ *
+ * No saved signature is refused BEFORE the proof is settled, so a fingerprint
+ * is never spent on a signature that cannot be made.
  */
-async function signMine(client, { id, markImageB64, proof, actor = {}, ip = null, userAgent = null }) {
+async function signMine(client, { id, marks = null, addNameStamp = false, proof, actor = {}, ip = null, userAgent = null }) {
   const r = await ownRequest(client, id, actor);
   if (r.status !== "AWAITING_SIGNATURE") {
     throw new AppError("ALREADY_SIGNED", "This request has already been signed", 409, { status: r.status });
+  }
+  if (!marks || !marks.signature || !marks.signature.image) {
+    throw new AppError(
+      "NO_SIGNATURE_ON_FILE",
+      "You have not set up your signature yet. Add it on My Signature, then sign again.",
+      422,
+      { settings_route: "/workspace/my-signature" },
+    );
   }
   const entityRef = doc.agreementRef(id);
   const signingProof = require("../../vault/document_signature/signing-proof.service");
@@ -223,7 +239,12 @@ async function signMine(client, { id, markImageB64, proof, actor = {}, ip = null
       docType: doc.DOC_TYPE,
       presetCode: "DRAWN",
       signReason: SIGN_REASON,
-      markImageB64,
+      marks,
+      applyMySignature: true,
+      addNameStamp: Boolean(addNameStamp),
+      // The employee's own undertaking: they have no company seal to give, so
+      // a type that requires the seal for the issuer never asks it of them.
+      receipt: true,
       actor,
       ip,
       userAgent,

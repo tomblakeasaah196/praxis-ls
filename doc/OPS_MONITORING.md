@@ -90,6 +90,18 @@ sudo docker compose -f /opt/praxis-ops/monitoring/docker-compose.yml up -d --for
 sudo docker compose -f /opt/praxis-ops/monitoring/docker-compose.yml run --rm watcher node watcher.js --test
 ```
 
+**What the mail looks like.** Every email Praxis LS sends its own people about
+the platform (urgent alerts, notices, All Clears, the 8am summary, backup and
+restore-test failures, fault alerts, the console's Test, and this watcher's and
+the backup agent's own mail) uses ONE branded layout:
+`src/services/platform/alert-mail.js`, HTML with a matching plain-text part.
+`ops-server/deploy/bundle.sh` copies that file beside the watcher and the backup
+agent, so both servers send identical mail; without it they still send, in plain
+text. The logo is `platform-console/public/email/praxis-ls-logo.png`, served from
+admin.praxisls.com (this server), so it still loads when the main server is down.
+Subjects and their `[event]` tags are unchanged. Tenant mail (OTPs, invoices,
+notifications) is NOT this layout: it carries each organisation's own branding.
+
 **The mail brake.** The mail host blocks an address after repeated failed
 sign-ins (it blocked the main server on 9 Nov 2026). So the watcher makes one
 attempt per alert and never retries in a loop. A refused sign-in stops all mail

@@ -10,7 +10,7 @@ a restore every Sunday, and reports all of it back to the Backups screen.
 | Path on the ops server | What |
 | --- | --- |
 | `/opt/praxis-ops/backups/docker-compose.yml` | the agent and the scratch Postgres |
-| `/opt/praxis-ops/backups/bin/` | `agent.js`, `backup-ladder.js` (the same file the main server uses), `Dockerfile` |
+| `/opt/praxis-ops/backups/bin/` | `agent.js`, `mail.js`, `backup-ladder.js` and `alert-mail.js` (the same files the main server uses), `Dockerfile` |
 | `/opt/praxis-ops/backups/data/sets/<tier>/<id>/` | one backup set: `platform.dump.age`, `tenants/<slug>.dump.age`, `settings.tar.age`, `globals.sql.age`, `manifest.json.age` |
 | `/opt/praxis-ops/backups/data/documents/docs-<id>[-legacy].tar.age` | documents first copied in set `<id>`, and old-layout copies archived with it (never removed) |
 | `/opt/praxis-ops/backups/secrets/backup.key` | the backup key (root, 600). The same key is in Bitwarden and on the main server |
@@ -22,7 +22,8 @@ is made. The ladder keeps `6h` for 7 days, `daily` for 90 days, `monthly` foreve
 
 ## Install or update
 
-Copy this directory and `src/services/platform/backup-ladder.js` to the ops
+Copy this directory, `src/services/platform/backup-ladder.js` and
+`src/services/platform/alert-mail.js` (the branded email layout) to the ops
 server, then `bash install.sh`. It is safe to run again; it keeps the key, the
 Drive settings and the data.
 

@@ -556,7 +556,7 @@ async function resolveMarks(client, { docType, entityRef, liveDoc, card, marks, 
         "NO_SIGNATURE_ON_FILE",
         "You have not set up your signature yet. Add it on My Signature, then sign again.",
         422,
-        { settings_route: "/my-signature" },
+        { settings_route: "/workspace/my-signature" },
       );
     }
     if (card.visual_mark === "DRAWN") out.markImage = marks.signature.image;
@@ -564,7 +564,7 @@ async function resolveMarks(client, { docType, entityRef, liveDoc, card, marks, 
   if (addNameStamp) {
     if (!marks || !marks.name_stamp || !marks.name_stamp.image) {
       throw new AppError("NO_NAME_STAMP", "You have not uploaded a name stamp. Add it on My Signature.", 422,
-        { settings_route: "/my-signature" });
+        { settings_route: "/workspace/my-signature" });
     }
     out.nameStamp = marks.name_stamp.image;
   }

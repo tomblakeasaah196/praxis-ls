@@ -46,6 +46,24 @@ const tls = require("node:tls");
 const os = require("node:os");
 const path = require("node:path");
 
+/**
+ * The branded layout every Praxis LS platform email shares
+ * (src/services/platform/alert-mail.js), copied beside this file by
+ * ops-server/deploy/bundle.sh. Optional on purpose: without it the watcher
+ * still watches and still emails, in plain text. A missing file must never
+ * stop the one monitor that works when the main server does not.
+ */
+const layout = (() => {
+  for (const p of ["./alert-mail.js", "../../../src/services/platform/alert-mail.js"]) {
+    try {
+      return require(p);
+    } catch {
+      /* try the next place */
+    }
+  }
+  return null;
+})();
+
 const STATE_DIR = process.env.WATCH_STATE_DIR || "/state";
 const EVERY_MS = Number(process.env.WATCH_EVERY_MS) || 60_000;
 const TIMEOUT_MS = Number(process.env.WATCH_TIMEOUT_MS) || 10_000;
@@ -158,29 +176,75 @@ function lagos(at) {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", dateStyle: "short", timeStyle: "short" }).format(new Date(at));
 }
 
+/** The console page that still works when the main server does not. */
+const OPS_PAGE = "/#/ops/server";
+const opsPage = () => `${(layout && layout.DEFAULT_CONSOLE) || "https://admin.praxisls.com"}${OPS_PAGE}`;
+
+/**
+ * A message as branded HTML with its matching text, or as plain text alone
+ * when the layout is not beside this file.
+ */
+function compose(subject, model, plainText) {
+  if (!layout) return { subject, text: plainText };
+  const { html, text } = layout.render({ sender: "ops", ...model });
+  return { subject, text, html };
+}
+
 /** The email for one change. Plain words, no dashes as punctuation. */
 function message(t, send, state, now = Date.now()) {
   const where = t.url || `${t.host}:${t.port}`;
+  const from = `the ops server (${os.hostname()}), every minute`;
+  const action = { label: "Open Ops Server", url: opsPage() };
   if (send === "clear") {
-    return {
-      subject: `All clear: ${t.name} is back`,
-      text: `${t.name} is answering again.\n\nIt was down for about ${minutesBetween(state.was_down_since, now)}, from ${lagos(state.was_down_since)} Lagos time.\n\nChecked: ${where}\nFrom: the ops server (${os.hostname()}), every minute.`,
-    };
+    const lead = [
+      `${t.name} is answering again.`,
+      `It was down for about ${minutesBetween(state.was_down_since, now)}, from ${lagos(state.was_down_since)} Lagos time.`,
+    ];
+    return compose(
+      `All clear: ${t.name} is back`,
+      { tone: "clear", title: `${t.name} is back`, lead, facts: [["Checked", where], ["From", from]], action, event: `watch.${t.key}` },
+      `${lead.join("\n\n")}\n\nChecked: ${where}\nFrom: ${from}.`,
+    );
   }
-  const word = send === "urgent" ? "Urgent" : "Still down";
   const what =
     t.key === "server"
       ? "The main server is not reachable"
       : t.key === "monitor"
         ? "Monitoring inside the main server has stopped"
         : `${t.name} is not answering`;
-  return {
-    subject: `${word}: ${what}`,
-    text:
-      `${what} since ${lagos(state.down_since)} Lagos time (about ${minutesBetween(state.down_since, now)}).\n\n` +
-      `Last answer: ${state.last_detail}\nChecked: ${where}\nFrom: the ops server (${os.hostname()}), every minute.\n\n` +
-      `You will get this again every hour while it lasts, and an All clear when it is back.`,
-  };
+  const since = `Not answering since ${lagos(state.down_since)} Lagos time, about ${minutesBetween(state.down_since, now)} so far.`;
+  const repeat = "You will get this again every hour while it lasts, and an All clear when it is back.";
+  return compose(
+    `${send === "urgent" ? "Urgent" : "Still down"}: ${what}`,
+    {
+      tone: send === "urgent" ? "urgent" : "still",
+      label: send === "urgent" ? "Urgent" : "Still Down",
+      title: what,
+      lead: since,
+      facts: [["Last Answer", state.last_detail || "none"], ["Checked", where], ["From", from]],
+      sections: [{ title: "What Happens Next", lead: repeat }],
+      action,
+      event: `watch.${t.key}`,
+    },
+    `${since}\n\nLast answer: ${state.last_detail}\nChecked: ${where}\nFrom: ${from}.\n\n${repeat}`,
+  );
+}
+
+/** The --test email. */
+function testMessage(list = targets()) {
+  const lead = "This is a test from the ops server. Nothing is wrong. If you can read it, the outside watcher can email you.";
+  return compose(
+    "Test: the Praxis LS outside watcher can email you",
+    {
+      tone: "test",
+      title: "The outside watcher can email you",
+      lead,
+      sections: [{ title: "Watching Every Minute", items: list.map((t) => t.name) }],
+      action: { label: "Open Ops Server", url: opsPage() },
+      event: "watch.test",
+    },
+    `${lead}\n\nWatching:\n${list.map((t) => `  ${t.name}`).join("\n")}`,
+  );
 }
 
 /* ── Sending: a small SMTP client, so the watcher needs no packages ───────── */
@@ -309,7 +373,7 @@ function smtpSession(socket) {
   return { cmd, detach };
 }
 
-async function sendMail(settings, { subject, text }) {
+async function sendMail(settings, { subject, text, html }) {
   const connect = () =>
     new Promise((resolve, reject) => {
       const opts = { host: settings.host, port: settings.port, servername: settings.host };
@@ -371,11 +435,19 @@ async function sendMail(settings, { subject, text }) {
       `Date: ${new Date().toUTCString()}`,
       `Message-ID: <${Date.now()}.${process.pid}@${me}>`,
       "MIME-Version: 1.0",
-      "Content-Type: text/plain; charset=utf-8",
-      "Content-Transfer-Encoding: 8bit",
     ];
+    // Text and HTML in one multipart/alternative body (alert-mail.js), or
+    // plain text as before when the layout is not here.
+    let content = text;
+    if (layout) {
+      const m = layout.mime({ text, html });
+      headers.push(...m.headers);
+      content = m.body;
+    } else {
+      headers.push("Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: 8bit");
+    }
     // Dot-stuffing: a line that starts with "." gets a second one.
-    const body = text.replace(/\r?\n/g, "\r\n").replace(/^\./gm, "..");
+    const body = content.replace(/\r?\n/g, "\r\n").replace(/^\./gm, "..");
     await s.cmd(`${headers.join("\r\n")}\r\n\r\n${body}\r\n.`, [250]);
     await s.cmd("QUIT", [221]).catch(() => null);
     return true;
@@ -456,10 +528,7 @@ async function main() {
     const may = mayMail(state.__mail, settings);
     if (!may.ok && state.__mail && state.__mail.refused) throw new Error(may.why);
     try {
-      await sendMail(settings, {
-        subject: "Test: the Praxis LS outside watcher can email you",
-        text: `This is a test from the ops server. Nothing is wrong.\n\nWatching:\n${targets().map((t) => `  ${t.name}`).join("\n")}`,
-      });
+      await sendMail(settings, testMessage());
       state.__mail = afterAttempt(state.__mail, settings, null);
       log(`test email sent to ${settings.to.length} recipient(s)`);
     } catch (err) {
@@ -495,4 +564,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { step, sent, message, mailSettings, mayMail, afterAttempt, sendMail, checkHttp, checkTcp, round, DEFAULT_TARGETS, FAILS_TO_DOWN, REPEAT_MS };
+module.exports = { step, sent, message, testMessage, mailSettings, mayMail, afterAttempt, sendMail, checkHttp, checkTcp, round, DEFAULT_TARGETS, FAILS_TO_DOWN, REPEAT_MS };

@@ -31,7 +31,14 @@ const { CAP_CATALOGUE } = require("../../src/middleware/platform-auth");
  * Adding to this list should be hard. Each entry is an unauthenticated,
  * unauthorised entry point into the Praxis-staff API.
  */
-const PUBLIC = new Set(["post /auth/login", "post /auth/refresh"]);
+const PUBLIC = new Set([
+  "post /auth/login",
+  "post /auth/refresh",
+  // Quick PIN sign-in (0132): the email and four digits instead of the
+  // password. Rate limited with the password's own limiter, and its answer is
+  // identical for an unknown email (platform-quick-pin.test.js).
+  "post /auth/pin/login",
+]);
 
 /**
  * Authenticated routes whose authorisation is per-ROW rather than per-ROLE.
@@ -87,6 +94,13 @@ const SELF_SCOPED = new Set([
   "get /me/avatar",
   "post /me/avatar",
   "delete /me/avatar",
+  // Quick PIN (0132): the caller's own PIN. Every handler passes the CALLER's
+  // id and takes none from the path or body, and the set validator is strict.
+  // Scoping is tested in platform-quick-pin.test.js, "the /me/pin handlers act
+  // on the caller".
+  "get /me/pin",
+  "put /me/pin",
+  "delete /me/pin",
 ]);
 
 /** Flatten an Express router into [{ method, path, handlerNames }]. */
@@ -206,6 +220,7 @@ describe("platform API — every authenticated route carries a capability gate",
     // editing a test that says, in words, what you are widening it to.
     expect([...PUBLIC].sort()).toEqual([
       "post /auth/login",
+      "post /auth/pin/login",
       "post /auth/refresh",
     ]);
   });
@@ -216,8 +231,10 @@ describe("platform API — every authenticated route carries a capability gate",
       // route this file cannot prove is protected.
       expect([...SELF_SCOPED].sort()).toEqual([
         "delete /me/avatar",
+        "delete /me/pin",
         "get /me",
         "get /me/avatar",
+        "get /me/pin",
         "get /me/profile",
         "get /notifications",
         "get /notifications/unread-count",
@@ -228,6 +245,7 @@ describe("platform API — every authenticated route carries a capability gate",
         "post /notifications/read-all",
         "post /push/subscribe",
         "post /push/unsubscribe",
+        "put /me/pin",
       ]);
     });
 

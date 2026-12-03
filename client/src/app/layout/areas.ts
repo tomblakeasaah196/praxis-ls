@@ -83,6 +83,11 @@ export const AREAS: Area[] = [
       // it to be reachable from My Workspace and not only the account menu.
       // Ungated: it reads only `/mine` endpoints.
       { key: "my-hr", label: "My HR" },
+      // Your own signature, name stamp and the seals you may apply, with every
+      // signature you made (3 Dec 2026). Here for the same reason as My HR:
+      // it is about the person signed in, and the owner asked for it as a tab
+      // of My Workspace. Ungated: it reads only the caller's own marks.
+      { key: "my-signature", label: "My Signature" },
     ],
   },
   /**

@@ -33,8 +33,8 @@ mkdir -p "$STAGE/edge" "$STAGE/site" "$STAGE/watch" "$STAGE/watcher" "$STAGE/bac
 cp -R "$ROOT/ops-server/edge/conf" "$ROOT/ops-server/edge/docker-compose.yml" "$STAGE/edge/"
 cp -R "$ROOT/platform-console/dist/." "$STAGE/site/"
 cp "$ROOT/ops-server/watch/watch.js" "$ROOT/src/services/platform/watch-pass.js" "$ROOT/src/services/platform/backup-ladder.js" "$STAGE/watch/"
-cp "$ROOT/ops/monitoring/watcher/watcher.js" "$ROOT/ops/monitoring/watcher/docker-compose.yml" "$ROOT/ops/monitoring/watcher/install.sh" "$STAGE/watcher/"
-cp "$ROOT/ops-server/backup-agent/"{agent.js,mail.js,Dockerfile,docker-compose.yml,install.sh} "$ROOT/src/services/platform/backup-ladder.js" "$STAGE/backup-agent/"
+cp "$ROOT/ops/monitoring/watcher/watcher.js" "$ROOT/ops/monitoring/watcher/docker-compose.yml" "$ROOT/ops/monitoring/watcher/install.sh" "$ROOT/src/services/platform/alert-mail.js" "$STAGE/watcher/"
+cp "$ROOT/ops-server/backup-agent/"{agent.js,mail.js,Dockerfile,docker-compose.yml,install.sh} "$ROOT/src/services/platform/backup-ladder.js" "$ROOT/src/services/platform/alert-mail.js" "$STAGE/backup-agent/"
 cp "$ROOT/ops-server/deploy/"{install-all.sh,receive.sh,tls-mode.sh} "$STAGE/"
 
 # The commit checked out, which is the one deployed (GITHUB_SHA names the run's
