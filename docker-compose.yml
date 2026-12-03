@@ -344,6 +344,46 @@ services:
       # database and to public hostnames over HTTP, and to nothing else.
     command: ["node", "scripts/ops/uptime-probe.js"]
 
+  # ── Host collector (Monitoring, doc/OPS_PLATFORM_PLAN.md PR 2) ──────────────
+  #
+  # The server's processor, memory, disk and network, and each container's
+  # share of them. A container sees only itself, so this one is given the
+  # host's view READ-ONLY: its network (network_mode: host), the cgroups of
+  # every container, Docker's folder (container labels, image and log sizes)
+  # and the folders that fill the disk. It writes one file,
+  # ./data/monitoring/host-stats.json, which the worker reads every minute.
+  #
+  # Deliberately NO env_file and no database: it holds no secret, and it never
+  # touches the Docker socket. Root only to read /var/lib/docker. Nothing
+  # listens. Rolled by scripts/deploy.sh like the uptime probe.
+  host-stats:
+    build:
+      context: .
+      target: worker
+    container_name: praxis_host_stats
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+    user: "0:0"
+    network_mode: host
+    read_only: true
+    environment:
+      NODE_ENV: production
+    volumes:
+      - /sys/fs/cgroup:/host/cgroup:ro
+      - /var/lib/docker:/host/docker:ro
+      - /var/log:/host/log:ro
+      - /etc/os-release:/host/os-release:ro
+      - ./data:/host/app/data:ro
+      - ./media:/host/app/media:ro
+      - ./uploads:/host/app/uploads:ro
+      - ./logs:/host/app/logs:ro
+      - ./data/monitoring:/out
+    command: ["node", "scripts/ops/host-collector.js"]
+
   # One-shot deployment gate: prove the image can launch Alpine's system
   # Chromium through Puppeteer and render a valid PDF before any migration or
   # application process is allowed to start.

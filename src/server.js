@@ -1075,6 +1075,8 @@ function start() {
   const server = app.listen(config.PORT, () =>
     logger.info({ port: config.PORT, env: config.NODE_ENV }, "praxis-ls api listening"),
   );
+  // Monitoring: this process says it is alive once a minute (process_beat).
+  require("./shared/observability/process-beat").start("api");
   // Real-time layer (Smart Comms) attaches to the same HTTP server.
   require("./realtime").initSocket(server);
   const shutdown = (sig) => {

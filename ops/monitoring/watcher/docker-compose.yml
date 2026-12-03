@@ -1,0 +1,43 @@
+# The outside watcher, on the OPS server (doc/OPS_PLATFORM_PLAN.md PR 2).
+# Installed by install.sh into /opt/praxis-ops/monitoring. It checks the main
+# server every minute and emails by itself when it stops answering.
+#
+# Nothing listens: no ports. Read-only filesystem except ./state. The mail
+# settings are /opt/praxis-ops/alerts.env, the ONE mail file every ops-server
+# component reads (root only, never in git). With SMTP_PASS empty the watcher
+# still watches and logs, and the GitHub probe's issue is the alert.
+name: praxis-ops-monitoring
+
+services:
+  watcher:
+    image: node:20-alpine
+    container_name: praxis-watcher
+    restart: unless-stopped
+    read_only: true
+    user: "1000:1000"
+    working_dir: /app
+    command: ["node", "watcher.js"]
+    env_file:
+      - path: ../alerts.env
+        required: false
+    environment:
+      TZ: Africa/Lagos
+      WATCH_STATE_DIR: /state
+    # The watcher's own heartbeat: status.json is rewritten every minute, so an
+    # older file means the loop has stopped while the container still runs.
+    # Docker then marks it unhealthy (docker ps). Seen from outside once PR 3
+    # serves the ops server over HTTPS.
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now() - require('fs').statSync('/state/status.json').mtimeMs < 180000 ? 0 : 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    volumes:
+      - ./watcher.js:/app/watcher.js:ro
+      - ./state:/state
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

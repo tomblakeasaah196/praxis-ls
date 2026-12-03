@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+"use strict";
+/**
+ * The GitHub probe (doc/OPS_PLATFORM_PLAN.md PR 2, "Outside watching"), run by
+ * .github/workflows/uptime.yaml every 10 minutes from GitHub's own machines.
+ *
+ * The outside watcher on the ops server checks the main server every minute.
+ * Nothing on the ops server can say the ops server is down, so this checks
+ * BOTH machines from a third place. It does not see the watcher PROCESS
+ * (nothing on the ops server is public yet): Docker's health check marks a
+ * stopped watcher unhealthy, and PR 3 adds the outside check of it.
+ *
+ *   App, Monitoring, Admin Console,    the main server, by its public names;
+ *   Main Server                        Monitoring is /api/health/monitor, which
+ *                                      fails when the worker inside stops
+ *   Ops Server                         its SSH port answers; the address comes
+ *                                      from the OPS_SERVER_HOST secret, so it
+ *                                      is not in this public repository and the
+ *                                      run log masks it
+ *
+ * THE REPOSITORY IS PUBLIC, so its issues and run logs are too. They say only
+ * what is down, by its public name, and when: no address, no error text, no
+ * organisation. Everything else is in the ops server watcher's private email.
+ *
+ * It tells people through a GitHub issue, labelled
+ * `uptime`, one per thing that is down: opening the issue emails the owner,
+ * a comment at most hourly says it is still down, and closing it with a
+ * comment is the All Clear. A failed check is tried once more after 30 seconds
+ * before it counts, so one slow answer does not open an issue.
+ *
+ *   node scripts/ops/outside-probe.js           check, print, and (with GITHUB_TOKEN) file issues
+ *   node scripts/ops/outside-probe.js --dry     check and print only
+ */
+const { checkHttp, checkTcp } = require("../../ops/monitoring/watcher/watcher");
+
+/** `shown` is the only name that appears in public: a hostname that is public anyway, or a plain word. */
+function targets(env = process.env) {
+  const list = [
+    { key: "app", name: "App", shown: "praxisls.com", kind: "http", url: "https://praxisls.com/api/health/ready" },
+    // A 404 is this release not deployed yet, not an outage.
+    { key: "monitor", name: "Monitoring", shown: "praxisls.com monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
+    { key: "admin", name: "Admin Console", shown: "admin.praxisls.com", kind: "http", url: "https://admin.praxisls.com/" },
+    // praxisls.com points straight at the main server (DNS only, not proxied).
+    { key: "server", name: "Main Server", shown: "the main server", kind: "tcp", host: "praxisls.com", port: 22, expect: "SSH-" },
+  ];
+  if (env.OPS_SERVER_HOST) {
+    list.push({ key: "ops", name: "Ops Server", shown: "the ops server", kind: "tcp", host: env.OPS_SERVER_HOST, port: 22, expect: "SSH-" });
+  }
+  return list;
+}
+
+const RETRY_MS = 30_000;
+/** What it did, for the run log. A command line tool, so stdout is its output. */
+const say = (line) => process.stdout.write(`${line}\n`);
+const REPEAT_MS = 60 * 60_000;
+const LABEL = "uptime";
+
+const titleOf = (t) => `Down: ${t.name}`;
+const check = (t) => (t.kind === "tcp" ? checkTcp(t) : checkHttp(t));
+
+async function probe(list = targets(), { retryMs = RETRY_MS } = {}) {
+  const first = await Promise.all(list.map(check));
+  const failed = list.filter((_, i) => !first[i].ok);
+  if (failed.length && retryMs) await new Promise((r) => setTimeout(r, retryMs));
+  return Promise.all(
+    list.map(async (t, i) => {
+      if (first[i].ok) return { target: t, ...first[i] };
+      const again = await check(t);
+      return { target: t, ...again, first: first[i].detail };
+    }),
+  );
+}
+
+/**
+ * What to do with one target's issue. Pure, for the tests.
+ * @param {{ok: boolean}} result
+ * @param {null|{created_at: string, last_comment_at?: string|null}} issue  the open issue, if any
+ * @returns {"open"|"comment"|"close"|null}
+ */
+function decide(result, issue, now = Date.now()) {
+  if (!result.ok && !issue) return "open";
+  if (!result.ok && issue) {
+    const last = new Date(issue.last_comment_at || issue.created_at).getTime();
+    return now - last >= REPEAT_MS ? "comment" : null;
+  }
+  if (result.ok && issue) return "close";
+  return null;
+}
+
+/** A UTC minute, the only time format that reads the same to everyone. */
+const stamp = (now = Date.now()) => `${new Date(now).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+
+/** The public words for each step. Pure, for the tests: no detail can leak in. */
+function publicText(t, what, { now = Date.now(), downSince = null, notify = "" } = {}) {
+  const tail = notify ? `\n\n${notify}` : "";
+  if (what === "open") return `${t.name} (${t.shown}) was not answering at ${stamp(now)}, checked from GitHub.${tail}`;
+  if (what === "comment") return `Still not answering at ${stamp(now)}.`;
+  const mins = downSince ? Math.max(1, Math.round((now - new Date(downSince).getTime()) / 60_000)) : null;
+  return `All clear: answering again at ${stamp(now)}${mins ? `, about ${mins} minutes after this issue opened` : ""}.${tail}`;
+}
+
+async function gh(path, { method = "GET", body } = {}) {
+  const res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "praxis-outside-probe",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error(`GitHub said ${res.status} to ${method} ${path}`);
+  return res.status === 204 ? null : res.json();
+}
+
+async function fileIssues(results) {
+  const open = await gh(`/issues?state=open&labels=${LABEL}&per_page=100`);
+  const notify = process.env.PROBE_NOTIFY || "";
+  for (const r of results) {
+    const t = r.target;
+    const issue = open.find((i) => i.title === titleOf(t)) || null;
+    let lastComment = null;
+    if (issue && issue.comments) {
+      const comments = await gh(`/issues/${issue.number}/comments?per_page=100`);
+      lastComment = comments.length ? comments[comments.length - 1].created_at : null;
+    }
+    const what = decide(r, issue && { created_at: issue.created_at, last_comment_at: lastComment });
+    if (what === "open") {
+      await gh("/issues", {
+        method: "POST",
+        body: {
+          title: titleOf(t),
+          labels: [LABEL],
+          body: publicText(t, "open", { notify }),
+        },
+      });
+      say(`opened: ${titleOf(t)}`);
+    } else if (what === "comment") {
+      await gh(`/issues/${issue.number}/comments`, { method: "POST", body: { body: publicText(t, "comment") } });
+      say(`still down: ${titleOf(t)}`);
+    } else if (what === "close") {
+      await gh(`/issues/${issue.number}/comments`, { method: "POST", body: { body: publicText(t, "close", { downSince: issue.created_at, notify }) } });
+      await gh(`/issues/${issue.number}`, { method: "PATCH", body: { state: "closed", state_reason: "completed" } });
+      say(`all clear: ${titleOf(t)}`);
+    }
+  }
+}
+
+async function main() {
+  const results = await probe();
+  for (const r of results) say(`${r.ok ? "UP  " : "DOWN"} ${r.target.name}`);
+  if (!process.env.OPS_SERVER_HOST) say("(the ops server is not checked: no OPS_SERVER_HOST secret)");
+  if (process.argv.includes("--dry") || !process.env.GITHUB_TOKEN) return;
+  await fileIssues(results);
+}
+
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { targets, decide, probe, titleOf, publicText };

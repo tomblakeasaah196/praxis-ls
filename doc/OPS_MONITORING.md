@@ -1,0 +1,122 @@
+# Monitoring: how it works and what to do when it speaks
+
+PR 2 of the operations platform (`doc/OPS_PLATFORM_PLAN.md`, decisions 7 and 8).
+Built after the main server's disk filled on 3 December 2026 with nobody told.
+Ported from MyCity's `system_health` (praxisjbs/mycity-app), adapted to Docker and
+to one database per organisation.
+
+## The pieces
+
+| Piece | Where it runs | What it does |
+| --- | --- | --- |
+| Request recorder | every API process (`src/shared/observability/request-stats.js`) | Counts each `/api/` request into `platform.request_stat` (a minute) and `platform.route_stat` (a quarter hour), with latency buckets |
+| Process heartbeat | API and worker (`process-beat.js`) | One row per process in `platform.process_beat`, refreshed each minute |
+| Scheduler log | worker (`schedule-run.js`, hooked in `jobs/workers.js`) | When each repeating job last ran and whether it worked (`platform.schedule_run`) |
+| Host collector | the `host-stats` container on the main server (`scripts/ops/host-collector.js`) | Reads processor, memory, disk, network and every container's share from the host side. Writes `./data/monitoring/host-stats.json` each minute |
+| Sampler | worker, `monitoring:sample` every minute | Turns the collector's file and an API ready check into a `platform.perf_sample` row; hourly records what fills the disk (`platform.disk_use`), with database sizes from Postgres |
+| Urgent alerts | worker, after each sample (`monitoring-alerts.service.js`) | App down, disk over target, new fatal fault: email and phone straight away |
+| Fault spikes | worker, `monitoring:rollup` every 5 minutes | Marks faults whose last hour is far above their usual rate |
+| Morning summary | worker, `monitoring:digest` at 08:00 Lagos | One email and one phone notice with everything else; retried every 5 minutes until about 09:00 if mail fails |
+| Outside watcher | the OPS server, `/opt/praxis-ops/monitoring` (`ops/monitoring/watcher/`) | Checks the main server every minute (the app, `/api/health/monitor`, the admin console, the machine) and emails by itself. Docker's health check marks it unhealthy if its minute loop stops |
+| GitHub probe | GitHub Actions, every 10 minutes (`.github/workflows/uptime.yaml`) | Checks both machines and `/api/health/monitor`; opens an issue labelled `uptime` when one is down. It cannot see the watcher process yet: PR 3 serves the ops server over HTTPS and adds that check |
+
+### Why the host collector is its own container
+
+A container sees only itself. The worker cannot read the server's memory, the
+other containers' processor use, or the size of Docker's images. So `host-stats`
+is given the host's view read-only: `network_mode: host`, `/sys/fs/cgroup`,
+`/var/lib/docker`, `/var/log` and the data folders. It has no `.env`, no database
+access and never touches the Docker socket: each container's compose service is
+read from its `config.v2.json`. If it stops, the Host Collector check on Status
+goes Down within five minutes and Performance says Not Measured.
+
+## The screens (admin console, Monitoring)
+
+- **Status**: the checks (Database, Cache and Sessions, App, Worker, Schedulers,
+  Job Backlog, File Storage, Disk, Memory, Host Collector, Backups, Organisations,
+  Email, Device Alerts, Error Capture), the tiles Checks Down, Open Faults, New
+  Today, Came Back, any urgent alert still on, and Download Brief. Email and
+  Device Alerts have a **Send Test** button.
+- **Performance**: availability, response time (95th percentile), failed requests
+  and requests a minute against targets, over Hour, Day, Week or Month; then
+  Processor, Memory and Disk split by service, Full In for the disk, Network,
+  Server and the slowest routes. **Edit Targets** changes the targets, including
+  the disk level that sends the urgent alert (85% by default).
+- **Faults**: the Error Center, now with Came Back (a fault marked fixed that
+  fired again), Spiking, Today, People affected and the organisation's tag.
+
+## Alerts
+
+| When | What is sent | Repeats | Ends with |
+| --- | --- | --- | --- |
+| The app fails its ready check two minutes running | Urgent email and phone push | Hourly while it lasts | All clear |
+| The disk passes its alert target (85%) | Urgent email and phone push | Hourly while it lasts | All clear |
+| The host collector silent for 10 minutes ("Monitoring cannot see the main server": no disk alert is possible meanwhile) | Urgent email and phone push | Hourly while it lasts | All clear |
+| A fatal fault is seen for the first time | Urgent email and phone push, ONE per fault however many organisations it hit (they are listed). At most 3 a minute; the rest as one "N more" alert, at most hourly | Never | (nothing) |
+| The worker inside stops (no sample or worker beat for 5 minutes): `/api/health/monitor` answers 503 | Urgent email from the outside watcher, and a GitHub issue | Hourly | All clear |
+| The main server, app or admin console stops answering (outside watcher) | Urgent email from the ops server | Hourly | All clear |
+| Either server stops answering (GitHub probe) | A GitHub issue, which emails the owner. The repository is public, so the issue says only what is down and when | Hourly comment | Issue closed |
+| Everything else | The 08:00 Lagos summary | Daily | |
+
+Backup failures, late backups and failed restore tests are raised by PR 1.
+
+**Recipients.** Email goes through `alert-routing.service.js`, which PR 1 extends
+to the recipients configured in Console → Integrations → Ops alerts (and
+/opt/praxis-ops/alerts.env on the ops server).
+Phone pushes go to every console user who may read Monitoring and has pressed
+"Turn on alerts on this device".
+
+## The outside watcher (ops server)
+
+```
+# signed in to the ops server:
+sudo docker compose -f /opt/praxis-ops/monitoring/docker-compose.yml logs --tail=50 watcher
+sudo cat /opt/praxis-ops/monitoring/state/status.json
+```
+
+**Mail settings** are `/opt/praxis-ops/alerts.env`, the ONE mail file every
+ops-server component reads (root only, mode 600, never in git): `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `ALERT_TO`.
+While `SMTP_PASS` is empty, mail is "not configured": nothing is attempted and the
+GitHub probe's issue is the only alert. The password is typed into the server by
+the owner, never into a chat. Then:
+
+```
+sudo docker compose -f /opt/praxis-ops/monitoring/docker-compose.yml up -d --force-recreate
+sudo docker compose -f /opt/praxis-ops/monitoring/docker-compose.yml run --rm watcher node watcher.js --test
+```
+
+**The mail brake.** The mail host blocks an address after repeated failed
+sign-ins (it blocked the main server on 9 Nov 2026). So the watcher makes one
+attempt per alert and never retries in a loop. A refused sign-in stops all mail
+until the password in the file changes; any other failure waits 5, 15, 60, 180,
+then 360 minutes. The GitHub probe still opens its issue meanwhile.
+
+**The GitHub probe** checks the ops server only when the repository secret
+`OPS_SERVER_HOST` is set (so its address is not in this public repository).
+
+To update the watcher from the repo: copy `ops/monitoring/watcher/*` to the server
+and run `sudo bash install.sh`. It never prints or changes the mail file.
+
+## When something is red
+
+- **Host Collector Down**: `docker compose logs --tail=50 host-stats` on the main
+  server. `scripts/deploy.sh` rolls it on every deploy.
+- **Worker Down**: `docker compose ps worker`, then its logs. While it is down
+  nothing samples or alerts from inside; the outside watcher still does.
+- **Schedulers Down**: the minute sampler has not run for 3 minutes. Usually the
+  worker or Redis.
+- **Disk Degraded or Down**: Performance, Disk card: the parts say what fills it.
+  `doc/OPS_PLATFORM_PLAN.md` "Housekeeping" covers Docker's build cache.
+- **Job Backlog Degraded**: a queue is not being drained; check the worker.
+
+## Retention
+
+Disk percentages are df's: used / (used + available), so the root reserve
+counts as full. Folder sizes are measured hourly at the lowest CPU and I/O
+priority. Routes are recorded as declared (`/api/platform/tenants/:slug`), at most
+300 a quarter hour.
+
+`perf_sample`, `request_stat`, `route_stat` and `disk_use`: 35 days.
+`error_hour`: 30 days, like `error_event`. Cleared alerts and summaries: 90 days.
+Process rows silent for 7 days are removed. All at 02:15 UTC (`monitoring:purge`).

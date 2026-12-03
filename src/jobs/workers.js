@@ -18,6 +18,7 @@ const { Worker } = require("bullmq");
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
 const metrics = require("../shared/observability/metrics");
+const scheduleRun = require("../shared/observability/schedule-run");
 const requestContext = require("../config/request-context");
 const { report } = require("../shared/observability/error-reporter");
 const { initRedis, createConnection, closeRedis } = require("../config/redis");
@@ -238,6 +239,10 @@ const PROCESSORS = [
   // performance choice — the uptime denominator assumes ONE sample per
   // interval, and a second concurrent worker would double the numerator.
   { name: "health-collect", concurrency: 1, handler: require("./handlers/health-collect") },
+  // Monitoring (doc/OPS_PLATFORM_PLAN.md PR 2): the minute sample and urgent
+  // alerts, fault spikes, the 8am summary and retention. Concurrency 1: two
+  // samples at once would race on the alert state.
+  { name: "monitoring", concurrency: 1, handler: require("./handlers/monitoring") },
   // Smart Comms call metrics (PR-3, §7.2). concurrency 1 is a correctness
   // requirement rather than a throughput one, the same way it is for the sweep:
   // the aggregation opens one connection per tenant and writes a fixed row per
@@ -320,6 +325,7 @@ function startWorkers() {
           metrics.inc("praxis_jobs_total", { queue: p.name, outcome: "ok" }, 1,
             "Background jobs by queue and outcome.");
           logger.info({ queue: p.name, job: job.name, id: job.id, ms }, "job done");
+          if (scheduleRun.isScheduled(job)) scheduleRun.record(`${p.name}:${job.name}`, ms, true);
           return result;
         } catch (err) {
           // A job that moved itself to the delayed set (a call part waiting
@@ -332,6 +338,7 @@ function startWorkers() {
           const ms = Date.now() - started;
           metrics.observe("praxis_job_duration_seconds", ms / 1000, { queue: p.name });
           logger.error({ queue: p.name, job: job.name, id: job.id, ms, err }, "job threw");
+          if (scheduleRun.isScheduled(job)) scheduleRun.record(`${p.name}:${job.name}`, ms, false, err && err.message);
           throw err;
         }
       },
@@ -630,6 +637,46 @@ async function scheduleRecurring() {
     });
     logger.info({ every: healthEvery }, "health sampler registered");
   }
+
+  // Monitoring (doc/OPS_PLATFORM_PLAN.md PR 2). The sample is an interval:
+  // what matters is one a minute. The summary is wall-clock (08:00 in Lagos,
+  // decision 8), so it is a pattern with a zone and does not drift on restart.
+  const monitorEvery = config.MONITOR_SAMPLE_INTERVAL_MS;
+  if (!monitorEvery || monitorEvery <= 0) {
+    logger.info("monitoring sampler disabled (MONITOR_SAMPLE_INTERVAL_MS=0): Performance and urgent alerts are off");
+  } else {
+    await enqueue("monitoring", "sample", {}, {
+      repeat: { every: monitorEvery },
+      attempts: 1,
+      removeOnComplete: true,
+      removeOnFail: 20,
+    });
+    await enqueue("monitoring", "rollup", {}, {
+      repeat: { every: 5 * 60_000 },
+      attempts: 1,
+      removeOnComplete: true,
+      removeOnFail: 20,
+    });
+    logger.info({ every: monitorEvery }, "monitoring sampler registered");
+  }
+  if (config.MONITOR_DIGEST_CRON) {
+    await enqueue("monitoring", "digest", {}, {
+      repeat: { pattern: config.MONITOR_DIGEST_CRON, tz: config.MONITOR_DIGEST_TZ || "Africa/Lagos" },
+      // Retried every 5 minutes until about 09:00: mail down for a few
+      // seconds at 08:00 must not lose the day's summary. The digest's own
+      // row (monitor_digest) stops a second send.
+      attempts: 12,
+      backoff: { type: "fixed", delay: 5 * 60_000 },
+      removeOnComplete: true,
+      removeOnFail: 20,
+    });
+    logger.info({ pattern: config.MONITOR_DIGEST_CRON, tz: config.MONITOR_DIGEST_TZ }, "monitoring summary registered");
+  }
+  await enqueue("monitoring", "purge", {}, {
+    repeat: { pattern: "15 2 * * *", tz: "UTC" },
+    removeOnComplete: true,
+    removeOnFail: 20,
+  });
 
   // Live FX daily sync (MOD-08). FX_SYNC_CRON is a wall-clock cron (default
   // midnight), so use repeat.pattern with a tz — an interval-based repeat would
@@ -1148,6 +1195,8 @@ async function main() {
 
   await initRedis();
   startWorkers();
+  // Monitoring: the Worker check on Status reads this beat.
+  require("../shared/observability/process-beat").start("worker");
   await scheduleRecurring();
   logger.info({ env: config.NODE_ENV, queues: PROCESSORS.map((p) => p.name) }, "praxis-ls worker ready");
 

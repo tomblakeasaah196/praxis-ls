@@ -1,0 +1,52 @@
+# Outside probe (doc/OPS_PLATFORM_PLAN.md PR 2).
+#
+# Every 10 minutes, from GitHub's machines, checks the main server (the app,
+# whether monitoring inside it is still sampling, the admin console, the
+# machine) AND the ops server machine, so a dead ops server is noticed too.
+# It cannot see the watcher PROCESS on the ops server (nothing there is public
+# yet): Docker's health check marks a stopped watcher unhealthy, and PR 3, which
+# serves the ops server over HTTPS, adds the outside check of it. Something that is down opens an issue
+# labelled `uptime` (GitHub emails the owner), is commented on hourly while it
+# lasts, and is closed with an All clear when it answers again.
+#
+# The repository is PUBLIC, so the issues and this run's log are too: they name
+# what is down and when, nothing else (no address, no error text).
+# OPS_SERVER_HOST is a repository secret so the ops server's address is not in
+# the code and is masked in the log; without it the ops server is not checked.
+# GitHub may start a scheduled run a few minutes late; the ops server's watcher
+# is the one-minute check, this is the check on the checker.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/ops/outside-probe.js
+            ops/monitoring/watcher/watcher.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check both servers
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROBE_NOTIFY: "@${{ github.repository_owner }}"
+          OPS_SERVER_HOST: ${{ secrets.OPS_SERVER_HOST }}
+        run: node scripts/ops/outside-probe.js

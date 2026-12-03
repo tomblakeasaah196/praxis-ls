@@ -39,6 +39,7 @@ const pinoHttp = require("pino-http");
 const { logger } = require("../config/logger");
 const requestContext = require("../config/request-context");
 const metrics = require("../shared/observability/metrics");
+const requestStats = require("../shared/observability/request-stats");
 
 /** Paths whose success is noise, not signal. */
 const QUIET = /^\/api\/health(\/|$)/;
@@ -58,8 +59,19 @@ function recordHttp(req, res) {
       metrics.observe("praxis_http_request_duration_seconds", ms / 1000, { method: req.method, route },
         "HTTP request duration in seconds.");
     }
+    // Monitoring · Performance: the minute's /api/ traffic, written to the
+    // platform database. Health probes are left out, or the uptime probe's
+    // own pings would set the response time.
+    const url = req.originalUrl || req.url || "";
+    if (url.startsWith("/api/") && !QUIET.test(url)) {
+      // The route as DECLARED (/api/platform/tenants/:slug), never the URL:
+      // req.url has lost its router prefixes by now, and a slug or a scanner's
+      // made-up path would each become a row of their own.
+      const declared = req.route && req.route.path ? `${req.baseUrl || ""}${req.route.path}` : "(unmatched)";
+      requestStats.record(ms, res.statusCode, { method: req.method, route: declared });
+    }
   } catch {
-    /* metrics must never break a request */
+    /* @silent:teardown metrics must never break a request */
   }
 }
 

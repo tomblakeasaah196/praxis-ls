@@ -1,0 +1,469 @@
+/**
+ * Monitoring alerts (doc/OPS_PLATFORM_PLAN.md decisions 7 and 8).
+ *
+ *   evaluate()   every minute, after the sample: the URGENT alerts
+ *   digest()     08:00 Africa/Lagos: everything else, in one summary
+ *   brief()      the same summary on demand, for Download Brief
+ *
+ * URGENT, STRAIGHT AWAY (decision 8), from this module:
+ *   app.down     the API did not answer ready for two minutes running
+ *   disk.high    the main server's disk is over its warn target (85%)
+ *   fault.fatal  a fatal fault seen for the first time
+ * The others decision 8 names are raised elsewhere: a backup failed or late
+ * and a restore test failed by PR 1, and a server down by the outside watcher
+ * (ops/monitoring/watcher) and the GitHub probe, which do not depend on this
+ * server being alive to say it is not.
+ *
+ * A condition repeats at most hourly while it lasts, then sends an All Clear.
+ * A new fatal fault is an event, not a condition: it is sent once, never
+ * repeated, never cleared. State lives in platform.monitor_alert, so a worker
+ * restart neither re-sends nor forgets.
+ *
+ * WHERE THEY GO. Email through alert-routing.raise(), which PR 1 extends to
+ * every recipient in decision 7 (this module deliberately does not edit that
+ * file), and a push to every console user who may read Monitoring, through
+ * platform notifications, which reach the phone (platform.push_subscription).
+ */
+"use strict";
+
+const _db = require("./db");
+const { config } = require("../../config/env");
+const { logger } = require("../../config/logger");
+
+const read = (t, p) => _db.query(t, p);
+const write = (t, p) => (_db.opsQuery || _db.query)(t, p);
+
+const REPEAT_MS = 60 * 60_000;
+/** The host collector silent this long: monitoring is blind. */
+const BLIND_AFTER_S = 10 * 60;
+/** New fatal faults emailed one by one in a single run; the rest are summed up. */
+const MAX_FATAL_PER_RUN = 3;
+const CONSOLE = "/#/ops";
+
+/* ── Deciding ────────────────────────────────────────────────────────────── */
+
+/**
+ * What to send for one condition, given its stored row and whether it holds
+ * now. Pure, for the tests.
+ * @returns {"urgent"|"still"|"clear"|null}
+ */
+function decide(row, active, now = Date.now()) {
+  const open = row && !row.cleared_at;
+  if (active && !open) return "urgent";
+  if (active && open) {
+    const last = row.last_sent_at ? new Date(row.last_sent_at).getTime() : 0;
+    return now - last >= REPEAT_MS ? "still" : null;
+  }
+  if (!active && open) return "clear";
+  return null;
+}
+
+const WORD = { urgent: "Urgent", still: "Still happening", clear: "All clear" };
+
+/** Email and push one alert. Never throws: a failed delivery is logged, the state still moves. */
+async function deliver({ step, kind, title, detail, path = CONSOLE }) {
+  const subject = `${WORD[step]}: ${title}`;
+  const out = { email: false, push: 0 };
+  try {
+    const routing = require("./alert-routing.service");
+    const r = await routing.raise({
+      event: `monitor.${kind}`,
+      severity: step === "clear" ? "notify" : "page",
+      subject,
+      detail: [detail, `Open the console: https://${config.PLATFORM_CONSOLE_HOST || "admin.praxisls.com"}${path}`]
+        .filter(Boolean)
+        .join("\n"),
+    });
+    out.email = Boolean(r && r.delivered);
+  } catch (err) {
+    logger.warn({ err: err.message, kind }, "monitoring alert email not sent");
+  }
+  try {
+    const notifications = require("./notifications.service");
+    const ids = await notifications.capableUserIds("ops.read");
+    for (const id of ids) {
+      await notifications
+        .create({
+          toUserId: id,
+          type: "system",
+          title: subject,
+          body: detail || title,
+          metadata: { path, alert_kind: kind, step },
+        })
+        .then(() => {
+          out.push += 1;
+        })
+        .catch((err) => logger.warn({ err: err.message }, "monitoring alert push not sent"));
+    }
+  } catch (err) {
+    logger.warn({ err: err.message, kind }, "monitoring alert push not sent");
+  }
+  return out;
+}
+
+/**
+ * Move one condition's state and send what it calls for.
+ * @returns {Promise<string|null>} the step sent, if any
+ */
+async function track({ key, kind, active, title, detail, cleared }) {
+  const { rows } = await write(`SELECT * FROM platform.monitor_alert WHERE alert_key = $1`, [key]);
+  const row = rows[0] || null;
+  const step = decide(row, active);
+  if (!step) return null;
+  if (step === "urgent") {
+    await write(
+      `INSERT INTO platform.monitor_alert (alert_key, kind, title, detail, first_at, last_sent_at, sends, cleared_at)
+       VALUES ($1, $2, $3, $4, now(), now(), 1, NULL)
+       ON CONFLICT (alert_key) DO UPDATE SET kind = EXCLUDED.kind, title = EXCLUDED.title, detail = EXCLUDED.detail,
+         first_at = now(), last_sent_at = now(), sends = 1, cleared_at = NULL`,
+      [key, kind, title, detail || null],
+    );
+  } else if (step === "still") {
+    await write(
+      `UPDATE platform.monitor_alert SET title = $2, detail = $3, last_sent_at = now(), sends = sends + 1 WHERE alert_key = $1`,
+      [key, title, detail || null],
+    );
+  } else {
+    await write(`UPDATE platform.monitor_alert SET cleared_at = now() WHERE alert_key = $1`, [key]);
+  }
+  // The All Clear names the good news ("answering again"), not the old trouble.
+  const clearTitle = step === "clear" ? cleared || (row && row.title) || title : title;
+  const since = row && row.first_at ? ` It started at ${lagosTime(row.first_at)} Lagos time.` : "";
+  await deliver({
+    step,
+    kind,
+    title: clearTitle,
+    detail: step === "clear" ? `This has stopped.${since}` : `${detail || ""}${step === "still" ? since : ""}`.trim(),
+  });
+  return step;
+}
+
+/**
+ * A one-shot alert: sent once per key, for the life of the row. `quiet` marks
+ * it seen without sending (the overflow of a burst, told as "N more").
+ */
+async function once({ key, kind, title, detail, path, quiet = false }) {
+  const { rows } = await write(
+    `INSERT INTO platform.monitor_alert (alert_key, kind, title, detail, one_shot, first_at, last_sent_at, sends, cleared_at)
+     VALUES ($1, $2, $3, $4, true, now(), now(), 1, now())
+     ON CONFLICT (alert_key) DO NOTHING RETURNING alert_key`,
+    [key, kind, title, detail || null],
+  );
+  if (!rows.length) return false;
+  if (!quiet) await deliver({ step: "urgent", kind, title, detail, path });
+  return true;
+}
+
+function lagosTime(at) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Lagos",
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(at));
+}
+
+const gb = (mb) => `${Math.round((Number(mb) || 0) / 102.4) / 10} GB`;
+
+/**
+ * The urgent alerts. Called by the minute sample with what it just measured.
+ * Never throws.
+ */
+async function evaluate({ sample } = {}) {
+  const sent = [];
+  const performance = require("./monitoring-performance.service");
+  const faults = require("./monitoring-faults.service");
+
+  // App down: two ready checks in a row failed, so one slow answer during a
+  // deploy does not page anyone.
+  try {
+    const { rows } = await read(`SELECT api_up FROM platform.perf_sample ORDER BY minute DESC LIMIT 2`);
+    const twoDown = rows.length === 2 && rows.every((r) => r.api_up === false);
+    const step = await track({
+      key: "app.down",
+      kind: "app.down",
+      active: twoDown,
+      title: "Praxis LS is not answering",
+      cleared: "Praxis LS is answering again",
+      detail: "The app did not answer its ready check for two minutes running. Organisations cannot use it.",
+    });
+    if (step) sent.push(["app.down", step]);
+  } catch (err) {
+    logger.warn({ err: err.message }, "app down check not evaluated");
+  }
+
+  // The host collector gone quiet: monitoring is blind. Without this, a stale
+  // reading skipped the disk alert silently, and one already open was never
+  // repeated or cleared: the 3 Dec failure mode, one level up. A missing file
+  // counts from this worker's start, so a deploy that starts the worker before
+  // the collector does not page anyone.
+  let stats = null;
+  try {
+    stats = await performance.readHostStats();
+    const blindFor = stats.doc ? stats.age_s : Math.round(process.uptime());
+    const step = await track({
+      key: "monitor.blind",
+      kind: "monitor.blind",
+      active: blindFor > BLIND_AFTER_S,
+      title: "Monitoring cannot see the main server",
+      cleared: "Monitoring can see the main server again",
+      detail: stats.doc
+        ? `The host collector last reported ${Math.round(stats.age_s / 60)} minutes ago, so disk, memory and processor are not being checked and no disk alert can be sent.`
+        : "The host collector has not reported since the worker started, so disk, memory and processor are not being checked and no disk alert can be sent.",
+    });
+    if (step) sent.push(["monitor.blind", step]);
+  } catch (err) {
+    logger.warn({ err: err.message }, "collector check not evaluated");
+  }
+
+  // Disk over its warn target. Only judged on a fresh reading; a stale one is
+  // the blind alert above, and an open disk alert is left as it stands.
+  try {
+    const t = await performance.targets();
+    const d = stats && stats.fresh && stats.doc.host && stats.doc.host.disk;
+    const pct = d ? performance.diskUsedPct(d) : null;
+    if (pct !== null) {
+      const shown = Math.round(pct);
+      const step = await track({
+        key: "disk.high",
+        kind: "disk.high",
+        active: pct >= Number(t.disk_warn_pct),
+        title: `The main server's disk is ${shown}% full`,
+        cleared: `The main server's disk is back under ${t.disk_warn_pct}%`,
+        detail: `${gb(d.used_mb)} used, ${gb(d.free_mb)} left. The alert level is ${t.disk_warn_pct}%.`,
+      });
+      if (step) sent.push(["disk.high", step]);
+    }
+  } catch (err) {
+    logger.warn({ err: err.message }, "disk check not evaluated");
+  }
+
+  // A new fatal fault: once per SIGNATURE, not per organisation. One bad deploy
+  // that hits every organisation is one fault and one email, naming them all.
+  // At most MAX_FATAL_PER_RUN a minute; the rest are marked seen and told in
+  // one "and N more" alert, at most hourly.
+  try {
+    const bySig = new Map();
+    for (const f of await faults.newFatal({ minutes: 15 })) {
+      const g = bySig.get(f.signature) || { ...f, tenants: new Set() };
+      if (f.tenant_slug) g.tenants.add(f.tenant_slug);
+      if (new Date(f.first_seen) < new Date(g.first_seen)) g.first_seen = f.first_seen;
+      bySig.set(f.signature, g);
+    }
+    let told = 0;
+    let held = 0;
+    for (const g of bySig.values()) {
+      const orgs = [...g.tenants].sort();
+      const where = [
+        orgs.length ? `Organisations: ${orgs.join(", ")}` : "Scope: the platform itself",
+        g.route && `Where: ${g.route}`,
+      ].filter(Boolean).join("\n");
+      const ok = await once({
+        key: `fault.fatal:${String(g.signature).slice(0, 200)}`,
+        kind: "fault.fatal",
+        title: `New fatal fault: ${String(g.message || g.name || "unknown").slice(0, 120)}`,
+        detail: [where, `First seen ${lagosTime(g.first_seen)} Lagos time.`].join("\n"),
+        path: `/#/error-center?id=${encodeURIComponent(g.id)}`,
+        quiet: told >= MAX_FATAL_PER_RUN,
+      });
+      if (!ok) continue;
+      if (told < MAX_FATAL_PER_RUN) {
+        told += 1;
+        sent.push([`fault.fatal:${g.signature}`, "urgent"]);
+      } else held += 1;
+    }
+    if (held) {
+      const hour = new Date().toISOString().slice(0, 13);
+      const ok = await once({
+        key: `fault.fatal.more:${hour}`,
+        kind: "fault.fatal",
+        title: `${held} more new fatal ${held === 1 ? "fault" : "faults"}`,
+        detail: "More new fatal faults than one alert should carry. They are listed on Faults.",
+        path: "/#/error-center",
+      });
+      if (ok) sent.push([`fault.fatal.more:${hour}`, "urgent"]);
+    }
+  } catch (err) {
+    logger.warn({ err: err.message }, "new fatal faults not evaluated");
+  }
+
+  if (sample && sent.length) logger.info({ sent }, "monitoring alerts sent");
+  return sent;
+}
+
+/* ── The 8am summary and the brief ───────────────────────────────────────── */
+
+/** Today's date in Lagos, YYYY-MM-DD: the key that stops a second summary. */
+function lagosDay(now = new Date()) {
+  // @date-format:parts formatToParts only, nothing is rendered from this formatter
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+/** Everything the summary says, gathered once. */
+async function gather() {
+  const checks = require("./monitoring-checks.service");
+  const performance = require("./monitoring-performance.service");
+  const faults = require("./monitoring-faults.service");
+  const [status, perf, lastDay, alerts] = await Promise.all([
+    checks.status(),
+    performance.performance({ window: "day" }).catch(() => null),
+    faults.lastDay().catch(() => ({ new: [], came_back: [], spiking: [] })),
+    read(
+      `SELECT kind, title, first_at, cleared_at, sends FROM platform.monitor_alert
+        WHERE first_at > now() - interval '24 hours' OR cleared_at > now() - interval '24 hours'
+           OR cleared_at IS NULL
+        ORDER BY first_at DESC LIMIT 30`,
+    ).then((r) => r.rows).catch(() => []),
+  ]);
+  return { status, perf, lastDay, alerts };
+}
+
+const pctOr = (n, digits = 2) => (n === null || n === undefined ? "not measured" : `${Number(n).toFixed(digits)}%`);
+
+/**
+ * The summary as plain text. Pure, for the tests and for the brief. Plain words,
+ * no dashes as punctuation: it is read by a person on a phone.
+ */
+function render({ status, perf, lastDay, alerts }, { heading }) {
+  const lines = [];
+  const notUp = status.checks.filter((c) => c.state !== "up");
+  const overall = status.checks_down ? `${status.checks_down} down` : notUp.length ? `${notUp.length} need attention` : "All up";
+  lines.push(heading);
+  lines.push(`Overall: ${overall}. Build ${status.release ? status.release.slice(0, 12) : "unknown"}.`);
+  lines.push("");
+
+  lines.push("CHECKS");
+  if (!notUp.length) lines.push(`All ${status.checks.length} checks are up.`);
+  for (const c of notUp) lines.push(`${c.state.toUpperCase()}  ${c.name}: ${c.detail}`);
+  lines.push("");
+
+  if (perf) {
+    const k = perf.kpis;
+    const t = perf.targets;
+    lines.push("LAST 24 HOURS");
+    lines.push(`Availability: ${pctOr(k.availability_pct)} (target ${t.availability_pct}%)`);
+    lines.push(`Response time, 95th percentile: ${k.response_p95_ms === null ? "not measured" : `${k.response_p95_ms} ms`} (target ${t.response_p95_ms} ms)`);
+    lines.push(`Failed requests: ${pctOr(k.failed_pct)} (target ${t.error_pct}%)`);
+    lines.push(`Requests: ${k.requests} in all, ${k.requests_per_min} a minute, peak ${k.peak_per_min} a minute`);
+    if (perf.disk) {
+      const d = perf.disk;
+      const full = d.full_in_days ? `full in about ${d.full_in_days} days at ${d.growth_mb_per_day} MB a day` : "not filling up";
+      lines.push(`Disk: ${pctOr(d.used_pct, 1)} used, ${gb(d.free_mb)} left, ${full}`);
+    }
+    if (perf.memory) lines.push(`Memory: ${pctOr(perf.memory.in_use_pct, 1)} in use`);
+    if (perf.processor) lines.push(`Processor: ${pctOr(perf.processor.busy_pct, 1)} busy now${perf.processor.peak ? `, peak ${pctOr(perf.processor.peak.pct, 1)}` : ""}`);
+    lines.push("");
+  }
+
+  lines.push("FAULTS");
+  lines.push(`Open: ${status.faults.open ?? "?"}. New today: ${status.faults.new_today ?? "?"}. Came back: ${status.faults.came_back ?? "?"}. Spiking: ${status.faults.spiking ?? "?"}.`);
+  const fault = (f) => `${f.level.toUpperCase()}  ${String(f.message).slice(0, 140)}${f.tenant_slug ? ` [${f.tenant_slug}]` : ""} (${f.last_day} in 24h)`;
+  if (lastDay.new.length) {
+    lines.push("New:");
+    for (const f of lastDay.new.slice(0, 10)) lines.push(`  ${fault(f)}`);
+  }
+  if (lastDay.came_back.length) {
+    lines.push("Came back after being marked fixed:");
+    for (const f of lastDay.came_back.slice(0, 10)) lines.push(`  ${fault(f)}`);
+  }
+  if (lastDay.spiking.length) {
+    lines.push("Spiking:");
+    for (const f of lastDay.spiking.slice(0, 10)) lines.push(`  ${fault(f)}`);
+  }
+  lines.push("");
+
+  lines.push("URGENT ALERTS");
+  if (!alerts.length) lines.push("None in the last 24 hours.");
+  for (const a of alerts) {
+    lines.push(`${a.cleared_at ? "Over" : "Still on"}: ${a.title} (from ${lagosTime(a.first_at)}${a.cleared_at ? ` to ${lagosTime(a.cleared_at)}` : ""})`);
+  }
+  return lines.join("\n");
+}
+
+/** Download Brief: the summary as it stands now. */
+async function brief() {
+  return render(await gather(), { heading: `Praxis LS status brief, ${lagosTime(new Date())} Lagos time` });
+}
+
+/** Where the summary is emailed: every email destination alert routing knows. */
+async function summaryRecipients() {
+  const routing = require("./alert-routing.service");
+  const dests = await routing.destinationsFor("notify");
+  return [...new Set(dests.filter((d) => d.kind === "email").flatMap((d) => String(d.to).split(/[,;]/)).map((s) => s.trim()).filter(Boolean))];
+}
+
+/**
+ * The 8am summary. Once per Lagos day, whatever restarts or retries: the row is
+ * claimed first, and given back if nothing could be sent, so BullMQ's retry
+ * tries again.
+ */
+async function digest({ now = new Date() } = {}) {
+  const day = lagosDay(now);
+  const claimed = await write(
+    `INSERT INTO platform.monitor_digest (day) VALUES ($1::date) ON CONFLICT (day) DO NOTHING RETURNING day`,
+    [day],
+  );
+  if (!claimed.rows.length) return { sent: false, reason: "already sent today", day };
+
+  try {
+    const data = await gather();
+    const notUp = data.status.checks.filter((c) => c.state !== "up").length;
+    const headline = data.status.checks_down ? `${data.status.checks_down} down` : notUp ? `${notUp} need attention` : "all up";
+    const subject = `Praxis LS morning summary: ${headline}`;
+    const text = render(data, { heading: `Praxis LS morning summary for ${day.split("-").reverse().join("/")}` });
+
+    const to = await summaryRecipients();
+    let emailed = false;
+    if (to.length) {
+      const mail = require("./platform-mail.service");
+      const r = await mail.send({ to: to.join(", "), subject, text });
+      emailed = Boolean(r && r.ok);
+    }
+
+    let pushed = 0;
+    try {
+      const notifications = require("./notifications.service");
+      for (const id of await notifications.capableUserIds("ops.read")) {
+        await notifications.create({
+          toUserId: id,
+          type: "system",
+          title: subject,
+          body: `Faults open ${data.status.faults.open ?? "?"}, new ${data.status.faults.new_today ?? "?"}, came back ${data.status.faults.came_back ?? "?"}.`,
+          metadata: { path: CONSOLE, summary: true },
+        });
+        pushed += 1;
+      }
+    } catch (err) {
+      logger.warn({ err: err.message }, "morning summary push not sent");
+    }
+
+    if (!emailed && !pushed) throw new Error(to.length ? "the summary email was not accepted" : "no recipient for the summary");
+    await write(`UPDATE platform.monitor_digest SET summary = $2::jsonb WHERE day = $1::date`, [
+      day,
+      JSON.stringify({ subject, emailed, pushed, recipients: to.length }),
+    ]);
+    return { sent: true, day, emailed, pushed };
+  } catch (err) {
+    await write(`DELETE FROM platform.monitor_digest WHERE day = $1::date`, [day]).catch(() => {
+      /* @silent:teardown the retry will find the row and skip; logged below */
+    });
+    logger.error({ err: err.message, day }, "morning summary not sent");
+    throw err;
+  }
+}
+
+/** Keep a quarter of alert history and summaries. */
+async function purge({ days = 90 } = {}) {
+  const a = await write(
+    `DELETE FROM platform.monitor_alert WHERE cleared_at IS NOT NULL AND cleared_at < now() - make_interval(days => $1::int)`,
+    [days],
+  );
+  const d = await write(`DELETE FROM platform.monitor_digest WHERE day < (now() - make_interval(days => $1::int))::date`, [days]);
+  return { alerts: a.rowCount || 0, digests: d.rowCount || 0 };
+}
+
+module.exports = { BLIND_AFTER_S, MAX_FATAL_PER_RUN, evaluate, digest, brief, render, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS };

@@ -15,7 +15,8 @@ import { Support } from "@/features/Support";
 import { Integrations } from "@/features/Integrations";
 import { ErrorCenter } from "@/features/ErrorCenter";
 import { ErrorCenterSettings } from "@/features/ErrorCenterSettings";
-import { OpsHealth } from "@/features/ops/OpsHealth";
+import { OpsStatus } from "@/features/ops/OpsHealth";
+import { OpsPerformance } from "@/features/ops/OpsPerformance";
 import { OpsBackups } from "@/features/ops/OpsBackups";
 import { OpsUptime } from "@/features/ops/OpsUptime";
 import { OpsMaintenance } from "@/features/ops/OpsMaintenance";
@@ -55,7 +56,8 @@ export default function App() {
       {/* Kaizen ops (INFRASTRUCTURE_PLAN §3). One route per question rather
           than one page with tabs: they are read at different moments, and a
           single route would run every set of queries on every visit. */}
-      <Route path="/ops" element={<RequireAuth><OpsHealth /></RequireAuth>} />
+      <Route path="/ops" element={<RequireAuth><OpsStatus /></RequireAuth>} />
+      <Route path="/ops/performance" element={<RequireAuth><OpsPerformance /></RequireAuth>} />
       <Route path="/ops/backups" element={<RequireAuth><OpsBackups /></RequireAuth>} />
       <Route path="/ops/uptime" element={<RequireAuth><OpsUptime /></RequireAuth>} />
       <Route path="/ops/maintenance" element={<RequireAuth><OpsMaintenance /></RequireAuth>} />

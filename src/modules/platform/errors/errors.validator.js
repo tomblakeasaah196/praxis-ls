@@ -31,7 +31,7 @@ const QUERY_SCHEMAS = {
     page: z.coerce.number().int().positive().optional(),
     limit: z.coerce.number().int().positive().max(100).optional(),
     level: levelList.optional(),
-    status: z.enum(["active", "resolved", "all"]).optional(),
+    status: z.enum(["active", "resolved", "came_back", "spiking", "all"]).optional(),
     scope: z.enum(["all", "platform"]).optional(),
     tenant: z.string().max(64).optional(),
     module: z.string().max(100).optional(),
@@ -60,7 +60,7 @@ const QUERY_SCHEMAS = {
     // so the strip would have rendered every error in the platform under one
     // error's heading, with nothing anywhere reporting a problem.
     signature: z.string().max(500).optional(),
-    status: z.enum(["active", "resolved", "all"]).optional(),
+    status: z.enum(["active", "resolved", "came_back", "spiking", "all"]).optional(),
   }),
   escalationLog: z.object({
     rule_id: uuid.optional(),

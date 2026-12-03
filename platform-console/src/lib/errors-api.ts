@@ -13,7 +13,7 @@ import { api, session } from "./api";
 
 export type ErrorLevel = "fatal" | "error" | "warning" | "notice" | "info";
 export type ErrorOrigin = "server" | "browser" | "worker";
-export type ErrorStatus = "active" | "resolved" | "all";
+export type ErrorStatus = "active" | "resolved" | "came_back" | "spiking" | "all";
 export type ErrorSort = "recent" | "count" | "severity";
 
 export type StackFrame = {
@@ -48,6 +48,12 @@ export type ErrorRow = {
   resolved_at: string | null;
   resolved_by: string | null;
   resolved_by_name: string | null;
+  // Monitoring · Faults (migration 0130).
+  regressions?: number;
+  returned_at?: string | null;
+  spiked_at?: string | null;
+  today?: number;
+  people?: number;
 };
 
 export type ErrorDetail = ErrorRow & {
@@ -84,6 +90,8 @@ export type ErrorStats = {
   today: number;
   resolved_rate: number;
   avg_resolution_seconds: number | null;
+  came_back?: number;
+  spiking?: number;
 };
 
 export type TrendPoint = { bucket: string; occurrences: number; groups: number; fatal: number };

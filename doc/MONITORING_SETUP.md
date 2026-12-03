@@ -1,5 +1,10 @@
 # Monitoring setup — what to configure outside the repo
 
+> **3 Dec 2026:** the outside uptime monitor of step 1 now exists in the repo: the
+> ops server's watcher (every minute) and the GitHub probe (every 10 minutes).
+> See `doc/OPS_MONITORING.md` for them, the Status and Performance screens and
+> the alerts.
+
 **Created 2026-08-04** alongside the Week-1 fixes. Closes the repo-side half of
 audit findings **OBS-A1** (no alerting), **OBS-A2** (health check cannot fail),
 **OBS-I4** (deploy smoke test cannot fail) and **OBS-A4** (no restart policy).
