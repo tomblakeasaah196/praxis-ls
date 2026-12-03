@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ApiError, NETWORK_DOWN, SESSION_ENDED_EVENT, SESSION_LOCKED, resetSessionEnded, tenant, tryRefresh } from "./api-client";
 import { tokenStore } from "./token-store";
 import { sessionClock } from "./session-clock";
+import { activity } from "./activity";
 import { __resetConnectionForTests } from "./connection";
 
 const fetchMock = vi.fn();
@@ -63,6 +64,34 @@ describe("tryRefresh", () => {
     expect(tokenStore.getAccess()).toBe("a2");
     // …and the session's end is known to every tab.
     expect(sessionClock.msLeft()).toBeGreaterThan(590_000);
+  });
+
+  it("tells the server how long ago the person last did something, in any tab", async () => {
+    // B-05: the server judges idle by the person's activity, not by when the
+    // tab last refreshed (a polling tab refreshes with nobody at it).
+    tokenStore.setRefresh("r1");
+    activity.reset(Date.now() - 125_000);
+    fetchMock.mockResolvedValue(
+      res(200, {
+        data: {
+          access_token: "a",
+          refresh_token: "r",
+          session_expires_in: 0,
+          session_max_age: 28800,
+          session_idle_limit: 3600,
+          session_pause_limit: 600,
+        },
+      }),
+    );
+    expect(await tryRefresh()).toBe(true);
+    const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(sent.idle_seconds).toBeGreaterThanOrEqual(124);
+    expect(sent.idle_seconds).toBeLessThanOrEqual(130);
+    // Past the eight hours (0 left), and the limits every tab locks by.
+    expect(sessionClock.expired()).toBe(true);
+    expect(sessionClock.idleLimitMs()).toBe(3_600_000);
+    expect(sessionClock.pauseLimitMs()).toBe(600_000);
+    expect(sessionClock.lengthMs()).toBe(28_800_000);
   });
 
   it("de-dupes a burst of 401s into one exchange", async () => {

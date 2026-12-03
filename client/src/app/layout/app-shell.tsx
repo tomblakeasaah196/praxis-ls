@@ -59,14 +59,13 @@ import type { Env } from "@/app/layout/env";
 import { RibbonCommandsProvider } from "@/app/layout/shell-providers";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TENANT_KEY } from "@/lib/query-client";
-import { useToast } from "@/components/ui/toast";
 import { useLiveNotifications } from "@/lib/use-live-notifications";
+import { useNotificationPopups } from "@/lib/use-notification-popups";
 import { useLiveRefresh, useOpenInApp, useWorkerNavigation } from "@/lib/open-in-app";
 import { ShareAppDialog } from "@/components/pwa/share-app-dialog";
 import { MailIcon, PencilIcon, RefreshIcon, SendIcon } from "@/components/ui/icons";
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
 import { applyPendingUpdate, useUpdateReady } from "@/lib/pwa-update";
-import { playOnce, tierFor } from "@/lib/notif-sound";
 import { applyTabBadge } from "@/lib/tab-badge";
 import { tokenStore } from "@/lib/token-store";
 import { tenant } from "@/lib/api-client";
@@ -817,49 +816,42 @@ export function AppShell() {
     if (switchTimer.current !== null) window.clearTimeout(switchTimer.current);
   }, []);
   const unread = useUnreadCounts(env);
-  const toast = useToast();
 
   /**
-   * Live arrival — the half of "do not miss this" that works while the person
+   * Live arrival: the half of "do not miss this" that works while the person
    * is looking at the screen.
    *
-   * The badge poll (useUnreadCounts) is a 60-second interval that pauses on a
-   * hidden tab, so before this a notification could sit unannounced for a
-   * minute on an active screen with nothing to hear or see. It stays as the
-   * reconciler; this is the live path.
+   * EVERY new notification pops up (owner decision, meeting 03/12/2026, B-11:
+   * the CEO had to open the bell to find out anything had happened). The pop-up
+   * is small, says what arrived, and opens it. Only an INTERRUPT also makes a
+   * sound: that is the user's own per-category choice resolved on the server
+   * (rules/notification-interrupt.js), not a judgement made here.
    *
-   * Only an INTERRUPT toasts and sounds. That is the user's own per-category
-   * choice resolved on the server (rules/notification-interrupt.js), not a
-   * judgement made here — everything else still lands in the bell and moves the
-   * badge, which is what "quietly appear" is supposed to look like.
+   * The badge poll (useUnreadCounts) is a 60-second interval that pauses on a
+   * hidden tab. It stays as the reconciler, and now it also pops up what the
+   * live channel missed (a socket that was down, a tab that was asleep), so a
+   * notification is never only discoverable by opening the bell
+   * (lib/use-notification-popups.ts).
    */
   // A tap on a push lands inside this window, without a reload (1.6, C1),
   // and a live arrival about the open screen refreshes just that screen (C3).
   useWorkerNavigation();
   const liveRefresh = useLiveRefresh();
   const openInApp = useOpenInApp();
+  const popUp = useNotificationPopups(unread.notifications, openInApp);
 
   useLiveNotifications(
     React.useCallback(
       (n) => {
         // Always: the badge is now correct within a socket round-trip rather
-        // than within a minute, for interrupts and quiet arrivals alike.
+        // than within a minute.
         unread.reload();
-        // The client's upload appears on the 360 that is open, now — not on
+        // The client's upload appears on the 360 that is open, now, not on
         // the next reload (tenant review 29 Sep 2026, item 1.6).
         liveRefresh(n);
-        const tier = tierFor(n);
-        if (tier === "silent") return;
-        playOnce(tier, n.notification_id);
-        // The body is a preview, not the whole message — the toast is a
-        // pointer to the bell, and a five-line toast covering the screen is
-        // its own kind of interruption.
-        const preview = n.body ? `${n.title} — ${n.body}` : n.title;
-        toast.info(preview.length > 140 ? `${preview.slice(0, 139)}…` : preview, {
-          open: n.link_url ? { label: tr("Open"), onOpen: () => openInApp(n.link_url) } : undefined,
-        });
+        popUp(n);
       },
-      [unread, toast, liveRefresh, openInApp],
+      [unread, liveRefresh, popUp],
     ),
   );
 

@@ -10,6 +10,7 @@
  */
 import { tokenStore } from "./token-store";
 import { sessionClock } from "./session-clock";
+import { activity } from "./activity";
 import { reportReachable, reportUnreachable } from "./connection";
 
 /**
@@ -158,8 +159,14 @@ function reasonFrom(body: unknown): SessionEndReason {
  * presents the token the first one just received. Within a tab the promise is
  * still de-duped, so a burst of 401s shares one exchange.
  *
- * Also records how long the session has left (the two-hour ceiling), so every
- * tab locks at the same moment.
+ * Also records how long the session has left until the sign-in length, and
+ * the idle and pause limits, so every tab locks by the same numbers.
+ *
+ * REPORTS ACTIVITY. `idle_seconds` is how long ago the person last did
+ * something in any tab (lib/activity.ts). The server judges the idle rule by
+ * it, and past the sign-in length lets the session carry on only while it is
+ * small: a person typing a long form for forty minutes makes no request, so
+ * the time since the last refresh says nothing about them.
  */
 async function refreshOnce(): Promise<boolean> {
   const refresh_token = tokenStore.getRefresh();
@@ -169,7 +176,7 @@ async function refreshOnce(): Promise<boolean> {
     const r = await fetch("/api/tenant/auth/refresh", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token }),
+      body: JSON.stringify({ refresh_token, idle_seconds: activity.idleSeconds() }),
     });
     const j = await r.json().catch(() => {
       /* @silent:parse — a body that is not JSON carries no reason; the status still decides. */
@@ -188,7 +195,7 @@ async function refreshOnce(): Promise<boolean> {
       // Refresh-token rotation: persist the new one so the next refresh (in
       // this tab or another) presents the current token.
       if (d.refresh_token) tokenStore.setRefresh(d.refresh_token);
-      sessionClock.set(d.session_expires_in);
+      sessionClock.apply(d);
       return true;
     }
     return false;
@@ -460,6 +467,9 @@ export async function apiWithProgress<T = unknown>(
   const multipart = isMultipart(body);
   if (auth && tokenStore.isLocked()) throw lockedError();
 
+  // An upload in progress is the person working, however long it takes on a
+  // slow link: the screen must not lock under it (lib/activity.ts).
+  const release = activity.hold();
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, `/api${path}`);
@@ -577,7 +587,7 @@ export async function apiWithProgress<T = unknown>(
           ? (body as FormData)
           : JSON.stringify(body),
     );
-  });
+  }).finally(release);
 }
 
 /**

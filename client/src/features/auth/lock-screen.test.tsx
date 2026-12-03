@@ -68,7 +68,7 @@ describe("LockLayer", () => {
 
   it("says why it locked, in words", () => {
     render(<Page />);
-    expect(screen.getByText(/sessions lock after 2 hours/i)).toBeInTheDocument();
+    expect(screen.getByText(/signed in for 8 hours/i)).toBeInTheDocument();
   });
 
   it("does not advertise the open record in the tab title", () => {

@@ -123,11 +123,11 @@ async function resolveChannels(client) {
  * degrades to the previous body-parameter behaviour rather than erroring.
  */
 /*
- * Both tokens take an explicit lifetime in SECONDS, computed by session-policy
- * from what is left of the session. Neither may outlive the session it belongs
- * to: an access token minted 5 minutes before the two-hour mark lives 5
- * minutes, not 15 — otherwise the lock screen would appear while a token that
- * still works sat in memory behind it.
+ * Both tokens take an explicit lifetime in SECONDS, computed by session-policy.
+ * An access token minted 5 minutes before the sign-in length is reached lives 5
+ * minutes, not 15, so the API asks again at that moment (and lets the person
+ * carry on only if they are working). The refresh token lives to the backstop:
+ * a person typing across the eight-hour mark refreshes after it.
  */
 function signAccessToken({ userId, jti, sessionId, expiresInSeconds }) {
   return jwt.sign(
@@ -141,19 +141,30 @@ function signRefreshToken({ userId, sessionId, jti, expiresInSeconds }) {
   return jwt.sign(
     { sub: userId, sid: sessionId, jti, typ: "refresh" },
     config.JWT_REFRESH_SECRET,
-    { expiresIn: expiresInSeconds || sessionPolicy.refreshTtlFor(sessionPolicy.maxAgeSeconds()) },
+    { expiresIn: expiresInSeconds || sessionPolicy.refreshTtlFor(sessionPolicy.hardMaxSeconds()) },
   );
 }
 
 /**
- * What the client needs to lock on time. Relative seconds, not a timestamp: the
- * browser's clock is not ours, and a laptop five minutes fast would otherwise
- * lock five minutes early (or, worse, late).
+ * What the client needs to lock on time, and no earlier. Relative seconds, not
+ * a timestamp: the browser's clock is not ours, and a laptop five minutes fast
+ * would otherwise lock five minutes early (or, worse, late).
+ *
+ *   session_expires_in   seconds until the sign-in length (0 once past it)
+ *   session_max_age      the sign-in length
+ *   session_idle_limit   no activity for this long locks
+ *   session_pause_limit  past the length, a pause this long locks
+ *
+ * The client locks by these numbers and the server refuses by the same ones
+ * (session-policy.js), so the API never refuses a person the client thinks is
+ * working.
  */
 function sessionClock(remaining) {
   return {
     session_expires_in: remaining,
     session_max_age: sessionPolicy.maxAgeSeconds(),
+    session_idle_limit: sessionPolicy.idleSeconds(),
+    session_pause_limit: sessionPolicy.pauseSeconds(),
   };
 }
 
@@ -193,8 +204,8 @@ function twoFaChallenge(userId, via, credentialId = null) {
  *
  *  `method` is recorded on the login event so the audit trail says HOW someone
  *  got in, which is the first question after "was it them?". Every session is
- *  created equal: the two-hour ceiling and the idle rule apply whatever the
- *  method (there is no longer a "keep me signed in" exemption — see
+ *  created equal: the sign-in length and the idle rule apply whatever the
+ *  method (there is no longer a "keep me signed in" exemption; see
  *  session-policy.js). */
 async function issueSessionTokens(client, user, { ip, userAgent, environment, method = "password" }) {
   await repo.recordLoginSuccess(client, user.user_id);
@@ -215,7 +226,7 @@ async function issueSessionTokens(client, user, { ip, userAgent, environment, me
   });
   const refreshJti = uuid();
   const refreshToken = signRefreshToken({
-    userId: user.user_id, sessionId, jti: refreshJti, expiresInSeconds: sessionPolicy.refreshTtlFor(remaining),
+    userId: user.user_id, sessionId, jti: refreshJti, expiresInSeconds: sessionPolicy.refreshTtlFor(sessionPolicy.hardMaxSeconds()),
   });
   await repo.setRefreshJti(client, sessionId, refreshJti); // for rotation reuse-detection
 
@@ -727,7 +738,12 @@ function refreshTokenReused(session, payload) {
   return !!(session && session.refresh_jti && payload && payload.jti && session.refresh_jti !== payload.jti);
 }
 
-async function refresh(client, { refreshToken }) {
+/**
+ * `idleSeconds` is the client's report of how long ago the person last did
+ * something in any tab of the workspace (session-policy.js, "WHO KNOWS WHETHER
+ * THE PERSON IS WORKING"). Absent from clients built before it existed.
+ */
+async function refresh(client, { refreshToken, idleSeconds }) {
   let payload;
   try {
     payload = jwt.verify(refreshToken, config.JWT_REFRESH_SECRET);
@@ -781,44 +797,34 @@ async function refresh(client, { refreshToken }) {
     throw new AppError("SESSION_EXPIRED", message, 401, { reason });
   };
 
-  // The two-hour ceiling (SESSION_MAX_AGE_MIN). Checked FIRST: a session that
-  // has reached it is over no matter how active it is, and the client's lock
-  // screen shows at the same moment. Every token is also minted with its `exp`
-  // capped at this point (session-policy.js), so this is the backstop for a
-  // client that did not lock, not the only line.
+  // The lock rule (session-policy.js): the day-long backstop, then the idle
+  // window measured by the person's own activity, then the sign-in length,
+  // which ends the session only when the person is not working. Every token is
+  // also capped (access at the length, or at the pause window past it), so this
+  // is the backstop for a client that did not lock, not the only line.
   const ageSeconds = Number(session.age_seconds);
-  if (Number.isFinite(ageSeconds) && sessionPolicy.remainingSeconds(ageSeconds) <= 0) {
-    await expire(
-      "session_max_age",
-      `Your session has reached its ${Math.round(sessionPolicy.maxAgeSeconds() / 60)}-minute limit. Sign in again to continue.`,
-      { age_seconds: Math.round(ageSeconds) },
-    );
+  const judged = sessionPolicy.verdict({
+    ageSeconds: session.age_seconds,
+    storedIdleSeconds: session.idle_seconds,
+    reportedIdleSeconds: idleSeconds,
+  });
+  if (!judged.ok) {
+    const extra = judged.reason === "inactivity_timeout"
+      ? { idle_seconds: Math.round(Number(sessionPolicy.reportedIdle(idleSeconds) ?? session.idle_seconds)) }
+      : { age_seconds: Math.round(ageSeconds) };
+    await expire(judged.reason, judged.message, extra);
   }
 
-  // 30-min inactivity auto-logout (SESSION_INACTIVITY_MIN, PRD §5.7).
-  // Inactivity is measured from last_seen_at, which is bumped on every refresh
-  // below — so a client that stops refreshing (asleep, closed, long in the
-  // background) past the window gets its session killed and must
-  // re-authenticate. An open, visible tab polls and so refreshes on its own;
-  // for that case the two-hour ceiling above is the rule that locks it.
-  //
-  // `keep_signed_in` no longer exempts a session. It used to, and held a 30-day
-  // refresh token — which is the unattended-desk hole the lock screen closes.
-  // The column stays for the history of rows written under 0494, and is read by
-  // nothing.
-  const idleSeconds = Number(session.idle_seconds);
-  if (Number.isFinite(idleSeconds) && idleSeconds > sessionPolicy.idleSeconds()) {
-    await expire("inactivity_timeout", "Session expired due to inactivity", { idle_seconds: Math.round(idleSeconds) });
-  }
-
-  await repo.touchSession(client, payload.sid);
+  // Record the person's last activity, not this refresh: a tab that polls with
+  // nobody at it must not look busy on the Sessions screen or to the idle rule.
+  await repo.touchSession(client, payload.sid, sessionPolicy.reportedIdle(idleSeconds) ?? 0);
   // SEC-C2: carry the session through rotation too. Without this, a client that
   // has refreshed once holds an access token with no `sid` and logout silently
-  // reverts to revoking nothing — which is the original bug, reintroduced after
+  // reverts to revoking nothing, which is the original bug, reintroduced after
   // fifteen minutes of use.
-  const remaining = sessionPolicy.remainingSeconds(ageSeconds);
+  const remaining = judged.expiresIn;
   const accessToken = signAccessToken({
-    userId: payload.sub, jti: uuid(), sessionId: payload.sid, expiresInSeconds: sessionPolicy.accessTtlFor(remaining),
+    userId: payload.sub, jti: uuid(), sessionId: payload.sid, expiresInSeconds: judged.accessTtl,
   });
   // Refresh-token rotation: mint a fresh refresh token (new jti + sliding exp)
   // bound to the SAME session and return it. The client swaps its stored token
@@ -828,7 +834,7 @@ async function refresh(client, { refreshToken }) {
   // session, it re-issues the credential for the existing one.
   const newRefreshJti = uuid();
   const rotatedRefreshToken = signRefreshToken({
-    userId: payload.sub, sessionId: payload.sid, jti: newRefreshJti, expiresInSeconds: sessionPolicy.refreshTtlFor(remaining),
+    userId: payload.sub, sessionId: payload.sid, jti: newRefreshJti, expiresInSeconds: judged.refreshTtl,
   });
   await repo.setRefreshJti(client, payload.sid, newRefreshJti);
 

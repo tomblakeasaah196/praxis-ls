@@ -218,6 +218,16 @@ describe("Today — the approvals and alerts roll-up", () => {
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
   });
 
+  it("opens THAT approval when its row is clicked, not only the whole queue (B-06)", async () => {
+    view();
+    const ref = await screen.findByText("Purchase request PR-1042");
+    const link = ref.closest("a");
+    expect(link).toBeTruthy();
+    expect(link?.getAttribute("href")).toBe("/approvals?focus=a1");
+    const leave = screen.getByText("Leave request LV-77").closest("a");
+    expect(leave?.getAttribute("href")).toBe("/approvals?focus=a2");
+  });
+
   it("lists every unread alert with its priority", async () => {
     view();
     await screen.findByText("Container left the yard");

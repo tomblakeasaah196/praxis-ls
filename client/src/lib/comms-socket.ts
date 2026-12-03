@@ -22,27 +22,68 @@
 import * as React from "react";
 import { io, type Socket } from "socket.io-client";
 import { tokenStore } from "./token-store";
+import { tryRefresh } from "./api-client";
 
 let socket: Socket | null = null;
+let authRetries = 0;
+let authRetryTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Lazily create (or reuse) the shared authenticated socket. */
+/** Handshake refusals that a fresh access token cures (src/realtime/index.js). */
+const AUTH_ERRORS = new Set(["INVALID_TOKEN", "AUTH_REQUIRED"]);
+/** 2 s, 4 s, 8 s … capped at a minute: a server that keeps refusing is not
+ *  hammered, and one that was only mid-deploy is back within seconds. */
+const retryDelay = (n: number) => Math.min(60_000, 2_000 * 2 ** Math.min(n, 5));
+
+/**
+ * Lazily create (or reuse) the shared authenticated socket.
+ *
+ * ── THE TOKEN IS READ AT EVERY CONNECT, NOT ONCE ────────────────────────────
+ *
+ * `auth` used to be an object built when the socket was created, so it held
+ * the access token of that moment for the life of the tab. Access tokens live
+ * fifteen minutes. The first reconnect after that (every deploy restarts the
+ * server; every laptop lid and wifi blip drops the socket) presented a dead
+ * token, the server refused the handshake, and socket.io does not retry a
+ * refusal: the live channel went silent until the page was reloaded. Every
+ * notification, approval and ring then waited for the 60-second badge poll,
+ * which pauses on a hidden tab (meeting 03/12/2026, B-07 and B-11: the CEO's
+ * notifications did not pop up, and a leave request did not reach HR at once).
+ *
+ * Now `auth` is a callback socket.io calls on every attempt, so it always
+ * sends the current token; and a refusal that a fresh token cures refreshes
+ * the session and reconnects.
+ */
 export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
   if (socket && socket.connected) return socket;
   if (!socket) {
-    socket = io(opts?.url || "/", {
+    const host = opts?.host || window.location.hostname;
+    const s = io(opts?.url || "/", {
       autoConnect: true,
       transports: ["websocket"],
-      auth: {
-        token: tokenStore.getAccess(),
-        env: tokenStore.getEnv(),
-        host: opts?.host || window.location.hostname,
-      },
+      auth: (cb) => cb({ token: tokenStore.getAccess(), env: tokenStore.getEnv(), host }),
     });
+    s.on("connect", () => {
+      authRetries = 0;
+    });
+    s.on("connect_error", (err: Error) => {
+      // Network trouble: socket.io keeps retrying on its own (`s.active`).
+      if (s.active || !AUTH_ERRORS.has(err?.message)) return;
+      if (tokenStore.isLocked() || !tokenStore.getRefresh()) return;
+      clearTimeout(authRetryTimer);
+      authRetryTimer = setTimeout(() => {
+        void tryRefresh().then((ok) => {
+          if (socket === s && !s.connected && (ok || tokenStore.getAccess())) s.connect();
+        });
+      }, retryDelay(authRetries++));
+    });
+    socket = s;
   }
   return socket;
 }
 
 export function disconnectCommsSocket() {
+  clearTimeout(authRetryTimer);
+  authRetries = 0;
   if (socket) {
     socket.disconnect();
     socket = null;

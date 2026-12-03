@@ -7,9 +7,10 @@
  * ── WHY THERE IS NO "KEEP ME SIGNED IN" ANY MORE ──────────────────────────
  *
  * The checkbox used to choose between localStorage (a 30-day session) and
- * sessionStorage (one tab). Sessions now END two hours after sign-in whatever
- * was ticked (server: SESSION_MAX_AGE_MIN, enforced on every token) and the
- * screen locks, so the only thing the choice still decided was whether a new
+ * sessionStorage (one tab). Sessions now lock by one rule whatever was ticked
+ * (an hour idle, eight hours per sign-in at the next pause: server
+ * session-policy.js, enforced on every token), so the only thing the choice
+ * still decided was whether a new
  * tab opened signed in. A session that the user cannot see in their other tab
  * is a support ticket, not a security property. One store.
  *

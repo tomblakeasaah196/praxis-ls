@@ -212,7 +212,7 @@ GET|POST|PATCH|DELETE /notifications      CHANGED — module now loads (require 
 Behavioural changes with no new endpoint:
 
 - **30-min inactivity auto-logout** is now enforced. `POST /auth/refresh` returns `401 SESSION_EXPIRED` and
-  kills the session once it's been idle longer than `SESSION_INACTIVITY_MIN` (default 30). As with remote kill,
+  kills the session once it's been idle longer than `SESSION_IDLE_MIN` (default 60; it was `SESSION_INACTIVITY_MIN`, 30, until 3 Dec 2026, see doc/AUTH_SESSIONS.md). As with remote kill,
   an already-issued access token stays valid until its own ≤15-min expiry; this blocks the refresh that would
   extend the session.
 - **Watch-the-Watcher** now fires: any security-critical event (`permission.changed`, `role.changed`,

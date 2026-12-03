@@ -160,19 +160,39 @@ export function TodayPage() {
               />
             ) : approvals.length ? (
               <ul className="space-y-2">
-                {approvals.slice(0, 8).map((a, i) => (
-                  <li
-                    key={a.approval_task_id || a.id || i}
-                    className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm"
-                  >
-                    <span className="min-w-0 flex-1 truncate">
-                      {humanizeRef(a.entity_ref) || "—"}
-                    </span>
-                    <span className="num shrink-0 text-muted-foreground">
-                      {money(a.amount_xaf)}
-                    </span>
-                  </li>
-                ))}
+                {approvals.slice(0, 8).map((a, i) => {
+                  // B-06: the row opens THIS approval (the queue, scrolled to
+                  // it and ringed, with its Approve and Reject beside it). It
+                  // used to be inert text: only "Open queue" went anywhere.
+                  const id = a.approval_task_id || a.id || "";
+                  const row = (
+                    <>
+                      <span className="min-w-0 flex-1 truncate">
+                        {humanizeRef(a.entity_ref) || "—"}
+                      </span>
+                      <span className="num shrink-0 text-muted-foreground">
+                        {money(a.amount_xaf)}
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={id || i}>
+                      {id ? (
+                        <AccessLink
+                          to={{ pathname: "/approvals", search: `?focus=${encodeURIComponent(id)}` }}
+                          whenDenied="text"
+                          className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {row}
+                        </AccessLink>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
+                          {row}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="micro">

@@ -31,7 +31,8 @@ import { createPortal } from "react-dom";
 import { useAuth, type LockReason } from "@/app/auth/auth-context";
 import { useBranding } from "@/app/branding/branding-context";
 import { LockIcon, ShieldIcon } from "@/components/ui/icons";
-import { currentLocale } from "@/lib/i18n";
+import { currentLocale, tr, tv } from "@/lib/i18n";
+import { sessionClock } from "@/lib/session-clock";
 import { SignInPanel } from "./sign-in-panel";
 import { lastSessionStore } from "@/lib/last-session";
 
@@ -73,15 +74,17 @@ function sealPage(except: HTMLElement): () => void {
 function reasonText(reason: LockReason | null, maxAgeMin: number): string {
   switch (reason) {
     case "session_max_age":
-      return `For your security, sessions lock after ${maxAgeMin >= 60 && maxAgeMin % 60 === 0 ? `${maxAgeMin / 60} hours` : `${maxAgeMin} minutes`}. Sign in to pick up exactly where you left off.`;
+      return maxAgeMin >= 60 && maxAgeMin % 60 === 0
+        ? tv("You had been signed in for {{n}} hours. Sign in to pick up exactly where you left off.", { n: maxAgeMin / 60 })
+        : tv("You had been signed in for {{n}} minutes. Sign in to pick up exactly where you left off.", { n: maxAgeMin });
     case "inactivity_timeout":
-      return "Locked after a period without activity. Sign in to pick up exactly where you left off.";
+      return tr("Locked after a period without activity. Sign in to pick up exactly where you left off.");
     case "revoked":
-      return "This session was ended from another device or by an administrator. Sign in to continue.";
+      return tr("This session was ended from another device or by an administrator. Sign in to continue.");
     case "manual":
-      return "You locked this screen. Sign in to pick up exactly where you left off.";
+      return tr("You locked this screen. Sign in to pick up exactly where you left off.");
     default:
-      return "Your session is locked. Sign in to pick up exactly where you left off.";
+      return tr("Your session is locked. Sign in to pick up exactly where you left off.");
   }
 }
 
@@ -113,7 +116,10 @@ function LockClock() {
  * and for the few seconds after unlocking while a passkey offer is on screen,
  * so the app stays sealed until the panel says it is done.
  */
-export function LockLayer({ maxAgeMin = 120 }: { maxAgeMin?: number }) {
+/** `maxAgeMin`: the sign-in length the lock line names. By default the one
+ *  the server last said (session-clock), eight hours before it has said one. */
+export function LockLayer({ maxAgeMin }: { maxAgeMin?: number }) {
+  const lengthMin = maxAgeMin ?? Math.round(sessionClock.lengthMs() / 60_000);
   const { status, user, lockReason, abandonLock, unlockedElsewhere } = useAuth();
   const { branding } = useBranding();
   const brandName = branding.name || "Praxis LS";
@@ -208,7 +214,7 @@ export function LockLayer({ maxAgeMin = 120 }: { maxAgeMin?: number }) {
                 }
               : null
           }
-          reason={reasonText(reasonShown, maxAgeMin)}
+          reason={reasonText(reasonShown, lengthMin)}
           onSwitchAccount={abandonLock}
           onDone={() => setOpen(false)}
         />
