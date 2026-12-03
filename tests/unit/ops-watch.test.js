@@ -277,6 +277,11 @@ describe("ops server bundle", () => {
     expect(buildJob).not.toMatch(/OPS_DEPLOY_KEY|environment:/);
     // The console deployed is the commit the main server reports running.
     expect(buildJob).toMatch(/api\/health/);
+    // ...and only if main already contains it, checked before any package is installed.
+    const ancestor = buildJob.indexOf("git merge-base --is-ancestor");
+    expect(ancestor).toBeGreaterThan(-1);
+    expect(ancestor).toBeLessThan(buildJob.indexOf("npm ci"));
+    expect(buildJob).toMatch(/fetch-depth: 0/);
   });
 
   test("nothing in the ops-server files names an address", () => {

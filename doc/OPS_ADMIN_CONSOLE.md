@@ -139,8 +139,11 @@ the window.
 **Deploy** succeeds, so the console that lands on the ops server never calls an API
 endpoint the main server does not have yet. It:
 
-1. builds the console with the main server's API address baked in (and refuses a build
-   without it);
+1. refuses any commit that `main` does not already contain (`git merge-base
+   --is-ancestor`, before any package is installed), then builds the console with the main
+   server's API address baked in (and refuses a build without it). The `ops` environment
+   only checks the branch the RUN started from; this checks the commit it builds, which
+   comes from the dispatch box or from the main server's `/api/health`;
 2. packs everything the ops server runs into one archive (`ops-server/deploy/bundle.sh`):
    the console files, Caddy's config, the watch service, the outside watcher and the
    backup agent;
@@ -168,8 +171,11 @@ ssh -i <deploy key> praxis-deploy@<ops server> < /tmp/ops-bundle.tgz
 
 ### The deploy key
 
-Created on 3 Dec 2026 with the owner's OK. Its private half exists only in GitHub; the copy
-made on the PC was deleted. On the server it belongs to the user `praxis-deploy`, whose
+Created on 3 Dec 2026 with the owner's OK, and replaced the same day, also with his OK,
+when the secrets moved into the protected `ops` environment (GitHub never returns a stored
+key, so moving it meant a fresh one). The coordinating session installed the new public
+half with `bootstrap.sh`, which removed the old one, so the first key no longer works.
+Its private half exists only in the `ops` environment; no copy is kept on a PC. On the server it belongs to the user `praxis-deploy`, whose
 `authorized_keys` line is `restrict,command="sudo -n /usr/local/sbin/praxis-ops-receive"`:
 no shell, no forwarding, and whatever command is asked for, the receive script runs
 instead. `sudo` allows that one script and nothing else.

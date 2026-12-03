@@ -39,24 +39,38 @@ function useSession() {
  * an unknown person: it hides every capability-gated page and reads as
  * features removed.
  */
+/** Waits between automatic retries when the sign-in could not be checked. */
+const RESTORE_RETRY_MS = [5_000, 15_000, 30_000, 60_000];
+
 function RestoreUser() {
-  const [state, setState] = useState<"checking" | "unreachable">("checking");
+  const [state, setState] = useState<"checking" | "unreachable" | "failed">("checking");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    let timer: number | undefined;
     setState("checking");
     void restoreUser().then((r) => {
-      if (live && r === "unreachable") setState("unreachable");
+      if (!live || r === "ok" || r === "ended") return;
+      setState(r);
+      // A server error or a refusal to answer is not a sign-out: try again by
+      // itself, more slowly each time, and let the person press Try Again.
+      timer = window.setTimeout(() => setAttempt((n) => n + 1), RESTORE_RETRY_MS[Math.min(attempt, RESTORE_RETRY_MS.length - 1)]);
     });
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
   }, [attempt]);
-  if (state === "checking") return <Loading label="Checking your sign-in" />;
+  if (state === "checking" && attempt === 0) return <Loading label="Checking your sign-in" />;
   return (
     <div style={{ maxWidth: 560, margin: "64px auto", padding: "0 16px" }}>
-      <Callout tone="bad" action={watchAvailable() ? <Link to="/ops/server">Open Ops Server</Link> : undefined}>
-        The main server is not answering, so your sign-in cannot be checked.
+      <Callout
+        tone={state === "unreachable" ? "bad" : "warn"}
+        action={watchAvailable() ? <Link to="/ops/server">Open Ops Server</Link> : undefined}
+      >
+        {state === "unreachable"
+          ? "The main server is not answering, so your sign-in cannot be checked."
+          : "Your sign-in could not be checked yet. Trying again."}
       </Callout>
       <div style={{ marginTop: 16 }}>
         <Button onClick={() => setAttempt((n) => n + 1)}>Try Again</Button>
@@ -114,7 +128,10 @@ export default function App() {
           so it opens WITHOUT a console session too, for someone who cannot
           sign in because the main server is down and holds a watch pass or a
           one-time link instead. The watch service checks the pass. */}
-      <Route path="/ops/server" element={session.token ? <RequireAuth><OpsServer /></RequireAuth> : <OpsServerStandalone />} />
+      {/* With a token but no known person (it cannot be checked while the
+          main server is down), the standalone page, not the frame: through
+          RequireAuth this link would loop back to "cannot be checked". */}
+      <Route path="/ops/server" element={session.token && hasUser() ? <RequireAuth><OpsServer /></RequireAuth> : <OpsServerStandalone />} />
       {/* The catalogue of the console's building blocks, not in the navigation. */}
       <Route path="/building-blocks" element={<RequireAuth><BuildingBlocks /></RequireAuth>} />
       <Route path="/audit" element={<RequireAuth><Audit /></RequireAuth>} />

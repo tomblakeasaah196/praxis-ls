@@ -385,19 +385,25 @@ export async function fetchSupportAttachmentUrl(id: string, signal?: AbortSignal
 
 /**
  * A token with no known person: ask the main server who it belongs to and keep
- * the answer. A refusal ends the session (every window to sign-in); no answer
- * at all leaves it as it is, for the frame to say so.
+ * the answer. Only a REFUSAL (401 or 403) ends the session, in every window.
+ * No answer at all is "unreachable"; anything else (a rate limit, a server
+ * error, a console newer than the API that has no /me yet) is "failed" and is
+ * tried again: none of those says the sign-in is over.
  */
-export async function restoreUser(): Promise<"ok" | "unreachable" | "ended"> {
+export async function restoreUser(): Promise<"ok" | "unreachable" | "failed" | "ended"> {
   try {
     const u = await api<PlatformUser>("/me");
-    if (!u || !u.platform_user_id || !Array.isArray(u.capabilities)) throw new ApiError("The main server did not say who is signed in.");
+    if (!u || !u.platform_user_id || !Array.isArray(u.capabilities)) return "failed";
     storeUser(u);
     return "ok";
   } catch (e) {
     if (isMainUnreachable(e)) return "unreachable";
-    if (!(e instanceof ApiError && e.code === SESSION_ENDED)) endSession();
-    return "ended";
+    if (e instanceof ApiError && e.code === SESSION_ENDED) return "ended"; // api() already signed every window out
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+      endSession();
+      return "ended";
+    }
+    return "failed";
   }
 }
 

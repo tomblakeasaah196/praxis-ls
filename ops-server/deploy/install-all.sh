@@ -86,7 +86,9 @@ derived="$(docker run --rm --network none -v "$OPS/backups/secrets/backup.key:/k
 printf '%s' "$derived" | grep -Eq '^[0-9a-f]{64}$' || { echo "could not derive the pass key from the backup key" >&2; exit 1; }
 key_changed=0
 if [ "$(cat "$EDGE/secrets/watch.key" 2>/dev/null || true)" != "$derived" ]; then
-  printf '%s' "$derived" > "$EDGE/secrets/watch.key.new"
+  # umask 077: the key is never readable by anyone else, not even for the
+  # moment between writing it and the chmod below.
+  (umask 077; printf '%s' "$derived" > "$EDGE/secrets/watch.key.new")
   chown "$WATCH_ID:$WATCH_ID" "$EDGE/secrets/watch.key.new"
   chmod 400 "$EDGE/secrets/watch.key.new"
   mv -f "$EDGE/secrets/watch.key.new" "$EDGE/secrets/watch.key"

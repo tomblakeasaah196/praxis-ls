@@ -89,6 +89,26 @@ jobs:
         with:
           ref: ${{ steps.ref.outputs.ref }}
           persist-credentials: false
+          # The whole history, so the check below can see main.
+          fetch-depth: 0
+
+      - name: Refuse a commit that is not on main
+        # The `ops` environment only lets a run started FROM main hold the
+        # key; it does not check the commit that run builds. That comes from
+        # the dispatch box or from the main server's /api/health, and either
+        # could name an unreviewed branch or a fork's pull request (fetchable
+        # by SHA in a public repository), whose install-all.sh would then run
+        # as root on the ops server. Only commits main already contains are
+        # built, before any package is installed.
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          head="$(git rev-parse HEAD)"
+          if ! git merge-base --is-ancestor "$head" origin/main; then
+            echo "::error::$head is not on main. Only reviewed commits on main are deployed to the ops server."
+            exit 1
+          fi
+          echo "$head is on main"
 
       - name: Use Node 20
         uses: actions/setup-node@v4
