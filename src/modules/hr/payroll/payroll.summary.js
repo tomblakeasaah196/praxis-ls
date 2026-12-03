@@ -50,7 +50,7 @@ function totals(items) {
   const slips = items.map(slipOf);
   const ee = (k) => sum(slips, (s) => n(s.employee && s.employee[k]));
   const er = (k) => sum(slips, (s) => n(s.employer && s.employer[k]));
-  const out = {
+  const base = {
     headcount: items.length,
     gross: sum(items, (i) => n(i.gross)),
     taxable_gross: sum(slips, (s) => n(s.taxable_gross)),
@@ -71,10 +71,13 @@ function totals(items) {
     other_deductions: sum(slips, (s) => n(s.total_post_tax_deductions)),
     net: sum(items, (i) => n(i.net_pay)),
   };
-  out.employee_statutory = out.cnps_employee + out.irpp + out.cac + out.cfc_employee + out.rav + out.tdl;
-  out.employer_charges = out.cnps_employer_pension + out.cnps_family + out.cnps_injury + out.cfc_employer + out.fne;
-  out.employer_cost = out.gross + out.employer_charges;
-  return out;
+  const employerCharges = base.cnps_employer_pension + base.cnps_family + base.cnps_injury + base.cfc_employer + base.fne;
+  return {
+    ...base,
+    employee_statutory: base.cnps_employee + base.irpp + base.cac + base.cfc_employee + base.rav + base.tdl,
+    employer_charges: employerCharges,
+    employer_cost: base.gross + employerCharges,
+  };
 }
 
 /** Who each franc of the employer's cost is paid to. */

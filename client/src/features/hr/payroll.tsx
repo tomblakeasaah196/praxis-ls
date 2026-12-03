@@ -1,355 +1,281 @@
 /**
- * Payroll — run workstation (replaces the CRUD table). A monthly run moves
- * OPEN → Compute → Submit → Approve → Validate (posts the GL journal) → Disburse,
- * with segregation of duties (compute vs approve are different permissions,
- * enforced server-side). Payslips drill into the Cameroon statutory breakdown.
+ * Payroll (MOD-17): three tabs, Current Run, Run History and Deductions (14790).
+ *
+ * ── CURRENT RUN IS A HYBRID, BY THE OWNER'S CHOICE ──────────────────────────
+ *
+ * When a month is unfinished (anything but Paid or Rejected) the tab opens
+ * INSIDE it: the run page itself, stepper, checks and employees, because that
+ * month is what anybody opening Payroll has come to finish. When nothing is
+ * unfinished, it shows a card per entity with "Start <Month> Run". A tenant
+ * with several entities and more than one unfinished month gets the cards,
+ * each opening its run, rather than one month chosen for them.
+ *
+ * ── A PAST RUN IS A PAGE ────────────────────────────────────────────────────
+ *
+ * Run History lists every month; a row opens /hr/payroll/runs/:runId
+ * (payroll-run.tsx), a full page rather than the 768px dialog this used to be,
+ * so the run can be linked, bookmarked and read beside the ledger.
+ *
+ * ── DEDUCTIONS ──────────────────────────────────────────────────────────────
+ *
+ * Was the Salary Advances screen, one hub section of its own. It now holds
+ * every amount taken from net pay with its reason, authority and evidence
+ * (payroll-deductions.tsx), and /hr/advances redirects here.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
+import { SectionTabs } from "@/components/ui/section-tabs";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
-import { money, num, dateFmt } from "@/lib/format";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { num } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
-import { transitionActions } from "@praxis/shared";
+import { DeductionsTab } from "./payroll-deductions";
+import { RunView } from "./payroll-run";
+import {
+  RUN_STATUS_LABEL,
+  RUN_STATUS_TONE,
+  entityName,
+  entityPlans,
+  francs,
+  periodLabel,
+  thisMonth,
+  type Entity,
+} from "./payroll-shared";
 
 const shell = pageShell.wide;
 
-const STATUS_TONE: Record<string, Tone> = {
-  OPEN: "mute",
-  COMPUTED: "blue",
-  SUBMITTED: "warn",
-  APPROVED: "warn",
-  VALIDATED: "ok",
-  DISBURSED: "ok",
-  REJECTED: "bad",
+const PAYROLL_TABS = ["current", "history", "deductions"] as const;
+type PayrollTab = (typeof PAYROLL_TABS)[number];
+/** What each tab is called. The VALUE is the URL; this is what a person reads. */
+const TAB_LABEL: Record<PayrollTab, string> = {
+  current: "Current Run",
+  history: "Run History",
+  deductions: "Deductions",
 };
-const n = (v: unknown) => Number(v || 0);
 
-type Act = {
-  label: string;
-  kind: "compute" | "status";
-  to?: string;
-  variant?: "default" | "outline";
-};
-function actionsFor(status: string): Act[] {
-  switch (status) {
-    case "OPEN":
-      return [{ label: "Compute payslips", kind: "compute" }];
-    case "COMPUTED":
-      return [
-        { label: "Recompute", kind: "compute", variant: "outline" },
-        { label: "Submit", kind: "status", to: "SUBMITTED" },
-      ];
-    case "SUBMITTED":
-      return [
-        { label: "Reject", kind: "status", to: "REJECTED", variant: "outline" },
-        { label: "Approve", kind: "status", to: "APPROVED" },
-      ];
-    case "APPROVED":
-      return [
-        { label: "Validate & post to GL", kind: "status", to: "VALIDATED" },
-      ];
-    case "VALIDATED":
-      return [{ label: "Mark disbursed", kind: "status", to: "DISBURSED" }];
-    default:
-      return [];
-  }
-}
+/* ── Current Run ──────────────────────────────────────────────────────────── */
 
-/* ── Payslip breakdown (Cameroon statutory) ── */
-function Breakdown({ slip }: { slip?: api.Slip | null }) {
-  const b = slip || {};
-  const ee = b.employee || {};
-  const er = b.employer || {};
-  const Row = ({ k, v }: { k: string; v: unknown }) => (
-    <div className="flex justify-between">
-      <span className="text-muted-foreground">{k}</span>
-      <span className="num">{money(v as number)}</span>
-    </div>
-  );
-  const att = b.attendance;
-  const attDeduction = n(b.attendance_deduction);
-  const unpaidLeave = n(b.unpaid_leave_deduction);
-  const recovery = n(b.total_post_tax_deductions);
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="grid gap-x-8 gap-y-1 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-2">
-        {b.base != null && <Row k="Base salary" v={b.base} />}
-        {b.earnings ? <Row k="Bonus / earnings" v={b.earnings} /> : null}
-        {/* OFF GROSS — the employee did not work the time and did not earn it,
-            so the statutory figures below are computed on the smaller number.
-            Shown as negatives so the arithmetic down to Gross reads. */}
-        {attDeduction > 0 ? (
-          <Row
-            k={`Lateness / absence${att ? ` (${att.late_days} late, ${att.absent_days} absent)` : ""}`}
-            v={-attDeduction}
-          />
-        ) : null}
-        {unpaidLeave > 0 ? (
-          <Row k={`Unpaid leave${att ? ` (${att.unpaid_leave_days} d)` : ""}`} v={-unpaidLeave} />
-        ) : null}
-        <Row k="Gross" v={b.gross} />
-        <Row k="CNPS (employee)" v={ee.cnps_pension} />
-        <Row k="IRPP" v={ee.irpp} />
-        <Row k="CAC" v={ee.cac} />
-        <Row k="CFC (employee)" v={ee.cfc} />
-        {/* OFF NET — they earned the full salary and were taxed on it; this is
-            money they already received in an earlier month. */}
-        {recovery > 0 ? (
-          <>
-            <Row k="Net before recovery" v={b.net_before_recovery} />
-            {(b.post_tax_deductions || []).map((d, i) => (
-              <Row key={i} k={d.label} v={-d.amount} />
-            ))}
-          </>
-        ) : null}
-        <Row k="Net pay" v={b.net_pay} />
-        <Row k="Employer charges" v={b.total_employer_charges} />
-        <Row
-          k="— CNPS employer"
-          v={n(er.pension) + n(er.family) + n(er.injury)}
-        />
-      </div>
-      {b.advance && b.advance.recovered < b.advance.due && (
-        // The instalment was capped at the net available. Saying so stops the
-        // shortfall reading as a settled month.
-        <p className="text-[11px] text-[rgb(var(--warn))]">
-          Only {money(b.advance.recovered)} of the {money(b.advance.due)} instalment
-          fitted this payslip. {money(b.advance.outstanding_after)} still outstanding.
-        </p>
-      )}
-      {att && !att.reconciled && (
-        <p className="text-[11px] text-muted-foreground">
-          No day in this period was reconciled, so no lateness or absence has been
-          applied.
-        </p>
-      )}
-      {att && att.waived_days > 0 && (
-        <p className="text-[11px] text-muted-foreground">
-          {att.waived_days} day(s) waived and not charged.
-        </p>
-      )}
-    </div>
-  );
-}
-
-/* ── Run detail (payslips + lifecycle) ── */
-function RunDetail({
-  runId,
-  onClose,
-  onChanged,
+function EntityCard({
+  plan,
+  onStart,
+  starting,
 }: {
-  runId: string;
-  onClose: () => void;
-  onChanged: () => void;
+  plan: ReturnType<typeof entityPlans>[number];
+  onStart: (entityId: string, period: string) => void;
+  starting: boolean;
 }) {
   const can = useCan("MOD-17");
-  const run = useResource(() => api.getPayrollRun(runId), [runId]);
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [openItem, setOpenItem] = React.useState<string | null>(null);
-  const d = run.data;
-  const items = d?.items || [];
-  const totals = items.reduce(
-    (t, it) => ({
-      gross: t.gross + n(it.gross),
-      net: t.net + n(it.net_pay),
-      er: t.er + n(it.breakdown?.total_employer_charges),
-    }),
-    { gross: 0, net: 0, er: 0 },
+  const navigate = useNavigate();
+  const { entity, open, last, next } = plan;
+  return (
+    <Card className="flex flex-col gap-3 p-5">
+      <div className="min-w-0">
+        <h3 className="truncate text-title font-semibold">{entityName(entity)}</h3>
+        {last ? (
+          <p className="text-sm text-muted-foreground">
+            {tv("Last run: {{month}}", { month: periodLabel(last.period_code) })}{" "}
+            <Pill tone={RUN_STATUS_TONE[last.status] || "mute"}>{tr(RUN_STATUS_LABEL[last.status] || last.status)}</Pill>
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">{tr("No payroll run yet")}</p>
+        )}
+      </div>
+      {last && Number(last.net_total) > 0 && (
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          <div>
+            <div className="text-micro uppercase text-muted-foreground">{tr("Employees")}</div>
+            <div className="num font-semibold">{num(last.headcount || 0)}</div>
+          </div>
+          <div>
+            <div className="text-micro uppercase text-muted-foreground">{tr("Net Pay")}</div>
+            <div className="num font-semibold">{francs(last.net_total)}</div>
+          </div>
+        </div>
+      )}
+      <div className="mt-auto">
+        {open ? (
+          <Button onClick={() => navigate(`/hr/payroll/runs/${open.payroll_run_id}`)}>
+            {tv("Open {{month}} Run", { month: periodLabel(open.period_code) })}
+          </Button>
+        ) : (
+          can("create") && (
+            <Button loading={starting} onClick={() => onStart(entity.entity_id, next)}>
+              {tv("Start {{month}} Run", { month: periodLabel(next) })}
+            </Button>
+          )
+        )}
+      </div>
+    </Card>
   );
+}
 
-  async function run_(a: Act) {
-    setBusy(a.label);
+function CurrentRun({ onCreate }: { onCreate: () => void }) {
+  const runs = useResource(() => api.listPayrollRuns(), []);
+  const { rows: entities, loading: entitiesLoading } = useList<Entity>("/entities");
+  const [starting, setStarting] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const plans = React.useMemo(
+    () => (runs.data && entities ? entityPlans(entities, runs.data) : []),
+    [entities, runs.data],
+  );
+  const unfinished = plans.filter((p) => p.open);
+
+  async function start(entityId: string, period: string) {
+    setStarting(entityId);
     setError(null);
     try {
-      if (a.kind === "compute") await api.computePayroll(runId);
-      else await api.setPayrollStatus(runId, a.to!);
-      run.reload();
-      onChanged();
+      await api.createPayrollRun({ entity_id: entityId, period_code: period });
+      runs.reload();
     } catch (e) {
       setError(errMsg(e));
     } finally {
-      setBusy(null);
+      setStarting(null);
     }
   }
 
-  const cols: Column<api.PayrollItem>[] = [
-    {
-      key: "emp",
-      label: "Employee",
-      render: (it) => (
-        <span className="font-medium text-foreground">
-          {it.employee_name || it.employee_id.slice(0, 8)}
-        </span>
-      ),
-    },
-    {
-      key: "gross",
-      label: "Gross",
-      className: "num text-right",
-      render: (it) => money(it.gross),
-    },
-    {
-      key: "net",
-      label: "Net Pay",
-      className: "num text-right",
-      render: (it) => money(it.net_pay),
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (it) => (
-        <div className="flex justify-end gap-2">
-          {it.payroll_run_item_id && (
-            <DocButton
-              docType="PAYSLIP"
-              id={it.payroll_run_item_id}
-              title={`Payslip ${it.employee_name || ""}`.trim()}
-              label="Payslip"
-            />
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              setOpenItem(openItem === it.employee_id ? null : it.employee_id)
-            }
-          >
-            {openItem === it.employee_id ? "Hide" : "Breakdown"}
-          </Button>
-        </div>
-      ),
-    },
-  ];
+  if (runs.error) return <ErrorState message={runs.error} />;
+  if (runs.loading || entitiesLoading || !runs.data) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  }
 
-  const headerRight = d ? (
-    <div className="flex items-center gap-2">
-      <Pill tone={STATUS_TONE[d.status] || "mute"}>{d.status}</Pill>
-      {d.entry_id && <Pill tone="ok">Posted to GL</Pill>}
-    </div>
-  ) : undefined;
+  // One unfinished month: open inside it. The other entities, if any, keep a
+  // card each above it so starting their month is still one click.
+  if (unfinished.length === 1) {
+    const only = unfinished[0];
+    const others = plans.filter((p) => p !== only);
+    return (
+      <div className="space-y-6">
+        {others.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {others.map((p) => (
+              <EntityCard key={p.entity.entity_id} plan={p} onStart={start} starting={starting === p.entity.entity_id} />
+            ))}
+          </div>
+        )}
+        {error && <ErrorState message={error} />}
+        <RunView runId={only.open!.payroll_run_id} embedded onChanged={runs.reload} />
+      </div>
+    );
+  }
 
-  // Computing is `edit`; a status change asks for whatever its target state
-  // asks for on the route. A clerk who may submit is not shown Approve.
-  const offered = d
-    ? actionsFor(d.status).filter((a) =>
-        can(
-          a.kind === "compute"
-            ? "edit"
-            : transitionActions.actionFor(transitionActions.payrollStatus, a.to),
-        ),
-      )
-    : [];
-  const footer =
-    d && offered.length ? (
-      <>
-        {offered.map((a) => (
-          <Button
-            key={a.label}
-            variant={a.variant || "default"}
-            loading={busy === a.label}
-            onClick={() => run_(a)}
-          >
-            {a.label}
-          </Button>
-        ))}
-      </>
-    ) : undefined;
+  if (!plans.length) {
+    return (
+      <Card className="flex flex-col items-start gap-3 p-6">
+        <p className="text-sm text-muted-foreground">{tr("No entity to run payroll for yet.")}</p>
+        <Button variant="outline" onClick={onCreate}>
+          {tr("New Run")}
+        </Button>
+      </Card>
+    );
+  }
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      size="xl"
-      title={d ? `Payroll · ${d.period_code}` : "Payroll run"}
-      description={d ? `${num(items.length)} employees` : "Loading…"}
-      headerRight={headerRight}
-      footer={footer}
-    >
-      {run.loading ? (
-        <div className="py-10 text-center micro">Loading run…</div>
-      ) : run.error ? (
-        <ErrorState message={run.error} />
-      ) : d ? (
-        <div className="space-y-5">
-          <KpiRow>
-            <KpiTile label={tr("Employees")} value={num(items.length)} />
-            <KpiTile label={tr("Gross")} value={money(totals.gross)} />
-            <KpiTile label={tr("Net pay")} value={money(totals.net)} />
-            <KpiTile label="Employer charges" value={money(totals.er)} />
-          </KpiRow>
-
-          {error && <ErrorState message={error} />}
-
-          {items.length === 0 ? (
-            <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-              No payslips yet — Compute to generate them over the active roster.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <DataList
-                columns={cols}
-                rows={items}
-                loading={false}
-                error={null}
-                rowKey={(it) => it.employee_id}
-              />
-              {openItem && (
-                <Breakdown
-                  slip={
-                    items.find((it) => it.employee_id === openItem)?.breakdown
-                  }
-                />
-              )}
-            </div>
-          )}
-        </div>
-      ) : null}
-    </Modal>
+    <div className="space-y-4">
+      {error && <ErrorState message={error} />}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {plans.map((p) => (
+          <EntityCard key={p.entity.entity_id} plan={p} onStart={start} starting={starting === p.entity.entity_id} />
+        ))}
+      </div>
+    </div>
   );
 }
 
-/* ── New run ── */
-type Entity = {
-  entity_id: string;
-  code?: string | null;
-  legal_name?: string | null;
-  name?: string | null;
-};
-function NewRunForm({
-  onClose,
-  onSaved,
-}: {
-  onClose: () => void;
-  onSaved: (id: string) => void;
-}) {
+/* ── Run History ──────────────────────────────────────────────────────────── */
+
+function RunHistory() {
+  const navigate = useNavigate();
+  const runs = useResource(() => api.listPayrollRuns(), []);
+  const multiEntity = new Set((runs.data || []).map((r) => r.entity_id || "")).size > 1;
+
+  const cols: Column<api.PayrollRun>[] = [
+    {
+      key: "period",
+      label: tr("Month"),
+      render: (r) => <span className="font-medium text-foreground">{periodLabel(r.period_code)}</span>,
+    },
+    ...(multiEntity
+      ? [
+          {
+            key: "entity",
+            label: tr("Entity"),
+            render: (r: api.PayrollRun) => <span className="text-sm">{r.entity_name || ""}</span>,
+          },
+        ]
+      : []),
+    {
+      key: "status",
+      label: tr("Status"),
+      render: (r) => <Pill tone={RUN_STATUS_TONE[r.status] || "mute"}>{tr(RUN_STATUS_LABEL[r.status] || r.status)}</Pill>,
+    },
+    { key: "headcount", label: tr("Employees"), className: "num text-right", render: (r) => num(r.headcount || 0) },
+    { key: "gross", label: tr("Gross"), className: "num text-right", render: (r) => num(Math.round(Number(r.gross_total || 0))) },
+    { key: "net", label: tr("Net Pay"), className: "num text-right", render: (r) => num(Math.round(Number(r.net_total || 0))) },
+    {
+      key: "cost",
+      label: tr("Employer Cost"),
+      className: "num text-right",
+      render: (r) => num(Math.round(Number(r.gross_total || 0) + Number(r.employer_total || 0))),
+    },
+    {
+      key: "gl",
+      label: tr("Ledger"),
+      render: (r) =>
+        r.entry_id ? <Pill tone="ok">{tr("Posted")}</Pill> : <span className="text-xs text-muted-foreground">{tr("Not Posted")}</span>,
+    },
+  ];
+
+  return (
+    <DataList
+      columns={cols}
+      rows={runs.data}
+      error={runs.error}
+      loading={runs.loading}
+      rowKey={(r) => r.payroll_run_id}
+      onRowClick={(r) => navigate(`/hr/payroll/runs/${r.payroll_run_id}`)}
+      empty={{ title: tr("No payroll runs yet") }}
+    />
+  );
+}
+
+/* ── New run ──────────────────────────────────────────────────────────────── */
+
+function NewRunForm({ onClose, onSaved }: { onClose: () => void; onSaved: (id: string) => void }) {
   const { rows: entities } = useList<Entity>("/entities");
   const [entityId, setEntityId] = React.useState("");
-  const [period, setPeriod] = React.useState(() =>
-    new Date().toISOString().slice(0, 7),
-  ); // YYYY-MM
+  const [period, setPeriod] = React.useState(thisMonth);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  // One entity is the common case: pick it rather than ask.
+  React.useEffect(() => {
+    if (!entityId && entities && entities.length === 1) setEntityId(entities[0].entity_id);
+  }, [entities, entityId]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const run = await api.createPayrollRun({
-        entity_id: entityId,
-        period_code: period,
-      });
+      const run = await api.createPayrollRun({ entity_id: entityId, period_code: period });
       onSaved(run.payroll_run_id);
       onClose();
     } catch (err) {
@@ -362,47 +288,30 @@ function NewRunForm({
     <Modal
       open
       onClose={onClose}
-      title="New Payroll Run"
-      description="One run per entity per month. Compute generates payslips over the active roster."
+      title={tr("New Payroll Run")}
+      description={tr("One run per entity per month. A month that was rejected is opened again.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Entity")} required>
-          <Select
-            value={entityId}
-            onChange={(e) => setEntityId(e.target.value)}
-          >
-            <option value="">—</option>
+          <Select value={entityId} onChange={(e) => setEntityId(e.target.value)}>
+            <option value="">{tr("Choose an entity")}</option>
             {(entities || []).map((en) => (
               <option key={en.entity_id} value={en.entity_id}>
-                {en.code ? `${en.code} — ` : ""}
-                {en.legal_name || en.name || en.entity_id}
+                {entityName(en)}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label={tr("Period")} hint="Month (YYYY-MM)" required>
-          <Input
-            type="month"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-          />
+        <Field label={tr("Month")} required>
+          <Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} />
         </Field>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-          >
-            Cancel
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
           </Button>
-          <Button
-            type="submit"
-            loading={busy}
-            disabled={!entityId || !period || busy}
-          >
-            Create run
+          <Button type="submit" loading={busy} disabled={!entityId || !period || busy}>
+            {tr("Create Run")}
           </Button>
         </div>
       </form>
@@ -410,93 +319,52 @@ function NewRunForm({
   );
 }
 
+/* ── the page ─────────────────────────────────────────────────────────────── */
+
 export function PayrollPage() {
   const can = useCan("MOD-17");
-  const runs = useResource(() => api.listPayrollRuns(), []);
-  const [view, setView] = React.useState<string | null>(null);
-  const [creating, setCreating] = React.useState(false);
+  const navigate = useNavigate();
+  const [tab, setTab] = useUrlTab(PAYROLL_TABS, "current");
+  const [creatingRun, setCreatingRun] = React.useState(false);
+  const [creatingDeduction, setCreatingDeduction] = React.useState(false);
 
-  const cols: Column<api.PayrollRun>[] = [
-    {
-      key: "period",
-      label: "Period",
-      render: (r) => (
-        <span className="font-medium text-foreground">{r.period_code}</span>
-      ),
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (r) => (
-        <Pill tone={STATUS_TONE[r.status] || "mute"}>{r.status}</Pill>
-      ),
-    },
-    {
-      key: "gl",
-      label: "GL",
-      render: (r) =>
-        r.entry_id ? (
-          <Pill tone="ok">{tr("Posted")}</Pill>
-        ) : (
-          <span className="micro">—</span>
-        ),
-    },
-    {
-      key: "created",
-      label: "Created",
-      render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setView(r.payroll_run_id)}
-          >
-            Open
+  const action =
+    tab === "deductions"
+      ? can("approve") && <Button onClick={() => setCreatingDeduction(true)}>{tr("Record a Deduction")}</Button>
+      : can("create") && (
+          <Button variant={tab === "current" ? "outline" : "default"} onClick={() => setCreatingRun(true)}>
+            {tr("New Run")}
           </Button>
-        </div>
-      ),
-    },
-  ];
+        );
 
   return (
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
         title={tr("Payroll")}
-        description="Monthly runs — compute payslips, run the approval chain, and post the payroll journal."
-        action={can("create") && <Button onClick={() => setCreating(true)}>New run</Button>}
+        description={tr(
+          "The month's run for each entity, every past run, and everything taken from net pay. Taxes and CNPS follow the CGI and the CNPS rates in force for the month.",
+        )}
+        action={action}
       />
       <HubTabs />
-      <DataList
-        columns={cols}
-        rows={runs.data}
-        error={runs.error}
-        loading={runs.loading}
-        rowKey={(r) => r.payroll_run_id}
-        empty={{
-          title: "No payroll runs",
-          hint: "Create a run for the month to begin.",
-        }}
-      />
-      {view && (
-        <RunDetail
-          runId={view}
-          onClose={() => setView(null)}
-          onChanged={runs.reload}
+      <div className="mb-4">
+        <SectionTabs
+          label={tr("Payroll sections")}
+          value={tab}
+          onChange={setTab}
+          tabs={PAYROLL_TABS.map((t) => ({ value: t, label: tr(TAB_LABEL[t]) }))}
         />
+      </div>
+      {tab === "current" && <CurrentRun onCreate={() => setCreatingRun(true)} />}
+      {tab === "history" && <RunHistory />}
+      {tab === "deductions" && (
+        <DeductionsTab creating={creatingDeduction} onCreatingChange={setCreatingDeduction} />
       )}
-      {creating && (
+      {creatingRun && (
         <NewRunForm
-          onClose={() => setCreating(false)}
-          onSaved={(id) => {
-            runs.reload();
-            setView(id);
-          }}
+          onClose={() => setCreatingRun(false)}
+          onSaved={(id) => navigate(`/hr/payroll/runs/${id}`)}
         />
       )}
     </section>

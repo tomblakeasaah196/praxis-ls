@@ -3,7 +3,7 @@
  * Routes mirror src/modules/hr/attendance.
  */
 import type { WorkSchedule } from "@shared";
-import { tenant, tenantDownload, tenantWithProgress } from "./api-client";
+import { tenant, tenantBlob, tenantDownload, tenantWithProgress, uploadFile } from "./api-client";
 import { tokenStore } from "./token-store";
 import { deviceId } from "./device-id";
 import { submitQueued, type SubmitResult } from "./outbox";
@@ -621,23 +621,67 @@ export const updateHrRule = (id: string, body: Partial<HrRule>) =>
 export type PayrollRun = {
   payroll_run_id: string;
   entity_id?: string | null;
+  /** The entity's legal name, joined by the list and the run (repo.listRuns). */
+  entity_name?: string | null;
   period_code: string;
   status: string;
   entry_id?: string | null;
   created_at?: string | null;
+  updated_at?: string | null;
+  /** Sums of the run's items, never stored: a recompute replaces the items. */
+  headcount?: number;
+  gross_total?: number | string;
+  net_total?: number | string;
+  employer_total?: number | string;
 };
+/** One pay line as payroll.rules stores it: base salary aside, every cash
+ *  allowance, bonus and benefit in kind, each with its own tax treatment. */
+export type SlipLine = {
+  label: string;
+  kind?: string | null;
+  code?: string | null;
+  amount: number;
+  taxable?: boolean;
+  cnps?: boolean;
+  cash?: boolean;
+};
+/** A deduction from net pay, as the run took it (14790). */
+export type SlipDeduction = {
+  label: string;
+  kind?: string | null;
+  ref?: string | null;
+  reason?: string | null;
+  amount: number;
+  requested?: number;
+  /** Why less than the instalment was taken: the décret 94/197 cap or the net. */
+  limited_by?: "LEGAL_CAP" | "NET" | null;
+  capped?: boolean;
+  /** Set when no legal instrument is on file. Shown on screen, never printed. */
+  legal_warning?: "NO_INSTRUMENT" | "COURT_ORDER_MISSING" | null;
+  /** What the plan still holds once this month is taken. */
+  outstanding_after?: number;
+};
+export type SlipWarning = {
+  code: string;
+  label?: string | null;
+  ref?: string | null;
+  amount?: number;
+  requested?: number;
+};
+/** The payslip as the run computed and stored it (payroll.rules.computePayslip). */
 export type Slip = {
   gross?: number;
   base?: number;
-  earnings?: number;
-  earning_lines?: { label?: string; kind?: string; amount?: number }[];
+  base_salary?: number;
+  cash_lines?: SlipLine[];
+  benefits_in_kind?: SlipLine[];
   /* ── What the month did to this payslip (0697/0698) ─────────────────────
    *
    * The two sides go to different places and the payslip has to show both, or
    * "why is this less than last month?" is unanswerable. Time not worked came
-   * off GROSS (so the tax is lower too); the advance came off NET.
+   * off GROSS (so the tax is lower too); a deduction came off NET.
    */
-  attendance_deduction?: number;
+  absence_deduction?: number;
   unpaid_leave_deduction?: number;
   attendance?: {
     /** false = the month was never reconciled, so a zero here means "nobody
@@ -648,19 +692,48 @@ export type Slip = {
     unpaid_leave_days: number;
     waived_days: number;
   };
-  net_before_recovery?: number;
-  post_tax_deductions?: { label: string; amount: number; requested?: number }[];
-  total_post_tax_deductions?: number;
-  advance?: {
-    salary_advance_id: string;
-    due: number;
-    recovered: number;
-    outstanding_after: number;
+  /** The days of the month this person was employed (payroll.inputs.employment). */
+  employment?: {
+    from: string;
+    to: string;
+    days: number;
+    period_days: number;
+    joined: boolean;
+    left: boolean;
   };
-  net_pay?: number;
+  taxable_gross?: number;
+  cnps_base?: number;
+  cnps_base_capped?: number;
+  irpp_base?: number;
+  cfc_base?: number;
+  employer_base?: number;
+  employee?: {
+    cnps_pension?: number;
+    irpp?: number;
+    cac?: number;
+    cfc?: number;
+    rav?: number;
+    tdl?: number;
+  };
+  employer?: {
+    pension?: number;
+    family?: number;
+    injury?: number;
+    cfc?: number;
+    fne?: number;
+  };
+  rates?: Record<string, number>;
+  total_employee_deductions?: number;
   total_employer_charges?: number;
-  employee?: Record<string, number>;
-  employer?: Record<string, number>;
+  net_before_recovery?: number;
+  withholding_shortfall?: number;
+  seizable_cap?: number;
+  post_tax_deductions?: SlipDeduction[];
+  total_post_tax_deductions?: number;
+  net_pay?: number;
+  employer_cost?: number;
+  ytd?: { gross: number; taxable: number; cnps: number; irpp: number; net: number };
+  warnings?: SlipWarning[];
 };
 
 /* ── Salary advances (0698) ── */
@@ -675,6 +748,17 @@ export type SalaryAdvance = {
   first_period_code: string;
   status: "ACTIVE" | "SETTLED" | "SUSPENDED" | "WRITTEN_OFF";
   note?: string | null;
+  /* ── What it is and on what authority (14790) ──────────────────────────── */
+  kind?: DeductionKind | null;
+  /** What happened, in the operator's words. Required unless the employee asked for it. */
+  reason?: string | null;
+  incident_on?: string | null;
+  legal_basis?: LegalBasis | null;
+  legal_ref?: string | null;
+  legal_verified_on?: string | null;
+  /** The scan in the vault: GET /payroll/advances/:id/evidence. */
+  evidence_document_id?: string | null;
+  created_at?: string | null;
   /** Derived, never stored — amount less the APPLIED instalments. */
   recovered: number | string;
   outstanding: number | string;
@@ -687,8 +771,43 @@ export type SalaryAdvance = {
   }[];
 };
 
-export const listAdvances = (p?: { employee_id?: string; status?: string }) =>
+/** Every kind payroll may take from net pay. No fine: Code du travail art. 30. */
+export const DEDUCTION_KINDS = [
+  "ADVANCE",
+  "ACOMPTE",
+  "LOAN",
+  "DAMAGE",
+  "GARNISHMENT",
+  "OVERPAYMENT",
+  "OTHER",
+] as const;
+export type DeductionKind = (typeof DEDUCTION_KINDS)[number];
+export const LEGAL_BASES = ["NONE", "ASSIGNMENT", "COURT_ORDER"] as const;
+export type LegalBasis = (typeof LEGAL_BASES)[number];
+
+export const listAdvances = (p?: { employee_id?: string; status?: string; kind?: string }) =>
   tenant<SalaryAdvance[]>("/payroll/advances" + qs(p));
+
+/** File the scan behind a deduction (14790). Multipart, with progress, under
+ *  the Payroll grant rather than the vault's own. */
+export const uploadDeductionEvidence = (
+  id: string,
+  file: File,
+  ctx?: { onProgress?: (percent: number) => void; signal?: AbortSignal },
+) =>
+  uploadFile<SalaryAdvance>(`/tenant/payroll/advances/${id}/evidence`, file, {
+    onProgress: ctx?.onProgress,
+    signal: ctx?.signal,
+  });
+
+/** Open the evidence in a new tab. Fetched with the session's credentials,
+ *  because a plain link cannot carry the bearer token. */
+export async function openDeductionEvidence(id: string): Promise<void> {
+  const blob = await tenantBlob(`/payroll/advances/${id}/evidence`);
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank", "noopener");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 
 /* ── Discipline: queries + sanctions (MOD-71) ───────────────────────────────
  * Filtered by employee for the profile 360 (10708); unfiltered on the
@@ -727,6 +846,12 @@ export const createAdvance = (body: {
   leave_request_id?: string;
   status?: "ACTIVE" | "SUSPENDED";
   note?: string;
+  kind?: DeductionKind;
+  reason?: string;
+  incident_on?: string;
+  legal_basis?: LegalBasis;
+  legal_ref?: string;
+  legal_verified_on?: string;
 }) => tenant<SalaryAdvance>("/payroll/advances", { method: "POST", body });
 export const updateAdvance = (
   id: string,
@@ -736,6 +861,11 @@ export const updateAdvance = (
     first_period_code?: string;
     status?: "ACTIVE" | "SUSPENDED" | "WRITTEN_OFF";
     note?: string | null;
+    reason?: string | null;
+    incident_on?: string | null;
+    legal_basis?: LegalBasis;
+    legal_ref?: string | null;
+    legal_verified_on?: string | null;
   },
 ) => tenant<SalaryAdvance>(`/payroll/advances/${id}`, { method: "PATCH", body });
 
@@ -872,14 +1002,74 @@ export type PayrollItem = {
   employee_id: string;
   employee_name?: string | null;
   cnps_number?: string | null;
+  staff_no?: string | null;
+  job_title?: string | null;
+  department?: string | null;
   gross: number | string;
   net_pay: number | string;
   attendance_deduction?: number | string;
   unpaid_leave_deduction?: number | string;
   advance_recovery?: number | string;
   breakdown?: Slip | null;
+  /** The same employee in the run before, for "change vs last month". Null for a joiner. */
+  previous_gross?: number | null;
+  previous_net?: number | null;
 };
-export type PayrollRunDetail = PayrollRun & { items: PayrollItem[] };
+type RemitLine = { key: string; employee: number; employer: number; total: number };
+/** payroll.summary: folded from the stored slips, so it agrees with every payslip. */
+export type PayrollSummary = {
+  totals: {
+    headcount: number;
+    gross: number;
+    taxable_gross: number;
+    benefits_in_kind: number;
+    absence: number;
+    unpaid_leave: number;
+    cnps_employee: number;
+    irpp: number;
+    cac: number;
+    cfc_employee: number;
+    rav: number;
+    tdl: number;
+    cnps_employer_pension: number;
+    cnps_family: number;
+    cnps_injury: number;
+    cfc_employer: number;
+    fne: number;
+    other_deductions: number;
+    net: number;
+    employee_statutory: number;
+    employer_charges: number;
+    employer_cost: number;
+  };
+  remittance: {
+    cnps: { lines: RemitLine[]; total: number };
+    tax: { lines: RemitLine[]; total: number };
+    net_pay: number;
+    retained: number;
+    cash_out: number;
+    balances: boolean;
+  };
+  change: null | {
+    period_code: string | null;
+    headcount: { now: number; before: number };
+    gross: { now: number; before: number; delta: number };
+    net: { now: number; before: number; delta: number };
+    joiners: string[];
+    leavers: string[];
+    moved: number;
+  };
+  checks: { key: string; ok: boolean; count: number }[];
+  warnings: (SlipWarning & {
+    employee_id: string;
+    employee_name?: string | null;
+    item_id?: string | null;
+  })[];
+};
+export type PayrollRunDetail = PayrollRun & {
+  items: PayrollItem[];
+  summary?: PayrollSummary;
+};
 
 export const listPayrollRuns = () => tenant<PayrollRun[]>("/payroll");
 export const getPayrollRun = (id: string) =>

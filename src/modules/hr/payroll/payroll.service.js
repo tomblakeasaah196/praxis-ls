@@ -45,6 +45,21 @@ const TRANSITIONS = {
 
 async function createRun(client, { data, actor = {} }) {
   const existing = await repo.runByPeriod(client, data.entity_id, data.period_code);
+  /* A REJECTED month is started again, not refused (14790). One run per entity
+   * and period is a unique key, and REJECTED is terminal, so before this a
+   * month that was turned down at approval could never be paid at all: "Start
+   * December run" answered "already exists" for ever. Nothing reached the
+   * ledger (posting happens at VALIDATED, which a rejected run never reached)
+   * and nothing was recovered (instalments stay PENDING until then), so
+   * clearing the computed lines and reopening the same row is safe, and it
+   * keeps the rejection in the audit trail under the same reference. */
+  if (existing && existing.status === "REJECTED") {
+    await repo.deleteItems(client, existing.payroll_run_id);
+    await advances.clearPending(client, { payrollRunId: existing.payroll_run_id });
+    const row = await repo.updateRun(client, existing.payroll_run_id, { status: "OPEN", config_snapshot: {} });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.RUN_REOPENED, moduleKey: events.MODULE, entityRef: ref(row.payroll_run_id), before: existing, after: row });
+    return row;
+  }
   if (existing) throw new AppError("RUN_EXISTS", `A payroll run for ${data.period_code} already exists`, 409);
   const row = await repo.createRun(client, { entity_id: data.entity_id, period_code: data.period_code, status: "OPEN" });
   await emitEvent(client, { eventTypeKey: events.RUN_CREATED, moduleKey: events.MODULE, entityRef: ref(row.payroll_run_id), actorUserId: actor.user_id || null });
