@@ -1,49 +1,45 @@
 /**
- * Drafting an employment document (MOD-12 / 0700, rewritten 14402).
+ * Drafting the one part of a contract no library can know (MOD-12 / 0700,
+ * rewritten 14402, narrowed again 14830).
  *
- * ── WHAT CHANGED, AND WHY IT HAD TO ────────────────────────────────────────
+ * ── WHAT THE MODEL IS ASKED FOR ───────────────────────────────────────────
  *
- * This used to hand the whole document to a model: here are the agreed terms,
- * write "the clauses, the ordering, the register". The split was terms versus
- * prose, and it was the wrong line. What came back on 11 Oct 2026 was five
- * articles — engagement, term, pay, hours, place — with no professional
- * classification, no CNPS, no paid leave, no medical cover, no notice schedule
- * and no dispute route, on a company's headed paper, under a signature block.
- * It read perfectly. Nothing failed.
+ * Until 14402 a model wrote the whole document, and what came back on
+ * 11 Oct 2026 was five articles with no classification, no CNPS, no leave, no
+ * notice schedule and no dispute route, on headed paper, under a signature
+ * block. It read perfectly. Nothing failed.
  *
- * The real line is not terms versus prose. It is WHAT THE PARTIES AGREE TO
- * versus WHAT THIS PARTICULAR PERSON DOES ALL DAY. The first is a library
- * (`hr_contract.clauses`): reviewed once, versioned with the code, the same
- * wording in every contract the product issues, with a tenant layer over it for
- * their own collective agreement and their own clauses. The second is the one
- * thing no library can know, and it is all the model is asked for now.
+ * The line is WHAT THE PARTIES AGREE TO versus WHAT THIS PARTICULAR PERSON
+ * DOES. The first is the wording in `library/`, reviewed once, versioned, and
+ * owned by the tenant on the Contracts Configure page. The second is one FIELD
+ * of the contract, and it is all a model is asked for:
  *
- * So the model writes ONE clause body — the duties — and the rest of the
- * document is assembled around it. The blast radius of a bad generation is a
- * paragraph about loading containers, not a missing leave entitlement.
+ *   EMPLOYMENT, OFFER_LETTER   duties       what the employee does all day
+ *   INTERNSHIP                 objectives   what the intern is there to learn
+ *   CONSULTANCY                scope        what the consultant delivers
+ *
+ * The answer lands in that field, in the editor, where the operator reads it
+ * beside the rest of the contract and changes what is wrong before anything is
+ * issued. The blast radius of a bad generation is a list of tasks, never a
+ * missing leave entitlement.
  *
  * ── ONE LANGUAGE, CHOSEN, NOT RESOLVED ─────────────────────────────────────
  *
- * The clauses are written in the contract's own language (`hr_contract.language`,
- * 14402) and the model is told to answer in it. A contract is not an invoice:
- * the text is what somebody signed, so it cannot be re-rendered into the other
- * language by whoever next presses Download.
+ * The model answers in the contract's own language. A contract is not an
+ * invoice: the text is what somebody signs, so it is never re-rendered into
+ * the other language by whoever next presses Download.
  *
  * ── IT NEVER THROWS ────────────────────────────────────────────────────────
  *
- * A tenant with no AI vendor still gets a complete, signable contract — now
- * MORE complete than the model's, because only the duties clause is missing its
- * author and even that has a written fallback. The row records which produced
- * the duties so nobody believes a model reviewed a document it never saw.
+ * A tenant with no AI vendor gets a written fallback for the duties and the
+ * objectives. A consultant's scope has none: nothing a template could say about
+ * a service agreement is better than the operator typing it, so the field is
+ * left for them and the caller says so.
  */
 "use strict";
 
 const llm = require("../../../services/ai/llm.service");
 const { logger } = require("../../../config/logger");
-const clauses = require("./hr_contract.clauses");
-
-/** Cameroon's statutory default. A tenant's own figure always wins. */
-const DEFAULT_NOTICE_DAYS = 30;
 
 const money = (v) =>
   v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v);
@@ -53,108 +49,111 @@ const KIND_LABEL = {
   EMPLOYMENT: "employment contract",
   CONFIRMATION: "confirmation of employment letter",
   TERMINATION: "termination letter",
+  INTERNSHIP: "internship agreement",
+  CONSULTANCY: "consultancy service agreement",
+  AMENDMENT: "amendment to an employment contract",
+};
+
+/** The field a model may draft, per kind. A kind not listed has nothing to draft. */
+const DRAFT_FIELD = {
+  EMPLOYMENT: "duties",
+  OFFER_LETTER: "duties",
+  INTERNSHIP: "objectives",
+  CONSULTANCY: "scope",
 };
 
 /** 'en' | 'fr', and nothing else ever reaches a clause. */
 const asLang = (v) => (String(v || "").trim().toLowerCase() === "fr" ? "fr" : "en");
 
-/**
- * The facts, in one place, so the library, the prompt and the fallback cannot
- * disagree about what was agreed.
- *
- * `config` is the tenant's own layer (`clauses.tenantConfig`), folded in here
- * rather than read inside a clause: a clause is a pure function of this object,
- * which is what makes the whole set testable without a database.
- */
-function terms(input = {}, config = {}) {
-  const tenant = clauses.tenantConfig(config);
+/** The facts the prompt and the fallback are written from, in one place. */
+function terms(input = {}) {
   return {
     kind: input.kind || "EMPLOYMENT",
     lang: asLang(input.language || input.lang),
-    employee_name: input.employee_name || "the employee",
-    employee_cnps: input.employee_cnps || null,
+    employee_name: input.employee_name || null,
     job_title: input.job_title || null,
     department: input.department || null,
     reports_to: input.reports_to || null,
     professional_category: input.professional_category || null,
     entity_name: input.entity_name || null,
     entity_country: input.entity_country || null,
-    entity_address: input.entity_address || null,
-    entity_rccm: input.entity_rccm || null,
-    entity_niu: input.entity_niu || null,
-    effective_on: input.effective_on || null,
-    end_on: input.end_on || null,
-    probation_ends_on: input.probation_ends_on || null,
-    offer_valid_until: input.offer_valid_until || null,
-    termination_reason: input.termination_reason || null,
+    school_name: input.school_name || null,
     gross_salary: money(input.gross_salary),
     salary_currency: input.salary_currency || "XAF",
-    allowances: (input.allowances || []).filter(Boolean).slice(0, 8),
-    probation_months: input.probation_months ?? null,
-    notice_days: input.notice_days ?? DEFAULT_NOTICE_DAYS,
-    working_hours: input.working_hours || null,
     place_of_work: input.place_of_work || null,
     sop_titles: (input.sop_titles || []).filter(Boolean).slice(0, 12),
-    // The tenant layer. Named individually rather than spread so a clause
-    // reading `t.weekly_hours` has one obvious place to look for where it came
-    // from, and so a stray settings key cannot shadow an agreed term.
-    collective_agreement: tenant.collective_agreement,
-    employer_cnps: input.employer_cnps || tenant.employer_cnps,
-    weekly_hours: tenant.weekly_hours,
-    leave_days_per_month: tenant.leave_days_per_month,
-    // Filled by the model (or the fallback) before the clauses are built.
-    duties_md: null,
+    // What the operator already wrote in the field, if anything: the model
+    // improves it rather than starting over.
+    current: typeof input.current === "string" && input.current.trim() ? input.current.trim().slice(0, 4000) : null,
   };
 }
 
+/** What each field asks the model for, and the one rule specific to it. */
+const ASK = {
+  duties: {
+    what: "the DUTIES of the role: what this employee actually does",
+    count: "4 to 8 duties",
+    rule: "Describe the work, not the terms: no salary, dates, hours, probation, notice or place of work. Each of those is an article of its own.",
+  },
+  objectives: {
+    what: "the OBJECTIVES of an internship (convention de stage): what the intern is there to learn and take part in",
+    count: "3 to 6 objectives",
+    rule: "An intern learns; they do not hold a post. Never write the objectives as the duties of a job, and never as productivity targets.",
+  },
+  scope: {
+    what: "the SERVICES an independent consultant provides under a service agreement: the deliverables",
+    count: "3 to 6 services or deliverables",
+    rule: "A consultant is independent. Never write \"reports to\", \"under the authority of\", working hours or anything else that describes an employee: it would make the agreement an employment contract in law.",
+  },
+};
+
 /**
- * What the model is asked for: the duties, and nothing else.
+ * The prompt for one field.
  *
- * The facts still travel with the request, and the first rule still says they
- * are agreed terms — not because the model is writing them any more, but
- * because a duties paragraph for a Chief of Operations on 500,000 XAF should
- * not describe a job that pays twice that. It is context for the register, and
- * repeating a figure back into the prose is explicitly refused.
+ * The facts still travel with the request: a duties list for a Chief of
+ * Operations on 500,000 XAF should not describe a job that pays twice that.
+ * They are context for the register, and repeating one back is refused.
  */
-function promptMessages(t) {
+function promptMessages(t, field = DRAFT_FIELD[t.kind] || "duties") {
+  const ask = ASK[field] || ASK.duties;
   const facts = [
     `Document type: ${KIND_LABEL[t.kind] || "employment contract"}`,
-    `Employer: ${t.entity_name || "the employer"}${t.entity_country ? ` (${t.entity_country})` : ""}`,
-    `Employee: ${t.employee_name}`,
-    t.job_title ? `Job title: ${t.job_title}` : null,
+    `Company: ${t.entity_name || "the company"}${t.entity_country ? ` (${t.entity_country})` : ""}`,
+    t.job_title ? `${field === "scope" ? "Engagement" : "Job title"}: ${t.job_title}` : null,
     t.department ? `Department: ${t.department}` : null,
     t.professional_category ? `Professional category: ${t.professional_category}` : null,
-    t.reports_to ? `Reports to: ${t.reports_to}` : null,
-    t.place_of_work ? `Place of work: ${t.place_of_work}` : null,
-    t.gross_salary !== null ? `Gross monthly salary (context only, do not restate): ${t.gross_salary} ${t.salary_currency}` : null,
+    t.reports_to && field !== "scope" ? `Reports to: ${t.reports_to}` : null,
+    t.school_name ? `School: ${t.school_name}` : null,
+    t.gross_salary !== null ? `Monthly amount (context only, do not restate): ${t.gross_salary} ${t.salary_currency}` : null,
     t.sop_titles.length ? `Company procedures that already cover how the work is done: ${t.sop_titles.join("; ")}` : null,
+    t.current ? `What the operator has written so far, to improve rather than replace:\n${t.current}` : null,
   ]
     .filter(Boolean)
     .join("\n");
 
   const language = t.lang === "fr"
-    ? "Write in FRENCH, in the register of a Cameroonian employment contract."
-    : "Write in ENGLISH, in the register of a Cameroonian employment contract.";
+    ? "Write in FRENCH, in the register of a Cameroonian contract."
+    : "Write in ENGLISH, in the register of a Cameroonian contract.";
 
   return [
     {
       role: "system",
       content: [
-        "You write ONE clause of an employment contract for an employer in the OHADA/CEMAC region (Cameroon labour law): the DUTIES of the role, and nothing else.",
+        `You write ONE part of a contract for a company in the OHADA/CEMAC region (Cameroon law): ${ask.what}, and nothing else.`,
         "",
         language,
         "",
         "RULES, in order of importance:",
-        "1. Output ONLY the duties. No heading, no clause number, no title, no preamble, no signature block. The surrounding contract is assembled around what you return.",
-        "2. Do NOT restate the salary, the dates, the notice period, the probation, the working hours or the place of work. Every one of those is a clause of its own and repeating it creates two statements of the same term that can disagree.",
-        "3. Describe what this person actually does: 4 to 8 duties, as a markdown bullet list, each one a single sentence beginning with a verb.",
-        "4. Invent nothing. Where you were given no detail about the role, write the duties that the job title plainly implies and stop.",
-        "5. No placeholders like [NAME] or TBD. No commentary about what you have written.",
+        "1. Output ONLY the list. No heading, no article number, no title, no preamble, no signature block. The rest of the contract is assembled around what you return.",
+        `2. ${ask.rule}`,
+        `3. ${ask.count}, as a markdown bullet list ("- "), each one a single line beginning with a verb in the -ing form in English or the infinitive in French, ending with a comma, the last with a full stop.`,
+        "4. Invent nothing. Where you were given no detail, write what the title plainly implies and stop.",
+        "5. No placeholders like [NAME] or TBD, no commentary, and no dashes used as punctuation inside a line.",
       ].join("\n"),
     },
     {
       role: "user",
-      content: `Write the duties clause for this role.\n\n${facts}`,
+      content: `Write it for this contract.\n\n${facts}`,
     },
   ];
 }
@@ -185,6 +184,9 @@ function tidy(text) {
    * between "signature" and "s" is not a boundary, so the whole block survived. */
   const sig = out.search(/\n\s*#{0,3}\s*(signatures?|signed by|signed:|for and on behalf|in witness whereof)/i);
   if (sig > 0) out = out.slice(0, sig).trim();
+  // No em dash reaches a contract (the tenant's rule, and check:dashes'), and
+  // models write them constantly. Inside a line it is an aside: a comma reads.
+  out = out.replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/ -- /g, ", ");
   return out || null;
 }
 
@@ -206,6 +208,8 @@ function tidyDuties(text) {
   const out = base
     .split("\n")
     .filter((line) => !/^\s*#{1,6}\s/.test(line))
+    // A bullet is "- " in the contract grammar; models also write "•" and "*".
+    .map((line) => line.replace(/^\s*(?:[\u2022*]|\d+[.)])\s+/, "- "))
     .join("\n")
     .trim();
   if (!out) return null;
@@ -213,76 +217,66 @@ function tidyDuties(text) {
 }
 
 /**
- * The duties clause, written without a model.
+ * The field, written without a model.
  *
- * Deliberately a real sentence rather than a stub: this is what a tenant with
- * no AI vendor gets, and the clause it sits in is the one a line manager reads
- * first. It says what the job title already says and stops, which is the same
- * rule the model is held to for a role it was told nothing about.
+ * A real list rather than a stub: this is what a tenant with no AI vendor
+ * gets. It says what the title already says and stops, the same rule the model
+ * is held to. A consultant's scope has no fallback (see the header).
  */
-function templateDuties(t) {
+function templateDuties(t, field = "duties") {
   if (!t.job_title) return null;
-  const where = t.department
-    ? t.lang === "fr" ? ` du département ${t.department}` : ` of the ${t.department} department`
-    : "";
-  return t.lang === "fr"
-    ? `Le Salarié exerce les fonctions attachées au poste de ${t.job_title}${where}, telles qu'elles résultent de sa qualification et des instructions de l'Employeur.`
-    : `The Employee shall carry out the duties attaching to the post of ${t.job_title}${where}, as they follow from their classification and from the Employer's instructions.`;
+  const fr = t.lang === "fr";
+  if (field === "objectives") {
+    const where = t.department ? (fr ? ` du département ${t.department}` : ` of the ${t.department} department`) : "";
+    return fr
+      ? `- Découvrir l'organisation et les procédures${where || " de la Société"},\n- Participer aux travaux du poste de ${t.job_title} sous la conduite de son encadrant,\n- Rédiger un rapport de stage présentant les travaux réalisés.`
+      : `- Learning the organisation and procedures${where || " of the Company"},\n- Taking part in the work of the ${t.job_title} post under the supervisor's guidance,\n- Writing an internship report on the work carried out.`;
+  }
+  if (field !== "duties") return null;
+  const where = t.department ? (fr ? ` au sein du département ${t.department}` : ` within the ${t.department} department`) : "";
+  return fr
+    ? `- Exercer les fonctions attachées au poste de ${t.job_title}${where},\n- Appliquer les instructions de sa hiérarchie et les procédures de la Société,\n- Rendre compte de son activité à son responsable.`
+    : `- Carrying out the duties attaching to the post of ${t.job_title}${where},\n- Following the instructions of their line management and the Company's procedures,\n- Reporting on their work to their manager.`;
 }
 
 /**
- * Draft a document body. NEVER throws.
+ * Draft one field of a contract. NEVER throws.
  *
- * Call OUTSIDE a transaction — it is a model call of several seconds, and this
+ * Call OUTSIDE a transaction: it is a model call of several seconds, and this
  * deployment runs a 12-connection-per-tenant ceiling.
  *
- * `config` is the tenant's `hr_contract` settings section, read by the caller
- * so this function makes exactly one round trip of its own (the model call).
- *
- * @returns { body_md, ai_generated, ai_model, language, review }
+ * @returns {{ field, value, ai_generated, ai_model, language }} `value` is
+ *   null when nothing could be written (no model and no fallback).
  */
-async function draft(client, input = {}, { config = {} } = {}) {
-  const t = terms(input, config);
-  let aiGenerated = false;
-  let aiModel = "template";
-
-  // The duties clause is the only thing a model is asked for, and only for the
-  // documents that have one. A confirmation letter and a termination letter
-  // describe a status, not a job.
-  const wantsDuties = t.kind === "EMPLOYMENT" || t.kind === "OFFER_LETTER";
-  if (wantsDuties) {
-    try {
-      const { text, provider } = await llm.chat({
-        client,
-        messages: promptMessages(t),
-        temperature: 0.3, // A contract is not a place for invention.
-      });
-      const duties = tidyDuties(text);
-      // Under this, the model has not described a job. The written fallback is
-      // better than one line that looks finished.
-      if (duties && duties.length > 80) {
-        t.duties_md = duties;
-        aiGenerated = true;
-        aiModel = provider || "ai";
-      } else {
-        logger.warn({ provider, length: duties ? duties.length : 0 }, "[hr_contract] duties too short — falling back to the written clause");
-      }
-    } catch (err) {
-      logger.warn({ err }, "[hr_contract] AI drafting failed — falling back to the written clause");
-    }
+async function draft(client, input = {}) {
+  const t = terms(input);
+  const field = input.field || DRAFT_FIELD[t.kind] || null;
+  if (!field || !ASK[field]) {
+    return { field, value: null, ai_generated: false, ai_model: null, language: t.lang };
   }
-  if (!t.duties_md) t.duties_md = templateDuties(t);
-
-  const set = clauses.clausesFor(t, { kind: t.kind, lang: t.lang, config });
-  return {
-    body_md: clauses.toMarkdown(set),
-    ai_generated: aiGenerated,
-    ai_model: aiModel,
-    language: t.lang,
-    // What a human should look at before issuing it. Warnings, never edits —
-    // see `clauses.review`.
-    review: clauses.review(t, { kind: t.kind }),
-  };
+  let value = null;
+  let aiModel = "template";
+  try {
+    const { text, provider } = await llm.chat({
+      client,
+      messages: promptMessages(t, field),
+      temperature: 0.3, // A contract is not a place for invention.
+    });
+    const out = tidyDuties(text);
+    // Under this, the model has not described anything. The written fallback
+    // is better than one line that looks finished.
+    if (out && out.length > 60) {
+      value = out;
+      aiModel = provider || "ai";
+    } else {
+      logger.warn({ provider, field, length: out ? out.length : 0 }, "[hr_contract] draft too short, falling back to the written list");
+    }
+  } catch (err) {
+    logger.warn({ err, field }, "[hr_contract] AI drafting failed, falling back to the written list");
+  }
+  const aiGenerated = value !== null;
+  if (!value) value = templateDuties(t, field);
+  return { field, value, ai_generated: aiGenerated, ai_model: aiGenerated ? aiModel : (value ? "template" : null), language: t.lang };
 }
 
 module.exports = {
@@ -292,7 +286,7 @@ module.exports = {
   tidyDuties,
   templateDuties,
   promptMessages,
-  DEFAULT_NOTICE_DAYS,
+  DRAFT_FIELD,
   KIND_LABEL,
   MAX_DUTIES_CHARS,
 };

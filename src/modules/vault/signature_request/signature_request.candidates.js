@@ -76,6 +76,14 @@ const COUNTERPARTY_SQL = new Map(Object.entries({
   QUOTATION:
     "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
     + "FROM quotation q JOIN client_master cm ON cm.client_id = q.client_id WHERE q.quotation_id = $1",
+  /* A contract's counterparty is the PERSON it is with (14830), on the
+     address the employee file holds: the work address, else the personal
+     one, which is the only one a new hire has. `party_source` names the table,
+     so the request records `employee:<uuid>` and not a client row. */
+  EMPLOYMENT_CONTRACT:
+    "SELECT e.employee_id AS party_id, e.full_name AS party_name, COALESCE(e.email, e.personal_email) AS party_email, "
+    + "hc.language AS party_language, 'employee' AS party_source "
+    + "FROM hr_contract hc JOIN employee e ON e.employee_id = hc.employee_id WHERE hc.hr_contract_id = $1",
 }));
 
 /** The record id inside an entity_ref (`transit_order:<uuid>`). */
@@ -99,12 +107,17 @@ async function counterpartyFor(client, { docType, entityRef }) {
     const party = rows[0];
     if (!party) return null;
 
-    const { rows: contacts } = await client.query(
-      "SELECT contact_id, name, title, email, language, is_primary FROM client_contact "
-      + "WHERE client_id = $1 AND is_active AND email IS NOT NULL "
-      + "ORDER BY is_primary DESC, name",
-      [party.party_id],
-    );
+    // A person (a contract's employee) has no contacts table: their own
+    // address is the only candidate.
+    const ownSource = party.party_source || "client_master";
+    const { rows: contacts } = party.party_source
+      ? { rows: [] }
+      : await client.query(
+        "SELECT contact_id, name, title, email, language, is_primary FROM client_contact "
+        + "WHERE client_id = $1 AND is_active AND email IS NOT NULL "
+        + "ORDER BY is_primary DESC, name",
+        [party.party_id],
+      );
 
     return {
       party_id: party.party_id,
@@ -133,7 +146,7 @@ async function counterpartyFor(client, { docType, entityRef }) {
         ...(party.party_email && !contacts.some((c) => String(c.email).toLowerCase() === String(party.party_email).toLowerCase())
           ? [{
             source: "ON_FILE",
-            source_ref: `client_master:${party.party_id}`,
+            source_ref: `${ownSource}:${party.party_id}`,
             full_name: party.party_name,
             party_role: null,
             email: party.party_email,

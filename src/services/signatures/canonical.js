@@ -527,6 +527,52 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
 /** The only thing anything looks a builder up in. Insertion order preserved. */
 const BUILDERS = new Map(Object.entries(BUILDER_SOURCE));
 
+/**
+ * Version 2 builders, for the doc types whose payload has moved on.
+ *
+ * EMPLOYMENT_CONTRACT v2 (14830, the contract engine). v1 read field names the
+ * record loader never produced (`date`, `contract_type`, `start_date`,
+ * `trial_period_months`, `clauses`), so a v1 contract hash covered the number,
+ * the job title and the salary and very little else. v2 reads the shape the
+ * engine renders from: the kind and its title, both parties, the agreed terms
+ * as raw values, the clause headings, and `text_sha256`, the digest of the
+ * merged wording as printed. A clause reworded after either party signed is
+ * therefore an amendment, and the verification page says so.
+ *
+ * Headings, never bodies, are in the payload itself: the portal shows the
+ * payload's headings to whoever holds a scan, and the bodies stay out of it.
+ * The digest proves the bodies without publishing them.
+ */
+const BUILDER_SOURCE_V2 = Object.assign(Object.create(null), {
+  EMPLOYMENT_CONTRACT: (d) => {
+    const t = d.terms || {};
+    const p = d.parties || {};
+    return {
+      v: 2,
+      type: "EMPLOYMENT_CONTRACT",
+      number: str(d.number),
+      kind: str(d.kind),
+      language: str(d.language),
+      contract_type: str(d.title),
+      employer: str(p.company_name),
+      employee: str(p.employee_name),
+      job_title: str(t.job_title),
+      start_date: str(t.effective_on),
+      end_date: str(t.end_on),
+      currency: str(d.currency || "XAF"),
+      gross_salary: money(t.gross_salary),
+      probation: str(t.probation),
+      notice_days: Number.isFinite(Number(t.notice_days)) && t.notice_days !== null ? Number(t.notice_days) : 0,
+      clauses: (Array.isArray(d.articles) ? d.articles : []).map((a) => str(a && a.plain_title)),
+      text_sha256: str(d.text_sha256),
+    };
+  },
+});
+const BUILDERS_V2 = new Map(Object.entries(BUILDER_SOURCE_V2));
+
+/** The version a NEW signature of each doc type is made under. Absent means 1. */
+const CURRENT_VERSION = new Map([["EMPLOYMENT_CONTRACT", 2]]);
+
 /** Doc types that can be signed at all. */
 const SIGNABLE = Object.freeze([...BUILDERS.keys()]);
 
@@ -552,6 +598,10 @@ function canonical(docType, doc, version = 1) {
       { doc_type: docType, signable: SIGNABLE },
     );
   }
+  if (Number(version) === 2) {
+    const v2 = BUILDERS_V2.get(docType);
+    if (typeof v2 === "function") return v2(doc || {});
+  }
   if (Number(version) !== 1) {
     throw new AppError(
       "UNKNOWN_PAYLOAD_VERSION",
@@ -576,13 +626,21 @@ function hash(docType, doc, version = 1) {
   return crypto.createHash("sha256").update(JSON.stringify(canonical(docType, doc, version))).digest("hex");
 }
 
-/** Both at once — the shape the signing service actually wants. */
-function build(docType, doc, version = 1) {
-  const payload = canonical(docType, doc, version);
+/**
+ * Both at once: the shape the signing service actually wants.
+ *
+ * With no version given, a NEW signature is made under the doc type's current
+ * version (CURRENT_VERSION), and `version` in the result is the one used, so
+ * the caller stores it on the signature row and every later check recomputes
+ * under the same builder.
+ */
+function build(docType, doc, version) {
+  const v = version === undefined || version === null ? (CURRENT_VERSION.get(docType) || 1) : Number(version);
+  const payload = canonical(docType, doc, v);
   return {
     payload,
     hash: crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex"),
-    version: 1,
+    version: v,
   };
 }
 

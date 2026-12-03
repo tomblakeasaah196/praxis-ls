@@ -40,73 +40,87 @@ function addDays(isoDate, days) {
 }
 
 
+/**
+ * The probation end date, from months or from days, whichever the contract
+ * counts in. Both read the same way: the anniversary of the start, so three
+ * months from 16 August and 92 days from 16 August land on the same day.
+ */
+function probationEnd(effectiveOn, { months = null, days = null } = {}) {
+  if (!effectiveOn) return null;
+  if (days) return addDays(effectiveOn, Number(days));
+  if (months) return addMonths(effectiveOn, months);
+  return null;
+}
+
+/** Cameroon's ordinary notice, a default the operator changes. */
+const DEFAULT_NOTICE_DAYS = 30;
+
+/** What a renewal carries from the contract it renews: what was typed for the person, not what was read about them. */
+const CARRIED_FIELDS = ["duties", "reports_to", "objectives", "scope", "fee_basis", "payment_days", "non_compete_months", "non_compete_area", "school_name", "supervisor", "signing_place"];
+
+/** The jsonb columns, as node-postgres wants them: a JSON string, not an object it would cast as text[]. */
+function serialise(row) {
+  const out = { ...row };
+  for (const key of ["clauses", "fields"]) {
+    if (out[key] !== undefined && out[key] !== null && typeof out[key] !== "string") out[key] = JSON.stringify(out[key]);
+  }
+  return out;
+}
+
+/** Required lazily: the engine reads the repo and settings, and is not needed to list contracts. */
+const engine = () => require("./hr_contract.engine");
+
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "hr_contract", events });
 
 module.exports = {
   ...base,
 
-  // A contract is always issued to an active employee.
-  async create(client, { data, actor = {} }) {
-    if (data.employee_id) await employeeService.assertActive(client, data.employee_id);
-    return base.create(client, { data, actor });
-  },
-
   /**
-   * Draft (or re-draft) the contract text.
+   * Create a contract, with its wording already in place.
    *
-   * ── WHY THE TERMS ARE WRITTEN FROM THE INPUT, NOT FROM THE DRAFT ────────
+   * The wording is copied onto the contract NOW, from the tenant's template
+   * for this kind and language (or the standard), so the editor opens on a
+   * complete document rather than an empty page, and so changing the template
+   * next month does not rewrite a contract drafted today.
    *
-   * The model writes prose; it does not decide terms. Salary, dates, probation
-   * and notice are taken from what the caller passed and written to their own
-   * columns — so even a model that "helpfully" adjusted a figure in the text
-   * cannot make that the recorded agreement, and `probation_ends_on` is
-   * computed here rather than parsed back out of a paragraph.
-   *
-   * ── AND WHY THE MODEL CALL IS NOT IN THE TRANSACTION ────────────────────
-   *
-   * It is several seconds against a 12-connection-per-tenant ceiling. The
-   * controller reads the context, releases, calls this, and writes — see
-   * `draftFor` in the controller.
+   * An AMENDMENT starts from the contract it amends: same employee, same
+   * entity, same language, and the terms it may change prefilled with what that
+   * contract says, so the amendment lists only what the operator moves.
    */
-  async applyDraft(client, { id, draft, terms, actor = {} }) {
-    const before = await repo.findById(client, id);
-    if (!before) return null;
-    if (before.status !== "DRAFT") {
-      // Re-writing the text of a contract somebody has been given — or signed —
-      // is not an edit. Supersede it with a renewal instead.
-      throw new AppError("INVALID_TRANSITION", `A ${before.status.toLowerCase()} contract can no longer be redrafted`, 422);
+  async create(client, { data, actor = {} }) {
+    const input = { ...data };
+    if (input.kind === "AMENDMENT") {
+      if (!input.amends_contract_id) {
+        throw new AppError("VALIDATION_ERROR", "Choose the contract this amendment changes", 422, { amends_contract_id: ["Required for an amendment."] });
+      }
+      const amended = await repo.findById(client, input.amends_contract_id);
+      if (!amended || (input.employee_id && amended.employee_id !== input.employee_id)) {
+        throw new AppError("VALIDATION_ERROR", "That contract is not one of this employee's", 422, { amends_contract_id: ["Choose one of this employee's contracts."] });
+      }
+      input.employee_id = input.employee_id || amended.employee_id;
+      for (const key of ["entity_id", "language", "job_title", "gross_salary", "salary_currency", "place_of_work", "professional_category", "notice_days"]) {
+        if (input[key] === undefined && amended[key] !== null && amended[key] !== undefined) input[key] = amended[key];
+      }
     }
-    const probationEnds =
-      terms.effective_on && terms.probation_months
-        ? addMonths(terms.effective_on, terms.probation_months)
-        : null;
-    const row = await repo.update(client, id, {
-      title: terms.title || before.title || null,
-      body_md: draft.body_md,
-      ai_generated: draft.ai_generated,
-      ai_model: draft.ai_model,
-      entity_id: terms.entity_id ?? before.entity_id ?? null,
-      /* The language the clauses were written in (14402). Stored so the
-       * renderer prints the contract in the language it was drafted in rather
-       * than in whichever one the next operator happens to pick. */
-      language: terms.language ?? before.language ?? null,
-      professional_category: terms.professional_category ?? before.professional_category ?? null,
-      job_title: terms.job_title ?? null,
-      gross_salary: terms.gross_salary ?? null,
-      salary_currency: terms.salary_currency || "XAF",
-      probation_months: terms.probation_months ?? null,
-      probation_ends_on: probationEnds,
-      notice_days: terms.notice_days ?? null,
-      working_hours: terms.working_hours ?? null,
-      place_of_work: terms.place_of_work ?? null,
-      effective_on: terms.effective_on ?? before.effective_on ?? null,
-      end_on: terms.end_on ?? before.end_on ?? null,
-      vacancy_id: terms.vacancy_id ?? before.vacancy_id ?? null,
-    });
-    const entityRef = `hr_contract:${id}`;
-    await emitEvent(client, { eventTypeKey: events.DRAFTED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null, payload: { ai: draft.ai_generated, model: draft.ai_model } });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.DRAFTED, moduleKey: events.MODULE, entityRef, before, after: row });
-    return row;
+    if (input.employee_id) await employeeService.assertActive(client, input.employee_id);
+
+    if (!input.language) {
+      const entityId = input.entity_id || (input.employee_id ? (await repo.employeeFacts(client, input.employee_id) || {}).entity_id : null);
+      const ent = await repo.entityFacts(client, entityId || null);
+      input.language = ent && ent.default_language === "fr" ? "fr" : "en";
+    }
+    if (input.notice_days === undefined && (input.kind === "EMPLOYMENT" || input.kind === "CONSULTANCY")) {
+      input.notice_days = DEFAULT_NOTICE_DAYS;
+    }
+    if (input.clauses === undefined && !input.body_md) {
+      const seeded = await engine().seedFor(client, input.kind, input.language);
+      input.clauses = seeded.clauses;
+      input.acceptance = seeded.acceptance;
+      input.template_version = seeded.template_version;
+      input.template_source = seeded.template_source;
+    }
+    input.fields = input.fields || {};
+    return base.create(client, { data: serialise(input), actor });
   },
 
   /**
@@ -114,14 +128,10 @@ module.exports = {
    *
    * ── WHY THE TEXT AND THE TERMS PART COMPANY HERE ────────────────────────
    *
-   * `applyDraft` refuses to rewrite the TEXT of a contract past DRAFT, and
-   * that is right: the wording is what the parties signed, and changing it is
-   * rewriting history rather than editing a record. A renewal supersedes it —
-   * that is what `renews_contract_id` is for.
-   *
-   * But `update` came straight off the CRUD base with no guard at all, so a
-   * PATCH could do exactly what `applyDraft` forbids. That hole is closed
-   * below.
+   * The TEXT of a contract cannot change past DRAFT, and that is right: the
+   * wording is what the parties signed, and changing it is rewriting history
+   * rather than editing a record. A renewal supersedes it (that is what
+   * `renews_contract_id` is for), and an amendment varies it.
    *
    * RECORDING THE TERMS is a different act, and it must stay open at any
    * status. Every contract signed before 0700 has no `probation_ends_on`, no
@@ -140,8 +150,11 @@ module.exports = {
       // The wording, and the document rendered from it. Named explicitly so the
       // message says which field was refused rather than rejecting the whole
       // patch — an HR officer recording a notice period should not be told
-      // "no".
-      const frozen = ["body_md", "title"].filter((k) => patch[k] !== undefined && patch[k] !== before[k]);
+      // "no". The clauses and the typed values are the wording too (14830):
+      // once issued, they are what the parties were given.
+      const same = (k) => JSON.stringify(patch[k]) === JSON.stringify(before[k]);
+      const frozen = ["body_md", "title", "clauses", "acceptance", "fields", "language", "kind"]
+        .filter((k) => patch[k] !== undefined && !same(k));
       if (frozen.length) {
         throw new AppError(
           "CONTRACT_TEXT_FROZEN",
@@ -152,21 +165,62 @@ module.exports = {
       }
     }
 
-    // Kept in step with the dates whichever route sets them. Computed here as
-    // well as in `applyDraft` because recording a probation on an already
-    // signed contract is precisely the case the watcher exists for.
+    // Kept in step with the dates whichever route sets them, at any status:
+    // recording a probation on an already signed contract is precisely the
+    // case the watcher exists for.
     const next = { ...patch };
     // `!== undefined`, NOT `??`: null is nullish, so `patch.probation_months ??
     // before.probation_months` read an explicit "clear this" as "not
     // provided" and kept the old figure — leaving the watcher warning about a
     // probation nobody was serving.
+    // Probation is counted in months OR in days (14830), never both: setting
+    // one clears the other, so the end date has one source.
+    if (patch.probation_days !== undefined && patch.probation_days !== null && patch.probation_months === undefined) next.probation_months = null;
+    if (patch.probation_months !== undefined && patch.probation_months !== null && patch.probation_days === undefined) next.probation_days = null;
     const effectiveOn = patch.effective_on !== undefined ? patch.effective_on : before.effective_on;
-    const months = patch.probation_months !== undefined ? patch.probation_months : before.probation_months;
-    if (patch.effective_on !== undefined || patch.probation_months !== undefined) {
-      next.probation_ends_on = effectiveOn && months ? addMonths(effectiveOn, months) : null;
+    const months = next.probation_months !== undefined ? next.probation_months : before.probation_months;
+    const days = next.probation_days !== undefined ? next.probation_days : before.probation_days;
+    if (patch.effective_on !== undefined || patch.probation_months !== undefined || patch.probation_days !== undefined) {
+      next.probation_ends_on = probationEnd(effectiveOn, { months, days });
     }
 
-    return base.update(client, { id, patch: next, actor });
+    // A language switch on a draft brings the wording of the new language
+    // with it, unless the editor sent the wording itself.
+    if (before.status === "DRAFT" && patch.language && patch.language !== before.language && patch.clauses === undefined) {
+      const seeded = await engine().seedFor(client, before.kind, patch.language);
+      next.clauses = seeded.clauses;
+      next.acceptance = seeded.acceptance;
+      next.template_version = seeded.template_version;
+      next.template_source = seeded.template_source;
+    }
+
+    return base.update(client, { id, patch: serialise(next), actor });
+  },
+
+  /**
+   * Write one drafted field onto a DRAFT contract, with who wrote it: the
+   * model (`ai_generated`, `ai_model`) or the written fallback. Merged into
+   * `fields` key by key, so it never overwrites what the operator typed in
+   * another field while the model was thinking.
+   */
+  async saveDraftedField(client, { id, field, value, aiGenerated = false, aiModel = null, actor = {} }) {
+    const before = await repo.findById(client, id);
+    if (!before) return null;
+    if (before.status !== "DRAFT") {
+      throw new AppError("CONTRACT_TEXT_FROZEN", "This contract has been issued: its wording is what the parties were given", 422);
+    }
+    const fields = { ...((before.fields && typeof before.fields === "object") ? before.fields : {}), [field]: value };
+    const row = await repo.update(client, id, serialise({ fields, ai_generated: Boolean(aiGenerated), ai_model: aiModel }));
+    const entityRef = `hr_contract:${id}`;
+    await emitEvent(client, {
+      eventTypeKey: events.DRAFTED, moduleKey: events.MODULE, entityRef,
+      actorUserId: actor.user_id || null, payload: { field, ai_generated: Boolean(aiGenerated), ai_model: aiModel },
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.DRAFTED, moduleKey: events.MODULE,
+      entityRef, before: { [field]: (before.fields || {})[field] ?? null }, after: { [field]: value },
+    });
+    return row;
   },
 
   /**
@@ -211,17 +265,36 @@ module.exports = {
         ? addDays(effective, termDays)
         : null);
 
-    const row = await repo.create(client, {
+    // The renewal's wording is the template's as it stands TODAY, not the old
+    // contract's: a renewal is a new instrument. What carries over is what was
+    // typed for this person (their duties, who they report to), never the
+    // frozen copy of their identity, which must read the file afresh.
+    const kind = before.kind || "EMPLOYMENT";
+    const language = before.language || "en";
+    const seeded = await engine().seedFor(client, kind, language);
+    const prior = (before.fields && typeof before.fields === "object") ? before.fields : {};
+    const fields = {};
+    for (const key of CARRIED_FIELDS) if (prior[key] !== undefined && prior[key] !== null) fields[key] = prior[key];
+
+    const row = await repo.create(client, serialise({
       employee_id: before.employee_id,
-      kind: before.kind || "EMPLOYMENT",
+      kind,
+      language,
       status: "DRAFT",
-      title: before.title || null,
+      title: null,
+      clauses: seeded.clauses,
+      acceptance: seeded.acceptance,
+      template_version: seeded.template_version,
+      template_source: seeded.template_source,
+      fields,
+      professional_category: before.professional_category ?? null,
       entity_id: before.entity_id ?? null,
       job_title: before.job_title ?? null,
       gross_salary: before.gross_salary ?? null,
       salary_currency: before.salary_currency ?? null,
       probation_months: before.probation_months ?? null,
-      probation_ends_on: effective && before.probation_months ? addMonths(effective, before.probation_months) : null,
+      probation_ends_on: probationEnd(effective, { months: before.probation_months, days: before.probation_days }),
+      probation_days: before.probation_days ?? null,
       notice_days: before.notice_days ?? null,
       working_hours: before.working_hours ?? null,
       place_of_work: before.place_of_work ?? null,
@@ -229,7 +302,7 @@ module.exports = {
       end_on: end,
       vacancy_id: before.vacancy_id ?? null,
       renews_contract_id: before.hr_contract_id,
-    });
+    }));
     const entityRef = `hr_contract:${row.hr_contract_id}`;
     await emitEvent(client, {
       eventTypeKey: events.RENEWED, moduleKey: events.MODULE, entityRef,
@@ -249,9 +322,7 @@ module.exports = {
     if (!allowed.includes(status)) {
       throw new AppError("INVALID_TRANSITION", `Cannot move contract ${before.status} → ${status}`, 422);
     }
-    // Signing is the point at which the terms become binding, so it is the
-    // point at which they stop being editable — `applyDraft` refuses anything
-    // past DRAFT for the same reason.
+    // Signing is the point at which the terms become binding.
     const patch = { status };
     if (status === "SIGNED" && !before.signed_on) patch.signed_on = new Date().toISOString().slice(0, 10);
 
@@ -282,8 +353,46 @@ module.exports = {
       }
     }
 
+    /*
+     * ISSUE FREEZES THE DOCUMENT (14830). Every field is resolved one last
+     * time into `fields`, the merged text into `body_md`, and from then on the
+     * contract renders from that snapshot alone. Refused while the review
+     * has an error: a contract with a blank in it is not handed to anybody.
+     */
+    if (status === "ISSUED" && !before.fields_frozen_at) {
+      Object.assign(patch, serialise(await engine().freeze(client, { ...before, ...patch })));
+    }
+
     const row = await repo.update(client, id, patch);
     const entityRef = `hr_contract:${id}`;
+
+    /*
+     * A SIGNED AMENDMENT CHANGES THE TERMS IT AMENDS, ON THE RECORD.
+     *
+     * Not the amended contract's document: that is frozen and stays what was
+     * signed. Its COLUMNS, which the expiry watcher, renewals and the register
+     * read, take the amended values, so a fixed term extended by an avenant
+     * stops being reported as expiring on its old date.
+     */
+    if (status === "SIGNED" && before.kind === "AMENDMENT" && before.amends_contract_id) {
+      const target = await repo.findById(client, before.amends_contract_id);
+      if (target) {
+        const typed = (before.fields && typeof before.fields === "object") ? before.fields : {};
+        const change = {};
+        for (const key of ["job_title", "gross_salary", "place_of_work", "professional_category", "notice_days"]) {
+          if (before[key] !== null && before[key] !== undefined && String(before[key]) !== String(target[key] ?? "")) change[key] = before[key];
+        }
+        if (typed.new_end_on) change.end_on = typed.new_end_on;
+        if (Object.keys(change).length) {
+          const after = await repo.update(client, target.hr_contract_id, change);
+          await audit(client, {
+            actorUserId: actor.user_id, action: events.UPDATED, moduleKey: events.MODULE,
+            entityRef: `hr_contract:${target.hr_contract_id}`, before: target, after,
+            payload: { amended_by: id },
+          });
+        }
+      }
+    }
 
     /**
      * SIGNING A RENEWAL ENDS WHAT IT RENEWS.
@@ -332,3 +441,5 @@ module.exports = {
 // Exported for the test that pins the short-month clamp.
 module.exports.addMonths = addMonths;
 module.exports.addDays = addDays;
+module.exports.probationEnd = probationEnd;
+module.exports.DEFAULT_NOTICE_DAYS = DEFAULT_NOTICE_DAYS;

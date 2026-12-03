@@ -194,6 +194,17 @@ const CHANGED_FIELD = new Map(Object.entries({
  * returns undefined for anything not explicitly registered, so the unsafe
  * shape is gone rather than defended against.
  */
+/** A contract's name on the verification portal, by kind (14830). */
+const CONTRACT_TITLE = {
+  EMPLOYMENT: { fr: "Contrat de travail", en: "Employment Contract" },
+  INTERNSHIP: { fr: "Convention de stage", en: "Internship Agreement" },
+  CONSULTANCY: { fr: "Contrat de prestation de services", en: "Consultancy Services Agreement" },
+  AMENDMENT: { fr: "Avenant au contrat de travail", en: "Amendment to the Employment Contract" },
+  OFFER_LETTER: { fr: "Offre d'emploi", en: "Offer of Employment" },
+  CONFIRMATION: { fr: "Attestation de travail", en: "Certificate of Employment" },
+  TERMINATION: { fr: "Notification de rupture", en: "Notice of Termination" },
+};
+
 const RESOLVERS = new Map(Object.entries({
   FINAL_INVOICE: (p) => ({
     title: { fr: "Facture", en: "Invoice" },
@@ -293,7 +304,7 @@ const RESOLVERS = new Map(Object.entries({
        printed contract uses (registry.CONTRACT_TITLE), so the name a holder
        reads on the verification portal matches the name on the paper in front
        of them. */
-    title: { fr: "Contrat de travail", en: "Employment Contract" },
+    title: CONTRACT_TITLE[p.kind] || CONTRACT_TITLE.EMPLOYMENT,
     fields: [
       f("number", "Référence", "Reference", dash(p.number)),
       f("job_title", "Poste", "Role", dash(p.job_title)),

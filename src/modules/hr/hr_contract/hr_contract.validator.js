@@ -6,9 +6,35 @@ const { AppError } = require("../../../utils/errors");
  *  between the agreed start date and the probation date derived from it. */
 const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in the form YYYY-MM-DD");
 
+/* The kinds (14830 widened 0360's four to seven). The list is the library's,
+ * so the validator, the wording and the PDF cannot disagree about it. */
+const { KIND_KEYS } = require("./library");
+const kind = z.enum(KIND_KEYS);
+
+/* A clause as the editor and the Configure page send it. Only the editable
+ * parts: whether it is statutory, which term it is for and what it requires
+ * come back from the standard on read (library/index.js normalise), so a
+ * client cannot declare a statutory clause optional by saying so. */
+const clause = z.object({
+  key: z.string().regex(/^[a-z0-9_]{1,64}$/, "A clause key is lower case letters, digits and underscores"),
+  title: z.string().max(200),
+  body: z.string().max(20000),
+  enabled: z.boolean().optional(),
+  term: z.enum(["any", "fixed", "indefinite"]).optional(),
+});
+const clauses = z.array(clause).max(80);
+
+/* The values typed on a contract, by field key (library/fields.js). Bounded
+ * rather than enumerated: an unknown key is harmless (nothing reads it) and
+ * the catalog grows faster than a validator is edited. */
+const fields = z.record(
+  z.string().regex(/^[a-z0-9_]{1,48}$/),
+  z.union([z.string().max(20000), z.number(), z.boolean(), z.null()]),
+);
+
 const create = z.object({
   employee_id: z.string().guid().optional(),
-  kind: z.enum(["OFFER_LETTER", "EMPLOYMENT", "CONFIRMATION", "TERMINATION"]),
+  kind,
   effective_on: d.optional(),
   end_on: d.optional(),
   status: z.enum(["DRAFT", "ISSUED", "SIGNED", "ENDED"]).optional(),
@@ -34,33 +60,70 @@ const create = z.object({
   place_of_work: z.string().max(200).optional(),
   vacancy_id: z.string().guid().optional(),
   renews_contract_id: z.string().guid().optional(),
+  // The engine (14830): wording, typed values, and what an amendment amends.
+  clauses: clauses.optional(),
+  acceptance: z.string().max(2000).optional(),
+  fields: fields.optional(),
+  probation_days: z.number().int().min(0).max(365).optional(),
+  amends_contract_id: z.string().guid().optional(),
   signed_on: d.optional(),
   signed_by_name: z.string().max(160).optional(),
   countersigned_by_name: z.string().max(160).optional(),
 });
 const status = z.object({ status: z.enum(["DRAFT", "ISSUED", "SIGNED", "ENDED"]) });
 
-/* What the drafter is TOLD. Every one of these is a term the parties agreed;
- * the model writes the prose around them and never decides one (see
- * hr_contract.draft). They are optional because a first draft is often made
- * before the salary is settled — the clause is then omitted rather than
- * invented. */
+/* What the drafter is asked for (14830): one field, and optionally what the
+ * operator has written in it so far, which the model improves rather than
+ * replaces. The terms it writes around are read from the contract itself. */
 const draft = z.object({
-  title: z.string().max(200).optional(),
-  entity_id: z.string().guid().optional(),
+  field: z.enum(["duties", "objectives", "scope"]).optional(),
+  current: z.string().max(4000).optional(),
+});
+
+/* The editor's unsaved state, for the live preview: the same shape a PATCH
+ * carries, never written. */
+const preview = z.object({
+  fields: fields.optional(),
+  clauses: clauses.optional(),
+  acceptance: z.string().max(2000).nullable().optional(),
   language: z.enum(["en", "fr"]).optional(),
-  professional_category: z.string().max(160).optional(),
-  reports_to: z.string().max(160).optional(),
-  job_title: z.string().max(160).optional(),
-  effective_on: d.optional(),
-  end_on: d.optional(),
-  gross_salary: z.number().nonnegative().optional(),
+  job_title: z.string().max(160).nullable().optional(),
+  gross_salary: z.number().nonnegative().nullable().optional(),
   salary_currency: z.string().length(3).optional(),
-  probation_months: z.number().int().min(0).max(24).optional(),
-  notice_days: z.number().int().min(0).max(365).optional(),
-  working_hours: z.string().max(200).optional(),
-  place_of_work: z.string().max(200).optional(),
-  vacancy_id: z.string().guid().optional(),
+  effective_on: d.nullable().optional(),
+  end_on: d.nullable().optional(),
+  place_of_work: z.string().max(200).nullable().optional(),
+  professional_category: z.string().max(160).nullable().optional(),
+  notice_days: z.number().int().min(0).max(365).nullable().optional(),
+  probation_months: z.number().int().min(0).max(24).nullable().optional(),
+  probation_days: z.number().int().min(0).max(365).nullable().optional(),
+});
+
+/* A tenant template (Contracts › Configure). The kind and language travel in
+ * the URL; the body is the wording. */
+const template = z.object({
+  clauses: clauses.min(1),
+  acceptance: z.string().max(2000).nullable().optional(),
+});
+const templatePreview = template.extend({ clauses });
+
+/* The tenant's contract defaults, edited on the same page. */
+const pair = z.object({ en: z.string().max(300).optional(), fr: z.string().max(300).optional() });
+const config = z.object({
+  collective_agreement: pair.optional(),
+  signing_place: pair.optional(),
+  employer_cnps: z.string().max(40).optional(),
+  weekly_hours: z.number().positive().max(60).nullable().optional(),
+  leave_days_per_month: z.number().positive().max(5).nullable().optional(),
+});
+
+/* Signing (14830). `proof` is the passkey, password or emailed code, read and
+ * verified by signing-proof.fromRequest (so it must survive this schema, which
+ * strips unknown keys). `mark_image_b64` is a signature drawn on the spot by an
+ * employee who has no My Signature yet; without it their own is applied. */
+const sign = z.object({
+  proof: z.unknown().optional(),
+  mark_image_b64: z.string().max(600000).optional(),
 });
 
 /** A renewal (10708). Only the two dates a caller may override — everything
@@ -86,12 +149,14 @@ const clearableTerms = {
   notice_days: z.number().int().min(0).max(365).nullable().optional(),
   working_hours: z.string().max(200).nullable().optional(),
   place_of_work: z.string().max(200).nullable().optional(),
+  probation_days: z.number().int().min(0).max(365).nullable().optional(),
+  acceptance: z.string().max(2000).nullable().optional(),
 };
 const update = create.partial().extend(clearableTerms);
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ hr_contract_id: z.string().guid() });
 const aiStatus = status.extend({ hr_contract_id: z.string().guid() });
-const schemas = { create, update, status, draft, renew, aiUpdate, aiStatus };
+const schemas = { create, update, status, draft, renew, preview, template, templatePreview, config, sign, aiUpdate, aiStatus };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -100,4 +165,8 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { create: mw("create"), update: mw("update"), status: mw("status"), draft: mw("draft"), renew: mw("renew"), schemas };
+module.exports = {
+  create: mw("create"), update: mw("update"), status: mw("status"), draft: mw("draft"), renew: mw("renew"),
+  preview: mw("preview"), template: mw("template"), templatePreview: mw("templatePreview"), config: mw("config"), sign: mw("sign"),
+  schemas,
+};

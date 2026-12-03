@@ -52,6 +52,30 @@ function contentHash(buffer) {
  * it became playwright-core, which drives the same Chromium and has no dependencies of its own. The
  * variable keeps its name so no deployed .env, compose file or runbook has to change).
  */
+/**
+ * A per-page footer the document asks for, by carrying
+ * `<meta name="praxis-page-footer" content="…">` (HTML-escaped).
+ *
+ * A multi-page document (the employment contract) prints its number, "Page n
+ * of N" and the parties' initials boxes on every sheet. Chromium draws that
+ * only through its own footer template, in the page's bottom margin, so the
+ * template opts in here rather than every render growing a parameter. A
+ * document without the tag renders exactly as before.
+ *
+ * The footer template is Chromium's, not ours: it has no access to the page's
+ * fonts or styles, which is why the template inlines its own.
+ */
+function pageFooterOptions(html) {
+  const m = /<meta name="praxis-page-footer" content="([^"]*)">/.exec(String(html || ""));
+  if (!m) return {};
+  const footerTemplate = m[1]
+    .replace(/&quot;/g, "\"")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+  return { displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate };
+}
+
 async function renderHtml(html) {
   /// eslint-disable-next-line global-require
   const { chromium } = require("playwright-core");
@@ -87,7 +111,7 @@ async function renderHtml(html) {
     // ArrayBuffer, and taking `.buffer` would grab the whole backing store
     // (trailing slack and all) rather than the view. `Buffer.from(typedArray)`
     // copies the view's own bytes, which is what we want.
-    return Buffer.from(await page.pdf({ format: "A4", printBackground: true }));
+    return Buffer.from(await page.pdf({ format: "A4", printBackground: true, ...pageFooterOptions(html) }));
   } finally {
     await browser.close();
   }
@@ -185,6 +209,6 @@ async function renderDocType(client, { docType, data = {}, entityRef, key, rende
 }
 
 module.exports = {
-  contentHash, renderHtml, renderAndStore,
+  contentHash, renderHtml, renderAndStore, pageFooterOptions,
   renderDocType, interpolate, cssVarsBlock, buildHtml,
 };

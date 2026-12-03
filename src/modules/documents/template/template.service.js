@@ -1725,68 +1725,17 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "EMPLOYMENT_CONTRACT") {
-    const { rows } = await client.query(
-      `SELECT c.*, e.full_name, e.job_title AS employee_job_title, e.cnps_number AS employee_cnps,
-              coalesce(c.entity_id, e.entity_id) AS entity_id
-         FROM hr_contract c LEFT JOIN employee e ON e.employee_id = c.employee_id
-        WHERE c.hr_contract_id = $1`,
-      [recordId],
-    );
-    const c = rows[0];
-    if (!c) return null;
     /*
-     * `articles` used to be a hard-coded `[]`.
-     *
-     * The template renders one "Article N — <title>" section per entry, so an
-     * empty list produced a contract with a letterhead, the two parties, a
-     * signature block — AND NO CLAUSES. Every employment contract this system
-     * has ever generated was a blank form. Nobody caught it because the PDF
-     * looks entirely correct until you read it.
-     *
-     * `body_md` (0700) is the agreed text, drafted by the model or the
-     * template and then edited by a human. `contractArticles` cuts it at its
-     * `##` headings, which is exactly the shape the renderer wants.
+     * The contract engine (14830) composes the document: the contract's own
+     * wording, its fields resolved (live while a draft, frozen from issue),
+     * merged and rendered to the shape employment-contract.js draws. Required
+     * here rather than at the top: the engine reaches back into the HR module,
+     * and the template service is loaded by far more than contracts.
      */
-    return {
-      entity_id: c.entity_id,
-      data: {
-        // The tenant's allocated CTR number (11743). The id fragment stays as
-        // the fallback ONLY for contracts issued before numbering existed —
-        // it is a last resort, not the design.
-        number: c.doc_number || String(c.hr_contract_id).slice(0, 8),
-        status: c.status,
-        kind: c.kind,
-        effective_on: c.effective_on,
-        end_on: c.end_on,
-        employee_name: c.full_name || "—",
-        job_title: c.job_title || c.employee_job_title,
-        /* The classification under the collective agreement (14402). It prints
-         * beside the employee's name because that is where a labour inspector
-         * looks for it, and the clause that states it in full is in the body. */
-        professional_category: c.professional_category || null,
-        employee_cnps: c.employee_cnps || null,
-        /* The language this contract was DRAFTED in, which fixes the language
-         * it renders in — see recordLanguageFor. Null for a contract issued
-         * before 14402. */
-        language: c.language || null,
-        party: {
-          name: c.full_name || "—",
-          lines: [c.job_title || c.employee_job_title, c.professional_category, c.employee_cnps && `CNPS ${c.employee_cnps}`].filter(Boolean),
-        },
-        articles: contractArticles(c.body_md),
-        // The terms, so a template that wants them beside the clauses has them
-        // rather than having to parse the prose back out.
-        gross_salary: c.gross_salary === null || c.gross_salary === undefined ? null : Number(c.gross_salary),
-        probation_months: c.probation_months,
-        probation_ends_on: c.probation_ends_on,
-        notice_days: c.notice_days,
-        working_hours: c.working_hours,
-        place_of_work: c.place_of_work,
-        signed_on: c.signed_on,
-        signed_vault_id: c.pdf_vault_id || null,
-        currency: c.salary_currency || "XAF",
-      },
-    };
+    const engine = require("../../hr/hr_contract/hr_contract.engine");
+    const loaded = await engine.documentData(client, recordId, { mode: "final" });
+    if (!loaded) return null;
+    return { entity_id: loaded.entity_id, data: loaded.data };
   }
 
   if (docType === "DELIVERY_NOTE") return deliveryNoteData(client, recordId);
@@ -2039,7 +1988,7 @@ async function verifyBlockFor(client, { entityRef, origin = null, signatures = n
 }
 
 /** Live preview → HTML (no PDF). Real record when recordId + a loader exist, else sample. */
-async function preview(client, { docType, entityId, recordId, config, origin = null, language = null, env = "live", variant = null }) {
+async function preview(client, { docType, entityId, recordId, config, origin = null, language = null, env = "live", variant = null, record = null }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
   let data = tpl.sampleData;
@@ -2064,7 +2013,22 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
    * figures on the page would not be the figures that were signed.
    */
   let signedRef = null;
-  if (recordId) {
+  /*
+   * `record`: data a server-side caller has ALREADY composed for a record it
+   * loaded itself, never anything from a request body. The contract editor's
+   * live preview is the one caller: it renders unsaved wording over the saved
+   * contract, so the seals and verify block are the saved record's and the
+   * text is the operator's. `record.id` is the id the caller loaded.
+   */
+  if (record && record.id && record.data) {
+    data = record.data;
+    ent = ent || record.entity_id;
+    real = true;
+    signedRef = `${docType.toLowerCase()}:${record.id}`;
+  } else if (record && record.data) {
+    data = record.data;
+    ent = ent || record.entity_id;
+  } else if (recordId) {
     // `variant`: which printing of a record (a quotation's Full or Extract).
     const rec = await loadRecord(client, docType, recordId, { variant });
     if (rec) {

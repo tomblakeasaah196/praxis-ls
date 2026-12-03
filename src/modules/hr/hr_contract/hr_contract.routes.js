@@ -25,8 +25,27 @@ const TRANSITION_ACTION = transitionActions.contractStatus;
 const router = express.Router();
 router.use(authMiddleware);
 
-// Self-service — the caller's own contracts (My HR). No MOD grant.
+// Self-service — the caller's own contracts (My HR). No MOD grant: ownership
+// is checked against the caller's employee record on every one.
 router.get("/mine", controller.mine);
+router.get("/mine/:id", controller.mineOne);
+/* The person signs their own contract (14830). Confirmed by their passkey,
+ * password or an emailed code (signing-proof), which the validator keeps. */
+router.post("/mine/:id/sign", validator.sign, controller.mineSign);
+
+/* Contracts › Configure (14830): the tenant's own wording for each kind and
+ * language, and the defaults the fields fall back to. Reading is `view`, so an
+ * HR officer can see the wording they are drafting with. Changing it is
+ * `approve`: it rewrites every contract drafted from now on, which is a
+ * decision about the company's legal text, not an edit to a record. The
+ * preview writes nothing and is `view`. Declared before `/:id`. */
+router.get("/templates", requirePermission(M, "view"), controller.templates);
+router.get("/templates/:kind/:language", requirePermission(M, "view"), controller.template);
+router.post("/templates/:kind/:language/preview", requirePermission(M, "view"), validator.templatePreview, controller.templatePreview);
+router.put("/templates/:kind/:language", requirePermission(M, "approve"), validator.template, controller.saveTemplate);
+router.delete("/templates/:kind/:language", requirePermission(M, "approve"), controller.restoreTemplate);
+router.get("/config", requirePermission(M, "view"), controller.config);
+router.put("/config", requirePermission(M, "approve"), validator.config, controller.saveConfig);
 
 /* What lapses soon. `view`: knowing that six contracts expire this month is
  * ordinary management information, and gating it harder would mean the person
@@ -44,21 +63,24 @@ router.patch("/:id", requirePermission(M, "edit"), validator.update,
 // Validator FIRST, so the target state is checked against the enum before it
 // selects its own gate.
 router.post("/:id/status", validator.status, requireTransitionPermission(M, TRANSITION_ACTION, { field: "status" }), controller.setStatus);
-/* DRAFTING is `edit`, not `create`: it rewrites an existing DRAFT contract and
- * the service refuses anything past that state. It does spend a model call
- * against the tenant's AI budget, which is why it is not `view`.
+/* Everything the editor opens on, and the live preview of its unsaved state.
+ * Both `view`: they write nothing. The preview's body is the editor's
+ * state, validated to the same shape a PATCH carries.
  *
- * There is deliberately no `/render` here. The document-template system already
+ * There is deliberately no `/render` here. The document-template system
  * renders and sends EMPLOYMENT_CONTRACT through the tenant's own letterhead
- * (`POST /document-templates/EMPLOYMENT_CONTRACT/:id/{generate,send}`), with the
- * signature block and the verify footer every other issued document gets. A
- * second renderer in this module would be a second letterhead to keep in step. */
+ * (`POST /document-templates/EMPLOYMENT_CONTRACT/generate`), with the seals and
+ * the verify block every other issued document gets; the preview goes through
+ * that same service, so the page shown and the PDF printed cannot differ. */
+router.get("/:id/workspace", requirePermission(M, "view"), controller.workspace);
+router.post("/:id/preview", requirePermission(M, "view"), validator.preview, controller.preview);
+/* DRAFTING is `edit`, not `create`: it writes one field of an existing DRAFT
+ * and the service refuses anything past that state. It spends a model call
+ * against the tenant's AI budget, which is why it is not `view`. */
 router.post("/:id/draft", requirePermission(M, "edit"), validator.draft, controller.draftFor);
-/* The compliance review of terms as they stand. `view`, not `edit`: it writes
- * nothing and spends no model call, and an HR officer who may read a contract
- * should be told a fixed term runs past the statutory ceiling. Same validator
- * as the draft, because it is scoring the same facts. */
-router.post("/:id/review", requirePermission(M, "view"), validator.draft, controller.reviewTerms);
+/* The Company's signature (14830). `approve`: signing binds the company, the
+ * same grant the SIGNED transition is gated on. */
+router.post("/:id/sign", requirePermission(M, "approve"), validator.sign, controller.signForCompany);
 /* The renewal chain, the employee's other contracts and the signatures, in one
  * read. `view` — it is the page's own furniture. */
 router.get("/:id/dossier", requirePermission(M, "view"), controller.dossier);

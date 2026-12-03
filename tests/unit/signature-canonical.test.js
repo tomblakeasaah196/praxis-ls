@@ -110,6 +110,48 @@ describe("canonical payload — the hashed contract", () => {
     expect(JSON.stringify(payload)).not.toMatch(/body|texte integral/i);
   });
 
+  describe("employment contract, version 2 (14830)", () => {
+    /* The engine's document shape. Pinned like every other digest: a change
+     * here is a new version, never a new expected value. */
+    const V2 = {
+      number: "SLAS-CTR-2026-0007",
+      kind: "EMPLOYMENT",
+      language: "fr",
+      title: "Contrat de travail à durée indéterminée",
+      currency: "XAF",
+      parties: { company_name: "SMART LOGISTICS AND SERVICES LTD", employee_name: "Ada MBARGA" },
+      terms: { job_title: "Commerciale", effective_on: "2025-06-16", end_on: null, gross_salary: 250000, probation: "90 jours", notice_days: 30 },
+      articles: [{ plain_title: "Engagement" }, { plain_title: "Période d'essai" }, { plain_title: "Rémunération" }],
+      text_sha256: "a".repeat(64),
+    };
+    const V2_DIGEST = "b063df091dfccbde04305bf1d1c6bb196244c611565995f506294c4ad9dcd25e";
+
+    test("hashes to its pinned digest", () => {
+      expect(canonical.hash("EMPLOYMENT_CONTRACT", V2, 2)).toBe(V2_DIGEST);
+    });
+
+    test("is what a NEW contract signature is made under, and says so", () => {
+      const built = canonical.build("EMPLOYMENT_CONTRACT", V2);
+      expect(built.version).toBe(2);
+      expect(built.hash).toBe(V2_DIGEST);
+    });
+
+    test("leaves version 1 reachable for every contract signed before it", () => {
+      expect(canonical.hash("EMPLOYMENT_CONTRACT", fixtures.EMPLOYMENT_CONTRACT, 1)).toBe(GOLDEN.EMPLOYMENT_CONTRACT);
+    });
+
+    test("a reworded clause is an amendment, though the payload shows only headings", () => {
+      expect(canonical.hash("EMPLOYMENT_CONTRACT", { ...V2, text_sha256: "b".repeat(64) }, 2)).not.toBe(V2_DIGEST);
+      const payload = canonical.canonical("EMPLOYMENT_CONTRACT", V2, 2);
+      expect(payload.clauses).toEqual(["Engagement", "Période d'essai", "Rémunération"]);
+      expect(JSON.stringify(payload)).not.toMatch(/body/i);
+    });
+
+    test("the contract's status is not part of what was signed", () => {
+      expect(canonical.hash("EMPLOYMENT_CONTRACT", { ...V2, status: "SIGNED", signed_on: "2026-12-03" }, 2)).toBe(V2_DIGEST);
+    });
+  });
+
   test("an advance agreement's schedule is part of the attestation, its status is not", () => {
     // Restating the instalment afterwards must invalidate the employee's
     // signature; HR approving the request must not.
