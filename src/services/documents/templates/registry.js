@@ -15,24 +15,9 @@ const companyProfileDocument = require("./company-profile-document");
 const quotationDocument = require("./quotation-document");
 const payslipDocument = require("./payslip");
 const salaryAdvanceAgreement = require("./salary-advance-agreement");
+const employmentContract = require("./employment-contract");
 
 const has = (v) => v !== undefined && v !== null;
-
-/**
- * What an employment document is CALLED, per kind and per language (14402).
- *
- * Resolved to one string before it reaches `standardHead`, so the contract
- * template never hands `k.t` a pair it could join with a slash. English is
- * Title Case because a title names the document; French is sentence case,
- * which is correct French typography and the house rule, so "Contrat de
- * travail" is not "Contrat De Travail".
- */
-const CONTRACT_TITLE = {
-  EMPLOYMENT: { en: "Employment Contract", fr: "Contrat de travail" },
-  OFFER_LETTER: { en: "Offer of Employment", fr: "Offre d'emploi" },
-  CONFIRMATION: { en: "Certificate of Employment", fr: "Attestation d'emploi" },
-  TERMINATION: { en: "Notice of Termination", fr: "Notification de rupture" },
-};
 
 /* ── shared column sets ──────────────────────────────────────────────────── */
 const LINE_COLS = [
@@ -1671,42 +1656,9 @@ const TEMPLATES = {
    * letter titled "Employment Contract" is not a cosmetic error, so the title
    * follows the kind rather than the doc type.
    */
-  EMPLOYMENT_CONTRACT: {
-    docType: "EMPLOYMENT_CONTRACT", title: { fr: "Contrat de travail", en: "Employment Contract" }, module: "hr/hr_contract", fields: ["clauses", "replace-with-signed"],
-    build: (d, cfg, entity, verify) => {
-      const lang = cfg.language === "fr" ? "fr" : "en";
-      const title = CONTRACT_TITLE[d.kind] ? CONTRACT_TITLE[d.kind][lang] : CONTRACT_TITLE.EMPLOYMENT[lang];
-      /* `Article 1. Engagement`, not `Article 1 — Engagement`. The em dash is
-       * banned in anything a tenant reads (check:dashes covers the templates),
-       * and a numbered article is the one place a full stop reads better than a
-       * dash anyway. The pair is identical on both sides because the heading is
-       * already in the document's language — it comes out of `body_md`. */
-      const arts = (d.articles || []).map((a, i) => {
-        const heading = a.title ? `Article ${i + 1}. ${a.title}` : `Article ${i + 1}`;
-        return k.section({ fr: heading, en: heading }, `<div class="box">${k.esc(a.body).replace(/\n/g, "<br>")}</div>`, cfg);
-      }).join("");
-      /* No "Reference" row: `number` is already printed under the title by
-       * `docName`, and the old "Type: EMPLOYMENT" row is gone because the
-       * title now says which of the four kinds this is. What is left is the
-       * two dates a reader actually looks for at the top of a contract. */
-      const meta = [
-        [lang === "fr" ? "Date d'effet" : "Effective", k.dateFmt(d.effective_on)],
-        d.end_on ? [lang === "fr" ? "Échéance" : "Ends", k.dateFmt(d.end_on)] : null,
-      ].filter(Boolean);
-      const body = [
-        k.standardHead(entity, cfg, { title: { fr: title, en: title }, number: d.number, meta }),
-        k.parties([
-          { label: lang === "fr" ? "Employeur" : "Employer", name: entity.legal_name, lines: [entity.address, entity.rccm && `RCCM ${entity.rccm}`, entity.niu && (lang === "fr" ? `NIU ${entity.niu}` : `Taxpayer number ${entity.niu}`)].filter(Boolean) },
-          { label: lang === "fr" ? "Salarié" : "Employee", name: d.employee_name, lines: (d.party && d.party.lines) || [d.job_title].filter(Boolean) },
-        ], cfg),
-        arts,
-        k.signatureBlock({ ...cfg, show: { ...cfg.show, signature: true } }),
-        k.standardFoot(entity, cfg, verify),
-      ].join("");
-      return k.shell(title + " " + (d.number || ""), body, cfg);
-    },
-    sampleData: { number: "SLAS-CTR-2026-0001", kind: "EMPLOYMENT", language: "en", effective_on: "2026-08-23", employee_name: "Jean Mballa", job_title: "Quay Supervisor", professional_category: "Cadre, category 10, step A", party: { name: "Jean Mballa", lines: ["Quay Supervisor", "Cadre, category 10, step A", "CNPS CM-88231"] }, articles: [{ title: "Parties", body: "This contract is made between Smart Logistics & Services Ltd, Douala, Trade register RC/DLA/2019/B/1234 (the \"Employer\") of the one part and Jean Mballa, CNPS number CM-88231 (the \"Employee\") of the other part." }, { title: "Engagement and Duties", body: "Smart Logistics & Services Ltd engages the Employee as Quay Supervisor in the Operations department, which the Employee accepts." }, { title: "Remuneration", body: "The Employee shall receive a gross monthly remuneration of 850,000 XAF, payable in arrears no later than the last working day of the month." }], currency: "XAF" },
-  },
+  // The contract engine's page (14830): contract, internship, consultancy,
+  // amendment and the three letters. See employment-contract.js.
+  EMPLOYMENT_CONTRACT: employmentContract,
 
   SOP_DOCUMENT: {
     docType: "SOP_DOCUMENT", title: { fr: "Procédure opérationnelle", en: "Standard operating procedure" }, module: "hr/sop_onboarding", fields: ["sections", "review date"],

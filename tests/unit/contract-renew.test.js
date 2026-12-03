@@ -8,8 +8,10 @@
  * A renewal SUPERSEDES; it never mutates the signed record. The new row:
  *   · carries the TERMS that stay true (job title, salary, notice, working
  *     hours, place of work, probation) as columns;
- *   · does NOT copy the signed text — the old `body_md` has the old dates in
- *     it, and the new DRAFT is exactly the state redrafting exists for;
+ *   · does NOT copy the signed text: the old `body_md` has the old dates in
+ *     it. The wording is seeded afresh from the template as it stands today
+ *     (14830), and what was TYPED for this person (duties, who they report
+ *     to) carries over, while what was READ about them is read again;
  *   · starts the day after the old term ends and keeps the old term's LENGTH;
  *   · points back at the contract it renews via `renews_contract_id`.
  * A DRAFT has no agreed term, so renewing one is refused.
@@ -54,6 +56,8 @@ const SIGNED = {
 beforeEach(() => {
   jest.restoreAllMocks();
   mockAssertActive.mockResolvedValue(true);
+  // No tenant template: the renewal is seeded from the standard wording.
+  jest.spyOn(repo, "templateFor").mockResolvedValue(null);
 });
 
 describe("service.renew", () => {
@@ -110,6 +114,28 @@ describe("service.renew", () => {
     expect(payload.effective_on).toBe("2026-10-01");
     expect(payload.end_on).toBe("2027-09-30");
     expect(payload.probation_ends_on).toBe("2027-01-01");
+  });
+
+  it("seeds today's wording and carries what was typed for the person, not the frozen identity", async () => {
+    jest.spyOn(repo, "findById").mockResolvedValue({
+      ...SIGNED,
+      language: "fr",
+      fields: { duties: "- Superviser le quai.", reports_to: "Chef d'exploitation", employee_name: "Ancien Nom", residence: "Akwa" },
+      fields_frozen_at: "2025-08-20T10:00:00Z",
+    });
+    jest.spyOn(repo, "create").mockImplementation(async (_c, data) => data);
+
+    await service.renew(client, { id: CID, actor: {} });
+    const payload = repo.create.mock.calls[0][1];
+
+    const fields = JSON.parse(payload.fields);
+    expect(fields).toEqual({ duties: "- Superviser le quai.", reports_to: "Chef d'exploitation" });
+    const clauses = JSON.parse(payload.clauses);
+    expect(clauses.length).toBeGreaterThan(10);
+    expect(clauses.map((c) => c.key)).toContain("functions");
+    expect(payload.language).toBe("fr");
+    expect(payload.template_source).toBe("standard");
+    expect(payload.fields_frozen_at).toBeUndefined();
   });
 
   it("refuses to renew a DRAFT — there is no agreed term to continue", async () => {

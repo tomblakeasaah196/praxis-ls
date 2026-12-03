@@ -49,7 +49,14 @@ function inlineToNodes(text: string): JSONContent[] {
   // One scanner, earliest match wins, the same shape `renderInline` in
   // components/markdown.tsx uses — so what the preview shows and what the
   // editor shows cannot disagree about where a bold run starts.
-  const pattern = /(\*\*[^*]+\*\*)|(\*[^*\n]+\*|_[^_\n]+_)/;
+  //
+  // A `{field}` token is matched FIRST and kept as plain text (14830). Without
+  // it, `{job_title} at {place_of_work}` reads `_title} at {place_` as an
+  // underscore italic, and the first keystroke in the clause saves the two
+  // tokens back as `{job*title} at {place*of_work}`: a blank in the contract
+  // nobody typed. The server swaps tokens out before it reads emphasis for the
+  // same reason (hr_contract/library/markdown.js).
+  const pattern = /(\{[a-z0-9_]+\})|(\*\*[^*]+\*\*)|(\*[^*\n]+\*|_[^_\n{}]+_)/;
   let rest = text;
   while (rest.length) {
     const m = pattern.exec(rest);
@@ -59,7 +66,9 @@ function inlineToNodes(text: string): JSONContent[] {
     }
     if (m.index > 0) out.push({ type: "text", text: rest.slice(0, m.index) });
     const tok = m[0];
-    if (tok.startsWith("**")) {
+    if (m[1]) {
+      out.push({ type: "text", text: tok });
+    } else if (tok.startsWith("**")) {
       out.push({ type: "text", text: tok.slice(2, -2), marks: [{ type: "bold" }] });
     } else {
       out.push({ type: "text", text: tok.slice(1, -1), marks: [{ type: "italic" }] });

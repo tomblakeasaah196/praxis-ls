@@ -464,7 +464,36 @@ async function advance(client, { request, party, actor = {}, sendEmail = null, l
     actorUserId: actor.user_id || null, action: events.COMPLETED, moduleKey: events.MODULE,
     entityRef: request.entity_ref, after: { request_id: request.request_id },
   });
+  await onChainComplete(client, request, actor);
   return { completed: true };
+}
+
+/**
+ * What a document's own module does once its chain is complete (14830).
+ *
+ * A contract moves to SIGNED when both the Company and the person have
+ * signed, however each of them did. A person without an account signs here,
+ * through the chain, so the contract has to hear about it from here.
+ *
+ * Isolated in a savepoint and logged, never thrown: the signatures are the
+ * legal fact and they stand; a contract left ISSUED is moved by hand.
+ */
+const ON_COMPLETE = new Map([
+  ["EMPLOYMENT_CONTRACT", (client, recordId, actor) =>
+    require("../../hr/hr_contract/hr_contract.sign").completeIfBoth(client, recordId, actor)],
+]);
+
+async function onChainComplete(client, request, actor = {}) {
+  const hook = ON_COMPLETE.get(request.doc_type);
+  const recordId = String(request.entity_ref || "").split(":").slice(1).join(":");
+  if (!hook || !recordId) return;
+  const { isolated } = require("../../hr/payroll/payslip.seal");
+  try {
+    await isolated(client, () => hook(client, recordId, { user_id: actor.user_id || null }));
+  } catch (err) {
+    logger.error({ err, entity_ref: request.entity_ref, doc_type: request.doc_type },
+      "signature chain completed, but the document's own status could not follow; move it by hand");
+  }
 }
 
 /**

@@ -96,9 +96,17 @@ function Tool({
 export function ContractTextEditor({
   editor,
   readOnly,
+  mode = "document",
+  tools,
+  className,
 }: {
   editor: Editor | null;
   readOnly?: boolean;
+  /** `clause` has no Article control: a clause's title is its own field. */
+  mode?: "document" | "clause";
+  /** Extra controls at the end of the toolbar (Insert Field). */
+  tools?: React.ReactNode;
+  className?: string;
 }) {
   /* TipTap mutates the editor outside React, so `editor.isActive(...)` read
      during render is stale by a keystroke. Subscribing to its own transaction
@@ -115,7 +123,7 @@ export function ContractTextEditor({
   const can = !!editor && !readOnly;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background">
+    <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background", className)}>
       {!readOnly && (
         <div
           role="toolbar"
@@ -123,18 +131,22 @@ export function ContractTextEditor({
           aria-orientation="horizontal"
           className="flex flex-wrap items-center gap-1 border-b bg-muted/30 px-2 py-1.5"
         >
-          <Tool
-            label={tr("Article Heading")}
-            active={editor?.isActive("heading", { level: ARTICLE_LEVEL })}
-            disabled={!can}
-            onClick={() => editor?.chain().focus().toggleHeading({ level: ARTICLE_LEVEL }).run()}
-          >
-            {/* Named, not an icon: this is the one control whose meaning is
-                specific to this document. Every heading is an article, and
-                the printed contract numbers them from these. */}
-            <span className="px-0.5 text-xs font-semibold">{tr("Article")}</span>
-          </Tool>
-          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+          {mode === "document" && (
+            <>
+              <Tool
+                label={tr("Article Heading")}
+                active={editor?.isActive("heading", { level: ARTICLE_LEVEL })}
+                disabled={!can}
+                onClick={() => editor?.chain().focus().toggleHeading({ level: ARTICLE_LEVEL }).run()}
+              >
+                {/* Named, not an icon: this is the one control whose meaning is
+                    specific to this document. Every heading is an article, and
+                    the printed contract numbers them from these. */}
+                <span className="px-0.5 text-xs font-semibold">{tr("Article")}</span>
+              </Tool>
+              <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+            </>
+          )}
           <Tool
             label={tr("Bold")}
             active={editor?.isActive("bold")}
@@ -168,6 +180,7 @@ export function ContractTextEditor({
           >
             <NumberIcon />
           </Tool>
+          {tools}
           <span className="ml-auto" />
           <Tool label={tr("Undo")} disabled={!can || !editor?.can().undo()} onClick={() => editor?.chain().focus().undo().run()}>
             <Icon d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />

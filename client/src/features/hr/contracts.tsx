@@ -10,21 +10,19 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { DocButton } from "@/components/doc-button";
-import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { FilePicker } from "@/components/ui/image-upload";
-import { useUpload } from "@/lib/use-upload";
-import { fileToDataUrl } from "@/lib/image-compress";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
-import { reportActionError } from "@/lib/action-error";
 import { dateFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { groupContracts, type ContractGroup } from "./contracts-grouping";
+import { UploadSigned } from "./contract-upload";
+import { CONTRACT_KINDS, KIND_LABEL } from "./contract-vocab";
+import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 
@@ -42,23 +40,20 @@ const TRANSITIONS: Record<string, string[]> = {
   ENDED: [],
 };
 const STATUS_LABEL: Record<string, string> = {
-  ISSUED: "Issue",
-  SIGNED: "Mark signed",
+  ISSUED: "Issue Contract",
+  SIGNED: "Mark Signed",
   ENDED: "End",
 };
-const KIND_LABEL: Record<string, string> = {
-  OFFER_LETTER: "Offer letter",
-  EMPLOYMENT: "Employment",
-  CONFIRMATION: "Confirmation",
-  TERMINATION: "Termination",
-};
+
+/** What a new contract can amend: one the person has been given. */
+const AMENDABLE = new Set(["ISSUED", "SIGNED"]);
 
 function NewContractForm({
   onClose,
-  onSaved,
+  onCreated,
 }: {
   onClose: () => void;
-  onSaved: () => void;
+  onCreated: (c: api.Contract) => void;
 }) {
   const { rows: employees } = useList<{
     employee_id: string;
@@ -67,36 +62,44 @@ function NewContractForm({
   const [f, setF] = React.useState({
     employee_id: "",
     kind: "EMPLOYMENT",
+    language: "",
     effective_on: "",
     end_on: "",
-    email: "",
+    amends_contract_id: "",
   });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const amending = f.kind === "AMENDMENT";
+  /* The person's contracts, read only when an amendment needs one picked. */
+  const theirs = useResource(
+    () =>
+      amending && f.employee_id
+        ? api.listContracts({ employee_id: f.employee_id })
+        : Promise.resolve([] as api.Contract[]),
+    [amending, f.employee_id],
+  );
+  const amendable = (theirs.data || []).filter((c) => AMENDABLE.has(c.status) && c.kind !== "AMENDMENT");
+  React.useEffect(() => {
+    // The newest one is almost always the one being changed.
+    if (amending && !f.amends_contract_id && amendable[0]) set("amends_contract_id", amendable[0].hr_contract_id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amending, amendable[0]?.hr_contract_id]);
+
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    setNote(null);
     try {
       const created = await api.createContract({
         employee_id: f.employee_id || undefined,
         kind: f.kind,
+        language: f.language === "en" || f.language === "fr" ? f.language : undefined,
         effective_on: f.effective_on || undefined,
-        end_on: f.end_on || undefined,
+        end_on: amending ? undefined : f.end_on || undefined,
+        amends_contract_id: amending ? f.amends_contract_id || undefined : undefined,
       });
-      // Draft the contract from the template and email it to the employee.
-      if (f.email.trim() && created.hr_contract_id) {
-        try {
-          await api.sendContract(created.hr_contract_id, f.email.trim());
-        } catch (sendErr) {
-          setNote(`Contract created, but the email failed: ${errMsg(sendErr)}`);
-        }
-      }
-      onSaved();
-      onClose();
+      onCreated(created);
     } catch (err) {
       setError(errMsg(err));
     } finally {
@@ -107,16 +110,18 @@ function NewContractForm({
     <Modal
       open
       onClose={onClose}
-      title="New Contract"
-      description="Draft a contract for an employee. It starts in draft."
+      title={tr("New Contract")}
+      description={tr(
+        "It starts as a draft with the company's wording for that kind and language, and opens in the editor.",
+      )}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Employee")} required>
           <Select
             value={f.employee_id}
-            onChange={(e) => set("employee_id", e.target.value)}
+            onChange={(e) => setF((s) => ({ ...s, employee_id: e.target.value, amends_contract_id: "" }))}
           >
-            <option value="">—</option>
+            <option value="">{tr("Choose a person")}</option>
             {(employees || []).map((d) => (
               <option key={d.employee_id} value={d.employee_id}>
                 {d.full_name || d.employee_id}
@@ -124,128 +129,76 @@ function NewContractForm({
             ))}
           </Select>
         </Field>
-        <Field label={tr("Kind")} required>
-          <Select value={f.kind} onChange={(e) => set("kind", e.target.value)}>
-            <option value="OFFER_LETTER">Offer letter</option>
-            <option value="EMPLOYMENT">Employment</option>
-            <option value="CONFIRMATION">Confirmation</option>
-            <option value="TERMINATION">{tr("Termination")}</option>
-          </Select>
-        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Effective On">
-            <DateField
-              value={f.effective_on}
-              onChange={(iso) => set("effective_on", iso)}
-            />
+          <Field label={tr("Kind")} required>
+            <Select value={f.kind} onChange={(e) => set("kind", e.target.value)}>
+              {CONTRACT_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {tr(KIND_LABEL[k])}
+                </option>
+              ))}
+            </Select>
           </Field>
-          <Field label="Ends On">
-            <DateField
-              value={f.end_on}
-              onChange={(iso) => set("end_on", iso)}
-            />
+          <Field
+            label={tr("Language")}
+            about={tr(
+              "The language the contract is written in. The clauses are stored in it, so the choice is about the text, not about printing.",
+            )}
+          >
+            <Select value={f.language} onChange={(e) => set("language", e.target.value)}>
+              <option value="">{tr("Company Default")}</option>
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+            </Select>
           </Field>
         </div>
-        <Field label="Email Contract to (Optional)">
-          <Input
-            type="email"
-            placeholder="employee@company.cm"
-            value={f.email}
-            onChange={(e) => set("email", e.target.value)}
-          />
-        </Field>
-        {note && (
-          <div className="rounded-lg border border-[rgb(var(--warn))]/40 bg-[rgb(var(--warn)/0.08)] px-3 py-2 text-sm">
-            {note}
-          </div>
+        {amending && (
+          <Field label={tr("Contract to Amend")} required>
+            <Select
+              value={f.amends_contract_id}
+              disabled={!f.employee_id}
+              onChange={(e) => set("amends_contract_id", e.target.value)}
+            >
+              <option value="">
+                {f.employee_id && !theirs.loading && !amendable.length
+                  ? tr("No issued contract to amend")
+                  : tr("Choose a contract")}
+              </option>
+              {amendable.map((c) => (
+                <option key={c.hr_contract_id} value={c.hr_contract_id}>
+                  {[c.doc_number || tr(KIND_LABEL[c.kind || ""] || "Contract"), dateFmt(c.effective_on)]
+                    .filter(Boolean)
+                    .join(", ")}
+                </option>
+              ))}
+            </Select>
+          </Field>
         )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={amending ? tr("Takes Effect On") : tr("Start Date")}>
+            <DateField value={f.effective_on} onChange={(iso) => set("effective_on", iso)} />
+          </Field>
+          {!amending && (
+            <Field label={tr("End Date")} about={tr("Leave it empty for an open-ended contract.")}>
+              <DateField value={f.end_on} min={f.effective_on || undefined} onChange={(iso) => set("end_on", iso)} />
+            </Field>
+          )}
+        </div>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-          >
-            Cancel
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
           </Button>
           <Button
             type="submit"
             loading={busy}
-            disabled={!f.employee_id || busy}
+            disabled={!f.employee_id || busy || (amending && !f.amends_contract_id)}
           >
-            {f.email.trim() ? "Create & send" : "Create draft"}
+            {tr("Create Draft")}
           </Button>
         </div>
       </form>
     </Modal>
-  );
-}
-
-/** Upload an already-signed contract PDF and tie it to the contract row. */
-export function UploadSigned({
-  contract,
-  onDone,
-}: {
-  contract: api.Contract;
-  onDone: () => void;
-}) {
-  /**
-   * Through the upload engine. A signed contract is a PDF, so the pipeline
-   * passes the bytes through untouched — but the engine still supplies the
-   * percentage and the retry this control never had.
-   */
-  const upload = useUpload({
-    profile: "document",
-    send: async (file, ctx) =>
-      api.uploadContractSigned(
-        contract.hr_contract_id,
-        await fileToDataUrl(file),
-        ctx.onProgress,
-      ),
-    onAllComplete: () => onDone(),
-  });
-
-  const item = upload.items[0] ?? null;
-  const busy = item?.state === "uploading" || item?.state === "compressing";
-
-  React.useEffect(() => {
-    // reportActionError is this codebase's route for a failed action: a toast,
-    // plus the taxonomy the error centre reads. (It replaced a window.alert
-    // here, which blocked the event loop to report a failed upload.)
-    if (item?.state === "error" && item.errorCause) {
-      reportActionError(item.errorCause);
-    }
-  }, [item?.state, item?.errorCause]);
-
-  return (
-    <span className="inline-flex items-center gap-2">
-      <FilePicker
-        variant="inline"
-        accept="application/pdf"
-        disabled={busy}
-        trigger={
-          <span className="inline-flex h-8 items-center px-2 text-sm no-underline">
-            {busy
-              ? "Uploading…"
-              : contract.pdf_vault_id
-                ? "Replace signed"
-                : "Upload signed"}
-          </span>
-        }
-        onPick={(files) => void upload.pick(files)}
-      />
-      {item && (item.state === "uploading" || item.state === "compressing") && (
-        <span className="num text-xs text-muted-foreground">
-          {item.percent}%
-        </span>
-      )}
-      {item?.state === "success" && (
-        <span className="text-xs text-ok" role="status">
-          ✓
-        </span>
-      )}
-    </span>
   );
 }
 
@@ -442,7 +395,7 @@ export function ContractsPage() {
       label: "Kind",
       render: (c) => (
         <span className="text-muted-foreground">
-          {KIND_LABEL[c.kind || ""] || enumLabel(c.kind)}
+          {KIND_LABEL[c.kind || ""] ? tr(KIND_LABEL[c.kind || ""]) : enumLabel(c.kind)}
         </span>
       ),
     },
@@ -501,7 +454,7 @@ export function ContractsPage() {
           <TransitionButtons
             items={(TRANSITIONS[c.status] || []).filter(mayMove).map((s) => ({
               to: s,
-              label: STATUS_LABEL[s] || s,
+              label: tr(STATUS_LABEL[s] || s),
               variant: s === "ENDED" ? "outline" : "default",
               loading: busy === c.hr_contract_id + s,
             }))}
@@ -522,8 +475,8 @@ export function ContractsPage() {
        * signed paper says is what puts it in front of the expiry watcher. */
       render: (c) => (
         <div className="flex justify-end">
-          <Button size="sm" variant="outline" onClick={() => openContract(c)}>
-            {c.status !== "DRAFT" ? "Record terms" : c.body_md ? "Edit text" : "Draft text"}
+          <Button size="sm" variant="outline" icon={null} onClick={() => openContract(c)}>
+            {c.status === "DRAFT" ? tr("Edit") : tr("Open")}
           </Button>
         </div>
       ),
@@ -536,7 +489,14 @@ export function ContractsPage() {
         eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
         title={tr("Contracts")}
         description="Issue and progress employee contracts through their lifecycle."
-        action={can("create") && <Button onClick={() => setCreating(true)}>New contract</Button>}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <AccessLink to="/hr/contracts/configure" className="btn-surface inline-flex h-10 items-center rounded-[11px] px-[17px] text-[13px] font-semibold">
+              {tr("Configure")}
+            </AccessLink>
+            {can("create") && <Button onClick={() => setCreating(true)}>{tr("New Contract")}</Button>}
+          </div>
+        }
       />
       <HubTabs />{" "}
       <LapsingPanel data={lapsing.data} onOpen={openContract} rows={rows.data} />
@@ -559,7 +519,10 @@ export function ContractsPage() {
       {creating && (
         <NewContractForm
           onClose={() => setCreating(false)}
-          onSaved={rows.reload}
+          onCreated={(c) => {
+            setCreating(false);
+            openContract(c);
+          }}
         />
       )}
     </section>

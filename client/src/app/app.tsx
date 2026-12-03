@@ -185,6 +185,12 @@ const ContractPage = lazyNamed(
   () => import("@/features/hr/contract-page"),
   "ContractPage",
 );
+// Contracts › Configure (14830): the company's wording per kind and language.
+// Same chunk reasoning as the 360: it carries the clause editor.
+const ContractConfigurePage = lazyNamed(
+  () => import("@/features/hr/contract-configure"),
+  "ContractConfigurePage",
+);
 // Candidate 360 (14760): the CV beside notes, interviews, mail and documents.
 // Its own chunk for the same reason: the rich text editor and pdf.js.
 const CandidatePage = lazyNamed(
@@ -697,6 +703,7 @@ export function App() {
                   outrank one param under the router's own ranking, so the order
                   here is for the reader rather than the matcher — but a
                   contract id must never be read as a hub section. */}
+              <Route path="hr/contracts/configure" element={<ContractConfigurePage />} />
               <Route path="hr/contracts/:contractId" element={<ContractPage />} />
               <Route path="hr/candidates/:applicantId" element={<CandidatePage />} />
               <Route path="hr/employees/import" element={<ImportEmployeesPage />} />

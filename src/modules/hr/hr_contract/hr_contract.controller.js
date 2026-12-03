@@ -5,20 +5,43 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const service = require("./hr_contract.service");
 const repo = require("./hr_contract.repo");
 const drafter = require("./hr_contract.draft");
-const clauses = require("./hr_contract.clauses");
-const { getSection } = require("../../../shared/config/settings");
+const engine = require("./hr_contract.engine");
+const signing = require("./hr_contract.sign");
+const { KIND_KEYS } = require("./library");
 const signatureRepo = require("../../vault/document_signature/document_signature.repo");
+const signingProof = require("../../vault/document_signature/signing-proof.service");
+const mySignature = require("../../vault/my_signature/my_signature.service");
+const templateSvc = require("../../documents/template/template.service");
 const { logger } = require("../../../config/logger");
 
 const base = makeController(service, "Contract");
+const actorOf = (req) => req.user || { user_id: null };
+const origin = (req) => `${req.protocol}://${req.get("host")}`;
+const DOC_TYPE = "EMPLOYMENT_CONTRACT";
 
-/** The probation end date, computed the SAME way the service computes it.
- *  Shared through `service.addMonths` rather than re-derived, so the date the
- *  probation clause prints and the date the watcher scans cannot differ. */
-function probationEndsFor(terms) {
-  return terms.effective_on && terms.probation_months
-    ? service.addMonths(terms.effective_on, terms.probation_months)
-    : null;
+/** A kind and a language from the URL, refused rather than defaulted. */
+function kindAndLanguage(req) {
+  const kind = String(req.params.kind || "").toUpperCase();
+  const language = String(req.params.language || "").toLowerCase();
+  if (!KIND_KEYS.includes(kind)) throw new AppError("NOT_FOUND", "No such contract kind", 404);
+  if (language !== "en" && language !== "fr") throw new AppError("NOT_FOUND", "A template is in English or French", 404);
+  return { kind, language };
+}
+
+/**
+ * Render composed contract data on the tenant's letterhead. `id` is the
+ * contract the data was loaded for (null for a template sample), so the
+ * preview carries that contract's seals and verify block and nothing else's.
+ */
+async function renderPreview(c, req, { id, loaded }) {
+  const out = await templateSvc.preview(c, {
+    docType: DOC_TYPE,
+    record: { id: id || null, data: loaded.data, entity_id: loaded.entity_id },
+    language: loaded.data.language,
+    origin: origin(req),
+    env: req.env || "live",
+  });
+  return out.html;
 }
 
 module.exports = {
@@ -26,141 +49,222 @@ module.exports = {
   mine: asyncHandler(async (req, res) => {
     const eid = req.user.employee_id;
     if (!eid) return res.json({ data: [] });
-    return res.json({ data: await req.tenantDb((c) => service.list(c, { employee_id: eid })) });
+    const rows = await req.tenantDb((c) => service.list(c, { employee_id: eid }));
+    // A draft is the employer's working copy, not something the person has
+    // been given: My HR lists what was issued to them.
+    const list = Array.isArray(rows) ? rows : (rows && rows.data) || [];
+    const shown = list.filter((r) => r.status !== "DRAFT");
+    return res.json({ data: Array.isArray(rows) ? shown : { ...rows, data: shown } });
   }),
+
   /**
-   * Draft the contract text with the model.
+   * The person's own contract, as they read and sign it in My HR: the rendered
+   * document, and whether each party has signed. Ownership is the gate.
+   */
+  mineOne: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb(async (c) => {
+      const row = await repo.ownedBy(c, req.params.id, req.user.employee_id);
+      if (!row || row.status === "DRAFT") return null;
+      const loaded = await engine.documentData(c, row.hr_contract_id, { mode: "final" });
+      const html = await renderPreview(c, req, { id: row.hr_contract_id, loaded });
+      const s = await signing.state(c, row.hr_contract_id);
+      return {
+        contract: {
+          hr_contract_id: row.hr_contract_id, kind: row.kind, status: row.status, doc_number: row.doc_number,
+          title: row.title, language: row.language, effective_on: row.effective_on, end_on: row.end_on,
+        },
+        acceptance: loaded.data.acceptance || null,
+        html,
+        signed: { company: Boolean(s.company), person: Boolean(s.person), person_at: s.person ? s.person.signed_at : null },
+      };
+    });
+    if (!data) throw new AppError("NOT_FOUND", "No such contract for you", 404);
+    res.json({ data });
+  }),
+
+  /** The person signs their own contract (READ_APPROVED). */
+  mineSign: asyncHandler(async (req, res) => {
+    const proof = await signingProof.fromRequest(req);
+    const marks = req.body.mark_image_b64
+      ? null
+      : await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id));
+    const data = await req.tenantDb((c) => signing.signAsPerson(c, {
+      id: req.params.id, actor: actorOf(req), marks, proof,
+      markImageB64: req.body.mark_image_b64 || null,
+      ip: req.ip || null, userAgent: req.get("user-agent") || null,
+    }));
+    res.status(201).json({ data });
+  }),
+
+  /** The Company signs (AGREED), with the signatory's own marks and the seal. */
+  signForCompany: asyncHandler(async (req, res) => {
+    const proof = await signingProof.fromRequest(req);
+    const marks = await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id));
+    const data = await req.tenantDb((c) => signing.signForCompany(c, {
+      id: req.params.id, actor: actorOf(req), marks, proof,
+      ip: req.ip || null, userAgent: req.get("user-agent") || null,
+    }));
+    if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.status(201).json({ data });
+  }),
+
+  /**
+   * Everything the contract editor opens on, in one read: the contract, every
+   * field with where its value comes from, the clauses with what moved from
+   * the standard, and the review.
+   */
+  workspace: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => engine.workspace(c, req.params.id));
+    if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data });
+  }),
+
+  /**
+   * The live preview: the saved contract with the editor's UNSAVED state laid
+   * over it, rendered on the letterhead exactly as the PDF will be, blanks
+   * shown as the field they wait for. Writes nothing, so `view`.
+   *
+   * The review rides along, because it is a reading of the same unsaved state
+   * and the editor shows both at once.
+   */
+  preview: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb(async (c) => {
+      const row = await repo.findById(c, req.params.id);
+      if (!row) return null;
+      // A frozen contract previews as issued: the editor cannot change it.
+      const override = row.status === "DRAFT" ? req.body : null;
+      const mode = row.status === "DRAFT" ? "draft" : "final";
+      const loaded = await engine.documentData(c, row.hr_contract_id, { mode, override });
+      const html = await renderPreview(c, req, { id: row.hr_contract_id, loaded });
+      // The fields and whether each clause applies, as this unsaved state
+      // resolves them, so the Details panel's values and sources and the
+      // clause list's "does not apply" follow the typing without a second read.
+      const applies = {};
+      for (const cl of engine.clauseStates(loaded.composed)) applies[cl.key] = cl.applies;
+      return {
+        html,
+        review: loaded.composed.review,
+        title: loaded.composed.doc.title,
+        fields: engine.fieldStates(loaded.composed, loaded.row),
+        applies,
+      };
+    });
+    if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data });
+  }),
+
+  /** Deprecated (14830): the review alone, for a bundle from before the preview carried it. */
+  reviewTerms: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb(async (c) => {
+      const row = await repo.findById(c, req.params.id);
+      if (!row) return null;
+      const override = row.status === "DRAFT" ? req.body : null;
+      const loaded = await engine.documentData(c, row.hr_contract_id, { mode: "draft", override });
+      return { review: loaded.composed.review };
+    });
+    if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data });
+  }),
+
+  /**
+   * Draft ONE field with the model: the duties, an intern's objectives or a
+   * consultant's scope (see hr_contract.draft).
    *
    * ── WHY THIS IS THREE db CALLS AND NOT ONE ──────────────────────────────
    *
    * The model call takes seconds, and this deployment runs a
-   * 12-connection-per-tenant ceiling — holding a pooled connection across it is
-   * how one slow provider takes the whole tenant's pool. So: read the context
-   * and release, call the model with no connection held, then write.
-   *
-   * `llm.chat` is given the client only to resolve the tenant's configured
-   * vendor, which is why that read is its own short-lived call rather than
-   * being folded into the write below.
+   * 12-connection-per-tenant ceiling: holding a pooled connection across it
+   * is how one slow provider takes the whole tenant's pool. So: read the
+   * context and release, call the model with no connection held, then write
+   * the field and its provenance.
    */
   draftFor: asyncHandler(async (req, res) => {
     const id = req.params.id;
-    /* The tenant's own contract configuration rides along with the context read
-     * (14402). It is what makes the statutory library tenant-specific — their
-     * collective agreement, their CNPS employer number, their working week,
-     * their own extra clauses — and reading it here rather than inside the
-     * drafter keeps the model call holding no connection, which is the whole
-     * reason this handler is three db calls and not one. */
     const context = await req.tenantDb(async (c) => ({
       row: await repo.context(c, id),
       sopTitles: await repo.sopTitles(c),
-      config: await getSection(c, clauses.SETTINGS_SECTION),
     }));
     if (!context.row) throw new AppError("NOT_FOUND", "Contract not found", 404);
     const row = context.row;
-    const body = req.body || {};
+    if (row.status !== "DRAFT") {
+      throw new AppError("CONTRACT_TEXT_FROZEN", "This contract has been issued: its wording is what the parties were given", 422);
+    }
+    const typed = (row.fields && typeof row.fields === "object") ? row.fields : {};
+    const field = req.body.field || drafter.DRAFT_FIELD[row.kind] || null;
+    if (!field) throw new AppError("NOTHING_TO_DRAFT", "This kind of document has nothing to draft", 422);
 
-    // What the model is told. The employee's current job title and salary are
-    // OFFERED as defaults where the caller stated nothing — an HR officer
-    // drafting a confirmation letter for somebody already employed should not
-    // have to retype what the system knows. Anything the caller did state wins.
-    const terms = {
-      title: body.title,
-      entity_id: body.entity_id ?? row.entity_id ?? null,
-      /* The language the contract is WRITTEN in. The caller's pick, then
-       * whatever this contract was last drafted in, then the hiring entity's
-       * own default. Never the operator's UI language: a Cameroonian employer
-       * whose staff read French does not issue English contracts because the
-       * HR officer happens to have the app in English. */
-      language: body.language ?? row.language ?? (row.entity_language === "fr" ? "fr" : "en"),
-      professional_category: body.professional_category ?? row.professional_category ?? null,
-      job_title: body.job_title ?? row.employee_job_title ?? row.vacancy_title ?? null,
-      effective_on: body.effective_on ?? row.effective_on ?? null,
-      end_on: body.end_on ?? row.end_on ?? null,
-      gross_salary: body.gross_salary ?? (row.base_salary === null ? null : Number(row.base_salary)),
-      salary_currency: body.salary_currency || "XAF",
-      probation_months: body.probation_months ?? null,
-      notice_days: body.notice_days ?? drafter.DEFAULT_NOTICE_DAYS,
-      working_hours: body.working_hours ?? null,
-      place_of_work: body.place_of_work ?? null,
-      vacancy_id: body.vacancy_id ?? row.vacancy_id ?? null,
-    };
-
-    const draft = await req.tenantDb((c) =>
-      drafter.draft(c, {
-        ...terms,
-        kind: row.kind,
-        employee_name: row.employee_name,
-        employee_cnps: row.employee_cnps,
-        department: row.department,
-        reports_to: body.reports_to ?? null,
-        entity_name: row.entity_name,
-        entity_country: row.entity_country,
-        entity_address: row.entity_address,
-        entity_rccm: row.entity_rccm,
-        entity_niu: row.entity_niu,
-        // The probation end date the service is about to compute, so the
-        // clause can state it rather than leaving the reader to count months.
-        probation_ends_on: probationEndsFor(terms),
-        sop_titles: context.sopTitles,
-      }, { config: context.config }));
-
-    const saved = await req.tenantDb((c) =>
-      service.applyDraft(c, { id, draft, terms, actor: req.user || { user_id: null } }));
-    if (!saved) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    /* `review` rides ON the row rather than beside it, because `api-client`
-     * hands the caller `json.data` and nothing else — a sibling key would be
-     * dropped before the screen ever saw it.
-     *
-     * It is NOT a column and is deliberately not stored. It is a reading of the
-     * terms as they are right now: change the salary and it changes, fill in
-     * the category and it goes away. Persisting it would mean showing an HR
-     * officer a warning about a figure somebody has since corrected. */
-    res.json({ data: { ...saved, review: draft.review } });
-  }),
-
-  /**
-   * The compliance review of terms as they stand, without drafting anything.
-   *
-   * ── WHY THIS IS AN ENDPOINT AND NOT A CLIENT-SIDE CHECK ─────────────────
-   *
-   * The rules are in `hr_contract.clauses.review`, beside the clauses they are
-   * about, and two of them need facts the browser does not hold: the tenant's
-   * configured working week, and whether a CNPS employer number is on file. A
-   * second copy in TypeScript would be a second set of statutory limits to
-   * keep in step with the first, which is how one of them ends up a year out
-   * of date.
-   *
-   * `view`, not `edit`: it writes nothing, spends no model call, and an HR
-   * officer who may read a contract should be told what is wrong with it. The
-   * drafting screen calls it as the terms change, so a twenty-year fixed term
-   * is flagged while somebody is setting it rather than after they generate.
-   */
-  reviewTerms: asyncHandler(async (req, res) => {
-    const id = req.params.id;
-    const body = req.body || {};
-    const { row, config } = await req.tenantDb(async (c) => ({
-      row: await repo.context(c, id),
-      config: await getSection(c, clauses.SETTINGS_SECTION),
-    }));
-    if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
-
-    // The same merge `draftFor` performs, so the warning a draft returns and
-    // the warning the screen shows beforehand cannot disagree.
-    const tenant = clauses.tenantConfig(config);
-    const terms = {
+    const out = await req.tenantDb((c) => drafter.draft(c, {
+      field,
       kind: row.kind,
-      job_title: body.job_title ?? row.employee_job_title ?? null,
-      professional_category: body.professional_category ?? row.professional_category ?? null,
-      effective_on: body.effective_on ?? row.effective_on ?? null,
-      end_on: body.end_on ?? row.end_on ?? null,
-      gross_salary: body.gross_salary ?? (row.gross_salary === null ? null : Number(row.gross_salary)),
-      probation_months: body.probation_months ?? row.probation_months ?? null,
-      place_of_work: body.place_of_work ?? row.place_of_work ?? null,
-      employer_cnps: tenant.employer_cnps,
-      weekly_hours: tenant.weekly_hours,
-    };
-    res.json({ data: { review: clauses.review(terms, { kind: row.kind }) } });
+      language: row.language || (row.entity_language === "fr" ? "fr" : "en"),
+      employee_name: row.employee_name,
+      job_title: row.job_title || row.employee_job_title || row.vacancy_title || null,
+      department: row.department,
+      reports_to: typed.reports_to || null,
+      professional_category: row.professional_category,
+      entity_name: row.entity_name,
+      entity_country: row.entity_country,
+      school_name: typed.school_name || null,
+      gross_salary: row.gross_salary,
+      salary_currency: row.salary_currency,
+      place_of_work: row.place_of_work,
+      sop_titles: context.sopTitles,
+      current: req.body.current ?? typed[field] ?? null,
+    }));
+
+    if (out.value) {
+      await req.tenantDb((c) => service.saveDraftedField(c, {
+        id, field, value: out.value, aiGenerated: out.ai_generated, aiModel: out.ai_model, actor: actorOf(req),
+      }));
+    }
+    res.json({ data: out });
   }),
+
+  /* ── Contracts › Configure: the tenant's wording and defaults ─────────── */
+
+  templates: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => engine.templates(c)) })),
+
+  template: asyncHandler(async (req, res) => {
+    const { kind, language } = kindAndLanguage(req);
+    res.json({ data: await req.tenantDb((c) => engine.template(c, kind, language)) });
+  }),
+
+  saveTemplate: asyncHandler(async (req, res) => {
+    const { kind, language } = kindAndLanguage(req);
+    const data = await req.tenantDb(async (c) => {
+      await engine.saveTemplate(c, { kind, language, clauses: req.body.clauses, acceptance: req.body.acceptance ?? null, actor: actorOf(req) });
+      return engine.template(c, kind, language);
+    });
+    res.json({ data });
+  }),
+
+  /** Restore Standard: the tenant's copy goes, and the standard wording is used again. */
+  restoreTemplate: asyncHandler(async (req, res) => {
+    const { kind, language } = kindAndLanguage(req);
+    const data = await req.tenantDb(async (c) => {
+      await repo.deleteTemplate(c, { kind, language });
+      return engine.template(c, kind, language);
+    });
+    res.json({ data });
+  }),
+
+  /** A template's unsaved wording on the sample contract, for the Configure page's preview. */
+  templatePreview: asyncHandler(async (req, res) => {
+    const { kind, language } = kindAndLanguage(req);
+    const data = await req.tenantDb(async (c) => {
+      const loaded = await engine.templatePreviewData(c, { kind, language, clauses: req.body.clauses, acceptance: req.body.acceptance ?? null });
+      const html = await renderPreview(c, req, { id: null, loaded });
+      return { html, review: loaded.review };
+    });
+    res.json({ data });
+  }),
+
+  config: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => engine.config(c)) })),
+
+  saveConfig: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => engine.saveConfig(c, req.body, actorOf(req))) })),
 
   /**
    * Everything the contract page shows besides the contract itself: where it
@@ -189,7 +293,14 @@ module.exports = {
          * browser for a status panel is weight nobody asked for and a wider
          * disclosure than the panel needs — the page shows who signed, in what
          * capacity, when, and whether it still stands. */
-        const rows = await signatureRepo.listByRef(c, `hr_contract:${id}`);
+        /* Both refs: `employment_contract:` is the one every signature is made
+         * under (the document type, as the template service and the signing
+         * engine spell it); `hr_contract:` is what this panel used to read, so
+         * a seal made under it before 14830 is still listed. */
+        const rows = [
+          ...(await signatureRepo.listByRef(c, signing.refOf(id))),
+          ...(await signatureRepo.listByRef(c, `hr_contract:${id}`)),
+        ];
         signatures = rows.map((r) => ({
           signature_id: r.signature_id,
           signer_name: r.signer_name,
@@ -213,8 +324,8 @@ module.exports = {
   }),
 
   /**
-   * Renew a contract (10708) — the new DRAFT lands on top of the list, terms
-   * carried over, ready to be drafted with the new dates and sent.
+   * Renew a contract (10708): the new DRAFT lands on top of the list, terms
+   * carried over and the wording seeded afresh, ready to be checked and issued.
    */
   renewFor: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) =>
@@ -222,7 +333,7 @@ module.exports = {
         id: req.params.id,
         effective_on: req.body.effective_on ?? null,
         end_on: req.body.end_on ?? null,
-        actor: req.user || { user_id: null },
+        actor: actorOf(req),
       }));
     if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
     res.status(201).json({ data: row });
@@ -239,7 +350,7 @@ module.exports = {
   }),
 
   setStatus: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, actor: req.user || { user_id: null } }));
+    const row = await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, actor: actorOf(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
     res.json({ data: row });
   }),

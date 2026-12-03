@@ -162,4 +162,121 @@ module.exports = {
     );
     return (rows[0] && rows[0].entity_id) || null;
   },
+
+  /* ── the contract engine (14830) ─────────────────────────────────────── */
+
+  /**
+   * Everything the employee file says that a contract can print.
+   *
+   * The manager's job title is read here because "reports to the Sales
+   * Manager" names a POSITION, not a person: the person changes, the contract
+   * does not. Their name is kept for the internship supervisor, which is a
+   * person.
+   */
+  async employeeFacts(client, employeeId) {
+    if (!employeeId) return null;
+    const { rows } = await client.query(
+      `SELECT e.employee_id, e.entity_id, e.full_name, e.department, e.job_title, e.cnps_number,
+              e.base_salary, e.salary_currency, e.bank_block, e.payment_method, e.staff_no,
+              e.civility, e.gender, e.date_of_birth, e.place_of_birth, e.nationality,
+              e.marital_status, e.dependent_children, e.id_document_type, e.id_document_number,
+              e.phone_mobile, e.email, e.personal_email, e.residence_address, e.residence_city,
+              e.place_of_work, e.probation_months, e.hired_on,
+              m.job_title AS manager_job_title, m.full_name AS manager_name
+         FROM employee e
+         LEFT JOIN employee m ON m.employee_id = e.reports_to
+        WHERE e.employee_id = $1`,
+      [employeeId],
+    );
+    return rows[0] || null;
+  },
+
+  /** The corporate entity, as the parties block introduces it. */
+  async entityFacts(client, entityId) {
+    const { rows } = entityId
+      ? await client.query(
+        `SELECT entity_id, legal_name, legal_form, rccm, niu, address, country_code, default_language
+           FROM corporate_entity WHERE entity_id = $1`,
+        [entityId],
+      )
+      : await client.query(
+        `SELECT entity_id, legal_name, legal_form, rccm, niu, address, country_code, default_language
+           FROM corporate_entity WHERE is_active ORDER BY created_at LIMIT 1`,
+      );
+    return rows[0] || null;
+  },
+
+  /**
+   * Who signs for the company: the current legal representative, else a
+   * current director. "Current" is effective_to unset; an appointment that
+   * ended last year is not who signs today's contracts.
+   */
+  async representative(client, entityId) {
+    if (!entityId) return null;
+    const { rows } = await client.query(
+      `SELECT full_name, title, role
+         FROM entity_person
+        WHERE entity_id = $1 AND is_active AND holder_type = 'PERSON'
+          AND role IN ('LEGAL_REPRESENTATIVE', 'DIRECTOR')
+          AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
+        ORDER BY CASE role WHEN 'LEGAL_REPRESENTATIVE' THEN 0 ELSE 1 END, effective_from DESC NULLS LAST, created_at
+        LIMIT 1`,
+      [entityId],
+    );
+    return rows[0] || null;
+  },
+
+  /** The tenant's own wording of a kind in a language, or null for the standard. */
+  async templateFor(client, kind, language) {
+    const { rows } = await client.query(
+      "SELECT * FROM hr_contract_template WHERE kind = $1 AND language = $2",
+      [kind, language],
+    );
+    return rows[0] || null;
+  },
+
+  /** Every customised template, with who last changed it. */
+  async listTemplates(client) {
+    const { rows } = await client.query(
+      `SELECT t.kind, t.language, t.version, t.updated_at, u.full_name AS updated_by_name
+         FROM hr_contract_template t
+         LEFT JOIN app_user u ON u.user_id = t.updated_by
+        ORDER BY t.kind, t.language`,
+    );
+    return rows;
+  },
+
+  /** Save a tenant's wording. The version counts saves, so a contract records which one it started from. */
+  async saveTemplate(client, { kind, language, clauses, acceptance, userId }) {
+    const { rows } = await client.query(
+      `INSERT INTO hr_contract_template (kind, language, clauses, acceptance, updated_by)
+       VALUES ($1, $2, $3::jsonb, $4, $5)
+       ON CONFLICT (kind, language) DO UPDATE SET
+         clauses = EXCLUDED.clauses, acceptance = EXCLUDED.acceptance,
+         version = hr_contract_template.version + 1,
+         updated_by = EXCLUDED.updated_by, updated_at = now()
+       RETURNING *`,
+      [kind, language, JSON.stringify(clauses || []), acceptance ?? null, userId || null],
+    );
+    return rows[0];
+  },
+
+  /** Restore the standard: the tenant's copy is deleted, not blanked. */
+  async deleteTemplate(client, { kind, language }) {
+    const { rowCount } = await client.query(
+      "DELETE FROM hr_contract_template WHERE kind = $1 AND language = $2",
+      [kind, language],
+    );
+    return rowCount > 0;
+  },
+
+  /** The employee a contract belongs to, for the self-service routes. */
+  async ownedBy(client, id, employeeId) {
+    if (!employeeId) return null;
+    const { rows } = await client.query(
+      "SELECT * FROM hr_contract WHERE hr_contract_id = $1 AND employee_id = $2",
+      [id, employeeId],
+    );
+    return rows[0] || null;
+  },
 };

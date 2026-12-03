@@ -18,7 +18,7 @@ import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
 import { Button } from "@/components/ui/button";
 import { ComposeIconButton as MailIconButton } from "@/features/comms/inbox/composer/compose-icon-button";
 import { DocButton } from "@/components/doc-button";
-import { UploadSigned } from "@/features/hr/contracts";
+import { UploadSigned } from "@/features/hr/contract-upload";
 import { AttendanceHistory } from "./attendance-history";
 import { groupContracts } from "@/features/hr/contracts-grouping";
 import { Input } from "@/components/ui/input";

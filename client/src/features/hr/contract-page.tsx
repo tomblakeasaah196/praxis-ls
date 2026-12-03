@@ -1,153 +1,96 @@
 /**
- * Contract 360 — `/hr/contracts/:contractId`.
+ * The contract editor — `/hr/contracts/:contractId` (14830).
  *
- * ── WHAT THIS REPLACES ────────────────────────────────────────────────────
+ * Edit on the left, the contract as it will print on the right, updating as
+ * you type. The right-hand page is the server's own rendering of the unsaved
+ * state (POST /contracts/:id/preview): the same template, letterhead, seals
+ * and verify block the PDF comes from, so what is checked here is what is
+ * sent. Blanks show as the field they wait for, and clicking any value on the
+ * page opens the field that sets it.
  *
- * A `<Modal>` with no `size` prop, which is `max-w-lg`: 512 pixels. Inside it,
- * a `lg:grid-cols-[320px_1fr]` document layout. `lg:` is a VIEWPORT breakpoint,
- * so on a 1920px screen the two-column grid engaged inside a 512px box — the
- * terms took their fixed 320 and the contract text got what was left, about
- * 150 pixels. The result was a four-page legal document being edited in a pane
- * that wrapped its own placeholder two words to a line, with the "Draft with
- * AI" button clipped by the dialog edge and a horizontal scrollbar along the
- * bottom.
+ * ── THREE TABS ON THE LEFT ────────────────────────────────────────────────
  *
- * The cramping was the symptom. The cause is that a contract is not a form. It
- * is the record an employment relationship is defended with, and it needs an
- * address: a URL you can send someone, a page that survives a refresh
- * mid-draft, a ⌘K entry, and a route the shell can permission-filter — an
- * unregistered route is treated as ungated, which on a screen showing salaries
- * is the wrong default.
+ *   Details    every value the wording names, with where it came from
+ *              (contract-fields). Most come from the employee's file and the
+ *              company; what is typed here belongs to this contract only.
+ *   Clauses    the wording itself, clause by clause (contract-clauses). It
+ *              starts as the company's wording for this kind and language
+ *              (Contracts › Configure), or the standard text when the company
+ *              has not written its own.
+ *   Signing    who has signed, the email requests out, and the history.
  *
- * ── THE THREE REGIONS, AND WHY THE WIDTHS ARE WHAT THEY ARE ───────────────
+ * ── SAVING ────────────────────────────────────────────────────────────────
  *
- * Terms on the left at a fixed 320, because they are short labelled fields and
- * a wider column just spreads them out. The document in the middle taking
- * everything left over, because it is the thing being worked on. The record's
- * context on the right — what is wrong with it, who signed it, what it
- * replaces, what else this person has signed — at a fixed 320, because it is
- * read rather than typed into.
+ * There is no Save button. A draft saves itself shortly after typing stops,
+ * and the header says whether it has. The preview is asked for sooner than
+ * the save, because seeing the result is what the typing is for.
  *
- * The grid only splits where there is room for the columns it is making, and
- * the third region appears a breakpoint later than the second. That is the
- * whole lesson of the dialog this replaces.
+ * ── WHAT ISSUING DOES ─────────────────────────────────────────────────────
+ *
+ * Issuing fixes the text: every value is resolved one last time and frozen,
+ * the contract gets its number, and nothing in it changes again. Then it is
+ * signed, electronically (the Company here, the person from the email link or
+ * My HR) or on paper (print, sign, upload the scan, mark it signed). A change
+ * after that is an amendment, which is a contract of its own.
  */
 import * as React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
-import { tenant } from "@/lib/api-client";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { useDebounced } from "@/lib/use-debounced";
 import { pageShell } from "@/lib/layout";
 import { money, dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { useCan, useCanMove } from "@/lib/route-access";
+import { transitionActions } from "@praxis/shared";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { DateField } from "@/components/ui/date-field";
-import { Input } from "@/components/ui/input";
-import { Field, Select } from "@/components/ui/modal";
+import { DocButton } from "@/components/doc-button";
+import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
+import { Field } from "@/components/ui/modal";
+import { MoreIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
+import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState, ErrorState } from "@/components/ui/states";
+import { ErrorState } from "@/components/ui/states";
+import { Tabs } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
-import { ContractTextEditor } from "./contract-text-editor";
-import { useContractEditor } from "./use-contract-editor";
-import { CONTRACT_TERMS_CLEARABLE } from "./clear-on-edit";
-import { withClears } from "@/lib/clear-on-edit";
+import { useSigningProof } from "@/components/signing/use-signing-proof";
+import { SendForSignatureModal, SignatureChainOnRecord } from "@/features/vault/sign-document";
+import { ContractPreview } from "./contract-preview";
+import { ClauseList } from "./contract-clauses";
+import { FieldsPanel } from "./contract-fields";
+import { storedClauses, toPayload, typedFrom } from "./contract-model";
+import { DRAFT_FIELD, KIND_LABEL, STATUS_LABEL, STATUS_TONE } from "./contract-vocab";
+import { UploadSigned } from "./contract-upload";
 
-const numOrUndef = (v: string) => (v === "" ? undefined : Number(v));
+const DOC_TYPE = "EMPLOYMENT_CONTRACT";
+/** The reasons a person's signature on a contract is given under. */
+const PERSON_REASONS = new Set(["READ_APPROVED", "ACKNOWLEDGED", "ACCEPTED"]);
 
-const STATUS_TONE: Record<string, "ok" | "warn" | "mute" | "blue"> = {
-  DRAFT: "mute",
-  ISSUED: "blue",
-  SIGNED: "ok",
-  ENDED: "warn",
-};
+type SaveState = "idle" | "saving" | "saved" | "error";
+type Tab = "details" | "clauses" | "signing";
 
-const KIND_LABEL: Record<string, string> = {
-  EMPLOYMENT: "Employment Contract",
-  OFFER_LETTER: "Offer of Employment",
-  CONFIRMATION: "Certificate of Employment",
-  TERMINATION: "Notice of Termination",
-};
-
-/* ── the paper ─────────────────────────────────────────────────────────────*/
-
-type Preview = { html: string };
-
-/**
- * The contract as it will print, on the tenant's own letterhead.
- *
- * Sandboxed and same-origin-only, the same frame `components/document-view`
- * uses — the HTML is our own renderer's output, but it carries a full
- * stylesheet and must not inherit or reach into the app's.
- *
- * It re-fetches when the SAVED body changes, not on every keystroke: this is a
- * server render of the stored record, so previewing an unsaved draft would
- * show the previous text under the new terms and quietly mislead.
- */
-function ContractPaper({ id, revision }: { id: string; revision: number }) {
-  const preview = useResource<Preview>(
-    () =>
-      tenant<Preview>(`/document-templates/EMPLOYMENT_CONTRACT/preview`, {
-        method: "POST",
-        body: { record_id: id },
-      }),
-    [id, revision],
-  );
-
-  if (preview.loading) return <Skeleton className="h-[60vh] w-full rounded-lg" />;
-  if (preview.error) return <ErrorState message={preview.error} />;
-  if (!preview.data?.html) return <EmptyState title="Nothing to preview" />;
-
-  return (
-    /* THE FRAME SCROLLS, rather than being measured and grown.
-     *
-     * `components/document-view` reads the loaded document's scrollHeight to
-     * make its preview seamless inside a page that scrolls as a whole. That
-     * read is a cross-origin access the browser may refuse, so it needs a
-     * try/catch with nothing in it — and the client's silent-catch taxonomy
-     * (storage, parse, teardown) has no honest class for "the browser said
-     * no", which is how that one became a standing lint warning.
-     *
-     * Here the pane around it already scrolls and the contract is several
-     * pages, so there is nothing to gain: a full-height frame with its own
-     * scrollbar is the same reading experience, with no measurement, no state
-     * and no catch. */
-    <div className="min-h-0 flex-1 overflow-hidden rounded-lg bg-[rgb(var(--ink)_/_0.06)] p-4">
-      <iframe
-        title={tr("Contract preview")}
-        srcDoc={preview.data.html}
-        sandbox="allow-same-origin"
-        className="h-full min-h-[60vh] w-full rounded-md bg-white"
-      />
-    </div>
-  );
-}
-
-/* ── the right rail ────────────────────────────────────────────────────────*/
+/* ── the Signing tab ───────────────────────────────────────────────────────*/
 
 function SignaturePanel({ signatures }: { signatures: api.ContractSignature[] }) {
-  if (!signatures.length) {
-    return <p className="micro">Not signed.</p>;
-  }
+  if (!signatures.length) return <p className="micro">{tr("Not signed yet.")}</p>;
   return (
     <ul className="space-y-2">
       {signatures.map((s) => (
         <li key={s.signature_id} className="flex items-start justify-between gap-2 text-sm">
           <div className="min-w-0">
-            <div className="truncate font-medium">{s.signer_name || "—"}</div>
+            <div className="truncate font-medium">{s.signer_name || tr("Unknown")}</div>
             <div className="micro">
-              {[s.signer_role, s.party].filter(Boolean).join(" · ") || "—"}
+              {s.sign_reason === "AGREED" ? tr("For the Company") : tr("Signed as the Other Party")}
             </div>
           </div>
           <div className="shrink-0 text-right">
             {/* A revoked signature still shows. "Nobody signed this" and
-                "somebody signed it and it was withdrawn" are different facts,
-                and only one of them is a reason to re-issue. */}
+                "somebody signed it and it was withdrawn" are different facts. */}
             {s.revoked_at ? (
               <Pill tone="warn">{tr("Revoked")}</Pill>
             ) : (
@@ -166,19 +109,9 @@ const RELATION_LABEL: Record<string, string> = {
   sibling: "Also on File",
 };
 
-function ChainPanel({
-  chain,
-  currency,
-}: {
-  chain: api.ContractChainRow[];
-  currency: string;
-}) {
+function ChainPanel({ chain, currency }: { chain: api.ContractChainRow[]; currency: string }) {
   const navigate = useNavigate();
-  if (!chain.length) return <p className="micro">No other contracts for this person.</p>;
-
-  // Grouped so the renewal chain reads before the rest of the history: what
-  // this contract replaces and what replaced it are the two rows somebody
-  // opening an old contract most needs to see.
+  if (!chain.length) return <p className="micro">{tr("No other contracts for this person.")}</p>;
   const order: api.ContractChainRow["relation"][] = ["superseded_by", "renews", "sibling"];
   return (
     <div className="space-y-3">
@@ -187,7 +120,7 @@ function ChainPanel({
         if (!rows.length) return null;
         return (
           <div key={relation} className="space-y-1">
-            <p className="micro">{RELATION_LABEL[relation]}</p>
+            <p className="micro">{tr(RELATION_LABEL[relation])}</p>
             {rows.map((c) => (
               <button
                 key={c.hr_contract_id}
@@ -196,10 +129,8 @@ function ChainPanel({
                 className="flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent"
               >
                 <span className="min-w-0 truncate">
-                  {c.doc_number || KIND_LABEL[c.kind || ""] || c.kind}
-                  {c.effective_on ? (
-                    <span className="micro ml-1">{dateFmt(c.effective_on)}</span>
-                  ) : null}
+                  {c.doc_number || tr(KIND_LABEL[c.kind || ""] || "Contract")}
+                  {c.effective_on ? <span className="micro ml-1">{dateFmt(c.effective_on)}</span> : null}
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   {c.gross_salary != null && (
@@ -207,7 +138,7 @@ function ChainPanel({
                       {money(Number(c.gross_salary), c.salary_currency || currency)}
                     </span>
                   )}
-                  <Pill tone={STATUS_TONE[c.status] || "mute"}>{c.status}</Pill>
+                  <Pill tone={STATUS_TONE[c.status] || "mute"}>{tr(STATUS_LABEL[c.status] || c.status)}</Pill>
                 </span>
               </button>
             ))}
@@ -218,129 +149,295 @@ function ChainPanel({
   );
 }
 
+/* ── the review strip ──────────────────────────────────────────────────────*/
+
+function ReviewStrip({
+  review,
+  onField,
+}: {
+  review: api.ContractWarning[];
+  onField: (key: string) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  if (!review.length) return null;
+  const errors = review.filter((w) => w.level === "error");
+  const rest = review.filter((w) => w.level !== "error");
+  const shown = open ? review : errors.length ? errors.slice(0, 3) : rest.slice(0, 2);
+  return (
+    <div
+      className={cn(
+        "rounded-lg border px-3 py-2",
+        errors.length ? "border-bad/40 bg-bad-fill/5" : "border-warn/40 bg-warn-fill/5",
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-medium">
+          {errors.length
+            ? tv("{{n}} to complete before issuing", { n: errors.length })
+            : tr("Ready to issue")}
+        </span>
+        {rest.length > 0 && (
+          <span className="text-muted-foreground">{tv("{{n}} to check", { n: rest.length })}</span>
+        )}
+        {review.length > shown.length || open ? (
+          <button
+            type="button"
+            className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? tr("Show Less") : tr("Show All")}
+          </button>
+        ) : null}
+      </div>
+      <ul className="mt-1.5 space-y-1">
+        {shown.map((w, i) => (
+          <li key={`${w.code}:${w.field || i}`} className="flex gap-2 text-sm">
+            <span
+              aria-hidden="true"
+              className={cn("mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full", w.level === "error" ? "bg-bad" : "bg-warn")}
+            />
+            {w.field ? (
+              <button
+                type="button"
+                className="text-left underline-offset-2 hover:underline"
+                onClick={() => onField(w.field as string)}
+              >
+                {w.message}
+              </button>
+            ) : (
+              <span>{w.message}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /* ── the page ──────────────────────────────────────────────────────────────*/
 
 export function ContractPage() {
   const { contractId = "" } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const [confirm, confirmDialog] = useConfirm();
+  const can = useCan("MOD-12");
+  const mayMove = useCanMove("MOD-12", transitionActions.contractStatus);
+  const [confirm, confirmUi] = useConfirm();
+  const [confirmSign, signUi] = useSigningProof();
 
-  const contract = useResource(() => api.getContract(contractId), [contractId]);
+  const ws = useResource(() => api.contractWorkspace(contractId), [contractId], { fresh: true });
   const dossier = useResource(() => api.contractDossier(contractId), [contractId]);
+  const w = ws.data;
+  const c = w?.contract;
 
-  const c = contract.data;
-  const locked = !!c && c.status !== "DRAFT";
+  /* The editor's own state, seeded from the workspace and then owned here. */
+  const [typed, setTyped] = React.useState<Record<string, unknown>>({});
+  const [currency, setCurrency] = React.useState("XAF");
+  const [clauses, setClauses] = React.useState<api.ContractClauseState[]>([]);
+  const [acceptance, setAcceptance] = React.useState<string | null>(null);
+  const [rev, setRev] = React.useState(0);
+  const revRef = React.useRef(0);
+  revRef.current = rev;
+  const savedRev = React.useRef(0);
 
-  const [f, setF] = React.useState<Record<string, string>>({});
-  const [body, setBody] = React.useState("");
+  /* What the server last said about the unsaved state. */
+  const [html, setHtml] = React.useState<string | null>(null);
+  const [updating, setUpdating] = React.useState(false);
+  const [previewError, setPreviewError] = React.useState<string | null>(null);
+  const [review, setReview] = React.useState<api.ContractWarning[]>([]);
+  const [states, setStates] = React.useState<api.ContractFieldState[]>([]);
+  const [applies, setApplies] = React.useState<Record<string, boolean | undefined>>({});
+
+  const [tab, setTab] = React.useState<Tab>("details");
+  const [pane, setPane] = React.useState<"edit" | "preview">("edit");
+  const [openClause, setOpenClause] = React.useState<string | null>(null);
+  const [focusField, setFocusField] = React.useState<string | null>(null);
+  const [saveState, setSaveState] = React.useState<SaveState>("idle");
+  const [saveError, setSaveError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [view, setView] = React.useState<"text" | "paper">("text");
-  const [review, setReview] = React.useState<api.ContractWarning[]>([]);
-  const [reviewFailed, setReviewFailed] = React.useState(false);
-  /** Bumped on every successful save, so the paper re-renders the stored
-   *  record rather than a stale one. */
-  const [revision, setRevision] = React.useState(0);
+  const [sending, setSending] = React.useState(false);
+  const [requestsKey, setRequestsKey] = React.useState(0);
 
-  // Seeded once per contract, then owned by the form. Re-seeding on every
-  // fetch would discard what somebody is in the middle of typing.
-  const seeded = React.useRef<string | null>(null);
+  /* Seeded once per contract, and again only after a step that changed the
+     record server-side (issue, sign, a language switch), each of which flushes
+     the draft first. Not on every read: the workspace also refetches when the
+     window regains focus, and reseeding then would drop whatever was typed in
+     the second before the autosave. */
+  const seededFor = React.useRef<string | null>(null);
+  const reseed = React.useRef(false);
   React.useEffect(() => {
-    if (!c || seeded.current === c.hr_contract_id) return;
-    seeded.current = c.hr_contract_id;
-    setF({
-      title: c.title || "",
-      language: c.language || "en",
-      professional_category: c.professional_category || "",
-      job_title: c.job_title || "",
-      effective_on: c.effective_on || "",
-      end_on: c.end_on || "",
-      gross_salary: c.gross_salary == null ? "" : String(c.gross_salary),
-      salary_currency: c.salary_currency || "XAF",
-      probation_months: c.probation_months == null ? "" : String(c.probation_months),
-      notice_days: c.notice_days == null ? "" : String(c.notice_days),
-      working_hours: c.working_hours || "",
-      place_of_work: c.place_of_work || "",
+    if (!w) return;
+    if (seededFor.current === w.contract.hr_contract_id && !reseed.current) return;
+    seededFor.current = w.contract.hr_contract_id;
+    reseed.current = false;
+    setTyped(typedFrom(w.contract as unknown as Record<string, unknown>, w.catalog));
+    setCurrency(w.contract.salary_currency || "XAF");
+    setClauses(w.clauses);
+    setAcceptance(w.acceptance);
+    setReview(w.review);
+    setStates(w.fields);
+    setApplies({});
+    setSaveState("idle");
+    // A new revision, so the preview renders it, that is already saved: it IS
+    // what the server holds, and saving it back on open would be a write for
+    // nothing (and a "Saving…" flash on every visit).
+    setRev((r) => {
+      savedRev.current = r + 1;
+      return r + 1;
     });
-    setBody(c.body_md || "");
-  }, [c]);
+  }, [w]);
 
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
-
-  const terms = React.useCallback(
-    () => ({
-      title: f.title || undefined,
-      language: f.language === "fr" ? ("fr" as const) : ("en" as const),
-      professional_category: f.professional_category || undefined,
-      job_title: f.job_title || undefined,
-      effective_on: f.effective_on || undefined,
-      end_on: f.end_on || undefined,
-      gross_salary: numOrUndef(f.gross_salary),
-      salary_currency: f.salary_currency || undefined,
-      probation_months: numOrUndef(f.probation_months),
-      notice_days: numOrUndef(f.notice_days),
-      working_hours: f.working_hours || undefined,
-      place_of_work: f.place_of_work || undefined,
-    }),
-    [f],
+  const editable = !!w?.editable;
+  /* An issued contract from before the engine has no frozen values, and its
+     terms can still be recorded (the probation and notice the signed paper
+     states), which is what puts it in front of the expiry watcher. */
+  const recordTerms = !!w && !w.editable && !w.frozen && c?.status !== "ENDED";
+  const fieldEditable = React.useCallback(
+    (def: api.ContractFieldDef) => editable || (recordTerms && !!def.column),
+    [editable, recordTerms],
   );
 
-  /* The review, recomputed as the terms settle. Debounced because it is a
-     round trip per change and the answer for a half-typed salary is noise. */
-  const settled = useDebounced(f, 600);
-  React.useEffect(() => {
-    if (!contractId || !seeded.current) return;
-    let live = true;
-    api
-      .reviewContractTerms(contractId, {
-        language: settled.language === "fr" ? "fr" : "en",
-        professional_category: settled.professional_category || undefined,
-        job_title: settled.job_title || undefined,
-        effective_on: settled.effective_on || undefined,
-        end_on: settled.end_on || undefined,
-        gross_salary: numOrUndef(settled.gross_salary || ""),
-        probation_months: numOrUndef(settled.probation_months || ""),
-        place_of_work: settled.place_of_work || undefined,
-      })
-      .then((r) => {
-        if (!live) return;
-        setReview(r.review || []);
-        setReviewFailed(false);
-      })
-      .catch(() => {
-        /* Not swallowed. The review is advisory, so a failed round trip must
-           not redden a page somebody is drafting on — but "nothing to flag"
-           and "we could not check" are different claims, and showing the
-           first when the second is true is how a twenty-year term gets
-           issued under a panel that looked content. */
-        if (live) setReviewFailed(true);
-      });
-    return () => {
-      live = false;
+  const stateRef = React.useRef({ typed, currency, clauses, acceptance });
+  stateRef.current = { typed, currency, clauses, acceptance };
+
+  const draftState = React.useCallback((): api.ContractDraftState => {
+    const s = stateRef.current;
+    const { fields, columns } = toPayload(s.typed, w?.catalog || []);
+    return {
+      fields,
+      ...columns,
+      salary_currency: s.currency,
+      clauses: storedClauses(s.clauses),
+      acceptance: s.acceptance,
     };
-  }, [contractId, settled]);
+  }, [w]);
 
-  const editor = useContractEditor({
-    initialMd: c?.body_md,
-    editable: !locked,
-    onChange: setBody,
-  });
+  const change = React.useCallback(() => setRev((r) => r + 1), []);
 
-  async function draft() {
-    setBusy("draft");
+  /* The preview: soon after typing stops, the previous request abandoned. */
+  React.useEffect(() => {
+    if (!w || !rev) return;
+    const ctl = new AbortController();
+    const t = window.setTimeout(
+      async () => {
+        setUpdating(true);
+        try {
+          const r = await api.previewContract(contractId, draftState(), ctl.signal);
+          if (ctl.signal.aborted) return;
+          setHtml(r.html);
+          setReview(r.review || []);
+          if (r.fields) setStates(r.fields);
+          if (r.applies) setApplies(r.applies);
+          setPreviewError(null);
+        } catch (e) {
+          if (!ctl.signal.aborted) setPreviewError(errMsg(e));
+        } finally {
+          if (!ctl.signal.aborted) setUpdating(false);
+        }
+      },
+      html ? 450 : 0,
+    );
+    return () => {
+      window.clearTimeout(t);
+      ctl.abort();
+    };
+    // `html` is read for the first-load delay only; the request follows `rev`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rev, w, contractId, draftState]);
+
+  /* The save: the whole draft, a little after the preview. Chained, so two
+     saves never race each other to the server. It never rejects: a failure is
+     put on screen (saveState and its message) and the next change retries.
+     It resolves true when everything typed so far is saved. */
+  const chain = React.useRef<Promise<boolean>>(Promise.resolve(true));
+  const saveNow = React.useCallback((): Promise<boolean> => {
+    const run = async (): Promise<boolean> => {
+      const target = revRef.current;
+      if (savedRev.current >= target || !w) return true;
+      if (!w.editable && !recordTerms) return true;
+      setSaveState("saving");
+      try {
+        const body = draftState();
+        // Past DRAFT only the recorded terms travel; the wording is fixed.
+        const { fields: _f, clauses: _c, acceptance: _a, ...terms } = body;
+        await api.updateContract(contractId, w.editable ? body : terms);
+        savedRev.current = Math.max(savedRev.current, target);
+        setSaveError(null);
+        setSaveState(revRef.current > target ? "saving" : "saved");
+        return true;
+      } catch (e) {
+        setSaveError(errMsg(e));
+        setSaveState("error");
+        return false;
+      }
+    };
+    const next = chain.current.then(run);
+    chain.current = next;
+    return next;
+  }, [w, recordTerms, draftState, contractId]);
+
+  React.useEffect(() => {
+    if (!w || rev <= savedRev.current) return;
+    if (!w.editable && !recordTerms) return;
+    const t = window.setTimeout(() => void saveNow(), 900);
+    return () => window.clearTimeout(t);
+  }, [rev, w, recordTerms, saveNow]);
+
+  /* Leaving with a change not yet saved: send it on the way out. */
+  const saveRef = React.useRef(saveNow);
+  saveRef.current = saveNow;
+  React.useEffect(
+    () => () => {
+      void saveRef.current();
+    },
+    [],
+  );
+
+  /* ── editing ── */
+
+  const setField = (key: string, value: unknown) => {
+    setTyped((t) => ({ ...t, [key]: value }));
+    change();
+  };
+  const resetField = (key: string) => {
+    setTyped((t) => {
+      const next = { ...t };
+      delete next[key];
+      return next;
+    });
+    change();
+  };
+
+  /** Clicked on the page, or named by the review: open the field that sets it. */
+  const revealField = React.useCallback((key: string) => {
+    setTab("details");
+    setPane("edit");
+    setFocusField(key);
+    // Two frames: the first lets the Details tab mount, the second finds it.
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() => {
+        const row = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(key)}"]`);
+        if (!row) return;
+        row.scrollIntoView({ block: "center", behavior: "smooth" });
+        row.querySelector<HTMLElement>("input, textarea, select")?.focus({ preventScroll: true });
+      }),
+    );
+  }, []);
+
+  const clausesWithApplies = React.useMemo(
+    () => clauses.map((cl) => (cl.key in applies ? { ...cl, applies: applies[cl.key] } : cl)),
+    [clauses, applies],
+  );
+
+  /* ── actions ── */
+
+  async function run(name: string, fn: () => Promise<void>) {
+    setBusy(name);
     setError(null);
     try {
-      const row = await api.draftContract(contractId, terms());
-      setReview(row.review || []);
-      setBody(row.body_md || "");
-      // Remount the editor on the drafted text. Setting content through the
-      // instance would leave the undo stack holding a document the user never
-      // typed, so "undo" after a redraft would walk back into the old one.
-      seeded.current = null;
-      await contract.reload();
-      setRevision((n) => n + 1);
-      toast.success(tr("Drafted."));
+      await fn();
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -348,61 +445,165 @@ export function ContractPage() {
     }
   }
 
-  async function save() {
-    setBusy("save");
-    setError(null);
-    try {
-      const { title, ...rest } = terms();
-      await api.updateContract(contractId, {
-        // A term the operator emptied goes as null, so it is cleared rather
-        // than read as "leave it alone" and kept.
-        ...withClears(rest, c, CONTRACT_TERMS_CLEARABLE),
-        // The wording, title included, only travels while the contract is a
-        // DRAFT. Past that the server refuses it, and sending it back
-        // unchanged would make every "record the terms" save depend on the
-        // text round-tripping byte for byte.
-        ...(locked ? {} : { title, body_md: body }),
+  const reloadAll = async () => {
+    reseed.current = true;
+    await Promise.all([ws.reload(), dossier.reload()]);
+  };
+
+  async function switchLanguage(next: "en" | "fr") {
+    if (!w || next === w.language) return;
+    const ok = await confirm({
+      title: next === "fr" ? tr("Write this contract in French?") : tr("Write this contract in English?"),
+      body: tr(
+        "The clauses are replaced by the company's wording in that language. Changes made to the clauses of this contract are lost; the details are kept.",
+      ),
+      confirmLabel: next === "fr" ? tr("Switch to French") : tr("Switch to English"),
+      cancelLabel: tr("Cancel"),
+    });
+    if (!ok) return;
+    await run("language", async () => {
+      // The details first, then the language alone: sent without clauses, the
+      // server seeds the wording of the new language.
+      const { clauses: _c, acceptance: _a, ...details } = draftState();
+      await api.updateContract(contractId, { ...details, language: next });
+      savedRev.current = revRef.current;
+      setHtml(null);
+      setOpenClause(null);
+      reseed.current = true;
+      await ws.reload();
+    });
+  }
+
+  async function draftWithAi(field: "duties" | "objectives" | "scope") {
+    await run("draft", async () => {
+      // Saved first: the model writes around the terms as they stand.
+      if (!(await saveNow())) return;
+      const current = typed[field];
+      const r = await api.draftContractField(contractId, {
+        field,
+        current: typeof current === "string" && current.trim() ? current : undefined,
       });
-      await Promise.all([contract.reload(), dossier.reload()]);
-      setRevision((n) => n + 1);
-      toast.success(tr("Saved."));
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
+      if (!r.value) {
+        toast.error(tr("Nothing could be drafted for this field."));
+        return;
+      }
+      setTyped((t) => ({ ...t, [field]: r.value }));
+      change();
+      toast.success(r.ai_generated ? tr("Drafted. Read it before issuing.") : tr("A starting text was added. Adapt it to the role."));
+    });
+  }
+
+  const blocking = review.filter((x) => x.level === "error");
+
+  async function issue() {
+    const ok = await confirm({
+      title: tr("Issue this contract?"),
+      body: tr(
+        "Its wording and every value in it are fixed, and it gets its number. After this it can only be signed, ended, or changed by an amendment.",
+      ),
+      confirmLabel: tr("Issue Contract"),
+      cancelLabel: tr("Cancel"),
+    });
+    if (!ok) return;
+    await run("issue", async () => {
+      if (!(await saveNow())) return;
+      await api.setContractStatus(contractId, "ISSUED");
+      await reloadAll();
+      setTab("signing");
+      toast.success(tr("Issued. It can now be signed."));
+    });
+  }
+
+  async function signForCompany() {
+    const proof = await confirmSign({ entityRef: api.contractSignRef(contractId), docType: DOC_TYPE });
+    if (!proof) return;
+    await run("sign", async () => {
+      await api.signContractForCompany(contractId, proof);
+      await reloadAll();
+      toast.success(tr("Signed for the company."));
+    });
+  }
+
+  async function markSigned() {
+    const ok = await confirm({
+      title: tr("Mark this contract as signed?"),
+      body: tr(
+        "Use this when both parties signed the printed copy. Upload the signed scan so the signed paper is on file.",
+      ),
+      confirmLabel: tr("Mark Signed"),
+      cancelLabel: tr("Cancel"),
+    });
+    if (!ok) return;
+    await run("signed", async () => {
+      await api.setContractStatus(contractId, "SIGNED");
+      await reloadAll();
+    });
+  }
+
+  async function end() {
+    const ok = await confirm({
+      title: tr("End this contract?"),
+      body: tr("It stops being the person's current contract. This cannot be undone."),
+      confirmLabel: tr("End Contract"),
+      cancelLabel: tr("Cancel"),
+      destructive: true,
+    });
+    if (!ok) return;
+    await run("end", async () => {
+      await api.setContractStatus(contractId, "ENDED");
+      await reloadAll();
+    });
   }
 
   async function renew() {
     const ok = await confirm({
       title: tr("Renew this contract?"),
-      body: tr(
-        "A new draft is created carrying these terms. This contract stays as it is and is marked as replaced.",
-      ),
-      confirmLabel: tr("Create the renewal"),
+      body: tr("A new draft is created with the same terms. This contract stays as it is and is marked as replaced."),
+      confirmLabel: tr("Create the Renewal"),
       cancelLabel: tr("Cancel"),
     });
     if (!ok) return;
-    setBusy("renew");
-    try {
+    await run("renew", async () => {
       const next = await api.renewContract(contractId, {});
       navigate(`/hr/contracts/${next.hr_contract_id}`);
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
+    });
   }
 
-  if (contract.error) {
+  async function amend() {
+    if (!c) return;
+    await run("amend", async () => {
+      const next = await api.createContract({
+        kind: "AMENDMENT",
+        employee_id: c.employee_id || undefined,
+        amends_contract_id: contractId,
+      });
+      navigate(`/hr/contracts/${next.hr_contract_id}`);
+    });
+  }
+
+  /* ── render ── */
+
+  if (ws.error) {
     return (
       <section className={`${pageShell.wide} space-y-4`}>
-        <ErrorState message={contract.error} />
+        <ErrorState message={ws.error} />
       </section>
     );
   }
 
-  const heading = c ? KIND_LABEL[c.kind || ""] || c.title || tr("Contract") : tr("Contract");
+  const signatures = dossier.data?.signatures || [];
+  const live = signatures.filter((s) => !s.revoked_at);
+  const companySigned = live.some((s) => s.sign_reason === "AGREED");
+  const personSigned = live.some((s) => PERSON_REASONS.has(s.sign_reason || "") || s.party === "EXTERNAL");
+  const status = c?.status || "DRAFT";
+  const kindLabel = tr(KIND_LABEL[w?.kind || c?.kind || ""] || "Contract");
+  const draftField = w ? DRAFT_FIELD[w.kind] : undefined;
+
+  const more: { label: string; onSelect: () => void; destructive?: boolean }[] = [];
+  if (status === "ISSUED" && mayMove("SIGNED")) more.push({ label: tr("Mark Signed"), onSelect: () => void markSigned() });
+  if (status === "SIGNED" && can("create")) more.push({ label: tr("Renew"), onSelect: () => void renew() });
+  if ((status === "ISSUED" || status === "SIGNED") && mayMove("ENDED"))
+    more.push({ label: tr("End Contract"), onSelect: () => void end(), destructive: true });
 
   return (
     <section className={`${pageShell.wide} space-y-4`}>
@@ -415,226 +616,287 @@ export function ContractPage() {
       {/* No PageHeader: the document's own name is this page's h1. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold">{heading}</h1>
-          <p className="micro">
-            {[c?.employee_name, c?.doc_number].filter(Boolean).join(" · ") || " "}
-          </p>
+          <h1 className="truncate text-xl font-semibold">{w ? w.title || kindLabel : tr("Contract")}</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {c && <Pill tone={STATUS_TONE[status] || "mute"}>{tr(STATUS_LABEL[status] || status)}</Pill>}
+            <span>{[c?.employee_name, c?.doc_number].filter(Boolean).join(" · ")}</span>
+            {editable && (
+              <span role="status" className="text-xs">
+                {saveState === "saving"
+                  ? tr("Saving…")
+                  : saveState === "saved"
+                    ? tr("All changes saved")
+                    : saveState === "error"
+                      ? tr("Not saved")
+                      : null}
+              </span>
+            )}
+          </div>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
-          {c && <Pill tone={STATUS_TONE[c.status] || "mute"}>{c.status}</Pill>}
-          <Button
-            size="sm"
-            variant="outline"
-            loading={busy === "draft"}
-            disabled={locked || !c}
-            onClick={draft}
-          >
-            {body ? tr("Redraft with AI") : tr("Draft with AI")}
-          </Button>
-          <Button size="sm" variant="outline" disabled={!c} onClick={renew} loading={busy === "renew"}>
-            {tr("Renew")}
-          </Button>
-          <Button size="sm" loading={busy === "save"} disabled={!c} onClick={save}>
-            {tr("Save")}
-          </Button>
+          {w && editable && (
+            <Segmented
+              label={tr("Contract Language")}
+              value={w.language}
+              onChange={(v) => void switchLanguage(v)}
+              options={[
+                { value: "en", label: "English" },
+                { value: "fr", label: "Français" },
+              ]}
+            />
+          )}
+          {c && (
+            <DocButton
+              docType={DOC_TYPE}
+              id={contractId}
+              title={c.employee_name || kindLabel}
+              label={tr("Open PDF")}
+              variant="outline"
+              size="sm"
+              beforeOpen={saveNow}
+            />
+          )}
+          {status === "DRAFT" && mayMove("ISSUED") && (
+            <Button
+              size="sm"
+              loading={busy === "issue"}
+              disabled={!w || blocking.length > 0 || !!busy}
+              title={blocking.length ? tr("Complete what the review lists first.") : undefined}
+              onClick={() => void issue()}
+            >
+              {tr("Issue Contract")}
+            </Button>
+          )}
+          {status === "ISSUED" && can("edit") && (
+            <Button size="sm" variant="outline" icon={null} onClick={() => setSending(true)}>
+              {tr("Send for Signature")}
+            </Button>
+          )}
+          {status === "ISSUED" && can("approve") && !companySigned && (
+            <Button size="sm" icon={null} loading={busy === "sign"} disabled={!!busy} onClick={() => void signForCompany()}>
+              {tr("Sign for the Company")}
+            </Button>
+          )}
+          {status === "SIGNED" && can("create") && (
+            <Button size="sm" variant="outline" icon={null} loading={busy === "amend"} disabled={!!busy} onClick={() => void amend()}>
+              {tr("Amend")}
+            </Button>
+          )}
+          {more.length > 0 && (
+            <DropdownMenu
+              trigger={
+                <Button size="sm" variant="outline" icon={null} aria-label={tr("More Actions")}>
+                  <MoreIcon width={16} height={16} />
+                </Button>
+              }
+            >
+              {more.map((m) => (
+                <DropdownItem key={m.label} onSelect={m.onSelect} destructive={m.destructive}>
+                  {m.label}
+                </DropdownItem>
+              ))}
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
-      {locked && (
-        /* The TEXT is frozen; the TERMS are not. Rewriting the wording of a
-           signed contract is rewriting history — a renewal supersedes it. But
-           every contract signed before this feature existed has no notice
-           period and no probation date on the row, and typing in what the
-           signed paper already says is not amending anything. */
-        <Callout tone="info" title={tr("This contract is issued")}>
-          Its wording is fixed. Supersede it with a renewal to change that. You can still record
-          the terms it states, so probation and expiry are watched and payroll knows the notice
-          period.
+      {error && <ErrorState message={error} />}
+      {saveState === "error" && saveError && (
+        <Callout tone="warn" title={tr("The last change was not saved")}>
+          {saveError}
         </Callout>
       )}
-      {error && <ErrorState message={error} />}
+      {w?.legacy && (
+        <Callout tone="info" title={tr("Written before the contracts engine")}>
+          {tr("Its text is shown as it was issued. A renewal is drafted from the current wording.")}
+        </Callout>
+      )}
+      {recordTerms && (
+        <Callout tone="info" title={tr("Only the terms can be recorded")}>
+          {tr("The wording is fixed. Recording the probation and notice it states lets the expiry watcher follow them.")}
+        </Callout>
+      )}
 
-      <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)_320px]">
-        {/* ── the terms ───────────────────────────────────────────────── */}
-        <Panel title={tr("Agreed Terms")}>
-          {contract.loading && !c ? (
-            <Skeleton className="h-96 w-full" />
+      {/* Below xl the two panes take turns. */}
+      <div className="xl:hidden">
+        <Segmented
+          label={tr("Editor View")}
+          value={pane}
+          onChange={setPane}
+          options={[
+            { value: "edit", label: tr("Edit") },
+            { value: "preview", label: tr("Preview") },
+          ]}
+        />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        {/* ── left: the editor ─────────────────────────────────────────── */}
+        <div className={cn("min-w-0 space-y-3", pane !== "edit" && "hidden xl:block")}>
+          {editable && <ReviewStrip review={review} onField={revealField} />}
+          {!w ? (
+            <Skeleton className="h-[70vh] w-full rounded-lg" />
           ) : (
-            <div className="flex flex-col gap-3">
-              <Field label={tr("Title")} hint={locked ? "Fixed once the contract is issued." : undefined}>
-                <Input value={f.title || ""} disabled={locked} onChange={(e) => set("title", e.target.value)} />
-              </Field>
-              <Field
-                label={tr("Language")}
-                about="The contract is written and printed in this language. It is not a print setting: the clauses are stored in the language you pick, so changing it means drafting the text again."
-              >
-                <Select value={f.language || "en"} disabled={locked} onChange={(e) => set("language", e.target.value)}>
-                  <option value="en">{tr("English")}</option>
-                  <option value="fr">{tr("French")}</option>
-                </Select>
-              </Field>
-              <Field label={tr("Job Title")}>
-                <Input value={f.job_title || ""} onChange={(e) => set("job_title", e.target.value)} />
-              </Field>
-              <Field
-                label={tr("Professional Category")}
-                about="The category and step under the collective agreement covering your sector. The notice period, the leave entitlement and the minimum wage are all read off it, and a Cameroonian contract is expected to state it."
-              >
-                <Input
-                  value={f.professional_category || ""}
-                  onChange={(e) => set("professional_category", e.target.value)}
-                  placeholder="Cadre, category 10, step A"
-                />
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={tr("Starts")}>
-                  <DateField value={f.effective_on || ""} onChange={(iso) => set("effective_on", iso)} />
-                </Field>
-                <Field label={tr("Ends")} hint="Leave blank for an indefinite term.">
-                  <DateField value={f.end_on || ""} onChange={(iso) => set("end_on", iso)} />
-                </Field>
-                <Field label="Gross Monthly">
-                  <Input
-                    type="number"
-                    min="0"
-                    className="num text-right"
-                    value={f.gross_salary || ""}
-                    onChange={(e) => set("gross_salary", e.target.value)}
-                  />
-                </Field>
-                <Field label={tr("Currency")}>
-                  <Select value={f.salary_currency || "XAF"} onChange={(e) => set("salary_currency", e.target.value)}>
-                    <option value="XAF">{tr("XAF")}</option>
-                    <option value="EUR">EUR</option>
-                    <option value="USD">USD</option>
-                  </Select>
-                </Field>
-                <Field label="Probation (Months)">
-                  <Input
-                    type="number"
-                    min="0"
-                    max="24"
-                    className="num text-right"
-                    value={f.probation_months || ""}
-                    onChange={(e) => set("probation_months", e.target.value)}
-                  />
-                </Field>
-                <Field label="Notice (Days)">
-                  <Input
-                    type="number"
-                    min="0"
-                    max="365"
-                    className="num text-right"
-                    value={f.notice_days || ""}
-                    onChange={(e) => set("notice_days", e.target.value)}
-                  />
-                </Field>
-              </div>
-              <Field label="Working Hours">
-                <Input
-                  value={f.working_hours || ""}
-                  onChange={(e) => set("working_hours", e.target.value)}
-                  placeholder="08:00 to 17:00, Monday to Friday"
-                />
-              </Field>
-              <Field label="Place of Work">
-                <Input value={f.place_of_work || ""} onChange={(e) => set("place_of_work", e.target.value)} />
-              </Field>
-              {c?.probation_ends_on && (
-                <p className="text-xs text-muted-foreground">
-                  Probation ends{" "}
-                  <span className="num text-foreground">{dateFmt(c.probation_ends_on)}</span>. You
-                  will be warned before it does.
-                </p>
-              )}
-            </div>
-          )}
-        </Panel>
-
-        {/* ── the document ────────────────────────────────────────────── */}
-        <div className="flex min-h-[70vh] min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              {/* Local state, not a URL tab: this is a way of looking at one
-                  record, not a place you would send somebody to. */}
-              {(["text", "paper"] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={view === v}
-                  onClick={() => setView(v)}
-                  className={cn("chip", view === v && "on")}
-                >
-                  {v === "text" ? tr("Contract Text") : tr("Printed Preview")}
-                </button>
-              ))}
-              {c?.body_md ? (
-                <Pill tone={c.ai_generated ? "blue" : "mute"}>
-                  {c.ai_generated ? `${tr("Drafted by")} ${c.ai_model}` : tr("Written clauses")}
-                </Pill>
-              ) : null}
-            </div>
-          </div>
-
-          {view === "text" ? (
-            contract.loading && !c ? (
-              <Skeleton className="h-[70vh] w-full rounded-lg" />
-            ) : (
-              /* Keyed on the contract AND on the revision: a redraft replaces
-                 the whole document, and feeding that through the live instance
-                 would leave undo walking back into text the user never
-                 typed. */
-              <ContractTextEditor
-                key={`${contractId}:${revision}`}
-                editor={editor}
-                readOnly={locked}
-              />
-            )
-          ) : (
-            <ContractPaper id={contractId} revision={revision} />
+            <Tabs
+              label={tr("Contract Sections")}
+              value={tab}
+              onValueChange={(v) => setTab(v as Tab)}
+              tabs={[
+                {
+                  value: "details",
+                  label: tr("Details"),
+                  content: (
+                    <FieldsPanel
+                      catalog={w.catalog}
+                      states={states}
+                      typed={typed}
+                      onSet={setField}
+                      onReset={resetField}
+                      editable={fieldEditable}
+                      currency={currency}
+                      onCurrency={(cur) => {
+                        setCurrency(cur);
+                        change();
+                      }}
+                      onFocusField={setFocusField}
+                      draftField={editable && can("edit") ? draftField : undefined}
+                      drafting={busy === "draft"}
+                      onDraft={() => draftField && void draftWithAi(draftField)}
+                    />
+                  ),
+                },
+                {
+                  value: "clauses",
+                  label: tr("Clauses"),
+                  count: clauses.filter((x) => x.enabled !== false).length,
+                  content: (
+                    <div className="space-y-4">
+                      <ClauseList
+                        clauses={clausesWithApplies}
+                        onChange={(next) => {
+                          setClauses(next);
+                          change();
+                        }}
+                        catalog={w.catalog}
+                        readOnly={!editable}
+                        open={openClause}
+                        onOpen={setOpenClause}
+                      />
+                      {(acceptance !== null || w.standard_acceptance) && (
+                        <Field
+                          label={tr("Acceptance Statement")}
+                          about={tr(
+                            "The sentence the person confirms above their signature. It is printed on the contract and shown to them when they sign electronically.",
+                          )}
+                        >
+                          <Textarea
+                            rows={3}
+                            value={acceptance || ""}
+                            disabled={!editable}
+                            onChange={(e) => {
+                              setAcceptance(e.target.value || null);
+                              change();
+                            }}
+                          />
+                        </Field>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  value: "signing",
+                  label: tr("Signing"),
+                  content: (
+                    <div className="space-y-4">
+                      <Panel title={tr("Signatures")}>
+                        {dossier.loading && !dossier.data ? (
+                          <Skeleton className="h-16 w-full" />
+                        ) : (
+                          <SignaturePanel signatures={signatures} />
+                        )}
+                        {status === "ISSUED" && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                            <Pill tone={companySigned ? "ok" : "mute"}>
+                              {companySigned ? tr("Company Signed") : tr("Company to Sign")}
+                            </Pill>
+                            <Pill tone={personSigned ? "ok" : "mute"}>
+                              {personSigned ? tr("Person Signed") : tr("Person to Sign")}
+                            </Pill>
+                          </div>
+                        )}
+                      </Panel>
+                      {status !== "DRAFT" && (
+                        <SignatureChainOnRecord
+                          entityRef={api.contractSignRef(contractId)}
+                          title={tr("Signature Requests")}
+                          refreshKey={requestsKey}
+                        />
+                      )}
+                      {(status === "ISSUED" || status === "SIGNED") && can("edit") && c && (
+                        <Panel title={tr("Signed on Paper")}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <DocButton
+                              docType={DOC_TYPE}
+                              id={contractId}
+                              title={c.employee_name || kindLabel}
+                              label={tr("Print")}
+                              variant="outline"
+                              size="sm"
+                            />
+                            <UploadSigned contract={c} onDone={() => void reloadAll()} />
+                            {c.pdf_vault_id && <Pill tone="ok">{tr("Signed Copy on File")}</Pill>}
+                          </div>
+                        </Panel>
+                      )}
+                      <Panel title={tr("History")}>
+                        {dossier.loading && !dossier.data ? (
+                          <Skeleton className="h-24 w-full" />
+                        ) : (
+                          <ChainPanel chain={dossier.data?.chain || []} currency={currency} />
+                        )}
+                      </Panel>
+                    </div>
+                  ),
+                },
+              ]}
+            />
           )}
         </div>
 
-        {/* ── the record's context ────────────────────────────────────── */}
-        <div className="space-y-4">
-          <Panel title={tr("Review")}>
-            {review.length ? (
-              <ul className="space-y-2">
-                {review.map((w) => (
-                  <li key={w.code} className="flex gap-2 text-sm">
-                    <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
-                    <span>{w.message}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : reviewFailed ? (
-              <p className="micro">These terms could not be checked. Save and reopen to try again.</p>
-            ) : (
-              <p className="micro">Nothing to flag.</p>
-            )}
-          </Panel>
-
-          <Panel title={tr("Signatures")}>
-            {dossier.loading ? (
-              <Skeleton className="h-16 w-full" />
-            ) : (
-              <SignaturePanel signatures={dossier.data?.signatures || []} />
-            )}
-          </Panel>
-
-          <Panel title={tr("History")}>
-            {dossier.loading ? (
-              <Skeleton className="h-24 w-full" />
-            ) : (
-              <ChainPanel
-                chain={dossier.data?.chain || []}
-                currency={c?.salary_currency || "XAF"}
-              />
-            )}
-          </Panel>
+        {/* ── right: the contract as it will print ─────────────────────── */}
+        <div
+          className={cn(
+            "min-w-0 xl:sticky xl:top-4 xl:flex xl:h-[calc(100vh-7rem)] xl:flex-col",
+            pane !== "preview" && "hidden xl:flex",
+          )}
+        >
+          <ContractPreview
+            html={html}
+            updating={updating}
+            error={previewError}
+            focusField={focusField}
+            onFieldClick={editable || recordTerms ? revealField : undefined}
+            className="h-full"
+          />
         </div>
       </div>
-      {confirmDialog}
+
+      {sending && (
+        <SendForSignatureModal
+          open
+          entityRef={api.contractSignRef(contractId)}
+          docType={DOC_TYPE}
+          onClose={() => setSending(false)}
+          onSent={() => {
+            setSending(false);
+            setRequestsKey((k) => k + 1);
+            setTab("signing");
+          }}
+        />
+      )}
+      {confirmUi}
+      {signUi}
     </section>
   );
 }

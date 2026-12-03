@@ -793,11 +793,22 @@
       "route": "/hr/contracts/:contractId",
       "area": "hr",
       "module_key": "MOD-12",
-      "purpose": "One contract, on its own page: the agreed terms, the clauses as editable text, the printed preview on the tenant's letterhead, the compliance review of the terms as they stand, the signatures, and the renewal chain with the employee's other contracts. Replaces the 512px dialog a four-page document used to be edited in. `get_contract` is the dossier's unique read (ai-readiness); the list above keeps the registers.",
+      "purpose": "One contract, on its own page: edit on the left and read the printed page on the right as you type. The details (every value the wording needs, with where it comes from: the contract, the employee file, the company, the settings), the clauses (statutory ones marked, changed-from-standard shown, a field inserted by name), the compliance review, then Issue, sign for the Company, send to the employee for signature, or upload the signed paper copy. `get_contract` and `get_contract_review` are the dossier's reads.",
       "actions": [
-        "get_contract"
+        "get_contract",
+        "get_contract_review"
       ],
       "title_fr": "Contrat 360"
+    },
+    {
+      "id": "hr_contracts_configure",
+      "title": "Configure Contracts",
+      "route": "/hr/contracts/configure",
+      "area": "hr",
+      "module_key": "MOD-12",
+      "purpose": "The company's own wording for each kind of contract (employment, internship, consultancy, amendment, offer, certificate, termination) in English and in French, edited clause by clause beside a live preview, and the contract defaults: collective agreement, place of signature, employer CNPS number, weekly hours and leave days per month.",
+      "actions": [],
+      "title_fr": "Configuration des contrats"
     },
     {
       "id": "hr_contracts",
@@ -805,7 +816,7 @@
       "route": "/hr/contracts",
       "area": "hr",
       "module_key": "MOD-12",
-      "purpose": "HR contracts: offer, employment, confirmation, termination.",
+      "purpose": "HR contracts and letters: employment (fixed term or permanent), internship agreements, consultancy agreements, amendments, offer letters, certificates of employment and termination letters, with the company's own wording for each kind and language on Configure.",
       "actions": [
         "list_contracts",
         "create_contract",
