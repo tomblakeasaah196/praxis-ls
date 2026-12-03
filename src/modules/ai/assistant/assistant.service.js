@@ -22,16 +22,18 @@ const registry = buildExecutorMap();
  */
 const executors = new Map(Object.entries(registry));
 
-const ask = (client, { user, message, conversationId, allowed, mode, scope }) =>
-  orchestrator.ask({ client, user, message, conversationId, allowed, registry, mode, scope });
+// `allowWrites`: create or edit on MOD-78 (Praxis AI). False means the
+// assistant answers but prepares no changes (assistant.controller).
+const ask = (client, { user, message, conversationId, allowed, mode, scope, allowWrites }) =>
+  orchestrator.ask({ client, user, message, conversationId, allowed, registry, mode, scope, allowWrites });
 
 /**
  * Streaming ask — returns an async generator of SSE events. The controller
  * pipes these to the response as `text/event-stream`. The registry is the same
  * shared executor map; nothing about streaming changes what can be executed.
  */
-const askStream = (client, { user, message, conversationId, allowed, mode, scope }) =>
-  orchestrator.askStream({ client, user, message, conversationId, allowed, registry, mode, scope });
+const askStream = (client, { user, message, conversationId, allowed, mode, scope, allowWrites }) =>
+  orchestrator.askStream({ client, user, message, conversationId, allowed, registry, mode, scope, allowWrites });
 
 const confirm = (client, { user, actionRunId, payload, allowed }) =>
   orchestrator.confirmAction({ client, user, actionRunId, registry, payload, allowed });

@@ -2,13 +2,7 @@ import { Navigate } from "react-router-dom";
 import { TabbedHub } from "@/components/tabbed-hub";
 import { hubTabs } from "@/app/layout/areas";
 import { useAiEnabled } from "@/components/ai-actions";
-import {
-  AiFeaturesPage,
-  AiGrantsPage,
-  AiBudgetPage,
-  AiUsagePage,
-  AiHealthPage,
-} from "./pages";
+import { AiOverviewPage, AiSettingsPage } from "./pages";
 
 export function AiControlHub() {
   // AI Control governs AI features; with AI off for the tenant there's nothing to
@@ -18,13 +12,11 @@ export function AiControlHub() {
     <TabbedHub
       eyebrow="AI Control"
       basePath="/ai-control"
-      // Vendor keys moved to the platform console (one shared deploy-wide set).
+      // Two pages since 3 Dec 2026 (tracker I-08): the month's spend against
+      // the budget, and the budget. Who may use Praxis AI is role permissions.
       tabs={hubTabs("/ai-control", {
-        features: AiFeaturesPage,
-        access: AiGrantsPage,
-        budget: AiBudgetPage,
-        usage: AiUsagePage,
-        health: AiHealthPage,
+        overview: AiOverviewPage,
+        settings: AiSettingsPage,
       })}
     />
   );

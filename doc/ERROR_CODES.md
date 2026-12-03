@@ -56,7 +56,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_DISOWNED` | 409 | 2× | — |
 | `ALREADY_DISPOSED` | 422 | 1× | — |
 | `ALREADY_EXISTS` | 409 | 2× | — |
-| `ALREADY_GRANTED` | 409 | 1× | — |
 | `ALREADY_HAS_ACCESS` | 409 | 1× | — |
 | `ALREADY_INSTANTIATED` | 409 | 1× | — |
 | `ALREADY_IN_TEAM` | 409 | 1× | — |
@@ -92,6 +91,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_AUDIO` | 400, 422 | 5× | — |
 | `BAD_AUDIO_TYPE` | — | 1× | — |
 | `BAD_BASE` | 400 | 1× | — |
+| `BAD_CAP` | 422 | 1× | — |
 | `BAD_CATEGORY` | 422 | 1× | — |
 | `BAD_CLOSE_REASON` | 500 | 1× | — |
 | `BAD_CODE` | 422 | 2× | — |
@@ -155,7 +155,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_TRAINING_MODE` | — | 1× | — |
 | `BAD_TRANSITION` | 422 | 3× | — |
 | `BAD_VALUE` | 400, 422 | 14× | — |
-| `BAD_WINDOW` | 422 | 2× | — |
+| `BAD_WINDOW` | 422 | 1× | — |
 | `BASE_CURRENCY` | 409, 422 | 2× | — |
 | `BASE_CURRENCY_CORRUPT` | — | 1× | — |
 | `BREACHED_PASSWORD` | 422 | 1× | — |
@@ -421,7 +421,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 835× | — |
+| `NOT_FOUND` | 404, 422 | 834× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |

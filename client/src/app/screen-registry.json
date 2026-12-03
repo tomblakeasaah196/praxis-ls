@@ -1179,54 +1179,26 @@
       "title_fr": "Proforma & avances"
     },
     {
-      "id": "ai_features",
-      "title": "Features",
-      "route": "/ai-control/features",
+      "id": "ai_overview",
+      "title": "Overview",
+      "route": "/ai-control/overview",
       "area": "ai",
-      "module_key": "MOD-67",
-      "purpose": "Per-screen AI feature toggles for the tenant.",
+      "module_key": "MOD-70",
+      "purpose": "This month's Praxis AI spend against the organisation's monthly budget, with the 80% warning, the average cost of a question, spend per person and the latest questions with what each cost in CFA. Test and Live count together.",
       "actions": [],
-      "title_fr": "Fonctionnalités"
+      "title_fr": "Vue d'ensemble",
+      "synonyms": ["ai spend", "ai cost", "coût ia", "dépenses ia", "budget ia"]
     },
     {
-      "id": "ai_access",
-      "title": "Access",
-      "route": "/ai-control/access",
+      "id": "ai_settings",
+      "title": "Settings",
+      "route": "/ai-control/settings",
       "area": "ai",
-      "module_key": "MOD-67",
-      "purpose": "Which roles may use AI actions.",
+      "module_key": "MOD-70",
+      "purpose": "The organisation's monthly Praxis AI budget in CFA: administrators are warned at 80% and the assistant stops at 100% until next month or until the budget is raised. Who may use Praxis AI is set in role permissions (the Praxis AI line), not here.",
       "actions": [],
-      "title_fr": "Accès"
-    },
-    {
-      "id": "ai_budget",
-      "title": "Budget",
-      "route": "/ai-control/budget",
-      "area": "ai",
-      "module_key": "MOD-67",
-      "purpose": "AI spend caps and alerts.",
-      "actions": [],
-      "title_fr": "Budget"
-    },
-    {
-      "id": "ai_usage",
-      "title": "Usage",
-      "route": "/ai-control/usage",
-      "area": "ai",
-      "module_key": "MOD-67",
-      "purpose": "AI call volume and cost by period.",
-      "actions": [],
-      "title_fr": "Utilisation"
-    },
-    {
-      "id": "ai_health",
-      "title": "Health",
-      "route": "/ai-control/health",
-      "area": "ai",
-      "module_key": "MOD-67",
-      "purpose": "How well the assistant is answering: truncation, fallback, timeout and tool-miss rates.",
-      "actions": [],
-      "title_fr": "État"
+      "title_fr": "Paramètres",
+      "synonyms": ["ai budget", "ai cap", "plafond ia", "budget mensuel ia"]
     },
     {
       "id": "commercial_margin_sim",
@@ -1934,8 +1906,8 @@
       "title": "Praxis AI",
       "route": "/ai",
       "area": "home",
-      "module_key": "MOD-00A",
-      "purpose": "The assistant's full workspace: conversation history and Spaces, the thread, and a panel for the records, tables and drafts an answer produces. Gated on MOD-00A like the Control Tower, so it sits in Overview and is reachable by anyone who can sign in — the tenant-wide AI flag is what turns it on or off. Distinct from AI Control, which governs the assistant rather than using it.",
+      "module_key": "MOD-78",
+      "purpose": "The assistant's full workspace: conversation history and Spaces, the thread, and a panel for the records, tables and charts an answer produces. Gated on MOD-78 (Praxis AI), a normal line in role permissions: View to ask, Create or Edit for the assistant to also prepare changes to confirm. MOD-78 sits in the monitor group, so the area files under Overview. Distinct from AI Control, which sets the monthly budget rather than using the assistant.",
       "actions": [],
       "title_fr": "IA Praxis"
     },

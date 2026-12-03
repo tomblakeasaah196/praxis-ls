@@ -95,16 +95,17 @@ export const AREAS: Area[] = [
    *
    * IT SITS IN OVERVIEW, and the placement is load-bearing rather than tidy.
    * `buildRibbon` derives an area's family by VOTE of its screens' `module_key`
-   * (ribbon-model.ts), and drops any area whose routes are ungated entirely —
+   * (ribbon-model.ts), and drops any area whose routes are ungated entirely,
    * so where this lands is decided by the registry entry for `/ai`, which gates
-   * it on MOD-00A, the same module as the Control Tower and My workspace. That
-   * votes `monitor`, i.e. Overview.
+   * it on MOD-78 (Praxis AI). That module sits in the `monitor` group (platform
+   * 0134), so it votes Overview, and a role without the Praxis AI line in its
+   * permissions does not see the area at all (owner decision, 3 Dec 2026).
    *
-   * WHY NOT BESIDE AI CONTROL. AI Control is gated on MOD-67 and lands in
-   * Configure, which is right for it: it is where an administrator sets the
-   * budget, the grants and the feature flags. This is where a user ASKS the
-   * assistant something. Filing the two together would put a daily tool behind
-   * an admin heading.
+   * WHY NOT BESIDE AI CONTROL. AI Control is gated on MOD-70 and lands in
+   * Configure, which is right for it: it is where an administrator sees the
+   * month's spend and sets the budget. This is where a user ASKS the assistant
+   * something. Filing the two together would put a daily tool behind an admin
+   * heading.
    *
    * WHY NOT INSIDE A MODULE FAMILY. It reads Finance and Operations and
    * Procurement. Under any one of them the label would misstate its scope.
@@ -313,14 +314,13 @@ export const AREAS: Area[] = [
     key: "ai-control",
     label: "AI Control",
     basePath: "/ai-control",
+    // Two pages since the 3 Dec 2026 simplification (tracker I-08): what the
+    // assistant cost this month against the cap, and the cap itself. Who may
+    // use Praxis AI is the Praxis AI line in role permissions (MOD-78), and the
+    // vendor, model, token and health detail went to the platform console.
     sections: [
-      { key: "features", label: "Features" },
-      { key: "access", label: "Access" },
-      { key: "budget", label: "Budget" },
-      { key: "usage", label: "Usage" },
-      // Cost and quality are different questions with different answers, so
-      // Health is its own tab rather than a strip on Usage (audit H2).
-      { key: "health", label: "Health" },
+      { key: "overview", label: "Overview" },
+      { key: "settings", label: "Settings" },
     ],
   },
   {

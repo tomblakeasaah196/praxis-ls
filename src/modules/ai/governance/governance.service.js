@@ -1,10 +1,18 @@
 /**
  * AI Governance service (AI control surface, AI_ARCHITECTURE §6). The per-tenant
- * EMV toggle, user access grants, spend caps and vendor credentials that gate the
- * whole AI subsystem:
+ * EMV toggle, the monthly spend cap and vendor credentials that gate the whole
+ * AI subsystem:
  *   canUseFeature(user, key)  runtime guard the orchestrator calls before any AI work
  *   recordUsage(...)          append the per-call cost ledger row (budget accounting)
+ *   overview(...)             this month's spend against the cap, for AI Control
  *   getVendorConfig(vendor)   decrypted creds for the AI layer (INTERNAL only)
+ *
+ * WHO MAY USE AI is not decided here any more (owner decision, 3 Dec 2026). It
+ * is the Praxis AI line (MOD-78) in role permissions, checked by the assistant
+ * routes; the per-person `ai_access_grant` table is no longer read. What is
+ * decided here: is AI on for this organisation, and is this month's budget
+ * used up. One monthly cap in CFA, a warning to administrators at 80%, a stop
+ * at 100% until next month or until somebody raises it.
  * Vendor API keys are AES-256-GCM encrypted at rest (encryption.service); read
  * APIs never return the ciphertext. All SQL is in the repo; rules are pure.
  */
@@ -13,7 +21,7 @@
 const repo = require("./governance.repo");
 const health = require("../../../services/ai/health.service");
 const events = require("./governance.events");
-const { estimateCostNative, capState, canUse } = require("./governance.rules");
+const { estimateCostNative, capState, canUse, capOf, warnAt } = require("./governance.rules");
 const encryption = require("../../../services/encryption.service");
 const currencyService = require("../../master/currency/currency.service");
 const currencyRepo = require("../../master/currency/currency.repo");
@@ -56,6 +64,29 @@ async function onLedger(client, fn) {
   return registry.withTenantConnection(meta, "live", fn);
 }
 
+/**
+ * The calendar month a date falls in, UTC, as ISO days: `start` (the 1st),
+ * `next` (the 1st of the following month, exclusive) and `last` (its last
+ * day). UTC because the platform's plan meter buckets the same way
+ * (entitlement.currentPeriod), so the two never disagree about which month a
+ * call belongs to.
+ */
+function monthOf(isoDay) {
+  const [y, m] = String(isoDay).slice(0, 10).split("-").map(Number);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  return {
+    start: iso(new Date(Date.UTC(y, m - 1, 1))),
+    next: iso(new Date(Date.UTC(y, m, 1))),
+    last: iso(new Date(Date.UTC(y, m, 0))),
+  };
+}
+
+/** dd/mm/yyyy, the way every date a person reads is written (CLAUDE.md). */
+const dmy = (isoDay) => {
+  const [y, m, d] = String(isoDay).slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+};
+
 // ── Feature flags ──
 const listFeatures = (client) => repo.listFlags(client);
 
@@ -72,46 +103,136 @@ async function setFeature(client, { featureKey, patch = {}, actor = {} }) {
   return row;
 }
 
-// ── Access grants ──
-async function grantAccess(client, { userId, featureKey, monthlyCapXaf = null, actor = {} }) {
-  const existing = await repo.grantFor(client, userId, featureKey);
-  if (existing && !existing.revoked_at) throw new AppError("ALREADY_GRANTED", "User already has this grant", 409);
-  const row = await repo.insertGrant(client, { user_id: userId, feature_key: featureKey, monthly_cap_xaf: monthlyCapXaf, granted_by: await resolveActorId(client, actor.user_id) });
-  await emitEvent(client, { eventTypeKey: events.ACCESS_GRANTED, moduleKey: events.MODULE, entityRef: "ai_grant:" + row.grant_id, actorUserId: actor.user_id || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.ACCESS_GRANTED, moduleKey: events.MODULE, entityRef: "ai_grant:" + row.grant_id, after: row });
-  return row;
-}
-
-async function revokeAccess(client, { userId, featureKey, reason = null, actor = {} }) {
-  const row = await repo.revokeGrant(client, userId, featureKey, reason, actor.user_id || null);
-  if (!row) throw new AppError("NOT_FOUND", "No active grant to revoke", 404);
-  await emitEvent(client, { eventTypeKey: events.ACCESS_REVOKED, moduleKey: events.MODULE, entityRef: "ai_grant:" + row.grant_id, actorUserId: actor.user_id || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.ACCESS_REVOKED, moduleKey: events.MODULE, entityRef: "ai_grant:" + row.grant_id, after: row });
-  return row;
-}
-
-const listGrants = (client, q) => repo.listGrants(client, q);
-
 // ── Budget + the runtime guard ──
-/** The organisation's budget and spend this period, read from the LIVE ledger (`onLedger`). */
+
+/**
+ * This month's spend against the organisation's monthly cap.
+ *
+ *   cap_xaf      the cap in CFA, or null when none is set (no limit)
+ *   warn_at_xaf  80% of it: administrators are told once when spend passes it
+ *   state        OK | WARN (past 80%) | BLOCK (cap reached, AI stops)
+ *
+ * `period` is the budget row the cap came from, kept for callers that read it.
+ */
 async function budgetStatus(client, { onDate = null } = {}) {
   const date = onDate || today();
-  return onLedger(client, async (live) => {
-    const period = await repo.activeBudget(live, date);
-    if (!period) return { period: null, spent_xaf: 0, state: "OK" };
-    const spent = await repo.spentInPeriod(live, period.period_id);
-    return { period, spent_xaf: spent, state: capState(spent, period) };
+  const month = monthOf(date);
+  return onLedger(client, async (c) => {
+    const period = await repo.currentCap(c, date);
+    const spent = await repo.spentBetween(c, month.start, month.next);
+    const cap = capOf(period || {});
+    return {
+      period,
+      month_start: month.start,
+      month_end: month.last,
+      spent_xaf: spent,
+      cap_xaf: cap,
+      warn_at_xaf: warnAt(cap),
+      pct_used: cap ? Math.round((spent / cap) * 1000) / 10 : null,
+      state: capState(spent, { hard_cap_xaf: cap }),
+    };
   });
 }
 
-async function setBudget(client, { periodStart, periodEnd, softCapXaf = null, hardCapXaf = null, actor = {} }) {
-  if (Date.parse(periodEnd) < Date.parse(periodStart)) throw new AppError("BAD_WINDOW", "period_end must be >= period_start", 422);
-  // The cap is the organisation's, so it is set where it is read: live.
-  const row = await onLedger(client, async (live) =>
-    repo.insertBudget(live, { period_start: periodStart, period_end: periodEnd, soft_cap_xaf: softCapXaf, hard_cap_xaf: hardCapXaf, set_by: await resolveActorId(live, actor.user_id) }));
-  await emitEvent(client, { eventTypeKey: events.BUDGET_SET, moduleKey: events.MODULE, entityRef: "ai_budget:" + row.period_id, actorUserId: actor.user_id || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.BUDGET_SET, moduleKey: events.MODULE, entityRef: "ai_budget:" + row.period_id, after: row });
-  return row;
+/**
+ * Set the organisation's monthly AI budget, in CFA. One number: the 80%
+ * warning follows from it. `capXaf` null removes the cap.
+ *
+ * The previous cap is retired rather than edited, so the audit trail keeps
+ * every figure an administrator ever set. The new row starts on the 1st of
+ * this month, which is what makes it this month's cap, and runs open-ended:
+ * it stays the cap every month until somebody changes it.
+ */
+async function setMonthlyCap(client, { capXaf = null, actor = {} }) {
+  const cap = capXaf === null || capXaf === undefined ? null : Number(capXaf);
+  if (cap !== null && (!Number.isFinite(cap) || cap < 0)) {
+    throw new AppError("BAD_CAP", "The monthly AI budget must be zero or more", 422);
+  }
+  const month = monthOf(today());
+  return onLedger(client, async (c) => {
+    const before = await repo.currentCap(c, today());
+    await repo.deactivateBudgets(c);
+    const row = await repo.insertBudget(c, {
+      period_start: month.start,
+      period_end: "9999-12-31",
+      soft_cap_xaf: warnAt(cap),
+      hard_cap_xaf: cap,
+      set_by: await resolveActorId(c, actor.user_id),
+    });
+    await emitEvent(c, { eventTypeKey: events.BUDGET_SET, moduleKey: events.MODULE, entityRef: "ai_budget:" + row.period_id, actorUserId: actor.user_id || null });
+    await audit(c, { actorUserId: actor.user_id || null, action: events.BUDGET_SET, moduleKey: events.MODULE, entityRef: "ai_budget:" + row.period_id, before, after: row });
+    return budgetStatus(c);
+  });
+}
+
+/** 12 500 CFA: grouped by thousands with a plain space, no decimals. */
+const fmtCfa = (n) => `${String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} CFA`;
+
+/**
+ * Tell the people who look after the budget, once per level per month.
+ *
+ * Runs from the gate, so the first AI call after spend passes 80% (or 100%)
+ * sends it. `claimBudgetAlert` is the "once": the first process to claim the
+ * (month, level) row notifies and every later one finds it taken. Best
+ * effort: an alert that cannot be sent must never cost the person their
+ * answer, so a failure is logged and the call goes on.
+ */
+async function alertAdmins(client, budget) {
+  if (!budget || (budget.state !== "WARN" && budget.state !== "BLOCK")) return false;
+  const level = budget.state === "BLOCK" ? 100 : 80;
+  try {
+    return await onLedger(client, async (c) => {
+      const claimed = await repo.claimBudgetAlert(c, {
+        month: budget.month_start, level, spentXaf: budget.spent_xaf, capXaf: budget.cap_xaf,
+      });
+      if (!claimed) return false;
+      const admins = await repo.budgetAdmins(c, { action: "view" });
+      const notifications = require("../../notification/notification.service");
+      const again = dmy(monthOf(budget.month_start).next);
+      const spent = `${fmtCfa(budget.spent_xaf)} spent of ${fmtCfa(budget.cap_xaf)}.`;
+      await notifications.notifyMany(c, admins.map((a) => a.user_id), level === 100
+        ? {
+            eventTypeKey: events.BUDGET_REACHED,
+            category: "system",
+            priority: "HIGH",
+            title: "Praxis AI has stopped: this month's AI budget is used up",
+            body: `${spent} Praxis AI starts again on ${again}, or raise the budget in AI Control, Settings.`,
+            url: "/ai-control/settings",
+          }
+        : {
+            eventTypeKey: events.BUDGET_WARNED,
+            category: "system",
+            title: "Praxis AI has used 80% of this month's AI budget",
+            body: `${spent} At 100% Praxis AI stops until ${again} or until the budget is raised.`,
+            url: "/ai-control/overview",
+          });
+      return true;
+    });
+  } catch (err) {
+    logger.warn({ err: err && err.message, level }, "ai budget: administrators could not be alerted");
+    return false;
+  }
+}
+
+/**
+ * The words a person sees when the budget stops the assistant. They follow
+ * "The AI assistant is unavailable: " (orchestrator), so they start lower-case
+ * and carry no closing full stop. They say what happened, when it ends and who
+ * can end it sooner, by name when there are few enough to name.
+ */
+async function budgetUsedUpReason(client, budget) {
+  const again = dmy(monthOf(budget.month_start).next);
+  let who = "an administrator";
+  try {
+    const admins = await onLedger(client, (c) => repo.budgetAdmins(c, { action: "edit" }));
+    const names = admins.map((a) => a.full_name || a.email).filter(Boolean);
+    if (names.length > 0 && names.length <= 3) {
+      who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+    }
+  } catch (err) {
+    logger.warn({ err: err && err.message }, "ai budget: could not name who can raise the cap");
+  }
+  return `this month's AI budget for your organisation is used up. It starts again on ${again}, or ${who} can raise it in AI Control, Settings`;
 }
 
 // The tenant-level feature key the platform console projects into `feature_state`
@@ -135,19 +256,25 @@ const OWN_SWITCH = Object.freeze({
 /** The tenant switch a feature key is gated on. */
 const tenantSwitchFor = (featureKey) => OWN_SWITCH[featureKey] || TENANT_FEATURE_KEY;
 
-/** The gate every AI entry point calls: is this user allowed to use this feature now?
+/** The gate every AI entry point calls: may AI run for this organisation now?
  *  Tenant enablement = the console's `feature_state` ceiling + the tenant's
  *  `ai_feature_flag` preference (default ON when entitled), via `isFeatureEnabled`.
- *  A per-user access grant only RESTRICTS: an explicit, un-revoked grant is honoured,
- *  but a MISSING grant means "not specifically restricted" → allowed for an entitled
- *  tenant (the copilot is already bounded by the user's RBAC). An explicit revoked
- *  grant blocks that user; the budget hard-cap always blocks. */
-async function canUseFeature(client, { userId, featureKey, onDate = null }) {
+ *  Then the monthly budget: at 100% every AI feature stops, and at 80% and 100%
+ *  the administrators are told once (`alertAdmins`).
+ *
+ *  The caller's `userId` is no longer consulted. There is no per-person AI
+ *  grant: whether a person may use the assistant is the MOD-78 line in their
+ *  role, which the assistant routes check before this runs, and there is no
+ *  per-person limit. */
+async function canUseFeature(client, { featureKey, onDate = null }) {
   const enabled = await isFeatureEnabled(client, tenantSwitchFor(featureKey));
-  const explicit = userId ? await repo.grantFor(client, userId, featureKey) : null;
-  const grant = explicit || { revoked_at: null };
   const budget = await budgetStatus(client, { onDate });
-  const verdict = canUse({ flag: { is_enabled: enabled }, grant, budgetState: budget.state });
+  const verdict = canUse({ flag: { is_enabled: enabled }, budgetState: budget.state });
+  if (enabled) await alertAdmins(client, budget);
+  if (enabled && budget.state === "BLOCK") {
+    verdict.reason = await budgetUsedUpReason(client, budget);
+    verdict.budget_used_up = true;
+  }
 
   // ── WS-S3: the PLAN's AI spend limit ──────────────────────────────────────
   //
@@ -313,6 +440,44 @@ async function recordUsage(client, { userId = null, featureKey = null, conversat
 const listUsage = (client, q) => onLedger(client, (live) => repo.listUsage(live, q));
 
 /**
+ * AI Control's Overview: this month in plain figures (tracker I-08).
+ *
+ *   budget         spend against the cap, the 80% line and the state
+ *   questions      how many questions this month, and the average cost of one
+ *   people         spend per person, highest first
+ *   recent         the latest questions with what each cost
+ *
+ * A "question" is everything one ask cost, summed (repo TURNS_SQL), never one
+ * model call: a question that looked three things up is one line at its real
+ * price, which is the figure a person can relate to.
+ */
+async function overview(client, { onDate = null, recent = 20 } = {}) {
+  const budget = await budgetStatus(client, { onDate });
+  const month = monthOf(budget.month_start);
+  return onLedger(client, async (c) => {
+    const people = await repo.spendByPerson(c, month.start, month.next);
+    const latest = await repo.questionsBetween(c, month.start, month.next, { limit: recent });
+    const questions = people.reduce((n, p) => n + Number(p.questions || 0), 0);
+    const spent = people.reduce((n, p) => n + Number(p.spent_xaf || 0), 0);
+    const person = (r) => ({ user_id: r.user_id || null, name: r.full_name || r.email || null });
+    return {
+      budget,
+      questions,
+      avg_cost_per_question_xaf: questions ? Math.round((spent / questions) * 100) / 100 : null,
+      people: people.map((p) => ({ ...person(p), questions: Number(p.questions), spent_xaf: Number(p.spent_xaf) })),
+      recent: latest.map((r) => ({
+        key: r.turn_key,
+        asked_at: r.asked_at,
+        ...person(r),
+        question: r.question || null,
+        feature_key: r.feature_key || null,
+        cost_xaf: Number(r.cost_xaf),
+      })),
+    };
+  });
+}
+
+/**
  * A daily audio budget (calls audit §4 item 7): may `seconds` more audio of
  * this feature and call type be transcribed today (UTC)? `capMinutes` 0 means
  * no budget. Read from the usage ledger, so it counts what was actually sent
@@ -387,8 +552,7 @@ module.exports = {
   healthSummary,
   recentHealthEvents,
   listFeatures, setFeature, testVendor,
-  grantAccess, revokeAccess, listGrants,
-  budgetStatus, setBudget, canUseFeature, isFeatureEnabled, tenantSwitchFor, recordUsage, listUsage, audioBudget,
-  onLedger,
+  budgetStatus, setMonthlyCap, overview, alertAdmins, canUseFeature, isFeatureEnabled, tenantSwitchFor, recordUsage, listUsage, audioBudget,
+  onLedger, monthOf,
   listVendors, getVendor, setVendor, getVendorConfig,
 };

@@ -39,7 +39,7 @@ const wrap = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
  */
 function ceoShell(prefs: Partial<ShellPrefs> = {}): ShellContextValue {
   const byGroup: Record<string, string[]> = {
-    monitor: ["MOD-00A", "MOD-64", "MOD-74"],
+    monitor: ["MOD-00A", "MOD-64", "MOD-74", "MOD-78"],
     engage: [
       "MOD-20",
       "MOD-21",

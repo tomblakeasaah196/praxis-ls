@@ -27,35 +27,147 @@ async function featureStateOn(client, key) {
 }
 
 // ── Access grants ──
-const insertGrant = (client, data) => insertOne(client, "ai_access_grant", data);
-async function grantFor(client, userId, featureKey) {
-  const { rows } = await client.query("SELECT * FROM ai_access_grant WHERE user_id = $1 AND feature_key = $2", [userId, featureKey]);
-  return rows[0] || null;
-}
-async function revokeGrant(client, userId, featureKey, reason, by) {
-  const { rows } = await client.query(
-    "UPDATE ai_access_grant SET revoked_at = now(), revoked_reason = $3, granted_by = COALESCE(granted_by,$4) WHERE user_id = $1 AND feature_key = $2 AND revoked_at IS NULL RETURNING *",
-    [userId, featureKey, reason || null, by || null],
-  );
-  return rows[0] || null;
-}
-async function listGrants(client, { userId = null }) {
-  const params = []; const wh = [];
-  if (userId) { params.push(userId); wh.push("user_id = $" + params.length); }
-  const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
-  const { rows } = await client.query("SELECT * FROM ai_access_grant " + where + " ORDER BY granted_at DESC", params);
-  return rows;
-}
+// Gone (3 Dec 2026). Who may use Praxis AI is the MOD-78 line in role
+// permissions; `ai_access_grant` stays in the schema with its history and is no
+// longer read or written.
 
 // ── Budget periods + usage ──
 async function activeBudget(client, onDate) {
   const { rows } = await client.query("SELECT * FROM ai_budget_period WHERE is_active = true AND period_start <= $1 AND period_end >= $1 ORDER BY period_start DESC LIMIT 1", [onDate]);
   return rows[0] || null;
 }
+/**
+ * The organisation's monthly AI cap: the newest active budget row that has
+ * started, whatever its period_end. The cap is one standing monthly figure
+ * (3 Dec 2026), so a row set for December keeps applying in January until
+ * somebody changes it, rather than leaving January uncapped.
+ */
+async function currentCap(client, onDate) {
+  const { rows } = await client.query(
+    "SELECT * FROM ai_budget_period WHERE is_active = true AND period_start <= $1 ORDER BY period_start DESC, created_at DESC LIMIT 1",
+    [onDate],
+  );
+  return rows[0] || null;
+}
 const insertBudget = (client, data) => insertOne(client, "ai_budget_period", data);
+/** Retire every standing cap before a new one is set, so exactly one applies. */
+async function deactivateBudgets(client) {
+  await client.query("UPDATE ai_budget_period SET is_active = false WHERE is_active = true");
+}
 async function spentInPeriod(client, periodId) {
   const { rows } = await client.query("SELECT COALESCE(SUM(cost_xaf),0) AS spent FROM ai_usage_ledger WHERE period_id = $1", [periodId]);
   return Number(rows[0].spent);
+}
+/** AI spend in [from, to): the month the cap is measured over. */
+async function spentBetween(client, from, to) {
+  const { rows } = await client.query(
+    "SELECT COALESCE(SUM(cost_xaf),0) AS spent FROM ai_usage_ledger WHERE occurred_at >= $1::date AND occurred_at < $2::date",
+    [from, to],
+  );
+  return Number((rows[0] && rows[0].spent) || 0);
+}
+
+/**
+ * Claim the (month, level) alert. Returns true for exactly one caller per
+ * month and level across every process (primary key + ON CONFLICT), which is
+ * what lets the caller notify without a second "already sent?" read.
+ */
+async function claimBudgetAlert(client, { month, level, spentXaf, capXaf }) {
+  const { rows } = await client.query(
+    `INSERT INTO ai_budget_alert (month, level, spent_xaf, cap_xaf)
+     VALUES ($1::date, $2, $3, $4)
+     ON CONFLICT (month, level) DO NOTHING
+     RETURNING month`,
+    [month, level, spentXaf, capXaf],
+  );
+  return rows.length > 0;
+}
+
+/**
+ * One row per QUESTION in [from, to): the AI calls a single question cost,
+ * summed, with who asked and when.
+ *
+ * A question is the ledger rows of one assistant turn. Until the ledger
+ * carries a turn id of its own, a turn is found by its question: the first
+ * user message saved in the same conversation at or after the call (the
+ * orchestrator saves the exchange after the model has answered). Calls with no
+ * conversation (mail drafting, a quotation draft, a voice note) are one
+ * question each, named by their feature.
+ */
+const TURNS_SQL = `
+  WITH calls AS (
+    SELECT l.usage_id, l.user_id, l.feature_key, l.occurred_at, l.cost_xaf,
+           q.ai_message_id AS question_id, q.content AS question
+      FROM ai_usage_ledger l
+      LEFT JOIN LATERAL (
+        SELECT m.ai_message_id, m.content
+          FROM ai_message m
+         WHERE l.conversation_id IS NOT NULL
+           AND m.conversation_id = l.conversation_id
+           AND m.role = 'user'
+           AND m.created_at >= l.occurred_at
+         ORDER BY m.created_at
+         LIMIT 1
+      ) q ON true
+     WHERE l.occurred_at >= $1::date AND l.occurred_at < $2::date
+  )
+  SELECT COALESCE(c.question_id::text, 'call:' || c.usage_id) AS turn_key,
+         (array_agg(c.user_id) FILTER (WHERE c.user_id IS NOT NULL))[1] AS user_id,
+         (array_agg(c.feature_key ORDER BY c.occurred_at))[1]          AS feature_key,
+         max(c.question)                                               AS question,
+         min(c.occurred_at)                                            AS asked_at,
+         COALESCE(sum(c.cost_xaf), 0)                                  AS cost_xaf,
+         count(*)::int                                                 AS calls
+    FROM calls c
+   GROUP BY 1`;
+
+async function questionsBetween(client, from, to, { limit = 20 } = {}) {
+  const n = Math.max(1, Math.min(Number(limit) || 20, 200));
+  const { rows } = await client.query(
+    `SELECT t.*, u.full_name, u.email
+       FROM (${TURNS_SQL}) t
+       LEFT JOIN app_user u ON u.user_id = t.user_id
+      ORDER BY t.asked_at DESC
+      LIMIT $3`,
+    [from, to, n],
+  );
+  return rows;
+}
+
+/**
+ * The people who look after the AI budget: active users whose role holds
+ * MOD-70 (Settings) `view` (warned at 80% and 100%) or `edit` (may raise the
+ * cap), plus CEO-role users, who hold every grant whether or not a row says so
+ * (rbac.js). Names come back so a refusal can say who to ask.
+ */
+async function budgetAdmins(client, { action = "view" } = {}) {
+  const col = action === "edit" ? "can_update" : "can_read";
+  const { rows } = await client.query(
+    `SELECT DISTINCT u.user_id, u.full_name, u.email
+       FROM app_user u
+       JOIN user_role ur ON ur.user_id = u.user_id
+       JOIN role r       ON r.role_id  = ur.role_id
+       LEFT JOIN permission p ON p.role_id = ur.role_id AND p.module_key = 'MOD-70'
+      WHERE u.status = 'ACTIVE'
+        AND (r.code = 'CEO' OR p.${col} = true)
+      ORDER BY u.full_name NULLS LAST, u.email`,
+  );
+  return rows;
+}
+
+/** Per person, this month: questions asked and what they cost. */
+async function spendByPerson(client, from, to) {
+  const { rows } = await client.query(
+    `SELECT t.user_id, u.full_name, u.email,
+            count(*)::int                     AS questions,
+            COALESCE(sum(t.cost_xaf), 0)      AS spent_xaf
+       FROM (${TURNS_SQL}) t
+       LEFT JOIN app_user u ON u.user_id = t.user_id
+      GROUP BY t.user_id, u.full_name, u.email
+      ORDER BY spent_xaf DESC`,
+    [from, to],
+  );
+  return rows;
 }
 const insertUsage = (client, data) => insertOne(client, "ai_usage_ledger", data);
 async function listUsage(client, q = {}) {
@@ -124,7 +236,7 @@ async function upsertVendor(client, vendor, fields) {
 
 module.exports = {
   listFlags, getFlag, setFlag, featureStateOn,
-  insertGrant, grantFor, revokeGrant, listGrants,
-  activeBudget, insertBudget, spentInPeriod, insertUsage, listUsage,
+  activeBudget, currentCap, insertBudget, deactivateBudgets, spentInPeriod, spentBetween, insertUsage, listUsage,
+  claimBudgetAlert, questionsBetween, spendByPerson, budgetAdmins,
   listVendors, getVendorSafe, getVendorFull, upsertVendor,
 };

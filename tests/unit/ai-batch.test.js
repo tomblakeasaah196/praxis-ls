@@ -19,8 +19,6 @@ function makeClient(runOrder, actionKeyById) {
       if (/FROM feature_state/.test(sql)) return { rows: [{ state: "on" }] };
       if (/FROM ai_feature_flag/.test(sql))
         return { rows: [{ is_enabled: true }] };
-      if (/FROM ai_access_grant/.test(sql))
-        return { rows: [{ revoked_at: null }] };
       if (/FROM ai_budget_period/.test(sql)) return { rows: [] };
       if (/action_run_id FROM ai_action_run WHERE batch_id/.test(sql))
         return { rows: runOrder.map((id) => ({ action_run_id: id })) };
