@@ -22,9 +22,11 @@
  * /proc/stat, /proc/meminfo, /proc/diskstats, /proc/loadavg and /proc/uptime are
  * not namespaced, so the container's own /proc already reports the whole server.
  *
- * It has NO env_file and no database: it holds no secret and cannot write
- * anything but its one file. It reads the Docker socket never: a container's
- * compose service comes from its config.v2.json, a plain file.
+ * It has NO env_file and no database, writes nothing but its one file and
+ * never touches the Docker socket: a container's compose service comes from
+ * its config.v2.json, a plain file. It is TRUSTED code nonetheless: as root
+ * with /var/lib/docker mounted it CAN read every container's configuration,
+ * environment and secrets included. It reads only the compose label.
  *
  * WHAT IT WRITES, once a minute, renamed into place so a reader never sees half
  * a file:  /out/host-stats.json

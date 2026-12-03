@@ -2,8 +2,8 @@
 
 PR 2 of the operations platform (`doc/OPS_PLATFORM_PLAN.md`, decisions 7 and 8).
 Built after the main server's disk filled on 3 December 2026 with nobody told.
-Ported from MyCity's `system_health` (praxisjbs/mycity-app), adapted to Docker and
-to one database per organisation.
+Ported from MyCity's hub (its System Health), adapted to Docker and to one
+database per organisation.
 
 ## The pieces
 
@@ -27,8 +27,12 @@ other containers' processor use, or the size of Docker's images. So `host-stats`
 is given the host's view read-only: `network_mode: host`, `/sys/fs/cgroup`,
 `/var/lib/docker`, `/var/log` and the data folders. It has no `.env`, no database
 access and never touches the Docker socket: each container's compose service is
-read from its `config.v2.json`. If it stops, the Host Collector check on Status
-goes Down within five minutes and Performance says Not Measured.
+read from its `config.v2.json`. It is nonetheless TRUSTED code: running as root
+with `/var/lib/docker` mounted, it can read every container's configuration,
+environment and secrets included; it reads only the compose label. If it stops,
+the Host Collector check on Status goes Down within five minutes, Performance
+says Not Measured, and after ten minutes "Monitoring cannot see the main
+server" is sent.
 
 ## The screens (admin console, Monitoring)
 
@@ -115,7 +119,8 @@ and run `sudo bash install.sh`. It never prints or changes the mail file.
 Disk percentages are df's: used / (used + available), so the root reserve
 counts as full. Folder sizes are measured hourly at the lowest CPU and I/O
 priority. Routes are recorded as declared (`/api/platform/tenants/:slug`), at most
-300 a quarter hour.
+300 distinct routes between two flushes (a flush is once a minute); the rest
+count as `(other)`.
 
 `perf_sample`, `request_stat`, `route_stat` and `disk_use`: 35 days.
 `error_hour`: 30 days, like `error_event`. Cleared alerts and summaries: 90 days.

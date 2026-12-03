@@ -353,9 +353,12 @@ services:
   # and the folders that fill the disk. It writes one file,
   # ./data/monitoring/host-stats.json, which the worker reads every minute.
   #
-  # Deliberately NO env_file and no database: it holds no secret, and it never
-  # touches the Docker socket. Root only to read /var/lib/docker. Nothing
-  # listens. Rolled by scripts/deploy.sh like the uptime probe.
+  # NO env_file and no database, and it never touches the Docker socket. But
+  # it is TRUSTED code all the same: as root with /var/lib/docker mounted it
+  # CAN read every container's config.v2.json, environment and secrets
+  # included. It reads only the compose service label from them, and folder
+  # sizes. Root because /var/lib/docker is root-only. Nothing listens. Rolled
+  # by scripts/deploy.sh like the uptime probe.
   host-stats:
     build:
       context: .
@@ -578,6 +581,9 @@ services:
       DB_HOST: postgres
       TENANT_DB_HOST_DEFAULT: postgres
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      # The host-stats container runs beside this worker, so its silence is an
+      # alert (monitoring-alerts.service.js, monitor.blind).
+      MONITOR_EXPECT_COLLECTOR: "true"
     volumes:
       - ./media:/app/media
       - ./uploads:/app/uploads

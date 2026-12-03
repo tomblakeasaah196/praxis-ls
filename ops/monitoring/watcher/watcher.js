@@ -3,8 +3,7 @@
 /**
  * The outside watcher (doc/OPS_PLATFORM_PLAN.md PR 2, "Outside watching").
  *
- * Runs on the OPS server (Oracle, Phoenix) and checks the MAIN
- * server (OVH, Roubaix) every minute. A monitor on the same box
+ * Runs on the OPS server and checks the MAIN server every minute. A monitor on the same box
  * cannot report that box down: the main server's own worker, uptime probe and
  * alerts all die with it. This one does not, and it needs nothing from the main
  * server to say so: no database, no API key, no queue. It emails by SMTP itself.

@@ -82,18 +82,28 @@ async function summary() {
 }
 
 /**
- * Fatal faults first seen in the last `minutes`: each one is an urgent alert,
- * once (monitoring-alerts keys it by signature so it is never sent twice).
+ * Serious (fatal) faults first seen in the last `minutes`, from the SERVER
+ * only, one row per signature with every organisation it hit. Grouped before
+ * the limit, so one fault across twenty organisations cannot hide another.
+ * Browser faults are left out: POST /api/client-errors needs no sign-in, so
+ * anyone could otherwise write the urgent alerts. They are in the summary.
  */
 async function newFatal({ minutes = 15 } = {}) {
   const { rows } = await read(
-    `SELECT e.error_id AS id, e.signature, e.message, e.name, e.route, e.module, e.first_seen,
-            e.occurrence_count, t.slug AS tenant_slug
+    `SELECT e.signature,
+            (array_agg(e.error_id ORDER BY e.first_seen))[1] AS id,
+            (array_agg(e.message ORDER BY e.first_seen))[1] AS message,
+            (array_agg(e.name ORDER BY e.first_seen))[1] AS name,
+            (array_agg(e.route ORDER BY e.first_seen))[1] AS route,
+            min(e.first_seen) AS first_seen,
+            array_remove(array_agg(DISTINCT t.slug::text), NULL)::text[] AS tenants
        FROM platform.error_event e
        LEFT JOIN platform.tenant t ON t.tenant_id = e.tenant_id
-      WHERE e.level = 'fatal' AND e.resolved_at IS NULL
+      WHERE e.level = 'fatal' AND e.resolved_at IS NULL AND e.origin <> 'browser'
         AND e.first_seen > now() - make_interval(mins => $1::int)
-      ORDER BY e.first_seen DESC LIMIT 20`,
+      GROUP BY e.signature
+      ORDER BY min(e.first_seen) DESC
+      LIMIT 20`,
     [minutes],
   );
   return rows;

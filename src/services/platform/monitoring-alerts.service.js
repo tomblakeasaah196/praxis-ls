@@ -36,8 +36,8 @@ const write = (t, p) => (_db.opsQuery || _db.query)(t, p);
 const REPEAT_MS = 60 * 60_000;
 /** The host collector silent this long: monitoring is blind. */
 const BLIND_AFTER_S = 10 * 60;
-/** New fatal faults emailed one by one in a single run; the rest are summed up. */
-const MAX_FATAL_PER_RUN = 3;
+/** Urgent fault alerts in a rolling hour, the "more" alert included. */
+const FAULT_ALERTS_PER_HOUR = 6;
 const CONSOLE = "/#/ops";
 
 /* ── Deciding ────────────────────────────────────────────────────────────── */
@@ -101,15 +101,48 @@ async function deliver({ step, kind, title, detail, path = CONSOLE }) {
   return out;
 }
 
+/** Did at least one channel take the alert? */
+const delivered = (out) => Boolean(out && (out.email || out.push > 0));
+
 /**
- * Move one condition's state and send what it calls for.
+ * When delivery of an alert last failed, per key, in this worker. A failed
+ * alert is retried after RETRY_FAILED_MS, not every minute: a mail server that
+ * refuses us must not be knocked on 60 times an hour.
+ */
+const failedAt = new Map();
+const RETRY_FAILED_MS = 10 * 60_000;
+
+function mayAttempt(key, now = Date.now()) {
+  const at = failedAt.get(key);
+  return !at || now - at >= RETRY_FAILED_MS;
+}
+
+/**
+ * Move one condition's state and send what it calls for. The state moves only
+ * once the alert was DELIVERED (email or a phone took it), so a send nobody
+ * received is tried again rather than recorded as told.
  * @returns {Promise<string|null>} the step sent, if any
  */
 async function track({ key, kind, active, title, detail, cleared }) {
   const { rows } = await write(`SELECT * FROM platform.monitor_alert WHERE alert_key = $1`, [key]);
   const row = rows[0] || null;
   const step = decide(row, active);
-  if (!step) return null;
+  if (!step || !mayAttempt(key)) return null;
+  // The All Clear names the good news ("answering again"), not the old trouble.
+  const clearTitle = step === "clear" ? cleared || (row && row.title) || title : title;
+  const since = row && row.first_at ? ` It started at ${lagosTime(row.first_at)} Lagos time.` : "";
+  const out = await deliver({
+    step,
+    kind,
+    title: clearTitle,
+    detail: step === "clear" ? `This has stopped.${since}` : `${detail || ""}${step === "still" ? since : ""}`.trim(),
+  });
+  if (!delivered(out)) {
+    failedAt.set(key, Date.now());
+    logger.warn({ key, step }, "monitoring alert reached nobody; it will be tried again");
+    return null;
+  }
+  failedAt.delete(key);
   if (step === "urgent") {
     await write(
       `INSERT INTO platform.monitor_alert (alert_key, kind, title, detail, first_at, last_sent_at, sends, cleared_at)
@@ -126,31 +159,39 @@ async function track({ key, kind, active, title, detail, cleared }) {
   } else {
     await write(`UPDATE platform.monitor_alert SET cleared_at = now() WHERE alert_key = $1`, [key]);
   }
-  // The All Clear names the good news ("answering again"), not the old trouble.
-  const clearTitle = step === "clear" ? cleared || (row && row.title) || title : title;
-  const since = row && row.first_at ? ` It started at ${lagosTime(row.first_at)} Lagos time.` : "";
-  await deliver({
-    step,
-    kind,
-    title: clearTitle,
-    detail: step === "clear" ? `This has stopped.${since}` : `${detail || ""}${step === "still" ? since : ""}`.trim(),
-  });
   return step;
 }
 
 /**
- * A one-shot alert: sent once per key, for the life of the row. `quiet` marks
- * it seen without sending (the overflow of a burst, told as "N more").
+ * A one-shot alert: sent once per key, for the life of the row, and recorded
+ * only once delivered. `quiet` marks it seen without sending (sends = 0): the
+ * overflow of a burst, told as "more new serious errors".
+ * @returns {Promise<boolean>} true when it was sent (or, quiet, newly marked)
  */
 async function once({ key, kind, title, detail, path, quiet = false }) {
-  const { rows } = await write(
+  if (quiet) {
+    const { rows } = await write(
+      `INSERT INTO platform.monitor_alert (alert_key, kind, title, detail, one_shot, first_at, last_sent_at, sends, cleared_at)
+       VALUES ($1, $2, $3, $4, true, now(), NULL, 0, now())
+       ON CONFLICT (alert_key) DO NOTHING RETURNING alert_key`,
+      [key, kind, title, detail || null],
+    );
+    return rows.length > 0;
+  }
+  const { rows: seen } = await write(`SELECT 1 FROM platform.monitor_alert WHERE alert_key = $1`, [key]);
+  if (seen.length || !mayAttempt(key)) return false;
+  const out = await deliver({ step: "urgent", kind, title, detail, path });
+  if (!delivered(out)) {
+    failedAt.set(key, Date.now());
+    return false;
+  }
+  failedAt.delete(key);
+  await write(
     `INSERT INTO platform.monitor_alert (alert_key, kind, title, detail, one_shot, first_at, last_sent_at, sends, cleared_at)
      VALUES ($1, $2, $3, $4, true, now(), now(), 1, now())
-     ON CONFLICT (alert_key) DO NOTHING RETURNING alert_key`,
+     ON CONFLICT (alert_key) DO NOTHING`,
     [key, kind, title, detail || null],
   );
-  if (!rows.length) return false;
-  if (!quiet) await deliver({ step: "urgent", kind, title, detail, path });
   return true;
 }
 
@@ -203,10 +244,16 @@ async function evaluate({ sample } = {}) {
   try {
     stats = await performance.readHostStats();
     const blindFor = stats.doc ? stats.age_s : Math.round(process.uptime());
+    // Only where a collector is EXPECTED: the main server's compose file says
+    // so (MONITOR_EXPECT_COLLECTOR), or one has reported here before. A dev or
+    // staging box without host-stats is not "blind", it simply has none.
+    const expected =
+      config.MONITOR_EXPECT_COLLECTOR ||
+      (await read(`SELECT 1 FROM platform.perf_sample WHERE collector_age_s IS NOT NULL LIMIT 1`)).rows.length > 0;
     const step = await track({
       key: "monitor.blind",
       kind: "monitor.blind",
-      active: blindFor > BLIND_AFTER_S,
+      active: expected && blindFor > BLIND_AFTER_S,
       title: "Monitoring cannot see the main server",
       cleared: "Monitoring can see the main server again",
       detail: stats.doc
@@ -240,50 +287,52 @@ async function evaluate({ sample } = {}) {
     logger.warn({ err: err.message }, "disk check not evaluated");
   }
 
-  // A new fatal fault: once per SIGNATURE, not per organisation. One bad deploy
-  // that hits every organisation is one fault and one email, naming them all.
-  // At most MAX_FATAL_PER_RUN a minute; the rest are marked seen and told in
-  // one "and N more" alert, at most hourly.
+  // A new serious (fatal) fault from the server: once per SIGNATURE, naming
+  // every organisation it hit. Never from a browser: anyone can post a browser
+  // error without signing in, so those go to the 8am summary only. The
+  // subject is fixed: the fault's own text, which an outsider may have
+  // written, stays in the body and is cut short. At most FAULT_ALERTS_PER_HOUR
+  // a rolling hour in all; past that, faults are marked seen and told as one
+  // "more new serious errors" alert, which counts against the same hour.
   try {
-    const bySig = new Map();
-    for (const f of await faults.newFatal({ minutes: 15 })) {
-      const g = bySig.get(f.signature) || { ...f, tenants: new Set() };
-      if (f.tenant_slug) g.tenants.add(f.tenant_slug);
-      if (new Date(f.first_seen) < new Date(g.first_seen)) g.first_seen = f.first_seen;
-      bySig.set(f.signature, g);
-    }
-    let told = 0;
-    let held = 0;
-    for (const g of bySig.values()) {
-      const orgs = [...g.tenants].sort();
-      const where = [
-        orgs.length ? `Organisations: ${orgs.join(", ")}` : "Scope: the platform itself",
-        g.route && `Where: ${g.route}`,
-      ].filter(Boolean).join("\n");
-      const ok = await once({
-        key: `fault.fatal:${String(g.signature).slice(0, 200)}`,
-        kind: "fault.fatal",
-        title: `New fatal fault: ${String(g.message || g.name || "unknown").slice(0, 120)}`,
-        detail: [where, `First seen ${lagosTime(g.first_seen)} Lagos time.`].join("\n"),
-        path: `/#/error-center?id=${encodeURIComponent(g.id)}`,
-        quiet: told >= MAX_FATAL_PER_RUN,
-      });
-      if (!ok) continue;
-      if (told < MAX_FATAL_PER_RUN) {
-        told += 1;
-        sent.push([`fault.fatal:${g.signature}`, "urgent"]);
-      } else held += 1;
-    }
-    if (held) {
-      const hour = new Date().toISOString().slice(0, 13);
-      const ok = await once({
-        key: `fault.fatal.more:${hour}`,
-        kind: "fault.fatal",
-        title: `${held} more new fatal ${held === 1 ? "fault" : "faults"}`,
-        detail: "More new fatal faults than one alert should carry. They are listed on Faults.",
-        path: "/#/error-center",
-      });
-      if (ok) sent.push([`fault.fatal.more:${hour}`, "urgent"]);
+    const groups = await faults.newFatal({ minutes: 15 });
+    if (groups.length) {
+      const { rows } = await read(
+        `SELECT count(*)::int AS n FROM platform.monitor_alert
+          WHERE kind = 'fault.fatal' AND one_shot AND sends > 0 AND first_at > now() - interval '1 hour'`,
+      );
+      let budget = FAULT_ALERTS_PER_HOUR - ((rows[0] && rows[0].n) || 0);
+      const held = [];
+      for (const g of groups) {
+        const key = `fault.fatal:${String(g.signature).slice(0, 200)}`;
+        const orgs = (g.tenants || []).slice().sort();
+        const detail = [
+          `What: ${String(g.message || g.name || "unknown").replace(/\s+/g, " ").slice(0, 200)}`,
+          orgs.length ? `Organisations: ${orgs.join(", ")}` : "Where: the platform itself",
+          g.route && `Route: ${String(g.route).slice(0, 120)}`,
+          `First seen ${lagosTime(g.first_seen)} Lagos time.`,
+        ].filter(Boolean).join("\n");
+        if (budget > 1) {
+          const ok = await once({ key, kind: "fault.fatal", title: "New serious error in Praxis LS", detail, path: `/#/error-center?id=${encodeURIComponent(g.id)}` });
+          if (ok) {
+            budget -= 1;
+            sent.push([key, "urgent"]);
+          }
+        } else if (await once({ key, kind: "fault.fatal", title: "New serious error in Praxis LS", detail, quiet: true })) {
+          held.push(g);
+        }
+      }
+      if (held.length && budget >= 1) {
+        const key = `fault.fatal.more:${String(held[0].signature).slice(0, 180)}`;
+        const ok = await once({
+          key,
+          kind: "fault.fatal",
+          title: "More new serious errors in Praxis LS",
+          detail: `${held.length} more new serious ${held.length === 1 ? "error was" : "errors were"} found. They are on Faults and in the 8am summary.`,
+          path: "/#/error-center",
+        });
+        if (ok) sent.push([key, "urgent"]);
+      }
     }
   } catch (err) {
     logger.warn({ err: err.message }, "new fatal faults not evaluated");
@@ -466,4 +515,4 @@ async function purge({ days = 90 } = {}) {
   return { alerts: a.rowCount || 0, digests: d.rowCount || 0 };
 }
 
-module.exports = { BLIND_AFTER_S, MAX_FATAL_PER_RUN, evaluate, digest, brief, render, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS };
+module.exports = { BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS };
