@@ -50,7 +50,7 @@ export function OpsMaintenance() {
     <>
       <PageHeader
         title="Maintenance"
-        desc="Announced windows and scoped read-only periods — the only ops action tenant users can see."
+        desc="Announced windows and scoped read-only periods — the only ops action organisation users can see."
         actions={canMaintain() ? <Button variant="primary" onClick={() => setCreating(true)}>Schedule window</Button> : undefined}
       />
 
@@ -66,7 +66,7 @@ export function OpsMaintenance() {
         <Empty>Couldn’t load maintenance windows — {windows.error.message}</Empty>
       ) : rows.length === 0 ? (
         <Empty>
-          {includePast ? "No maintenance windows have ever been scheduled." : "Nothing scheduled. Tenants see no banner."}
+          {includePast ? "No maintenance windows have ever been scheduled." : "Nothing scheduled. Organisations see no banner."}
         </Empty>
       ) : (
         <Card>
@@ -197,14 +197,14 @@ function ScheduleModal({ tenants, onClose, onDone }: { tenants: TenantListRow[];
       <div className="stack" style={{ gap: 12 }}>
         <Field label="Scope" hint="Leave as the whole fleet for a platform-wide deploy or migration.">
           <select value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)}>
-            <option value="">Whole fleet — every tenant</option>
+            <option value="">Whole fleet — every organisation</option>
             {tenants.map((t) => (
               <option key={t.slug} value={t.slug}>{t.slug}</option>
             ))}
           </select>
         </Field>
 
-        <Field label="Title" hint="Tenant users read this. Say what is happening, not the ticket number.">
+        <Field label="Title" hint="Organisation users read this. Say what is happening, not the ticket number.">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
         </Field>
 
@@ -224,7 +224,7 @@ function ScheduleModal({ tenants, onClose, onDone }: { tenants: TenantListRow[];
           label="Mode"
           hint={
             mode === "READ_ONLY"
-              ? "Read-only parks tenant writes for the whole window. This is a deliberate, scoped outage — use it only when writes would actually be unsafe."
+              ? "Read-only parks organisation writes for the whole window. This is a deliberate, scoped outage — use it only when writes would actually be unsafe."
               : "Announce shows a banner and changes nothing else."
           }
         >
@@ -239,7 +239,7 @@ function ScheduleModal({ tenants, onClose, onDone }: { tenants: TenantListRow[];
           hint={
             noticeHours === 0
               ? "No warning — the banner appears the moment the window opens. Honest for an emergency, but users get no chance to finish what they were doing."
-              : `Tenant users see the banner ${noticeHours}h before it starts.`
+              : `Organisation users see the banner ${noticeHours}h before it starts.`
           }
         >
           <select value={noticeHours} onChange={(e) => setNoticeHours(Number(e.target.value))}>

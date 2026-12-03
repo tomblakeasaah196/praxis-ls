@@ -323,11 +323,11 @@ export const errorsApi = {
 
 /** Spec §9.1 severity tokens. Exported so the feed, drawer and chart agree. */
 export const LEVEL_STYLE: Record<ErrorLevel, { bg: string; fg: string; border: string; badge: string; label: string }> = {
-  fatal:   { bg: "#FEE2E2", fg: "#991B1B", border: "#FECACA", badge: "🔴", label: "Fatal" },
-  error:   { bg: "#FEF3C7", fg: "#92400E", border: "#FDE68A", badge: "🟠", label: "Error" },
-  warning: { bg: "#FEF9C3", fg: "#854D0E", border: "#FDE047", badge: "🟡", label: "Warning" },
-  notice:  { bg: "#DBEAFE", fg: "#1E40AF", border: "#BFDBFE", badge: "🔵", label: "Notice" },
-  info:    { bg: "#F3F4F6", fg: "#374151", border: "#D1D5DB", badge: "⚪", label: "Info" },
+  fatal:   { bg: "var(--bad-tint)", fg: "var(--bad)", border: "transparent", badge: "", label: "Fatal" },
+  error:   { bg: "var(--bad-tint)", fg: "var(--bad)", border: "transparent", badge: "", label: "Error" },
+  warning: { bg: "var(--warn-tint)", fg: "var(--warn)", border: "transparent", badge: "", label: "Warning" },
+  notice:  { bg: "var(--info-tint)", fg: "var(--info)", border: "transparent", badge: "", label: "Notice" },
+  info:    { bg: "var(--canvas)", fg: "var(--slate)", border: "var(--line)", badge: "", label: "Info" },
 };
 
 export const LEVELS: ErrorLevel[] = ["fatal", "error", "warning", "notice", "info"];

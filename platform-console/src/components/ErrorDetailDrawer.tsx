@@ -135,7 +135,7 @@ export function ErrorDetailDrawer({
         <div className="hd" style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--panel)" }}>
           <Button size="sm" variant="ghost" onClick={onClose}>← Back to list</Button>
           {row && !row.resolved_at && can("errors.resolve") && (
-            <Button size="sm" variant="primary" onClick={() => void resolve()}>✓ Mark resolved</Button>
+            <Button size="sm" variant="primary" onClick={() => void resolve()}>Mark Resolved</Button>
           )}
         </div>
 
@@ -151,7 +151,7 @@ export function ErrorDetailDrawer({
                   className="pill"
                   style={{ background: st!.bg, color: st!.fg, border: `1px solid ${st!.border}`, fontWeight: 700 }}
                 >
-                  {st!.badge} {st!.label.toUpperCase()} ×{row.occurrence_count}
+                  {st!.label} ×{row.occurrence_count}
                 </span>
                 {row.resolved_at && (
                   <span style={{ marginLeft: 8 }}>
@@ -163,16 +163,16 @@ export function ErrorDetailDrawer({
                 </h2>
               </div>
 
-              <Section title="📍 Location">
+              <Section title="Location">
                 <Row label="Primary" value={`${row.file_path || "—"}${row.line_number ? `:${row.line_number}` : ""}`} mono />
                 <Row label="Module" value={row.module || "—"} />
                 <Row label="Route" value={row.route || "—"} mono />
-                <Row label="Scope" value={row.tenant_slug ? `Tenant · ${row.tenant_slug}` : "Platform-wide"} />
+                <Row label="Scope" value={row.tenant_slug ? `Organisation · ${row.tenant_slug}` : "Platform-wide"} />
                 <Row label="Origin" value={row.origin} />
                 <Row label="Release" value={row.release || "—"} mono />
               </Section>
 
-              <Section title="🔍 Stack trace analysis">
+              <Section title="Stack Trace">
                 {row.stack_trace?.length ? (
                   <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
                     {row.stack_trace.map((f) => (
@@ -183,7 +183,7 @@ export function ErrorDetailDrawer({
                           fontSize: 11.5,
                           padding: "5px 8px",
                           borderRadius: 6,
-                          background: f.vendor ? "transparent" : "var(--panel-2, rgba(255,255,255,.03))",
+                          background: f.vendor ? "transparent" : "var(--sunk)",
                           opacity: f.vendor ? 0.5 : 1,
                         }}
                         title={f.vendor ? "Dependency frame" : "Your code"}
@@ -199,12 +199,12 @@ export function ErrorDetailDrawer({
               </Section>
 
               <Section
-                title="🤖 AI explanation"
+                title="AI Explanation"
                 actions={
                   explanation ? (
                     <div className="row" style={{ gap: 6 }}>
-                      <Button size="sm" variant="ghost" loading={explaining} onClick={() => void explain(true)}>🔄 Regenerate</Button>
-                      <Button size="sm" variant="ghost" onClick={() => void copy(explanation, "Explanation")}>📋 Copy</Button>
+                      <Button size="sm" variant="ghost" loading={explaining} onClick={() => void explain(true)}>Regenerate</Button>
+                      <Button size="sm" variant="ghost" onClick={() => void copy(explanation, "Explanation")}>Copy</Button>
                     </div>
                   ) : null
                 }
@@ -219,7 +219,7 @@ export function ErrorDetailDrawer({
                 ) : (
                   <div className="row" style={{ gap: 10, alignItems: "center" }}>
                     <Button size="sm" variant="primary" loading={explaining} onClick={() => void explain(false)}>
-                      🤖 Explain this error
+                      Explain This Fault
                     </Button>
                     <span className="muted" style={{ fontSize: 11.5 }}>
                       Plain-language cause and suggested fix. Cached per signature for an hour.
@@ -228,7 +228,7 @@ export function ErrorDetailDrawer({
                 )}
               </Section>
 
-              <Section title="📊 Occurrences (last 30 days)">
+              <Section title="Occurrences, Last 30 Days">
                 <OccurrenceStrip points={history} level={row.level} />
                 <Row label="Total" value={String(row.occurrence_count)} />
                 <Row label="First seen" value={`${fmtDateTime(row.first_seen)} (${ago(row.first_seen)})`} />
@@ -236,12 +236,12 @@ export function ErrorDetailDrawer({
                 {row.resolved_at && <Row label="Resolved" value={fmtDateTime(row.resolved_at)} />}
               </Section>
 
-              <Section title="📋 Raw error sample">
+              <Section title="Raw Fault Sample">
                 <pre
                   className="mono"
                   style={{
                     fontSize: 11, lineHeight: 1.5, margin: 0, padding: 10, borderRadius: 8,
-                    background: "var(--panel-2, rgba(0,0,0,.25))", overflowX: "auto",
+                    background: "var(--sunk)", overflowX: "auto",
                     maxHeight: 220, whiteSpace: "pre-wrap", wordBreak: "break-word",
                   }}
                 >
@@ -255,7 +255,7 @@ export function ErrorDetailDrawer({
                   variant="ghost"
                   onClick={() => void errorsApi.share(row.id).then((s) => copy(s.plain, "Full error"))}
                 >
-                  📋 Copy full error
+                  Copy Full Fault
                 </Button>
                 <Button
                   size="sm"
@@ -263,9 +263,9 @@ export function ErrorDetailDrawer({
                   onClick={() => downloadTrace(row)}
                   title="Save the full trace as a .txt file"
                 >
-                  📥 Download trace
+                  Download Trace
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => onShare(row.id)}>🔗 Share</Button>
+                <Button size="sm" variant="ghost" onClick={() => onShare(row.id)}>Share</Button>
               </div>
             </>
           )}
@@ -279,7 +279,7 @@ function Section({ title, actions, children }: { title: string; actions?: React.
   return (
     <section>
       <div className="row between" style={{ marginBottom: 8 }}>
-        <h3 style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: ".05em", color: "var(--ink-3)" }}>{title}</h3>
+        <h3 style={{ fontSize: 14, color: "var(--slate)" }}>{title}</h3>
         {actions}
       </div>
       {children}

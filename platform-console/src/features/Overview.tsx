@@ -1,103 +1,106 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
-import { platform } from "@/lib/api";
+import { Link, useNavigate } from "react-router-dom";
+import { ClipboardList } from "lucide-react";
+import { platform, session } from "@/lib/api";
 import type { AuditRow, TenantListRow } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
-import { fmtDateTime, humanizeAction, titleCase } from "@/lib/format";
-import { Card, Empty, Loading, PageHeader, Pill } from "@/components/ui";
+import { fmtDateTime, humanizeAction } from "@/lib/format";
+import { Card, Empty, Loading, PageHeader, orgState, type OrgState } from "@/components/ui";
+import { EmptyState, KpiTile, StackBar } from "@/components/blocks";
 import { SystemHealthWidget } from "@/components/SystemHealthWidget";
 
+/** Good morning, afternoon or evening, by the reader's own clock. */
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good Morning" : h < 18 ? "Good Afternoon" : "Good Evening";
+}
+
 export function Overview() {
+  const nav = useNavigate();
   const tenants = useAsync<TenantListRow[]>(() => platform.tenants() as Promise<TenantListRow[]>);
   const audit = useAsync<AuditRow[]>(() => platform.audit({ limit: 12 }) as Promise<AuditRow[]>);
 
-  const rows = tenants.data || [];
   const stats = useMemo(() => {
-    const by = (s: string) => rows.filter((r) => String(r.status || "").toUpperCase() === s).length;
+    const rows = tenants.data || [];
+    // One bucket per organisation, by the same word its pill shows.
+    const by = (s: OrgState) => rows.filter((r) => orgState(r.status, r.is_live) === s).length;
     const planDist: Record<string, number> = {};
     for (const r of rows) {
-      const p = r.plan || "—";
+      const p = r.plan || "No plan";
       planDist[p] = (planDist[p] || 0) + 1;
     }
     return {
       total: rows.length,
-      // Count by STATUS so every tenant lands in exactly one bucket. (is_live is
-      // the separate go-live toggle; a provisioned tenant is status=LIVE even
-      // before it's switched live, so counting is_live here left it uncounted.)
-      live: by("LIVE"),
-      suspended: by("SUSPENDED"),
-      provisioning: by("PROVISIONING"),
+      live: by("live"),
+      inTest: by("in-test"),
+      suspended: by("suspended"),
+      provisioning: by("setting-up"),
       overrides: rows.reduce((n, r) => n + (Number(r.overrides) || 0), 0),
       planDist,
     };
-  }, [rows]);
+  }, [tenants.data]);
+
+  const first = (session.user?.full_name || "").split(" ")[0];
 
   return (
     <>
-      <PageHeader title="Overview" desc="Platform health at a glance across every tenant." />
+      <PageHeader title={first ? `${greeting()}, ${first}` : greeting()} desc="Platform health at a glance across every organisation." />
       <SystemHealthWidget />
+
+      <div className="between" style={{ marginBottom: 12 }}>
+        <h2>Organisations</h2>
+        <Link to="/tenants" className="btn-link">All Organisations</Link>
+      </div>
       {tenants.loading ? (
         <Loading />
       ) : tenants.error ? (
-        <Empty>Couldn’t load tenants — {tenants.error.message}</Empty>
+        <Empty title="Organisations not loaded">{tenants.error.message}</Empty>
       ) : (
         <>
-          <div className="stats" style={{ marginBottom: 16 }}>
-            <Stat n={stats.total} l="Tenants" />
-            <Stat n={stats.live} l="Live" tone="ok" />
-            <Stat n={stats.suspended} l="Suspended" tone={stats.suspended ? "bad" : undefined} />
-            <Stat n={stats.provisioning} l="Provisioning" tone={stats.provisioning ? "warn" : undefined} />
-            <Stat n={stats.overrides} l="Feature overrides" />
+          <div className="kpis" style={{ marginBottom: 16 }}>
+            <KpiTile label="Organisations" value={stats.total} onOpen={() => nav("/tenants")} />
+            <KpiTile label="Live" value={stats.live} tone={stats.live ? "ok" : undefined} caption={`${stats.inTest} in test`} />
+            <KpiTile label="Suspended" value={stats.suspended} tone={stats.suspended ? "bad" : undefined} />
+            <KpiTile label="Setting Up" value={stats.provisioning} tone={stats.provisioning ? "warn" : undefined} caption={`${stats.overrides} feature overrides`} />
           </div>
 
           <div className="grid2">
-            <Card title="By plan">
-              {Object.keys(stats.planDist).length === 0 ? (
-                <div className="muted" style={{ fontSize: 13 }}>No tenants yet.</div>
+            <Card title="By Plan">
+              {stats.total === 0 ? (
+                <p className="muted">No organisations yet.</p>
               ) : (
-                <div className="stack" style={{ gap: 8 }}>
-                  {Object.entries(stats.planDist).sort((a, b) => b[1] - a[1]).map(([plan, n]) => (
-                    <div key={plan} className="between">
-                      <Pill tone="mute">{plan}</Pill>
-                      <span className="dim">{n}</span>
-                    </div>
-                  ))}
-                </div>
+                <StackBar
+                  label="Organisations by plan"
+                  total={stats.total}
+                  parts={Object.entries(stats.planDist)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([plan, n]) => ({ key: plan, label: plan, value: n, figure: String(n) }))}
+                />
               )}
             </Card>
 
-            <Card title="Recent platform activity" actions={<Link to="/audit" className="btn-link">View all →</Link>}>
+            <Card title="Recent Activity" flush actions={<Link to="/audit" className="btn-link">Audit Trail</Link>}>
               {audit.loading ? (
                 <Loading />
               ) : (audit.data || []).length === 0 ? (
-                <div className="muted" style={{ fontSize: 13 }}>No activity recorded yet.</div>
+                <EmptyState icon={ClipboardList} title="No activity yet" />
               ) : (
-                <div className="stack" style={{ gap: 10 }}>
-                  {(audit.data || []).slice(0, 8).map((a) => (
-                    <div key={a.audit_id} className="between" style={{ gap: 10, alignItems: "baseline" }}>
-                      <div style={{ minWidth: 0 }}>
-                        <span style={{ fontSize: 12.5 }}>{humanizeAction(a.action)}</span>
-                        {a.tenant_slug && <span className="muted" style={{ fontSize: 12 }}> · {a.tenant_slug}</span>}
+                <ul className="status-list">
+                  {(audit.data || []).slice(0, 6).map((a) => (
+                    <li key={a.audit_id} className="status-row" style={{ minHeight: 0, padding: "12px 20px" }}>
+                      <div className="what">
+                        <b style={{ fontWeight: 550 }}>{humanizeAction(a.action)}</b>
+                        {a.tenant_slug && <span>{a.tenant_slug}</span>}
                       </div>
-                      <span className="muted" style={{ fontSize: 11.5, whiteSpace: "nowrap" }}>{fmtDateTime(a.created_at)}</span>
-                    </div>
+                      <div className="aside" style={{ paddingLeft: 0, width: "auto" }}>{fmtDateTime(a.created_at)}</div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </Card>
           </div>
         </>
       )}
     </>
-  );
-}
-
-function Stat({ n, l, tone }: { n: number; l: string; tone?: "ok" | "bad" | "warn" }) {
-  const color = tone === "ok" ? "var(--ok)" : tone === "bad" ? "var(--bad)" : tone === "warn" ? "var(--warn)" : "var(--ink)";
-  return (
-    <div className="stat">
-      <div className="n" style={{ color }}>{n}</div>
-      <div className="l">{titleCase(l)}</div>
-    </div>
   );
 }

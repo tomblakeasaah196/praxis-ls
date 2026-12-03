@@ -21,7 +21,7 @@ export function Integrations() {
 
   return (
     <>
-      <PageHeader title="Integrations" desc="Deploy-wide credentials shared by all tenants. Secrets are stored encrypted and never shown after saving." />
+      <PageHeader title="Integrations" desc="Deploy-wide credentials shared by all organisations. Secrets are stored encrypted and never shown after saving." />
       {loading ? <Loading /> : error ? <Empty>Couldn’t load integrations — {error.message}</Empty> : (
         <div className="grid" style={{ display: "grid", gap: 16 }}>
           <S3Card row={byKey["storage.s3"]} onSaved={reload} />
@@ -72,7 +72,7 @@ function MailTestHelp({ code, error }: { code?: string | unknown; error?: string
   return (
     <div style={{ marginTop: 8, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--panel-2)", fontSize: 12, lineHeight: 1.55, color: "var(--ink-2)" }}>
       <div style={{ fontWeight: 600, color: "var(--ink)", marginBottom: 6 }}>
-        🛠 {kind === "sender" ? "550 Sender verify failed — how to fix" : "SMTP login rejected — how to fix"}
+        {kind === "sender" ? "550 Sender verify failed — how to fix" : "SMTP login rejected — how to fix"}
       </div>
       <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 3 }}>
         {steps.map((s) => <li key={s}>{s}</li>)}
@@ -146,7 +146,7 @@ function S3Card({ row, onSaved }: { row?: PlatformSetting; onSaved: () => void }
   };
   return (
     <Card title="Object storage (S3-compatible)" actions={<TestButton section="storage" keyName="s3" />}>
-      <div className="form-grid" style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
+      <div className="cols2">
         <Field label="Bucket"><input className="in" value={f.bucket} onChange={set("bucket")} placeholder="praxis-vault" /></Field>
         <Field label="Region"><input className="in" value={f.region} onChange={set("region")} placeholder="us-east-1" /></Field>
         <Field label="Endpoint" hint="Blank for AWS; set for MinIO/Wasabi/B2/R2."><input className="in" value={f.endpoint} onChange={set("endpoint")} placeholder="https://s3.example.com" /></Field>
@@ -667,14 +667,14 @@ function SignwellCard({ rows, onSaved }: { rows: Record<string, PlatformSetting>
         Tenants with their own SignWell account keep its key in their own workspace, and the
         backend prefers the tenant's key over this one.
       </p>
-      <div className="form-grid" style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr", marginTop: 12 }}>
+      <div className="cols2" style={{ marginTop: 12 }}>
         <Field label="API key" hint={<SecretHint row={keyRow} label="key" />}>
           <input className="in" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="••••••••" />
         </Field>
         <Field label="API base URL" hint="Blank for the public API. Set for a provider sandbox.">
           <input className="in" value={base_url} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://www.signwell.com/api/v1" />
         </Field>
-        <Field label="Unit cost (per envelope)" hint="What the platform bills a tenant per issued envelope. 0 until a rate is set.">
+        <Field label="Unit cost (per envelope)" hint="What the platform bills an organisation per issued envelope. 0 until a rate is set.">
           <input className="in" type="number" min="0" value={unit_cost} onChange={(e) => setUnitCost(e.target.value)} placeholder="0" />
         </Field>
         <Field label="Monthly envelope quota" hint="Fleet-wide allowance for the month. 0 disables the quota watch.">
@@ -808,7 +808,7 @@ function MicrosoftGraphCard({ row, onSaved }: { row?: PlatformSetting; onSaved: 
         route by which a Microsoft mailbox can be connected at all. Values set here override
         the <code>MS_GRAPH_*</code> environment variables.
       </p>
-      <div className="form-grid" style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
+      <div className="cols2">
         <Field label="Application (client) ID">
           <input className="in" value={f.client_id} onChange={set("client_id")} placeholder="00000000-0000-0000-0000-000000000000" />
         </Field>
@@ -824,7 +824,7 @@ function MicrosoftGraphCard({ row, onSaved }: { row?: PlatformSetting; onSaved: 
         <Field label="Sign-in audience" hint="common = work, school and personal. organizations = work and school only.">
           <input className="in" value={f.tenant} onChange={set("tenant")} placeholder="common" />
         </Field>
-        <Field label="Redirect URI" hint="Must match a Redirect URI registered on the app, exactly. One canonical URI serves every tenant.">
+        <Field label="Redirect URI" hint="Must match a Redirect URI registered on the app, exactly. One canonical URI serves every organisation.">
           <input className="in" value={f.redirect_uri} onChange={set("redirect_uri")} placeholder="https://praxisls.com/api/tenant/mail/oauth/microsoft/callback" />
         </Field>
       </div>
@@ -890,14 +890,14 @@ function GoogleGmailCard({ row, onSaved }: { row?: PlatformSetting; onSaved: () 
         from outside mail apps, so this is the only way a Google mailbox can be connected.
         Values set here override the <code>GOOGLE_*</code> environment variables.
       </p>
-      <div className="form-grid" style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
+      <div className="cols2">
         <Field label="Client ID">
           <input className="in" value={f.client_id} onChange={set("client_id")} placeholder="000000000000-xxxx.apps.googleusercontent.com" />
         </Field>
         <Field label="Client secret" hint={<SecretHint row={row} label="Client secret" />}>
           <input className="in" type="password" value={f.secret} onChange={set("secret")} placeholder="••••••••" />
         </Field>
-        <Field label="Redirect URI" hint="Must match an Authorized redirect URI on the OAuth client, exactly. One canonical URI serves every tenant.">
+        <Field label="Redirect URI" hint="Must match an Authorized redirect URI on the OAuth client, exactly. One canonical URI serves every organisation.">
           <input className="in" value={f.redirect_uri} onChange={set("redirect_uri")} placeholder="https://praxisls.com/api/tenant/mail/oauth/google/callback" />
         </Field>
         <Field label="Scopes">
@@ -959,7 +959,7 @@ function MailFallbackCard({ row, onSaved }: { row?: PlatformSetting; onSaved: ()
         nothing fails. This is the second email config — separate from each user’s mailbox
         (email_connection).
       </p>
-      <div className="form-grid" style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
+      <div className="cols2">
         <Field label="From (transactional)"><input className="in" value={f.from} onChange={set("from")} placeholder="no-reply@praxisls.com" /></Field>
         <Field label="From name"><input className="in" value={f.from_name} onChange={set("from_name")} placeholder="Praxis" /></Field>
         <Field label="Support from"><input className="in" value={f.support_from} onChange={set("support_from")} placeholder="support@praxisls.com" /></Field>

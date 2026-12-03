@@ -73,13 +73,13 @@ function RingSplit({ rings }: { rings: { socket: number; notification: number; p
   if (!total) return <span className="muted">no rings in this window</span>;
   const parts = [
     { key: "socket", label: "in-app", n: rings.socket, color: "var(--ok)" },
-    { key: "notification", label: "notification", n: rings.notification, color: "var(--brand-blue, #2f6fd0)" },
+    { key: "notification", label: "notification", n: rings.notification, color: "var(--series-2)" },
     { key: "push", label: "push", n: rings.push, color: "var(--warn)" },
     { key: "none", label: "no ack", n: rings.none, color: "var(--bad)" },
   ].filter((p) => p.n > 0);
   return (
     <div>
-      <div className="row" style={{ height: 8, borderRadius: 4, overflow: "hidden", gap: 0, background: "var(--line, #e5e7eb)" }}>
+      <div className="row" style={{ height: 8, borderRadius: 4, overflow: "hidden", gap: 0, background: "var(--canvas)" }}>
         {parts.map((p) => (
           <span key={p.key} style={{ width: `${(p.n / total) * 100}%`, background: p.color, display: "block" }} />
         ))}
@@ -104,7 +104,7 @@ export function OpsCommsCalls() {
   return (
     <>
       <PageHeader
-        title="Comms calls"
+        title="Calls"
         desc="Call health across the fleet: rings that reached people, calls that connected, and transcripts that survived."
       />
 
@@ -232,11 +232,11 @@ export function OpsCommsCalls() {
             </Card>
           )}
 
-          <Card title="Per tenant" style={{ marginBottom: 16 }}>
+          <Card title="Per organisation" style={{ marginBottom: 16 }}>
             <table className="table">
               <thead>
                 <tr>
-                  <th>Tenant</th>
+                  <th>Organisation</th>
                   <th>Env</th>
                   <th style={{ textAlign: "right" }}>Started</th>
                   <th style={{ textAlign: "right" }}>Answered</th>

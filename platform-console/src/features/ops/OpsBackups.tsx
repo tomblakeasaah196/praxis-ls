@@ -60,8 +60,8 @@ export function OpsBackups() {
   return (
     <>
       <PageHeader
-        title="Backup & restore"
-        desc="Per-tenant dump freshness, the run log, object sync, and the rehearsed restore that makes them real."
+        title="Backups"
+        desc="How fresh each organisation's backup is, the run log, file copies, and the rehearsed restore that proves them."
         actions={
           <div className="row" style={{ gap: 6 }}>
             <Button size="sm" variant="ghost" loading={busy === "preflight"} onClick={checkTools}>Check tooling</Button>
@@ -72,7 +72,7 @@ export function OpsBackups() {
                   loading={busy === "drill"}
                   onClick={() => setConfirm({
                     title: "Run a restore drill?",
-                    body: "Restores the least-recently-drilled tenant into a scratch database, verifies it, records the measured RTO, then drops the scratch copy. This is real work on the Postgres host and can take minutes.",
+                    body: "Restores the least-recently-drilled organisation into a scratch database, verifies it, records the measured RTO, then drops the scratch copy. This is real work on the Postgres host and can take minutes.",
                     run: () => ops.drillScheduled(),
                   })}
                 >
@@ -83,8 +83,8 @@ export function OpsBackups() {
                   variant="primary"
                   loading={busy === "fleet"}
                   onClick={() => setConfirm({
-                    title: "Back up every tenant now?",
-                    body: "Runs pg_dump for every LIVE tenant to offsite storage. Parallel dumps multiply I/O on a shared Postgres host — this is the nightly job, run by hand.",
+                    title: "Back up every organisation now?",
+                    body: "Runs pg_dump for every LIVE organisation to offsite storage. Parallel dumps multiply I/O on a shared Postgres host — this is the nightly job, run by hand.",
                     run: () => ops.backupFleet(),
                   })}
                 >
@@ -103,7 +103,7 @@ export function OpsBackups() {
       ) : (
         <>
           <div className="stats" style={{ marginBottom: 16 }}>
-            <Stat n={s?.tenants.length || 0} l="Tenants" />
+            <Stat n={s?.tenants.length || 0} l="Organisations" />
             <Stat n={s?.stale_count || 0} l={`Stale (>${s?.rpo_hours ?? 24}h)`} tone={s?.stale_count ? "bad" : "ok"} />
             <Stat n={s?.never_count || 0} l="Never backed up" tone={s?.never_count ? "bad" : "ok"} />
             <Stat n={d?.never_drilled.length || 0} l="Never drilled" tone={d?.never_drilled.length ? "warn" : "ok"} />
@@ -170,7 +170,7 @@ export function OpsBackups() {
             <div className="tbl-wrap">
               <table>
                 <thead>
-                  <tr><th>Tenant</th><th>Last good dump</th><th>Age</th><th>Size</th><th>Last failure</th><th></th></tr>
+                  <tr><th>Organisation</th><th>Last good dump</th><th>Age</th><th>Size</th><th>Last failure</th><th></th></tr>
                 </thead>
                 <tbody>
                   {(s?.tenants || []).slice().sort((a, b) => Number(b.stale) - Number(a.stale) || a.slug.localeCompare(b.slug)).map((t) => (
@@ -206,7 +206,7 @@ export function OpsBackups() {
                             <Button size="sm" variant="ghost" loading={busy === `d:${t.slug}`}
                               onClick={() => setConfirm({
                                 title: `Drill ${t.slug}?`,
-                                body: "Restores this tenant's latest dump into a scratch database, runs integrity probes, records the RTO, then drops the copy. The live tenant database is never touched.",
+                                body: "Restores this organisation's latest dump into a scratch database, runs integrity probes, records the RTO, then drops the copy. The live organisation database is never touched.",
                                 run: () => ops.drillTenant(t.slug),
                               })}>
                               Drill
@@ -218,7 +218,7 @@ export function OpsBackups() {
                               writes to a live tenant should not be the easy click. */}
                           {canRestore() && (
                             <Button size="sm" variant="ghost" onClick={() => setRestoreDb(t.slug)}
-                              title="Real recovery — restores this tenant's dump into a NEW database. The live database is not touched.">
+                              title="Real recovery — restores this organisation's dump into a NEW database. The live database is not touched.">
                               Restore…
                             </Button>
                           )}
@@ -244,7 +244,7 @@ export function OpsBackups() {
             ) : (
               <div className="tbl-wrap">
                 <table>
-                  <thead><tr><th>When</th><th>Tenant</th><th>Result</th><th>RTO</th><th>Restored to</th><th></th></tr></thead>
+                  <thead><tr><th>When</th><th>Organisation</th><th>Result</th><th>RTO</th><th>Restored to</th><th></th></tr></thead>
                   <tbody>
                     {(d?.drills || []).map((r) => {
                       const over = r.rto_seconds != null && d?.rto_target_seconds != null && r.rto_seconds > d.rto_target_seconds;
@@ -274,7 +274,7 @@ export function OpsBackups() {
             ) : (
               <div className="tbl-wrap">
                 <table>
-                  <thead><tr><th>Tenant</th><th>Last sync</th><th>Last integrity scan</th><th></th></tr></thead>
+                  <thead><tr><th>Organisation</th><th>Last sync</th><th>Last integrity scan</th><th></th></tr></thead>
                   <tbody>
                     {(objects.data || []).map((o) => (
                       <tr key={o.slug}>
@@ -339,7 +339,7 @@ export function OpsBackups() {
             ) : (
               <div className="tbl-wrap" style={{ maxHeight: 380, overflow: "auto" }}>
                 <table>
-                  <thead><tr><th>Started</th><th>Kind</th><th>Tenant</th><th>Result</th><th>Size</th><th>Took</th><th>Error</th></tr></thead>
+                  <thead><tr><th>Started</th><th>Kind</th><th>Organisation</th><th>Result</th><th>Size</th><th>Took</th><th>Error</th></tr></thead>
                   <tbody>
                     {(runs.data || []).map((r) => (
                       <tr key={r.backup_run_id}>
@@ -396,7 +396,7 @@ export function OpsBackups() {
 
       {preflight && (
         <Modal title="Backup tooling" onClose={() => setPreflight(null)} maxWidth={520}>
-          <dl className="kv" style={{ gridTemplateColumns: "120px 1fr" }}>
+          <dl className="kv">
             <dt>Overall</dt><dd>{preflight.ok ? <Pill tone="ok">ready</Pill> : <Pill tone="bad">not ready</Pill>}</dd>
             <dt>pg_dump</dt><dd className="mono">{preflight.pg_dump || "—"}</dd>
             <dt>pg_restore</dt><dd className="mono">{preflight.pg_restore || "—"}</dd>
@@ -414,7 +414,7 @@ export function OpsBackups() {
           onClose={() => setDrillDetail(null)}
           maxWidth={620}
         >
-          <dl className="kv" style={{ gridTemplateColumns: "120px 1fr", marginBottom: 12 }}>
+          <dl className="kv" style={{ marginBottom: 12 }}>
             <dt>Result</dt><dd>{drillDetail.ok ? <Pill tone="ok">passed</Pill> : <Pill tone="bad">failed</Pill>}</dd>
             <dt>Measured RTO</dt><dd>{fmtDuration(drillDetail.rto_seconds)}</dd>
             <dt>Ran at</dt><dd>{fmtDateTime(drillDetail.ran_at)}</dd>

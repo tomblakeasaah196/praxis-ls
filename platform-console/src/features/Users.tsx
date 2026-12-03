@@ -20,7 +20,7 @@ export function Users() {
   return (
     <>
       <PageHeader
-        title="Platform users"
+        title="Users"
         desc="Operators with access to this console. Roles come from the permission matrix."
         actions={writable ? <Button variant="primary" onClick={() => setForm("new")}>+ New user</Button> : undefined}
       />

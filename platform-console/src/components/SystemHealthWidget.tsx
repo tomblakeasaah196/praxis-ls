@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorsApi, ago, type ErrorStats, type HealthSummary } from "@/lib/errors-api";
 import { can } from "@/lib/api";
+import { Callout, HealthPill, KpiTile, type Health } from "@/components/blocks";
 
 /** "over the last 6 hours" / "30d" — see `measured_from` in HealthSummary. */
 function coverage(h: HealthSummary): string {
@@ -74,110 +75,67 @@ export function SystemHealthWidget() {
   const active = stats?.active ?? 0;
   const outages = health && health.uptime_percent !== null && health.incidents ? health.incidents.length : 0;
 
-  const status =
+  const status: { label: string; state: Health } =
     outages > 0
-      ? { label: `${outages} outage${outages === 1 ? "" : "s"} in ${coverage(health as HealthSummary)}`, tone: "var(--bad, #991B1B)" }
-      : today === null ? { label: "Checking…", tone: "var(--ink-3)" }
-        : fatalActive > 0 ? { label: "Degraded", tone: "var(--bad, #991B1B)" }
-          : active > 0 ? { label: "Errors logged", tone: "var(--warn, #854D0E)" }
-            // Everything that happened has been dealt with. Distinct from a
-            // genuinely quiet window, because "we had five and fixed them all"
-            // and "nothing happened" are different facts about the day.
-            : today > 0 ? { label: "Recovered — all resolved", tone: "var(--ok, #166534)" }
-              : { label: "All systems operational", tone: "var(--ok, #166534)" };
+      ? { label: `${outages} outage${outages === 1 ? "" : "s"} in ${coverage(health as HealthSummary)}`, state: "down" }
+      : today === null ? { label: "Checking", state: "unknown" }
+        : fatalActive > 0 ? { label: "Degraded", state: "down" }
+          : active > 0 ? { label: "Faults Open", state: "degraded" }
+            : today > 0 ? { label: "All Resolved", state: "up" }
+              : { label: "All Up", state: "up" };
 
-  // Never fabricate a figure. `collector: "disabled"` and "no samples yet" are
-  // different answers from "100%", and conflating them is exactly why migration
-  // 0090 refused to create a metrics table with no producer.
-  //
-  // Pulled into a single local so the null check narrows once. Repeating
-  // `health?.uptime_percent !== null` at each use reads as safe and does not
-  // narrow `health.uptime_percent` for TypeScript at the comparison below.
   const pct = health && health.uptime_percent !== null ? health.uptime_percent : null;
-  const uptimeValue = pct === null ? "—" : `${pct.toFixed(2)}%`;
-  const uptimeLabel =
-    !health || health.collector === "disabled" ? "Uptime (off)"
-      : pct === null ? "Uptime (no data)"
-        : `Uptime (${coverage(health)})`;
+  const uptimeValue = pct === null ? "None" : `${pct.toFixed(2)}%`;
+  const uptimeCaption =
+    !health || health.collector === "disabled" ? "Collector off"
+      : pct === null ? "No samples yet"
+        : `Last ${coverage(health)}`;
 
   return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <div className="hd">
-        <h3 style={{ fontSize: 15 }}>System health</h3>
-        <Link to="/error-center" className="btn-link">Error Center →</Link>
-      </div>
-      <div className="bd">
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px,1fr))", gap: 12 }}>
-          <Metric
-            value={uptimeValue}
-            label={uptimeLabel}
-            tone={pct !== null && pct < 99 ? "var(--warn, #854D0E)" : undefined}
-            title={
-              health && pct !== null
-                ? `${health.samples} of ${health.expected_samples} expected samples healthy. A missing sample counts as downtime.`
-                : undefined
-            }
-          />
-          <Metric
-            value={today === null ? "—" : String(today)}
-            label="Errors today"
-            tone={fatal > 0 ? "var(--bad, #991B1B)" : undefined}
-          />
-          <Metric value={stats ? String(stats.fatal) : "—"} label="Fatal (24h)" tone={fatal > 0 ? "var(--bad, #991B1B)" : undefined} />
-          <Metric value={stats ? `${stats.resolved_rate}%` : "—"} label="Resolved" />
-          <div>
-            <div className="row" style={{ gap: 6, alignItems: "center" }}>
-              <span style={{ width: 8, height: 8, borderRadius: 99, background: status.tone, display: "inline-block" }} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: status.tone }}>{status.label}</span>
-            </div>
-            <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".04em", marginTop: 4 }}>
-              Status
-            </div>
-          </div>
+    <section style={{ marginBottom: 24 }} aria-label="System Health">
+      <div className="between" style={{ marginBottom: 12 }}>
+        <h2>System Health</h2>
+        <div className="row" style={{ gap: 12 }}>
+          <HealthPill state={status.state} label={status.label} />
+          <Link to="/error-center" className="btn-link">Faults</Link>
         </div>
-
-        {/*
-          Appendix A.5. The only failure in this module the dashboard cannot
-          show you as a wrong number — a broken capture path renders a clean,
-          empty, GREEN feed, and "zero errors" reads as "everything is fine".
-          So it gets a banner rather than a metric: the point is to interrupt
-          someone who is being reassured by silence.
-        */}
-        {health?.capture?.stale && (
-          <div
-            style={{
-              marginTop: 12, padding: "8px 10px", borderRadius: 8, fontSize: 11.5,
-              background: "#FEF9C3", color: "#854D0E", border: "1px solid #FDE047",
-            }}
-          >
-            ⚠ No errors captured in {health.capture.quiet_hours}h while the platform was up.
-            Either it has been a genuinely quiet day, or error capture has stopped —
-            those look identical here. Last error{" "}
-            {health.capture.last_error_at ? ago(health.capture.last_error_at) : "never"}.
-          </div>
-        )}
-
-        {health && health.p95_db_latency_ms !== null && (
-          <div className="muted" style={{ fontSize: 11, marginTop: 10 }}>
-            Database p95 {health.p95_db_latency_ms}ms
-            {health.avg_db_latency_ms !== null ? ` · avg ${health.avg_db_latency_ms}ms` : ""}
-            {health.degraded_samples > 0 ? ` · ${health.degraded_samples} degraded samples` : ""}
-          </div>
-        )}
       </div>
-    </div>
-  );
-}
-
-function Metric({ value, label, tone, title }: { value: string; label: string; tone?: string; title?: string }) {
-  return (
-    <div title={title}>
-      <div style={{ fontSize: 21, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: tone || "var(--ink-1)", lineHeight: 1.1 }}>
-        {value}
+      {/*
+        Appendix A.5. The only failure in this module the dashboard cannot
+        show you as a wrong number: a broken capture path renders a clean,
+        empty, GREEN feed, and "zero errors" reads as "everything is fine".
+        So it gets a callout rather than a metric: the point is to interrupt
+        someone who is being reassured by silence.
+      */}
+      {health?.capture?.stale && (
+        <Callout tone="warn">
+          No faults captured in {health.capture.quiet_hours}h while the platform was up. Either it has been a quiet day, or
+          fault capture has stopped, and the two look identical here. Last fault{" "}
+          {health.capture.last_error_at ? ago(health.capture.last_error_at) : "never"}.
+        </Callout>
+      )}
+      <div className="kpis">
+        <KpiTile
+          label="Uptime"
+          value={uptimeValue}
+          tone={pct !== null && pct < 99 ? "warn" : pct !== null ? "ok" : undefined}
+          caption={uptimeCaption}
+          about={
+            health && pct !== null
+              ? `${health.samples} of ${health.expected_samples} expected samples healthy. A missing sample counts as downtime.`
+              : "Measured by the health collector. A missing sample counts as downtime."
+          }
+        />
+        <KpiTile label="Faults Today" value={today === null ? "None" : String(today)} tone={fatal > 0 ? "bad" : undefined} caption={stats ? `${active} still open` : undefined} />
+        <KpiTile label="Fatal, 24 Hours" value={stats ? String(stats.fatal ?? 0) : "None"} tone={fatal > 0 ? "bad" : undefined} caption={stats ? `${fatalActive} still open` : undefined} />
+        <KpiTile
+          label="Database Speed"
+          value={health && health.p95_db_latency_ms !== null ? String(health.p95_db_latency_ms) : "None"}
+          unit={health && health.p95_db_latency_ms !== null ? "ms" : undefined}
+          caption={health && health.avg_db_latency_ms !== null ? `Average ${health.avg_db_latency_ms} ms` : undefined}
+          about="95 of every 100 database checks answered within this time."
+        />
       </div>
-      <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".04em", marginTop: 3 }}>
-        {label}
-      </div>
-    </div>
+    </section>
   );
 }

@@ -64,8 +64,8 @@ export function OpsHealth() {
   return (
     <>
       <PageHeader
-        title="Fleet health"
-        desc="Per-tenant status from the health collector — the signal fleet-wide metrics can't see."
+        title="Status"
+        desc="Each organisation's health, as the health collector last measured it."
         actions={
           canOperate() ? (
             <Button variant="primary" loading={busy} onClick={collect}>Collect now</Button>
@@ -78,11 +78,11 @@ export function OpsHealth() {
       ) : error ? (
         <Empty>Couldn’t load fleet health — {error.message}</Empty>
       ) : counts.total === 0 ? (
-        <Empty>No tenants yet.</Empty>
+        <Empty>No organisations yet.</Empty>
       ) : (
         <>
           <div className="stats" style={{ marginBottom: 16 }}>
-            <Stat n={counts.total} l="Tenants" />
+            <Stat n={counts.total} l="Organisations" />
             <Stat n={counts.red} l="Red" tone={counts.red ? "bad" : undefined} />
             <Stat n={counts.amber} l="Amber" tone={counts.amber ? "warn" : undefined} />
             <Stat n={counts.green} l="Green" tone="ok" />
@@ -107,7 +107,7 @@ export function OpsHealth() {
               <table>
                 <thead>
                   <tr>
-                    <th>Tenant</th><th>Status</th><th>Why</th><th>Liveness</th>
+                    <th>Organisation</th><th>Status</th><th>Why</th><th>Liveness</th>
                     <th>Pool</th><th>Schema</th><th>Jobs failed 24h</th><th>Sampled</th>
                   </tr>
                 </thead>

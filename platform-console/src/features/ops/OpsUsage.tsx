@@ -66,8 +66,8 @@ export function OpsUsage() {
   return (
     <>
       <PageHeader
-        title="Usage & limits"
-        desc="What each tenant has consumed against what their plan grants."
+        title="Usage"
+        desc="What each organisation has consumed against what their plan grants."
         actions={
           <div className="row" style={{ gap: 6 }}>
             {can("plans.write") && (
@@ -102,7 +102,7 @@ export function OpsUsage() {
           )}
 
           {rows.length === 0 ? (
-            <Empty>No live tenants.</Empty>
+            <Empty>No live organisations.</Empty>
           ) : (
             <div className="stack" style={{ gap: 12 }}>
               {rows.map((t) => (
@@ -248,8 +248,8 @@ function PlanLimitsModal({
           label="Enforcement"
           hint={
             hard
-              ? "Hard: the action is blocked with a clear 'limit reached' error. Use only where going over is genuinely not allowed — a mistyped limit locks a paying tenant out."
-              : "Soft: the tenant goes over and is warned. Nothing is blocked."
+              ? "Hard: the action is blocked with a clear 'limit reached' error. Use only where going over is genuinely not allowed — a mistyped limit locks a paying organisation out."
+              : "Soft: the organisation goes over and is warned. Nothing is blocked."
           }
         >
           <select value={hard ? "hard" : "soft"} onChange={(e) => setHard(e.target.value === "hard")}>

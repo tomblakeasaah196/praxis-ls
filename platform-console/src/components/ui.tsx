@@ -111,16 +111,35 @@ export function Pill({ tone = "mute", children, dot }: { tone?: Tone; children: 
   );
 }
 
-export function StatusPill({ status, isLive }: { status?: string | null; isLive?: boolean }) {
+/**
+ * An organisation's one-word state. The registry keeps two facts, `status`
+ * (provisioned, suspended, archived) and `is_live` (switched out of Test), and
+ * printing both read "LIVE Live" on a provisioned organisation that was live,
+ * and "LIVE" on one that was not. One word, in this order: Suspended and
+ * Archived win, then Setting Up, then Live or In Test.
+ */
+export type OrgState = "suspended" | "archived" | "setting-up" | "live" | "in-test";
+export const ORG_STATE: Record<OrgState, { label: string; tone: Tone }> = {
+  suspended: { label: "Suspended", tone: "bad" },
+  archived: { label: "Archived", tone: "mute" },
+  "setting-up": { label: "Setting Up", tone: "warn" },
+  live: { label: "Live", tone: "ok" },
+  "in-test": { label: "In Test", tone: "info" },
+};
+export function orgState(status?: string | null, isLive?: boolean | null): OrgState {
   const s = String(status || "").toUpperCase();
-  const tone: Tone = s === "LIVE" ? "ok" : s === "SUSPENDED" ? "bad" : s === "ARCHIVED" ? "mute" : "warn";
+  if (s === "SUSPENDED") return "suspended";
+  if (s === "ARCHIVED") return "archived";
+  if (s !== "LIVE") return "setting-up";
+  return isLive ? "live" : "in-test";
+}
+
+export function StatusPill({ status, isLive }: { status?: string | null; isLive?: boolean | null }) {
+  const st = ORG_STATE[orgState(status, isLive)];
   return (
-    <span className="row" style={{ gap: 6 }}>
-      <Pill tone={tone} dot>
-        {titleCase(s || "unknown")}
-      </Pill>
-      {isLive && <Pill tone="info">Live</Pill>}
-    </span>
+    <Pill tone={st.tone} dot>
+      {st.label}
+    </Pill>
   );
 }
 

@@ -69,7 +69,7 @@ export function ErrorCenterSettings() {
   return (
     <>
       <PageHeader
-        title="Error escalation settings"
+        title="Fault Alerts"
         desc="Rules that decide when an error stops being a dashboard entry and starts being a notification."
         actions={
           <div className="row" style={{ gap: 8 }}>
@@ -383,7 +383,7 @@ function RuleEditor({ rule, editable, onChanged }: { rule: EscalationRule; edita
         )}
 
         <div className="muted" style={{ fontSize: 11 }}>
-          Scope: {draft.tenant_slug ? `tenant · ${draft.tenant_slug}` : "platform-wide (all tenants)"} · Updated {fmtDateTime(rule.updated_at)}
+          Scope: {draft.tenant_slug ? `organisation · ${draft.tenant_slug}` : "platform-wide (all organisations)"} · Updated {fmtDateTime(rule.updated_at)}
         </div>
       </div>
     </Card>

@@ -44,7 +44,7 @@ export function Support() {
 
   return (
     <>
-      <PageHeader title="Support & Feedback" desc="Tenant tickets, bugs and feature requests — triage across every tenant (PRD §11.2)." />
+      <PageHeader title="Support" desc="Tickets, bugs and feature requests from every organisation, in one board." />
 
       {loading ? (
         <Loading />
@@ -53,7 +53,7 @@ export function Support() {
       ) : (
         <>
           <div className="toolbar">
-            <input className="search" placeholder="Search title, tenant, requester…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="search" placeholder="Search title, organisation, requester…" value={q} onChange={(e) => setQ(e.target.value)} />
             <select value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: "auto" }}>
               <option value="">All kinds</option>
               {KINDS.map((k) => <option key={k} value={k}>{titleCase(k)}</option>)}
@@ -62,9 +62,9 @@ export function Support() {
           </div>
 
           {tickets.length === 0 ? (
-            <Empty>No tickets yet. They’ll appear here as tenants raise them from their Support page.</Empty>
+            <Empty>No tickets yet. They’ll appear here as organisations raise them from their Support page.</Empty>
           ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 12, alignItems: "start" }}>
+            <div className="lanes" style={{ alignItems: "start" }}>
               {LANES.map((lane) => {
                 const items = byLane(lane);
                 return (
@@ -195,7 +195,7 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
         attachment_ids: readyImgs.map((r) => r.result!.attachment_id),
       })
       .then(async () => {
-        toast(internal ? "Internal note added" : "Reply sent — the tenant is being notified");
+        toast(internal ? "Internal note added" : "Reply sent — the organisation is being notified");
         setReplyBody("");
         setInternal(false);
         setReplyImgs([]);
@@ -233,8 +233,8 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
             {t.csat != null && <span className="muted" style={{ fontSize: 12 }}>CSAT ★ {t.csat}/5</span>}
           </div>
         </div>
-        <dl className="kv" style={{ gridTemplateColumns: "110px 1fr" }}>
-          <dt>Tenant</dt><dd>{t.tenant_name || t.tenant_slug}</dd>
+        <dl className="kv">
+          <dt>Organisation</dt><dd>{t.tenant_name || t.tenant_slug}</dd>
           <dt>Raised by</dt><dd>{t.raised_by_email || "—"}</dd>
           <dt>Created</dt><dd>{fmtDateTime(t.created_at)}</dd>
           <dt>Updated</dt><dd>{fmtDateTime(t.updated_at)}</dd>
@@ -251,20 +251,20 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
         <div>
           <div className="f" style={{ marginBottom: 4 }}>Thread</div>
           {(t.replies || []).length === 0 ? (
-            <div className="muted" style={{ fontSize: 12 }}>No replies yet — the answer the tenant is waiting for goes below.</div>
+            <div className="muted" style={{ fontSize: 12 }}>No replies yet — the answer the organisation is waiting for goes below.</div>
           ) : (
             <div className="stack" style={{ gap: 8 }}>
               {t.replies!.map((r) => (
                 <div key={r.reply_id} style={{ border: `1px ${r.is_internal ? "dashed" : "solid"} var(--line)`, borderRadius: 8, padding: "10px 12px", background: "var(--bg-2)" }}>
                   <div className="row between" style={{ gap: 8 }}>
                     <span style={{ fontSize: 12, fontWeight: 600 }}>
-                      {r.author_side === "PRAXIS" ? (r.author_label || "Praxis team") : (r.author_label || "Tenant")}
+                      {r.author_side === "PRAXIS" ? (r.author_label || "Praxis team") : (r.author_label || "Organisation")}
                     </span>
                     <span className="muted mono" style={{ fontSize: 11 }}>{fmtDateTime(r.created_at)}</span>
                   </div>
                   {r.is_internal && (
                     <div style={{ marginTop: 6 }}>
-                      <Pill tone="warn">internal — not shown to the tenant</Pill>
+                      <Pill tone="warn">internal — not shown to the organisation</Pill>
                     </div>
                   )}
                   <div style={{ fontSize: 13, whiteSpace: "pre-wrap", marginTop: 6 }}>{r.body}</div>
@@ -278,7 +278,7 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
             <div className="stack" style={{ gap: 8, marginTop: 10 }}>
               <textarea
                 rows={3}
-                placeholder="The answer, in the tenant's language — steps and button names in bold. Markdown is rendered on their side."
+                placeholder="The answer, in the organisation's language — steps and button names in bold. Markdown is rendered on their side."
                 value={replyBody}
                 onChange={(e) => setReplyBody(e.target.value)}
                 style={{
@@ -318,7 +318,7 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
                   disabled={!replyBody.trim() || imgBusy || sending}
                   onClick={sendReply}
                 >
-                  {internal ? "Add internal note" : "Send to tenant"}
+                  {internal ? "Add internal note" : "Send to organisation"}
                 </Button>
               </div>
             </div>
@@ -359,7 +359,7 @@ function TenantTelemetry({ ticketId }: { ticketId: string }) {
     [ticketId],
   );
 
-  if (loading) return <div className="muted" style={{ fontSize: 12 }}>Loading tenant telemetry…</div>;
+  if (loading) return <div className="muted" style={{ fontSize: 12 }}>Loading organisation telemetry…</div>;
   if (error || !data) {
     return <div className="muted" style={{ fontSize: 12 }}>Tenant telemetry unavailable{error ? ` — ${error.message}` : ""}.</div>;
   }
@@ -373,7 +373,7 @@ function TenantTelemetry({ ticketId }: { ticketId: string }) {
 
   return (
     <div>
-      <div className="f" style={{ marginBottom: 4 }}>Tenant state</div>
+      <div className="f" style={{ marginBottom: 4 }}>Organisation state</div>
       <div style={{ background: "var(--bg-2)", border: "1px solid var(--line)", borderRadius: 8, padding: "10px 12px" }}>
         <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
           <Pill tone={tone}>{h?.status || "Unknown"}</Pill>
@@ -386,7 +386,7 @@ function TenantTelemetry({ ticketId }: { ticketId: string }) {
           </ul>
         )}
 
-        <dl className="kv" style={{ gridTemplateColumns: "130px 1fr", marginTop: 10, fontSize: 12 }}>
+        <dl className="kv" style={{ marginTop: 10, fontSize: 12 }}>
           {data.history && (
             <>
               <dt>Last {data.history.window_hours}h</dt>

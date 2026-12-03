@@ -224,7 +224,7 @@ export function RestoreObjectsModal({
           {preview && (
             <div style={{ marginTop: 14 }}>
               <div className="f" style={{ marginBottom: 6 }}>Rehearsal result — nothing was written</div>
-              <dl className="kv" style={{ gridTemplateColumns: "180px 1fr" }}>
+              <dl className="kv">
                 <dt>Documents on record</dt><dd>{preview.considered}</dd>
                 <dt>Would be restored</dt><dd><strong>{preview.restored}</strong> ({fmtBytes(preview.bytes)})</dd>
                 <dt>Already present</dt><dd className="muted">{preview.skipped} — left untouched</dd>

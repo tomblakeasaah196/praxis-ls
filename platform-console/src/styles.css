@@ -62,6 +62,7 @@
   --panel: var(--paper);
   --panel-2: var(--sunk);
   --line-2: var(--line-strong);
+  --ink-1: var(--ink);
   --ink-2: var(--slate);
   --ink-3: var(--muted);
   --brand: var(--accent);
@@ -100,6 +101,7 @@ body {
 a { color: var(--accent-ink); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 h1, h2, h3, h4 { margin: 0; color: var(--ink); }
+button, input, select, textarea { font-family: inherit; }
 h1 { font-family: var(--serif); font-weight: 500; font-size: 32px; line-height: 1.15; letter-spacing: -0.01em; font-optical-sizing: auto; text-wrap: balance; }
 h2 { font-size: 18px; font-weight: 600; line-height: 1.4; }
 h3 { font-size: 15px; font-weight: 600; line-height: 1.4; }
@@ -184,7 +186,7 @@ select {
 .card > .hd h3 { font-size: 15px; }
 .card > .bd { padding: 20px; }
 .card > .bd.flush { padding: 0; }
-.kv { display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: 10px 20px; font-size: 14px; margin: 0; }
+.kv { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr); gap: 10px 20px; font-size: 14px; margin: 0; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
 
@@ -222,6 +224,7 @@ code.tag { background: var(--canvas); border: 1px solid var(--line); padding: 1p
 /* ── Grids ───────────────────────────────────────────────────────────────── */
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
 .stats, .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
 .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
 .toolbar .search, input.search { max-width: 320px; }
@@ -410,7 +413,7 @@ code.tag { background: var(--canvas); border: 1px solid var(--line); padding: 1p
   .pagehd { margin-bottom: 18px; align-items: flex-start; }
   .pagehd .actions { width: 100%; }
   .pagehd .actions > .btn.primary { flex: 1; }
-  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
+  .grid2, .grid3, .grid-auto { grid-template-columns: minmax(0, 1fr); }
   .stats, .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .kpi, .stat { padding: 14px 16px; }
   .kpi .value, .stat .n { font-size: 30px; }
@@ -510,6 +513,42 @@ code.tag { background: var(--canvas); border: 1px solid var(--line); padding: 1p
 /* Support board ticket cards */
 .ticket-card { display: block; width: 100%; text-align: left; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-ctl); padding: 10px 12px; cursor: pointer; color: var(--ink); font-family: inherit; transition: border-color var(--dur) ease; }
 .ticket-card:hover { border-color: var(--line-strong); }
+/* The board's five lanes: side by side on a wide screen, a sideways swipe on a phone. */
+.lanes { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
+.lanes > * { scroll-snap-align: start; }
+@media (max-width: 899.98px) { .lanes { grid-template-columns: repeat(5, 82%); margin: 0 -16px; padding: 0 16px 4px; } }
+
+/* An organisation as a card on a phone. */
+.org-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.org-card b { display: block; font-weight: 650; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-card .muted { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-card:active { background: var(--sunk); }
+
+/* An empty state inside a card is not a second card. */
+.card .bd > .card:only-child { border: none; border-radius: 0; background: transparent; }
+
+/* Two columns of fields, one on a phone; a label beside its value, stacked on a phone. */
+.cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.side-label { display: grid; grid-template-columns: minmax(96px, 140px) minmax(0, 1fr); gap: 8px 16px; align-items: baseline; }
+@media (max-width: 899.98px) {
+  .cols2 { grid-template-columns: minmax(0, 1fr); }
+  .side-label { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
+/* A record's header: who it is, its state, and what you can do. */
+.recordhd { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+.recordhd .who { flex: 1; min-width: 0; }
+.recordhd .who h1 { font-size: 30px; overflow-wrap: anywhere; }
+.recordhd .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: 13.5px; }
+.recordhd .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 899.98px) {
+  .recordhd { align-items: flex-start; }
+  .recordhd .who h1 { font-size: 26px; }
+  .recordhd .actions { width: 100%; }
+  .recordhd .actions > .btn, .recordhd .actions > .menu-anchor { flex: 1; }
+  .recordhd .actions > .menu-anchor > .btn { width: 100%; }
+  .recordhd .actions .menu { right: 0; left: auto; max-width: calc(100vw - 32px); }
+}
 
 /* The update and install prompts, floating over the page foot. */
 .notice {
