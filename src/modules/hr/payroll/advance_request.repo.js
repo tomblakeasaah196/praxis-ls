@@ -69,7 +69,7 @@ async function insert(client, row) {
 }
 
 /* The columns a transition may set. A fixed list: the keys are interpolated. */
-const PATCHABLE = ["status", "signed_at", "salary_advance_id", "decided_by", "decided_at", "decline_reason"];
+const PATCHABLE = ["status", "signed_at", "signed_language", "salary_advance_id", "decided_by", "decided_at", "decline_reason"];
 
 /**
  * Move a request from one of `from` to a new state. Returns null when it was no

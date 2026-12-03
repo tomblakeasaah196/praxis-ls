@@ -4,7 +4,7 @@
  * when they have one); HR approves or declines it from Deductions (14810).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, renderScreen } from "@/test/screen-harness";
 import { AdvanceRequestQueue, MyAdvanceRequests, RequestAdvanceModal } from "./advance-request";
@@ -19,6 +19,8 @@ const m = vi.hoisted(() => ({
   cancelAdvanceRequest: vi.fn(),
   approveAdvanceRequest: vi.fn(),
   declineAdvanceRequest: vi.fn(),
+  viewAdvanceAgreement: vi.fn(),
+  downloadAdvanceAgreement: vi.fn(),
   confirmSign: vi.fn(),
 }));
 vi.mock("@/lib/hr-api", async (orig) => ({
@@ -28,6 +30,8 @@ vi.mock("@/lib/hr-api", async (orig) => ({
   cancelAdvanceRequest: m.cancelAdvanceRequest,
   approveAdvanceRequest: m.approveAdvanceRequest,
   declineAdvanceRequest: m.declineAdvanceRequest,
+  viewAdvanceAgreement: m.viewAdvanceAgreement,
+  downloadAdvanceAgreement: m.downloadAdvanceAgreement,
 }));
 // The passkey ceremony has its own tests; here it either answers or is backed out of.
 vi.mock("@/components/signing/use-signing-proof", () => ({
@@ -83,6 +87,12 @@ beforeEach(() => {
   m.approveAdvanceRequest.mockResolvedValue(req({ status: "APPROVED" }));
   m.declineAdvanceRequest.mockResolvedValue(req({ status: "DECLINED" }));
   m.cancelAdvanceRequest.mockResolvedValue(req({ status: "CANCELLED" }));
+  m.viewAdvanceAgreement.mockImplementation(async (_id: string, lang: string) => ({
+    html: `<p>agreement in ${lang}</p>`,
+    language: lang,
+    signed_language: null,
+  }));
+  m.downloadAdvanceAgreement.mockResolvedValue(undefined);
 });
 
 describe("Request an Advance", () => {
@@ -134,9 +144,11 @@ describe("Request an Advance", () => {
       entityRef: "salary_advance_agreement:req-1",
       docType: "SALARY_ADVANCE_AGREEMENT",
     });
+    // The language they read it in on this screen is recorded as the one signed (B-09).
     expect(m.signAdvanceRequest).toHaveBeenCalledWith("req-1", {
       add_name_stamp: false,
       proof: { passkey: { id: "pk" } },
+      language: "en",
     });
     expect(onDone).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -158,6 +170,7 @@ describe("Request an Advance", () => {
     expect(m.signAdvanceRequest).toHaveBeenCalledWith("req-1", {
       add_name_stamp: true,
       proof: { passkey: { id: "pk" } },
+      language: "en",
     });
   });
 
@@ -195,6 +208,85 @@ describe("Request an Advance", () => {
     await user.click(await screen.findByRole("button", { name: "Apply My Signature" }));
     expect(m.signAdvanceRequest).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+/* ── B-08 / B-09: reading the agreement ───────────────────────────────────
+ *
+ * The CEO demo (3 Dec 2026): "Read the Full Agreement" needed several clicks,
+ * and the agreement came up in French for an English-speaking employee. The
+ * button downloaded a PDF rendered by a headless browser per click (seconds of
+ * nothing, button still live), and HR's button opened a window after the
+ * fetch, which the popup blocker ate. Reading is now a dialog that opens on the
+ * click, in the reader's language. */
+describe("reading the agreement", () => {
+  it("opens on the first click, in the reader's own language, with a placeholder while it loads", async () => {
+    let finish: (v: unknown) => void = () => {};
+    m.viewAdvanceAgreement.mockImplementation(() => new Promise((r) => { finish = r; }));
+    renderScreen(<RequestAdvanceModal existing={req()} onClose={vi.fn()} onDone={vi.fn()} />, { routes: signatureRoutes() });
+    const user = userEvent.setup();
+
+    const read = await screen.findByRole("button", { name: "Read the Full Agreement" });
+    await user.click(read);
+
+    // Open at once, before anything has come back, and only one fetch.
+    expect(screen.getByRole("heading", { name: "Salary Advance Agreement" })).toBeInTheDocument();
+    expect(screen.queryByTitle("Salary Advance Agreement")).not.toBeInTheDocument();
+    expect(m.viewAdvanceAgreement).toHaveBeenCalledTimes(1);
+    expect(m.viewAdvanceAgreement).toHaveBeenCalledWith("req-1", "en", "self");
+    expect(read).toBeDisabled();
+    // Reading never goes through the PDF.
+    expect(m.downloadAdvanceAgreement).not.toHaveBeenCalled();
+
+    finish({ html: "<p>agreement in en</p>", language: "en", signed_language: null });
+    const frame = await screen.findByTitle("Salary Advance Agreement");
+    expect(frame).toHaveAttribute("srcdoc", "<p>agreement in en</p>");
+    expect(screen.getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("downloads the printing chosen, says it is working, and never fetches twice", async () => {
+    let done: () => void = () => {};
+    m.downloadAdvanceAgreement.mockImplementation(() => new Promise<void>((r) => { done = r; }));
+    const signed = req({ status: "REQUESTED", signed_language: "en" });
+    renderScreen(<MyAdvanceRequests rows={[signed]} onSign={vi.fn()} onChanged={vi.fn()} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Agreement" }));
+    await user.click(await screen.findByRole("radio", { name: "Both" }));
+    expect(m.viewAdvanceAgreement).toHaveBeenLastCalledWith("req-1", "both", "self");
+
+    const save = screen.getByRole("button", { name: "Download PDF" });
+    await user.click(save);
+    expect(save).toBeDisabled();
+    await user.click(save);
+    expect(m.downloadAdvanceAgreement).toHaveBeenCalledTimes(1);
+    expect(m.downloadAdvanceAgreement).toHaveBeenCalledWith(signed, "both", "self");
+    done();
+    await waitFor(() => expect(save).not.toBeDisabled());
+  });
+
+  it("opens a signed agreement in the language it was signed in, and says so", async () => {
+    renderScreen(
+      <MyAdvanceRequests rows={[req({ status: "APPROVED", signed_language: "fr" })]} onSign={vi.fn()} onChanged={vi.fn()} />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Agreement" }));
+    expect(await screen.findByText("Signed in French")).toBeInTheDocument();
+    expect(m.viewAdvanceAgreement).toHaveBeenCalledWith("req-1", "fr", "self");
+    expect(screen.getByRole("radio", { name: "French" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("gives HR the same viewer through HR's routes, and opens no window", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    renderScreen(
+      <AdvanceRequestQueue rows={[req({ status: "REQUESTED", signed_language: "en" })]} canDecide onChanged={vi.fn()} />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Agreement" }));
+    expect(await screen.findByTitle("Salary Advance Agreement")).toBeInTheDocument();
+    expect(m.viewAdvanceAgreement).toHaveBeenCalledWith("req-1", "en", "hr");
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
   });
 });
 

@@ -297,8 +297,9 @@ describe("reading the agreement back", () => {
       .toBe("NOT_FOUND");
   });
 
-  it("renders it now, with every seal it carries", async () => {
+  it("renders the signed agreement now, with every seal it carries", async () => {
+    repo.get.mockResolvedValue(row({ status: "REQUESTED", signed_at: "2026-12-03T10:00:00Z", signed_language: "en" }));
     const out = await service.agreementPdf(client, { id: "req-1", actor: employee, own: true });
-    expect(out).toEqual({ buffer: Buffer.from("%PDF"), number: "AVS-2026-0007" });
+    expect(out).toEqual({ buffer: Buffer.from("%PDF"), number: "AVS-2026-0007", language: "en", signed_language: "en" });
   });
 });

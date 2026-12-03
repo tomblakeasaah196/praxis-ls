@@ -210,7 +210,7 @@ async function requestMine(client, { data, actor = {} }) {
  * No saved signature is refused BEFORE the proof is settled, so a fingerprint
  * is never spent on a signature that cannot be made.
  */
-async function signMine(client, { id, marks = null, addNameStamp = false, proof, actor = {}, ip = null, userAgent = null }) {
+async function signMine(client, { id, marks = null, addNameStamp = false, proof, language = null, actor = {}, ip = null, userAgent = null }) {
   const r = await ownRequest(client, id, actor);
   if (r.status !== "AWAITING_SIGNATURE") {
     throw new AppError("ALREADY_SIGNED", "This request has already been signed", 409, { status: r.status });
@@ -227,6 +227,10 @@ async function signMine(client, { id, marks = null, addNameStamp = false, proof,
   const signingProof = require("../../vault/document_signature/signing-proof.service");
   const signatures = require("../../vault/document_signature/document_signature.service");
   const vault = require("../../vault/document_vault/document_vault.service");
+  // The language the employee read and signed in (B-09): their screen's, sent
+  // with the signature. A client that sends none signed what the server would
+  // have shown them, which is their contract's language.
+  const signedLanguage = doc.asLang(language) || (await doc.readerLanguage(client, r.employee_id));
 
   await atomically(client, async () => {
     // The vault row first, as a placeholder the render fills in later: the
@@ -252,7 +256,7 @@ async function signMine(client, { id, marks = null, addNameStamp = false, proof,
     });
     const moved = await repo.transition(client, id, {
       from: ["AWAITING_SIGNATURE"],
-      patch: { status: "REQUESTED", signed_at: new Date().toISOString() },
+      patch: { status: "REQUESTED", signed_at: new Date().toISOString(), signed_language: signedLanguage || null },
     });
     if (!moved) throw new AppError("ALREADY_SIGNED", "This request has already been signed", 409);
     await emitEvent(client, {
@@ -400,19 +404,99 @@ async function decline(client, { id, reason, actor = {} }) {
 }
 
 /**
- * The agreement's PDF, rendered now so it carries every seal it has. `own`
- * checks that the caller is the employee; HR reads through its `view` grant.
+ * Which printing of the agreement a reader asked for (B-09, 3 Dec 2026).
+ *
+ * `lang` is 'en', 'fr', 'both' or nothing. Nothing means the language that
+ * was signed, once it is signed: that is the copy with legal force, and the
+ * owner's decision is that a later download defaults to it. Before signing it
+ * means the server's own default (the contract's language, then the entity's).
+ *
+ * `master` is true only for the signed agreement in its signed language. That
+ * render is the one kept in the vault, as the deduction's evidence and the
+ * artifact the signature attests to. Every other printing (a translation, the
+ * bilingual one, anything before signing) is a copy rendered and kept nowhere.
  */
-async function agreementPdf(client, { id, actor = {}, own = false }) {
+function printing(r, lang) {
+  const signed = Boolean(r.signed_at) && r.status !== "AWAITING_SIGNATURE";
+  const signedLanguage = doc.asLang(r.signed_language);
+  const asked = lang === "both" ? "both" : doc.asLang(lang);
+  const master = signed && (asked === null || asked === signedLanguage);
+  return {
+    master,
+    bilingual: asked === "both",
+    // The language the page is rendered in. For the bilingual printing it only
+    // decides the letterhead and the seal, so it follows the signed language.
+    language: asked && asked !== "both" ? asked : signedLanguage,
+    signedLanguage,
+  };
+}
+
+/** The request, as the reader is allowed to see it: the employee their own,
+ *  HR any (the route has already checked its `view` grant). */
+async function readable(client, { id, actor, own }) {
   const r = own ? await ownRequest(client, id, actor) : await repo.get(client, id);
   if (!r) throw new AppError("NOT_FOUND", "Advance request not found", 404);
+  return r;
+}
+
+/**
+ * The agreement's PDF, rendered now so it carries every seal it has. `own`
+ * checks that the caller is the employee; HR reads through its `view` grant.
+ * `language` is the printing asked for; see `printing`.
+ */
+async function agreementPdf(client, { id, actor = {}, own = false, language = null, origin = null, env = "live" }) {
+  const r = await readable(client, { id, actor, own });
   const { generate } = require("../../documents/template/template.service");
-  const vault = require("../../vault/document_vault/document_vault.service");
-  const out = await generate(client, { docType: doc.DOC_TYPE, recordId: id, actor });
-  const { buffer } = await vault.fetchBytes(client, out.doc_id);
-  return { buffer, number: r.doc_number || String(id).slice(0, 8).toUpperCase() };
+  const p = printing(r, language);
+  const number = r.doc_number || String(id).slice(0, 8).toUpperCase();
+  const base = { docType: doc.DOC_TYPE, recordId: id, actor, origin, env, language: p.language };
+  const shown = p.bilingual ? "both" : p.language;
+  if (p.master) {
+    const vault = require("../../vault/document_vault/document_vault.service");
+    const out = await generate(client, base);
+    const { buffer } = await vault.fetchBytes(client, out.doc_id);
+    return { buffer, number, language: shown, signed_language: p.signedLanguage };
+  }
+  const out = await generate(client, {
+    ...base,
+    variant: p.bilingual ? { bilingual: true } : null,
+    store: false,
+  });
+  return { buffer: out.buffer, number, language: p.bilingual ? "both" : out.language || shown, signed_language: p.signedLanguage };
+}
+
+/**
+ * The agreement as HTML, for reading on screen (B-08).
+ *
+ * The PDF is a headless browser launched per render: seconds, every time, with
+ * nothing on the screen while it ran, which is why "Read the Full Agreement"
+ * took several clicks before anything opened. Reading it needs none of that.
+ * This is the same template, the same data and the same seals, rendered as the
+ * HTML the PDF would be printed from, in milliseconds, and kept nowhere.
+ */
+async function agreementView(client, { id, actor = {}, own = false, language = null, origin = null, env = "live" }) {
+  const r = await readable(client, { id, actor, own });
+  const { preview } = require("../../documents/template/template.service");
+  const kit = require("../../../services/documents/templates/kit");
+  const p = printing(r, language);
+  // A sandbox copy says so, as its PDF does (template.service.generate, G2).
+  const watermark = kit.watermarkFor(client, null);
+  const out = await preview(client, {
+    docType: doc.DOC_TYPE,
+    recordId: id,
+    origin,
+    env,
+    language: p.language,
+    variant: p.bilingual ? { bilingual: true } : null,
+    config: watermark ? { watermark } : null,
+  });
+  return {
+    html: out.html,
+    language: p.bilingual ? "both" : out.language,
+    signed_language: p.signedLanguage,
+  };
 }
 
 module.exports = {
-  EVENTS, mine, requestMine, signMine, cancelMine, list, get, approve, decline, agreementPdf, present,
+  EVENTS, mine, requestMine, signMine, cancelMine, list, get, approve, decline, agreementPdf, agreementView, present,
 };

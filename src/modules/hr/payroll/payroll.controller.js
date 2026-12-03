@@ -15,6 +15,28 @@ const payslipMail = require("./payslip.mail");
 /** The host the employee opens the acknowledgement link on: the one the payroll officer is using. */
 const origin = (req) => `${req.protocol}://${req.get("host")}`;
 
+/**
+ * Send an advance agreement's PDF (B-09). The language is in the filename and
+ * in a header, so the screen can say which printing arrived; `disposition` is
+ * `attachment` for the employee's own copy and `inline` for HR's, as before.
+ */
+function sendAgreement(res, out, disposition) {
+  const suffix = out.language ? `-${out.language}` : "";
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `${disposition}; filename="advance-agreement-${out.number}${suffix}.pdf"`);
+  if (out.language) res.setHeader("X-Agreement-Language", out.language);
+  if (out.signed_language) res.setHeader("X-Agreement-Signed-Language", out.signed_language);
+  res.send(out.buffer);
+}
+/** What both agreement reads take from the request: the printing, and where the QR should resolve. */
+const agreementOpts = (req) => ({
+  id: req.params.requestId,
+  actor: actor(req),
+  language: (req.validatedQuery && req.validatedQuery.lang) || null,
+  origin: origin(req),
+  env: req.env,
+});
+
 module.exports = {
   list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
   mine: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.myPayslips(c, req.user.employee_id)) })),
@@ -140,6 +162,8 @@ module.exports = {
       id: req.params.requestId,
       marks,
       addNameStamp: req.body.add_name_stamp === true,
+      // The language the employee read and signed in (B-09).
+      language: req.body.language || null,
       proof,
       actor: actor(req),
       // Captured from the connection, never from the body (§3.13).
@@ -154,11 +178,11 @@ module.exports = {
   cancelAdvanceRequest: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => advanceRequests.cancelMine(c, { id: req.params.requestId, actor: actor(req) })) })),
   myAdvanceAgreement: asyncHandler(async (req, res) => {
-    const out = await req.tenantDb((c) => advanceRequests.agreementPdf(c, { id: req.params.requestId, actor: actor(req), own: true }));
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="advance-agreement-${out.number}.pdf"`);
-    res.send(out.buffer);
+    const out = await req.tenantDb((c) => advanceRequests.agreementPdf(c, { ...agreementOpts(req), own: true }));
+    sendAgreement(res, out, "attachment");
   }),
+  myAdvanceAgreementView: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => advanceRequests.agreementView(c, { ...agreementOpts(req), own: true })) })),
   listAdvanceRequests: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => advanceRequests.list(c, req.query)) })),
   getAdvanceRequest: asyncHandler(async (req, res) => {
@@ -171,11 +195,11 @@ module.exports = {
   declineAdvanceRequest: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => advanceRequests.decline(c, { id: req.params.requestId, reason: req.body.reason, actor: actor(req) })) })),
   advanceRequestAgreement: asyncHandler(async (req, res) => {
-    const out = await req.tenantDb((c) => advanceRequests.agreementPdf(c, { id: req.params.requestId, actor: actor(req) }));
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `inline; filename="advance-agreement-${out.number}.pdf"`);
-    res.send(out.buffer);
+    const out = await req.tenantDb((c) => advanceRequests.agreementPdf(c, agreementOpts(req)));
+    sendAgreement(res, out, "inline");
   }),
+  advanceRequestAgreementView: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => advanceRequests.agreementView(c, agreementOpts(req))) })),
   updateAdvance: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => advances.update(c, { id: req.params.advanceId, patch: req.body, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Advance not found", 404);

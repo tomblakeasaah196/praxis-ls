@@ -83,8 +83,18 @@ async function readerLanguage(client, employeeId) {
   }
 }
 
-/** The page's data, from a request row already read. Pure apart from the language. */
-function fromRow(r, lang = null) {
+/** 'en' / 'fr', or null for anything else. */
+const asLang = (v) => (v === "en" || v === "fr" ? v : null);
+
+/** The page's data, from a request row already read. Pure apart from the language.
+ *
+ *  `reader_language` is what a render with no language asked for comes out in:
+ *  the language the agreement was SIGNED in once it is signed (B-09, 14860),
+ *  so the copy the worker seals after signing, and every later download, is
+ *  the one the employee read; before that, their contract's language.
+ *  `bilingual` asks the template for both languages side by side. */
+function fromRow(r, lang = null, { bilingual = false } = {}) {
+  const signed = asLang(r.signed_language);
   const s = scheduleFor({
     amount: r.amount,
     instalments: r.instalments,
@@ -104,20 +114,25 @@ function fromRow(r, lang = null) {
     last_instalment_amount: s.last_instalment_amount,
     first_period: s.first_period,
     last_period: s.last_period,
-    reader_language: lang,
+    reader_language: signed || lang,
+    signed_language: signed,
+    bilingual: Boolean(bilingual),
     status: r.status,
   };
 }
 
-/** template.service.loadRecord's branch for SALARY_ADVANCE_AGREEMENT. */
-async function agreementData(client, id) {
+/** template.service.loadRecord's branch for SALARY_ADVANCE_AGREEMENT.
+ *  `opts.variant.bilingual` is the side-by-side printing (B-09). */
+async function agreementData(client, id, opts = {}) {
   const { rows } = await client.query(
     "SELECT * FROM salary_advance_request WHERE salary_advance_request_id = $1",
     [id],
   );
   const r = rows[0];
   if (!r) return null;
-  return { entity_id: r.entity_id || null, data: fromRow(r, await readerLanguage(client, r.employee_id)) };
+  const bilingual = Boolean(opts && opts.variant && opts.variant.bilingual);
+  const lang = asLang(r.signed_language) ? null : await readerLanguage(client, r.employee_id);
+  return { entity_id: r.entity_id || null, data: fromRow(r, lang, { bilingual }) };
 }
 
-module.exports = { DOC_TYPE, agreementRef, addMonths, scheduleFor, fromRow, agreementData, readerLanguage };
+module.exports = { DOC_TYPE, agreementRef, addMonths, scheduleFor, fromRow, agreementData, readerLanguage, asLang };

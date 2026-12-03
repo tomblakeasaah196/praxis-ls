@@ -440,7 +440,7 @@ const RESOLVERS = new Map(Object.entries({
    * number is not: the name identifies the agreement well enough.
    */
   SALARY_ADVANCE_AGREEMENT: (p) => ({
-    title: { fr: "Reconnaissance d'avance sur salaire", en: "Salary Advance Agreement" },
+    title: { fr: "Accord d'avance sur salaire", en: "Salary Advance Agreement" },
     fields: [
       f("number", "Référence", "Reference", dash(p.number)),
       f("employee", "Salarié", "Employee", dash(p.employee)),

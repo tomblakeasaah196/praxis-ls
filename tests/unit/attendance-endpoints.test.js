@@ -98,6 +98,8 @@ function clientFor({ roster = ROSTER, days = DAYS, punches = PUNCHES, linkedEmpl
         return { rows: [] };
       }
       if (/FROM app_user/.test(s)) return { rows: linkedEmployee ? [{ employee_id: linkedEmployee }] : [] };
+      // When entity e1 started clocking in (I-06): before every window here.
+      if (/first_day/.test(s)) return { rows: [{ entity_id: "e1", first_day: "2026-01-05" }] };
       if (/FROM employee e/.test(s)) {
         // Honour the filters the repo actually built, so a test asserting
         // self-scoping is asserting on the SQL that ran.
