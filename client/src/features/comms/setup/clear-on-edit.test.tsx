@@ -22,7 +22,9 @@ const config = {
     smtp_host: "mail.smtp2go.com",
     smtp_port: 465,
     smtp_user: "relay-user",
-    from: null,
+    // A relay whose sign-in is not an address needs a From of its own: without
+    // one every message fails, and the form refuses to save (#679).
+    from: "billing@example.com",
     reply_to: null,
     pass_set: true,
   },
