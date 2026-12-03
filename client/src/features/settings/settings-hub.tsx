@@ -66,7 +66,7 @@ const SECTIONS: Section[] = [
         icon: "palette",
       },
       {
-        to: "/self-service",
+        to: "/workspace/my-hr",
         label: "My HR",
         desc: "Your payslips, leave & advances",
         icon: "id",
@@ -389,7 +389,7 @@ function ChevIcon() {
 const SETTINGS_T: Record<string, { label: string; desc: string }> = {
   "/settings/portal-access": { label: "settings.portalAccess", desc: "settings.portalAccessDesc" },
   "/settings/audit-room": { label: "settings.auditorDataRoom", desc: "settings.auditorDataRoomDesc" },
-  "/self-service": { label: "settings.myHr", desc: "settings.myHrDesc" },
+  "/workspace/my-hr": { label: "settings.myHr", desc: "settings.myHrDesc" },
 };
 
 export function SettingsHub() {

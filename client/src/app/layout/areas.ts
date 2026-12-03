@@ -77,6 +77,12 @@ export const AREAS: Area[] = [
       { key: "tasks", label: "Tasks" },
       { key: "calendar", label: "Calendar" },
       { key: "analytics", label: "Analytics" },
+      // The person's own HR (3 Dec 2026): attendance, leave, pay, reviews,
+      // contracts and discipline, as tabs of one page. It sits here because
+      // this is the page about the person signed in, and the owner asked for
+      // it to be reachable from My Workspace and not only the account menu.
+      // Ungated: it reads only `/mine` endpoints.
+      { key: "my-hr", label: "My HR" },
     ],
   },
   /**

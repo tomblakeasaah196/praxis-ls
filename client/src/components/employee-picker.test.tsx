@@ -1,0 +1,73 @@
+/**
+ * The employee picker's list stays open when the field it belongs to is
+ * pressed. It used to close: the input is the popover's anchor, not its
+ * trigger, so Radix read a press on it as a press outside the list. The field
+ * kept focus, nothing reopened it, and the list came back only once the user
+ * typed. Every picker in Tasks, Calendar and HR shared the bug.
+ */
+import { describe, it, expect, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { apiClientMock, renderScreen } from "@/test/screen-harness";
+import { EmployeePicker } from "./employee-picker";
+
+vi.mock("@/lib/api-client", async () => apiClientMock());
+
+const ROSTER = [
+  { employee_id: "e1", full_name: "Awa Nde", job_title: "Accountant" },
+  { employee_id: "e2", full_name: "Paul Eko", job_title: "Driver" },
+];
+
+function setup(onPick = vi.fn()) {
+  const user = userEvent.setup();
+  renderScreen(
+    <div>
+      <button type="button">Elsewhere</button>
+      <EmployeePicker onPick={onPick} label="Employee" />
+    </div>,
+    { routes: { "/employees": ROSTER } },
+  );
+  return { user, onPick, field: screen.getByRole("combobox") };
+}
+
+describe("EmployeePicker", () => {
+  it("opens on the first press and lists the roster", async () => {
+    const { user, field } = setup();
+    await user.click(field);
+    expect(await screen.findAllByRole("option")).toHaveLength(2);
+    expect(field).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("stays open when the field is pressed again", async () => {
+    const { user, field } = setup();
+    await user.click(field);
+    await screen.findAllByRole("option");
+    await user.click(field);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    expect(field).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens again on a press after Escape, without typing", async () => {
+    const { user, field } = setup();
+    await user.click(field);
+    await screen.findAllByRole("option");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(field).toHaveFocus();
+    await user.click(field);
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
+  });
+
+  it("still closes on a press outside, and picks a person", async () => {
+    const { user, field, onPick } = setup();
+    await user.click(field);
+    await screen.findAllByRole("option");
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+
+    await user.click(field);
+    await user.click(await screen.findByRole("option", { name: /Paul Eko/ }));
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ employee_id: "e2" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+  });
+});

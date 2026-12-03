@@ -27,6 +27,18 @@
  * the person, file the paper that authorises it, and activate it. The backfill
  * of advances approved before recovery existed arrives SUSPENDED, because a
  * migration must not start taking money out of anybody's next payslip.
+ *
+ * ── TWO BUTTONS, TWO FORMS (3 Dec 2026) ───────────────────────────────────
+ *
+ * "Record an Advance" is money the employee asked for and pays back: a salary
+ * advance, a staff loan or an acompte. Its form is employee, kind, amount,
+ * months and the first month, and nothing else. The employee's own signed
+ * repayment agreement is the authority behind it (art. 75(1)(c)), and an
+ * acompte needs none (art. 75(2)), so there is no reason, no evidence and no
+ * legal basis to fill in. "Record a Deduction" is money taken back for
+ * something that happened (damage, an overpayment, a court attachment), and
+ * keeps the reason, the date, the legal basis and the scan. The owner's words
+ * were that an advance form should be "short completely".
  */
 import { tr } from "@/lib/i18n";
 import * as React from "react";
@@ -41,7 +53,8 @@ import { ErrorState } from "@/components/ui/states";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { DataList, type Column } from "@/components/data-list";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useResource, errMsg } from "@/lib/use-resource";
+import { EmployeePicker, type EmployeeHit } from "@/components/employee-picker";
 import { useUpload } from "@/lib/use-upload";
 import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
@@ -89,7 +102,55 @@ function nextPeriod() {
   return `${y}-${String(m).padStart(2, "0")}`;
 }
 
-type Employee = { employee_id: string; full_name?: string | null; entity_id?: string | null };
+/** Which header button opened the form. */
+export type RecordMode = "advance" | "deduction";
+
+/** "Record an Advance": money the employee asked for and pays back. */
+export const ADVANCE_KINDS: api.DeductionKind[] = ["ADVANCE", "LOAN", "ACOMPTE"];
+/** "Record a Deduction": money taken back for something that happened. */
+export const RECOVERY_KINDS: api.DeductionKind[] = ["DAMAGE", "OVERPAYMENT", "GARNISHMENT", "OTHER"];
+
+/** The person, as the picker returns them. `/employees` also carries the entity. */
+type PickedEmployee = EmployeeHit & { entity_id?: string | null };
+
+/**
+ * Who the deduction is for. A search, not a `<select>` over the roster: a
+ * dropdown of every employee stops being usable at about fifteen people.
+ */
+function EmployeeChoice({
+  value,
+  onChange,
+}: {
+  value: PickedEmployee | null;
+  onChange: (e: PickedEmployee | null) => void;
+}) {
+  if (!value) {
+    return (
+      <EmployeePicker
+        id="deduction-employee"
+        label={tr("Employee")}
+        placeholder={tr("Search by name or staff number")}
+        onPick={(e) => onChange(e as PickedEmployee)}
+      />
+    );
+  }
+  return (
+    <Field label={tr("Employee")} htmlFor="deduction-employee">
+      <div
+        id="deduction-employee"
+        className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+      >
+        <span className="min-w-0 truncate">
+          <span className="font-medium text-foreground">{value.full_name || tr("Unknown")}</span>
+          {value.staff_no && <span className="ml-2 text-muted-foreground">{value.staff_no}</span>}
+        </span>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
+          {tr("Change")}
+        </Button>
+      </div>
+    </Field>
+  );
+}
 
 /**
  * The evidence picker, deferred: the scan is previewed and compressed the
@@ -403,16 +464,19 @@ function DeductionModal({
 }
 
 export function RecordDeductionForm({
+  mode,
   onClose,
   onSaved,
 }: {
+  mode: RecordMode;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { rows: employees } = useList<Employee>("/employees");
+  const isAdvance = mode === "advance";
+  const kinds = isAdvance ? ADVANCE_KINDS : RECOVERY_KINDS;
+  const [employee, setEmployee] = React.useState<PickedEmployee | null>(null);
   const [f, setF] = React.useState<Record<string, string>>({
-    employee_id: "",
-    kind: "ADVANCE",
+    kind: kinds[0],
     amount: "",
     instalments: "1",
     first_period_code: nextPeriod(),
@@ -428,33 +492,39 @@ export function RecordDeductionForm({
   const [error, setError] = React.useState<string | null>(null);
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const kind = f.kind as api.DeductionKind;
-  const reasonMissing = NEEDS_REASON.has(kind) && !f.reason.trim();
+  const reasonMissing = !isAdvance && NEEDS_REASON.has(kind) && !f.reason.trim();
   const amount = Number(f.amount) || 0;
   const months = Number(f.instalments) || 1;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!employee) return;
     setBusy(true);
     setError(null);
     try {
-      const emp = (employees || []).find((x) => x.employee_id === f.employee_id);
       const created = await api.createAdvance({
-        employee_id: f.employee_id,
-        entity_id: emp?.entity_id || undefined,
+        employee_id: employee.employee_id,
+        entity_id: employee.entity_id || undefined,
         kind,
         amount,
         // An acompte is pay already earned and paid early: it is settled in
         // full on the next payslip, never spread.
         instalments: kind === "ACOMPTE" ? 1 : months,
         first_period_code: f.first_period_code,
-        note: f.note.trim() || undefined,
-        reason: f.reason.trim() || undefined,
-        incident_on: HAS_INCIDENT.has(kind) ? f.incident_on || undefined : undefined,
-        legal_basis: f.legal_basis as api.LegalBasis,
-        legal_ref: f.legal_basis !== "NONE" ? f.legal_ref.trim() || undefined : undefined,
-        legal_verified_on: f.legal_basis !== "NONE" ? f.legal_verified_on || undefined : undefined,
+        // The short form sends only the schedule. What stands behind an
+        // advance is the employee's signed agreement, not a field here.
+        ...(isAdvance
+          ? {}
+          : {
+              note: f.note.trim() || undefined,
+              reason: f.reason.trim() || undefined,
+              incident_on: HAS_INCIDENT.has(kind) ? f.incident_on || undefined : undefined,
+              legal_basis: f.legal_basis as api.LegalBasis,
+              legal_ref: f.legal_basis !== "NONE" ? f.legal_ref.trim() || undefined : undefined,
+              legal_verified_on: f.legal_basis !== "NONE" ? f.legal_verified_on || undefined : undefined,
+            }),
       });
-      const sent = await sendFor(created.salary_advance_id);
+      const sent = isAdvance ? { ok: true } : await sendFor(created.salary_advance_id);
       onSaved();
       if (!sent.ok) {
         setError(tr("The deduction is saved but the scan did not upload. Try it again from the list."));
@@ -469,28 +539,32 @@ export function RecordDeductionForm({
   }
 
   return (
-    <Modal open onClose={onClose} size="lg" title={tr("Record a Deduction")}>
+    <Modal
+      open
+      onClose={onClose}
+      size={isAdvance ? "md" : "lg"}
+      title={isAdvance ? tr("Record an Advance") : tr("Record a Deduction")}
+    >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Employee")} required className="sm:col-span-2">
-            <Select value={f.employee_id} onChange={(e) => set("employee_id", e.target.value)}>
-              <option value="">{tr("Choose an employee")}</option>
-              {(employees || []).map((em) => (
-                <option key={em.employee_id} value={em.employee_id}>
-                  {em.full_name || em.employee_id}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div className="sm:col-span-2">
+            <EmployeeChoice value={employee} onChange={setEmployee} />
+          </div>
           <Field
             label={tr("Kind")}
             required
-            about={tr(
-              "An acompte is pay already earned, paid early, and comes back in full on the next payslip. Every other kind is spread over the months you set and, all together, never takes more than the share of pay the law allows (décret 94/197). Fines are not allowed (Code du travail art. 30).",
-            )}
+            about={
+              isAdvance
+                ? tr(
+                    "A salary advance or a staff loan is paid back over the months you set. An acompte is pay already earned, paid early, and comes back in full on the next payslip. Together with every other deduction, it never takes more than the share of pay the law allows (décret 94/197).",
+                  )
+                : tr(
+                    "Money taken back for something that happened: damage, an overpayment or a court attachment. It needs a signed assignment or a court order (Code du travail art. 75). Fines are not allowed (art. 30).",
+                  )
+            }
           >
             <Select value={f.kind} onChange={(e) => set("kind", e.target.value)}>
-              {api.DEDUCTION_KINDS.map((k) => (
+              {kinds.map((k) => (
                 <option key={k} value={k}>
                   {tr(DEDUCTION_KIND_LABEL[k])}
                 </option>
@@ -531,11 +605,15 @@ export function RecordDeductionForm({
               {months} × {money(Math.ceil(amount / months))}
             </p>
           )}
-          <JustificationFields kind={kind} f={f} set={set} />
-          <EvidenceField upload={upload} />
-          <Field label={tr("Note")} className="sm:col-span-2">
-            <Input value={f.note} onChange={(e) => set("note", e.target.value)} />
-          </Field>
+          {!isAdvance && (
+            <>
+              <JustificationFields kind={kind} f={f} set={set} />
+              <EvidenceField upload={upload} />
+              <Field label={tr("Note")} className="sm:col-span-2">
+                <Input value={f.note} onChange={(e) => set("note", e.target.value)} />
+              </Field>
+            </>
+          )}
         </div>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
@@ -545,9 +623,9 @@ export function RecordDeductionForm({
           <Button
             type="submit"
             loading={busy}
-            disabled={!f.employee_id || amount <= 0 || !f.first_period_code || reasonMissing || busy}
+            disabled={!employee || amount <= 0 || !f.first_period_code || reasonMissing || busy}
           >
-            {tr("Record Deduction")}
+            {isAdvance ? tr("Record Advance") : tr("Record Deduction")}
           </Button>
         </div>
       </form>
@@ -557,13 +635,13 @@ export function RecordDeductionForm({
 
 type KindFilter = "ALL" | api.DeductionKind;
 
-/** The Deductions tab. `creating` is owned by the page, whose header holds the button. */
+/** The Deductions tab. `creating` is owned by the page, whose header holds the two buttons. */
 export function DeductionsTab({
   creating,
   onCreatingChange,
 }: {
-  creating: boolean;
-  onCreatingChange: (open: boolean) => void;
+  creating: RecordMode | null;
+  onCreatingChange: (mode: RecordMode | null) => void;
 }) {
   const can = useCan("MOD-17");
   const [kind, setKind] = React.useState<KindFilter>("ALL");
@@ -758,7 +836,7 @@ export function DeductionsTab({
         <DeductionModal advance={editing} onClose={() => setEditing(null)} onSaved={q.reload} />
       )}
       {creating && (
-        <RecordDeductionForm onClose={() => onCreatingChange(false)} onSaved={q.reload} />
+        <RecordDeductionForm mode={creating} onClose={() => onCreatingChange(null)} onSaved={q.reload} />
       )}
     </div>
   );
