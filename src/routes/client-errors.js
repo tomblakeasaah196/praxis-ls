@@ -141,7 +141,10 @@ function tenantSlugFor(req) {
   }
 }
 
-router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb" }), (req, res) => {
+// text/plain too: the platform console served from the ops server reports
+// across origins, and a plain-text body is the only kind sendBeacon can send
+// there without a CORS preflight (doc/OPS_ADMIN_CONSOLE.md).
+router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", type: ["application/json", "text/plain"] }), (req, res) => {
   // Answer first. Reporting is best-effort and must not hold the browser open
   // while a webhook round-trips.
   res.status(204).end();

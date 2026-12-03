@@ -139,3 +139,17 @@ describe("platform refresh: two windows, one sign-in", () => {
     await expect(auth.refresh({ refreshToken: forged })).rejects.toMatchObject({ code: "SESSION_REVOKED" });
   });
 });
+
+describe("platform who-am-I (GET /api/platform/me)", () => {
+  test("returns the same user shape as login, with the role's capabilities", async () => {
+    const me = await auth.whoAmI(mockUser);
+    expect(me).toMatchObject({ platform_user_id: mockUser.platform_user_id, email: mockUser.email, full_name: "A", role: "PLATFORM_ROOT_ADMIN" });
+    // Root Admin: the whole catalogue, so Monitoring, Users and Roles all show.
+    expect(me.capabilities).toEqual(expect.arrayContaining(["ops.read", "errors.read", "users.read", "roles.read"]));
+  });
+
+  test("is routed behind the platform sign-in and asks for no capability", () => {
+    const src = require("fs").readFileSync(require("path").join(__dirname, "../../src/modules/platform/platform.routes.js"), "utf8");
+    expect(src.indexOf('router.get("/me", c.me)')).toBeGreaterThan(src.indexOf("router.use(platformAuth)"));
+  });
+});

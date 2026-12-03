@@ -13,7 +13,8 @@
  *                             failed pulls, last report (PR 1)
  *   /backups/data/           the backup sets and document copies held here
  *
- * and the backup key (/backups/key), only to check passes with.
+ * and a key derived from the backup key (/secrets/watch.key), only to check
+ * passes with. Never the backup key itself.
  *
  *   GET  /watch/health     204 when the outside watcher is still checking,
  *                          503 when it has stopped. No body, no sign-in: the
@@ -60,7 +61,7 @@ const CFG = {
   watcherFile: process.env.WATCHER_STATUS || "/watcher/status.json",
   agentState: process.env.AGENT_STATE || "/backups/state/state.json",
   dataDir: process.env.BACKUP_DATA || "/backups/data",
-  keyFile: process.env.KEY_FILE || "/backups/key",
+  keyFile: process.env.KEY_FILE || "/secrets/watch.key",
   stateDir: process.env.WATCH_STATE_DIR || "/state",
   publicUrl: (process.env.WATCH_PUBLIC_URL || "https://admin.praxisls.com").replace(/\/+$/, ""),
 };
@@ -79,15 +80,19 @@ function log(msg, extra) {
 
 /* ── Reading what the ops server knows ──────────────────────────────────── */
 
+/**
+ * The pass key: 32 bytes as hex, derived from the backup key at deploy time
+ * (install-all.sh). This service never holds the backup key itself: it is
+ * reachable from the internet, and a pass key opens nothing but these screens.
+ */
 function readKey() {
   let text;
   try {
-    text = fs.readFileSync(CFG.keyFile, "utf8");
+    text = fs.readFileSync(CFG.keyFile, "utf8").trim();
   } catch {
     return null;
   }
-  const m = /AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}/.exec(text);
-  return m ? m[0] : null;
+  return /^[0-9a-f]{64}$/.test(text) ? Buffer.from(text, "hex") : null;
 }
 
 /** JSON and its age, or null when the file is not there or not JSON. */
@@ -274,6 +279,55 @@ async function markUsed(jti, exp) {
   await fsp.rename(tmp, USED_FILE());
 }
 
+/**
+ * Withdrawn passes. A pass cannot be recalled from a device, so the ops server
+ * refuses passes ISSUED BEFORE a time it holds: per person (their id or their
+ * email) or for everyone. Set from the ops server, since the main server may
+ * be the thing that is down:
+ *
+ *   docker exec praxis-watch node watch.js --revoke owner@example.com
+ *   docker exec praxis-watch node watch.js --revoke all
+ *
+ * The person signs in again (while the main server is up) for a new pass.
+ */
+const REVOKED_FILE = () => path.join(CFG.stateDir, "revoked.json");
+
+async function revocations() {
+  try {
+    const r = JSON.parse(await fsp.readFile(REVOKED_FILE(), "utf8"));
+    return { all: Number(r.all) || 0, subjects: r.subjects && typeof r.subjects === "object" ? r.subjects : {} };
+  } catch {
+    return { all: 0, subjects: {} };
+  }
+}
+
+/** True when this pass was issued before a revocation that covers it. */
+function revoked(payload, r) {
+  const iat = Number(payload.iat) || 0;
+  const cut = Math.max(r.all || 0, Number(r.subjects[payload.sub]) || 0, payload.email ? Number(r.subjects[String(payload.email).toLowerCase()]) || 0 : 0);
+  return iat < cut;
+}
+
+async function revoke(who, now = Date.now()) {
+  const r = await revocations();
+  const at = Math.ceil(now / 1000);
+  if (who === "all") r.all = at;
+  else r.subjects[String(who).toLowerCase().includes("@") ? String(who).toLowerCase() : String(who)] = at;
+  await fsp.mkdir(CFG.stateDir, { recursive: true });
+  const tmp = `${REVOKED_FILE()}.tmp`;
+  await fsp.writeFile(tmp, JSON.stringify(r));
+  await fsp.rename(tmp, REVOKED_FILE());
+  return r;
+}
+
+/** One redeem at a time, so two requests carrying one link cannot both pass the "unused" check. */
+let redeemQueue = Promise.resolve();
+function oneAtATime(fn) {
+  const run = redeemQueue.then(fn, fn);
+  redeemQueue = run.catch(() => {});
+  return run;
+}
+
 /** A link: a pass of kind "link", short-lived and good for one redeem. */
 function makeLink(identity, name, hours = LINK_HOURS) {
   const jti = crypto.randomBytes(12).toString("base64url");
@@ -347,7 +401,7 @@ async function handle(req, res) {
   const ip = clientIp(req);
   if (limited(ip)) return send(res, 429, err("TOO_MANY_ATTEMPTS", "Too many failed attempts. Wait 15 minutes."));
   const identity = readKey();
-  if (!identity) return send(res, 503, err("NO_KEY", "The ops server has no backup key yet, so it cannot check a pass."));
+  if (!identity) return send(res, 503, err("NO_KEY", "The ops server has no pass key yet, so it cannot check a pass."));
 
   if (p === "/watch/overview" && req.method === "GET") {
     const auth = String(req.headers.authorization || "");
@@ -357,6 +411,9 @@ async function handle(req, res) {
     if (!v.ok || v.payload.kind !== "pass") {
       failed(ip);
       return send(res, 401, err("PASS_INVALID", v.reason === "expired" ? "This device's pass has expired." : "This pass is not valid on the ops server."));
+    }
+    if (revoked(v.payload, await revocations())) {
+      return send(res, 401, err("PASS_INVALID", "This device's pass has been withdrawn. Sign in again while the main server is up."));
     }
     const data = await overview();
     data.pass = { name: v.payload.name, email: v.payload.email, expires_at: new Date(v.payload.exp * 1000).toISOString() };
@@ -375,12 +432,18 @@ async function handle(req, res) {
       failed(ip);
       return send(res, 401, err("LINK_INVALID", v.reason === "expired" ? "This link has expired. Ask for a new one." : "This link is not valid."));
     }
-    const used = await usedLinks();
-    if (used[v.payload.sub]) {
+    if (revoked(v.payload, await revocations())) {
+      return send(res, 401, err("LINK_INVALID", "This link has been withdrawn. Ask for a new one."));
+    }
+    const first = await oneAtATime(async () => {
+      if ((await usedLinks())[v.payload.sub]) return false;
+      await markUsed(v.payload.sub, v.payload.exp);
+      return true;
+    });
+    if (!first) {
       failed(ip);
       return send(res, 401, err("LINK_USED", "This link has already been used. Ask for a new one."));
     }
-    await markUsed(v.payload.sub, v.payload.exp);
     const issued = passes.sign(identity, {
       sub: v.payload.sub,
       name: v.payload.name,
@@ -408,12 +471,21 @@ function start() {
   return server;
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
+  const rv = args.indexOf("--revoke");
+  if (rv !== -1) {
+    const who = args[rv + 1];
+    if (!who) throw new Error('say whose passes to withdraw: an email, a person id, or "all"');
+    await revoke(who);
+    process.stdout.write(`Passes issued before now are refused for: ${who}
+`);
+    return;
+  }
   const at = args.indexOf("--link");
   if (at !== -1) {
     const identity = readKey();
-    if (!identity) throw new Error(`no backup key at ${CFG.keyFile}`);
+    if (!identity) throw new Error(`no pass key at ${CFG.keyFile}`);
     const name = args[at + 1] && !args[at + 1].startsWith("--") ? args[at + 1] : "Emergency link";
     const h = args.indexOf("--hours");
     const hours = h !== -1 ? Math.min(Math.max(Number(args[h + 1]) || LINK_HOURS, 1), 72) : LINK_HOURS;
@@ -425,12 +497,10 @@ function main() {
 }
 
 if (require.main === module) {
-  try {
-    main();
-  } catch (e) {
+  main().catch((e) => {
     log("stopped", { error: e.message });
     process.exit(1);
-  }
+  });
 }
 
-module.exports = { shape, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS };
+module.exports = { revoke, revoked, revocations, shape, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS };

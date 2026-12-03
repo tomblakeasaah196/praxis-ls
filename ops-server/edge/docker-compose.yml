@@ -5,16 +5,18 @@
 #   local/      tls-mode.caddy (server state: see ops-server/deploy/tls-mode.sh)
 #   console/    releases of the console's static files, and `current`
 #   watch/      the watch service: watch.js, watch-pass.js, backup-ladder.js
-#   state/      the watch service's notes (one-time links already used)
+#   secrets/    watch.key: the pass key, DERIVED from the backup key at deploy
+#   state/      the watch service's notes (links used, passes withdrawn)
 #
-# Both images are official multi-arch images, so they run on this ARM server
-# unchanged. Only Caddy publishes ports; the watch service is reachable from
-# Caddy alone.
+# Both images are official multi-arch images, pinned by digest (the multi-arch
+# index), so they run on this ARM server unchanged and a re-pushed tag cannot
+# change what runs. Only Caddy publishes ports; the watch service is reachable
+# from Caddy alone.
 name: praxis-ops-edge
 
 services:
   caddy:
-    image: caddy:2.8-alpine
+    image: caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17
     container_name: praxis-edge
     restart: unless-stopped
     ports:
@@ -38,15 +40,18 @@ services:
       options: { max-size: "10m", max-file: "5" }
 
   watch:
-    image: node:20-alpine
+    image: node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
     container_name: praxis-watch
     restart: unless-stopped
     working_dir: /app
     command: ["node", "watch.js"]
-    # Root inside the container ONLY to read the root-only backup key and the
-    # backup folders, every one of them mounted read-only. No capabilities, no
-    # privilege escalation, a read-only filesystem, no published port.
-    user: "0:0"
+    # Not root. It is the one ops-server service reachable from the internet,
+    # so it holds no backup key (only the pass key derived from it) and reads
+    # the backup folders through a group (2470) that install-all.sh grants
+    # read access to: the sets are encrypted, and a restore test's working
+    # folder stays root-only. No capabilities, no privilege escalation, a
+    # read-only filesystem, no published port.
+    user: "2470:2470"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -55,7 +60,7 @@ services:
       WATCHER_STATUS: /watcher/status.json
       AGENT_STATE: /backups/state/state.json
       BACKUP_DATA: /backups/data
-      KEY_FILE: /backups/key
+      KEY_FILE: /secrets/watch.key
       WATCH_STATE_DIR: /state
     env_file:
       - path: ./edge.env
@@ -68,7 +73,7 @@ services:
       - ../monitoring/state:/watcher:ro
       - ../backups/state:/backups/state:ro
       - ../backups/data:/backups/data:ro
-      - ../backups/secrets/backup.key:/backups/key:ro
+      - ./secrets:/secrets:ro
     # Healthy while it answers at all: a 503 from /watch/health is the
     # WATCHER having stopped, which the GitHub probe reports, not this.
     healthcheck:

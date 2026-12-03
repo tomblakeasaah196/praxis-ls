@@ -149,7 +149,10 @@ const backupOverview = asyncHandler(async (_req, res) =>
 // while this server is down. Signed with a key derived from the backup key,
 // which the ops server holds too. No key yet means no pass, said plainly: the
 // console then shows the watch screens only to someone holding a printed link.
-const OPS_PASS_CAPS = ["ops.read", "ops.operate", "ops.restore"];
+// ops.read only. A pass cannot be recalled from a device (the ops server can
+// refuse it: watch.js --revoke), so it carries no power to change anything;
+// PR 4 decides what Restore requires on top of it.
+const OPS_PASS_CAPS = ["ops.read"];
 const watchPass = asyncHandler(async (req, res) => {
   const key = await require("../../../services/platform/backup-crypto.service").resolveKey();
   if (!key) return res.json({ data: { pass: null, expires_at: null, reason: "no_backup_key" } });

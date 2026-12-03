@@ -91,12 +91,13 @@ describe("watch service", () => {
       watcherFile: path.join(dir, "watcher", "status.json"),
       agentState: path.join(dir, "state", "state.json"),
       dataDir: path.join(dir, "data"),
-      keyFile: path.join(dir, "backup.key"),
+      keyFile: path.join(dir, "watch.key"),
       stateDir: path.join(dir, "watch-state"),
     });
     fs.mkdirSync(path.join(dir, "watcher"));
     fs.mkdirSync(path.join(dir, "state"));
-    fs.writeFileSync(watch.CFG.keyFile, `# created: 2026-12-03\n# public key: age1...\n${KEY}\n`);
+    // The watch service holds only the key DERIVED from the backup key.
+    fs.writeFileSync(watch.CFG.keyFile, passes.deriveKey(KEY));
     fs.writeFileSync(
       watch.CFG.watcherFile,
       JSON.stringify({ checked_at: new Date().toISOString(), targets: [{ key: "app", name: "App", ok: false, ms: 10000, detail: "ECONNREFUSED", down_since: "2026-12-03T09:58:00.000Z" }] }),
@@ -180,6 +181,34 @@ describe("watch service", () => {
     expect((await call({ method: "POST", url: "/watch/redeem", body: { link: pass } })).json.error.code).toBe("LINK_INVALID");
   });
 
+  test("a pass the MAIN server signs with the backup key verifies with the derived key alone", async () => {
+    const { pass } = passes.sign(KEY, { sub: "u9", caps: ["ops.read"] });
+    const r = await call({ url: "/watch/overview", headers: { authorization: `Bearer ${pass}` } });
+    expect(r.status).toBe(200);
+    // And the derived key is not the backup key, nor does the file contain it.
+    expect(fs.readFileSync(watch.CFG.keyFile, "utf8")).not.toContain("AGE-SECRET-KEY");
+  });
+
+  test("a withdrawn pass is refused, for that person or for everyone", async () => {
+    const T = Date.now();
+    const mine = passes.sign(KEY, { sub: "u1", email: "Owner@Example.test" }, T - 60_000).pass;
+    const other = passes.sign(KEY, { sub: "u2" }, T - 60_000).pass;
+    await watch.revoke("owner@example.test", T);
+    expect((await call({ url: "/watch/overview", headers: { authorization: `Bearer ${mine}` } })).status).toBe(401);
+    expect((await call({ url: "/watch/overview", headers: { authorization: `Bearer ${other}` } })).status).toBe(200);
+    // A pass issued after the withdrawal works again.
+    const fresh = passes.sign(KEY, { sub: "u1", email: "owner@example.test" }, T + 2000).pass;
+    expect((await call({ url: "/watch/overview", headers: { authorization: `Bearer ${fresh}` } })).status).toBe(200);
+    await watch.revoke("all", T + 5000);
+    expect((await call({ url: "/watch/overview", headers: { authorization: `Bearer ${other}` } })).status).toBe(401);
+  });
+
+  test("two redeems of one link at the same moment: exactly one wins", async () => {
+    const link = watch.makeLink(KEY, "Owner").url.split("?link=")[1];
+    const results = await Promise.all([1, 2, 3].map(() => call({ method: "POST", url: "/watch/redeem", body: { link } })));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 401, 401]);
+  });
+
   test("no key on the server: a clear 503, not a crash", async () => {
     fs.rmSync(watch.CFG.keyFile);
     const r = await call({ url: "/watch/overview", headers: { authorization: "Bearer x.y" } });
@@ -219,11 +248,35 @@ describe("ops server bundle", () => {
     expect(read("platform-console/src/lib/api.ts")).not.toMatch(/localStorage\.getItem\([^)]*apibase/);
   });
 
-  test("only Caddy publishes ports, and the watch service mounts the backups read-only", () => {
+  test("only Caddy publishes ports; the watch service is not root, mounts read-only, never the backup key", () => {
     const compose = read("ops-server/edge/docker-compose.yml");
     const watchPart = compose.slice(compose.indexOf("  watch:"));
     expect(watchPart).not.toMatch(/\n {4}ports:/);
+    expect(watchPart).toMatch(/user: "2470:2470"/);
+    expect(watchPart).not.toMatch(/backup\.key/);
+    expect(watchPart).toMatch(/- \.\/secrets:\/secrets:ro/);
     for (const m of watchPart.match(/- \.\.\/backups\/[^\n]+/g)) expect(m).toMatch(/:ro$/);
+  });
+
+  test("images are pinned by digest, the same digest everywhere", () => {
+    const files = ["ops-server/edge/docker-compose.yml", "ops-server/deploy/install-all.sh", "ops/monitoring/watcher/docker-compose.yml", "ops-server/backup-agent/Dockerfile"];
+    const refs = files.flatMap((f) => read(f).match(/\b(?:caddy|node):\d[\w.-]*(?:@sha256:[0-9a-f]{64})?/g) || []);
+    expect(refs.length).toBeGreaterThan(0);
+    for (const r of refs) expect(r).toMatch(/@sha256:[0-9a-f]{64}$/);
+    expect(new Set(refs.filter((r) => r.startsWith("node:"))).size).toBe(1);
+  });
+
+  test("the job holding the deploy key runs no npm, no checkout and no repository script", () => {
+    const wf = read(".github/workflows/deploy-ops.yaml");
+    // Comment lines say what the job does not do; read only what it runs.
+    const code = (t) => t.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    const deployJob = code(wf.slice(wf.indexOf("\n  deploy:")));
+    const buildJob = wf.slice(wf.indexOf("\n  build:"), wf.indexOf("\n  deploy:"));
+    expect(deployJob).toMatch(/environment: ops/);
+    expect(deployJob).not.toMatch(/npm|actions\/checkout|bash ops-server|node /);
+    expect(buildJob).not.toMatch(/OPS_DEPLOY_KEY|environment:/);
+    // The console deployed is the commit the main server reports running.
+    expect(buildJob).toMatch(/api\/health/);
   });
 
   test("nothing in the ops-server files names an address", () => {

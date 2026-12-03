@@ -51,6 +51,39 @@ function safeParse<T>(s: string | null): T | null {
   }
 }
 
+/* ── Telling the screens the session changed ────────────────────────────────
+ * A window whose token or user changes (here, or in another window) must draw
+ * again: the menu is built from the user's capabilities, and the routes from
+ * whether there is a token at all. */
+const sessionListeners = new Set<() => void>();
+let sessionVersion = 0;
+function sessionChanged() {
+  sessionVersion += 1;
+  sessionListeners.forEach((l) => l());
+}
+export function subscribeSession(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => sessionListeners.delete(listener);
+}
+export function getSessionVersion(): number {
+  return sessionVersion;
+}
+
+/**
+ * Is the person beside the token known? A token without them draws "? Signed
+ * In" and a menu with every capability-gated page missing (3 Dec 2026: the
+ * owner thought Monitoring, Users and Roles had been removed).
+ */
+export function hasUser(): boolean {
+  return !!session.user && !!session.user.platform_user_id && Array.isArray(session.user.capabilities);
+}
+
+function storeUser(user: PlatformUser) {
+  session.user = user;
+  localStorage.setItem(LS.user, JSON.stringify(user));
+  sessionChanged();
+}
+
 export function saveSession(token: string, refresh: string | null, user: PlatformUser) {
   session.token = token;
   session.refresh = refresh;
@@ -59,6 +92,7 @@ export function saveSession(token: string, refresh: string | null, user: Platfor
   if (refresh) localStorage.setItem(LS.refresh, refresh);
   else localStorage.removeItem(LS.refresh);
   localStorage.setItem(LS.user, JSON.stringify(user));
+  sessionChanged();
 }
 
 export function clearSession() {
@@ -70,6 +104,7 @@ export function clearSession() {
   localStorage.removeItem(LS.user);
   // The ops server's watch pass belongs to the same person: signing out ends it.
   localStorage.removeItem("praxis_pc_watch_pass");
+  sessionChanged();
 }
 
 /** Does the signed-in platform user have a capability? (Root Admin gets all,
@@ -107,19 +142,29 @@ export const SIGNED_OUT_MESSAGE = "Your sign-in expired, please sign in again.";
 export const SESSION_ENDED = "SESSION_ENDED";
 
 /** Take up whatever another window last wrote. */
+let lastStored = "";
 function syncFromStorage() {
-  session.token = localStorage.getItem(LS.token);
-  session.refresh = localStorage.getItem(LS.refresh);
+  const token = localStorage.getItem(LS.token);
+  const refresh = localStorage.getItem(LS.refresh);
   const u = localStorage.getItem(LS.user);
+  session.token = token;
+  session.refresh = refresh;
   session.user = u ? safeParse<PlatformUser>(u) : null;
+  const now = `${token}|${refresh}|${u}`;
+  if (now !== lastStored) {
+    const first = lastStored === "";
+    lastStored = now;
+    if (!first) sessionChanged();
+  }
 }
 
-/** The pages that work without a console sign-in (the ops server's watch view). */
-const OPEN_WITHOUT_SIGN_IN = /^#\/ops\/server(?:[/?]|$)/;
-
+/**
+ * To sign-in, from anywhere. Ops Server too: a signed-in person there sees the
+ * console's frame and menu, which must not stay up after the session ends
+ * (someone using it with only a watch pass has no session to end).
+ */
 function goToSignIn() {
-  const h = window.location.hash || "";
-  if (h.startsWith("#/login") || OPEN_WITHOUT_SIGN_IN.test(h)) return;
+  if ((window.location.hash || "").startsWith("#/login")) return;
   window.location.hash = "#/login";
 }
 
@@ -174,6 +219,9 @@ async function callRefresh(refreshToken: string): Promise<Renewal> {
     session.refresh = d.refresh_token;
     localStorage.setItem(LS.refresh, d.refresh_token);
   }
+  // A renewal carries the person too: keeping it repairs a window that lost them.
+  if (d.user && Array.isArray(d.user.capabilities)) storeUser(d.user);
+  else sessionChanged();
   return "renewed";
 }
 
@@ -333,6 +381,24 @@ export async function fetchSupportAttachmentUrl(id: string, signal?: AbortSignal
   const res = await fetch(session.base + `/support/attachments/${encodeURIComponent(id)}`, { headers, signal });
   if (!res.ok) throw new ApiError(`Could not load that image (${res.status})`);
   return URL.createObjectURL(await res.blob());
+}
+
+/**
+ * A token with no known person: ask the main server who it belongs to and keep
+ * the answer. A refusal ends the session (every window to sign-in); no answer
+ * at all leaves it as it is, for the frame to say so.
+ */
+export async function restoreUser(): Promise<"ok" | "unreachable" | "ended"> {
+  try {
+    const u = await api<PlatformUser>("/me");
+    if (!u || !u.platform_user_id || !Array.isArray(u.capabilities)) throw new ApiError("The main server did not say who is signed in.");
+    storeUser(u);
+    return "ok";
+  } catch (e) {
+    if (isMainUnreachable(e)) return "unreachable";
+    if (!(e instanceof ApiError && e.code === SESSION_ENDED)) endSession();
+    return "ended";
+  }
 }
 
 // Endpoint helpers ----------------------------------------------------------

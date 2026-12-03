@@ -26,6 +26,13 @@ VERSION="$(tr -cd 'A-Za-z0-9._-' < "$SRC/VERSION" 2>/dev/null || true)"
 VERSION="${VERSION:-unknown}"
 install -d -m 700 "$STATE"
 
+# The images the edge runs, pinned by digest (the multi-arch index), as in
+# edge/docker-compose.yml.
+CADDY_IMAGE="caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17"
+NODE_IMAGE="node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293"
+# The watch service's user and group: not root, and not any login on the host.
+WATCH_ID=2470
+
 sum_of() { (cd "$SRC" && find "$@" -type f -print0 | sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1; }
 # True when the part's files differ from what the last deploy installed.
 changed() {
@@ -63,7 +70,35 @@ if [ ! -f "$OPS/backups/secrets/backup.key" ]; then
   exit 1
 fi
 install -d -m 755 "$EDGE" "$EDGE/conf" "$EDGE/local" "$EDGE/console" "$EDGE/console/releases" "$EDGE/watch"
-install -d -m 700 "$EDGE/state"
+install -d -m 700 -o "$WATCH_ID" -g "$WATCH_ID" "$EDGE/state"
+install -d -m 750 -o root -g "$WATCH_ID" "$EDGE/secrets"
+
+# The pass key, derived from the backup key HERE, so the internet-facing watch
+# service never holds the backup key (src/services/platform/watch-pass.js,
+# same derivation the main server signs with). Re-derived every deploy: a new
+# backup key gives a new pass key, and the old passes stop working.
+derived="$(docker run --rm --network none -v "$OPS/backups/secrets/backup.key:/k:ro" "$NODE_IMAGE" node -e '
+  const t = require("fs").readFileSync("/k", "utf8");
+  const m = /AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}/.exec(t);
+  if (!m) process.exit(2);
+  process.stdout.write(require("crypto").createHmac("sha256", m[0]).update("praxis-ops-watch:v1").digest("hex"));
+')"
+printf '%s' "$derived" | grep -Eq '^[0-9a-f]{64}$' || { echo "could not derive the pass key from the backup key" >&2; exit 1; }
+key_changed=0
+if [ "$(cat "$EDGE/secrets/watch.key" 2>/dev/null || true)" != "$derived" ]; then
+  printf '%s' "$derived" > "$EDGE/secrets/watch.key.new"
+  chown "$WATCH_ID:$WATCH_ID" "$EDGE/secrets/watch.key.new"
+  chmod 400 "$EDGE/secrets/watch.key.new"
+  mv -f "$EDGE/secrets/watch.key.new" "$EDGE/secrets/watch.key"
+  key_changed=1
+fi
+unset derived
+
+# Read access to the backup folders for the watch service's group only. The
+# sets in them are encrypted; the restore test's working folder and its key
+# file stay root-only (the agent makes them 0700 and 0600).
+chgrp "$WATCH_ID" "$OPS/backups/data" "$OPS/backups/state"
+chmod 750 "$OPS/backups/data" "$OPS/backups/state"
 if [ ! -f "$EDGE/local/tls-mode.caddy" ]; then
   # A first install starts on Caddy's own certificate: admin.praxisls.com does
   # not point here yet, and asking Let's Encrypt now would only fail.
@@ -93,7 +128,7 @@ if changed edge-conf edge; then
   # Check the new Caddyfile before it replaces the one that works.
   check="$(mktemp -d)"
   cp "$SRC/edge/conf/Caddyfile" "$check/Caddyfile"
-  if ! docker run --rm -v "$check:/etc/caddy:ro" -v "$EDGE/local:/etc/caddy-local:ro" caddy:2.8-alpine \
+  if ! docker run --rm --network none -v "$check:/etc/caddy:ro" -v "$EDGE/local:/etc/caddy-local:ro" "$CADDY_IMAGE" \
       caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>"$check/err"; then
     cat "$check/err" >&2
     rm -rf "$check"
@@ -117,7 +152,7 @@ fi
 cd "$EDGE"
 docker compose pull --quiet
 docker compose up -d
-if [ "$watch_changed" = 1 ]; then
+if [ "$watch_changed" = 1 ] || [ "$key_changed" = 1 ]; then
   docker compose restart watch
   printf '%s\n' "$WATCH_SUM" > "$STATE/watch"
 fi

@@ -35,6 +35,12 @@ const refresh = asyncHandler(async (req, res) => {
   res.json({ data: result });
 });
 
+// Who is signed in: the console restores its user from here when a window has a
+// token but lost the person beside it (platformAuthService.whoAmI).
+const me = asyncHandler(async (req, res) => {
+  res.json({ data: await platformAuthService.whoAmI(req.platformUser) });
+});
+
 const listModules = asyncHandler(async (_req, res) =>
   res.json({ data: await tenants.listModules() }),
 );
@@ -401,6 +407,7 @@ const aiDictionaryPostingModel = asyncHandler(async (req, res) => res.json({
 module.exports = {
   login,
   refresh,
+  me,
   listModules,
   listFeatures,
   domainDns,

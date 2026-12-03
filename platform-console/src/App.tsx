@@ -1,6 +1,9 @@
-import { type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { session } from "@/lib/api";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { getSessionVersion, hasUser, restoreUser, session, subscribeSession } from "@/lib/api";
+import { watchAvailable } from "@/lib/watch-api";
+import { Button, Loading } from "@/components/ui";
+import { Callout } from "@/components/blocks";
 import { Shell } from "@/components/Shell";
 import { Login } from "@/features/Login";
 import { Overview } from "@/features/Overview";
@@ -25,13 +28,53 @@ import { OpsUsage } from "@/features/ops/OpsUsage";
 import { OpsServer, OpsServerStandalone } from "@/features/ops/OpsServer";
 import { BuildingBlocks } from "@/features/BuildingBlocks";
 
+/** Draw again whenever the session changes, in this window or another one. */
+function useSession() {
+  useSyncExternalStore(subscribeSession, getSessionVersion);
+}
+
+/**
+ * A token whose person is not known (lost to a race between windows on 3 Dec
+ * 2026): find out who it is before drawing the frame. Never draw the menu for
+ * an unknown person: it hides every capability-gated page and reads as
+ * features removed.
+ */
+function RestoreUser() {
+  const [state, setState] = useState<"checking" | "unreachable">("checking");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState("checking");
+    void restoreUser().then((r) => {
+      if (live && r === "unreachable") setState("unreachable");
+    });
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+  if (state === "checking") return <Loading label="Checking your sign-in" />;
+  return (
+    <div style={{ maxWidth: 560, margin: "64px auto", padding: "0 16px" }}>
+      <Callout tone="bad" action={watchAvailable() ? <Link to="/ops/server">Open Ops Server</Link> : undefined}>
+        The main server is not answering, so your sign-in cannot be checked.
+      </Callout>
+      <div style={{ marginTop: 16 }}>
+        <Button onClick={() => setAttempt((n) => n + 1)}>Try Again</Button>
+      </div>
+    </div>
+  );
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
+  useSession();
   const loc = useLocation();
   if (!session.token) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  if (!hasUser()) return <RestoreUser />;
   return <Shell>{children}</Shell>;
 }
 
 export default function App() {
+  useSession();
   return (
     <Routes>
       <Route path="/login" element={<Login />} />

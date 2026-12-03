@@ -28,16 +28,29 @@ const PASS_DAYS = 30;
 /** Clocks on two servers on two continents are allowed to disagree this much. */
 const SKEW_MS = 5 * 60_000;
 
-function keyFrom(identity) {
-  if (!identity) return null;
-  return crypto.createHmac("sha256", String(identity)).update(LABEL).digest();
+/**
+ * The signing key, from either the backup key itself (the main server, which
+ * holds it anyway) or the key already derived from it (the ops server's watch
+ * service, which is reachable from the internet and so is given ONLY the
+ * derived key, never the backup key: install-all.sh derives it at deploy).
+ */
+function keyFrom(source) {
+  if (!source) return null;
+  if (Buffer.isBuffer(source)) return source.length === 32 ? source : null;
+  return crypto.createHmac("sha256", String(source)).update(LABEL).digest();
+}
+
+/** The derived key as hex, for the file the watch service reads. */
+function deriveKey(identity) {
+  const k = keyFrom(String(identity || ""));
+  return k ? k.toString("hex") : null;
 }
 
 const b64 = (buf) => Buffer.from(buf).toString("base64url");
 
 /**
  * A pass for one person.
- * @param {string} identity the backup key (AGE-SECRET-KEY-1…)
+ * @param {string|Buffer} identity the backup key (AGE-SECRET-KEY-1…) or the key derived from it
  * @param {{ sub: string, email?: string, name?: string, caps?: string[], kind?: "pass"|"link", ms?: number }} who
  */
 function sign(identity, who, now = Date.now()) {
@@ -89,4 +102,4 @@ function verify(identity, pass, now = Date.now()) {
   return { ok: true, payload };
 }
 
-module.exports = { sign, verify, PASS_DAYS, DAY_MS, LABEL };
+module.exports = { sign, verify, deriveKey, PASS_DAYS, DAY_MS, LABEL };

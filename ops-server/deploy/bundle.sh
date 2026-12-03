@@ -37,8 +37,10 @@ cp "$ROOT/ops/monitoring/watcher/watcher.js" "$ROOT/ops/monitoring/watcher/docke
 cp "$ROOT/ops-server/backup-agent/"{agent.js,mail.js,Dockerfile,docker-compose.yml,install.sh} "$ROOT/src/services/platform/backup-ladder.js" "$STAGE/backup-agent/"
 cp "$ROOT/ops-server/deploy/"{install-all.sh,receive.sh,tls-mode.sh} "$STAGE/"
 
+# The commit checked out, which is the one deployed (GITHUB_SHA names the run's
+# trigger, which after a rollback Deploy is not what was shipped).
 commit="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
-printf '%s\n' "${GITHUB_SHA:-$commit}" > "$STAGE/VERSION"
+printf '%s\n' "$commit" > "$STAGE/VERSION"
 
 # LF only: these run on Linux whatever machine built the bundle.
 find "$STAGE" -type f \( -name '*.sh' -o -name 'Caddyfile' -o -name '*.yml' -o -name '*.js' -o -name 'Dockerfile' \) -not -path "$STAGE/site/*" \

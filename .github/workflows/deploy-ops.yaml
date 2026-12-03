@@ -10,21 +10,33 @@
 # (Actions -> Deploy Ops Server -> Run workflow), which is exactly the moment
 # the ops server may need a fix.
 #
-# HOW. The runner builds the console (its files are the same on any processor,
-# so the ARM server never needs build tools) and pipes ONE archive over SSH to
-# a key that can do nothing else: on the server its authorized_keys line forces
+# WHICH COMMIT. The one the main server says it is running (`build.commit` at
+# /api/health), so a rollback Deploy rolls the console back with the API. By
+# hand: the commit typed in, or main. Only if the main server cannot answer
+# does the automatic path fall back to the commit that triggered it.
+#
+# TWO JOBS, on purpose. `build` runs npm and the repository's own scripts and
+# never sees the deploy key. `deploy` holds the key and runs no npm and no
+# repository script: it downloads the bundle and pipes it over SSH. A malicious
+# package in the console's dependencies can spoil a bundle, which install-all
+# runs as root, so the key is also scoped: it lives in the `ops` environment,
+# which only `main` may deploy from.
+#
+# On the server the key's authorized_keys line forces
 # /usr/local/sbin/praxis-ops-receive (ops-server/deploy/receive.sh), which
-# unpacks it and runs install-all.sh. That installs only the parts whose files
-# changed, so a console change does not restart the backup agent mid-pull.
+# unpacks the bundle and runs its install-all.sh AS ROOT. So whoever can get a
+# bundle to that key controls the ops server, including its backup key; that
+# is what the environment protection and this split are for.
 #
-# Images: Caddy and Node are official multi-arch images; the backup agent's is
-# built on the server itself. All run on arm64 as they are.
+# Images: Caddy and Node are official multi-arch images pinned by digest; the
+# backup agent's image is built on the server itself. All run on arm64.
 #
-# Repository secrets (never in this public file):
-#   OPS_SERVER_HOST     the ops server's address (also read by uptime.yaml)
+# `ops` environment secrets (never in this public file):
+#   OPS_SERVER_HOST     the ops server's address (a repository copy stays for
+#                       uptime.yaml, which only checks it)
 #   OPS_DEPLOY_KEY      the deploy key's PRIVATE half; used for nothing else
-#   OPS_KNOWN_HOSTS     the server's host key line, so a stranger answering at
-#                       that address is refused rather than trusted on sight
+#   OPS_KNOWN_HOSTS     the server's host key, so a stranger answering at that
+#                       address is refused rather than trusted on sight
 name: Deploy Ops Server
 
 on:
@@ -43,17 +55,40 @@ concurrency:
   group: deploy-ops
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    environment: ops
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
     steps:
+      - name: Which commit
+        id: ref
+        env:
+          INPUT_REF: ${{ github.event.inputs.ref }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            ref="${INPUT_REF:-main}"
+          else
+            # What the main server is actually running after that Deploy.
+            ref="$(curl -fsS --max-time 15 https://praxisls.com/api/health | python3 -c 'import json,sys; print(json.load(sys.stdin)["build"]["commit"])' || true)"
+            if ! printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "::warning::the main server did not say which commit it runs; using the commit that triggered this run"
+              ref="$RUN_SHA"
+            fi
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "deploying $ref"
+
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.ref || github.event.workflow_run.head_sha || 'main' }}
+          ref: ${{ steps.ref.outputs.ref }}
+          persist-credentials: false
 
       - name: Use Node 20
         uses: actions/setup-node@v4
@@ -72,6 +107,24 @@ jobs:
           VITE_OPS_WATCH_BASE: /watch
         run: bash ops-server/deploy/bundle.sh "$RUNNER_TEMP/ops-bundle.tgz"
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ops-bundle
+          path: ${{ runner.temp }}/ops-bundle.tgz
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: ops
+    steps:
+      # No checkout, no npm, no repository script: only the bundle and ssh.
+      - uses: actions/download-artifact@v4
+        with:
+          name: ops-bundle
+          path: ${{ runner.temp }}/bundle
+
       - name: Hand the bundle to the ops server
         env:
           OPS_SERVER_HOST: ${{ secrets.OPS_SERVER_HOST }}
@@ -80,7 +133,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$OPS_SERVER_HOST" ] || [ -z "$OPS_DEPLOY_KEY" ] || [ -z "$OPS_KNOWN_HOSTS" ]; then
-            echo "::error::OPS_SERVER_HOST, OPS_DEPLOY_KEY and OPS_KNOWN_HOSTS must be set (doc/OPS_ADMIN_CONSOLE.md)."
+            echo "::error::OPS_SERVER_HOST, OPS_DEPLOY_KEY and OPS_KNOWN_HOSTS must be set in the ops environment (doc/OPS_ADMIN_CONSOLE.md)."
             exit 1
           fi
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
@@ -95,7 +148,7 @@ jobs:
             -o UserKnownHostsFile=~/.ssh/ops_known_hosts \
             -o StrictHostKeyChecking=yes \
             -o ServerAliveInterval=30 -o ServerAliveCountMax=20 \
-            "praxis-deploy@$OPS_SERVER_HOST" < "$RUNNER_TEMP/ops-bundle.tgz"
+            "praxis-deploy@$OPS_SERVER_HOST" < "$RUNNER_TEMP/bundle/ops-bundle.tgz"
 
       - name: Check from outside
         # The watch service answers by address over plain HTTP whatever the

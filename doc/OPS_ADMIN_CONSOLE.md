@@ -81,19 +81,32 @@ choice, 3 Dec 2026):
   `--hours 6` shortens it (1 to 72). Send the link only to the person it is for.
 
 A pass is signed with a key **derived from the backup key** (`src/services/platform/watch-pass.js`,
-label `praxis-ops-watch:v1`), the same way the backup agent's token is. Both servers already
-hold that key, so nothing new is copied between them, and a pass can only read what the
-key could already open. A pass cannot sign anyone in to the main server and cannot change
-anything. Signing out deletes it from the device.
+label `praxis-ops-watch:v1`), the same way the backup agent's token is. The main server
+signs with the backup key it already holds. The watch service, being reachable from the
+internet, is NOT given the backup key: `install-all.sh` derives the pass key on the ops
+server at each deploy into `/opt/praxis-ops/edge/secrets/watch.key` (0400, owned by the
+watch service's user), and that file is all it mounts. A pass cannot sign anyone in to the
+main server, carries `ops.read` only, and cannot change anything. Signing out deletes it
+from the device.
 
 Limits worth knowing:
 
-- A pass cannot be withdrawn on its own before it expires. Deactivating a person stops
-  them getting a new one; changing the backup key ends every pass at once.
+- **Withdrawing a pass** (a lost phone, someone who left): on the ops server,
+
+  ```
+  sudo docker exec praxis-watch node watch.js --revoke person@example.com
+  sudo docker exec praxis-watch node watch.js --revoke all
+  ```
+
+  Every pass that person (or everyone) was issued before that moment is refused; they
+  sign in again while the main server is up for a new one. Deactivating a person in the
+  console stops them getting a new pass but does not reach the ops server by itself, so
+  withdraw it there too. Changing the backup key also ends every pass at the next deploy.
 - The main server issues no pass until the backup key is entered in Integrations; until
   then only a printed link works.
-- PR 4 decides what a pass may do once Restore exists (the pass already carries the
-  person's `ops.restore` capability, and a printed link carries `ops.read` only).
+- **Before PR 4 gives Restore any power**, it needs: a check stronger than a 30-day pass
+  for the Restore action itself, and withdrawals that reach the ops server without
+  someone typing them (deactivations on the main server copied across while it is up).
 
 ### The watch service
 
@@ -105,7 +118,11 @@ Limits worth knowing:
 | The outside watcher's last minute | `/opt/praxis-ops/monitoring/state/status.json` |
 | The backup agent's notes (restore test, failed pulls) | `/opt/praxis-ops/backups/state/state.json` |
 | The backup sets and document copies held | `/opt/praxis-ops/backups/data/` |
-| The backup key, only to check passes | `/opt/praxis-ops/backups/secrets/backup.key` |
+| The pass key (derived from the backup key at deploy), only to check passes | `/opt/praxis-ops/edge/secrets/watch.key` |
+
+It runs as user and group 2470, not root. `install-all.sh` gives that group read access to
+the backup folders (the sets are encrypted; the restore test's working folder and its key
+file stay root-only), and nothing else.
 
 | Path | |
 | --- | --- |
@@ -127,9 +144,10 @@ endpoint the main server does not have yet. It:
 2. packs everything the ops server runs into one archive (`ops-server/deploy/bundle.sh`):
    the console files, Caddy's config, the watch service, the outside watcher and the
    backup agent;
-3. pipes it over SSH to the deploy key, which on the server can do one thing only: run
-   `/usr/local/sbin/praxis-ops-receive` (`ops-server/deploy/receive.sh`). That unpacks it
-   into `/opt/praxis-ops/releases/<time>/` and runs `install-all.sh`;
+3. in a SEPARATE job that runs no npm and no repository script, pipes it over SSH to the
+   deploy key, which on the server is forced to `/usr/local/sbin/praxis-ops-receive`
+   (`ops-server/deploy/receive.sh`). That unpacks it into
+   `/opt/praxis-ops/releases/<time>/` and runs the bundle's `install-all.sh` as root;
 4. checks `http://<ops server>/watch/health` from outside.
 
 `install-all.sh` installs **only the parts whose files changed** since the last deploy, so a
@@ -150,16 +168,26 @@ ssh -i <deploy key> praxis-deploy@<ops server> < /tmp/ops-bundle.tgz
 
 ### The deploy key
 
-Created on 3 Dec 2026 with the owner's OK. Its private half exists only in the GitHub
-secret `OPS_DEPLOY_KEY`; the copy made on the PC was deleted. On the server it belongs to
-the user `praxis-deploy`, whose `authorized_keys` line is
-`restrict,command="sudo -n /usr/local/sbin/praxis-ops-receive"`: no shell, no forwarding,
-and whatever command is asked for, the receive script runs instead. `sudo` allows that
-one script and nothing else.
+Created on 3 Dec 2026 with the owner's OK. Its private half exists only in GitHub; the copy
+made on the PC was deleted. On the server it belongs to the user `praxis-deploy`, whose
+`authorized_keys` line is `restrict,command="sudo -n /usr/local/sbin/praxis-ops-receive"`:
+no shell, no forwarding, and whatever command is asked for, the receive script runs
+instead. `sudo` allows that one script and nothing else.
 
-| Secret | |
+**What that key is worth.** The receive script runs whatever `install-all.sh` the bundle
+carries, as root. So the key cannot open a shell, but anyone who can hand it a bundle owns
+the ops server, including the backup key on it. That is why:
+
+- the key and the server's address live in the GitHub environment **`ops`**, which only the
+  `main` branch may deploy from (Settings, Environments, ops, Deployment branches);
+- the job that holds the key (`deploy`) does not install packages or run repository code;
+  the job that does (`build`) never sees the key;
+- merging to `main` is the gate: a change to `ops-server/` gets the same review as any
+  other.
+
+| Secret (environment `ops`) | |
 | --- | --- |
-| `OPS_SERVER_HOST` | The ops server's address. Also turns on the GitHub probe's two ops-server checks |
+| `OPS_SERVER_HOST` | The ops server's address. A repository-level copy also stays, because the uptime probe (`uptime.yaml`) only checks it and runs outside the environment |
 | `OPS_DEPLOY_KEY` | The deploy key's private half |
 | `OPS_KNOWN_HOSTS` | The ops server's host key, so a different machine at that address is refused |
 
@@ -176,9 +204,20 @@ otherwise, because Docker would create a folder in its place).
 
 The owner chose (3 Dec 2026) to move `admin.praxisls.com` directly, without a test name and
 without a Cloudflare key on the ops server. The cost is that the certificate can only be
-fetched once DNS points at the ops server: **for one to two minutes after the switch,
-admin.praxisls.com shows a certificate warning**. Nothing else is down during the move:
+fetched once DNS points at the ops server, so **for about one to two minutes after the
+switch, admin.praxisls.com does not open** on a device that already reaches the ops server.
+
+It is not a warning that can be clicked past. The main server sends
+`Strict-Transport-Security` with `includeSubDomains`, so every browser that has visited
+praxisls.com refuses an untrusted certificate for admin.praxisls.com outright. The
+installed app shows its offline page instead. Nothing else is down during the move:
 tenants never use the admin host, and the API stays where it is.
+
+A way to have the certificate BEFORE the switch, without a Cloudflare key, is for the main
+server to pass `/.well-known/acme-challenge/` for admin.praxisls.com on to the ops server
+(Let's Encrypt's check follows the main server's redirect to HTTPS, where the API
+answers). It needs the ops server's address in the main server's settings, so it is left
+for a later change.
 
 Until the switch, Caddy answers for admin.praxisls.com with its own certificate
 (`tls internal`), so the whole site can be checked from a command line:
@@ -195,12 +234,17 @@ Steps, each only with the owner's OK at that moment:
    allowed. Note its current target: that is the way back.
 2. **Switch:** change the `admin` record to the ops server's address, **DNS only** (grey
    cloud, as today).
-3. **Wait** until public resolvers answer with the new address:
-   `nslookup admin.praxisls.com 1.1.1.1` and `nslookup admin.praxisls.com 8.8.8.8`.
-4. **Certificate:** on the ops server, `sudo bash /opt/praxis-ops/tls-mode.sh acme`. Caddy
-   fetches a Let's Encrypt certificate over HTTP within seconds. If Let's Encrypt still sees
-   the old address it fails; wait a minute and run it again (there is a limit of 5 failures
-   an hour, so do not loop it).
+3. **Certificate, straight away:** on the ops server,
+   `sudo bash /opt/praxis-ops/tls-mode.sh acme`. Caddy asks Let's Encrypt at once and, if
+   Let's Encrypt still sees the old address, retries by itself with a growing pause (its
+   retries go to Let's Encrypt's test service first, so they do not use up the limit of 5
+   failures an hour). Do not run the command in a loop.
+4. **Watch** `sudo docker logs -f praxis-edge` for "certificate obtained successfully",
+   and check public resolvers: `nslookup admin.praxisls.com 1.1.1.1`.
+
+   **Roll back if** there is no certificate after **10 minutes**, or if step 5 fails in a
+   way that is not fixed in a few minutes: point the record back (below). The main server
+   still serves the console and its certificate never left.
 5. **Verify:** `https://admin.praxisls.com` opens without a warning; sign in; Overview,
    Organisations and Error Center load (they call the main server); Ops Server shows the
    main server up; `curl -sI https://admin.praxisls.com | grep -i content-security` shows

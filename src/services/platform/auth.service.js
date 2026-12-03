@@ -340,6 +340,19 @@ async function refresh({ refreshToken }) {
   };
 }
 
+/**
+ * The signed-in person, in the same shape login and refresh return as `user`.
+ *
+ * The console keeps this beside its token. On 3 Dec 2026 a window lost it
+ * while keeping the token (two windows racing one sign-in), drew "? Signed In"
+ * and dropped every page that needs a capability from the menu, which read as
+ * features removed. The console now asks here whenever it has a token and no
+ * person (GET /api/platform/me).
+ */
+async function whoAmI(platformUser) {
+  return { ...userPayload(platformUser), capabilities: await loadCaps(platformUser.role) };
+}
+
 /** Remote kill — the lever that did not exist at this tier. */
 async function killSession({ sessionId, actorId = null }) {
   await killChain(sessionId, actorId);
@@ -358,4 +371,4 @@ async function listSessions(platformUserId) {
   return rows;
 }
 
-module.exports = { login, refresh, killSession, listSessions, PLATFORM_REFRESH_TTL, REFRESH_GRACE_MS };
+module.exports = { login, refresh, whoAmI, killSession, listSessions, PLATFORM_REFRESH_TTL, REFRESH_GRACE_MS };
