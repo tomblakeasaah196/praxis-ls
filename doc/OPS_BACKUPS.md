@@ -57,7 +57,12 @@ cycle. Since then:
 - a full (200) answer to a Range request restarts the file, and a 206 that does
   not start where the file ends does too: bytes are only appended where the
   server said they belong, with the sha256 check still last;
-- only one run of the agent works at a time (a lock file in its state folder);
+- only one run of the agent works at a time (`state/agent.lock`). The run
+  holding it touches it every minute and gives it back on `docker stop`; a lock
+  untouched for 5 minutes was left by a run that was killed, and the next run
+  takes it over by itself. Never delete it by hand while a run is working;
+- a partial file the server says is already complete (416 with its size) goes
+  straight to the sha256 check instead of being fetched again;
 - a failure is reported in plain words ("the connection was cut part-way
   (4 tries); 2.00 GB kept, the next pull resumes from there"), and the ops
   server's "Problem" clears with the next report once the file is in.
