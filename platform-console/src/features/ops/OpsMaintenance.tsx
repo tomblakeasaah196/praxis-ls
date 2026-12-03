@@ -7,7 +7,6 @@ import { fmtDateTime } from "@/lib/format";
 import { Button, Card, ConfirmModal, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { DateTimeField } from "@/components/DateTimeField";
 import { useToast } from "@/components/Toast";
-import { OpsNav } from "./OpsNav";
 
 /**
  * WS-M1 — maintenance windows.
@@ -54,7 +53,6 @@ export function OpsMaintenance() {
         desc="Announced windows and scoped read-only periods — the only ops action tenant users can see."
         actions={canMaintain() ? <Button variant="primary" onClick={() => setCreating(true)}>Schedule window</Button> : undefined}
       />
-      <OpsNav />
 
       <div className="toolbar">
         <Button size="sm" variant={includePast ? "ghost" : "primary"} onClick={() => setIncludePast(false)}>Upcoming & active</Button>

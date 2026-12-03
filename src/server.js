@@ -598,7 +598,19 @@ function buildApp() {
   const hasConsole = consoleHost && fs.existsSync(path.join(consoleDir, "index.html"));
   const onConsoleHost = (req) => consoleHost && String(req.hostname || "").toLowerCase() === consoleHost;
   if (hasConsole) {
-    const consoleStatic = express.static(consoleDir, { index: false, maxAge: "1h" });
+    // The console is an installable app (0120). Its service worker, the shell
+    // and the manifest must be revalidated on every load, or a deploy reaches
+    // an installed console up to an hour late and its update prompt never
+    // shows. Hashed assets keep the hour.
+    const consoleStatic = express.static(consoleDir, {
+      index: false,
+      maxAge: "1h",
+      setHeaders: (res, file) => {
+        if (/(?:^|[\\/])(?:sw\.js|index\.html|manifest\.webmanifest|push-handler\.js)$/.test(file)) {
+          res.setHeader("Cache-Control", "no-cache");
+        }
+      },
+    });
     app.use((req, res, next) => {
       if (!onConsoleHost(req)) return next();                 // tenant host → not here
       if (req.path.startsWith("/api") || req.path.startsWith("/media")) return next();

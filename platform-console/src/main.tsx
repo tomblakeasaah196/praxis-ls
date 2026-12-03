@@ -5,11 +5,14 @@ import App from "@/App";
 import { ToastProvider } from "@/components/Toast";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { installGlobalErrorReporting } from "@/lib/error-reporting";
-// Self-hosted, from the same library the tenant app ships (client/src/lib/fonts.ts).
-// styles.css named Montserrat for years without anything bundling it, so the
-// console rendered in the OS default. Static imports, not lazy: this app has no
-// font picker — one sans, one mono, both always in use.
-import "@fontsource-variable/montserrat";
+import { resyncAlerts, startPwa } from "@/lib/pwa";
+// The JBS Praxis faces (JBS Praxis docs/BRAND.md section 8), self-hosted from
+// the same @fontsource packages and versions the JBS Praxis platform ships:
+// Plus Jakarta Sans does the work, Newsreader speaks (page titles and headline
+// figures). JetBrains Mono stays only for stack traces. Montserrat is retired
+// from the brand and from this app.
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/newsreader";
 import "@fontsource-variable/jetbrains-mono";
 import "@/styles.css";
 
@@ -20,6 +23,11 @@ import "@/styles.css";
 // `surface: "platform-console"` so a console bug is filterable apart from
 // a tenant-app bug.
 installGlobalErrorReporting();
+
+// The installed app: service worker, update prompt, install offer, and a
+// device that was getting alerts re-registers itself (see lib/pwa.ts).
+startPwa();
+void resyncAlerts();
 
 // HashRouter (not BrowserRouter): the console is served as a static bundle at the
 // admin host root with no server-side SPA fallback for deep paths, so hash routing

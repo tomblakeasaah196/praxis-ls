@@ -4,7 +4,6 @@ import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Button, Card, Empty, Loading, PageHeader, Pill } from "@/components/ui";
 import { useToast } from "@/components/Toast";
-import { OpsNav } from "./OpsNav";
 
 /**
  * WS-U1 — per-host availability and the incident list.
@@ -54,7 +53,6 @@ export function OpsUptime() {
         desc="Per-host availability from the external probe, with the incidents behind the number."
         actions={canOperate() ? <Button variant="primary" loading={busy} onClick={probe}>Probe now</Button> : undefined}
       />
-      <OpsNav />
 
       <div className="banner info" style={{ marginBottom: 12 }}>
         Availability is only as good as where the probe runs from. Run <span className="mono">scripts/ops/uptime-probe.js</span> as

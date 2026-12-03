@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
 
 // The console is served at the ROOT of the admin host in production, so base "/".
@@ -10,7 +11,50 @@ const API_TARGET = process.env.VITE_API_TARGET || "http://localhost:8080";
 
 export default defineConfig({
   base: "/",
-  plugins: [react()],
+  plugins: [
+    react(),
+    // The console is an installable app (owner, 3 Dec 2026), chiefly so it can
+    // show alerts on a phone. One origin (the admin host), so the manifest is
+    // static, unlike the tenant app's per-tenant manifest.
+    VitePWA({
+      // "prompt": a console must not reload itself under someone mid-restore.
+      // src/lib/pwa.ts registers the worker and offers Reload when a deploy lands.
+      registerType: "prompt",
+      injectRegister: false,
+      includeAssets: ["favicon.png", "icons/apple-touch-icon.png", "icons/badge-96.png"],
+      manifest: {
+        name: "Praxis LS Admin",
+        short_name: "PLS Admin",
+        description: "Run and monitor Praxis LS.",
+        id: "/",
+        start_url: "/#/overview",
+        scope: "/",
+        display: "standalone",
+        orientation: "any",
+        background_color: "#f3f4f6",
+        theme_color: "#ffffff",
+        icons: [
+          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      },
+      workbox: {
+        // The push and notification-click handlers (public/push-handler.js).
+        importScripts: ["/push-handler.js"],
+        globPatterns: ["**/*.{js,css,html,woff2,webp,png,svg}"],
+        // Only the latin font subsets: the others are never needed for English
+        // and French, and precaching them would download every script up front.
+        globIgnores: ["**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2"],
+        // Hash routing: every screen is index.html, and the API is never cached.
+        navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//],
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
   server: {
     port: 5174,

@@ -93,7 +93,80 @@ async function create({ toUserId, fromUserId = null, type = "system", title, bod
        its next poll, which is the entire reason the row exists. */
   }
 
+  // The third leg: every device this user installed the console on (0120). The
+  // socket reaches an open console; this reaches the phone in a pocket, which
+  // is the only leg that works for an overnight outage. Not awaited: a slow
+  // push service must not hold up the escalation evaluator that called us.
+  pushToDevices(toUserId, row);
+
   return row;
+}
+
+/** Where a tap on the alert opens the console: the fault, or the home page. */
+function consolePath(row) {
+  const errorId = row && row.metadata && row.metadata.error_id;
+  return errorId ? `/#/error-center?id=${encodeURIComponent(errorId)}` : "/#/overview";
+}
+
+function pushToDevices(toUserId, row) {
+  try {
+    const push = require("../../shared/push/push.service");
+    Promise.resolve(
+      push.sendToPlatformUser({
+        platform_user_id: toUserId,
+        title: row.title,
+        body: row.body,
+        url: consolePath(row),
+        // Escalations are the reason the console is installed on a phone at
+        // all, so they ask the push service to wake the device now.
+        urgency: row.type === "error_escalation" ? "high" : "normal",
+        data: { kind: "platform_notification", notification_id: row.id, type: row.type },
+      }),
+    ).catch(() => {
+      /* @silent:teardown push is a courtesy leg; the row is already written */
+    });
+  } catch {
+    /* @silent:teardown push is a courtesy leg; the row is already written */
+  }
+}
+
+/**
+ * Register this browser for alerts (the console's Alerts on This Device).
+ * Upserts on the endpoint: a browser profile has one endpoint, and when a
+ * different console user signs in on it the device becomes theirs.
+ */
+async function subscribeDevice(userId, { endpoint, keys }, userAgent = null) {
+  const push = require("../../shared/push/push.service");
+  const hash = await push.currentKeyFingerprint().catch(() => null);
+  await db.query(
+    `INSERT INTO platform.push_subscription (endpoint, platform_user_id, p256dh, auth, vapid_key_hash, user_agent)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (endpoint) DO UPDATE
+        SET platform_user_id = EXCLUDED.platform_user_id,
+            p256dh = EXCLUDED.p256dh,
+            auth = EXCLUDED.auth,
+            vapid_key_hash = EXCLUDED.vapid_key_hash,
+            user_agent = EXCLUDED.user_agent,
+            last_error = NULL,
+            last_failed_at = NULL`,
+    [endpoint, userId, keys.p256dh, keys.auth, hash, userAgent ? String(userAgent).slice(0, 300) : null],
+  );
+  return { subscribed: true };
+}
+
+/** Stop alerts on this browser. Only the signed-in user's own row is removed. */
+async function unsubscribeDevice(userId, endpoint) {
+  const { rowCount } = await db.query(
+    `DELETE FROM platform.push_subscription WHERE endpoint = $1 AND platform_user_id = $2`,
+    [endpoint, userId],
+  );
+  return { removed: rowCount || 0 };
+}
+
+/** The public half of the deploy's VAPID key, or null when push is not set up. */
+async function devicePublicKey() {
+  const push = require("../../shared/push/push.service");
+  return { public_key: (await push.getPublicKey()) || null };
 }
 
 /**
@@ -269,5 +342,8 @@ module.exports = {
   markRead,
   markAllRead,
   purge,
+  subscribeDevice,
+  unsubscribeDevice,
+  devicePublicKey,
   ESCALATION_QUIET_MINUTES,
 };

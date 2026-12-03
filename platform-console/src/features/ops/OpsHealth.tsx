@@ -4,7 +4,6 @@ import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Button, Card, Empty, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { useToast } from "@/components/Toast";
-import { OpsNav } from "./OpsNav";
 import { CallsPipeline } from "./CallsPipeline";
 
 /**
@@ -73,7 +72,6 @@ export function OpsHealth() {
           ) : undefined
         }
       />
-      <OpsNav />
 
       {loading ? (
         <Loading />

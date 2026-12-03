@@ -21,6 +21,7 @@ import { OpsUptime } from "@/features/ops/OpsUptime";
 import { OpsMaintenance } from "@/features/ops/OpsMaintenance";
 import { OpsCommsCalls } from "@/features/ops/OpsCommsCalls";
 import { OpsUsage } from "@/features/ops/OpsUsage";
+import { BuildingBlocks } from "@/features/BuildingBlocks";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const loc = useLocation();
@@ -63,6 +64,8 @@ export default function App() {
           invisible without a metric. */}
       <Route path="/ops/comms" element={<RequireAuth><OpsCommsCalls /></RequireAuth>} />
       <Route path="/ops/usage" element={<RequireAuth><OpsUsage /></RequireAuth>} />
+      {/* The catalogue of the console's building blocks, not in the navigation. */}
+      <Route path="/building-blocks" element={<RequireAuth><BuildingBlocks /></RequireAuth>} />
       <Route path="/audit" element={<RequireAuth><Audit /></RequireAuth>} />
       <Route path="/support" element={<RequireAuth><Support /></RequireAuth>} />
       <Route path="*" element={<Navigate to={session.token ? "/overview" : "/login"} replace />} />

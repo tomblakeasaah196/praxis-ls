@@ -24,6 +24,7 @@ const path = require("path");
 const NOTIF = "../../src/services/platform/notifications.service";
 const HEALTH = "../../src/services/platform/health.service";
 const DB = path.join(__dirname, "../../src/services/platform/db");
+const PUSH = path.join(__dirname, "../../src/shared/push/push.service");
 
 /**
  * Load a service with a stubbed platform pool.
@@ -35,6 +36,9 @@ const DB = path.join(__dirname, "../../src/services/platform/db");
 function withDb(handler, modulePath) {
   jest.resetModules();
   jest.doMock(DB, () => ({ query: handler }));
+  // The device push leg (0120) has its own suite, platform-push-devices.test.js.
+  // Stubbed here so these assertions keep counting only the notification SQL.
+  jest.doMock(PUSH, () => ({ sendToPlatformUser: async () => ({ sent: 0 }) }));
 
   return require(modulePath);
 }

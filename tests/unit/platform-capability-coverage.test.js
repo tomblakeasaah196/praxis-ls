@@ -65,6 +65,13 @@ const SELF_SCOPED = new Set([
   "get /notifications/unread-count",
   "post /notifications/read-all",
   "post /notifications/:id/read",
+  // Alerts on this device (0120): the signed-in user's own browsers. Subscribe
+  // writes the row against the caller, unsubscribe deletes only the caller's
+  // row, and the key is the deploy's PUBLIC half. Row scoping is tested in
+  // platform-push-devices.test.js.
+  "get /push/key",
+  "post /push/subscribe",
+  "post /push/unsubscribe",
 ]);
 
 /** Flatten an Express router into [{ method, path, handlerNames }]. */
@@ -179,8 +186,11 @@ describe("platform API — every authenticated route carries a capability gate",
       expect([...SELF_SCOPED].sort()).toEqual([
         "get /notifications",
         "get /notifications/unread-count",
+        "get /push/key",
         "post /notifications/:id/read",
         "post /notifications/read-all",
+        "post /push/subscribe",
+        "post /push/unsubscribe",
       ]);
     });
 

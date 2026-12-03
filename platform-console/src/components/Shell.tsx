@@ -1,107 +1,350 @@
-import { type ReactNode, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { clearSession, session, can } from "@/lib/api";
-import { initials } from "@/lib/format";
+/**
+ * The console's frame, drawn twice on purpose (owner, 3 Dec 2026: "Desktop
+ * full and mobile full"). Neither is the other one squeezed or stretched.
+ *
+ *   Desktop (900px and wider): a white sidebar with the Praxis LS logo and the
+ *   areas, a top bar with where you are and the bell, the area's tabs, and the
+ *   page, which alone scrolls.
+ *
+ *   Phone (under 900px): an app header (the mark, the area, the bell, you), the
+ *   area's tabs as a sideways strip, the page, and a bottom bar of five places
+ *   within thumb reach, with More opening a sheet for everything else.
+ *
+ * Both read the one map in nav.ts.
+ */
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { BellRing, ChevronRight, Download, LogOut, Menu, RefreshCw } from "lucide-react";
+import { clearSession, session } from "@/lib/api";
+import { initials, titleCase } from "@/lib/format";
 import { useToast } from "@/components/Toast";
 import { NotificationBell } from "@/components/NotificationBell";
+import { Modal } from "@/components/ui";
+import { AlertsSwitch } from "@/components/AlertsSwitch";
+import { locate, pageMatches, visibleAreas, type NavArea } from "@/components/nav";
+import { usePwa } from "@/lib/pwa";
+import logo from "@/assets/praxis-ls-logo.webp";
+import mark from "@/assets/praxis-ls-mark.webp";
 
-type Tab = { to: string; label: string; cap?: string };
-// `cap` (when set) hides the tab unless the signed-in role has that capability.
-// Primary tabs stay inline; the rest fold into a "More" menu so the bar doesn't
-// overflow as sections grow.
-const PRIMARY: Tab[] = [
-  { to: "/overview", label: "Overview" },
-  { to: "/tenants", label: "Tenants" },
-  { to: "/plans", label: "Plans" },
-  { to: "/users", label: "Users", cap: "users.read" },
-  { to: "/integrations", label: "Integrations" },
-];
-const MORE: Tab[] = [
-  { to: "/ops", label: "Ops", cap: "ops.read" },
-  { to: "/error-center", label: "Errors", cap: "errors.read" },
-  { to: "/roles", label: "Roles", cap: "roles.read" },
-  { to: "/catalogue", label: "Catalogue" },
-  { to: "/audit", label: "Audit" },
-  { to: "/support", label: "Support" },
-];
+const PHONE = "(max-width: 899.98px)";
+
+export function useIsPhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE);
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
 
 export function Shell({ children }: { children: ReactNode }) {
+  const phone = useIsPhone();
+  const { pathname } = useLocation();
+  const areas = visibleAreas();
+  const here = locate(areas, pathname);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [pathname]);
+
+  const page = (
+    <div className="page-scroll" ref={scroller}>
+      <main className="main" id="main">
+        {children}
+      </main>
+    </div>
+  );
+
+  return (
+    <div className="app">
+      {phone ? <PhoneFrame areas={areas} here={here} pathname={pathname} page={page} /> : <DesktopFrame areas={areas} here={here} page={page} pathname={pathname} />}
+      <UpdateNotice />
+    </div>
+  );
+}
+
+type Here = ReturnType<typeof locate>;
+
+/* ── Desktop ──────────────────────────────────────────────────────────────── */
+
+function DesktopFrame({ areas, here, page, pathname }: { areas: NavArea[]; here: Here; page: ReactNode; pathname: string }) {
+  const singles = areas.filter((a) => a.pages.length === 1 && a.key !== "platform" && a.key !== "access");
+  const groups = areas.filter((a) => !singles.includes(a));
+  const { canInstall, install } = usePwa();
+  return (
+    <>
+      <aside className="rail" aria-label="Console">
+        <Link to="/overview" className="brand" aria-label="Praxis LS Admin, Home">
+          <img src={logo} alt="Praxis LS" width={128} height={30} />
+          <span className="env">Admin</span>
+        </Link>
+        <nav aria-label="Main">
+          {singles.map((a) => (
+            <NavItem key={a.key} to={a.pages[0].to} label={a.pages[0].label} icon={a.pages[0].icon} active={pageMatches(a.pages[0], pathname)} />
+          ))}
+          {groups.map((a) => (
+            <div className="group" key={a.key} role="group" aria-labelledby={`grp-${a.key}`}>
+              <div className="group-name" id={`grp-${a.key}`}>
+                {a.label}
+              </div>
+              {a.pages.map((p) => (
+                <NavItem key={p.to} to={p.to} label={p.label} icon={p.icon} active={pageMatches(p, pathname)} />
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="me">
+          <AccountMenu />
+          <div className="made">
+            Engineered by <b>JBS Praxis</b>
+          </div>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar">
+          <div className="crumb">
+            {here.area && here.page && here.area.label !== here.page.label ? (
+              <>
+                <span>{here.area.label}</span>
+                <ChevronRight size={16} aria-hidden="true" />
+                <b>{here.page.label}</b>
+              </>
+            ) : (
+              <b>{here.page?.label ?? "Praxis LS Admin"}</b>
+            )}
+          </div>
+          <div className="tools">
+            {canInstall && (
+              <button type="button" className="btn sm" onClick={() => void install()}>
+                <Download size={16} aria-hidden="true" />
+                Install App
+              </button>
+            )}
+            <NotificationBell />
+          </div>
+        </header>
+        {here.area && here.area.pages.length > 1 && (
+          <nav className="areatabs" aria-label={here.area.label}>
+            <AreaTabs area={here.area} pathname={pathname} />
+          </nav>
+        )}
+        {page}
+      </div>
+    </>
+  );
+}
+
+function NavItem({ to, label, icon: Icon, active }: { to: string; label: string; icon: NavArea["icon"]; active: boolean }) {
+  return (
+    <NavLink to={to} className={"navitem" + (active ? " active" : "")} aria-current={active ? "page" : undefined}>
+      <Icon size={19} strokeWidth={1.6} aria-hidden="true" />
+      {label}
+    </NavLink>
+  );
+}
+
+function AreaTabs({ area, pathname }: { area: NavArea; pathname: string }) {
+  return (
+    <div className="tabs-strip">
+      {area.pages.map((p) => {
+        const on = pageMatches(p, pathname);
+        return (
+          <Link key={p.to} to={p.to} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
+            {p.label}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+/** You, and what you can do about you: alerts on this device, sign out. */
+function AccountMenu() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const u = session.user;
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <div className="menu-anchor" ref={box} style={{ display: "block" }}>
+      <button type="button" className="me-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="avatar" aria-hidden="true">
+          {initials(u?.full_name, u?.email)}
+        </span>
+        <span className="who">
+          <b>{u?.full_name || u?.email || "Signed In"}</b>
+          <span>{roleName(u?.role)}</span>
+        </span>
+      </button>
+      {open && (
+        <div className="menu up" style={{ width: 300 }}>
+          <AccountBody onDone={() => setOpen(false)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AccountBody({ onDone }: { onDone: () => void }) {
   const nav = useNavigate();
   const { toast } = useToast();
   const u = session.user;
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreTabs = MORE.filter((t) => !t.cap || can(t.cap));
-
   const signOut = () => {
+    onDone();
     clearSession();
     toast("Signed out");
     nav("/login");
   };
+  return (
+    <>
+      <div style={{ padding: "10px 12px 6px" }}>
+        <div style={{ fontWeight: 600 }}>{u?.full_name || "Signed In"}</div>
+        <div className="muted" style={{ fontSize: 13, overflowWrap: "anywhere" }}>
+          {u?.email}
+        </div>
+      </div>
+      <hr />
+      <AlertsSwitch />
+      <hr />
+      <button type="button" onClick={signOut}>
+        <LogOut size={17} strokeWidth={1.7} aria-hidden="true" />
+        Sign Out
+      </button>
+    </>
+  );
+}
+
+const roleName = (role?: string | null) => (role ? titleCase(String(role).replace(/^PLATFORM_/, "").replace(/_/g, " ").toLowerCase()) : "");
+
+/* ── Phone ────────────────────────────────────────────────────────────────── */
+
+function PhoneFrame({ areas, here, pathname, page }: { areas: NavArea[]; here: Here; pathname: string; page: ReactNode }) {
+  const [more, setMore] = useState(false);
+  const [me, setMe] = useState(false);
+  const u = session.user;
+  const bottom = areas.filter((a) => a.bottom).slice(0, 4);
+  const rest = areas.filter((a) => !bottom.includes(a));
+  const inMore = !!here.area && rest.includes(here.area);
+
+  useEffect(() => {
+    setMore(false);
+    setMe(false);
+  }, [pathname]);
 
   return (
     <>
-      <div className="topbar">
-        <div className="mark">
-          <div className="glyph">P</div>
-          <div>
-            Praxis Console
-            <small>Platform · Root Admin</small>
+      <header className="phone phone-head">
+        <div className="bar">
+          <Link to="/overview" aria-label="Praxis LS Admin, Home" style={{ display: "flex", alignItems: "center", minHeight: 44 }}>
+            <img src={mark} alt="" width={28} height={34} />
+            <span className="name">{here.area?.label ?? "Praxis LS"}</span>
+          </Link>
+          <div className="tools">
+            <NotificationBell />
+            <button type="button" className="btn ghost icon" aria-label="Your account" onClick={() => setMe(true)}>
+              <span className="avatar" style={{ width: 32, height: 32, fontSize: 12 }} aria-hidden="true">
+                {initials(u?.full_name, u?.email)}
+              </span>
+            </button>
           </div>
         </div>
-        <nav className="tabs">
-          {PRIMARY.filter((t) => !t.cap || can(t.cap)).map((t) => (
-            <NavLink key={t.to} to={t.to} className={({ isActive }) => (isActive ? "active" : "")}>
-              {t.label}
+        {here.area && here.area.pages.length > 1 && (
+          <nav aria-label={here.area.label}>
+            <AreaTabs area={here.area} pathname={pathname} />
+          </nav>
+        )}
+      </header>
+      {page}
+      <nav className="phone bottombar" aria-label="Main">
+        {bottom.map((a) => {
+          const Icon = a.icon;
+          const on = here.area?.key === a.key;
+          return (
+            <NavLink key={a.key} to={a.pages[0].to} className={on ? "active" : ""} aria-current={on ? "page" : undefined}>
+              <Icon size={22} strokeWidth={1.6} aria-hidden="true" />
+              <span>{a.label}</span>
             </NavLink>
-          ))}
-          {moreTabs.length > 0 && (
-            <div
-              style={{ position: "relative" }}
-              onMouseEnter={() => setMoreOpen(true)}
-              onMouseLeave={() => setMoreOpen(false)}
-            >
-              <button type="button" className="btn ghost sm" onClick={() => setMoreOpen((o) => !o)} style={{ fontWeight: 550 }}>
-                More ▾
-              </button>
-              {moreOpen && (
-                <div
-                  style={{
-                    position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 50, minWidth: 168,
-                    background: "var(--panel)", border: "1px solid var(--line-2)", borderRadius: 10,
-                    padding: 6, boxShadow: "0 10px 30px rgba(0,0,0,.4)", display: "flex", flexDirection: "column", gap: 2,
-                  }}
-                >
-                  {moreTabs.map((t) => (
-                    <NavLink
-                      key={t.to}
-                      to={t.to}
-                      onClick={() => setMoreOpen(false)}
-                      className={({ isActive }) => (isActive ? "active" : "")}
-                      style={{ padding: "7px 12px", borderRadius: 8, fontSize: 13, fontWeight: 550 }}
-                    >
-                      {t.label}
-                    </NavLink>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </nav>
-        <div className="grow" />
-        <div className="row" style={{ gap: 12 }}>
-          {/* Not capability-gated: a notification addressed to you is yours,
-              and hiding the bell from a role that can still be SENT something
-              is how a message goes undelivered with no error anywhere. */}
-          <NotificationBell />
-          <div style={{ textAlign: "right", lineHeight: 1.15 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 600 }}>{u?.full_name || u?.email || "—"}</div>
-            <div className="muted" style={{ fontSize: 11 }}>{u?.role || ""}</div>
+          );
+        })}
+        <button type="button" aria-haspopup="dialog" aria-expanded={more} className={inMore ? "active" : undefined} onClick={() => setMore(true)}>
+          <Menu size={22} strokeWidth={1.6} aria-hidden="true" style={inMore ? { color: "var(--accent-ink)" } : undefined} />
+          <span style={inMore ? { color: "var(--ink)" } : undefined}>More</span>
+        </button>
+      </nav>
+
+      {more && (
+        <Modal title="More" onClose={() => setMore(false)}>
+          <div className="sheet-list">
+            {rest.map((a) => (
+              <div key={a.key}>
+                <div className="group-name">{a.label}</div>
+                {a.pages.map((p) => {
+                  const Icon = p.icon;
+                  const on = pageMatches(p, pathname);
+                  return (
+                    <Link key={p.to} to={p.to} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
+                      <Icon size={20} strokeWidth={1.6} aria-hidden="true" />
+                      {p.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </div>
-          <div className="avatar" title={u?.email || ""}>{initials(u?.full_name, u?.email)}</div>
-          <button className="btn ghost sm" onClick={signOut}>Sign out</button>
-        </div>
-      </div>
-      <div className="main">{children}</div>
+        </Modal>
+      )}
+
+      {me && (
+        <Modal title="Your Account" onClose={() => setMe(false)}>
+          <div className="menu" style={{ position: "static", boxShadow: "none", border: "none", padding: 0 }}>
+            <AccountBody onDone={() => setMe(false)} />
+            <InstallRow />
+          </div>
+        </Modal>
+      )}
     </>
+  );
+}
+
+function InstallRow() {
+  const { canInstall, install } = usePwa();
+  if (!canInstall) return null;
+  return (
+    <button type="button" onClick={() => void install()}>
+      <Download size={17} strokeWidth={1.7} aria-hidden="true" />
+      Install App
+    </button>
+  );
+}
+
+/* ── A new version is ready ───────────────────────────────────────────────── */
+
+function UpdateNotice() {
+  const { needRefresh, reload, dismissUpdate } = usePwa();
+  if (!needRefresh) return null;
+  return (
+    <div className="notice" role="status">
+      <BellRing size={16} aria-hidden="true" />
+      <span>A new version is ready.</span>
+      <button type="button" className="btn primary sm" onClick={reload}>
+        <RefreshCw size={15} aria-hidden="true" />
+        Reload
+      </button>
+      <button type="button" className="btn ghost sm" style={{ color: "#fff" }} onClick={dismissUpdate}>
+        Later
+      </button>
+    </div>
   );
 }

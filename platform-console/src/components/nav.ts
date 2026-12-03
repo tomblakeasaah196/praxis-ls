@@ -1,0 +1,139 @@
+/**
+ * The console's map: every area, every page in it, and who may see it.
+ *
+ * ONE list drives everything a person uses to move around: the desktop sidebar,
+ * the area tabs under the top bar, the phone's tab strip, its bottom bar and its
+ * More sheet. Add a page here and it appears in all five; a page that is only
+ * routed in App.tsx is reachable by nobody who does not know its address.
+ *
+ * `cap` hides a page from a role that lacks the capability. The server refuses
+ * the API calls either way; this is about not offering what will be refused.
+ *
+ * Monitoring is the home of Status, Performance, Faults and Backups (owner's
+ * brief, 3 Dec 2026). Performance is added here by the monitoring work, next to
+ * the pages it joins.
+ */
+import type { LucideIcon } from "lucide-react";
+import {
+  Activity,
+  Archive,
+  Blocks,
+  Building2,
+  CalendarClock,
+  ClipboardList,
+  Gauge,
+  House,
+  LifeBuoy,
+  Layers,
+  Phone,
+  Plug,
+  ShieldCheck,
+  TriangleAlert,
+  Users,
+  Waves,
+} from "lucide-react";
+import { can } from "@/lib/api";
+
+export type NavPage = {
+  /** The route, as App.tsx declares it. */
+  to: string;
+  /** Title Case, the name the page has everywhere (sidebar, tabs, crumb). */
+  label: string;
+  icon: LucideIcon;
+  /** Only for a role that holds this capability. */
+  cap?: string;
+  /** Match the route exactly (a page whose path prefixes its siblings'). */
+  end?: boolean;
+  /** Other paths that belong to this page (a record under its list). */
+  also?: RegExp;
+};
+
+export type NavArea = {
+  key: string;
+  /** Title Case; the sidebar's group name and the crumb's first word. */
+  label: string;
+  icon: LucideIcon;
+  pages: NavPage[];
+  /** In the phone's bottom bar (at most four areas; More is the fifth place). */
+  bottom?: boolean;
+};
+
+export const AREAS: NavArea[] = [
+  {
+    key: "home",
+    label: "Home",
+    icon: House,
+    bottom: true,
+    pages: [{ to: "/overview", label: "Home", icon: House }],
+  },
+  {
+    key: "organisations",
+    label: "Organisations",
+    icon: Building2,
+    bottom: true,
+    pages: [{ to: "/tenants", label: "Organisations", icon: Building2, also: /^\/tenants\// }],
+  },
+  {
+    key: "monitoring",
+    label: "Monitoring",
+    icon: Activity,
+    bottom: true,
+    pages: [
+      { to: "/ops", label: "Status", icon: Activity, cap: "ops.read", end: true },
+      { to: "/error-center", label: "Faults", icon: TriangleAlert, cap: "errors.read", also: /^\/error-center\// },
+      { to: "/ops/backups", label: "Backups", icon: Archive, cap: "ops.read" },
+      { to: "/ops/uptime", label: "Uptime", icon: Waves, cap: "ops.read" },
+      { to: "/ops/usage", label: "Usage", icon: Gauge, cap: "ops.read" },
+      { to: "/ops/maintenance", label: "Maintenance", icon: CalendarClock, cap: "ops.read" },
+      { to: "/ops/comms", label: "Calls", icon: Phone, cap: "ops.read" },
+    ],
+  },
+  {
+    key: "support",
+    label: "Support",
+    icon: LifeBuoy,
+    bottom: true,
+    pages: [{ to: "/support", label: "Support", icon: LifeBuoy }],
+  },
+  {
+    key: "platform",
+    label: "Platform",
+    icon: Layers,
+    pages: [
+      { to: "/plans", label: "Plans", icon: Layers },
+      { to: "/catalogue", label: "Catalogue", icon: Blocks },
+      { to: "/integrations", label: "Integrations", icon: Plug },
+    ],
+  },
+  {
+    key: "access",
+    label: "Access",
+    icon: ShieldCheck,
+    pages: [
+      { to: "/users", label: "Users", icon: Users, cap: "users.read" },
+      { to: "/roles", label: "Roles", icon: ShieldCheck, cap: "roles.read" },
+      { to: "/audit", label: "Audit Trail", icon: ClipboardList },
+    ],
+  },
+];
+
+/** The areas and pages this person may open; an area with none left is dropped. */
+export function visibleAreas(): NavArea[] {
+  return AREAS.map((a) => ({ ...a, pages: a.pages.filter((p) => !p.cap || can(p.cap)) })).filter((a) => a.pages.length > 0);
+}
+
+export function pageMatches(p: NavPage, path: string): boolean {
+  if (p.end) return path === p.to;
+  return path === p.to || path.startsWith(p.to + "/") || (!!p.also && p.also.test(path));
+}
+
+/** The area and page a path belongs to; the most specific page wins. */
+export function locate(areas: NavArea[], path: string): { area: NavArea | null; page: NavPage | null } {
+  let best: { area: NavArea; page: NavPage } | null = null;
+  for (const area of areas) {
+    for (const page of area.pages) {
+      if (pageMatches(page, path) && (!best || page.to.length > best.page.to.length)) best = { area, page };
+    }
+  }
+  return best ?? { area: null, page: null };
+}
