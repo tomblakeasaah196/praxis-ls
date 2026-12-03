@@ -153,3 +153,16 @@ describe("platform who-am-I (GET /api/platform/me)", () => {
     expect(src.indexOf('router.get("/me", c.me)')).toBeGreaterThan(src.indexOf("router.use(platformAuth)"));
   });
 });
+
+describe("GET /me answers for the caller only", () => {
+  test("the controller passes the verified caller and nothing from the request", async () => {
+    const spy = jest.spyOn(auth, "whoAmI");
+    const c = require("../../src/modules/platform/platform.controller");
+    const caller = { ...mockUser, platform_user_id: "33333333-3333-4333-8333-333333333333" };
+    const res = { json: jest.fn() };
+    await c.me({ platformUser: caller, query: { id: mockUser.platform_user_id }, params: {}, body: { platform_user_id: "x" } }, res, (e) => { throw e; });
+    expect(spy).toHaveBeenCalledWith(caller);
+    expect(res.json.mock.calls[0][0].data.platform_user_id).toBe(caller.platform_user_id);
+    spy.mockRestore();
+  });
+});
