@@ -29,6 +29,8 @@ const platformSettings = require("./settings.service");
 // The system-email sender (mail fallback → platform setting → env). Used for the
 // email destination; it never throws, which is what an alerting path needs.
 const platformMail = require("./platform-mail.service");
+// The branded layout every platform email shares with the ops server's mail.
+const alertMail = require("./alert-mail");
 
 /**
  * Severity ladder. `page` is for things that should wake someone, `notify` for
@@ -251,6 +253,46 @@ function formatOpsEvent({ event, severity, subject, detail, tenant }) {
   return lines.join("\n");
 }
 
+/** The console, for the logo and the links in alert email. */
+function consoleUrl() {
+  const host = String(config.PLATFORM_CONSOLE_HOST || "").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  return `https://${host || "admin.praxisls.com"}`;
+}
+
+/** Where an event is looked at in the console, and the button that opens it. */
+function consolePathFor(event) {
+  const e = String(event || "");
+  if (/^(backup|restore)\./.test(e)) return { path: "/#/ops/backups", label: "Open Backups" };
+  if (/^comms\./.test(e)) return { path: "/#/ops/comms", label: "Open Calls" };
+  if (/^(tenant|entitlement)\./.test(e)) return { path: "/#/tenants", label: "Open Organisations" };
+  if (/^integrity\./.test(e)) return { path: "/#/error-center", label: "Open Faults" };
+  return { path: "/#/ops", label: "Open Status" };
+}
+
+/**
+ * One alert as branded email: the subject line people filter on is built by
+ * the caller, this is the message under it (src/services/platform/alert-mail.js).
+ * `tone` overrides the severity's word (an All Clear goes out as a notice),
+ * `headline` the subject's words, and `action` the console link.
+ */
+function alertEmail({ event, severity, subject, detail, tenant, tone = null, headline = null, action = null }) {
+  const d = alertMail.fromDetail(detail);
+  const base = consoleUrl();
+  const where = consolePathFor(event);
+  return alertMail.render({
+    tone: tone || (severity === "page" ? "urgent" : "notice"),
+    title: headline || subject,
+    lead: d.lead,
+    facts: [...(tenant ? [["Organisation", tenant]] : []), ...d.facts],
+    items: d.items,
+    sections: d.sections,
+    action: action || d.action || { label: where.label, url: `${base}${where.path}` },
+    event,
+    sender: "main",
+    consoleUrl: base,
+  });
+}
+
 /**
  * The brake on alert mail (src/modules/mail/mail/sync-brake.js, the same rule
  * as the mailbox sync). Up to 3 failed sends in a row are a wobble. After
@@ -325,7 +367,7 @@ const mailBrake = (() => {
  * can tell "delivered" from "no destination configured" — the second is a
  * deployment problem worth surfacing distinctly, not a delivery failure.
  */
-async function raise({ event, subject, detail = null, tenant = null, severity = null, only = null }) {
+async function raise({ event, subject, detail = null, tenant = null, severity = null, only = null, tone = null, headline = null, action = null }) {
   const sev = severity || EVENT_SEVERITY[event] || "notify";
   if (!SEVERITIES.includes(sev)) throw new Error(`unknown severity "${sev}"`);
 
@@ -368,10 +410,12 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
           if (held) return { channel: "email", to: dest.to, ok: false, reason: held };
           // Read on a phone, so the words come first and the code last.
           const head = sev === "page" ? "Urgent" : "Notice";
+          const { html, text } = alertEmail({ event, severity: sev, subject, detail, tenant, tone, headline, action });
           const r = await platformMail.send({
             to: dest.to,
             subject: `[Praxis LS] ${head}: ${subject}${tenant ? ` (${tenant})` : ""} [${event}]`,
-            text: body,
+            text,
+            html,
           });
           // platform-mail never throws; it reports `ok:false` with a reason.
           await mailBrake.record(r);
@@ -506,6 +550,9 @@ async function evaluateAndAlert() {
 
 module.exports = {
   raise,
+  alertEmail,
+  consoleUrl,
+  consolePathFor,
   evaluateAndAlert,
   destinationFor,
   destinationsFor,

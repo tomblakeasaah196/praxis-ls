@@ -69,13 +69,17 @@ async function deliver({ step, kind, title, detail, path = CONSOLE }) {
     // the mail brake, and puts its own "Urgent:" in front, so the email's
     // subject carries only the follow-up words, never "Urgent: Urgent:".
     const routing = require("./alert-routing.service");
+    const url = `${routing.consoleUrl()}${path}`;
     const r = await routing.raise({
       event: `monitor.${kind}`,
       severity: step === "clear" ? "notify" : "page",
       subject: step === "urgent" ? title : subject,
-      detail: [detail, `Open the console: https://${config.PLATFORM_CONSOLE_HOST || "admin.praxisls.com"}${path}`]
-        .filter(Boolean)
-        .join("\n"),
+      detail: [detail, `Open the console: ${url}`].filter(Boolean).join("\n"),
+      // The email's label says Urgent, Still Happening or All Clear, so its
+      // headline is the plain title, never "Still happening: ..." twice.
+      tone: step,
+      headline: title,
+      action: { label: path.startsWith("/#/error-center") ? "Open Faults" : "Open Status", url },
     });
     out.email = Boolean(r && r.delivered);
   } catch (err) {
@@ -436,6 +440,89 @@ function render({ status, perf, lastDay, alerts }, { heading }) {
   return lines.join("\n");
 }
 
+const STATE_TONE = { down: "bad", degraded: "warn", warn: "warn", unknown: "neutral", up: "ok" };
+const LEVEL_TONE = { fatal: "bad", error: "bad", warn: "warn", warning: "warn", info: "info" };
+
+/**
+ * The summary as a branded email (src/services/platform/alert-mail.js): the
+ * same facts as render(), as headed sections with coloured tags. Pure, for
+ * the tests. `render()` stays the Download Brief's plain text.
+ */
+function summaryMail({ status, perf, lastDay, alerts }, { day, consoleUrl }) {
+  const notUp = status.checks.filter((c) => c.state !== "up");
+  const sections = [];
+
+  sections.push({
+    title: "Checks",
+    items: notUp.length
+      ? notUp.map((c) => ({ tag: c.state, tone: STATE_TONE[c.state] || "warn", text: `${c.name}: ${c.detail}` }))
+      : [{ tag: "up", tone: "ok", text: `All ${status.checks.length} checks are up.` }],
+  });
+
+  if (perf) {
+    const k = perf.kpis;
+    const t = perf.targets;
+    const facts = [
+      ["Availability", `${pctOr(k.availability_pct)} (target ${t.availability_pct}%)`],
+      ["Response Time, 95th Percentile", `${k.response_p95_ms === null ? "not measured" : `${k.response_p95_ms} ms`} (target ${t.response_p95_ms} ms)`],
+      ["Failed Requests", `${pctOr(k.failed_pct)} (target ${t.error_pct}%)`],
+      ["Requests", `${k.requests} in all, ${k.requests_per_min} a minute, peak ${k.peak_per_min} a minute`],
+    ];
+    if (perf.disk) {
+      const d = perf.disk;
+      const full = d.full_in_days ? `full in about ${d.full_in_days} days at ${d.growth_mb_per_day} MB a day` : "not filling up";
+      facts.push(["Disk", `${pctOr(d.used_pct, 1)} used, ${gb(d.free_mb)} left, ${full}`]);
+    }
+    if (perf.memory) facts.push(["Memory", `${pctOr(perf.memory.in_use_pct, 1)} in use`]);
+    if (perf.processor) facts.push(["Processor", `${pctOr(perf.processor.busy_pct, 1)} busy now${perf.processor.peak ? `, peak ${pctOr(perf.processor.peak.pct, 1)}` : ""}`]);
+    sections.push({ title: "Last 24 Hours", facts });
+  }
+
+  const f = status.faults;
+  const fault = (x) => ({
+    tag: x.level,
+    tone: LEVEL_TONE[x.level] || "neutral",
+    text: `${String(x.message).slice(0, 140)}${x.tenant_slug ? ` [${x.tenant_slug}]` : ""} (${x.last_day} in 24h)`,
+  });
+  sections.push({
+    title: "Faults",
+    lead: `Open: ${f.open ?? "?"}. New today: ${f.new_today ?? "?"}. Came back: ${f.came_back ?? "?"}. Spiking: ${f.spiking ?? "?"}.`,
+    groups: [
+      lastDay.new.length && { title: "New", items: lastDay.new.slice(0, 10).map(fault) },
+      lastDay.came_back.length && { title: "Came back after being marked fixed", items: lastDay.came_back.slice(0, 10).map(fault) },
+      lastDay.spiking.length && { title: "Spiking", items: lastDay.spiking.slice(0, 10).map(fault) },
+    ].filter(Boolean),
+  });
+
+  sections.push({
+    title: "Urgent Alerts",
+    lead: alerts.length ? null : "None in the last 24 hours.",
+    items: alerts.map((a) => ({
+      tag: a.cleared_at ? "Over" : "Still on",
+      tone: a.cleared_at ? "ok" : "bad",
+      text: `${a.title} (from ${lagosTime(a.first_at)}${a.cleared_at ? ` to ${lagosTime(a.cleared_at)}` : ""})`,
+    })),
+  });
+
+  const n = status.checks_down || notUp.length;
+  const title = status.checks_down
+    ? `${n} ${n === 1 ? "check is" : "checks are"} down`
+    : n
+      ? `${n} ${n === 1 ? "check needs" : "checks need"} attention`
+      : "All checks are up";
+  return {
+    tone: "summary",
+    label: "Morning Summary",
+    title,
+    lead: `Your summary for ${day.split("-").reverse().join("/")}, 8am Lagos time. Build ${status.release ? status.release.slice(0, 12) : "unknown"}.`,
+    sections,
+    action: { label: "Open Status", url: `${consoleUrl}${CONSOLE}` },
+    event: "monitor.summary",
+    sender: "main",
+    consoleUrl,
+  };
+}
+
 /** Download Brief: the summary as it stands now. */
 async function brief() {
   return render(await gather(), { heading: `Praxis LS status brief, ${lagosTime(new Date())} Lagos time` });
@@ -466,7 +553,8 @@ async function digest({ now = new Date() } = {}) {
     const notUp = data.status.checks.filter((c) => c.state !== "up").length;
     const headline = data.status.checks_down ? `${data.status.checks_down} down` : notUp ? `${notUp} need attention` : "all up";
     const subject = `Praxis LS morning summary: ${headline}`;
-    const text = render(data, { heading: `Praxis LS morning summary for ${day.split("-").reverse().join("/")}` });
+    const routingForUrl = require("./alert-routing.service");
+    const { html, text } = require("./alert-mail").render(summaryMail(data, { day, consoleUrl: routingForUrl.consoleUrl() }));
 
     const to = await summaryRecipients();
     let emailed = false;
@@ -479,7 +567,7 @@ async function digest({ now = new Date() } = {}) {
         logger.warn({ held }, "morning summary email held by the mail brake");
       } else {
         const mail = require("./platform-mail.service");
-        const r = await mail.send({ to, subject, text });
+        const r = await mail.send({ to, subject, text, html });
         await routing.mailBrake.record(r);
         emailed = Boolean(r && r.ok);
       }
@@ -527,4 +615,4 @@ async function purge({ days = 90 } = {}) {
   return { alerts: a.rowCount || 0, digests: d.rowCount || 0 };
 }
 
-module.exports = { BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS };
+module.exports = { BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS };

@@ -62,7 +62,9 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,woff2,webp,png,svg,ico}"],
         // Only the latin font subsets: the others are never needed for English
         // and French, and precaching them would download every script up front.
-        globIgnores: ["**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2"],
+        // public/email/ is the alert emails' logo, fetched by mail apps, never by
+        // the console: no reason for every installed console to download it.
+        globIgnores: ["**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2", "email/**"],
         // Hash routing: every screen is index.html, and the API is never cached.
         navigateFallback: "/index.html",
         // /watch/ is the ops server's watch service (doc/OPS_ADMIN_CONSOLE.md).

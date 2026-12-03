@@ -50,7 +50,7 @@ const ladder = (() => {
 
 const mail = require("./mail.js");
 
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 
 // A document chunk: `docs-<set id>` (new documents) or `docs-<set id>-legacy`
 // (the old layout's copies, archived on the main server).
@@ -872,11 +872,54 @@ async function restoreTest(identity, set, chunks) {
 const UNREACHABLE_AFTER = 3; // failed pulls in a row, about 90 minutes
 const UNREACHABLE_REPEAT_MS = 6 * 3_600_000;
 
-async function notify(state, event, head, subject, lines) {
-  const r = await mail.send(CFG.mailFile, state.mail_brake || {}, {
-    subject: `[Praxis LS] ${head}: ${subject} [${event}]`,
-    text: [subject, "", ...lines, "", `Sent by the ops server, because ${CFG.mainUrl} could not send it.`].join("\n"),
-  });
+/** A time as a person reads it here: day first, Lagos time. */
+function lagosTime(at) {
+  const d = new Date(at);
+  if (!at || !Number.isFinite(d.getTime())) return String(at || "unknown");
+  const t = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Lagos",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+  return `${t} Lagos time`;
+}
+
+/**
+ * One alert from the ops server. The subject keeps the main server's shape
+ * and its [event] tag, which people filter on; the body is the branded
+ * layout every platform email shares (alert-mail.js beside mail.js), with a
+ * plain-text body when that file is not here.
+ */
+async function notify(state, { event, head, subject, lead = [], facts = [], items = [], itemsTitle = "Details" }) {
+  const sentBy = `Sent by the ops server, because ${CFG.mainUrl} could not send it.`;
+  const text = [
+    subject,
+    "",
+    ...lead,
+    ...facts.map(([k, v]) => `${k}: ${v}`),
+    ...(items.length ? ["", `${itemsTitle}:`, ...items.map((i) => `  ${i}`)] : []),
+    "",
+    sentBy,
+  ].join("\n");
+  const message = { subject: `[Praxis LS] ${head}: ${subject} [${event}]`, text };
+  if (mail.layout) {
+    const rendered = mail.layout.render({
+      tone: head === "All clear" ? "clear" : "urgent",
+      title: subject,
+      lead,
+      facts,
+      sections: items.length ? [{ title: itemsTitle, items }] : [],
+      action: { label: "Open Ops Server", url: `${mail.layout.DEFAULT_CONSOLE}/#/ops/server` },
+      event,
+      sender: "ops",
+    });
+    message.text = rendered.text;
+    message.html = rendered.html;
+  }
+  const r = await mail.send(CFG.mailFile, state.mail_brake || {}, message);
   state.mail_brake = r.brake;
   log(r.sent ? "alert emailed" : "alert not emailed", { event, reason: r.reason || null });
   return r.sent;
@@ -895,19 +938,27 @@ async function mailAboutPull(state, failedReason) {
     const due =
       state.pull_failures >= UNREACHABLE_AFTER &&
       (!state.unreachable_mailed_at || Date.now() - new Date(state.unreachable_mailed_at).getTime() >= UNREACHABLE_REPEAT_MS);
-    if (due && (await notify(state, "backup.stale", "Urgent", "The ops server cannot collect backups from the main server", [
-      `Failing since ${state.pull_failing_since} (${state.pull_failures} tries in a row).`,
-      `Last answer: ${failedReason}`,
-      "Backups already on the ops server, R2 and Google Drive are untouched.",
-    ]))) {
+    if (due && (await notify(state, {
+      event: "backup.stale",
+      head: "Urgent",
+      subject: "The ops server cannot collect backups from the main server",
+      lead: ["Backups already on the ops server, R2 and Google Drive are untouched."],
+      facts: [
+        ["Failing Since", `${lagosTime(state.pull_failing_since)} (${state.pull_failures} tries in a row)`],
+        ["Last Answer", failedReason],
+      ],
+    }))) {
       state.unreachable_mailed_at = new Date().toISOString();
     }
     return;
   }
   if (state.unreachable_mailed_at) {
-    await notify(state, "backup.stale", "All clear", "The ops server is collecting backups again", [
-      `It had been failing since ${state.pull_failing_since}.`,
-    ]);
+    await notify(state, {
+      event: "backup.stale",
+      head: "All clear",
+      subject: "The ops server is collecting backups again",
+      lead: [`It had been failing since ${lagosTime(state.pull_failing_since)}.`],
+    });
   }
   state.pull_failures = 0;
   state.pull_failing_since = null;
@@ -1034,10 +1085,14 @@ async function cycle({ forceTest = false } = {}) {
     // not heard, so say it from here, once.
     const t = state.pending_test;
     if (t && !t.ok && !t.mailed) {
-      const sent = await notify(state, "restore.test.failed", "Urgent", `The restore test of backup ${t.set_id} failed`, [
-        t.error || "Row counts did not match.",
-        ...(t.mismatches || []).slice(0, 10).map((m) => `${m.database} ${m.table}: expected ${m.expected}, restored ${m.actual}`),
-      ]).catch(() => false);
+      const sent = await notify(state, {
+        event: "restore.test.failed",
+        head: "Urgent",
+        subject: `The restore test of backup ${t.set_id} failed`,
+        lead: [t.error || "Row counts did not match.", "The main server could not be told, so the ops server is telling you."],
+        items: (t.mismatches || []).slice(0, 10).map((m) => `${m.database} ${m.table}: expected ${m.expected}, restored ${m.actual}`),
+        itemsTitle: "Tables That Did Not Match",
+      }).catch(() => false);
       if (sent) t.mailed = true;
     }
   }

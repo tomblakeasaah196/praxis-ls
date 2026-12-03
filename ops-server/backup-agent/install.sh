@@ -18,6 +18,12 @@ if [ -f "$HERE/backup-ladder.js" ]; then
 else
   sudo cp "$HERE/../../src/services/platform/backup-ladder.js" "$ROOT/bin/"
 fi
+# So does the branded email layout, so both servers send the same-looking mail.
+if [ -f "$HERE/alert-mail.js" ]; then
+  sudo cp "$HERE/alert-mail.js" "$ROOT/bin/"
+else
+  sudo cp "$HERE/../../src/services/platform/alert-mail.js" "$ROOT/bin/"
+fi
 sudo cp "$HERE/docker-compose.yml" "$ROOT/"
 sudo chown -R root:root "$ROOT"
 sudo chmod 700 "$ROOT/secrets"
