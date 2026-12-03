@@ -52,7 +52,18 @@ export function ErrorCenter() {
   const [params, setParams] = useSearchParams();
 
   // ── Filter state (§3.4) ───────────────────────────────────────────────────
-  const [status, setStatus] = useState<"active" | "resolved" | "all">("active");
+  // ?status=came_back opens straight on the Came Back list (Status › Came Back).
+  const [status, setStatus] = useState<"active" | "resolved" | "came_back" | "spiking" | "all">(() => {
+    const s = params.get("status");
+    return s === "came_back" || s === "spiking" || s === "resolved" || s === "all" ? s : "active";
+  });
+  // ...and follows it when a link changes it while this page is already open.
+  const urlStatus = params.get("status");
+  useEffect(() => {
+    if (urlStatus === "came_back" || urlStatus === "spiking" || urlStatus === "resolved" || urlStatus === "all" || urlStatus === "active") {
+      setStatus(urlStatus);
+    }
+  }, [urlStatus]);
   const [levels, setLevels] = useState<ErrorLevel[]>([]);
   const [hours, setHours] = useState(24);
   const [scope, setScope] = useState<string>("all");
@@ -307,6 +318,8 @@ export function ErrorCenter() {
         />
         <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} style={{ width: "auto" }}>
           <option value="active">Active</option>
+          <option value="came_back">Came Back</option>
+          <option value="spiking">Spiking</option>
           <option value="resolved">Resolved</option>
           <option value="all">All statuses</option>
         </select>
@@ -494,12 +507,13 @@ function StatsCards({ stats }: { stats: ErrorStats | null }) {
     { value: stats ? stats.fatal : "—", label: "Fatal", tone: "var(--bad)" },
     { value: stats ? stats.unique_errors : "—", label: "Unique" },
     { value: stats ? `${stats.resolved_rate}%` : "—", label: "Resolved" },
+    { value: stats ? (stats.came_back ?? 0) : "—", label: "Came Back", tone: "var(--bad)", flag: stats ? (stats.came_back ?? 0) > 0 : false },
     { value: stats ? duration(stats.avg_resolution_seconds) : "—", label: "Average Fix" },
   ];
   return (
     <div className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", marginBottom: 16 }}>
       {cards.map((c) => (
-        <KpiTile key={c.label} label={c.label} value={c.value} tone={c.tone && stats && stats.fatal > 0 ? "bad" : undefined} />
+        <KpiTile key={c.label} label={c.label} value={c.value} tone={c.tone && ("flag" in c ? c.flag : stats && stats.fatal > 0) ? "bad" : undefined} />
       ))}
     </div>
   );
@@ -584,6 +598,13 @@ function ErrorCard({
               {row.file_path || "—"}{row.line_number ? `:${row.line_number}` : ""}
             </span>
             {row.resolved_at && <Pill tone="ok">Resolved</Pill>}
+            {!row.resolved_at && row.returned_at && (
+              <Pill tone="bad" dot>Came Back{row.regressions && row.regressions > 1 ? ` ×${row.regressions}` : ""}</Pill>
+            )}
+            {!row.resolved_at && row.spiked_at && Date.now() - new Date(row.spiked_at).getTime() < 86_400_000 && (
+              <Pill tone="warn" dot>Spiking</Pill>
+            )}
+            <Pill tone={row.tenant_slug ? "accent" : "mute"}>{row.tenant_slug || "Platform"}</Pill>
           </div>
           <span className="muted" style={{ fontSize: 11 }}>{ago(row.last_seen)}</span>
         </div>
@@ -604,6 +625,8 @@ function ErrorCard({
           {" · "}
           {row.tenant_slug ? <>Organisation: <strong>{row.tenant_slug}</strong></> : <>Scope: <strong>platform-wide</strong></>}
           {" · "}First: {ago(row.first_seen)}
+          {" · "}Today: <strong>{row.today ?? 0}</strong>
+          {" · "}People: <strong>{row.people ?? 0}</strong>
         </div>
 
         <div className="row wrap" style={{ gap: 6 }}>

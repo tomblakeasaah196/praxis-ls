@@ -197,6 +197,9 @@ function persist(payload) {
     if (existing) {
       existing.count += 1;
       existing.last_seen = payload.ts || new Date().toISOString();
+      // People affected (Monitoring · Faults): every distinct person in the
+      // burst, not only the last one, capped so a storm cannot grow the set.
+      if (payload.user_id && existing.users.size < 200) existing.users.add(String(payload.user_id));
       // A repeat is already on screen; only its count is moving. It rides the
       // long window, which is what keeps a hot loop to one statement.
       return;
@@ -232,6 +235,7 @@ function persist(payload) {
         ...(payload.extra || {}),
       },
       last_seen: payload.ts || new Date().toISOString(),
+      users: new Set(payload.user_id ? [String(payload.user_id)] : []),
     });
 
     // FIRST SIGHTING — leading edge, so spec §10's 500ms is met. See LEADING_MS.
@@ -243,7 +247,7 @@ function persist(payload) {
     try {
       logger.warn({ err }, "error-store: failed to queue error for persistence");
     } catch {
-      /* nothing left to do */
+      /* @silent:teardown nothing left to do: the logger itself failed */
     }
   }
 }
@@ -323,11 +327,34 @@ DO UPDATE SET
   module           = COALESCE(EXCLUDED.module, platform.error_event.module),
   release          = COALESCE(EXCLUDED.release, platform.error_event.release),
   context          = EXCLUDED.context,
+  -- Came Back (Monitoring · Faults): a fault marked fixed that fires again is
+  -- counted and dated here, in the same statement that reopens it, so two
+  -- flushes can never count one return twice. These read the OLD row.
+  regressions      = platform.error_event.regressions
+                     + CASE WHEN platform.error_event.resolved_at IS NOT NULL THEN 1 ELSE 0 END,
+  returned_at      = CASE WHEN platform.error_event.resolved_at IS NOT NULL THEN now()
+                          ELSE platform.error_event.returned_at END,
   resolved_at      = NULL,
   resolved_by      = NULL
 RETURNING error_id, signature, tenant_id, level, origin, message, module, route,
           file_path, line_number, occurrence_count, first_seen, last_seen,
+          regressions, returned_at,
           (xmax = 0) AS is_new`;
+
+/**
+ * The hour's count and the people it happened to (platform.error_hour), which
+ * Today, People and spike detection read. A second statement rather than part
+ * of the upsert: it needs the row's id, and losing it loses a chart point, not
+ * the fault.
+ */
+const HOUR_UPSERT = `
+INSERT INTO platform.error_hour (error_id, hour, occurrences, users)
+VALUES ($1, date_trunc('hour', $2::timestamptz), $3, $4::text[])
+ON CONFLICT (error_id, hour) DO UPDATE SET
+  occurrences = platform.error_hour.occurrences + EXCLUDED.occurrences,
+  users = (SELECT COALESCE(array_agg(DISTINCT u), '{}')
+             FROM (SELECT unnest(platform.error_hour.users || EXCLUDED.users) AS u LIMIT 400) x
+            WHERE u IS NOT NULL)`;
 
 async function flush() {
   if (flushing || buffer.size === 0) return;
@@ -382,11 +409,18 @@ async function flush() {
           r.last_seen,
           r.count,
         ]);
+        if (rows[0]) {
+          try {
+            await query(HOUR_UPSERT, [rows[0].error_id, r.last_seen, r.count, [...(r.users || [])].slice(0, 200)]);
+          } catch (err) {
+            logger.debug({ err: err.message }, "error-store: hourly count not written");
+          }
+        }
         if (rows[0] && typeof onPersist === "function") {
           try {
             onPersist(rows[0]);
           } catch {
-            /* a realtime listener must not break persistence */
+            /* @silent:teardown a realtime listener must not break persistence */
           }
         }
       } catch (err) {

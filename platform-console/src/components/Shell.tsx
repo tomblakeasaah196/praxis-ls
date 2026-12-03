@@ -139,7 +139,9 @@ function DesktopFrame({ areas, here, page, pathname }: { areas: NavArea[]; here:
 
 function NavItem({ to, label, icon: Icon, active }: { to: string; label: string; icon: NavArea["icon"]; active: boolean }) {
   return (
-    <NavLink to={to} className={"navitem" + (active ? " active" : "")} aria-current={active ? "page" : undefined}>
+    // className as a FUNCTION: a string lets NavLink add its own "active" by
+    // prefix, so Status (/ops) lit up on every /ops/* page beside the real one.
+    <NavLink to={to} className={() => "navitem" + (active ? " active" : "")} aria-current={active ? "page" : undefined}>
       <Icon size={19} strokeWidth={1.6} aria-hidden="true" />
       {label}
     </NavLink>
@@ -272,7 +274,7 @@ function PhoneFrame({ areas, here, pathname, page }: { areas: NavArea[]; here: H
           const Icon = a.icon;
           const on = here.area?.key === a.key;
           return (
-            <NavLink key={a.key} to={a.pages[0].to} className={on ? "active" : ""} aria-current={on ? "page" : undefined}>
+            <NavLink key={a.key} to={a.pages[0].to} className={() => (on ? "active" : "")} aria-current={on ? "page" : undefined}>
               <Icon size={22} strokeWidth={1.6} aria-hidden="true" />
               <span>{a.label}</span>
             </NavLink>

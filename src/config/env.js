@@ -981,6 +981,21 @@ const Schema = z.object({
   // rather than a figure nothing is measuring.
   HEALTH_SAMPLE_INTERVAL_MS: int(60000),
 
+  // Monitoring (doc/OPS_PLATFORM_PLAN.md PR 2). The worker takes one
+  // performance sample a minute (0 disables it), reading the host collector's
+  // file (scripts/ops/host-collector.js, the host-stats container) and asking
+  // the API whether it is ready. The 8am summary runs on its own cron and zone.
+  MONITOR_SAMPLE_INTERVAL_MS: int(60000),
+  MONITOR_HOST_STATS_FILE: z.string().default("./data/monitoring/host-stats.json"),
+  // True where the host-stats container runs (docker-compose.yml sets it for
+  // the worker), so a silent collector raises "monitoring cannot see the main
+  // server". Off elsewhere: a box without a collector is not blind.
+  MONITOR_EXPECT_COLLECTOR: bool(false),
+  // Comma separated: the app is up if ANY answers (the standby serves during a deploy).
+  MONITOR_API_URL: z.string().default("http://api:8080,http://api-standby:8080"),
+  MONITOR_DIGEST_CRON: z.string().default("0 8 * * *"),
+  MONITOR_DIGEST_TZ: z.string().default("Africa/Lagos"),
+
   // Gmail push (optional): Cloud Pub/Sub topic for users.watch. Empty ⇒ Gmail
   // stays on delta polling (no push).
   GOOGLE_PUBSUB_TOPIC: z.string().default(""),

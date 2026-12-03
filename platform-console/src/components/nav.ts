@@ -21,6 +21,7 @@ import {
   Building2,
   CalendarClock,
   ClipboardList,
+  Cpu,
   Gauge,
   House,
   LifeBuoy,
@@ -80,6 +81,7 @@ export const AREAS: NavArea[] = [
     bottom: true,
     pages: [
       { to: "/ops", label: "Status", icon: Activity, cap: "ops.read", end: true },
+      { to: "/ops/performance", label: "Performance", icon: Cpu, cap: "ops.read" },
       { to: "/error-center", label: "Faults", icon: TriangleAlert, cap: "errors.read", also: /^\/error-center\// },
       { to: "/ops/backups", label: "Backups", icon: Archive, cap: "ops.read" },
       { to: "/ops/uptime", label: "Uptime", icon: Waves, cap: "ops.read" },
@@ -125,6 +127,17 @@ export function visibleAreas(): NavArea[] {
 export function pageMatches(p: NavPage, path: string): boolean {
   if (p.end) return path === p.to;
   return path === p.to || path.startsWith(p.to + "/") || (!!p.also && p.also.test(path));
+}
+
+/**
+ * May this person open a console path? The same answer the menu gives: a page
+ * the menu would hide is not offered as a link either (the console's form of
+ * the seventh frontend rule). A path no page claims is open to all.
+ */
+export function canOpenPath(path: string): boolean {
+  const bare = path.split("?")[0];
+  const { page } = locate(AREAS, bare);
+  return !page || !page.cap || can(page.cap);
 }
 
 /** The area and page a path belongs to; the most specific page wins. */

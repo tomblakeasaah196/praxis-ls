@@ -349,7 +349,7 @@ free_gb() {
 # wrong.
 prune_tagged_images() {
   local keep="$1" svc
-  for svc in api worker uptime-probe; do
+  for svc in api worker uptime-probe host-stats; do
     docker images "praxis-ls-$svc" --format '{{.Tag}} {{.CreatedAt}}' 2>/dev/null \
       | { grep -v '^latest ' || true; } \
       | sort -k2 -r | tail -n +$((keep + 1)) | awk '{print $1}' \
@@ -521,7 +521,7 @@ echo "   Puppeteer launched Chromium and rendered a valid PDF"
 # lists the images of the service's CONTAINERS: those are not recreated until
 # the rolling restart below, so every build's SHA went on the build before it,
 # and rolling back to a SHA landed one build further back than asked.
-for svc in api worker uptime-probe; do
+for svc in api worker uptime-probe host-stats; do
   img="$(docker image inspect -f '{{.Id}}' "praxis-ls-$svc:latest" 2>/dev/null || true)"
   if [ -n "$img" ]; then docker tag "$img" "praxis-ls-$svc:$BUILD_SHA" || true; fi
 done
@@ -680,6 +680,29 @@ else
   else
     echo "   uptime-probe up; first sample within UPTIME_PROBE_INTERVAL_MS"
   fi
+fi
+
+# ---------------------------------------------------------------------------
+# Monitoring: the host collector (doc/OPS_PLATFORM_PLAN.md PR 2).
+#
+# Reads the server's processor, memory, disk and every container's share from
+# the host side and writes ./data/monitoring/host-stats.json, which the worker
+# turns into a Performance sample each minute. Rolled with every deploy for the
+# same reason as the uptime probe: `restart: unless-stopped` alone would keep
+# the first image it ever ran. A collector that fails to start is reported and
+# does not stop the deploy; the Status screen shows its file going stale.
+# ---------------------------------------------------------------------------
+echo "── rolling host-stats (host collector)"
+mkdir -p ./data/monitoring || echo "   ! could not create ./data/monitoring"
+if docker compose up -d --no-deps host-stats; then
+  sleep 2
+  if [ "$(docker inspect -f '{{.State.Running}}' "$(docker compose ps -q host-stats 2>/dev/null)" 2>/dev/null)" != "true" ]; then
+    echo "   ! host-stats is not running: docker compose logs --tail=50 host-stats"
+  else
+    echo "   host-stats up; first reading within a minute"
+  fi
+else
+  echo "   ! host-stats did not start: docker compose logs --tail=50 host-stats"
 fi
 
 # ---------------------------------------------------------------------------

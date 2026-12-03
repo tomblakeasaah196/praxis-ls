@@ -44,6 +44,10 @@ router.use("/", require("./errors/errors.routes"));
 // anything could read them.
 router.use("/", require("./ops/ops.routes"));
 
+// Monitoring (doc/OPS_PLATFORM_PLAN.md PR 2): Status, Performance, targets,
+// the brief and a test alert. Its own router beside ops, under the same caps.
+router.use("/", require("./monitoring/monitoring.routes"));
+
 router.get("/catalogue/modules", requireCap("catalogue.read"), c.listModules);
 router.get("/catalogue/features", requireCap("catalogue.read"), c.listFeatures);
 router.get("/catalogue/capabilities", requireCap("roles.read"), c.capsCatalogue);

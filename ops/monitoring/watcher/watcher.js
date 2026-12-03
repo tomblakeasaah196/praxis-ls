@@ -1,0 +1,498 @@
+#!/usr/bin/env node
+"use strict";
+/**
+ * The outside watcher (doc/OPS_PLATFORM_PLAN.md PR 2, "Outside watching").
+ *
+ * Runs on the OPS server and checks the MAIN server every minute. A monitor on the same box
+ * cannot report that box down: the main server's own worker, uptime probe and
+ * alerts all die with it. This one does not, and it needs nothing from the main
+ * server to say so: no database, no API key, no queue. It emails by SMTP itself.
+ *
+ * What it checks (WATCH_TARGETS overrides, as JSON):
+ *   App            https://praxisls.com/api/health/ready answers 200
+ *   Monitoring     https://praxisls.com/api/health/monitor answers 200: the
+ *                  worker inside is still sampling, so the urgent alerts and
+ *                  the 8am summary can still be sent (a 404 means this
+ *                  release is not deployed yet, and is not an outage)
+ *   Admin Console  https://admin.praxisls.com/ answers 200
+ *   Main Server    its SSH port (WATCH_SERVER_HOST, praxisls.com by default)
+ *                  accepts a connection and says SSH
+ * so an email can say "the app is down but the server is up" (a crash, a bad
+ * deploy) apart from "the server is down" (the machine or its network).
+ *
+ * The rules are the platform's own (decision 8):
+ *   - a target is down after 2 failed checks in a row (one blip is not news);
+ *   - URGENT email straight away, repeated at most hourly while it lasts;
+ *   - ALL CLEAR when it answers again, with how long it was down.
+ *
+ * State lives in /state/watch-state.json, so a restart neither re-sends nor
+ * forgets an outage. /state/status.json is the latest view, for the console's
+ * stand-in screens (PR 3, PR 4). It has no dependencies: plain Node 20.
+ *
+ * Mail settings come from /opt/praxis-ops/alerts.env, the one root-only mail
+ * file every ops-server component reads: SMTP_HOST, SMTP_PORT, SMTP_SECURE,
+ * SMTP_USER, SMTP_PASS, SMTP_FROM, ALERT_TO (comma separated). With SMTP_PASS
+ * empty, mail is not configured: it still watches and logs, says once an hour
+ * that it cannot email, and the GitHub probe's issue is the alert. A refused
+ * sign-in is never retried in a loop (see the brake below).
+ *
+ *   node watcher.js           watch forever
+ *   node watcher.js --once    one round, print what it saw, exit
+ *   node watcher.js --test    send a test email and exit
+ */
+const fs = require("node:fs/promises");
+const net = require("node:net");
+const tls = require("node:tls");
+const os = require("node:os");
+const path = require("node:path");
+
+const STATE_DIR = process.env.WATCH_STATE_DIR || "/state";
+const EVERY_MS = Number(process.env.WATCH_EVERY_MS) || 60_000;
+const TIMEOUT_MS = Number(process.env.WATCH_TIMEOUT_MS) || 10_000;
+const FAILS_TO_DOWN = 2;
+const REPEAT_MS = 60 * 60_000;
+
+/** Sending one email may take this long in all; then it is abandoned. */
+const MAIL_DEADLINE_MS = 60_000;
+
+const DEFAULT_TARGETS = [
+  { key: "app", name: "App", kind: "http", url: "https://praxisls.com/api/health/ready" },
+  { key: "monitor", name: "Monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
+  { key: "admin", name: "Admin Console", kind: "http", url: "https://admin.praxisls.com/" },
+  // praxisls.com points straight at the main server (DNS only, not proxied).
+  { key: "server", name: "Main Server", kind: "tcp", host: process.env.WATCH_SERVER_HOST || "praxisls.com", port: 22, expect: "SSH-" },
+];
+
+function targets() {
+  try {
+    if (process.env.WATCH_TARGETS) return JSON.parse(process.env.WATCH_TARGETS);
+  } catch (err) {
+    log(`WATCH_TARGETS is not valid JSON, using the defaults: ${err.message}`);
+  }
+  return DEFAULT_TARGETS;
+}
+
+function log(line) {
+  process.stdout.write(`${new Date().toISOString()} ${line}\n`);
+}
+
+/* ── Checking ────────────────────────────────────────────────────────────── */
+
+async function checkHttp(t) {
+  const started = Date.now();
+  try {
+    const res = await fetch(t.url, { redirect: "follow", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "User-Agent": "praxis-ops-watcher" } });
+    await res.arrayBuffer().catch(() => null);
+    const ok = res.status === (t.status || 200) || (Array.isArray(t.alsoOk) && t.alsoOk.includes(res.status));
+    return { ok, ms: Date.now() - started, detail: `answered ${res.status}` };
+  } catch (err) {
+    return { ok: false, ms: Date.now() - started, detail: (err && err.cause && err.cause.code) || err.name || err.message };
+  }
+}
+
+function checkTcp(t) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    let banner = "";
+    const sock = net.connect({ host: t.host, port: t.port });
+    const done = (ok, detail) => {
+      sock.destroy();
+      resolve({ ok, ms: Date.now() - started, detail });
+    };
+    sock.setTimeout(TIMEOUT_MS, () => done(false, "no answer"));
+    sock.on("error", (err) => done(false, err.code || err.message));
+    sock.on("data", (d) => {
+      banner += d.toString("latin1");
+      if (!t.expect || banner.includes(t.expect)) done(true, "accepting connections");
+    });
+    sock.on("connect", () => {
+      if (!t.expect) done(true, "accepting connections");
+    });
+  });
+}
+
+const check = (t) => (t.kind === "tcp" ? checkTcp(t) : checkHttp(t));
+
+/* ── Deciding (pure, for the tests) ─────────────────────────────────────── */
+
+/**
+ * The next state of one target and what to send, from its last state and this
+ * round's result. It never records a send: `sent()` does, and only after the
+ * email really went. So the first email anyone gets is always the Urgent one,
+ * and an All Clear only follows an outage that was announced.
+ * @returns {{ state: object, send: null | "urgent" | "still" | "clear" }}
+ */
+function step(prev, result, now = Date.now()) {
+  const s = { fails: 0, down_since: null, last_sent_at: null, announced: false, last_ok_at: null, ...(prev || {}) };
+  if (result.ok) {
+    const next = { ...s, fails: 0, last_ok_at: new Date(now).toISOString(), last_detail: result.detail };
+    if (s.down_since) {
+      return {
+        state: { ...next, down_since: null, last_sent_at: null, announced: false, was_down_since: s.down_since },
+        send: s.announced ? "clear" : null,
+      };
+    }
+    return { state: next, send: null };
+  }
+  const fails = s.fails + 1;
+  const next = { ...s, fails, last_detail: result.detail };
+  if (fails < FAILS_TO_DOWN) return { state: next, send: null };
+  // Down since the first failure of the run, not the second.
+  if (!next.down_since) next.down_since = new Date(now - (FAILS_TO_DOWN - 1) * EVERY_MS).toISOString();
+  if (!s.announced) return { state: next, send: "urgent" };
+  if (now - new Date(s.last_sent_at).getTime() >= REPEAT_MS) return { state: next, send: "still" };
+  return { state: next, send: null };
+}
+
+/** Record that an Urgent or Still email really went. */
+function sent(state, now = Date.now()) {
+  return { ...state, announced: true, last_sent_at: new Date(now).toISOString() };
+}
+
+function minutesBetween(a, b) {
+  const m = Math.max(1, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60_000));
+  return m < 120 ? `${m} minutes` : `${Math.round(m / 6) / 10} hours`;
+}
+
+function lagos(at) {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", dateStyle: "short", timeStyle: "short" }).format(new Date(at));
+}
+
+/** The email for one change. Plain words, no dashes as punctuation. */
+function message(t, send, state, now = Date.now()) {
+  const where = t.url || `${t.host}:${t.port}`;
+  if (send === "clear") {
+    return {
+      subject: `All clear: ${t.name} is back`,
+      text: `${t.name} is answering again.\n\nIt was down for about ${minutesBetween(state.was_down_since, now)}, from ${lagos(state.was_down_since)} Lagos time.\n\nChecked: ${where}\nFrom: the ops server (${os.hostname()}), every minute.`,
+    };
+  }
+  const word = send === "urgent" ? "Urgent" : "Still down";
+  const what =
+    t.key === "server"
+      ? "The main server is not reachable"
+      : t.key === "monitor"
+        ? "Monitoring inside the main server has stopped"
+        : `${t.name} is not answering`;
+  return {
+    subject: `${word}: ${what}`,
+    text:
+      `${what} since ${lagos(state.down_since)} Lagos time (about ${minutesBetween(state.down_since, now)}).\n\n` +
+      `Last answer: ${state.last_detail}\nChecked: ${where}\nFrom: the ops server (${os.hostname()}), every minute.\n\n` +
+      `You will get this again every hour while it lasts, and an All clear when it is back.`,
+  };
+}
+
+/* ── Sending: a small SMTP client, so the watcher needs no packages ───────── */
+
+/**
+ * The mail settings, from /opt/praxis-ops/alerts.env: the ONE mail file every
+ * ops-server component reads (agreed 3 Dec 2026). An empty SMTP_PASS means mail
+ * is not configured: nothing is attempted, and the GitHub probe's issue is the
+ * only alert. SMTP_FROM may carry a display name ("Praxis LS Ops <a@b>").
+ */
+function mailSettings(env = process.env) {
+  const to = String(env.ALERT_TO || "").split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+  if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASS || !to.length) return null;
+  const fromHeader = String(env.SMTP_FROM || env.ALERT_FROM || env.SMTP_USER).trim();
+  const fromAddress = (/<([^>]+)>/.exec(fromHeader) || [])[1] || fromHeader;
+  const port = Number(env.SMTP_PORT) || 465;
+  const flag = String(env.SMTP_SECURE || "").toLowerCase();
+  return {
+    host: env.SMTP_HOST,
+    port,
+    user: env.SMTP_USER,
+    pass: env.SMTP_PASS,
+    from: fromAddress,
+    fromHeader: fromHeader.includes("<") ? fromHeader : `Praxis LS Ops <${fromAddress}>`,
+    to,
+    // TLS from the first byte on 465 (SMTP_SECURE=true), STARTTLS on 587
+    // (SMTP_SECURE=false). "plain" exists for the tests only.
+    secure: flag === "plain" ? "plain" : flag === "true" || flag === "tls" ? "tls" : flag === "false" || flag === "starttls" || port === 587 ? "starttls" : "tls",
+  };
+}
+
+/* ── The brake on mail (the rule of src/modules/mail/mail/sync-brake.js) ──────
+ *
+ * The mail host's firewall blocks an ADDRESS after repeated failed sign-ins;
+ * on 9 Nov 2026 it blocked the main server for eight days. So:
+ *   - one attempt per alert, never a retry loop;
+ *   - a REFUSED sign-in stops all mail until the password changes (a password
+ *     refused once is refused again, and every try is nearer the block);
+ *   - any other failure waits longer after each one: 5, 15, 60, 180, 360 min.
+ * The GitHub probe still opens its issue whatever happens here.
+ */
+const BRAKE_STEPS_MIN = [5, 15, 60, 180, 360];
+
+const passMark = (pass) => require("node:crypto").createHash("sha256").update(String(pass)).digest("hex").slice(0, 16);
+
+/** May an alert be emailed now? Pure, for the tests. */
+function mayMail(brake, settings, now = Date.now()) {
+  if (!settings) return { ok: false, why: "mail is not configured (no SMTP_PASS)" };
+  const b = brake || {};
+  if (b.pass_mark && b.pass_mark !== passMark(settings.pass)) return { ok: true }; // a new password: try again
+  if (b.refused) return { ok: false, why: "the mail server refused the sign-in; paused until the password is changed" };
+  if (b.next_try_at && now < new Date(b.next_try_at).getTime()) return { ok: false, why: `mail paused after a failure until ${b.next_try_at}` };
+  return { ok: true };
+}
+
+/** The brake after one attempt. Pure, for the tests. */
+function afterAttempt(brake, settings, err, now = Date.now()) {
+  const mark = passMark(settings.pass);
+  if (!err) return { pass_mark: mark, failures: 0, refused: false, next_try_at: null };
+  const sameKey = brake && brake.pass_mark === mark;
+  const failures = (sameKey ? brake.failures || 0 : 0) + 1;
+  if (err.auth) return { pass_mark: mark, failures, refused: true, next_try_at: null, last_error: "sign-in refused" };
+  const wait = BRAKE_STEPS_MIN[Math.min(failures, BRAKE_STEPS_MIN.length) - 1];
+  return { pass_mark: mark, failures, refused: false, next_try_at: new Date(now + wait * 60_000).toISOString(), last_error: String(err.message).slice(0, 120) };
+}
+
+function smtpSession(socket) {
+  let buf = "";
+  let waiting = null;
+  const lines = [];
+  const pump = () => {
+    if (!waiting) return;
+    // A reply is complete at a line "NNN text" (a space, not a dash, after the code).
+    const idx = lines.findIndex((l) => /^\d{3} /.test(l));
+    if (idx === -1) return;
+    const reply = lines.splice(0, idx + 1);
+    const w = waiting;
+    waiting = null;
+    w.resolve({ code: Number(reply[reply.length - 1].slice(0, 3)), text: reply.join("\n") });
+  };
+  const onData = (d) => {
+    buf += d.toString("utf8");
+    let i;
+    while ((i = buf.indexOf("\r\n")) !== -1) {
+      lines.push(buf.slice(0, i));
+      buf = buf.slice(i + 2);
+    }
+    pump();
+  };
+  // ONE listener each for the life of the session (not one per command, which
+  // leaked listeners), and a server that hangs up without replying fails the
+  // command in flight instead of leaving it waiting for ever.
+  let gone = null;
+  const fail = (err) => {
+    gone = gone || err;
+    if (waiting) {
+      const w = waiting;
+      waiting = null;
+      w.reject(gone);
+    }
+  };
+  const onError = (err) => fail(err);
+  const onClose = () => fail(new Error("the mail server closed the connection"));
+  socket.on("data", onData);
+  socket.on("error", onError);
+  socket.on("close", onClose);
+  socket.on("end", onClose);
+  const read = () =>
+    new Promise((resolve, reject) => {
+      if (gone) return reject(gone);
+      waiting = { resolve, reject };
+      pump();
+    });
+  const cmd = async (line, want) => {
+    if (line !== null) socket.write(`${line}\r\n`);
+    const r = await read();
+    if (want && !want.includes(r.code)) throw new Error(`SMTP said ${r.code} to ${line ? line.split(" ")[0] : "hello"}: ${r.text.slice(0, 200)}`);
+    return r;
+  };
+  const detach = () => {
+    socket.removeListener("data", onData);
+    socket.removeListener("error", onError);
+    socket.removeListener("close", onClose);
+    socket.removeListener("end", onClose);
+  };
+  return { cmd, detach };
+}
+
+async function sendMail(settings, { subject, text }) {
+  const connect = () =>
+    new Promise((resolve, reject) => {
+      const opts = { host: settings.host, port: settings.port, servername: settings.host };
+      const sock = settings.secure === "tls" ? tls.connect(opts) : net.connect(opts);
+      sock.setTimeout(30_000, () => sock.destroy(new Error("SMTP timed out")));
+      sock.once(settings.secure === "tls" ? "secureConnect" : "connect", () => resolve(sock));
+      sock.once("error", reject);
+    });
+  // An overall deadline: whatever the server does, one email never holds the
+  // minute loop for more than MAIL_DEADLINE_MS.
+  let sock = null;
+  let expired = false;
+  const deadline = setTimeout(() => {
+    expired = true;
+    if (sock) sock.destroy(new Error("the mail server took too long"));
+  }, settings.deadlineMs || MAIL_DEADLINE_MS);
+  try {
+    sock = await connect();
+  } catch (err) {
+    clearTimeout(deadline);
+    throw err;
+  }
+  if (expired) {
+    sock.destroy();
+    clearTimeout(deadline);
+    throw new Error("the mail server took too long");
+  }
+  let s = smtpSession(sock);
+  const me = os.hostname();
+  try {
+    await s.cmd(null, [220]);
+    await s.cmd(`EHLO ${me}`, [250]);
+    if (settings.secure === "starttls") {
+      await s.cmd("STARTTLS", [220]);
+      s.detach();
+      sock = await new Promise((resolve, reject) => {
+        const t = tls.connect({ socket: sock, servername: settings.host }, () => resolve(t));
+        t.once("error", reject);
+      });
+      s = smtpSession(sock);
+      await s.cmd(`EHLO ${me}`, [250]);
+    }
+    try {
+      await s.cmd("AUTH LOGIN", [334]);
+      await s.cmd(Buffer.from(settings.user).toString("base64"), [334]);
+      await s.cmd(Buffer.from(settings.pass).toString("base64"), [235]);
+    } catch (err) {
+      // A refused sign-in is the one failure the brake must never retry.
+      err.auth = /SMTP said 5\d\d/.test(err.message);
+      throw err;
+    }
+    await s.cmd(`MAIL FROM:<${settings.from}>`, [250]);
+    for (const to of settings.to) await s.cmd(`RCPT TO:<${to}>`, [250, 251]);
+    await s.cmd("DATA", [354]);
+    const headers = [
+      `From: ${settings.fromHeader || `Praxis LS Ops <${settings.from}>`}`,
+      `To: ${settings.to.join(", ")}`,
+      `Subject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`,
+      `Date: ${new Date().toUTCString()}`,
+      `Message-ID: <${Date.now()}.${process.pid}@${me}>`,
+      "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=utf-8",
+      "Content-Transfer-Encoding: 8bit",
+    ];
+    // Dot-stuffing: a line that starts with "." gets a second one.
+    const body = text.replace(/\r?\n/g, "\r\n").replace(/^\./gm, "..");
+    await s.cmd(`${headers.join("\r\n")}\r\n\r\n${body}\r\n.`, [250]);
+    await s.cmd("QUIT", [221]).catch(() => null);
+    return true;
+  } finally {
+    clearTimeout(deadline);
+    s.detach();
+    sock.destroy();
+  }
+}
+
+/* ── The loop ────────────────────────────────────────────────────────────── */
+
+async function readState() {
+  try {
+    return JSON.parse(await fs.readFile(path.join(STATE_DIR, "watch-state.json"), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+async function writeJson(name, doc) {
+  await fs.mkdir(STATE_DIR, { recursive: true });
+  const tmp = path.join(STATE_DIR, `.${name}.tmp`);
+  await fs.writeFile(tmp, JSON.stringify(doc, null, 1));
+  await fs.rename(tmp, path.join(STATE_DIR, name));
+}
+
+let lastNoMailNotice = 0;
+
+async function round(state, { settings = mailSettings(), send = sendMail } = {}) {
+  const list = targets();
+  const results = await Promise.all(list.map(check));
+  const now = Date.now();
+  const status = { checked_at: new Date(now).toISOString(), from: os.hostname(), targets: [] };
+  for (let i = 0; i < list.length; i += 1) {
+    const t = list[i];
+    const r = results[i];
+    const { state: next, send: what } = step(state[t.key], r, now);
+    state[t.key] = next;
+    status.targets.push({ key: t.key, name: t.name, ok: r.ok, ms: r.ms, detail: r.detail, down_since: next.down_since });
+    if (!r.ok) log(`${t.name}: FAILED (${r.detail}) ${next.fails} in a row`);
+    if (!what) continue;
+    // The app down says it all: "monitoring stopped" on top would be noise.
+    if (t.key === "monitor" && what !== "clear" && list.some((x, j) => x.key === "app" && !results[j].ok)) continue;
+    const mail = message(t, what, next, now);
+    log(`${t.name}: ${mail.subject}`);
+    const may = mayMail(state.__mail, settings, now);
+    if (!may.ok) {
+      if (now - lastNoMailNotice > REPEAT_MS) {
+        log(`this alert was NOT emailed: ${may.why}`);
+        lastNoMailNotice = now;
+      }
+      continue;
+    }
+    // One attempt. A failure is NOT retried next round: the next try is the
+    // hourly repeat, and only if the brake allows it.
+    try {
+      await send(settings, mail);
+      state.__mail = afterAttempt(state.__mail, settings, null, now);
+      if (what !== "clear") state[t.key] = sent(state[t.key], now);
+      log(`${t.name}: emailed ${settings.to.length} recipient(s)`);
+    } catch (err) {
+      state.__mail = afterAttempt(state.__mail, settings, err, now);
+      log(`${t.name}: email FAILED (${err.auth ? "sign-in refused, mail paused until the password changes" : `next try after ${state.__mail.next_try_at}`})`);
+    }
+  }
+  return status;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.includes("--test")) {
+    // One deliberate attempt by a person is not a loop, so the time brake does
+    // not apply; a password already refused is still not tried again.
+    const settings = mailSettings();
+    if (!settings) throw new Error("mail is not configured: SMTP_PASS is empty in /opt/praxis-ops/alerts.env");
+    const state = await readState();
+    const may = mayMail(state.__mail, settings);
+    if (!may.ok && state.__mail && state.__mail.refused) throw new Error(may.why);
+    try {
+      await sendMail(settings, {
+        subject: "Test: the Praxis LS outside watcher can email you",
+        text: `This is a test from the ops server. Nothing is wrong.\n\nWatching:\n${targets().map((t) => `  ${t.name}`).join("\n")}`,
+      });
+      state.__mail = afterAttempt(state.__mail, settings, null);
+      log(`test email sent to ${settings.to.length} recipient(s)`);
+    } catch (err) {
+      state.__mail = afterAttempt(state.__mail, settings, err);
+      throw new Error(err.auth ? "the mail server refused the sign-in: check SMTP_USER and SMTP_PASS" : err.message);
+    } finally {
+      await writeJson("watch-state.json", state);
+    }
+    return;
+  }
+  const state = await readState();
+  log(`watching ${targets().map((t) => t.name).join(", ")} every ${EVERY_MS / 1000}s; email ${mailSettings() ? "on" : "OFF (SMTP_PASS empty in /opt/praxis-ops/alerts.env)"}`);
+  for (;;) {
+    try {
+      const status = await round(state);
+      await writeJson("watch-state.json", state);
+      await writeJson("status.json", status);
+      if (args.includes("--once")) {
+        process.stdout.write(`${JSON.stringify(status, null, 1)}\n`);
+        return;
+      }
+    } catch (err) {
+      log(`round failed: ${err.stack || err.message}`);
+    }
+    await new Promise((r) => setTimeout(r, EVERY_MS - (Date.now() % EVERY_MS)));
+  }
+}
+
+if (require.main === module) {
+  main().catch((err) => {
+    log(`stopped: ${err.message}`);
+    process.exit(1);
+  });
+}
+
+module.exports = { step, sent, message, mailSettings, mayMail, afterAttempt, sendMail, checkHttp, checkTcp, round, DEFAULT_TARGETS, FAILS_TO_DOWN, REPEAT_MS };

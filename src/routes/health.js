@@ -271,4 +271,45 @@ router.get("/health/ready", async (_req, res) => {
   });
 });
 
-module.exports = { router, buildInfo, PROBE_TIMEOUT_MS };
+/**
+ * Is anything watching from inside? (Monitoring, doc/OPS_MONITORING.md.)
+ *
+ * The minute sample, the urgent alerts and the 8am summary all run in the
+ * WORKER, and /health/ready does not look at the worker: a dead worker meant
+ * a server that answered "ready" while nothing inside it could alert anyone.
+ * This answers 503 when the last performance sample or the last worker beat
+ * is over five minutes old, and the outside watcher and the GitHub probe poll
+ * it, so a silent monitor is itself an alert.
+ *
+ * Unauthenticated like the rest of /health, so it says only how old the two
+ * marks are. Unknown (200) before migration 0130 has run, so a fresh install is
+ * not reported as broken.
+ */
+const MONITOR_STALE_S = 300;
+
+router.get("/health/monitor", async (_req, res) => {
+  try {
+    const db = require("../services/platform/db");
+    const { rows } = await Promise.race([
+      db.query(
+        `SELECT EXTRACT(EPOCH FROM now() - (SELECT max(minute) FROM platform.perf_sample))::int AS sample_age_s,
+                EXTRACT(EPOCH FROM now() - (SELECT max(last_beat_at) FROM platform.process_beat WHERE role = 'worker'))::int AS worker_age_s`,
+      ),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), PROBE_TIMEOUT_MS)),
+    ]);
+    const r = rows[0] || {};
+    const ages = [r.sample_age_s, r.worker_age_s];
+    const stale = ages.some((a) => a === null || a === undefined || a > MONITOR_STALE_S);
+    res.status(stale ? 503 : 200).json({
+      ok: !stale,
+      status: stale ? "stale" : "watching",
+      sample_age_s: r.sample_age_s ?? null,
+      worker_age_s: r.worker_age_s ?? null,
+    });
+  } catch (err) {
+    if (err && err.code === "42P01") return res.json({ ok: true, status: "unknown" });
+    res.status(503).json({ ok: false, status: "unavailable" });
+  }
+});
+
+module.exports = { router, buildInfo, PROBE_TIMEOUT_MS, MONITOR_STALE_S };

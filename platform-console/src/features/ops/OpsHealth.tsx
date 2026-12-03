@@ -1,10 +1,145 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Download } from "lucide-react";
 import { ops, canOperate, ago, type FleetHealth, type HealthStatus, type TenantHealth } from "@/lib/ops-api";
+import { monitoring, type MonitorStatus } from "@/lib/monitoring-api";
 import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Button, Card, Empty, Loading, Modal, PageHeader, Pill } from "@/components/ui";
+import { Callout, KpiGrid, KpiTile, OverallHealth, StatusList, StatusRow } from "@/components/blocks";
 import { useToast } from "@/components/Toast";
+import { canOpenPath } from "@/components/nav";
 import { CallsPipeline } from "./CallsPipeline";
+
+/**
+ * Monitoring · Status (doc/OPS_PLATFORM_PLAN.md PR 2, after MyCity's hub).
+ *
+ * The page answers "is anything wrong right now" before anything else: one
+ * word in the header (All Up, 2 Down), four tiles a person acts on, then every
+ * check with its state and the detail that says what to do. The organisations'
+ * own health stays below, because one tenant's wedged database is the failure
+ * the platform-wide checks cannot see.
+ */
+export function OpsStatus() {
+  const nav = useNavigate();
+  const { toast, fail } = useToast();
+  const { data, loading, error, reload } = useAsync<MonitorStatus>(() => monitoring.status());
+  const [testing, setTesting] = useState(false);
+
+  // Proves the email and the phone both receive, without waiting for an outage.
+  const sendTest = () => {
+    setTesting(true);
+    monitoring
+      .testAlert()
+      .then((r) => toast(`Test alert sent: email ${r.email ? "accepted" : "not accepted"}, ${r.push} ${r.push === 1 ? "person" : "people"} alerted on their devices`))
+      .catch(fail)
+      .finally(() => setTesting(false));
+  };
+  const [all, setAll] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const download = () => {
+    setBusy(true);
+    monitoring
+      .brief()
+      .then(({ blob, name }) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+      })
+      .catch(fail)
+      .finally(() => setBusy(false));
+  };
+
+  const checks = data?.checks ?? [];
+  const shown = all ? checks : checks.filter((c) => c.state !== "up");
+  const f = data?.faults;
+  const n = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v);
+  // Offer only what this person can open: the menu's own rule.
+  const faultsOpen = canOpenPath("/error-center");
+
+  return (
+    <>
+      <PageHeader
+        title="Status"
+        desc="Every check the platform runs on itself, the faults it has recorded, and each organisation's own health. Checked when the page opens."
+        sub={data ? `Build ${data.release ? data.release.slice(0, 12) : "unknown"}` : undefined}
+        actions={
+          <div className="row" style={{ gap: 12 }}>
+            {data && <OverallHealth down={data.checks_down} degraded={data.checks_degraded} />}
+            <Button loading={busy} onClick={download}>
+              <Download size={18} aria-hidden="true" />
+              Download Brief
+            </Button>
+          </div>
+        }
+      />
+
+      {loading ? (
+        <Loading />
+      ) : error ? (
+        <Empty title="Status could not be loaded" action={<Button onClick={reload}>Try Again</Button>}>{error.message}</Empty>
+      ) : data ? (
+        <>
+          {data.alerts.map((a) => (
+            <div key={a.alert_key} style={{ marginBottom: 12 }}>
+              <Callout tone="bad">
+                <b>{a.title}</b> since {fmtDateTime(a.first_at)}. Alerted {a.sends === 1 ? "once" : `${a.sends} times`}.
+              </Callout>
+            </div>
+          ))}
+
+          <KpiGrid>
+            <KpiTile label="Checks Down" value={data.checks_down} tone={data.checks_down ? "bad" : "ok"} about="Checks below that are Down right now. Degraded ones are not counted here." />
+            <KpiTile label="Open Faults" value={n(f?.open)} tone={f?.open ? "warn" : "ok"} onOpen={faultsOpen ? () => nav("/error-center") : undefined} />
+            <KpiTile label="New Today" value={n(f?.new_today)} tone={f?.new_today ? "warn" : undefined} onOpen={faultsOpen ? () => nav("/error-center") : undefined} />
+            <KpiTile label="Came Back" value={n(f?.came_back)} tone={f?.came_back ? "bad" : undefined} onOpen={faultsOpen ? () => nav("/error-center?status=came_back") : undefined} />
+          </KpiGrid>
+
+          <Card
+            title="Checks"
+            flush
+            actions={
+              <button type="button" className="btn-link" onClick={() => setAll((v) => !v)}>
+                {all ? "Show Fewer" : `Show All ${checks.length}`}
+              </button>
+            }
+          >
+            {shown.length === 0 ? (
+              <div className="empty-state"><b>Every check is up</b></div>
+            ) : (
+              <StatusList label="Checks">
+                {shown.map((c) => (
+                  <StatusRow
+                    key={c.key}
+                    state={c.state}
+                    name={c.name}
+                    detail={c.detail}
+                    action={
+                      (c.key === "email" || c.key === "push") && canOperate() ? (
+                        <Button size="sm" loading={testing} onClick={sendTest}>Send Test</Button>
+                      ) : c.open && canOpenPath(c.open) ? (
+                        <button type="button" className="btn-link" onClick={() => nav(c.open as string)} aria-label={`Open ${c.name}`}>
+                          Open
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                ))}
+              </StatusList>
+            )}
+          </Card>
+        </>
+      ) : null}
+
+      <div style={{ height: 16 }} />
+      <OpsHealth embedded />
+    </>
+  );
+}
 
 /**
  * WS-H1 / WS-H2 — the fleet grid.
@@ -26,7 +161,7 @@ const TONE: Record<string, "ok" | "warn" | "bad" | "mute"> = {
 const RANK: Record<string, number> = { RED: 0, AMBER: 1, GREEN: 3 };
 const rankOf = (s: HealthStatus | null) => (s ? (RANK[s] ?? 2) : 2); // unknown sorts above GREEN
 
-export function OpsHealth() {
+export function OpsHealth({ embedded = false }: { embedded?: boolean }) {
   const { toast, fail } = useToast();
   const { data, loading, error, reload } = useAsync<FleetHealth>(() => ops.fleetHealth());
   const [busy, setBusy] = useState(false);
@@ -56,27 +191,30 @@ export function OpsHealth() {
   const collect = () => {
     setBusy(true);
     ops.collectHealth()
-      .then((r) => { toast(`Collected — ${r.green} green, ${r.amber} amber, ${r.red} red`); reload(); })
+      .then((r) => { toast(`Collected: ${r.green} green, ${r.amber} amber, ${r.red} red`); reload(); })
       .catch(fail)
       .finally(() => setBusy(false));
   };
 
   return (
     <>
-      <PageHeader
-        title="Status"
-        desc="Each organisation's health, as the health collector last measured it."
-        actions={
-          canOperate() ? (
-            <Button variant="primary" loading={busy} onClick={collect}>Collect now</Button>
-          ) : undefined
-        }
-      />
+      {embedded ? (
+        <div className="row between" style={{ marginBottom: 12 }}>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Organisations</h2>
+          {canOperate() && <Button size="sm" loading={busy} onClick={collect}>Collect Now</Button>}
+        </div>
+      ) : (
+        <PageHeader
+          title="Organisations"
+          desc="Each organisation's health, as the health collector last measured it."
+          actions={canOperate() ? <Button variant="primary" loading={busy} onClick={collect}>Collect Now</Button> : undefined}
+        />
+      )}
 
       {loading ? (
         <Loading />
       ) : error ? (
-        <Empty>Couldn’t load fleet health — {error.message}</Empty>
+        <Empty>Couldn’t load fleet health: {error.message}</Empty>
       ) : counts.total === 0 ? (
         <Empty>No organisations yet.</Empty>
       ) : (
@@ -91,8 +229,8 @@ export function OpsHealth() {
 
           {counts.unknown > 0 && (
             <div className="banner warn" style={{ marginBottom: 12 }}>
-              {counts.unknown} tenant{counts.unknown === 1 ? " has" : "s have"} never been sampled by the
-              health collector. A tenant with no data is not a healthy tenant — check that the ops sweep
+              {counts.unknown} organisation{counts.unknown === 1 ? " has" : "s have"} never been sampled by the
+              health collector. An organisation with no data is not a healthy one: check that the ops sweep
               is scheduled.
             </div>
           )}
@@ -144,7 +282,7 @@ export function OpsHealth() {
         </>
       )}
 
-      <CallsPipeline />
+      {embedded && <CallsPipeline />}
 
       {detail && <HistoryModal tenant={detail} onClose={() => setDetail(null)} />}
     </>

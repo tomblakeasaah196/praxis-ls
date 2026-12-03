@@ -1,0 +1,67 @@
+/**
+ * Monitoring (doc/OPS_PLATFORM_PLAN.md PR 2). One queue, four jobs:
+ *
+ *   sample   every minute: the performance sample, then the urgent alerts
+ *   rollup   every 5 minutes: faults that are spiking
+ *   digest   08:00 Africa/Lagos: the morning summary
+ *   purge    02:00 UTC: retention
+ *
+ * `sample` never throws, for the same reason health-collect does not: its rows
+ * ARE the record of whether the platform was up, and a job that dies quietly
+ * would read as an outage that never happened. `digest` does throw when nothing
+ * could be sent, so BullMQ retries it; the digest's own row stops a second send.
+ */
+"use strict";
+
+const { logger } = require("../../config/logger");
+
+module.exports = async function monitoring(job) {
+  const kind = job.name || "sample";
+
+  if (kind === "sample") {
+    const performance = require("../../services/platform/monitoring-performance.service");
+    const alerts = require("../../services/platform/monitoring-alerts.service");
+    let result = null;
+    try {
+      result = await performance.sample();
+    } catch (err) {
+      logger.error({ err: err.message }, "[monitoring] sample failed");
+    }
+    try {
+      const sent = await alerts.evaluate({ sample: result });
+      return { ...(result || {}), alerts: sent.length };
+    } catch (err) {
+      logger.error({ err: err.message }, "[monitoring] alerts not evaluated");
+      return result;
+    }
+  }
+
+  if (kind === "rollup") {
+    const faults = require("../../services/platform/monitoring-faults.service");
+    const spiking = await faults.markSpikes();
+    if (spiking.length) logger.warn({ spiking: spiking.map((s) => s.id) }, "[monitoring] faults spiking");
+    return { spiking: spiking.length };
+  }
+
+  if (kind === "digest") {
+    return require("../../services/platform/monitoring-alerts.service").digest();
+  }
+
+  if (kind === "purge") {
+    const performance = require("../../services/platform/monitoring-performance.service");
+    const faults = require("../../services/platform/monitoring-faults.service");
+    const alerts = require("../../services/platform/monitoring-alerts.service");
+    const beats = require("../../shared/observability/process-beat");
+    const out = {
+      performance: await performance.purge(),
+      fault_hours: await faults.purge(),
+      alerts: await alerts.purge(),
+      processes: await beats.purge(),
+    };
+    logger.info(out, "[monitoring] retention purge complete");
+    return out;
+  }
+
+  logger.warn({ kind }, "[monitoring] unknown job");
+  return null;
+};

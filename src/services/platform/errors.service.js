@@ -74,7 +74,16 @@ const SELECT_COLUMNS = `
   e.last_seen,
   e.resolved_at,
   e.resolved_by,
-  u.full_name           AS resolved_by_name`;
+  u.full_name           AS resolved_by_name,
+  -- Monitoring · Faults (0130): Came Back, Spiking, Today and People.
+  e.regressions,
+  e.returned_at,
+  e.spiked_at,
+  (SELECT COALESCE(sum(h.occurrences), 0)::int FROM platform.error_hour h
+    WHERE h.error_id = e.error_id
+      AND h.hour >= (date_trunc('day', now() AT TIME ZONE 'Africa/Lagos') AT TIME ZONE 'Africa/Lagos')) AS today,
+  (SELECT count(DISTINCT p.u)::int FROM platform.error_hour h, unnest(h.users) AS p(u)
+    WHERE h.error_id = e.error_id) AS people`;
 
 const FROM = `
   FROM platform.error_event e
@@ -95,6 +104,8 @@ function buildFilter(q = {}, startIndex = 1) {
   const status = q.status || "active";
   if (status === "active") where.push("e.resolved_at IS NULL");
   else if (status === "resolved") where.push("e.resolved_at IS NOT NULL");
+  else if (status === "came_back") where.push("e.resolved_at IS NULL AND e.returned_at IS NOT NULL");
+  else if (status === "spiking") where.push("e.resolved_at IS NULL AND e.spiked_at > now() - interval '24 hours'");
 
   if (q.level) {
     const levels = String(q.level)
@@ -268,6 +279,8 @@ async function stats(q = {}) {
        COUNT(*) FILTER (WHERE e.resolved_at IS NOT NULL)::int   AS resolved,
        COUNT(*) FILTER (WHERE e.resolved_at IS NULL)::int       AS active,
        COUNT(*) FILTER (WHERE e.last_seen >= date_trunc('day', now()))::int AS today,
+       COUNT(*) FILTER (WHERE e.resolved_at IS NULL AND e.returned_at IS NOT NULL)::int AS came_back,
+       COUNT(*) FILTER (WHERE e.resolved_at IS NULL AND e.spiked_at > now() - interval '24 hours')::int AS spiking,
        AVG(EXTRACT(EPOCH FROM (e.resolved_at - e.first_seen)))
          FILTER (WHERE e.resolved_at IS NOT NULL)               AS avg_resolution_seconds
      ${FROM} ${clause}`,
@@ -286,6 +299,8 @@ async function stats(q = {}) {
     resolved: s.resolved,
     active: s.active,
     today: s.today,
+    came_back: s.came_back,
+    spiking: s.spiking,
     resolved_rate: totalGroups ? Math.round((s.resolved / totalGroups) * 100) : 0,
     avg_resolution_seconds: s.avg_resolution_seconds === null ? null : Math.round(Number(s.avg_resolution_seconds)),
   };

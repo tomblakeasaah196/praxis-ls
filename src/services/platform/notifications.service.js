@@ -104,7 +104,11 @@ async function create({ toUserId, fromUserId = null, type = "system", title, bod
 
 /** Where a tap on the alert opens the console: the fault, or the home page. */
 function consolePath(row) {
-  const errorId = row && row.metadata && row.metadata.error_id;
+  const meta = (row && row.metadata) || {};
+  // Monitoring alerts name the page to open (Status, a fault). Only a console
+  // hash path is honoured, so a stored value can never send a phone elsewhere.
+  if (typeof meta.path === "string" && /^\/#\/[\w\-/?=&%.]*$/.test(meta.path)) return meta.path;
+  const errorId = meta.error_id;
   return errorId ? `/#/error-center?id=${encodeURIComponent(errorId)}` : "/#/overview";
 }
 
@@ -119,7 +123,9 @@ function pushToDevices(toUserId, row) {
         url: consolePath(row),
         // Escalations are the reason the console is installed on a phone at
         // all, so they ask the push service to wake the device now.
-        urgency: row.type === "error_escalation" ? "high" : "normal",
+        // A monitoring alert (metadata.alert_kind, monitoring-alerts.service)
+        // is the other thing that must wake a phone: the app or a disk.
+        urgency: row.type === "error_escalation" || (row.metadata && row.metadata.alert_kind) ? "high" : "normal",
         data: { kind: "platform_notification", notification_id: row.id, type: row.type },
       }),
     ).catch(() => {
