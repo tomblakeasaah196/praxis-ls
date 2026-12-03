@@ -230,7 +230,7 @@ const DOC_TYPES = {
   PAYSLIP:               { label: "Payslip",                  module: "hr/payroll",                    moduleKey: "MOD-17" },
   PAYROLL_DEDUCTION_EVIDENCE: { label: "Payroll deduction evidence", module: "hr/payroll",            moduleKey: "MOD-17" },
   /*
-   * The agreement an employee signs when they ask for an advance (14800): the
+   * The agreement an employee signs when they ask for an advance (14810): the
    * voluntary assignment Code du travail art. 75(1)(c) requires before an
    * advance may be taken back from pay. Reading it follows Payroll, like the
    * deduction it becomes; the employee reads their own copy through
@@ -325,7 +325,7 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
   CASH_REQUEST:         { signable: true, allowsQes: false, allowsWet: true },
   CASH_PAYMENT_RECEIPT: { signable: true, allowsQes: false, allowsWet: true },
   /*
-   * The employee's own salary advance agreement (14800).
+   * The employee's own salary advance agreement (14810).
    *
    * NOT WET. The point of the signature is that the employee gave it
    * themselves, from their own session and with their own fingerprint or face.

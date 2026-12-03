@@ -407,11 +407,12 @@ const TEMPLATES = {
       /* The strip LESS the seal, which is in FIXED_MM: at k=1 the whole block
          measures ~58mm, of which the seal's own 29 do not scale. */
       strip: 17,       // the two signatory boxes, ruled well only
-      stampExtra: 12,
       foot: 9,
       gap: 2.2,
     },
-    FIXED_MM: { seal: 29, footVfy: 24 },
+    /* `stampRow`: a seal carrying a company seal or name stamp prints them in a
+       row above the signature in this half-width box (kit.sealBlock narrow). */
+    FIXED_MM: { seal: 29, stampRow: 21, footVfy: 24 },
     build: (data, cfg, entity, verify) => {
       const lang = cfg.language;
       const H = TEMPLATES.DELIVERY_NOTE.HEIGHT_MM;
@@ -420,7 +421,6 @@ const TEMPLATES = {
       const lines = Array.isArray(data.lines) ? data.lines : [];
       const tcs = Array.isArray(data.containers) ? data.containers : [];
       const seals = Array.isArray(data.seals) ? data.seals : [];
-      const hasStamp = Boolean(cfg.signature && cfg.signature.image_url);
       const pos = data.position || null;
       /*
        * DOES THIS FILE MOVE CONTAINERS?
@@ -493,9 +493,11 @@ const TEMPLATES = {
           : 0)
         + (showManifest ? H.manifestHead + manifestRows * H.manifestRow : 0)
         + (pos ? H.position : 0)
-        + H.reserves + H.strip + (hasStamp ? H.stampExtra : 0)
+        + H.reserves + H.strip
         + shell.foot + blocks * H.gap;
-      const fixedMm = shell.fixed + seals.length * F.seal + (seals.length ? 0 : F.footVfy);
+      // The signature box is reserved on EVERY copy (14800): an unsigned note
+      // keeps an empty box the height of one seal, so signing never reflows it.
+      const fixedMm = shell.fixed + k.sealsFixedMm(seals, F) + (seals.length ? 0 : F.footVfy);
       const cfgFit = { ...cfg, fit: k.fitScale(scalingMm, k.fitBudgetMm(cfg), fixedMm) };
 
       const ident = k.factsGrid([
@@ -606,13 +608,12 @@ const TEMPLATES = {
           : '<div style="min-height:calc(11mm * var(--k));"></div>',
         cfgFit);
 
-      const stamp = hasStamp ? `<img class="stamp" src="${k.esc(cfg.signature.image_url)}" alt="">` : "";
-      const sealHtml = seals.map((sig) => k.sealBlock(sig, cfgFit, { titled: true })).join("");
+      const sealHtml = k.sealsOrReserve(seals, cfgFit, { narrow: true });
       const co = entity.legal_name || "";
       const strip = k.signStrip([
         {
           title: lang === "en" ? `Issued by ${k.esc(co)}` : `Livré par ${k.esc(co)}`,
-          html: `${stamp}${sealHtml}`,
+          html: sealHtml,
           line: k.esc(data.issued_by_name || "") || `${k.t({ fr: "Nom", en: "Name" }, lang)}: ______________________`,
         },
         {
@@ -775,7 +776,6 @@ const TEMPLATES = {
       note: 14,        // special instructions, when present
       lodged: 11,      // customs declaration, when present
       strip: 24,       // the two signatory boxes, ruled well only
-      stampExtra: 17,  // the company cachet above the seal, when one is set
       foot: 9,         // RCCM + NIU + the page claim
       gap: 2.2,        // between blocks
     },
@@ -790,6 +790,7 @@ const TEMPLATES = {
      */
     FIXED_MM: {
       seal: 29,        // one seal: attestation, signer, evidence rows, QR
+      stampRow: 21,    // its company seal / name stamp row, in this half-width box
       footVfy: 24,     // the foot's verification block, when no seal holds one
     },
     build: (data, cfg, entity, verify) => {
@@ -803,7 +804,6 @@ const TEMPLATES = {
       const isExport = String(data.direction || "").toUpperCase() === "EXPORT";
       const hasNote = Boolean(data.instructions);
       const hasLodged = Boolean(data.declaration_ref);
-      const hasStamp = Boolean(cfg.signature && cfg.signature.image_url);
 
       /* ── The fit ────────────────────────────────────────────────────────
        * Add up what is about to be rendered and ask the kit how far the sheet
@@ -836,9 +836,9 @@ const TEMPLATES = {
         + H.cargoHead + lines.length * H.cargoRow + wraps * H.cargoWrap + (data.declared_value_text ? H.cargoFoot : 0)
         + H.regime + H.liability + H.docs
         + (hasNote ? H.note : 0) + (hasLodged ? H.lodged : 0)
-        + H.strip + (hasStamp ? H.stampExtra : 0)
+        + H.strip
         + shell.foot + blocks * H.gap;
-      const fixedMm = shell.fixed + seals.length * F.seal + (seals.length ? 0 : F.footVfy);
+      const fixedMm = shell.fixed + k.sealsFixedMm(seals, F) + (seals.length ? 0 : F.footVfy);
       const cfgFit = { ...cfg, fit: k.fitScale(scalingMm, k.fitBudgetMm(cfg), fixedMm) };
 
       /* ── Identity row ───────────────────────────────────────────────────
@@ -953,16 +953,13 @@ const TEMPLATES = {
        * Client on the left, ours on the right — the legacy layout, and the one
        * the filing clerk looks for.
        *
-       * OUR SIDE CARRIES TWO DIFFERENT THINGS AND THEY MUST NOT BE CONFLATED.
-       * The cachet is the company's rubber stamp: a commercial convention, and
-       * what the client expects to see. It is NOT an identity claim, and the
-       * signature engine is explicit that an uploaded image proves nothing
-       * about who applied it (§3.4 — there is no `UPLOAD` visual mark, on
-       * purpose). The evidentiary claim comes only from the seal below it,
-       * which exists only when somebody actually signed through MOD-64.
+       * OUR SIDE. The company seal is no longer a fixed image from Document
+       * Templates (14800): it is applied by a person who holds it, with their
+       * signature, and printed inside their seal. An unsigned order keeps the
+       * box empty at full height, so the client's copy and ours are the same
+       * page whichever one was signed first.
        */
-      const stamp = hasStamp ? `<img class="stamp" src="${k.esc(cfg.signature.image_url)}" alt="">` : "";
-      const sealHtml = seals.map((sig) => k.sealBlock(sig, cfgFit, { titled: true })).join("");
+      const sealHtml = k.sealsOrReserve(seals, cfgFit, { narrow: true });
       const signedOn = data.signed_date
         ? `${k.t({ fr: "Reçu le", en: "Received on" }, lang)}: ${k.esc(k.dateFmt(data.signed_date))}${data.signed_by_name ? ` · ${k.esc(data.signed_by_name)}` : ""}`
         : `${k.t({ fr: "Reçu le", en: "Received on" }, lang)}: ______________________`;
@@ -978,7 +975,7 @@ const TEMPLATES = {
         },
         {
           title: lang === "en" ? `For ${k.esc(co)}` : `Pour ${k.esc(co)}`,
-          html: `${stamp}${sealHtml}`,
+          html: sealHtml,
           line: ourLine,
         },
       ], cfgFit);
@@ -1252,7 +1249,7 @@ const TEMPLATES = {
       const sealHtml = seals.length
         ? k.signStrip(seals.map((sig) => ({
           title: sig.reason || { fr: "Signature", en: "Signature" },
-          html: k.sealBlock({ ...sig, reason: null }, cfg, { titled: true }),
+          html: k.sealBlock({ ...sig, reason: null }, cfg, { titled: true, narrow: seals.length > 1 }),
         })), cfg)
         : `<div class="sig">`
           + `<div class="b"><div class="ln">${k.t({ fr: "DEMANDÉ PAR", en: "REQUESTED BY" }, lang)}</div></div>`
@@ -1390,7 +1387,7 @@ const TEMPLATES = {
       const sealHtml = seals.length
         ? k.signStrip(seals.map((sig) => ({
           title: sig.reason || { fr: "Signature", en: "Signature" },
-          html: k.sealBlock({ ...sig, reason: null }, cfg, { titled: true }),
+          html: k.sealBlock({ ...sig, reason: null }, cfg, { titled: true, narrow: seals.length > 1 }),
         })), cfg)
         : `<div class="sig">`
           + `<div class="b"><div class="ln">${k.t({ fr: "DÉCAISSÉ PAR", en: "DISBURSED BY" }, lang)}</div></div>`
@@ -1646,7 +1643,7 @@ const TEMPLATES = {
   // document with a fit model and a statutory table, and it is long enough
   // that reading it inside this registry would cost more than it saves.
   PAYSLIP: payslipDocument,
-  // What an employee signs when they ask for an advance from My HR (14800).
+  // What an employee signs when they ask for an advance from My HR (14810).
   SALARY_ADVANCE_AGREEMENT: salaryAdvanceAgreement,
 
   /**

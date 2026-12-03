@@ -9,6 +9,9 @@ import { tenant } from "@/lib/api-client";
 export type SigningProof =
   | { passkey: { assertion: Record<string, unknown>; challenge_token: string } }
   | { otp_code: string }
+  // The login password (14800): ranked below the passkey and the emailed code,
+  // and verified server-side. Repeated wrong passwords pause signing.
+  | { password: string }
   // This session's 5-minute signing window (meeting 6, F6): one confirmation
   // covers the same person's further signatures here for 5 minutes.
   | { window: true };
@@ -39,7 +42,7 @@ export type SigningWindowState = {
   window_id: string | null;
   opened_at: string | null;
   expires_at: string | null;
-  proof_method: "PASSKEY" | "OTP" | null;
+  proof_method: "PASSKEY" | "OTP" | "PASSWORD" | null;
   signature_count: number;
 };
 

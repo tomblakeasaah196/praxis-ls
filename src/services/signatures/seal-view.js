@@ -33,6 +33,8 @@ const METHOD_WORDS = {
   AES_PASSKEY: { fr: "Vérifié par passkey", en: "Verified by passkey" },
   AES_PASSKEY_WINDOW: { fr: "Vérifié par passkey, dans une fenêtre de signature de 5 minutes", en: "Verified by passkey, within a 5-minute signing window" },
   AES_OTP_WINDOW: { fr: "Vérifié par code e-mail, dans une fenêtre de signature de 5 minutes", en: "Verified by email code, within a 5-minute signing window" },
+  AES_PASSWORD: { fr: "Vérifié par mot de passe", en: "Verified by password" },
+  AES_PASSWORD_WINDOW: { fr: "Vérifié par mot de passe, dans une fenêtre de signature de 5 minutes", en: "Verified by password, within a 5-minute signing window" },
   QES: { fr: "Certifié par un tiers de confiance", en: "Certified by a trust provider" },
   WET: { fr: "Signé à la main et rapproché", en: "Signed by hand and reconciled" },
 };
@@ -155,6 +157,14 @@ async function build(client, signatures, { entity = {}, docRef = "", language = 
       // DRAWN only. A stamp has no image, and `sealBlock` chooses its layout
       // from the presence of this field.
       markImageB64: sig.visual_mark === "DRAWN" ? sig.mark_image_b64 || null : null,
+      // My Signature (14800): the name stamp and the company seal, exactly as
+      // they were when applied (snapshotted on the row), or null.
+      nameStampB64: sig.name_stamp_b64 || null,
+      companySealB64: sig.company_seal_b64 || null,
+      // The signer for the payslip's employee box: which box a seal belongs in
+      // is the template's call, and it needs to know who signed.
+      signerUserId: sig.signer_user_id || null,
+      party: sig.party || null,
     });
   }
   return out;

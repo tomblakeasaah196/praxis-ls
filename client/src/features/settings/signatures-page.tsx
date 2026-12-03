@@ -11,9 +11,10 @@
  *   level 3  the sender's two booleans, chosen per dispatch.
  *   level 4  the signer's own pick, on the signing page.
  *
- * The company seal is not configured here either: it derives entirely from
- * branding and entity data the system already holds. Nobody retypes what we
- * already know.
+ * The company seal image is not configured here: each company's seal is
+ * uploaded on My Signature by holders of this page's permission (14800). What
+ * IS here is, per document type, whether it must carry the company seal and
+ * which of the two ticks (name stamp, company seal) start ticked.
  */
 
 import { pageShell } from "@/lib/layout";
@@ -30,6 +31,7 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { Callout } from "@/components/ui/callout";
 import { errMsg, type Row } from "@/lib/use-resource";
 import { BLOCKED_REASON, ASSURANCE_WORDS, look } from "@/features/vault/signature-vocab";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type Preset = {
   preset_code: string;
@@ -144,6 +146,65 @@ function DocTypeRow({
           {tr("With nothing selected, this document cannot be signed at all.")}
         </p>
       ) : null}
+      {error ? <ErrorState message={error} /> : null}
+    </div>
+  );
+}
+
+type StampDefault = { require_seal?: boolean; name_stamp?: boolean; company_seal?: boolean };
+type StampDefaults = Record<string, StampDefault>;
+
+/**
+ * The two ticks on Apply My Signature, per document type (14800): which start
+ * ticked, and which types REQUIRE the company seal. A required seal is applied
+ * whatever was ticked; a signer who has not been given it is told so before
+ * anything is signed. Anywhere a type is not set here both ticks are optional.
+ */
+function StampDefaultsPanel({
+  value,
+  onSave,
+}: {
+  value: StampDefaults;
+  onSave: (next: StampDefaults) => Promise<void>;
+}) {
+  const [error, setError] = React.useState<string | null>(null);
+  async function set(docType: string, key: keyof StampDefault, on: boolean) {
+    setError(null);
+    const row = { ...(value[docType] || {}), [key]: on };
+    try {
+      await onSave({ ...value, [docType]: row });
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  }
+  return (
+    <div className="rounded-lg border border-border p-4">
+      <div className="grid gap-3">
+        {DOC_TYPES.map((t) => {
+          const row = value[t] || {};
+          return (
+            <fieldset key={t} className="grid gap-2 sm:grid-cols-[12rem_repeat(3,minmax(0,1fr))] sm:items-center">
+              <legend className="text-sm font-medium sm:float-left sm:w-48">{humanDocType(t)}</legend>
+              <Checkbox
+                label={tr("Requires Company Seal")}
+                checked={row.require_seal === true}
+                onCheckedChange={(v) => void set(t, "require_seal", v)}
+              />
+              <Checkbox
+                label={tr("Name Stamp Ticked")}
+                checked={row.name_stamp === true}
+                onCheckedChange={(v) => void set(t, "name_stamp", v)}
+              />
+              <Checkbox
+                label={tr("Company Seal Ticked")}
+                checked={row.company_seal === true || row.require_seal === true}
+                disabled={row.require_seal === true}
+                onCheckedChange={(v) => void set(t, "company_seal", v)}
+              />
+            </fieldset>
+          );
+        })}
+      </div>
       {error ? <ErrorState message={error} /> : null}
     </div>
   );
@@ -324,6 +385,16 @@ export function SignaturesSettingsPage() {
                 />
               ))}
             </div>
+          </div>
+
+          <div>
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              {tr("Stamps and Seals")}
+            </h2>
+            <StampDefaultsPanel
+              value={(behaviour.stamp_defaults as StampDefaults | undefined) || {}}
+              onSave={(next) => saveBehaviour("stamp_defaults", next)}
+            />
           </div>
 
           <div>

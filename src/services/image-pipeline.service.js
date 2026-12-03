@@ -128,6 +128,9 @@ function profileForKey(key) {
   // `branding` and `entity` carry logos and app icons — brand colour must come
   // back byte-faithful. `site`/`login` are photographic backdrops.
   if (segment === "branding" || segment === "entity") return "brand";
+  // A person's signature, name stamp and their company's seal (My Signature,
+  // 14800): printed on documents exactly as uploaded, never tonally corrected.
+  if (segment === "marks") return "brand";
   if (segment === "login" || segment === "site" || segment === "signatures") {
     return "photo";
   }

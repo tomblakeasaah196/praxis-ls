@@ -119,12 +119,12 @@ describe("the note is one page, by construction", () => {
     for (const key of [
       "head", "name", "ident", "consignee", "cargoHead", "cargoRow", "cargoWrap",
       "cargoMin", "manifestHead", "manifestRow", "position", "reserves", "strip",
-      "stampExtra", "foot", "gap",
+      "foot", "gap",
     ]) {
       expect(typeof H[key]).toBe("number");
       expect(H[key]).toBeGreaterThan(0);
     }
-    for (const key of ["seal", "footVfy"]) {
+    for (const key of ["seal", "stampRow", "footVfy"]) {
       expect(typeof TPL.FIXED_MM[key]).toBe("number");
       expect(TPL.FIXED_MM[key]).toBeGreaterThan(0);
     }
@@ -146,24 +146,34 @@ describe("the note is one page, by construction", () => {
     expect(at({ ...base, position: null })).toBeGreaterThan(at(base));
   });
 
-  test("the company cachet is paid for in the estimate", () => {
-    // ~12mm of the signatory box, and it comes from config rather than from the
-    // record — so a template that renders it must also count it, or a tenant
-    // that uploads a stamp gets a second page and nobody connects the two.
-    const data = dataWith({ containers: boxes(48), seals: [SEAL] });
-    const at = (cfg) => scaleOf(TPL.build(data, cfg, ENTITY, VERIFY));
-    expect(at(cfgFor("fr", { signature: { image_url: "data:image/png;base64,AAA" } })))
-      .toBeLessThan(at(cfgFor("fr")));
+  test("a company seal or name stamp is paid for in the estimate (14800)", () => {
+    // In this half-width box a seal's stamps take a row above the signature,
+    // and that row keeps its millimetres. A template that prints it must also
+    // count it, or a signer who ticks "Add Company Seal" gets a second page.
+    const at = (d) => scaleOf(TPL.build(d, cfgFor("fr"), ENTITY, VERIFY));
+    expect(at(dataWith({ containers: boxes(48), seals: [{ ...SEAL, companySealB64: "data:image/png;base64,AAA" }] }))).toBeLessThan(at(dataWith({ containers: boxes(48), seals: [SEAL] })));
+  });
+
+  test("the Document Templates stamp image no longer prints: the company seal replaced it", () => {
+    const html = String(TPL.build(dataWith({ containers: boxes(48), seals: [SEAL] }), cfgFor("fr", { signature: { image_url: "data:image/png;base64,OLDSTAMP" } }), ENTITY, VERIFY));
+    expect(html).not.toContain("OLDSTAMP");
+  });
+
+  test("an unsigned copy reserves the signature box", () => {
+    const html = String(TPL.build(dataWith({ containers: boxes(48), seals: [] }), cfgFor("fr"), ENTITY, null));
+    expect(html).toContain('class="seal-reserve"');
   });
 
   test("the seal does not shrink, and the solver knows it", () => {
     // A seal keeps its type sizes and its QR keeps its millimetres (§3.7), so
     // 29mm of seal is 29mm at k = 0.5. Folding it into the scaling total makes
-    // the solver believe it has ~15mm more to give than it has.
-    const data = dataWith({ containers: boxes(60) });
-    const signed = scaleOf(TPL.build({ ...data, seals: [SEAL] }, cfgFor("fr"), ENTITY, VERIFY));
-    const unsigned = scaleOf(TPL.build({ ...data, seals: [] }, cfgFor("fr"), ENTITY, VERIFY));
-    expect(signed).toBeLessThan(unsigned);
+    // the solver believe it has ~15mm more to give than it has. An unsigned
+    // copy reserves the same box (14800), so it is counted there too.
+    const F = TPL.FIXED_MM;
+    expect(kit.sealsFixedMm([], F)).toBe(F.seal);
+    expect(kit.sealsFixedMm([SEAL], F)).toBe(F.seal);
+    expect(kit.sealsFixedMm([SEAL, SEAL], F)).toBe(2 * F.seal);
+    expect(kit.sealsFixedMm([{ ...SEAL, nameStampB64: "data:x" }], F)).toBe(F.seal + F.stampRow);
   });
 });
 

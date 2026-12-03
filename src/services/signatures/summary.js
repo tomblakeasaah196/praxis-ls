@@ -148,7 +148,7 @@ const CHANGED_FIELD = new Map(Object.entries({
   gross_salary:        { fr: "Rémunération",        en: "Remuneration",     show: false },
   clauses:             { fr: "Clauses",             en: "Clauses",          show: false },
   reserves:            { fr: "Réserves",            en: "Reserves",         show: false },
-  // The salary advance agreement's own keys (14800). The schedule is what the
+  // The salary advance agreement's own keys (14810). The schedule is what the
   // employee signed for, and their own copy prints it, so it is shown; the
   // staff number is named only, like the employee it identifies.
   employer:            { fr: "Employeur",           en: "Employer",         show: true },
@@ -374,7 +374,7 @@ const RESOLVERS = new Map(Object.entries({
   }),
 
   /**
-   * The employee's salary advance agreement (14800).
+   * The employee's salary advance agreement (14810).
    *
    * WHO SCANS THIS: the employee, HR, or a labour inspector checking that the
    * deduction on a payslip rests on an assignment the employee really signed.

@@ -41,7 +41,11 @@ d("The 5-minute signing window (14345)", () => {
     ref: `costing:${crypto.randomUUID()}`,
     doc: { number: `CST-W${STAMP}-${n}`, status: "SUBMITTED_FOR_APPROVAL", lines: [], totals: {} },
   });
-  const req = (proof, sessionId = SESSION) => ({ body: { proof }, user: { user_id: userId, session_id: sessionId } });
+  // `identityDb` as the tenant-context middleware provides it: fromRequest
+  // checks there that this person's signing is not paused (14800).
+  const req = (proof, sessionId = SESSION) => ({
+    body: { proof }, user: { user_id: userId, session_id: sessionId }, identityDb: (fn) => fn(c),
+  });
 
   async function sign(target, proof) {
     const presets = require("../../src/services/signatures/presets");

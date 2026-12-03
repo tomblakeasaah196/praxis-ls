@@ -316,7 +316,7 @@ function recordLanguageFor(docType, data) {
  * driver because the HR officer's screen is in English.
  */
 function readerLanguageFor(docType, data) {
-  // The salary advance agreement (14800) is the same case: one employee reads
+  // The salary advance agreement (14810) is the same case: one employee reads
   // it, so it prints in their contract's language before the entity's.
   if (docType !== "PAYSLIP" && docType !== "SALARY_ADVANCE_AGREEMENT") return null;
   return (data && data.reader_language) || null;
@@ -1876,7 +1876,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "SALARY_ADVANCE_AGREEMENT") {
-    // The employee's own advance request (14800). The same projection the
+    // The employee's own advance request (14810). The same projection the
     // canonical payload hashes, so the page and the seal cannot disagree.
     return require("../../hr/payroll/advance_request.document").agreementData(client, recordId);
   }

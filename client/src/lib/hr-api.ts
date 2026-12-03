@@ -870,7 +870,7 @@ export const updateAdvance = (
   },
 ) => tenant<SalaryAdvance>(`/payroll/advances/${id}`, { method: "PATCH", body });
 
-/* ── An employee's own advance request (14800) ──────────────────────────────
+/* ── An employee's own advance request (14810) ──────────────────────────────
  * The employee asks and signs from My HR; HR approves or declines on Payroll's
  * Deductions tab. Approving creates the deduction (a SalaryAdvance) from the
  * signed schedule, with the signed agreement as its legal basis. */

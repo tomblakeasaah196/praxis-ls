@@ -130,7 +130,7 @@ module.exports = {
   },
 
   /*
-   * An employee's salary advance agreement (14800). 100,000 over three months
+   * An employee's salary advance agreement (14810). 100,000 over three months
    * is 33,334 a month and a last instalment of 33,332: the uneven last month
    * is in the fixture so the digest pins it.
    */

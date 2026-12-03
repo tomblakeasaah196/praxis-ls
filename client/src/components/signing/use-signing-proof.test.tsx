@@ -39,11 +39,28 @@ function Harness({ onResult }: { onResult: (v: unknown) => void }) {
 }
 
 describe("useSigningProof on a device without passkeys", () => {
-  it("emails a code and resolves with it once six digits are in", async () => {
+  it("asks for the password first, and resolves with it (14800)", async () => {
     const user = userEvent.setup();
     const onResult = vi.fn();
     render(<Harness onResult={onResult} />);
     await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Confirm With Your Password" }),
+    ).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Password"), "s3cret{Enter}");
+    await waitFor(() =>
+      expect(onResult).toHaveBeenCalledWith({ password: "s3cret" }),
+    );
+  });
+
+  it("emails a code as the last resort, and resolves with it once six digits are in", async () => {
+    const user = userEvent.setup();
+    const onResult = vi.fn();
+    render(<Harness onResult={onResult} />);
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await screen.findByRole("dialog", { name: "Confirm With Your Password" });
+    await user.click(screen.getByRole("button", { name: "Email me a code" }));
 
     expect(
       await screen.findByRole("dialog", { name: "Enter the code" }),
@@ -65,7 +82,7 @@ describe("useSigningProof on a device without passkeys", () => {
     const onResult = vi.fn();
     render(<Harness onResult={onResult} />);
     await user.click(screen.getByRole("button", { name: "Approve" }));
-    await screen.findByRole("dialog", { name: "Enter the code" });
+    await screen.findByRole("dialog", { name: "Confirm With Your Password" });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(null));
   });

@@ -43,13 +43,29 @@ const METHOD_WORDS = {
   // code proof opened — said as such, never as a fresh proof per document.
   AES_PASSKEY_WINDOW: { fr: "Vérifié par passkey, dans une fenêtre de signature de 5 minutes", en: "Verified by passkey, within a 5-minute signing window" },
   AES_OTP_WINDOW: { fr: "Vérifié par code e-mail, dans une fenêtre de signature de 5 minutes", en: "Verified by email code, within a 5-minute signing window" },
+  // The login password (14800). Ranked below a passkey and a code, and the
+  // paper no longer names the method, so the verification page MUST.
+  AES_PASSWORD: { fr: "Vérifié par mot de passe", en: "Verified by password" },
+  AES_PASSWORD_WINDOW: { fr: "Vérifié par mot de passe, dans une fenêtre de signature de 5 minutes", en: "Verified by password, within a 5-minute signing window" },
   QES:     { fr: "Certifié par un tiers de confiance",    en: "Certified by a trust provider" },
   WET:     { fr: "Signé à la main et rapproché",          en: "Signed by hand and reconciled" },
 };
 /** Every assurance a row may carry (migration 14210 moved this out of a CHECK). */
-const ASSURANCE_LEVELS = new Set(["SES", "AES_OTP", "AES_PASSKEY", "AES_PASSKEY_WINDOW", "AES_OTP_WINDOW", "QES", "WET"]);
-/** Levels a proof hands over as is (14345): a passkey, or a window it opened. */
-const PROOF_LEVELS = new Set(["AES_PASSKEY", "AES_PASSKEY_WINDOW", "AES_OTP_WINDOW"]);
+const ASSURANCE_LEVELS = new Set([
+  "SES", "AES_PASSWORD", "AES_PASSWORD_WINDOW", "AES_OTP", "AES_PASSKEY", "AES_PASSKEY_WINDOW", "AES_OTP_WINDOW", "QES", "WET",
+]);
+/** Levels a proof hands over as is (14345, 14800): a passkey, a password, or a window one opened. */
+const PROOF_LEVELS = new Set(["AES_PASSKEY", "AES_PASSKEY_WINDOW", "AES_OTP_WINDOW", "AES_PASSWORD", "AES_PASSWORD_WINDOW"]);
+/**
+ * The assurance ladder (guide §3.3). The password sits between a session and
+ * an emailed code: it proves the person knows their secret, on a device that
+ * is already signed in, which is less than proving they hold their mailbox or
+ * their phone (owner decision, Dec 2026). A window ranks with its proof.
+ */
+const ASSURANCE_RANK = Object.freeze({
+  SES: 1, AES_PASSWORD: 1.5, AES_PASSWORD_WINDOW: 1.5,
+  AES_OTP: 2, AES_OTP_WINDOW: 2, AES_PASSKEY: 2, AES_PASSKEY_WINDOW: 2, WET: 2, QES: 3,
+});
 const methodWords = (level, lang) => (METHOD_WORDS[level] || METHOD_WORDS.SES)[lang === "en" ? "en" : "fr"];
 
 /**
@@ -196,7 +212,12 @@ function present(sig, status, { language = "fr", full = false, reasonWords = nul
     artifact_hash: sig.artifact_hash,
     document_vault_id: sig.document_vault_id,
     revoked_at: sig.revoked_at,
-    revoke_reason: sig.revoke_reason,
+    revoke_reason: sig.disowned_at ? disownWords(language) : sig.revoke_reason,
+    disowned_at: sig.disowned_at || null,
+    // What printed beside the signature (14800), as facts, not the images.
+    with_signature_image: Boolean(sig.mark_image_b64),
+    with_name_stamp: Boolean(sig.name_stamp_b64),
+    with_company_seal: Boolean(sig.company_seal_b64),
     ip: full ? sig.ip : maskIp(sig.ip),
     device: coarseUserAgent(sig.user_agent, language),
     ...(full ? { content_payload: sig.content_payload, user_agent: sig.user_agent } : {}),
@@ -273,14 +294,33 @@ async function signInternal(client, opts) {
     // not an approval (owner decision, 28 Sep 2026).
     settled = null,
     silent = false,
+    /*
+     * "Apply My Signature" (14800). `marks` is the signer's OWN My Signature,
+     * loaded on the identity connection by the caller from the session's user
+     * (my_signature.service forSigning) — never from a request body. Only the
+     * person can apply their signature or their name stamp: there is no
+     * delegation (owner decision, Dec 2026).
+     */
+    marks = null,
+    applyMySignature = false,
+    addNameStamp = false,
+    addCompanySeal = false,
   } = opts;
 
   if (!entityRef) throw new AppError("NO_ENTITY_REF", "entity_ref is required", 422);
   if (!docType) throw new AppError("NO_DOC_TYPE", "doc_type is required", 422);
   if (!actor.user_id) throw new AppError("NO_ACTOR", "An authenticated user is required to sign", 401);
+  if (marks && String(marks.user_id) !== String(actor.user_id)) {
+    throw new AppError("NOT_YOUR_SIGNATURE", "Only you can apply your own signature.", 403);
+  }
 
   const resolved = await presets.resolveMenu(client, { docType, language });
-  const card = presets.assertAllowed(resolved, presetCode);
+  // Apply My Signature takes the drawn card where the document type offers it,
+  // and the type's default card otherwise (a policy that turned drawn marks off
+  // for a document type still gets a signature, without the image).
+  const chosenPreset = presetCode
+    || (applyMySignature && resolved.cards.some((c) => c.preset_code === "DRAWN") ? "DRAWN" : resolved.default);
+  const card = presets.assertAllowed(resolved, chosenPreset);
 
   if (signReason) {
     const allowed = await presets.reasons(client);
@@ -367,6 +407,11 @@ async function signInternal(client, opts) {
 
   const vaultDoc = await vaultRepo.getByRef(client, entityRef).catch(() => null);
 
+  // The marks this signature prints, snapshotted onto the row (14800).
+  const applied = await resolveMarks(client, {
+    docType, entityRef, liveDoc, card, marks, applyMySignature, addNameStamp, addCompanySeal, markImageB64,
+  });
+
   if (supersedeStep && signReason) {
     await repo.supersedeLive(client, {
       entityRef, signReason, actorUserId: user.user_id,
@@ -403,7 +448,10 @@ async function signInternal(client, opts) {
       signer_name: user.full_name,
       signer_role: user.job_title || null,
       signer_email: user.email || null,
-      mark_image_b64: card.visual_mark === "DRAWN" ? markImageB64 : null,
+      mark_image_b64: applied.markImage,
+      name_stamp_b64: applied.nameStamp,
+      company_seal_b64: applied.sealImage,
+      company_seal_entity_id: applied.sealEntityId,
       verify_code: tokens.mintVerifyCode(),
       ip,
       user_agent: userAgent,
@@ -422,7 +470,10 @@ async function signInternal(client, opts) {
 
   await emitEvent(client, {
     eventTypeKey: events.SIGNED, moduleKey: events.MODULE, entityRef, actorUserId: user.user_id,
-    payload: { signature_id: row.signature_id, doc_type: docType, preset_code: card.preset_code, assurance_level: assurance },
+    payload: {
+      signature_id: row.signature_id, doc_type: docType, preset_code: card.preset_code, assurance_level: assurance,
+      name_stamp: Boolean(applied.nameStamp), company_seal: Boolean(applied.sealImage),
+    },
   });
   await audit(client, {
     actorUserId: user.user_id, action: events.SIGNED, moduleKey: events.MODULE, entityRef,
@@ -434,6 +485,156 @@ async function signInternal(client, opts) {
   });
 
   return present(row, "VALID", { language });
+}
+
+/**
+ * The two ticks' defaults for one document type, and whether it REQUIRES the
+ * company seal (Settings › Signatures, `signature_policy.stamp_defaults`).
+ * Anywhere a type is not listed, both ticks are optional and start unticked.
+ */
+async function stampDefaults(client, docType) {
+  let all = {};
+  try {
+    all = (await getSetting(client, "signature_policy", "stamp_defaults", {})) || {};
+  } catch {
+    /* @silent:parse — the defaults are a convenience; a settings read that
+       fails leaves both ticks optional and unticked, which is the product's
+       own default for any type nobody configured. */
+    all = {};
+  }
+  const own = (all && typeof all === "object" && !Array.isArray(all) && Object.prototype.hasOwnProperty.call(all, docType))
+    ? all[docType] || {}
+    : {};
+  const requireSeal = own.require_seal === true;
+  return {
+    require_seal: requireSeal,
+    name_stamp: own.name_stamp === true,
+    company_seal: requireSeal || own.company_seal === true,
+  };
+}
+
+/** The corporate entity a document belongs to, when its loader knows it. */
+async function docEntityId(client, { docType, entityRef, liveDoc }) {
+  if (liveDoc && liveDoc.entity_id) return String(liveDoc.entity_id);
+  try {
+    const templateSvc = require("../../documents/template/template.service");
+    const recordId = String(entityRef || "").split(":").slice(1).join(":");
+    const rec = recordId ? await templateSvc.loadRecord(client, docType, recordId) : null;
+    return rec && rec.entity_id ? String(rec.entity_id) : null;
+  } catch {
+    /* @silent:parse — no entity means the seal is chosen from the signer's
+       own seals; resolveMarks refuses when that is ambiguous. */
+    return null;
+  }
+}
+
+/**
+ * Which images this signature prints: the signer's signature, their name
+ * stamp, the company seal. Each is copied onto the signature row, so a later
+ * change to My Signature never rewrites a document already issued.
+ *
+ * A document type that REQUIRES the seal gets it whatever was ticked, and a
+ * signer who has not been given it is told so plainly, before anything is
+ * written. An automatic seal (a hand-off sealed on the session, `marks` null)
+ * prints no images at all: only a person's own Apply My Signature does.
+ */
+async function resolveMarks(client, { docType, entityRef, liveDoc, card, marks, applyMySignature, addNameStamp, addCompanySeal, markImageB64 }) {
+  const out = { markImage: card.visual_mark === "DRAWN" ? markImageB64 || null : null, nameStamp: null, sealImage: null, sealEntityId: null };
+  const policy = await stampDefaults(client, docType);
+  const wantSeal = Boolean(addCompanySeal) || (policy.require_seal && (applyMySignature || Boolean(marks)));
+
+  if (applyMySignature) {
+    if (!marks || !marks.signature || !marks.signature.image) {
+      throw new AppError(
+        "NO_SIGNATURE_ON_FILE",
+        "You have not set up your signature yet. Add it on My Signature, then sign again.",
+        422,
+        { settings_route: "/my-signature" },
+      );
+    }
+    if (card.visual_mark === "DRAWN") out.markImage = marks.signature.image;
+  }
+  if (addNameStamp) {
+    if (!marks || !marks.name_stamp || !marks.name_stamp.image) {
+      throw new AppError("NO_NAME_STAMP", "You have not uploaded a name stamp. Add it on My Signature.", 422,
+        { settings_route: "/my-signature" });
+    }
+    out.nameStamp = marks.name_stamp.image;
+  }
+  if (wantSeal) {
+    const held = (marks && Array.isArray(marks.seals) ? marks.seals : []).filter((x) => x && x.image);
+    const entityId = await docEntityId(client, { docType, entityRef, liveDoc });
+    const seal = entityId
+      ? held.find((x) => String(x.entity_id) === entityId)
+      : held.length === 1 ? held[0] : null;
+    if (!seal) {
+      throw new AppError(
+        policy.require_seal ? "COMPANY_SEAL_REQUIRED" : "NO_COMPANY_SEAL",
+        policy.require_seal
+          ? "This document must carry the company seal, and you have not been given it. Ask an administrator to give you the seal on My Signature."
+          : "You have not been given this company's seal.",
+        422,
+        { doc_type: docType, entity_id: entityId },
+      );
+    }
+    out.sealImage = seal.image;
+    out.sealEntityId = seal.entity_id;
+  }
+  return out;
+}
+
+/**
+ * "That Wasn't Me" (14800): the signer says they did not make this signature.
+ *
+ * Revoked at once, so the verification page answers "revoked" with the reason,
+ * and marked `disowned_at` so the history and the page can say WHY. Only the
+ * signer can disown their own signature. Signing them out everywhere, the new
+ * password and the administrators' alert are the caller's (my_signature
+ * service), because those live on the identity connection.
+ */
+async function disown(client, { id, actor = {}, ip = null }) {
+  const before = await repo.getById(client, id);
+  if (!before || String(before.signer_user_id) !== String(actor.user_id)) {
+    throw new AppError("NOT_FOUND", "Signature not found", 404);
+  }
+  if (before.disowned_at) throw new AppError("ALREADY_DISOWNED", "You have already reported this signature.", 409);
+  const row = await repo.disown(client, { id, actorUserId: actor.user_id, reason: DISOWN_REASON });
+  if (!row) throw new AppError("ALREADY_DISOWNED", "You have already reported this signature.", 409);
+  await emitEvent(client, {
+    eventTypeKey: events.DISOWNED, moduleKey: events.MODULE, entityRef: row.entity_ref, actorUserId: actor.user_id,
+    payload: { signature_id: id, doc_type: row.doc_type },
+  });
+  await audit(client, {
+    actorUserId: actor.user_id, action: events.DISOWNED, moduleKey: events.MODULE, entityRef: row.entity_ref,
+    before: { revoked_at: before.revoked_at }, after: { revoked_at: row.revoked_at, disowned_at: row.disowned_at },
+    ip,
+  });
+  return row;
+}
+
+/** Stored once, in English, and said in the reader's language on the page. */
+const DISOWN_REASON = "The signer reported that they did not make this signature.";
+const DISOWN_WORDS = {
+  fr: "Le signataire a déclaré ne pas avoir fait cette signature.",
+  en: DISOWN_REASON,
+};
+const disownWords = (lang) => (lang === "en" ? DISOWN_WORDS.en : DISOWN_WORDS.fr);
+
+/**
+ * Every signature one person made, newest first, for their own My Signature
+ * page. Their OWN full IP address: a person may see where their signature was
+ * used from (§3.13 masks it for everyone else).
+ */
+async function historyFor(client, { userId, language = "fr", limit = 100, offset = 0 }) {
+  const rows = await repo.listBySigner(client, { userId, limit, offset });
+  const reasonWords = await reasonWordsMap(client, language);
+  return rows.map((sig) => ({
+    ...present(sig, sig.revoked_at ? "REVOKED" : "SIGNED", { language, reasonWords }),
+    ip: sig.ip || null,
+    user_agent: sig.user_agent || null,
+    document_number: (sig.content_payload && sig.content_payload.number) || null,
+    revoke_reason: sig.disowned_at ? disownWords(language) : sig.revoke_reason,
+  }));
 }
 
 /**
@@ -636,6 +837,7 @@ async function stepUpRequired(client, { totalXaf }) {
 
 module.exports = {
   listByRef, get, menu, reasons, signInternal, revoke, supersedeAll, setArtifact, stats,
+  disown, historyFor, stampDefaults, resolveMarks, disownWords, ASSURANCE_LEVELS, ASSURANCE_RANK, DISOWN_REASON,
   scans, pruneScans, portalUrl,
   presets: presetCatalogue,
   // Exported for the public portal, which detects the same amendment from the

@@ -215,7 +215,7 @@ function useMyHr() {
   const balances = useResource(() => hrApi.myLeaveBalances(), []);
   const payslips = useResource<Payslip[]>(() => tenant("/payroll/mine"), []);
   const advances = useResource(() => hrApi.myAdvances(), []);
-  // What the employee has ASKED for (14800), before HR has made it a deduction.
+  // What the employee has ASKED for (14810), before HR has made it a deduction.
   const requests = useResource(() => hrApi.myAdvanceRequests(), []);
   const contracts = useResource<Contract[]>(() => tenant("/contracts/mine"), []);
   return { queries, sanctions, appraisals, reviews, leave, balances, payslips, advances, requests, contracts };

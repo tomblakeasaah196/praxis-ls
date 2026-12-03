@@ -648,7 +648,7 @@ export function DeductionsTab({
   const can = useCan("MOD-17");
   const [kind, setKind] = React.useState<KindFilter>("ALL");
   const q = useResource(() => api.listAdvances(), []);
-  // Advances employees asked for and signed for themselves (14800). Only the
+  // Advances employees asked for and signed for themselves (14810). Only the
   // open ones are a decision; an approved one is already a row of the table.
   const requests = useResource(() => api.listAdvanceRequests(), []);
   const openRequests = (requests.data || []).filter(

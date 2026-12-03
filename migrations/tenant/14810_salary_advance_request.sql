@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT — 14800 An employee asks for a salary advance, and signs for it.
+-- TENANT — 14810 An employee asks for a salary advance, and signs for it.
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
 -- 0300   employee
@@ -85,7 +85,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS salary_advance_request_one_open_idx
   WHERE status IN ('AWAITING_SIGNATURE', 'REQUESTED');
 
 COMMENT ON TABLE salary_advance_request IS
-  'An advance the employee asked for and signed for (Code du travail art. 75(1)(c)). Approving creates the salary_advance plan; declining revokes the signature. 14800.';
+  'An advance the employee asked for and signed for (Code du travail art. 75(1)(c)). Approving creates the salary_advance plan; declining revokes the signature. 14810.';
 
 -- ── The signature: who may sign this document, and in what words ────────────
 --
