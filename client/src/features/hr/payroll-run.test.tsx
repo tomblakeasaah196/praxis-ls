@@ -126,7 +126,7 @@ function Where() {
   return <output data-testid="where">{loc.pathname + loc.search}</output>;
 }
 
-function renderRun(status: string, path = `/hr/payroll/runs/${RUN}`) {
+function renderRun(status: string, path = `/hr/payroll/runs/${RUN}`, seals: unknown[] = []) {
   return renderScreen(
     <>
       <Routes>
@@ -134,7 +134,13 @@ function renderRun(status: string, path = `/hr/payroll/runs/${RUN}`) {
       </Routes>
       <Where />
     </>,
-    { path, routes: { [`/payroll/${RUN}`]: detail(status) } },
+    {
+      path,
+      routes: {
+        [`/payroll/${RUN}`]: detail(status),
+        "/my-signature/apply-options": { seals, defaults: {} },
+      },
+    },
   );
 }
 
@@ -186,6 +192,10 @@ describe("payroll run page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Validate and Post" }));
     const ask = await screen.findByRole("dialog", { name: "Validate and post the November 2026 payroll?" });
     expect(within(ask).getByText(/890,438 XAF/)).toBeInTheDocument();
+    // Validating seals every payslip in the validator's name (14810), and this
+    // validator has not been given the company's seal, so the dialog says so.
+    expect(within(ask).getByText("Every payslip is sealed in your name.")).toBeInTheDocument();
+    expect(within(ask).getByText(/payslips will be validated without it/)).toBeInTheDocument();
     fireEvent.click(within(ask).getByRole("button", { name: "Not Yet" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Validate and Post" })).toBeEnabled();

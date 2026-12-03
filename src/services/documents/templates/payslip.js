@@ -336,7 +336,7 @@ const PAYSLIP = {
   HEIGHT_MM,
   FIXED_MM,
   payRows,
-  build: (d, cfg, entity, verify) => {
+  build: (d, cfg, entity, _verify) => {
     const lang = cfg.language === "fr" ? "fr" : "en";
     const t = (pair) => k.t(pair, lang);
     const s = d.slip || {};

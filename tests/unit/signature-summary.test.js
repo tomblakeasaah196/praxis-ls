@@ -166,8 +166,6 @@ describe("the amendment panel names what changed, and shows values only where it
 });
 
 describe("the payslip publishes its figures, unlike the contract (14810)", () => {
-  const canonical = require("../../src/services/signatures/canonical");
-  const fixtures = require("../fixtures/signature-canonical.fixtures");
   const payload = canonical.canonical("PAYSLIP", fixtures.PAYSLIP);
 
   test("states the employee, the employer, the month, the gross and the net", () => {

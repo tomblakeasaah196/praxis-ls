@@ -8,10 +8,13 @@ import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
-import { apiClientMock, renderScreen } from "@/test/screen-harness";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { MyHrPage } from "./my-hr";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
+// The Pay tab confirms receipt with Apply My Signature (14810), whose proof
+// sheet reads the signed-in person.
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const ROUTES = {
   "/hr/queries/mine": [

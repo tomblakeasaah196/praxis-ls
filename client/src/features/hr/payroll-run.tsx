@@ -666,7 +666,8 @@ export function RunView({
            warning about the seal; the server still decides what is sealed. */
         return null;
       });
-      const hasSeal = !!opts && opts.seals.some((x) => x.entity_id === d.entity_id);
+      const seals = Array.isArray(opts?.seals) ? opts.seals : null;
+      const hasSeal = !!seals && seals.some((x) => x.entity_id === d.entity_id);
       const ok = await confirm({
         title: tv("Validate and post the {{month}} payroll?", { month }),
         body: (
@@ -674,7 +675,7 @@ export function RunView({
             <p>{tv("This posts the payroll journal for {{amount}} to the ledger.", { amount: francs(summary?.totals.employer_cost) })}</p>
             <p>{tr("It also settles this month's deduction instalments. Neither can be undone from this page.")}</p>
             <p>{tr("Every payslip is sealed in your name.")}</p>
-            {opts && !hasSeal && (
+            {seals && !hasSeal && (
               <p className="text-warn">
                 {tr("You have not been given this company's seal, so the payslips will be validated without it.")}
               </p>
