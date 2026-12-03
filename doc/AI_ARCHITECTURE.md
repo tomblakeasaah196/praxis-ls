@@ -117,7 +117,7 @@ Multi-step reads chain freely; **no write executes without confirmation.**
 - `ai_action_run` — one per proposed action; states `PROPOSED → VALIDATION_FAILED | AWAITING_CONFIRM → CONFIRMED → EXECUTED | MANUAL_FALLBACK | REJECTED`. **Add:** `batch_id uuid` so a plan's actions group, confirm, and commit together.
 - `ai_conversation` / `ai_message` — sessions + turns.
 - `ai_document` / `ai_chunk` (pgvector) — the tenant corpus (schema cards, entity cards, docs).
-- Governance: `ai_feature_flag`, `ai_vendor_credential` (encrypted keys), `ai_budget_period`, `ai_usage_ledger`, `ai_budget_alert` (14840, one row per month and alert level). `ai_access_grant` is still in the schema with its history but is no longer read: who may use the assistant is a role permission (§6).
+- Governance: `ai_feature_flag`, `ai_vendor_credential` (encrypted keys), `ai_budget_period`, `ai_usage_ledger`, `ai_budget_alert` (14860, one row per month and alert level). `ai_access_grant` is still in the schema with its history but is no longer read: who may use the assistant is a role permission (§6).
 - `ai_health_event` (13940) — the QUALITY signals, append-only, deliberately separate from `ai_usage_ledger`. The ledger answers what a call cost, is tied to a budget period and is read by the spend cap; a turn that fell back to another vendor and came back truncated still *succeeded* in the only sense the ledger means. `conversation_id` carries no FK, matching the ledger, because a conversation can now be purged (13930) and an FK with no `ON DELETE` would block that.
 
 ## 6. Governance & safety
