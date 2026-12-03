@@ -9,6 +9,15 @@ export interface PlatformUser {
   is_active?: boolean;
   last_login_at?: string | null;
   created_at?: string;
+  /** Staff profile (platform 0131). The job title shows under the name; the role still decides access. */
+  job_title?: string | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  address?: string | null;
+  time_zone?: string | null;
+  /** Changes with every new photo; part of the photo's URL so a cached copy is replaced. */
+  avatar_updated_at?: string | null;
+  has_avatar?: boolean;
 }
 
 export interface PlatformRole {

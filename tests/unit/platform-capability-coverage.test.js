@@ -78,6 +78,15 @@ const SELF_SCOPED = new Set([
   // learning their own permissions. Scoping is tested in
   // platform-refresh-grace.test.js ("answers for the caller only").
   "get /me",
+  // Staff profiles (0131): the caller's own profile and photo. Every handler
+  // passes the CALLER's id to the service and takes no id from the path or
+  // body, and the body validator is strict (no role, no is_active). Scoping is
+  // tested in platform-user-profile.test.js, "the /me routes act on the caller".
+  "get /me/profile",
+  "patch /me/profile",
+  "get /me/avatar",
+  "post /me/avatar",
+  "delete /me/avatar",
 ]);
 
 /** Flatten an Express router into [{ method, path, handlerNames }]. */
@@ -206,10 +215,15 @@ describe("platform API — every authenticated route carries a capability gate",
       // Same tripwire as PUBLIC, for the same reason. Every entry here is a
       // route this file cannot prove is protected.
       expect([...SELF_SCOPED].sort()).toEqual([
+        "delete /me/avatar",
         "get /me",
+        "get /me/avatar",
+        "get /me/profile",
         "get /notifications",
         "get /notifications/unread-count",
         "get /push/key",
+        "patch /me/profile",
+        "post /me/avatar",
         "post /notifications/:id/read",
         "post /notifications/read-all",
         "post /push/subscribe",

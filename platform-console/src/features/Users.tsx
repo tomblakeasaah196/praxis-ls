@@ -5,6 +5,8 @@ import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Button, ConfirmModal, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { useToast } from "@/components/Toast";
+import { PersonAvatar, ProfileModal } from "@/components/Profile";
+import { localTime, roleName, setMe, useMe, whatsappLink } from "@/lib/profile";
 
 export function Users() {
   const { data, loading, error, reload } = useAsync<PlatformUser[]>(() => platform.users() as Promise<PlatformUser[]>);
@@ -14,7 +16,10 @@ export function Users() {
   const [pwd, setPwd] = useState<PlatformUser | null>(null);
   const [del, setDel] = useState<PlatformUser | null>(null);
   const writable = can("users.write");
-  const rows = data || [];
+  // Your own row follows the account menu, so a photo or title changed there
+  // shows here without a reload.
+  const me = useMe();
+  const rows = (data || []).map((u) => (me && u.platform_user_id === me.platform_user_id ? { ...u, ...me } : u));
   const roleCodes = (roles.data || []).map((r) => r.code);
 
   return (
@@ -31,9 +36,23 @@ export function Users() {
             <tbody>
               {rows.map((u) => (
                 <tr key={u.platform_user_id}>
-                  <td style={{ fontWeight: 600 }}>{u.full_name}{u.platform_user_id === session.user?.platform_user_id && <span className="muted" style={{ fontWeight: 400 }}> · you</span>}</td>
-                  <td className="mono dim">{u.email}</td>
-                  <td><Pill tone="mute">{u.role}</Pill></td>
+                  <td>
+                    <div className="row" style={{ gap: 10 }}>
+                      <PersonAvatar user={u} size={32} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 600 }}>
+                          {u.full_name}
+                          {u.platform_user_id === session.user?.platform_user_id && <span className="muted" style={{ fontWeight: 400 }}> · you</span>}
+                        </div>
+                        {u.job_title && <div className="muted" style={{ fontSize: 12.5 }}>{u.job_title}</div>}
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div className="mono dim">{u.email}</div>
+                    <Contact user={u} />
+                  </td>
+                  <td><Pill tone="mute">{roleName(u.role)}</Pill></td>
                   <td>{u.is_active === false ? <Pill tone="bad">Inactive</Pill> : <Pill tone="ok">Active</Pill>}</td>
                   <td className="dim">{u.last_login_at ? fmtDateTime(u.last_login_at) : "—"}</td>
                   <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
@@ -48,7 +67,18 @@ export function Users() {
         </div>
       )}
 
-      {form && <UserForm user={form === "new" ? null : form} roleCodes={roleCodes} onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />}
+      {form === "new" && <UserForm user={null} roleCodes={roleCodes} onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />}
+      {form && form !== "new" && (
+        <ProfileModal
+          user={form}
+          admin={{ roleCodes }}
+          onClose={() => setForm(null)}
+          onSaved={(u) => {
+            setMe(u);
+            reload();
+          }}
+        />
+      )}
       {pwd && <PasswordForm user={pwd} onClose={() => setPwd(null)} onSaved={() => setPwd(null)} />}
       {del && (
         <ConfirmModal
@@ -61,6 +91,23 @@ export function Users() {
         />
       )}
     </>
+  );
+}
+
+/** Phone, WhatsApp and local time, under the email. Nothing when none is set. */
+function Contact({ user }: { user: PlatformUser }) {
+  const wa = whatsappLink(user.whatsapp);
+  const time = localTime(user.time_zone);
+  const parts = [
+    user.phone && <a key="p" href={`tel:${user.phone.replace(/[^+\d]/g, "")}`}>{user.phone}</a>,
+    wa && <a key="w" href={wa} target="_blank" rel="noreferrer">WhatsApp</a>,
+    time && <span key="t" title={user.time_zone || undefined}>{time} local</span>,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <div className="muted" style={{ fontSize: 12.5, display: "flex", gap: 10, flexWrap: "wrap", marginTop: 2 }}>
+      {parts}
+    </div>
   );
 }
 
