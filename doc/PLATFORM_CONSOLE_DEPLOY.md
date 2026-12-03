@@ -8,6 +8,12 @@ the repeatable "what to run now."
 The subdomain **already exists** (`admin.praxisls.com`), so the one-time setup
 below is for reference/verification only. Skip to §2 for the actual rollout.
 
+> **Moving to the ops server (Dec 2026).** `admin.praxisls.com` is being moved to the
+> second server so it keeps working when this one is down: see
+> **`doc/OPS_ADMIN_CONSOLE.md`**. The main server keeps serving the copy described here
+> as the fallback, and pointing DNS back at it is the whole rollback. The console no
+> longer has an "API Endpoint" box: its API address is set when it is built.
+
 ---
 
 ## 1. One-time infra (already done — verify only)

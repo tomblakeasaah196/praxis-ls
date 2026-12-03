@@ -27,9 +27,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const fail = useCallback(
     (e: unknown) => {
       if (e instanceof ApiError && e.reauth) {
-        toast("Session expired — sign in again", "bad");
-        // App's auth gate will redirect on next render; force a hash change.
-        window.location.hash = "#/login";
+        // lib/api.ts has already signed every window out and gone to sign-in.
+        toast(e.message, "bad");
         return;
       }
       const msg = e instanceof Error ? e.message : "Something went wrong";

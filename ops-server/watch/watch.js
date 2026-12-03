@@ -1,0 +1,506 @@
+#!/usr/bin/env node
+/**
+ * The watch service: what the ops server knows, for the console, when the
+ * main server cannot answer (doc/OPS_PLATFORM_PLAN.md PR 3, doc/OPS_ADMIN_CONSOLE.md).
+ *
+ * The console's Status and Backups screens normally read the main server. When
+ * it is down they read this instead, through the ops server's web server at
+ * /watch/. It needs nothing from the main server: it reads three things the
+ * ops server already writes, read-only.
+ *
+ *   /watcher/status.json     the outside watcher's last minute (PR 2)
+ *   /backups/state/state.json the backup agent's notes: last restore test,
+ *                             failed pulls, last report (PR 1)
+ *   /backups/data/           the backup sets and document copies held here
+ *
+ * and a key derived from the backup key (/secrets/watch.key), only to check
+ * passes with. Never the backup key itself.
+ *
+ *   GET  /watch/health     204 when the outside watcher is still checking,
+ *                          503 when it has stopped. No body, no sign-in: the
+ *                          GitHub probe calls it to check the checker.
+ *   GET  /watch/overview   everything above, for a valid pass
+ *   POST /watch/redeem     a one-time link in, a pass out (once per link)
+ *
+ * A pass comes from the main server after every sign-in (GET
+ * /api/platform/ops/watch-pass), or from a one-time link printed here:
+ *
+ *   docker exec praxis-watch node watch.js --link "Name" [--hours 24]
+ *
+ * Nothing here can change anything. The Restore button is PR 4.
+ *
+ * Plain Node 20, no packages, for the same reason as the backup agent: the
+ * less there is to install here, the less there is to break on the one
+ * machine that must work when the other is gone.
+ */
+"use strict";
+
+const http = require("http");
+const fs = require("fs");
+const fsp = require("fs/promises");
+const path = require("path");
+const crypto = require("crypto");
+
+/** Beside this file once deployed; in the repo, where it lives. */
+function besideOrRepo(name, repoPath) {
+  for (const p of [`./${name}`, repoPath]) {
+    try {
+      return require(p);
+    } catch (err) {
+      if (err.code !== "MODULE_NOT_FOUND") throw err;
+    }
+  }
+  throw new Error(`${name} not found beside watch.js`);
+}
+const passes = besideOrRepo("watch-pass.js", "../../src/services/platform/watch-pass.js");
+const ladder = besideOrRepo("backup-ladder.js", "../../src/services/platform/backup-ladder.js");
+
+const VERSION = "1.0.0";
+const CFG = {
+  port: Number(process.env.WATCH_PORT || 8090),
+  watcherFile: process.env.WATCHER_STATUS || "/watcher/status.json",
+  agentState: process.env.AGENT_STATE || "/backups/state/state.json",
+  dataDir: process.env.BACKUP_DATA || "/backups/data",
+  keyFile: process.env.KEY_FILE || "/secrets/watch.key",
+  stateDir: process.env.WATCH_STATE_DIR || "/state",
+  publicUrl: (process.env.WATCH_PUBLIC_URL || "https://admin.praxisls.com").replace(/\/+$/, ""),
+};
+
+/** The watcher rewrites its file every minute; three missed minutes is a stop. */
+const WATCHER_FRESH_MS = 3 * 60_000;
+/** The agent works every 30 minutes; a long first download can run past one. */
+const AGENT_FRESH_MS = 75 * 60_000;
+const LINK_HOURS = 24;
+const LINK_PASS_DAYS = 7;
+const DU_EVERY_MS = 15 * 60_000;
+
+function log(msg, extra) {
+  process.stdout.write(`${new Date().toISOString()} ${msg}${extra ? ` ${JSON.stringify(extra)}` : ""}\n`);
+}
+
+/* ── Reading what the ops server knows ──────────────────────────────────── */
+
+/**
+ * The pass key: 32 bytes as hex, derived from the backup key at deploy time
+ * (install-all.sh). This service never holds the backup key itself: it is
+ * reachable from the internet, and a pass key opens nothing but these screens.
+ */
+function readKey() {
+  let text;
+  try {
+    text = fs.readFileSync(CFG.keyFile, "utf8").trim();
+  } catch {
+    return null;
+  }
+  return /^[0-9a-f]{64}$/.test(text) ? Buffer.from(text, "hex") : null;
+}
+
+/** JSON and its age, or null when the file is not there or not JSON. */
+async function readJson(file) {
+  try {
+    const [text, st] = await Promise.all([fsp.readFile(file, "utf8"), fsp.stat(file)]);
+    return { doc: JSON.parse(text), mtimeMs: st.mtimeMs };
+  } catch {
+    return null;
+  }
+}
+
+/** `20261203T1400Z` as an ISO time. */
+function setTime(id) {
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})Z$/.exec(String(id || ""));
+  return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00.000Z` : null;
+}
+
+async function heldSets() {
+  const out = [];
+  for (const tier of ladder.TIERS) {
+    let ids;
+    try {
+      ids = await fsp.readdir(path.join(CFG.dataDir, "sets", tier));
+    } catch (err) {
+      if (err.code === "ENOENT") continue;
+      throw err;
+    }
+    for (const id of ids) {
+      if (!ladder.isSetId(id)) continue;
+      const marker = await readJson(path.join(CFG.dataDir, "sets", tier, id, ".complete"));
+      if (!marker) continue; // still arriving
+      out.push({ id, tier, status: marker.doc.status || "OK", at: setTime(id) });
+    }
+  }
+  return out.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+}
+
+async function heldDocuments() {
+  try {
+    return (await fsp.readdir(path.join(CFG.dataDir, "documents")))
+      .filter((f) => /^docs-\d{8}T\d{4}Z(-legacy)?\.tar\.age$/.test(f))
+      .map((f) => f.replace(/\.tar\.age$/, ""))
+      .sort();
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+}
+
+/** Bytes held, measured in the background: walking 36 GB per request is not free. */
+const du = { bytes: null, at: null, running: false };
+async function measure() {
+  if (du.running) return;
+  du.running = true;
+  let n = 0;
+  async function walk(d) {
+    let entries;
+    try {
+      entries = await fsp.readdir(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) await walk(full);
+      else if (e.isFile()) n += (await fsp.stat(full).catch(() => ({ size: 0 }))).size;
+    }
+  }
+  try {
+    await walk(CFG.dataDir);
+    du.bytes = n;
+    du.at = new Date().toISOString();
+  } finally {
+    du.running = false;
+  }
+}
+
+async function freeBytes() {
+  try {
+    const st = await fsp.statfs(CFG.dataDir);
+    return Number(st.bavail) * Number(st.bsize);
+  } catch {
+    return null;
+  }
+}
+
+/** The restore test, without the noise a screen does not need. */
+function testSummary(t) {
+  if (!t) return null;
+  return {
+    set_id: t.set_id,
+    ok: !!t.ok,
+    started_at: t.started_at || null,
+    finished_at: t.finished_at || null,
+    databases: t.databases || 0,
+    tables: t.tables || 0,
+    rows_checked: t.rows_checked || 0,
+    mismatches: Array.isArray(t.mismatches) ? t.mismatches.length : 0,
+    restore_errors: Array.isArray(t.restore_errors) ? t.restore_errors.length : 0,
+    error: t.error ? String(t.error).slice(0, 500) : null,
+  };
+}
+
+/**
+ * What the console shows. Pure apart from the reads above, so the shape is
+ * the same in the tests as on the server.
+ */
+function shape({ watcher, agent, sets, documents, free, now = Date.now() }) {
+  const w = watcher && watcher.doc;
+  const a = agent && agent.doc;
+  // The newer of the two: the test reported to the main server, or the one
+  // waiting to be (pending_test is set when the main server could not be told).
+  const tests = [a && a.pending_test, a && a.last_test].filter(Boolean);
+  tests.sort((x, y) => String(y.finished_at || "").localeCompare(String(x.finished_at || "")));
+  return {
+    checked_at: new Date(now).toISOString(),
+    main: w
+      ? {
+          checked_at: w.checked_at || null,
+          fresh: now - watcher.mtimeMs < WATCHER_FRESH_MS,
+          targets: (w.targets || []).map((t) => ({
+            key: t.key,
+            name: t.name,
+            ok: !!t.ok,
+            ms: typeof t.ms === "number" ? t.ms : null,
+            detail: t.detail || null,
+            down_since: t.down_since || null,
+          })),
+        }
+      : null,
+    backups: {
+      sets: sets === null ? null : sets.slice(0, 200),
+      set_count: sets === null ? null : sets.length,
+      latest: sets && sets.length ? sets.find((s) => s.status === "OK") || sets[0] : null,
+      documents: documents === null ? null : documents.length,
+      latest_document: documents && documents.length ? documents[documents.length - 1] : null,
+      bytes_held: du.bytes,
+      measured_at: du.at,
+      free_bytes: free,
+      agent: a
+        ? {
+            last_cycle_at: new Date(agent.mtimeMs).toISOString(),
+            fresh: now - agent.mtimeMs < AGENT_FRESH_MS,
+            last_report_at: a.last_report_at || null,
+            pull_failures: a.pull_failures || 0,
+            pull_failing_since: a.pull_failing_since || null,
+          }
+        : null,
+    },
+    restore_test: testSummary(tests[0]),
+    // PR 4 puts the one-button stand-in here. Until then the console says so.
+    restore: { available: false },
+  };
+}
+
+async function overview() {
+  const [watcher, agent] = await Promise.all([readJson(CFG.watcherFile), readJson(CFG.agentState)]);
+  const sets = await heldSets().catch(() => null);
+  const documents = await heldDocuments().catch(() => null);
+  return shape({ watcher, agent, sets, documents, free: await freeBytes() });
+}
+
+/* ── Passes and one-time links ──────────────────────────────────────────── */
+
+const USED_FILE = () => path.join(CFG.stateDir, "used-links.json");
+
+async function usedLinks() {
+  try {
+    return JSON.parse(await fsp.readFile(USED_FILE(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+async function markUsed(jti, exp) {
+  const used = await usedLinks();
+  const now = Date.now() / 1000;
+  for (const [k, e] of Object.entries(used)) if (e < now) delete used[k]; // expired links cannot be replayed anyway
+  used[jti] = exp;
+  await fsp.mkdir(CFG.stateDir, { recursive: true });
+  const tmp = `${USED_FILE()}.tmp`;
+  await fsp.writeFile(tmp, JSON.stringify(used));
+  await fsp.rename(tmp, USED_FILE());
+}
+
+/**
+ * Withdrawn passes. A pass cannot be recalled from a device, so the ops server
+ * refuses passes ISSUED BEFORE a time it holds: per person (their id or their
+ * email) or for everyone. Set from the ops server, since the main server may
+ * be the thing that is down:
+ *
+ *   docker exec praxis-watch node watch.js --revoke owner@example.com
+ *   docker exec praxis-watch node watch.js --revoke all
+ *
+ * The person signs in again (while the main server is up) for a new pass.
+ */
+const REVOKED_FILE = () => path.join(CFG.stateDir, "revoked.json");
+
+async function revocations() {
+  try {
+    const r = JSON.parse(await fsp.readFile(REVOKED_FILE(), "utf8"));
+    return { all: Number(r.all) || 0, subjects: r.subjects && typeof r.subjects === "object" ? r.subjects : {} };
+  } catch {
+    return { all: 0, subjects: {} };
+  }
+}
+
+/** True when this pass was issued before a revocation that covers it. */
+function revoked(payload, r) {
+  const iat = Number(payload.iat) || 0;
+  const cut = Math.max(r.all || 0, Number(r.subjects[payload.sub]) || 0, payload.email ? Number(r.subjects[String(payload.email).toLowerCase()]) || 0 : 0);
+  return iat < cut;
+}
+
+async function revoke(who, now = Date.now()) {
+  const r = await revocations();
+  const at = Math.ceil(now / 1000);
+  if (who === "all") r.all = at;
+  else r.subjects[String(who).toLowerCase().includes("@") ? String(who).toLowerCase() : String(who)] = at;
+  await fsp.mkdir(CFG.stateDir, { recursive: true });
+  const tmp = `${REVOKED_FILE()}.tmp`;
+  await fsp.writeFile(tmp, JSON.stringify(r));
+  await fsp.rename(tmp, REVOKED_FILE());
+  return r;
+}
+
+/** One redeem at a time, so two requests carrying one link cannot both pass the "unused" check. */
+let redeemQueue = Promise.resolve();
+function oneAtATime(fn) {
+  const run = redeemQueue.then(fn, fn);
+  redeemQueue = run.catch(() => {});
+  return run;
+}
+
+/** A link: a pass of kind "link", short-lived and good for one redeem. */
+function makeLink(identity, name, hours = LINK_HOURS) {
+  const jti = crypto.randomBytes(12).toString("base64url");
+  const { pass, expires_at } = passes.sign(identity, {
+    sub: `link:${jti}`,
+    name: name || "Emergency link",
+    kind: "link",
+    caps: ["ops.read"],
+    ms: hours * 3_600_000,
+  });
+  return { url: `${CFG.publicUrl}/#/ops/server?link=${pass}`, expires_at };
+}
+
+/* ── HTTP ───────────────────────────────────────────────────────────────── */
+
+/** Failed sign-ins per address, so a guessing loop is slowed down. */
+const failures = new Map();
+const FAIL_WINDOW_MS = 15 * 60_000;
+const FAIL_LIMIT = 20;
+
+function clientIp(req) {
+  // Caddy is the only way in and sets X-Forwarded-For to the address it saw.
+  const xff = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return xff.length ? xff[xff.length - 1] : req.socket.remoteAddress;
+}
+
+function limited(ip, now = Date.now()) {
+  const f = failures.get(ip);
+  return !!f && now - f.since < FAIL_WINDOW_MS && f.n >= FAIL_LIMIT;
+}
+
+function failed(ip, now = Date.now()) {
+  const f = failures.get(ip);
+  if (!f || now - f.since >= FAIL_WINDOW_MS) failures.set(ip, { since: now, n: 1 });
+  else f.n += 1;
+  if (failures.size > 10_000) failures.clear();
+}
+
+function send(res, status, body) {
+  const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+  if (body === undefined) {
+    res.writeHead(status, headers);
+    return res.end();
+  }
+  res.writeHead(status, { ...headers, "Content-Type": "application/json; charset=utf-8" });
+  return res.end(JSON.stringify(body));
+}
+
+const err = (code, message) => ({ error: { code, message } });
+
+async function readBody(req, max = 8192) {
+  let size = 0;
+  const chunks = [];
+  for await (const c of req) {
+    size += c.length;
+    if (size > max) throw Object.assign(new Error("too large"), { status: 413 });
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, "http://watch");
+  const p = url.pathname.replace(/\/+$/, "");
+
+  if (p === "/watch/health" && (req.method === "GET" || req.method === "HEAD")) {
+    const w = await readJson(CFG.watcherFile);
+    return send(res, w && Date.now() - w.mtimeMs < WATCHER_FRESH_MS ? 204 : 503);
+  }
+
+  const ip = clientIp(req);
+  if (limited(ip)) return send(res, 429, err("TOO_MANY_ATTEMPTS", "Too many failed attempts. Wait 15 minutes."));
+  const identity = readKey();
+  if (!identity) return send(res, 503, err("NO_KEY", "The ops server has no pass key yet, so it cannot check a pass."));
+
+  if (p === "/watch/overview" && req.method === "GET") {
+    const auth = String(req.headers.authorization || "");
+    const presented = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (!presented) return send(res, 401, err("PASS_REQUIRED", "Sign in to the console once while the main server is up, or use a link printed on the ops server."));
+    const v = passes.verify(identity, presented);
+    if (!v.ok || v.payload.kind !== "pass") {
+      failed(ip);
+      return send(res, 401, err("PASS_INVALID", v.reason === "expired" ? "This device's pass has expired." : "This pass is not valid on the ops server."));
+    }
+    if (revoked(v.payload, await revocations())) {
+      return send(res, 401, err("PASS_INVALID", "This device's pass has been withdrawn. Sign in again while the main server is up."));
+    }
+    const data = await overview();
+    data.pass = { name: v.payload.name, email: v.payload.email, expires_at: new Date(v.payload.exp * 1000).toISOString() };
+    return send(res, 200, { data });
+  }
+
+  if (p === "/watch/redeem" && req.method === "POST") {
+    let link = "";
+    try {
+      link = String(JSON.parse((await readBody(req)) || "{}").link || "");
+    } catch (e) {
+      return send(res, e.status || 400, err("BAD_REQUEST", "Send the link as JSON: { \"link\": \"...\" }."));
+    }
+    const v = passes.verify(identity, link);
+    if (!v.ok || v.payload.kind !== "link") {
+      failed(ip);
+      return send(res, 401, err("LINK_INVALID", v.reason === "expired" ? "This link has expired. Ask for a new one." : "This link is not valid."));
+    }
+    if (revoked(v.payload, await revocations())) {
+      return send(res, 401, err("LINK_INVALID", "This link has been withdrawn. Ask for a new one."));
+    }
+    const first = await oneAtATime(async () => {
+      if ((await usedLinks())[v.payload.sub]) return false;
+      await markUsed(v.payload.sub, v.payload.exp);
+      return true;
+    });
+    if (!first) {
+      failed(ip);
+      return send(res, 401, err("LINK_USED", "This link has already been used. Ask for a new one."));
+    }
+    const issued = passes.sign(identity, {
+      sub: v.payload.sub,
+      name: v.payload.name,
+      caps: v.payload.caps,
+      ms: LINK_PASS_DAYS * passes.DAY_MS,
+    });
+    log("link redeemed", { name: v.payload.name, ip });
+    return send(res, 200, { data: { pass: issued.pass, expires_at: issued.expires_at } });
+  }
+
+  return send(res, 404, err("NOT_FOUND", "Not found"));
+}
+
+function start() {
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch((e) => {
+      log("request failed", { error: e.message });
+      if (!res.headersSent) send(res, 500, err("WATCH_FAILED", "The watch service could not read its files."));
+    });
+  });
+  server.requestTimeout = 15_000;
+  server.listen(CFG.port, () => log(`watch service ${VERSION} on :${CFG.port}`));
+  measure().catch(() => {});
+  setInterval(() => measure().catch(() => {}), DU_EVERY_MS).unref();
+  return server;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const rv = args.indexOf("--revoke");
+  if (rv !== -1) {
+    const who = args[rv + 1];
+    if (!who) throw new Error('say whose passes to withdraw: an email, a person id, or "all"');
+    await revoke(who);
+    process.stdout.write(`Passes issued before now are refused for: ${who}
+`);
+    return;
+  }
+  const at = args.indexOf("--link");
+  if (at !== -1) {
+    const identity = readKey();
+    if (!identity) throw new Error(`no pass key at ${CFG.keyFile}`);
+    const name = args[at + 1] && !args[at + 1].startsWith("--") ? args[at + 1] : "Emergency link";
+    const h = args.indexOf("--hours");
+    const hours = h !== -1 ? Math.min(Math.max(Number(args[h + 1]) || LINK_HOURS, 1), 72) : LINK_HOURS;
+    const { url, expires_at } = makeLink(identity, name, hours);
+    process.stdout.write(`One-time link for ${name}, good until ${expires_at} (UTC), once:\n${url}\n`);
+    return;
+  }
+  start();
+}
+
+if (require.main === module) {
+  main().catch((e) => {
+    log("stopped", { error: e.message });
+    process.exit(1);
+  });
+}
+
+module.exports = { revoke, revoked, revocations, shape, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS };

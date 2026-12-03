@@ -385,6 +385,25 @@ describe("OBS-E2 — the browser can report", () => {
     expect(received[0].extra.kind).toBe("render");
   });
 
+  it("accepts a report sent as text/plain, as a cross-origin beacon must be", async () => {
+    // The platform console on the ops server reports to the main server's
+    // origin; sendBeacon can only cross origins with a "simple" content type.
+    freshReporter();
+    const { router } = require("../../src/routes/client-errors");
+    const app = express();
+    app.use("/api", router);
+
+    const res = await request(app)
+      .post("/api/client-errors")
+      .set("Content-Type", "text/plain;charset=UTF-8")
+      .send(JSON.stringify({ message: "Console crashed", name: "Error", kind: "window", surface: "platform-console" }));
+    await settle();
+
+    expect(res.status).toBe(204);
+    expect(received[0]).toMatchObject({ origin: "browser", message: "Console crashed" });
+    expect(received[0].extra.surface).toBe("platform-console");
+  });
+
   it("drops errors thrown by the user's browser EXTENSIONS", async () => {
     // Wallet extensions inject content scripts into the page and share one
     // window.onerror, so `Cannot redefine property: ethereum` — two wallets

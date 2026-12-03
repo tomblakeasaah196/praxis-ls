@@ -144,6 +144,30 @@ const backupOverview = asyncHandler(async (_req, res) =>
   res.json({ data: await require("../../../services/platform/backup-overview.service").overview() }),
 );
 
+// The watch pass (doc/OPS_ADMIN_CONSOLE.md): the console asks for one after
+// every sign-in and keeps it, so the ops server's watch screens still open
+// while this server is down. Signed with a key derived from the backup key,
+// which the ops server holds too. No key yet means no pass, said plainly: the
+// console then shows the watch screens only to someone holding a printed link.
+// ops.read only. A pass cannot be recalled from a device (the ops server can
+// refuse it: watch.js --revoke), so it carries no power to change anything;
+// PR 4 decides what Restore requires on top of it.
+const OPS_PASS_CAPS = ["ops.read"];
+const watchPass = asyncHandler(async (req, res) => {
+  const key = await require("../../../services/platform/backup-crypto.service").resolveKey();
+  if (!key) return res.json({ data: { pass: null, expires_at: null, reason: "no_backup_key" } });
+  const u = req.platformUser;
+  const root = u.role === "PLATFORM_ROOT_ADMIN";
+  const caps = OPS_PASS_CAPS.filter((c) => root || (req.platformCaps && req.platformCaps.has(c)));
+  const { pass, expires_at } = require("../../../services/platform/watch-pass").sign(key.identity, {
+    sub: u.platform_user_id,
+    email: u.email,
+    name: u.full_name,
+    caps,
+  });
+  return res.json({ data: { pass, expires_at, reason: null } });
+});
+
 // `pruneBackups`, not `pruneRetention`: the button says "apply retention", and
 // retention means the dumps AND the WAL archive. Calling the single-prefix
 // helper here is how the console spent months reporting a completed sweep that
@@ -489,6 +513,7 @@ module.exports = {
   backupAll,
   backupOverview,
   backupPrune,
+  watchPass,
   objectStatus,
   objectSync,
   objectScan,

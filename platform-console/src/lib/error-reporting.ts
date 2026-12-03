@@ -20,7 +20,22 @@
  * network round-trip in it.
  */
 
-const ENDPOINT = "/api/client-errors";
+/**
+ * On the API's origin, not this page's. Served by the ops server
+ * (doc/OPS_ADMIN_CONSOLE.md), this page's /api/* answers 410: a relative
+ * address would have queued every crash report into a refusal, and
+ * sendBeacon reports success at queueing, so nothing would ever have noticed.
+ * Same origin when the main server serves the console.
+ */
+const API_ORIGIN = (() => {
+  try {
+    const base = import.meta.env.VITE_PLATFORM_API_BASE;
+    return base ? new URL(base).origin : "";
+  } catch {
+    return "";
+  }
+})();
+const ENDPOINT = API_ORIGIN + "/api/client-errors";
 const SURFACE = "platform-console";
 
 const DEDUPE_WINDOW_MS = 60_000;
@@ -55,15 +70,20 @@ function fingerprint(r: ClientErrorReport): string {
 function send(body: ClientErrorReport & { surface: string }): void {
   try {
     const payload = JSON.stringify(body);
+    // text/plain, not application/json: across origins (the ops server's
+    // console reporting to the main server) a JSON type needs a CORS
+    // preflight, which sendBeacon cannot make and a keepalive fetch may not.
+    // A plain-text body is a "simple" request, and the endpoint reads it as JSON.
     if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
-      const ok = navigator.sendBeacon(ENDPOINT, new Blob([payload], { type: "application/json" }));
+      const ok = navigator.sendBeacon(ENDPOINT, new Blob([payload], { type: "text/plain;charset=UTF-8" }));
       if (ok) return;
     }
     void fetch(ENDPOINT, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
       body: payload,
       keepalive: true,
+      credentials: "omit",
     }).catch(() => {
       /* @silent:teardown — reporting must never surface an error of its own */
     });

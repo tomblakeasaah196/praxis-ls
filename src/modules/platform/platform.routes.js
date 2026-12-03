@@ -48,6 +48,9 @@ router.use("/", require("./ops/ops.routes"));
 // the brief and a test alert. Its own router beside ops, under the same caps.
 router.use("/", require("./monitoring/monitoring.routes"));
 
+// Any signed-in platform user may ask who they are; it needs no capability.
+router.get("/me", c.me);
+
 router.get("/catalogue/modules", requireCap("catalogue.read"), c.listModules);
 router.get("/catalogue/features", requireCap("catalogue.read"), c.listFeatures);
 router.get("/catalogue/capabilities", requireCap("roles.read"), c.capsCatalogue);

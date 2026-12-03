@@ -51,6 +51,8 @@ router.get("/ops/backups/preflight", requireCap("ops.read"), c.backupPreflight);
 // actually holds right now — is the one number a nightly-dump dashboard cannot
 // tell you, and it changes on a 15-minute cadence rather than a daily one.
 router.get("/ops/backups/wal", requireCap("ops.read"), c.walStatus);
+// The pass for the ops server's watch screens (doc/OPS_ADMIN_CONSOLE.md).
+router.get("/ops/watch-pass", requireCap("ops.read"), c.watchPass);
 router.post("/ops/backups", requireCap("ops.operate"), c.backupAll);
 router.post("/ops/backups/prune", requireCap("ops.operate"), c.backupPrune);
 router.post("/ops/backups/:slug", requireCap("ops.operate"), validateParams("slug"), c.backupOne);

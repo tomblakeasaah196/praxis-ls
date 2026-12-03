@@ -10,6 +10,8 @@ import { Button, Card, ConfirmModal, Empty, Loading, Modal, PageHeader, Pill } f
 import { useToast } from "@/components/Toast";
 import { RestoreDatabaseModal, RestoreObjectsModal } from "./OpsRestoreModal";
 import { BackupPlaces } from "./BackupPlaces";
+import { MainDownView } from "./OpsServer";
+import { isMainUnreachable } from "@/lib/api";
 
 /**
  * WS-B1 / B2 / B3 / B4 — backup freshness, the run log, object sync and the
@@ -55,6 +57,9 @@ export function OpsBackups() {
       .catch(fail)
       .finally(() => setBusy(null));
   };
+
+  // The main server is down: the copies held on the second server, not an error.
+  if (isMainUnreachable(status.error) || isMainUnreachable(overview.error)) return <MainDownView page="backups" />;
 
   const s = status.data;
   const d = drills.data;

@@ -10,6 +10,8 @@ import { Callout, KpiGrid, KpiTile, OverallHealth, StatusList, StatusRow } from 
 import { useToast } from "@/components/Toast";
 import { canOpenPath } from "@/components/nav";
 import { CallsPipeline } from "./CallsPipeline";
+import { MainDownView } from "./OpsServer";
+import { isMainUnreachable } from "@/lib/api";
 
 /**
  * Monitoring · Status (doc/OPS_PLATFORM_PLAN.md PR 2, after MyCity's hub).
@@ -53,6 +55,9 @@ export function OpsStatus() {
       .catch(fail)
       .finally(() => setBusy(false));
   };
+
+  // The main server is down: what the second server knows, not an error.
+  if (isMainUnreachable(error)) return <MainDownView page="status" />;
 
   const checks = data?.checks ?? [];
   const shown = all ? checks : checks.filter((c) => c.state !== "up");

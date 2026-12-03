@@ -1,6 +1,9 @@
-import { type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { session } from "@/lib/api";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { getSessionVersion, hasUser, restoreUser, session, subscribeSession } from "@/lib/api";
+import { watchAvailable } from "@/lib/watch-api";
+import { Button, Loading } from "@/components/ui";
+import { Callout } from "@/components/blocks";
 import { Shell } from "@/components/Shell";
 import { Login } from "@/features/Login";
 import { Overview } from "@/features/Overview";
@@ -22,15 +25,70 @@ import { OpsUptime } from "@/features/ops/OpsUptime";
 import { OpsMaintenance } from "@/features/ops/OpsMaintenance";
 import { OpsCommsCalls } from "@/features/ops/OpsCommsCalls";
 import { OpsUsage } from "@/features/ops/OpsUsage";
+import { OpsServer, OpsServerStandalone } from "@/features/ops/OpsServer";
 import { BuildingBlocks } from "@/features/BuildingBlocks";
 
+/** Draw again whenever the session changes, in this window or another one. */
+function useSession() {
+  useSyncExternalStore(subscribeSession, getSessionVersion);
+}
+
+/**
+ * A token whose person is not known (lost to a race between windows on 3 Dec
+ * 2026): find out who it is before drawing the frame. Never draw the menu for
+ * an unknown person: it hides every capability-gated page and reads as
+ * features removed.
+ */
+/** Waits between automatic retries when the sign-in could not be checked. */
+const RESTORE_RETRY_MS = [5_000, 15_000, 30_000, 60_000];
+
+function RestoreUser() {
+  const [state, setState] = useState<"checking" | "unreachable" | "failed">("checking");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    let timer: number | undefined;
+    setState("checking");
+    void restoreUser().then((r) => {
+      if (!live || r === "ok" || r === "ended") return;
+      setState(r);
+      // A server error or a refusal to answer is not a sign-out: try again by
+      // itself, more slowly each time, and let the person press Try Again.
+      timer = window.setTimeout(() => setAttempt((n) => n + 1), RESTORE_RETRY_MS[Math.min(attempt, RESTORE_RETRY_MS.length - 1)]);
+    });
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [attempt]);
+  if (state === "checking" && attempt === 0) return <Loading label="Checking your sign-in" />;
+  return (
+    <div style={{ maxWidth: 560, margin: "64px auto", padding: "0 16px" }}>
+      <Callout
+        tone={state === "unreachable" ? "bad" : "warn"}
+        action={watchAvailable() ? <Link to="/ops/server">Open Ops Server</Link> : undefined}
+      >
+        {state === "unreachable"
+          ? "The main server is not answering, so your sign-in cannot be checked."
+          : "Your sign-in could not be checked yet. Trying again."}
+      </Callout>
+      <div style={{ marginTop: 16 }}>
+        <Button onClick={() => setAttempt((n) => n + 1)}>Try Again</Button>
+      </div>
+    </div>
+  );
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
+  useSession();
   const loc = useLocation();
   if (!session.token) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  if (!hasUser()) return <RestoreUser />;
   return <Shell>{children}</Shell>;
 }
 
 export default function App() {
+  useSession();
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
@@ -66,6 +124,14 @@ export default function App() {
           invisible without a metric. */}
       <Route path="/ops/comms" element={<RequireAuth><OpsCommsCalls /></RequireAuth>} />
       <Route path="/ops/usage" element={<RequireAuth><OpsUsage /></RequireAuth>} />
+      {/* Ops Server (doc/OPS_ADMIN_CONSOLE.md): read from the second server,
+          so it opens WITHOUT a console session too, for someone who cannot
+          sign in because the main server is down and holds a watch pass or a
+          one-time link instead. The watch service checks the pass. */}
+      {/* With a token but no known person (it cannot be checked while the
+          main server is down), the standalone page, not the frame: through
+          RequireAuth this link would loop back to "cannot be checked". */}
+      <Route path="/ops/server" element={session.token && hasUser() ? <RequireAuth><OpsServer /></RequireAuth> : <OpsServerStandalone />} />
       {/* The catalogue of the console's building blocks, not in the navigation. */}
       <Route path="/building-blocks" element={<RequireAuth><BuildingBlocks /></RequireAuth>} />
       <Route path="/audit" element={<RequireAuth><Audit /></RequireAuth>} />

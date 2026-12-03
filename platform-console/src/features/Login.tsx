@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { platform, saveSession, session, setBase } from "@/lib/api";
+import { Link, useNavigate } from "react-router-dom";
+import { isMainUnreachable, platform, saveSession } from "@/lib/api";
+import { renewPass, storedPass, watchAvailable } from "@/lib/watch-api";
 import { Button, Field } from "@/components/ui";
 import { Callout } from "@/components/blocks";
 import { useToast } from "@/components/Toast";
@@ -11,22 +12,24 @@ export function Login() {
   const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [base, setBaseVal] = useState(session.base);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [down, setDown] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setErr(null);
-    const clean = base.trim().replace(/\/$/, "");
-    setBase(clean);
+    setDown(false);
     try {
       const data = await platform.login(email.trim(), password);
-      saveSession(clean, data.access_token, data.refresh_token ?? null, data.user);
+      saveSession(data.access_token, data.refresh_token ?? null, data.user);
+      // The pass for the ops server's watch screens, for a later outage.
+      void renewPass(true);
       toast("Welcome, " + (data.user.full_name || data.user.email));
       nav("/overview");
     } catch (e2) {
+      setDown(isMainUnreachable(e2));
       setErr(e2 instanceof Error ? e2.message : "Sign-in failed");
     } finally {
       setBusy(false);
@@ -52,14 +55,17 @@ export function Login() {
             <Field label="Password">
               <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </Field>
-            {err && <Callout tone="bad">{err}</Callout>}
+            {err && (
+              <Callout
+                tone="bad"
+                action={down && watchAvailable() && storedPass() ? <Link to="/ops/server">Open Ops Server</Link> : undefined}
+              >
+                {err}
+              </Callout>
+            )}
             <Button variant="primary" type="submit" loading={busy} style={{ width: "100%", minHeight: 44 }}>
               Sign In
             </Button>
-            <details style={{ fontSize: 13 }}>
-              <summary className="muted" style={{ cursor: "pointer", minHeight: 32 }}>API Endpoint</summary>
-              <input style={{ marginTop: 8 }} aria-label="API endpoint" value={base} onChange={(e) => setBaseVal(e.target.value)} />
-            </details>
           </form>
           <p className="muted" style={{ fontSize: 13, marginTop: 28 }}>
             You see each organisation&rsquo;s set-up and health, never its business records.

@@ -1,0 +1,87 @@
+# admin.praxisls.com on the ops server (doc/OPS_ADMIN_CONSOLE.md).
+#
+# Caddy serves the console's static files and passes /watch/ to the watch
+# service. The console calls the main server's API directly
+# (https://praxisls.com/api/platform, baked in at build time), so nothing here
+# proxies tenant or platform data: a pass-through from Phoenix would add a
+# transatlantic round trip to every click and hide every visitor's address
+# behind this server's.
+#
+# Certificates: ./local/tls-mode.caddy is server state, written by
+# ops-server/deploy/tls-mode.sh and never by a deploy. Before the DNS switch it
+# says `tls internal` (Caddy's own certificate, for checks with curl
+# --resolve); at the switch it is emptied and Caddy fetches a Let's Encrypt
+# certificate over HTTP. No DNS key is held here (owner, 3 Dec 2026).
+# No trusted_proxies: nobody stands in front of Caddy, so an X-Forwarded-For
+# sent by a visitor is never believed, and Caddy writes the address it saw.
+{
+	skip_install_trust
+}
+
+(console_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "SAMEORIGIN"
+		Cross-Origin-Opener-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# The API and its live feed are on the main server: connect-src names
+		# exactly that origin, over HTTPS and WSS, and nothing wider.
+		Content-Security-Policy "default-src 'self'; base-uri 'self'; font-src 'self' data:; form-action 'self'; frame-ancestors 'self'; img-src 'self' data: blob:; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' {$API_ORIGIN:https://praxisls.com} {$API_WS_ORIGIN:wss://praxisls.com}; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests"
+		-Server
+	}
+}
+
+{$ADMIN_HOST:admin.praxisls.com} {
+	import /etc/caddy-local/tls-mode.caddy
+	import console_headers
+	encode zstd gzip
+
+	handle /watch/* {
+		reverse_proxy watch:8090
+	}
+
+	# A console installed before the move still runs the copy the main server
+	# served, which calls the API on THIS host. Its service worker offers the
+	# new copy on the next load; until then it gets a plain answer it can show,
+	# not the console's own index.html read as data.
+	@old_api path /api/* /socket.io/*
+	handle @old_api {
+		header Content-Type "application/json; charset=utf-8"
+		header Cache-Control "no-store"
+		respond `{"error":{"code":"CONSOLE_OUTDATED","message":"This copy of the console is out of date. Reload the page to update it."}}` 410
+	}
+
+	handle {
+		# `current` is a link to the release the last deploy put in place, so a
+		# deploy swaps the whole console at once and never half of it.
+		root * /srv/console/current
+		# The installed app's worker, shell and manifest are revalidated on
+		# every load, or a deploy reaches an installed console late and its
+		# update prompt never shows (the same rule as src/server.js).
+		@fresh path /sw.js /index.html / /manifest.webmanifest /push-handler.js /registerSW.js
+		header @fresh Cache-Control "no-cache"
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# Any other name or a bare address on port 80: only the watcher's health, for
+# the GitHub probe, which checks this server by its address (a secret) and so
+# needs neither DNS nor a certificate. Everything else is refused.
+:80 {
+	handle /watch/health {
+		reverse_proxy watch:8090
+	}
+	handle {
+		respond 404
+	}
+}

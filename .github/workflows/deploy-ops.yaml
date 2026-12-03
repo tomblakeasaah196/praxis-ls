@@ -1,0 +1,185 @@
+# Deploy the ops server (doc/OPS_ADMIN_CONSOLE.md, OPS_PLATFORM_PLAN PR 3).
+#
+# Everything the second server runs, in one bundle: admin.praxisls.com's
+# console files and web server, the watch service, the outside watcher and the
+# backup agent. Until this workflow they were installed by hand.
+#
+# WHEN. After the main Deploy succeeds, so the console that lands here calls an
+# API that already has every endpoint it expects. When the main server is the
+# thing that is down, Deploy cannot succeed: run this one by hand
+# (Actions -> Deploy Ops Server -> Run workflow), which is exactly the moment
+# the ops server may need a fix.
+#
+# WHICH COMMIT. The one the main server says it is running (`build.commit` at
+# /api/health), so a rollback Deploy rolls the console back with the API. By
+# hand: the commit typed in, or main. Only if the main server cannot answer
+# does the automatic path fall back to the commit that triggered it.
+#
+# TWO JOBS, on purpose. `build` runs npm and the repository's own scripts and
+# never sees the deploy key. `deploy` holds the key and runs no npm and no
+# repository script: it downloads the bundle and pipes it over SSH. A malicious
+# package in the console's dependencies can spoil a bundle, which install-all
+# runs as root, so the key is also scoped: it lives in the `ops` environment,
+# which only `main` may deploy from.
+#
+# On the server the key's authorized_keys line forces
+# /usr/local/sbin/praxis-ops-receive (ops-server/deploy/receive.sh), which
+# unpacks the bundle and runs its install-all.sh AS ROOT. So whoever can get a
+# bundle to that key controls the ops server, including its backup key; that
+# is what the environment protection and this split are for.
+#
+# Images: Caddy and Node are official multi-arch images pinned by digest; the
+# backup agent's image is built on the server itself. All run on arm64.
+#
+# `ops` environment secrets (never in this public file):
+#   OPS_SERVER_HOST     the ops server's address (a repository copy stays for
+#                       uptime.yaml, which only checks it)
+#   OPS_DEPLOY_KEY      the deploy key's PRIVATE half; used for nothing else
+#   OPS_KNOWN_HOSTS     the server's host key, so a stranger answering at that
+#                       address is refused rather than trusted on sight
+name: Deploy Ops Server
+
+on:
+  workflow_run:
+    workflows: ["Deploy"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit SHA or branch to deploy (blank = current main)"
+        required: false
+        type: string
+
+concurrency:
+  group: deploy-ops
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+    steps:
+      - name: Which commit
+        id: ref
+        env:
+          INPUT_REF: ${{ github.event.inputs.ref }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            ref="${INPUT_REF:-main}"
+          else
+            # What the main server is actually running after that Deploy.
+            ref="$(curl -fsS --max-time 15 https://praxisls.com/api/health | python3 -c 'import json,sys; print(json.load(sys.stdin)["build"]["commit"])' || true)"
+            if ! printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "::warning::the main server did not say which commit it runs; using the commit that triggered this run"
+              ref="$RUN_SHA"
+            fi
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "deploying $ref"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          persist-credentials: false
+          # The whole history, so the check below can see main.
+          fetch-depth: 0
+
+      - name: Refuse a commit that is not on main
+        # The `ops` environment only lets a run started FROM main hold the
+        # key; it does not check the commit that run builds. That comes from
+        # the dispatch box or from the main server's /api/health, and either
+        # could name an unreviewed branch or a fork's pull request (fetchable
+        # by SHA in a public repository), whose install-all.sh would then run
+        # as root on the ops server. Only commits main already contains are
+        # built, before any package is installed.
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          head="$(git rev-parse HEAD)"
+          if ! git merge-base --is-ancestor "$head" origin/main; then
+            echo "::error::$head is not on main. Only reviewed commits on main are deployed to the ops server."
+            exit 1
+          fi
+          echo "$head is on main"
+
+      - name: Use Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install the console's dependencies
+        run: npm ci --no-audit --no-fund --prefix platform-console
+
+      - name: Build the bundle
+        # bundle.sh bakes the API address into the console and refuses a build
+        # that does not carry it, so the console can never call the ops server
+        # for data it does not have.
+        env:
+          VITE_PLATFORM_API_BASE: https://praxisls.com/api/platform
+          VITE_OPS_WATCH_BASE: /watch
+        run: bash ops-server/deploy/bundle.sh "$RUNNER_TEMP/ops-bundle.tgz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ops-bundle
+          path: ${{ runner.temp }}/ops-bundle.tgz
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: ops
+    steps:
+      # No checkout, no npm, no repository script: only the bundle and ssh.
+      - uses: actions/download-artifact@v4
+        with:
+          name: ops-bundle
+          path: ${{ runner.temp }}/bundle
+
+      - name: Hand the bundle to the ops server
+        env:
+          OPS_SERVER_HOST: ${{ secrets.OPS_SERVER_HOST }}
+          OPS_DEPLOY_KEY: ${{ secrets.OPS_DEPLOY_KEY }}
+          OPS_KNOWN_HOSTS: ${{ secrets.OPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$OPS_SERVER_HOST" ] || [ -z "$OPS_DEPLOY_KEY" ] || [ -z "$OPS_KNOWN_HOSTS" ]; then
+            echo "::error::OPS_SERVER_HOST, OPS_DEPLOY_KEY and OPS_KNOWN_HOSTS must be set in the ops environment (doc/OPS_ADMIN_CONSOLE.md)."
+            exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$OPS_DEPLOY_KEY" > ~/.ssh/ops_deploy
+          chmod 600 ~/.ssh/ops_deploy
+          printf '%s\n' "$OPS_KNOWN_HOSTS" > ~/.ssh/ops_known_hosts
+          # The server runs its own forced command whatever is asked here; the
+          # bundle arrives on standard input. 20-minute cap: a first install
+          # builds the backup agent's image.
+          timeout 20m ssh -i ~/.ssh/ops_deploy \
+            -o IdentitiesOnly=yes \
+            -o UserKnownHostsFile=~/.ssh/ops_known_hosts \
+            -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=20 \
+            "praxis-deploy@$OPS_SERVER_HOST" < "$RUNNER_TEMP/bundle/ops-bundle.tgz"
+
+      - name: Check from outside
+        # The watch service answers by address over plain HTTP whatever the
+        # certificate and DNS state, so this works before and after the move.
+        env:
+          OPS_SERVER_HOST: ${{ secrets.OPS_SERVER_HOST }}
+        run: |
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "http://$OPS_SERVER_HOST/watch/health" || true)"
+          echo "watch service: $code"
+          [ "$code" = "204" ] || { echo "::error::the ops server's watch service answered $code, not 204"; exit 1; }
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/ops_deploy ~/.ssh/ops_known_hosts

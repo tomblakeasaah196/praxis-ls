@@ -20,7 +20,12 @@ else
 fi
 sudo cp "$HERE/docker-compose.yml" "$ROOT/"
 sudo chown -R root:root "$ROOT"
-sudo chmod 700 "$ROOT/secrets" "$ROOT/data" "$ROOT/state"
+sudo chmod 700 "$ROOT/secrets"
+# data/ and state/ are readable by the watch service's group (2470, see
+# ops-server/edge/docker-compose.yml) and nobody else: the sets are encrypted,
+# and the restore test's working folder and key file stay root-only.
+sudo chgrp 2470 "$ROOT/data" "$ROOT/state"
+sudo chmod 750 "$ROOT/data" "$ROOT/state"
 
 # A password for the scratch database, made once and kept.
 if ! sudo test -f "$ROOT/secrets/scratch.env"; then

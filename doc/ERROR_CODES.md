@@ -678,7 +678,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SERVICE_TYPE_INVALID` | 422 | 2× | — |
 | `SERVICE_TYPE_NOT_FOUND` | 422 | 1× | — |
 | `SESSION_EXPIRED` | 401 | 3× | — |
-| `SESSION_REVOKED` | 401 | 8× | — |
+| `SESSION_REVOKED` | 401 | 9× | — |
 | `SETUP_REQUIRED` | 400 | 1× | — |
 | `SHIFT_DONE_TODAY` | 409 | 1× | — |
 | `SIBLING_MODE_TAKEN` | — | 1× | — |

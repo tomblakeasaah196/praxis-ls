@@ -72,6 +72,12 @@ const SELF_SCOPED = new Set([
   "get /push/key",
   "post /push/subscribe",
   "post /push/unsubscribe",
+  // Who am I (PR 3): the caller's own user and capabilities, taken from the
+  // verified token (req.platformUser), with no parameter that could name
+  // anyone else. Gating it on a capability would lock a person out of
+  // learning their own permissions. Scoping is tested in
+  // platform-refresh-grace.test.js ("answers for the caller only").
+  "get /me",
 ]);
 
 /** Flatten an Express router into [{ method, path, handlerNames }]. */
@@ -200,6 +206,7 @@ describe("platform API — every authenticated route carries a capability gate",
       // Same tripwire as PUBLIC, for the same reason. Every entry here is a
       // route this file cannot prove is protected.
       expect([...SELF_SCOPED].sort()).toEqual([
+        "get /me",
         "get /notifications",
         "get /notifications/unread-count",
         "get /push/key",
