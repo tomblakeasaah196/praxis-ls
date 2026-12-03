@@ -141,7 +141,10 @@ export type BackupOverview = {
   tests: BackupTest[];
   documents: { files: number; bytes: number };
   recent_sets: BackupSetRow[];
-  problems: { event: string; subject: string }[];
+  problems: { event: string; subject: string; quiet?: boolean }[];
+  settings_captured_at: string | null;
+  legacy: { objects_files: number; objects_bytes: number; objects_safe_to_remove: boolean | null } | null;
+  lost_document_chunks: Partial<Record<BackupPlaceName, number>>;
 };
 
 export type BackupRunKind = "PG_DUMP" | "WAL" | "OBJECT_SYNC" | "SNAPSHOT_SCAN";

@@ -74,8 +74,20 @@ export function BackupPlaces({ data, loading }: { data: BackupOverview | null; l
         </div>
         <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
           {data.documents.files} documents copied ({fmtBytes(data.documents.bytes)}). Each is copied once and again
-          only if it changes.
+          only if it changes.{" "}
+          {data.settings_captured_at
+            ? `Server settings last captured ${fmtDateTime(data.settings_captured_at)}.`
+            : "Server settings are captured at the next deploy."}
         </div>
+        {data.legacy && data.legacy.objects_files > 0 && (
+          <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+            The old document copies on this server ({data.legacy.objects_files} files,{" "}
+            {fmtBytes(data.legacy.objects_bytes)}){" "}
+            {data.legacy.objects_safe_to_remove
+              ? "are all held off the server now. The folder data/backups/objects can be removed by hand."
+              : "are being archived off the server, a slice with each backup. Keep the folder until this says otherwise."}
+          </div>
+        )}
       </Card>
 
       <Card title="Last Restore Test">

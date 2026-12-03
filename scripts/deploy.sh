@@ -480,22 +480,6 @@ fi
 # holding nothing.
 ls -1t "$BACKUP_DIR"/pre-deploy-*.sql.gz 2>/dev/null | tail -n +$((BACKUP_KEEP + 1)) | xargs -r rm -f
 
-# ---------------------------------------------------------------------------
-# The backup set carries .env (doc/OPS_PLATFORM_PLAN.md decision 3): it holds
-# ENCRYPTION_KEY, without which a restored platform vault cannot be read, and
-# nothing else backed it up. docker-compose.yml mounts it read-only into the
-# worker, which runs as uid 1000 (`node`). A root-only .env would make every
-# set incomplete, so grant exactly that uid read access by ACL, and say so
-# when the ACL tool is missing rather than failing the deploy.
-# ---------------------------------------------------------------------------
-if [ -f .env ]; then
-  if command -v setfacl >/dev/null 2>&1; then
-    setfacl -m u:1000:r .env 2>/dev/null || echo "   ! could not let the worker read .env; backup sets will say the settings are missing"
-  elif ! [ -r .env ] || [ "$(stat -c %a .env 2>/dev/null | cut -c3)" = "0" ]; then
-    echo "   ! setfacl is not installed (apt install acl); backup sets may not be able to read .env"
-  fi
-fi
-
 echo "── building images (tagged ${BUILD_SHA:0:8})"
 docker compose build \
   --build-arg BUILD_SHA="$BUILD_SHA" \
@@ -859,6 +843,41 @@ docker image prune -f --filter "until=168h" >/dev/null 2>&1 || true
 prune_tagged_images "$KEEP_IMAGES"
 # The build cache is not an image, so neither line above ever reached it.
 docker builder prune -f --filter "until=72h" >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------------------------
+# Server settings for the backup sets (doc/OPS_PLATFORM_PLAN.md decision 3).
+#
+# .env holds ENCRYPTION_KEY, without which a restored platform vault cannot be
+# read, and nothing else backed it up. It is captured HERE, by this script
+# running as root, rather than mounted into a container: .env and the compose
+# files are piped through `age` inside the worker and only the ENCRYPTED
+# archive is written, with the public key it was made for beside it. No
+# container mounts .env and no host account is granted read access to it.
+# Each 6-hourly set then carries the newest capture.
+#
+# Best effort, like `announce`: no backup key yet, or any failure, prints a
+# line and the deploy carries on. The Backups screen says when the settings
+# are missing from the sets.
+# ---------------------------------------------------------------------------
+echo "── capturing server settings for the backups"
+SETTINGS_TARGET="$(timeout 60 docker compose exec -T worker node scripts/ops/backup-recipient.js 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
+SETTINGS_RECIPIENT="${SETTINGS_TARGET%% *}"
+SETTINGS_DIR="${SETTINGS_TARGET#* }"
+if ! printf '%s' "$SETTINGS_RECIPIENT" | grep -Eq '^age1[0-9a-z]{58}$' || [ -z "$SETTINGS_DIR" ] || [ "$SETTINGS_DIR" = "$SETTINGS_TARGET" ]; then
+  echo "   no backup key is set yet: settings not captured (Console, Integrations, Backup Storage)"
+else
+  SETTINGS_FILES=".env docker-compose.yml"
+  if [ -f docker-compose.wal.yml ]; then SETTINGS_FILES="$SETTINGS_FILES docker-compose.wal.yml"; fi
+  # shellcheck disable=SC2086
+  if tar -cf - $SETTINGS_FILES 2>/dev/null \
+      | timeout 120 docker compose exec -T worker sh -c \
+          'set -e; d="$1"; mkdir -p "$d"; age -r "$2" -o "$d/host-settings.tar.age.partial"; mv "$d/host-settings.tar.age.partial" "$d/host-settings.tar.age"; printf "%s\n" "$2" > "$d/host-settings.recipient"' \
+          sh "$SETTINGS_DIR" "$SETTINGS_RECIPIENT"; then
+    echo "   captured, encrypted to ${SETTINGS_RECIPIENT:0:12}…"
+  else
+    echo "   ! could not capture the server settings; the next deploy tries again"
+  fi
+fi
 
 announce "Deploy ✓ ${HOSTNAME_S}: now running ${BUILD_SHA:0:8} (was ${PREVIOUS_SHA:0:8}), by ${DEPLOYER}"
 

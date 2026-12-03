@@ -39,51 +39,70 @@ async function authenticate(presented) {
   return crypto.timingSafeEqual(got, expected) ? { ok: true, recipient: key.recipient } : { ok: false, reason: "bad_token" };
 }
 
-/** Everything still on this server's disk that a puller may fetch. */
+/**
+ * Everything a puller may fetch: what is still on this server's disk, and what
+ * this server has let go of but the cloud copy holds. The second half matters:
+ * a document chunk leaves this disk as soon as R2 has it, and after an ops
+ * outage longer than 2 nights the older sets have left too. This server then
+ * streams them FROM R2, so the ops server still ends up with everything.
+ */
 async function catalogue() {
   const { rows: setRows } = await platformDb.query(
-    `SELECT set_id, tier, status, started_at, finished_at, bytes, files, key_recipient
-       FROM platform.backup_set
-      WHERE status IN ('OK','PARTIAL') AND removed_local_at IS NULL
-      ORDER BY set_id`,
+    `SELECT s.set_id, s.tier, s.status, s.started_at, s.finished_at, s.bytes, s.files, s.key_recipient
+       FROM platform.backup_set s
+      WHERE s.status IN ('OK','PARTIAL') AND ${availableSql("s.set_id", "s")}
+      ORDER BY s.set_id`,
   );
   const { rows: chunkRows } = await platformDb.query(
-    `SELECT chunk_id, set_id, path, files, bytes, sha256, created_at
-       FROM platform.backup_document_chunk
-      WHERE removed_local_at IS NULL
-      ORDER BY chunk_id`,
+    `SELECT d.chunk_id, d.set_id, d.path, d.files, d.bytes, d.sha256, d.created_at
+       FROM platform.backup_document_chunk d
+      WHERE ${availableSql("d.chunk_id", "d")}
+      ORDER BY d.chunk_id`,
   );
   return { sets: setRows, documents: chunkRows };
 }
 
+/** On this disk, or held by the cloud copy. Table alias and id column are constants. */
+function availableSql(idCol, alias) {
+  return `(${alias}.removed_local_at IS NULL OR EXISTS (SELECT 1 FROM platform.backup_copy c
+            WHERE c.item_id = ${idCol} AND c.place = 'cloud' AND c.status = 'OK'))`;
+}
+
 const SET_FILE_RE = /^sets\/(6h|daily|monthly)\/(\d{8}T\d{4}Z)\/[A-Za-z0-9._/-]+\.age$/;
-const CHUNK_FILE_RE = /^documents\/(docs-\d{8}T\d{4}Z)\.tar\.age$/;
+const CHUNK_FILE_RE = /^documents\/(docs-\d{8}T\d{4}Z(?:-legacy)?)\.tar\.age$/;
 
 /**
  * The absolute path of a file a puller asked for, or null. A path must match
  * the layout AND be named by a row still on local disk; a well-formed path to
  * anything else is refused the same way as a malformed one.
  */
+/** `{ local: <absolute path> }` or `{ cloud: <key> }`, or null. */
+async function where(rows, p) {
+  if (!rows.length) return null;
+  return rows[0].local ? { local: await store.localFile(p) } : { cloud: p };
+}
+
 async function resolveFile(rel) {
   const p = String(rel || "");
   if (p.includes("..") || p.includes("//")) return null;
   let m = SET_FILE_RE.exec(p);
   if (m) {
     const { rows } = await platformDb.query(
-      `SELECT 1 FROM platform.backup_set
-        WHERE set_id = $1 AND removed_local_at IS NULL
-          AND files @> jsonb_build_array(jsonb_build_object('path', $2::text))`,
+      `SELECT s.removed_local_at IS NULL AS local FROM platform.backup_set s
+        WHERE s.set_id = $1 AND ${availableSql("s.set_id", "s")}
+          AND s.files @> jsonb_build_array(jsonb_build_object('path', $2::text))`,
       [m[2], p],
     );
-    return rows.length ? store.localFile(p) : null;
+    return where(rows, p);
   }
   m = CHUNK_FILE_RE.exec(p);
   if (m) {
     const { rows } = await platformDb.query(
-      `SELECT 1 FROM platform.backup_document_chunk WHERE chunk_id = $1 AND path = $2 AND removed_local_at IS NULL`,
+      `SELECT d.removed_local_at IS NULL AS local FROM platform.backup_document_chunk d
+        WHERE d.chunk_id = $1 AND d.path = $2 AND ${availableSql("d.chunk_id", "d")}`,
       [m[1], p],
     );
-    return rows.length ? store.localFile(p) : null;
+    return where(rows, p);
   }
   return null;
 }
@@ -109,6 +128,29 @@ async function syncPlace(place, held) {
         AND NOT (item_id = ANY($2::text[]))`,
     [place, setIds.concat(chunkIds)],
   );
+  return forgetLostChunks();
+}
+
+/**
+ * A chunk that no place off this server holds any more, and that this server
+ * has already let go of, has gone. Its documents are taken off the "copied"
+ * list, so the next set copies the ones still in the vault again. (Documents
+ * deleted from the vault since are beyond reach by then; the alert in
+ * backup-overview says a chunk was lost so a person can look.)
+ */
+async function forgetLostChunks() {
+  const { rows } = await platformDb.query(
+    `DELETE FROM platform.backup_document d
+      USING platform.backup_document_chunk k
+      WHERE d.chunk_id = k.chunk_id
+        AND k.removed_local_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM platform.backup_copy c
+                         WHERE c.item_id = k.chunk_id AND c.place IN ('ops','cloud','drive') AND c.status = 'OK')
+      RETURNING d.chunk_id`,
+  );
+  const chunks = [...new Set(rows.map((r) => r.chunk_id))];
+  if (chunks.length) logger.error({ chunks, documents: rows.length }, "document chunks lost everywhere; their documents will be copied again");
+  return { forgotten_documents: rows.length, lost_chunks: chunks };
 }
 
 async function upsertPlace(place, { configured, sets_held = null, bytes_held = null, free_bytes = null, error = null, detail = {} }) {

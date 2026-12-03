@@ -248,20 +248,17 @@ async function alertEmail(cfg) {
   if (!valid.length) throw new Error("no alert email address configured");
 
   const platformMail = require("./platform-mail.service");
-  let r = null;
-  const sent = [];
-  for (const to of valid) {
-    r = await platformMail.send({
-      to,
-      subject: "[Praxis LS] Notice: test alert, the alert email works [alert.test]",
-      text:
-        "This is a test alert from Praxis LS. If you can read it, alert email reaches you.\n\n" +
-        "Failed or late backups, failed restore tests, corrupt documents and organisations that " +
-        "cannot serve will arrive here.",
-    });
-    if (!r || !r.ok) break;
-    sent.push(to);
-  }
+  // One message to the whole list, as a real alert goes: one sign-in, not one
+  // per address (the mail host bans an address after repeated failed ones).
+  const r = await platformMail.send({
+    to: valid,
+    subject: "[Praxis LS] Notice: test alert, the alert email works [alert.test]",
+    text:
+      "This is a test alert from Praxis LS. If you can read it, alert email reaches you.\n\n" +
+      "Failed or late backups, failed restore tests, corrupt documents and organisations that " +
+      "cannot serve will arrive here.",
+  });
+  const sent = r && r.ok ? valid : [];
 
   if (!r || !r.ok) {
     // `no_smtp_configured` is the common one on a fresh deployment and is worth

@@ -267,21 +267,50 @@ function platformConn() {
 
 /**
  * The server settings: `.env` (which carries ENCRYPTION_KEY, without which the
- * platform vault cannot be read), and the compose files. docker-compose.yml
- * mounts them read-only into the worker at BACKUP_SETTINGS_PATH.
+ * platform vault cannot be read) and the compose files.
+ *
+ * CAPTURED BY THE DEPLOY, NOT READ HERE. scripts/deploy.sh runs as root on the
+ * host; at every deploy it pipes those files through `age` inside the worker
+ * container and only the ENCRYPTED archive is written, to
+ * `<backup folder>/host-settings.tar.age`, with the public key it was
+ * encrypted to beside it. So no container mounts `.env` and no host account
+ * is granted read access to it. Each set copies the newest capture, byte for
+ * byte. A capture made with an older key is not used: the set records the
+ * settings as missing until the next deploy captures them again, and the
+ * Backups screen says so.
  */
-async function writeSettings(recipient, destFile) {
-  const dir = config.BACKUP_SETTINGS_PATH;
-  let entries = [];
+async function copySettings(recipient, destFile) {
+  const root = await store.localRoot();
+  let capturedFor;
   try {
-    entries = await fs.readdir(dir);
+    capturedFor = (await fs.readFile(path.join(root, "host-settings.recipient"), "utf8")).trim();
   } catch {
-    return { missing: `server settings are not mounted at ${dir}` };
+    return { missing: "the server settings have not been captured yet; the next deploy captures them" };
   }
-  if (!entries.includes(".env")) {
-    return { missing: `no .env under ${dir}: the server settings were not backed up` };
+  if (capturedFor !== recipient) {
+    return { missing: "the server settings were captured with a different key; the next deploy captures them again" };
   }
-  return encryptChildToFile(() => run("tar", ["-c", "-f", "-", "-C", dir, "."]), recipient, destFile);
+  const src = path.join(root, "host-settings.tar.age");
+  const st = await fs.stat(src);
+  const start = () => ({ child: { stdout: fsSync.createReadStream(src), kill() {} }, exited: Promise.resolve() });
+  const w = await copyToFile(start, destFile);
+  return { ...w, captured_at: st.mtime.toISOString() };
+}
+
+/** Copy an already-encrypted stream to `destFile`, atomically, counting and hashing. */
+async function copyToFile(start, destFile) {
+  await fs.mkdir(path.dirname(destFile), { recursive: true });
+  const tmp = `${destFile}.partial`;
+  const { child } = start();
+  const tap = new Tap();
+  try {
+    await pipeline(child.stdout, tap, fsSync.createWriteStream(tmp, { mode: 0o600 }));
+    await fs.rename(tmp, destFile);
+    return tap.result();
+  } catch (err) {
+    await fs.unlink(tmp).catch(() => {});
+    throw err;
+  }
 }
 
 /** Postgres roles and their password hashes, so a stand-in can recreate them. */
@@ -346,40 +375,104 @@ function pickChanged(files, known, capBytes) {
   return { take, bytes, pending: changed.length - take.length };
 }
 
-async function writeDocumentsChunk(setId, recipient) {
-  if (config.STORAGE_DRIVER !== "local") {
-    return { skipped: "documents live in a bucket (STORAGE_DRIVER=s3), not on this server's disk" };
+/** Free bytes on the filesystem that holds `dir`, or null when unknown. */
+async function freeBytes(dir) {
+  try {
+    const st = await fs.statfs(dir);
+    return Number(st.bavail) * Number(st.bsize);
+  } catch {
+    /* @silent:storage — an unmeasurable disk is reported as unknown, never as
+       full: the floor then does not block a backup on a guess. */
+    return null;
   }
-  const root = path.resolve(config.STORAGE_LOCAL_PATH);
-  const files = await walkDocuments(root);
-  const { rows } = await platformDb.query(
-    "SELECT storage_path, bytes, mtime_ms FROM platform.backup_document",
-  );
-  const known = new Map(rows.map((r) => [r.storage_path, r]));
-  const capBytes = Number(config.BACKUP_DOCUMENTS_CHUNK_MB) * 1024 * 1024;
-  const { take, bytes, pending } = pickChanged(files, known, capBytes);
-  if (!take.length) return { chunk: null, pending: 0, total_files: files.length };
+}
 
-  const chunkId = `docs-${setId}`;
+function floorBytes() {
+  return Number(config.BACKUP_MIN_FREE_GB) * 1024 ** 3;
+}
+
+function gb(n) {
+  return (n / 1024 ** 3).toFixed(1);
+}
+
+/**
+ * Write one documents chunk: the listed files from `root`, tarred under their
+ * own paths, encrypted. Refuses when writing it would take this disk below the
+ * free-space floor (3 Dec 2026: the disk filled and took deploys down with it).
+ */
+async function writeChunk({ chunkId, root, take, bytes, recipient }) {
   const rel = `documents/${chunkId}.tar.age`;
+  const dest = await store.localFile(rel);
+  const free = await freeBytes(await store.localRoot());
+  if (free !== null && free - bytes < floorBytes()) {
+    return {
+      refused: `documents not copied: ${Math.ceil(bytes / 1024 ** 2)} MB would leave less than the ${config.BACKUP_MIN_FREE_GB} GB floor (${gb(free)} GB free)`,
+    };
+  }
   const listDir = await fs.mkdtemp(path.join(os.tmpdir(), "praxis-docs-"));
   const listFile = path.join(listDir, "files.txt");
   try {
-    await fs.writeFile(listFile, take.map((f) => f.storage_path).join("\n") + "\n");
+    await fs.writeFile(listFile, take.map((f) => f.member).join("\n") + "\n");
     const written = await encryptChildToFile(
       () => run("tar", ["-c", "-f", "-", "-C", root, "-T", listFile]),
       recipient,
-      await store.localFile(rel),
+      dest,
     );
-    return {
-      chunk: { chunk_id: chunkId, path: rel, files: take.length, source_bytes: bytes, ...written },
-      taken: take,
-      pending,
-      total_files: files.length,
-    };
+    return { chunk: { chunk_id: chunkId, path: rel, files: take.length, source_bytes: bytes, ...written }, taken: take };
   } finally {
     await fs.rm(listDir, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+/** New or changed documents in the live store, up to the chunk cap. */
+async function writeDocumentsChunk(setId, recipient) {
+  if (config.STORAGE_DRIVER !== "local") {
+    // The plain `objects` sync keeps running for a bucket-backed store
+    // (workers.js), so these documents are still copied, just not here.
+    return { skipped: "documents live in a bucket (STORAGE_DRIVER=s3); the objects sync copies them" };
+  }
+  const root = path.resolve(config.STORAGE_LOCAL_PATH);
+  const files = await walkDocuments(root);
+  const { rows } = await platformDb.query("SELECT storage_path, bytes, mtime_ms FROM platform.backup_document");
+  const known = new Map(rows.map((r) => [r.storage_path, r]));
+  const capBytes = Number(config.BACKUP_DOCUMENTS_CHUNK_MB) * 1024 * 1024;
+  const { take, bytes, pending } = pickChanged(files, known, capBytes);
+  if (!take.length) return { chunk: null, pending: 0, total_files: files.length, cap_left: capBytes, known };
+  const w = await writeChunk({
+    chunkId: `docs-${setId}`,
+    root,
+    take: take.map((f) => ({ ...f, member: f.storage_path })),
+    bytes,
+    recipient,
+  });
+  if (w.refused) return { refused: w.refused, pending: pending + take.length, total_files: files.length, cap_left: 0, known };
+  return { ...w, pending, total_files: files.length, cap_left: Math.max(0, capBytes - bytes), known };
+}
+
+/**
+ * The OLD layout's document copies: `objects/` under the backup folder.
+ *
+ * Never deleted automatically. A copy there may be the last one of a document
+ * since deleted from the vault (what `restoreTenantObjects` exists to bring
+ * back), and the new chunks only carry documents still in the vault. So
+ * anything in `objects/` that no chunk holds is archived, a slice per set, into
+ * an encrypted LEGACY chunk (`docs-<id>-legacy`) that leaves the server like
+ * any other. It is indexed as `legacy:objects/<path>`, so it never collides
+ * with a live document. Removing `objects/` afterwards is a person's decision;
+ * the Backups screen says when every file in it is held off the server.
+ */
+async function writeLegacyChunk(setId, recipient, known, capLeft) {
+  const root = path.join(await store.localRoot(), "objects");
+  const files = await walkDocuments(root);
+  if (!files.length) return { chunk: null, pending: 0, total: 0 };
+  const candidates = files
+    .filter((f) => !known.has(f.storage_path) && !known.has(`legacy:objects/${f.storage_path}`))
+    .map((f) => ({ ...f, member: f.storage_path, storage_path: `legacy:objects/${f.storage_path}` }));
+  if (!candidates.length || capLeft <= 0) return { chunk: null, pending: candidates.length, total: files.length };
+  const { take, bytes, pending } = pickChanged(candidates, new Map(), capLeft);
+  const w = await writeChunk({ chunkId: `docs-${setId}-legacy`, root, take, bytes, recipient });
+  if (w.refused) return { refused: w.refused, pending: candidates.length, total: files.length };
+  return { ...w, pending, total: files.length };
 }
 
 /** Record a written chunk and the documents it now holds, in one transaction. */
@@ -492,14 +585,53 @@ async function copyPendingToCloud() {
  * The good sets in the 40 days before this one (enough to see its Lagos month
  * and day). Measured from the set's own time, not the clock, so a set made
  * for a given moment gets the tier that moment deserves.
+ *
+ * Only COMPLETE sets count. A PARTIAL set (one where every tenant may have
+ * failed) must not take the day's or the month's slot: the next complete set
+ * then finds the slot empty and takes it, and is kept 90 days or forever.
  */
 async function priorOkSetIds(beforeId, at) {
   const since = ladder.setIdFor(new Date(new Date(at).getTime() - 40 * 86_400_000));
   const { rows } = await platformDb.query(
     `SELECT set_id FROM platform.backup_set
-      WHERE status IN ('OK','PARTIAL') AND set_id < $1 AND set_id >= $2`,
+      WHERE status = 'OK' AND set_id < $1 AND set_id >= $2`,
     [beforeId, since],
   );
+  return rows.map((r) => r.set_id);
+}
+
+/**
+ * A worker killed mid-set (a deploy restarts it, and `docker stop` allows ten
+ * seconds) leaves its row RUNNING for ever, so nothing would prune its files.
+ * Anything RUNNING for longer than a set can take is called FAILED here, and
+ * its half-written files and unrecorded chunk are removed.
+ */
+async function closeInterruptedSets() {
+  const { rows } = await platformDb.query(
+    `UPDATE platform.backup_set
+        SET status = 'FAILED', finished_at = now(),
+            error = 'interrupted: the worker stopped while this set was being made'
+      WHERE status = 'RUNNING' AND started_at < now() - interval '3 hours'
+      RETURNING set_id, tier`,
+  );
+  const root = await store.localRoot();
+  for (const s of rows) {
+    await fs.rm(path.join(root, ...ladder.cloudSetPrefix(s.set_id, s.tier).split("/")), { recursive: true, force: true });
+    await platformDb.query("UPDATE platform.backup_set SET removed_local_at = now() WHERE set_id = $1", [s.set_id]);
+    for (const suffix of ["", "-legacy"]) {
+      const chunkId = `docs-${s.set_id}${suffix}`;
+      const { rows: known } = await platformDb.query(
+        "SELECT 1 FROM platform.backup_document_chunk WHERE chunk_id = $1",
+        [chunkId],
+      );
+      if (!known.length) {
+        const f = await store.localFile(`documents/${chunkId}.tar.age`);
+        await fs.rm(f, { force: true });
+        await fs.rm(`${f}.partial`, { force: true });
+      }
+    }
+    logger.warn({ set: s.set_id }, "an interrupted backup set was closed and its files removed");
+  }
   return rows.map((r) => r.set_id);
 }
 
@@ -518,6 +650,7 @@ async function raiseFailure(subject, detail) {
  * a programming error, or when a set with this id already exists.
  */
 async function makeSet({ at = new Date(), tenants = null } = {}) {
+  await closeInterruptedSets().catch((err) => logger.error({ err }, "could not close interrupted backup sets"));
   const setId = ladder.setIdFor(at);
   const key = await keys.resolveKey();
   const tier = ladder.tierFor(at, await priorOkSetIds(setId, at));
@@ -582,6 +715,21 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
   }
 
   const root = await store.localRoot();
+
+  // The free-space floor (3 Dec 2026: this disk filled and every deploy died).
+  // A backup that would fill the disk takes the live database down with it, so
+  // below the floor no set is started and backup.failed says why.
+  await fs.mkdir(root, { recursive: true });
+  const free = await freeBytes(root);
+  if (free !== null && free < floorBytes()) {
+    const r = await finish(
+      "FAILED",
+      `only ${gb(free)} GB free on this server; backups stop below ${config.BACKUP_MIN_FREE_GB} GB so they cannot fill the disk`,
+    );
+    await raiseFailure("Backup did not run: this server's disk is nearly full", r.error);
+    return r;
+  }
+
   const fileOf = (name) => path.join(root, ...`${prefix}${name}`.split("/"));
   const push = (name, w) => files.push({ path: `${prefix}${name}`, bytes: w.bytes, sha256: w.sha256 });
 
@@ -628,12 +776,16 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
   if (failedSlugs.length) warnings.push(`tenant databases not backed up: ${failedSlugs.join(", ")}`);
 
   // 3. Server settings and roles.
+  // Missing settings do not make the set PARTIAL: they are captured at deploy
+  // time, the first sets after this ships have none until the next deploy,
+  // and the Backups screen shows the state. A capture that exists but cannot
+  // be copied IS a failure of this set.
   try {
-    const w = await writeSettings(key.recipient, fileOf("settings.tar.age"));
-    if (w.missing) warnings.push(w.missing);
+    const w = await copySettings(key.recipient, fileOf("settings.tar.age"));
+    if (w.missing) manifest.settings = { missing: w.missing };
     else {
       push("settings.tar.age", w);
-      manifest.settings = { file: "settings.tar.age", bytes: w.bytes, sha256: w.sha256 };
+      manifest.settings = { file: "settings.tar.age", bytes: w.bytes, sha256: w.sha256, captured_at: w.captured_at };
     }
   } catch (err) {
     warnings.push(`server settings: ${err.message}`);
@@ -649,17 +801,25 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
   }
 
   // 4. Documents, new or changed since the last set.
+  const chunkSummary = (c) =>
+    c ? { chunk_id: c.chunk_id, path: c.path, files: c.files, bytes: c.bytes, sha256: c.sha256 } : null;
   try {
     const d = await writeDocumentsChunk(setId, key.recipient);
     if (d.skipped) manifest.documents = { skipped: d.skipped };
     else {
+      if (d.refused) warnings.push(d.refused);
       if (d.chunk) await recordChunk(setId, d);
       documentsPending = d.pending;
-      manifest.documents = {
-        chunk: d.chunk ? { chunk_id: d.chunk.chunk_id, path: d.chunk.path, files: d.chunk.files, bytes: d.chunk.bytes, sha256: d.chunk.sha256 } : null,
-        pending: d.pending,
-        total_files: d.total_files,
-      };
+      manifest.documents = { chunk: chunkSummary(d.chunk), pending: d.pending, total_files: d.total_files };
+
+      // 4b. The old layout's document copies, archived a slice at a time in
+      // whatever room this set's chunk left (see writeLegacyChunk).
+      if (!d.refused) {
+        const l = await writeLegacyChunk(setId, key.recipient, d.known, d.cap_left);
+        if (l.refused) warnings.push(l.refused);
+        if (l.chunk) await recordChunk(setId, l);
+        manifest.documents.legacy = { chunk: chunkSummary(l.chunk), pending: l.pending, total_files: l.total };
+      }
     }
   } catch (err) {
     warnings.push(`documents: ${err.message}`);
@@ -694,11 +854,20 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
 
 /**
  * This server keeps the last 2 nights. Older sets go once another place holds
- * them (ops or cloud); a set nobody else has is kept up to 7 days, by which
+ * them (ops or cloud). A set nobody else has is kept up to 7 days, by which
  * time `backup.stale` has been raising for days, and then goes too so a dead
- * ops server cannot fill this disk again. Document chunks are never removed
- * here until another place holds them: a chunk is the only copy of the
- * documents in it that ever leaves this server.
+ * ops server cannot fill this disk again; except that the NEWEST complete set
+ * is never removed here, whatever its age, so this server is never left with
+ * nothing to restore from.
+ *
+ * A document chunk goes the moment another place holds it: the live vault is
+ * this server's quick undo for documents, and the chunk exists only to leave.
+ * Until then it stays, because it is the only copy that ever leaves.
+ *
+ * The OLD layout (`pg/`, `objects/`) is not touched here. `pg/` ages out under
+ * its own retention (the `prune` job, 30 daily and 12 weekly), by which time
+ * this ladder reaches as far back; `objects/` is archived into legacy chunks
+ * and left for a person to remove (see writeLegacyChunk).
  */
 async function pruneLocal({ now = new Date() } = {}) {
   const root = await store.localRoot();
@@ -710,12 +879,14 @@ async function pruneLocal({ now = new Date() } = {}) {
        FROM platform.backup_set s
       WHERE s.removed_local_at IS NULL AND s.status <> 'RUNNING'`,
   );
+  const newestOk = sets.filter((s) => s.status === "OK").map((s) => s.set_id).sort().pop() || null;
   const { remove } = ladder.applyLadder(
     sets.map((s) => ({ id: s.set_id, tier: s.tier, s })),
     { now, keepHours: Number(config.BACKUP_MAIN_KEEP_HOURS) },
   );
   for (const item of remove) {
     const s = item.s;
+    if (s.set_id === newestOk) continue;
     const ageDays = (new Date(now) - ladder.setIdToDate(s.set_id)) / 86_400_000;
     if (s.status !== "FAILED" && !s.elsewhere && ageDays < 7) continue;
     await fs.rm(path.join(root, ...ladder.cloudSetPrefix(s.set_id, s.tier).split("/")), { recursive: true, force: true });
@@ -725,13 +896,11 @@ async function pruneLocal({ now = new Date() } = {}) {
   }
 
   const { rows: chunks } = await platformDb.query(
-    `SELECT d.chunk_id, d.path, d.created_at
+    `SELECT d.chunk_id, d.path
        FROM platform.backup_document_chunk d
       WHERE d.removed_local_at IS NULL
-        AND d.created_at < $1
         AND EXISTS (SELECT 1 FROM platform.backup_copy c
                      WHERE c.item_id = d.chunk_id AND c.place IN ('ops','cloud') AND c.status = 'OK')`,
-    [new Date(new Date(now).getTime() - Number(config.BACKUP_MAIN_KEEP_HOURS) * 3_600_000)],
   );
   for (const c of chunks) {
     await fs.rm(await store.localFile(c.path), { force: true });
@@ -740,47 +909,30 @@ async function pruneLocal({ now = new Date() } = {}) {
     removed.push(c.chunk_id);
   }
 
-  const legacy = await pruneLegacyLocal(root);
-  return { removed, legacy };
+  return { removed, legacy: await legacyStatus(root) };
 }
 
 /**
- * The old layout under the local backup directory: unencrypted per-tenant
- * dumps in `pg/` and a full second copy of every document in `objects/`. Both
- * sat on the disk they were meant to protect, and `objects/` was never pruned,
- * which is the "./data/backups grows without limit" finding.
- *
- * They are removed only once the new sets have taken over: a set copied off
- * this server exists, and every document has been put in a chunk that is
- * itself copied off. Until then they stay, because until then they may be the
- * only copy anybody has.
+ * Where the old layout stands, for the Backups screen: how many files are
+ * still in `objects/`, and whether every one of them is in a legacy chunk held
+ * off this server (then, and only then, a person may delete the folder).
  */
-async function pruneLegacyLocal(root) {
+async function legacyStatus(root) {
+  const files = await walkDocuments(path.join(root, "objects"));
+  if (!files.length) return { objects_files: 0, objects_bytes: 0, objects_safe_to_remove: null };
   const { rows } = await platformDb.query(
-    `SELECT
-       EXISTS (SELECT 1 FROM platform.backup_copy c JOIN platform.backup_set s ON s.set_id = c.item_id
-                WHERE c.place IN ('ops','cloud') AND c.status = 'OK') AS set_elsewhere,
-       NOT EXISTS (SELECT 1 FROM platform.backup_document_chunk d
-                    WHERE NOT EXISTS (SELECT 1 FROM platform.backup_copy c
-                                       WHERE c.item_id = d.chunk_id AND c.place IN ('ops','cloud') AND c.status = 'OK'))
-         AS chunks_elsewhere,
-       (SELECT s.documents_pending FROM platform.backup_set s
-         WHERE s.status IN ('OK','PARTIAL') ORDER BY s.set_id DESC LIMIT 1) AS pending`,
+    `SELECT d.storage_path
+       FROM platform.backup_document d
+      WHERE EXISTS (SELECT 1 FROM platform.backup_copy c
+                     WHERE c.item_id = d.chunk_id AND c.place IN ('ops','cloud') AND c.status = 'OK')`,
   );
-  const r = rows[0] || {};
-  if (!r.set_elsewhere || !r.chunks_elsewhere || r.pending !== 0) {
-    return { removed: false, reason: "waiting until a set and every document are copied off this server" };
-  }
-  const gone = [];
-  for (const dir of ["pg", "objects"]) {
-    const full = path.join(root, dir);
-    if (fsSync.existsSync(full)) {
-      await fs.rm(full, { recursive: true, force: true });
-      gone.push(dir);
-    }
-  }
-  if (gone.length) logger.info({ gone }, "old unencrypted backups removed from this server");
-  return { removed: gone.length > 0, dirs: gone };
+  const held = new Set(rows.map((r) => r.storage_path));
+  const covered = files.filter((f) => held.has(`legacy:objects/${f.storage_path}`) || held.has(f.storage_path));
+  return {
+    objects_files: files.length,
+    objects_bytes: files.reduce((n, f) => n + f.bytes, 0),
+    objects_safe_to_remove: covered.length === files.length,
+  };
 }
 
 /**
@@ -857,12 +1009,19 @@ async function recordMainPlace(set) {
        FROM platform.backup_set WHERE removed_local_at IS NULL AND status IN ('OK','PARTIAL')`,
   );
   const pending = set ? set.documents_pending : null;
+  const legacy = await legacyStatus(root).catch(() => null);
+  let settingsCapturedAt = null;
+  try {
+    settingsCapturedAt = (await fs.stat(path.join(root, "host-settings.tar.age"))).mtime.toISOString();
+  } catch {
+    /* @silent:storage — no capture yet; the screen says so. */
+  }
   await platformDb.query(
     `INSERT INTO platform.backup_place (place, configured, last_report_at, sets_held, bytes_held, free_bytes, error, detail)
      VALUES ('main', true, now(), $1, $2, $3, NULL, $4)
      ON CONFLICT (place) DO UPDATE SET configured = true, last_report_at = now(), sets_held = $1,
        bytes_held = $2, free_bytes = $3, error = NULL, detail = $4`,
-    [rows[0].n, rows[0].bytes, free, JSON.stringify({ documents_pending: pending })],
+    [rows[0].n, rows[0].bytes, free, JSON.stringify({ documents_pending: pending, legacy, settings_captured_at: settingsCapturedAt })],
   );
 }
 

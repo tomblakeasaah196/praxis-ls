@@ -12,7 +12,7 @@ a restore every Sunday, and reports all of it back to the Backups screen.
 | `/opt/praxis-ops/backups/docker-compose.yml` | the agent and the scratch Postgres |
 | `/opt/praxis-ops/backups/bin/` | `agent.js`, `backup-ladder.js` (the same file the main server uses), `Dockerfile` |
 | `/opt/praxis-ops/backups/data/sets/<tier>/<id>/` | one backup set: `platform.dump.age`, `tenants/<slug>.dump.age`, `settings.tar.age`, `globals.sql.age`, `manifest.json.age` |
-| `/opt/praxis-ops/backups/data/documents/docs-<id>.tar.age` | documents first copied in set `<id>` (never removed) |
+| `/opt/praxis-ops/backups/data/documents/docs-<id>[-legacy].tar.age` | documents first copied in set `<id>`, and old-layout copies archived with it (never removed) |
 | `/opt/praxis-ops/backups/secrets/backup.key` | the backup key (root, 600). The same key is in Bitwarden and on the main server |
 | `/opt/praxis-ops/backups/secrets/rclone.conf` | Google Drive access (root, 600) |
 | `/opt/praxis-ops/backups/state/state.json` | the agent's notes: last report, last restore test |
@@ -56,7 +56,7 @@ Drive is written with rclone, using a Google Cloud OAuth client of our own with
 the `drive.file` scope (rclone can see only the files it created). The remote
 is called `gdrive` and the folder is `Praxis LS backups`. To set it up, run
 `rclone authorize "drive" "<client id>" "<client secret>"` on a computer with a
-browser, sign in as praxisjbs@gmail.com, and put the result in
+browser, sign in with the owner's Google account, and put the result in
 `secrets/rclone.conf`:
 
 ```

@@ -285,7 +285,9 @@ async function readFromDocumentChunk(storagePath) {
   const { rows } = await platformDb.query(
     `SELECT c.path FROM platform.backup_document d
        JOIN platform.backup_document_chunk c ON c.chunk_id = d.chunk_id
-      WHERE d.storage_path = $1`,
+      WHERE d.storage_path IN ($1, 'legacy:objects/' || $1)
+      ORDER BY (d.storage_path = $1) DESC
+      LIMIT 1`,
     [storagePath],
   );
   if (!rows.length) throw new Error(`no backup holds "${storagePath}"`);

@@ -252,6 +252,73 @@ function formatOpsEvent({ event, severity, subject, detail, tenant }) {
 }
 
 /**
+ * The brake on alert mail (src/modules/mail/mail/sync-brake.js, the same rule
+ * as the mailbox sync). Up to 3 failed sends in a row are a wobble. After
+ * that, a REFUSED SIGN-IN holds every alert email until the sender's settings
+ * change (Integrations → Mail fallback), and any other failure waits 5, 15,
+ * 60, 180, then 360 minutes. Held alerts are still logged, and still go to
+ * the webhook.
+ *
+ * In memory, per process: the API and the worker each keep their own, so the
+ * worst case before both stop is six failed sign-ins, not a loop.
+ */
+const mailBrake = (() => {
+  const syncBrake = require("../../modules/mail/mail/sync-brake");
+  let state = { consecutive_failures: 0, last_failure_reason: null, last_failure_at: null, fingerprint: null };
+  const SIGN_IN = /\b535\b|EAUTH|invalid login|authentication (failed|unsuccessful)|incorrect authentication/i;
+
+  async function fingerprint() {
+    try {
+      const c = await require("./mail-fallback.service").resolve();
+      return require("crypto")
+        .createHash("sha256")
+        .update(JSON.stringify([c.smtp_host, c.smtp_port, c.smtp_user, c.smtp_pass]))
+        .digest("hex");
+    } catch {
+      /* @silent:storage — without the settings there is nothing to compare;
+         the brake then holds as before, which is the safe direction. */
+      return null;
+    }
+  }
+
+  return {
+    async held(now = Date.now()) {
+      const v = syncBrake.verdict(state, now);
+      if (v.due) return null;
+      if (v.kind === "signin") {
+        // Released when someone changes the sender's settings.
+        const fp = await fingerprint();
+        if (fp && state.fingerprint && fp !== state.fingerprint) {
+          state = { consecutive_failures: 0, last_failure_reason: null, last_failure_at: null, fingerprint: null };
+          return null;
+        }
+        return "alert email held: the mail server refused the sign-in; fix Integrations → Mail fallback";
+      }
+      return `alert email held after repeated failures until ${v.retryAt.toISOString()}`;
+    },
+    async record(result, now = Date.now()) {
+      if (result && result.ok) {
+        state = { consecutive_failures: 0, last_failure_reason: null, last_failure_at: null, fingerprint: null };
+        return;
+      }
+      const reason = String((result && result.reason) || "unknown");
+      // "Nothing is configured" is not a failed sign-in and must not count.
+      if (/no_smtp_configured|no_recipients|config_unavailable/.test(reason)) return;
+      state = {
+        consecutive_failures: state.consecutive_failures + 1,
+        // sync-brake recognises a refused sign-in by these words.
+        last_failure_reason: SIGN_IN.test(reason) ? `authentication failed: ${reason}` : reason,
+        last_failure_at: new Date(now).toISOString(),
+        fingerprint: await fingerprint(),
+      };
+    },
+    _reset() {
+      state = { consecutive_failures: 0, last_failure_reason: null, last_failure_at: null, fingerprint: null };
+    },
+  };
+})();
+
+/**
  * Raise an operational alert. Fire-and-forget; always resolves.
  *
  * Returns a small result object rather than a boolean so a caller (and a test)
@@ -275,7 +342,14 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
   // `only` narrows the channels for a caller that has already used the
   // others itself (deploy.sh posts to the webhook directly, so its email goes
   // through here with only: ["email"]).
-  const dests = (await destinationsFor(sev)).filter((d) => !only || only.includes(d.kind));
+  const all = (await destinationsFor(sev)).filter((d) => !only || only.includes(d.kind));
+  // Every email recipient in ONE message: one SMTP sign-in per alert, not one
+  // per person. The mail host bans an address after repeated failed sign-ins
+  // (9 Nov 2026), so sign-ins are the thing to keep few; a bad address is
+  // dropped by the server while the others still receive it.
+  const emails = all.filter((d) => d.kind === "email").map((d) => d.to);
+  const dests = all.filter((d) => d.kind !== "email");
+  if (emails.length) dests.push({ kind: "email", channel: "email", to: emails });
   if (!dests.length) {
     logger.warn(line, "ops alert had no destination — set one in Platform Console → Integrations → Alerts");
     return { ...line, delivered: false, reason: "no destination configured" };
@@ -290,6 +364,8 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
     dests.map(async (dest) => {
       try {
         if (dest.kind === "email") {
+          const held = await mailBrake.held();
+          if (held) return { channel: "email", to: dest.to, ok: false, reason: held };
           // Read on a phone, so the words come first and the code last.
           const head = sev === "page" ? "Urgent" : "Notice";
           const r = await platformMail.send({
@@ -298,6 +374,7 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
             text: body,
           });
           // platform-mail never throws; it reports `ok:false` with a reason.
+          await mailBrake.record(r);
           return { channel: "email", to: dest.to, ok: Boolean(r && r.ok), reason: r && r.reason };
         }
         const res = await fetch(dest.url, {
@@ -394,8 +471,10 @@ async function evaluateAndAlert() {
     const overview = require("./backup-overview.service");
     const o = await overview.overview();
     for (const p of o.problems) {
+      // Quiet problems are for the Backups screen only (see backup-overview).
+      if (p.quiet) continue;
       if (!repeatDue(`${p.event}|${p.subject.replace(/\d+/g, "#")}`)) continue;
-      raised.push(await raise(p));
+      raised.push(await raise({ event: p.event, subject: p.subject, detail: p.detail }));
     }
   } catch (err) {
     logger.error({ err }, "backup set alert evaluation failed");
@@ -434,6 +513,7 @@ module.exports = {
   recipients,
   parseAddresses,
   repeatDue,
+  mailBrake,
   EVENT_SEVERITY,
   SEVERITIES,
 };

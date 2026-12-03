@@ -25,21 +25,20 @@ On 3 December 2026 we found that:
 
 | | Main server | Ops server (new) |
 | --- | --- | --- |
-| Provider | DTR Hosting reselling OVH, Roubaix, France | Oracle Cloud Always Free, `us-phoenix-1` (Phoenix, USA) |
-| Address | 51.254.165.120 (`vps-2374`) | 129.146.4.255 (`oracle-vm`) |
-| Size | 6 vCPU, 12 GB, 72 GB disk | 4 OCPU Ampere ARM (`VM.Standard.A1.Flex`), 24 GB, 200 GB disk |
-| System | Ubuntu 24.04, Docker Compose | Ubuntu 24.04 aarch64 |
-| Sign-in | root, password (owner's SSH) | `ubuntu`, key `~/.ssh/praxis_ops` on the owner's PC, sudo |
+| Provider | OVH, France (via a reseller) | Oracle Cloud Always Free, USA |
+| Size | 6 vCPU, 12 GB, 72 GB disk | 4 OCPU Ampere ARM, 24 GB, 200 GB disk |
+| System | Ubuntu 24.04, Docker Compose | Ubuntu 24.04 aarch64, Docker Compose |
 | Runs | every tenant, the API, Postgres, Redis, worker | admin.praxisls.com, monitoring, backup copies, the Restore button |
 
-The Oracle account was handed over by Francis Ola (Veritas Technologies, NexHRM) on
-3 December 2026. Still to do by the owner: change its email to praxisjbs@gmail.com and
-turn on MFA. Oracle may reclaim an Always Free instance that is idle for 7 days (CPU,
-network and memory all under 20%); real monitoring and weekly restore tests keep it busy.
+Both servers accept key-only SSH. Addresses, accounts and keys are kept out of this
+public repository; the owner holds them in his password manager.
 
-DNS for praxisls.com is on Cloudflare. Every record (apex, `admin`, `www`, `smartls`,
-`turn`) points straight at the main server, DNS only, not proxied. Moving
-admin.praxisls.com is one record.
+Oracle may reclaim an Always Free instance that is idle for 7 days (CPU, network and
+memory all under 20%); real monitoring and weekly restore tests keep it busy. It is an
+ARM machine, so every image built for it must have an arm64 variant.
+
+DNS for praxisls.com is on Cloudflare. Moving admin.praxisls.com to the ops server is
+one DNS record.
 
 ## The ten decisions
 
@@ -121,17 +120,11 @@ record.
 **PR 4: the stand-in.** The Restore button that brings Praxis LS up on the ops server
 and switches DNS, with a written runbook and a timed drill.
 
-## Housekeeping (owner's go-ahead needed for each)
+## Before PR 1 can run in production
 
-- Restart Docker on the main server (about a minute offline). It frees about 12 GB of
-  build cache that still holds 42 old database dumps, and unsticks the 3.7 GB system
-  journal.
-- Remove Francis's set-up key (RSA, `SHA256:NZrAQO15...`) from `ubuntu`, `opc` and
-  `root` on the ops server, and his VS Code leftovers (about 3 GB).
-- Oracle account email and MFA; a 1 USD budget alert on Oracle and a billing alert on
-  Cloudflare.
-- Turn R2 on in Cloudflare (owner adds the card), then create the bucket and a key that
-  can only touch it.
+- Turn R2 on in Cloudflare, then create the bucket and a key that can only touch it.
+- A Google Cloud project of its own for the Drive copy, with the owner's one-time consent.
+- The values above entered by the owner in Console, Integrations, Backup storage.
 
 ## Earlier decisions this touches
 
@@ -142,77 +135,3 @@ and switches DNS, with a written runbook and a timed drill.
 - **WS-U1** (external prober and status page): the prober is PR 2; a public status page
   is not planned yet.
 - **D4** (24-hour recovery point, 1-hour tenant restore): improved to 6 hours.
-
-## PR 1 as built (3 December 2026)
-
-What changed from the brief above, and why. Everything else is as written.
-
-- **The ops server pulls; nothing pushes to it.** The main server holds no
-  credential for the ops server, so whoever takes the main server cannot reach
-  the copies kept there. The ops server's agent (`ops-server/backup-agent/`)
-  calls `/api/platform/backup-agent/*` over HTTPS every 30 minutes with a token
-  derived from the backup key, which both servers already hold. Only encrypted
-  files named by a set row can be fetched.
-- **Google Drive is written from the ops server**, not the main server: rclone
-  lives there, its Google token never touches the main server, and the Drive
-  ladder is applied to Drive's own listing (copy, never sync, so an emptied disk
-  cannot empty Drive).
-- **Encryption is `age`** (X25519). The key is an `AGE-SECRET-KEY-1…` line; anyone
-  holding it can open a set with the standard `age` tool and no Praxis code.
-- **Layout everywhere:** `sets/<tier>/<id>/` (`platform.dump.age`,
-  `tenants/<slug>.dump.age`, `settings.tar.age`, `globals.sql.age`,
-  `manifest.json.age`) and `documents/docs-<id>.tar.age`. The tier (`6h`,
-  `daily`, `monthly`) is fixed when a set is made, so R2 bucket locks can be set
-  per prefix and every place applies the same ladder
-  (`src/services/platform/backup-ladder.js`, copied beside the agent).
-- **Documents are copied once,** in slices of at most 2 GB per set
-  (`BACKUP_DOCUMENTS_CHUNK_MB`), so the first sets after deploy carry the existing
-  documents a slice at a time and this server's disk never holds more than one
-  slice waiting. Chunks are never laddered away.
-- **Row counts are exact:** each database is counted inside the snapshot
-  `pg_dump --snapshot` then dumps, and the Sunday test demands equal counts.
-- **The old layout goes once the new one has taken over:** the unencrypted
-  `./data/backups/pg/` and `./data/backups/objects/` are removed only after a set
-  and every document chunk are held off the main server.
-- **Alerts:** `backup.failed` (a set failed or is incomplete, or the cloud copy
-  failed), `backup.stale` (no set for 8 hours, or a place is behind) and
-  `restore.test.failed` (failed, or none for 8 days) email every address in
-  Integrations → Ops alerts, one message each, at most hourly per problem.
-  Migration 0125 seeds the three addresses of decision 7 when none is set.
-  `deploy.sh` `announce` emails a failed or aborted deploy.
-- **Email from the ops server** goes through the one shared file
-  `/opt/praxis-ops/alerts.env` (also read by the monitoring watcher), and only
-  for what the main server cannot send: backups not collected for about 90
-  minutes, and a failed restore test it could not report. Nothing is sent while
-  `SMTP_PASS` is empty; a refused password stops sending until it changes (the
-  mail host bans an address after repeated failed sign-ins).
-- **Dry run on the ops server, 3 December 2026:** a throwaway copy of the main
-  side (its own Postgres with a sample organisation, an S3 stand-in for R2, a
-  throwaway key) made 10 sets at simulated times. Tiers came out right; the
-  cloud and the ops server each removed exactly the three sets the ladder
-  should; the agent verified every checksum; a changed and a new document went
-  in a 2-file chunk; the restore test restored both databases and matched all
-  51 tables. It found two bugs, both fixed in this PR: a fast producer's output
-  could be lost (an empty settings archive, caught by the restore test), and the
-  agent re-downloaded sets its ladder had just removed.
-
-### What the owner does for PR 1
-
-1. **Bitwarden.** Open `Desktop\praxis-backup-key.txt`, copy all of it into a new
-   Bitwarden secure note named "Praxis LS backup key". Its public half is
-   `age1hwzvpg0klrqd642dy4jznsxcfuwp2e0q8tz56yr8f7ewxax6nszssardp5`.
-2. **After this PR is deployed:** Console → Integrations → Backup Storage →
-   Encryption Key: paste the `AGE-SECRET-KEY-1…` line, Save, then Test. The test
-   shows the public half; it must match the line above. Then delete the Desktop
-   file and empty the Recycle Bin. (The ops server already holds the key.)
-3. **Cloudflare R2:** add the card to turn R2 on. Then the bucket
-   (`praxis-ls-backups`), bucket lock rules (`sets/6h/` 7 days, `sets/daily/` 90
-   days, `sets/monthly/` and `documents/` indefinite) and an API token limited to
-   that bucket (Object Read & Write). Enter in Integrations → Backup Storage:
-   Cloud Bucket, Endpoint `https://<account id>.r2.cloudflarestorage.com`,
-   Region `auto`, Access Key, Secret Key. Save, then Test.
-4. **Google Drive:** one Google sign-in as praxisjbs@gmail.com when asked, to
-   let the backup app (our own Google Cloud OAuth client, `drive.file` scope)
-   write its own folder. The token goes straight to the ops server.
-5. **Check** Integrations → Ops alerts lists the three addresses, and that Mail
-   fallback is set (its Test sends one message to each address).

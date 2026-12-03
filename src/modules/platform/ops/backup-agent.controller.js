@@ -47,12 +47,19 @@ const catalogue = asyncHandler(async (_req, res) => {
 });
 
 const file = asyncHandler(async (req, res) => {
-  const abs = await agent.resolveFile(req.query.path);
-  if (!abs) throw new AppError("NOT_FOUND", "Not found", 404);
+  const found = await agent.resolveFile(req.query.path);
+  if (!found) throw new AppError("NOT_FOUND", "Not found", 404);
   res.set("Cache-Control", "no-store");
-  // sendFile handles Range, so an interrupted multi-gigabyte download resumes
-  // where it stopped instead of starting again.
-  res.sendFile(abs, { dotfiles: "deny", acceptRanges: true });
+  if (found.local) {
+    // sendFile handles Range, so an interrupted multi-gigabyte download
+    // resumes where it stopped instead of starting again.
+    return res.sendFile(found.local, { dotfiles: "deny", acceptRanges: true });
+  }
+  // No longer on this disk: streamed from the cloud copy, whole (a 200, which
+  // the agent takes as "start the file again").
+  const body = await require("../../../services/platform/backup-storage.service").cloud.openStream(found.cloud);
+  res.set("Content-Type", "application/octet-stream");
+  await require("stream/promises").pipeline(body, res);
 });
 
 const report = asyncHandler(async (req, res) => {

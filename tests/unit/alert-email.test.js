@@ -70,6 +70,7 @@ function vault({ webhook = null, page = null, email = null }) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  alerts.mailBrake._reset();
   // Env fallbacks empty by default: every case below configures its destinations
   // through the vault, which is the primary store. The two tests that care about
   // the env path set it explicitly.
@@ -212,11 +213,11 @@ describe("several recipients", () => {
     expect(invalid).toEqual(["not-an-address"]);
   });
 
-  test("each recipient gets its own message", async () => {
+  test("one message reaches every recipient: one sign-in per alert", async () => {
     vault({ email: "praxisjbs@gmail.com, tomblakeasaah@gmail.com, intelligence@jbspraxis.com" });
     const r = await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
-    expect(mail.send).toHaveBeenCalledTimes(3);
-    expect(mail.send.mock.calls.map((c) => c[0].to)).toEqual([
+    expect(mail.send).toHaveBeenCalledTimes(1);
+    expect(mail.send.mock.calls[0][0].to).toEqual([
       "praxisjbs@gmail.com",
       "tomblakeasaah@gmail.com",
       "intelligence@jbspraxis.com",
@@ -225,13 +226,23 @@ describe("several recipients", () => {
     expect(r.channels).toEqual(["email"]);
   });
 
-  test("one bad address does not stop the others", async () => {
-    vault({ email: "a@x.com, b@y.com" });
-    mail.send.mockResolvedValueOnce({ ok: false, reason: "550 no such user" });
+  test("a refused sign-in stops alert email after 3 tries, the webhook still goes", async () => {
+    vault({ webhook: "https://hooks.example.com/x", email: "a@x.com" });
+    mail.send.mockResolvedValue({ ok: false, reason: "Invalid login: 535 Incorrect authentication data" });
+    for (let k = 0; k < 3; k++) await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
+    expect(mail.send).toHaveBeenCalledTimes(3);
     const r = await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
-    expect(mail.send).toHaveBeenCalledTimes(2);
-    expect(r.delivered).toBe(true);
-    expect(r.failed).toHaveLength(1);
+    // No fourth sign-in: the mail host bans an address after repeated ones.
+    expect(mail.send).toHaveBeenCalledTimes(3);
+    expect(r.channels).toEqual(["default"]);
+    expect(r.failed[0].reason).toMatch(/held/);
+  });
+
+  test("no sender configured is not a failed sign-in and never trips the brake", async () => {
+    vault({ email: "a@x.com" });
+    mail.send.mockResolvedValue({ ok: false, reason: "no_smtp_configured" });
+    for (let k = 0; k < 5; k++) await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
+    expect(mail.send).toHaveBeenCalledTimes(5);
   });
 
   test("the env fallback takes a list too", async () => {

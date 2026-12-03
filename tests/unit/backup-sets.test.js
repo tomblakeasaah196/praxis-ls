@@ -58,6 +58,8 @@ describe("what the overview calls a problem", () => {
     key: { set: true },
     latest_good_set: { set_id: "20261210T0700Z", finished_at: hoursAgo(4) },
     first_set_at: hoursAgo(24 * 30),
+    settings_captured_at: hoursAgo(2),
+    lost_document_chunks: {},
     places: [
       { place: "main", label: "This server", configured: true, last_good_set: "20261210T0700Z" },
       { place: "ops", label: "Ops server", configured: true, last_good_set: "20261210T0700Z", last_report_at: hoursAgo(0.5) },
@@ -73,10 +75,31 @@ describe("what the overview calls a problem", () => {
     expect(problems(base(), now)).toEqual([]);
   });
 
-  test("no key, and no recent set, are both urgent", () => {
+  test("a late backup is urgent; a missing key is shown but not emailed", () => {
     const p = problems(base({ key: { set: false }, latest_good_set: { set_id: "20261210T0700Z", finished_at: hoursAgo(9) } }), now);
-    expect(p.map((x) => x.event)).toEqual(["backup.failed", "backup.stale"]);
+    expect(p.map((x) => [x.event, Boolean(x.quiet)])).toEqual([
+      ["backup.failed", true],
+      ["backup.stale", false],
+    ]);
     expect(p[1].subject).toMatch(/No backup has been made for 9 hours/);
+  });
+
+  test("before anything is set up, nothing is emailed", () => {
+    const p = problems(base({ key: { set: false }, latest_good_set: null }), now);
+    expect(p.every((x) => x.quiet)).toBe(true);
+  });
+
+  test("settings not yet captured is shown, not emailed", () => {
+    const p = problems(base({ settings_captured_at: null }), now);
+    expect(p).toHaveLength(1);
+    expect(p[0].quiet).toBe(true);
+  });
+
+  test("a place that lost document copies is urgent and named", () => {
+    const p = problems(base({ lost_document_chunks: { ops: 2 } }), now);
+    expect(p).toHaveLength(1);
+    expect(p[0].quiet).toBeFalsy();
+    expect(p[0].subject).toMatch(/Ops server has lost or never received 2 document copies/);
   });
 
   test("a place that is behind is named", () => {
@@ -130,5 +153,21 @@ describe("the ops server's side door", () => {
     // Well formed, but no row names it.
     expect(await agent.resolveFile("sets/6h/20261203T0100Z/platform.dump.age")).toBeNull();
     expect(db.opsQuery).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the restore test demands a clean pg_restore", () => {
+  const { restoreErrors } = require("../../ops-server/backup-agent/agent.js");
+
+  test("exit 0 passes; known-harmless errors pass; anything else fails", () => {
+    expect(restoreErrors({ code: 0, err: "" })).toEqual([]);
+    expect(
+      restoreErrors({ code: 1, err: 'pg_restore: error: could not execute query: ERROR:  schema "public" already exists\n' }),
+    ).toEqual([]);
+    expect(
+      restoreErrors({ code: 1, err: "pg_restore: error: could not execute query: ERROR:  function f() does not exist\n" }),
+    ).toHaveLength(1);
+    // A failure that names nothing is still a failure.
+    expect(restoreErrors({ code: 1, err: "out of memory" })).toEqual(["pg_restore exited 1"]);
   });
 });

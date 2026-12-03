@@ -49,7 +49,12 @@ const ladder = (() => {
 
 const mail = require("./mail.js");
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
+const DOWNLOAD_TIMEOUT_MS = Number(process.env.DOWNLOAD_TIMEOUT_MS || 3 * 3_600_000);
+
+// A document chunk: `docs-<set id>` (new documents) or `docs-<set id>-legacy`
+// (the old layout's copies, archived on the main server).
+const CHUNK_FILE = /^docs-\d{8}T\d{4}Z(-legacy)?\.tar\.age$/;
 
 const CFG = {
   mainUrl: (process.env.MAIN_URL || "https://praxisls.com").replace(/\/+$/, ""),
@@ -103,7 +108,7 @@ function run(bin, args, { input = null, env = {}, capture = true } = {}) {
     let out = "";
     let err = "";
     if (capture) child.stdout.on("data", (d) => (out += d));
-    child.stderr.on("data", (d) => (err = (err + d).slice(-4000)));
+    child.stderr.on("data", (d) => (err = (err + d).slice(-20000)));
     child.on("error", reject);
     child.on("close", (code) => resolve({ code, out, err }));
     if (input) {
@@ -177,6 +182,9 @@ async function fetchFile(token, rel, sha256) {
   }
   const res = await fetch(`${CFG.mainUrl}/api/platform/backup-agent/file?path=${encodeURIComponent(rel)}`, {
     headers: { Authorization: `Bearer ${token}`, ...(have ? { Range: `bytes=${have}-` } : {}) },
+    // A download that hangs must not hold the agent for ever; what arrived is
+    // kept in the .partial file and the next pull resumes from there.
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
   });
   if (res.status === 416) {
     have = 0; // our partial is longer than the file: start again
@@ -196,6 +204,10 @@ async function fetchFile(token, rel, sha256) {
   await fsp.rename(part, dest);
   return { rel, fetched: true };
 }
+
+// What the main server offered on the last pull, so the clean-up below never
+// removes a half-downloaded set that can still be finished.
+const state_ = { offered: null };
 
 async function pull(token) {
   const cat = await api("GET", "/catalogue", token);
@@ -218,7 +230,7 @@ async function pull(token) {
       }
       await fsp.writeFile(
         path.join(dir, ".complete"),
-        JSON.stringify({ set_id: s.set_id, tier: s.tier, files: s.files, received_at: new Date().toISOString() }),
+        JSON.stringify({ set_id: s.set_id, tier: s.tier, status: s.status, files: s.files, received_at: new Date().toISOString() }),
       );
       log("set received", { set: s.set_id, tier: s.tier, files: s.files.length });
     } catch (err) {
@@ -226,6 +238,7 @@ async function pull(token) {
       log("set download failed", { set: s.set_id, error: err.message });
     }
   }
+  state_.offered = cat.sets.map((s) => s.set_id).concat(cat.documents.map((c) => c.chunk_id));
   for (const c of cat.documents) {
     try {
       const r = await fetchFile(token, c.path, c.sha256);
@@ -253,7 +266,15 @@ async function heldSets() {
     }
     for (const id of ids) {
       const dir = path.join(CFG.dataDir, "sets", tier, id);
-      if (ladder.isSetId(id) && (await exists(path.join(dir, ".complete")))) out.push({ id, tier, dir });
+      if (!ladder.isSetId(id)) continue;
+      let marker = null;
+      try {
+        marker = JSON.parse(await fsp.readFile(path.join(dir, ".complete"), "utf8"));
+      } catch {
+        continue; // not complete
+      }
+      // Sets received before status was recorded were complete sets.
+      out.push({ id, tier, dir, status: marker.status || "OK" });
     }
   }
   return out.sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -262,7 +283,7 @@ async function heldSets() {
 async function heldChunks() {
   try {
     return (await fsp.readdir(path.join(CFG.dataDir, "documents")))
-      .filter((f) => /^docs-\d{8}T\d{4}Z\.tar\.age$/.test(f))
+      .filter((f) => CHUNK_FILE.test(f))
       .map((f) => f.replace(/\.tar\.age$/, ""))
       .sort();
   } catch {
@@ -276,7 +297,51 @@ async function pruneHere(now = new Date()) {
     await fsp.rm(s.dir, { recursive: true, force: true });
     log("set removed by the ladder", { set: s.id, tier: s.tier });
   }
+  await cleanHalfDownloads(now);
   return remove.map((s) => s.id);
+}
+
+/**
+ * A set the main server let go of before every file arrived can never be
+ * finished. Once it is 2 days old and no longer on offer, its partial
+ * directory goes, and so does any partial document chunk. Never while the
+ * main server still offers it (the next pull may finish it), and never when
+ * this pull could not see what is on offer.
+ */
+async function cleanHalfDownloads(now = new Date()) {
+  if (!state_.offered) return;
+  const offered = new Set(state_.offered);
+  const old = (id) => {
+    const at = ladder.setIdToDate(id.replace(/^docs-/, "").replace(/-legacy$/, ""));
+    return at && now.getTime() - at.getTime() > 2 * 86_400_000;
+  };
+  for (const tier of ladder.TIERS) {
+    let ids = [];
+    try {
+      ids = await fsp.readdir(path.join(CFG.dataDir, "sets", tier));
+    } catch {
+      continue;
+    }
+    for (const id of ids) {
+      const dir = path.join(CFG.dataDir, "sets", tier, id);
+      if ((await exists(path.join(dir, ".complete"))) || offered.has(id) || !old(id)) continue;
+      await fsp.rm(dir, { recursive: true, force: true });
+      log("half-downloaded set removed", { set: id });
+    }
+  }
+  let files = [];
+  try {
+    files = await fsp.readdir(path.join(CFG.dataDir, "documents"));
+  } catch {
+    return;
+  }
+  for (const f of files) {
+    if (!f.endsWith(".partial")) continue;
+    const id = f.replace(/.tar.age.partial$/, "");
+    if (offered.has(id) || !old(id)) continue;
+    await fsp.rm(path.join(CFG.dataDir, "documents", f), { force: true });
+    log("half-downloaded documents removed", { chunk: id });
+  }
 }
 
 async function duBytes(dir) {
@@ -363,6 +428,13 @@ async function toDrive(now = new Date()) {
     }
     const ok = want ? want.every((n) => names.has(n)) : names.has("manifest.json.age");
     if (ok) complete.push({ id, tier });
+    else if (!want && now.getTime() - ladder.setIdToDate(id).getTime() > 2 * 86_400_000) {
+      // Half-copied, more than 2 days old, and no complete copy here to finish
+      // it from: it can never be completed, so it goes.
+      const r = await rclone(["purge", `${remote}/sets/${tier}/${id}`]);
+      if (r.code !== 0) errors.push(`remove half-copied ${id}: ${r.err.trim().split("\n").pop()}`);
+      else log("half-copied set removed from Drive", { set: id });
+    }
   }
 
   const { remove } = ladder.applyLadder(complete, { now });
@@ -374,7 +446,7 @@ async function toDrive(now = new Date()) {
 
   const docs = await rclone(["lsf", "--files-only", `${remote}/documents`]);
   const documents = docs.code === 0
-    ? docs.out.split("\n").map((l) => l.trim()).filter((l) => /^docs-\d{8}T\d{4}Z\.tar\.age$/.test(l)).map((l) => l.replace(/\.tar\.age$/, ""))
+    ? docs.out.split("\n").map((l) => l.trim()).filter((l) => CHUNK_FILE.test(l)).map((l) => l.replace(/\.tar\.age$/, ""))
     : [];
 
   return {
@@ -430,6 +502,7 @@ async function restoreTest(identity, set, chunks) {
     tables: 0,
     rows_checked: 0,
     mismatches: [],
+    restore_errors: [],
     error: null,
     detail: {},
   };
@@ -471,6 +544,13 @@ async function restoreTest(identity, set, chunks) {
         pg_restore_exit: restored.code,
         pg_restore_stderr: restored.code === 0 ? null : restored.err.slice(-300),
       };
+      // Row counts alone would pass a restore that lost a function, a
+      // trigger, an index or a constraint. pg_restore must exit cleanly, or
+      // fail only on errors known to be harmless here.
+      for (const e of restoreErrors(restored)) result.restore_errors.push({ database: db.name, error: e });
+      result.detail[db.name] = {
+        ...result.detail[db.name],
+      };
       await psql("postgres", `DROP DATABASE IF EXISTS ${qi(scratch)}`);
     }
 
@@ -505,10 +585,18 @@ async function restoreTest(identity, set, chunks) {
     }
     result.detail.document_chunks_checked = checkedChunks;
 
-    result.ok = result.mismatches.length === 0 && result.databases === manifest.databases.length && result.databases > 0;
+    result.ok =
+      result.mismatches.length === 0 &&
+      result.restore_errors.length === 0 &&
+      result.databases === manifest.databases.length &&
+      result.databases > 0;
     if (!result.ok && !result.error && result.mismatches.length) {
       result.error = `${result.mismatches.length} table(s) came back with a different row count`;
     }
+    if (!result.ok && !result.error && result.restore_errors.length) {
+      result.error = `pg_restore reported ${result.restore_errors.length} error(s): ${result.restore_errors[0].database}: ${result.restore_errors[0].error}`.slice(0, 3900);
+    }
+    result.detail.restore_errors = result.restore_errors.slice(0, 20);
   } catch (err) {
     result.error = err.message.slice(0, 3900);
   } finally {
@@ -566,6 +654,28 @@ async function mailAboutPull(state, failedReason) {
   state.unreachable_mailed_at = null;
 }
 
+/**
+ * pg_restore's errors that matter. Into an empty database, as the superuser,
+ * with --no-owner --no-acl, a good dump restores with exit 0; the only errors
+ * forgiven are ones that cannot cost data or behaviour on a fresh scratch
+ * server. Anything else fails the test.
+ */
+const HARMLESS_RESTORE_ERRORS = [
+  /schema "public" already exists/,
+  /must be owner of extension/,
+];
+function restoreErrors({ code, err }) {
+  if (code === 0) return [];
+  const lines = String(err || "")
+    .split("\n")
+    .map((l) => /^pg_restore: error: (.*)$/.exec(l.trim()))
+    .filter(Boolean)
+    .map((m) => m[1]);
+  const real = lines.filter((l) => !HARMLESS_RESTORE_ERRORS.some((re) => re.test(l)));
+  if (!lines.length) return [`pg_restore exited ${code}`];
+  return real.map((l) => l.slice(0, 300));
+}
+
 function lagosNow(now = new Date()) {
   const d = new Date(now.getTime() + 3_600_000);
   return { weekday: d.getUTCDay(), hour: d.getUTCHours(), day: d.toISOString().slice(0, 10) };
@@ -599,7 +709,9 @@ async function cycle({ forceTest = false } = {}) {
   const due = forceTest || (L.weekday === CFG.testWeekday && L.hour >= CFG.testHour && state.last_test_day !== L.day);
   if (due) {
     const sets = await heldSets();
-    const latest = sets[sets.length - 1];
+    // The newest COMPLETE set: a PARTIAL one is missing databases, and testing
+    // its manifest would prove less than it seems to.
+    const latest = sets.filter((x) => x.status === "OK").pop();
     if (latest) {
       const allChunks = await heldChunks();
       const newChunks = allChunks.filter((c) => !state.last_test_chunk || c > state.last_test_chunk);
@@ -699,4 +811,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { agentToken, lagosNow, readKey, CFG };
+module.exports = { agentToken, lagosNow, readKey, restoreErrors, CFG };

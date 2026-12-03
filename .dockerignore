@@ -15,11 +15,6 @@ logs/
 # and every build-cache entry until the host ran out of space. It also put a
 # full dump of every tenant's database inside the running api container.
 backups/
-# The compose files are bind-mounted read-only into the worker so each backup
-# set carries the server's settings (doc/OPS_PLATFORM_PLAN.md decision 3). The
-# app never reads them, so they stay out of the image like every other mount.
-docker-compose.yml
-docker-compose.wal.yml
 .deploy-state/
 media/
 uploads/

@@ -736,9 +736,9 @@ const Schema = z.object({
   BACKUP_ENCRYPTION_KEY: z.string().default(""),
   // The age binary that encrypts and decrypts sets (Alpine package "age").
   AGE_BIN: z.string().default("age"),
-  // Where docker-compose mounts the server settings (.env, compose files)
-  // read-only into the worker, so a set can carry them.
-  BACKUP_SETTINGS_PATH: z.string().default("/app/host-settings"),
+  // Below this much free disk no set is started and no documents chunk is
+  // written (3 Dec 2026: the disk filled and took the deploys down).
+  BACKUP_MIN_FREE_GB: int(5),
   // The most new documents one set copies, in MB. The first sets after this
   // ships carry every existing document in slices of this size, so the copy
   // waiting on this server's disk never grows past one slice.

@@ -71,7 +71,7 @@ const QUERY_SCHEMAS = {
 };
 
 const SET_ID = z.string().regex(/^\d{8}T\d{4}Z$/, "invalid set id");
-const CHUNK_ID = z.string().regex(/^docs-\d{8}T\d{4}Z$/, "invalid document chunk id");
+const CHUNK_ID = z.string().regex(/^docs-\d{8}T\d{4}Z(-legacy)?$/, "invalid document chunk id");
 /** What one place holds. Capped well above the ladder's ~150 sets. */
 const PLACE_HOLDING = z.object({
   sets: z.array(SET_ID).max(5000),

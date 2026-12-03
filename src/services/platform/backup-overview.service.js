@@ -56,8 +56,22 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
     `SELECT DISTINCT ON (c.place) c.place, s.set_id, s.finished_at
        FROM platform.backup_copy c
        JOIN platform.backup_set s ON s.set_id = c.item_id
-      WHERE c.status = 'OK'
+      WHERE c.status = 'OK' AND s.status = 'OK'
       ORDER BY c.place, s.set_id DESC`,
+  );
+  // Asked directly, not read off the recent list: after twenty failed sets in
+  // a row the list holds no good one, and "never" would be the wrong word.
+  const { rows: goodRows } = await platformDb.query(
+    `SELECT set_id, tier, status, started_at, finished_at, bytes
+       FROM platform.backup_set WHERE status = 'OK'
+      ORDER BY set_id DESC LIMIT 1`,
+  );
+  // Document chunks a place says it no longer holds, or never received.
+  const { rows: lostRows } = await platformDb.query(
+    `SELECT place, count(*)::int AS n
+       FROM platform.backup_copy
+      WHERE item_id LIKE 'docs-%' AND status = 'FAILED'
+      GROUP BY place`,
   );
   const { rows: placeRows } = await platformDb.query(
     `SELECT place, configured, last_report_at, sets_held, bytes_held, free_bytes, error, detail
@@ -76,7 +90,8 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
        FROM platform.backup_document`,
   );
 
-  const good = recentSets.find((s) => s.status === "OK" || s.status === "PARTIAL") || null;
+  const good = goodRows[0] || null;
+  const mainDetail = (placeRows.find((r) => r.place === "main") || {}).detail || {};
   const byPlace = new Map(placeRows.map((p) => [p.place, p]));
   const goodBy = new Map(lastGood.map((g) => [g.place, g]));
 
@@ -112,6 +127,9 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
     last_test: tests[0] || null,
     tests,
     first_set_at: docs[0].first_set_at || null,
+    settings_captured_at: mainDetail.settings_captured_at || null,
+    legacy: mainDetail.legacy || null,
+    lost_document_chunks: Object.fromEntries(lostRows.map((r) => [r.place, r.n])),
     documents: { files: docs[0].files, bytes: Number(docs[0].bytes) },
     recent_sets: recentSets,
   };
@@ -129,11 +147,32 @@ function problems(o, now = new Date()) {
   const ageH = (t) => (t ? (nowMs - new Date(t).getTime()) / HOUR : Infinity);
   const good = o.latest_good_set;
 
+  // QUIET problems are shown on the Backups screen and never emailed. "Not
+  // set up yet" is a state the owner is working through, not an incident, and
+  // three inboxes told so every hour learn to ignore the sender.
   if (!o.key.set) {
     out.push({
       event: "backup.failed",
-      subject: "Backups cannot run: no encryption key is set",
-      detail: "Set it in Console → Integrations → Backup storage. Nothing is written unencrypted.",
+      quiet: true,
+      subject: "Backups cannot run until the encryption key is entered",
+      detail: "Console → Integrations → Backup Storage. Nothing is written unencrypted.",
+    });
+    if (!good) return out;
+  }
+  if (good && !o.settings_captured_at) {
+    out.push({
+      event: "backup.stale",
+      quiet: true,
+      subject: "The server settings are not in the backups yet; the next deploy captures them",
+      detail: null,
+    });
+  }
+  for (const [place, n] of Object.entries(o.lost_document_chunks || {})) {
+    const label = (o.places.find((p) => p.place === place) || {}).label || place;
+    out.push({
+      event: "backup.stale",
+      subject: `${label} has lost or never received ${n} document copies`,
+      detail: "Documents still in the vault are copied again by the next sets; check the place.",
     });
   }
   if (!good || ageH(good.finished_at) > LIMITS.setHours) {

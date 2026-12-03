@@ -889,14 +889,19 @@ async function scheduleRecurring() {
   // Backup sets (doc/OPS_PLATFORM_PLAN.md, PR 1). Every 6 hours, one encrypted
   // set of every database, the server settings and the new documents, copied
   // to the cloud and pulled by the ops server. It REPLACES the nightly
-  // per-tenant dump ("fleet"), its retention ("prune") and the unencrypted
-  // document copy on this same disk ("objects"), so those three repeatables are
-  // removed from Redis here: BullMQ keeps a repeatable registered until it is
-  // removed, and leaving them would run both systems side by side.
+  // per-tenant dump ("fleet") and, where documents are on this server's disk,
+  // the unencrypted document copy beside them ("objects"). Those repeatables
+  // are removed from Redis here: BullMQ keeps a repeatable registered until it
+  // is removed, and leaving them would run both systems side by side.
+  //
+  // "prune" is KEPT: it ages the old unencrypted dumps in `pg/` out under their
+  // own retention (30 daily, 12 weekly), by which time the sets' ladder reaches
+  // as far back, and it is the only sweep of the WAL archive in `wal/`.
+  const objectsRetired = setCron && config.STORAGE_DRIVER === "local";
   if (setCron) {
     const existing = await backupQueue.getRepeatableJobs();
     for (const r of existing) {
-      const retired = ["fleet", "prune", "objects"].includes(r.name);
+      const retired = r.name === "fleet" || (r.name === "objects" && objectsRetired);
       const staleSet = r.name === "set" && (r.pattern !== setCron || (r.tz || null) !== "UTC");
       if (retired || staleSet) await backupQueue.removeRepeatableByKey(r.key);
     }
@@ -927,6 +932,8 @@ async function scheduleRecurring() {
         // actually restore this tenant".
         removeOnFail: 200,
       });
+    }
+    {
       // Retention runs two hours after the backup, not alongside it: pruning
       // before the night's dump has landed would delete the old copy that the
       // failed new one was meant to replace.
@@ -946,9 +953,10 @@ async function scheduleRecurring() {
     const [oMin, oHour, ...oRest] = backupCron.split(" ");
     const objectCron = [oMin, String((Number(oHour) + 1) % 24), ...oRest].join(" ");
     // Superseded by the documents chunk in each backup set, which copies a
-    // document once, encrypted, OFF this server. Kept for a deployment that
-    // has turned the sets off.
-    if (!setCron) {
+    // document once, encrypted, OFF this server, but only for documents on
+    // this server's disk. Kept when the sets are off, or when documents live
+    // in a bucket (STORAGE_DRIVER=s3), which the chunks do not read.
+    if (!objectsRetired) {
       await enqueue("backup-run", "objects", {}, {
         repeat: { pattern: objectCron, tz: "UTC" },
         removeOnComplete: true,
