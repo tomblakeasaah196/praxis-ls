@@ -316,6 +316,19 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
    */
   CASH_REQUEST:         { signable: true, allowsQes: false, allowsWet: true },
   CASH_PAYMENT_RECEIPT: { signable: true, allowsQes: false, allowsWet: true },
+  /*
+   * The payslip (14810): sealed by whoever validates the run, then
+   * acknowledged by the employee. Neither certified nor wet.
+   *
+   * NOT CERTIFIED: a third-party envelope per employee per month is a cost
+   * with no counterparty; the employer's own seal is what a bank or a landlord
+   * checks, through the QR.
+   *
+   * NOT WET: the wet path prints a salary, hands it to a courier and posts the
+   * scan back through a shared mailbox, which is the EMPLOYMENT_CONTRACT
+   * argument exactly. The employee acknowledges with their own signature.
+   */
+  PAYSLIP:              { signable: true, allowsQes: false, allowsWet: false },
 });
 
 const NOT_SIGNABLE = Object.freeze({ signable: false, allowsQes: false, allowsWet: false });

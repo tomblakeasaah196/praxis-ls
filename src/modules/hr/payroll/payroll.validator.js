@@ -18,7 +18,14 @@ const saveConfig = z.object({
 });
 const status = z.object({
   status: z.enum(["OPEN", "COMPUTED", "SUBMITTED", "APPROVED", "VALIDATED", "DISBURSED", "REJECTED"]),
+  // The validator's one confirmation for the run's seals (14810). Its shape is
+  // signing-proof's (passkey, password, code or the window), read there.
+  proof: z.any().optional(),
 });
+// The employee's acknowledgement of their own payslip (14810): a proof only.
+const acknowledge = z.object({ proof: z.any() }).strict();
+// Send the run's payslips again: nothing in the body.
+const sendPayslips = z.object({}).strict();
 
 /* ── Salary advances (0698) ────────────────────────────────────────────────
  *
@@ -81,7 +88,7 @@ const advanceUpdate = z.object({
 const aiStatus = status.extend({ payroll_run_id: z.string().guid() });
 const aiCompute = compute.extend({ payroll_run_id: z.string().guid() });
 const aiAdvanceUpdate = advanceUpdate.extend({ salary_advance_id: z.string().guid() });
-const schemas = { createRun, compute, status, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate };
+const schemas = { createRun, compute, status, acknowledge, sendPayslips, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body || {});
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
@@ -93,6 +100,8 @@ module.exports = {
   compute: mw("compute"),
   saveConfig: mw("saveConfig"),
   status: mw("status"),
+  acknowledge: mw("acknowledge"),
+  sendPayslips: mw("sendPayslips"),
   advance: mw("advance"),
   advanceUpdate: mw("advanceUpdate"),
   schemas,

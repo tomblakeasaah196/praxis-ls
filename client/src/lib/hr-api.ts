@@ -7,6 +7,7 @@ import { tenant, tenantBlob, tenantDownload, tenantWithProgress, uploadFile } fr
 import { tokenStore } from "./token-store";
 import { deviceId } from "./device-id";
 import { submitQueued, type SubmitResult } from "./outbox";
+import type { SigningProof } from "./signing-proof";
 
 export type WorkSite = {
   work_site_id: string;
@@ -1014,6 +1015,13 @@ export type PayrollItem = {
   /** The same employee in the run before, for "change vs last month". Null for a joiner. */
   previous_gross?: number | null;
   previous_net?: number | null;
+  /** 14810: whether the payslip email has an address to go to. */
+  has_email?: boolean;
+  payslip_emailed_at?: string | null;
+  /** Why it did not go: NO_EMAIL, SUPPRESSED, or the sending error's code. */
+  payslip_email_error?: string | null;
+  /** When the employee confirmed receipt with their own signature. */
+  acknowledged_at?: string | null;
 };
 type RemitLine = { key: string; employee: number; employer: number; total: number };
 /** payroll.summary: folded from the stored slips, so it agrees with every payslip. */
@@ -1108,11 +1116,19 @@ export const computePayroll = (id: string) =>
       advance_recovery?: number;
     };
   }>(`/payroll/${id}/compute`, { method: "POST", body: {} });
-export const setPayrollStatus = (id: string, status: string) =>
-  tenant<PayrollRun>(`/payroll/${id}/status`, {
+/** What sealing the payslips did when the run was validated (14810). */
+export type PayslipSealing = { sealed: number; failed: number; reason: string | null };
+export const setPayrollStatus = (id: string, status: string, proof?: SigningProof | null) =>
+  tenant<PayrollRun & { sealing?: PayslipSealing }>(`/payroll/${id}/status`, {
     method: "POST",
-    body: { status },
+    body: proof ? { status, proof } : { status },
   });
+/** Email the payslips of a run marked Paid that have not gone yet. */
+export const sendPayslips = (id: string) =>
+  tenant<{ queued: boolean }>(`/payroll/${id}/payslips/send`, { method: "POST", body: {} });
+/** The employee confirms receipt of their own payslip, with their own signature. */
+export const acknowledgePayslip = (runItemId: string, proof: SigningProof) =>
+  tenant<unknown>(`/payroll/mine/${runItemId}/acknowledge`, { method: "POST", body: { proof } });
 
 /* ── Leave / allowance requests ── */
 export type LeaveRequest = {
