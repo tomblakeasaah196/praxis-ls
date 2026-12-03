@@ -7,6 +7,8 @@ import { useAsync, type AsyncState } from "@/lib/useAsync";
 import { fmtDateTime, humanizeAction, initials, titleCase } from "@/lib/format";
 import { Button, Card, ConfirmModal, Empty, Field, Loading, Modal, Pill, SourcePill, StatusPill } from "@/components/ui";
 import { useToast } from "@/components/Toast";
+import { PasswordField } from "@/components/PasswordField";
+import { passwordNeeds } from "@/lib/password";
 import { ActionMenu, Tabs, type MenuItem } from "@/components/blocks";
 
 
@@ -227,7 +229,7 @@ function CreateAdminModal({ slug, onClose, onDone }: { slug: string; onClose: ()
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant="primary" onClick={submit} loading={busy} disabled={!email || password.length < 8}>Create admin</Button>
+          <Button variant="primary" onClick={submit} loading={busy} disabled={!email || passwordNeeds(password).length > 0}>Create admin</Button>
         </>
       }
     >
@@ -237,7 +239,7 @@ function CreateAdminModal({ slug, onClose, onDone }: { slug: string; onClose: ()
         </p>
         <Field label="Email"><input type="email" placeholder="admin@acme.cm" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Full name (optional)"><input placeholder="Jane Doe" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="Password" hint="at least 8 characters"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <PasswordField label="Password" value={password} onChange={setPassword} />
         <Field label="Role"><input value={role} onChange={(e) => setRole(e.target.value)} /></Field>
         {err && <div className="pill bad">{err}</div>}
       </div>
