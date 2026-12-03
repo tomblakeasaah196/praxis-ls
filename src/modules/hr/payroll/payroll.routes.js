@@ -41,12 +41,16 @@ router.get("/advance-requests/mine", controller.myAdvanceRequests);
 router.post("/advance-requests/mine", validator.advanceRequest, controller.requestAdvance);
 router.post("/advance-requests/mine/:requestId/sign", validator.advanceRequestSign, controller.signAdvanceRequest);
 router.post("/advance-requests/mine/:requestId/cancel", validator.advanceRequestNoBody, controller.cancelAdvanceRequest);
-router.get("/advance-requests/mine/:requestId/agreement", controller.myAdvanceAgreement);
+// The agreement: `/view` is HTML to read on screen (B-08), the bare route is
+// the PDF. `?lang=en|fr|both` picks the printing (B-09).
+router.get("/advance-requests/mine/:requestId/agreement/view", validator.agreementQuery, controller.myAdvanceAgreementView);
+router.get("/advance-requests/mine/:requestId/agreement", validator.agreementQuery, controller.myAdvanceAgreement);
 router.get("/advance-requests", requirePermission(M, "view"), controller.listAdvanceRequests);
 router.get("/advance-requests/:requestId", requirePermission(M, "view"), controller.getAdvanceRequest);
 router.post("/advance-requests/:requestId/approve", requirePermission(M, "approve"), validator.advanceRequestNoBody, controller.approveAdvanceRequest);
 router.post("/advance-requests/:requestId/decline", requirePermission(M, "approve"), validator.advanceRequestDecline, controller.declineAdvanceRequest);
-router.get("/advance-requests/:requestId/agreement", requirePermission(M, "view"), controller.advanceRequestAgreement);
+router.get("/advance-requests/:requestId/agreement/view", requirePermission(M, "view"), validator.agreementQuery, controller.advanceRequestAgreementView);
+router.get("/advance-requests/:requestId/agreement", requirePermission(M, "view"), validator.agreementQuery, controller.advanceRequestAgreement);
 
 /* ── Salary advances (0698) ────────────────────────────────────────────────
  *

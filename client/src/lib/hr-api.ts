@@ -898,6 +898,9 @@ export type AdvanceRequest = {
   last_period_code: string;
   status: AdvanceRequestStatus;
   signed_at?: string | null;
+  /** The language the employee signed the agreement in (14860). Null before
+   *  signing, and on agreements signed before it was recorded. */
+  signed_language?: "en" | "fr" | null;
   /** The deduction an approval created. */
   salary_advance_id?: string | null;
   decided_at?: string | null;
@@ -918,8 +921,9 @@ export const requestAdvance = (body: {
 }) => tenant<AdvanceRequest>("/payroll/advance-requests/mine", { method: "POST", body });
 export const signAdvanceRequest = (
   id: string,
-  /** Apply My Signature: the server takes the marks from the session. */
-  body: { add_name_stamp?: boolean; proof: SigningProof },
+  /** Apply My Signature: the server takes the marks from the session.
+   *  `language` is the one the agreement was read and signed in (B-09). */
+  body: { add_name_stamp?: boolean; proof: SigningProof; language?: "en" | "fr" },
 ) =>
   tenant<AdvanceRequest>(`/payroll/advance-requests/mine/${id}/sign`, {
     method: "POST",
@@ -930,11 +934,30 @@ export const cancelAdvanceRequest = (id: string) =>
     method: "POST",
     body: {},
   });
-/** The employee's own copy of the agreement, with every seal it carries. */
-export const downloadMyAdvanceAgreement = (r: AdvanceRequest) =>
+/* ── The agreement, read and downloaded (B-08, B-09) ───────────────────────
+ *
+ * `view` is HTML to read on screen: the same template and seals the PDF is
+ * printed from, without the headless browser a PDF costs, so it opens at once.
+ * The download is the PDF. Both take the printing: one language, or both side
+ * by side. Omitted, the server answers in the language that was signed.
+ *
+ * The employee reads through `/mine` (their own request only); HR through the
+ * MOD-17 `view` routes. Same shapes, so one viewer serves both. */
+export type AgreementLanguage = "en" | "fr" | "both";
+export type AgreementView = {
+  html: string;
+  language: AgreementLanguage;
+  signed_language: "en" | "fr" | null;
+};
+const agreementPath = (id: string, scope: "self" | "hr") =>
+  scope === "self" ? `/payroll/advance-requests/mine/${id}/agreement` : `/payroll/advance-requests/${id}/agreement`;
+export const viewAdvanceAgreement = (id: string, lang: AgreementLanguage, scope: "self" | "hr") =>
+  tenant<AgreementView>(`${agreementPath(id, scope)}/view` + qs({ lang }));
+/** The agreement's PDF, saved under a name that says which printing it is. */
+export const downloadAdvanceAgreement = (r: AdvanceRequest, lang: AgreementLanguage, scope: "self" | "hr") =>
   tenantDownload(
-    `/payroll/advance-requests/mine/${r.salary_advance_request_id}/agreement`,
-    `advance-agreement-${r.doc_number || r.salary_advance_request_id.slice(0, 8)}.pdf`,
+    agreementPath(r.salary_advance_request_id, scope) + qs({ lang }),
+    `advance-agreement-${r.doc_number || r.salary_advance_request_id.slice(0, 8)}-${lang}.pdf`,
   );
 export const listAdvanceRequests = (p?: { status?: string; employee_id?: string }) =>
   tenant<AdvanceRequest[]>("/payroll/advance-requests" + qs(p));
@@ -948,13 +971,11 @@ export const declineAdvanceRequest = (id: string, reason: string) =>
     method: "POST",
     body: { reason },
   });
-/** HR opens the signed agreement in a new tab (bearer token, so not a plain link). */
-export async function openAdvanceAgreement(id: string): Promise<void> {
-  const blob = await tenantBlob(`/payroll/advance-requests/${id}/agreement`);
-  const url = URL.createObjectURL(blob);
-  window.open(url, "_blank", "noopener");
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+/* `openAdvanceAgreement` was here: HR's Agreement button fetched the PDF and
+ * THEN called window.open. A render takes seconds (a headless browser per PDF),
+ * longer than the browser keeps the click's permission to open a window, so
+ * the popup blocker swallowed it and nothing opened until a retry happened to
+ * be fast enough (B-08). HR now reads it in the same viewer as the employee. */
 
 /* ── Appraisals + performance rewards ── */
 export type Appraisal = {

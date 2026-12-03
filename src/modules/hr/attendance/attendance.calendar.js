@@ -20,15 +20,31 @@
  *
  *   1. Employee override (`work_days`, `expected_start_time`, `grace_minutes`)
  *      when set — a driver on Tue–Sat is not the office week.
- *   2. The entity working calendar (own, or inherited tenant default — same
+ *   2. The employee's own week (`work_schedule`, 13775: the grid the contract
+ *      prints and the only week the employee form edits). Added 3 Dec 2026
+ *      (I-06): `work_days` has no input anywhere in the app, so before this the
+ *      week HR actually recorded was ignored, and a Mon–Fri employee on a yard
+ *      calendar open six or seven days was marked absent every Saturday.
+ *   3. The entity working calendar (own, or inherited tenant default — same
  *      read as `corporate_entity.calendar.get`).
- *   3. Tenant `hr.weekend_days` + `hr.attendance_policy` + `public_holiday`.
+ *   4. Tenant `hr.weekend_days` + `hr.attendance_policy` + `public_holiday`.
  *
  * Holidays: an entity with its OWN calendar is the authority (entity holidays
  * only). An inherited calendar still UNIONS tenant `public_holiday` so a
  * national day is not dropped because nobody copied it onto the default.
  *
- * `decideExpected` is PURE. I/O lives in `loadContext`.
+ * ── WHEN TRACKING BEGAN (I-06) ──────────────────────────────────────────────
+ *
+ * A day is only owed as attendance once there was a way to record it. The
+ * owner, demoing the year view on 3 Dec 2026, found every day since 1 January
+ * counted as absent although the company only started clocking in weeks ago.
+ * `trackingStarts` reads when that was (the first punch recorded in each
+ * entity), and `trackedSpan` puts the later of that and the hire date at the
+ * start of each person's span, and the termination date at its end. Outside
+ * the span nothing is expected, so nothing can be absent.
+ *
+ * `decideExpected` and `trackedSpan` are PURE. I/O lives in `loadContext` and
+ * `trackingStarts`.
  */
 "use strict";
 
@@ -39,6 +55,9 @@ const leaveRules = require("../leave_allowance/leave.rules");
 const rules = require("./attendance.rules");
 
 const pad = (n) => String(n).padStart(2, "0");
+
+/** getUTCDay() order, which is the order `working_calendar_day.weekday` uses. */
+const DAY_CODE = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 /** "07:30:00" / "07:30" → "07:30" for the lateness parser. */
 function hhmm(value) {
@@ -81,6 +100,7 @@ function holidayMatches(isoDate, holidays, dateKey) {
 function decideExpected({
   isoDate,
   workDays = null,
+  schedule = null,
   expectedStart = null,
   graceMinutes = null,
   calendar = null,
@@ -104,12 +124,17 @@ function decideExpected({
 
   const openDay = calDays.find((d) => Number(d.weekday) === weekday);
   const hasEmployeeDays = Array.isArray(workDays) && workDays.length > 0;
+  const ownWeek = hasEmployeeDays ? null : workSchedule.normalise(schedule);
 
   let isWorkingDay;
   let source;
   if (hasEmployeeDays) {
     isWorkingDay = workDays.map(Number).includes(Number(weekday));
     source = "employee";
+  } else if (ownWeek && weekday !== null) {
+    const day = ownWeek.days.find((d) => d.day === DAY_CODE[weekday]);
+    isWorkingDay = Boolean(day && day.worked);
+    source = "schedule";
   } else if (calendar && calDays.length) {
     isWorkingDay = !!openDay;
     source = "entity";
@@ -203,6 +228,7 @@ function forEmployee(ctx, emp, isoDate) {
   return decideExpected({
     isoDate,
     workDays: emp.work_days,
+    schedule: emp.work_schedule,
     expectedStart: emp.expected_start_time,
     graceMinutes: emp.grace_minutes,
     calendar: ctx.calendarFor(emp.entity_id),
@@ -214,8 +240,72 @@ function forEmployee(ctx, emp, isoDate) {
   });
 }
 
-/** getUTCDay() order, which is the order `working_calendar_day.weekday` uses. */
-const DAY_CODE = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+/** A `date` column (or a Date) as YYYY-MM-DD, or null. */
+function isoDay(value) {
+  if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(value).trim());
+  return m ? m[1] : null;
+}
+
+/**
+ * When attendance tracking began: the local date of the first punch recorded
+ * in each entity, and across the whole tenant.
+ *
+ * Per entity because a group can start clocking in one company and not yet in
+ * the next, and the second company's staff were not absent for the months
+ * nobody there had a clock. An employee with no entity uses the tenant-wide
+ * date. Any punch counts, held or rejected included: it proves the clock
+ * existed, which is the only question here.
+ *
+ * @returns {{ byEntity: Map<string|null, string>, tenant: string|null }}
+ */
+async function trackingStarts(client, { timeZone = "Africa/Douala" } = {}) {
+  const { rows } = await client.query(
+    `SELECT e.entity_id, min((l.clock_in_at AT TIME ZONE $1)::date)::text AS first_day
+       FROM attendance_log l
+       JOIN employee e ON e.employee_id = l.employee_id
+      GROUP BY e.entity_id`,
+    [timeZone],
+  );
+  const byEntity = new Map();
+  let tenant = null;
+  for (const r of rows) {
+    const day = isoDay(r.first_day);
+    if (!day) continue;
+    byEntity.set(r.entity_id || null, day);
+    if (!tenant || day < tenant) tenant = day;
+  }
+  return { byEntity, tenant };
+}
+
+/**
+ * The days this person's attendance is owed on: from the later of their hire
+ * date and the day tracking began for their entity, to their termination date.
+ *
+ * `null` when tracking has not begun for them at all: nothing is expected, so
+ * nothing can be absent. `to` is null for somebody still employed. PURE.
+ */
+function trackedSpan(emp, starts) {
+  if (!emp || !starts) return null;
+  const began = emp.entity_id && starts.byEntity.has(emp.entity_id)
+    ? starts.byEntity.get(emp.entity_id)
+    : emp.entity_id ? null : starts.tenant;
+  if (!began) return null;
+  const hired = isoDay(emp.hired_on);
+  return {
+    from: hired && hired > began ? hired : began,
+    to: isoDay(emp.terminated_on),
+  };
+}
+
+/** Is this date inside the span? A null span holds no dates. */
+function isTracked(span, isoDate) {
+  const day = isoDay(isoDate);
+  if (!span || !day) return false;
+  if (day < span.from) return false;
+  return !(span.to && day > span.to);
+}
 
 /** A full working day when nothing says otherwise. */
 const DEFAULT_DAY_MINUTES = 8 * 60;
@@ -267,4 +357,8 @@ module.exports = {
   workingDaysInMonth,
   loadContext,
   forEmployee,
+  isoDay,
+  trackingStarts,
+  trackedSpan,
+  isTracked,
 };

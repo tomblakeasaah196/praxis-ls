@@ -48,6 +48,8 @@ function clientFor({ punches = [], leaves = [], roster = [{
       if (/FROM setting/.test(s)) return { rows: [{ value: "Africa/Douala" }] };
       if (/FROM hr_rule/.test(s)) return { rows: [] };
       if (/FROM employee WHERE is_active/.test(s)) return { rows: roster };
+      // When entity e1 started clocking in (I-06): long before these dates.
+      if (/first_day/.test(s)) return { rows: [{ entity_id: "e1", first_day: "2026-01-05" }] };
       if (/FROM attendance_log/.test(s)) return { rows: punches };
       if (/FROM leave_request/.test(s)) return { rows: leaves };
       if (/FROM app_user/.test(s)) return { rows: [] };

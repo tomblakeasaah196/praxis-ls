@@ -62,6 +62,7 @@ import {
   driverLicenceGap,
   draftFrom,
   draftToPatch,
+  payoutDetails,
   fileToDataUrl,
   fileTooLarge,
   type EmployeeDraft,
@@ -258,14 +259,17 @@ function Fact({
 }
 
 /** Everything the record holds about the person, grouped the way the contract
- *  reads it. This is the tab the Edit dialog writes to. */
-function ProfilePanel({ e }: { e: api.Employee }) {
+ *  reads it. This is the tab the Edit dialog writes to. Exported for its test. */
+export function ProfilePanel({ e }: { e: api.Employee }) {
   const group = (title: string, children: React.ReactNode) => (
     <div className="rounded-xl border bg-card p-4">
       <h4 className="mb-3 text-sm font-semibold text-foreground">{tr(title)}</h4>
       <dl className="grid gap-3 sm:grid-cols-3">{children}</dl>
     </div>
   );
+  // Where the pay goes (I-05). Null when the salary mask withheld the block.
+  const payout = payoutDetails(e);
+  const operator = (v: string) => (v ? tr(enumLabel(v)) : v);
   return (
     <div className="space-y-4">
       {group(
@@ -349,11 +353,28 @@ function ProfilePanel({ e }: { e: api.Employee }) {
           />
           <Fact label="CNPS number" value={e.cnps_number} />
           <Fact label="NIU (tax number)" value={e.niu} />
-          <Fact
-            label="Paid by"
-            value={e.payment_method && enumLabel(e.payment_method)}
-          />
           <Fact label="Drives" value={e.is_driver ? tr("Yes") : null} />
+        </>,
+      )}
+      {group(
+        "Salary Payment",
+        <>
+          <Fact
+            label="Paid By"
+            value={e.payment_method && tr(enumLabel(e.payment_method))}
+          />
+          {/* The method's own details first: a wallet for mobile money, the
+              account otherwise. */}
+          {(e.payment_method === "MOBILE_MONEY"
+            ? [...(payout?.mobile || []), ...(payout?.bank || [])]
+            : [...(payout?.bank || []), ...(payout?.mobile || [])]
+          ).map((f) => (
+            <Fact
+              key={f.label}
+              label={f.label}
+              value={f.label === "Mobile Money Operator" ? operator(f.value) : f.value}
+            />
+          ))}
         </>,
       )}
     </div>

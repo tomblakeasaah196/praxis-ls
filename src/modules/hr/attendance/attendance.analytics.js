@@ -135,6 +135,13 @@ function addDay(t, day) {
   else t.deduction_total += num(day.deduction_amount);
 }
 
+/** Count only a day's money into a bucket: an absence on a day nobody owed is
+ *  not an absence, but a deduction still on it is still going to be taken. */
+function addMoney(t, day) {
+  if (day.justified) t.waived_total += num(day.deduction_amount);
+  else t.deduction_total += num(day.deduction_amount);
+}
+
 /** Count one punch into a bucket. */
 function addPunch(t, punch) {
   t.punches += 1;
@@ -318,6 +325,18 @@ function summarize({ from, to, days = [], punches = [], employees = [], expected
     const emp = bucketFor(day.employee_id);
     const dept = deptFor(emp.department);
     const status = String(day.status || "").toUpperCase();
+
+    // ABSENT means "expected and did not come" (attendance.rules). On a day the
+    // calendar says was not owed (a day off in the person's own week, a date
+    // before their attendance was tracked) it is not an absence, and counting
+    // it is how the year view showed every day since January as absent (I-06).
+    // Only its money is kept, so the totals still match what payroll takes.
+    if (knowsExpected && status === "ABSENT" && !expectedKeys.has(keyOf(day.employee_id, iso))) {
+      addMoney(total, day);
+      addMoney(emp, day);
+      addMoney(dept, day);
+      continue;
+    }
 
     addDay(total, day);
     addDay(emp, day);

@@ -50,6 +50,8 @@ import { getApplyOptions, getMySignature } from "@/lib/my-signature-api";
 import { money, dateFmt } from "@/lib/format";
 import * as hrApi from "@/lib/hr-api";
 import { nextPeriodCode, periodLabel, thisMonth } from "./payroll-shared";
+import { AgreementViewer } from "./advance-agreement-viewer";
+import { screenLanguage } from "./agreement-language";
 
 /* ── labels ──────────────────────────────────────────────────────────────── */
 
@@ -107,6 +109,8 @@ export function RequestAdvanceModal({
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // The full agreement, open in the viewer over this dialog (B-08).
+  const [reading, setReading] = React.useState(false);
 
   // Apply My Signature (14800): what this person has saved, and whether this
   // document type ticks the name stamp by default (Settings › Signatures).
@@ -165,7 +169,13 @@ export function RequestAdvanceModal({
     if (!proof) return; // they backed out of the fingerprint
     setBusy(true);
     try {
-      await hrApi.signAdvanceRequest(req.salary_advance_request_id, { add_name_stamp: withStamp, proof });
+      // The language they read it in on this screen is the language they sign
+      // in, and the signed record keeps it (B-09).
+      await hrApi.signAdvanceRequest(req.salary_advance_request_id, {
+        add_name_stamp: withStamp,
+        proof,
+        language: screenLanguage(),
+      });
       toast.success(tr("Signed and sent to HR."));
       onDone();
       onClose();
@@ -174,15 +184,6 @@ export function RequestAdvanceModal({
       else setError(errMsg(err));
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function readAgreement() {
-    if (!req) return;
-    try {
-      await hrApi.downloadMyAdvanceAgreement(req);
-    } catch (err) {
-      setError(errMsg(err));
     }
   }
 
@@ -277,17 +278,21 @@ export function RequestAdvanceModal({
           <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm">
             <p>
               {tv(
-                "I have asked {{employer}} for this advance. If it is granted, I authorise my employer to take it back from my pay as shown above.",
+                "I have asked {{employer}} for this advance. If it is granted, I authorise my employer to deduct it from my pay as shown above.",
                 { employer: req.employer_name || tr("my employer") },
               )}
             </p>
             <p>
+              {/* Says what the French says, and what article 75 asks for: a
+                  written authorisation, given voluntarily (B-09). */}
               {tr(
-                "I give this assignment voluntarily, under article 75 of the Labour Code. If my request is declined, or I withdraw it first, it has no effect.",
+                "This is my written authorisation for that deduction, given voluntarily as an assignment of salary under article 75 of the Labour Code. If my request is declined, or I withdraw it first, this authorisation has no effect.",
               )}
             </p>
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={() => void readAgreement()}>
+          {/* Opens on the click: the viewer shows a placeholder while the
+              agreement loads, and covers this button until it is closed. */}
+          <Button type="button" variant="ghost" size="sm" disabled={reading} onClick={() => setReading(true)}>
             {tr("Read the Full Agreement")}
           </Button>
           <div role="group" aria-labelledby="advance-signature-label" className="space-y-1.5">
@@ -341,6 +346,7 @@ export function RequestAdvanceModal({
         </form>
       </Modal>
       {signUi}
+      {reading && <AgreementViewer request={req} scope="self" onClose={() => setReading(false)} />}
     </>
   );
 }
@@ -359,6 +365,7 @@ export function MyAdvanceRequests({
   const toast = useToast();
   const [confirm, confirmUi] = useConfirm();
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [viewing, setViewing] = React.useState<hrApi.AdvanceRequest | null>(null);
 
   async function withdraw(r: hrApi.AdvanceRequest) {
     const ok = await confirm({
@@ -379,14 +386,6 @@ export function MyAdvanceRequests({
       toast.error(errMsg(err));
     } finally {
       setBusy(null);
-    }
-  }
-
-  async function agreement(r: hrApi.AdvanceRequest) {
-    try {
-      await hrApi.downloadMyAdvanceAgreement(r);
-    } catch (err) {
-      toast.error(errMsg(err));
     }
   }
 
@@ -413,7 +412,7 @@ export function MyAdvanceRequests({
               </Button>
             )}
             {(r.status === "REQUESTED" || r.status === "APPROVED") && (
-              <Button size="sm" variant="outline" onClick={() => void agreement(r)}>
+              <Button size="sm" variant="outline" onClick={() => setViewing(r)}>
                 {tr("Agreement")}
               </Button>
             )}
@@ -431,6 +430,7 @@ export function MyAdvanceRequests({
         </div>
       ))}
       {confirmUi}
+      {viewing && <AgreementViewer request={viewing} scope="self" onClose={() => setViewing(null)} />}
     </div>
   );
 }
@@ -457,6 +457,7 @@ export function AdvanceRequestQueue({
   const [confirm, confirmUi] = useConfirm();
   const [prompt, promptUi] = usePrompt();
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [viewing, setViewing] = React.useState<hrApi.AdvanceRequest | null>(null);
 
   async function approve(r: hrApi.AdvanceRequest) {
     const ok = await confirm({
@@ -501,14 +502,6 @@ export function AdvanceRequestQueue({
     }
   }
 
-  async function agreement(r: hrApi.AdvanceRequest) {
-    try {
-      await hrApi.openAdvanceAgreement(r.salary_advance_request_id);
-    } catch (err) {
-      toast.error(errMsg(err));
-    }
-  }
-
   return (
     <div className="flex flex-col gap-2">
       {rows.map((r) => (
@@ -529,7 +522,7 @@ export function AdvanceRequestQueue({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {r.status === "REQUESTED" && (
-              <Button size="sm" variant="outline" onClick={() => void agreement(r)}>
+              <Button size="sm" variant="outline" onClick={() => setViewing(r)}>
                 {tr("Agreement")}
               </Button>
             )}
@@ -559,6 +552,7 @@ export function AdvanceRequestQueue({
       ))}
       {confirmUi}
       {promptUi}
+      {viewing && <AgreementViewer request={viewing} scope="hr" onClose={() => setViewing(null)} />}
     </div>
   );
 }

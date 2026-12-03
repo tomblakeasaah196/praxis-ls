@@ -302,6 +302,41 @@ function lateness(clockInAt, policy) {
   return { is_late: minutes > 0, minutes_late: minutes };
 }
 
+/** Statuses the reconciler writes when nobody punched: nothing happened on them. */
+const NOTHING_RECORDED = new Set(["ABSENT", "WEEKEND", "OFF", "HOLIDAY"]);
+
+/**
+ * A reconciled row that records nothing true about the day (I-06).
+ *
+ * Two kinds, both left behind by the nightly run before it knew better:
+ *
+ *   · any no-punch status on a day before the person's attendance was tracked
+ *     (before their entity's first clock-in, before they were hired, after
+ *     they left). The run wrote ABSENT on every working day since the record
+ *     existed, and WEEKEND on the rest, whether or not anyone had a clock.
+ *   · ABSENT on a day the calendar now says was not a working day for them
+ *     (their own week off, a holiday entered afterwards).
+ *
+ * A row that still CHARGES money is never dropped, whatever its date: the
+ * deduction is real until HR waives it, and hiding it here would hide money
+ * payroll is going to take. Presence and leave are facts, and always stay.
+ */
+function phantomDay(d, expectedFor) {
+  const status = String(d.status || "").toUpperCase();
+  if (!NOTHING_RECORDED.has(status)) return false;
+  if (Number(d.deduction_amount) > 0 && !d.justified) return false;
+  let exp = null;
+  try {
+    exp = expectedFor(d.employee_id, String(d.work_date || "").slice(0, 10));
+  } catch {
+    // @silent:parse an unreadable calendar for one person keeps their row as it is.
+    return false;
+  }
+  if (!exp) return false;
+  if (exp.tracked === false) return true;
+  return status === "ABSENT" && (!exp.isWorkingDay || exp.isHoliday);
+}
+
 /**
  * Everything a report over a window needs, read ONCE: the roster, the
  * reconciled days, the punches, and the calendar resolver bound to both.
@@ -331,13 +366,23 @@ async function reportScope(client, { from, to, employeeId = null, employeeIds = 
   const roster = await repo.rosterForReport(client, { employeeId, employeeIds: ids, department: dept });
   const ctx = await calendar.loadContext(client, { entityIds: roster.map((e) => e.entity_id) });
   const byId = new Map(roster.map((e) => [e.employee_id, e]));
+  // From when each person's attendance is owed (I-06): the later of their hire
+  // date and the day their entity started clocking in, to their termination.
+  const starts = await calendar.trackingStarts(client, { timeZone: policy.timeZone });
+  const spanById = new Map(roster.map((e) => [e.employee_id, calendar.trackedSpan(e, starts)]));
 
   /** The calendar resolver, per employee per date. THE only source of "was this
-   *  a working day" in analytics and in the export (see their headers). */
+   *  a working day" in analytics and in the export (see their headers).
+   *
+   *  Outside the person's tracked span the day is answered as NOT a working
+   *  day, flagged `tracked: false`, rather than null: null means "unknown" to
+   *  the export, and a day before the clock existed is known. It was not owed. */
   const expectedFor = (id, isoDate) => {
     const emp = byId.get(id);
     if (!emp) return null;
-    return calendar.forEmployee(ctx, emp, isoDate);
+    const decided = calendar.forEmployee(ctx, emp, isoDate);
+    if (calendar.isTracked(spanById.get(id), isoDate)) return decided;
+    return { ...decided, isWorkingDay: false, tracked: false };
   };
 
   // The workplace ZONE is a property of the calendar itself, not of the date,
@@ -360,7 +405,9 @@ async function reportScope(client, { from, to, employeeId = null, employeeIds = 
    * approved leave day and every weekend. That is the conflation 10740 exists
    * to end, reintroduced one layer up.
    */
-  const days = dayRows.map((d) => (d.attendance_id ? { ...d, location_status: locationStatus(d) } : d));
+  const days = dayRows
+    .filter((d) => !phantomDay(d, expectedFor))
+    .map((d) => (d.attendance_id ? { ...d, location_status: locationStatus(d) } : d));
 
   /*
    * Decorate each punch with the LOCAL date it belongs to and whether it was
@@ -403,7 +450,9 @@ async function reportScope(client, { from, to, employeeId = null, employeeIds = 
     };
   });
 
-  return { from, to, roster, days, punches: decorated, expectedFor, policy };
+  // `fetched` is the row count BEFORE the phantom filter: whether the read hit
+  // its ceiling is a fact about the read, not about what was kept.
+  return { from, to, roster, days, fetched: dayRows.length, punches: decorated, expectedFor, policy };
 }
 
 /**
@@ -428,7 +477,7 @@ async function analyticsFor(client, { from, to, employeeId = null, employeeIds =
     days: scope.days,
     // The window was cut short — say so rather than reporting a confident total
     // over half the month.
-    truncated: scope.days.length >= reconcile.DAYS_LIMIT,
+    truncated: scope.fetched >= reconcile.DAYS_LIMIT,
     timezone: scope.policy.timeZone,
   };
 }
