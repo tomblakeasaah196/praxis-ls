@@ -25,8 +25,11 @@
  *   No passkey yet → one sheet: "Sign with Face ID" · [Set up Face ID]; on a
  *                    computer without one, "Sign with your phone" · [Use my
  *                    phone], which sets the passkey up ON the phone by QR.
- *   Can't do it    → the six-digit code, emailed, entered in the same sheet —
- *                    only when the phone was declined or WebAuthn is absent.
+ *   Can't do it    → their login password (14800), and from there the
+ *                    six-digit code, emailed, as the last resort.
+ *
+ * `{ fresh: true }` skips the 5-minute window: a change to My Signature always
+ * asks afresh, and the server refuses the window for it anyway.
  *
  * Short on purpose: the first tenant's complaint was reading paragraphs to do
  * routine work. One title, one line, one button that names the action.
@@ -35,6 +38,8 @@ import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { OtpInput } from "@/components/ui/otp-input";
+import { Input } from "@/components/ui/input";
+import { Field } from "@/components/ui/modal";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useAuth } from "@/app/auth/auth-context";
 import { ApiError } from "@/lib/api-client";
@@ -56,10 +61,15 @@ import {
 } from "@/lib/signing-proof";
 import * as signingWindow from "@/lib/signing-window";
 
-type Step = "setup" | "code" | null;
+type Step = "setup" | "password" | "code" | null;
+
+export type SigningProofOptions = {
+  /** Skip the 5-minute window and ask for a proof now (My Signature changes). */
+  fresh?: boolean;
+};
 
 export function useSigningProof(): [
-  (target: SigningTarget) => Promise<SigningProof | null>,
+  (target: SigningTarget, opts?: SigningProofOptions) => Promise<SigningProof | null>,
   React.ReactElement,
 ] {
   const { user } = useAuth();
@@ -68,6 +78,7 @@ export function useSigningProof(): [
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [code, setCode] = React.useState("");
+  const [password, setPassword] = React.useState("");
   const [sentTo, setSentTo] = React.useState<string | null>(null);
   const [canPasskey, setCanPasskey] = React.useState(true);
   // No fingerprint or face on THIS computer: the phone is the passkey (F6).
@@ -82,11 +93,12 @@ export function useSigningProof(): [
     setBusy(false);
     setError(null);
     setCode("");
+    setPassword("");
     const done = settle.current;
     settle.current = null;
     // A fresh proof opens this session's 5-minute window when its signature
     // is written; the badge picks it up from the server.
-    if (p && ("passkey" in p || "otp_code" in p)) signingWindow.watchForOpen();
+    if (p && ("passkey" in p || "otp_code" in p || "password" in p)) signingWindow.watchForOpen();
     done?.(p);
   }, []);
 
@@ -118,12 +130,18 @@ export function useSigningProof(): [
     }
   }, []);
 
+  const startPassword = React.useCallback(() => {
+    setError(null);
+    setPassword("");
+    setStep("password");
+  }, []);
+
   const confirmSign = React.useCallback(
-    async (t: SigningTarget): Promise<SigningProof | null> => {
+    async (t: SigningTarget, opts: SigningProofOptions = {}): Promise<SigningProof | null> => {
       target.current = t;
       // F6: inside this session's 5-minute window, no proof is asked. The
       // server is asked when the app has no window on record (a reload).
-      if (signingWindow.usable() || ((await signingWindow.refresh()) && signingWindow.usable())) {
+      if (!opts.fresh && (signingWindow.usable() || ((await signingWindow.refresh()) && signingWindow.usable()))) {
         return { window: true };
       }
       const webauthn = isPasskeySupported();
@@ -135,9 +153,9 @@ export function useSigningProof(): [
       return new Promise<SigningProof | null>((resolve) => {
         settle.current = resolve;
         void (async () => {
-          // No WebAuthn at all: the code is the only way.
+          // No WebAuthn at all: the password, then the code as a last resort.
           if (!webauthn) {
-            await startCode();
+            startPassword();
             return;
           }
           try {
@@ -148,8 +166,8 @@ export function useSigningProof(): [
             if (isPasskeyCancel(e)) {
               // On a computer with its own fingerprint, a cancel is the person
               // saying no. Without one, it is the phone declined or out of
-              // reach — and the emailed code is exactly that last resort.
-              if (phone.current) await startCode();
+              // reach: their password comes next, the emailed code after it.
+              if (phone.current) startPassword();
               else finish(null);
             } else {
               setError(e instanceof Error ? e.message : String(e));
@@ -159,7 +177,7 @@ export function useSigningProof(): [
         })();
       });
     },
-    [ceremony, finish, startCode],
+    [ceremony, finish, startPassword],
   );
 
   async function setUp() {
@@ -225,10 +243,10 @@ export function useSigningProof(): [
               variant="ghost"
               size="sm"
               icon={null}
-              onClick={() => void startCode()}
+              onClick={startPassword}
               disabled={busy}
             >
-              {tr("Email me a code")}
+              {tr("Use My Password")}
             </Button>
             <Button
               type="button"
@@ -247,6 +265,51 @@ export function useSigningProof(): [
         ) : (
           <span className="sr-only">{tr("Passkey setup")}</span>
         )}
+      </Dialog>
+      <Dialog
+        open={step === "password"}
+        onClose={() => finish(null)}
+        title={tr("Confirm With Your Password")}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={null}
+              onClick={() => void startCode()}
+              disabled={busy}
+            >
+              {tr("Email me a code")}
+            </Button>
+            <Button
+              type="submit"
+              form="signing-password"
+              size="sm"
+              disabled={!password}
+            >
+              {tr("Confirm")}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="signing-password"
+          className="py-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (password) finish({ password });
+          }}
+        >
+          <Field label={tr("Password")}>
+            <Input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+        </form>
       </Dialog>
       <Dialog
         open={step === "code"}

@@ -403,7 +403,10 @@ async function resolve(client, { code, via = "QR", ip = null, userAgent = null, 
       doc_type: sig.doc_type,
       signed: signerBlock(sig, language),
       revoked_at: sig.revoked_at,
-      revoke_reason: sig.revoke_reason || null,
+      // A disowned signature (14800, "That Wasn't Me") says so in the
+      // reader's language rather than in the stored English.
+      revoke_reason: sig.disowned_at ? sigService.disownWords(language) : sig.revoke_reason || null,
+      disowned: Boolean(sig.disowned_at),
       // The FIRST 16 hex, labelled — the same fragment the seal prints, so a
       // reader can hold the paper against the screen. §3.12.
       content_hash_short: String(sig.content_hash || "").slice(0, 16),

@@ -8,12 +8,11 @@
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
+import { AccessLink } from "@/components/ui/access-link";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/modal";
-import { FilePicker } from "@/components/ui/image-upload";
-import { compressImage, fileToDataUrl } from "@/lib/image-compress";
 import { ErrorState } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/data-list";
@@ -446,71 +445,17 @@ export function TemplateStudioPage() {
                 </Field>
               </div>
               {/*
-                * THE COMPANY CACHET — the round rubber stamp a Cameroonian
-                * commercial document carries, and what a client's filing clerk
-                * looks for on a transit order.
-                *
-                * It has been in the config shape since the kit existed and has
-                * never had a control or been rendered, so every tenant printed
-                * an empty signature box.
-                *
-                * It is NOT a signature and the product must never present it as
-                * one: an uploaded image proves nothing about who applied it,
-                * which is why the signatures engine has no `UPLOAD` mark
-                * (doc/SIGNATURE_ENGINEERING_GUIDE.md §3.4). What it is, is the
-                * house mark. The evidentiary claim on a signed document comes
-                * from the seal printed beneath it.
+                * THE COMPANY SEAL moved to My Signature (14800). It was a fixed
+                * image here, printed on every copy whoever signed; it is now one
+                * seal per company, applied by the people given it, with their
+                * signature and its proof. The old image was migrated into each
+                * company's seal.
                 */}
-              <Field label="Company Stamp (Cachet)">
-                <div className="space-y-2">
-                  {sig.image_url ? (
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={String(sig.image_url)}
-                        alt=""
-                        className="h-14 rounded border border-[rgb(var(--ink)/0.12)] bg-white p-1"
-                      />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setNested("signature", { image_url: "" })}
-                      >
-                        {tr("Remove")}
-                      </Button>
-                    </div>
-                  ) : null}
-                  <FilePicker
-                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                    hint="PNG with transparency reproduces best on a document."
-                    onPick={(files) => {
-                      const file = files?.[0];
-                      if (!file) return;
-                      // NOT useUpload: this image is never uploaded. It is held
-                      // as a data URI in the config, exactly like a small inline
-                      // logo, because the renderer has no page origin — a
-                      // relative URL resolves in the preview iframe and silently
-                      // does not in the PDF. So there is no request to report a
-                      // percentage for, and showing one would be a lie.
-                      //
-                      // It still goes through the compressor, and that matters
-                      // more here than almost anywhere: this data URI is
-                      // embedded in the config and re-encoded into EVERY
-                      // rendered document, so an uncompressed 3 MB signature is
-                      // paid for on every invoice. "brand" keeps the mark's
-                      // colours and its transparency intact.
-                      void compressImage(file, "brand")
-                        .then((out) => fileToDataUrl(out.file))
-                        .then((dataUrl) =>
-                          setNested("signature", { image_url: dataUrl }),
-                        );
-                    }}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {tr(
-                      "Printed in the company signature box. A transparent PNG of the stamp reproduces best.",
-                    )}
-                  </p>
-                </div>
+              <Field label={tr("Company Seal")}>
+                <p className="text-sm">
+                  {tr("Each company's seal is kept on My Signature, with who may apply it.")}{" "}
+                  <AccessLink to="/my-signature">{tr("Open My Signature")}</AccessLink>
+                </p>
               </Field>
               <Field label="Watermark">
                 <Input

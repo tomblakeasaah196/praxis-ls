@@ -91,7 +91,7 @@ describe("G1 — the phone first, on a computer without fingerprint or face", ()
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("with no passkey, offers setting one up from the phone — the code is the secondary choice", async () => {
+  it("with no passkey, offers setting one up from the phone — the password is the secondary choice", async () => {
     proofOptions
       .mockResolvedValueOnce({ has_passkey: false, options: null })
       .mockResolvedValueOnce({ has_passkey: true, options: { challenge: "y", _challengeToken: "tok" } });
@@ -100,17 +100,20 @@ describe("G1 — the phone first, on a computer without fingerprint or face", ()
     render(<Harness onResult={onResult} />);
     await user.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByRole("dialog", { name: "Sign with your phone" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Email me a code" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use My Password" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Use my phone" }));
     await waitFor(() => expect(onResult).toHaveBeenCalledWith({ passkey: PASSKEY }));
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ fromPhone: true }));
   });
 
-  it("the phone declined: the emailed code, as the last resort", async () => {
+  it("the phone declined: the password, then the emailed code as the last resort", async () => {
     assertion.mockRejectedValueOnce(Object.assign(new Error("cancelled"), { name: "NotAllowedError" }));
     const user = userEvent.setup();
     render(<Harness onResult={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("dialog", { name: "Confirm With Your Password" })).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Email me a code" }));
     expect(await screen.findByRole("dialog", { name: "Enter the code" })).toBeInTheDocument();
     expect(send).toHaveBeenCalledTimes(1);
   });

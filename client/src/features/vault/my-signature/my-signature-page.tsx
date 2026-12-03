@@ -1,0 +1,479 @@
+/**
+ * My Signature (14800): your signature, your name stamp, the company seals you
+ * have been given, and every signature you have made.
+ *
+ * Self-service, from the account menu, beside My HR and My Security. Only you
+ * set or change your marks, each change needs a fresh proof (passkey, password
+ * or an emailed code), and every change is emailed to you. Holders of the
+ * signature settings permission also see Company Seals: one seal per company,
+ * and who may apply it.
+ *
+ * "That Wasn't Me" is on each row of the history: it revokes the signature at
+ * once, signs you out everywhere and makes you set a new password.
+ */
+import * as React from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { pageShell } from "@/lib/layout";
+import { tr } from "@/lib/i18n";
+import i18n from "@/lib/i18n";
+import { PageHeader } from "@/components/data-list";
+import { SettingsCard } from "@/components/settings/controls";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FilePicker } from "@/components/ui/image-upload";
+import { UploadProgress } from "@/components/ui/upload-progress";
+import { EmptyState, LoadingRow } from "@/components/ui/states";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
+import { useSigningProof } from "@/components/signing/use-signing-proof";
+import { useAuth } from "@/app/auth/auth-context";
+import { useUpload } from "@/lib/use-upload";
+import { ApiError } from "@/lib/api-client";
+import { dateTimeFmt } from "@/lib/format";
+import * as api from "@/lib/my-signature-api";
+import type { SigningProof } from "@/lib/signing-proof";
+import { SignaturePad, type SignaturePadHandle } from "./signature-pad";
+
+const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
+const lang = (): "fr" | "en" => (String(i18n.language || "").startsWith("en") ? "en" : "fr");
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * One upload that waits for a proof: pick (or draw), preview, then Save asks
+ * for the passkey, password or code, and only then sends. The proof is held
+ * for the one request it was asked for.
+ */
+function useProvenUpload(send: (file: File, proof: SigningProof, onProgress: (p: number) => void, signal: AbortSignal) => Promise<unknown>, onDone: () => void) {
+  const proof = React.useRef<SigningProof | null>(null);
+  const upload = useUpload<unknown>({
+    profile: "brand",
+    autoStart: false,
+    send: (file, ctx) => send(file, proof.current as SigningProof, ctx.onProgress, ctx.signal),
+    onAllComplete: () => {
+      proof.current = null;
+      onDone();
+    },
+  });
+  return { upload, proof };
+}
+
+function MarkCard({
+  kind,
+  current,
+  userId,
+  confirmSign,
+  onChanged,
+}: {
+  kind: api.MarkKind;
+  current: api.Mark | null;
+  userId: string;
+  confirmSign: ReturnType<typeof useSigningProof>[0];
+  onChanged: () => void;
+}) {
+  const toast = useToast();
+  const [confirm, confirmUi] = useConfirm();
+  const pad = React.useRef<SignaturePadHandle>(null);
+  const [drawing, setDrawing] = React.useState(false);
+  const [padEmpty, setPadEmpty] = React.useState(true);
+  const source = React.useRef<"DRAWN" | "UPLOADED">("UPLOADED");
+  const { upload, proof } = useProvenUpload(
+    (file, p, onProgress, signal) => api.setMark(kind, file, p, source.current, onProgress, signal),
+    () => {
+      toast.success(kind === "signature" ? tr("Your signature is saved.") : tr("Your name stamp is saved."));
+      upload.reset();
+      setDrawing(false);
+      onChanged();
+    },
+  );
+  const item = upload.items[0] ?? null;
+  const busy = upload.busy;
+  const isSignature = kind === "signature";
+  const title = isSignature ? tr("Signature") : tr("Name Stamp");
+
+  async function save() {
+    if (drawing) {
+      const file = await pad.current?.toFile();
+      if (!file) return;
+      source.current = "DRAWN";
+      await upload.pick([file]);
+    }
+    const p = await confirmSign(api.markTarget(userId), { fresh: true });
+    if (!p) return;
+    proof.current = p;
+    const r = await upload.start();
+    if (!r.ok) {
+      const failed = upload.items.find((i) => i.state === "error");
+      if (failed?.error) toast.error(failed.error);
+    }
+  }
+
+  async function remove() {
+    const ok = await confirm({
+      title: isSignature ? tr("Remove your signature?") : tr("Remove your name stamp?"),
+      body: tr("Documents you already signed keep it. You can add a new one at any time."),
+      confirmLabel: tr("Remove"),
+      destructive: true,
+    });
+    if (!ok) return;
+    const p = await confirmSign(api.markTarget(userId), { fresh: true });
+    if (!p) return;
+    try {
+      await api.removeMark(kind, p);
+      onChanged();
+    } catch (e) {
+      toast.error(message(e));
+    }
+  }
+
+  const preview = item?.previewUrl || (!drawing && current?.image) || null;
+
+  return (
+    <SettingsCard
+      title={title}
+      desc={
+        isSignature
+          ? tr("Draw it here or upload a scan on a plain background. It prints exactly as it looks here. Every change is emailed to you.")
+          : tr("Your rectangular name stamp, uploaded as a scan. It prints to the right of your signature, exactly as uploaded.")
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {drawing ? (
+          <SignaturePad ref={pad} onChange={setPadEmpty} />
+        ) : preview ? (
+          <img
+            src={preview}
+            alt={title}
+            className={`max-w-xs rounded-md border bg-background object-contain p-2 ${isSignature ? "h-24" : "h-20"}`}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">{isSignature ? tr("No signature yet.") : tr("No name stamp yet.")}</p>
+        )}
+        {current && !drawing && !item && (
+          <p className="micro">{tr("Set")} {dateTimeFmt(current.set_at)}</p>
+        )}
+        {item && item.state !== "idle" && (
+          <UploadProgress state={item.state} percent={item.percent} error={item.error} />
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {isSignature && !drawing && (
+            <Button type="button" variant="outline" size="sm" icon={null} disabled={busy} onClick={() => { upload.reset(); setDrawing(true); }}>
+              {tr("Draw")}
+            </Button>
+          )}
+          {!drawing && (
+            <FilePicker
+              variant="inline"
+              accept={IMAGE_TYPES}
+              disabled={busy}
+              trigger={current || item ? tr("Upload Another") : tr("Upload")}
+              onPick={(files) => {
+                source.current = "UPLOADED";
+                upload.reset();
+                void upload.pick(files);
+              }}
+            />
+          )}
+          {(drawing ? !padEmpty : Boolean(item && item.state !== "success")) && (
+            <Button type="button" size="sm" loading={busy} onClick={() => void save()}>
+              {isSignature ? tr("Save Signature") : tr("Save Name Stamp")}
+            </Button>
+          )}
+          {(drawing || item) && (
+            <Button type="button" variant="ghost" size="sm" icon={null} disabled={busy} onClick={() => { upload.reset(); setDrawing(false); }}>
+              {tr("Cancel")}
+            </Button>
+          )}
+          {current && !drawing && !item && (
+            <Button type="button" variant="ghost" size="sm" icon={null} onClick={() => void remove()}>
+              {tr("Remove")}
+            </Button>
+          )}
+        </div>
+      </div>
+      {confirmUi}
+    </SettingsCard>
+  );
+}
+
+function SealUpload({
+  company,
+  userId,
+  confirmSign,
+  onChanged,
+}: {
+  company: api.SealBoard["companies"][number];
+  userId: string;
+  confirmSign: ReturnType<typeof useSigningProof>[0];
+  onChanged: () => void;
+}) {
+  const toast = useToast();
+  const { upload, proof } = useProvenUpload(
+    (file, p, onProgress, signal) => api.setSeal(company.entity_id, file, p, onProgress, signal),
+    () => {
+      toast.success(tr("The company seal is saved."));
+      upload.reset();
+      onChanged();
+    },
+  );
+  const item = upload.items[0] ?? null;
+
+  async function save() {
+    const p = await confirmSign(api.markTarget(userId), { fresh: true });
+    if (!p) return;
+    proof.current = p;
+    const r = await upload.start();
+    if (!r.ok) {
+      const failed = upload.items.find((i) => i.state === "error");
+      if (failed?.error) toast.error(failed.error);
+    }
+  }
+
+  const preview = item?.previewUrl || company.seal?.image || null;
+  return (
+    <div className="flex flex-col gap-2">
+      {preview ? (
+        <img src={preview} alt={`${tr("Company Seal")} ${company.legal_name}`} className="h-24 w-24 rounded-md border bg-background object-contain p-1" />
+      ) : (
+        <p className="text-sm text-muted-foreground">{tr("No seal yet.")}</p>
+      )}
+      {item && item.state !== "idle" && <UploadProgress state={item.state} percent={item.percent} error={item.error} />}
+      <div className="flex flex-wrap gap-2">
+        <FilePicker
+          variant="inline"
+          accept={IMAGE_TYPES}
+          disabled={upload.busy}
+          trigger={company.seal || item ? tr("Upload Another") : tr("Upload Seal")}
+          onPick={(files) => {
+            upload.reset();
+            void upload.pick(files);
+          }}
+        />
+        {item && item.state !== "success" && (
+          <Button type="button" size="sm" loading={upload.busy} onClick={() => void save()}>
+            {tr("Save Seal")}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SealHolders({ company, people, onChanged }: {
+  company: api.SealBoard["companies"][number];
+  people: api.SealBoard["people"];
+  onChanged: () => void;
+}) {
+  const toast = useToast();
+  const initial = React.useMemo(() => new Set(company.holders.map((h) => h.user_id)), [company.holders]);
+  const [chosen, setChosen] = React.useState<Set<string>>(initial);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => setChosen(new Set(initial)), [initial]);
+  const dirty = chosen.size !== initial.size || [...chosen].some((id) => !initial.has(id));
+
+  async function save() {
+    setBusy(true);
+    try {
+      await api.setSealHolders(company.entity_id, [...chosen]);
+      toast.success(tr("Who may apply the seal is saved."));
+      onChanged();
+    } catch (e) {
+      toast.error(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">{tr("Who May Apply It")}</legend>
+      <div className="max-h-48 overflow-y-auto rounded-md border p-2">
+        {people.map((p) => (
+          <Checkbox
+            key={p.user_id}
+            label={p.full_name}
+            checked={chosen.has(p.user_id)}
+            onCheckedChange={(v) =>
+              setChosen((prev) => {
+                const next = new Set(prev);
+                if (v) next.add(p.user_id);
+                else next.delete(p.user_id);
+                return next;
+              })
+            }
+          />
+        ))}
+      </div>
+      {dirty && (
+        <div>
+          <Button type="button" size="sm" loading={busy} onClick={() => void save()}>
+            {tr("Save Holders")}
+          </Button>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function CompanySeals({ userId, confirmSign }: { userId: string; confirmSign: ReturnType<typeof useSigningProof>[0] }) {
+  const qc = useQueryClient();
+  const board = useQuery({ queryKey: ["my-signature", "seals"], queryFn: api.getSealBoard });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["my-signature"] });
+  };
+  return (
+    <SettingsCard
+      title={tr("Company Seals")}
+      desc={tr("One seal per company, kept against the company rather than a person, so it stays when you leave. Tick who may apply it. Documents print it exactly as uploaded.")}
+    >
+      {board.isLoading ? (
+        <LoadingRow />
+      ) : board.error ? (
+        <Callout tone="bad">{message(board.error)}</Callout>
+      ) : !board.data?.companies.length ? (
+        <EmptyState title={tr("No companies yet.")} />
+      ) : (
+        <div className="flex flex-col divide-y">
+          {board.data.companies.map((c) => (
+            <section key={c.entity_id} className="grid gap-4 py-4 first:pt-0 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+              <div className="flex min-w-0 flex-col gap-2">
+                <h3 className="truncate font-medium">{c.legal_name}</h3>
+                <SealUpload company={c} userId={userId} confirmSign={confirmSign} onChanged={refresh} />
+              </div>
+              <SealHolders company={c} people={board.data.people} onChanged={refresh} />
+            </section>
+          ))}
+        </div>
+      )}
+    </SettingsCard>
+  );
+}
+
+function History() {
+  const { logout } = useAuth();
+  const toast = useToast();
+  const [confirm, confirmUi] = useConfirm();
+  const history = useQuery({ queryKey: ["my-signature", "history", lang()], queryFn: () => api.getHistory(lang()) });
+
+  async function disown(row: api.HistoryRow) {
+    const ok = await confirm({
+      title: tr("Report this signature as not yours?"),
+      body: tr("It is revoked at once and its verification page says so. You are signed out on every device and must set a new password from the link we email you. Your administrators are alerted with the address and device that signed."),
+      confirmLabel: tr("That Wasn't Me"),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await api.disown(row.signature_id);
+    } catch (e) {
+      toast.error(message(e));
+      return;
+    }
+    // Every session has just ended, this one included.
+    await logout();
+  }
+
+  return (
+    <SettingsCard
+      title={tr("Signing History")}
+      desc={tr("Every signature you made, with the full address and device it came from. Only you see the full address; everyone else sees it masked.")}
+    >
+      {history.isLoading ? (
+        <LoadingRow />
+      ) : history.error ? (
+        <Callout tone="bad">{message(history.error)}</Callout>
+      ) : !history.data?.length ? (
+        <EmptyState title={tr("You have not signed anything yet.")} />
+      ) : (
+        <Table>
+          <THead>
+            <TR>
+              <TH>{tr("Document")}</TH>
+              <TH>{tr("Signed")}</TH>
+              <TH>{tr("Method")}</TH>
+              <TH>{tr("IP Address")}</TH>
+              <TH>{tr("Device")}</TH>
+              <TH>{tr("Status")}</TH>
+              <TH>
+                <span className="sr-only">{tr("Actions")}</span>
+              </TH>
+            </TR>
+          </THead>
+          <TBody>
+            {history.data.map((r) => (
+              <TR key={r.signature_id}>
+                <TD>
+                  <div className="font-medium">{r.document_number || r.entity_ref}</div>
+                  <div className="micro">{r.doc_type}</div>
+                </TD>
+                <TD className="whitespace-nowrap">{dateTimeFmt(r.signed_at)}</TD>
+                <TD>{r.assurance_words || ""}</TD>
+                <TD className="font-mono text-xs">{r.ip || ""}</TD>
+                <TD className="max-w-[16rem] truncate text-xs" title={r.user_agent || ""}>{r.device || r.user_agent || ""}</TD>
+                <TD>
+                  {r.disowned_at ? tr("Reported Not Mine") : r.revoked_at ? tr("Revoked") : tr("Valid")}
+                </TD>
+                <TD>
+                  {!r.disowned_at && (
+                    <Button type="button" variant="ghost" size="sm" icon={null} onClick={() => void disown(r)}>
+                      {tr("That Wasn't Me")}
+                    </Button>
+                  )}
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      )}
+      {confirmUi}
+    </SettingsCard>
+  );
+}
+
+export function MySignaturePage() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const [confirmSign, signUi] = useSigningProof();
+  const mine = useQuery({ queryKey: ["my-signature", "overview"], queryFn: api.getMySignature });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["my-signature"] });
+  };
+  const userId = user?.user_id || "";
+
+  return (
+    <section className={pageShell.wide}>
+      <PageHeader
+        title={tr("My Signature")}
+        description={tr("Your signature, your name stamp and the company seals you may apply. Only you can change them, after confirming it's you, and every change is emailed to you.")}
+      />
+      {mine.error instanceof ApiError || mine.error ? (
+        <Callout tone="bad">{message(mine.error)}</Callout>
+      ) : mine.isLoading || !mine.data ? (
+        <LoadingRow />
+      ) : (
+        <div className="mt-2 flex flex-col gap-5">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <MarkCard kind="signature" current={mine.data.signature} userId={userId} confirmSign={confirmSign} onChanged={refresh} />
+            <MarkCard kind="name-stamp" current={mine.data.name_stamp} userId={userId} confirmSign={confirmSign} onChanged={refresh} />
+          </div>
+          {mine.data.seals.length > 0 && (
+            <SettingsCard title={tr("Seals You May Apply")}>
+              <div className="flex flex-wrap gap-4">
+                {mine.data.seals.map((s) => (
+                  <figure key={s.entity_id} className="flex flex-col items-center gap-1">
+                    {s.image && <img src={s.image} alt="" className="h-20 w-20 rounded-md border bg-background object-contain p-1" />}
+                    <figcaption className="micro">{s.legal_name}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </SettingsCard>
+          )}
+          {mine.data.can_manage_seals && <CompanySeals userId={userId} confirmSign={confirmSign} />}
+          <History />
+        </div>
+      )}
+      {signUi}
+    </section>
+  );
+}

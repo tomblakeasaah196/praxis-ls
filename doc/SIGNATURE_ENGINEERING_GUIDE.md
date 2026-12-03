@@ -296,6 +296,8 @@ Two independent columns, one preset catalogue. This is Q1 = C.
 | `AES_PASSKEY` | 2 | The signer's fingerprint / face: a user-verified WebAuthn assertion over a challenge naming the signer, the document and its content hash (`14210`) | Internal approvals — the owner decision of 28 Sep 2026; see §3.3a |
 | `AES_PASSKEY_WINDOW` | 2 | Made within 5 minutes of the same person's passkey proof, on the same session, with no new prompt (`14345`) | The 2nd, 3rd… signature of a run — §3.3a |
 | `AES_OTP_WINDOW` | 2 | Made within 5 minutes of the same person's emailed-code proof, on the same session (`14345`) | As above, where the window was opened by a code — §3.3a |
+| `AES_PASSWORD` | 1.5 | The signer's login password, verified at the moment of signing (`14800`) | Apply My Signature, when the person has no passkey to hand; ranked **below** the passkey and the emailed code, and it never satisfies the Q9 step-up |
+| `AES_PASSWORD_WINDOW` | 1.5 | Made within 5 minutes of the same person's password proof, on the same session (`14800`) | As the other window levels — §3.3a |
 | `WET` | 2 | Ink on paper, reconciled to the record by its printed DataMatrix | On successful reconciliation (PR-5) |
 | `QES` | 3 | A third-party provider's identity verification and audit certificate | On provider completion callback (PR-4) |
 
@@ -306,11 +308,26 @@ Two independent columns, one preset catalogue. This is Q1 = C.
 `STAMP` (the generated seal, §3.12) · `DRAWN` (Base64 PNG from a pad) · `PROVIDER` (the QTSP's own
 seal) · `INK` (scanned paper)
 
-There is no `TYPED` and no `UPLOAD`. Typed-name and session-resolved stamps render the *same mark*;
-what differs is where the identity came from, which is `identity_source`, not a mark (§1.3(d)).
-`UPLOAD` is deliberately absent: an uploaded signature image proves nothing about who uploaded it
-and invites indefinite reuse of one scan, which adds evidentiary noise exactly where this system is
-supposed to add weight.
+There is no `TYPED`. Typed-name and session-resolved stamps render the *same mark*; what differs is
+where the identity came from, which is `identity_source`, not a mark (§1.3(d)).
+
+**An uploaded signature image is allowed since `14800` (owner decision, Dec 2026), and this
+reverses the earlier "no `UPLOAD`" rule.** The old reasoning was that an uploaded image proves
+nothing about who uploaded it. That is still true, and it was never the image that proved anything:
+**the evidence is the proof made when the signature is APPLIED** (passkey, password or emailed code,
+recorded on `document_signature` exactly as before). What the old rule actually feared, "an
+assistant uploads the boss's scan", is closed by a guard on the mark itself, not by forbidding it:
+
+| Guard | Where |
+| --- | --- |
+| Only the person sets or changes their own signature or name stamp. No route takes a user id, and nothing is delegated, ever. | `my_signature.routes.js` (session user only) |
+| Each change needs a **fresh** proof bound to `signature_mark:<user_id>`; the 5-minute window is refused for it | `signing-proof.settle` (`SIGNATURE_MARK` pseudo doc type) |
+| Every change is emailed to the person, with the address and device | `my_signature.service emailChange` (`notification.security` send point) |
+| The images print **exactly as uploaded**: the upload engine's `brand` profile, never tonally corrected; no filter or blend in the seal CSS | `image-pipeline profileForKey` (`marks` segment), `kit.js .cseal/.nstamp` |
+| Each signature **snapshots** the images it printed, so a later change never rewrites a document already issued | `document_signature.name_stamp_b64`, `company_seal_b64`, `mark_image_b64` |
+
+A drawn or uploaded signature from My Signature prints in the `DRAWN` slot; the visual mark stays
+`DRAWN` (it is the same picture whichever way it was made).
 
 **A third column — `identity_source`: how the signer's name got there.**
 
@@ -367,11 +384,17 @@ cards appear to the sender and to the signer** — one catalogue, one component,
    (platform attachment, as before). Without one: **Sign with your phone** · *Use my phone* —
    registration with `authenticatorAttachment: "cross-platform"` (`from_phone: true` on
    `POST /auth/passkey/register/options`), so the passkey is created ON the phone by QR.
-4. **The emailed code — last.** Only when WebAuthn is absent, or the phone was declined or out of
-   reach (a cancelled ceremony on a computer without its own authenticator). On a computer WITH
-   one, a cancel is the person saying no and nothing is sent.
+4. **The login password** (`14800`). Offered on the setup sheet ("Use My Password"), and next
+   when WebAuthn is absent or the phone was declined or out of reach. Verified on the identity
+   connection; a wrong one is counted in `signing_password_guard`, and the **fifth wrong password
+   within 30 minutes pauses every way of signing** for that person for 15 minutes (`423
+   SIGNING_PAUSED`). Recorded as `AES_PASSWORD`, ranked below the passkey and the code, and the
+   window it opens is `AES_PASSWORD_WINDOW`. Only a proof built by `fromRequest` from a signed-in
+   request carries a verified password; a `{ password }` in a JSON body (an AI payload) is refused.
+5. **The emailed code — last.** From the password sheet ("Email me a code"). On a computer WITH
+   its own authenticator, a cancelled passkey is the person saying no and nothing is sent.
 
-**The 5-minute window (`signing_window`, migration `14345`).** A successful passkey or code proof
+**The 5-minute window (`signing_window`, migration `14345`).** A successful passkey, password or code proof
 made from a signed-in browser session opens a window for **that person on that session** (the
 access token's `sid`):
 
@@ -699,14 +722,25 @@ stops forty tenants inventing forty different legal-looking blocks.
 │ Approved for dispatch                              ┌─────────┐ │  9pt semibold  ← the attestation
 │ Jean Mbarga · Commercial Director                  │   QR    │ │  7.5pt
 │                                                    │  20mm   │ │
-│ 20 Aug 2026 14:35 WAT · Verified by email code     └─────────┘ │  6pt mono, muted
-│ WAYBILL-8842-A · content e3b0c44298fc1c14        A4B7-K92M-XQ1P│  6pt mono, muted
+│ 20 Aug 2026 14:35 WAT                              └─────────┘ │  5.5pt mono, muted
+│ Content hash e3b0c44298fc1c14                    A4B7-K92M-XQ1P│  5.5pt mono, muted
 └────────────────────────────────────────────────────────────────┘
 ```
 
+**With My Signature (`14800`).** Left to right: the **company seal** (round, ~27 mm), the drawn
+signature with, under it, *name · role*, the reason, then **only** the timestamp and the labelled
+content hash; the **name stamp** to the right of the signature, a little smaller (~27 mm wide for a
+2:1 stamp); the QR at the far right. Each is its own column and nothing overlaps. In a **narrow**
+box (half the page, two signing parties side by side) the two stamps move into a row above the
+signature (`kit.sealBlock(sig, cfg, { narrow: true })`). Both print exactly as uploaded.
+
+**The method and the document number are OFF the paper since `14800`.** They are on the
+verification page, which the QR opens, and that page MUST state the method in words, including
+*"Verified by password"* / *"Vérifié par mot de passe"*. The paper keeps what a reader needs at a
+glance and what lets them check it.
+
 It reads as a sentence: *For Smart Logistics, approved for dispatch, by Jean Mbarga, Commercial
-Director, on 20 August 2026, verified by email code.* Everything below that sentence is a footnote,
-and is typeset like one.
+Director, on 20 August 2026.* Everything below that sentence is a footnote, and is typeset like one.
 
 **`DRAWN` variant** — same frame, same evidence rows; the drawn PNG occupies the attestation slot at
 `max-height: 10mm`, with the name beneath it and the reason moved down one line.
@@ -752,9 +786,10 @@ cannot type.
 | Reason | the signer's pick from the controlled list |
 | Name, role | `app_user` when `identity_source = 'SESSION'`; the signing form when `'DECLARED'` |
 | Signed | `signed_at`, in the tenant timezone with the zone named |
-| Method | `assurance_level`, translated to plain language |
-| Ref | the document's own number |
-| Content | `content_hash`, first 16 |
+| Method | `assurance_level`, translated to plain language: **verification page only** since `14800` |
+| Ref | the document's own number: **verification page only** since `14800` |
+| Content | `content_hash`, first 16, labelled "Content hash" |
+| Company seal, name stamp | snapshotted on the row when applied (`company_seal_b64`, `name_stamp_b64`) |
 | QR, code | `verify_code` — one credential, two renderings |
 
 ### 3.12a Placing the seal on a template
@@ -772,11 +807,23 @@ Three rules a reviewer should reject a placement over:
 | **One QR per page** | The seal carries the verification block, so a template that places a seal must stop `kit.instrumentFoot`/`kit.footer` printing a second one from the same code. Two QRs for one credential is ~15mm of a one-page document spent on saying the same thing twice. |
 | **`{ titled: true }` when the box already names the party** | §3.12 requires a seal to declare whose side it speaks for *because two seals on a page are otherwise indistinguishable*. A signatory box headed "Pour {company}" satisfies that; printing the name again 4mm below it in the same accent caps does not. The position in the chain is kept either way — a box header cannot say "2 of 3". |
 
-**The company cachet is not a signature.** A template may print the tenant's stamp image
-(`cfg.signature.image_url`) beside the seal — it is a commercial convention and a Cameroonian client
-looks for it. It carries no evidentiary weight and must never be presented as though it does: §3.4
-is explicit that there is no `UPLOAD` visual mark, because an uploaded image proves nothing about
-who applied it. The claim comes from the seal; the stamp is the house mark.
+**The company seal replaced the fixed stamp image (`14800`).** Templates no longer print
+`cfg.signature.image_url` from Settings › Document Templates. Each corporate entity has ONE seal
+(`company_seal`), stored against the company, not a person, so it stays when the administrator who
+uploaded it leaves; holders of MOD-70 `edit` upload it and tick who may apply it on their own My
+Signature page (Company Seals). It is applied by a holder, with their signature and its proof, and
+prints inside that signature's seal. Migration `14800` copied each entity's old stamp image into its
+company seal (`source = 'MIGRATED'`).
+
+**Per document type** (`/settings/signatures`, `signature_policy.stamp_defaults`): which types
+REQUIRE the company seal (applied automatically; a signer who has not been given it is refused with
+a plain message before anything is written) and which ticks start ticked. Elsewhere both ticks are
+optional.
+
+**Every signable document reserves its signature box on every copy.** An unsigned copy prints the
+box empty at the height of one seal (`kit.sealsOrReserve`), and `kit.sealsFixedMm` counts it in the
+fit solver's fixed millimetres, with a stamp row for each seal that carries stamps in a narrow box.
+Type shrinks only to its readable minimum.
 
 ### 6.3a Choosing signatories — the candidates resolver
 
@@ -2263,6 +2310,7 @@ flags per run, so reconciling a document clears its flag on the next scan with n
 | `10792_signature_wet_policy.sql` | 5 | appends `PRINT_SIGN` to paper-capable doc-type menus |
 | `14210_signature_passkey.sql` | — ✅ | `passkey_credential_id`; drops the assurance CHECK (the service owns the list) |
 | `14345_signing_window.sql` | meeting 6 ✅ | `signing_window`; `document_signature.signing_window_id / window_opened_at` (§3.3a) |
+| `14800_my_signature.sql` | My Signature ✅ | `signature_mark`, `company_seal`, `company_seal_holder`, `signing_password_guard`; `document_signature.name_stamp_b64 / company_seal_b64 / company_seal_entity_id / disowned_at`; the Document Templates stamp migrated into each company's seal (§3.3, §3.12a) |
 
 > These numbers are a PLAN. Re-check `migrations/tenant/` and run
 > `node scripts/db/check-migration-numbers.js` immediately before writing each file — the range has
@@ -2295,6 +2343,15 @@ POST   /signatures/proof/options          signed in     ← the passkey ceremony
 POST   /signatures/proof/otp              signed in     ← the emailed code (last resort)
 GET    /signatures/proof/window           signed in     ← this session's 5-minute window (§3.3a)
 POST   /signatures/proof/window/end       signed in     ← "End now"
+GET    /my-signature                      signed in     ← my signature, name stamp, seals I hold (14800)
+GET    /my-signature/apply-options        signed in     ← the two ticks and their defaults for a doc type
+GET    /my-signature/history              signed in     ← every signature I made, full IP and device
+POST   /my-signature/history/:id/disown   signed in     ← "That Wasn't Me"
+POST   /my-signature/marks/:kind          signed in     ← set signature / name-stamp (fresh proof)
+POST   /my-signature/marks/:kind/remove   signed in     ← remove it (fresh proof)
+GET    /my-signature/seals                MOD-70 edit   ← every company's seal and its holders
+POST   /my-signature/seals/:entityId      MOD-70 edit   ← upload a company's seal (fresh proof)
+PUT    /my-signature/seals/:entityId/holders MOD-70 edit ← who may apply it
 ```
 
 **Public** (no auth; token is the credential; rate-limited; `tenantDbIn("live")`):

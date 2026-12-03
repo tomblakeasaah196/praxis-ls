@@ -645,6 +645,20 @@ function shell(title, bodyHtml, cfg = {}) {
        #4b5563 is the lightest grey that survives a second-generation photocopy. */
     .seal .ev { margin-top: auto; padding-top: 1mm; font-family: ${c.monoFont};
                 font-size: 5.5pt; color: #4b5563; line-height: 1.45; }
+    /* My Signature (14800). A box carrying a company seal or a name stamp is
+       wider than the bare 88mm seal: the round seal is ~27mm, the stamp ~27mm
+       wide (a 2:1 stamp, a little smaller than the seal), and they stand in
+       their own columns so nothing ever overlaps the signature or the QR.
+       Images print as uploaded: object-fit only, never a filter. */
+    .seal.stamped { width: auto; max-width: 182mm; max-height: 36mm; align-items: center; }
+    .seal .cseal { flex: none; width: 27mm; height: 27mm; object-fit: contain; display: block; }
+    .seal .nstamp { flex: none; width: 27mm; max-height: 18mm; object-fit: contain; display: block; }
+    /* Narrow (a half-width box): the stamps take a row above the signature. */
+    .seal.narrow { flex-direction: column; gap: 1.2mm; max-height: none; align-items: stretch; }
+    .seal.narrow .stamps { display: flex; gap: 2mm; align-items: center; }
+    .seal.narrow .cseal { width: 20mm; height: 20mm; }
+    .seal.narrow .nstamp { width: 22mm; max-height: 12mm; }
+    .seal.narrow .row { display: flex; gap: 2.5mm; }
     /* The verification block, shared by the seal and the foot (kit.verifyBlock).
        Declared once and narrowed per home below, so the two can never drift
        into printing the same code at two different sizes. */
@@ -833,14 +847,17 @@ function signatureBlock(cfg = {}) {
  * @param {string} sig.signerName
  * @param {string} [sig.signerRole]
  * @param {string} sig.signedAt     already formatted, with the zone named
- * @param {string} sig.method       plain language, already translated
- * @param {string} [sig.docRef]
+ * @param {string} [sig.method]     plain language; NOT printed since 14800
+ *                                   (§3.12: the verification page states it)
+ * @param {string} [sig.docRef]      NOT printed since 14800, for the same reason
+ * @param {string} [sig.nameStampB64]   data URL, the signer's name stamp
+ * @param {string} [sig.companySealB64] data URL, the company seal
  * @param {string} [sig.contentHash] full digest; truncated to 16 here
  * @param {string} sig.code         verify_code, unformatted
  * @param {string} sig.qrSvg        inline SVG from services/signatures/qr.js
  * @param {string} [sig.markImageB64] data URL, DRAWN only
  */
-function sealBlock(sig = {}, cfg = {}, { titled = false } = {}) {
+function sealBlock(sig = {}, cfg = {}, { titled = false, narrow = false } = {}) {
   const c = { ...defaults(), ...cfg };
   const lang = c.language;
 
@@ -863,11 +880,14 @@ function sealBlock(sig = {}, cfg = {}, { titled = false } = {}) {
     sig.signerRole ? ` · ${esc(sig.signerRole)}` : ""
   }</div>`;
 
-  const hashFragment = sig.contentHash
-    ? ` · ${t({ fr: "contenu", en: "content" }, lang)} ${esc(String(sig.contentHash).slice(0, 16))}`
+  // §3.12 (14800): under the signature, ONLY the moment and the content hash,
+  // labelled. The method and the document number are on the verification
+  // page, which is where a reader who needs them is sent by the QR.
+  const hashLine = sig.contentHash
+    ? `<br>${t({ fr: "Empreinte du contenu", en: "Content hash" }, lang)} ${esc(String(sig.contentHash).slice(0, 16))}`
     : "";
 
-  // Order matters: drawn mark (if any), then the attestation, then who. For a
+  // Order matters: drawn mark (if any), then who, then the attestation. For a
   // stamp the reason leads because it is the claim; for a drawn mark the image
   // leads because that is what the eye goes to first.
   const identity = isDrawn ? `${drawn}${who}${reason}` : `${reason}${who}`;
@@ -887,15 +907,61 @@ function sealBlock(sig = {}, cfg = {}, { titled = false } = {}) {
     ? (pos ? `<div class="for"><span></span>${pos}</div>` : "")
     : `<div class="for"><span>${t({ fr: "Pour", en: "For" }, lang)} ${esc(sig.forParty)}</span>${pos}</div>`;
 
-  return `<div class="seal">
-  <div class="body">
+  /*
+   * The company seal and the name stamp (My Signature, 14800), printed EXACTLY
+   * as uploaded: no filter, no blend mode, no recolouring. Left to right the box
+   * reads company seal, signature, name stamp, QR, and nothing overlaps: each is
+   * its own flex column with a fixed width. In a narrow box (two parties side by
+   * side) the two stamps move into a row above the signature instead.
+   */
+  const cseal = sig.companySealB64 ? `<img class="cseal" src="${esc(sig.companySealB64)}" alt="">` : "";
+  const nstamp = sig.nameStampB64 ? `<img class="nstamp" src="${esc(sig.nameStampB64)}" alt="">` : "";
+  const stamped = Boolean(cseal || nstamp);
+  const body = `<div class="body">
     ${forRow}
     <div class="rule"></div>
     ${identity}
-    <div class="ev">${esc(sig.signedAt)} · ${esc(sig.method)}<br>${esc(sig.docRef || "")}${hashFragment}</div>
-  </div>
-  ${verifyBlock({ code: sig.code, qrSvg: sig.qrSvg }, c)}
+    <div class="ev">${esc(sig.signedAt)}${hashLine}</div>
+  </div>`;
+  const qr = verifyBlock({ code: sig.code, qrSvg: sig.qrSvg }, c);
+
+  if (stamped && narrow) {
+    return `<div class="seal stamped narrow">
+  <div class="stamps">${cseal}${nstamp}</div>
+  <div class="row">${body}${qr}</div>
 </div>`;
+  }
+  return `<div class="seal${stamped ? " stamped" : ""}">
+  ${cseal}${body}${nstamp}${qr}
+</div>`;
+}
+
+/**
+ * The seals of one signatory box, or the box RESERVED for them (14800).
+ *
+ * Every signable document reserves its signature box on every copy: an
+ * unsigned copy prints an empty well the height of one seal, so signing never
+ * reflows the page and the two copies of a document are the same sheet.
+ * `reserveMm` is that height (29mm, the measured seal); nothing is printed in
+ * it, not even a placeholder line.
+ */
+function sealsOrReserve(seals = [], cfg = {}, { narrow = false, titled = true, reserveMm = 29 } = {}) {
+  const list = (Array.isArray(seals) ? seals : []).filter(Boolean);
+  if (!list.length) return `<div class="seal-reserve" style="height:${Number(reserveMm) || 29}mm"></div>`;
+  return list.map((sig) => sealBlock(sig, cfg, { titled, narrow })).join("");
+}
+
+/**
+ * The millimetres a box of seals keeps however far the page tightens
+ * (FIXED_MM): one seal each, one reserved when there is none, and a stamp row
+ * for each seal that prints a company seal or name stamp above itself.
+ */
+function sealsFixedMm(seals = [], F = {}) {
+  const list = (Array.isArray(seals) ? seals : []).filter(Boolean);
+  const one = Number(F.seal) || 29;
+  if (!list.length) return one;
+  const row = Number(F.stampRow) || 0;
+  return list.reduce((mm, sig) => mm + one + (sig.companySealB64 || sig.nameStampB64 ? row : 0), 0);
 }
 
 /**
@@ -1542,6 +1608,6 @@ module.exports = {
   bankBlock, termsBlock, signatureBlock, signerBlock,
   tick, clause, clauseText, factsGrid, ruledBlock, pairRow, cargoTable, instrumentHead,
   docName, signStrip, instrumentFoot, fitScale, headFixedMm, sheetHeightMm, fitBudgetMm, FIT_FLOOR,
-  sealBlock, printBarcode, formatPrintCode, verifyBlock, formatVerifyCode, watermark, watermarkFor, footer,
+  sealBlock, sealsOrReserve, sealsFixedMm, printBarcode, formatPrintCode, verifyBlock, formatVerifyCode, watermark, watermarkFor, footer,
   standardHead, standardFoot, shellMm, composed, zoneHtml, blocks,
 };

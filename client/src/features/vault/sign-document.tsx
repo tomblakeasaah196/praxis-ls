@@ -37,6 +37,10 @@ import { currentLocale } from "@/lib/i18n";
 import { isGated } from "./shared";
 import { SignatureCardGrid, type SignatureMenu } from "./signature-cards";
 import { STATUS_LABEL, statusTone, look } from "./signature-vocab";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Callout } from "@/components/ui/callout";
+import { AccessLink } from "@/components/ui/access-link";
+import { getApplyOptions, type ApplyOptions } from "@/lib/my-signature-api";
 
 /**
  * Sign as the current user.
@@ -51,14 +55,22 @@ export function SignDocumentModal({
   docType,
   onClose,
   onSaved,
+  reasonCode,
 }: {
   open: boolean;
   entityRef: string;
   docType: string;
   onClose: () => void;
   onSaved: () => void;
+  /** Preselect the reason (a payslip's receipt opens on "Acknowledged"). */
+  reasonCode?: string;
 }) {
   const [menu, setMenu] = React.useState<SignatureMenu | null>(null);
+  // My Signature (14800): what this person can apply, and the ticks' defaults
+  // for this document type (Settings › Signatures).
+  const [mine, setMine] = React.useState<ApplyOptions | null>(null);
+  const [addStamp, setAddStamp] = React.useState(false);
+  const [addSeal, setAddSeal] = React.useState(false);
   const [preset, setPreset] = React.useState<string | null>(null);
   const [reason, setReason] = React.useState("");
   const [reasons, setReasons] = React.useState<Row[]>([]);
@@ -81,6 +93,14 @@ export function SignDocumentModal({
         if (cancelled) return;
         setMenu(m);
         setPreset(m.default ?? m.cards[0]?.preset_code ?? null);
+        const o = await getApplyOptions(docType).catch(() => {
+          /* @silent:storage: without My Signature the dialog still offers the cards. */
+          return null;
+        });
+        if (cancelled) return;
+        setMine(o);
+        setAddStamp(Boolean(o?.has_name_stamp && o.defaults.name_stamp));
+        setAddSeal(Boolean(o?.seals.length && o.defaults.company_seal));
       } catch (e) {
         if (!cancelled) setError(errMsg(e));
       } finally {
@@ -94,7 +114,7 @@ export function SignDocumentModal({
 
   React.useEffect(() => {
     if (!open) return;
-    setReason("");
+    setReason(reasonCode || "");
     // The signing reason is a controlled vocabulary, never free text — free
     // text on a legal seal is a liability field.
     // The reason is printed on the seal, so it is offered in the language the
@@ -104,11 +124,14 @@ export function SignDocumentModal({
     tenant<Row[]>("/signatures/reasons")
       .then((r) => setReasons(Array.isArray(r) ? r : []))
       .catch(() => setReasons([]));
-  }, [open]);
+  }, [open, reasonCode]);
 
-  async function submit() {
-    if (!preset || !docType) return;
-    // The signer's fingerprint or face (or emailed code) — signing proof.
+  const sealRequired = Boolean(mine?.defaults.require_seal);
+  const sealMissing = sealRequired && !mine?.seals.length;
+
+  async function submit(apply = false) {
+    if ((!apply && !preset) || !docType) return;
+    // The signer's passkey, password or emailed code: signing proof.
     const proof = await confirmSign({ entityRef, docType });
     if (!proof) return;
     setBusy(true);
@@ -119,7 +142,13 @@ export function SignDocumentModal({
         body: {
           entity_ref: entityRef,
           doc_type: docType,
-          preset_code: preset,
+          ...(apply
+            ? {
+                apply_my_signature: true,
+                add_name_stamp: addStamp,
+                add_company_seal: addSeal || sealRequired,
+              }
+            : { preset_code: preset }),
           ...(reason ? { sign_reason: reason } : {}),
           proof,
         },
@@ -138,7 +167,7 @@ export function SignDocumentModal({
       open={open}
       onClose={onClose}
       title={tr("Sign This Document")}
-      description={tr("Signed as you, with your fingerprint or face.")}
+      description={tr("Signed as you, confirmed with your passkey, your password or an emailed code.")}
       size="lg"
     >
       {signUi}
@@ -147,6 +176,35 @@ export function SignDocumentModal({
           <SkeletonTable />
         ) : menu ? (
           <>
+            {mine?.has_signature ? (
+              <div className="flex flex-col gap-2 rounded-md border p-3">
+                {mine.has_name_stamp && (
+                  <Checkbox
+                    label={tr("Add My Name Stamp")}
+                    checked={addStamp}
+                    onCheckedChange={setAddStamp}
+                  />
+                )}
+                {mine.seals.length > 0 && (
+                  <Checkbox
+                    label={sealRequired ? tr("Add Company Seal (Required)") : tr("Add Company Seal")}
+                    checked={addSeal || sealRequired}
+                    disabled={sealRequired}
+                    onCheckedChange={setAddSeal}
+                  />
+                )}
+                {sealMissing && (
+                  <Callout tone="warn">
+                    {tr("This document must carry the company seal, and you have not been given it. Ask an administrator to give it to you on My Signature.")}
+                  </Callout>
+                )}
+              </div>
+            ) : mine ? (
+              <Callout tone="info">
+                {tr("Set up your signature once, then apply it anywhere with one click.")}{" "}
+                <AccessLink to="/my-signature">{tr("Open My Signature")}</AccessLink>
+              </Callout>
+            ) : null}
             <Field label={tr("How Do You Want to Sign?")}>
               <SignatureCardGrid
                 menu={menu}
@@ -182,9 +240,19 @@ export function SignDocumentModal({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button onClick={submit} loading={busy} disabled={!preset || busy}>
+          <Button
+            variant={mine?.has_signature ? "outline" : undefined}
+            onClick={() => void submit(false)}
+            loading={busy}
+            disabled={!preset || busy || sealMissing}
+          >
             {tr("Sign")}
           </Button>
+          {mine?.has_signature && (
+            <Button onClick={() => void submit(true)} loading={busy} disabled={busy || sealMissing}>
+              {tr("Apply My Signature")}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>

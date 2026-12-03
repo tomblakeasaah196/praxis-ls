@@ -53,8 +53,13 @@ describe("the seal — what it MUST NOT print (§3.12)", () => {
   });
 
   test("the hash is truncated to 16 and labelled", () => {
-    expect(html).toContain("content e3b0c44298fc1c14");
+    expect(html).toContain("Content hash e3b0c44298fc1c14");
     expect(html).not.toContain(SIG.contentHash); // never the full digest
+  });
+
+  test("no method and no document number on paper (14800): the verification page states them", () => {
+    expect(html).not.toContain(SIG.method);
+    expect(html).not.toContain(SIG.docRef);
   });
 });
 
@@ -105,8 +110,40 @@ describe("the seal — the DRAWN variant", () => {
   });
 
   test("keeps the same evidence rows, so the block holds one shape and one height", () => {
-    expect(drawn).toContain("20 Aug 2026 14:35 WAT · Verified by email code");
-    expect(drawn).toContain("content e3b0c44298fc1c14");
+    expect(drawn).toContain("20 Aug 2026 14:35 WAT");
+    expect(drawn).toContain("Content hash e3b0c44298fc1c14");
+  });
+});
+
+describe("the seal — company seal and name stamp (14800)", () => {
+  const SEAL = "data:image/png;base64,U0VBTA==";
+  const STAMP = "data:image/png;base64,U1RBTVA=";
+  const full = k.sealBlock({ ...SIG, markImageB64: "data:image/png;base64,x", companySealB64: SEAL, nameStampB64: STAMP }, { language: "en" });
+
+  test("reads left to right: company seal, signature, name stamp, QR", () => {
+    const at = (needle) => full.indexOf(needle);
+    expect(at('class="cseal"')).toBeGreaterThan(-1);
+    expect(at('class="cseal"')).toBeLessThan(at('class="drawn"'));
+    expect(at('class="drawn"')).toBeLessThan(at('class="nstamp"'));
+    expect(at('class="nstamp"')).toBeLessThan(at('class="vfy"'));
+  });
+
+  test("prints the images exactly as uploaded: no filter, no blend", () => {
+    const css = k.shell("x", "", {}).match(/<style>([\s\S]*?)<\/style>/)[1];
+    const rules = css.split("}").filter((r) => /\.cseal|\.nstamp/.test(r)).join("}");
+    expect(rules).not.toMatch(/filter|mix-blend|opacity/);
+    expect(full).toContain(`src="${SEAL}"`);
+    expect(full).toContain(`src="${STAMP}"`);
+  });
+
+  test("a narrow box moves the stamps into a row above the signature", () => {
+    const narrow = k.sealBlock({ ...SIG, companySealB64: SEAL, nameStampB64: STAMP }, { language: "en" }, { narrow: true });
+    expect(narrow).toContain('class="stamps"');
+    expect(narrow.indexOf('class="stamps"')).toBeLessThan(narrow.indexOf("Jean Mbarga"));
+  });
+
+  test("a signature with neither keeps the bare seal's shape", () => {
+    expect(k.sealBlock(SIG, { language: "en" })).not.toContain("stamped");
   });
 });
 

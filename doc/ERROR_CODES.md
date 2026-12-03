@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (752)
+## All codes (759)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -51,6 +51,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_DECIDED` | 409, 422 | 3× | — |
 | `ALREADY_DECLINED` | 409 | 1× | — |
 | `ALREADY_DELIVERED` | — | 1× | — |
+| `ALREADY_DISOWNED` | 409 | 2× | — |
 | `ALREADY_DISPOSED` | 422 | 1× | — |
 | `ALREADY_EXISTS` | 409 | 2× | — |
 | `ALREADY_GRANTED` | 409 | 1× | — |
@@ -98,7 +99,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_DECISION` | 422 | 2× | — |
 | `BAD_DOC_TYPE` | 422 | 3× | — |
 | `BAD_FEE_ACCOUNT` | 422 | 1× | — |
-| `BAD_FILE` | 400, 422 | 20× | — |
+| `BAD_FILE` | 400, 422 | 23× | — |
 | `BAD_FILE_TYPE` | 422 | 15× | — |
 | `BAD_FONT` | 422 | 3× | — |
 | `BAD_HEADERS` | 422 | 1× | — |
@@ -282,7 +283,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `IDEMPOTENCY_KEY_INVALID` | 400 | 1× | — |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | 1× | — |
 | `IMAGE_PROCESSING_FAILED` | 422 | 1× | — |
-| `IMAGE_TOO_LARGE` | 413 | 6× | — |
+| `IMAGE_TOO_LARGE` | 413 | 7× | — |
 | `IMPORT_EMPTY` | 422 | 1× | — |
 | `IMPORT_EMPTY_FILE` | 400 | 1× | — |
 | `IMPORT_ROW_INVALID` | 422 | 1× | — |
@@ -411,7 +412,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 813× | — |
+| `NOT_FOUND` | 404, 422 | 817× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -435,9 +436,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_VOIDABLE` | 409 | 1× | — |
 | `NOT_YOURS` | 403 | 2× | `PERMISSION_DENIED` |
 | `NOT_YOUR_SIDE` | 403 | 2× | — |
+| `NOT_YOUR_SIGNATURE` | 403 | 1× | — |
 | `NO_ACCEPTED_QUOTATION` | — | 1× | — |
 | `NO_ACCOUNT` | 500 | 2× | — |
-| `NO_ACTOR` | 401 | 5× | — |
+| `NO_ACTOR` | 401 | 6× | — |
 | `NO_AGING_ENTRY` | 422 | 1× | — |
 | `NO_APPROVED_COSTING` | — | 1× | — |
 | `NO_CANONICAL_PAYLOAD` | 422 | 1× | — |
@@ -471,6 +473,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_LINES` | 422 | 11× | — |
 | `NO_MAILBOX` | 422 | 1× | — |
 | `NO_MODULE` | 422 | 2× | — |
+| `NO_NAME_STAMP` | 422 | 1× | — |
 | `NO_NETWORK` | 422 | 2× | — |
 | `NO_OPEN_PERIOD` | 422 | 1× | — |
 | `NO_OPEN_SHIFT` | 404 | 1× | — |
@@ -492,6 +495,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SENDER` | 409 | 1× | — |
 | `NO_SERVICE_TYPE` | — | 1× | — |
 | `NO_SIGNATORIES` | 422 | 1× | — |
+| `NO_SIGNATURE_ON_FILE` | — | 1× | — |
 | `NO_SIGNED_COPY` | 422 | 2× | — |
 | `NO_SLUG` | 422 | 1× | — |
 | `NO_STANDING_OVERRIDE` | 409 | 1× | — |
@@ -673,12 +677,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SIBLING_MODE_TAKEN` | — | 1× | — |
 | `SIDE_ALREADY_COMPLETE` | 409 | 1× | — |
 | `SIGNATURE_REQUIRED` | 409 | 2× | — |
-| `SIGNER_IDENTITY_NOT_ACCEPTED` | — | 1× | — |
+| `SIGNER_IDENTITY_NOT_ACCEPTED` | — | 2× | — |
 | `SIGNING_CLOSED` | 409 | 2× | — |
 | `SIGNING_INCOMPLETE` | 409 | 1× | — |
 | `SIGNING_NOT_STARTED` | 409 | 2× | — |
-| `SIGNING_PROOF_INVALID` | 400 | 6× | — |
-| `SIGNING_PROOF_REQUIRED` | 428 | 5× | — |
+| `SIGNING_PASSWORD_INVALID` | 403 | 1× | — |
+| `SIGNING_PAUSED` | 423 | 2× | — |
+| `SIGNING_PROOF_INVALID` | 400, 403 | 9× | — |
+| `SIGNING_PROOF_REQUIRED` | 428 | 6× | — |
 | `SIGNING_PROOF_STALE` | 409 | 1× | — |
 | `SLUG_TAKEN` | 422 | 3× | — |
 | `SMTP_AUTH_FAILED` | 502 | 1× | — |
@@ -746,6 +752,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_JOURNAL` | 422 | 1× | — |
 | `UNKNOWN_KPI_ID` | — | 1× | — |
 | `UNKNOWN_LOAD_MODE` | 422 | 1× | — |
+| `UNKNOWN_MARK` | 404 | 1× | — |
 | `UNKNOWN_METRIC` | 422 | 1× | — |
 | `UNKNOWN_MILESTONE_OWNER` | — | 1× | — |
 | `UNKNOWN_PAYLOAD_VERSION` | 422 | 1× | — |
@@ -755,14 +762,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_STEP_REFERENCE` | 422 | 1× | — |
 | `UNKNOWN_TREASURY_ACCOUNT` | 404 | 1× | — |
 | `UNSUPPORTED_FORMAT` | 422 | 2× | — |
-| `UNSUPPORTED_IMAGE` | 400, 415 | 6× | — |
+| `UNSUPPORTED_IMAGE` | 400, 415 | 7× | — |
 | `UNVERIFIED` | 401 | 2× | — |
 | `UNVERIFIED_PLACE` | — | 1× | — |
 | `USER_INACTIVE` | 401 | 5× | — |
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 329× | — |
+| `VALIDATION_ERROR` | 400, 422 | 332× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

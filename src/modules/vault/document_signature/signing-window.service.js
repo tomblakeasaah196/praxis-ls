@@ -28,7 +28,8 @@ const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
 const WINDOW_MINUTES = 5;
-const PROOF_METHODS = new Set(["PASSKEY", "OTP"]);
+// PASSWORD since 14800: a window opened by a password is AES_PASSWORD_WINDOW.
+const PROOF_METHODS = new Set(["PASSKEY", "OTP", "PASSWORD"]);
 const CLOSE_REASONS = new Set(["END_NOW", "SESSION_ENDED", "EXPIRED", "REPLACED"]);
 
 const ref = (id) => "signing_window:" + id;

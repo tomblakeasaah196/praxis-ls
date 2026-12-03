@@ -20,4 +20,6 @@ module.exports = {
   WINDOW_OPENED: "document_signature.window.opened",
   WINDOW_SIGNED: "document_signature.window.signed",
   WINDOW_CLOSED: "document_signature.window.closed",
+  // "That Wasn't Me" (14800): the signer reported they did not sign.
+  DISOWNED: "document_signature.disowned",
 };

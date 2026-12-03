@@ -18,7 +18,9 @@ const COLS = `signature_id, entity_ref, doc_type, document_vault_id,
   party, identity_source, signer_user_id, signer_name, signer_role, signer_email,
   signature_request_id, mark_image_b64, verify_code,
   signed_at, ip, user_agent, otp_challenge_id, passkey_credential_id,
-  revoked_at, revoked_by, revoke_reason, created_at`;
+  revoked_at, revoked_by, revoke_reason, created_at,
+  signing_window_id, window_opened_at,
+  name_stamp_b64, company_seal_b64, company_seal_entity_id, disowned_at`;
 
 function insert(client, data) {
   return insertOne(client, "document_signature", data);
@@ -97,6 +99,37 @@ async function supersedeLive(client, { entityRef, signReason = null, actorUserId
     params,
   );
   return rows.map((r) => r.signature_id);
+}
+
+/**
+ * "That Wasn't Me" (14800): revoke and mark disowned in one statement. A
+ * signature already revoked for another reason is still marked, so the page
+ * says the signer disowned it; its first revocation time is kept.
+ */
+async function disown(client, { id, actorUserId, reason }) {
+  const { rows } = await client.query(
+    `UPDATE document_signature
+        SET revoked_at    = COALESCE(revoked_at, now()),
+            revoked_by    = COALESCE(revoked_by, $2),
+            revoke_reason = $3,
+            disowned_at   = now()
+      WHERE signature_id = $1 AND signer_user_id = $2 AND disowned_at IS NULL
+      RETURNING ${COLS}`,
+    [id, actorUserId, reason],
+  );
+  return rows[0] || null;
+}
+
+/** One person's signatures, newest first: their My Signature history. */
+async function listBySigner(client, { userId, limit = 100, offset = 0 }) {
+  const { rows } = await client.query(
+    `SELECT ${COLS} FROM document_signature
+      WHERE signer_user_id = $1
+      ORDER BY signed_at DESC
+      LIMIT $2 OFFSET $3`,
+    [userId, Math.min(Math.max(Number(limit) || 100, 1), 500), Math.max(Number(offset) || 0, 0)],
+  );
+  return rows;
 }
 
 /** Written back once the document has been rendered and vaulted. */
@@ -251,7 +284,7 @@ async function stats(client) {
 }
 
 module.exports = {
-  insert, getById, getByVerifyCode, listByRef, countActive, revoke, supersedeLive, setArtifact,
+  insert, getById, getByVerifyCode, listByRef, countActive, revoke, supersedeLive, setArtifact, disown, listBySigner,
   lockForAmendment, amendmentFlagExists, raiseAmendmentFlag, stats,
   scanSeenFromIp, insertScan, countScansInWindow, listScans, scanSummary, pruneScans,
 };
