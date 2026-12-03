@@ -62,6 +62,14 @@ router.post("/notifications/read-all", c.notificationReadAll);
 router.post("/notifications", requireCap("errors.read"), validateBody("notificationSend"), c.notificationSend);
 router.post("/notifications/:id/read", validateParams("notificationId"), c.notificationRead);
 
+// ── Alerts on this device (0120) ────────────────────────────────────────────
+//
+// Not capability-gated, for the same reason as the reads above: a device is
+// where YOUR notifications go, and every console user can be sent one.
+router.get("/push/key", c.pushKey);
+router.post("/push/subscribe", validateBody("pushSubscribe"), c.pushSubscribe);
+router.post("/push/unsubscribe", validateBody("pushUnsubscribe"), c.pushUnsubscribe);
+
 // ── Platform health / uptime (§8.2) ─────────────────────────────────────────
 // Historical, and therefore authenticated — unlike /api/health/ready, which is
 // a live probe for a load balancer and has no credentials to offer.

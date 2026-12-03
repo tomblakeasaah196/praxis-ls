@@ -191,6 +191,18 @@ const notificationReadAll = asyncHandler(async (req, res) =>
   res.json({ data: await notifications.markAllRead(actor(req)) }),
 );
 
+// ── Alerts on this device (0120) ────────────────────────────────────────────
+
+const pushKey = asyncHandler(async (_req, res) => res.json({ data: await notifications.devicePublicKey() }));
+
+const pushSubscribe = asyncHandler(async (req, res) =>
+  res.json({ data: await notifications.subscribeDevice(actor(req), req.body, req.get("user-agent")) }),
+);
+
+const pushUnsubscribe = asyncHandler(async (req, res) =>
+  res.json({ data: await notifications.unsubscribeDevice(actor(req), req.body.endpoint) }),
+);
+
 // ── Platform health (§8.2) ──────────────────────────────────────────────────
 
 /**
@@ -221,5 +233,6 @@ module.exports = {
   explain, shareTargets, exportErrors,
   rulesList, ruleCreate, ruleUpdate, ruleDelete, ruleLog, rulePreview,
   notificationSend, notificationList, notificationUnread, notificationRead, notificationReadAll,
+  pushKey, pushSubscribe, pushUnsubscribe,
   healthSummary,
 };

@@ -22,6 +22,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Bell } from "lucide-react";
 import { errorsApi, ago, type Notification } from "@/lib/errors-api";
 import { session } from "@/lib/api";
 
@@ -159,51 +160,43 @@ export function NotificationBell() {
   };
 
   return (
-    <div ref={boxRef} style={{ position: "relative" }}>
+    <div ref={boxRef} className="menu-anchor">
       <button
         type="button"
-        className="btn ghost sm"
+        className="btn ghost icon"
         onClick={toggle}
+        aria-expanded={open}
         aria-label={unread ? `${unread} unread notifications` : "Notifications"}
-        style={{ position: "relative", fontSize: 15, lineHeight: 1, padding: "6px 9px" }}
+        title="Notifications"
+        style={{ position: "relative" }}
       >
-        🔔
+        <Bell size={20} strokeWidth={1.6} aria-hidden="true" />
         {unread > 0 && (
-          <span
-            style={{
-              position: "absolute", top: -4, right: -4, minWidth: 17, height: 17, padding: "0 4px",
-              borderRadius: 9, background: "#991B1B", color: "#fff",
-              fontSize: 10, fontWeight: 700, lineHeight: "17px", textAlign: "center",
-            }}
-          >
+          <span className="count hot" style={{ position: "absolute", top: 4, right: 2 }}>
             {unread > 99 ? "99+" : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div
-          style={{
-            position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 60, width: 340,
-            background: "var(--panel)", border: "1px solid var(--line-2)", borderRadius: 10,
-            boxShadow: "0 10px 30px rgba(0,0,0,.4)", overflow: "hidden",
-          }}
-        >
-          <div className="row between" style={{ padding: "9px 12px", borderBottom: "1px solid var(--line-2)" }}>
-            <div style={{ fontWeight: 600, fontSize: 12.5 }}>Notifications</div>
+        <div className="menu bell-panel" style={{ width: "min(360px, calc(100vw - 24px))", padding: 0, overflow: "hidden" }}>
+          <div className="between" style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)" }}>
+            <h3>Notifications</h3>
             {unread > 0 && (
-              <button type="button" className="btn ghost sm" onClick={() => void markAll()} style={{ fontSize: 11 }}>
-                Mark all read
+              <button type="button" className="btn-link" onClick={() => void markAll()}>
+                Mark All Read
               </button>
             )}
           </div>
 
-          <div style={{ maxHeight: 380, overflowY: "auto" }}>
+          <div style={{ maxHeight: 420, overflowY: "auto" }}>
             {items === null ? (
-              <div className="muted" style={{ padding: 16, fontSize: 12 }}>Loading…</div>
+              <div className="muted" style={{ padding: 16, fontSize: 13 }}>Loading</div>
             ) : items.length === 0 ? (
-              <div className="muted" style={{ padding: 16, fontSize: 12 }}>
-                Nothing yet. Escalation rules and shared errors land here.
+              <div className="empty-state" style={{ padding: "32px 20px" }}>
+                <span className="glyph"><Bell size={22} strokeWidth={1.6} aria-hidden="true" /></span>
+                <b>No notifications</b>
+                <span style={{ fontSize: 13 }}>Escalations and shared faults arrive here.</span>
               </div>
             ) : (
               items.map((n) => (
@@ -212,20 +205,23 @@ export function NotificationBell() {
                   type="button"
                   onClick={() => void openNotification(n)}
                   style={{
-                    display: "block", width: "100%", textAlign: "left", padding: "10px 12px",
-                    background: n.read_at ? "transparent" : "rgba(153,27,27,.10)",
-                    border: 0, borderBottom: "1px solid var(--line-2)", cursor: "pointer", color: "inherit",
+                    display: "flex", gap: 12, width: "100%", textAlign: "left", padding: "12px 16px", minHeight: 0,
+                    background: n.read_at ? "transparent" : "var(--accent-tint)", borderRadius: 0,
+                    border: 0, borderBottom: "1px solid var(--line)", cursor: "pointer", color: "inherit", alignItems: "flex-start",
                   }}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: n.read_at ? 500 : 650, marginBottom: 2 }}>
-                    {n.title}
-                  </div>
-                  <div className="muted" style={{ fontSize: 11.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                    {n.body.length > 160 ? `${n.body.slice(0, 159)}…` : n.body}
-                  </div>
-                  <div className="muted" style={{ fontSize: 10.5, marginTop: 4 }}>
-                    {n.from_name ? `${n.from_name} · ` : ""}{ago(n.created_at)}
-                  </div>
+                  <span className="dot" style={{ marginTop: 7, color: n.read_at ? "transparent" : "var(--accent)" }} aria-hidden="true" />
+                  <span style={{ minWidth: 0, flex: 1 }}>
+                    <span style={{ display: "block", fontSize: 14, fontWeight: n.read_at ? 500 : 650, marginBottom: 2 }}>
+                      {n.title}
+                    </span>
+                    <span className="muted" style={{ display: "block", fontSize: 13, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                      {n.body.length > 160 ? `${n.body.slice(0, 159)}…` : n.body}
+                    </span>
+                    <span className="muted" style={{ display: "block", fontSize: 12, marginTop: 4 }}>
+                      {n.from_name ? `${n.from_name}, ` : ""}{ago(n.created_at)}
+                    </span>
+                  </span>
                 </button>
               ))
             )}

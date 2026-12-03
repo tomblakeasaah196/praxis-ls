@@ -152,6 +152,10 @@ async function configuredClient() {
 const DEVICE_TABLES = {
   staff: { table: "push_subscription", owner: "user_id" },
   portal: { table: "portal_push_subscription", owner: "portal_user_id" },
+  // A platform console login's devices (0120). Read through the PLATFORM pool,
+  // not a tenant client: the console is not a tenant, and its users are rows
+  // of platform.platform_user.
+  platform: { table: "platform.push_subscription", owner: "platform_user_id" },
 };
 
 /**
@@ -431,7 +435,18 @@ function sendToPortalUser(client, { portal_user_id, ...rest }) {
   return sendToUser(client, { ...rest, user_id: portal_user_id, devices: "portal" });
 }
 
+/**
+ * Push to every device a platform console user installed the console on (0120).
+ * No tenant client: sendToUser's one-argument form reads through the platform
+ * pool, which is where platform.push_subscription lives. `url` is a console
+ * path (a hash route such as "/#/error-center"); the console's own service
+ * worker opens it on the admin host.
+ */
+function sendToPlatformUser({ platform_user_id, ...rest }) {
+  return sendToUser({ ...rest, user_id: platform_user_id, devices: "platform" });
+}
+
 module.exports = {
-  sendToUser, sendToPortalUser, getPublicKey, resolveVapid, buildPayload, DEFAULT_TTL_S,
+  sendToUser, sendToPortalUser, sendToPlatformUser, getPublicKey, resolveVapid, buildPayload, DEFAULT_TTL_S,
   keyFingerprint, currentKeyFingerprint, isSupersededKey,
 };

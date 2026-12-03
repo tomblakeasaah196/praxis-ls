@@ -2,7 +2,9 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { platform, saveSession, session, setBase } from "@/lib/api";
 import { Button, Field } from "@/components/ui";
+import { Callout } from "@/components/blocks";
 import { useToast } from "@/components/Toast";
+import logo from "@/assets/praxis-ls-logo.webp";
 
 export function Login() {
   const nav = useNavigate();
@@ -33,30 +35,35 @@ export function Login() {
 
   return (
     <div className="login-wrap">
-      <div className="login-card card">
-        <div className="bd" style={{ padding: 22 }}>
-          <div className="login-head">
-            <div className="glyph">P</div>
-            <h2 style={{ fontSize: 18 }}>Platform Console</h2>
-            <div className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>Praxis-internal · Root Admin sign-in</div>
-          </div>
-          <form className="stack" style={{ gap: 13 }} onSubmit={submit}>
+      <div className="login-side">
+        <img src={logo} alt="Praxis LS" width={170} height={40} />
+        <p className="line">Every organisation on Praxis LS, run from one place.</p>
+        <p className="foot">Engineered by JBS Praxis</p>
+      </div>
+      <div className="login-main">
+        <div className="login-card">
+          <img className="mobile-logo" src={logo} alt="Praxis LS" width={153} height={36} />
+          <h1>Sign In</h1>
+          <p className="muted" style={{ marginBottom: 28 }}>Praxis LS Admin</p>
+          <form className="stack" onSubmit={submit}>
             <Field label="Email">
-              <input type="email" autoComplete="username" placeholder="admin@praxisls.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <input type="email" autoComplete="username" placeholder="you@praxisls.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </Field>
             <Field label="Password">
-              <input type="password" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </Field>
-            <details style={{ fontSize: 12 }}>
-              <summary className="muted" style={{ cursor: "pointer" }}>API endpoint</summary>
-              <input style={{ marginTop: 8 }} value={base} onChange={(e) => setBaseVal(e.target.value)} />
+            {err && <Callout tone="bad">{err}</Callout>}
+            <Button variant="primary" type="submit" loading={busy} style={{ width: "100%", minHeight: 44 }}>
+              Sign In
+            </Button>
+            <details style={{ fontSize: 13 }}>
+              <summary className="muted" style={{ cursor: "pointer", minHeight: 32 }}>API Endpoint</summary>
+              <input style={{ marginTop: 8 }} aria-label="API endpoint" value={base} onChange={(e) => setBaseVal(e.target.value)} />
             </details>
-            <Button variant="primary" type="submit" loading={busy} style={{ justifyContent: "center", marginTop: 4 }}>Sign in</Button>
-            {err && <div className="pill bad" style={{ justifyContent: "center" }}>{err}</div>}
           </form>
-          <div className="banner info" style={{ margin: "16px 0 0" }}>
-            You see tenant&nbsp;<b>metadata &amp; health</b>&nbsp;only — never tenant business data.
-          </div>
+          <p className="muted" style={{ fontSize: 13, marginTop: 28 }}>
+            You see each organisation&rsquo;s set-up and health, never its business records.
+          </p>
         </div>
       </div>
     </div>

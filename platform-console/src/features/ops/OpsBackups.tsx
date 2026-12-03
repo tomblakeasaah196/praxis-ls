@@ -8,7 +8,6 @@ import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Button, Card, ConfirmModal, Empty, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { useToast } from "@/components/Toast";
-import { OpsNav } from "./OpsNav";
 import { RestoreDatabaseModal, RestoreObjectsModal } from "./OpsRestoreModal";
 
 /**
@@ -96,7 +95,6 @@ export function OpsBackups() {
           </div>
         }
       />
-      <OpsNav />
 
       {status.loading ? (
         <Loading />

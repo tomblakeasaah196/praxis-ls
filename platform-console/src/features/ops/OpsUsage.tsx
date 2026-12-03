@@ -8,7 +8,6 @@ import type { Plan } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 import { Button, Card, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { useToast } from "@/components/Toast";
-import { OpsNav } from "./OpsNav";
 import { can } from "@/lib/api";
 
 /**
@@ -80,7 +79,6 @@ export function OpsUsage() {
           </div>
         }
       />
-      <OpsNav />
 
       {usage.loading ? (
         <Loading />

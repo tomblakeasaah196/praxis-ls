@@ -127,6 +127,12 @@ const BODY_SCHEMAS = {
     error_id: uuid.optional(),
     note: z.string().max(500).optional(),
   }),
+  // A browser's PushSubscription.toJSON(), as the console hands it over.
+  pushSubscribe: z.object({
+    endpoint: z.string().url().max(1000),
+    keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+  }),
+  pushUnsubscribe: z.object({ endpoint: z.string().url().max(1000) }),
   rulePreview: z.object({
     // Same scope field as ruleCreate, so a rule is dry-run against exactly the
     // scope it will be saved with. Previewing platform-wide and then saving

@@ -62,6 +62,19 @@ all tenants with no cross-tenant fan-out. Tenants raise them via `POST /api/tena
 (ungated); Praxis triages via `/api/platform/support/*`. The one remaining piece is the **tenant-app
 page** where tenant users raise/track tickets — the backend is ready for it.
 
+## Look and shell (Dec 2026)
+
+Light only, the Praxis LS logo, the JBS Praxis faces (Plus Jakarta Sans and Newsreader), the logo's
+orange as the one accent. Desktop has a sidebar; under 900px the console is a phone app with a bottom
+bar and a More sheet. It installs as an app (PWA) and can show alerts on the device
+(`Alerts on This Device` in the account menu; server side in `platform.push_subscription`, 0120).
+
+- `src/components/nav.ts`: the one map of areas and pages. Add a page here and it appears in the
+  sidebar, the area tabs, the phone tabs, the bottom bar and the More sheet.
+- `src/components/blocks.tsx`: KPI tiles, Up/Down status rows, StackBar, Meter, Segmented, severity
+  pills, callouts, empty states, tabs, action menu. Live gallery at `#/building-blocks`.
+- `src/lib/pwa.ts` and `public/push-handler.js`: service worker, update prompt, install offer, alerts.
+
 ## Structure
 
 ```

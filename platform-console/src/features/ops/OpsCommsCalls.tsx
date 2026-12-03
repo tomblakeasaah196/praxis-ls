@@ -3,7 +3,6 @@ import { ops, type CommsCalls, type CommsTenantRow } from "@/lib/ops-api";
 import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Card, Empty, Loading, PageHeader, Pill } from "@/components/ui";
-import { OpsNav } from "./OpsNav";
 
 /**
  * WS-C3 — call health (Smart Comms PR-3, §7.2/§7.4.4).
@@ -108,7 +107,6 @@ export function OpsCommsCalls() {
         title="Comms calls"
         desc="Call health across the fleet: rings that reached people, calls that connected, and transcripts that survived."
       />
-      <OpsNav />
 
       <div className="banner info" style={{ marginBottom: 12 }}>
         Aggregated nightly from each tenant's own database

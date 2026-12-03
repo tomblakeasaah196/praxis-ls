@@ -32,7 +32,7 @@
  * fonts (see `loadFonts`). Each `load()` is a dynamic import of the family's
  * CSS, which Vite code-splits into its own chunk; the woff2 files it references
  * land in dist/assets, where the service worker's `**\/*.woff2` precache glob
- * picks them up. Eagerly bundling all seventeen would be ~3 MB on first paint for
+ * picks them up. Eagerly bundling all eighteen would be ~3 MB on first paint for
  * a set where a tenant uses at most three.
  */
 
@@ -209,6 +209,17 @@ export const FONTS: FontDef[] = [
     role: "serif",
     note: "Large x-height serif, designed for screen reading.",
     load: () => import("@fontsource-variable/merriweather"),
+  },
+  {
+    // The JBS Praxis headline face (JBS Praxis docs/BRAND.md section 8). In the
+    // library because the platform console sets its titles in it, and the
+    // check:fonts gate admits only library families. OFL.
+    id: "newsreader",
+    name: "Newsreader",
+    stack: variableStack("Newsreader", "serif"),
+    role: "serif",
+    note: "Screen serif with optical sizes. Headlines with authority.",
+    load: () => import("@fontsource-variable/newsreader"),
   },
 
   // ── Mono ──
