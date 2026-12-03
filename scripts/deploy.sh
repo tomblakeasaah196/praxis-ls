@@ -287,11 +287,28 @@ trap 'rc=$?; if [ "$rc" -ne 0 ]; then record_deploy "failed(rc=$rc)"; fi' EXIT
 #
 # Cache older than three days goes on every deploy. Below MIN_FREE_GB the whole
 # cache goes, then retained rollback builds down to the two newest (the running
-# one and the one before it). Still below it, the deploy stops HERE, before a
-# backup or a half-finished build, and says why instead of failing as a
-# containerd error 300 lines into the build output.
+# one and the one before it), then the pre-deploy dumps down to the newest
+# BACKUP_KEEP_LOW. Still below it, the deploy stops HERE, before a backup or a
+# half-finished build, and says why instead of failing as a containerd error
+# 300 lines into the build output.
+#
+# WHY 6 GB. Without the dumps in it, a cold build (the cache was just cleared)
+# writes about 3.5 to 4 GB at its peak: four dependency trees, three front-end
+# builds and the two runtime images. The rest is for the live database, which
+# shares this disk and must not meet "no space left" while the build runs. The
+# first version asked for 8 with nothing measured, and stopped the first deploy
+# after the fix at 6 GB free.
+#
+# WHY THE DUMPS GO LAST. They are the only thing here that is data rather than
+# something a build can make again. Five is still every deploy of the last
+# several hours, and this deploy takes a fresh one straight after. The older
+# ones predate migrations that already ran and succeeded.
+#
+# The breakdown below is printed on every deploy, so the log says what is using
+# the disk without anybody having to log in to ask.
 # ---------------------------------------------------------------------------
-MIN_FREE_GB="${MIN_FREE_GB:-8}"
+MIN_FREE_GB="${MIN_FREE_GB:-6}"
+BACKUP_KEEP_LOW="${BACKUP_KEEP_LOW:-5}"
 
 # Free space in whole GB on the fullest of the filesystems a deploy writes to
 # (the checkout and Docker's storage), or nothing when none can be measured:
@@ -326,9 +343,23 @@ prune_tagged_images() {
   done
 }
 
+# What is using the disk, for the log. Every line is best-effort: a report that
+# cannot be produced must never stop a deploy.
+disk_report() {
+  local d
+  for d in . "$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)" /var/lib/containerd; do
+    if [ -n "$d" ] && [ -d "$d" ]; then df -hP "$d" 2>/dev/null | awk -v p="$d" 'NR==2 {printf "   %-24s %s used of %s, %s free (%s)\n", p, $3, $2, $4, $6}' || true; fi
+  done
+  docker system df 2>/dev/null | sed 's/^/   /' || true
+  for d in "$BACKUP_DIR" ./data ./media ./uploads ./logs; do
+    if [ -d "$d" ]; then timeout 60 du -shx "$d" 2>/dev/null | sed 's/^/   /' || true; fi
+  done
+}
+
 echo "── disk"
 docker builder prune -f --filter "until=72h" >/dev/null 2>&1 || true
 FREE_GB="$(free_gb)"
+disk_report
 if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
   echo "   ${FREE_GB} GB free, want ${MIN_FREE_GB}: clearing the build cache and older rollback builds"
   docker builder prune -af >/dev/null 2>&1 || true
@@ -337,10 +368,16 @@ if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
   FREE_GB="$(free_gb)"
 fi
 if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
-  announce "DEPLOY ABORTED on ${HOSTNAME_S}: only ${FREE_GB} GB free after clearing Docker's cache (want ${MIN_FREE_GB}). Nothing was built or migrated."
-  echo "!! only ${FREE_GB} GB free after clearing Docker's build cache and older builds."
+  echo "   ${FREE_GB} GB free after Docker: keeping only the newest ${BACKUP_KEEP_LOW} pre-deploy dumps"
+  ls -1t "$BACKUP_DIR"/pre-deploy-*.sql.gz 2>/dev/null | tail -n +$((BACKUP_KEEP_LOW + 1)) \
+    | while read -r f; do echo "   removing $f"; rm -f "$f"; done
+  FREE_GB="$(free_gb)"
+fi
+if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
+  announce "DEPLOY ABORTED on ${HOSTNAME_S}: only ${FREE_GB} GB free after clearing Docker's cache and older backups (want ${MIN_FREE_GB}). Nothing was built or migrated."
+  echo "!! only ${FREE_GB} GB free after clearing Docker's build cache, older builds and older backups."
   echo "   Nothing was backed up, built or migrated; production is unchanged."
-  echo "   See what is using it: docker system df; du -sh ./backups ./data ./media ./uploads ./logs"
+  disk_report
   exit 1
 fi
 echo "   ${FREE_GB:-unknown} GB free"
@@ -460,8 +497,14 @@ echo "   Puppeteer launched Chromium and rendered a valid PDF"
 # A monitoring container that cannot be rolled back with the rest of the stack
 # is one you end up unable to revert during exactly the incident it is meant to
 # be observing.
+#
+# The image is the one compose just BUILT (`praxis-ls-<svc>:latest`, the name
+# rollback.sh retags). It used to be `docker compose images -q <svc>`, which
+# lists the images of the service's CONTAINERS: those are not recreated until
+# the rolling restart below, so every build's SHA went on the build before it,
+# and rolling back to a SHA landed one build further back than asked.
 for svc in api worker uptime-probe; do
-  img="$(docker compose images -q "$svc" 2>/dev/null | head -1 || true)"
+  img="$(docker image inspect -f '{{.Id}}' "praxis-ls-$svc:latest" 2>/dev/null || true)"
   if [ -n "$img" ]; then docker tag "$img" "praxis-ls-$svc:$BUILD_SHA" || true; fi
 done
 
