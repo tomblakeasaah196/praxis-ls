@@ -6,6 +6,7 @@
 const tenants = require("../../services/platform/tenants.service");
 const provisioning = require("../../services/platform/provisioning.service");
 const platformAuthService = require("../../services/platform/auth.service");
+const quickPin = require("../../services/platform/quick-pin.service");
 const support = require("../../services/platform/support.service");
 const users = require("../../services/platform/users.service");
 const plans = require("../../services/platform/plans.service");
@@ -34,6 +35,34 @@ const refresh = asyncHandler(async (req, res) => {
   });
   res.json({ data: result });
 });
+
+// ── Quick PIN (0132): sign in with the email and four digits, from any device ──
+const pinLogin = asyncHandler(async (req, res) => {
+  const result = await quickPin.pinLogin({
+    email: req.body.email,
+    pin: req.body.pin,
+    ip: req.ip || null,
+    userAgent: req.get("user-agent") || null,
+  });
+  res.json({ data: result });
+});
+// Your own PIN only: every handler reads the caller's id, never one from the
+// request (SELF_SCOPED in tests/unit/platform-capability-coverage.test.js).
+const myPinStatus = asyncHandler(async (req, res) =>
+  res.json({ data: await quickPin.getStatus(actor(req)) }),
+);
+const myPinSet = asyncHandler(async (req, res) =>
+  res.json({
+    data: await quickPin.setPin(actor(req), {
+      pin: req.body.pin,
+      currentPassword: req.body.current_password,
+      ip: req.ip || null,
+    }),
+  }),
+);
+const myPinRemove = asyncHandler(async (req, res) =>
+  res.json({ data: await quickPin.removePin(actor(req), { ip: req.ip || null }) }),
+);
 
 // Who is signed in: the console restores its user from here when a window has a
 // token but lost the person beside it (platformAuthService.whoAmI).
@@ -449,6 +478,10 @@ const aiDictionaryPostingModel = asyncHandler(async (req, res) => res.json({
 module.exports = {
   login,
   refresh,
+  pinLogin,
+  myPinStatus,
+  myPinSet,
+  myPinRemove,
   me,
   listModules,
   listFeatures,

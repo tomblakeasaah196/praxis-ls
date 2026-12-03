@@ -275,11 +275,20 @@ const resetLimiter = makeLimiter({ name: "reset", max: 10 });
  * are, so the only account a key can exhaust is the caller's own. Per-IP would
  * meanwhile let one office behind one NAT exhaust the budget for everyone in it.
  * IP remains the fallback for a request that somehow arrives unauthenticated.
+ *
+ * The admin console's Quick PIN (PUT /api/platform/me/pin) asks for the current
+ * password the same way, so it is keyed by the platform user: platformAuth puts
+ * them on `req.platformUser`, never on `req.user`.
  */
+function changePasswordKey(req) {
+  if (req.user && req.user.user_id) return `user:${req.user.user_id}`;
+  if (req.platformUser && req.platformUser.platform_user_id) return `platform:${req.platformUser.platform_user_id}`;
+  return `ip:${req.ip}`;
+}
 const changePasswordLimiter = makeLimiter({
   name: "change-password",
   max: 10,
-  keyGenerator: (req) => (req.user && req.user.user_id ? `user:${req.user.user_id}` : `ip:${req.ip}`),
+  keyGenerator: changePasswordKey,
 });
 
 /**
@@ -316,6 +325,7 @@ module.exports = {
   forgotLimiter,
   resetLimiter,
   changePasswordLimiter,
+  changePasswordKey,
   webauthnLimiter,
   webauthnOptionsLimiter,
   deviceLimiter,

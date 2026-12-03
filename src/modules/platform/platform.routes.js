@@ -16,13 +16,17 @@ const { singleFile } = require("../../shared/http/upload.middleware");
 // product — it reaches tenant provisioning, the credential store and God Mode —
 // and it had no rate limiting at all. It also has no session store, no
 // revocation and no 2FA (SEC-M6), so guessing here is the whole attack.
-const { loginLimiter, refreshLimiter } = require("../../shared/http/rate-limit");
+const { loginLimiter, refreshLimiter, changePasswordLimiter } = require("../../shared/http/rate-limit");
 
 const router = express.Router();
 
 // Public — this is how a platform token is obtained in the first place.
 router.post("/auth/login", loginLimiter, validate("login"), c.login);
 router.post("/auth/refresh", refreshLimiter, validate("refresh"), c.refresh);
+// Quick PIN sign-in (0132): the email and four digits instead of the password.
+// The SAME limiter instance as /auth/login, so a password guess and a PIN guess
+// from one address spend one budget of failures between them.
+router.post("/auth/pin/login", loginLimiter, validate("pinLogin"), c.pinLogin);
 
 // The ops server's backup channel (doc/OPS_PLATFORM_PLAN.md decision 5). A
 // server, not a console user, so it sits before platformAuth and checks its
@@ -86,6 +90,11 @@ router.patch("/me/profile", validate("myProfile"), c.myProfileUpdate);
 router.get("/me/avatar", c.myAvatarBytes);
 router.post("/me/avatar", singleFile("file"), c.myAvatarSet);
 router.delete("/me/avatar", c.myAvatarClear);
+// Your own Quick PIN (0132), self-scoped like the profile. Setting one compares
+// the current password, so it is limited like a password change, per person.
+router.get("/me/pin", c.myPinStatus);
+router.put("/me/pin", changePasswordLimiter, validate("pinSet"), c.myPinSet);
+router.delete("/me/pin", c.myPinRemove);
 router.get("/users/:id/avatar", requireCap("users.read"), c.userAvatarBytes);
 router.post("/users/:id/avatar", requireCap("users.write"), singleFile("file"), c.userAvatarSet);
 router.delete("/users/:id/avatar", requireCap("users.write"), c.userAvatarClear);

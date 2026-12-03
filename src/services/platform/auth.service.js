@@ -201,13 +201,29 @@ async function login({ email, password, ip = null, userAgent = null }) {
   const passwordOk = await argon2.verify(user.password_hash, password || "").catch(() => false);
   if (!passwordOk) return fail();
 
+  assertNoSecondFactor(user);
+  return issueTokens(user, { ip, userAgent });
+}
+
+/**
+ * Platform-tier 2FA isn't wired yet either — same "needs a pending-2FA token
+ * design decision, not invented here" note as the tenant side (see
+ * app_user.service.js). Column exists, verify step doesn't. Asked after the
+ * password AND after the Quick PIN: the PIN stands in for the password, never
+ * for a second factor.
+ */
+function assertNoSecondFactor(user) {
   if (user.totp_secret_enc) {
-    // Platform-tier 2FA isn't wired yet either — same "needs a pending-2FA
-    // token design decision, not invented here" note as the tenant side
-    // (see app_user.service.js). Column exists, verify step doesn't.
     throw new AppError("2FA_NOT_IMPLEMENTED", "2FA step-up is not wired yet", 501);
   }
+}
 
+/**
+ * The person proved who they are (password or Quick PIN): record the sign-in,
+ * open a session and hand back the token pair. One place, so both ways in get
+ * the same session, the same TTLs and the same payload.
+ */
+async function issueTokens(user, { ip = null, userAgent = null } = {}) {
   await platformDb.query(
     `UPDATE platform.platform_user SET last_login_at = now() WHERE platform_user_id = $1`,
     [user.platform_user_id],
@@ -371,4 +387,8 @@ async function listSessions(platformUserId) {
   return rows;
 }
 
-module.exports = { login, refresh, whoAmI, killSession, listSessions, PLATFORM_REFRESH_TTL, REFRESH_GRACE_MS };
+module.exports = {
+  login, refresh, whoAmI, killSession, listSessions, PLATFORM_REFRESH_TTL, REFRESH_GRACE_MS,
+  // For the Quick PIN sign-in (quick-pin.service.js), which ends where login does.
+  issueTokens, assertNoSecondFactor,
+};

@@ -88,11 +88,30 @@ const strongPassword = z
   .regex(/[0-9]/, "a number")
   .regex(/[^A-Za-z0-9]/, "a symbol");
 
+/**
+ * A Quick PIN: exactly four digits, the tenant app's length (owner, 3 Dec 2026).
+ * WHICH four digits are refused (1234, 1111 ...) is the shared rule in
+ * packages/shared/rules/quick-pin.js, applied by quick-pin.service, and the
+ * console's copy of it is held to that file by
+ * platform-console/src/lib/quick-pin.test.ts.
+ */
+const QUICK_PIN = /^\d{4}$/;
+const quickPinValue = z.string().regex(QUICK_PIN, "exactly 4 digits");
+
 const schemas = {
   login: z.object({
     email: z.string().trim().email(),
     password: z.string().min(1),
   }),
+  pinLogin: z.object({
+    email: z.string().trim().email(),
+    pin: quickPinValue,
+  }),
+  // Setting or changing a PIN always asks for the current password.
+  pinSet: z.object({
+    pin: quickPinValue,
+    current_password: z.string().min(1).max(512),
+  }).strict(),
   refresh: z.object({ refresh_token: z.string().min(1) }),
   provision: z.object({
     slug,
@@ -260,4 +279,4 @@ const validate = (schemaKey) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { validate, validateParams, schemas, PROFILE_LIMITS };
+module.exports = { validate, validateParams, schemas, PROFILE_LIMITS, QUICK_PIN };

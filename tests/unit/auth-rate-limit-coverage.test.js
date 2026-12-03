@@ -102,6 +102,10 @@ const REQUIRED = [
   // Praxis platform staff — highest privilege, no 2FA, no session store (M6).
   ["platform", platform, "POST /auth/login", "login"],
   ["platform", platform, "POST /auth/refresh", "refresh"],
+  // The console's Quick PIN (0132): sign-in shares the password's limiter;
+  // setting one compares the current password, so it is limited per person.
+  ["platform", platform, "POST /auth/pin/login", "login"],
+  ["platform", platform, "PUT /me/pin", "change-password"],
 ];
 
 describe("SEC-C3 — every credential surface is rate limited", () => {
@@ -138,6 +142,9 @@ describe("SEC-C3 — every credential surface is rate limited", () => {
       // the caller must hold a valid access token to reach them at all.
       "GET /auth/pin",
       "DELETE /auth/pin",
+      // The admin console's own PIN status and switch-off: behind platformAuth.
+      "GET /me/pin",
+      "DELETE /me/pin",
       // The retired per-device PIN routes, deprecated until their sunset.
       "GET /auth/pin/devices",
       "DELETE /auth/pin/devices/:deviceId",

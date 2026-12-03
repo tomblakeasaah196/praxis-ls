@@ -14,7 +14,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { BellRing, ChevronRight, Download, LogOut, Menu, RefreshCw, UserRound } from "lucide-react";
+import { BellRing, ChevronRight, Download, KeyRound, LogOut, Menu, RefreshCw, UserRound } from "lucide-react";
 import { clearSession } from "@/lib/api";
 import { openMyProfile, subtitleFor, useMe } from "@/lib/profile";
 import { PersonAvatar, ProfileEditorHost } from "@/components/Profile";
@@ -22,7 +22,7 @@ import { useToast } from "@/components/Toast";
 import { NotificationBell } from "@/components/NotificationBell";
 import { Modal } from "@/components/ui";
 import { AlertsSwitch } from "@/components/AlertsSwitch";
-import { canOpenPath, locate, pageMatches, visibleAreas, type NavArea } from "@/components/nav";
+import { accountPage, canOpenPath, locate, pageMatches, visibleAreas, type NavArea } from "@/components/nav";
 import { usePwa } from "@/lib/pwa";
 import { useMainReachable } from "@/lib/reachability";
 import { renewPass, watchAvailable } from "@/lib/watch-api";
@@ -136,7 +136,7 @@ function DesktopFrame({ areas, here, page, pathname }: { areas: NavArea[]; here:
                 <b>{here.page.label}</b>
               </>
             ) : (
-              <b>{here.page?.label ?? "Praxis LS Admin"}</b>
+              <b>{here.page?.label ?? accountPage(pathname)?.label ?? "Praxis LS Admin"}</b>
             )}
           </div>
           <div className="tools">
@@ -251,6 +251,16 @@ function AccountBody({ onDone }: { onDone: () => void }) {
         <UserRound size={17} strokeWidth={1.7} aria-hidden="true" />
         Edit Profile
       </button>
+      <button
+        type="button"
+        onClick={() => {
+          onDone();
+          nav("/my-security");
+        }}
+      >
+        <KeyRound size={17} strokeWidth={1.7} aria-hidden="true" />
+        My Security
+      </button>
       <hr />
       <AlertsSwitch />
       <hr />
@@ -284,7 +294,7 @@ function PhoneFrame({ areas, here, pathname, page }: { areas: NavArea[]; here: H
         <div className="bar">
           <Link to="/overview" aria-label="Praxis LS Admin, Home" style={{ display: "flex", alignItems: "center", minHeight: 44 }}>
             <img src={mark} alt="" width={28} height={34} />
-            <span className="name">{here.area?.label ?? "Praxis LS"}</span>
+            <span className="name">{here.area?.label ?? accountPage(pathname)?.label ?? "Praxis LS"}</span>
           </Link>
           <div className="tools">
             <NotificationBell />
