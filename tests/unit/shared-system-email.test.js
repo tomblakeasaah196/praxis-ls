@@ -69,3 +69,14 @@ test("senderFields accept an address, a display form, blank and null; refuse any
   expect(schema.safeParse({ reply_to: "not an address" }).success).toBe(false);
   expect(schema.safeParse({ from_name: "x".repeat(121) }).success).toBe(false);
 });
+
+test("fromRequired: only an own server whose sign-in is not an address, with no From", () => {
+  expect(systemEmail.fromRequired("smtp.example.com", "apikey", "")).toBe(true);
+  expect(systemEmail.fromRequired("smtp.example.com", null, null)).toBe(true);
+  expect(systemEmail.fromRequired("smtp.example.com", "apikey", "billing@example.com")).toBe(false);
+  // A sign-in that is an address sends as itself.
+  expect(systemEmail.fromRequired("smtp.example.com", "support@example.com", "")).toBe(false);
+  // No server of its own: the Praxis relay sends, "<organisation> via Praxis LS".
+  expect(systemEmail.fromRequired("", "apikey", "")).toBe(false);
+  expect(systemEmail.fromRequired(null, null, null)).toBe(false);
+});

@@ -1436,11 +1436,14 @@ export declare namespace systemEmail {
   const MAX_ADDRESS: number;
   const MAX_NAME: number;
   const ADDRESS_MESSAGE: string;
+  const FROM_REQUIRED_MESSAGE: string;
   function isEmailAddress(value: unknown): boolean;
   /** The lower-cased address a From carries (bare or display form), or null. */
   function addressOf(from: unknown): string | null;
   /** true same mailbox, false different, null when nothing can be said. */
   function fromMatchesUser(from: unknown, smtpUser: unknown): boolean | null;
+  /** True when an own server is set, its sign-in is not an address, and no From is given. */
+  function fromRequired(smtpHost: unknown, smtpUser: unknown, from: unknown): boolean;
   function formatFrom(address: unknown, name?: unknown): string | null;
   /** A display name safe inside a quoted From header, capped at `max` characters. */
   function cleanDisplayName(name: unknown, max?: number): string;

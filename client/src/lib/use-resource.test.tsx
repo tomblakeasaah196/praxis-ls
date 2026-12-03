@@ -16,6 +16,8 @@ import * as apiClient from "./api-client";
 import { makeQueryClient } from "./query-client";
 import { tokenStore } from "./token-store";
 import { callerSite, errMsg, useList, useResource } from "./use-resource";
+import { DelayScreen } from "./use-resource-fixtures/delay-screen";
+import { MailboxScreen } from "./use-resource-fixtures/mailbox-screen";
 
 function wrapper() {
   // A fresh client per test: retries off and no gc, so one test's cache can
@@ -323,20 +325,12 @@ describe("useResource", () => {
    * minified to the same text, `()=>Js()`: My Mailbox (a list) and an
    * Operations delay read (an object). Keyed on the text alone they shared one
    * cache entry, and Comms → Setup died on `w.filter is not a function`.
-   * The two screens below reproduce it: different call sites, identical
-   * fetcher text, different answers.
+   * The two screens reproduce it: two FILES (two chunks), identical fetcher
+   * text, different answers.
    */
-  it("keeps identical fetcher TEXT at two call sites apart (the minified-build collision)", async () => {
+  it("keeps identical fetcher TEXT in two files apart (the minified-build collision)", async () => {
     const delays = vi.fn(async () => ({ by_tier: [], by_stage: [] }) as unknown);
     const mailboxes = vi.fn(async () => [{ kind: "PERSONAL" }] as unknown);
-    function DelayScreen({ Js }: { Js: () => Promise<unknown> }) {
-      const r = useResource(() => Js(), []);
-      return <span data-testid="delays">{r.data ? (Array.isArray(r.data) ? "list" : "object") : "none"}</span>;
-    }
-    function MailboxScreen({ Js }: { Js: () => Promise<unknown> }) {
-      const r = useResource(() => Js(), []);
-      return <span data-testid="mailboxes">{r.data ? (Array.isArray(r.data) ? "list" : "object") : "none"}</span>;
-    }
     const Wrapper = wrapper();
     render(
       <Wrapper>
@@ -352,6 +346,41 @@ describe("useResource", () => {
     await waitFor(() => expect(screen.getByTestId("mailboxes")).toHaveTextContent("list"));
     expect(mailboxes).toHaveBeenCalledTimes(1);
   });
+
+  /**
+   * The regression the first fix caused: keyed on file, line AND column, Team
+   * Mailboxes' list and its Edit Settings dialog (one file, one fetcher) each
+   * kept a copy, and a Save refreshed only the list's. The dialog reopened on
+   * the host from before the Save. In one file they share one copy again, and
+   * a reload anywhere refreshes every call of that fetcher.
+   */
+  it("shares one entry between two calls of one fetcher in one file, and reloads both", async () => {
+    let host = "old.example.com";
+    const load = vi.fn(async () => ({ host }));
+    let reloadList: (() => void) | null = null;
+    function List() {
+      const r = useResource(() => load(), []);
+      reloadList = r.reload;
+      return <span data-testid="list-host">{r.data?.host ?? "none"}</span>;
+    }
+    function Dialog() {
+      const r = useResource(() => load(), []);
+      return <span data-testid="dialog-host">{r.data?.host ?? "none"}</span>;
+    }
+    const Wrapper = wrapper();
+    render(
+      <Wrapper>
+        <List />
+        <Dialog />
+      </Wrapper>,
+    );
+    await waitFor(() => expect(screen.getByTestId("dialog-host")).toHaveTextContent("old.example.com"));
+    expect(load).toHaveBeenCalledTimes(1);
+    host = "new.example.com";
+    reloadList!();
+    await waitFor(() => expect(screen.getByTestId("dialog-host")).toHaveTextContent("new.example.com"));
+    expect(screen.getByTestId("list-host")).toHaveTextContent("new.example.com");
+  });
 });
 
 describe("callerSite", () => {
@@ -362,7 +391,25 @@ describe("callerSite", () => {
       "    at Cd (https://app.example.com/assets/hub-b.js:10:5678)",
       "    at renderWithHooks (https://app.example.com/assets/vendor-c.js:3:99)",
     ].join("\n");
-    expect(callerSite(stack)).toBe("at Cd (https://app.example.com/assets/hub-b.js:10:5678)");
+    expect(callerSite(stack)).toBe("https://app.example.com/assets/hub-b.js");
+  });
+
+  it("gives the same site for two calls in one file and different sites for two files", () => {
+    const at = (file: string, line: number) =>
+      ["Error", "    at useResource (https://app.example.com/assets/index-a.js:1:200)", `    at Fn (${file}:${line}:7)`].join("\n");
+    const a = "https://app.example.com/assets/comms-a.js";
+    const b = "https://app.example.com/assets/ops-b.js";
+    expect(callerSite(at(a, 10))).toBe(callerSite(at(a, 900)));
+    expect(callerSite(at(a, 10))).not.toBe(callerSite(at(b, 10)));
+  });
+
+  it("reads a frame with no function name, and a dev server path with @ in it", () => {
+    expect(
+      callerSite(["Error", "    at x (https://a/b.js:1:1)", "    at https://app.example.com/assets/hub-b.js:10:5678"].join("\n")),
+    ).toBe("https://app.example.com/assets/hub-b.js");
+    expect(
+      callerSite(["useResource@http://localhost:5173/src/lib/use-resource.ts:1:1", "Cd@http://localhost:5173/@fs/C:/app/src/x.tsx:3:4"].join("\n")),
+    ).toBe("http://localhost:5173/@fs/C:/app/src/x.tsx");
   });
 
   it("reads the caller's frame from a Firefox or Safari stack", () => {
@@ -370,7 +417,7 @@ describe("callerSite", () => {
       "useResource@https://app.example.com/assets/index-a.js:1:200",
       "Cd@https://app.example.com/assets/hub-b.js:10:5678",
     ].join("\n");
-    expect(callerSite(stack)).toBe("Cd@https://app.example.com/assets/hub-b.js:10:5678");
+    expect(callerSite(stack)).toBe("https://app.example.com/assets/hub-b.js");
   });
 
   it("gives null when there is no stack, so the key falls back to the fetcher text", () => {

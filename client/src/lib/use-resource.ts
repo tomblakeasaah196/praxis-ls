@@ -311,11 +311,19 @@ export function useListPaged<T = Record<string, unknown>>(
  * an object of delay figures and the page died on `w.filter is not a
  * function`. Nothing failed in development, where the text is unminified.
  *
- * The call site is the file, line and column of the code that called
- * `useResource`, read off a stack trace once per mounted hook. It is distinct
- * per call site in every build and the same for every instance of one, so two
- * copies of a screen still share their cache. Where a runtime gives no stack,
- * the key is what it was before.
+ * The call site is the FILE of the code that called `useResource` (the chunk,
+ * in a production build), read off a stack trace once per mounted hook. Within
+ * one chunk an import has one alias, so the same text means the same fetcher
+ * and the calls SHARE one entry, as they always did: Team Mailboxes' list and
+ * its Edit Settings dialog read one copy, so a Save refreshes both. (The first
+ * version keyed on file, line AND column, and the dialog reopened within the
+ * cache window showing the host from before the Save.) Where a runtime gives
+ * no stack, the key is what it was before.
+ *
+ * The site is the LAST part of the key, and `reload` refreshes the key without
+ * it: every call with the same fetcher text and deps, in any chunk, is fetched
+ * again. A refresh of an entry that only looked the same costs one request;
+ * missing one leaves a count on screen that is wrong.
  *
  * ENV IS PART OF THE KEY, same reason as `tenantKey`: without it a LIVE ↔ TEST
  * switch would return the other environment's cached data for `staleTime` and
@@ -343,17 +351,18 @@ function resourceKey(
     TENANT_KEY,
     tokenStore.getEnv(),
     "resource",
-    site ?? "",
     fn.toString(),
     serialisedDeps,
+    site ?? "",
   ] as const;
 }
 
 /**
- * The stack frame of whoever called `useResource`, or null when the runtime
- * gives no usable stack. Frame 0 is `useResource` itself (the Error is built in
- * its body), so frame 1 is the caller. Lines with no `:line:col` (the "Error"
- * header V8 prints first) are not frames and are skipped.
+ * The file of whoever called `useResource`, or null when the runtime gives no
+ * usable stack. Frame 0 is `useResource` itself (the Error is built in its
+ * body), so frame 1 is the caller. Lines with no `:line:col` (the "Error"
+ * header V8 prints first) are not frames and are skipped. The line and column
+ * are dropped: see `resourceKey` for why the file is the right grain.
  */
 export function callerSite(stack: string | undefined): string | null {
   if (!stack) return null;
@@ -361,7 +370,13 @@ export function callerSite(stack: string | undefined): string | null {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => /:\d+:\d+\)?$/.test(l));
-  return frames[1] ?? null;
+  const frame = frames[1];
+  if (!frame) return null;
+  // V8: `at Cd (https://x/hub-b.js:10:5)` or `at https://x/hub-b.js:10:5`;
+  // Firefox and Safari: `Cd@https://x/hub-b.js:10:5`.
+  const inParens = /\(([^()]*)\)$/.exec(frame);
+  const location = inParens ? inParens[1] : frame.replace(/^at\s+/, "").replace(/^[^@]*@/, "");
+  return location.replace(/:\d+:\d+$/, "");
 }
 
 export function useResource<T>(
@@ -401,7 +416,8 @@ export function useResource<T>(
   });
 
   const reload = React.useCallback(() => {
-    void qc.invalidateQueries({ queryKey: key });
+    // Without the call site: every call of this fetcher with these deps.
+    void qc.invalidateQueries({ queryKey: key.slice(0, -1) });
   }, [qc, key]);
 
   // The ONE correct errMsg call on a hook error: q.error is a thrown ApiError,

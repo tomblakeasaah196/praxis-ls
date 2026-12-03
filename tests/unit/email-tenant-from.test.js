@@ -202,4 +202,34 @@ describe("verifyTransport (the System Email Test)", () => {
     const r = await verifyTransport(client, {});
     expect(r).toMatchObject({ ok: true, from_matches_user: null });
   });
+
+  test("says nothing about matching when the Praxis relay sends: its sign-in is not the organisation's", async () => {
+    // No server of its own; the relay signs in as one account and sends as
+    // another, which the organisation can neither see nor change.
+    mailFallback.resolve.mockResolvedValue({ ...FB, smtp_user: "relay@praxisls.com" });
+    const r = await verifyTransport(client, {});
+    expect(r.from_source).toBe("fallback");
+    expect(r.from_matches_user).toBeNull();
+  });
+});
+
+describe("setEmail (System Email Save)", () => {
+  const setting = require("../../src/modules/security/setting/setting.service");
+  const { setEmail } = require("../../src/modules/smartcomm/smartcomm.config.service");
+
+  test("refuses an own server whose sign-in is not an address when no From is given", async () => {
+    getSetting.mockResolvedValue({});
+    setting.put = jest.fn();
+    await expect(
+      setEmail(client, { smtp_host: "smtp.example.com", smtp_user: "apikey", from: null }),
+    ).rejects.toMatchObject({ code: "MAIL_FROM_MISSING", status: 422 });
+    expect(setting.put).not.toHaveBeenCalled();
+  });
+
+  test("saves the same server with a From", async () => {
+    getSetting.mockResolvedValue({});
+    setting.put = jest.fn().mockResolvedValue({});
+    await setEmail(client, { smtp_host: "smtp.example.com", smtp_user: "apikey", from: "billing@example.com" });
+    expect(setting.put).toHaveBeenCalled();
+  });
 });

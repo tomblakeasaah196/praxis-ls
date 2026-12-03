@@ -151,7 +151,11 @@ export function SystemEmailSection() {
     }));
     setFromFollowsUser(sender.fromFollowsUser);
   }, [em]);
-  const fromError = addressError(emF.from);
+  const fromError =
+    addressError(emF.from) ??
+    (systemEmail.fromRequired(emF.smtp_host, emF.smtp_user, emF.from)
+      ? tr(systemEmail.FROM_REQUIRED_MESSAGE)
+      : undefined);
   const replyError = addressError(emF.reply_to);
   async function saveEm(e: React.FormEvent) {
     e.preventDefault();
@@ -194,7 +198,9 @@ export function SystemEmailSection() {
         </span>
       }
     >
-      <form onSubmit={saveEm}>
+      {/* noValidate: the browser's own "please enter an email" bubble is not
+          the tenant's, and not translated. Our field errors say it instead. */}
+      <form onSubmit={saveEm} noValidate>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={tr("SMTP Host")}>
             <Input

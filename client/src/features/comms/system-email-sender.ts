@@ -25,7 +25,12 @@ export function senderFieldsFrom(em: scapi.CommsConfig["email"] | undefined) {
     from: saved ? (address ?? saved) : systemEmail.isEmailAddress(user) ? user : "",
     from_name: (em?.from_name || "").trim() || nameInFrom,
     reply_to: em?.reply_to || "",
-    /** True while the From is the pre-filled SMTP user, so it follows the user field. */
-    fromFollowsUser: !saved,
+    /**
+     * True while the From is the SMTP user, so it follows the user field. Also
+     * after a Save: the form saves the pre-filled sign-in as the From, and a
+     * later change of sign-in must take the From with it, or the server
+     * refuses every message (the 3 Dec 2026 failure again).
+     */
+    fromFollowsUser: !saved || (address !== null && address === systemEmail.addressOf(user)),
   };
 }
