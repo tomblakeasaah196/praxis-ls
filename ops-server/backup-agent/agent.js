@@ -47,7 +47,9 @@ const ladder = (() => {
   throw new Error("backup-ladder.js not found beside the agent");
 })();
 
-const VERSION = "1.0.0";
+const mail = require("./mail.js");
+
+const VERSION = "1.1.0";
 
 const CFG = {
   mainUrl: (process.env.MAIN_URL || "https://praxisls.com").replace(/\/+$/, ""),
@@ -56,6 +58,8 @@ const CFG = {
   keyFile: process.env.KEY_FILE || "/secrets/backup.key",
   rcloneConf: process.env.RCLONE_CONFIG || "/secrets/rclone.conf",
   driveRemote: process.env.DRIVE_REMOTE || "gdrive:Praxis LS backups",
+  // The ONE mail file for every ops-server component (/opt/praxis-ops/alerts.env).
+  mailFile: process.env.MAIL_FILE || "/config/alerts.env",
   pullMinutes: Number(process.env.PULL_MINUTES || 30),
   testWeekday: Number(process.env.TEST_WEEKDAY ?? 0), // Sunday, Lagos
   testHour: Number(process.env.TEST_HOUR ?? 4), // 04:00 Lagos
@@ -515,6 +519,53 @@ async function restoreTest(identity, set, chunks) {
   return result;
 }
 
+/* ── email from here (see mail.js for what, and the brake) ───────────────── */
+
+const UNREACHABLE_AFTER = 3; // failed pulls in a row, about 90 minutes
+const UNREACHABLE_REPEAT_MS = 6 * 3_600_000;
+
+async function notify(state, event, head, subject, lines) {
+  const r = await mail.send(CFG.mailFile, state.mail_brake || {}, {
+    subject: `[Praxis LS] ${head}: ${subject} [${event}]`,
+    text: [subject, "", ...lines, "", `Sent by the ops server, because ${CFG.mainUrl} could not send it.`].join("\n"),
+  });
+  state.mail_brake = r.brake;
+  log(r.sent ? "alert emailed" : "alert not emailed", { event, reason: r.reason || null });
+  return r.sent;
+}
+
+/**
+ * The main server cannot be reached, or refuses us: nothing new is being
+ * collected. Told after 3 failed pulls in a row, again every 6 hours while it
+ * lasts (the monitoring watcher already reports the main server itself being
+ * down, hourly), and an All Clear when collecting resumes.
+ */
+async function mailAboutPull(state, failedReason) {
+  if (failedReason) {
+    state.pull_failures = (state.pull_failures || 0) + 1;
+    state.pull_failing_since = state.pull_failing_since || new Date().toISOString();
+    const due =
+      state.pull_failures >= UNREACHABLE_AFTER &&
+      (!state.unreachable_mailed_at || Date.now() - new Date(state.unreachable_mailed_at).getTime() >= UNREACHABLE_REPEAT_MS);
+    if (due && (await notify(state, "backup.stale", "Urgent", "The ops server cannot collect backups from the main server", [
+      `Failing since ${state.pull_failing_since} (${state.pull_failures} tries in a row).`,
+      `Last answer: ${failedReason}`,
+      "Backups already on the ops server, R2 and Google Drive are untouched.",
+    ]))) {
+      state.unreachable_mailed_at = new Date().toISOString();
+    }
+    return;
+  }
+  if (state.unreachable_mailed_at) {
+    await notify(state, "backup.stale", "All clear", "The ops server is collecting backups again", [
+      `It had been failing since ${state.pull_failing_since}.`,
+    ]);
+  }
+  state.pull_failures = 0;
+  state.pull_failing_since = null;
+  state.unreachable_mailed_at = null;
+}
+
 function lagosNow(now = new Date()) {
   const d = new Date(now.getTime() + 3_600_000);
   return { weekday: d.getUTCDay(), hour: d.getUTCHours(), day: d.toISOString().slice(0, 10) };
@@ -532,13 +583,16 @@ async function cycle({ forceTest = false } = {}) {
   const state = await readState();
   const errors = [];
 
+  let pullFailed = null;
   try {
     const r = await pull(token);
     errors.push(...r.errors);
   } catch (err) {
+    pullFailed = err.message.slice(0, 300);
     errors.push(`pull: ${err.message}`);
     log("pull failed", { error: err.message });
   }
+  await mailAboutPull(state, pullFailed).catch((err) => log("pull alert failed", { error: err.message }));
   await pruneHere().catch((err) => errors.push(`ladder: ${err.message}`));
 
   const L = lagosNow();
@@ -597,11 +651,21 @@ async function cycle({ forceTest = false } = {}) {
       delete state.pending_test;
     }
     state.last_report_at = new Date().toISOString();
-    await writeState(state);
     log("reported", { sets: report.ops.sets.length, drive: report.drive.configured ? report.drive.sets.length : "not set up" });
   } catch (err) {
     log("report failed", { error: err.message });
+    // The main server raises restore.test.failed when it hears of it. It has
+    // not heard, so say it from here, once.
+    const t = state.pending_test;
+    if (t && !t.ok && !t.mailed) {
+      const sent = await notify(state, "restore.test.failed", "Urgent", `The restore test of backup ${t.set_id} failed`, [
+        t.error || "Row counts did not match.",
+        ...(t.mismatches || []).slice(0, 10).map((m) => `${m.database} ${m.table}: expected ${m.expected}, restored ${m.actual}`),
+      ]).catch(() => false);
+      if (sent) t.mailed = true;
+    }
   }
+  await writeState(state);
 }
 
 async function main() {

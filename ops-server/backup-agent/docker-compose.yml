@@ -24,6 +24,9 @@ services:
       - ./data:/data
       - ./state:/state
       - ./secrets:/secrets:ro
+      # The ONE mail file for every ops-server component (watcher, backups).
+      # Read before each send; an empty SMTP_PASS means nothing is sent.
+      - ../alerts.env:/config/alerts.env:ro
     depends_on:
       scratch-db: { condition: service_healthy }
     networks: [backups]

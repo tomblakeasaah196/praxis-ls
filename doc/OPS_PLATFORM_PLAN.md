@@ -180,6 +180,12 @@ What changed from the brief above, and why. Everything else is as written.
   Integrations → Ops alerts, one message each, at most hourly per problem.
   Migration 0125 seeds the three addresses of decision 7 when none is set.
   `deploy.sh` `announce` emails a failed or aborted deploy.
+- **Email from the ops server** goes through the one shared file
+  `/opt/praxis-ops/alerts.env` (also read by the monitoring watcher), and only
+  for what the main server cannot send: backups not collected for about 90
+  minutes, and a failed restore test it could not report. Nothing is sent while
+  `SMTP_PASS` is empty; a refused password stops sending until it changes (the
+  mail host bans an address after repeated failed sign-ins).
 - **Dry run on the ops server, 3 December 2026:** a throwaway copy of the main
   side (its own Postgres with a sample organisation, an S3 stand-in for R2, a
   throwaway key) made 10 sets at simulated times. Tiers came out right; the

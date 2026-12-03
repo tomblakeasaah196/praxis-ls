@@ -4,7 +4,7 @@
 FROM node:20-alpine
 RUN apk add --no-cache age tar rclone postgresql16-client ca-certificates tzdata
 WORKDIR /agent
-COPY agent.js backup-ladder.js ./
+COPY agent.js mail.js backup-ladder.js ./
 # Runs as root INSIDE the container so it can read the root-only key file
 # mounted from the host. The container has no published port and no Docker
 # socket; root here reaches only what is mounted.

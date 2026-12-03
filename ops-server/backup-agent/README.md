@@ -70,3 +70,18 @@ token = <the JSON rclone authorize printed>
 
 The agent copies only what Drive lacks (never a sync: a sync from an emptied
 disk would delete Drive's copies) and applies the ladder to Drive's own listing.
+
+## Email from the ops server
+
+The agent emails only what the main server cannot say itself: that it has not
+been able to collect backups for 3 tries in a row (about 90 minutes; again every
+6 hours while it lasts, then an All Clear), and a failed restore test it could
+not report to the main server. Everything else is emailed by the main server.
+
+Mail settings come from the ONE shared file for the ops server,
+`/opt/praxis-ops/alerts.env` (root, 600), mounted read-only and read before each
+send. While `SMTP_PASS` is empty nothing is sent and nothing is tried. The mail
+host bans an address after repeated failed sign-ins, so after 3 failures in a
+row a refused password stops all sending until the password in the file
+changes, and any other failure waits 5, 15, 60, 180, then 360 minutes
+(`mail.js`, the same rule as `src/modules/mail/mail/sync-brake.js`).

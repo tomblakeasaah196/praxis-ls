@@ -11,7 +11,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${ROOT:-/opt/praxis-ops/backups}"
 
 sudo mkdir -p "$ROOT/bin" "$ROOT/data" "$ROOT/state" "$ROOT/secrets"
-sudo cp "$HERE/agent.js" "$HERE/Dockerfile" "$ROOT/bin/"
+sudo cp "$HERE/agent.js" "$HERE/mail.js" "$HERE/Dockerfile" "$ROOT/bin/"
 # The ladder rules travel with the agent so both servers apply the same ones.
 if [ -f "$HERE/backup-ladder.js" ]; then
   sudo cp "$HERE/backup-ladder.js" "$ROOT/bin/"
@@ -35,6 +35,13 @@ if ! sudo test -f "$ROOT/secrets/backup.key"; then
 fi
 if ! sudo test -f "$ROOT/secrets/rclone.conf"; then
   echo "   Google Drive is not set up yet ($ROOT/secrets/rclone.conf). See README.md."
+fi
+
+# Mail comes from the one shared file; the agent sends nothing until it exists
+# and SMTP_PASS in it is filled in.
+if ! sudo test -f "$ROOT/../alerts.env"; then
+  echo "   No /opt/praxis-ops/alerts.env yet: the ops server will not email until it exists."
+  sudo touch "$ROOT/../alerts.env" && sudo chmod 600 "$ROOT/../alerts.env"
 fi
 
 cd "$ROOT"
