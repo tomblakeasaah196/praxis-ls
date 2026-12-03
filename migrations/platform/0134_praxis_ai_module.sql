@@ -18,7 +18,7 @@
 -- so without this row the line never appears and every non-CEO user is refused
 -- (the 9130 finding). The tenant half, which grants every existing role View,
 -- Create and Edit so nobody loses the assistant on deploy, is tenant migration
--- 14860 plus seed 90994 for organisations created after it.
+-- 14880 plus seed 90994 for organisations created after it.
 --
 -- group_key `monitor` (Overview), beside the Control Tower and My Workspace:
 -- the ribbon files an area by the vote of its screens' modules, so this is what
@@ -42,6 +42,6 @@ ON CONFLICT (module_key) DO UPDATE
 --
 -- DOWN
 -- Leaving the row is inert; deleting it is not. Tenant permission rows key on
--- the module, so revoke them first (tenant 14860 DOWN), then:
+-- the module, so revoke them first (tenant 14880 DOWN), then:
 --   DELETE FROM platform.module_catalogue WHERE module_key = 'MOD-78';
 -- ============================================================================

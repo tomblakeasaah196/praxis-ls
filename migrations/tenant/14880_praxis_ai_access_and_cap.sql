@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB: 14860 Praxis AI access is a role permission, and the monthly cap
+-- TENANT DB: 14880 Praxis AI access is a role permission, and the monthly cap
 -- warns at 80% and stops at 100%. Tracker A-09 and I-08.
 --
 -- The catalogue half (MOD-78, group monitor) is platform migration 0134.
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS ai_budget_alert (
 );
 
 COMMENT ON TABLE ai_budget_alert IS
-  'Which monthly AI budget alerts (80% warning, 100% stop) have been sent, one row per month and level (14860).';
+  'Which monthly AI budget alerts (80% warning, 100% stop) have been sent, one row per month and level (14880).';
 
 -- ── 3. THIS MONTH'S SPEND, CHEAPLY ─────────────────────────────────────────
 --

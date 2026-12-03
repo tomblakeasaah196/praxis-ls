@@ -8,7 +8,7 @@ module.exports = {
   MODULE: "MOD-70",
   FEATURE_CHANGED: "ai.feature.changed",
   BUDGET_SET: "ai.budget.set",
-  // Notifications to MOD-70 holders, once per month each (14860 ai_budget_alert).
+  // Notifications to MOD-70 holders, once per month each (14880 ai_budget_alert).
   BUDGET_WARNED: "ai.budget.warned",
   BUDGET_REACHED: "ai.budget.reached",
   VENDOR_SET: "ai.vendor.set",
