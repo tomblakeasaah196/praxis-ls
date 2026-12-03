@@ -123,6 +123,11 @@ jest.mock("../../src/services/platform/backup-storage.service", () => ({
     not_pruned: ["objects/ — offsite document copies are never time-expired"],
   })),
 }));
+// "Back Up Now" queues a backup set on the worker (doc/OPS_PLATFORM_PLAN.md).
+jest.mock("../../src/jobs/queue-producer", () => ({
+  enqueue: jest.fn(async () => ({ id: "job-1" })),
+  getQueue: jest.fn(),
+}));
 jest.mock("../../src/services/tenant/registry.service", () => ({
   resolveBySlug: jest.fn(async (slug) =>
     slug === "ghost"
@@ -399,32 +404,15 @@ describe("expensive actions are detached", () => {
     app = makeApp();
   });
 
-  test("fleet backup answers 202 without awaiting the dump", async () => {
-    let release;
-    backup.backupFleet.mockReturnValueOnce(
-      new Promise((r) => {
-        release = r;
-      }),
-    );
+  test("Back Up Now queues a backup set on the worker and answers 202", async () => {
+    const { enqueue } = require("../../src/jobs/queue-producer");
     const res = await request(app).post("/ops/backups").expect(202);
-    expect(res.body.data.accepted).toBe(true);
-    // The request finished while the job is still running — the point of 202.
-    release({ total: 1, ok: 1, failed: 0 });
-  });
-
-  test("a detached failure is swallowed, not turned into an unhandled rejection", async () => {
-    const unhandled = jest.fn();
-    process.on("unhandledRejection", unhandled);
-    backup.backupFleet.mockRejectedValueOnce(new Error("disk full"));
-
-    await request(app).post("/ops/backups").expect(202);
-    await new Promise((r) => setImmediate(r));
-
-    // The FAILED row is recorded by the service; this asserts only that the
-    // process survives. "The API restarted because someone clicked Back up now"
-    // is a spectacular way to fail.
-    expect(unhandled).not.toHaveBeenCalled();
-    process.off("unhandledRejection", unhandled);
+    expect(res.body.data).toMatchObject({ accepted: true, kind: "SET", job_id: "job-1" });
+    // Once, and on the worker: a set is minutes of pg_dump, not request work,
+    // and a retry would make a second set under a new id.
+    expect(enqueue).toHaveBeenCalledWith("backup-run", "set", expect.any(Object), expect.objectContaining({ attempts: 1 }));
+    // The old unencrypted per-tenant fleet dump is no longer what this button does.
+    expect(backup.backupFleet).not.toHaveBeenCalled();
   });
 
   test("a drill for one tenant resolves the slug and detaches", async () => {

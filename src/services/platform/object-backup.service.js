@@ -254,10 +254,60 @@ async function syncFleetObjects(opts = {}) {
  * before it is allowed to overwrite anything.
  */
 async function readBackupObject(key) {
-  const src = await backupStore.openStream(key);
-  const chunks = [];
-  for await (const chunk of src) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks);
+  // The old layout first: a plain copy at `objects/<path>`, wherever it is.
+  let legacyErr;
+  try {
+    const src = await backupStore.openAny(key);
+    const chunks = [];
+    for await (const chunk of src) chunks.push(Buffer.from(chunk));
+    return Buffer.concat(chunks);
+  } catch (err) {
+    legacyErr = err;
+  }
+  // The backup-set layout (doc/OPS_PLATFORM_PLAN.md): the document sits inside
+  // the encrypted chunk of the set that first copied it. When no chunk holds it
+  // either, the old layout's error is the one worth reporting.
+  try {
+    return await readFromDocumentChunk(String(key).replace(/^objects\//, ""));
+  } catch (err) {
+    if (/^no backup holds/.test(err.message)) throw legacyErr;
+    throw err;
+  }
+}
+
+/**
+ * Read one document out of the encrypted chunk that holds it: find the chunk
+ * from `backup_document`, decrypt it, and let tar pick the one member out.
+ * One document at a time is slow for a mass restore, and correct; the mass
+ * restore of a whole server is the ops server's job (PR 4), not this one.
+ */
+async function readFromDocumentChunk(storagePath) {
+  const { rows } = await platformDb.query(
+    `SELECT c.path FROM platform.backup_document d
+       JOIN platform.backup_document_chunk c ON c.chunk_id = d.chunk_id
+      WHERE d.storage_path = $1`,
+    [storagePath],
+  );
+  if (!rows.length) throw new Error(`no backup holds "${storagePath}"`);
+  const keys = require("./backup-crypto.service");
+  const key = await keys.resolveKey();
+  if (!key) throw new Error("the document backup is encrypted and no backup key is set on this server");
+
+  const { spawn } = require("child_process");
+  const { pipeline } = require("stream/promises");
+  const src = await backupStore.openAny(rows[0].path);
+  const dec = await keys.decryptStream(key.identity);
+  const tar = spawn("tar", ["-x", "-O", "-f", "-", storagePath], { stdio: ["pipe", "pipe", "pipe"] });
+  let stderr = "";
+  tar.stderr.on("data", (d) => (stderr = (stderr + d).slice(-1000)));
+  const tarDone = new Promise((resolve, reject) => {
+    tar.on("error", reject);
+    tar.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`tar exited ${code}: ${stderr.trim()}`))));
+  });
+  const out = [];
+  tar.stdout.on("data", (d) => out.push(d));
+  await Promise.all([pipeline(src, dec.input), pipeline(dec.output, tar.stdin), dec.exited, tarDone]);
+  return Buffer.concat(out);
 }
 
 /**
@@ -544,6 +594,7 @@ async function objectBackupStatus() {
 }
 
 module.exports = {
+  readBackupObject,
   syncTenantObjects,
   syncFleetObjects,
   restoreTenantObjects,

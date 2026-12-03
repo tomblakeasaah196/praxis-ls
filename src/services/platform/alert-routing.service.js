@@ -92,7 +92,18 @@ const EVENT_SEVERITY = {
   // `notify`: it names which shared piece broke while calls may still work
   // for most tenants; the console bell carries it too.
   "comms.call_canary": "notify",
-  "backup.stale": "notify",
+  // doc/OPS_PLATFORM_PLAN.md decision 8: a backup that is LATE is as urgent
+  // as one that failed. It used to be `notify`, on the reasoning that lateness
+  // is usually a stopped job; a stopped job is exactly how a server ends up
+  // with no recent backup on the day it dies.
+  "backup.stale": "page",
+  // The weekly restore test on the ops server (decision 6) failed or did not
+  // run. Same weight as a failed backup: the copies may not restore.
+  "restore.test.failed": "page",
+  // scripts/deploy.sh `announce`. A failed or aborted deploy is urgent; a
+  // successful one is the record only (decision 8 puts it in the 8am summary).
+  "deploy.failed": "page",
+  "deploy.done": "log",
   "tenant.amber": "notify",
   // A tenant past a SOFT limit. Nothing was blocked and nothing is broken —
   // this is a commercial signal (a conversation, or an upsell), not an
@@ -150,35 +161,68 @@ async function destinationFor(severity) {
 }
 
 /**
- * The email destination, if one is configured.
- *
- * WHY EMAIL EXISTS ALONGSIDE THE WEBHOOK, rather than instead of it
- * -----------------------------------------------------------------
- * A webhook and the thing it posts to fail together more often than they should:
- * a Slack outage, a revoked integration, a workspace someone archived. Email
- * takes a different path out of the building, through the SMTP relay the system
- * already uses for invoices and OTPs. For `page` severity — a failed backup, a
- * tenant that cannot serve — one channel is a single point of failure on the
- * exact day it matters.
- *
- * NOT A SECRET, unlike the webhooks. An incoming-webhook URL is a bearer
- * credential and is stored encrypted; an address is not, so it lives in the
- * setting's `value` and is readable in the console. Storing it as a secret would
- * mean an operator could never see which address alerts go to, which is a worse
- * property than it sounds.
- *
- * Resolution matches the webhooks: vault → env.
+ * Split an address list as people type it: commas, semicolons, spaces or new
+ * lines, or an array. Duplicates and anything that is not an address are
+ * dropped, and the dropped entries are returned so the console can say which.
  */
-async function emailDestination() {
-  let to = null;
+function parseAddresses(input) {
+  const raw = Array.isArray(input) ? input : String(input || "").split(/[\s,;]+/);
+  const valid = [];
+  const invalid = [];
+  for (const item of raw) {
+    const a = String(item || "").trim();
+    if (!a) continue;
+    if (!/^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/.test(a)) {
+      invalid.push(a);
+      continue;
+    }
+    if (!valid.some((v) => v.toLowerCase() === a.toLowerCase())) valid.push(a);
+  }
+  return { valid, invalid };
+}
+
+/**
+ * Who hears about an alert (doc/OPS_PLATFORM_PLAN.md decision 7).
+ *
+ * THE FOUNDATION FOR SEVERAL RECIPIENTS
+ *
+ *   Returns one entry per person and channel: `{ kind: "email", to }` today.
+ *   A channel is added by adding entries of a new kind here and a sender for
+ *   that kind in `deliver` below; `raise` itself does not change. That is
+ *   how push to the admin app on the owner's phone (PR 2) plugs in.
+ *
+ *   Each address gets its OWN message. One message to three addresses is
+ *   refused whole by some relays when one address is bad, and then nobody is
+ *   told; three messages fail one at a time.
+ *
+ * WHY THE ADDRESSES ARE NOT A SECRET, unlike the webhooks: an incoming-webhook
+ * URL is a bearer credential and is stored encrypted; an address is not, and
+ * hiding it would mean an operator could never see where alerts go.
+ *
+ * Resolution matches the webhooks: vault (Integrations → Ops alerts) → env
+ * ALERT_EMAIL. Both take a list.
+ */
+async function recipients(_severity = "page") {
+  let list = null;
   try {
     const row = await platformSettings.resolve("alerts", "email");
-    to = row && row.value && row.value.to ? String(row.value.to).trim() : null;
+    list = row && row.value ? row.value.to : null;
   } catch (err) {
-    logger.warn({ err }, "alert email destination vault read failed — falling back to env");
+    logger.warn({ err }, "alert recipients vault read failed — falling back to env");
   }
-  to = to || (config.ALERT_EMAIL ? String(config.ALERT_EMAIL).trim() : "");
-  return to || null;
+  let { valid, invalid } = parseAddresses(list);
+  if (!valid.length) ({ valid, invalid } = parseAddresses(config.ALERT_EMAIL));
+  if (invalid.length) logger.warn({ invalid }, "alert recipients: ignoring entries that are not email addresses");
+  return valid.map((to) => ({ kind: "email", to }));
+}
+
+/**
+ * The first email recipient, for callers that predate the list. Kept so the
+ * console's Test button and the older tests keep their meaning.
+ */
+async function emailDestination() {
+  const list = await recipients();
+  return list.length ? list.map((r) => r.to).join(", ") : null;
 }
 
 /**
@@ -192,8 +236,7 @@ async function destinationsFor(severity) {
   const out = [];
   const hook = await destinationFor(severity);
   if (hook) out.push({ kind: "webhook", channel: hook.channel, url: hook.url });
-  const to = await emailDestination();
-  if (to) out.push({ kind: "email", channel: "email", to });
+  for (const r of await recipients(severity)) out.push({ ...r, channel: r.kind });
   return out;
 }
 
@@ -215,7 +258,7 @@ function formatOpsEvent({ event, severity, subject, detail, tenant }) {
  * can tell "delivered" from "no destination configured" — the second is a
  * deployment problem worth surfacing distinctly, not a delivery failure.
  */
-async function raise({ event, subject, detail = null, tenant = null, severity = null }) {
+async function raise({ event, subject, detail = null, tenant = null, severity = null, only = null }) {
   const sev = severity || EVENT_SEVERITY[event] || "notify";
   if (!SEVERITIES.includes(sev)) throw new Error(`unknown severity "${sev}"`);
 
@@ -229,7 +272,10 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
 
   if (sev === "log") return { ...line, delivered: false, reason: "log-only severity" };
 
-  const dests = await destinationsFor(sev);
+  // `only` narrows the channels for a caller that has already used the
+  // others itself (deploy.sh posts to the webhook directly, so its email goes
+  // through here with only: ["email"]).
+  const dests = (await destinationsFor(sev)).filter((d) => !only || only.includes(d.kind));
   if (!dests.length) {
     logger.warn(line, "ops alert had no destination — set one in Platform Console → Integrations → Alerts");
     return { ...line, delivered: false, reason: "no destination configured" };
@@ -244,14 +290,15 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
     dests.map(async (dest) => {
       try {
         if (dest.kind === "email") {
-          const head = sev === "page" ? "PAGE" : "NOTICE";
+          // Read on a phone, so the words come first and the code last.
+          const head = sev === "page" ? "Urgent" : "Notice";
           const r = await platformMail.send({
             to: dest.to,
-            subject: `[Praxis ${head}] ${event}${tenant ? ` · ${tenant}` : ""} — ${subject}`,
+            subject: `[Praxis LS] ${head}: ${subject}${tenant ? ` (${tenant})` : ""} [${event}]`,
             text: body,
           });
           // platform-mail never throws; it reports `ok:false` with a reason.
-          return { channel: "email", ok: Boolean(r && r.ok), reason: r && r.reason };
+          return { channel: "email", to: dest.to, ok: Boolean(r && r.ok), reason: r && r.reason };
         }
         const res = await fetch(dest.url, {
           method: "POST",
@@ -279,10 +326,26 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
     // Delivered if ANY channel took it. The whole point of a second channel is
     // that the first one being down is survivable.
     delivered: ok.length > 0,
-    channels: ok.map((r) => r.channel),
+    channels: [...new Set(ok.map((r) => r.channel))],
     failed: failed.length ? failed : undefined,
     reason: ok.length ? undefined : failed.map((f) => `${f.channel}: ${f.reason}`).join("; "),
   };
+}
+
+/**
+ * At most one alert per problem per hour (decision 8: "repeats at most hourly
+ * while it lasts"). Kept in memory: the sweep runs in one worker process, and
+ * a restart costing one early repeat is a better failure than a missed alert.
+ * The key ignores numbers, so "late for 9 hours" and "late for 10 hours" are
+ * the same problem. PR 2 replaces this with the stored version that also sends
+ * an All Clear.
+ */
+const lastRaised = new Map();
+function repeatDue(key, minutes = 60, now = Date.now()) {
+  const last = lastRaised.get(key);
+  if (last && now - last < minutes * 60_000) return false;
+  lastRaised.set(key, now);
+  return true;
 }
 
 /**
@@ -325,11 +388,24 @@ async function evaluateAndAlert() {
     logger.error({ err }, "health alert evaluation failed");
   }
 
+  // Backup sets, their copies and the weekly restore test (OPS_PLATFORM_PLAN
+  // decisions 5, 6 and 8). Each problem repeats at most hourly while it lasts.
+  try {
+    const overview = require("./backup-overview.service");
+    const o = await overview.overview();
+    for (const p of o.problems) {
+      if (!repeatDue(`${p.event}|${p.subject.replace(/\d+/g, "#")}`)) continue;
+      raised.push(await raise(p));
+    }
+  } catch (err) {
+    logger.error({ err }, "backup set alert evaluation failed");
+  }
+
   try {
     const backup = require("./backup.service");
     const s = await backup.backupStatus();
     const stale = s.tenants.filter((t) => t.stale);
-    if (stale.length) {
+    if (stale.length && repeatDue("backup.stale|tenants")) {
       raised.push(
         await raise({
           event: "backup.stale",
@@ -349,4 +425,15 @@ async function evaluateAndAlert() {
   return raised;
 }
 
-module.exports = { raise, evaluateAndAlert, destinationFor, destinationsFor, emailDestination, EVENT_SEVERITY, SEVERITIES };
+module.exports = {
+  raise,
+  evaluateAndAlert,
+  destinationFor,
+  destinationsFor,
+  emailDestination,
+  recipients,
+  parseAddresses,
+  repeatDue,
+  EVENT_SEVERITY,
+  SEVERITIES,
+};

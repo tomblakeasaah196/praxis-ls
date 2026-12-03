@@ -263,7 +263,12 @@ async function preflight() {
  */
 async function backupTenant(meta, opts = {}) {
   const at = opts.at || new Date();
-  const key = backupKey(meta.slug, at);
+  // doc/OPS_PLATFORM_PLAN.md decision 1: once a backup key is set, a one-off
+  // tenant dump is encrypted like every set file, and named `.age` so a
+  // restore knows to decrypt it. With no key (a developer's machine) it stays
+  // plain, as before.
+  const encKey = await require("./backup-crypto.service").resolveKey();
+  const key = backupKey(meta.slug, at) + (encKey ? ".age" : "");
   const runId = await startRun({ tenantId: meta.tenant_id, slug: meta.slug, kind: "PG_DUMP" });
   const started = Date.now();
 
@@ -276,7 +281,14 @@ async function backupTenant(meta, opts = {}) {
     // awaited alongside rather than assumed from a completed upload. Without
     // this, a partial dump gets an OK row — the worst possible outcome, because
     // it looks like a backup until the day you need it.
-    const [written] = await Promise.all([store.putStream(stdout, key), exited]);
+    let written;
+    if (encKey) {
+      const { pipeline } = require("stream/promises");
+      const enc = require("./backup-crypto.service").encryptStream(encKey.recipient);
+      [, written] = await Promise.all([pipeline(stdout, enc.input), store.putStream(enc.output, key), exited, enc.exited]);
+    } else {
+      [written] = await Promise.all([store.putStream(stdout, key), exited]);
+    }
 
     await finishRun(runId, {
       status: "OK",

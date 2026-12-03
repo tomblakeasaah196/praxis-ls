@@ -1,0 +1,134 @@
+/**
+ * Backup sets (doc/OPS_PLATFORM_PLAN.md, PR 1): documents copied once, the
+ * alerts the overview raises, and the ops server's side door.
+ */
+"use strict";
+
+jest.mock("../../src/services/platform/db", () => ({
+  query: jest.fn(),
+  opsQuery: jest.fn(),
+}));
+jest.mock("../../src/services/platform/backup-crypto.service", () => {
+  const real = jest.requireActual("../../src/services/platform/backup-crypto.service");
+  return { ...real, resolveKey: jest.fn() };
+});
+
+const db = require("../../src/services/platform/db");
+const keys = require("../../src/services/platform/backup-crypto.service");
+const sets = require("../../src/services/platform/backup-set.service");
+const { problems } = require("../../src/services/platform/backup-overview.service");
+const agent = require("../../src/services/platform/backup-agent.service");
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe("documents are copied once", () => {
+  const { pickChanged } = sets._internal;
+  const f = (p, bytes, mtime) => ({ storage_path: p, bytes, mtime_ms: mtime });
+
+  test("only new or changed documents are picked", () => {
+    const known = new Map([
+      ["a.pdf", { bytes: 10, mtime_ms: 1 }],
+      ["b.pdf", { bytes: 20, mtime_ms: 1 }],
+    ]);
+    const files = [f("a.pdf", 10, 1), f("b.pdf", 21, 2), f("c.pdf", 5, 1)];
+    const r = pickChanged(files, known, 1e9);
+    expect(r.take.map((x) => x.storage_path)).toEqual(["b.pdf", "c.pdf"]);
+    expect(r.pending).toBe(0);
+  });
+
+  test("a chunk stops at the cap and says how many wait", () => {
+    const files = [f("a", 60, 1), f("b", 60, 1), f("c", 60, 1)];
+    const r = pickChanged(files, new Map(), 100);
+    expect(r.take.map((x) => x.storage_path)).toEqual(["a"]);
+    expect(r.pending).toBe(2);
+  });
+
+  test("one document larger than the cap still goes", () => {
+    const r = pickChanged([f("huge", 500, 1)], new Map(), 100);
+    expect(r.take).toHaveLength(1);
+  });
+});
+
+describe("what the overview calls a problem", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const hoursAgo = (h) => new Date(now.getTime() - h * 3_600_000).toISOString();
+  const base = (over = {}) => ({
+    key: { set: true },
+    latest_good_set: { set_id: "20261210T0700Z", finished_at: hoursAgo(4) },
+    first_set_at: hoursAgo(24 * 30),
+    places: [
+      { place: "main", label: "This server", configured: true, last_good_set: "20261210T0700Z" },
+      { place: "ops", label: "Ops server", configured: true, last_good_set: "20261210T0700Z", last_report_at: hoursAgo(0.5) },
+      { place: "cloud", label: "Cloudflare R2", configured: true, last_good_set: "20261210T0700Z" },
+      { place: "drive", label: "Google Drive", configured: false, last_good_set: null },
+    ],
+    last_test: { ok: true, set_id: "20261206T0100Z", finished_at: hoursAgo(24 * 4) },
+    recent_sets: [],
+    ...over,
+  });
+
+  test("a healthy picture raises nothing", () => {
+    expect(problems(base(), now)).toEqual([]);
+  });
+
+  test("no key, and no recent set, are both urgent", () => {
+    const p = problems(base({ key: { set: false }, latest_good_set: { set_id: "20261210T0700Z", finished_at: hoursAgo(9) } }), now);
+    expect(p.map((x) => x.event)).toEqual(["backup.failed", "backup.stale"]);
+    expect(p[1].subject).toMatch(/No backup has been made for 9 hours/);
+  });
+
+  test("a place that is behind is named", () => {
+    const o = base();
+    o.places[2].last_good_set = "20261209T1900Z";
+    const p = problems(o, now);
+    expect(p).toHaveLength(1);
+    expect(p[0].subject).toMatch(/Cloudflare R2 does not have the latest backup/);
+  });
+
+  test("an ops server that has gone quiet is named", () => {
+    const o = base();
+    o.places[1].last_report_at = hoursAgo(5);
+    expect(problems(o, now)[0].subject).toMatch(/ops server has not collected backups for 5 hours/);
+  });
+
+  test("a failed or missing restore test is urgent", () => {
+    expect(problems(base({ last_test: { ok: false, set_id: "s", mismatches: [] } }), now)[0].event).toBe("restore.test.failed");
+    expect(problems(base({ last_test: null }), now)[0].subject).toBe("No restore test has ever run");
+    // Not owed yet: the sets are newer than a week.
+    expect(problems(base({ last_test: null, first_set_at: hoursAgo(48) }), now)).toEqual([]);
+  });
+
+  test("a place nobody set up is not an alert", () => {
+    const o = base();
+    o.places[3].configured = false;
+    expect(problems(o, now)).toEqual([]);
+  });
+});
+
+describe("the ops server's side door", () => {
+  const TEST_IDENTITY = keys.generateIdentity().identity;
+
+  test("only the token derived from the key gets in", async () => {
+    keys.resolveKey.mockResolvedValue({ identity: TEST_IDENTITY, recipient: keys.recipientOf(TEST_IDENTITY) });
+    expect((await agent.authenticate(keys.agentToken(TEST_IDENTITY))).ok).toBe(true);
+    expect((await agent.authenticate("x".repeat(64))).ok).toBe(false);
+    expect((await agent.authenticate("")).ok).toBe(false);
+  });
+
+  test("with no key set, nobody gets in, and it says why", async () => {
+    keys.resolveKey.mockResolvedValue(null);
+    expect(await agent.authenticate("anything")).toEqual({ ok: false, reason: "no_key" });
+  });
+
+  test("only files a set row names are on offer", async () => {
+    db.opsQuery.mockResolvedValue({ rows: [] });
+    expect(await agent.resolveFile("../../.env")).toBeNull();
+    expect(await agent.resolveFile("sets/6h/20261203T0100Z/../../../.env")).toBeNull();
+    expect(await agent.resolveFile("pg/acme/x.dump")).toBeNull();
+    // Well formed, but no row names it.
+    expect(await agent.resolveFile("sets/6h/20261203T0100Z/platform.dump.age")).toBeNull();
+    expect(db.opsQuery).toHaveBeenCalledTimes(1);
+  });
+});

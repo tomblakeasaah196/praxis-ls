@@ -2,13 +2,14 @@ import { useState } from "react";
 import {
   ops, ago, fmtBytes, fmtDuration, canOperate, canRestore,
   type BackupStatus, type BackupRun, type DrillsResult, type ObjectStatus, type BackupPreflight,
-  type WalStatus,
+  type WalStatus, type BackupOverview,
 } from "@/lib/ops-api";
 import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Button, Card, ConfirmModal, Empty, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { RestoreDatabaseModal, RestoreObjectsModal } from "./OpsRestoreModal";
+import { BackupPlaces } from "./BackupPlaces";
 
 /**
  * WS-B1 / B2 / B3 / B4 — backup freshness, the run log, object sync and the
@@ -28,6 +29,7 @@ export function OpsBackups() {
   const drills = useAsync<DrillsResult>(() => ops.drills(25));
   const objects = useAsync<ObjectStatus[]>(() => ops.objectStatus());
   const wal = useAsync<WalStatus>(() => ops.walStatus());
+  const overview = useAsync<BackupOverview>(() => ops.backupOverview());
 
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | { title: string; body: string; run: () => Promise<unknown> }>(null);
@@ -83,18 +85,20 @@ export function OpsBackups() {
                   variant="primary"
                   loading={busy === "fleet"}
                   onClick={() => setConfirm({
-                    title: "Back up every organisation now?",
-                    body: "Runs pg_dump for every LIVE organisation to offsite storage. Parallel dumps multiply I/O on a shared Postgres host — this is the nightly job, run by hand.",
+                    title: "Make a Backup Now?",
+                    body: "Makes a full encrypted backup set now: every database, the server settings and any new documents, then copies it to the cloud. It is the 6-hourly job, run by hand, and takes a few minutes on the database server.",
                     run: () => ops.backupFleet(),
                   })}
                 >
-                  Back up fleet
+                  Back Up Now
                 </Button>
               </>
             )}
           </div>
         }
       />
+
+      <BackupPlaces data={overview.data} loading={overview.loading} />
 
       {status.loading ? (
         <Loading />
@@ -369,7 +373,7 @@ export function OpsBackups() {
           confirmLabel="Run it"
           onConfirm={() =>
             confirm.run()
-              .then(() => { toast("Started — results will appear here when it finishes"); status.reload(); drills.reload(); runs.reload(); })
+              .then(() => { toast("Started. Results appear here when it finishes"); status.reload(); drills.reload(); runs.reload(); overview.reload(); })
               .catch(fail)
           }
           onClose={() => setConfirm(null)}

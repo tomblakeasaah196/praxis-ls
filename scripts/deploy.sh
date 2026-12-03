@@ -68,13 +68,31 @@ mkdir -p "$STATE_DIR"
 ALERT_WEBHOOK_URL="${ALERT_WEBHOOK_URL:-$(grep -E '^ALERT_WEBHOOK_URL=' .env 2>/dev/null | cut -d= -f2- | tr -d '"'"'"'' || true)}"
 
 announce() {
+  local text="$1"
+  # EMAIL (doc/OPS_PLATFORM_PLAN.md, 3 Dec 2026). The webhook below was the
+  # only channel, and ALERT_WEBHOOK_URL is most likely empty on the server, so
+  # a deploy that aborted told nobody. A failure is now emailed to the alert
+  # recipients (Console → Integrations → Ops alerts) through the running api
+  # container, which holds the mail settings; the worker is the fallback when
+  # the api is the thing that is down. A successful deploy is not urgent and
+  # is not emailed (decision 8: the rest goes in the 8am summary).
+  case "$text" in
+    *ABORTED*|*FAILED*|*Rollback*|*ROLLBACK*)
+      local svc out
+      for svc in api worker; do
+        out="$(printf '%s' "$text" | timeout 45 docker compose exec -T "$svc" \
+                 node scripts/ops/announce.js --event deploy.failed 2>/dev/null || true)"
+        case "$out" in *"announce: emailed"*) break ;; esac
+      done
+      ;;
+  esac
+
   # NOT `[ -z … ] && return 0`: under `set -e` that construct aborts the whole
   # script when the test is FALSE, because the && list then exits non-zero. An
   # announcement helper must never be able to kill a deploy.
   if [ -z "${ALERT_WEBHOOK_URL:-}" ]; then
     return 0
   fi
-  local text="$1"
   local payload
   payload="$(printf '%s' "$text" | python3 -c 'import json,sys; print(json.dumps({"text": sys.stdin.read()}))' 2>/dev/null || true)"
   if [ -n "$payload" ]; then
@@ -461,6 +479,22 @@ fi
 # Prune old backups by COUNT, not by age: an idle month should not leave you
 # holding nothing.
 ls -1t "$BACKUP_DIR"/pre-deploy-*.sql.gz 2>/dev/null | tail -n +$((BACKUP_KEEP + 1)) | xargs -r rm -f
+
+# ---------------------------------------------------------------------------
+# The backup set carries .env (doc/OPS_PLATFORM_PLAN.md decision 3): it holds
+# ENCRYPTION_KEY, without which a restored platform vault cannot be read, and
+# nothing else backed it up. docker-compose.yml mounts it read-only into the
+# worker, which runs as uid 1000 (`node`). A root-only .env would make every
+# set incomplete, so grant exactly that uid read access by ACL, and say so
+# when the ACL tool is missing rather than failing the deploy.
+# ---------------------------------------------------------------------------
+if [ -f .env ]; then
+  if command -v setfacl >/dev/null 2>&1; then
+    setfacl -m u:1000:r .env 2>/dev/null || echo "   ! could not let the worker read .env; backup sets will say the settings are missing"
+  elif ! [ -r .env ] || [ "$(stat -c %a .env 2>/dev/null | cut -c3)" = "0" ]; then
+    echo "   ! setfacl is not installed (apt install acl); backup sets may not be able to read .env"
+  fi
+fi
 
 echo "── building images (tagged ${BUILD_SHA:0:8})"
 docker compose build \

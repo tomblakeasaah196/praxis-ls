@@ -195,8 +195,68 @@ describe("email as an alert destination", () => {
     });
 
     const { subject } = mail.send.mock.calls[0][0];
-    expect(subject).toContain("PAGE");
+    // Words first ("Urgent: cannot serve"), the code last: it is read on a phone.
+    expect(subject).toContain("Urgent");
+    expect(subject).toContain("cannot serve");
     expect(subject).toContain("tenant.red");
     expect(subject).toContain("smartls");
+    expect(subject).not.toContain("—");
+  });
+});
+
+/* doc/OPS_PLATFORM_PLAN.md decision 7: alerts go to three people. */
+describe("several recipients", () => {
+  test("a typed list is split, de-duplicated and cleaned", () => {
+    const { valid, invalid } = alerts.parseAddresses("a@x.com, b@y.org; A@x.com\nnot-an-address  c@z.co");
+    expect(valid).toEqual(["a@x.com", "b@y.org", "c@z.co"]);
+    expect(invalid).toEqual(["not-an-address"]);
+  });
+
+  test("each recipient gets its own message", async () => {
+    vault({ email: "praxisjbs@gmail.com, tomblakeasaah@gmail.com, intelligence@jbspraxis.com" });
+    const r = await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
+    expect(mail.send).toHaveBeenCalledTimes(3);
+    expect(mail.send.mock.calls.map((c) => c[0].to)).toEqual([
+      "praxisjbs@gmail.com",
+      "tomblakeasaah@gmail.com",
+      "intelligence@jbspraxis.com",
+    ]);
+    expect(r.delivered).toBe(true);
+    expect(r.channels).toEqual(["email"]);
+  });
+
+  test("one bad address does not stop the others", async () => {
+    vault({ email: "a@x.com, b@y.com" });
+    mail.send.mockResolvedValueOnce({ ok: false, reason: "550 no such user" });
+    const r = await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
+    expect(mail.send).toHaveBeenCalledTimes(2);
+    expect(r.delivered).toBe(true);
+    expect(r.failed).toHaveLength(1);
+  });
+
+  test("the env fallback takes a list too", async () => {
+    vault({});
+    config.ALERT_EMAIL = "one@x.com,two@x.com";
+    expect((await alerts.recipients()).map((r) => r.to)).toEqual(["one@x.com", "two@x.com"]);
+  });
+
+  test("only: limits the channels (deploy.sh posts its own webhook)", async () => {
+    vault({ webhook: "https://hooks.example.com/x", email: "ops@example.com" });
+    await alerts.raise({ event: "deploy.failed", subject: "Deploy aborted", only: ["email"] });
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(mail.send).toHaveBeenCalledTimes(1);
+  });
+
+  test("a problem repeats at most hourly", () => {
+    const t0 = 1_000_000_000_000;
+    expect(alerts.repeatDue("k", 60, t0)).toBe(true);
+    expect(alerts.repeatDue("k", 60, t0 + 30 * 60_000)).toBe(false);
+    expect(alerts.repeatDue("k", 60, t0 + 61 * 60_000)).toBe(true);
+  });
+
+  test("late backups and failed restore tests are urgent", () => {
+    expect(alerts.EVENT_SEVERITY["backup.stale"]).toBe("page");
+    expect(alerts.EVENT_SEVERITY["backup.failed"]).toBe("page");
+    expect(alerts.EVENT_SEVERITY["restore.test.failed"]).toBe("page");
   });
 });

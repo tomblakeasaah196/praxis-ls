@@ -132,7 +132,7 @@ class HashingCounter extends Transform {
 
 /* ── local driver ────────────────────────────────────────────────────────── */
 
-const local = {
+const localDriver = {
   async putStream(readable, key, c) {
     const full = localPath(key, c.localPath);
     await fs.mkdir(path.dirname(full), { recursive: true });
@@ -398,7 +398,7 @@ const s3 = {
  * the next backup to land in the right place.
  */
 function driverFor(c) {
-  return c.driver === "s3" ? s3 : local;
+  return c.driver === "s3" ? s3 : localDriver;
 }
 
 /**
@@ -541,7 +541,109 @@ async function pruneBackups(opts = {}) {
   };
 }
 
+/* ── the cloud copy (OPS_PLATFORM_PLAN decision 5) ───────────────────────── */
+
+/**
+ * The backup SETS are always written to local disk first, and copied to the
+ * cloud bucket (Cloudflare R2) whenever one is configured. That is a different
+ * question from `driver`, which still says where the older per-tenant keys and
+ * the WAL archive go: a set needs BOTH places at once, the local copy for a
+ * quick undo and the bucket for the day this server is gone.
+ *
+ * "Configured" means a bucket and both halves of a key. A bucket with no key
+ * would fall back to the default AWS credential chain, which on this host means
+ * no credentials and an error per file; better to say "not set up".
+ */
+function cloudConfigured(c) {
+  return Boolean(c && c.s3 && c.s3.bucket && c.s3.accessKey && c.s3.secretKey);
+}
+
+const cloud = {
+  async configured() {
+    return cloudConfigured(await cfg());
+  },
+  async describe() {
+    const c = await cfg();
+    return {
+      configured: cloudConfigured(c),
+      bucket: c.s3.bucket || null,
+      endpoint: c.s3.endpoint || null,
+    };
+  },
+  async putStream(readable, key) {
+    const c = await cfg();
+    if (!cloudConfigured(c)) throw new Error("no cloud backup bucket is set up (Integrations → Backup storage)");
+    return s3.putStream(readable, key, c);
+  },
+  async openStream(key) {
+    const c = await cfg();
+    if (!cloudConfigured(c)) throw new Error("no cloud backup bucket is set up");
+    return s3.getStream(key, c);
+  },
+  async stat(key) {
+    const c = await cfg();
+    if (!cloudConfigured(c)) return null;
+    return s3.stat(key, c);
+  },
+  async list(prefix = "") {
+    const c = await cfg();
+    if (!cloudConfigured(c)) return [];
+    return s3.list(prefix, c);
+  },
+  async remove(key) {
+    const c = await cfg();
+    if (!cloudConfigured(c)) return;
+    return s3.remove(key, c);
+  },
+};
+
+/** The local backup directory, resolved. Sets are always written here first. */
+async function localRoot() {
+  const c = await cfg();
+  return path.resolve(c.localPath || config.BACKUP_LOCAL_PATH);
+}
+
+/** The absolute local file for a key, inside the local backup directory. */
+async function localFile(key) {
+  const c = await cfg();
+  return localPath(key, c.localPath);
+}
+
+/**
+ * Find a backup artefact wherever it still is: this server's disk first (the
+ * last 2 nights), then the cloud copy, then the legacy driver. A restore asks
+ * for a set file by its key and should not have to know which place still has
+ * it; on the day this server's copy has aged out, the cloud's is the answer.
+ */
+async function statAny(key) {
+  const c = await cfg();
+  const local = await localDriver.stat(key, c);
+  if (local) return { ...local, place: "main" };
+  if (cloudConfigured(c)) {
+    const remote = await s3.stat(key, c);
+    if (remote) return { ...remote, place: "cloud" };
+  }
+  if (c.driver === "s3" && !cloudConfigured(c)) {
+    const legacy = await s3.stat(key, c);
+    if (legacy) return { ...legacy, place: "s3" };
+  }
+  return null;
+}
+
+async function openAny(key) {
+  const found = await statAny(key);
+  const c = await cfg();
+  if (!found || found.place === "main") return localDriver.getStream(key, c);
+  return s3.getStream(key, c);
+}
+
 module.exports = {
+  statAny,
+  openAny,
+  cloud,
+  cloudConfigured,
+  localRoot,
+  localFile,
   putStream,
   openStream,
   exists,

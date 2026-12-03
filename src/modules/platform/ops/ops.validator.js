@@ -57,6 +57,11 @@ const QUERY_SCHEMAS = {
   commsCalls: z.object({
     days: z.coerce.number().int().positive().max(400).optional(),
   }),
+  // The ops server asking for one encrypted backup file. The service checks
+  // the path against the rows; this only bounds it.
+  agentFile: z.object({
+    path: z.string().min(1).max(300),
+  }),
   maintenance: z.object({
     // Coerced from the string "true"/"false" a query string actually carries.
     include_past: z
@@ -65,7 +70,53 @@ const QUERY_SCHEMAS = {
   }),
 };
 
+const SET_ID = z.string().regex(/^\d{8}T\d{4}Z$/, "invalid set id");
+const CHUNK_ID = z.string().regex(/^docs-\d{8}T\d{4}Z$/, "invalid document chunk id");
+/** What one place holds. Capped well above the ladder's ~150 sets. */
+const PLACE_HOLDING = z.object({
+  sets: z.array(SET_ID).max(5000),
+  documents: z.array(CHUNK_ID).max(50000),
+  bytes_held: z.number().int().min(0).nullish(),
+  free_bytes: z.number().int().min(0).nullish(),
+  error: z.string().max(2000).nullish(),
+});
+
 const BODY_SCHEMAS = {
+  /**
+   * The ops server's report (OPS_PLATFORM_PLAN decision 5 and 6): what it and
+   * Google Drive hold, and the latest restore test. Sent by a machine, so every
+   * field is bounded: a buggy agent must not be able to write a megabyte of
+   * text into the platform database.
+   */
+  agentReport: z.object({
+    agent_version: z.string().max(40).nullish(),
+    ops: PLACE_HOLDING,
+    drive: PLACE_HOLDING.extend({ configured: z.boolean() }).nullish(),
+    test: z
+      .object({
+        set_id: SET_ID,
+        ok: z.boolean(),
+        started_at: isoDateTime,
+        finished_at: isoDateTime,
+        databases: z.number().int().min(0).max(100000),
+        tables: z.number().int().min(0).max(10000000),
+        rows_checked: z.number().int().min(0),
+        mismatches: z
+          .array(
+            z.object({
+              database: z.string().max(100),
+              table: z.string().max(200),
+              expected: z.number().int().nullable(),
+              actual: z.number().int().nullable(),
+            }),
+          )
+          .max(200),
+        error: z.string().max(4000).nullish(),
+        detail: z.record(z.string(), z.unknown()).nullish(),
+      })
+      .nullish(),
+  }),
+
   maintenanceCreate: z
     .object({
       // Slug, not tenant_id: an operator picks a tenant by the name they see

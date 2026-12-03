@@ -30,7 +30,7 @@ export function Integrations() {
           <MailFallbackCard row={byKey["mail.fallback"]} onSaved={reload} />
           <MicrosoftGraphCard row={byKey["mail.microsoft_graph"]} onSaved={reload} />
           <GoogleGmailCard row={byKey["mail.google_gmail"]} onSaved={reload} />
-          <BackupStorageCard row={byKey["storage.backup"]} onSaved={reload} />
+          <BackupStorageCard row={byKey["storage.backup"]} keyRow={byKey["backup.encryption"]} onSaved={reload} />
           <TurnCard />
           <SignwellCard rows={byKey} onSaved={reload} />
           <AlertsCard rows={byKey} onSaved={reload} />
@@ -161,32 +161,36 @@ function S3Card({ row, onSaved }: { row?: PlatformSetting; onSaved: () => void }
   );
 }
 
-/* Backup storage (WS-B1) ---------------------------------------------------
- * Where per-tenant dumps, object copies and WAL segments are written.
+/* Backup storage (doc/OPS_PLATFORM_PLAN.md, PR 1) ---------------------------
+ * Every 6 hours the worker makes an encrypted backup set on this server's disk
+ * (kept 2 nights) and copies it to the cloud bucket below (Cloudflare R2, the
+ * whole ladder). The ops server pulls its own copy and puts one on Google
+ * Drive; neither needs anything entered here.
  *
- * D6: this should be a DIFFERENT provider and account from primary storage.
- * Offsite backups only protect against an account compromise if they live
- * outside the account that could be compromised — pointing this at the same
- * bucket as the document vault gives you a copy, not a backup.
+ * The ENCRYPTION KEY is its own setting (backup.encryption) because it is not
+ * a storage credential: the same key is on the ops server and in the owner's
+ * Bitwarden, and every set is unreadable without it. Its Test shows the key's
+ * public half, which must match the ops server's.
  *
- * Test is a real round trip: it writes an object, reads it back, compares the
- * bytes and deletes it. A key that can write but not read restores nothing, and
- * a key that cannot delete silently defeats retention — both pass a credential
- * check and fail when it matters.
+ * D6: the bucket should be a DIFFERENT provider and account from primary
+ * storage. Test is a real round trip (write, read back, compare, delete).
+ *
+ * `driver` is kept as stored and not shown: it now only decides where the WAL
+ * archive and one-off tenant dumps go, and sets always go to both places.
  * ------------------------------------------------------------------------- */
-function BackupStorageCard({ row, onSaved }: { row?: PlatformSetting; onSaved: () => void }) {
+function BackupStorageCard({ row, keyRow, onSaved }: { row?: PlatformSetting; keyRow?: PlatformSetting; onSaved: () => void }) {
   const v = (row?.value || {}) as Record<string, string | boolean>;
   const { toast } = useToast();
-  const [driver, setDriver] = useState(String(v.driver || "local"));
   const [f, setF] = useState({
     local_path: String(v.local_path || "./data/backups"),
     endpoint: String(v.endpoint || ""),
     bucket: String(v.bucket || ""),
-    region: String(v.region || "us-east-1"),
+    region: String(v.region || "auto"),
     access_key: String(v.access_key || ""),
     force_path_style: v.force_path_style !== false,
   });
   const [secret, setSecret] = useState("");
+  const [backupKey, setBackupKey] = useState("");
   const [busy, setBusy] = useState(false);
 
   const set = (k: keyof typeof f) => (e: ChangeEvent<HTMLInputElement>) =>
@@ -196,11 +200,15 @@ function BackupStorageCard({ row, onSaved }: { row?: PlatformSetting; onSaved: (
     setBusy(true);
     try {
       await platform.putSetting("storage", "backup", {
-        value: { driver, ...f },
+        value: { driver: String(v.driver || "local"), ...f },
         secret: secret || undefined,
       });
-      toast("Backup destination saved");
+      if (backupKey.trim()) {
+        await platform.putSetting("backup", "encryption", { value: {}, secret: backupKey.trim() });
+      }
+      toast("Backup settings saved");
       setSecret("");
+      setBackupKey("");
       onSaved();
     } catch (e) {
       toast(e instanceof Error ? e.message : "Save failed");
@@ -210,54 +218,54 @@ function BackupStorageCard({ row, onSaved }: { row?: PlatformSetting; onSaved: (
   };
 
   return (
-    <Card title="Backup storage" actions={<TestButton section="storage" keyName="backup" />}>
+    <Card title="Backup Storage" actions={<TestButton section="storage" keyName="backup" />}>
       <p className="muted" style={{ fontSize: 12.5, marginTop: 0 }}>
-        Where tenant database dumps, vault copies and archived logs are written. Keep this in a
-        <strong> different account</strong> from primary storage — a backup inside the account it is
-        protecting against is a copy, not a backup.
+        Every 6 hours an encrypted backup is made on this server, kept for 2 nights, and copied to the
+        cloud bucket below. The ops server and Google Drive take their own copies.
       </p>
 
-      <Field label="Destination">
-        <select value={driver} onChange={(e) => setDriver(e.target.value)}>
-          <option value="local">Local disk (single host — not offsite)</option>
-          <option value="s3">S3-compatible bucket</option>
-        </select>
+      <Field label="Encryption Key" hint={<SecretHint row={keyRow} label="key" />}>
+        <input
+          className="in"
+          type="password"
+          value={backupKey}
+          onChange={(e) => setBackupKey(e.target.value)}
+          placeholder="AGE-SECRET-KEY-1…"
+          autoComplete="off"
+        />
       </Field>
-
-      {driver === "local" ? (
-        <div style={{ marginTop: 12 }}>
-          <Field
-            label="Path on the host"
-            hint="Local disk is not offsite: it does not survive losing the machine. Fine for development, not for the only copy of production."
-          >
-            <input className="in" value={f.local_path} onChange={set("local_path")} />
-          </Field>
-        </div>
-      ) : (
-        <div className="stack" style={{ gap: 12, marginTop: 12 }}>
-          <div className="grid2">
-            <Field label="Bucket"><input className="in" value={f.bucket} onChange={set("bucket")} /></Field>
-            <Field label="Region"><input className="in" value={f.region} onChange={set("region")} /></Field>
-          </div>
-          <Field label="Endpoint" hint="Leave empty for AWS. Set it for Hetzner, Backblaze, Wasabi, MinIO.">
-            <input className="in" value={f.endpoint} onChange={set("endpoint")} placeholder="https://s3.example.com" />
-          </Field>
-          <div className="grid2">
-            <Field label="Access key"><input className="in" value={f.access_key} onChange={set("access_key")} /></Field>
-            <Field label="Secret key" hint={<SecretHint row={row} label="secret key" />}>
-              <input className="in" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="••••••••" />
-            </Field>
-          </div>
-          <label className="row" style={{ gap: 8, fontSize: 12.5 }}>
-            <input
-              type="checkbox"
-              checked={Boolean(f.force_path_style)}
-              onChange={(e) => setF({ ...f, force_path_style: e.target.checked })}
-            />
-            Path-style URLs (needed by MinIO and most non-AWS providers)
-          </label>
+      {keyRow?.secret_set && (
+        <div className="row" style={{ justifyContent: "flex-end", marginTop: 6 }}>
+          <TestButton section="backup" keyName="encryption" />
         </div>
       )}
+
+      <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+        <div className="grid2">
+          <Field label="Cloud Bucket"><input className="in" value={f.bucket} onChange={set("bucket")} placeholder="praxis-ls-backups" /></Field>
+          <Field label="Region"><input className="in" value={f.region} onChange={set("region")} placeholder="auto" /></Field>
+        </div>
+        <Field label="Endpoint">
+          <input className="in" value={f.endpoint} onChange={set("endpoint")} placeholder="https://<account id>.r2.cloudflarestorage.com" />
+        </Field>
+        <div className="grid2">
+          <Field label="Access Key"><input className="in" value={f.access_key} onChange={set("access_key")} /></Field>
+          <Field label="Secret Key" hint={<SecretHint row={row} label="secret key" />}>
+            <input className="in" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="••••••••" />
+          </Field>
+        </div>
+        <label className="row" style={{ gap: 8, fontSize: 12.5 }}>
+          <input
+            type="checkbox"
+            checked={Boolean(f.force_path_style)}
+            onChange={(e) => setF({ ...f, force_path_style: e.target.checked })}
+          />
+          Path-style URLs
+        </label>
+        <Field label="Folder On This Server">
+          <input className="in" value={f.local_path} onChange={set("local_path")} />
+        </Field>
+      </div>
 
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
         <Button variant="primary" onClick={save} loading={busy}>Save</Button>
@@ -365,13 +373,14 @@ function AlertsCard({ rows, onSaved }: { rows: Record<string, PlatformSetting>; 
 
       <div style={{ marginTop: 12 }}>
         <Field
-          label="Email (optional, and independent)"
+          label="Email Recipients"
           hint={
             <>
               Alerts go to <strong>every</strong> destination set here, not the first one that works.
               A chat outage on the night a backup fails should not also be the night nobody is told,
-              and email leaves the building a different way — through the system mail sender, so
-              set <code className="tag">Mail fallback</code> first or the test will say so.
+              and email leaves the building a different way: through the system mail sender, so
+              set <code className="tag">Mail fallback</code> first or the test will say so. Separate
+              several addresses with commas; each gets its own message.
               {savedEmail ? <> Currently sending to <strong>{savedEmail}</strong>.</> : " Not set."}
             </>
           }
@@ -381,9 +390,10 @@ function AlertsCard({ rows, onSaved }: { rows: Record<string, PlatformSetting>; 
           <input
             className="in"
             type="email"
+            multiple
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="ops@yourcompany.com"
+            placeholder="ops@yourcompany.com, owner@yourcompany.com"
           />
         </Field>
       </div>

@@ -724,6 +724,27 @@ const Schema = z.object({
   // 0 disables the nightly fleet backup (dev, or a deployment backing up by
   // other means). Named as a cron because D4's RPO is a wall-clock promise.
   BACKUP_CRON: z.string().default("0 1 * * *"),
+  // ── Backup sets (doc/OPS_PLATFORM_PLAN.md, PR 1) ──
+  // Every 6 hours: 01:00, 07:00, 13:00 and 19:00 UTC are 02:00, 08:00, 14:00
+  // and 20:00 in Lagos (UTC+1, no daylight saving). A NEW name rather than a new
+  // default for BACKUP_CRON, because production's .env was copied from the
+  // template and pins BACKUP_CRON to the old nightly value; a changed default
+  // would have changed nothing there. Empty disables the sets.
+  BACKUP_SET_CRON: z.string().default("0 1,7,13,19 * * *"),
+  // The age key (AGE-SECRET-KEY-1…). FALLBACK ONLY: it belongs in Console →
+  // Integrations → Backup storage, encrypted in the platform vault.
+  BACKUP_ENCRYPTION_KEY: z.string().default(""),
+  // The age binary that encrypts and decrypts sets (Alpine package "age").
+  AGE_BIN: z.string().default("age"),
+  // Where docker-compose mounts the server settings (.env, compose files)
+  // read-only into the worker, so a set can carry them.
+  BACKUP_SETTINGS_PATH: z.string().default("/app/host-settings"),
+  // The most new documents one set copies, in MB. The first sets after this
+  // ships carry every existing document in slices of this size, so the copy
+  // waiting on this server's disk never grows past one slice.
+  BACKUP_DOCUMENTS_CHUNK_MB: int(2048),
+  // How long this server keeps a set: the last 2 nights (decision 5).
+  BACKUP_MAIN_KEEP_HOURS: int(48),
   // Monthly restore drill. An unrehearsed backup is the thing §3.2 warns about,
   // so this is on by default; 0/"" disables it.
   // WS-B1 layer 2 — WAL archiving (D4's "RPO <= 5 min WHERE PITR is available").
@@ -755,6 +776,8 @@ const Schema = z.object({
   // cluster version needs a matching client.
   PG_DUMP_BIN: z.string().default("pg_dump"),
   PG_RESTORE_BIN: z.string().default("pg_restore"),
+  // Dumps the Postgres roles into each set (best effort; needs a superuser).
+  PG_DUMPALL_BIN: z.string().default("pg_dumpall"),
 
   // ── Kaizen ops (§3.1, §3.4, §3.5) ────────────────────────────────────────
   //

@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (764)
+## All codes (766)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -83,6 +83,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ATTACHMENT_TOO_LARGE` | — | 1× | — |
 | `AUDIO_TOO_LARGE` | 413 | 1× | — |
 | `AUTH_REQUIRED` | 401 | 16× | — |
+| `BACKUP_KEY_NOT_SET` | 503 | 1× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 16× | `INVALID_AMOUNT` |
 | `BAD_APPLIES_TO` | 422 | 1× | — |
@@ -414,7 +415,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 824× | — |
+| `NOT_FOUND` | 404, 422 | 825× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -739,6 +740,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TRAINING_NOT_JOINABLE` | 422 | 1× | — |
 | `TRANSCRIPTION_UNAVAILABLE` | 502 | 3× | — |
 | `UNACCOUNTED_SPEND` | — | 1× | — |
+| `UNAUTHORIZED` | 401 | 1× | — |
 | `UNDO_EXPIRED` | 409 | 1× | — |
 | `UNEXPECTED_FIELD` | 422 | 2× | — |
 | `UNKNOWN_ACTION` | 422 | 2× | — |

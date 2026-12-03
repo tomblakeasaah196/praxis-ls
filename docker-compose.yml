@@ -543,6 +543,14 @@ services:
       - ./uploads:/app/uploads
       - ./logs:/app/logs
       - ./data:/app/data
+      # Server settings for the 6-hourly backup set (doc/OPS_PLATFORM_PLAN.md
+      # decision 3). Read-only: the worker copies them into the encrypted set
+      # and must never be able to change them. .env carries ENCRYPTION_KEY,
+      # without which the platform vault in a restored database cannot be read,
+      # and nothing else ever backed it up.
+      - ./.env:/app/host-settings/.env:ro
+      - ./docker-compose.yml:/app/host-settings/docker-compose.yml:ro
+      - ./docker-compose.wal.yml:/app/host-settings/docker-compose.wal.yml:ro
 
 volumes:
   praxis_pgdata:

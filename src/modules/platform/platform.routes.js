@@ -24,6 +24,11 @@ const router = express.Router();
 router.post("/auth/login", loginLimiter, validate("login"), c.login);
 router.post("/auth/refresh", refreshLimiter, validate("refresh"), c.refresh);
 
+// The ops server's backup channel (doc/OPS_PLATFORM_PLAN.md decision 5). A
+// server, not a console user, so it sits before platformAuth and checks its
+// own token (derived from the backup key) on every route.
+router.use("/backup-agent", require("./ops/backup-agent.routes"));
+
 router.use(platformAuth);
 
 // Error Command Center (doc/PROMPT_ErrorMonitor_Module.md). Its own router
