@@ -46,6 +46,10 @@ const SPEC = {
   // reconstructed here. Testing a reconstruction is how a test passes against
   // settings nothing else reads.
   "storage.backup": { probe: probes.backupStorage, cfg: () => ({}) },
+  // doc/OPS_PLATFORM_PLAN.md decision 1. The key every backup set is encrypted
+  // with: secret only. The probe checks it is an age key and shows its public
+  // half. The same key is on the ops server and in the owner's Bitwarden.
+  "backup.encryption": { probe: probes.backupKey, cfg: (_value, secret) => ({ identity: secret }) },
   // Certified signatures (SIGNATURE_ENGINEERING_GUIDE §7.2, §7.5). The API
   // key is the SECRET (a bearer credential — anyone holding it can spend the
   // account's envelope allowance); the optional base_url is plain config, for

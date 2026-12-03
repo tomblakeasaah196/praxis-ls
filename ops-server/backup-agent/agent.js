@@ -1,0 +1,844 @@
+#!/usr/bin/env node
+/**
+ * Praxis LS backup agent: the ops server's half of the backups
+ * (doc/OPS_PLATFORM_PLAN.md, PR 1, decisions 1 to 6).
+ *
+ * Runs in its own container on the ops server (ops-server/backup-agent/
+ * docker-compose.yml). Every 30 minutes it:
+ *
+ *   1. PULLS every backup set and document chunk the main server still has,
+ *      over HTTPS, verifying each file's sha256 before it counts;
+ *   2. applies the LADDER to what it holds (6-hourly for 7 days, daily for
+ *      90, monthly forever), with the same rules file the main server uses;
+ *   3. copies on to GOOGLE DRIVE with rclone, and applies the ladder there;
+ *   4. REPORTS to the main server what it and Drive hold, and the latest
+ *      restore test, so the Backups screen and the alerts can see it.
+ *
+ * Every Sunday from 04:00 Lagos it restores the newest set into a scratch
+ * Postgres, counts every table, and compares each count with the count taken
+ * when the set was made (exactly; see backup-set.service.js for why exact).
+ *
+ * It never deletes on the main server and holds no credential for it beyond
+ * the agent token, which is derived from the backup key it already has.
+ *
+ * Plain Node 20, no packages: the less there is to install here, the less
+ * there is to break on the one machine that must work when the other is gone.
+ */
+"use strict";
+
+const fs = require("fs");
+const fsp = require("fs/promises");
+const path = require("path");
+const crypto = require("crypto");
+const { spawn } = require("child_process");
+const { pipeline } = require("stream/promises");
+const { Readable } = require("stream");
+
+// The ladder rules, copied beside this file from src/services/platform/ so
+// both servers apply the same ones. In the repo it is two directories up.
+const ladder = (() => {
+  for (const p of ["./backup-ladder.js", "../../src/services/platform/backup-ladder.js"]) {
+    try {
+      return require(p);
+    } catch {
+      /* try the next location */
+    }
+  }
+  throw new Error("backup-ladder.js not found beside the agent");
+})();
+
+const mail = require("./mail.js");
+
+const VERSION = "1.2.0";
+const DOWNLOAD_TIMEOUT_MS = Number(process.env.DOWNLOAD_TIMEOUT_MS || 3 * 3_600_000);
+
+// A document chunk: `docs-<set id>` (new documents) or `docs-<set id>-legacy`
+// (the old layout's copies, archived on the main server).
+const CHUNK_FILE = /^docs-\d{8}T\d{4}Z(-legacy)?\.tar\.age$/;
+
+const CFG = {
+  mainUrl: (process.env.MAIN_URL || "https://praxisls.com").replace(/\/+$/, ""),
+  dataDir: process.env.DATA_DIR || "/data",
+  stateDir: process.env.STATE_DIR || "/state",
+  keyFile: process.env.KEY_FILE || "/secrets/backup.key",
+  rcloneConf: process.env.RCLONE_CONFIG || "/secrets/rclone.conf",
+  driveRemote: process.env.DRIVE_REMOTE || "gdrive:Praxis LS backups",
+  // The ONE mail file for every ops-server component (/opt/praxis-ops/alerts.env).
+  mailFile: process.env.MAIL_FILE || "/config/alerts.env",
+  pullMinutes: Number(process.env.PULL_MINUTES || 30),
+  testWeekday: Number(process.env.TEST_WEEKDAY ?? 0), // Sunday, Lagos
+  testHour: Number(process.env.TEST_HOUR ?? 4), // 04:00 Lagos
+  scratch: {
+    host: process.env.SCRATCH_HOST || "scratch-db",
+    port: Number(process.env.SCRATCH_PORT || 5432),
+    user: process.env.SCRATCH_USER || "postgres",
+    password: process.env.SCRATCH_PASSWORD || "",
+  },
+};
+
+/* ── small helpers ───────────────────────────────────────────────────────── */
+
+function log(msg, extra) {
+  const line = { t: new Date().toISOString(), msg, ...(extra || {}) };
+  process.stdout.write(JSON.stringify(line) + "\n");
+}
+
+function readKey() {
+  let text;
+  try {
+    text = fs.readFileSync(CFG.keyFile, "utf8");
+  } catch {
+    return null;
+  }
+  const m = /AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}/.exec(text);
+  return m ? m[0] : null;
+}
+
+/** The same derivation as backup-crypto.agentToken on the main server. */
+function agentToken(identity) {
+  return crypto.createHmac("sha256", identity).update("praxis-backup-agent:v1").digest("hex");
+}
+
+function run(bin, args, { input = null, env = {}, capture = true } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, args, {
+      env: { ...process.env, ...env },
+      stdio: [input ? "pipe" : "ignore", capture ? "pipe" : "ignore", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    if (capture) child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err = (err + d).slice(-20000)));
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code, out, err }));
+    if (input) {
+      input.on("error", reject);
+      input.pipe(child.stdin);
+    }
+  });
+}
+
+async function sha256File(file) {
+  const h = crypto.createHash("sha256");
+  await pipeline(fs.createReadStream(file), h);
+  return h.digest("hex");
+}
+
+async function exists(p) {
+  try {
+    await fsp.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readState() {
+  try {
+    return JSON.parse(await fsp.readFile(path.join(CFG.stateDir, "state.json"), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+async function writeState(state) {
+  await fsp.mkdir(CFG.stateDir, { recursive: true });
+  const tmp = path.join(CFG.stateDir, "state.json.partial");
+  await fsp.writeFile(tmp, JSON.stringify(state, null, 2));
+  await fsp.rename(tmp, path.join(CFG.stateDir, "state.json"));
+}
+
+async function api(method, route, token, body) {
+  const res = await fetch(`${CFG.mainUrl}/api/platform/backup-agent${route}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`${method} ${route}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return (await res.json()).data;
+}
+
+/* ── 1. pull ─────────────────────────────────────────────────────────────── */
+
+/**
+ * Download one file, resuming a partial download, and keep it only if its
+ * sha256 matches what the main server recorded. A file that does not match is
+ * deleted and fetched again next time; it is never counted as held.
+ */
+async function fetchFile(token, rel, sha256) {
+  const dest = path.join(CFG.dataDir, ...rel.split("/"));
+  if (await exists(dest)) return { rel, fetched: false };
+  await fsp.mkdir(path.dirname(dest), { recursive: true });
+  const part = `${dest}.partial`;
+  let have = 0;
+  try {
+    have = (await fsp.stat(part)).size;
+  } catch {
+    have = 0;
+  }
+  const res = await fetch(`${CFG.mainUrl}/api/platform/backup-agent/file?path=${encodeURIComponent(rel)}`, {
+    headers: { Authorization: `Bearer ${token}`, ...(have ? { Range: `bytes=${have}-` } : {}) },
+    // A download that hangs must not hold the agent for ever; what arrived is
+    // kept in the .partial file and the next pull resumes from there.
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+  });
+  if (res.status === 416) {
+    have = 0; // our partial is longer than the file: start again
+    await fsp.rm(part, { force: true });
+    return fetchFile(token, rel, sha256);
+  }
+  if (!res.ok) throw new Error(`download ${rel}: HTTP ${res.status}`);
+  const append = have > 0 && res.status === 206;
+  await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(part, { flags: append ? "a" : "w", mode: 0o600 }));
+  if (sha256) {
+    const got = await sha256File(part);
+    if (got !== sha256) {
+      await fsp.rm(part, { force: true });
+      throw new Error(`download ${rel}: checksum mismatch, discarded`);
+    }
+  }
+  await fsp.rename(part, dest);
+  return { rel, fetched: true };
+}
+
+// What the main server offered on the last pull, so the clean-up below never
+// removes a half-downloaded set that can still be finished.
+const state_ = { offered: null };
+
+async function pull(token) {
+  const cat = await api("GET", "/catalogue", token);
+  let fetched = 0;
+  const errors = [];
+  // A set the ladder would remove the moment it landed is not fetched at all.
+  // Without this, every pull downloaded the main server's older sets again,
+  // and the ladder deleted them again, every 30 minutes (dry run, 3 Dec 2026).
+  const expired = new Set(
+    ladder.applyLadder(cat.sets.map((s) => ({ id: s.set_id, tier: s.tier }))).remove.map((s) => s.id),
+  );
+  for (const s of cat.sets) {
+    if (expired.has(s.set_id)) continue;
+    const dir = path.join(CFG.dataDir, "sets", s.tier, s.set_id);
+    if (await exists(path.join(dir, ".complete"))) continue;
+    try {
+      for (const f of s.files) {
+        const r = await fetchFile(token, f.path, f.sha256);
+        if (r.fetched) fetched++;
+      }
+      await fsp.writeFile(
+        path.join(dir, ".complete"),
+        JSON.stringify({ set_id: s.set_id, tier: s.tier, status: s.status, files: s.files, received_at: new Date().toISOString() }),
+      );
+      log("set received", { set: s.set_id, tier: s.tier, files: s.files.length });
+    } catch (err) {
+      errors.push(`${s.set_id}: ${err.message}`);
+      log("set download failed", { set: s.set_id, error: err.message });
+    }
+  }
+  state_.offered = cat.sets.map((s) => s.set_id).concat(cat.documents.map((c) => c.chunk_id));
+  for (const c of cat.documents) {
+    try {
+      const r = await fetchFile(token, c.path, c.sha256);
+      if (r.fetched) {
+        fetched++;
+        log("documents received", { chunk: c.chunk_id, files: c.files });
+      }
+    } catch (err) {
+      errors.push(`${c.chunk_id}: ${err.message}`);
+    }
+  }
+  return { fetched, errors };
+}
+
+/* ── 2. the ladder here ──────────────────────────────────────────────────── */
+
+/**
+ * The complete sets on this disk. A tier folder that does not exist yet holds
+ * nothing; any OTHER read error throws, because an unreadable disk reported as
+ * "holds nothing" would tell the main server every copy here was lost.
+ */
+async function heldSets() {
+  const out = [];
+  for (const tier of ladder.TIERS) {
+    let ids = [];
+    try {
+      ids = await fsp.readdir(path.join(CFG.dataDir, "sets", tier));
+    } catch (err) {
+      if (err.code === "ENOENT") continue;
+      throw err;
+    }
+    for (const id of ids) {
+      const dir = path.join(CFG.dataDir, "sets", tier, id);
+      if (!ladder.isSetId(id)) continue;
+      let marker = null;
+      try {
+        marker = JSON.parse(await fsp.readFile(path.join(dir, ".complete"), "utf8"));
+      } catch {
+        continue; // not complete
+      }
+      // Sets received before status was recorded were complete sets.
+      out.push({ id, tier, dir, status: marker.status || "OK" });
+    }
+  }
+  return out.sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
+/** The document chunks on this disk; throws on a read error (see heldSets). */
+async function heldChunks() {
+  try {
+    return (await fsp.readdir(path.join(CFG.dataDir, "documents")))
+      .filter((f) => CHUNK_FILE.test(f))
+      .map((f) => f.replace(/\.tar\.age$/, ""))
+      .sort();
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+}
+
+/** A list, or null with the reason recorded, when it cannot be read. */
+async function listOrNull(fn, what, errors) {
+  try {
+    return await fn();
+  } catch (err) {
+    errors.push(`could not list ${what}: ${err.message}`);
+    return null;
+  }
+}
+
+async function pruneHere(now = new Date()) {
+  const { remove } = ladder.applyLadder(await heldSets(), { now });
+  for (const s of remove) {
+    await fsp.rm(s.dir, { recursive: true, force: true });
+    log("set removed by the ladder", { set: s.id, tier: s.tier });
+  }
+  await cleanHalfDownloads(now);
+  return remove.map((s) => s.id);
+}
+
+/**
+ * A set the main server let go of before every file arrived can never be
+ * finished. Once it is 2 days old and no longer on offer, its partial
+ * directory goes, and so does any partial document chunk. Never while the
+ * main server still offers it (the next pull may finish it), and never when
+ * this pull could not see what is on offer.
+ */
+async function cleanHalfDownloads(now = new Date()) {
+  if (!state_.offered) return;
+  const offered = new Set(state_.offered);
+  const old = (id) => {
+    const at = ladder.setIdToDate(id.replace(/^docs-/, "").replace(/-legacy$/, ""));
+    return at && now.getTime() - at.getTime() > 2 * 86_400_000;
+  };
+  for (const tier of ladder.TIERS) {
+    let ids = [];
+    try {
+      ids = await fsp.readdir(path.join(CFG.dataDir, "sets", tier));
+    } catch {
+      continue;
+    }
+    for (const id of ids) {
+      const dir = path.join(CFG.dataDir, "sets", tier, id);
+      if ((await exists(path.join(dir, ".complete"))) || offered.has(id) || !old(id)) continue;
+      await fsp.rm(dir, { recursive: true, force: true });
+      log("half-downloaded set removed", { set: id });
+    }
+  }
+  let files = [];
+  try {
+    files = await fsp.readdir(path.join(CFG.dataDir, "documents"));
+  } catch {
+    return;
+  }
+  for (const f of files) {
+    if (!f.endsWith(".partial")) continue;
+    const id = f.replace(/\.tar\.age\.partial$/, "");
+    if (offered.has(id) || !old(id)) continue;
+    await fsp.rm(path.join(CFG.dataDir, "documents", f), { force: true });
+    log("half-downloaded documents removed", { chunk: id });
+  }
+}
+
+async function duBytes(dir) {
+  let n = 0;
+  async function walk(d) {
+    let entries;
+    try {
+      entries = await fsp.readdir(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) await walk(full);
+      else if (e.isFile()) n += (await fsp.stat(full)).size;
+    }
+  }
+  await walk(dir);
+  return n;
+}
+
+/* ── 3. Google Drive ─────────────────────────────────────────────────────── */
+
+async function driveConfigured() {
+  try {
+    const conf = await fsp.readFile(CFG.rcloneConf, "utf8");
+    const remote = CFG.driveRemote.split(":")[0];
+    return conf.includes(`[${remote}]`) && /token\s*=/.test(conf);
+  } catch {
+    return false;
+  }
+}
+
+function rclone(args) {
+  return run("rclone", ["--config", CFG.rcloneConf, ...args]);
+}
+
+/**
+ * Copy what Drive lacks (never a sync: a sync from an emptied disk would
+ * delete Drive's copies), then apply the ladder to Drive's OWN listing, so
+ * Drive keeps the same ladder whatever this disk holds.
+ */
+async function toDrive(now = new Date()) {
+  if (!(await driveConfigured())) return { configured: false, sets: [], documents: [] };
+  const remote = CFG.driveRemote;
+  const errors = [];
+  for (const sub of ["sets", "documents"]) {
+    const r = await rclone([
+      "copy",
+      path.join(CFG.dataDir, sub),
+      `${remote}/${sub}`,
+      "--exclude",
+      "*.partial",
+      "--exclude",
+      ".complete",
+      "--transfers",
+      "2",
+    ]);
+    if (r.code !== 0) errors.push(`copy ${sub}: ${r.err.trim().split("\n").pop()}`);
+  }
+
+  // What Drive holds: a set counts only when every file it should have is there.
+  const listing = await rclone(["lsf", "-R", "--files-only", `${remote}/sets`]);
+  const onDrive = new Map();
+  if (listing.code === 0) {
+    for (const line of listing.out.split("\n")) {
+      const m = /^(6h|daily|monthly)\/(\d{8}T\d{4}Z)\/(.+)$/.exec(line.trim());
+      if (!m) continue;
+      const k = `${m[1]}/${m[2]}`;
+      if (!onDrive.has(k)) onDrive.set(k, new Set());
+      onDrive.get(k).add(m[3]);
+    }
+  } else errors.push(`list sets: ${listing.err.trim().split("\n").pop()}`);
+
+  const complete = [];
+  for (const [k, names] of onDrive) {
+    const [tier, id] = k.split("/");
+    let want = null;
+    try {
+      const marker = JSON.parse(await fsp.readFile(path.join(CFG.dataDir, "sets", tier, id, ".complete"), "utf8"));
+      want = marker.files.map((f) => f.path.split("/").slice(3).join("/"));
+    } catch {
+      want = null; // aged out here already; judge by the manifest alone
+    }
+    const ok = want ? want.every((n) => names.has(n)) : names.has("manifest.json.age");
+    if (ok) complete.push({ id, tier });
+    else if (!want && now.getTime() - ladder.setIdToDate(id).getTime() > 2 * 86_400_000) {
+      // Half-copied, more than 2 days old, and no complete copy here to finish
+      // it from: it can never be completed, so it goes.
+      const r = await rclone(["purge", `${remote}/sets/${tier}/${id}`]);
+      if (r.code !== 0) errors.push(`remove half-copied ${id}: ${r.err.trim().split("\n").pop()}`);
+      else log("half-copied set removed from Drive", { set: id });
+    }
+  }
+
+  const { remove } = ladder.applyLadder(complete, { now });
+  for (const s of remove) {
+    const r = await rclone(["purge", `${remote}/sets/${s.tier}/${s.id}`]);
+    if (r.code !== 0) errors.push(`remove ${s.id}: ${r.err.trim().split("\n").pop()}`);
+  }
+  const removed = new Set(remove.map((s) => s.id));
+
+  const docs = await rclone(["lsf", "--files-only", `${remote}/documents`]);
+  let documents = null;
+  if (docs.code === 0) {
+    documents = docs.out.split("\n").map((l) => l.trim()).filter((l) => CHUNK_FILE.test(l)).map((l) => l.replace(/\.tar\.age$/, ""));
+  } else if (/directory not found/i.test(docs.err)) {
+    documents = []; // nothing copied there yet
+  } else {
+    errors.push(`list documents: ${docs.err.trim().split("\n").pop()}`);
+  }
+
+  // A listing that failed is reported as null, never as an empty list: Drive
+  // being unreadable for a minute is not Drive having lost everything.
+  const setsListed = listing.code === 0 || /directory not found/i.test(listing.err);
+  return {
+    configured: true,
+    sets: setsListed ? complete.filter((s) => !removed.has(s.id)).map((s) => s.id).sort() : null,
+    documents: documents ? documents.sort() : null,
+    error: errors.length ? errors.join("; ").slice(0, 1900) : null,
+  };
+}
+
+/* ── 4. the weekly restore test ──────────────────────────────────────────── */
+
+async function decryptToFile(identity, src, dest) {
+  const keyFile = path.join(CFG.stateDir, `.key-${process.pid}`);
+  await fsp.writeFile(keyFile, identity + "\n", { mode: 0o600 });
+  try {
+    const r = await run("age", ["--decrypt", "--identity", keyFile, "--output", dest, src]);
+    if (r.code !== 0) throw new Error(`age: ${r.err.trim()}`);
+  } finally {
+    await fsp.rm(keyFile, { force: true });
+  }
+}
+
+function psql(db, sql) {
+  const s = CFG.scratch;
+  return run(
+    "psql",
+    ["-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1", "-h", s.host, "-p", String(s.port), "-U", s.user, "-d", db, "-c", sql],
+    { env: { PGPASSWORD: s.password } },
+  );
+}
+
+function qi(name) {
+  return `"${String(name).replace(/"/g, '""')}"`;
+}
+
+/**
+ * Restore every database in the set and compare every table's row count with
+ * the manifest. Also proves the settings, the roles and the newest document
+ * chunks open with the key. Returns the report shape the main server stores.
+ */
+async function restoreTest(identity, set, chunks) {
+  const started = new Date();
+  const work = path.join(CFG.stateDir, "restore-test");
+  await fsp.rm(work, { recursive: true, force: true });
+  await fsp.mkdir(work, { recursive: true, mode: 0o700 });
+  const result = {
+    set_id: set.id,
+    ok: false,
+    started_at: started.toISOString(),
+    finished_at: null,
+    databases: 0,
+    tables: 0,
+    rows_checked: 0,
+    mismatches: [],
+    restore_errors: [],
+    error: null,
+    detail: {},
+  };
+  try {
+    const manifestFile = path.join(work, "manifest.json");
+    await decryptToFile(identity, path.join(set.dir, "manifest.json.age"), manifestFile);
+    const manifest = JSON.parse(await fsp.readFile(manifestFile, "utf8"));
+
+    let n = 0;
+    for (const db of manifest.databases) {
+      const scratch = `praxis_restore_test_${++n}`;
+      const dump = path.join(work, `${n}.dump`);
+      await decryptToFile(identity, path.join(set.dir, ...db.file.split("/")), dump);
+      await psql("postgres", `DROP DATABASE IF EXISTS ${qi(scratch)}`);
+      const created = await psql("postgres", `CREATE DATABASE ${qi(scratch)}`);
+      if (created.code !== 0) throw new Error(`create ${scratch}: ${created.err.trim()}`);
+      const s = CFG.scratch;
+      const restored = await run(
+        "pg_restore",
+        ["--no-owner", "--no-acl", "-h", s.host, "-p", String(s.port), "-U", s.user, "-d", scratch, dump],
+        { env: { PGPASSWORD: s.password } },
+      );
+      await fsp.rm(dump, { force: true });
+
+      for (const [table, expected] of Object.entries(db.tables || {})) {
+        const dot = table.indexOf(".");
+        const q = await psql(scratch, `SELECT count(*) FROM ${qi(table.slice(0, dot))}.${qi(table.slice(dot + 1))}`);
+        const actual = q.code === 0 ? Number(q.out.trim()) : null;
+        result.tables++;
+        if (actual !== null) result.rows_checked += actual;
+        if (actual !== Number(expected)) {
+          result.mismatches.push({ database: db.name, table, expected: Number(expected), actual });
+        }
+      }
+      result.databases++;
+      result.detail[db.name] = {
+        tables: Object.keys(db.tables || {}).length,
+        rows: db.rows,
+        pg_restore_exit: restored.code,
+        pg_restore_stderr: restored.code === 0 ? null : restored.err.slice(-300),
+      };
+      // Row counts alone would pass a restore that lost a function, a
+      // trigger, an index or a constraint. pg_restore must exit cleanly, or
+      // fail only on errors known to be harmless here.
+      for (const e of restoreErrors(restored)) result.restore_errors.push({ database: db.name, error: e });
+      result.detail[db.name] = {
+        ...result.detail[db.name],
+      };
+      await psql("postgres", `DROP DATABASE IF EXISTS ${qi(scratch)}`);
+    }
+
+    // The settings and roles must open too: a restore that cannot read .env
+    // cannot read the platform vault either.
+    for (const extra of ["settings.tar.age", "globals.sql.age"]) {
+      const f = path.join(set.dir, extra);
+      if (!(await exists(f))) {
+        result.detail[extra] = "not in this set";
+        continue;
+      }
+      const out = path.join(work, extra.replace(/\.age$/, ""));
+      await decryptToFile(identity, f, out);
+      if (extra.endsWith(".tar.age")) {
+        const t = await run("tar", ["-t", "-f", out]);
+        result.detail[extra] = t.code === 0 ? `${t.out.split("\n").filter(Boolean).length} files` : `tar: ${t.err.trim()}`;
+        if (t.code !== 0) throw new Error(`settings archive does not open: ${t.err.trim()}`);
+      } else result.detail[extra] = "opens";
+      await fsp.rm(out, { force: true });
+    }
+
+    // Document chunks received since the last test (at least the newest one).
+    let checkedChunks = 0;
+    for (const c of chunks) {
+      const f = path.join(CFG.dataDir, "documents", `${c}.tar.age`);
+      const out = path.join(work, `${c}.tar`);
+      await decryptToFile(identity, f, out);
+      const t = await run("tar", ["-t", "-f", out]);
+      await fsp.rm(out, { force: true });
+      if (t.code !== 0) throw new Error(`document chunk ${c} does not open: ${t.err.trim()}`);
+      checkedChunks++;
+    }
+    result.detail.document_chunks_checked = checkedChunks;
+
+    result.ok =
+      result.mismatches.length === 0 &&
+      result.restore_errors.length === 0 &&
+      result.databases === manifest.databases.length &&
+      result.databases > 0;
+    if (!result.ok && !result.error && result.mismatches.length) {
+      result.error = `${result.mismatches.length} table(s) came back with a different row count`;
+    }
+    if (!result.ok && !result.error && result.restore_errors.length) {
+      result.error = `pg_restore reported ${result.restore_errors.length} error(s): ${result.restore_errors[0].database}: ${result.restore_errors[0].error}`.slice(0, 3900);
+    }
+    result.detail.restore_errors = result.restore_errors.slice(0, 20);
+  } catch (err) {
+    result.error = err.message.slice(0, 3900);
+  } finally {
+    result.finished_at = new Date().toISOString();
+    await fsp.rm(work, { recursive: true, force: true });
+  }
+  log("restore test finished", { set: result.set_id, ok: result.ok, tables: result.tables, error: result.error });
+  return result;
+}
+
+/* ── email from here (see mail.js for what, and the brake) ───────────────── */
+
+const UNREACHABLE_AFTER = 3; // failed pulls in a row, about 90 minutes
+const UNREACHABLE_REPEAT_MS = 6 * 3_600_000;
+
+async function notify(state, event, head, subject, lines) {
+  const r = await mail.send(CFG.mailFile, state.mail_brake || {}, {
+    subject: `[Praxis LS] ${head}: ${subject} [${event}]`,
+    text: [subject, "", ...lines, "", `Sent by the ops server, because ${CFG.mainUrl} could not send it.`].join("\n"),
+  });
+  state.mail_brake = r.brake;
+  log(r.sent ? "alert emailed" : "alert not emailed", { event, reason: r.reason || null });
+  return r.sent;
+}
+
+/**
+ * The main server cannot be reached, or refuses us: nothing new is being
+ * collected. Told after 3 failed pulls in a row, again every 6 hours while it
+ * lasts (the monitoring watcher already reports the main server itself being
+ * down, hourly), and an All Clear when collecting resumes.
+ */
+async function mailAboutPull(state, failedReason) {
+  if (failedReason) {
+    state.pull_failures = (state.pull_failures || 0) + 1;
+    state.pull_failing_since = state.pull_failing_since || new Date().toISOString();
+    const due =
+      state.pull_failures >= UNREACHABLE_AFTER &&
+      (!state.unreachable_mailed_at || Date.now() - new Date(state.unreachable_mailed_at).getTime() >= UNREACHABLE_REPEAT_MS);
+    if (due && (await notify(state, "backup.stale", "Urgent", "The ops server cannot collect backups from the main server", [
+      `Failing since ${state.pull_failing_since} (${state.pull_failures} tries in a row).`,
+      `Last answer: ${failedReason}`,
+      "Backups already on the ops server, R2 and Google Drive are untouched.",
+    ]))) {
+      state.unreachable_mailed_at = new Date().toISOString();
+    }
+    return;
+  }
+  if (state.unreachable_mailed_at) {
+    await notify(state, "backup.stale", "All clear", "The ops server is collecting backups again", [
+      `It had been failing since ${state.pull_failing_since}.`,
+    ]);
+  }
+  state.pull_failures = 0;
+  state.pull_failing_since = null;
+  state.unreachable_mailed_at = null;
+}
+
+/**
+ * pg_restore's errors that matter. Into an empty database, as the superuser,
+ * with --no-owner --no-acl, a good dump restores with exit 0; the only errors
+ * forgiven are ones that cannot cost data or behaviour on a fresh scratch
+ * server. Anything else fails the test.
+ */
+const HARMLESS_RESTORE_ERRORS = [
+  /schema "public" already exists/,
+  /must be owner of extension/,
+];
+function restoreErrors({ code, err }) {
+  if (code === 0) return [];
+  const lines = String(err || "")
+    .split("\n")
+    .map((l) => /^pg_restore: error: (.*)$/.exec(l.trim()))
+    .filter(Boolean)
+    .map((m) => m[1]);
+  const real = lines.filter((l) => !HARMLESS_RESTORE_ERRORS.some((re) => re.test(l)));
+  if (!lines.length) return [`pg_restore exited ${code}`];
+  return real.map((l) => l.slice(0, 300));
+}
+
+function lagosNow(now = new Date()) {
+  const d = new Date(now.getTime() + 3_600_000);
+  return { weekday: d.getUTCDay(), hour: d.getUTCHours(), day: d.toISOString().slice(0, 10) };
+}
+
+/* ── the loop ────────────────────────────────────────────────────────────── */
+
+async function cycle({ forceTest = false } = {}) {
+  const identity = readKey();
+  if (!identity) {
+    log("no backup key at " + CFG.keyFile + "; nothing to do");
+    return;
+  }
+  const token = agentToken(identity);
+  const state = await readState();
+  const errors = [];
+
+  let pullFailed = null;
+  try {
+    const r = await pull(token);
+    errors.push(...r.errors);
+  } catch (err) {
+    pullFailed = err.message.slice(0, 300);
+    errors.push(`pull: ${err.message}`);
+    log("pull failed", { error: err.message });
+  }
+  await mailAboutPull(state, pullFailed).catch((err) => log("pull alert failed", { error: err.message }));
+  await pruneHere().catch((err) => errors.push(`ladder: ${err.message}`));
+
+  const L = lagosNow();
+  const due = forceTest || (L.weekday === CFG.testWeekday && L.hour >= CFG.testHour && state.last_test_day !== L.day);
+  if (due) {
+    const sets = (await listOrNull(heldSets, "the sets for the restore test", errors)) || [];
+    // The newest COMPLETE set: a PARTIAL one is missing databases, and testing
+    // its manifest would prove less than it seems to.
+    const latest = sets.filter((x) => x.status === "OK").pop();
+    if (latest) {
+      const allChunks = (await listOrNull(heldChunks, "the document copies for the restore test", errors)) || [];
+      const newChunks = allChunks.filter((c) => !state.last_test_chunk || c > state.last_test_chunk);
+      const chunks = newChunks.length ? newChunks : allChunks.slice(-1);
+      const test = await restoreTest(identity, latest, chunks);
+      state.pending_test = test;
+      state.last_test_day = L.day;
+      if (test.ok && allChunks.length) state.last_test_chunk = allChunks[allChunks.length - 1];
+      await writeState(state);
+    }
+  }
+
+  let drive = { configured: false, sets: [], documents: [] };
+  try {
+    drive = await toDrive();
+  } catch (err) {
+    drive = { configured: true, sets: null, documents: null, error: err.message };
+  }
+
+  const sets = await listOrNull(heldSets, "the backup sets on this server", errors);
+  const chunksHeld = await listOrNull(heldChunks, "the document copies on this server", errors);
+  let free = null;
+  try {
+    const st = await fsp.statfs(CFG.dataDir);
+    free = Number(st.bavail) * Number(st.bsize);
+  } catch {
+    free = null;
+  }
+  const report = {
+    agent_version: VERSION,
+    ops: {
+      sets: sets ? sets.map((s) => s.id) : null,
+      documents: chunksHeld,
+      bytes_held: await duBytes(CFG.dataDir),
+      free_bytes: free,
+      error: errors.length ? errors.join("; ").slice(0, 1900) : null,
+    },
+    drive: {
+      configured: drive.configured,
+      sets: drive.configured ? (drive.sets ?? null) : [],
+      documents: drive.configured ? (drive.documents ?? null) : [],
+      error: drive.error || null,
+    },
+    test: state.pending_test || null,
+  };
+  try {
+    await api("POST", "/report", token, report);
+    if (state.pending_test) {
+      state.last_test = state.pending_test;
+      delete state.pending_test;
+    }
+    state.last_report_at = new Date().toISOString();
+    log("reported", {
+      sets: report.ops.sets ? report.ops.sets.length : "unreadable",
+      drive: report.drive.configured ? (report.drive.sets ? report.drive.sets.length : "unreadable") : "not set up",
+    });
+  } catch (err) {
+    log("report failed", { error: err.message });
+    // The main server raises restore.test.failed when it hears of it. It has
+    // not heard, so say it from here, once.
+    const t = state.pending_test;
+    if (t && !t.ok && !t.mailed) {
+      const sent = await notify(state, "restore.test.failed", "Urgent", `The restore test of backup ${t.set_id} failed`, [
+        t.error || "Row counts did not match.",
+        ...(t.mismatches || []).slice(0, 10).map((m) => `${m.database} ${m.table}: expected ${m.expected}, restored ${m.actual}`),
+      ]).catch(() => false);
+      if (sent) t.mailed = true;
+    }
+  }
+  await writeState(state);
+}
+
+async function main() {
+  const once = process.argv.includes("--once");
+  const forceTest = process.argv.includes("--test-now");
+  log("backup agent starting", { version: VERSION, main: CFG.mainUrl, once, forceTest });
+  if (once || forceTest) {
+    await cycle({ forceTest });
+    return;
+  }
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await cycle();
+    } catch (err) {
+      log("cycle failed", { error: err.message });
+    } finally {
+      running = false;
+    }
+  };
+  await tick();
+  setInterval(tick, CFG.pullMinutes * 60_000);
+}
+
+if (require.main === module) {
+  main().catch((err) => {
+    log("agent stopped", { error: err.message });
+    process.exit(1);
+  });
+}
+
+module.exports = { agentToken, lagosNow, readKey, restoreErrors, CFG };

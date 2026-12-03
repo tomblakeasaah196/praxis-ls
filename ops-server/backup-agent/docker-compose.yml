@@ -1,0 +1,64 @@
+# Praxis LS backups on the ops server (doc/OPS_PLATFORM_PLAN.md, PR 1).
+#
+# Lives at /opt/praxis-ops/backups on the ops server; install.sh puts it there.
+#   data/     the whole ladder of backup sets, and every document chunk
+#   secrets/  backup.key (root-only), rclone.conf (Google Drive), scratch.env
+#   state/    the agent's notes, and the restore test's working space
+#
+# Nothing here publishes a port: the agent only makes outgoing HTTPS calls, and
+# the scratch database is reachable from the agent alone. (The Oracle security
+# list may allow every port, so nothing may listen on anything but loopback.)
+name: praxis-backups
+
+services:
+  agent:
+    build: ./bin
+    container_name: praxis-backup-agent
+    restart: unless-stopped
+    environment:
+      MAIN_URL: ${MAIN_URL:-https://praxisls.com}
+      DRIVE_REMOTE: ${DRIVE_REMOTE:-gdrive:Praxis LS backups}
+      SCRATCH_HOST: scratch-db
+    env_file: ./secrets/scratch.env
+    volumes:
+      - ./data:/data
+      - ./state:/state
+      - ./secrets:/secrets:ro
+      # The ONE mail file for every ops-server component (watcher, backups).
+      # Read before each send; an empty SMTP_PASS means nothing is sent.
+      - ../alerts.env:/config/alerts.env:ro
+    depends_on:
+      scratch-db: { condition: service_healthy }
+    networks: [backups]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  # Scratch Postgres for the Sunday restore test. The same image as the main
+  # server, so every extension a tenant database uses (vector, pgcrypto,
+  # pg_trgm) exists here too. Databases are dropped after each test.
+  scratch-db:
+    image: pgvector/pgvector:pg16
+    container_name: praxis-backup-scratch-db
+    restart: unless-stopped
+    env_file: ./secrets/scratch.env
+    environment:
+      POSTGRES_USER: postgres
+    volumes:
+      - scratch:/var/lib/postgresql/data
+    networks: [backups]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  backups:
+    internal: false
+
+volumes:
+  scratch:

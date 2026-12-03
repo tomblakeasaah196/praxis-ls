@@ -45,6 +45,7 @@ router.get(
 /* ── Postgres backup ────────────────────────────────────────────────────── */
 router.get("/ops/backups", requireCap("ops.read"), validateQuery("backupStatus"), c.backupStatus);
 router.get("/ops/backups/runs", requireCap("ops.read"), validateQuery("backupRuns"), c.backupRuns);
+router.get("/ops/backups/overview", requireCap("ops.read"), c.backupOverview);
 router.get("/ops/backups/preflight", requireCap("ops.read"), c.backupPreflight);
 // WS-B1 layer 2. Its own endpoint because the answer it carries — the RPO that
 // actually holds right now — is the one number a nightly-dump dashboard cannot

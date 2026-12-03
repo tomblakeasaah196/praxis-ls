@@ -62,13 +62,20 @@ jest.mock("../../src/services/platform/db", () => ({
 // 16 bytes, matching the `bytes` on the backup_run row below: the drill checks
 // the stored artefact against what the registry recorded and refuses to go on
 // if they disagree, which is a different failure from the one under test here.
-jest.mock("../../src/services/platform/backup-storage.service", () => ({
+jest.mock("../../src/services/platform/backup-storage.service", () => {
+  // statAny/openAny (backup sets: this server, then the cloud) delegate to the
+  // single-store doubles, so these tests keep asserting what they always did.
+  const m = {
   stat: jest.fn(async () => ({ bytes: 16 })),
   openStream: jest.fn(async () =>
     require("stream").Readable.from([Buffer.from("PGDMP-fake-bytes")]),
   ),
   driver: "local",
-}));
+};
+  m.statAny = jest.fn((k) => (m.stat ? m.stat(k) : null));
+  m.openAny = jest.fn((k) => m.openStream(k));
+  return m;
+});
 jest.mock("../../src/services/platform/runtime-config.service", () => ({
   opsTuning: jest.fn(async () => ({ restoreRtoTargetSeconds: 3600 })),
 }));

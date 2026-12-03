@@ -88,6 +88,65 @@ export type BackupStatus = {
   never_count: number;
 };
 
+/* Backup sets and where they are (doc/OPS_PLATFORM_PLAN.md, PR 1). */
+export type BackupPlaceName = "main" | "ops" | "cloud" | "drive";
+export type BackupPlace = {
+  place: BackupPlaceName;
+  label: string;
+  configured: boolean;
+  where: string | null;
+  last_good_set: string | null;
+  last_good_at: string | null;
+  last_report_at: string | null;
+  sets_held: number | null;
+  bytes_held: number | null;
+  free_bytes: number | null;
+  error: string | null;
+  keeps: string;
+};
+export type BackupSetRow = {
+  set_id: string;
+  tier: "6h" | "daily" | "monthly";
+  status: "RUNNING" | "OK" | "PARTIAL" | "FAILED";
+  started_at: string;
+  finished_at: string | null;
+  bytes: number | null;
+  databases_ok: number;
+  databases_failed: number;
+  documents_pending: number | null;
+  warnings: string[];
+  error: string | null;
+  copies: Partial<Record<BackupPlaceName, "OK" | "FAILED" | "REMOVED">>;
+};
+export type BackupTest = {
+  test_id: string;
+  place: string;
+  set_id: string;
+  ok: boolean;
+  started_at: string;
+  finished_at: string;
+  databases: number;
+  tables: number;
+  rows_checked: number;
+  mismatches: { database: string; table: string; expected: number | null; actual: number | null }[];
+  error: string | null;
+};
+export type BackupOverview = {
+  key: { set: boolean; recipient?: string; source?: "vault" | "env" };
+  schedule: string | null;
+  latest_set: BackupSetRow | null;
+  latest_good_set: BackupSetRow | null;
+  places: BackupPlace[];
+  last_test: BackupTest | null;
+  tests: BackupTest[];
+  documents: { files: number; bytes: number };
+  recent_sets: BackupSetRow[];
+  problems: { event: string; subject: string; quiet?: boolean }[];
+  settings_captured_at: string | null;
+  legacy: { objects_files: number; objects_bytes: number; objects_safe_to_remove: boolean | null } | null;
+  lost_document_chunks: Partial<Record<BackupPlaceName, number>>;
+};
+
 export type BackupRunKind = "PG_DUMP" | "WAL" | "OBJECT_SYNC" | "SNAPSHOT_SCAN";
 
 export type BackupRun = {
@@ -480,6 +539,7 @@ export const ops = {
   backupTenant: (slug: string) =>
     api<{ accepted: boolean; slug: string }>(`/ops/backups/${encodeURIComponent(slug)}`, { method: "POST" }),
   backupFleet: () => api<{ accepted: boolean }>("/ops/backups", { method: "POST" }),
+  backupOverview: () => api<BackupOverview>("/ops/backups/overview"),
   pruneBackups: () => api<{ removed: string[]; kept: number }>("/ops/backups/prune", { method: "POST" }),
 
   // Objects

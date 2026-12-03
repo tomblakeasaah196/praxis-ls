@@ -127,18 +127,34 @@ const backupOne = asyncHandler(async (req, res) => {
   res.status(202).json({ data: { accepted: true, slug: meta.slug, kind: "PG_DUMP" } });
 });
 
+// "Back up now" makes a full backup SET (doc/OPS_PLATFORM_PLAN.md): every
+// database, the settings and the new documents, encrypted, then copied to the
+// cloud. It runs on the WORKER, not here: a set takes minutes and spawns
+// pg_dump per database, which is not work for the process serving requests.
 const backupAll = asyncHandler(async (req, res) => {
-  detach("fleet backup", backup.backupFleet(), req);
-  res.status(202).json({ data: { accepted: true, kind: "PG_DUMP", scope: "fleet" } });
+  const { enqueue } = require("../../../jobs/queue-producer");
+  const job = await enqueue("backup-run", "set", { requested_by: actor(req) }, { attempts: 1, removeOnFail: 200 });
+  res.status(202).json({ data: { accepted: true, kind: "SET", job_id: job && job.id ? String(job.id) : null } });
 });
+
+// Where every copy is, the last good one in each place and the last restore
+// test: the Backups screen's first panel, and the same answer the alert
+// sweep acts on (backup-overview.service).
+const backupOverview = asyncHandler(async (_req, res) =>
+  res.json({ data: await require("../../../services/platform/backup-overview.service").overview() }),
+);
 
 // `pruneBackups`, not `pruneRetention`: the button says "apply retention", and
 // retention means the dumps AND the WAL archive. Calling the single-prefix
 // helper here is how the console spent months reporting a completed sweep that
 // had never touched `wal/`.
-const backupPrune = asyncHandler(async (_req, res) =>
-  res.json({ data: await store.pruneBackups() }),
-);
+const backupPrune = asyncHandler(async (_req, res) => {
+  const sets = require("../../../services/platform/backup-set.service");
+  const local = await sets.pruneLocal();
+  const cloud = await sets.pruneCloud();
+  const legacy = await store.pruneBackups();
+  res.json({ data: { ...legacy, sets: { local, cloud } } });
+});
 
 /* ── Object backup + integrity (WS-B2 / WS-B4) ──────────────────────────── */
 
@@ -471,6 +487,7 @@ module.exports = {
   walStatus,
   backupOne,
   backupAll,
+  backupOverview,
   backupPrune,
   objectStatus,
   objectSync,

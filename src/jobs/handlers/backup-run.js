@@ -40,6 +40,24 @@ const objects = require("../../services/platform/object-backup.service");
 module.exports = async function backupRun(job) {
   const kind = job.name || "fleet";
 
+  if (kind === "set") {
+    // doc/OPS_PLATFORM_PLAN.md, PR 1: the 6-hourly encrypted set, its cloud
+    // copy and the ladder. backup.failed is raised INSIDE the cycle with the
+    // reason in plain words; throwing here as well puts a FAILED set on the
+    // terminal-failure path, where the error reporter keeps the record.
+    const r = await require("../../services/platform/backup-set.service").runCycle();
+    if (r.skipped) return { skipped: r.skipped };
+    if (r.set.status === "FAILED") throw new Error(`backup set ${r.set.set_id} FAILED: ${r.set.error}`);
+    return {
+      set_id: r.set.set_id,
+      status: r.set.status,
+      tier: r.set.tier,
+      bytes: r.set.bytes,
+      cloud_copied: r.cloud.copied || 0,
+      removed_local: r.prune.local && r.prune.local.removed ? r.prune.local.removed.length : 0,
+    };
+  }
+
   if (kind === "objects") {
     const r = await objects.syncFleetObjects();
     if (r.failed > 0) {

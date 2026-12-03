@@ -240,23 +240,25 @@ async function backupStorage() {
  * here, because that is the contract `settings.test()` expects of a probe.
  */
 async function alertEmail(cfg) {
-  const to = String(cfg.to || "").trim();
-  if (!to) throw new Error("no alert email address configured");
-  if (!/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(to)) {
-    throw new Error(`"${to}" is not an email address`);
-  }
+  // A LIST since doc/OPS_PLATFORM_PLAN.md decision 7 (three people), so the
+  // test sends to each address on it, one message each, as a real alert does.
+  const { parseAddresses } = require("./alert-routing.service");
+  const { valid, invalid } = parseAddresses(cfg.to);
+  if (invalid.length) throw new Error(`not an email address: ${invalid.join(", ")}`);
+  if (!valid.length) throw new Error("no alert email address configured");
 
   const platformMail = require("./platform-mail.service");
+  // One message to the whole list, as a real alert goes: one sign-in, not one
+  // per address (the mail host bans an address after repeated failed ones).
   const r = await platformMail.send({
-    to,
-    subject: "[Praxis NOTICE] alert.test — ops alert email is wired",
+    to: valid,
+    subject: "[Praxis LS] Notice: test alert, the alert email works [alert.test]",
     text:
-      "Praxis test alert — if you can read this, the ops alert EMAIL channel is wired correctly.\n\n" +
-      "Backup failures, failed restore drills, corrupt documents and tenants that cannot serve " +
-      "will arrive here as well as in the webhook channel.\n\n" +
-      "Two channels on purpose: they fail independently, and a chat outage on the night a backup " +
-      "fails should not also be the night nobody is told.",
+      "This is a test alert from Praxis LS. If you can read it, alert email reaches you.\n\n" +
+      "Failed or late backups, failed restore tests, corrupt documents and organisations that " +
+      "cannot serve will arrive here.",
   });
+  const sent = r && r.ok ? valid : [];
 
   if (!r || !r.ok) {
     // `no_smtp_configured` is the common one on a fresh deployment and is worth
@@ -269,7 +271,11 @@ async function alertEmail(cfg) {
     );
     throw err;
   }
-  return { message_id: r.message_id, note: "test email sent — check it arrives, and check the spam folder" };
+  return {
+    message_id: r.message_id,
+    sent_to: sent,
+    note: `test email sent to ${sent.length} address(es): check each arrives, and check the spam folder`,
+  };
 }
 
 /**
@@ -438,4 +444,22 @@ async function googleGmail(cfg) {
   throw new Error("Google accepted a made-up authorisation code, so this test cannot tell anything.");
 }
 
-module.exports = { s3, geoapify, smtp, vapid, signwell, alertWebhook, alertEmail, backupStorage, microsoftGraph, googleGmail, turn };
+/**
+ * The backup encryption key (doc/OPS_PLATFORM_PLAN.md decision 1). Nothing to
+ * connect to: the test proves the pasted text is an age key and shows its
+ * PUBLIC half, which is what the owner compares with the ops server and the
+ * copy in Bitwarden. The key itself is never returned.
+ */
+async function backupKey(cfg) {
+  const keys = require("./backup-crypto.service");
+  if (!cfg.identity) throw new Error("no backup encryption key is set");
+  if (!keys.parseIdentity(cfg.identity)) {
+    throw new Error("that is not a backup key: it should start AGE-SECRET-KEY-1");
+  }
+  return {
+    public_key: keys.recipientOf(cfg.identity),
+    note: "the key is valid. Its public half must match the one on the ops server.",
+  };
+}
+
+module.exports = { s3, geoapify, smtp, vapid, signwell, alertWebhook, alertEmail, backupStorage, backupKey, microsoftGraph, googleGmail, turn };

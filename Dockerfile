@@ -23,9 +23,15 @@ FROM node:20-alpine AS base
 #
 # When the server major moves, this pin moves with it — and `npm run
 # db:backup:preflight` checks the pair at runtime either way.
+#
+# age and GNU tar: every backup set is encrypted with age before it touches the
+# disk (doc/OPS_PLATFORM_PLAN.md decision 1), and its settings and documents
+# are tar archives. GNU tar rather than BusyBox's for `-T` (a list of files)
+# and `-O` (extract one document to stdout), which a restore relies on.
 RUN apk add --no-cache \
       ffmpeg tini \
       postgresql16-client \
+      age tar \
       chromium nss freetype harfbuzz ca-certificates ttf-freefont
 # Alpine's chromium package installs the binary at /usr/bin/chromium (the legacy
 # /usr/bin/chromium-browser name no longer exists on current Alpine). pdf.service

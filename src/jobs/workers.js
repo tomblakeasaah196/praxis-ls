@@ -883,41 +883,86 @@ async function scheduleRecurring() {
   // the error purge: D4's RPO is a promise about hours of data loss, and an
   // interval-based repeat drifts off the quiet window after every restart.
   const backupCron = config.BACKUP_CRON;
+  const setCron = config.BACKUP_SET_CRON;
+  const backupQueue = require("./queue-producer").getQueue("backup-run");
+
+  // Backup sets (doc/OPS_PLATFORM_PLAN.md, PR 1). Every 6 hours, one encrypted
+  // set of every database, the server settings and the new documents, copied
+  // to the cloud and pulled by the ops server. It REPLACES the nightly
+  // per-tenant dump ("fleet") and, where documents are on this server's disk,
+  // the unencrypted document copy beside them ("objects"). Those repeatables
+  // are removed from Redis here: BullMQ keeps a repeatable registered until it
+  // is removed, and leaving them would run both systems side by side.
+  //
+  // "prune" is KEPT: it ages the old unencrypted dumps in `pg/` out under their
+  // own retention (30 daily, 12 weekly), by which time the sets' ladder reaches
+  // as far back, and it is the only sweep of the WAL archive in `wal/`.
+  const objectsRetired = setCron && config.STORAGE_DRIVER === "local";
+  if (setCron) {
+    const existing = await backupQueue.getRepeatableJobs();
+    for (const r of existing) {
+      const retired = r.name === "fleet" || (r.name === "objects" && objectsRetired);
+      const staleSet = r.name === "set" && (r.pattern !== setCron || (r.tz || null) !== "UTC");
+      if (retired || staleSet) await backupQueue.removeRepeatableByKey(r.key);
+    }
+    await enqueue("backup-run", "set", {}, {
+      repeat: { pattern: setCron, tz: "UTC" },
+      // Once. A retry would make a SECOND set a few minutes later, under a new
+      // id, after the first had already raised backup.failed and said why.
+      attempts: 1,
+      removeOnComplete: true,
+      removeOnFail: 200,
+    });
+    logger.info({ pattern: setCron }, "backup sets registered (every 6 hours)");
+  } else {
+    logger.warn("BACKUP SETS DISABLED (BACKUP_SET_CRON empty) — falling back to the nightly per-tenant dump");
+  }
+
   if (!backupCron) {
     logger.warn(
       "NIGHTLY BACKUP DISABLED (BACKUP_CRON empty) — tenants have no scheduled backup",
     );
   } else {
-    await enqueue("backup-run", "fleet", {}, {
-      repeat: { pattern: backupCron, tz: "UTC" },
-      removeOnComplete: true,
-      // Backup failures are kept far longer than other jobs': the history of
-      // which nights failed is the record that answers "how far back can we
-      // actually restore this tenant".
-      removeOnFail: 200,
-    });
-    // Retention runs two hours after the backup, not alongside it: pruning
-    // before the night's dump has landed would delete the old copy that the
-    // failed new one was meant to replace.
-    const [min, hour, ...rest] = backupCron.split(" ");
-    const pruneCron = [min, String((Number(hour) + 2) % 24), ...rest].join(" ");
-    await enqueue("backup-run", "prune", {}, {
-      repeat: { pattern: pruneCron, tz: "UTC" },
-      removeOnComplete: true,
-      removeOnFail: 20,
-    });
-    logger.info({ pattern: backupCron, prune: pruneCron }, "nightly fleet backup registered");
+    if (!setCron) {
+      await enqueue("backup-run", "fleet", {}, {
+        repeat: { pattern: backupCron, tz: "UTC" },
+        removeOnComplete: true,
+        // Backup failures are kept far longer than other jobs': the history of
+        // which nights failed is the record that answers "how far back can we
+        // actually restore this tenant".
+        removeOnFail: 200,
+      });
+    }
+    {
+      // Retention runs two hours after the backup, not alongside it: pruning
+      // before the night's dump has landed would delete the old copy that the
+      // failed new one was meant to replace.
+      const [min, hour, ...rest] = backupCron.split(" ");
+      const pruneCron = [min, String((Number(hour) + 2) % 24), ...rest].join(" ");
+      await enqueue("backup-run", "prune", {}, {
+        repeat: { pattern: pruneCron, tz: "UTC" },
+        removeOnComplete: true,
+        removeOnFail: 20,
+      });
+      logger.info({ pattern: backupCron, prune: pruneCron }, "nightly fleet backup registered");
+    }
 
     // Object storage offsite sync (WS-B2). A Postgres dump does not cover vault
     // documents — the rows survive while the bytes they point at are gone —
     // so this runs on the same nightly cadence, one hour after the DB backup.
     const [oMin, oHour, ...oRest] = backupCron.split(" ");
     const objectCron = [oMin, String((Number(oHour) + 1) % 24), ...oRest].join(" ");
-    await enqueue("backup-run", "objects", {}, {
-      repeat: { pattern: objectCron, tz: "UTC" },
-      removeOnComplete: true,
-      removeOnFail: 200,
-    });
+    // Superseded by the documents chunk in each backup set, which copies a
+    // document once, encrypted, OFF this server, but only for documents on
+    // this server's disk. Kept when the sets are off, or when documents live
+    // in a bucket (STORAGE_DRIVER=s3), which the chunks do not read.
+    if (!objectsRetired) {
+      await enqueue("backup-run", "objects", {}, {
+        repeat: { pattern: objectCron, tz: "UTC" },
+        removeOnComplete: true,
+        removeOnFail: 200,
+      });
+    }
 
     // Integrity scan (WS-B4). Weekly, not nightly: it reads every object's
     // bytes to re-hash them, which is far heavier than the sync and only needs

@@ -29,14 +29,21 @@ jest.mock("../../src/services/platform/db", () => ({
   query: jest.fn(),
   close: jest.fn(),
 }));
-jest.mock("../../src/services/platform/backup-storage.service", () => ({
+jest.mock("../../src/services/platform/backup-storage.service", () => {
+  // statAny/openAny (backup sets: this server, then the cloud) delegate to the
+  // single-store doubles, so these tests keep asserting what they always did.
+  const m = {
   putStream: jest.fn(),
   openStream: jest.fn(),
   pruneRetention: jest.fn(),
   list: jest.fn(),
   remove: jest.fn(),
   driver: "local",
-}));
+};
+  m.statAny = jest.fn((k) => (m.stat ? m.stat(k) : null));
+  m.openAny = jest.fn((k) => m.openStream(k));
+  return m;
+});
 jest.mock("../../src/services/tenant/registry.service", () => ({
   listActiveTenants: jest.fn(),
   closeAll: jest.fn(),

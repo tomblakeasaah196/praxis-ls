@@ -178,7 +178,8 @@ async function withLocalDump(key, fn) {
     `praxis-restore-${crypto.randomBytes(8).toString("hex")}.dump`,
   );
   try {
-    const src = await store.openStream(key);
+    // Wherever the artefact still is: this server, then the cloud copy.
+    const src = await store.openAny(key);
     let written = 0;
     const counter = new Transform({
       transform(chunk, _enc, cb) {
@@ -186,9 +187,25 @@ async function withLocalDump(key, fn) {
         cb(null, chunk);
       },
     });
-    await pipeline(src, counter, fsSync.createWriteStream(tmp));
+    if (String(key).endsWith(".age")) {
+      // A backup-set dump (doc/OPS_PLATFORM_PLAN.md): encrypted with the
+      // backup key. `bytes_read` counts what came from the store (the
+      // encrypted size, which is what backup_run recorded); `bytes_staged`
+      // is the decrypted dump pg_restore will read.
+      const keys = require("./backup-crypto.service");
+      const key_ = await keys.resolveKey();
+      if (!key_) throw new Error("this backup is encrypted and no backup key is set on this server");
+      const dec = await keys.decryptStream(key_.identity);
+      await Promise.all([
+        pipeline(src, counter, dec.input),
+        pipeline(dec.output, fsSync.createWriteStream(tmp, { mode: 0o600 })),
+        dec.exited,
+      ]);
+    } else {
+      await pipeline(src, counter, fsSync.createWriteStream(tmp));
+    }
     const st = await fsp.stat(tmp);
-    return await fn(tmp, { bytes_staged: st.size, bytes_read: written });
+    return await fn(tmp, { bytes_staged: st.size, bytes_read: written, encrypted: String(key).endsWith(".age") });
   } finally {
     await fsp.unlink(tmp).catch(() => {});
   }
@@ -321,10 +338,10 @@ async function documentSpotCheck(cli, schema, { sample = 3 } = {}) {
   for (const row of rows) {
     const key = `objects/${row.storage_path}`;
     try {
-      const src = await store.openStream(key);
-      const chunks = [];
-      for await (const chunk of src) chunks.push(Buffer.from(chunk));
-      const actual = crypto.createHash("sha256").update(Buffer.concat(chunks)).digest("hex");
+      // The old plain copy or the encrypted chunk of a backup set, whichever
+      // holds it; see object-backup.readBackupObject.
+      const buf = await require("./object-backup.service").readBackupObject(key);
+      const actual = crypto.createHash("sha256").update(buf).digest("hex");
       checked++;
       if (actual !== row.content_hash) {
         failures.push({ storage_path: row.storage_path, reason: "fingerprint mismatch" });
@@ -424,7 +441,7 @@ async function restoreTenant({
     // two failures with identical downstream symptoms, and conflating them
     // sent an earlier version of this drill chasing a truncation that was not
     // there.
-    const stored = await store.stat(key);
+    const stored = await store.statAny(key);
     if (!stored) {
       throw new Error(
         `backup artefact missing from storage: "${key}" (recorded at ${backup.location}). ` +
@@ -452,9 +469,12 @@ async function restoreTenant({
 
     const restored = await withLocalDump(key, async (dumpPath, staged) => {
       checks.staging = staged;
-      if (staged.bytes_staged !== Number(backup.bytes)) {
+      // An encrypted artefact is compared on what was READ (its recorded size
+      // is the encrypted size); a plain one on what was staged.
+      const got = staged.encrypted ? staged.bytes_read : staged.bytes_staged;
+      if (got !== Number(backup.bytes)) {
         throw new Error(
-          `staged ${staged.bytes_staged} of ${backup.bytes} bytes to ${dumpPath} — read from the store was short`,
+          `staged ${got} of ${backup.bytes} bytes to ${dumpPath} — read from the store was short`,
         );
       }
       return runPgRestore(dumpPath, target, at_);

@@ -269,7 +269,8 @@ describe("WS-ER1 — alert routing", () => {
     expect(alerts.EVENT_SEVERITY["backup.failed"]).toBe("page");
     expect(alerts.EVENT_SEVERITY["restore.drill.failed"]).toBe("page");
     expect(alerts.EVENT_SEVERITY["integrity.corrupt"]).toBe("page");
-    expect(alerts.EVENT_SEVERITY["backup.stale"]).toBe("notify");
+    // doc/OPS_PLATFORM_PLAN.md decision 8: a LATE backup is as urgent as a failed one.
+    expect(alerts.EVENT_SEVERITY["backup.stale"]).toBe("page");
   });
 
   /**

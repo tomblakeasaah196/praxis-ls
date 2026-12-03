@@ -70,6 +70,7 @@ function vault({ webhook = null, page = null, email = null }) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  alerts.mailBrake._reset();
   // Env fallbacks empty by default: every case below configures its destinations
   // through the vault, which is the primary store. The two tests that care about
   // the env path set it explicitly.
@@ -195,8 +196,78 @@ describe("email as an alert destination", () => {
     });
 
     const { subject } = mail.send.mock.calls[0][0];
-    expect(subject).toContain("PAGE");
+    // Words first ("Urgent: cannot serve"), the code last: it is read on a phone.
+    expect(subject).toContain("Urgent");
+    expect(subject).toContain("cannot serve");
     expect(subject).toContain("tenant.red");
     expect(subject).toContain("smartls");
+    expect(subject).not.toContain("—");
+  });
+});
+
+/* doc/OPS_PLATFORM_PLAN.md decision 7: alerts go to three people. */
+describe("several recipients", () => {
+  test("a typed list is split, de-duplicated and cleaned", () => {
+    const { valid, invalid } = alerts.parseAddresses("a@x.com, b@y.org; A@x.com\nnot-an-address  c@z.co");
+    expect(valid).toEqual(["a@x.com", "b@y.org", "c@z.co"]);
+    expect(invalid).toEqual(["not-an-address"]);
+  });
+
+  test("one message reaches every recipient: one sign-in per alert", async () => {
+    vault({ email: "owner@example.com, partner@example.com, ops@example.org" });
+    const r = await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
+    expect(mail.send).toHaveBeenCalledTimes(1);
+    expect(mail.send.mock.calls[0][0].to).toEqual([
+      "owner@example.com",
+      "partner@example.com",
+      "ops@example.org",
+    ]);
+    expect(r.delivered).toBe(true);
+    expect(r.channels).toEqual(["email"]);
+  });
+
+  test("a refused sign-in stops alert email after 3 tries, the webhook still goes", async () => {
+    vault({ webhook: "https://hooks.example.com/x", email: "a@x.com" });
+    mail.send.mockResolvedValue({ ok: false, reason: "Invalid login: 535 Incorrect authentication data" });
+    for (let k = 0; k < 3; k++) await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
+    expect(mail.send).toHaveBeenCalledTimes(3);
+    const r = await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
+    // No fourth sign-in: the mail host bans an address after repeated ones.
+    expect(mail.send).toHaveBeenCalledTimes(3);
+    expect(r.channels).toEqual(["default"]);
+    expect(r.failed[0].reason).toMatch(/held/);
+  });
+
+  test("no sender configured is not a failed sign-in and never trips the brake", async () => {
+    vault({ email: "a@x.com" });
+    mail.send.mockResolvedValue({ ok: false, reason: "no_smtp_configured" });
+    for (let k = 0; k < 5; k++) await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
+    expect(mail.send).toHaveBeenCalledTimes(5);
+  });
+
+  test("the env fallback takes a list too", async () => {
+    vault({});
+    config.ALERT_EMAIL = "one@x.com,two@x.com";
+    expect((await alerts.recipients()).map((r) => r.to)).toEqual(["one@x.com", "two@x.com"]);
+  });
+
+  test("only: limits the channels (deploy.sh posts its own webhook)", async () => {
+    vault({ webhook: "https://hooks.example.com/x", email: "ops@example.com" });
+    await alerts.raise({ event: "deploy.failed", subject: "Deploy aborted", only: ["email"] });
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(mail.send).toHaveBeenCalledTimes(1);
+  });
+
+  test("a problem repeats at most hourly", () => {
+    const t0 = 1_000_000_000_000;
+    expect(alerts.repeatDue("k", 60, t0)).toBe(true);
+    expect(alerts.repeatDue("k", 60, t0 + 30 * 60_000)).toBe(false);
+    expect(alerts.repeatDue("k", 60, t0 + 61 * 60_000)).toBe(true);
+  });
+
+  test("late backups and failed restore tests are urgent", () => {
+    expect(alerts.EVENT_SEVERITY["backup.stale"]).toBe("page");
+    expect(alerts.EVENT_SEVERITY["backup.failed"]).toBe("page");
+    expect(alerts.EVENT_SEVERITY["restore.test.failed"]).toBe("page");
   });
 });

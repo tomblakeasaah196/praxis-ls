@@ -91,10 +91,26 @@ function routesOf(r, prefix = "") {
   return out;
 }
 
+/**
+ * The ops server's backup channel (doc/OPS_PLATFORM_PLAN.md decision 5). The
+ * caller is a SERVER, so no console capability applies; each route must carry
+ * `backupAgentCheck` instead, which accepts only the token derived from the
+ * backup key. Asserted below, so an ungated route added here still fails.
+ */
+const AGENT = new Set(["get /catalogue", "get /file", "post /report"]);
+
 const routes = routesOf(router);
 const gated = routes.filter(
-  (r) => !PUBLIC.has(r.key) && !SELF_SCOPED.has(r.key),
+  (r) => !PUBLIC.has(r.key) && !SELF_SCOPED.has(r.key) && !AGENT.has(r.key),
 );
+
+describe("the ops server's backup channel", () => {
+  it.each([...AGENT].map((k) => [k]))("%s carries the agent check", (key) => {
+    const route = routes.find((r) => r.key === key);
+    expect(route).toBeDefined();
+    expect(route.names).toContain("backupAgentCheck");
+  });
+});
 
 describe("platform API — every authenticated route carries a capability gate", () => {
   it("introspects a non-trivial route table", () => {
