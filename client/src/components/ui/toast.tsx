@@ -45,10 +45,14 @@ export type ToastOpen = { label: string; onOpen: () => void };
 
 type Toast = { id: number; tone: ToastTone; message: string; open?: ToastOpen };
 
+/** `duration` (ms) for a heads-up that must outlast the default five
+ *  seconds; the returned id dismisses it early. */
+type InfoOpts = { open?: ToastOpen; duration?: number };
+
 type ToastApi = {
   success: (message: string) => void;
   error: (message: string) => void;
-  info: (message: string, opts?: { open?: ToastOpen }) => void;
+  info: (message: string, opts?: InfoOpts) => number;
   dismiss: (id: number) => void;
 };
 
@@ -82,13 +86,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const push = React.useCallback(
-    (tone: ToastTone, message: string, open?: ToastOpen) => {
+    (tone: ToastTone, message: string, open?: ToastOpen, duration?: number) => {
       const id = nextId.current++;
       setToasts((t) => [...t, { id, tone, message, open }]);
       timers.current.set(
         id,
-        setTimeout(() => dismiss(id), TIMEOUT[tone]),
+        setTimeout(() => dismiss(id), duration && duration > 0 ? duration : TIMEOUT[tone]),
       );
+      return id;
     },
     [dismiss],
   );
@@ -103,7 +108,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     () => ({
       success: (m) => push("success", m),
       error: (m) => push("error", m),
-      info: (m, opts) => push("info", m, opts && opts.open),
+      info: (m, opts) => push("info", m, opts && opts.open, opts && opts.duration),
       dismiss,
     }),
     [push, dismiss],
@@ -157,6 +162,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
+}
+
+/** The toast API, or null outside a provider: for a provider that may be
+ *  mounted on its own (AuthProvider in its tests). */
+export function useOptionalToast(): ToastApi | null {
+  return React.useContext(ToastContext);
 }
 
 export function useToast(): ToastApi {

@@ -18,12 +18,19 @@
  *            unlocks it in place.
  *   anon     nobody is signed in
  *
- * ── WHEN IT LOCKS ──────────────────────────────────────────────────────────
+ * ── WHEN IT LOCKS (owner decision, 3 Dec 2026) ─────────────────────────────
  *
- *   · the session reaches its two-hour ceiling (server: SESSION_MAX_AGE_MIN).
- *     A local timer fires at that exact moment — the screen must blur when the
- *     session ends, not the next time something happens to make a request —
- *     and the server refuses every token from that second anyway;
+ *   "Idle must really be idle. No one should ever be working and it locks
+ *   them out." (lib/activity.ts says what counts as working.)
+ *
+ *   · an hour with no real activity in ANY tab of the workspace (server:
+ *     SESSION_IDLE_MIN). A "Still there?" heads-up comes two minutes before;
+ *   · eight hours after sign-in (server: SESSION_LENGTH_MIN), but only at the
+ *     person's next pause: if they are working when the eight hours are up,
+ *     they are told once, and the lock waits until ten minutes pass with
+ *     nothing done (SESSION_PAUSE_MIN). The server judges every refresh by the
+ *     same numbers and the activity this client reports, so it never refuses
+ *     a person the screen thinks is working;
  *   · the server ends it: inactivity, killed from another device, reuse
  *     detection (SESSION_ENDED_EVENT from api-client);
  *   · another tab locked (they share one session, so they lock together — and
@@ -54,6 +61,8 @@ import {
 } from "@/lib/api-client";
 import { tokenStore } from "@/lib/token-store";
 import { sessionClock } from "@/lib/session-clock";
+import { activity, startActivityTracking } from "@/lib/activity";
+import { useOptionalToast } from "@/components/ui/toast";
 import * as signingWindow from "@/lib/signing-window";
 import { passkeyDeviceStore } from "@/lib/passkey-devices";
 import { lastSessionStore } from "@/lib/last-session";
@@ -62,7 +71,7 @@ import { keepDeviceStorage } from "@/lib/device-memory";
 import { passkeyAssertion, signalPasskeyGone } from "@/lib/webauthn";
 import { queryClient } from "@/lib/query-client";
 import { onReconnect, probeNow, reportUnreachable } from "@/lib/connection";
-import { bindLanguageOwner } from "@/lib/i18n";
+import { bindLanguageOwner, tr, tv } from "@/lib/i18n";
 
 export type User = {
   user_id: string;
@@ -153,8 +162,25 @@ type TokenResponse = {
   access_token: string;
   refresh_token: string;
   session_expires_in?: number;
+  session_max_age?: number;
+  session_idle_limit?: number;
+  session_pause_limit?: number;
   user: User;
 };
+
+/** Warn this long before an idle lock, so a person reading can stay. */
+const IDLE_WARNING_MS = 2 * 60_000;
+/** Which eight-hour deadline the heads-up was given for, shared by the tabs
+ *  so a person with three windows open hears it once. */
+const LENGTH_TOLD_KEY = "praxis.session.length_told";
+
+/** "8 hours" or "90 minutes", in the reader's language. */
+function lengthWords(ms: number): string {
+  const min = Math.round(ms / 60_000);
+  return min >= 60 && min % 60 === 0
+    ? tv("{{n}} hours", { n: min / 60 })
+    : tv("{{n}} minutes", { n: min });
+}
 type PendingTwoFa = { pending_2fa: true; pending_token: string; expires_in?: string };
 type LoginResponse = PendingTwoFa | TokenResponse;
 
@@ -164,6 +190,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [lockReason, setLockReason] = React.useState<LockReason | null>(null);
   const [unlockedElsewhere, setUnlockedElsewhere] = React.useState(0);
   const [pendingToken, setPendingToken] = React.useState<string | null>(null);
+  const toast = useOptionalToast();
+  const toastRef = React.useRef(toast);
+  toastRef.current = toast;
 
   React.useEffect(() => {
     bindLanguageOwner(status === "authed" || status === "locked" ? user?.user_id : null);
@@ -197,6 +226,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void tryRefresh().then(async (ok) => {
       if (ok) {
         tokenStore.setLocked(false);
+        // Only AFTER the server accepted the activity this tab reported: a
+        // reload must never be a way past an idle lock.
+        activity.reset();
         setUser(readUser()); // instant restore from cache (no flicker)
         setStatus("authed");
         try {
@@ -302,7 +334,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       resetSessionEnded();
       tokenStore.setAccess(r.access_token);
       tokenStore.setRefresh(r.refresh_token);
-      sessionClock.set(r.session_expires_in);
+      sessionClock.apply(r);
+      // Signing in is activity: the idle count starts now, in every tab.
+      activity.reset();
+      try {
+        localStorage.removeItem(LENGTH_TOLD_KEY);
+      } catch {
+        /* @silent:storage */
+      }
       setPendingToken(null);
       // Whoever signed in is the device's person now; "Not you?" is over.
       lastSessionStore.someoneElse.end();
@@ -356,26 +395,103 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [lock, becomeAnon]);
 
   /**
-   * The two-hour ceiling, on this machine's clock. A timer for the exact
-   * moment, a visibility/focus check for a laptop that slept through it
-   * (background timers are throttled), and a slow interval as the backstop.
+   * THE LOCK TIMER, on this machine's clock (rule in the header). It lives
+   * while the session is live: it starts the activity listeners, installs the
+   * "should this already have locked?" guard that every activity event asks
+   * first (lib/activity.ts, "TOO LATE IS TOO LATE"), and checks on a precise
+   * timer for the eight-hour mark, a slow interval, and every wake (a laptop
+   * that slept through it: background timers are throttled).
+   *
+   * A timed lock also ends the session server-side, best effort and before
+   * the tokens go, so a lifted refresh token is worth nothing either.
    */
   React.useEffect(() => {
     if (status !== "authed") return;
+    const stopTracking = startActivityTracking();
     let timer: number | undefined;
-    const check = () => {
-      if (sessionClock.expired()) lock("session_max_age");
+    let idleWarning: number | null = null;
+
+    const dropIdleWarning = () => {
+      if (idleWarning !== null) toastRef.current?.dismiss(idleWarning);
+      idleWarning = null;
     };
+
+    /** The reason the session must lock now, or null. */
+    const due = (): LockReason | null => {
+      const idle = activity.idleMs();
+      if (idle >= sessionClock.idleLimitMs()) return "inactivity_timeout";
+      if (sessionClock.expired() && idle >= sessionClock.pauseLimitMs()) return "session_max_age";
+      return null;
+    };
+
+    /** Lock if due; otherwise give whichever heads-up is owed. True when it locked. */
+    const check = (): boolean => {
+      if (statusRef.current !== "authed") return false;
+      const reason = due();
+      if (reason) {
+        dropIdleWarning();
+        void tenant("/auth/logout", { method: "POST", retry: false }).catch(() => {
+          /* @silent:teardown — the session is locked and its tokens wiped either way; the server refuses it by the same rule. */
+        });
+        lock(reason);
+        return true;
+      }
+      const visible = typeof document === "undefined" || document.visibilityState !== "hidden";
+      const idle = activity.idleMs();
+      const limit = sessionClock.expired()
+        ? Math.min(sessionClock.idleLimitMs(), sessionClock.pauseLimitMs())
+        : sessionClock.idleLimitMs();
+
+      // "Still there?": two minutes before an idle lock, so a person reading
+      // a long document can stay. Gone the moment they do anything.
+      if (idle >= limit - IDLE_WARNING_MS) {
+        if (idleWarning === null && visible) {
+          idleWarning = toastRef.current?.info(
+            tr("Still there? This screen locks in 2 minutes. Move the mouse or press a key to stay signed in."),
+            { duration: IDLE_WARNING_MS },
+          ) ?? null;
+        }
+      } else {
+        dropIdleWarning();
+      }
+
+      // The eight hours are up while they work: tell them once, in one tab.
+      const deadline = sessionClock.deadline();
+      if (sessionClock.expired() && deadline !== null && visible) {
+        let told = false;
+        try {
+          told = localStorage.getItem(LENGTH_TOLD_KEY) === String(deadline);
+          if (!told) localStorage.setItem(LENGTH_TOLD_KEY, String(deadline));
+        } catch {
+          /* @silent:storage — no storage: tell them here, once per tab. */
+        }
+        if (!told) {
+          toastRef.current?.info(
+            tv("You have been signed in for {{length}}. You will be asked to sign in again the next time you pause.", {
+              length: lengthWords(sessionClock.lengthMs()),
+            }),
+            { duration: 20_000 },
+          );
+        }
+      }
+      return false;
+    };
+
     const schedule = () => {
       window.clearTimeout(timer);
       const left = sessionClock.msLeft();
-      if (left === null) return;
+      if (left === null || left <= 0) return;
       timer = window.setTimeout(check, Math.min(left + 200, 2 ** 31 - 1));
     };
+    // A wake is checked BEFORE anything counts as activity, so returning to a
+    // laptop after two hours locks it rather than refreshing the count.
     const onWake = () => {
       check();
       schedule();
     };
+
+    activity.setGuard(check);
+    check();
     schedule();
     const interval = window.setInterval(check, 15_000);
     document.addEventListener("visibilitychange", onWake);
@@ -385,6 +501,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("storage", onStorage);
     return () => {
+      activity.setGuard(null);
+      stopTracking();
+      dropIdleWarning();
       window.clearTimeout(timer);
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onWake);

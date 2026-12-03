@@ -38,7 +38,20 @@ describe("onTaskOpened", () => {
       eventTypeKey: "approval.pending",
     });
     expect(service.notify.mock.calls[0][1].body).toMatch(
-      /Invoice 9f8c1234 is awaiting your approval — 1,500,000 XAF/,
+      /Invoice 9f8c1234 is awaiting your approval: 1,500,000 XAF/,
+    );
+  });
+
+  test("a leave request says who and when (B-07)", async () => {
+    repo.roleRecipients.mockResolvedValue(["hr"]);
+    const db = {
+      query: jest.fn(async () => ({
+        rows: [{ kind: "leave", days: "3", starts_on: "2026-12-08", ends_on: "2026-12-10", full_name: "Ama Nkeng", type_name: "Annual leave" }],
+      })),
+    };
+    await na.onTaskOpened(db, { entityRef: "leave_allowance:1a2b3c4d-0000", roleId: "r1" });
+    expect(service.notify.mock.calls[0][1].body).toBe(
+      "Ama Nkeng asked for 3 days of Annual leave, 08/12/2026 to 10/12/2026. It is awaiting your approval.",
     );
   });
 

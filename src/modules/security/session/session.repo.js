@@ -28,19 +28,30 @@ const crud = makeRepo({
 /** "Everyone... only their own sessions" (RBAC journey doc, Stop 1/22) —
  *  doesn't need a permission grant, just authentication. */
 async function listForUser(client, userId) {
-  // `expired`: never killed, but past the two-hour ceiling or the idle window.
-  // Nothing marks such a row — refresh simply refuses it — so without this the
-  // list showed every session that ever timed out as "Active", forever, on the
-  // one screen people open to check nobody else is in their account.
+  // `expired`: never killed, but past what refresh would accept
+  // (session-policy.js): the day-long backstop, the idle window, or the
+  // sign-in length with no activity in the last pause window. `last_seen_at`
+  // is the person's last activity. Nothing marks such a row (refresh simply
+  // refuses it), so without this the list showed every session that ever
+  // timed out as "Active", forever, on the one screen people open to check
+  // nobody else is in their account.
   const { rows } = await client.query(
     `SELECT session_id, device_label, ip, user_agent, environment,
             created_at, last_seen_at, killed_at,
             (killed_at IS NULL AND (
                created_at   < now() - make_interval(mins => $2::int)
             OR last_seen_at < now() - make_interval(mins => $3::int)
+            OR (created_at < now() - make_interval(mins => $4::int)
+                AND last_seen_at < now() - make_interval(mins => $5::int))
             )) AS expired
      FROM user_session WHERE user_id = $1 ORDER BY created_at DESC`,
-    [userId, config.SESSION_MAX_AGE_MIN, config.SESSION_INACTIVITY_MIN],
+    [
+      userId,
+      config.SESSION_HARD_MAX_MIN,
+      config.SESSION_IDLE_MIN,
+      config.SESSION_LENGTH_MIN,
+      config.SESSION_PAUSE_MIN,
+    ],
   );
   return rows;
 }

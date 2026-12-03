@@ -2,7 +2,9 @@
  * The lock, as a state machine: when an authenticated session becomes
  * "locked", what that does to the tokens, and who may bring it back.
  *
- *   · the two-hour deadline passes             → locked (session_max_age)
+ *   · an hour with no activity in any tab      → locked (inactivity_timeout)
+ *   · eight hours pass while the person works  → told once, locked at the next pause
+ *   · something they are waiting on (upload)   → never locked under it
  *   · the server ends the session mid-use      → locked, NOT signed out
  *   · another tab locks                        → locked here too
  *   · the same person signs back in            → authed, in place
@@ -33,6 +35,7 @@ import { AuthProvider, useAuth } from "./auth-context";
 import { SESSION_ENDED_EVENT } from "@/lib/api-client";
 import { tokenStore } from "@/lib/token-store";
 import { sessionClock } from "@/lib/session-clock";
+import { activity } from "@/lib/activity";
 import { lastSessionStore } from "@/lib/last-session";
 import { passkeyDeviceStore } from "@/lib/passkey-devices";
 
@@ -51,7 +54,7 @@ async function bootSignedIn() {
   localStorage.setItem("praxis.user", JSON.stringify(AMA));
   tryRefresh.mockImplementation(async () => {
     tokenStore.setAccess("access-1");
-    sessionClock.set(7200);
+    sessionClock.set(8 * 3600);
     return true;
   });
   render(
@@ -66,6 +69,7 @@ const replace = vi.fn();
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  activity.reset();
   tokenStore.clear();
   tokenStore.setLocked(false);
   tenant.mockReset();
@@ -98,14 +102,112 @@ describe("the lock", () => {
     expect(tokenStore.isLocked()).toBe(true);
   });
 
-  it("locks at the two-hour deadline, on its own, with no request needed", async () => {
+  it("locks after an hour with no activity in any tab, on its own", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await bootSignedIn();
+    await act(async () => {
+      vi.advanceTimersByTime(59 * 60_000);
+    });
+    expect(status()).toBe("authed");
+    await act(async () => {
+      vi.advanceTimersByTime(61_000 + 15_000);
+    });
+    expect(status()).toBe("locked");
+    expect(api?.lockReason).toBe("inactivity_timeout");
+    // The server session is ended too, not just curtained.
+    expect(tenant).toHaveBeenCalledWith("/auth/logout", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("never locks a person who is working, however long they work", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await bootSignedIn();
+    // A key every nine minutes for ten hours, straight through the eight-hour
+    // mark, with no request made: never locked.
+    for (let i = 0; i < 67; i++) {
+      await act(async () => {
+        vi.advanceTimersByTime(9 * 60_000);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+      });
+    }
+    expect(status()).toBe("authed");
+  });
+
+  it("counts activity in another tab of the workspace", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await bootSignedIn();
+    for (let i = 0; i < 4; i++) {
+      await act(async () => {
+        vi.advanceTimersByTime(25 * 60_000);
+        // The other window writes its last activity to the shared key.
+        localStorage.setItem(activity.KEY, String(Date.now()));
+      });
+    }
+    expect(status()).toBe("authed");
+  });
+
+  it("never locks under an upload in progress", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await bootSignedIn();
+    const release = activity.hold();
+    await act(async () => {
+      vi.advanceTimersByTime(90 * 60_000);
+    });
+    expect(status()).toBe("authed");
+    release();
+    await act(async () => {
+      vi.advanceTimersByTime(61 * 60_000);
+    });
+    expect(status()).toBe("locked");
+  });
+
+  it("a wake after the limit locks: the movement that woke the screen does not count", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await bootSignedIn();
+    // The laptop sleeps: time passes with no timer firing...
+    vi.setSystemTime(Date.now() + 2 * 60 * 60_000);
+    // ...and the first thing that happens is the mouse.
+    act(() => {
+      window.dispatchEvent(new MouseEvent("pointermove"));
+    });
+    expect(status()).toBe("locked");
+    expect(api?.lockReason).toBe("inactivity_timeout");
+  });
+
+  it("at eight hours, a person who is working is told once and carries on", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await bootSignedIn();
     act(() => {
-      sessionClock.set(1); // one second left
+      sessionClock.set(1); // one second left of the eight hours
     });
-    // The interval check is the backstop when the precise timer was scheduled
-    // before the deadline moved.
+    await act(async () => {
+      vi.advanceTimersByTime(16_000);
+    });
+    expect(status()).toBe("authed");
+    // Working through it: still not locked.
+    for (let i = 0; i < 6; i++) {
+      await act(async () => {
+        vi.advanceTimersByTime(5 * 60_000);
+        window.dispatchEvent(new MouseEvent("pointerdown"));
+      });
+    }
+    expect(status()).toBe("authed");
+    // The first ten-minute pause locks.
+    await act(async () => {
+      vi.advanceTimersByTime(10 * 60_000 + 15_000);
+    });
+    expect(status()).toBe("locked");
+    expect(api?.lockReason).toBe("session_max_age");
+  });
+
+  it("at eight hours, a person already away locks at once", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await bootSignedIn();
+    await act(async () => {
+      vi.advanceTimersByTime(12 * 60_000);
+    });
+    act(() => {
+      sessionClock.set(1);
+    });
     await act(async () => {
       vi.advanceTimersByTime(16_000);
     });
@@ -130,7 +232,7 @@ describe("the lock", () => {
     });
     tenant.mockImplementation(async (path: string) =>
       path === "/auth/login"
-        ? { access_token: "access-2", refresh_token: "refresh-2", session_expires_in: 7200, user: AMA }
+        ? { access_token: "access-2", refresh_token: "refresh-2", session_expires_in: 28800, user: AMA }
         : AMA,
     );
 
@@ -142,7 +244,7 @@ describe("the lock", () => {
     expect(tokenStore.isLocked()).toBe(false);
     expect(tokenStore.getAccess()).toBe("access-2");
     expect(replace).not.toHaveBeenCalled();
-    expect(sessionClock.msLeft()).toBeGreaterThan(7_000_000);
+    expect(sessionClock.msLeft()).toBeGreaterThan(28_000_000);
   });
 
   it("reloads instead of unlocking when a DIFFERENT person's tokens arrive", async () => {

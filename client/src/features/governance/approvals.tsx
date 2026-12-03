@@ -18,6 +18,9 @@ import { tenant } from "@/lib/api-client";
 import { money, num, dateFmt, enumLabel, humanizeRef } from "@/lib/format";
 import { RowActions } from "@/components/ui/row-actions";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { AccessLink } from "@/components/ui/access-link";
+import { useFocusRow } from "@/lib/use-focus-row";
+import { entityRoute } from "@praxis/shared";
 
 type ApprovalTask = {
   approval_task_id?: string;
@@ -68,6 +71,9 @@ export function ApprovalsPage() {
   const [prompt, promptDialog] = usePrompt();
   const list = rows || [];
   const idOf = (r: ApprovalTask) => String(r.approval_task_id || r.id || "");
+  // `?focus=<approval id>`: arriving from a row in My Space's Awaiting Me
+  // (B-06), the approval is scrolled to and ringed.
+  const { focusId } = useFocusRow(rows);
 
   async function act(
     r: ApprovalTask,
@@ -115,9 +121,20 @@ export function ApprovalsPage() {
       label: "Item",
       render: (r) => {
         const { title, sub } = entityLabel(r);
+        // The item's name opens the record being approved, for whoever may
+        // open it; for anyone else the words stay and the link goes.
+        const target = entityRoute.linkFor(r.entity_ref ?? null);
         return (
           <div className="min-w-0">
-            <div className="font-medium text-foreground">{title}</div>
+            <div className="font-medium text-foreground">
+              {target ? (
+                <AccessLink to={target.url} whenDenied="text" className="hover:underline">
+                  {title}
+                </AccessLink>
+              ) : (
+                title
+              )}
+            </div>
             {sub && <div className="num micro">{sub}</div>}
           </div>
         );
@@ -225,6 +242,7 @@ export function ApprovalsPage() {
         error={error}
         loading={loading}
         rowKey={(r) => idOf(r)}
+        highlightRowKey={focusId}
         empty={{
           title: "Nothing awaiting you",
           hint: "Items needing your validation or approval land here.",

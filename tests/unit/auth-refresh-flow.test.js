@@ -27,9 +27,10 @@
  *   - REUSE OF A ROTATED-AWAY TOKEN revokes the whole session — asserted end to
  *     end by rotating once and re-presenting the original token, never by
  *     calling the predicate
- *   - the 30-minute inactivity kill fires for every session (the 0494
- *     keep-signed-in exemption is gone), and the two-hour ceiling ends a
- *     session however active it is, with no token outliving it
+ *   - the hour-long inactivity kill fires for every session (the 0494
+ *     keep-signed-in exemption is gone) and is judged by the person's own
+ *     activity as the browser reports it; the eight-hour sign-in length ends
+ *     a session only at a pause, and the day-long backstop always
  *   - the rotated ACCESS token still carries `sid` (SEC-C2 — without it, logout
  *     after one refresh silently reverts to revoking nothing)
  *
@@ -62,8 +63,8 @@ jest.mock("../../src/modules/security/app_user/app_user.repo", () => ({
   killSession: async (client, sid, killedBy) => {
     mockCalls.killSession.push({ sid, killedBy });
   },
-  touchSession: async (client, sid) => {
-    mockCalls.touchSession.push({ sid });
+  touchSession: async (client, sid, idleSeconds) => {
+    mockCalls.touchSession.push({ sid, idleSeconds });
   },
   setRefreshJti: async (client, sid, jti) => {
     mockCalls.setRefreshJti.push({ sid, jti });
@@ -330,13 +331,17 @@ describe("refresh() end to end (TC-Q2)", () => {
     });
   });
 
-  describe("inactivity enforcement (PRD §5.7 / 0494)", () => {
-    it("kills a session idle past SESSION_INACTIVITY_MIN", async () => {
-      mockSession = liveSession({
-        idleSeconds: config.SESSION_INACTIVITY_MIN * 60 + 1,
-      });
+  describe("inactivity enforcement (owner decision, 3 Dec 2026)", () => {
+    const IDLE = config.SESSION_IDLE_MIN * 60;
+
+    it("is an hour of no real activity by default", () => {
+      expect(config.SESSION_IDLE_MIN).toBe(60);
+    });
+
+    it("kills a session whose person has been idle past SESSION_IDLE_MIN", async () => {
+      mockSession = liveSession({ idleSeconds: 5 });
       const err = await expectRejection(
-        svc.refresh(client, { refreshToken: makeRefreshToken() }),
+        svc.refresh(client, { refreshToken: makeRefreshToken(), idleSeconds: IDLE + 1 }),
         "SESSION_EXPIRED",
       );
       expect(err.message).toMatch(/inactivity/i);
@@ -348,30 +353,53 @@ describe("refresh() end to end (TC-Q2)", () => {
         (e) => e.eventTypeKey === "auth.logged_out",
       );
       expect(logout).toHaveLength(1);
-      expect(logout[0].payload).toMatchObject({ reason: "inactivity_timeout" });
+      expect(logout[0].payload).toMatchObject({ reason: "inactivity_timeout", idle_seconds: IDLE + 1 });
+    });
+
+    it("never locks out a person who is working, however long since the last refresh", async () => {
+      // The bug the owner named: someone typing a long form makes no request
+      // for 70 minutes, so the server's own clock says "idle". The browser
+      // says they pressed a key two seconds ago, and the browser is right.
+      mockSession = liveSession({ idleSeconds: 70 * 60 });
+      const out = await svc.refresh(client, { refreshToken: makeRefreshToken(), idleSeconds: 2 });
+      expect(out.access_token).toBeTruthy();
+      expect(mockCalls.killSession).toHaveLength(0);
+    });
+
+    it("records the person's last activity, not the refresh", async () => {
+      // A tab polling with nobody at it reports a growing idle time; the row
+      // must not look busy because the tab is.
+      mockSession = liveSession();
+      await svc.refresh(client, { refreshToken: makeRefreshToken(), idleSeconds: 600 });
+      expect(mockCalls.touchSession).toEqual([{ sid: SID, idleSeconds: 600 }]);
+    });
+
+    it("judges a client that reports nothing by its last refresh, as before", async () => {
+      mockSession = liveSession({ idleSeconds: IDLE + 1 });
+      await expectRejection(
+        svc.refresh(client, { refreshToken: makeRefreshToken() }),
+        "SESSION_EXPIRED",
+      );
+      expect(mockCalls.killSession).toHaveLength(1);
     });
 
     it("allows a session exactly at the boundary", async () => {
       // The check is `>`, not `>=`. Asserting the boundary is what stops a
       // later refactor from quietly making the window one sweep shorter.
-      mockSession = liveSession({
-        idleSeconds: config.SESSION_INACTIVITY_MIN * 60,
-      });
+      mockSession = liveSession({ idleSeconds: 5 });
       const out = await svc.refresh(client, {
         refreshToken: makeRefreshToken(),
+        idleSeconds: IDLE,
       });
       expect(out.access_token).toBeTruthy();
       expect(mockCalls.killSession).toHaveLength(0);
     });
 
     it("no longer exempts keep_signed_in sessions from the idle kill", async () => {
-      // 0494 let the checkbox hold a 30-day session through any idle period —
-      // the unattended-desk hole the two-hour lock exists to close. A row
-      // written under that rule gets no special treatment any more.
-      mockSession = liveSession({
-        idleSeconds: config.SESSION_INACTIVITY_MIN * 60 + 1,
-        keepSignedIn: true,
-      });
+      // 0494 let the checkbox hold a 30-day session through any idle period,
+      // the unattended-desk hole the lock exists to close. A row written under
+      // that rule gets no special treatment any more.
+      mockSession = liveSession({ idleSeconds: IDLE + 1, keepSignedIn: true });
       await expectRejection(
         svc.refresh(client, { refreshToken: makeRefreshToken() }),
         "SESSION_EXPIRED",
@@ -381,8 +409,7 @@ describe("refresh() end to end (TC-Q2)", () => {
 
     it("does not kill a session whose idle time is unknown", async () => {
       // getActiveSession can return a NULL idle_seconds if last_seen_at is
-      // NULL. Number.isFinite guards it; a NaN comparison must not become a
-      // logout.
+      // NULL. A NaN comparison must not become a logout.
       mockSession = liveSession();
       mockSession.idle_seconds = null;
       mockSession.last_seen_at = null;
@@ -394,18 +421,37 @@ describe("refresh() end to end (TC-Q2)", () => {
     });
   });
 
-  describe("the two-hour ceiling (SESSION_MAX_AGE_MIN)", () => {
-    const MAX = config.SESSION_MAX_AGE_MIN * 60;
+  describe("the sign-in length (SESSION_LENGTH_MIN): never mid-work", () => {
+    const LEN = config.SESSION_LENGTH_MIN * 60;
+    const PAUSE = config.SESSION_PAUSE_MIN * 60;
+    const HARD = config.SESSION_HARD_MAX_MIN * 60;
 
-    it("ends a session that has reached its maximum age, however active", async () => {
-      // Idle for ten seconds — an active user — and still over: the ceiling is
-      // about how long the session has existed, not what it is doing.
-      mockSession = liveSession({ ageSeconds: MAX, idleSeconds: 10 });
+    it("is eight hours by default, with a ten-minute pause and a day-long backstop", () => {
+      expect(config.SESSION_LENGTH_MIN).toBe(480);
+      expect(config.SESSION_PAUSE_MIN).toBe(10);
+      expect(config.SESSION_HARD_MAX_MIN).toBe(1440);
+    });
+
+    it("lets a person who is working carry on past eight hours", async () => {
+      mockSession = liveSession({ ageSeconds: LEN + 3600, idleSeconds: 30 });
+      const out = await svc.refresh(client, { refreshToken: makeRefreshToken(), idleSeconds: 20 });
+      expect(out.access_token).toBeTruthy();
+      expect(out.session_expires_in).toBe(0);
+      expect(mockCalls.killSession).toHaveLength(0);
+      // Past the length an access token lives no longer than one pause, so a
+      // lifted token dies about when the screen would lock.
+      const access = jwt.verify(out.access_token, config.JWT_ACCESS_SECRET);
+      expect(access.exp - access.iat).toBeLessThanOrEqual(PAUSE);
+    });
+
+    it("ends it at the first pause after eight hours", async () => {
+      mockSession = liveSession({ ageSeconds: LEN + 60, idleSeconds: 5 });
       const err = await expectRejection(
-        svc.refresh(client, { refreshToken: makeRefreshToken() }),
+        svc.refresh(client, { refreshToken: makeRefreshToken(), idleSeconds: PAUSE }),
         "SESSION_EXPIRED",
       );
       expect(err.details).toMatchObject({ reason: "session_max_age" });
+      expect(err.message).toMatch(/8 hours/);
       expect(mockCalls.killSession).toHaveLength(1);
       expect(mockCalls.removeSession).toHaveLength(1);
       expect(mockCalls.setRefreshJti).toHaveLength(0);
@@ -413,16 +459,38 @@ describe("refresh() end to end (TC-Q2)", () => {
       expect(logout[0].payload).toMatchObject({ reason: "session_max_age" });
     });
 
-    it("never mints a token that outlives the session", async () => {
-      // Five minutes left: the access token must die with the session, not
-      // fifteen minutes later behind the lock screen.
-      mockSession = liveSession({ ageSeconds: MAX - 300 });
-      const out = await svc.refresh(client, { refreshToken: makeRefreshToken() });
+    it("gives no deferral to a client that cannot say whether anyone is there", async () => {
+      // A build from before the rule reports no activity: it gets the old
+      // behaviour at the length, never an open-ended session.
+      mockSession = liveSession({ ageSeconds: LEN, idleSeconds: 10 });
+      await expectRejection(
+        svc.refresh(client, { refreshToken: makeRefreshToken() }),
+        "SESSION_EXPIRED",
+      );
+    });
+
+    it("ends a session at the day-long backstop, however active", async () => {
+      mockSession = liveSession({ ageSeconds: HARD, idleSeconds: 1 });
+      const err = await expectRejection(
+        svc.refresh(client, { refreshToken: makeRefreshToken(), idleSeconds: 1 }),
+        "SESSION_EXPIRED",
+      );
+      expect(err.details).toMatchObject({ reason: "session_max_age" });
+    });
+
+    it("asks again at the length: the access token does not outlive it", async () => {
+      // Five minutes left: the access token stops at the eight-hour mark, so
+      // the API asks then (and carries on only for a person who is working).
+      // The refresh token does NOT stop there: someone typing across the mark
+      // refreshes after it and must find it alive.
+      mockSession = liveSession({ ageSeconds: LEN - 300 });
+      const out = await svc.refresh(client, { refreshToken: makeRefreshToken(), idleSeconds: 3 });
       const now = Math.floor(Date.now() / 1000);
       const access = jwt.verify(out.access_token, config.JWT_ACCESS_SECRET);
       const refresh = jwt.verify(out.refresh_token, config.JWT_REFRESH_SECRET);
       expect(access.exp - now).toBeLessThanOrEqual(300);
-      expect(refresh.exp - now).toBeLessThanOrEqual(300);
+      expect(refresh.exp - now).toBeGreaterThan(300);
+      expect(refresh.exp - now).toBeLessThanOrEqual(HARD - LEN + 300);
       expect(out.session_expires_in).toBeGreaterThan(290);
       expect(out.session_expires_in).toBeLessThanOrEqual(300);
     });
@@ -432,8 +500,10 @@ describe("refresh() end to end (TC-Q2)", () => {
       const out = await svc.refresh(client, { refreshToken: makeRefreshToken() });
       const access = jwt.verify(out.access_token, config.JWT_ACCESS_SECRET);
       expect(access.exp - access.iat).toBe(15 * 60);
-      expect(out.session_expires_in).toBe(MAX - 60);
-      expect(out.session_max_age).toBe(MAX);
+      expect(out.session_expires_in).toBe(LEN - 60);
+      expect(out.session_max_age).toBe(LEN);
+      expect(out.session_idle_limit).toBe(config.SESSION_IDLE_MIN * 60);
+      expect(out.session_pause_limit).toBe(PAUSE);
     });
   });
 
@@ -452,10 +522,10 @@ describe("refresh() end to end (TC-Q2)", () => {
       expect(access.jti).toBeTruthy();
     });
 
-    it("bumps last_seen_at so the idle window is measured from this refresh", async () => {
+    it("bumps last_seen_at (as activity now) for a client that reports nothing", async () => {
       await svc.refresh(client, { refreshToken: makeRefreshToken() });
       expect(mockCalls.touchSession).toHaveLength(1);
-      expect(mockCalls.touchSession[0].sid).toBe(SID);
+      expect(mockCalls.touchSession[0]).toEqual({ sid: SID, idleSeconds: 0 });
     });
 
     it("returns the documented envelope", async () => {
@@ -469,7 +539,9 @@ describe("refresh() end to end (TC-Q2)", () => {
         "expires_in",
         "refresh_token",
         "session_expires_in",
+        "session_idle_limit",
         "session_max_age",
+        "session_pause_limit",
         "token_type",
       ]);
     });

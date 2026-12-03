@@ -34,6 +34,7 @@ import { getCommsSocket } from "@/lib/comms-socket";
 import { ApiError } from "@/lib/api-client";
 import { tr } from "@/lib/i18n";
 import { tokenStore } from "@/lib/token-store";
+import { activity } from "@/lib/activity";
 
 /** `dialing` is the moment between the tap and the server's answer: set
  *  synchronously, so a double tap cannot dial twice (audit E7). */
@@ -151,8 +152,18 @@ function phaseNow(): Phase {
   return state.phase;
 }
 
+/** Released when the call is over. A person on a call is working, hands off
+ *  the keyboard or not: the screen must not lock under them (lib/activity.ts). */
+let callHold: (() => void) | null = null;
+
 function set(patch: Partial<SessionState>) {
   state = { ...state, ...patch };
+  const onCall = state.phase !== "idle" && state.phase !== "ended";
+  if (onCall && !callHold) callHold = activity.hold();
+  else if (!onCall && callHold) {
+    callHold();
+    callHold = null;
+  }
   for (const fn of subs) fn();
 }
 function subscribe(fn: () => void) {

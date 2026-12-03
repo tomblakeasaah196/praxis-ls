@@ -33,6 +33,34 @@ function fmtAmount(x) {
   return `${new Intl.NumberFormat("en-US").format(n)} XAF`;
 }
 
+/**
+ * What a person can act on, for the records where a short id is not enough.
+ * A LEAVE request says who and when (meeting 03/12/2026, B-07): "Leave
+ * allowance 1a2b3c4d is awaiting your approval" told HR nothing. Null for
+ * everything else, and on any failure: the generic line still goes out.
+ */
+async function describeEntity(client, entityRef) {
+  try {
+    const [type, id] = String(entityRef || "").split(":");
+    if (type !== "leave_allowance" || !id || !client || typeof client.query !== "function") return null;
+    const { rows } = await client.query(
+      `SELECT lr.kind, lr.days, lr.starts_on, lr.ends_on, e.full_name, lt.name AS type_name
+         FROM leave_request lr
+         LEFT JOIN employee e ON e.employee_id = lr.employee_id
+         LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id
+        WHERE lr.leave_request_id = $1`,
+      [id],
+    );
+    const r = rows && rows[0];
+    if (!r || r.kind !== "leave") return null;
+    const { describe } = require("../../modules/hr/leave_allowance/leave-request-notify");
+    return describe({ employeeName: r.full_name, days: r.days, typeName: r.type_name, startsOn: r.starts_on, endsOn: r.ends_on });
+  } catch {
+    /* @silent:storage the description is an enrichment; the generic line still goes out. */
+    return null;
+  }
+}
+
 /** Notify the approvers for a freshly-opened step. `excludeUserId` drops the
  *  person who just triggered/advanced it (no "approve your own action" noise). */
 async function onTaskOpened(client, { entityRef, roleId, amountXaf = null, excludeUserId = null }) {
@@ -42,7 +70,11 @@ async function onTaskOpened(client, { entityRef, roleId, amountXaf = null, exclu
     const service = require("../../modules/notification/notification.service");
     const recipients = await repo.roleRecipients(client, roleId);
     const amt = fmtAmount(amountXaf);
-    const body = `${cap(shortEntity(entityRef))} is awaiting your approval${amt ? ` — ${amt}` : ""}.`;
+    const described = await describeEntity(client, entityRef);
+    // A colon, never a dash (CLAUDE.md rule six): the bell is copy a tenant reads.
+    const body = described
+      ? `${described} It is awaiting your approval.`
+      : `${cap(shortEntity(entityRef))} is awaiting your approval${amt ? `: ${amt}` : ""}.`;
     let sent = 0;
     for (const userId of recipients) {
       if (excludeUserId && userId === excludeUserId) continue;

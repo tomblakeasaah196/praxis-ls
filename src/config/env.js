@@ -395,13 +395,22 @@ const Schema = z.object({
   JWT_REFRESH_SECRET: z.string().default("__dev_refresh__"),
   JWT_ACCESS_TTL: z.string().default("15m"),
   JWT_REFRESH_TTL: z.string().default("30d"),
-  SESSION_INACTIVITY_MIN: int(30),
-  // Hard ceiling on a session's life, from sign-in, whatever the activity. The
-  // owner's rule: after two hours the screen locks and the person at it must
-  // prove who they are again (passkey, PIN or password). Enforced server-side —
-  // refresh refuses and every token's `exp` is capped at the session's end — so
-  // a client that ignores its lock timer still cannot outlive it.
-  SESSION_MAX_AGE_MIN: int(120),
+  // The lock screen (owner decision, 3 Dec 2026; session-policy.js has the
+  // whole rule). Minutes without a real user action, in any tab, before the
+  // screen locks. Real means a key, click, scroll, touch, drag, an upload in
+  // progress, a call or a video playing; a tab polling on its own is not.
+  SESSION_IDLE_MIN: int(60),
+  // Minutes from sign-in before the person signs in again. Never while they
+  // are working: past this point the lock waits for a pause of
+  // SESSION_PAUSE_MIN. These replaced SESSION_INACTIVITY_MIN (30) and
+  // SESSION_MAX_AGE_MIN (120, a hard ceiling that locked people mid-task);
+  // the old names are ignored on purpose.
+  SESSION_LENGTH_MIN: int(480),
+  SESSION_PAUSE_MIN: int(10),
+  // Absolute backstop: a session in continuous use for a day signs in again,
+  // so a lifted refresh token cannot be kept alive for ever by claiming
+  // activity.
+  SESSION_HARD_MAX_MIN: int(1440),
   // Adding a sign-in credential (a passkey, a Quick PIN device) is allowed
   // without re-entering the password only this soon after signing in. Past it,
   // the current password is required — a stolen access token must not be

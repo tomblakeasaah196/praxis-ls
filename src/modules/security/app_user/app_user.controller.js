@@ -106,7 +106,7 @@ const login = asyncHandler(async (req, res) => {
 
 const refresh = asyncHandler(async (req, res) => {
   const result = await req.identityDb((client) =>
-    service.refresh(client, { refreshToken: req.body.refresh_token }),
+    service.refresh(client, { refreshToken: req.body.refresh_token, idleSeconds: req.body.idle_seconds }),
   );
   res.json({ data: result });
 });

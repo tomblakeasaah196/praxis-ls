@@ -20,11 +20,18 @@ const { passthrough, body: validateBody } = require("../../../shared/http/valida
  */
 const zValidate = (schema) => validateBody(schema);
 
-// `keep_signed_in` is still ACCEPTED so a client built before the two-hour
-// session ceiling keeps working, and is read by nothing: every session now ends
-// at SESSION_MAX_AGE_MIN whatever the checkbox said (session-policy.js).
+// `keep_signed_in` is still ACCEPTED so a client built before the session
+// rule keeps working, and is read by nothing: every session follows
+// session-policy.js whatever the checkbox said.
 const login = zValidate(z.object({ email: z.string().trim().email(), password: z.string().min(1), keep_signed_in: z.boolean().optional() }));
-const refresh = zValidate(z.object({ refresh_token: z.string().min(1) }));
+// `idle_seconds`: how long ago the person last did something in any tab, by
+// the browser's count (session-policy.js). Optional: a client built before it
+// sends none and is judged by its last refresh, as before. Capped at a week so
+// a nonsense number is refused rather than stored.
+const refresh = zValidate(z.object({
+  refresh_token: z.string().min(1),
+  idle_seconds: z.number().int().min(0).max(7 * 24 * 3600).optional(),
+}));
 /* 2FA.
  *
  * `code` is a 6-digit TOTP OR one of the ten recovery codes (14401), which is

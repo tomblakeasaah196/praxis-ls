@@ -45,6 +45,7 @@ const events = require("./leave_allowance.events");
 const rules = require("./leave.rules");
 const employeeService = require("../../master/employees/employees.service");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
+const { tellHr } = require("./leave-request-notify");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "leave_allowance", events });
 
@@ -258,10 +259,14 @@ module.exports = {
       });
     }
 
-    return base.create(client, {
+    const row = await base.create(client, {
       data: { ...data, leave_type_id: type.leave_type_id, days },
       actor,
     });
+    // B-07: HR hears at once, by name and dates, including the HR people the
+    // approval chain does not name (leave-request-notify.js).
+    await tellHr(client, { row, typeName: type.name, actor });
+    return row;
   },
 
   /** Re-price when the dates, the half days or the type move. */

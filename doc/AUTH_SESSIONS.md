@@ -1,5 +1,15 @@
 # Auth & sessions — how it works, and the two traps in it
 
+> **2026-12-03 — the lock rule changed again (meeting with the SmartLS CEO,
+> B-05).** An hour with no real activity locks (`SESSION_IDLE_MIN`, 60); eight
+> hours after sign-in the person signs in again (`SESSION_LENGTH_MIN`, 480), but
+> never mid-work: past that point the lock waits for a ten-minute pause
+> (`SESSION_PAUSE_MIN`), with a day-long backstop (`SESSION_HARD_MAX_MIN`).
+> Activity is what the BROWSER sees (keys, clicks, scrolls, touch, drags, an
+> upload, a call, a video), shared across tabs, and reported to the server as
+> `idle_seconds` on every refresh. Read "The lock rule since 3 Dec 2026" at the
+> end first; the two-hour section above it is history.
+
 > **2026-09 — the session model changed.** Sessions now END two hours after
 > sign-in (`SESSION_MAX_AGE_MIN`), whatever the activity; the screen LOCKS rather
 > than signing out, and "Keep me signed in" is gone. Read "The two-hour ceiling
@@ -216,12 +226,56 @@ PIN, refresh and passkey verify. They are per IP and an office is one IP: with
 everyone who arrived at 08:00 unlocking at 10:00, counting successful sign-ins
 would refuse the eleventh person in the building.
 
+## The lock rule since 3 Dec 2026
+
+**The rule (owner's decision after the SmartLS CEO demo, B-05).** "Idle must
+really be idle. No one should ever be working and it locks them out."
+
+- **Idle:** an hour (`SESSION_IDLE_MIN`) with no real user action in ANY tab
+  locks the screen. A "Still there?" toast comes two minutes before.
+- **Length:** eight hours (`SESSION_LENGTH_MIN`) after sign-in the person signs
+  in again, but only at their next pause: working through the mark carries on
+  (one heads-up toast), and ten minutes with nothing done (`SESSION_PAUSE_MIN`)
+  locks.
+- **Backstop:** a day (`SESSION_HARD_MAX_MIN`) however active, so a lifted
+  refresh token cannot be kept alive for ever by claiming activity.
+
+**Who knows whether the person is working: the browser.** `lib/activity.ts`
+counts keys, clicks, pointer movement, scrolls (captured from any element),
+wheel, touch, input and IME composition, drags and drops, and HOLDS the session
+while an upload runs (`apiWithProgress`), a call is live (call-session) or a
+video or audio element plays. The last activity is shared through localStorage,
+so typing in one window keeps another unlocked. An event that arrives after the
+limit (a laptop waking) does not count: the lock timer's guard runs first.
+
+**Server** (`session-policy.js` `verdict()`): every refresh carries
+`idle_seconds`; the idle window and the overtime decision use it, because a
+polling tab refreshes with nobody at it and a person typing a long form makes
+no request. A client that sends none (an old build) is judged by its last
+refresh and gets no overtime. `last_seen_at` now records the person's last
+activity (`touchSession(sid, idle)`), so the Sessions screen reads "last used".
+Access tokens are capped at the length (so the API asks again at that moment)
+and at the pause window past it; refresh tokens live to the backstop, so a
+person typing across the mark finds theirs alive. Sign-in and refresh return
+`session_idle_limit` and `session_pause_limit` beside `session_expires_in`
+(0 once past the length) and `session_max_age`.
+
+**The names changed with the meaning** (`SESSION_INACTIVITY_MIN` measured
+refreshes; `SESSION_MAX_AGE_MIN` was a hard ceiling), so a server `.env` still
+carrying the old lines cannot silently keep the old rule. Zod drops them.
+
+A timed lock also ends the session server-side (best effort), like "Lock
+screen". The live socket (`lib/comms-socket.ts`) reads the CURRENT access token
+on every connect, so it survives token refreshes and server restarts.
+
 ## Settings and where they bite
 
 | Setting                        | Default | Bites                                                                       |
 | ------------------------------ | ------- | --------------------------------------------------------------------------- |
-| `SESSION_MAX_AGE_MIN`          | `120`   | Hard session life from sign-in; the screen locks. Caps every token's `exp`. |
-| `SESSION_INACTIVITY_MIN`       | `30`    | Idle kill (no refresh for this long — asleep, closed, long hidden).         |
+| `SESSION_IDLE_MIN`             | `60`    | No real activity (any tab) for this long locks. Judged by `idle_seconds`.   |
+| `SESSION_LENGTH_MIN`           | `480`   | Sign in again after this long, at the next pause. Caps the access token.   |
+| `SESSION_PAUSE_MIN`            | `10`    | Past the length, a pause this long locks.                                   |
+| `SESSION_HARD_MAX_MIN`         | `1440`  | Absolute backstop; caps the refresh token and the Redis index TTL.          |
 | `CREDENTIAL_ENROL_WINDOW_MIN`  | `15`    | Passkey / PIN enrolment without re-entering the password.                   |
-| `JWT_ACCESS_TTL`               | `15m`   | Refresh cadence. **Must stay below `SESSION_INACTIVITY_MIN`** — see Trap 1. |
-| `JWT_REFRESH_TTL`              | `30d`   | Now always cut to the session's remaining life; the Redis index TTL.        |
+| `JWT_ACCESS_TTL`               | `15m`   | Refresh cadence while working. Keep it well below `SESSION_IDLE_MIN`.       |
+| `JWT_REFRESH_TTL`              | `30d`   | Always cut to the backstop.                                                 |

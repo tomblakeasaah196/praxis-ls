@@ -95,10 +95,20 @@ async function setRefreshJti(client, sessionId, jti) {
   );
 }
 
-async function touchSession(client, sessionId) {
+/**
+ * Record when the person last did something: `idleSeconds` ago by the client's
+ * report (0 when it sent none). `last_seen_at` is the person's last activity,
+ * not the tab's last refresh, so the idle rule and the Sessions screen both
+ * read it as "last used". GREATEST: a late refresh from a tab that saw older
+ * activity never moves it backwards.
+ */
+async function touchSession(client, sessionId, idleSeconds = 0) {
+  const idle = Number.isFinite(Number(idleSeconds)) && Number(idleSeconds) > 0 ? Math.floor(Number(idleSeconds)) : 0;
   await client.query(
-    `UPDATE user_session SET last_seen_at = now() WHERE session_id = $1`,
-    [sessionId],
+    `UPDATE user_session
+        SET last_seen_at = GREATEST(last_seen_at, now() - make_interval(secs => $2::int))
+      WHERE session_id = $1`,
+    [sessionId, idle],
   );
 }
 
