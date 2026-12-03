@@ -175,7 +175,13 @@ const insertItem = (client, item) => insertOne(client, "payroll_run_item", item)
 async function listItems(client, runId) {
   const { rows } = await client.query(
     `SELECT pri.*, e.full_name AS employee_name, e.cnps_number AS cnps_number,
-            e.staff_no, e.job_title, e.department
+            e.staff_no, e.job_title, e.department,
+            -- 14820: whether the payslip email has somewhere to go, and whether
+            -- the employee has confirmed receipt with their own signature.
+            (NULLIF(btrim(e.email::text), '') IS NOT NULL) AS has_email,
+            (SELECT max(ds.signed_at) FROM document_signature ds
+              WHERE ds.entity_ref = 'payslip:' || pri.payroll_run_item_id::text
+                AND ds.sign_reason = 'ACKNOWLEDGED' AND ds.revoked_at IS NULL) AS acknowledged_at
        FROM payroll_run_item pri
        LEFT JOIN employee e ON e.employee_id = pri.employee_id
       WHERE pri.payroll_run_id = $1
@@ -217,7 +223,10 @@ async function payslipsForEmployee(client, employeeId, { includeAll = false } = 
     : "('APPROVED','VALIDATED','DISBURSED')";
   const { rows } = await client.query(
     `SELECT pri.payroll_run_item_id, pri.gross, pri.net_pay,
-            pr.period_code, pr.status, pr.entity_id
+            pr.period_code, pr.status, pr.entity_id,
+            (SELECT max(ds.signed_at) FROM document_signature ds
+              WHERE ds.entity_ref = 'payslip:' || pri.payroll_run_item_id::text
+                AND ds.sign_reason = 'ACKNOWLEDGED' AND ds.revoked_at IS NULL) AS acknowledged_at
        FROM payroll_run_item pri
        JOIN payroll_run pr ON pr.payroll_run_id = pri.payroll_run_id
       WHERE pri.employee_id = $1 AND pr.status IN ${statuses}

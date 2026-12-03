@@ -12,7 +12,8 @@ import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harn
 import { MyHrPage } from "./my-hr";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
-// The advance dialog's signing step reads who is signed in.
+// The Pay tab's Confirm Receipt and the advance dialog's signing step both
+// read who is signed in.
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const ROUTES = {

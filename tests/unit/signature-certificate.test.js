@@ -251,7 +251,7 @@ describe("§6.9 criterion 9 — the rendered document carries it all", () => {
   test("an unregistered or unloadable document does not stop the certificate existing", () => {
     // "We could not re-check at issue time" is a fact worth printing, not a
     // reason to withhold the evidence document entirely.
-    expect(certificate.recheck("PAYSLIP", {}, 1)).toBeNull();
+    expect(certificate.recheck("SALARY_CERTIFICATE", {}, 1)).toBeNull();
     expect(certificate.recheck("FINAL_INVOICE", fixtures.FINAL_INVOICE, 1)).toBe(CONTENT_HASH);
   });
 });

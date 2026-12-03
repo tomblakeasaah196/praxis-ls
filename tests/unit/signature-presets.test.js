@@ -91,7 +91,7 @@ describe("the eligibility funnel — §3.4", () => {
   });
 
   test("an unsignable doc type is refused outright", async () => {
-    await expect(presets.resolveMenu(makeClient(), { docType: "PAYSLIP" }))
+    await expect(presets.resolveMenu(makeClient(), { docType: "SALARY_CERTIFICATE" }))
       .rejects.toMatchObject({ code: "DOC_TYPE_NOT_SIGNABLE" });
   });
 

@@ -48,6 +48,7 @@ const GOLDEN = {
   COSTING: "e95d4f53d1b05af3c9673f0b839ec3416771c5f8843466f660fbd16eca66c6f9",
   CASH_REQUEST: "dd8a5816b357243b43425a8ac9293a144febaacf20d40aa5a99e89a8609934cf",
   CASH_PAYMENT_RECEIPT: "908d7dc3daa5bf663d8151aae6b28152166aa8ee7a949a6c0cff369d7172bef8",
+  PAYSLIP: "7c72bd0a9944a474086e0761405dd5b61caa04ea78d1e68d474869f2656a829c",
   SALARY_ADVANCE_AGREEMENT: "41cd48a5822b178c32ed9dea08fc656594b407bea0c8d5b9c0a0d46fdd431e8d",
 };
 
@@ -118,7 +119,23 @@ describe("canonical payload — the hashed contract", () => {
   });
 
   test("an unregistered doc type throws rather than hashing nothing", () => {
-    expect(() => canonical.hash("PAYSLIP", {})).toThrow(/NO_CANONICAL_PAYLOAD|canonical signature payload/);
+    expect(() => canonical.hash("SALARY_CERTIFICATE", {})).toThrow(/NO_CANONICAL_PAYLOAD|canonical signature payload/);
+  });
+
+  test("a payslip's seal survives being marked Paid and next month's leave", () => {
+    // Sealed at VALIDATED, printed again at DISBURSED with the payment date:
+    // that reprint must not read as AMENDED. Nor must a later promotion.
+    const later = JSON.parse(JSON.stringify(fixtures.PAYSLIP));
+    later.payment.date = "2026-08-31";
+    later.leave.balance = 14.5;
+    later.employee.job_title = "Chef d'exploitation";
+    expect(canonical.hash("PAYSLIP", later)).toBe(GOLDEN.PAYSLIP);
+  });
+
+  test("a payslip whose net was altered no longer matches its seal", () => {
+    const forged = JSON.parse(JSON.stringify(fixtures.PAYSLIP));
+    forged.slip.net_pay = 575512;
+    expect(canonical.hash("PAYSLIP", forged)).not.toBe(GOLDEN.PAYSLIP);
   });
 
   /**

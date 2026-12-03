@@ -20,6 +20,9 @@ router.use(authMiddleware);
 // Self-service — the caller's own payslips (My HR). No MOD grant.
 router.get("/mine", controller.mine);
 router.get("/mine/:runItemId/pdf", controller.ownPayslipPdf);
+// Confirming receipt of your own payslip (14820): signed in is enough, the
+// payslip must be yours (checked in the service), and the proof is yours.
+router.post("/mine/:runItemId/acknowledge", validator.acknowledge, controller.acknowledgePayslip);
 // …and what they still owe. An employee is always entitled to know what is
 // being recovered from their pay and how much is left.
 router.get("/advances/mine", controller.myAdvances);
@@ -87,5 +90,8 @@ router.post("/:id/compute", requirePermission(M, "edit"), validator.compute, con
 const TRANSITION_ACTION = transitionActions.payrollStatus;
 
 router.post("/:id/status", validator.status, requireTransitionPermission(M, TRANSITION_ACTION, { field: "status" }), controller.setStatus);
+// Email the payslips that have not gone yet: the same grant as marking the run
+// Paid, which is what sends them the first time.
+router.post("/:id/payslips/send", requirePermission(M, "approve"), validator.sendPayslips, controller.sendPayslips);
 
 module.exports = { basePath: "/payroll", feature: null, router };

@@ -114,10 +114,12 @@ async function payslipData(client, itemId) {
             r.payroll_run_id, r.period_code, r.entity_id, r.status AS run_status, r.updated_at AS run_updated_at,
             e.full_name, e.staff_no, e.cnps_number, e.niu, e.job_title, e.department,
             e.hired_on, e.terminated_on, e.employment_type, e.marital_status, e.dependent_children,
-            e.payment_method, e.bank_block, e.salary_currency
+            e.payment_method, e.bank_block, e.salary_currency,
+            ce.legal_name AS employer_name
        FROM payroll_run_item i
        JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id
        LEFT JOIN employee e ON e.employee_id = i.employee_id
+       LEFT JOIN corporate_entity ce ON ce.entity_id = r.entity_id
       WHERE i.payroll_run_item_id = $1`,
     [itemId],
   );
@@ -168,6 +170,10 @@ async function payslipData(client, itemId) {
     // then the entity default through template.service.resolveDocLanguage.
     reader_language: lang,
     employer: {
+      // The employer as the seal names it (14820): the letterhead prints the
+      // entity separately, but the signed payload and the verification page
+      // need the name the payslip was issued under.
+      name: it.employer_name || null,
       cnps_number: employerBlock.cnps_number || null,
       collective_agreement: settings && settings.collective_agreement ? settings.collective_agreement : null,
     },

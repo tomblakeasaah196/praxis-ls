@@ -57,10 +57,18 @@ const HEIGHT_MM = {
   wordsLine: 2.4,    // each line of the net in words
   lower: 29.4,       // year to date beside payment and leave
   foot: 7.4,         // the rule, the page label and the provenance line
+  signHead: 5.6,     // the signature boxes' heading band and the margin above them
 };
-/* The verification block keeps its millimetres: a QR below ~0.5mm a module
-   stops scanning (§3.7). The code and the hint under it are type, and scale. */
-const FIXED_MM = { vfyQr: 22, vfyText: 7.2, rowRule: 0.15, blockRules: 0.5 };
+/*
+ * Millimetres that do not shrink with k.
+ *
+ * The signature box (14820) is reserved on EVERY copy, signed or not, so that
+ * sealing never reflows the sheet: `seal` is one seal (or the empty well that
+ * waits for it), `stampedSeal` one carrying a company seal (27mm round, plus
+ * the box's padding). The QR is inside the seal now and the foot no longer
+ * prints a second one, so the foot's QR is gone from this budget.
+ */
+const FIXED_MM = { seal: 29, stampedSeal: 34, stampRow: 21, rowRule: 0.15, blockRules: 0.5 };
 
 /* How many characters a line holds, for the wrap estimate (measured). */
 const PER_LINE = { facts4: 28, label: 44, why: 50, words: 34 };
@@ -298,6 +306,10 @@ const STYLE = `<style>
   .ps-ln { font-size: calc(7.8pt * var(--k)); line-height: 1.35; }
   .ps-ln + .ps-ln { margin-top: calc(1mm * var(--k)); }
   .ps-ln .k { display: block; font-size: calc(6.2pt * var(--k)); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ps-muted); }
+  /* The two signature boxes (14820): the company's about three quarters of the
+     width, the employee's about one quarter. */
+  .ps-sign .sb:first-child { flex: 3 1 0; }
+  .ps-sign .sb:last-child { flex: 1 1 0; }
 </style>`;
 
 /*
@@ -324,7 +336,7 @@ const PAYSLIP = {
   HEIGHT_MM,
   FIXED_MM,
   payRows,
-  build: (d, cfg, entity, verify) => {
+  build: (d, cfg, entity, _verify) => {
     const lang = cfg.language === "fr" ? "fr" : "en";
     const t = (pair) => k.t(pair, lang);
     const s = d.slip || {};
@@ -398,7 +410,21 @@ const PAYSLIP = {
         : "",
     ].filter(Boolean).join("");
 
-    const vfy = Boolean(verify && typeof verify === "object" && verify.code && cfg.show && cfg.show.qr);
+    /*
+     * The seals (14820): the employer's, applied when the run is validated,
+     * and the employee's acknowledgement (reason ACKNOWLEDGED), each in its
+     * own box. The employee's prints without a QR: the page carries one, on
+     * the employer's seal, and the verification page it opens lists both.
+     */
+    const seals = Array.isArray(d.seals) ? d.seals.filter(Boolean) : [];
+    const received = seals.filter((x) => x.reasonCode === "ACKNOWLEDGED").map((x) => ({ ...x, code: null, qrSvg: null }));
+    const issued = seals.filter((x) => x.reasonCode !== "ACKNOWLEDGED");
+    const F = FIXED_MM;
+    const issuedMm = issued.length
+      ? issued.reduce((mm, x) => mm + (x.companySealB64 || x.nameStampB64 ? F.stampedSeal : F.seal), 0)
+      : F.seal;
+    const receivedMm = received.reduce((mm, x) => mm + F.seal + (x.companySealB64 || x.nameStampB64 ? F.stampRow : 0), 0);
+    const signMm = Math.max(issuedMm, receivedMm);
 
     // ── The fit, solved from what is about to print ──────────────────────
     const shell = k.shellMm(entity, cfg);
@@ -419,15 +445,15 @@ const PAYSLIP = {
       + tableMm
       + H.summary + linesOf(words, PER_LINE.words) * H.wordsLine
       + (ytd || side ? H.lower : 0)
-      + H.foot + shell.foot
-      + (vfy ? FIXED_MM.vfyText : 0);
+      + H.signHead
+      + H.foot + shell.foot;
     /*
      * Hairlines do not scale: a 0.15mm rule is 0.15mm at every k. Forty rows
      * of them are 6mm the solver cannot shrink, and counting them as type
      * spilled the heaviest payslip by two millimetres onto a second sheet.
      */
-    const ruled = 8; // period, employer, employee, table, summary, two lower blocks, foot
-    const fixedMm = shell.fixed + (vfy ? FIXED_MM.vfyQr : 0)
+    const ruled = 9; // period, employer, employee, table, summary, two lower blocks, signatures, foot
+    const fixedMm = shell.fixed + signMm
       + rows.length * FIXED_MM.rowRule + ruled * FIXED_MM.blockRules;
     const cfgFit = { ...cfg, fit: k.fitScale(scalingMm, k.fitBudgetMm(cfg), fixedMm) };
 
@@ -466,6 +492,19 @@ const PAYSLIP = {
       ]) + `</div>`
       : "";
 
+    const company = entity.legal_name || "";
+    const signatures = `<div class="ps-sign">` + k.signStrip([
+      {
+        title: { fr: `Pour ${k.esc(company)}`, en: `For ${k.esc(company)}` },
+        html: k.sealsOrReserve(issued, cfgFit, { titled: true, reserveMm: F.seal }),
+      },
+      {
+        // Empty until the employee confirms receipt: no line, no placeholder.
+        title: { fr: "Reçu par le salarié", en: "Received by the employee" },
+        html: received.map((x) => k.sealBlock(x, cfgFit, { titled: true, narrow: true })).join(""),
+      },
+    ], cfgFit) + `</div>`;
+
     const body = `<div class="sheet" style="${vars(cfg)}">${STYLE}`
       + k.standardHead(entity, cfgFit)
       + k.docName(L("Bulletin de paie", "Payslip"), d.number, cfgFit, { ref: true })
@@ -473,7 +512,9 @@ const PAYSLIP = {
       + `<div class="grow">${payTable(rows, lang)}</div>`
       + summary
       + lower
-      + k.standardFoot(entity, cfgFit, verify, {
+      + signatures
+      // No QR in the foot: the employer's seal carries the page's one.
+      + k.standardFoot(entity, cfgFit, null, {
         pageLabel: `${t(L("Page", "Page"))} 1 / 1`,
         provenance: cfa
           ? t(L("Montants en francs CFA", "Amounts in CFA francs"))

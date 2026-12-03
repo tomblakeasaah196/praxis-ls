@@ -22,6 +22,7 @@ const { computePayslip, DEFAULTS } = require("./payroll.rules");
 const inputs = require("./payroll.inputs");
 const posting = require("./payroll.posting");
 const summary = require("./payroll.summary");
+const payslipSeal = require("./payslip.seal");
 const { logger } = require("../../../config/logger");
 const payrollRates = require("../../../services/accounting/payroll-rates");
 const journal = require("../../finance/journal_entry/journal_entry.service");
@@ -246,11 +247,25 @@ async function compute(client, { id, config = null, actor = {} }) {
   };
 }
 
-async function setStatus(client, { id, status, actor = {}, viaChain = false }) {
+/**
+ * Move a run along its lifecycle.
+ *
+ * At VALIDATED every payslip is sealed in the validator's name (14820,
+ * payslip.seal): `marks` is their own My Signature, loaded by the controller
+ * on the identity connection, and `proof` the one confirmation that stands for
+ * the whole run. The seals are best-effort and never undo the validation; the
+ * returned run carries `sealing: { sealed, failed, reason }` so the page can
+ * say what happened. The emails at DISBURSED are the caller's to queue, after
+ * the transaction has committed (payslip.mail).
+ */
+async function setStatus(client, { id, status, actor = {}, viaChain = false, marks = null, proof = null }) {
   const before = await repo.findRun(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
   const allowed = TRANSITIONS[before.status] || [];
   if (!allowed.includes(status)) throw new AppError("INVALID_TRANSITION", `Cannot move payroll ${before.status} → ${status}`, 422);
+  // The validator's confirmation is settled before anything moves: a wrong
+  // password refuses the validation, it does not leave it half-sealed.
+  const settled = status === "VALIDATED" ? await payslipSeal.settleForRun(client, { runId: id, actor, proof }) : null;
   // Approving/rejecting directly while a chain is live would skip it (W4).
   if (status === "APPROVED" || status === "REJECTED") {
     await assertNoPendingChain(client, ref(id), { viaChain, what: "payroll run" });
@@ -275,6 +290,9 @@ async function setStatus(client, { id, status, actor = {}, viaChain = false }) {
     // anybody having to notice.
     await advances.applyForRun(client, { payrollRunId: id, actor });
   }
+  const sealing = status === "VALIDATED"
+    ? await payslipSeal.sealRun(client, { runId: id, actor, marks, settled })
+    : null;
   // On submit-for-approval, open the tenant's configurable approval chain (bound
   // to payroll.status_changed). No workflow bound → autoApproved; the manual
   // APPROVED transition path is unchanged (BUILD_CONVENTIONS §2).
@@ -287,7 +305,7 @@ async function setStatus(client, { id, status, actor = {}, viaChain = false }) {
   }
   await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.status, to: status } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
-  return row;
+  return sealing ? { ...row, sealing } : row;
 }
 
 /**

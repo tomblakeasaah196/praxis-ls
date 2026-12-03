@@ -89,6 +89,17 @@ const dash = (v) => (str(v).trim() || "—");
 /** A summary row. `label` is bilingual; the service picks a side on the way out. */
 const f = (key, fr, en, value) => ({ key, label: { fr, en }, value: str(value) });
 
+const MONTH_WORDS = {
+  fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+};
+/** A payroll period ("2026-07") in words, in the reader's language. */
+function monthWords(code, lang) {
+  const [y, m] = str(code).split("-").map(Number);
+  if (!y || !m || m < 1 || m > 12) return dash(code);
+  return `${MONTH_WORDS[lang === "en" ? "en" : "fr"][m - 1]} ${y}`;
+}
+
 // ───────────────────────────────────────────────────────────────────────────
 // Field labels for the amendment panel.
 //
@@ -148,10 +159,19 @@ const CHANGED_FIELD = new Map(Object.entries({
   gross_salary:        { fr: "Rémunération",        en: "Remuneration",     show: false },
   clauses:             { fr: "Clauses",             en: "Clauses",          show: false },
   reserves:            { fr: "Réserves",            en: "Reserves",         show: false },
+  // The payslip's own keys (14820). The month, the gross and the net are shown
+  // because the verification page already publishes them (see its resolver);
+  // the line-by-line breakdown is named only.
+  period:              { fr: "Mois",                en: "Month",            show: true },
+  employer:            { fr: "Employeur",           en: "Employer",         show: true },
+  gross:               { fr: "Salaire brut",        en: "Gross pay",        show: true },
+  net_pay:             { fr: "Net à payer",         en: "Net pay",          show: true },
+  earnings:            { fr: "Gains",               en: "Earnings",         show: false },
+  withholdings:        { fr: "Retenues",            en: "Withholdings",     show: false },
+  other_deductions:    { fr: "Autres retenues",     en: "Other deductions", show: false },
   // The salary advance agreement's own keys (14810). The schedule is what the
   // employee signed for, and their own copy prints it, so it is shown; the
   // staff number is named only, like the employee it identifies.
-  employer:            { fr: "Employeur",           en: "Employer",         show: true },
   staff_no:            { fr: "Matricule",           en: "Staff number",     show: false },
   instalments:         { fr: "Mensualités",         en: "Instalments",      show: true },
   instalment_amount:   { fr: "Mensualité",          en: "Monthly instalment", show: true },
@@ -370,6 +390,31 @@ const RESOLVERS = new Map(Object.entries({
       f("dossier_ref", "Dossier", "File", dash(p.dossier_ref)),
       f("amount", "Montant décaissé", "Amount disbursed", money(p.amount, p.currency)),
       f("balance", "Reste à décaisser", "Balance to disburse", money(p.balance, p.currency)),
+    ],
+  }),
+
+  /**
+   * The payslip (14820). The one resolver here that publishes a salary, on
+   * purpose, and the opposite of EMPLOYMENT_CONTRACT above.
+   *
+   * A contract's salary is HIDDEN because the contract is a promise a stranger
+   * has no business pricing, and nothing about verifying it needs the figure.
+   * A payslip is the other way round: the figures ARE the document. It is the
+   * paper a bank, a landlord or a visa office is handed as proof of income,
+   * and the forgery it attracts is an edited gross or net. A verification page
+   * that would not state them could only confirm that SOME payslip was sealed,
+   * not that the one in the holder's hand says what was paid. So the month,
+   * the employee, the employer, the gross and the net are shown; the
+   * line-by-line breakdown, the CNPS numbers and the deductions are not.
+   */
+  PAYSLIP: (p, lang) => ({
+    title: { fr: "Bulletin de paie", en: "Payslip" },
+    fields: [
+      f("employee", "Salarié", "Employee", dash(p.employee)),
+      f("employer", "Employeur", "Employer", dash(p.employer)),
+      f("period", "Mois", "Month", monthWords(p.period, lang)),
+      f("gross", "Salaire brut", "Gross pay", money(p.gross, p.currency)),
+      f("net_pay", "Net à payer", "Net pay", money(p.net_pay, p.currency)),
     ],
   }),
 

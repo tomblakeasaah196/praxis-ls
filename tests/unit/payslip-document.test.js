@@ -37,6 +37,14 @@ const ENTITY = {
   phone: "+237 233 420 281",
 };
 const VERIFY = { url: "https://smartls.cm/v/A4B7K92MXQ1P", code: "A4B7K92MXQ1P", qrSvg: '<svg id="verify-qr"></svg>' };
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
+/** A seal as seal-view builds it: the validator's, with a company seal and a name stamp. */
+const SEAL = (over = {}) => ({
+  reasonCode: "ISSUED", reason: "Émis", signerName: "Aïssatou Njoya", signerRole: "DRH",
+  signedAt: "03/12/2026 10:42 UTC", contentHash: "7c72bd0a9944a474086e", code: "A4B7K92MXQ1P",
+  qrSvg: '<svg id="seal-qr"></svg>', forParty: "SMART", markImageB64: PNG,
+  companySealB64: PNG, nameStampB64: PNG, ...over,
+});
 
 const render = (data, lang = "fr", over = {}, verify = null) =>
   TPL.build(data, kit.mergeCfg({}, { language: lang, ...over }), ENTITY, verify);
@@ -173,8 +181,10 @@ describe("what it must not print", () => {
 describe("one sheet, whatever it carries", () => {
   const budget = kit.fitBudgetMm(kit.mergeCfg({}, {}));
 
-  it("prints a typical payslip near full size", () => {
-    expect(scaleOf(render(TPL.sampleData, "fr"))).toBeGreaterThan(0.85);
+  it("prints a typical payslip at a readable size, with its signature box reserved", () => {
+    // 0.893 before the box (14790); 0.775 with it (14820), measured in
+    // Chromium on one sheet. The box is the cost of a page that never reflows.
+    expect(scaleOf(render(TPL.sampleData, "fr"))).toBeGreaterThanOrEqual(0.77);
   });
 
   it("sets a fuller payslip tighter, monotonically, rather than on two sheets", () => {
@@ -184,15 +194,71 @@ describe("one sheet, whatever it carries", () => {
     expect(ks[3]).toBeGreaterThanOrEqual(kit.FIT_FLOOR);
   });
 
-  it("budgets the QR as millimetres that do not shrink", () => {
-    const without = scaleOf(render(sized(8, 2), "fr"));
-    const withQr = scaleOf(render(sized(8, 2), "fr", {}, VERIFY));
-    expect(withQr).toBeLessThan(without);
+  it("reserves the signature box on every copy, so sealing does not reflow the sheet", () => {
+    const unsigned = scaleOf(render(sized(8, 2), "fr"));
+    const plain = { ...sized(8, 2), seals: [SEAL({ companySealB64: null, nameStampB64: null })] };
+    expect(scaleOf(render(plain, "fr", {}, VERIFY))).toBe(unsigned);
+  });
+
+  it("budgets a company seal as millimetres that do not shrink", () => {
+    const plain = scaleOf(render({ ...sized(8, 2), seals: [SEAL({ companySealB64: null, nameStampB64: null })] }, "fr"));
+    const stamped = scaleOf(render({ ...sized(8, 2), seals: [SEAL()] }, "fr"));
+    expect(stamped).toBeLessThan(plain);
   });
 
   it("solves against the real printable height", () => {
     expect(budget).toBe(264);
     expect(TPL.HEIGHT_MM.row).toBeGreaterThan(4);
+  });
+});
+
+describe("the two signature boxes (14820)", () => {
+  const ACK = SEAL({
+    reasonCode: "ACKNOWLEDGED", reason: "Accusé de réception", signerName: "Jean Mballa",
+    signerRole: "Chef de quai", code: "ZZZZ9999YYYY", companySealB64: null, nameStampB64: null,
+  });
+
+  it("names the company over its box and the employee over theirs", () => {
+    const html = visible(render(TPL.sampleData, "fr"));
+    expect(html).toContain(`Pour ${ENTITY.legal_name}`);
+    expect(html).toContain("Reçu par le salarié");
+    expect(visible(render(TPL.sampleData, "en"))).toContain("Received by the employee");
+  });
+
+  it("keeps the employee's box empty until they confirm receipt: no line, no placeholder", () => {
+    const html = visible(render({ ...TPL.sampleData, seals: [SEAL()] }, "fr"));
+    const box = html.split("Reçu par le salarié")[1].split('<div class="sfoot">')[0];
+    expect(box).not.toMatch(/_{3,}|Nom|Signature|seal/);
+  });
+
+  it("puts the employer's seal in the company box and the acknowledgement in the employee's", () => {
+    const html = visible(render({ ...TPL.sampleData, seals: [SEAL(), ACK] }, "fr"));
+    const [company, employee] = html.split("Reçu par le salarié");
+    expect(company).toContain("Aïssatou Njoya");
+    expect(company).not.toContain("Jean Mballa · Chef de quai");
+    expect(employee).toContain("Jean Mballa · Chef de quai");
+    expect(employee).toContain("Accusé de réception");
+  });
+
+  it("prints one QR on the page: the employer's seal's, never the foot's or the employee's", () => {
+    const html = visible(render({ ...TPL.sampleData, seals: [SEAL(), ACK] }, "fr", {}, VERIFY));
+    expect(html).toContain("A4B7-K92M-XQ1P");
+    expect(html).not.toContain("ZZZZ-9999-YYYY");
+    expect(html.match(/class="vfy"/g)).toHaveLength(1);
+  });
+
+  it("prints the company seal and the name stamp exactly as uploaded, beside the signature", () => {
+    const html = visible(render({ ...TPL.sampleData, seals: [SEAL()] }, "fr"));
+    expect(html).toContain(`<img class="cseal" src="${PNG}"`);
+    expect(html).toContain(`<img class="nstamp" src="${PNG}"`);
+    expect(html).not.toMatch(/filter:|mix-blend/);
+  });
+
+  it("does not print the method or the document number under the signature", () => {
+    const html = visible(render({ ...TPL.sampleData, seals: [SEAL()] }, "fr"));
+    const box = html.split("ps-sign")[1];
+    expect(box).not.toMatch(/passkey|mot de passe|BP-2026-07-014/i);
+    expect(box).toContain("Empreinte du contenu 7c72bd0a9944a474");
   });
 });
 

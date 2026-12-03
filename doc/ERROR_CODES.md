@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (762)
+## All codes (764)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AI_ACTION_FORBIDDEN` | 403 | 1× | — |
 | `AI_UNAVAILABLE` | 403, 503 | 6× | — |
 | `ALLOCATION_EXCEEDS` | 422 | 1× | — |
-| `ALREADY_ACKNOWLEDGED` | 409 | 1× | — |
+| `ALREADY_ACKNOWLEDGED` | 409 | 2× | — |
 | `ALREADY_ACTED` | 422 | 1× | — |
 | `ALREADY_ANSWERED` | 409 | 1× | — |
 | `ALREADY_ARCHIVED` | 409 | 1× | — |
@@ -414,7 +414,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 822× | — |
+| `NOT_FOUND` | 404, 422 | 824× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -462,7 +462,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_DOSSIER` | 422 | 2× | — |
 | `NO_EFFECTIVE_CODE` | 422 | 1× | — |
 | `NO_EFFECTIVE_TAX` | 422 | 1× | — |
-| `NO_EMPLOYEE` | 400, 422 | 8× | — |
+| `NO_EMPLOYEE` | 400, 422 | 9× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 8× | — |
 | `NO_ENVELOPE` | 409 | 4× | — |
@@ -553,6 +553,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PASSKEY_REVOKED` | — | 2× | — |
 | `PASSWORD_REQUIRED` | — | 1× | — |
 | `PAYLOAD_TOO_LARGE` | 413 | 1× | — |
+| `PAYSLIP_NOT_ISSUED` | 422 | 1× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
 | `PERMISSION_DENIED` | 403 | 13× | — |
@@ -649,6 +650,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ROUTING_INVALID` | 422 | 2× | — |
 | `RUN_EXISTS` | 409 | 1× | — |
 | `RUN_LOCKED` | 422 | 1× | — |
+| `RUN_NOT_PAID` | 422 | 1× | — |
 | `SAME_LANGUAGE` | 422 | 1× | — |
 | `SAME_PASSWORD` | 422 | 1× | — |
 | `SAME_VALIDATOR_APPROVER` | — | 1× | — |

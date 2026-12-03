@@ -175,6 +175,12 @@ describe("resolveMarks: what a signature prints", () => {
       .rejects.toMatchObject({ code: "COMPANY_SEAL_REQUIRED", status: 422 });
   });
 
+  test("the RECEIVING party is never asked for the seal a type requires (an employee acknowledging a payslip)", async () => {
+    getSetting.mockResolvedValue({ COSTING: { require_seal: true } });
+    const r = await sigService.resolveMarks({}, { ...base, marks: { ...marks, seals: [] }, applyMySignature: true, receipt: true });
+    expect(r).toMatchObject({ markImage: "data:image/png;base64,SIG", sealImage: null });
+  });
+
   test("stamp defaults: require_seal implies the seal tick", async () => {
     getSetting.mockResolvedValue({ PAYSLIP: { require_seal: true, name_stamp: true } });
     await expect(sigService.stampDefaults({}, "PAYSLIP")).resolves.toEqual({ require_seal: true, name_stamp: true, company_seal: true });

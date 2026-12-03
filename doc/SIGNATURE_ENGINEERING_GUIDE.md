@@ -521,6 +521,9 @@ so a float that renders as `1200.00` and one that renders as `1200.004` hash ide
 
 Doc types get a builder as they gain signing. V1 covers: `FINAL_INVOICE`, `PROFORMA_ADVANCE`,
 `QUOTATION`, `PROPOSAL`, `PURCHASE_ORDER`, `DELIVERY_NOTE`, `TRANSIT_ORDER`, `EMPLOYMENT_CONTRACT`.
+`PAYSLIP` joined in `14820` (§6.2b): it binds the figures the employee is paid on, and deliberately
+NOT the payment date, leave balances, job title or year-to-date, which move after issue without the
+payslip having changed.
 An unregistered type throws `422 NO_CANONICAL_PAYLOAD` at signing time — never a silent skip.
 
 ### 3.7 Tokens and codes (Q10 = C, Q11 = B after Round 2)
@@ -824,6 +827,32 @@ optional.
 box empty at the height of one seal (`kit.sealsOrReserve`), and `kit.sealsFixedMm` counts it in the
 fit solver's fixed millimetres, with a stamp row for each seal that carries stamps in a narrow box.
 Type shrinks only to its readable minimum.
+
+### 6.2b Payslips (`14820`)
+
+**Sealed at Validate.** Moving a run to `VALIDATED` seals every payslip in it, as the validator,
+with reason `ISSUED` and the company seal (`stamp_defaults.PAYSLIP.require_seal = true`). One proof
+covers the run: it is settled against the first payslip and the rest are signed under it
+(`payslip.seal.js#sealRun`), each in its own savepoint, so one payslip that cannot be sealed is
+reported and the run still validates, the same best-effort rule as the cash request's `seal()`.
+A validation by Praxis AI seals without images (the AI holds no signature) and the UI says so.
+
+**Emailed at Paid.** `DISBURSED` queues the `payslip-mail` job (`payslip.mail.js#deliverRun`): one
+email per employee, in the language of their contract, through the entity's `payslip.sent` send
+point, with the sealed PDF attached. The body carries **no amounts**, only the month, the employer
+and one button into Apply My Signature. Each row records `payslip_emailed_at` or
+`payslip_email_error` (`NO_EMAIL`, `SUPPRESSED`, or the error code), so a rerun from the run page
+(**Send Payslips**, `POST /payroll/:id/payslips/send`) sends only what has not gone.
+
+**Acknowledged by the employee.** The link lands on My HR › Pay with `?acknowledge=<runItemId>`,
+which asks once and signs with reason `ACKNOWLEDGED` into the employee's box. A receiving party
+never needs the company seal (`signInternal({ receipt: true })`), whatever the type's policy.
+
+**The page.** One A4 page. Two boxes side by side: **Pour {company}** at about three quarters, and
+**Reçu par le salarié** at about a quarter, empty until the employee signs. The employee's seal prints
+without its own QR (one QR per page), and the payslip's own verification QR left the footer because
+the issuer's seal carries it. Both boxes' heights are in the fit solver's fixed millimetres; the
+standard sample sets at k = 0.775.
 
 ### 6.3a Choosing signatories — the candidates resolver
 
@@ -1392,6 +1421,10 @@ slot. Each takes the **stored payload** and returns `{ title, fields: [{label, v
 - `EMPLOYMENT_CONTRACT` → reference, role, start date, **core clause headings** (headings only —
   never clause bodies)
 - `QUOTATION` / `PROPOSAL` → reference, counterparty, total, validity date
+- `PAYSLIP` → employee, employer, month, gross, net pay. Unlike `EMPLOYMENT_CONTRACT`, this one
+  publishes pay: the verify page is reached by scanning a payslip the reader is already holding, and
+  what a bank or landlord needs to know from that scan is that the net printed on it is the net that
+  was issued. The comment on the resolver says so, so nobody "fixes" it into the contract's shape.
 
 Plus, always: signer name and role, whether the name was **claimed or session-resolved** (§1.3(d)),
 the preset card used, the assurance level in plain words ("verified by email code" / "certified by a
@@ -2311,6 +2344,7 @@ flags per run, so reconciling a document clears its flag on the next scan with n
 | `14210_signature_passkey.sql` | — ✅ | `passkey_credential_id`; drops the assurance CHECK (the service owns the list) |
 | `14345_signing_window.sql` | meeting 6 ✅ | `signing_window`; `document_signature.signing_window_id / window_opened_at` (§3.3a) |
 | `14800_my_signature.sql` | My Signature ✅ | `signature_mark`, `company_seal`, `company_seal_holder`, `signing_password_guard`; `document_signature.name_stamp_b64 / company_seal_b64 / company_seal_entity_id / disowned_at`; the Document Templates stamp migrated into each company's seal (§3.3, §3.12a) |
+| `14820_payslip_signature.sql` | Payslips ✅ | reason `ISSUED`; `signature_policy.PAYSLIP` and `stamp_defaults.PAYSLIP`; `payroll_run_item.payslip_emailed_at / payslip_email_error`; `payslip.sent` wired (§6.2b) |
 
 > These numbers are a PLAN. Re-check `migrations/tenant/` and run
 > `node scripts/db/check-migration-numbers.js` immediately before writing each file — the range has
@@ -2352,6 +2386,9 @@ POST   /my-signature/marks/:kind/remove   signed in     ← remove it (fresh pro
 GET    /my-signature/seals                MOD-70 edit   ← every company's seal and its holders
 POST   /my-signature/seals/:entityId      MOD-70 edit   ← upload a company's seal (fresh proof)
 PUT    /my-signature/seals/:entityId/holders MOD-70 edit ← who may apply it
+POST   /payroll/:id/status                MOD-17 per step ← VALIDATED seals every payslip (14820)
+POST   /payroll/:id/payslips/send         MOD-17 approve ← email what has not gone (14820)
+POST   /payroll/mine/:runItemId/acknowledge signed in    ← the employee confirms receipt (14820)
 ```
 
 **Public** (no auth; token is the credential; rate-limited; `tenantDbIn("live")`):
