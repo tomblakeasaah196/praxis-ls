@@ -55,6 +55,40 @@ const FROM_MISSING = {
     + "Add a From address in Comms, Setup, System Email.",
 };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The organisation a fallback-tier email is sent for: its name (trading name,
+ * the one people know it by, else its legal name) and its public contact
+ * email. The corporate entity named by the send, else the oldest active one,
+ * which is the same default the invite email and the signature use.
+ * Null when nothing is on file or the read fails: the fallback's own name and
+ * reply-to then answer, so a missing profile never stops an OTP.
+ */
+async function organisationSender(client, entityId = null) {
+  // A malformed id would make Postgres raise, and a raised query inside the
+  // caller's transaction poisons it, so it is dropped here rather than caught.
+  if (entityId && !UUID.test(String(entityId))) entityId = null;
+  try {
+    const { rows } = await client.query(
+      entityId
+        ? "SELECT trading_name, legal_name, email FROM corporate_entity WHERE entity_id = $1"
+        : `SELECT trading_name, legal_name, email FROM corporate_entity
+            WHERE is_active IS DISTINCT FROM false ORDER BY created_at LIMIT 1`,
+      entityId ? [entityId] : [],
+    );
+    const row = rows && rows[0];
+    if (!row) return null;
+    const name = String(row.trading_name || "").trim() || String(row.legal_name || "").trim() || null;
+    const email = systemEmail.isEmailAddress(row.email) ? String(row.email).trim() : null;
+    return name || email ? { name, email } : null;
+  } catch {
+    /* @silent:storage the organisation's name only decorates the sender; an
+       unreadable profile falls back to the Praxis name and must not fail an OTP. */
+    return null;
+  }
+}
+
 /** Resolve From, SMTP transport and reply-to for a purpose. */
 async function resolveMail(client, { purpose = "NOTIFICATIONS", moduleKey = null, sendPoint = null, entityId = null } = {}) {
   let identity = null;
@@ -163,13 +197,28 @@ async function resolveMail(client, { purpose = "NOTIFICATIONS", moduleKey = null
   // platform round-trip there.
   const fb = client && !tenantHost ? await mailFallback.resolve() : null;
   const fbAddr = fb ? (purpose === "SUPPORT" && fb.support_from ? fb.support_from : fb.from) : null;
+  // ── WHOSE EMAIL IT IS, ON THE FALLBACK SENDER (owner decision, 3 Dec 2026) ─
+  //
+  // An organisation with no email of its own still sends its password resets,
+  // invites and notifications, through the Praxis fallback. Those used to
+  // arrive as the fallback's own name ("Praxis Logistics Solutions"), so a
+  // SmartLS user was emailed by a company they had never heard of, and a
+  // reply went to Praxis. Now the display name is the organisation's
+  // ("SmartLS via Praxis LS") and replies go to the organisation's own
+  // contact address. The ADDRESS stays the configured fallback From: the
+  // fallback host only sends as addresses on its own account, so this changes
+  // what the recipient reads, never what the relay is asked to send as.
+  // Without an organisation name or contact on file, the fallback's own name
+  // and reply-to answer, exactly as before.
+  const org = fbAddr ? await organisationSender(client, entityId) : null;
   // G-8: give the fallback sender its display name (e.g. `"Praxis" <no-reply@praxisls.com>`).
-  const fbFrom = fbAddr ? (fb.from_name ? `"${fb.from_name}" <${fbAddr}>` : fbAddr) : null;
+  const fbName = (org && systemEmail.viaDisplayName(org.name)) || fb?.from_name || null;
+  const fbFrom = fbAddr ? systemEmail.formatFrom(fbAddr, fbName) : null;
   const fbTier = fb && fb.smtp_host
     ? {
       sender_source: fb.source === "env" ? "env" : "fallback",
       from: fbFrom,
-      reply_to: fb.reply_to || null,
+      reply_to: (org && org.email) || fb.reply_to || null,
       smtp_host: fb.smtp_host,
       smtp_port: Number(fb.smtp_port || 587),
       smtp_user: fb.smtp_user || null,

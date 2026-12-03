@@ -38,9 +38,23 @@ test("fromMatchesUser: true, false, or null when nothing can be said", () => {
 test("formatFrom adds a display name safely and leaves a display form alone", () => {
   expect(formatFrom("a@example.com", "Example")).toBe('"Example" <a@example.com>');
   expect(formatFrom("a@example.com", "")).toBe("a@example.com");
-  expect(formatFrom("a@example.com", 'Bad"\r\nBcc: x@evil.example')).toBe('"BadBcc: x@evil.example" <a@example.com>');
+  expect(formatFrom("a@example.com", 'Bad"\r\nBcc: x@evil.example')).toBe('"Bad Bcc: x@evil.example" <a@example.com>');
   expect(formatFrom('"Kept" <a@example.com>', "Other")).toBe('"Kept" <a@example.com>');
   expect(formatFrom("", "Example")).toBeNull();
+});
+
+test("viaDisplayName: the organisation's name, cleaned and capped, then 'via Praxis LS'", () => {
+  expect(systemEmail.viaDisplayName("SmartLS")).toBe("SmartLS via Praxis LS");
+  expect(systemEmail.viaDisplayName("  ")).toBeNull();
+  expect(systemEmail.viaDisplayName(null)).toBeNull();
+  expect(systemEmail.viaDisplayName("A".repeat(100))).toBe(`${"A".repeat(60)} via Praxis LS`);
+  // Capped by character, so an emoji at the cut is never split in half.
+  expect(systemEmail.viaDisplayName("é".repeat(59) + "😀😀")).toBe(`${"é".repeat(59)}😀 via Praxis LS`);
+});
+
+test("cleanDisplayName removes what could break the header and collapses space", () => {
+  expect(systemEmail.cleanDisplayName('a"b\\c<d>e\tf\u0000g')).toBe("a b c d e f g");
+  expect(systemEmail.cleanDisplayName("x".repeat(200)).length).toBe(systemEmail.MAX_NAME);
 });
 
 test("senderFields accept an address, a display form, blank and null; refuse anything else", () => {

@@ -44,7 +44,12 @@ When the fallback is used, system emails go out from a Praxis-owned address:
 - **`no-reply@praxisls.com`** — transactional (OTP, invites, invoices, documents, notifications)
 - **`support@praxisls.com`** — the `SUPPORT` purpose
 
-…sent through the deploy-wide SMTP. **That fallback is configured + live-tested
+…sent through the deploy-wide SMTP. The address is always the configured fallback
+From (the host only sends as its own mailboxes), but the display name is the
+organisation's, `"<organisation> via Praxis LS"` (its corporate entity's trading
+name, else legal name, capped at 60 characters), and Reply-To is the entity's
+public email. Without either on file, the fallback's own name and reply-to are
+used (owner decision, 3 Dec 2026). **That fallback is configured + live-tested
 in the Platform Console** (Integrations → System-email fallback sender), stored
 encrypted in the platform `mail.fallback` setting — _not_ in env. The env vars
 (`SMTP_*`, `MAIL_DEFAULT_FROM`, `MAIL_SUPPORT_FROM`, `MAIL_FALLBACK_DOMAIN`) are

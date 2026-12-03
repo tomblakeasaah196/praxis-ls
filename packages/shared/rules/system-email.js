@@ -67,17 +67,47 @@ function fromMatchesUser(from, smtpUser) {
 }
 
 /**
+ * A display name made safe to sit inside the quotes of a From header.
+ *
+ * Quotes, backslashes, angle brackets and control characters (line breaks
+ * included) become spaces, so the name can neither close its quotes nor start
+ * a header of its own; runs of space collapse; the result is capped at `max`
+ * characters (counted as characters, not UTF-16 halves, so an accented or
+ * emoji name is never cut through the middle). Non-ASCII is left as it is:
+ * the mailer encodes it (RFC 2047) when it writes the header.
+ */
+function cleanDisplayName(name, max = MAX_NAME) {
+  // eslint-disable-next-line no-control-regex
+  const s = String(name ?? "").replace(/[\u0000-\u001f\u007f"\\<>]/g, " ").replace(/\s+/g, " ").trim();
+  const chars = Array.from(s);
+  return chars.length > max ? chars.slice(0, max).join("").trim() : s;
+}
+
+/**
  * The From header for an address and an optional display name. An address
  * already in display form (`"Acme" <a@example.com>`) is returned as it is.
- * Quotes, backslashes and line breaks are stripped from the name so it cannot
- * break out of its quotes or start a header of its own.
  */
 function formatFrom(address, name) {
   const a = String(address ?? "").trim();
   if (!a) return null;
   if (a.includes("<")) return a;
-  const n = String(name ?? "").replace(/["\\\r\n]/g, "").trim();
+  const n = cleanDisplayName(name);
   return n ? `"${n}" <${a}>` : a;
+}
+
+/**
+ * The display name of a system email sent for an organisation through the
+ * Praxis fallback sender: `SmartLS via Praxis LS` (owner decision, 3 Dec 2026).
+ * The recipient sees whose email it is AND that Praxis carried it, the same
+ * shape Google Calendar and Docusign use. French reads it the same, so there is
+ * one form. The organisation's part is capped at MAX_ORG_NAME so a long legal
+ * name cannot push the address out of an inbox's sender column.
+ */
+const VIA_SUFFIX = "via Praxis LS";
+const MAX_ORG_NAME = 60;
+function viaDisplayName(orgName) {
+  const n = cleanDisplayName(orgName, MAX_ORG_NAME);
+  return n ? `${n} ${VIA_SUFFIX}` : null;
 }
 
 const ADDRESS_MESSAGE = "Enter an email address, such as billing@example.com.";
@@ -111,5 +141,9 @@ module.exports = {
   addressOf,
   fromMatchesUser,
   formatFrom,
+  cleanDisplayName,
+  VIA_SUFFIX,
+  MAX_ORG_NAME,
+  viaDisplayName,
   senderFields,
 };
