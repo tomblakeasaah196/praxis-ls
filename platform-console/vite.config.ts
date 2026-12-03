@@ -21,10 +21,16 @@ export default defineConfig({
       // src/lib/pwa.ts registers the worker and offers Reload when a deploy lands.
       registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["favicon.png", "icons/apple-touch-icon.png", "icons/badge-96.png"],
+      includeAssets: [
+        "favicon.svg",
+        "favicon.ico",
+        "icons/praxis-ls-apple-touch-180.png",
+        "icons/praxis-ls-badge-96.png",
+      ],
       manifest: {
+        // One name everywhere, under the phone icon too (owner, 3 Dec 2026).
         name: "Praxis LS Admin",
-        short_name: "PLS Admin",
+        short_name: "Praxis LS Admin",
         description: "Run and monitor Praxis LS.",
         id: "/",
         start_url: "/#/overview",
@@ -33,16 +39,27 @@ export default defineConfig({
         orientation: "any",
         background_color: "#f3f4f6",
         theme_color: "#ffffff",
+        // The Praxis LS cube, rendered from icons-src/praxis-ls-mark.svg by
+        // scripts/generate-console-icons.js (which says what each file is for).
+        // "any" on a white rounded square for Windows and desktop; "maskable"
+        // full-bleed for Android, which cuts its own shape; "monochrome" for
+        // Android's themed icons. The sizes match ANY_SIZES in that script.
         icons: [
-          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-          { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          ...[48, 72, 96, 128, 144, 192, 256, 384, 512].map((n) => ({
+            src: `/icons/praxis-ls-${n}.png`,
+            sizes: `${n}x${n}`,
+            type: "image/png",
+            purpose: "any",
+          })),
+          { src: "/icons/praxis-ls-maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+          { src: "/icons/praxis-ls-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "/icons/praxis-ls-monochrome-512.png", sizes: "512x512", type: "image/png", purpose: "monochrome" },
         ],
       },
       workbox: {
         // The push and notification-click handlers (public/push-handler.js).
         importScripts: ["/push-handler.js"],
-        globPatterns: ["**/*.{js,css,html,woff2,webp,png,svg}"],
+        globPatterns: ["**/*.{js,css,html,woff2,webp,png,svg,ico}"],
         // Only the latin font subsets: the others are never needed for English
         // and French, and precaching them would download every script up front.
         globIgnores: ["**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2"],

@@ -17,8 +17,9 @@ self.addEventListener("push", (event) => {
   const title = p.title || "Praxis LS Admin";
   const options = {
     body: p.body || "",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/badge-96.png",
+    // The app icon, and the alpha-only cube Android draws in the status bar.
+    icon: "/icons/praxis-ls-192.png",
+    badge: "/icons/praxis-ls-badge-96.png",
     tag: p.tag || undefined,
     renotify: Boolean(p.tag && p.renotify),
     requireInteraction: Boolean(p.requireInteraction),
