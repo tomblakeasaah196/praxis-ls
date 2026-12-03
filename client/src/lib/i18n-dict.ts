@@ -445,6 +445,7 @@ export const en = {
   },
   strings: {
     // Contracts engine (14830): the editor, Configure and My HR signing.
+    "Save a signature for next time": "Save a signature for next time",
     "Insert Field": "Insert Field",
     "Write the clause here.": "Write the clause here.",
     "{{title}} wording": "{{title}} wording",
@@ -5773,6 +5774,7 @@ export const fr: Dict = {
   },
   strings: {
     // Contracts engine (14830): the editor, Configure and My HR signing.
+    "Save a signature for next time": "Enregistrer une signature pour la prochaine fois",
     "Insert Field": "Insérer un champ",
     "Write the clause here.": "Rédigez la clause ici.",
     "{{title}} wording": "Texte de {{title}}",
