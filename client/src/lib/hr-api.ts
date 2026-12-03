@@ -1759,8 +1759,14 @@ export type Contract = {
 };
 
 /** One finding from the contract review. `code` is stable; `message` is the
- *  sentence an HR officer reads. */
-export type ContractWarning = { code: string; message: string };
+ *  sentence an HR officer reads; `field` is the field it is about, so the
+ *  editor can take the reader to it. An `error` blocks issuing. */
+export type ContractWarning = {
+  code: string;
+  message: string;
+  level?: "error" | "warning" | "info";
+  field?: string | null;
+};
 
 /** A contract whose term or probation runs out soon — the question nothing
  *  could answer before 0700, because nothing had ever read `end_on`. */
@@ -1783,6 +1789,10 @@ export const createContract = (body: {
   kind: string;
   effective_on?: string;
   end_on?: string;
+  /** Omitted: the hiring entity's own language. */
+  language?: "en" | "fr";
+  /** An AMENDMENT's contract. Required for that kind, refused for the others. */
+  amends_contract_id?: string;
 }) => tenant<Contract>("/contracts", { method: "POST", body });
 export const setContractStatus = (id: string, status: string) =>
   tenant<Contract>(`/contracts/${id}/status`, {
@@ -1801,57 +1811,222 @@ export const renewContract = (
   body: { effective_on?: string; end_on?: string } = {},
 ) =>
   tenant<Contract>(`/contracts/${id}/renew`, { method: "POST", body });
-/** Draft (or re-draft) the contract text. The terms passed here are FACTS the
- *  model must reproduce, not suggestions — see hr_contract.draft. */
-export const draftContract = (
-  id: string,
-  body: {
-    title?: string;
-    /** Which language to WRITE it in. The clauses come back in this language
-     *  and the PDF prints in it; there is no bilingual contract. */
-    language?: "en" | "fr";
-    professional_category?: string;
-    reports_to?: string;
-    job_title?: string;
-    effective_on?: string;
-    end_on?: string;
-    gross_salary?: number;
-    salary_currency?: string;
-    probation_months?: number;
-    notice_days?: number;
-    working_hours?: string;
-    place_of_work?: string;
-  },
-) => tenant<Contract>(`/contracts/${id}/draft`, { method: "POST", body });
+/**
+ * Draft ONE field with the model (14830): an employee's duties, an intern's
+ * objectives or a consultant's scope. The agreement itself is never drafted:
+ * it is the company's wording. The value is saved on the contract by the
+ * server and returned so the editor can show it at once. `value` is null when
+ * nothing could be written (no AI vendor and no written fallback).
+ */
+export const draftContractField = (id: string, body: { field?: ContractDraftField; current?: string } = {}) =>
+  tenant<{ field: ContractDraftField | null; value: string | null; ai_generated: boolean; ai_model: string | null }>(
+    `/contracts/${id}/draft`,
+    { method: "POST", body },
+  );
+export type ContractDraftField = "duties" | "objectives" | "scope";
 
 export const getContract = (id: string) => tenant<Contract>(`/contracts/${id}`);
 
-export const updateContract = (id: string, body: Partial<Contract>) =>
+export const updateContract = (id: string, body: Partial<Contract> | ContractDraftState) =>
   tenant<Contract>(`/contracts/${id}`, { method: "PATCH", body });
 
-/** Terms the review is scored against. The same shape the drafter is told. */
-export type ContractTerms = {
-  language?: "en" | "fr";
-  professional_category?: string;
-  job_title?: string;
-  effective_on?: string;
-  end_on?: string;
-  gross_salary?: number;
-  probation_months?: number;
-  place_of_work?: string;
+/* ── The contracts engine (14830) ─────────────────────────────────────── */
+
+/** A field of the catalog: what a `{token}` in the wording stands for. */
+export type ContractFieldDef = {
+  key: string;
+  group: string;
+  type: "text" | "markdown" | "date" | "money" | "decimal" | "integer" | "days" | "probation" | "select";
+  label: { en: string; fr: string };
+  /** The contract column it is stored in, when it is not in `fields`. */
+  column: string | null;
+  computed: boolean;
+  options?: { value: string; label: { en: string; fr: string } }[];
 };
 
-/**
- * What is wrong with these terms, without drafting anything.
- *
- * Server-side because two of the rules read the tenant's own configuration
- * (the working week, whether a CNPS employer number is on file) and because a
- * second copy of the statutory limits in TypeScript is a second thing to keep
- * current. Called as the terms change, so a fixed term past the ceiling is
- * flagged while somebody is setting it.
- */
-export const reviewContractTerms = (id: string, body: ContractTerms) =>
-  tenant<{ review: ContractWarning[] }>(`/contracts/${id}/review`, { method: "POST", body });
+/** Where a field's value came from. `frozen` once the contract is issued. */
+export type ContractFieldSource = "contract" | "employee" | "company" | "settings" | "default" | "computed" | "frozen" | null;
+
+export type ContractFieldState = {
+  key: string;
+  raw: unknown;
+  text: string | null;
+  source: ContractFieldSource;
+  /** Typed on this contract (in `fields`), so it can be reset to the file. */
+  typed: boolean;
+  editable: boolean;
+  /** Shown in the Details panel for this kind of document. */
+  shown: boolean;
+};
+
+/** A clause as stored on a contract or a template: the editable parts. */
+export type ContractClause = {
+  key: string;
+  title: string;
+  body: string;
+  enabled?: boolean;
+  term?: "any" | "fixed" | "indefinite";
+};
+
+/** A clause as the editor shows it: with what the standard says about it. */
+export type ContractClauseState = ContractClause & {
+  statutory: boolean;
+  requires?: string[];
+  custom: boolean;
+  /** Prints on this contract (its term and its facts allow it). */
+  applies?: boolean;
+  changed: boolean;
+  standard: { title: string; body: string } | null;
+};
+
+export type ContractWorkspace = {
+  contract: Contract & {
+    fields?: Record<string, unknown> | null;
+    clauses?: ContractClause[] | null;
+    acceptance?: string | null;
+    probation_days?: number | null;
+    amends_contract_id?: string | null;
+    fields_frozen_at?: string | null;
+  };
+  kind: string;
+  language: "en" | "fr";
+  layout: "contract" | "letter" | "certificate";
+  title: string;
+  editable: boolean;
+  frozen: boolean;
+  /** Drafted before the engine: its text is read from `body_md`. */
+  legacy: boolean;
+  fields: ContractFieldState[];
+  catalog: ContractFieldDef[];
+  clauses: ContractClauseState[];
+  acceptance: string | null;
+  standard_acceptance: string | null;
+  review: ContractWarning[];
+  template_source: string | null;
+  template_version: number | null;
+};
+
+/** Everything the contract editor opens on. */
+export const contractWorkspace = (id: string) => tenant<ContractWorkspace>(`/contracts/${id}/workspace`);
+
+/** The editor's unsaved state, the same shape a PATCH carries. */
+export type ContractDraftState = {
+  fields?: Record<string, unknown>;
+  clauses?: ContractClause[];
+  acceptance?: string | null;
+  language?: "en" | "fr";
+  job_title?: string | null;
+  gross_salary?: number | null;
+  salary_currency?: string;
+  effective_on?: string | null;
+  end_on?: string | null;
+  place_of_work?: string | null;
+  professional_category?: string | null;
+  notice_days?: number | null;
+  probation_months?: number | null;
+  probation_days?: number | null;
+};
+
+/** The page as it will print, with the unsaved state laid over the saved contract. */
+export const previewContract = (id: string, body: ContractDraftState, signal?: AbortSignal) =>
+  tenant<{
+    html: string;
+    review: ContractWarning[];
+    title: string;
+    /** Every field as the unsaved state resolves it. */
+    fields: ContractFieldState[];
+    /** Whether each clause prints, by key, for the unsaved state. */
+    applies: Record<string, boolean | undefined>;
+  }>(`/contracts/${id}/preview`, {
+    method: "POST",
+    body,
+    signal,
+  });
+
+/** The Company signs (AGREED): the signatory's own signature and the company seal. */
+export const signContractForCompany = (id: string, proof: unknown) =>
+  tenant<{ signature: ContractSignature; contract: Contract }>(`/contracts/${id}/sign`, {
+    method: "POST",
+    body: { proof },
+  });
+
+/* ── Contracts › Configure ── */
+
+export type ContractTemplateRow = {
+  kind: string;
+  language: "en" | "fr";
+  title: string;
+  customised: boolean;
+  version: number | null;
+  updated_at: string | null;
+  updated_by_name: string | null;
+};
+export type ContractTemplate = {
+  kind: string;
+  language: "en" | "fr";
+  customised: boolean;
+  version: number | null;
+  clauses: ContractClauseState[];
+  acceptance: string | null;
+  standard_acceptance: string | null;
+  catalog: ContractFieldDef[];
+  review: ContractWarning[];
+};
+export const contractTemplates = () => tenant<ContractTemplateRow[]>("/contracts/templates");
+export const contractTemplate = (kind: string, language: string) =>
+  tenant<ContractTemplate>(`/contracts/templates/${kind}/${language}`);
+export const saveContractTemplate = (kind: string, language: string, body: { clauses: ContractClause[]; acceptance: string | null }) =>
+  tenant<ContractTemplate>(`/contracts/templates/${kind}/${language}`, { method: "PUT", body });
+export const restoreContractTemplate = (kind: string, language: string) =>
+  tenant<ContractTemplate>(`/contracts/templates/${kind}/${language}`, { method: "DELETE" });
+export const previewContractTemplate = (
+  kind: string,
+  language: string,
+  body: { clauses: ContractClause[]; acceptance: string | null },
+  signal?: AbortSignal,
+) =>
+  tenant<{ html: string; review: ContractWarning[] }>(`/contracts/templates/${kind}/${language}/preview`, {
+    method: "POST",
+    body,
+    signal,
+  });
+
+/** The company's contract defaults: what a field falls back to. */
+export type ContractConfig = {
+  collective_agreement: { en: string; fr: string };
+  signing_place: { en: string; fr: string };
+  employer_cnps: string;
+  weekly_hours: number | null;
+  leave_days_per_month: number | null;
+};
+export const contractConfig = () => tenant<ContractConfig>("/contracts/config");
+export const saveContractConfig = (body: ContractConfig) =>
+  tenant<ContractConfig>("/contracts/config", { method: "PUT", body });
+
+/* ── My HR: the person's own contract ── */
+export type MyContract = {
+  contract: {
+    hr_contract_id: string;
+    kind: string;
+    status: string;
+    doc_number: string | null;
+    title: string | null;
+    language: "en" | "fr" | null;
+    effective_on: string | null;
+    end_on: string | null;
+  };
+  acceptance: string | null;
+  html: string;
+  signed: { company: boolean; person: boolean; person_at: string | null };
+};
+export const myContract = (id: string) => tenant<MyContract>(`/contracts/mine/${id}`);
+export const signMyContract = (id: string, body: { proof: unknown; mark_image_b64?: string }) =>
+  tenant<{ signature: ContractSignature; contract: Contract }>(`/contracts/mine/${id}/sign`, {
+    method: "POST",
+    body,
+  });
+/** The ref every signature on a contract is made under. */
+export const contractSignRef = (id: string) => `employment_contract:${id}`;
 
 /** Where a contract sits relative to its neighbours. */
 export type ContractChainRow = {

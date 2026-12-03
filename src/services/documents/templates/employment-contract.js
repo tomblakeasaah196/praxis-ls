@@ -189,7 +189,7 @@ function personBlock(p, partyName, lang) {
     const last = i >= rows.length - (rows.length % 2 === 0 ? 2 : 1);
     return `<div class="cell${last ? " last" : ""}"><div class="k">${pick(label, lang)}</div><div class="v">${v}</div></div>`;
   }).join("");
-  const term = lang === "fr" ? `« ${partyName} »` : `“${partyName}”`;
+  const term = lang === "fr" ? `«\u00a0${partyName}\u00a0»` : `“${partyName}”`;
   return `<div class="ct-person"><div class="nm">${k.esc(p.employee_name || "")}</div>${rows.length ? `<div class="grid">${cells}</div>` : ""}</div>`
     + `<p class="ct-party">${pick(WORDS.hereinafter, lang)} <b>${term}</b>,</p>`;
 }
@@ -238,7 +238,7 @@ function pageFooter(d, cfg, lang) {
   const initials = d.layout === "contract"
     ? `<span>${pick(WORDS.initials, lang)}</span><span style="${box}"></span><span style="${box}"></span>`
     : "";
-  return `<div style="width:100%;font-size:7.5px;color:${c.muted};padding:0 ${c.margin_mm}mm;display:flex;justify-content:space-between;align-items:center;font-family:Arial,sans-serif;">`
+  return `<div style="width:100%;font-size:7.5px;color:${c.muted};padding:0 ${c.margin_mm}mm;display:flex;justify-content:space-between;align-items:center;font-family:sans-serif;">`
     + `<span>${num}</span>`
     + `<span>${pick(WORDS.page, lang)} <span class="pageNumber"></span> ${pick(WORDS.of, lang)} <span class="totalPages"></span></span>`
     + `<span>${initials}</span></div>`;
@@ -257,7 +257,7 @@ function build(d, cfg, entity, verify) {
   let main = "";
   if (layout === "contract") {
     main = [
-      `<div class="ct-title"><div class="t">${k.esc(title)}</div>${d.number ? `<div class="n">${lang === "fr" ? "N°" : "No."} ${k.esc(d.number)}</div>` : ""}<div class="rule"></div></div>`,
+      `<div class="ct-title"><div class="t">${k.esc(title)}</div>${d.number ? `<div class="n">${lang === "fr" ? "N°" : "No."}\u00a0${k.esc(d.number)}</div>` : ""}<div class="rule"></div></div>`,
       `<p class="ct-lead">${w(WORDS.between)}</p>`,
       `<p class="ct-party">${companyParagraph(p, lang)}</p>`,
       `<p class="ct-side">${w(WORDS.oneHand)}</p>`,
@@ -284,7 +284,7 @@ function build(d, cfg, entity, verify) {
     ].join("");
   } else {
     main = [
-      `<div class="ct-title"><div class="t">${k.esc(title)}</div>${d.number ? `<div class="n">${lang === "fr" ? "N°" : "No."} ${k.esc(d.number)}</div>` : ""}<div class="rule"></div></div>`,
+      `<div class="ct-title"><div class="t">${k.esc(title)}</div>${d.number ? `<div class="n">${lang === "fr" ? "N°" : "No."}\u00a0${k.esc(d.number)}</div>` : ""}<div class="rule"></div></div>`,
       `<div class="ct-body">${articles(d.articles, lang, { numbered: false })}</div>`,
       `<p class="ct-close">${w(WORDS.done)} <b>${d.closing && d.closing.place ? d.closing.place : ""}</b>, ${w(WORDS.on)} <b>${d.closing && d.closing.date ? d.closing.date : ""}</b>.</p>`,
       signatures(d, sheetCfg, lang, { person: false }),

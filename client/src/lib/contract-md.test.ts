@@ -167,4 +167,21 @@ describe("the edges that break a mount", () => {
   it("normalises CRLF, so a paste from Word does not double every break", () => {
     expect(roundTrip("One.\r\n\r\nTwo.")).toBe("One.\n\nTwo.");
   });
+
+  it("keeps two field tokens on one line as tokens, not as an underscore italic", () => {
+    // `_title} as {place_` is a valid `_italic_` to a scanner that does not know
+    // about tokens, and the first keystroke in the clause would save it back as
+    // `{job*title} as {place*of_work}`: two blanks in a contract nobody typed.
+    const md = "The Employee is engaged as {job_title} at {place_of_work}, from {effective_on}.";
+    const doc = mdToDoc(md);
+    const marks = (doc.content?.[0]?.content || []).flatMap((n) => n.marks || []);
+    expect(marks).toEqual([]);
+    expect(docToMd(doc)).toBe(md);
+  });
+
+  it("still reads emphasis around a token", () => {
+    expect(roundTrip("Paid **{gross_salary}** gross, *{gross_salary_words}*.")).toBe(
+      "Paid **{gross_salary}** gross, *{gross_salary_words}*.",
+    );
+  });
 });

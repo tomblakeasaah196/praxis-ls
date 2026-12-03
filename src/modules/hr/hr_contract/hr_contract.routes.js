@@ -10,6 +10,7 @@ const { requireTransitionPermission, requireLifecyclePermissionOnPatch } = requi
 const { transitionActions } = require("@praxis/shared");
 const controller = require("./hr_contract.controller");
 const validator = require("./hr_contract.validator");
+const { deprecate } = require("../../../middleware/api-version");
 
 const M = "MOD-12";
 /**
@@ -74,6 +75,17 @@ router.post("/:id/status", validator.status, requireTransitionPermission(M, TRAN
  * that same service, so the page shown and the PDF printed cannot differ. */
 router.get("/:id/workspace", requirePermission(M, "view"), controller.workspace);
 router.post("/:id/preview", requirePermission(M, "view"), validator.preview, controller.preview);
+/* Retired with 14830: the review of terms as they stand. The preview returns
+ * the same review with the page, so the editor no longer asks for it on its
+ * own. Kept, deprecated, so a tab still running an older bundle keeps its
+ * review panel until it reloads; same `{ review }` shape, now read from the
+ * engine, so the two cannot disagree. */
+const reviewSunset = deprecate({
+  sunset: "2027-03-31",
+  replacement: "/api/tenant/contracts/:id/preview",
+  reason: "The contract review is returned with the live preview since 14830.",
+});
+router.post("/:id/review", requirePermission(M, "view"), reviewSunset, validator.preview, controller.reviewTerms);
 /* DRAFTING is `edit`, not `create`: it writes one field of an existing DRAFT
  * and the service refuses anything past that state. It spends a model call
  * against the tenant's AI budget, which is why it is not `view`. */

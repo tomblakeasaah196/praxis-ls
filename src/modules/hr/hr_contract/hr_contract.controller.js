@@ -136,7 +136,31 @@ module.exports = {
       const mode = row.status === "DRAFT" ? "draft" : "final";
       const loaded = await engine.documentData(c, row.hr_contract_id, { mode, override });
       const html = await renderPreview(c, req, { id: row.hr_contract_id, loaded });
-      return { html, review: loaded.composed.review, title: loaded.composed.doc.title };
+      // The fields and whether each clause applies, as this unsaved state
+      // resolves them, so the Details panel's values and sources and the
+      // clause list's "does not apply" follow the typing without a second read.
+      const applies = {};
+      for (const cl of engine.clauseStates(loaded.composed)) applies[cl.key] = cl.applies;
+      return {
+        html,
+        review: loaded.composed.review,
+        title: loaded.composed.doc.title,
+        fields: engine.fieldStates(loaded.composed, loaded.row),
+        applies,
+      };
+    });
+    if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data });
+  }),
+
+  /** Deprecated (14830): the review alone, for a bundle from before the preview carried it. */
+  reviewTerms: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb(async (c) => {
+      const row = await repo.findById(c, req.params.id);
+      if (!row) return null;
+      const override = row.status === "DRAFT" ? req.body : null;
+      const loaded = await engine.documentData(c, row.hr_contract_id, { mode: "draft", override });
+      return { review: loaded.composed.review };
     });
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
     res.json({ data });

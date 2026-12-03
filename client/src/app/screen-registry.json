@@ -801,6 +801,16 @@
       "title_fr": "Contrat 360"
     },
     {
+      "id": "hr_contracts_configure",
+      "title": "Configure Contracts",
+      "route": "/hr/contracts/configure",
+      "area": "hr",
+      "module_key": "MOD-12",
+      "purpose": "The company's own wording for each kind of contract (employment, internship, consultancy, amendment, offer, certificate, termination) in English and in French, edited clause by clause beside a live preview, and the contract defaults: collective agreement, place of signature, employer CNPS number, weekly hours and leave days per month.",
+      "actions": [],
+      "title_fr": "Configuration des contrats"
+    },
+    {
       "id": "hr_contracts",
       "title": "Contracts",
       "route": "/hr/contracts",

@@ -56,14 +56,14 @@ async function contextFor(client, row) {
   const entityId = row.entity_id || employee.entity_id || null;
   const entity = (await repo.entityFacts(client, entityId)) || {};
   const representative = await repo.representative(client, entity.entity_id || entityId);
-  const config = tenantConfig(await getSection(client, SETTINGS_SECTION));
+  const tenantDefaults = tenantConfig(await getSection(client, SETTINGS_SECTION));
   const amended = row.amends_contract_id ? await repo.findById(client, row.amends_contract_id) : null;
   return {
     contract: row,
     employee,
     entity,
     representative,
-    config,
+    config: tenantDefaults,
     amended,
     entityId: entity.entity_id || entityId,
     today: today(),
@@ -455,14 +455,14 @@ async function templatePreviewData(client, { kind, language, clauses, acceptance
   const lang = language === "fr" ? "fr" : "en";
   const entity = (await repo.entityFacts(client, null)) || {};
   const representative = await repo.representative(client, entity.entity_id);
-  const config = tenantConfig(await getSection(client, SETTINGS_SECTION));
+  const tenantDefaults = tenantConfig(await getSection(client, SETTINGS_SECTION));
   const row = sampleRow(kind, lang, { clauses: lib.clean(clauses) || null, acceptance });
   const ctx = {
     contract: row,
     employee: sampleEmployee(kind),
     entity,
     representative,
-    config,
+    config: tenantDefaults,
     amended: kind === "AMENDMENT"
       ? { doc_number: "CTR-2025-0042", effective_on: "2025-06-16", signed_on: "2025-06-10", job_title: "Quay Supervisor", gross_salary: 450000, place_of_work: row.place_of_work, professional_category: "Category 7, Grade B", notice_days: 30, end_on: null }
       : null,
@@ -583,6 +583,8 @@ module.exports = {
   templateData,
   documentData,
   workspace,
+  fieldStates,
+  clauseStates,
   freeze,
   templates,
   template,

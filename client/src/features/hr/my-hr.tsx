@@ -57,6 +57,7 @@ import { Callout } from "@/components/ui/callout";
 import { AccessLink } from "@/components/ui/access-link";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { MyAdvanceRequests, RequestAdvanceModal } from "./advance-request";
+import { MyContractModal } from "./my-contract-sign";
 
 /* ── what the /mine endpoints return ──────────────────────────────────────── */
 
@@ -820,6 +821,7 @@ function ReviewsTab({ d }: { d: MyHrData }) {
 }
 
 function ContractsTab({ d }: { d: MyHrData }) {
+  const [reading, setReading] = React.useState<string | null>(null);
   return (
     <Panel title={tr("Contracts")}>
       <List res={d.contracts} empty={tr("No contract on file yet.")}>
@@ -830,14 +832,34 @@ function ContractsTab({ d }: { d: MyHrData }) {
                 <span className="text-sm font-semibold text-foreground">{humanize(c.kind || "contract")}</span>
                 <Pill tone={contractTone(c.status)}>{labelFor(CONTRACT_STATUS_LABEL, c.status)}</Pill>
               </div>
-              <div className="num text-xs text-muted-foreground">
-                {dateFmt(c.effective_on)}
-                {c.end_on ? ` → ${dateFmt(c.end_on)}` : ""}
+              <div className="flex items-center gap-3">
+                <div className="num text-xs text-muted-foreground">
+                  {dateFmt(c.effective_on)}
+                  {c.end_on ? ` → ${dateFmt(c.end_on)}` : ""}
+                </div>
+                <Button
+                  size="sm"
+                  icon={null}
+                  variant={c.status === "ISSUED" ? "default" : "outline"}
+                  onClick={() => setReading(c.hr_contract_id)}
+                >
+                  {c.status === "ISSUED" ? tr("Read and Sign") : tr("Read")}
+                </Button>
               </div>
             </div>
           ))
         }
       </List>
+      {reading && (
+        <MyContractModal
+          id={reading}
+          onClose={() => setReading(null)}
+          onSigned={() => {
+            setReading(null);
+            void d.contracts.reload();
+          }}
+        />
+      )}
     </Panel>
   );
 }
