@@ -75,6 +75,24 @@ describe("scripts/deploy.sh and the disk", () => {
     expect(deploy.slice(disk, backup)).toMatch(/docker builder prune/);
   });
 
+  it("removes older pre-deploy dumps only after Docker's own leftovers, and never all of them", () => {
+    const step = deploy.slice(disk, backup);
+    const dockerFirst = step.indexOf("docker builder prune -af");
+    const dumps = step.indexOf('"$BACKUP_DIR"/pre-deploy-*.sql.gz');
+    expect(dockerFirst).toBeGreaterThan(-1);
+    expect(dumps).toBeGreaterThan(dockerFirst);
+    const keep = Number((deploy.match(/BACKUP_KEEP_LOW="\$\{BACKUP_KEEP_LOW:-(\d+)\}"/) || [])[1]);
+    expect(keep).toBeGreaterThanOrEqual(3);
+  });
+
+  it("tags the image it just built, not the one the running container uses", () => {
+    // `docker compose images` lists the CONTAINERS' images, which are still the
+    // previous build until the rolling restart: the SHA went on the wrong build.
+    const code = deploy.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    expect(code).not.toMatch(/docker compose images -q/);
+    expect(deploy).toMatch(/docker image inspect -f '\{\{\.Id\}\}' "praxis-ls-\$svc:latest"/);
+  });
+
   it("bounds the build cache after a successful deploy too", () => {
     const pruning = deploy.indexOf('echo "── pruning');
     expect(pruning).toBeGreaterThan(build);
