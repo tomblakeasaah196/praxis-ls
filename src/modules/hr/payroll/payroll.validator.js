@@ -27,16 +27,43 @@ const status = z.object({
  * do the division. The service refuses a schedule whose instalments cannot
  * reach the amount — a plan that never finishes is worse than no plan.
  */
+/* ── Deductions (14790) ──────────────────────────────────────────────────
+ *
+ * The same plan carries every kind of deduction from net pay. The value lists
+ * live here and in salary_advance.service rather than in a CHECK, because
+ * `salary_advance` predates 13791 and may only gain plain columns.
+ *
+ * A REASON is required for every kind the employee did not ask for: a damage
+ * recovery, a court attachment, an overpayment or anything else must say what
+ * happened, because it is what the employee will ask about and what the labour
+ * inspector will read. An advance, a loan or an acompte is its own reason. */
+const DEDUCTION_KINDS = ["ACOMPTE", "GARNISHMENT", "ADVANCE", "LOAN", "DAMAGE", "OVERPAYMENT", "OTHER"];
+const NEEDS_REASON = new Set(["GARNISHMENT", "DAMAGE", "OVERPAYMENT", "OTHER"]);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+const legal = {
+  reason: z.string().trim().max(2000).optional().nullable(),
+  incident_on: day.optional().nullable(),
+  legal_basis: z.enum(["NONE", "ASSIGNMENT", "COURT_ORDER"]).optional(),
+  legal_ref: z.string().trim().max(200).optional().nullable(),
+  legal_verified_on: day.optional().nullable(),
+  evidence_document_id: z.string().guid().optional().nullable(),
+};
 const advance = z.object({
   employee_id: z.string().guid(),
   entity_id: z.string().guid().optional(),
   leave_request_id: z.string().guid().optional(),
+  kind: z.enum(DEDUCTION_KINDS).optional(),
   amount: z.number().positive(),
   instalments: z.number().int().min(1).max(60).optional(),
   instalment_amount: z.number().positive().optional(),
   first_period_code: z.string().regex(/^\d{4}-\d{2}$/, "first_period_code must be YYYY-MM"),
   status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
   note: z.string().max(1000).optional(),
+  ...legal,
+}).superRefine((v, ctx) => {
+  if (NEEDS_REASON.has(v.kind) && !(v.reason && v.reason.trim())) {
+    ctx.addIssue({ code: "custom", path: ["reason"], message: "Say what happened." });
+  }
 });
 const advanceUpdate = z.object({
   instalments: z.number().int().min(1).max(60).optional(),
@@ -47,12 +74,14 @@ const advanceUpdate = z.object({
   status: z.enum(["ACTIVE", "SUSPENDED", "WRITTEN_OFF"]).optional(),
   // Nullable: emptying the note on the schedule form clears it (absent keeps it).
   note: z.string().max(1000).optional().nullable(),
+  ...legal,
 });
 
 // AI-facing: payroll_run_id in the payload → list_payroll_runs picker.
 const aiStatus = status.extend({ payroll_run_id: z.string().guid() });
 const aiCompute = compute.extend({ payroll_run_id: z.string().guid() });
-const schemas = { createRun, compute, status, aiStatus, aiCompute, advance, advanceUpdate };
+const aiAdvanceUpdate = advanceUpdate.extend({ salary_advance_id: z.string().guid() });
+const schemas = { createRun, compute, status, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body || {});
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));

@@ -59,6 +59,18 @@ describe("vault doc types — master-data scans", () => {
     expect(isDocType("SERVICE_TYPE_MEDIA")).toBe(true);
   });
 
+  /**
+   * The payslip was never registered either (fixed in 14790), so downloading
+   * one asked for SETTINGS: the payroll officer could not open the payslips
+   * of the run they had just computed, and every Settings holder could read
+   * everybody's pay.
+   */
+  it("gates payslips and the evidence behind a deduction on Payroll", () => {
+    expect(moduleKeyForDocType("PAYSLIP")).toBe("MOD-17");
+    expect(moduleKeyForDocType("PAYROLL_DEDUCTION_EVIDENCE")).toBe("MOD-17");
+    expect(isDocType("PAYSLIP")).toBe(true);
+  });
+
   it("still falls back to Settings for anything unregistered", () => {
     // A party document TYPE code (the master-data registry) is not a vault doc
     // type — passing one through would land on this branch, which is the

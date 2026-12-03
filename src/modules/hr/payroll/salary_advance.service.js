@@ -31,6 +31,44 @@ const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
 const MODULE = "MOD-17";
+
+/* ── The kinds of deduction, and the order payroll takes them in (14790) ───
+ *
+ * Code du travail art. 75 makes the list of permitted deductions closed and
+ * art. 30 forbids fines, so there is no FINE here and there must never be.
+ *
+ * The order matters when the décret 94/197 cap runs out before the list does.
+ * An ACOMPTE is pay already earned and paid early: it is settled in full and
+ * sits outside the cap (art. 75(2)), so it goes first. A court attachment
+ * (GARNISHMENT) is next because a court ordered it and the employer answers
+ * for it personally. Then what the employee agreed to, then recoveries of the
+ * employer's own losses, then anything else. */
+const KINDS = ["ACOMPTE", "GARNISHMENT", "ADVANCE", "LOAN", "DAMAGE", "OVERPAYMENT", "OTHER"];
+const PRIORITY = Object.fromEntries(KINDS.map((k, i) => [k, i]));
+const LEGAL_BASES = ["NONE", "ASSIGNMENT", "COURT_ORDER"];
+/** Kinds the law lets payroll take only under a signed instrument. */
+const NEEDS_INSTRUMENT = new Set(["GARNISHMENT", "ADVANCE", "LOAN", "DAMAGE", "OVERPAYMENT", "OTHER"]);
+
+/**
+ * Why this plan would not survive an inspection, or null.
+ *
+ * Owner's decision (2 Dec 2026): warn, do not block. The deduction still runs,
+ * within the cap; this is what the run page and the payslip line say about it.
+ * Never printed on the PDF the employee receives.
+ */
+function legalWarning(plan) {
+  const kind = plan.kind || "ADVANCE";
+  const basis = plan.legal_basis || "NONE";
+  if (kind === "GARNISHMENT" && basis !== "COURT_ORDER") return "COURT_ORDER_MISSING";
+  if (NEEDS_INSTRUMENT.has(kind) && basis === "NONE") return "NO_INSTRUMENT";
+  return null;
+}
+
+function assertKnown(field, value, allowed, message) {
+  if (value !== undefined && value !== null && !allowed.includes(value)) {
+    throw new AppError("VALIDATION_ERROR", message, 422, { [field]: [`"${value}" is not one of ${allowed.join(", ")}.`] });
+  }
+}
 const ref = (id) => `salary_advance:${id}`;
 const round = (n) => Math.round(Number(n || 0) * 100) / 100;
 
@@ -51,6 +89,8 @@ async function list(client, q = {}) {
   const wh = [];
   if (q.employee_id) { params.push(q.employee_id); wh.push(`a.employee_id = $${params.length}`); }
   if (q.status) { params.push(q.status); wh.push(`a.status = $${params.length}`); }
+  if (q.kind) { params.push(q.kind); wh.push(`a.kind = $${params.length}`); }
+  if (q.entity_id) { params.push(q.entity_id); wh.push(`(a.entity_id IS NULL OR a.entity_id = $${params.length})`); }
   const { rows } = await client.query(
     `${SELECT} ${wh.length ? "WHERE " + wh.join(" AND ") : ""} ORDER BY a.created_at DESC`,
     params,
@@ -81,7 +121,10 @@ async function create(client, { data, actor = {} }) {
   // Derived unless stated: an employer agreeing "300,000 over three months"
   // should not have to do the division, and a plan whose instalments cannot
   // reach the amount is a plan that never finishes.
-  const instalmentAmount = round(data.instalment_amount || amount / instalments);
+  // Whole francs, rounded UP: a payslip takes whole francs, so 100,000 over
+  // three months is 33,334 a month (the last one takes the 33,332 left), not
+  // 33,333.33 a month and a one-franc fourth month nobody agreed to.
+  const instalmentAmount = round(data.instalment_amount || Math.ceil(amount / instalments));
   if (instalmentAmount <= 0) {
     throw new AppError("VALIDATION_ERROR", "The instalment must be more than nothing", 422, {
       instalment_amount: ["Set an amount above zero."],
@@ -92,19 +135,32 @@ async function create(client, { data, actor = {} }) {
       instalment_amount: [`${instalments} × ${instalmentAmount} does not reach ${amount}.`],
     });
   }
+  const kind = data.kind || "ADVANCE";
+  const legalBasis = data.legal_basis || "NONE";
+  assertKnown("kind", kind, KINDS, "Not a deduction payroll may take");
+  assertKnown("legal_basis", legalBasis, LEGAL_BASES, "Unknown legal basis");
   const actorId = await resolveActorId(client, actor.user_id);
   const { rows } = await client.query(
     `INSERT INTO salary_advance (employee_id, leave_request_id, entity_id, amount, instalments,
-                                 instalment_amount, first_period_code, status, note, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,coalesce($8,'ACTIVE'),$9,$10) RETURNING *`,
+                                 instalment_amount, first_period_code, status, note, created_by,
+                                 kind, reason, incident_on, legal_basis, legal_ref,
+                                 legal_verified_on, evidence_document_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,coalesce($8,'ACTIVE'),$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
     [data.employee_id, data.leave_request_id ?? null, data.entity_id ?? null, amount, instalments,
-      instalmentAmount, data.first_period_code, data.status, data.note ?? null, actorId],
+      instalmentAmount, data.first_period_code, data.status, data.note ?? null, actorId,
+      kind, data.reason ?? null, data.incident_on ?? null, legalBasis, data.legal_ref ?? null,
+      data.legal_verified_on ?? null, data.evidence_document_id ?? null],
   );
   await audit(client, { actorUserId: actorId, action: "salary_advance.created", moduleKey: MODULE, entityRef: ref(rows[0].salary_advance_id), after: rows[0] });
   return get(client, rows[0].salary_advance_id);
 }
 
-const PATCHABLE = ["instalments", "instalment_amount", "first_period_code", "status", "note"];
+/* `kind` is not here: an instalment already taken as an advance does not
+ * become a damage recovery after the fact. Record a new deduction instead. */
+const PATCHABLE = [
+  "instalments", "instalment_amount", "first_period_code", "status", "note",
+  "reason", "incident_on", "legal_basis", "legal_ref", "legal_verified_on", "evidence_document_id",
+];
 
 async function update(client, { id, patch, actor = {} }) {
   const before = await get(client, id);
@@ -121,6 +177,7 @@ async function update(client, { id, patch, actor = {} }) {
     params.push(patch[c]);
     sets.push(`${c} = $${params.length}`);
   }
+  assertKnown("legal_basis", patch.legal_basis, LEGAL_BASES, "Unknown legal basis");
   if (!sets.length) return before;
   const actorId = await resolveActorId(client, actor.user_id);
   await client.query(`UPDATE salary_advance SET ${sets.join(", ")}, updated_at = now() WHERE salary_advance_id = $1`, params);
@@ -159,11 +216,14 @@ async function dueForPeriod(client, { periodCode, entityId = null }) {
   );
   return rows
     .map((a) => {
-      // Already computed for this period by an earlier pass over the same run.
       const due = round(Math.min(Number(a.instalment_amount), Number(a.outstanding)));
-      return { ...a, due };
+      return { ...a, kind: a.kind || "ADVANCE", due, legal_warning: legalWarning(a) };
     })
-    .filter((a) => a.due > 0);
+    .filter((a) => a.due > 0)
+    // The order the cap is spent in (see KINDS), oldest plan first within a kind.
+    .sort((x, y) =>
+      (PRIORITY[x.kind] ?? KINDS.length) - (PRIORITY[y.kind] ?? KINDS.length)
+      || new Date(x.created_at) - new Date(y.created_at));
 }
 
 /**
@@ -226,4 +286,7 @@ async function applyForRun(client, { payrollRunId, actor = {} }) {
   return { applied: rows.length, settled: settled.length };
 }
 
-module.exports = { list, get, mine, create, update, dueForPeriod, schedule, clearPending, applyForRun };
+module.exports = {
+  KINDS, LEGAL_BASES, legalWarning,
+  list, get, mine, create, update, dueForPeriod, schedule, clearPending, applyForRun,
+};
