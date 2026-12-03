@@ -42,10 +42,12 @@ describe("the defaults (N3)", () => {
     if (saved !== undefined) process.env.GEMINI_MODEL = saved;
   });
 
+  // The tenant AI Control page used to carry vendor presets and was listed
+  // here; vendor detail left the tenant screens on 3 Dec 2026 (tracker I-08)
+  // and lives only in the platform console, so the page names no model at all.
   test.each([
     "src/config/env.js",
     "src/services/ai/vision.service.js",
-    "client/src/features/ai-control/pages.tsx",
   ])("%s names no retired 1.x Gemini model", (file) => {
     const text = fs.readFileSync(path.join(ROOT, file), "utf8");
     expect(text).not.toMatch(/gemini-1\.\d/);
