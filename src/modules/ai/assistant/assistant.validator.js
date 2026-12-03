@@ -93,6 +93,10 @@ const schemas = {
       )
       .min(1)
       .max(25),
+    // Optional provenance for the workbook's About This File sheet. Words the
+    // caller already has; the file prints them, nothing reads by them.
+    title: z.string().max(200).optional(),
+    question: z.string().max(10000).optional(),
   }).strict(),
 };
 const validate = (key) => (req, _res, next) => {
