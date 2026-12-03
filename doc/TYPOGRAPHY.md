@@ -8,7 +8,7 @@ what.
 
 ## The library
 
-`client/src/lib/fonts.ts` is the closed set of **seventeen** families the product
+`client/src/lib/fonts.ts` is the closed set of **eighteen** families the product
 ships. All but one are self-hosted through `@fontsource` under SIL OFL or
 Apache-2.0, which is the whole point: **what a tenant picks is what every user
 renders, on every device.** (The exception is Brittany Signature, a commercial
@@ -89,7 +89,7 @@ asserted in `font-picker.test.tsx` — if that test ever fails, the control has
 degraded into a styled version of the text box it replaced.
 
 Options are grouped Sans / Serif / Monospace via the shared `Select`'s optional
-`group` field. Every slot offers all seventeen; the group that suits the slot
+`group` field. Every slot offers all eighteen; the group that suits the slot
 leads. There is a collapsed escape hatch for a raw custom stack, for the tenant
 who eventually turns up with a licensed corporate typeface on their own CDN.
 

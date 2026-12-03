@@ -67,8 +67,8 @@
   --brand: var(--accent);
   --brand-2: var(--accent-ink);
 
-  --sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
-  --serif: "Newsreader Variable", "Newsreader", Georgia, serif;
+  --sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", sans-serif;
+  --serif: "Newsreader Variable", "Newsreader", serif;
   --mono: "JetBrains Mono Variable", "JetBrains Mono", monospace;
 
   --radius: 10px;
