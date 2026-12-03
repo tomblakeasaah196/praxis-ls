@@ -21,7 +21,7 @@
 --   backup_place           the last word from each place (ops server, Drive)
 --   backup_test            the weekly restore test on the ops server
 --
--- Additive only: new tables, and one settings row seeded when absent.
+-- Additive only: new tables.
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS platform.backup_set (
@@ -115,13 +115,8 @@ CREATE TABLE IF NOT EXISTS platform.backup_test (
 
 CREATE INDEX IF NOT EXISTS backup_test_recent_idx ON platform.backup_test (finished_at DESC);
 
--- Decision 7: alerts go to three addresses. Seeded only when nobody has set
--- the alert email yet, so an address an operator typed is never overwritten.
--- The console (Integrations → Ops alerts) edits this list.
-INSERT INTO platform.platform_setting (section, key, value)
-VALUES ('alerts', 'email',
-        jsonb_build_object('to', 'praxisjbs@gmail.com, tomblakeasaah@gmail.com, intelligence@jbspraxis.com'))
-ON CONFLICT (section, key) DO NOTHING;
+-- Alert recipients are NOT seeded here: this repository is public, and the
+-- owner enters them in Console → Integrations → Ops alerts.
 
 -- DOWN
 -- DROP TABLE IF EXISTS platform.backup_test;
@@ -130,4 +125,3 @@ ON CONFLICT (section, key) DO NOTHING;
 -- DROP TABLE IF EXISTS platform.backup_document;
 -- DROP TABLE IF EXISTS platform.backup_document_chunk;
 -- DROP TABLE IF EXISTS platform.backup_set;
--- (the seeded alerts.email row is left: an operator may have edited it since)

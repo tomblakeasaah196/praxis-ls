@@ -58,12 +58,12 @@ one DNS record.
    - Ops server: the whole ladder, for a fast restore.
    - Cloud: **Cloudflare R2** with bucket locks (nobody can delete a locked copy, not
      even someone holding the server's key), the whole ladder; **plus Google Drive**
-     (praxisjbs@gmail.com, 5 TB plan, 93 GB used) as a second cloud copy "just for safety".
+     (the company Google account, on a 5 TB plan) as a second cloud copy "just for safety".
 6. **Tested weekly:** every Sunday the ops server restores the latest backup into a
    scratch Postgres, checks every table and row count, and records the result.
-7. **Alerts go to:** praxisjbs@gmail.com, tomblakeasaah@gmail.com,
-   intelligence@jbspraxis.com, and a push to the admin app on the owner's phone
-   (web push, VAPID).
+7. **Alerts go to:** three email addresses the owner chose (entered in Console,
+   Integrations, Ops alerts, and on the ops server; never committed to this public
+   repository), and a push to the admin app on the owner's phone (web push, VAPID).
 8. **Alert timing: urgent now, the rest at 8am Lagos.** Straight away: the app or a
    server down, a backup failed or late, a disk over 85%, a restore test failed, a new
    fatal error. Repeats at most hourly while it lasts, then an All Clear. Everything

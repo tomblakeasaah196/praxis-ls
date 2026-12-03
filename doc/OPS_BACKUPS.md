@@ -75,8 +75,9 @@ drop below `BACKUP_MIN_FREE_GB` (5 GB). That is a `backup.failed` alert.
   has gone quiet, or a place lost document copies.
 - `restore.test.failed`: the Sunday test failed, or none has run for 8 days.
 
-They are emailed to every address in Integrations → Ops alerts (migration 0125
-seeds the three of decision 7), **one message to all of them** so each alert is
+They are emailed to every address in Integrations → Ops alerts (the owner
+enters the recipients of decision 7 there; nothing is seeded, the repository is
+public), **one message to all of them** so each alert is
 one sign-in, at most hourly per problem. A refused sign-in holds alert email
 after 3 tries until the Mail fallback settings change (the mail host bans an
 address after repeated failed sign-ins); other failures back off. "Not set up
@@ -114,5 +115,6 @@ dropped from the main server never reached the ops server.
    `auto`, Access Key and Secret Key in the same card; Save; Test.
 4. **Google Drive:** one Google sign-in when asked, for the backup app's own
    folder.
-5. **Mail:** check Integrations → Ops alerts lists the three addresses. On the
+5. **Mail:** enter the three alert addresses in Integrations → Ops alerts,
+   separated by commas, and press Test. On the
    ops server, the shared mail file's password is typed in by you on the server.

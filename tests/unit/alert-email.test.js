@@ -214,13 +214,13 @@ describe("several recipients", () => {
   });
 
   test("one message reaches every recipient: one sign-in per alert", async () => {
-    vault({ email: "praxisjbs@gmail.com, tomblakeasaah@gmail.com, intelligence@jbspraxis.com" });
+    vault({ email: "owner@example.com, partner@example.com, ops@example.org" });
     const r = await alerts.raise({ event: "backup.failed", subject: "Backup failed" });
     expect(mail.send).toHaveBeenCalledTimes(1);
     expect(mail.send.mock.calls[0][0].to).toEqual([
-      "praxisjbs@gmail.com",
-      "tomblakeasaah@gmail.com",
-      "intelligence@jbspraxis.com",
+      "owner@example.com",
+      "partner@example.com",
+      "ops@example.org",
     ]);
     expect(r.delivered).toBe(true);
     expect(r.channels).toEqual(["email"]);
