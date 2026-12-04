@@ -649,12 +649,18 @@ async function applyDeferred(db, { target = CFG.localDb, since = null } = {}) {
 async function countRows(where, db) {
   return withDb(where, db, async (cli) => {
     await cli.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    // Every table counted inside ONE query (query_to_xml runs each count on the
+    // server): the main server is 160 ms away, and a round trip per table took
+    // 8 minutes for 1,741 tables on 4 Dec 2026. One query takes under a second,
+    // which is what lets the switch back's "saving" pause stay near a minute.
     const { rows } = await cli.query(
-      `SELECT format('%I.%I', n.nspname, c.relname) AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      `SELECT format('%I.%I', n.nspname, c.relname) AS t,
+              (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text::bigint AS n
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'praxis_standby') AND n.nspname NOT LIKE 'pg\\_%'
         ORDER BY 1`);
     const out = {};
-    for (const r of rows) out[r.t] = Number((await cli.query(`SELECT count(*) AS n FROM ${r.t}`)).rows[0].n);
+    for (const r of rows) out[r.t] = Number(r.n);
     await cli.query("COMMIT");
     return out;
   }, { queryTimeoutMs: 600_000 });
