@@ -50,7 +50,7 @@ const ladder = (() => {
 
 const mail = require("./mail.js");
 
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";
 
 // A document chunk: `docs-<set id>` (new documents) or `docs-<set id>-legacy`
 // (the old layout's copies, archived on the main server).
@@ -66,7 +66,13 @@ const CFG = {
   dataDir: process.env.DATA_DIR || "/data",
   stateDir: process.env.STATE_DIR || "/state",
   keyFile: process.env.KEY_FILE || "/secrets/backup.key",
-  rcloneConf: process.env.RCLONE_CONFIG || "/secrets/rclone.conf",
+  // Google Drive. The secret rclone.conf is read-only, so rclone could never
+  // keep the Google token it refreshes (it said so on every call: "Failed to
+  // save config ... read-only file system"). It works on a private copy it may
+  // write, seeded from the secret, and seeded again when the secret changes (a
+  // new Drive sign-in). Never printed.
+  rcloneSeed: process.env.RCLONE_CONFIG || "/secrets/rclone.conf",
+  rcloneConf: process.env.RCLONE_WORKING_CONFIG || path.join(process.env.STATE_DIR || "/state", "rclone", "rclone.conf"),
   driveRemote: process.env.DRIVE_REMOTE || "gdrive:Praxis LS backups",
   // The ONE mail file for every ops-server component (/opt/praxis-ops/alerts.env).
   mailFile: process.env.MAIL_FILE || "/config/alerts.env",
@@ -622,18 +628,83 @@ async function duBytes(dir) {
 
 /* ── 3. Google Drive ─────────────────────────────────────────────────────── */
 
-async function driveConfigured() {
+/**
+ * The copy of rclone.conf rclone may write (CFG.rcloneConf), from the secret
+ * (CFG.rcloneSeed): made on the first run, and made again only when the secret
+ * itself changes, so the token rclone refreshes survives restarts. Private:
+ * the folder 700, the file 600. False when Drive is not set up here.
+ */
+async function ensureRcloneConf() {
+  let seed;
   try {
-    const conf = await fsp.readFile(CFG.rcloneConf, "utf8");
-    const remote = CFG.driveRemote.split(":")[0];
-    return conf.includes(`[${remote}]`) && /token\s*=/.test(conf);
-  } catch {
-    return false;
+    seed = await fsp.readFile(CFG.rcloneSeed);
+  } catch (err) {
+    if (err.code === "ENOENT") return false;
+    throw err;
   }
+  const dir = path.dirname(CFG.rcloneConf);
+  await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
+  await fsp.chmod(dir, 0o700);
+  const seedHash = crypto.createHash("sha256").update(seed).digest("hex");
+  const markFile = path.join(dir, "seeded-from.sha256");
+  const mark = await fsp.readFile(markFile, "utf8").then((t) => t.trim(), (err) => {
+    if (err.code === "ENOENT") return "";
+    throw err;
+  });
+  const have = await fsp.access(CFG.rcloneConf).then(() => true, () => false);
+  if (!have || mark !== seedHash) {
+    await fsp.writeFile(`${CFG.rcloneConf}.partial`, seed, { mode: 0o600 });
+    await fsp.rename(`${CFG.rcloneConf}.partial`, CFG.rcloneConf);
+    await fsp.writeFile(markFile, `${seedHash}\n`, { mode: 0o600 });
+    log("Google Drive settings copied for rclone", { why: have ? "the secret changed (a new sign-in)" : "first run" });
+  }
+  await fsp.chmod(CFG.rcloneConf, 0o600);
+  return true;
+}
+
+async function driveConfigured() {
+  if (!(await ensureRcloneConf())) return false;
+  const conf = await fsp.readFile(CFG.rcloneConf, "utf8");
+  const remote = CFG.driveRemote.split(":")[0];
+  return conf.includes(`[${remote}]`) && /token\s*=/.test(conf);
 }
 
 function rclone(args) {
   return run("rclone", ["--config", CFG.rcloneConf, ...args]);
+}
+
+/**
+ * What Drive answered, from rclone's output: the reason a file failed, never
+ * rclone's own notices, and never a count. On 4 Dec 2026 the last line was
+ * "Failed to save config" and hid "The user's Drive storage quota has been
+ * exceeded" for hours.
+ */
+function driveAnswer(stderr) {
+  const lines = String(stderr || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !/Failed to save config/i.test(l));
+  const failed = lines.filter((l) => /Failed to copy:/i.test(l)).pop();
+  const pick = failed || lines.filter((l) => /\bERROR\b/.test(l)).pop() || lines.pop() || "rclone failed without saying why";
+  return pick
+    .replace(/^.*?Failed to copy:\s*/i, "")
+    .replace(/^\d{4}\/\d\d\/\d\d \d\d:\d\d:\d\d\s+\w+\s*:\s*/, "")
+    .slice(0, 300);
+}
+
+/** Drive refuses for lack of space on its Google account. */
+function isDriveFull(text) {
+  return /storageQuotaExceeded|storage quota has been exceeded|quota.*exceeded/i.test(String(text || ""));
+}
+
+/** `rclone about` as { total, used, free, trashed }, the words it printed. */
+function parseAbout(text) {
+  const out = {};
+  for (const line of String(text || "").split("\n")) {
+    const m = /^\s*(Total|Used|Free|Trashed):\s*(.+?)\s*$/.exec(line);
+    if (m) out[m[1].toLowerCase()] = m[2];
+  }
+  return out;
 }
 
 /**
@@ -645,6 +716,7 @@ async function toDrive(now = new Date()) {
   if (!(await driveConfigured())) return { configured: false, sets: [], documents: [] };
   const remote = CFG.driveRemote;
   const errors = [];
+  const uploadErrors = [];
   for (const sub of ["sets", "documents"]) {
     const r = await rclone([
       "copy",
@@ -657,7 +729,17 @@ async function toDrive(now = new Date()) {
       "--transfers",
       "2",
     ]);
-    if (r.code !== 0) errors.push(`copy ${sub}: ${r.err.trim().split("\n").pop()}`);
+    if (r.code !== 0) {
+      const answer = driveAnswer(r.err);
+      uploadErrors.push(answer);
+      errors.push(`copy ${sub}: ${answer}`);
+    }
+  }
+  // When Drive refuses, how full it is (for the alert), in rclone's own words.
+  let about = null;
+  if (uploadErrors.length) {
+    const a = await rclone(["about", `${remote.split(":")[0]}:`]);
+    about = a.code === 0 ? parseAbout(a.out) : null;
   }
 
   // What Drive holds: a set counts only when every file it should have is there.
@@ -719,6 +801,9 @@ async function toDrive(now = new Date()) {
     sets: setsListed ? complete.filter((s) => !removed.has(s.id)).map((s) => s.id).sort() : null,
     documents: documents ? documents.sort() : null,
     error: errors.length ? errors.join("; ").slice(0, 1900) : null,
+    uploadError: uploadErrors.length ? uploadErrors[0] : null,
+    full: uploadErrors.some(isDriveFull),
+    about,
   };
 }
 
@@ -970,6 +1055,71 @@ async function mailAboutPull(state, failedReason) {
   state.unreachable_mailed_at = null;
 }
 
+const DRIVE_REPEAT_MS = 6 * 3_600_000;
+
+/**
+ * The alert for uploads Drive refused, said as what it is. A full Drive names
+ * itself and its space ("Google Drive is full: backups are not reaching it");
+ * any other refusal quotes what Drive answered.
+ */
+function driveAlert(drive, since) {
+  const untouched = "Backups on the ops server and in R2 are untouched: Drive is the third copy.";
+  const facts = [["Drive Answered", drive.uploadError || "unknown"]];
+  const a = drive.about || {};
+  if (a.used || a.total) {
+    const space = [`${a.used || "?"} used of ${a.total || "?"}`];
+    if (a.free) space.push(`free: ${a.free}`);
+    if (a.trashed) space.push(`${a.trashed} in the trash`);
+    facts.push(["Space", space.join(", ")]);
+  }
+  facts.push(["Failing Since", lagosTime(since)]);
+  if (drive.full) {
+    return {
+      event: "backup.drive",
+      head: "Urgent",
+      subject: "Google Drive is full: backups are not reaching it",
+      lead: [
+        "Google Drive refuses every upload because its Google account has no space left.",
+        untouched,
+        "To fix it, free space on that Google account (its trash counts too), add Google storage, or set the backups to another Drive.",
+      ],
+      facts,
+    };
+  }
+  return {
+    event: "backup.drive",
+    head: "Urgent",
+    subject: "Backups are not reaching Google Drive",
+    lead: ["Google Drive refused the upload; its answer is below.", untouched],
+    facts,
+  };
+}
+
+/**
+ * Uploads to Drive failing: told at once, again every 6 hours while it lasts,
+ * and an All Clear when an upload succeeds again. Drive being unreadable for a
+ * listing alone is not an upload failure and changes nothing here.
+ */
+async function mailAboutDrive(state, drive, now = new Date()) {
+  if (!drive || !drive.configured) return;
+  if (drive.uploadError) {
+    state.drive_failing_since = state.drive_failing_since || now.toISOString();
+    const due = !state.drive_mailed_at || now.getTime() - new Date(state.drive_mailed_at).getTime() >= DRIVE_REPEAT_MS;
+    if (due && (await notify(state, driveAlert(drive, state.drive_failing_since)))) state.drive_mailed_at = now.toISOString();
+    return;
+  }
+  if (state.drive_mailed_at) {
+    await notify(state, {
+      event: "backup.drive",
+      head: "All clear",
+      subject: "Backups are reaching Google Drive again",
+      lead: [`Uploads had been refused since ${lagosTime(state.drive_failing_since)}.`],
+    });
+  }
+  state.drive_failing_since = null;
+  state.drive_mailed_at = null;
+}
+
 /**
  * pg_restore's errors that matter. Into an empty database, as the superuser,
  * with --no-owner --no-acl, a good dump restores with exit 0; the only errors
@@ -1046,6 +1196,7 @@ async function cycle({ forceTest = false } = {}) {
   } catch (err) {
     drive = { configured: true, sets: null, documents: null, error: err.message };
   }
+  await mailAboutDrive(state, drive).catch((err) => log("drive alert not sent", { error: err.message }));
 
   const sets = await listOrNull(heldSets, "the backup sets on this server", errors);
   const chunksHeld = await listOrNull(heldChunks, "the document copies on this server", errors);
@@ -1149,4 +1300,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { agentToken, lagosNow, readKey, restoreErrors, fetchFile, plainReason, acquireLock, releaseLock, CFG };
+module.exports = { agentToken, lagosNow, readKey, restoreErrors, fetchFile, plainReason, acquireLock, releaseLock, ensureRcloneConf, driveAnswer, isDriveFull, parseAbout, driveAlert, mailAboutDrive, CFG };
