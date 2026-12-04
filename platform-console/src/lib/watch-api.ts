@@ -14,6 +14,7 @@
  * VITE_OPS_WATCH_BASE is empty and the Ops Server page says so.
  */
 import { api, can, session } from "./api";
+import type { Performance, PerfWindow } from "./monitoring-api";
 
 const BASE = (import.meta.env.VITE_OPS_WATCH_BASE || "").replace(/\/+$/, "");
 const KEY = "praxis_pc_watch_pass";
@@ -190,6 +191,29 @@ export async function watchOverview(): Promise<WatchOverview> {
   }
   try {
     return await call<WatchOverview>("/overview", { headers: { Accept: "application/json", Authorization: "Bearer " + p.pass } });
+  } catch (e) {
+    if (e instanceof WatchError && e.code === "PASS_INVALID") forgetPass();
+    throw e;
+  }
+}
+
+/**
+ * Monitoring · Performance, Ops Server: that server's own processor, memory,
+ * disk and network, in the same shape as the main server's Performance (the
+ * app's figures are empty: no traffic is served there). Read from the watch
+ * service, so it works while the main server is down. A device without a pass
+ * asks the main server for one first.
+ */
+export async function watchPerformance(window: PerfWindow): Promise<Performance> {
+  if (!storedPass()) await renewPass(true);
+  const p = storedPass();
+  if (!p) {
+    const e = new WatchError("This device has no pass for the ops server.");
+    e.code = "PASS_REQUIRED";
+    throw e;
+  }
+  try {
+    return await call<Performance>(`/performance?window=${window}`, { headers: { Accept: "application/json", Authorization: "Bearer " + p.pass } });
   } catch (e) {
     if (e instanceof WatchError && e.code === "PASS_INVALID") forgetPass();
     throw e;

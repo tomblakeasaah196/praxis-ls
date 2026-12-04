@@ -65,6 +65,8 @@ services:
       STANDBY_STATUS: /standby/status.json
       STANDBY_ROLE: /standby/role.json
       STANDBY_REQUESTS: /requests
+      HOST_STATS: /hoststats/host-stats.json
+      HOST_HISTORY: /hoststats/host-history.json
       BACKUP_DATA: /backups/data
       KEY_FILE: /secrets/watch.key
       WATCH_STATE_DIR: /state
@@ -85,6 +87,9 @@ services:
       # The one place it may write besides its own state: an accepted switch
       # request, for the standby agent to pick up (and check again itself).
       - ../standby/requests:/requests
+      # This server's processor, memory and disk, from the collector beside
+      # the outside watcher (scripts/ops/host-collector.js), for Performance.
+      - ../monitoring/hoststats:/hoststats:ro
       - ./secrets:/secrets:ro
     # Healthy while it answers at all: a 503 from /watch/health is the
     # WATCHER having stopped, which the GitHub probe reports, not this.

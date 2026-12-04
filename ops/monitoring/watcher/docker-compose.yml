@@ -41,7 +41,57 @@ services:
       - ./watcher.js:/app/watcher.js:ro
       # The branded email layout both servers share (src/services/platform/alert-mail.js).
       - ./alert-mail.js:/app/alert-mail.js:ro
+      # The disk, memory and processor levels and alert rules both servers share.
+      - ./host-perf.js:/app/host-perf.js:ro
       - ./state:/state
+      # This server's own figures, for its disk, memory and processor alerts.
+      - ./hoststats:/hoststats:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # This server's processor, memory, disk and network, read from the host side
+  # each minute: the SAME collector the main server runs as `host-stats`
+  # (scripts/ops/host-collector.js, doc/OPS_MONITORING.md), with the ops
+  # profile (this server's containers and folders) and a history file, since
+  # there is no database here to keep samples in. The watch service shows it on
+  # Monitoring · Performance, Ops Server; the watcher above alerts on it.
+  #
+  # Root, because /var/lib/docker is root-only, and therefore TRUSTED code: it
+  # CAN read every container's configuration, environment included. It reads
+  # only the compose labels and folder sizes. No env_file, no network of its
+  # own beyond the host's, nothing listens, read-only except ./hoststats.
+  host-stats:
+    image: node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
+    container_name: praxis-ops-host-stats
+    restart: unless-stopped
+    user: "0:0"
+    network_mode: host
+    read_only: true
+    working_dir: /app
+    command: ["node", "host-collector.js"]
+    environment:
+      TZ: Africa/Lagos
+      HOST_PROFILE: ops
+      HOST_STATS_HISTORY: "1"
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now() - require('fs').statSync('/out/host-stats.json').mtimeMs < 300000 ? 0 : 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+    volumes:
+      - ./host-collector.js:/app/host-collector.js:ro
+      - /sys/fs/cgroup:/host/cgroup:ro
+      - /var/lib/docker:/host/docker:ro
+      - /var/lib/containerd:/host/containerd:ro
+      - /var/log:/host/log:ro
+      - /etc/os-release:/host/os-release:ro
+      # /opt/praxis-ops: the backups held here are measured under backups/data.
+      - /opt/praxis-ops:/host/app:ro
+      - ./hoststats:/out
     logging:
       driver: json-file
       options:

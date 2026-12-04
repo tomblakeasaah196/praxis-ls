@@ -20,6 +20,9 @@
  *                          503 when it has stopped. No body, no sign-in: the
  *                          GitHub probe calls it to check the checker.
  *   GET  /watch/overview   everything above, for a valid pass
+ *   GET  /watch/performance?window=hour|day|week|month
+ *                          this server's processor, memory, disk and network
+ *                          (Monitoring · Performance, Ops Server), for a valid pass
  *   POST /watch/redeem     a one-time link in, a pass out (once per link)
  *
  * A pass comes from the main server after every sign-in (GET
@@ -54,6 +57,8 @@ function besideOrRepo(name, repoPath) {
 }
 const passes = besideOrRepo("watch-pass.js", "../../src/services/platform/watch-pass.js");
 const ladder = besideOrRepo("backup-ladder.js", "../../src/services/platform/backup-ladder.js");
+// The Performance page's figures, shaped as the main server shapes its own.
+const hostPerf = besideOrRepo("host-perf.js", "../../src/services/platform/host-perf.js");
 
 const VERSION = "1.0.0";
 const CFG = {
@@ -66,6 +71,9 @@ const CFG = {
   standbyRole: process.env.STANDBY_ROLE || "/standby/role.json",
   // Where an accepted Switch Now / Switch Back Now is left for the agent.
   requestsDir: process.env.STANDBY_REQUESTS || "/requests",
+  // This server's own processor, memory and disk (scripts/ops/host-collector.js).
+  hostStats: process.env.HOST_STATS || "/hoststats/host-stats.json",
+  hostHistory: process.env.HOST_HISTORY || "/hoststats/host-history.json",
   dataDir: process.env.BACKUP_DATA || "/backups/data",
   keyFile: process.env.KEY_FILE || "/secrets/watch.key",
   stateDir: process.env.WATCH_STATE_DIR || "/state",
@@ -324,6 +332,22 @@ async function overview() {
   return shape({ watcher, agent, sets, documents, standby, free: await freeBytes() });
 }
 
+/**
+ * Monitoring · Performance, Ops Server: this server's processor, memory, disk
+ * and network, judged by the levels the outside watcher last read from the
+ * main server's Edit Targets (the defaults until it has).
+ */
+async function performanceView(window, now = Date.now()) {
+  const [stats, history, watcher] = await Promise.all([readJson(CFG.hostStats), readJson(CFG.hostHistory), readJson(CFG.watcherFile)]);
+  return hostPerf.fileServerView({
+    stats,
+    history: history && history.doc,
+    targets: (watcher && watcher.doc && watcher.doc.server_targets) || null,
+    window,
+    now,
+  });
+}
+
 /* ── Passes and one-time links ──────────────────────────────────────────── */
 
 const USED_FILE = () => path.join(CFG.stateDir, "used-links.json");
@@ -481,7 +505,7 @@ async function handle(req, res) {
   const identity = readKey();
   if (!identity) return send(res, 503, err("NO_KEY", "The ops server has no pass key yet, so it cannot check a pass."));
 
-  if (p === "/watch/overview" && req.method === "GET") {
+  if ((p === "/watch/overview" || p === "/watch/performance") && req.method === "GET") {
     const auth = String(req.headers.authorization || "");
     const presented = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
     if (!presented) return send(res, 401, err("PASS_REQUIRED", "Sign in to the console once while the main server is up, or use a link printed on the ops server."));
@@ -493,7 +517,7 @@ async function handle(req, res) {
     if (revoked(v.payload, await revocations())) {
       return send(res, 401, err("PASS_INVALID", "This device's pass has been withdrawn. Sign in again while the main server is up."));
     }
-    const data = await overview();
+    const data = p === "/watch/performance" ? await performanceView(url.searchParams.get("window") || "day") : await overview();
     data.pass = { name: v.payload.name, email: v.payload.email, expires_at: new Date(v.payload.exp * 1000).toISOString() };
     return send(res, 200, { data });
   }
@@ -658,4 +682,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { revoke, revoked, revocations, shape, standbyShape, switchRequest, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS, STANDBY_FRESH_MS };
+module.exports = { revoke, revoked, revocations, shape, standbyShape, switchRequest, performanceView, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS, STANDBY_FRESH_MS };
