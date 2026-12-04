@@ -80,4 +80,28 @@ async function move(token, zone, { from, to, only = null }) {
   return { moved, names: targets.map((r) => r.name) };
 }
 
-module.exports = { zoneId, records, movable, armed, move, call };
+/**
+ * The cutover, once (doc/STANDBY_RUNBOOK.md section 9): the apex and the
+ * wildcard record through Cloudflare's proxy, or back to DNS only. Only those
+ * two names, and only while they point at one of the two servers; every other
+ * record keeps its setting.
+ */
+async function setProxied(token, zoneName, ips, on) {
+  const zone = await zoneId(token, zoneName);
+  const list = await records(token, zone);
+  const names = [zoneName, `*.${zoneName}`];
+  const targets = list.filter((x) => x.type === "A" && names.includes(x.name));
+  // Every check before any change, so a refusal never leaves one record moved.
+  if (targets.length !== 2) throw new Error(`expected the apex and the wildcard A record, found ${targets.map((r) => r.name).join(", ") || "neither"}; nothing changed`);
+  const stray = targets.find((r) => r.content !== ips.main && r.content !== ips.standby);
+  if (stray) throw new Error(`${stray.name} points at neither server; nothing changed`);
+  const changed = [];
+  for (const r of targets) {
+    if (r.proxied === on) continue;
+    await call(token, "PATCH", `/zones/${zone}/dns_records/${r.id}`, { proxied: on });
+    changed.push(r.name);
+  }
+  return { proxied: on, changed, names };
+}
+
+module.exports = { zoneId, records, movable, armed, move, setProxied, call };

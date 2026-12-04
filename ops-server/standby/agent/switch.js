@@ -642,7 +642,15 @@ respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=d
     return d;
   }
 
-  return { tick, switchOver, switchBack, route, ensureCertificate, originHealth, edgeObs, watcherObs, nextDrill, takeRequests, ROUTES };
+  /** The cutover: the apex and the wildcard through Cloudflare's proxy (on) or not (off). */
+  async function proxy(on) {
+    const cf = await cloudflareToken();
+    if (!cf) throw new Error("no Cloudflare key saved (Integrations, Standby Switch)");
+    if (on && !certInfo()) throw new Error("this server has no certificate for the addresses yet; wait for the agent to get it");
+    return cloudflare.setProxied(cf.token, cf.zone, { main: localEnv().MAIN_HOST, standby: localEnv().OPS_PUBLIC_IP }, on);
+  }
+
+  return { tick, switchOver, switchBack, route, ensureCertificate, originHealth, edgeObs, watcherObs, nextDrill, takeRequests, proxy, ROUTES };
 }
 
 module.exports = { createSwitch, CF_RANGES_FALLBACK, CERTBOT_IMAGE };

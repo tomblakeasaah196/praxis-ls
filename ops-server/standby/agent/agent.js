@@ -31,6 +31,8 @@
  *                    everything entered here
  *   drill            switch over and straight back, timed, report emailed
  *   drills on|off    the monthly drill (first Sunday, 02:00 Lagos)
+ *   proxy on|off     the one-time cutover: the apex and wildcard records
+ *                    through Cloudflare's proxy (or back to DNS only)
  *   release-main     hand the role note back to the main server after a
  *                    switch over that stopped before this server took over
  *   promote          take over: stop copying, set sequences, start the app
@@ -741,14 +743,35 @@ async function setInCharge(active) {
 
 const LOCK = () => path.join(CFG.stateDir, "command.lock");
 
+// This process, as distinct from an earlier one: after a container restart the
+// agent is pid 1 again, so a pid alone cannot tell the two apart.
+const INSTANCE = `${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+}
+
+/** True when nobody holding this lock is still running (4 Dec 2026: a restart left one for two hours). */
+function lockIsStale(held) {
+  if (!held || !held.at) return true;
+  if (Date.now() - Date.parse(held.at) > 2 * 3600_000) return true;
+  if (held.pid === process.pid) return held.instance !== INSTANCE;
+  return !alive(held.pid);
+}
+
 async function takeLock(name) {
   try {
-    await fsp.writeFile(LOCK(), JSON.stringify({ name, pid: process.pid, at: new Date().toISOString() }), { flag: "wx" });
+    await fsp.writeFile(LOCK(), JSON.stringify({ name, pid: process.pid, instance: INSTANCE, at: new Date().toISOString() }), { flag: "wx" });
     return true;
   } catch {
     const held = await readJson(LOCK(), null);
-    // A lock older than two hours belongs to a command that died.
-    if (held && Date.now() - Date.parse(held.at) > 2 * 3600_000) {
+    if (lockIsStale(held)) {
+      log("removing a lock left by a process that is gone", { held });
       await fsp.rm(LOCK(), { force: true });
       return takeLock(name);
     }
@@ -1197,6 +1220,12 @@ async function command(name, args) {
     if (name === "reverse-sync") return await reverseSync();
     if (name === "return-status") return await returnReadiness();
     if (name === "return") return await giveBack();
+    if (name === "proxy") {
+      // The one-time cutover to Cloudflare's proxy (runbook section 9), on the
+      // owner's OK; "proxy off" undoes it.
+      if (!["on", "off"].includes(args[0])) throw new Error("proxy on|off");
+      return await switchModule().proxy(args[0] === "on");
+    }
     if (name === "release-main") {
       // A switch over that stopped before this server took over leaves the
       // note saying the standby is in charge, and the main server dormant.
