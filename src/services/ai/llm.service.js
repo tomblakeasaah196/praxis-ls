@@ -163,7 +163,9 @@ function stripCacheHints(m) {
  */
 function prepareMessages(vendor, messages) {
   const style = promptCacheStyle(vendor && vendor.vendor);
-  return messages.map((m) => {
+  const gemini = Boolean(vendor && vendor.vendor === "gemini");
+  return messages.map((raw) => {
+    const m = gemini ? signForGemini(raw) : raw;
     const canSplit = m.cachePrefix && typeof m.content === "string" && m.content.startsWith(m.cachePrefix);
     if (style !== "explicit" || !canSplit) return stripCacheHints(m);
     const base = stripCacheHints(m);
@@ -399,6 +401,35 @@ async function callVendor(vendor, { messages, tools, temperature, responseFormat
  * the complete text. The orchestrator treats this identically to a stream that
  * produced one delta.
  */
+/** A streamed tool call, assembled: the OpenAI shape plus any vendor extra (Gemini's signature). */
+const finishToolCall = (tc) => ({
+  id: tc.id,
+  type: tc.type || "function",
+  function: { name: tc.function.name, arguments: tc.function.arguments },
+  ...(tc.extra_content ? { extra_content: tc.extra_content } : {}),
+});
+
+/**
+ * Gemini 3 validates the thought signature on the function calls of the turn
+ * in progress and answers 400 ("... is missing a thought_signature") when one
+ * is absent. A call Gemini made carries its own (kept by the parsers above); a
+ * call another vendor made earlier in the same turn (Claude, before a refusal
+ * or an outage moved the turn) has none, and for exactly that case Google
+ * documents a placeholder that skips the check. Gemini 2.5 does not require
+ * signatures and accepts the field.
+ */
+const GEMINI_UNSIGNED = "skip_thought_signature_validator";
+function signForGemini(m) {
+  if (!m || m.role !== "assistant" || !Array.isArray(m.tool_calls) || !m.tool_calls.length) return m;
+  return {
+    ...m,
+    tool_calls: m.tool_calls.map((tc) => {
+      const sig = tc && tc.extra_content && tc.extra_content.google && tc.extra_content.google.thought_signature;
+      return sig ? tc : { ...tc, extra_content: { ...(tc.extra_content || {}), google: { ...((tc.extra_content && tc.extra_content.google) || {}), thought_signature: GEMINI_UNSIGNED } } };
+    }),
+  };
+}
+
 async function* callVendorStream(vendor, { messages, tools, temperature, maxTokens, effort, toolChoice, cacheTail }) {
   if (isClaude(vendor)) {
     // No silent drop to a non-streaming retry here: a Claude stream that fails
@@ -440,21 +471,31 @@ async function* callVendorStream(vendor, { messages, tools, temperature, maxToke
   // Why the model stopped, accumulated across frames — see the note below.
   let finishReason = null;
   // Parse SSE lines from the response stream.
+  //
+  // A network chunk ends wherever the network ended it, not at a line break, so
+  // the last partial line of each chunk is carried into the next one. Splitting
+  // each chunk on its own dropped any `data:` line that straddled two packets:
+  // a tool call's arguments arriving in two halves were both unparseable and
+  // were silently skipped, leaving the call with broken JSON.
   const stream = response.data;
-  for await (const rawChunk of stream) {
-    const chunk = typeof rawChunk === "string" ? rawChunk : rawChunk.toString("utf8");
-    const lines = chunk.split("\n");
+  let carry = "";
+  const frames = async function* () {
+    for await (const rawChunk of stream) {
+      carry += typeof rawChunk === "string" ? rawChunk : rawChunk.toString("utf8");
+      const parts = carry.split("\n");
+      carry = parts.pop();
+      yield parts;
+    }
+    if (carry) yield [carry];
+  };
+  for await (const lines of frames()) {
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed || !trimmed.startsWith("data:")) continue;
       const payload = trimmed.slice(5).trim();
       if (payload === "[DONE]") {
         // Finalize tool calls from buffers.
-        const toolCalls = Array.from(toolCallBuffers.values()).map((tc) => ({
-          id: tc.id,
-          type: tc.type || "function",
-          function: { name: tc.function.name, arguments: tc.function.arguments },
-        }));
+        const toolCalls = Array.from(toolCallBuffers.values()).map(finishToolCall);
         // If no structured tool calls, try to recover inline ones from text.
         const finalToolCalls = toolCalls.length ? toolCalls : (TOOLCALL_MARKUP.test(text) ? extractInlineToolCalls(text).toolCalls : []);
         const finalText = toolCalls.length ? text : (TOOLCALL_MARKUP.test(text) ? extractInlineToolCalls(text).text : text);
@@ -485,6 +526,10 @@ async function* callVendorStream(vendor, { messages, tools, temperature, maxToke
             }
             const buf = toolCallBuffers.get(idx);
             if (tc.id) buf.id = tc.id;
+            // Gemini 3 signs its function calls (`extra_content.google.
+            // thought_signature`) and refuses the next request with a 400 when
+            // the signature is not sent back with the call. Kept as received.
+            if (tc.extra_content) buf.extra_content = tc.extra_content;
             if (tc.function) {
               if (tc.function.name) buf.function.name += tc.function.name;
               if (tc.function.arguments) buf.function.arguments += tc.function.arguments;
@@ -499,9 +544,7 @@ async function* callVendorStream(vendor, { messages, tools, temperature, maxToke
   }
 
   // Stream ended without [DONE] — emit what we have.
-  const toolCalls = Array.from(toolCallBuffers.values()).map((tc) => ({
-    id: tc.id, type: tc.type || "function", function: { name: tc.function.name, arguments: tc.function.arguments },
-  }));
+  const toolCalls = Array.from(toolCallBuffers.values()).map(finishToolCall);
   // A stream that ends without [DONE] never sent a finish_reason either. That
   // is itself a truncation — the connection stopped mid-answer — so it is
   // reported as one rather than as "we do not know".
@@ -515,6 +558,41 @@ const STUB = {
   toolCalls: [],
   usage: {},
 };
+
+const VENDOR_LABEL = { anthropic: "Claude", gemini: "Gemini", openai: "OpenAI", deepseek: "DeepSeek" };
+
+/**
+ * The vendor's own words for a failed call, short and on one line: the
+ * `{ error: { message } }` an OpenAI-shaped API returns (Gemini sends it as a
+ * one-item array), the Anthropic SDK's parsed error, or the error's message.
+ */
+function vendorErrorText(err) {
+  const pick = (d) => {
+    const one = Array.isArray(d) ? d[0] : d;
+    return one && one.error && typeof one.error.message === "string" ? one.error.message : null;
+  };
+  const words =
+    (err && err.response && pick(err.response.data)) ||
+    (err && err.error && pick(err.error)) ||
+    (err && err.message) ||
+    "unknown error";
+  return String(words).replace(/\s+/g, " ").trim().slice(0, 240);
+}
+
+/**
+ * What the person reads when every vendor that was tried FAILED (owner's rule:
+ * an error says what happened). Before this, a vendor that answered 400 and an
+ * assistant that was never connected read the same ("not connected yet"),
+ * which sends whoever reads it to fix the wrong thing.
+ */
+function failedText(lastError) {
+  const who = VENDOR_LABEL[lastError.vendor] || lastError.vendor;
+  return (
+    `Praxis AI could not answer this question: ${who} returned an error` +
+    (lastError.status ? ` (${lastError.status})` : "") +
+    `: ${lastError.message} Please try again. If it happens again, a Praxis administrator should check the AI providers in the admin console, under Integrations.`
+  );
+}
 
 /** What the person reads when every vendor declined the request. */
 const REFUSED_TEXT =
@@ -595,6 +673,7 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
   const events = [];
   const spent = [];
   let refused = null;
+  let lastError = null;
   let attempted = 0;
   for (const name of chain) {
     const vendor = await resolveVendor(client, name);
@@ -618,6 +697,7 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
       return { ...out, health: events, spent };
     } catch (err) {
       const kind = classifyVendorError(err);
+      lastError = { vendor: name, status: statusOf(err), message: vendorErrorText(err) };
       if (isTimeoutError(err)) events.push({ kind: KINDS.TIMEOUT, provider: name, detail: { timeout_ms: timeoutMs || config.AI_REQUEST_TIMEOUT_MS, streaming: false } });
       if (kind === "config") {
         events.push({ kind: KINDS.VENDOR_CONFIG_ERROR, provider: name, detail: { status: statusOf(err) } });
@@ -643,10 +723,11 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
   }
   // The whole chain is exhausted. If the failures were configuration errors, say
   // so in the stub rather than the generic "no provider configured" message.
-  events.push({ kind: KINDS.PROVIDER_EXHAUSTED, detail: { chain, config_error: configError || null } });
+  events.push({ kind: KINDS.PROVIDER_EXHAUSTED, detail: { chain, config_error: configError || null, last_error: lastError } });
   if (configError) {
     return { ...STUB, provider: null, health: events, spent, text: `The AI providers are unavailable: the "${configError}" key was refused and no fallback answered. A Praxis administrator should check it in the admin console, under Integrations, AI providers.` };
   }
+  if (lastError) return { ...STUB, health: events, spent, text: failedText(lastError) };
   return { ...STUB, health: events, spent };
 }
 
@@ -675,6 +756,7 @@ async function* chatStream({ client, messages, tools, temperature = 0.2, vendorN
   const events = [];
   const spent = [];
   let refused = null;
+  let lastError = null;
   let attempted = 0;
   for (const name of chain) {
     const vendor = await resolveVendor(client, name);
@@ -712,6 +794,7 @@ async function* chatStream({ client, messages, tools, temperature = 0.2, vendorN
       // starts again, so the screen must too.
       if (streamed) yield { reset: true, delta: "", done: false };
       const kind = classifyVendorError(err);
+      lastError = { vendor: name, status: statusOf(err), message: vendorErrorText(err) };
       if (isTimeoutError(err)) events.push({ kind: KINDS.TIMEOUT, provider: name, detail: { timeout_ms: config.AI_STREAM_TIMEOUT_MS, streaming: true } });
       if (kind === "config") {
         events.push({ kind: KINDS.VENDOR_CONFIG_ERROR, provider: name, detail: { status: statusOf(err), streaming: true } });
@@ -733,8 +816,10 @@ async function* chatStream({ client, messages, tools, temperature = 0.2, vendorN
   // clearer message than the generic "no provider configured" stub.
   const text = configError
     ? `The AI providers are unavailable: the "${configError}" key was refused and no fallback answered. A Praxis administrator should check it in the admin console, under Integrations, AI providers.`
-    : STUB.text;
-  events.push({ kind: KINDS.PROVIDER_EXHAUSTED, detail: { chain, config_error: configError || null, streaming: true } });
+    : lastError
+      ? failedText(lastError)
+      : STUB.text;
+  events.push({ kind: KINDS.PROVIDER_EXHAUSTED, detail: { chain, config_error: configError || null, last_error: lastError, streaming: true } });
   yield { delta: text, done: true, toolCalls: [], text, usage: {}, provider: null, health: events, spent };
 }
 
