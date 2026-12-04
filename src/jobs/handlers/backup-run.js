@@ -47,6 +47,9 @@ module.exports = async function backupRun(job) {
     // terminal-failure path, where the error reporter keeps the record.
     const r = await require("../../services/platform/backup-set.service").runCycle();
     if (r.skipped) return { skipped: r.skipped };
+    // Look at the alerts now, not at the next 30-minute sweep: a good set that
+    // ends a problem should send its All Clear straight away.
+    await require("../../services/platform/backup-alerts.service").evaluate();
     if (r.set.status === "FAILED") throw new Error(`backup set ${r.set.set_id} FAILED: ${r.set.error}`);
     return {
       set_id: r.set.set_id,

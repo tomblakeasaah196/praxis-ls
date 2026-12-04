@@ -694,13 +694,16 @@ async function closeInterruptedSets() {
   return rows.map((r) => r.set_id);
 }
 
-async function raiseFailure(subject, detail) {
-  try {
-    const alerts = require("./alert-routing.service");
-    await alerts.raise({ event: "backup.failed", subject, detail });
-  } catch (err) {
-    logger.error({ err }, "could not raise backup.failed");
-  }
+/**
+ * Say a set or a copy went wrong, at once. The alert is a stored condition
+ * (backup-alerts.service.js): `id` says which one, "set-failed" while the
+ * newest finished set is FAILED or PARTIAL, "cloud-copy-failed" while the
+ * cloud refuses a set. The condition ends, with an All Clear, when the facts
+ * it is derived from change (backup-overview.problems), not when this
+ * function is next called. Never throws.
+ */
+async function raiseFailure(subject, detail, id = "set-failed") {
+  await require("./backup-alerts.service").reportFailure({ id, subject, detail });
 }
 
 /**
@@ -1085,11 +1088,21 @@ async function cycleBody(opts) {
       await raiseFailure(
         `Backup ${set.set_id} was not copied to the cloud`,
         cloud.errors.slice(0, 10).join("\n"),
+        "cloud-copy-failed",
       );
     }
   } catch (err) {
     cloud = { configured: true, error: err.message };
-    await raiseFailure(`Backup ${set.set_id} was not copied to the cloud`, err.message);
+    // The cloud's copy rows are what the alert is derived from, so a cycle
+    // that failed before it could write one writes the FAILED row itself;
+    // otherwise the next sweep would call the trouble over. The next cycle
+    // copies any set without an OK row, so this retries on its own.
+    if (set.status === "OK" || set.status === "PARTIAL") {
+      await recordCopy(set.set_id, "cloud", "FAILED", { error: err.message }).catch((e) =>
+        logger.error({ err: e }, "could not record the failed cloud copy"),
+      );
+    }
+    await raiseFailure(`Backup ${set.set_id} was not copied to the cloud`, err.message, "cloud-copy-failed");
   }
 
   const local = await pruneLocal().catch((err) => ({ error: err.message }));

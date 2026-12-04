@@ -112,6 +112,18 @@ checked" and changes nothing. Only one backup cycle runs at a time
   has gone quiet, or a place lost document copies.
 - `restore.test.failed`: the Sunday test failed, or none has run for 8 days.
 
+Each one is a stored condition (`src/services/platform/backup-alerts.service.js`,
+rows in `platform.monitor_alert`, the same table and `track` the monitoring
+alerts use): one Urgent email when it starts, a "Still happening" email hourly
+while it lasts, and one **All clear** when it ends, naming the backup set that
+fixed it and how long it lasted. The state is in the database, so a restart or
+a deploy neither repeats an alert already sent nor forgets one still open.
+`backup.failed` holds while the newest finished set is failed or incomplete, or
+a set the cloud refused has not yet been copied; the next good set ends it. The
+sweep runs every 30 minutes and straight after each backup cycle, so the All
+clear follows the good set within minutes. A send nobody received is not
+recorded, so it is tried again.
+
 They are emailed to every address in Integrations → Ops alerts (the owner
 enters the recipients of decision 7 there; nothing is seeded, the repository is
 public), **one message to all of them** so each alert is

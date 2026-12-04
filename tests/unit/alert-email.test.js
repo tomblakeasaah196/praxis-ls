@@ -258,13 +258,6 @@ describe("several recipients", () => {
     expect(mail.send).toHaveBeenCalledTimes(1);
   });
 
-  test("a problem repeats at most hourly", () => {
-    const t0 = 1_000_000_000_000;
-    expect(alerts.repeatDue("k", 60, t0)).toBe(true);
-    expect(alerts.repeatDue("k", 60, t0 + 30 * 60_000)).toBe(false);
-    expect(alerts.repeatDue("k", 60, t0 + 61 * 60_000)).toBe(true);
-  });
-
   test("late backups and failed restore tests are urgent", () => {
     expect(alerts.EVENT_SEVERITY["backup.stale"]).toBe("page");
     expect(alerts.EVENT_SEVERITY["backup.failed"]).toBe("page");

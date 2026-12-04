@@ -52,12 +52,12 @@ const CONSOLE = "/#/ops";
  * now. Pure, for the tests.
  * @returns {"urgent"|"still"|"clear"|null}
  */
-function decide(row, active, now = Date.now()) {
+function decide(row, active, now = Date.now(), repeatMs = REPEAT_MS) {
   const open = row && !row.cleared_at;
   if (active && !open) return "urgent";
   if (active && open) {
     const last = row.last_sent_at ? new Date(row.last_sent_at).getTime() : 0;
-    return now - last >= REPEAT_MS ? "still" : null;
+    return now - last >= repeatMs ? "still" : null;
   }
   if (!active && open) return "clear";
   return null;
@@ -66,17 +66,20 @@ function decide(row, active, now = Date.now()) {
 const WORD = { urgent: "Urgent", still: "Still happening", clear: "All clear" };
 
 /** Email and push one alert. Never throws: a failed delivery is logged, the state still moves. */
-async function deliver({ step, kind, title, detail, path = CONSOLE }) {
+async function deliver({ step, kind, title, detail, path = CONSOLE, event = null, actionLabel = null }) {
   const subject = `${WORD[step]}: ${title}`;
   const out = { email: false, push: 0 };
   try {
     // raise() sends to every recipient in Integrations → Ops alerts, through
     // the mail brake, and puts its own "Urgent:" in front, so the email's
     // subject carries only the follow-up words, never "Urgent: Urgent:".
+    // `event` is for a caller whose alerts have their own name (the backup
+    // alerts keep backup.stale and backup.failed, which the console link and
+    // the people filtering their inbox already know).
     const routing = require("./alert-routing.service");
     const url = `${routing.consoleUrl()}${path}`;
     const r = await routing.raise({
-      event: `monitor.${kind}`,
+      event: event || `monitor.${kind}`,
       severity: step === "clear" ? "notify" : "page",
       subject: step === "urgent" ? title : subject,
       detail: [detail, `Open the console: ${url}`].filter(Boolean).join("\n"),
@@ -84,7 +87,7 @@ async function deliver({ step, kind, title, detail, path = CONSOLE }) {
       // headline is the plain title, never "Still happening: ..." twice.
       tone: step,
       headline: title,
-      action: { label: path.startsWith("/#/error-center") ? "Open Faults" : "Open Status", url },
+      action: { label: actionLabel || (path.startsWith("/#/error-center") ? "Open Faults" : "Open Status"), url },
     });
     out.email = Boolean(r && r.delivered);
   } catch (err) {
@@ -135,19 +138,27 @@ function mayAttempt(key, now = Date.now()) {
  * received is tried again rather than recorded as told.
  * @returns {Promise<string|null>} the step sent, if any
  */
-async function track({ key, kind, active, title, detail, cleared }) {
+async function track({ key, kind, active, title, detail, cleared, clearedDetail, event, path, actionLabel, repeatMs }) {
   const { rows } = await write(`SELECT * FROM platform.monitor_alert WHERE alert_key = $1`, [key]);
   const row = rows[0] || null;
-  const step = decide(row, active);
+  const step = decide(row, active, Date.now(), repeatMs);
   if (!step || !mayAttempt(key)) return null;
   // The All Clear names the good news ("answering again"), not the old trouble.
-  const clearTitle = step === "clear" ? cleared || (row && row.title) || title : title;
+  // `cleared` and `clearedDetail` may be functions of the stored row, for a
+  // caller whose good news depends on how the trouble began (the backup alerts).
+  const isClear = step === "clear";
+  const goodNews = isClear && typeof cleared === "function" ? cleared(row) : cleared;
+  const clearTitle = isClear ? goodNews || (row && row.title) || title : title;
   const since = row && row.first_at ? ` It started at ${lagosTime(row.first_at)} Lagos time.` : "";
+  const clearText = isClear && typeof clearedDetail === "function" ? clearedDetail(row) : `This has stopped.${since}`;
   const out = await deliver({
     step,
     kind,
     title: clearTitle,
-    detail: step === "clear" ? `This has stopped.${since}` : `${detail || ""}${step === "still" ? since : ""}`.trim(),
+    detail: step === "clear" ? clearText : `${detail || ""}${step === "still" ? since : ""}`.trim(),
+    event,
+    path,
+    actionLabel,
   });
   if (!delivered(out)) {
     failedAt.set(key, Date.now());
@@ -631,4 +642,4 @@ async function purge({ days = 90 } = {}) {
   return { alerts: a.rowCount || 0, digests: d.rowCount || 0 };
 }
 
-module.exports = { BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS };
+module.exports = { BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS, lagosTime };

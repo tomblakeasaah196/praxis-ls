@@ -71,7 +71,9 @@ server" is sent.
 | Either server stops answering (GitHub probe) | A GitHub issue, which emails the owner. The repository is public, so the issue says only what is down and when | Hourly comment | Issue closed |
 | Everything else | The 08:00 Lagos summary | Daily | |
 
-Backup failures, late backups and failed restore tests are raised by PR 1.
+Backup failures, late backups and failed restore tests are raised by PR 1. They
+keep the same stored state (`platform.monitor_alert`), repeat hourly and end in
+an All clear that names the backup set that fixed it (see `OPS_BACKUPS.md`).
 
 **Recipients.** Email goes through `alert-routing.service.js`, which PR 1 extends
 to the recipients configured in Console → Integrations → Ops alerts (and

@@ -1,0 +1,416 @@
+/**
+ * The backup alerts keep their state and end in an All Clear
+ * (src/services/platform/backup-alerts.service.js).
+ *
+ * The state is platform.monitor_alert. It is faked here by a small in-memory
+ * store that answers the handful of statements `track` makes, so what is tested
+ * is the real decision and the real sending code. A "restart" is a module
+ * reload against the same store: the in-memory state of the old process is gone
+ * and only the database is left.
+ */
+"use strict";
+
+jest.mock("../../src/config/logger", () => ({
+  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
+}));
+
+// The database: one table, answered by the statements monitoring-alerts writes.
+const mockStore = { rows: new Map(), now: Date.parse("2026-12-04T00:00:00Z") };
+const mockIso = () => new Date(mockStore.now).toISOString();
+const mockQuery = async (sql, params) => {
+  const s = String(sql).replace(/\s+/g, " ");
+  if (/WHERE alert_key LIKE/.test(s)) {
+    const prefix = params[0].replace(/%$/, "").replace(/\\(.)/g, "$1");
+    return {
+      rows: [...mockStore.rows.values()].filter((r) => r.alert_key.startsWith(prefix) && !r.cleared_at && !r.one_shot).map((r) => ({ ...r })),
+    };
+  }
+  if (/^SELECT \* FROM platform\.monitor_alert WHERE alert_key/.test(s)) {
+    const r = mockStore.rows.get(params[0]);
+    return { rows: r ? [{ ...r }] : [] };
+  }
+  if (/^INSERT INTO platform\.monitor_alert/.test(s)) {
+    const [alert_key, kind, title, detail] = params;
+    mockStore.rows.set(alert_key, { alert_key, kind, title, detail, one_shot: false, first_at: mockIso(), last_sent_at: mockIso(), sends: 1, cleared_at: null });
+    return { rows: [] };
+  }
+  if (/SET title = \$2, detail = \$3, last_sent_at = now\(\), sends = sends \+ 1/.test(s)) {
+    const r = mockStore.rows.get(params[0]);
+    Object.assign(r, { title: params[1], detail: params[2], last_sent_at: mockIso(), sends: r.sends + 1 });
+    return { rows: [] };
+  }
+  if (/SET cleared_at = now\(\)/.test(s)) {
+    mockStore.rows.get(params[0]).cleared_at = mockIso();
+    return { rows: [] };
+  }
+  throw new Error(`unexpected statement: ${s}`);
+};
+jest.mock("../../src/services/platform/db", () => ({
+  query: (t, p) => mockQuery(t, p),
+  opsQuery: (t, p) => mockQuery(t, p),
+}));
+
+// Where the email goes: the one place that knows the recipients and the mail brake.
+const mockRaise = jest.fn();
+jest.mock("../../src/services/platform/alert-routing.service", () => ({
+  raise: (...a) => mockRaise(...a),
+  consoleUrl: () => "https://admin.praxisls.com",
+}));
+jest.mock("../../src/services/platform/notifications.service", () => ({ capableUserIds: async () => [] }));
+
+const mockOverview = jest.fn();
+jest.mock("../../src/services/platform/backup-overview.service", () => {
+  const real = jest.requireActual("../../src/services/platform/backup-overview.service");
+  return { ...real, overview: (...a) => mockOverview(...a) };
+});
+jest.mock("../../src/services/platform/backup.service", () => ({
+  backupStatus: async () => ({ rpo_hours: 26, tenants: [] }),
+}));
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+/** A fresh process: modules reloaded, the database left as it is. */
+function restart() {
+  jest.resetModules();
+  return require("../../src/services/platform/backup-alerts.service");
+}
+
+const stale = (h) => ({
+  event: "backup.stale",
+  subject: `No backup has been made for ${h} hours`,
+  detail: { last_good_set: "20261203T2000Z", finished_at: "2026-12-03T20:39:00Z" },
+});
+const GOOD = { set_id: "20261204T0700Z", finished_at: "2026-12-04T10:39:00Z" };
+const later = (ms) => {
+  mockStore.now += ms;
+};
+const sentSteps = () => mockRaise.mock.calls.map(([a]) => a.tone);
+
+beforeEach(() => {
+  mockStore.rows.clear();
+  mockStore.now = Date.parse("2026-12-04T00:00:00Z");
+  jest.spyOn(Date, "now").mockImplementation(() => mockStore.now);
+  mockRaise.mockReset();
+  mockRaise.mockResolvedValue({ delivered: true });
+  mockOverview.mockReset();
+});
+afterEach(() => jest.restoreAllMocks());
+
+describe("a stored condition: told once, repeated hourly, ended by an All Clear", () => {
+  test("it starts with one urgent email that names the event and opens the Backups screen", async () => {
+    const alerts = restart();
+    await alerts.sweep([stale(9)]);
+    expect(mockRaise).toHaveBeenCalledTimes(1);
+    const a = mockRaise.mock.calls[0][0];
+    expect(a).toMatchObject({ event: "backup.stale", tone: "urgent", severity: "page", subject: "No backup has been made for 9 hours" });
+    expect(a.action).toEqual({ label: "Open Backups", url: "https://admin.praxisls.com/#/ops/backups" });
+    expect(a.detail).toMatch(/Last Good Set: 20261203T2000Z/);
+    expect([...mockStore.rows.values()]).toHaveLength(1);
+  });
+
+  test("a sweep every 30 minutes repeats it hourly, not every time", async () => {
+    const alerts = restart();
+    await alerts.sweep([stale(9)]);
+    for (let i = 1; i <= 4; i += 1) {
+      later(30 * MIN);
+      await alerts.sweep([stale(9 + i / 2)]);
+    }
+    // t=0 urgent, t=30m nothing, t=60m still, t=90m nothing, t=120m still.
+    expect(sentSteps()).toEqual(["urgent", "still", "still"]);
+    const row = [...mockStore.rows.values()][0];
+    expect(row.sends).toBe(3);
+    // Numbers are not part of the identity: one row for "9 hours" and "11 hours".
+    expect(mockStore.rows.size).toBe(1);
+    expect(row.title).toBe("No backup has been made for 11 hours");
+  });
+
+  test("it ends with one All Clear that names the set that fixed it and how long it lasted", async () => {
+    const alerts = restart();
+    await alerts.sweep([stale(9)]);
+    later(14 * HOUR);
+    await alerts.sweep([], { context: { fixedBy: GOOD } });
+    expect(sentSteps()).toEqual(["urgent", "clear"]);
+    const c = mockRaise.mock.calls[1][0];
+    expect(c).toMatchObject({ event: "backup.stale", severity: "notify", headline: "Backups are being made again" });
+    expect(c.detail).toMatch(/Backup 20261204T0700Z, made at 04\/12\/2026, 11:39 Lagos time, fixed this\./);
+    expect(c.detail).toMatch(/It lasted 14 hours\./);
+    expect(c.detail).toMatch(/Started: 04\/12\/2026, 0[01]:00 Lagos time/);
+    // And nothing more, however many sweeps follow.
+    for (let i = 0; i < 4; i += 1) {
+      later(30 * MIN);
+      await alerts.sweep([], { context: { fixedBy: GOOD } });
+    }
+    expect(mockRaise).toHaveBeenCalledTimes(2);
+    expect([...mockStore.rows.values()][0].cleared_at).not.toBeNull();
+  });
+
+  test("cleared and then back again is a new urgent email", async () => {
+    const alerts = restart();
+    await alerts.sweep([stale(9)]);
+    later(HOUR);
+    await alerts.sweep([]);
+    later(HOUR);
+    await alerts.sweep([stale(9)]);
+    expect(sentSteps()).toEqual(["urgent", "clear", "urgent"]);
+  });
+
+  test("quiet problems are never emailed and never kept", async () => {
+    const alerts = restart();
+    await alerts.sweep([{ event: "backup.failed", quiet: true, subject: "Backups cannot run until the encryption key is entered" }]);
+    expect(mockRaise).not.toHaveBeenCalled();
+    expect(mockStore.rows.size).toBe(0);
+  });
+
+  test("two different problems are two conditions, each with its own All Clear", async () => {
+    const alerts = restart();
+    const ops = { event: "backup.stale", subject: "The ops server has not collected backups for 4 hours", detail: null };
+    await alerts.sweep([stale(9), ops]);
+    later(30 * MIN);
+    await alerts.sweep([ops]);
+    expect(mockRaise.mock.calls.map(([a]) => [a.tone, a.headline || a.subject])).toEqual([
+      ["urgent", "No backup has been made for 9 hours"],
+      ["urgent", "The ops server has not collected backups for 4 hours"],
+      ["clear", "Backups are being made again"],
+    ]);
+  });
+});
+
+describe("a restart does not forget or re-send", () => {
+  test("an open alert told before the restart is not told again", async () => {
+    let alerts = restart();
+    await alerts.sweep([stale(9)]);
+    later(10 * MIN);
+    alerts = restart();
+    await alerts.sweep([stale(9)]);
+    later(10 * MIN);
+    alerts = restart();
+    await alerts.sweep([stale(9)]);
+    expect(sentSteps()).toEqual(["urgent"]);
+  });
+
+  test("an alert open before a deploy still ends in its All Clear after it", async () => {
+    let alerts = restart();
+    await alerts.sweep([stale(9)]);
+    later(3 * HOUR);
+    alerts = restart();
+    await alerts.sweep([], { context: { fixedBy: GOOD } });
+    expect(sentSteps()).toEqual(["urgent", "clear"]);
+  });
+
+  test("the hourly repeat is counted from the last email, across restarts", async () => {
+    let alerts = restart();
+    await alerts.sweep([stale(9)]);
+    later(30 * MIN);
+    alerts = restart();
+    await alerts.sweep([stale(9)]);
+    later(30 * MIN);
+    alerts = restart();
+    await alerts.sweep([stale(10)]);
+    expect(sentSteps()).toEqual(["urgent", "still"]);
+  });
+});
+
+describe("a send nobody received is not recorded as told", () => {
+  test("it is tried again, after a pause, and the state moves only once it lands", async () => {
+    const alerts = restart();
+    mockRaise.mockResolvedValue({ delivered: false });
+    await alerts.sweep([stale(9)]);
+    expect(mockStore.rows.size).toBe(0);
+    // Not knocked on again straight away.
+    later(2 * MIN);
+    await alerts.sweep([stale(9)]);
+    expect(mockRaise).toHaveBeenCalledTimes(1);
+    mockRaise.mockResolvedValue({ delivered: true });
+    later(10 * MIN);
+    await alerts.sweep([stale(9)]);
+    expect(mockRaise).toHaveBeenCalledTimes(2);
+    expect(mockStore.rows.size).toBe(1);
+  });
+});
+
+describe("backup.failed is a condition too", () => {
+  const FAILED = { event: "backup.failed", id: "set-failed", subject: "Backup 20261204T0100Z failed", detail: "platform database: connection refused" };
+
+  test("the cycle reports a failure at once, and the sweep that follows does not repeat it", async () => {
+    const alerts = restart();
+    await alerts.reportFailure({ id: "set-failed", subject: "Backup failed: the platform database could not be dumped", detail: "platform database: connection refused" });
+    expect(mockRaise).toHaveBeenCalledTimes(1);
+    expect(mockRaise.mock.calls[0][0]).toMatchObject({ event: "backup.failed", tone: "urgent", severity: "page" });
+    later(5 * MIN);
+    await alerts.sweep([FAILED]);
+    expect(mockRaise).toHaveBeenCalledTimes(1);
+    expect(mockStore.rows.size).toBe(1);
+  });
+
+  test("it repeats hourly while the newest set is still failed, then clears when a good set follows", async () => {
+    const alerts = restart();
+    await alerts.reportFailure({ id: "set-failed", subject: FAILED.subject, detail: FAILED.detail });
+    later(30 * MIN);
+    await alerts.sweep([FAILED]);
+    later(30 * MIN);
+    await alerts.sweep([FAILED]);
+    later(5 * HOUR);
+    await alerts.sweep([], { context: { fixedBy: GOOD } });
+    expect(sentSteps()).toEqual(["urgent", "still", "clear"]);
+    const c = mockRaise.mock.calls[2][0];
+    expect(c).toMatchObject({ event: "backup.failed", severity: "notify", headline: "Backups are working again" });
+    expect(c.detail).toMatch(/Backup 20261204T0700Z/);
+    expect(c.detail).toMatch(/It lasted 6 hours/);
+  });
+
+  test("a failure report the facts do not back up is closed by the next sweep", async () => {
+    // Why raiseFailure and overview.problems() must share the same ids.
+    const alerts = restart();
+    await alerts.reportFailure({ id: "set-failed", subject: "x", detail: null });
+    later(HOUR);
+    await alerts.sweep([]);
+    expect(sentSteps()).toEqual(["urgent", "clear"]);
+  });
+
+  test("a cloud copy that failed has its own condition and All Clear", async () => {
+    const alerts = restart();
+    const cloud = { event: "backup.failed", id: "cloud-copy-failed", subject: "Backup 20261204T0700Z was not copied to the cloud", detail: "no route to host" };
+    await alerts.sweep([cloud]);
+    later(2 * HOUR);
+    await alerts.sweep([], { context: { fixedBy: GOOD } });
+    expect(sentSteps()).toEqual(["urgent", "clear"]);
+    expect(mockRaise.mock.calls[1][0].headline).toBe("The cloud has its backup copy again");
+  });
+
+  test("reportFailure never throws, even when the database is gone", async () => {
+    const alerts = restart();
+    const db = require("../../src/services/platform/db");
+    jest.spyOn(db, "opsQuery").mockRejectedValue(new Error("db down"));
+    await expect(alerts.reportFailure({ id: "set-failed", subject: "x", detail: null })).resolves.toBeNull();
+  });
+});
+
+describe("evaluate()", () => {
+  test("a problem list that could not be read closes nothing", async () => {
+    const alerts = restart();
+    await alerts.sweep([stale(9)]);
+    later(HOUR);
+    mockOverview.mockRejectedValue(new Error("platform database unreachable"));
+    await alerts.evaluate();
+    expect(sentSteps()).toEqual(["urgent"]);
+    expect([...mockStore.rows.values()][0].cleared_at).toBeNull();
+  });
+
+  test("it reads the overview, tells the problem, and ends it with the set that fixed it", async () => {
+    const alerts = restart();
+    mockOverview.mockResolvedValue({ problems: [stale(14)], latest_good_set: GOOD, last_test: null });
+    await alerts.evaluate();
+    later(14 * HOUR);
+    mockOverview.mockResolvedValue({ problems: [], latest_good_set: GOOD, last_test: null });
+    await alerts.evaluate();
+    expect(sentSteps()).toEqual(["urgent", "clear"]);
+    expect(mockRaise.mock.calls[1][0].detail).toMatch(/20261204T0700Z/);
+  });
+
+  test("an organisation outside the backup window is a condition of its own", async () => {
+    jest.resetModules();
+    jest.doMock("../../src/services/platform/backup.service", () => ({
+      backupStatus: jest
+        .fn()
+        .mockResolvedValueOnce({ rpo_hours: 26, tenants: [{ slug: "acme", stale: true, last_ok_at: null, never_backed_up: true }] })
+        .mockResolvedValueOnce({ rpo_hours: 26, tenants: [{ slug: "acme", stale: false }] }),
+    }));
+    const alerts = require("../../src/services/platform/backup-alerts.service");
+    mockOverview.mockResolvedValue({ problems: [], latest_good_set: GOOD, last_test: null });
+    await alerts.evaluate();
+    later(3 * HOUR);
+    await alerts.evaluate();
+    expect(sentSteps()).toEqual(["urgent", "clear"]);
+    expect(mockRaise.mock.calls[0][0].subject).toMatch(/1 organisation\(s\) outside the 26h backup window/);
+    expect(mockRaise.mock.calls[1][0].headline).toBe("Every organisation is back inside the backup window");
+    jest.dontMock("../../src/services/platform/backup.service");
+  });
+});
+
+describe("the words", () => {
+  test("how long it lasted", () => {
+    const { lasted } = restart();
+    const t0 = Date.parse("2026-12-04T00:00:00Z");
+    expect(lasted(t0, t0 + 20_000)).toBe("1 minute");
+    expect(lasted(t0, t0 + 35 * MIN)).toBe("35 minutes");
+    expect(lasted(t0, t0 + HOUR)).toBe("1 hour");
+    expect(lasted(t0, t0 + 14 * HOUR + 20 * MIN)).toBe("14 hours 20 minutes");
+    expect(lasted(t0, t0 + 51 * HOUR)).toBe("2 days 3 hours");
+  });
+
+  test("every problem the overview can raise has its own good news", () => {
+    const { clearedTitle, keyOf } = restart();
+    const { problems } = require("../../src/services/platform/backup-overview.service");
+    const hoursAgo = (h) => new Date(Date.parse("2026-12-04T12:00:00Z") - h * HOUR).toISOString();
+    const o = {
+      key: { set: true },
+      latest_good_set: { set_id: "20261203T0100Z", finished_at: hoursAgo(11) },
+      settings_captured_at: hoursAgo(2),
+      lost_document_chunks: { ops: 2 },
+      first_set_at: hoursAgo(24 * 30),
+      recent_sets: [{ set_id: "20261204T0700Z", status: "PARTIAL", warnings: ["tenant databases not backed up: acme"] }],
+      cloud_copy_failures: [{ set_id: "20261204T0700Z", error: "no route to host" }],
+      places: [
+        { place: "main", label: "This server", configured: true },
+        { place: "ops", label: "Ops server", configured: true, last_report_at: hoursAgo(5), last_good_set: null },
+        { place: "cloud", label: "Cloudflare R2", configured: true, last_good_set: "20261203T0100Z", listing_error: "timeout" },
+        { place: "drive", label: "Google Drive", configured: true, last_good_set: null, last_report_at: hoursAgo(1) },
+      ],
+      last_test: { ok: false, set_id: "20261201T0100Z", finished_at: hoursAgo(80), mismatches: [] },
+    };
+    const all = [
+      ...problems(o, new Date("2026-12-04T12:00:00Z")),
+      ...problems({ ...o, latest_good_set: null, last_test: null, recent_sets: [{ set_id: "x", status: "FAILED", error: "boom" }] }, new Date("2026-12-04T12:00:00Z")),
+      ...problems({ ...o, last_test: null }, new Date("2026-12-04T12:00:00Z")),
+    ].filter((p) => !p.quiet);
+    expect(all.length).toBeGreaterThanOrEqual(8);
+    for (const p of all) {
+      const good = clearedTitle({ alert_key: keyOf(p), title: p.subject });
+      expect(good).not.toMatch(/^Resolved:/);
+      // Good news, never the old trouble's words, and no dash punctuation.
+      expect(good).not.toMatch(/[—–]|--/);
+    }
+  });
+});
+
+describe("overview.problems() derives the failure conditions from the facts", () => {
+  const { problems } = jest.requireActual("../../src/services/platform/backup-overview.service");
+  const now = new Date("2026-12-04T12:00:00Z");
+  const base = (over = {}) => ({
+    key: { set: true },
+    latest_good_set: { set_id: "20261204T0700Z", finished_at: "2026-12-04T10:39:00Z" },
+    settings_captured_at: "2026-12-04T01:00:00Z",
+    lost_document_chunks: {},
+    first_set_at: "2026-11-01T00:00:00Z",
+    places: [{ place: "main", label: "This server", configured: true }],
+    last_test: { ok: true, set_id: "20261201T0100Z", finished_at: "2026-12-02T00:00:00Z" },
+    recent_sets: [],
+    ...over,
+  });
+
+  test("a failed newest set is backup.failed, with its reason", () => {
+    const p = problems(base({ recent_sets: [{ set_id: "20261204T1300Z", status: "FAILED", error: "disk nearly full" }] }), now);
+    expect(p).toEqual([{ event: "backup.failed", id: "set-failed", subject: "Backup 20261204T1300Z failed", detail: "disk nearly full" }]);
+  });
+
+  test("an incomplete newest set says so, with its warnings", () => {
+    const p = problems(base({ recent_sets: [{ set_id: "20261204T1300Z", status: "PARTIAL", warnings: ["tenant databases not backed up: acme"] }] }), now);
+    expect(p[0]).toMatchObject({ event: "backup.failed", id: "set-failed", subject: "Backup 20261204T1300Z is incomplete" });
+    expect(p[0].detail).toMatch(/acme/);
+  });
+
+  test("a set still being made is not judged, and a good newest set ends the failure", () => {
+    expect(problems(base({ recent_sets: [{ set_id: "b", status: "RUNNING" }, { set_id: "a", status: "OK" }] }), now)).toEqual([]);
+    const running = problems(base({ recent_sets: [{ set_id: "b", status: "RUNNING" }, { set_id: "a", status: "FAILED", error: "x" }] }), now);
+    expect(running).toHaveLength(1);
+    expect(problems(base({ recent_sets: [{ set_id: "c", status: "OK" }, { set_id: "a", status: "FAILED", error: "x" }] }), now)).toEqual([]);
+  });
+
+  test("a set the cloud refused is its own condition", () => {
+    const p = problems(base({ cloud_copy_failures: [{ set_id: "20261204T0700Z", error: "no route to host" }] }), now);
+    expect(p).toEqual([
+      { event: "backup.failed", id: "cloud-copy-failed", subject: "Backup 20261204T0700Z was not copied to the cloud", detail: "no route to host" },
+    ]);
+  });
+});
