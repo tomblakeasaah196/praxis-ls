@@ -246,6 +246,36 @@ async function namedDocument(client, id) {
   return row ? shapeLibraryRow(row) : null;
 }
 
+/**
+ * A file was opened (its preview) or downloaded. Written on the reader's own
+ * request, after the route has checked they may read it. An identity that does
+ * not exist in this environment is recorded as nobody, as an upload is.
+ */
+async function recordAccess(client, { docId, userId, action }) {
+  return repo.logActivity(client, { docId, userId: await resolveActorId(client, userId), action });
+}
+
+/**
+ * The Activity view: lines on files this reader may read, each carrying the
+ * file's library name so the line reads "Opened · Final Invoice FAC-… · Ada".
+ */
+async function activityPage(client, reach, q = {}) {
+  const { rows, total } = await repo.activityPage(client, reach, q);
+  const named = new Map(
+    (await repo.libraryRows(client, [...new Set(rows.map((r) => r.doc_id))])).map((r) => [String(r.doc_id), shapeLibraryRow(r)]),
+  );
+  return {
+    rows: rows.map((r) => {
+      const doc = named.get(String(r.doc_id));
+      return { ...r, doc_name: doc ? doc.name : null, doc_category: doc ? doc.category : null };
+    }),
+    total,
+  };
+}
+
+/** One file's activity lines (repo.docActivity). */
+const docActivity = (client, docId, q = {}) => repo.docActivity(client, docId, q);
+
 /** The four tiles of the library for one reader (repo.libraryTiles). */
 const libraryTiles = (client, reach, q = {}) => repo.libraryTiles(client, reach, q);
 
@@ -394,6 +424,7 @@ async function createDocument(client, opts) {
     uploaded_by: await resolveActorId(client, actor.user_id),
   });
   await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: "document_vault:" + row.doc_id, actorUserId: actor.user_id || null });
+  await repo.logActivity(client, { docId: row.doc_id, userId: row.uploaded_by, action: replacesDocId ? "NEW_VERSION" : "UPLOADED" });
   await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: "document_vault:" + row.doc_id, after: { doc_id: row.doc_id, doc_type: row.doc_type, content_hash: contentHash } });
   return row;
 }
@@ -403,8 +434,10 @@ async function archiveDocument(client, { id, actor = {} }) {
   const doc = await repo.get(client, id);
   if (!doc) throw new AppError("NOT_FOUND", "Document not found", 404);
   const row = await repo.archive(client, id);
+  await repo.logActivity(client, { docId: id, userId: await resolveActorId(client, actor.user_id), action: "ARCHIVED" });
   await audit(client, { actorUserId: actor.user_id || null, action: events.ARCHIVED, moduleKey: events.MODULE, entityRef: "document_vault:" + id, before: doc, after: row });
   return row;
 }
 
-module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf, assertDocumentAccess, createDocument, archiveDocument, resolveStatus, hasBytes };
+module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf,
+  recordAccess, activityPage, docActivity, assertDocumentAccess, createDocument, archiveDocument, resolveStatus, hasBytes };

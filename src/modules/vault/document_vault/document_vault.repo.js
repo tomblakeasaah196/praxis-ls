@@ -112,7 +112,7 @@ async function namedRows(client, ids) {
             ${c.category} AS category, ${c.file_name} AS file_name, ${c.mail_subject} AS mail_subject,
             ${c.corporate_entity} AS corporate_entity_id,
             r.p AS ref_prefix, r.rid AS ref_id, ${c.client_ref} AS client_ref, ${c.supplier_ref} AS supplier_ref,
-            ${c.subject_employee} AS subject_employee,
+            ${c.subject_employee} AS subject_employee, ${c.expires} AS expires,
             (SELECT u.full_name FROM app_user u WHERE u.user_id = dv.uploaded_by) AS uploaded_by_name
        FROM document_vault dv ${library.REF_JOIN}
       WHERE dv.doc_id = ANY($1::uuid[])`,
@@ -152,6 +152,9 @@ function filtersOf(reach, q, params, c) {
   if (q.to) wh.push(`dv.created_at < ${bind(q.to, "date")} + 1`);
   if (q.format && library.FORMATS[q.format]) wh.push(library.FORMATS[q.format]);
   if (truthy(q.signed)) wh.push(library.SIGNED);
+  if (q.expiry === "soon") wh.push(`${c.expires} BETWEEN CURRENT_DATE AND CURRENT_DATE + ${EXPIRING_DAYS}`);
+  if (q.expiry === "expired") wh.push(`${c.expires} < CURRENT_DATE`);
+  if (truthy(q.recent)) wh.push("seen.at IS NOT NULL");
   if (q.belongs_kind && q.belongs_id) {
     const id = bind(q.belongs_id, "uuid");
     const by = {
@@ -170,6 +173,9 @@ function filtersOf(reach, q, params, c) {
   return { wh, words };
 }
 
+/** Expiring Soon: within this many days. The first reminder goes out at it. */
+const EXPIRING_DAYS = 60;
+
 /** A query-string flag: `1`, `true` or a real true. */
 const truthy = (v) => v === true || v === "1" || v === "true";
 
@@ -187,12 +193,14 @@ async function pageOf(client, reach, q) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const c = library.columns();
+  const recent = truthy(q.recent);
+  const seen = recent ? seenBy(reach, params) : "";
   const { wh, words } = filtersOf(reach, q, params, c);
   const { rows } = await client.query(
     `SELECT dv.doc_id, ${TOTAL_COL}
-       FROM document_vault dv ${library.REF_JOIN} ${hayOf(c, words)}
+       FROM document_vault dv ${library.REF_JOIN} ${hayOf(c, words)} ${seen}
       WHERE ${wh.join(" AND ")}
-      ORDER BY dv.created_at DESC, dv.doc_id DESC
+      ORDER BY ${recent ? "seen.at DESC," : ""} dv.created_at DESC, dv.doc_id DESC
       LIMIT $1 OFFSET $2`,
     params,
   );
@@ -214,7 +222,9 @@ function libraryTiles(client, reach, q = {}) {
       `SELECT count(*)::int AS all,
               count(*) FILTER (WHERE dv.created_at >= date_trunc('month', now()))::int AS this_month,
               count(*) FILTER (WHERE dv.status = 'PENDING')::int AS pending,
-              count(*) FILTER (WHERE ${library.SIGNED})::int AS signed
+              count(*) FILTER (WHERE ${library.SIGNED})::int AS signed,
+              count(*) FILTER (WHERE ${c.expires} BETWEEN CURRENT_DATE AND CURRENT_DATE + ${EXPIRING_DAYS})::int AS expiring,
+              count(*) FILTER (WHERE ${c.expires} < CURRENT_DATE)::int AS expired
          FROM document_vault dv ${library.REF_JOIN}
         WHERE ${wh.join(" AND ")}`,
       params,
@@ -268,6 +278,96 @@ async function updateFiling(client, docId, patch) {
   return rows[0];
 }
 
+/**
+ * Recent: when this reader last opened or downloaded each file. Joined only
+ * for the Recent view, whose filter keeps the files they have seen.
+ */
+function seenBy(reach, params) {
+  params.push(reach.userId);
+  return `LEFT JOIN LATERAL (
+      SELECT max(a.created_at) AS at FROM document_activity a
+       WHERE a.doc_id = dv.doc_id AND a.user_id = $${params.length}::uuid AND a.action IN ('OPENED', 'DOWNLOADED')
+    ) seen ON true`;
+}
+
+/** What a person can do to a file, as the activity log records it. */
+const ACTIONS = ["OPENED", "DOWNLOADED", "UPLOADED", "NEW_VERSION", "ARCHIVED"];
+
+/** An open within this long of the same person's last open is not a new line. */
+const OPEN_QUIET_MINUTES = 10;
+
+/**
+ * One line of a file's activity. An open (`OPENED`) is skipped when the same
+ * person opened the same file in the last ten minutes, so paging a list does
+ * not write a line per glance.
+ */
+async function logActivity(client, { docId, userId = null, action }) {
+  if (!ACTIONS.includes(action)) throw new Error(`document activity: unknown action ${action}`);
+  const { rowCount } = await client.query(
+    // clock_timestamp, not now(): two lines written in one transaction (an
+    // upload and its first open) keep the order they happened in.
+    `INSERT INTO document_activity (doc_id, user_id, action, created_at)
+     SELECT $1::uuid, $2::uuid, $3::text, clock_timestamp()
+      WHERE $3::text <> 'OPENED' OR NOT EXISTS (
+        SELECT 1 FROM document_activity a
+         WHERE a.doc_id = $1::uuid AND a.user_id IS NOT DISTINCT FROM $2::uuid AND a.action = 'OPENED'
+           AND a.created_at > now() - make_interval(mins => ${OPEN_QUIET_MINUTES})
+      )`,
+    [docId, userId, action],
+  );
+  return rowCount > 0;
+}
+
+/**
+ * The Activity view: every line on a file this reader may read, newest first.
+ * The rule that hides a payslip from the list hides who opened it too.
+ * `q.action`, `q.user_id`, `q.doc_id`, `q.from`, `q.to` narrow.
+ */
+function activityPage(client, reach, q = {}) {
+  return withoutJit(client, async () => {
+    const { limit, offset } = page(q);
+    const params = [limit, offset];
+    const bind = (v, cast) => {
+      params.push(v);
+      return `$${params.length}::${cast}`;
+    };
+    const c = library.columns();
+    const wh = [HAS_FILE, library.readable(reach, params, c)];
+    const action = String(q.action || "").toUpperCase();
+    if (ACTIONS.includes(action)) wh.push(`a.action = ${bind(action, "text")}`);
+    if (q.user_id) wh.push(`a.user_id = ${bind(q.user_id, "uuid")}`);
+    if (q.doc_id) wh.push(`a.doc_id = ${bind(q.doc_id, "uuid")}`);
+    if (q.from) wh.push(`a.created_at >= ${bind(q.from, "date")}`);
+    if (q.to) wh.push(`a.created_at < ${bind(q.to, "date")} + 1`);
+    const { rows } = await client.query(
+      `SELECT a.activity_id, a.doc_id, a.user_id, a.action, a.created_at,
+              (SELECT u.full_name FROM app_user u WHERE u.user_id = a.user_id) AS user_name, ${TOTAL_COL}
+         FROM document_activity a
+         JOIN document_vault dv ON dv.doc_id = a.doc_id ${library.REF_JOIN}
+        WHERE ${wh.join(" AND ")}
+        ORDER BY a.created_at DESC, a.activity_id DESC
+        LIMIT $1 OFFSET $2`,
+      params,
+    );
+    return splitTotal(rows);
+  });
+}
+
+/** One file's activity, newest first. The route has checked who may read it. */
+async function docActivity(client, docId, q = {}) {
+  const { limit, offset } = page(q);
+  const { rows } = await client.query(
+    `SELECT a.activity_id, a.doc_id, a.user_id, a.action, a.created_at,
+            (SELECT u.full_name FROM app_user u WHERE u.user_id = a.user_id) AS user_name, ${TOTAL_COL}
+       FROM document_activity a
+      WHERE a.doc_id = $3::uuid
+      ORDER BY a.created_at DESC, a.activity_id DESC
+      LIMIT $1 OFFSET $2`,
+    [limit, offset, docId],
+  );
+  return splitTotal(rows);
+}
+
 /** Whether this reader may read this document (any status, placeholder or not). */
 function isReadable(client, reach, docId) {
   return withoutJit(client, () => readableOne(client, reach, docId));
@@ -286,4 +386,5 @@ async function readableOne(client, reach, docId) {
 module.exports = {
   getByRef, insert, updateSync, get, list, listPaged, archive,
   libraryPage, libraryRows, libraryTiles, versionsOf, updateFiling, isReadable,
+  logActivity, activityPage, docActivity, ACTIONS, EXPIRING_DAYS,
 };

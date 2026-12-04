@@ -585,6 +585,10 @@ const Schema = z.object({
   // warnings; the "lapsing soon" screen still answers the same question on
   // demand.
   CONTRACT_LAPSE_CRON: z.string().default("0 7 * * *"),
+  // Document expiry reminders (doc/DOCUMENT_LIBRARY.md §10), same hour and for
+  // the same reason. Empty disables them; the Expiring Soon tile and the
+  // Expired filter still answer on demand.
+  DOCUMENT_EXPIRY_CRON: z.string().default("5 7 * * *"),
   // Careers job alerts (13792). 09:00 rather than 07:00: this one writes to
   // candidates, not to staff, and a job advert that lands at seven in the
   // morning reads as a mass send. Empty disables the fan-out entirely.

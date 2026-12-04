@@ -124,6 +124,7 @@ const RECORDS = {
   employee: {
     from: "employee x", pk: "x.employee_id",
     number: "(SELECT ed.document_number FROM employee_document ed WHERE ed.vault_id = dv.doc_id LIMIT 1)",
+    expires: "(SELECT ed.expires_on FROM employee_document ed WHERE ed.vault_id = dv.doc_id LIMIT 1)",
     party: "x.full_name", employee: "x.employee_id", entity: "x.entity_id", owners: ["MOD-02", "MOD-12"], personal: true,
   },
   applicant:         { from: "job_applicant x", pk: "x.applicant_id", party: "x.full_name", owners: ["MOD-11"], personal: true },
@@ -138,11 +139,11 @@ const RECORDS = {
     party: "(SELECT ja.full_name FROM job_applicant ja WHERE ja.cv_vault_id = dv.doc_id ORDER BY ja.created_at DESC LIMIT 1)",
     owners: ["MOD-11"], personal: true,
   },
-  client_document:   { from: `client_document x ${CLIENT("x.client_id")}`, pk: "x.document_id", number: "x.document_number", party: "c.name", owners: ["MOD-03"] },
-  supplier_document: { from: `supplier_document x ${SUPPLIER("x.supplier_id")}`, pk: "x.document_id", number: "x.document_number", party: "s.name", owners: ["MOD-04"] },
+  client_document:   { from: `client_document x ${CLIENT("x.client_id")}`, pk: "x.document_id", number: "x.document_number", party: "c.name", expires: "x.expires_on", owners: ["MOD-03"] },
+  supplier_document: { from: `supplier_document x ${SUPPLIER("x.supplier_id")}`, pk: "x.document_id", number: "x.document_number", party: "s.name", expires: "x.expires_on", owners: ["MOD-04"] },
   entity_document: {
     from: "entity_document x LEFT JOIN corporate_entity ce ON ce.entity_id = x.entity_id", pk: "x.document_id",
-    number: "COALESCE(x.document_number, x.title)", party: "ce.legal_name", entity: "x.entity_id", owners: ["MOD-01"],
+    number: "COALESCE(x.document_number, x.title)", party: "ce.legal_name", entity: "x.entity_id", expires: "x.expires_on", owners: ["MOD-01"],
   },
   treasury_account_document: {
     from: "treasury_account_document x LEFT JOIN treasury_account t ON t.treasury_account_id = x.treasury_account_id", pk: "x.document_id",
@@ -338,6 +339,9 @@ function columns() {
     subject_employee: perPrefix("employee"),
     corporate_entity: `COALESCE(${perPrefix("entity")}, (SELECT d.entity_id FROM dossier d WHERE d.dossier_id = dv.dossier_id))`,
     file_name: fileName,
+    // A file filed on a record's register keeps its expiry there; one filed on
+    // the library keeps its own. The library shows and filters by either.
+    expires: `COALESCE(dv.expires_on, ${perPrefix("expires")})`,
     client_ref: `COALESCE(dv.client_id, ${perPrefixBy(clientOf)})`,
     supplier_ref: perPrefixBy(supplierOf),
     mail_subject: `CASE WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN (SELECT m.subject FROM email_message m WHERE m.email_message_id = r.rid)

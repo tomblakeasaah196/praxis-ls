@@ -16,18 +16,21 @@ import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import i18n, { tr, trc } from "@/lib/i18n";
-import { dateFmt, num } from "@/lib/format";
+import { dateFmt, dateTimeFmt, num } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
 import { errMsg, useListPaged, useRefresh, useResource } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { useCan } from "@/lib/route-access";
 import { isDesktopNow } from "@/lib/use-media-query";
 import {
+  ACTIVITY_LABEL,
   AREAS,
   archiveDocument,
   libraryTiles,
   libraryTypes,
   rowName,
+  type ActivityAction,
+  type ActivityRow,
   type Area,
   type LibraryRow,
 } from "@/lib/document-library-api";
@@ -56,15 +59,22 @@ import {
   VaultPreviewDialog,
   type VaultPreviewDocument,
 } from "@/components/vault-preview-dialog";
-import { DocumentPanel } from "./document-panel";
+import { DocumentPanel, ExpiryPill } from "./document-panel";
 import { DocumentUploadDialog } from "./document-upload";
 
 const PAGE_SIZE = 25;
 
-type View = "documents" | "mail";
+type View = "documents" | "recent" | "mail" | "activity";
 const VIEWS = [
   { value: "documents", label: tr("Documents") },
+  { value: "recent", label: tr("Recent") },
   { value: "mail", label: tr("Mail Attachments") },
+];
+/** The vault administrators' view: who opened, downloaded, uploaded or archived what. */
+const ACTIVITY_VIEW = { value: "activity", label: tr("Activity") };
+const ACTION_CHIPS = [
+  { value: "", label: tr("All") },
+  ...(Object.keys(ACTIVITY_LABEL) as ActivityAction[]).map((a) => ({ value: a, label: tr(ACTIVITY_LABEL[a]) })),
 ];
 const AREA_LABEL: Record<Area, string> = {
   finance: "Finance",
@@ -96,6 +106,7 @@ type Filters = {
   status: string;
   format: string;
   signed: boolean;
+  expiry: "" | "soon" | "expired";
 };
 const NO_FILTERS: Filters = {
   doc_type: "",
@@ -108,11 +119,12 @@ const NO_FILTERS: Filters = {
   status: "",
   format: "",
   signed: false,
+  expiry: "",
 };
 
 /** How many of the More Filters are set, for the button's count. */
 const filterCount = (f: Filters) =>
-  [f.doc_type, f.belongs_id, f.mine, f.from || f.to, f.status, f.format, f.signed].filter(Boolean).length;
+  [f.doc_type, f.belongs_id, f.mine, f.from || f.to, f.status, f.format, f.signed, f.expiry].filter(Boolean).length;
 
 const firstOfMonth = () => {
   const d = new Date();
@@ -140,6 +152,7 @@ function DocumentIndexRow({
         <span className="truncate font-medium">{rowName(r, tr("Document"))}</span>
         <span className="truncate text-xs text-muted-foreground">{sub.filter(Boolean).join(" · ")}</span>
       </span>
+      <ExpiryPill expires={r.expires} />
       {r.status && r.status.toUpperCase() !== "VERIFIED" ? <StatusPill status={r.status} /> : null}
     </IndexRow>
   );
@@ -253,6 +266,15 @@ function MoreFilters({
             placeholder={tr("Any")}
           />
         </Field>
+        <Field label={tr("Expiry")}>
+          <Select
+            aria-label={tr("Expiry")}
+            value={value.expiry}
+            onValueChange={(v) => set({ expiry: v as Filters["expiry"] })}
+            options={[any, { value: "soon", label: tr("Expiring Soon") }, { value: "expired", label: tr("Expired") }]}
+            placeholder={tr("Any")}
+          />
+        </Field>
         <Field label={tr("Format")}>
           <Select
             aria-label={tr("Format")}
@@ -275,6 +297,20 @@ function MoreFilters({
   );
 }
 
+/** One line of the Activity view: the file, what was done, by whom, when. */
+function ActivityIndexRow({ a, selected, onOpen }: { a: ActivityRow; selected: boolean; onOpen: () => void }) {
+  return (
+    <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-medium">{a.doc_name || tr("Document")}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          {[tr(ACTIVITY_LABEL[a.action]), a.user_name, dateTimeFmt(a.created_at)].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+    </IndexRow>
+  );
+}
+
 export function DocumentsPage() {
   const can = useCan("MOD-64");
   const reload = useRefresh();
@@ -282,6 +318,8 @@ export function DocumentsPage() {
   const [params, setParams] = useSearchParams();
   const [view, setView] = React.useState<View>("documents");
   const mail = view === "mail";
+  const activity = view === "activity";
+  const [action, setAction] = React.useState("");
   const [area, setArea] = React.useState("");
   const [filters, setFilters] = React.useState<Filters>(NO_FILTERS);
   const [moreOpen, setMoreOpen] = React.useState(false);
@@ -296,13 +334,14 @@ export function DocumentsPage() {
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => setPage(0), [view, area, filters, search]);
+  React.useEffect(() => setPage(0), [view, area, filters, search, action]);
 
-  const list = useListPaged<LibraryRow>("/documents", {
+  const list = useListPaged<LibraryRow>(activity ? null : "/documents", {
     page,
     pageSize: PAGE_SIZE,
-    tab: view,
-    area: mail ? undefined : area || undefined,
+    tab: mail ? "mail" : "documents",
+    recent: view === "recent" ? "1" : undefined,
+    area: view === "documents" ? area || undefined : undefined,
     q: search,
     doc_type: filters.doc_type || undefined,
     belongs_kind: filters.belongs_id ? filters.belongs_kind : undefined,
@@ -313,9 +352,25 @@ export function DocumentsPage() {
     status: filters.status || undefined,
     format: filters.format || undefined,
     signed: filters.signed ? "1" : undefined,
+    expiry: filters.expiry || undefined,
   });
   const rows = list.rows;
-  const tiles = useResource(() => libraryTiles(view), [view, rows]);
+  const tiles = useResource(() => libraryTiles(mail ? "mail" : "documents"), [mail, rows]);
+  // The Activity view pages the log instead (MOD-64 edit; the server checks).
+  const lines = useListPaged<ActivityRow>(activity ? "/documents/activity" : null, {
+    page,
+    pageSize: PAGE_SIZE,
+    action: action || undefined,
+  });
+
+  /** Open the file an activity line is about, read by id under the same rule. */
+  const openDoc = async (docId: string) => {
+    try {
+      setSelected(await tenant<LibraryRow>(`/documents/${encodeURIComponent(docId)}`));
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  };
 
   // A ⌘K result or a link (`?focus=<doc_id>`) opens that document, on this
   // page of the list or not: the server reads it by id under the same rule.
@@ -346,8 +401,9 @@ export function DocumentsPage() {
   // On a desktop the first document opens with the list, so the right pane is
   // never an empty frame. On a phone nothing opens until a row is tapped.
   React.useEffect(() => {
-    if (!selected && !focusId && rows && rows.length && isDesktopNow()) setSelected(rows[0]);
-  }, [rows, selected, focusId]);
+    if (activity || selected || focusId || !rows || !rows.length || !isDesktopNow()) return;
+    setSelected(rows[0]);
+  }, [rows, selected, focusId, activity]);
 
   const clearAll = () => {
     setArea("");
@@ -372,7 +428,7 @@ export function DocumentsPage() {
     }
   };
 
-  const tile = (key: "all" | "this_month" | "pending" | "signed") => num(tiles.data?.[key] ?? 0);
+  const tile = (key: "all" | "this_month" | "pending" | "signed" | "expiring") => num(tiles.data?.[key] ?? 0);
   const monthOn = filters.from === firstOfMonth() && !filters.to;
   const more = filterCount(filters);
   const narrowed = !!search.trim() || !!area || more > 0;
@@ -391,27 +447,31 @@ export function DocumentsPage() {
         <Chips
           label={tr("Document View")}
           value={view}
-          options={VIEWS}
+          options={can("edit") ? [...VIEWS, ACTIVITY_VIEW] : VIEWS}
           onChange={(v) => {
             setView(v as View);
             setSelected(null);
           }}
         />
-        <div className="flex items-center gap-2">
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={tr("Search name, number or party")}
-            aria-label={tr("Search name, number or party")}
-            className="lg:w-80"
-          />
-          <Button variant="outline" onClick={() => setMoreOpen(true)}>
-            {more ? `${tr("More Filters")} (${more})` : tr("More Filters")}
-          </Button>
-        </div>
+        {activity ? (
+          <Chips label={tr("Activity")} value={action} options={ACTION_CHIPS} onChange={setAction} />
+        ) : (
+          <div className="flex items-center gap-2">
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={tr("Search name, number or party")}
+              aria-label={tr("Search name, number or party")}
+              className="lg:w-80"
+            />
+            <Button variant="outline" onClick={() => setMoreOpen(true)}>
+              {more ? `${tr("More Filters")} (${more})` : tr("More Filters")}
+            </Button>
+          </div>
+        )}
       </div>
 
-      {!mail && (
+      {view === "documents" && (
         <>
           <KpiRow>
             <KpiTile label={tr("All")} value={tile("all")} tone={narrowed ? "accent" : "info"} onClick={clearAll} />
@@ -426,6 +486,12 @@ export function DocumentsPage() {
               value={tile("pending")}
               tone={filters.status === "PENDING" ? "warn" : "accent"}
               onClick={() => setFilters({ ...filters, status: filters.status === "PENDING" ? "" : "PENDING" })}
+            />
+            <KpiTile
+              label={tr("Expiring Soon")}
+              value={tile("expiring")}
+              tone={filters.expiry === "soon" ? "warn" : "accent"}
+              onClick={() => setFilters({ ...filters, expiry: filters.expiry === "soon" ? "" : "soon" })}
             />
             <KpiTile
               label={tr("Signed")}
@@ -447,8 +513,8 @@ export function DocumentsPage() {
       )}
 
       <div className="mt-4">
-        {list.error ? (
-          <ErrorState message={list.error} />
+        {(activity ? lines.error : list.error) ? (
+          <ErrorState message={(activity ? lines.error : list.error) as string} />
         ) : (
           <SplitPane
             storageKey="vault.documents"
@@ -461,39 +527,67 @@ export function DocumentsPage() {
             onClose={() => setSelected(null)}
             sheetTitle={selected ? rowName(selected, tr("Document")) : null}
           >
-            <div className="space-y-2">
-              <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
-                {rows === null ? (
-                  <LoadingRow label={tr("Loading…")} />
-                ) : rows.length === 0 ? (
-                  <EmptyState
-                    title={
-                      narrowed ? tr("No documents match") : mail ? tr("No Mail Attachments") : tr("No documents yet")
-                    }
-                    action={
-                      narrowed ? (
-                        <Button variant="outline" onClick={clearAll}>
-                          {tr("Clear Filters")}
-                        </Button>
-                      ) : !mail && can("create") ? (
-                        <Button onClick={openUpload}>{tr("Upload Documents")}</Button>
-                      ) : undefined
-                    }
-                  />
-                ) : (
-                  rows.map((r) => (
-                    <DocumentIndexRow
-                      key={r.doc_id}
-                      r={r}
-                      mail={mail}
-                      selected={!!selected && selected.doc_id === r.doc_id}
-                      onOpen={() => setSelected(r)}
-                    />
-                  ))
-                )}
+            {activity ? (
+              <div className="space-y-2">
+                <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+                  {lines.rows === null ? (
+                    <LoadingRow label={tr("Loading…")} />
+                  ) : lines.rows.length === 0 ? (
+                    <EmptyState title={tr("No activity yet")} />
+                  ) : (
+                    lines.rows.map((a) => (
+                      <ActivityIndexRow
+                        key={a.activity_id}
+                        a={a}
+                        selected={!!selected && selected.doc_id === a.doc_id}
+                        onOpen={() => openDoc(a.doc_id)}
+                      />
+                    ))
+                  )}
+                </div>
+                <Pagination page={page} pageSize={PAGE_SIZE} total={lines.total} onPageChange={setPage} />
               </div>
-              <Pagination page={page} pageSize={PAGE_SIZE} total={list.total} onPageChange={setPage} />
-            </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+                  {rows === null ? (
+                    <LoadingRow label={tr("Loading…")} />
+                  ) : rows.length === 0 ? (
+                    <EmptyState
+                      title={
+                        narrowed
+                          ? tr("No documents match")
+                          : mail
+                            ? tr("No Mail Attachments")
+                            : view === "recent"
+                              ? tr("Nothing opened yet")
+                              : tr("No documents yet")
+                      }
+                      action={
+                        narrowed ? (
+                          <Button variant="outline" onClick={clearAll}>
+                            {tr("Clear Filters")}
+                          </Button>
+                        ) : view === "documents" && can("create") ? (
+                          <Button onClick={openUpload}>{tr("Upload Documents")}</Button>
+                        ) : undefined
+                      }
+                    />
+                  ) : (
+                    rows.map((r) => (
+                      <DocumentIndexRow
+                        key={r.doc_id}
+                        r={r}
+                        mail={mail}
+                        selected={!!selected && selected.doc_id === r.doc_id}
+                        onOpen={() => setSelected(r)}
+                      />
+                    ))
+                  )}
+                </div>
+                <Pagination page={page} pageSize={PAGE_SIZE} total={list.total} onPageChange={setPage} />
+              </div>
+            )}
             {selected ? (
               <DocumentPanel
                 key={selected.doc_id}

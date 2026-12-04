@@ -30,7 +30,7 @@ const fakeClient = () => ({
     if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(s)) return { rows: [] };
     if (/^INSERT INTO "?document_vault"?/i.test(s))
       return { rows: [{ doc_id: "v1", doc_type: "BL" }] };
-    if (/event_log|immutable_ledger|audit|outbox|event_type|app_user/i.test(s))
+    if (/event_log|immutable_ledger|audit|outbox|event_type|app_user|document_activity/i.test(s))
       return { rows: [{ id: 1 }] };
     throw new Error("Unmatched SQL in fakeClient: " + s.slice(0, 160));
   },

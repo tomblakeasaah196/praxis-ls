@@ -96,7 +96,7 @@ export async function openVaultDoc(id: string): Promise<void> {
  * says. Used wherever the button says "Download", e.g. the document viewer.
  */
 export async function downloadVaultDoc(id: string, filename: string): Promise<void> {
-  const blob = await fetchVaultDoc(id);
+  const blob = await fetchVaultDoc(id, "download");
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -107,10 +107,14 @@ export async function downloadVaultDoc(id: string, filename: string): Promise<vo
   URL.revokeObjectURL(url);
 }
 
-/** Shared auth-gated fetch of a vaulted document's bytes. */
-export async function fetchVaultDoc(id: string): Promise<Blob> {
+/**
+ * Shared auth-gated fetch of a vaulted document's bytes. `as` tells the
+ * library's activity log what the person did: looked at it (every viewer) or
+ * pressed Download.
+ */
+export async function fetchVaultDoc(id: string, as: "open" | "download" = "open"): Promise<Blob> {
   const token = tokenStore.getAccess();
-  const res = await fetch(`/api/tenant/documents/${id}/download`, {
+  const res = await fetch(`/api/tenant/documents/${id}/download?as=${as}`, {
     headers: {
       "X-Praxis-Env": tokenStore.getEnv(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

@@ -200,6 +200,8 @@ const PROCESSORS = [
   // is told once.
   { name: "contract-lapse", concurrency: 1, handler: require("./handlers/contract-lapse") },
   { name: "contract-lapse-scheduler", concurrency: 1, handler: require("./handlers/contract-lapse-scheduler") },
+  { name: "document-expiry", concurrency: 1, handler: require("./handlers/document-expiry") },
+  { name: "document-expiry-scheduler", concurrency: 1, handler: require("./handlers/document-expiry-scheduler") },
   // Tax obligation generation + reminders (MOD-01, PR-05, 13970). concurrency 1
   // is load-bearing rather than tidy: generation inserts under
   // `ux_tax_calendar_generation_key` and the reminder sweep reads then writes
@@ -752,6 +754,21 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: lapseCron, tz: config.FX_SYNC_TZ || "UTC" }, "contract lapse scheduler registered");
+  }
+
+  // Document expiry reminders (MOD-64, doc/DOCUMENT_LIBRARY.md §10): 60, 30 and
+  // 7 days ahead and on the day, for library files and the four registers.
+  // 07:00 local, waiting when the working day starts.
+  const docExpiryCron = config.DOCUMENT_EXPIRY_CRON;
+  if (!docExpiryCron) {
+    logger.info("document expiry scheduler disabled (DOCUMENT_EXPIRY_CRON empty)");
+  } else {
+    await enqueue("document-expiry-scheduler", "tick", {}, {
+      repeat: { pattern: docExpiryCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: docExpiryCron, tz: config.FX_SYNC_TZ || "UTC" }, "document expiry scheduler registered");
   }
 
   // Workspace reminders (MOD-00A, 13810). Every 60s rather than a cron, because

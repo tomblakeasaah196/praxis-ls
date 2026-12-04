@@ -567,7 +567,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAYSLIP_NOT_ISSUED` | 422 | 1× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
-| `PERMISSION_DENIED` | 403 | 13× | — |
+| `PERMISSION_DENIED` | 403 | 14× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 4× | — |
 | `PIN_EXPIRED` | 422 | 1× | — |

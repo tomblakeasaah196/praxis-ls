@@ -40,6 +40,8 @@ d("Documents library: access follows the record, names come from it", () => {
 
   beforeAll(async () => {
     const { Pool } = require("pg");
+    // `date` as the app's pools return it: the string Postgres sent.
+    require("../../src/shared/db/pg-date-types").applyDateTypeParsers();
     pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
     c = await pool.connect();
     await c.query("BEGIN");
@@ -213,5 +215,103 @@ d("Documents library: access follows the record, names come from it", () => {
     expect(await found("dangote final invoice")).toEqual([String(ids.invoice)]);
     expect(await found("payslip mbarga")).toEqual([String(ids.payslip)]);
     expect(await found("FAC-TEST-0142 mbarga")).toEqual([]);
+  });
+
+  /* ── PR 3: activity and expiry (14990) ───────────────────────────────── */
+
+  test("activity: an open is one line per ten minutes, and its readers are the file's", async () => {
+    const log = (docId, userId, action) => repo().logActivity(c, { docId, userId, action });
+    expect(await log(ids.invoice, ids.stranger, "OPENED")).toBe(true);
+    expect(await log(ids.invoice, ids.stranger, "OPENED")).toBe(false);
+    expect(await log(ids.invoice, ids.stranger, "DOWNLOADED")).toBe(true);
+    expect(await log(ids.payslip, ids.jean, "OPENED")).toBe(true);
+    await expect(log(ids.invoice, ids.stranger, "DELETED")).rejects.toThrow(/unknown action/);
+
+    const ofDoc = await repo().docActivity(c, ids.invoice, { limit: 25 });
+    expect(ofDoc.rows.map((r) => r.action)).toEqual(["DOWNLOADED", "OPENED"]);
+    expect(ofDoc.rows[0].user_name).toBe("Stranger");
+
+    // The administrator reads the invoice's lines, never the payslip's: the
+    // rule that hides a payslip hides who opened it.
+    const admin = await repo().activityPage(c, reach({ userId: ids.stranger, admin: true }), { limit: 200 });
+    const docs = admin.rows.map((r) => String(r.doc_id));
+    expect(docs).toContain(String(ids.invoice));
+    expect(docs).not.toContain(String(ids.payslip));
+    const jean = await repo().activityPage(c, reach({ userId: ids.jean, employeeId: ids.emp_Jean }), { limit: 200 });
+    expect(jean.rows.map((r) => String(r.doc_id))).toEqual([String(ids.payslip)]);
+    const downloads = await repo().activityPage(c, reach({ ceo: true }), { action: "downloaded", limit: 200 });
+    expect(downloads.rows.every((r) => r.action === "DOWNLOADED")).toBe(true);
+  });
+
+  test("Recent lists what this reader opened, most recent first", async () => {
+    await c.query("UPDATE document_activity SET created_at = now() - interval '1 hour' WHERE doc_id = $1 AND user_id = $2", [ids.invoice, ids.stranger]);
+    await repo().logActivity(c, { docId: ids.upload, userId: ids.stranger, action: "OPENED" });
+    const recent = await repo().libraryPage(c, reach({ userId: ids.stranger, admin: true }), { tab: "documents", recent: "1", limit: 200 });
+    expect(ours(recent.rows.map((r) => String(r.doc_id)))).toEqual([String(ids.upload), String(ids.invoice)]);
+  });
+
+  test("expiry: a library file's own date, a register file's register date", async () => {
+    const type = await one(
+      "INSERT INTO party_document_type (code, name, applies_to) VALUES ($1, 'Tax Clearance', 'ENTITY') RETURNING document_type_id",
+      [`TC${Date.now() % 100000}`],
+    );
+    const entity = await one("SELECT entity_id FROM corporate_entity WHERE legal_name = 'Library Test SA'");
+    const reg = await one(
+      "INSERT INTO entity_document (entity_id, document_type_id, document_number, expires_on) VALUES ($1, $2, 'TC-9', CURRENT_DATE + 5) RETURNING document_id",
+      [entity.entity_id, type.document_type_id],
+    );
+    ids.entityFile = await vault("ENTITY_DOCUMENT", `entity_document:${reg.document_id}`, { by: ids.uploader });
+    ids.soon = await vault(null, null, { title: "Fire Permit", area: "operations", by: ids.uploader });
+    ids.lapsed = await vault(null, null, { title: "Old Permit", area: "operations", by: ids.uploader });
+    await c.query("UPDATE document_vault SET expires_on = CURRENT_DATE + 20 WHERE doc_id = $1", [ids.soon]);
+    await c.query("UPDATE document_vault SET expires_on = CURRENT_DATE - 3 WHERE doc_id = $1", [ids.lapsed]);
+
+    const [entityRow, soonRow] = await repo().libraryRows(c, [ids.entityFile, ids.soon]);
+    const today = (await one("SELECT CURRENT_DATE::text AS d")).d;
+    const plus = async (n) => (await one(`SELECT (CURRENT_DATE + ${Number(n)})::text AS d`)).d;
+    expect(entityRow.expires).toBe(await plus(5));
+    expect(soonRow.expires).toBe(await plus(20));
+    expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    const ceo = reach({ ceo: true });
+    const page = async (q) => ours((await repo().libraryPage(c, ceo, { tab: "documents", limit: 200, ...q })).rows.map((r) => String(r.doc_id)));
+    expect((await page({ expiry: "soon" })).sort()).toEqual([ids.entityFile, ids.soon].map(String).sort());
+    expect(await page({ expiry: "expired" })).toEqual([String(ids.lapsed)]);
+    const tiles = await repo().libraryTiles(c, ceo, { tab: "documents" });
+    expect(tiles.expiring).toBeGreaterThanOrEqual(2);
+    expect(tiles.expired).toBeGreaterThanOrEqual(1);
+  });
+
+  test("reminders: the step reached, each told once, a renewal stops the old one", async () => {
+    const expiry = require("../../src/modules/vault/document_vault/document_vault.expiry");
+    const notifications = require("../../src/modules/notification/notification.service");
+    const sent = jest.spyOn(notifications, "notifyMany").mockResolvedValue(1);
+    try {
+      const mine = (items) => items.filter((i) => [ids.soon, ids.lapsed, ids.entityFile].some((id) => i.entityRef.endsWith(String(id))) || i.entityRef.startsWith("entity_document:"));
+      const due = mine(await expiry.due(c)).filter((i) => !i.entityRef.startsWith("entity_document:") || i.name.includes("TC-9"));
+      const byRef = Object.fromEntries(due.map((i) => [i.entityRef, i]));
+      expect(byRef[`document_vault:${ids.soon}`]).toMatchObject({ step: 30, daysLeft: 20, module: "MOD-64", action: "edit", alsoTell: [ids.uploader] });
+      expect(byRef[`document_vault:${ids.lapsed}`]).toMatchObject({ step: 0, daysLeft: -3 });
+      const reg = due.find((i) => i.entityRef.startsWith("entity_document:"));
+      expect(reg).toMatchObject({ step: 7, module: "MOD-01", name: "Tax Clearance TC-9 · Library Test SA" });
+      expect(expiry.wording({ name: "X", expiresOn: "2027-01-31", daysLeft: 5 })).toEqual({ title: "Document expiring", body: "X expires in 5 days, on 31/01/2027." });
+
+      await expiry.warnOn(c);
+      expect(sent).toHaveBeenCalled();
+      const after = mine(await expiry.due(c)).filter((i) => !i.entityRef.startsWith("entity_document:") || i.name.includes("TC-9"));
+      expect(after).toEqual([]);
+
+      // Renewed: a later Tax Clearance for the same entity. The old one is no
+      // longer watched; the new one starts its own ladder at 60 days.
+      const old = await one("SELECT document_type_id, entity_id FROM entity_document WHERE document_number = 'TC-9'");
+      await c.query(
+        "INSERT INTO entity_document (entity_id, document_type_id, document_number, expires_on) VALUES ($1, $2, 'TC-10', CURRENT_DATE + 45)",
+        [old.entity_id, old.document_type_id],
+      );
+      const renewed = (await expiry.due(c)).filter((i) => i.entityRef.startsWith("entity_document:") && /TC-(9|10)/.test(i.name));
+      expect(renewed.map((i) => [i.name, i.step])).toEqual([["Tax Clearance TC-10 · Library Test SA", 60]]);
+    } finally {
+      sent.mockRestore();
+    }
   });
 });

@@ -197,6 +197,36 @@ module.exports = {
     res.setHeader("Content-Disposition", named ? disposition(named.download_name) : `inline; filename="${meta.filename}"`);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(buffer);
+    // The bytes went to a reader the route let in: their preview (`?as=open`,
+    // what every viewer sends) or the Download button. Written after the
+    // file is sent and on its own, so a log that fails never costs the file.
+    try {
+      await req.tenantDb((c) =>
+        service.recordAccess(c, { docId: req.params.id, userId: req.user && req.user.user_id, action: req.query.as === "download" ? "DOWNLOADED" : "OPENED" }));
+    } catch (err) {
+      logger.warn({ err, doc_id: req.params.id }, "[document_vault] access not recorded");
+    }
+  }),
+
+  // Activity: every line on a file this reader may read (MOD-64 edit, checked
+  // by the route), paged 25 at a time.
+  activity: asyncHandler(async (req, res) => {
+    const reach = await req.identityDb((c) => library.reachFor(c, req.user));
+    sendPaged(res, await req.tenantDb((c) => service.activityPage(c, reach, req.query)));
+  }),
+
+  // One file's activity: for the vault administrators, the CEO and whoever
+  // uploaded it. Anyone else who may read the file is told it has none to show.
+  docActivity: asyncHandler(async (req, res) => {
+    const reach = await req.identityDb((c) => library.reachFor(c, req.user));
+    const out = await req.tenantDb(async (c) => {
+      const doc = await service.get(c, req.params.id);
+      const mine = doc && reach.userId && String(doc.uploaded_by) === String(reach.userId);
+      if (!doc || !(reach.ceo || reach.admin || mine)) return null;
+      return service.docActivity(c, req.params.id, req.query);
+    });
+    if (!out) throw new AppError("PERMISSION_DENIED", "Only the vault administrators and the uploader see a file's activity", 403);
+    sendPaged(res, out);
   }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
