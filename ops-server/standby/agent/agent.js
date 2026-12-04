@@ -78,6 +78,8 @@ const CFG = {
   root: ROOT,
   // Where GitHub publishes the app image (public; one multi-platform tag per commit).
   appImageRepo: process.env.STANDBY_APP_IMAGE || "ghcr.io/tomblakeasaah196/praxis-ls-runtime",
+  // How long after a deploy to keep asking for that image before building here.
+  appImageWaitMs: Number(process.env.STANDBY_APP_IMAGE_WAIT_MIN || 20) * 60_000,
   stateDir: path.join(ROOT, "state"),
   secretsDir: path.join(ROOT, "secrets"),
   srcDir: path.join(ROOT, "src"),
@@ -698,7 +700,7 @@ async function maybeBuild(state) {
   const dir = path.join(CFG.srcDir, wanted);
   if (!fs.existsSync(path.join(dir, "Dockerfile"))) return;
   const full = (await fsp.readFile(path.join(dir, "COMMIT"), "utf8").catch(() => "")).trim();
-  log("updating the app image", { commit: wanted });
+  if (state.build?.waiting !== wanted) log("updating the app image", { commit: wanted });
   state.build = { ...(state.build || {}), building: wanted, startedAt: new Date().toISOString() };
   building = (async () => {
     const logFile = path.join(CFG.stateDir, "build.log");
@@ -714,8 +716,18 @@ async function maybeBuild(state) {
         await run("docker", ["rmi", ref]); // the tag only; the image stays as praxis-standby-app:<commit>
         how = "pulled";
       } else {
-        log("no ARM image published for this commit, building it here", { commit: wanted, why: p.code !== 0 ? (p.err || "").trim().split("\n").pop() : (inspect && inspect.out.trim()) || "inspect failed" });
         if (p.code === 0) await run("docker", ["rmi", ref]);
+        const why = p.code !== 0 ? (p.err || "").trim().split("\n").pop() : (inspect && inspect.out.trim()) || "inspect failed";
+        // GitHub finishes the ARM half 6 to 7 minutes after main's CI, about
+        // when a deploy brings the source here: wait for it (the loop asks
+        // again each minute) before spending a 1.9 GB build on this server.
+        const since = await fsp.stat(path.join(CFG.srcDir, "wanted")).then((st) => st.mtimeMs).catch(() => 0);
+        if (Date.now() - since < CFG.appImageWaitMs) {
+          if (state.build?.waiting !== wanted) log("waiting for GitHub's ARM image", { commit: wanted, why });
+          state.build = { ...(state.build || {}), building: null, waiting: wanted };
+          return;
+        }
+        log("no ARM image published for this commit, building it here", { commit: wanted, why });
       }
     }
     if (!how) {
