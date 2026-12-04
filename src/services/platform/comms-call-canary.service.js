@@ -57,14 +57,32 @@ async function timed(key, label, fn) {
 
 // ── The shared checks ───────────────────────────────────────────────────────
 
-/** The queue delivered this run on time: now − (created + delay). */
-function queueCheck(job, now = Date.now()) {
+/**
+ * The queue delivered this run on time: now − (created + delay).
+ *
+ * Lateness across a standby switch is the switch, not the queue: while the
+ * ops server is in charge this server's worker stands down (role-guard.js) and
+ * the queue keeps the job for it. The first drill (4 Dec 2026) had the check
+ * run 47 minutes late and email a failure. `switchedAt` is the role note's
+ * last change; a switch between the due time and now passes, and says so.
+ */
+function queueCheck(job, now = Date.now(), { switchedAt = null } = {}) {
   const due = Number(job && job.timestamp) + Number((job && job.opts && job.opts.delay) || 0);
   if (!Number.isFinite(due) || due <= 0) return { ok: true, detail: { late_ms: null } };
   const late = Math.max(0, now - due);
-  return late <= QUEUE_MAX_MS
-    ? { ok: true, detail: { late_ms: late } }
-    : { ok: false, error: `the job ran ${Math.round(late / 1000)} s after it was due`, detail: { late_ms: late } };
+  if (late <= QUEUE_MAX_MS) return { ok: true, detail: { late_ms: late } };
+  if (Number.isFinite(switchedAt) && switchedAt > due && switchedAt <= now) {
+    return { ok: true, detail: { late_ms: late, standby_switch_at: new Date(switchedAt).toISOString() } };
+  }
+  return { ok: false, error: `the job ran ${Math.round(late / 1000)} s after it was due`, detail: { late_ms: late } };
+}
+
+/** When the servers last switched (the role note's time), or null when there is no standby. */
+async function lastSwitchAt() {
+  if (!config.STANDBY_ROLE_URL) return null;
+  const note = await require("./standby/role-guard").current();
+  const at = Date.parse(note && note.at);
+  return note && note.epoch > 0 && Number.isFinite(at) ? at : null;
 }
 
 /**
@@ -228,7 +246,7 @@ async function run({
   const queues = getQueue || require("../../jobs/queue-producer").getQueue;
   const registry = require("../tenant/registry.service");
   const checks = [
-    await timed("queue", "Queue and worker", async () => queueCheck(job, now)),
+    await timed("queue", "Queue and worker", async () => queueCheck(job, now, { switchedAt: await lastSwitchAt() })),
     await timed("signals", "Live-signal emitter", () => signalCheck(redisClient)),
     await timed("schedules", "Scheduler registrations", () => scheduleCheck(queues)),
   ];

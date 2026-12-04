@@ -66,6 +66,17 @@ describe("the shared checks", () => {
     expect(canary.queueCheck({ timestamp: now - 120000, opts: { delay: 118000 } }, now).ok).toBe(true);
   });
 
+  test("late across a standby switch is the switch, not the queue (first drill, 4 Dec 2026)", () => {
+    const now = Date.now();
+    const job = { timestamp: now - 2848_000, opts: {} };
+    const r = canary.queueCheck(job, now, { switchedAt: now - 60_000 });
+    expect(r.ok).toBe(true);
+    expect(r.detail.standby_switch_at).toBe(new Date(now - 60_000).toISOString());
+    // A switch before the job was due explains nothing.
+    expect(canary.queueCheck(job, now, { switchedAt: now - 3000_000 }).ok).toBe(false);
+    expect(canary.queueCheck(job, now, { switchedAt: null }).ok).toBe(false);
+  });
+
   test("the signal check fails when no API instance listens for the worker's events", async () => {
     expect((await canary.signalCheck({ call: async () => ["socket.io-request#/#", 0] })).ok).toBe(false);
     expect((await canary.signalCheck({ call: async () => ["socket.io-request#/#", 3] })).ok).toBe(true);
