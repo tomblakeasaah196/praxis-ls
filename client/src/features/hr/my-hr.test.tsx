@@ -12,6 +12,12 @@ import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harn
 import { MyHrPage } from "./my-hr";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
+// Only the cancel call is replaced, so a test can see what it was sent.
+const cancelMyLeave = vi.fn();
+vi.mock("@/lib/hr-api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
+  return { ...actual, cancelMyLeave: (...a: unknown[]) => cancelMyLeave(...a) };
+});
 // The Pay tab's Confirm Receipt and the advance dialog's signing step both
 // read who is signed in.
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -37,7 +43,21 @@ const ROUTES = {
   "/leave/mine/balances": [
     { leave_type_id: "lt1", code: "ANNUAL", name: "Annual leave", is_paid: true, period_year: 2026, accrued: 18, carried: 2, taken: 6, balance: 14 },
   ],
-  "/leave/mine": [{ leave_request_id: "l1", kind: "leave", leave_type_name: "Annual leave", starts_on: "2026-08-03", ends_on: "2026-08-07", days: 5, status: "APPROVED" }],
+  "/leave/mine": [
+    { leave_request_id: "l1", kind: "leave", leave_type_name: "Annual leave", starts_on: "2026-08-03", ends_on: "2026-08-07", days: 5, status: "APPROVED" },
+    {
+      leave_request_id: "l2",
+      kind: "leave",
+      leave_type_name: "Annual leave",
+      starts_on: "2026-12-07",
+      ends_on: "2026-12-08",
+      days: 2,
+      status: "CANCELLED",
+      cancel_note: "Plans changed",
+    },
+    { leave_request_id: "l3", kind: "leave", leave_type_name: "Sick leave", starts_on: "2099-03-02", ends_on: "2099-03-03", days: 2, status: "APPROVED" },
+    { leave_request_id: "l4", kind: "leave", leave_type_name: "Unpaid leave", starts_on: "2099-05-04", ends_on: "2099-05-05", days: 2, status: "REQUESTED" },
+  ],
   "/payroll/mine": [
     { payroll_run_item_id: "p11", period_code: "2026-11", gross: 250000, net_pay: 185000, status: "DISBURSED" },
     { payroll_run_item_id: "p10", period_code: "2026-10", gross: 250000, net_pay: 184000, status: "DISBURSED" },
@@ -141,8 +161,8 @@ describe("My HR", () => {
     expect(screen.getByTestId("where").textContent).toBe("/workspace/my-hr?tab=pay");
     expect(await screen.findByText("November 2026")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Download PDF" })).toHaveLength(2);
-    expect(screen.getByText("Being Repaid")).toBeInTheDocument();
-    expect(screen.getByText("Awaiting Your Signature")).toBeInTheDocument();
+    // Payslips alone: the other two lists are a sub-tab away.
+    expect(screen.queryByText("Being Repaid")).not.toBeInTheDocument();
   });
 
   it("reopens an unsigned request at its signature instead of asking for a second one", async () => {
@@ -161,16 +181,75 @@ describe("My HR", () => {
     const user = open("/workspace/my-hr?tab=leave");
     expect(await screen.findByText("Annual leave", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText("20 earned, 6 taken, 2026")).toBeInTheDocument();
+    // One list at a time: the balance is showing, the requests are a sub-tab away.
+    expect(screen.queryByText("Plans changed")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Request Leave" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("combobox", { name: "Type" })).toHaveDisplayValue(/Annual leave/);
     expect(within(dialog).getByRole("button", { name: "Send Request" })).toBeDisabled();
   });
 
-  it("keeps queries and sanctions under Discipline", async () => {
-    open("/workspace/my-hr?tab=discipline");
+  it("keeps queries and sanctions under Discipline, one at a time", async () => {
+    const user = open("/workspace/my-hr?tab=discipline");
     expect(await screen.findByText("Late arrival on 12/11")).toBeInTheDocument();
     expect(screen.getByText("Missing timesheet")).toBeInTheDocument();
-    expect(screen.getByText("Nothing on your disciplinary record.")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing on your disciplinary record.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Sanctions/ }));
+    expect(await screen.findByText("Nothing on your disciplinary record.")).toBeInTheDocument();
+    expect(screen.queryByText("Late arrival on 12/11")).not.toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).toBe("/workspace/my-hr?tab=discipline&view=sanctions");
+  });
+
+  it("shows payslips alone under Pay, with advances and deductions a sub-tab each", async () => {
+    const user = open("/workspace/my-hr?tab=pay");
+    expect(await screen.findByText("November 2026")).toBeInTheDocument();
+    expect(screen.queryByText("Being Repaid")).not.toBeInTheDocument();
+    expect(screen.queryByText("Awaiting Your Signature")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Advance Requests/ }));
+    expect(await screen.findByText("Awaiting Your Signature")).toBeInTheDocument();
+    expect(screen.queryByText("November 2026")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Advances and Deductions/ }));
+    expect(await screen.findByText("Being Repaid")).toBeInTheDocument();
+  });
+
+  it("opens the right sub-tab from a link that names only the sub-tab", async () => {
+    // What ⌘K opens: `?tab=payslips`, not `?tab=pay&view=payslips`.
+    open("/workspace/my-hr?tab=deductions");
+    expect(await screen.findByText("Being Repaid")).toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).toBe("/workspace/my-hr?tab=pay&view=deductions");
+  });
+
+  it("says why a leave was cancelled, under Requests", async () => {
+    const user = open("/workspace/my-hr?tab=leave");
+    await user.click(await screen.findByRole("button", { name: /My Requests/ }));
+    expect(await screen.findByText("Plans changed")).toBeInTheDocument();
+  });
+
+  it("lets the employee cancel approved leave that has not ended, or withdraw a pending one", async () => {
+    open("/workspace/my-hr?tab=requests");
+    await screen.findByText("Sick leave");
+    // Over in August 2026: HR's to change. Already cancelled: nothing to do.
+    expect(screen.getAllByRole("button", { name: "Cancel Leave" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Withdraw Request" })).toHaveLength(1);
+  });
+
+  it("will not cancel without a note, and sends the note when there is one", async () => {
+    cancelMyLeave.mockReset().mockResolvedValue({});
+    const user = open("/workspace/my-hr?tab=requests");
+    await screen.findByText("Sick leave");
+    await user.click(screen.getByRole("button", { name: "Cancel Leave" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel Leave" }));
+    expect(cancelMyLeave).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByRole("textbox"), "Trip postponed");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel Leave" }));
+    expect(cancelMyLeave).toHaveBeenCalledWith("l3", "Trip postponed");
+  });
+
+  it("drops the sub-tab when the tab changes", async () => {
+    const user = open("/workspace/my-hr?tab=pay&view=deductions");
+    await screen.findByText("Being Repaid");
+    await user.click(within(screen.getByRole("navigation", { name: "My HR sections" })).getByRole("button", { name: /Leave/ }));
+    expect(screen.getByTestId("where").textContent).toBe("/workspace/my-hr?tab=leave");
   });
 });

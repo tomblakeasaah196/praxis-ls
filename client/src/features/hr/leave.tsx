@@ -27,6 +27,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Modal, Field, Select } from "@/components/ui/modal";
+import { usePrompt } from "@/components/ui/use-prompt";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -360,6 +361,7 @@ export function LeavePage() {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
+  const [prompt, promptDialog] = usePrompt();
 
   async function decide(r: api.LeaveRequest, status: "APPROVED" | "REJECTED") {
     setBusy(r.leave_request_id + status);
@@ -375,10 +377,22 @@ export function LeavePage() {
   }
 
   async function cancel(r: api.LeaveRequest) {
+    // The note is required (owner, 4 Dec 2026): the employee reads it, and it
+    // is kept on the ledger entry that returns their days.
+    const note = await prompt({
+      title: `Cancel ${r.employee_name || "this"} leave?`,
+      description: "The days go back to the balance and the employee is told.",
+      label: "Reason for Cancelling",
+      multiline: true,
+      validate: (v) => (v.trim().length < 3 ? "Say why, in a few words." : null),
+      confirmLabel: "Cancel Leave",
+      cancelLabel: "Keep Leave",
+    });
+    if (note === null) return;
     setBusy(r.leave_request_id + "CANCEL");
     setError(null);
     try {
-      await api.cancelLeave(r.leave_request_id);
+      await api.cancelLeave(r.leave_request_id, note);
       q.reload();
     } catch (e) {
       setError(errMsg(e));
@@ -472,7 +486,15 @@ export function LeavePage() {
       key: "status",
       label: "Status",
       render: (r) => (
-        <Pill tone={STATUS_TONE[r.status] || "mute"}>{r.status}</Pill>
+        <div className="flex flex-col items-start gap-1">
+          <Pill tone={STATUS_TONE[r.status] || "mute"}>{r.status}</Pill>
+          {r.status === "CANCELLED" && r.cancel_note && (
+            // @prose:keep the cancellation note is the record of why, not help text
+            <span className="max-w-[16rem] truncate text-xs text-muted-foreground" title={r.cancel_note}>
+              {r.cancel_note}
+            </span>
+          )}
+        </div>
       ),
     },
     {
@@ -571,6 +593,7 @@ export function LeavePage() {
       {creating && (
         <NewRequestForm onClose={() => setCreating(false)} onSaved={q.reload} />
       )}
+      {promptDialog}
     </section>
   );
 }

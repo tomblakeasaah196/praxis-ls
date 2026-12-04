@@ -33,6 +33,15 @@ const create = z.object({
 
 const decision = z.object({ status: z.enum(["APPROVED", "REJECTED"]) });
 
+/**
+ * A cancellation carries a note (owner, 4 Dec 2026). It is shown to the
+ * employee and kept on the ledger entry that returns their days, so an empty or
+ * one-word note defeats the point: three characters is the floor, not the goal.
+ */
+const cancel = z.object({
+  note: z.string().trim().min(3, "Say why this leave is being cancelled.").max(1000),
+});
+
 /* ── Catalogues ─────────────────────────────────────────────────────────────
  *
  * `code` is settable on create and NOT on update: it is what the accrual job
@@ -77,7 +86,7 @@ const leaveTypeUpdate = leaveType.partial().omit({ code: true });
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ leave_request_id: z.string().guid() });
 const aiDecision = decision.extend({ leave_request_id: z.string().guid() });
-const schemas = { create, mineCreate, update, decision, leaveType, leaveTypeUpdate, holiday, adjust, aiUpdate, aiDecision };
+const schemas = { create, mineCreate, update, decision, cancel, leaveType, leaveTypeUpdate, holiday, adjust, aiUpdate, aiDecision };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -91,6 +100,7 @@ module.exports = {
   mineCreate: mw("mineCreate"),
   update: mw("update"),
   decision: mw("decision"),
+  cancel: mw("cancel"),
   leaveType: mw("leaveType"),
   leaveTypeUpdate: mw("leaveTypeUpdate"),
   holiday: mw("holiday"),

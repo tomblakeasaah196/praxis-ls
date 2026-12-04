@@ -325,7 +325,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_STATE` | 422 | 1× | — |
 | `INVALID_SUBSCRIPTION` | 422 | 2× | — |
 | `INVALID_TOKEN` | 401 | 10× | — |
-| `INVALID_TRANSITION` | 409, 422 | 28× | — |
+| `INVALID_TRANSITION` | 409, 422 | 29× | — |
 | `INVALID_VALUE` | 409, 422 | 13× | — |
 | `INVITE_FAILED` | 502 | 1× | — |
 | `INVOICE_NOT_ISSUED` | 409 | 1× | — |
@@ -424,7 +424,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 844× | — |
+| `NOT_FOUND` | 404, 422 | 845× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -472,7 +472,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_DOSSIER` | 422 | 2× | — |
 | `NO_EFFECTIVE_CODE` | 422 | 1× | — |
 | `NO_EFFECTIVE_TAX` | 422 | 1× | — |
-| `NO_EMPLOYEE` | 400, 422 | 10× | — |
+| `NO_EMPLOYEE` | 400, 422 | 11× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 8× | — |
 | `NO_ENVELOPE` | 409 | 4× | — |
@@ -797,7 +797,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 346× | — |
+| `VALIDATION_ERROR` | 400, 422 | 347× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

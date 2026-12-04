@@ -36,6 +36,8 @@ router.get("/mine", controller.mine);
 router.get("/mine/balances", controller.myBalances);
 // Self-service request — the employee is the caller, no MOD grant needed.
 router.post("/mine", validator.mineCreate, controller.createMine);
+// Cancelling or withdrawing your own request. A note is required, as for HR.
+router.post("/mine/:id/cancel", validator.cancel, controller.cancelMine);
 
 /* ── Catalogues, before /:id ── */
 router.get("/types", requirePermission(M, "view"), controller.listTypes);
@@ -59,7 +61,7 @@ router.post("/:id/decision", requirePermission(M, "approve"), validator.decision
 // `edit`, not `approve`: cancelling gives entitlement BACK. It cannot create
 // leave nobody approved, and requiring the approver's grant to undo a booking
 // is how stale approved requests accumulate.
-router.post("/:id/cancel", requirePermission(M, "edit"), controller.cancel);
+router.post("/:id/cancel", requirePermission(M, "edit"), validator.cancel, controller.cancel);
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
 
 module.exports = { basePath: "/leave", feature: null, router };

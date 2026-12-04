@@ -13,7 +13,14 @@ module.exports = {
   mine: asyncHandler(async (req, res) => {
     const eid = req.user.employee_id;
     if (!eid) return res.json({ data: [] });
-    return res.json({ data: await req.tenantDb((c) => service.list(c, { employee_id: eid })) });
+    // `limit` asks for a page and its total (X-Total-Count); without it the
+    // answer is the list as it always was.
+    if (req.query.limit === undefined) {
+      return res.json({ data: await req.tenantDb((c) => service.list(c, { employee_id: eid })) });
+    }
+    const out = await req.tenantDb((c) => service.minePage(c, eid, req.query));
+    res.set("X-Total-Count", String(out.total));
+    return res.json({ data: out.rows });
   }),
 
   /** Self-service request — the employee is the caller (service forces it). */
@@ -30,6 +37,13 @@ module.exports = {
     });
   }),
 
+  /** The caller cancels their own request. No MOD grant: it is theirs, and
+   *  the service refuses anyone else's. */
+  cancelMine: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.cancelMine(c, { id: req.params.id, note: req.body.note, actor: actor(req) }));
+    res.json({ data: row });
+  }),
+
   decide: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.decide(c, { id: req.params.id, status: req.body.status, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Leave request not found", 404);
@@ -37,7 +51,7 @@ module.exports = {
   }),
 
   cancel: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.cancel(c, { id: req.params.id, actor: actor(req) }));
+    const row = await req.tenantDb((c) => service.cancel(c, { id: req.params.id, note: req.body.note, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Leave request not found", 404);
     res.json({ data: row });
   }),

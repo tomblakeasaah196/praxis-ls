@@ -9,7 +9,7 @@
  */
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
-const { page } = require("../../../shared/db/query-helpers");
+const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 
 const base = makeRepo({ table: "leave_request", pk: "leave_request_id", activeColumn: null, searchColumn: null, orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
@@ -49,6 +49,42 @@ module.exports = {
       params,
     );
     return rows;
+  },
+
+  /**
+   * One page of one employee's own requests, newest start first, with the true
+   * total (My HR, Leave). `status` is a comma list; `year` is the year the leave
+   * starts in; `q` matches the type, the status, the reason and the
+   * cancellation note, so "plans changed" finds what it should.
+   */
+  async pageFor(client, employeeId, q = {}) {
+    const { limit, offset } = page(q);
+    const params = [employeeId, limit, offset];
+    const wh = ["lr.employee_id = $1"];
+    const statuses = String(q.status || "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (statuses.length) { params.push(statuses); wh.push(`lr.status = ANY($${params.length}::text[])`); }
+    if (/^\d{4}$/.test(String(q.year || ""))) {
+      params.push(Number(q.year));
+      wh.push(`EXTRACT(YEAR FROM lr.starts_on) = $${params.length}`);
+    }
+    const text = String(q.q || "").trim();
+    if (text) {
+      params.push(`%${text}%`);
+      const n = params.length;
+      wh.push(`(lt.name ILIKE $${n} OR lr.status ILIKE $${n} OR lr.kind ILIKE $${n}
+                OR coalesce(lr.reason, '') ILIKE $${n} OR coalesce(lr.cancel_note, '') ILIKE $${n})`);
+    }
+    const { rows } = await client.query(
+      `SELECT lr.*, lt.code AS leave_type_code, lt.name AS leave_type_name,
+              lt.is_paid AS leave_type_is_paid, ${TOTAL_COL}
+         FROM leave_request lr
+         LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id
+        WHERE ${wh.join(" AND ")}
+        ORDER BY lr.starts_on DESC NULLS LAST, lr.created_at DESC
+        LIMIT $2 OFFSET $3`,
+      params,
+    );
+    return splitTotal(rows);
   },
 
   /* ── Leave types ────────────────────────────────────────────────────────── */
