@@ -1790,3 +1790,56 @@ export declare namespace websiteMessages {
   const DOCX: string;
   const XLSX: string;
 }
+
+/**
+ * HR discipline (tracker I-07): a query, the employee's answer, the sanction.
+ * See schemas/hr-discipline.js for the owner's rules behind each list.
+ */
+export declare namespace hrDiscipline {
+  type QuerySeverity = "INFO" | "WARNING" | "SERIOUS";
+  type SanctionType = "WARNING" | "REPRIMAND" | "SUSPENSION" | "DEMOTION" | "DISMISSAL";
+  type SanctionStatus = "PENDING_APPROVAL" | "ACTIVE" | "LIFTED" | "REJECTED";
+  type CaseStage =
+    | "TO_DECIDE" | "OVERDUE" | "AWAITING_APPROVAL" | "AWAITING_ANSWER"
+    | "SANCTIONED" | "LIFTED" | "CLOSED" | "REJECTED";
+  type CaseView = "open" | "closed" | "all";
+  type QueryCreateInput = {
+    employee_id: string;
+    subject: string;
+    body: string;
+    severity?: QuerySeverity;
+    due_at?: string | null;
+  };
+  type SanctionCreateInput = {
+    employee_id: string;
+    hr_query_id?: string | null;
+    type: SanctionType;
+    reason: string;
+    effective_date?: string;
+    end_date?: string | null;
+  };
+  const QUERY_SEVERITIES: ReadonlyArray<QuerySeverity>;
+  const SANCTION_TYPES: ReadonlyArray<SanctionType>;
+  const LEGACY_SANCTION_TYPES: ReadonlyArray<string>;
+  const SERIOUS_SANCTION_TYPES: ReadonlyArray<SanctionType>;
+  const SANCTION_STATUSES: ReadonlyArray<SanctionStatus>;
+  const DEFAULT_RESPONSE_HOURS: number;
+  const OPEN_STAGES: ReadonlyArray<CaseStage>;
+  const CASE_STAGES: ReadonlyArray<CaseStage>;
+  const CASE_VIEWS: ReadonlyArray<CaseView>;
+  function isSeriousSanction(type: string | null | undefined): boolean;
+  function defaultDueAt(from?: Date): Date;
+  function caseStage(input: {
+    query?: { status: string; due_at?: string | null } | null;
+    sanction?: { status: string } | null;
+    now?: Date;
+  }): CaseStage;
+  const queryCreate: z.ZodType<QueryCreateInput, unknown>;
+  const queryUpdate: z.ZodType<Partial<QueryCreateInput>, unknown>;
+  const queryRespond: z.ZodType<{ response: string }, unknown>;
+  const queryClose: z.ZodType<{ note?: string | null }, unknown>;
+  const sanctionCreate: z.ZodType<SanctionCreateInput, unknown>;
+  const sanctionUpdate: z.ZodType<Partial<Pick<SanctionCreateInput, "reason" | "effective_date" | "end_date">>, unknown>;
+  const sanctionDecide: z.ZodType<{ note?: string | null }, unknown>;
+  const sanctionRef: z.ZodType<{ hr_sanction_id: string }, unknown>;
+}

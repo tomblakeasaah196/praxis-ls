@@ -1,331 +1,288 @@
 /**
- * HR Discipline (MOD-71) — manager screens to raise and track disciplinary
- * queries and sanctions per employee. Employees see/respond to their own via
- * My HR (/workspace/my-hr?tab=discipline). Two hub tabs: Queries and Sanctions.
+ * HR Discipline (MOD-71, tracker I-07): ONE tab for the whole case.
+ *
+ *   raise a query  →  the employee answers in My HR  →  sanction or close
+ *
+ * The SmartLS CEO asked (meeting 03/12/2026) for Queries and Sanctions to be
+ * one flow, so HR never switches screens between reading an answer and
+ * deciding. Before this, the answer was not shown to HR at all, and a sanction
+ * was a second form on a second tab that could not cite the query.
+ *
+ * The list is `GET /hr/discipline`: a query with the sanction that followed
+ * it, or a sanction alone, each at its stage, server-paged (attendance raises
+ * queries on its own, so this runs into the thousands). A row opens the case
+ * dialog; `?query=` / `?sanction=` open it from a bell or a bookmark.
+ *
+ * The owner's rules (4 Dec 2026), from @praxis/shared hrDiscipline: Warning,
+ * Reprimand, Suspension, Demotion or Dismissal (no fines: deductions belong to
+ * payroll); a Suspension or Dismissal waits for the CEO unless the issuer may
+ * approve; an answer deadline per query, 48 hours by default, after which HR
+ * may act without an answer.
+ *
+ * Employees see and answer their own cases in My HR (/workspace/my-hr?tab=discipline).
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
+import { hrDiscipline } from "@praxis/shared";
 import { Textarea } from "@/components/ui/textarea";
 import { DateField } from "@/components/ui/date-field";
+import { DateTimeField } from "@/components/ui/datetime-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
+import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
+import { Segmented } from "@/components/ui/segmented";
+import { Pagination } from "@/components/ui/pagination";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { usePrompt } from "@/components/ui/use-prompt";
+import { useToast } from "@/components/ui/toast";
+import { EmployeeSelect } from "@/components/employee-select";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useList, errMsg } from "@/lib/use-resource";
+import { useListPaged, useResource, errMsg } from "@/lib/use-resource";
+import { useEmployeeSearch } from "@/lib/employee-search";
 import { tenant } from "@/lib/api-client";
-import { num, money, dateFmt } from "@/lib/format";
+import { num, dateFmt, dateTimeFmt } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 
 const shell = pageShell.wide;
-type EmployeeLite = { employee_id: string; full_name?: string | null };
 
-const sevTone = (s: string): Tone =>
+type Stage = hrDiscipline.CaseStage;
+type CaseView = hrDiscipline.CaseView;
+type SanctionType = hrDiscipline.SanctionType;
+
+/* ── labels and tones ─────────────────────────────────────────────────────── */
+
+const STAGE_LABEL: Record<Stage, string> = {
+  TO_DECIDE: "To Decide",
+  OVERDUE: "Overdue",
+  AWAITING_APPROVAL: "Awaiting Approval",
+  AWAITING_ANSWER: "Awaiting Answer",
+  SANCTIONED: "Sanctioned",
+  LIFTED: "Lifted",
+  CLOSED: "Closed",
+  REJECTED: "Declined",
+};
+const STAGE_TONE: Record<Stage, Tone> = {
+  TO_DECIDE: "warn",
+  OVERDUE: "bad",
+  AWAITING_APPROVAL: "orange",
+  AWAITING_ANSWER: "blue",
+  SANCTIONED: "bad",
+  LIFTED: "mute",
+  CLOSED: "mute",
+  REJECTED: "mute",
+};
+const SANCTION_TYPE_LABEL: Record<string, string> = {
+  WARNING: "Warning",
+  REPRIMAND: "Reprimand",
+  SUSPENSION: "Suspension",
+  DEMOTION: "Demotion",
+  DISMISSAL: "Dismissal",
+  // Still on file from before 4 Dec 2026; no longer issued.
+  FINE: "Fine",
+};
+const SANCTION_STATUS_LABEL: Record<string, string> = {
+  PENDING_APPROVAL: "Awaiting Approval",
+  ACTIVE: "In Effect",
+  LIFTED: "Lifted",
+  REJECTED: "Declined",
+};
+const SEVERITY_LABEL: Record<string, string> = {
+  INFO: "Info",
+  WARNING: "Warning",
+  SERIOUS: "Serious",
+};
+const sevTone = (s?: string | null): Tone =>
   s === "SERIOUS" ? "bad" : s === "WARNING" ? "warn" : "blue";
-const qStatusTone = (s: string): Tone =>
-  s === "OPEN" ? "warn" : s === "RESPONDED" ? "blue" : "mute";
-const sanctTone = (t: string): Tone =>
-  t === "FINE" ? "orange" : t === "WARNING" ? "warn" : "bad";
+const sanctionStatusTone = (s: string): Tone =>
+  s === "ACTIVE" ? "bad" : s === "PENDING_APPROVAL" ? "orange" : "mute";
+const label = (map: Record<string, string>, v?: string | null) =>
+  v ? tr(map[v] || v) : "";
 
-/* ─────────────────────────── Queries ─────────────────────────── */
-type Query = {
-  hr_query_id: string;
+/* ── rows ─────────────────────────────────────────────────────────────────── */
+
+type CaseRow = {
+  kind: "QUERY" | "SANCTION";
+  case_id: string;
+  hr_query_id: string | null;
+  hr_sanction_id: string | null;
+  employee_id: string;
   employee_name?: string | null;
-  subject: string;
-  severity: string;
-  status: string;
-  response?: string | null;
+  title: string;
+  severity?: string | null;
+  due_at?: string | null;
+  sanction_type?: string | null;
+  sanction_status?: string | null;
+  stage: Stage;
   created_at?: string | null;
 };
 
-function NewQuery({
+type SanctionLite = {
+  hr_sanction_id: string;
+  type: string;
+  status: string;
+  reason: string;
+  effective_date?: string | null;
+  end_date?: string | null;
+  query_unanswered?: boolean;
+  decision_note?: string | null;
+  approved_at?: string | null;
+  created_at?: string | null;
+};
+
+type QueryDetail = {
+  hr_query_id: string;
+  employee_id: string;
+  employee_name?: string | null;
+  subject: string;
+  body: string;
+  severity: string;
+  status: "OPEN" | "RESPONDED" | "CLOSED";
+  response?: string | null;
+  responded_at?: string | null;
+  due_at?: string | null;
+  created_at?: string | null;
+  issued_by_name?: string | null;
+  closed_at?: string | null;
+  closed_by_name?: string | null;
+  close_note?: string | null;
+  sanctions: SanctionLite[];
+};
+
+type SanctionDetail = SanctionLite & {
+  employee_id: string;
+  employee_name?: string | null;
+  hr_query_id?: string | null;
+  issued_by_name?: string | null;
+  approved_by_name?: string | null;
+  query_subject?: string | null;
+  query_body?: string | null;
+  query_response?: string | null;
+  query_responded_at?: string | null;
+};
+
+type Summary = Record<Stage, number>;
+
+/** Local `YYYY-MM-DDTHH:mm` for a DateTimeField, from an instant. */
+function localInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+const today = () => localInput(new Date()).slice(0, 10);
+
+/** The first message a shared schema gives, for a form's error line. */
+function firstIssue(issues: ReadonlyArray<{ message: string }>): string {
+  return issues[0]?.message || tr("Check the form");
+}
+
+/* ── New Query ────────────────────────────────────────────────────────────── */
+
+function NewQueryDialog({
   onClose,
   onSaved,
 }: {
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (id: string) => void;
 }) {
-  const { rows: employees } = useList<EmployeeLite>("/employees");
+  const staff = useEmployeeSearch();
+  const [employee, setEmployee] = React.useState<{ id: string; name: string } | null>(null);
   const [f, setF] = React.useState({
-    employee_id: "",
     subject: "",
     body: "",
     severity: "WARNING",
+    due: localInput(hrDiscipline.defaultDueAt()),
   });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
+    const body = {
+      employee_id: employee?.id || "",
+      subject: f.subject,
+      body: f.body,
+      severity: f.severity as hrDiscipline.QuerySeverity,
+      due_at: f.due ? new Date(f.due).toISOString() : null,
+    };
+    const parsed = hrDiscipline.queryCreate.safeParse(body);
+    if (!parsed.success) {
+      setError(employee ? firstIssue(parsed.error.issues) : tr("Choose the employee"));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await tenant("/hr/queries", {
-        method: "POST",
-        body: {
-          employee_id: f.employee_id,
-          subject: f.subject,
-          body: f.body,
-          severity: f.severity,
-        },
-      });
-      onSaved();
-      onClose();
+      const row = await tenant<{ hr_query_id: string }>("/hr/queries", { method: "POST", body: parsed.data });
+      onSaved(row.hr_query_id);
     } catch (err) {
       setError(errMsg(err));
     } finally {
       setBusy(false);
     }
   }
-  const valid = f.employee_id && f.subject.trim() && f.body.trim();
+
   return (
     <Modal
       open
       onClose={onClose}
-      title="New Query"
-      description="Issue a disciplinary query to an employee."
+      title={tr("New Query")}
+      description={tr("The employee is told in My HR and answers there. After the deadline you can decide without an answer.")}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
-          <Button onClick={submit} loading={busy} disabled={busy || !valid}>
-            Issue query
+          <Button onClick={() => submit()} loading={busy} disabled={busy}>
+            {tr("Send Query")}
           </Button>
         </>
       }
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field label={tr("Employee")} required>
-          <Select
-            value={f.employee_id}
-            onChange={(e) => set("employee_id", e.target.value)}
-          >
-            <option value="">—</option>
-            {(employees || []).map((d) => (
-              <option key={d.employee_id} value={d.employee_id}>
-                {d.full_name || d.employee_id}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <EmployeeSelect
+          id="query-employee"
+          value={employee?.id || ""}
+          label={tr("Employee")}
+          employees={staff.employees}
+          loading={staff.loading}
+          error={staff.error}
+          onSearch={staff.setTerm}
+          selectedLabel={employee?.name}
+          onChange={(e) => setEmployee(e ? { id: e.employee_id, name: e.full_name || "" } : null)}
+        />
         <Field label={tr("Subject")} required>
           <Input
             value={f.subject}
             onChange={(e) => set("subject", e.target.value)}
-            placeholder="Late arrivals"
+            placeholder={tr("Late arrivals")}
+            maxLength={200}
           />
         </Field>
         <Field label={tr("Details")} required>
-          <Textarea
-            value={f.body}
-            onChange={(e) => set("body", e.target.value)}
-            rows={4}
-          />
-        </Field>
-        <Field label={tr("Severity")} required>
-          <Select
-            value={f.severity}
-            onChange={(e) => set("severity", e.target.value)}
-          >
-            <option value="INFO">{tr("Info")}</option>
-            <option value="WARNING">{tr("Warning")}</option>
-            <option value="SERIOUS">Serious</option>
-          </Select>
-        </Field>
-        {error && <ErrorState message={error} />}
-      </form>
-    </Modal>
-  );
-}
-
-export function QueriesPage() {
-  const can = useCan("MOD-71");
-  const { rows, error, loading, reload } = useList<Query>("/hr/queries");
-  const [creating, setCreating] = React.useState(false);
-  const all = rows || [];
-  const open = all.filter((q) => q.status === "OPEN").length;
-  const columns: Column<Query>[] = [
-    {
-      key: "employee_name",
-      label: "Employee",
-      render: (r) => (
-        <span className="font-medium">{r.employee_name || "—"}</span>
-      ),
-    },
-    { key: "subject", label: "Subject" },
-    {
-      key: "severity",
-      label: "Severity",
-      render: (r) => <Pill tone={sevTone(r.severity)}>{r.severity}</Pill>,
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (r) => <Pill tone={qStatusTone(r.status)}>{r.status}</Pill>,
-    },
-    {
-      key: "created_at",
-      label: "Raised",
-      render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
-    },
-  ];
-  return (
-    <section className={shell}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
-        title={tr("Queries")}
-        description="Disciplinary queries raised to employees, and their responses."
-        action={can("create") && <Button onClick={() => setCreating(true)}>New query</Button>}
-      />
-      <HubTabs />{" "}
-      <KpiRow>
-        <KpiTile label={tr("Total")} value={num(all.length)} />
-        <KpiTile label={tr("Open")} value={num(open)} tone="warn" />
-        <KpiTile
-          label="Responded"
-          value={num(all.filter((q) => q.status === "RESPONDED").length)}
-          tone="info"
-        />
-      </KpiRow>
-      <DataList
-        columns={columns}
-        rows={loading ? null : all}
-        error={error}
-        loading={loading}
-        rowKey={(r) => r.hr_query_id}
-        empty={{
-          title: "No queries",
-          hint: "Raise a query to start a disciplinary record.",
-        }}
-      />
-      {creating && (
-        <NewQuery onClose={() => setCreating(false)} onSaved={reload} />
-      )}
-    </section>
-  );
-}
-
-/* ─────────────────────────── Sanctions ─────────────────────────── */
-type Sanction = {
-  hr_sanction_id: string;
-  employee_name?: string | null;
-  type: string;
-  reason: string;
-  amount_xaf?: number | null;
-  status: string;
-  effective_date?: string | null;
-};
-
-function NewSanction({
-  onClose,
-  onSaved,
-}: {
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const { rows: employees } = useList<EmployeeLite>("/employees");
-  const [f, setF] = React.useState({
-    employee_id: "",
-    type: "WARNING",
-    reason: "",
-    amount_xaf: "",
-    effective_date: "",
-  });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await tenant("/hr/sanctions", {
-        method: "POST",
-        body: {
-          employee_id: f.employee_id,
-          type: f.type,
-          reason: f.reason,
-          amount_xaf: f.amount_xaf === "" ? undefined : Number(f.amount_xaf),
-          effective_date: f.effective_date || undefined,
-        },
-      });
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  const valid = f.employee_id && f.reason.trim();
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="New Sanction"
-      description="Record a disciplinary sanction against an employee."
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button onClick={submit} loading={busy} disabled={busy || !valid}>
-            Record sanction
-          </Button>
-        </>
-      }
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label={tr("Employee")} required>
-          <Select
-            value={f.employee_id}
-            onChange={(e) => set("employee_id", e.target.value)}
-          >
-            <option value="">—</option>
-            {(employees || []).map((d) => (
-              <option key={d.employee_id} value={d.employee_id}>
-                {d.full_name || d.employee_id}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={tr("Type")} required>
-          <Select value={f.type} onChange={(e) => set("type", e.target.value)}>
-            <option value="WARNING">{tr("Warning")}</option>
-            <option value="SUSPENSION">{tr("Suspension")}</option>
-            <option value="DEMOTION">Demotion</option>
-            <option value="FINE">Fine</option>
-            <option value="DISMISSAL">{tr("Dismissal")}</option>
-          </Select>
-        </Field>
-        <Field label={tr("Reason")} required>
-          <Textarea
-            value={f.reason}
-            onChange={(e) => set("reason", e.target.value)}
-            rows={3}
-          />
+          <Textarea value={f.body} onChange={(e) => set("body", e.target.value)} rows={4} maxLength={5000} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Amount (XAF)")} hint="For fines">
-            <Input
-              type="number"
-              min="0"
-              className="num text-right"
-              value={f.amount_xaf}
-              onChange={(e) => set("amount_xaf", e.target.value)}
-              placeholder="0"
-            />
+          <Field label={tr("Severity")} required>
+            <Select value={f.severity} onChange={(e) => set("severity", e.target.value)}>
+              {hrDiscipline.QUERY_SEVERITIES.map((s) => (
+                <option key={s} value={s}>
+                  {label(SEVERITY_LABEL, s)}
+                </option>
+              ))}
+            </Select>
           </Field>
-          <Field label="Effective Date">
-            <DateField
-              value={f.effective_date}
-              onChange={(iso) => set("effective_date", iso)}
-            />
+          <Field
+            label={tr("Answer By")}
+            about={tv("{{hours}} hours from now unless you change it.", { hours: hrDiscipline.DEFAULT_RESPONSE_HOURS })}
+          >
+            <DateTimeField value={f.due} onChange={(v) => set("due", v)} min={localInput(new Date())} />
           </Field>
         </div>
         {error && <ErrorState message={error} />}
@@ -334,106 +291,628 @@ function NewSanction({
   );
 }
 
-export function SanctionsPage() {
+/* ── Sanction ─────────────────────────────────────────────────────────────── */
+
+type SanctionFrom = {
+  employeeId: string;
+  employeeName: string;
+  queryId: string;
+  querySubject: string;
+  answered: boolean;
+};
+
+function SanctionDialog({
+  from,
+  onClose,
+  onSaved,
+}: {
+  /** The query it follows. Absent: a sanction recorded on its own. */
+  from: SanctionFrom | null;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
   const can = useCan("MOD-71");
-  const { rows, error, loading, reload } = useList<Sanction>("/hr/sanctions");
-  const [creating, setCreating] = React.useState(false);
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const all = rows || [];
-  async function lift(id: string) {
-    setBusy(id);
+  const staff = useEmployeeSearch();
+  const [employee, setEmployee] = React.useState<{ id: string; name: string } | null>(
+    from ? { id: from.employeeId, name: from.employeeName } : null,
+  );
+  const [f, setF] = React.useState({
+    type: "WARNING" as SanctionType,
+    reason: from?.querySubject || "",
+    effective_date: today(),
+    end_date: "",
+  });
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [confirm, confirmNode] = useConfirm();
+  const waits = hrDiscipline.isSeriousSanction(f.type) && !can("approve");
+
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
+    const body = {
+      employee_id: employee?.id || "",
+      hr_query_id: from?.queryId || null,
+      type: f.type,
+      reason: f.reason,
+      effective_date: f.effective_date || undefined,
+      end_date: f.type === "SUSPENSION" || f.end_date ? f.end_date || null : null,
+    };
+    const parsed = hrDiscipline.sanctionCreate.safeParse(body);
+    if (!parsed.success) {
+      setError(employee ? firstIssue(parsed.error.issues) : tr("Choose the employee"));
+      return;
+    }
+    if (f.type === "DISMISSAL" && !waits) {
+      const ok = await confirm({
+        title: tv("Dismiss {{name}}?", { name: employee?.name || tr("this employee") }),
+        body: tr("The dismissal takes effect now and the employee is told in My HR. It stays on their file."),
+        confirmLabel: tr("Record Dismissal"),
+        cancelLabel: tr("Go Back"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    setBusy(true);
+    setError(null);
     try {
-      await tenant(`/hr/sanctions/${id}/lift`, { method: "POST" });
-      reload();
-    } catch {
-      /* surfaced on reload */
+      const row = await tenant<{ hr_sanction_id: string }>("/hr/sanctions", { method: "POST", body: parsed.data });
+      onSaved(row.hr_sanction_id);
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={tr("Record Sanction")}
+      description={from ? tv("Follows the query: {{subject}}", { subject: from.querySubject }) : undefined}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button onClick={() => submit()} loading={busy} disabled={busy}>
+            {waits ? tr("Send for Approval") : tr("Record Sanction")}
+          </Button>
+        </>
+      }
+    >
+      <form className="space-y-4" onSubmit={submit}>
+        {from ? (
+          <Field label={tr("Employee")}>
+            <Input value={from.employeeName} disabled readOnly />
+          </Field>
+        ) : (
+          <EmployeeSelect
+            id="sanction-employee"
+            value={employee?.id || ""}
+            label={tr("Employee")}
+            employees={staff.employees}
+            loading={staff.loading}
+            error={staff.error}
+            onSearch={staff.setTerm}
+            selectedLabel={employee?.name}
+            onChange={(e) => setEmployee(e ? { id: e.employee_id, name: e.full_name || "" } : null)}
+          />
+        )}
+        {from && !from.answered && (
+          <Callout tone="info">{tr("The employee has not answered. The sanction records that no answer came.")}</Callout>
+        )}
+        <Field label={tr("Sanction")} required>
+          <Select value={f.type} onChange={(e) => set("type", e.target.value as SanctionType)}>
+            {hrDiscipline.SANCTION_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {label(SANCTION_TYPE_LABEL, t)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {waits && <Callout tone="warn">{tr("This takes effect once the CEO approves it.")}</Callout>}
+        <Field label={tr("Reason")} required>
+          <Textarea value={f.reason} onChange={(e) => set("reason", e.target.value)} rows={3} maxLength={5000} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("From")}>
+            <DateField value={f.effective_date} onChange={(iso) => set("effective_date", iso)} />
+          </Field>
+          {f.type === "SUSPENSION" && (
+            <Field label={tr("Until")} required>
+              <DateField
+                value={f.end_date}
+                onChange={(iso) => set("end_date", iso)}
+                min={f.effective_date || undefined}
+                required
+              />
+            </Field>
+          )}
+        </div>
+        {error && <ErrorState message={error} />}
+      </form>
+      {confirmNode}
+    </Modal>
+  );
+}
+
+/* ── The case ─────────────────────────────────────────────────────────────── */
+
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="micro">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function SanctionCard({ s }: { s: SanctionLite }) {
+  return (
+    <div className="rounded-lg border p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill tone={s.status === "ACTIVE" ? "bad" : "mute"}>{label(SANCTION_TYPE_LABEL, s.type)}</Pill>
+        <Pill tone={sanctionStatusTone(s.status)}>{label(SANCTION_STATUS_LABEL, s.status)}</Pill>
+        <span className="num text-muted-foreground">
+          {dateFmt(s.effective_date)}
+          {s.end_date ? ` to ${dateFmt(s.end_date)}` : ""}
+        </span>
+      </div>
+      <p className="mt-2 whitespace-pre-line">{s.reason}</p>
+      {s.query_unanswered && <p className="hint mt-1">{tr("No answer had come when this was decided.")}</p>}
+      {s.decision_note && (
+        <p className="hint mt-1">{tv("Approver's note: {{note}}", { note: s.decision_note })}</p>
+      )}
+    </div>
+  );
+}
+
+function CaseDialog({
+  kind,
+  id,
+  onClose,
+  onChanged,
+  onSanction,
+}: {
+  kind: "query" | "sanction";
+  id: string;
+  onClose: () => void;
+  onChanged: () => void;
+  onSanction: (from: SanctionFrom) => void;
+}) {
+  const can = useCan("MOD-71");
+  const toast = useToast();
+  const [confirm, confirmNode] = useConfirm();
+  const [prompt, promptNode] = usePrompt();
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const res = useResource<QueryDetail | SanctionDetail>(
+    () => tenant(kind === "query" ? `/hr/queries/${id}` : `/hr/sanctions/${id}`),
+    [kind, id],
+  );
+  const query = kind === "query" ? (res.data as QueryDetail | null) : null;
+  const sanctionRow = kind === "sanction" ? (res.data as SanctionDetail | null) : null;
+  // The live sanction: the sanction itself, or the newest one on the query
+  // that has not been declined.
+  const live: SanctionLite | null =
+    sanctionRow || query?.sanctions.find((s) => s.status !== "REJECTED") || null;
+  const stage: Stage | null = res.data
+    ? hrDiscipline.caseStage({
+        query: query || (sanctionRow?.hr_query_id ? { status: "CLOSED" } : null),
+        sanction: live,
+      })
+    : null;
+
+  async function act(key: string, fn: () => Promise<unknown>, done: string) {
+    setBusy(key);
+    try {
+      await fn();
+      toast.success(done);
+      res.reload();
+      onChanged();
+    } catch (err) {
+      toast.error(errMsg(err));
     } finally {
       setBusy(null);
     }
   }
-  const columns: Column<Sanction>[] = [
+
+  async function closeQuery() {
+    if (!query) return;
+    const ok = await confirm({
+      title: tr("Close this query with no sanction?"),
+      body: tr("The case ends here. The query and the employee's answer stay on their file."),
+      confirmLabel: tr("Close Query"),
+      cancelLabel: tr("Keep It Open"),
+    });
+    if (ok) await act("close", () => tenant(`/hr/queries/${query.hr_query_id}/close`, { method: "POST", body: {} }), tr("Query closed"));
+  }
+
+  async function approve(s: SanctionLite) {
+    const ok = await confirm({
+      title: tv("Approve this {{type}}?", { type: label(SANCTION_TYPE_LABEL, s.type).toLowerCase() }),
+      body: tr("It takes effect now and the employee is told in My HR."),
+      confirmLabel: tr("Approve"),
+      cancelLabel: tr("Go Back"),
+      destructive: s.type === "DISMISSAL",
+    });
+    if (ok) await act("approve", () => tenant(`/hr/sanctions/${s.hr_sanction_id}/approve`, { method: "POST", body: {} }), tr("Sanction approved"));
+  }
+
+  async function decline(s: SanctionLite) {
+    const note = await prompt({
+      title: tr("Decline this sanction?"),
+      description: tr("HR is told, and the query opens again so a different decision can be taken."),
+      label: tr("Reason"),
+      multiline: true,
+      validate: (v) => (v.trim() ? null : tr("Say why it is declined")),
+      confirmLabel: tr("Decline Sanction"),
+      cancelLabel: tr("Go Back"),
+    });
+    if (note === null) return;
+    await act("decline", () => tenant(`/hr/sanctions/${s.hr_sanction_id}/reject`, { method: "POST", body: { note } }), tr("Sanction declined"));
+  }
+
+  async function lift(s: SanctionLite) {
+    const ok = await confirm({
+      title: tr("Lift this sanction now?"),
+      body: tr("It ends today and cannot be put back in force. It stays on the employee's file as lifted."),
+      confirmLabel: tr("Lift Sanction"),
+      cancelLabel: tr("Keep It"),
+      destructive: true,
+    });
+    if (ok) await act("lift", () => tenant(`/hr/sanctions/${s.hr_sanction_id}/lift`, { method: "POST", body: {} }), tr("Sanction lifted"));
+  }
+
+  const employeeName = (res.data?.employee_name as string | null | undefined) || tr("Employee");
+  const decidable = !!query && query.status !== "CLOSED" && !live;
+  const footer = res.data ? (
+    <>
+      {decidable && can("edit") && (
+        <Button variant="outline" onClick={closeQuery} loading={busy === "close"} disabled={!!busy}>
+          {tr("Close Without Sanction")}
+        </Button>
+      )}
+      {decidable && can("create") && (
+        <Button
+          onClick={() =>
+            onSanction({
+              employeeId: query!.employee_id,
+              employeeName,
+              queryId: query!.hr_query_id,
+              querySubject: query!.subject,
+              answered: !!query!.response,
+            })
+          }
+          disabled={!!busy}
+        >
+          {tr("Sanction")}
+        </Button>
+      )}
+      {live?.status === "PENDING_APPROVAL" && can("approve") && (
+        <>
+          <Button variant="outline" onClick={() => decline(live)} loading={busy === "decline"} disabled={!!busy}>
+            {tr("Decline")}
+          </Button>
+          <Button onClick={() => approve(live)} loading={busy === "approve"} disabled={!!busy}>
+            {tr("Approve")}
+          </Button>
+        </>
+      )}
+      {live?.status === "ACTIVE" && can("edit") && (
+        <Button variant="outline" onClick={() => lift(live)} loading={busy === "lift"} disabled={!!busy}>
+          {tr("Lift Sanction")}
+        </Button>
+      )}
+    </>
+  ) : undefined;
+
+  // The query half, from either record.
+  const q = query
+    ? {
+        subject: query.subject,
+        body: query.body,
+        severity: query.severity,
+        response: query.response,
+        responded_at: query.responded_at,
+        due_at: query.due_at,
+        created_at: query.created_at,
+        by: query.issued_by_name,
+      }
+    : sanctionRow?.hr_query_id
+      ? {
+          subject: sanctionRow.query_subject || "",
+          body: sanctionRow.query_body || "",
+          severity: null,
+          response: sanctionRow.query_response,
+          responded_at: sanctionRow.query_responded_at,
+          due_at: null,
+          created_at: null,
+          by: null,
+        }
+      : null;
+  const sanctions: SanctionLite[] = query ? query.sanctions : sanctionRow ? [sanctionRow] : [];
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={employeeName}
+      placement="right"
+      size="lg"
+      headerRight={stage ? <Pill tone={STAGE_TONE[stage]}>{label(STAGE_LABEL, stage)}</Pill> : undefined}
+      footer={footer}
+    >
+      {res.error ? (
+        <ErrorState message={res.error} />
+      ) : !res.data ? (
+        <p className="text-sm text-muted-foreground">{tr("Loading…")}</p>
+      ) : (
+        <div className="space-y-6">
+          {q && (
+            <Block title={tr("Query")}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{q.subject}</span>
+                {q.severity && <Pill tone={sevTone(q.severity)}>{label(SEVERITY_LABEL, q.severity)}</Pill>}
+              </div>
+              <p className="whitespace-pre-line text-sm">{q.body}</p>
+              {(q.created_at || q.due_at) && (
+                <p className="num text-xs text-muted-foreground">
+                  {q.created_at ? tv("Raised {{date}}", { date: dateFmt(q.created_at) }) : ""}
+                  {q.by ? ` ${tv("by {{name}}", { name: q.by })}` : ""}
+                  {q.due_at ? `. ${tv("Answer by {{date}}", { date: dateTimeFmt(q.due_at) })}` : ""}
+                </p>
+              )}
+            </Block>
+          )}
+          {q && (
+            <Block title={tr("Employee's Answer")}>
+              {q.response ? (
+                <div className="rounded-md border-l-2 border-[rgb(var(--primary))] bg-muted/40 px-3 py-2 text-sm">
+                  <p className="whitespace-pre-line">{q.response}</p>
+                  {q.responded_at && (
+                    <p className="num mt-1 text-xs text-muted-foreground">{dateTimeFmt(q.responded_at)}</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {stage === "OVERDUE"
+                    ? tr("No answer, and the deadline has passed. You can decide now.")
+                    : tr("No answer yet.")}
+                </p>
+              )}
+            </Block>
+          )}
+          {sanctions.length > 0 && (
+            <Block title={tr("Sanction")}>
+              <div className="space-y-2">
+                {sanctions.map((s) => (
+                  <SanctionCard key={s.hr_sanction_id} s={s} />
+                ))}
+              </div>
+            </Block>
+          )}
+          {query?.status === "CLOSED" && !live && (
+            <Block title={tr("Outcome")}>
+              <p className="text-sm">
+                {tr("Closed with no sanction.")}
+                {query.closed_at ? ` ${dateFmt(query.closed_at)}` : ""}
+                {query.closed_by_name ? `, ${query.closed_by_name}` : ""}
+              </p>
+              {query.close_note && <p className="hint">{query.close_note}</p>}
+            </Block>
+          )}
+        </div>
+      )}
+      {confirmNode}
+      {promptNode}
+    </Modal>
+  );
+}
+
+/* ── The tab ──────────────────────────────────────────────────────────────── */
+
+const VIEWS: { value: CaseView; label: string }[] = [
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+  { value: "all", label: "All" },
+];
+
+export function DisciplinePage() {
+  const can = useCan("MOD-71");
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const [view, setView] = React.useState<CaseView>("open");
+  const [stage, setStage] = React.useState<Stage | null>(null);
+  const [term, setTerm] = React.useState("");
+  const [q, setQ] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  React.useEffect(() => {
+    const t = setTimeout(() => setQ(term.trim()), 250);
+    return () => clearTimeout(t);
+  }, [term]);
+  React.useEffect(() => setPage(0), [view, stage, q]);
+
+  const cases = useListPaged<CaseRow>("/hr/discipline", {
+    page,
+    pageSize: 25,
+    view: stage ? "all" : view,
+    stage: stage || undefined,
+    q,
+  });
+  const summary = useResource<Summary>(() => tenant("/hr/discipline/summary"), []);
+  const [creating, setCreating] = React.useState(false);
+  const [sanctioning, setSanctioning] = React.useState<{ from: SanctionFrom | null } | null>(null);
+  // Bumped after a decision, so an open case re-reads what it now shows.
+  const [caseVersion, setCaseVersion] = React.useState(0);
+
+  // The open case lives in the URL, so a bell, a bookmark or Back lands on it.
+  const openQuery = params.get("query");
+  const openSanction = params.get("sanction");
+  const openCase = (kind: "query" | "sanction", id: string) =>
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      n.delete("query");
+      n.delete("sanction");
+      n.set(kind, id);
+      return n;
+    });
+  const closeCase = () =>
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      n.delete("query");
+      n.delete("sanction");
+      return n;
+    });
+  const refresh = () => {
+    cases.reload();
+    summary.reload();
+  };
+
+  const s = summary.data;
+  const tile = (key: Stage, tone: "warn" | "bad" | "info" | "accent") => (
+    <KpiTile
+      label={tr(STAGE_LABEL[key])}
+      value={s ? num(s[key] || 0) : "…"}
+      tone={tone}
+      onClick={() => setStage((cur) => (cur === key ? null : key))}
+      ariaLabel={tv("Show cases: {{stage}}", { stage: tr(STAGE_LABEL[key]) })}
+    />
+  );
+
+  const columns: Column<CaseRow>[] = [
     {
       key: "employee_name",
       label: "Employee",
+      render: (r) => <span className="font-medium">{r.employee_name || tr("Unknown")}</span>,
+    },
+    {
+      key: "title",
+      label: "Case",
       render: (r) => (
-        <span className="font-medium">{r.employee_name || "—"}</span>
+        <span className="block max-w-md">
+          <span className="block truncate">{r.title}</span>
+          <span className="micro">
+            {r.kind === "QUERY" ? tr("Query") : tr("Sanction")}
+            {r.sanction_type ? `: ${label(SANCTION_TYPE_LABEL, r.sanction_type)}` : ""}
+          </span>
+        </span>
       ),
     },
     {
-      key: "type",
-      label: "Type",
-      render: (r) => <Pill tone={sanctTone(r.type)}>{r.type}</Pill>,
+      key: "stage",
+      label: "Stage",
+      render: (r) => <Pill tone={STAGE_TONE[r.stage]}>{label(STAGE_LABEL, r.stage)}</Pill>,
     },
     {
-      key: "reason",
-      label: "Reason",
-      render: (r) => <span className="text-muted-foreground">{r.reason}</span>,
+      key: "due_at",
+      label: "Answer By",
+      render: (r) => <span className="num">{r.due_at && r.kind === "QUERY" ? dateTimeFmt(r.due_at) : ""}</span>,
     },
     {
-      key: "amount_xaf",
-      label: "Amount",
-      render: (r) => (
-        <span className="num">{r.amount_xaf ? money(r.amount_xaf) : "—"}</span>
-      ),
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (r) => (
-        <Pill tone={r.status === "ACTIVE" ? "bad" : "ok"}>{r.status}</Pill>
-      ),
-    },
-    {
-      key: "effective_date",
-      label: "From",
-      render: (r) => <span className="num">{dateFmt(r.effective_date)}</span>,
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (r) =>
-        r.status === "ACTIVE" ? (
-          <Button
-            size="sm"
-            variant="outline"
-            loading={busy === r.hr_sanction_id}
-            onClick={() => lift(r.hr_sanction_id)}
-          >
-            Lift
-          </Button>
-        ) : null,
+      key: "created_at",
+      label: "Raised",
+      render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
     },
   ];
+
   return (
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
-        title={tr("Sanctions")}
-        description="Disciplinary sanctions on record — warnings, suspensions, fines and more."
-        action={can("create") && <Button onClick={() => setCreating(true)}>New sanction</Button>}
+        title={tr("Discipline")}
+        description={tr("Raise a query, read the employee's answer, then sanction or close it, in one place. Suspensions and dismissals wait for the CEO's approval.")}
+        action={
+          can("create") && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setSanctioning({ from: null })}>
+                {tr("Record Sanction")}
+              </Button>
+              <Button onClick={() => setCreating(true)}>{tr("New Query")}</Button>
+            </div>
+          )
+        }
       />
-      <HubTabs />{" "}
+      <HubTabs />
       <KpiRow>
-        <KpiTile label={tr("Total")} value={num(all.length)} />
-        <KpiTile
-          label={tr("Active")}
-          value={num(all.filter((s) => s.status === "ACTIVE").length)}
-          tone="bad"
-        />
+        {tile("TO_DECIDE", "warn")}
+        {tile("OVERDUE", "bad")}
+        {tile("AWAITING_APPROVAL", "warn")}
+        {tile("AWAITING_ANSWER", "info")}
       </KpiRow>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <Segmented
+          label={tr("Show")}
+          value={stage ? "all" : view}
+          options={VIEWS.map((v) => ({ value: v.value, label: tr(v.label) }))}
+          onChange={(v) => {
+            setStage(null);
+            setView(v);
+          }}
+        />
+        {stage && (
+          <Button size="sm" variant="ghost" onClick={() => setStage(null)}>
+            {tv("Showing {{stage}}: show all", { stage: tr(STAGE_LABEL[stage]) })}
+          </Button>
+        )}
+        <Input
+          className="ml-auto w-full sm:w-72"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder={tr("Search employee or subject")}
+          aria-label={tr("Search employee or subject")}
+        />
+      </div>
       <DataList
         columns={columns}
-        rows={loading ? null : all}
-        error={error}
-        loading={loading}
-        rowKey={(r) => r.hr_sanction_id}
-        empty={{
-          title: "No sanctions",
-          hint: "Record a sanction when disciplinary action is taken.",
-        }}
+        rows={cases.rows}
+        error={cases.error}
+        loading={cases.loading}
+        rowKey={(r) => `${r.kind}:${r.case_id}`}
+        onRowClick={(r) =>
+          r.kind === "QUERY" ? openCase("query", r.case_id) : openCase("sanction", r.case_id)
+        }
+        empty={{ title: view === "open" && !stage && !q ? tr("Nothing open") : tr("No cases match") }}
       />
+      <Pagination page={cases.page} pageSize={cases.pageSize} total={cases.total} onPageChange={setPage} />
+
       {creating && (
-        <NewSanction onClose={() => setCreating(false)} onSaved={reload} />
+        <NewQueryDialog
+          onClose={() => setCreating(false)}
+          onSaved={(id) => {
+            setCreating(false);
+            toast.success(tr("Query sent"));
+            refresh();
+            openCase("query", id);
+          }}
+        />
+      )}
+      {(openQuery || openSanction) && (
+        <CaseDialog
+          key={`${openQuery || openSanction}:${caseVersion}`}
+          kind={openQuery ? "query" : "sanction"}
+          id={(openQuery || openSanction) as string}
+          onClose={closeCase}
+          onChanged={refresh}
+          onSanction={(from) => setSanctioning({ from })}
+        />
+      )}
+      {sanctioning && (
+        <SanctionDialog
+          from={sanctioning.from}
+          onClose={() => setSanctioning(null)}
+          onSaved={(id) => {
+            setSanctioning(null);
+            toast.success(tr("Sanction recorded"));
+            refresh();
+            setCaseVersion((v) => v + 1);
+            // Back to the case it followed, now showing the decision; a
+            // sanction on its own opens as its own case.
+            if (!sanctioning.from) openCase("sanction", id);
+            else openCase("query", sanctioning.from.queryId);
+          }}
+        />
       )}
     </section>
   );

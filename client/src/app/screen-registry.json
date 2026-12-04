@@ -1363,35 +1363,40 @@
       "title_fr": "Régie"
     },
     {
-      "id": "hr_queries",
-      "title": "Queries",
-      "route": "/hr/queries",
+      "id": "hr_discipline",
+      "title": "Discipline",
+      "route": "/hr/discipline",
       "area": "hr",
       "module_key": "MOD-71",
-      "purpose": "Disciplinary queries issued to an employee.",
+      "purpose": "Disciplinary cases in one place: raise a query, read the employee's answer, then sanction (warning, reprimand, suspension, demotion, dismissal) or close it. Suspensions and dismissals wait for the CEO's approval. Replaces the separate Queries and Sanctions tabs.",
       "actions": [
+        "list_discipline_cases",
+        "discipline_summary",
         "list_hr_queries",
         "get_hr_query",
         "create_hr_query",
-        "update_hr_query"
-      ],
-      "title_fr": "Requêtes"
-    },
-    {
-      "id": "hr_sanctions",
-      "title": "Sanctions",
-      "route": "/hr/sanctions",
-      "area": "hr",
-      "module_key": "MOD-71",
-      "purpose": "Disciplinary outcomes and their lifting.",
-      "actions": [
+        "update_hr_query",
+        "close_hr_query",
         "list_hr_sanctions",
         "get_hr_sanction",
         "create_hr_sanction",
         "update_hr_sanction",
-        "lift_hr_sanction"
+        "lift_hr_sanction",
+        "approve_hr_sanction",
+        "reject_hr_sanction"
       ],
-      "title_fr": "Sanctions"
+      "synonyms": [
+        "queries",
+        "query",
+        "sanctions",
+        "sanction",
+        "demande d'explication",
+        "requête",
+        "avertissement",
+        "blâme",
+        "mise à pied"
+      ],
+      "title_fr": "Discipline"
     },
     {
       "id": "ops_files",
@@ -2814,6 +2819,16 @@
       "route": "/hr/advances",
       "to": "/hr/payroll",
       "why": "Advances became the Deductions tab of Payroll (14790); the redirect opens ?tab=deductions."
+    },
+    {
+      "route": "/hr/queries",
+      "to": "/hr/discipline",
+      "why": "Queries and Sanctions became one Discipline tab (tracker I-07, 4 Dec 2026); the query string is kept."
+    },
+    {
+      "route": "/hr/sanctions",
+      "to": "/hr/discipline",
+      "why": "Queries and Sanctions became one Discipline tab (tracker I-07, 4 Dec 2026); the query string is kept."
     },
     {
       "route": "/commercial/quotations",

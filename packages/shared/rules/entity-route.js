@@ -101,6 +101,11 @@ const DETAIL = {
   // state because the task/event opens in a panel ON that section. The client
   // still accepts the legacy `?tab=` form through its compatibility adapter so
   // notifications written before this route change remain useful.
+  // Discipline (tracker I-07): the Discipline tab opens the case dialog from
+  // `?query=` or `?sanction=` (features/hr/discipline.tsx), so a bell about an
+  // answer or an approval opens the case itself, not the list.
+  hr_query: { path: "/hr/discipline", query: "query" },
+  hr_sanction: { path: "/hr/discipline", query: "sanction" },
   task: { path: "/workspace/tasks", query: "task" },
   calendar_event: { path: "/workspace/calendar", query: "event" },
 };

@@ -45,7 +45,7 @@ import { SectionTabs } from "@/components/ui/section-tabs";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { PageHeader } from "@/components/data-list";
 import { EmptyState, ErrorState } from "@/components/ui/states";
-import { money, num, dateFmt } from "@/lib/format";
+import { money, num, dateFmt, dateTimeFmt } from "@/lib/format";
 import * as hrApi from "@/lib/hr-api";
 import { MyReviewCard } from "./appraisal-review";
 import { AttendanceHistory } from "./attendance-history";
@@ -441,7 +441,7 @@ function Overview({
                   </div>
                   {q.due_at && (
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {tv("Answer by {{date}}", { date: dateFmt(q.due_at) })}
+                      {tv("Answer by {{date}}", { date: dateTimeFmt(q.due_at) })}
                     </p>
                   )}
                 </div>
@@ -888,7 +888,7 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
                     )}
                     <p className="num mt-1 text-xs text-muted-foreground">
                       {dateFmt(q.created_at)}
-                      {q.status === "OPEN" && q.due_at ? `, ${tv("answer by {{date}}", { date: dateFmt(q.due_at) })}` : ""}
+                      {q.status === "OPEN" && q.due_at ? `, ${tv("answer by {{date}}", { date: dateTimeFmt(q.due_at) })}` : ""}
                     </p>
                   </div>
                   {q.status === "OPEN" && (

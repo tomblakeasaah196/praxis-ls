@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (773)
+## All codes (777)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -422,7 +422,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 838× | — |
+| `NOT_FOUND` | 404, 422 | 839× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -603,6 +603,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QES_NOT_CONFIGURED` | 409 | 4× | — |
 | `QES_PROVIDER_ERROR` | 502 | 2× | — |
 | `QES_PROVIDER_UNSUPPORTED` | 422 | 1× | — |
+| `QUERY_ALREADY_CLOSED` | — | 1× | — |
+| `QUERY_ALREADY_SANCTIONED` | 409 | 1× | — |
+| `QUERY_EMPLOYEE_MISMATCH` | 422 | 1× | — |
 | `QUEUE_UNAVAILABLE` | 503 | 1× | — |
 | `QUOTATION_ANSWERED` | 409 | 3× | — |
 | `QUOTATION_EXPIRED` | 409 | 3× | — |
@@ -662,6 +665,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SAME_LANGUAGE` | 422 | 1× | — |
 | `SAME_PASSWORD` | 422 | 1× | — |
 | `SAME_VALIDATOR_APPROVER` | — | 1× | — |
+| `SANCTION_NOT_PENDING` | 409 | 1× | — |
 | `SANDBOX_NO_EMAIL` | 409 | 2× | — |
 | `SCANNED_PDF` | 422 | 2× | — |
 | `SCAN_ENCODING_UNSUPPORTED` | — | 1× | — |

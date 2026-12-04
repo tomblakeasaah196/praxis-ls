@@ -5,4 +5,7 @@ module.exports = {
   UPDATED: "hr_sanction.updated",
   ARCHIVED: "hr_sanction.archived",
   LIFTED: "hr_sanction.lifted",
+  APPROVAL_REQUESTED: "hr_sanction.approval_requested",
+  APPROVED: "hr_sanction.approved",
+  REJECTED: "hr_sanction.rejected",
 };

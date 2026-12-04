@@ -1,6 +1,8 @@
 /**
- * HR sanctions. Self view for the employee (their own record), HR-managed
- * otherwise (MOD-71; CEO bypasses). /mine registered before /:id.
+ * HR sanctions. Self view for the employee (their own record, once it has taken
+ * effect), HR-managed otherwise (MOD-71; CEO bypasses). /mine registered before
+ * /:id. A Suspension or Dismissal recorded by someone without MOD-71 `approve`
+ * waits for an approver: POST /:id/approve or /:id/reject (tracker I-07).
  */
 "use strict";
 const express = require("express");
@@ -19,6 +21,8 @@ router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(M, "view"), controller.get);
 router.patch("/:id", requirePermission(M, "edit"), validator.update, controller.update);
+router.post("/:id/approve", requirePermission(M, "approve"), validator.decide, controller.approve);
+router.post("/:id/reject", requirePermission(M, "approve"), validator.decide, controller.reject);
 router.post("/:id/lift", requirePermission(M, "edit"), controller.lift);
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
 

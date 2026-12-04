@@ -88,6 +88,7 @@ const DOMAIN_TO_CATEGORY = {
   transit_order: "operations", inbound: "operations", equipment: "operations", inventory: "operations",
   goods_received: "operations", purchase_order: "operations", purchase_request: "operations",
   hr_contract: "operations", leave_allowance: "operations", vacancy: "operations", training: "operations",
+  hr_query: "operations", hr_sanction: "operations",
   incident: "operations", work_order: "operations", fuel_log: "operations",
   // My Workspace tasks (MOD-00A). Before this row every `task.*` event filed
   // itself under "system", next to cache invalidations — so the people a ping
