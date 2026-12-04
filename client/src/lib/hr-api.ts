@@ -1275,6 +1275,8 @@ export type LeaveRequest = {
   reason?: string | null;
   amount?: number | string | null;
   status: string; // REQUESTED | APPROVED | REJECTED | CANCELLED | TAKEN
+  // Why it was cancelled (14970). Null on a cancellation made before the note existed.
+  cancel_note?: string | null;
   created_at?: string | null;
 };
 
@@ -1349,8 +1351,8 @@ export const decideLeave = (id: string, status: "APPROVED" | "REJECTED") =>
   });
 /** Give approved days back. Posts the opposite ledger entry rather than
  *  deleting the consumption. */
-export const cancelLeave = (id: string) =>
-  tenant<LeaveRequest>(`/leave/${id}/cancel`, { method: "POST" });
+export const cancelLeave = (id: string, note: string) =>
+  tenant<LeaveRequest>(`/leave/${id}/cancel`, { method: "POST", body: { note } });
 
 export const leaveTypes = () => tenant<LeaveType[]>("/leave/types");
 export const publicHolidays = () => tenant<PublicHoliday[]>("/leave/holidays");

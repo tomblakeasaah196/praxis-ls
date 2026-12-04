@@ -39,7 +39,16 @@ const agreementOpts = (req) => ({
 
 module.exports = {
   list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
-  mine: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.myPayslips(c, req.user.employee_id)) })),
+  mine: asyncHandler(async (req, res) => {
+    // `limit` asks for a page and its total (X-Total-Count); without it the
+    // answer is the whole list, as it always was.
+    if (req.query.limit === undefined) {
+      return res.json({ data: await req.tenantDb((c) => service.myPayslips(c, req.user.employee_id)) });
+    }
+    const out = await req.tenantDb((c) => service.myPayslipsPage(c, req.user.employee_id, req.query));
+    res.set("X-Total-Count", String(out.total));
+    return res.json({ data: out.rows });
+  }),
   /** The manager's view of one employee's payslip history (profile 360). */
   employeePayslips: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.employeePayslips(c, req.params.employeeId)) })),
@@ -112,8 +121,14 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => advances.list(c, req.query)) })),
   // The caller's own — "what do I still owe?" is theirs to know without a grant
   // over everybody else's advances.
-  myAdvances: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => advances.mine(c, req.user.employee_id)) })),
+  myAdvances: asyncHandler(async (req, res) => {
+    if (req.query.limit === undefined) {
+      return res.json({ data: await req.tenantDb((c) => advances.mine(c, req.user.employee_id)) });
+    }
+    const out = await req.tenantDb((c) => advances.minePage(c, req.user.employee_id, req.query));
+    res.set("X-Total-Count", String(out.total));
+    return res.json({ data: out.rows });
+  }),
   getAdvance: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => advances.get(c, req.params.advanceId));
     if (!row) throw new AppError("NOT_FOUND", "Advance not found", 404);
@@ -147,8 +162,14 @@ module.exports = {
     res.send(out.buffer);
   }),
   /* ── An employee's own advance request (14810) ── */
-  myAdvanceRequests: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => advanceRequests.mine(c, req.user.employee_id)) })),
+  myAdvanceRequests: asyncHandler(async (req, res) => {
+    if (req.query.limit === undefined) {
+      return res.json({ data: await req.tenantDb((c) => advanceRequests.mine(c, req.user.employee_id)) });
+    }
+    const out = await req.tenantDb((c) => advanceRequests.minePage(c, req.user.employee_id, req.query));
+    res.set("X-Total-Count", String(out.total));
+    return res.json({ data: out.rows });
+  }),
   requestAdvance: asyncHandler(async (req, res) =>
     res.status(201).json({ data: await req.tenantDb((c) => advanceRequests.requestMine(c, { data: req.body, actor: actor(req) })) })),
   signAdvanceRequest: asyncHandler(async (req, res) => {

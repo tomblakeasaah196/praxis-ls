@@ -138,6 +138,13 @@ async function mine(client, employeeId) {
   return (await repo.list(client, { employeeId })).map(present);
 }
 
+/** One page of the caller's own requests, with the total (My HR, Pay). */
+async function minePage(client, employeeId, q = {}) {
+  if (!employeeId) return { rows: [], total: 0 };
+  const { rows, total } = await repo.pageFor(client, employeeId, q);
+  return { rows: rows.map(present), total };
+}
+
 async function requestMine(client, { data, actor = {} }) {
   const employeeId = actor.employee_id;
   if (!employeeId) throw new AppError("NO_EMPLOYEE", "No employee record on this account", 422);
@@ -498,5 +505,5 @@ async function agreementView(client, { id, actor = {}, own = false, language = n
 }
 
 module.exports = {
-  EVENTS, mine, requestMine, signMine, cancelMine, list, get, approve, decline, agreementPdf, agreementView, present,
+  EVENTS, mine, minePage, requestMine, signMine, cancelMine, list, get, approve, decline, agreementPdf, agreementView, present,
 };

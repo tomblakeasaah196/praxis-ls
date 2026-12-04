@@ -45,7 +45,7 @@ const events = require("./leave_allowance.events");
 const rules = require("./leave.rules");
 const employeeService = require("../../master/employees/employees.service");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
-const { tellHr } = require("./leave-request-notify");
+const { tellHr, tellCancelled } = require("./leave-request-notify");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "leave_allowance", events });
 
@@ -114,6 +114,10 @@ module.exports = {
   ...base,
 
   /* ── Catalogues ─────────────────────────────────────────────────────────── */
+
+  /** One page of the caller's own requests with the total (My HR, Leave). */
+  minePage: (client, employeeId, q = {}) =>
+    employeeId ? repo.pageFor(client, employeeId, q) : Promise.resolve({ rows: [], total: 0 }),
 
   listTypes: (client, q = {}) => repo.listTypes(client, { includeInactive: q.include_inactive === "true" }),
   listHolidays: (client, q = {}) => repo.listHolidays(client, { includeInactive: q.include_inactive === "true" }),
@@ -334,13 +338,23 @@ module.exports = {
    * consumption — the record should show that leave was booked and returned,
    * not pretend it never happened.
    */
-  async cancel(client, { id, actor = {} }) {
+  async cancel(client, { id, note, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
     if (!["REQUESTED", "APPROVED"].includes(before.status)) {
       throw new AppError("INVALID_TRANSITION", `A ${before.status.toLowerCase()} request cannot be cancelled`, 422);
     }
-    if (before.status === "APPROVED" && isLeave(before.kind) && before.leave_type_id && Number(before.days) > 0) {
+    // The route validates this; the service refuses it too, because the AI and
+    // any later caller reach this function without the route.
+    const why = String(note || "").trim();
+    if (why.length < 3) {
+      throw new AppError("VALIDATION_ERROR", "Say why this leave is being cancelled", 422, {
+        note: ["Say why this leave is being cancelled."],
+      });
+    }
+    const by = await resolveActorId(client, actor.user_id);
+    const returns = before.status === "APPROVED" && isLeave(before.kind) && before.leave_type_id && Number(before.days) > 0;
+    if (returns) {
       await repo.insertLedger(client, {
         employee_id: before.employee_id,
         leave_type_id: before.leave_type_id,
@@ -348,13 +362,33 @@ module.exports = {
         kind: "RETURNED",
         days: Number(before.days),
         leave_request_id: id,
-        note: "Cancelled after approval",
-        created_by: await resolveActorId(client, actor.user_id),
+        note: `Cancelled after approval: ${why}`,
+        created_by: by,
       });
     }
-    const row = await repo.update(client, id, { status: "CANCELLED", cancelled_at: new Date().toISOString() });
-    await emitEvent(client, { eventTypeKey: events.DECIDED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id });
+    const row = await repo.update(client, id, {
+      status: "CANCELLED",
+      cancelled_at: new Date().toISOString(),
+      cancel_note: why,
+      cancelled_by: by,
+    });
+    await emitEvent(client, { eventTypeKey: events.CANCELLED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id || null, action: "leave_allowance.cancelled", moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+
+    // The employee and HR hear what happened to the days, in the same
+    // transaction as the days coming back (best effort: see tellCancelled).
+    const type = before.leave_type_id ? await repo.findType(client, before.leave_type_id) : null;
+    const after = returns
+      ? await balance(client, { employeeId: before.employee_id, leaveTypeId: before.leave_type_id, year: yearOf(before.starts_on) })
+      : null;
+    await tellCancelled(client, {
+      row,
+      typeName: type ? type.name : null,
+      returned: returns ? Number(before.days) : 0,
+      balance: after ? after.balance : null,
+      note: why,
+      actor,
+    });
     return row;
   },
 };

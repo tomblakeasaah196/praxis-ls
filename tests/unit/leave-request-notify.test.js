@@ -82,3 +82,39 @@ describe("the line HR reads", () => {
     expect(out).not.toMatch(/[–—]/);
   });
 });
+
+describe("tellCancelled", () => {
+  const { tellCancelled, describeCancelled } = require("../../src/modules/hr/leave_allowance/leave-request-notify");
+
+  function cancelDb({ users = ["u-emp"], name = "Ama Nkeng" } = {}) {
+    return {
+      query: jest.fn(async (sql) => {
+        if (/FROM employee/.test(sql)) return { rows: [{ full_name: name, user_ids: users }] };
+        throw new Error(`unexpected query ${sql}`);
+      }),
+    };
+  }
+  const ARGS = { row: ROW, typeName: "Annual leave", returned: 3, balance: 9, note: "Plans changed", actor: { user_id: "hr-1" } };
+
+  it("says what happened to the days, with the note", () => {
+    expect(describeCancelled({ typeName: "Annual leave", startsOn: "2026-12-07", endsOn: "2026-12-08", returned: 2, balance: 6, note: "Plans changed" }))
+      .toBe("Your Annual leave, 07/12/2026 to 08/12/2026, was cancelled. 2 days returned, balance 6 days. Note: Plans changed");
+  });
+
+  it("tells the employee and HR, and not the person who did it", async () => {
+    notifRepo.recipientsWithPermission.mockResolvedValue(["hr-1", "hr-2", "u-emp"]);
+    const told = await tellCancelled(cancelDb(), ARGS);
+    expect(told).toBe(2);
+    const calls = notifService.notifyMany.mock.calls;
+    expect(calls[0][1]).toEqual(["u-emp"]);
+    expect(calls[0][2].title).toBe("Your leave was cancelled");
+    expect(calls[0][2].url).toBe("/workspace/my-hr?tab=leave");
+    expect(calls[1][1]).toEqual(["hr-2"]);
+    expect(calls[1][2].body).toContain("Plans changed");
+  });
+
+  it("never fails the cancellation", async () => {
+    notifRepo.recipientsWithPermission.mockRejectedValue(new Error("down"));
+    await expect(tellCancelled(cancelDb(), ARGS)).resolves.toBe(0);
+  });
+});

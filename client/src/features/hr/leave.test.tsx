@@ -204,7 +204,16 @@ describe("the leave queue", () => {
     const row = await rowFor("Ada Mbarga");
     await userEvent.click(row.getByRole("button", { name: /cancel/i }));
 
-    expect(cancelLeave).toHaveBeenCalledWith("r1");
+    // A note is required: the button stays inert until there is one.
+    const dialog = await screen.findByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: /cancel leave/i });
+    await userEvent.click(confirm);
+    expect(cancelLeave).not.toHaveBeenCalled();
+
+    await userEvent.type(within(dialog).getByRole("textbox"), "Plans changed");
+    await userEvent.click(within(dialog).getByRole("button", { name: /cancel leave/i }));
+
+    expect(cancelLeave).toHaveBeenCalledWith("r1", "Plans changed");
   });
 
   it("surfaces the server's refusal when an approval is short", async () => {

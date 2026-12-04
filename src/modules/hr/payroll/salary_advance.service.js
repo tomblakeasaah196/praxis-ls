@@ -115,6 +115,36 @@ async function get(client, id) {
 /** An employee's own advances (My HR) — "what do I still owe?" */
 const mine = (client, employeeId) => (employeeId ? list(client, { employee_id: employeeId }) : Promise.resolve([]));
 
+/**
+ * One page of the caller's own deductions, with the true total.
+ *
+ * `status` takes a comma list ("ACTIVE,SUSPENDED") so the Overview can ask for
+ * only what is still being recovered. `q` matches the kind, the reason and the
+ * status.
+ */
+async function minePage(client, employeeId, q = {}) {
+  if (!employeeId) return { rows: [], total: 0 };
+  const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+  const { limit, offset } = page(q);
+  const params = [employeeId, limit, offset];
+  const wh = ["a.employee_id = $1"];
+  const statuses = String(q.status || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (statuses.length) { params.push(statuses); wh.push(`a.status = ANY($${params.length}::text[])`); }
+  const text = String(q.q || "").trim();
+  if (text) {
+    params.push(`%${text}%`);
+    wh.push(`(a.kind ILIKE $${params.length} OR a.status ILIKE $${params.length} OR coalesce(a.reason, '') ILIKE $${params.length})`);
+  }
+  const { rows } = await client.query(
+    `${SELECT.replace("SELECT a.*,", `SELECT a.*, ${TOTAL_COL},`)}
+      WHERE ${wh.join(" AND ")}
+      ORDER BY a.created_at DESC
+      LIMIT $2 OFFSET $3`,
+    params,
+  );
+  return splitTotal(rows);
+}
+
 async function create(client, { data, actor = {} }) {
   const instalments = Number(data.instalments || 1);
   const amount = round(data.amount);
@@ -344,5 +374,5 @@ async function applyForRun(client, { payrollRunId, actor = {} }) {
 
 module.exports = {
   KINDS, LEGAL_BASES, EVIDENCE_TYPES, legalWarning,
-  list, get, mine, create, update, attachEvidence, evidence, dueForPeriod, schedule, clearPending, applyForRun,
+  list, get, mine, minePage, create, update, attachEvidence, evidence, dueForPeriod, schedule, clearPending, applyForRun,
 };

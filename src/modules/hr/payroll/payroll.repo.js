@@ -3,7 +3,7 @@
  * items. All payroll SQL lives here.
  */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 
 const createRun = (client, data) => insertOne(client, "payroll_run", data);
 const findRun = (client, id) => getById(client, "payroll_run", "payroll_run_id", id);
@@ -237,6 +237,45 @@ async function payslipsForEmployee(client, employeeId, { includeAll = false } = 
 }
 
 /**
+ * One page of the caller's own payslips, newest first, with the true total.
+ *
+ * `payslipsForEmployee` returns every payslip, which is right for a profile
+ * 360 and wrong for a person with ten years of them. `q` matches the period the
+ * way people say it ("2026-08", "August", "august 2026"); `year` is the
+ * period's year. Same visibility rule as `mine`: only money that was approved.
+ */
+async function payslipsPage(client, employeeId, q = {}) {
+  const { limit, offset } = page(q);
+  const params = [employeeId, limit, offset];
+  const wh = ["pri.employee_id = $1", "pr.status IN ('APPROVED','VALIDATED','DISBURSED')"];
+  if (/^\d{4}$/.test(String(q.year || ""))) {
+    params.push(`${q.year}-%`);
+    wh.push(`pr.period_code LIKE $${params.length}`);
+  }
+  const text = String(q.q || "").trim();
+  if (text) {
+    params.push(`%${text}%`);
+    wh.push(`(pr.period_code ILIKE $${params.length}
+              OR to_char(to_date(pr.period_code || '-01', 'YYYY-MM-DD'), 'FMMonth YYYY') ILIKE $${params.length})`);
+  }
+  const { rows } = await client.query(
+    `SELECT pri.payroll_run_item_id, pri.gross, pri.net_pay,
+            pr.period_code, pr.status, pr.entity_id,
+            (SELECT max(ds.signed_at) FROM document_signature ds
+              WHERE ds.entity_ref = 'payslip:' || pri.payroll_run_item_id::text
+                AND ds.sign_reason = 'ACKNOWLEDGED' AND ds.revoked_at IS NULL) AS acknowledged_at,
+            ${TOTAL_COL}
+       FROM payroll_run_item pri
+       JOIN payroll_run pr ON pr.payroll_run_id = pri.payroll_run_id
+      WHERE ${wh.join(" AND ")}
+      ORDER BY pr.period_code DESC
+      LIMIT $2 OFFSET $3`,
+    params,
+  );
+  return splitTotal(rows);
+}
+
+/**
  * What the month actually did to each employee's pay (0697/0698).
  *
  * ── WHY THIS IS ONE QUERY AND NOT THREE ───────────────────────────────────
@@ -333,6 +372,6 @@ async function listConfig(client, entityId) {
 module.exports = {
   createRun, findRun, runByPeriod, updateRun, listRuns, runWithTotals, deleteItems, insertItem, listItems,
   payrollRoster, allowancesForPeriod, yearToDate, previousItems,
-  payslipsForEmployee, itemBelongsToEmployee, attendanceInputs, periodReconciled,
+  payslipsForEmployee, payslipsPage, itemBelongsToEmployee, attendanceInputs, periodReconciled,
   configForPeriod, upsertConfig, listConfig,
 };

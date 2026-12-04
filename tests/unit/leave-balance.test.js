@@ -157,19 +157,28 @@ describe("cancelling leave", () => {
     jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, status: "APPROVED" });
     const posted = withLedger([{ kind: "ACCRUAL", days: 9 }, { kind: "TAKEN", days: -5 }]);
 
-    const row = await service.cancel(db, { id: "req-1", actor: { user_id: "u1" } });
+    const row = await service.cancel(db, { id: "req-1", note: "Plans changed", actor: { user_id: "u1" } });
 
     expect(row.status).toBe("CANCELLED");
     // The record should show that leave was booked and returned, not pretend it
     // never happened.
-    expect(posted).toEqual([expect.objectContaining({ kind: "RETURNED", days: 5, leave_request_id: "req-1" })]);
+    expect(posted).toEqual([expect.objectContaining({ kind: "RETURNED", days: 5, leave_request_id: "req-1", note: "Cancelled after approval: Plans changed" })]);
+  });
+
+  it("refuses a cancellation with no note, and returns nothing", async () => {
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, status: "APPROVED" });
+    const posted = withLedger([{ kind: "ACCRUAL", days: 9 }, { kind: "TAKEN", days: -5 }]);
+
+    await expect(service.cancel(db, { id: "req-1", note: "  ", actor: {} }))
+      .rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(posted).toHaveLength(0);
   });
 
   it("returns nothing for a request that was never approved", async () => {
     jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, status: "REQUESTED" });
     const posted = withLedger([]);
 
-    const row = await service.cancel(db, { id: "req-1", actor: {} });
+    const row = await service.cancel(db, { id: "req-1", note: "Withdrawn", actor: {} });
 
     expect(row.status).toBe("CANCELLED");
     expect(posted).toHaveLength(0);
@@ -177,7 +186,7 @@ describe("cancelling leave", () => {
 
   it("refuses to cancel a request that is already finished", async () => {
     jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, status: "REJECTED" });
-    await expect(service.cancel(db, { id: "req-1", actor: {} }))
+    await expect(service.cancel(db, { id: "req-1", note: "Too late", actor: {} }))
       .rejects.toMatchObject({ code: "INVALID_TRANSITION" });
   });
 });

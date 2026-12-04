@@ -116,4 +116,89 @@ async function tellHr(client, { row, typeName = null, actor = {} }) {
   }
 }
 
-module.exports = { tellHr, describe, dmy };
+/**
+ * The line the employee reads when approved leave is cancelled. Pure.
+ * "Your Annual leave, 07/12/2026 to 08/12/2026, was cancelled. 2 days returned,
+ * balance 6 days. Note: Plans changed."
+ */
+function describeCancelled({ typeName, startsOn, endsOn, returned, balance, note, byName }) {
+  const from = dmy(startsOn);
+  const to = dmy(endsOn);
+  const when = from && to ? (from === to ? ` on ${from}` : `, ${from} to ${to},`) : "";
+  const head = `Your ${typeName || "leave"}${when} was cancelled${byName ? ` by ${byName}` : ""}.`;
+  const back = daysText(returned);
+  const left = balance === null || balance === undefined ? null : daysText(balance) || "0 days";
+  const money = back ? ` ${back} returned${left ? `, balance ${left}` : ""}.` : "";
+  return `${head}${money}${note ? ` Note: ${note}` : ""}`;
+}
+
+/**
+ * Tell the employee, and HR, that a leave was cancelled (owner, 4 Dec 2026).
+ *
+ * The employee is told what happened to THEIR days, with the note. HR people who
+ * can decide leave get the same fact in a line about the person, except whoever
+ * did it. Best effort, like every notification: the days are already back.
+ * Returns the number told.
+ */
+async function tellCancelled(client, { row, typeName = null, returned = 0, balance = null, note = "", actor = {} }) {
+  try {
+    if (!row || !row.leave_request_id) return 0;
+    const notifRepo = require("../../notification/notification.repo");
+    const notifService = require("../../notification/notification.service");
+    const entityRef = `leave_allowance:${row.leave_request_id}`;
+    const ctx = { env: client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" };
+    const EVENT_CANCELLED = "leave_allowance.cancelled";
+
+    const { rows: emp } = await client.query(
+      `SELECT e.full_name,
+              COALESCE((SELECT array_agg(u.user_id) FROM app_user u
+                         WHERE u.employee_id = e.employee_id AND u.status = 'ACTIVE'), '{}') AS user_ids
+         FROM employee e WHERE e.employee_id = $1`,
+      [row.employee_id],
+    );
+    const employeeUsers = (emp[0] && emp[0].user_ids) || [];
+    const name = emp[0] ? emp[0].full_name : null;
+    let told = 0;
+
+    // The employee, unless they are the one who cancelled.
+    const own = employeeUsers.filter((u) => u !== actor.user_id);
+    if (own.length) {
+      told += await notifService.notifyMany(client, own, {
+        eventTypeKey: EVENT_CANCELLED,
+        title: "Your leave was cancelled",
+        body: describeCancelled({ typeName, startsOn: row.starts_on, endsOn: row.ends_on, returned, balance, note }),
+        entityRef,
+        url: "/workspace/my-hr?tab=leave",
+        category: categoryFor(EVENT_CANCELLED),
+        priority: "NORMAL",
+        ctx,
+      });
+    }
+
+    // HR: everyone who can decide leave, other than the actor and the employee.
+    const everyone = await notifRepo.recipientsWithPermission(client, MODULE, "approve");
+    const targets = everyone.filter((u) => u !== actor.user_id && !employeeUsers.includes(u));
+    if (targets.length) {
+      const span = daysText(returned);
+      const who = name || "An employee";
+      const from = dmy(row.starts_on);
+      const to = dmy(row.ends_on);
+      const when = from && to ? (from === to ? ` on ${from}` : `, ${from} to ${to}`) : "";
+      told += await notifService.notifyMany(client, targets, {
+        eventTypeKey: EVENT_CANCELLED,
+        title: "Leave cancelled",
+        body: `${who}'s ${typeName || "leave"}${when} was cancelled.${span ? ` ${span} returned.` : ""} Note: ${note}`,
+        entityRef,
+        category: categoryFor(EVENT_CANCELLED),
+        priority: "NORMAL",
+        ctx,
+      });
+    }
+    return told;
+  } catch (err) {
+    logger.warn({ err }, "[leave] could not tell anyone a leave was cancelled");
+    return 0;
+  }
+}
+
+module.exports = { tellHr, tellCancelled, describe, describeCancelled, dmy };

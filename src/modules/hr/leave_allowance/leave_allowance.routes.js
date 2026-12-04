@@ -59,7 +59,7 @@ router.post("/:id/decision", requirePermission(M, "approve"), validator.decision
 // `edit`, not `approve`: cancelling gives entitlement BACK. It cannot create
 // leave nobody approved, and requiring the approver's grant to undo a booking
 // is how stale approved requests accumulate.
-router.post("/:id/cancel", requirePermission(M, "edit"), controller.cancel);
+router.post("/:id/cancel", requirePermission(M, "edit"), validator.cancel, controller.cancel);
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
 
 module.exports = { basePath: "/leave", feature: null, router };

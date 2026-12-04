@@ -33,7 +33,7 @@ import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { ApiError, tenant, tenantDownload } from "@/lib/api-client";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,8 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { MyAdvanceRequests, RequestAdvanceModal } from "./advance-request";
 import { MyContractModal } from "./my-contract-sign";
+import { PagedView, SubTabs } from "./my-hr-paged";
+import { PAGE_SIZE, useRefreshPaths, useView } from "./my-hr-paged-state";
 
 /* ── what the /mine endpoints return ──────────────────────────────────────── */
 
@@ -98,6 +100,8 @@ type Leave = {
   amount?: number | null;
   status: string;
   reason?: string | null;
+  // Why it was cancelled (14970); absent on a cancellation made before the note.
+  cancel_note?: string | null;
 };
 type Payslip = {
   payroll_run_item_id: string;
@@ -137,6 +141,47 @@ const TAB_LABEL: Record<MyHrTab, string> = {
   reviews: "Reviews",
   contracts: "Contracts",
   discipline: "Discipline",
+};
+
+/*
+ * The second row of tabs. A tab that held two or three stacked cards is now one
+ * list at a time: the cards were headings over lists, and the sub-tab is that
+ * heading. `?view=` carries it; a bare `?tab=pay` opens the first.
+ *
+ * The values are unique across the page, so `?tab=payslips` (what ⌘K opens,
+ * and what an old link would carry) resolves to Pay, Payslips: see `VIEW_OF`.
+ */
+export const LEAVE_TABS = ["balance", "requests"] as const;
+export const PAY_TABS = ["payslips", "advance-requests", "deductions"] as const;
+export const REVIEW_TABS = ["performance", "appraisals"] as const;
+export const DISCIPLINE_TABS = ["queries", "sanctions"] as const;
+type LeaveView = (typeof LEAVE_TABS)[number];
+type PayView = (typeof PAY_TABS)[number];
+type ReviewView = (typeof REVIEW_TABS)[number];
+type DisciplineView = (typeof DISCIPLINE_TABS)[number];
+
+// A sub-tab's name is the heading of the card it replaced, so its French is
+// already in the dictionary.
+const LEAVE_VIEW_LABEL: Record<LeaveView, string> = { balance: "Leave Balance", requests: "My Requests" };
+const PAY_VIEW_LABEL: Record<PayView, string> = {
+  payslips: "Payslips",
+  "advance-requests": "Advance Requests",
+  deductions: "Advances and Deductions",
+};
+const REVIEW_VIEW_LABEL: Record<ReviewView, string> = { performance: "Performance Reviews", appraisals: "Appraisals" };
+const DISCIPLINE_VIEW_LABEL: Record<DisciplineView, string> = { queries: "Queries", sanctions: "Sanctions" };
+
+/** The tab each sub-tab belongs to, for a link that names only the sub-tab. */
+const VIEW_OF: Record<string, MyHrTab> = {
+  balance: "leave",
+  requests: "leave",
+  payslips: "pay",
+  "advance-requests": "pay",
+  deductions: "pay",
+  performance: "reviews",
+  appraisals: "reviews",
+  queries: "discipline",
+  sanctions: "discipline",
 };
 
 /* ── labels for the codes the server sends ────────────────────────────────── */
@@ -220,14 +265,26 @@ function useMyHr() {
   // that may later justify a dismissal had only ever been seen by the person
   // who wrote it.
   const reviews = useResource(() => hrApi.myReviews(), []);
-  const leave = useResource<Leave[]>(() => tenant("/leave/mine"), []);
   const balances = useResource(() => hrApi.myLeaveBalances(), []);
-  const payslips = useResource<Payslip[]>(() => tenant("/payroll/mine"), []);
-  const advances = useResource(() => hrApi.myAdvances(), []);
+  /*
+   * The three lists that grow are read here only for what the Overview and the
+   * tab counts need, and nothing more: the latest payslip, what is still being
+   * recovered, what is waiting for a signature. Their full lists are paged in
+   * their own sub-tabs, so a payslip history of any length costs the Overview
+   * one row.
+   */
+  const payslips = useListPaged<Payslip>("/payroll/mine", { pageSize: 1 });
+  const advances = useListPaged<hrApi.SalaryAdvance>("/payroll/advances/mine", {
+    pageSize: 100,
+    status: "ACTIVE,SUSPENDED",
+  });
   // What the employee has ASKED for (14810), before HR has made it a deduction.
-  const requests = useResource(() => hrApi.myAdvanceRequests(), []);
+  const requests = useListPaged<hrApi.AdvanceRequest>("/payroll/advance-requests/mine", {
+    pageSize: 20,
+    status: "AWAITING_SIGNATURE",
+  });
   const contracts = useResource<Contract[]>(() => tenant("/contracts/mine"), []);
-  return { queries, sanctions, appraisals, reviews, leave, balances, payslips, advances, requests, contracts };
+  return { queries, sanctions, appraisals, reviews, balances, payslips, advances, requests, contracts };
 }
 type MyHrData = ReturnType<typeof useMyHr>;
 
@@ -413,13 +470,11 @@ function Overview({
   const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN");
   const toAnswer = (d.reviews.data || []).filter((r) => r.status === "SUBMITTED");
   // An advance asked for and never signed goes nowhere: HR cannot see it yet.
-  const toSign = (d.requests.data || []).filter((r) => r.status === "AWAITING_SIGNATURE");
+  const toSign = d.requests.rows || [];
   const balances = d.balances.data || [];
   const annual = balances.find((b) => b.code === "ANNUAL") || balances.find((b) => b.is_paid);
-  const latest = (d.payslips.data || [])[0];
-  const owed = (d.advances.data || [])
-    .filter((a) => a.status === "ACTIVE" || a.status === "SUSPENDED")
-    .reduce((t, a) => t + n(a.outstanding), 0);
+  const latest = (d.payslips.rows || [])[0];
+  const owed = (d.advances.rows || []).reduce((t, a) => t + n(a.outstanding), 0);
   const k = attendance.data?.kpis;
   const waitingLoaded = !d.queries.loading && !d.reviews.loading && !d.requests.loading;
 
@@ -519,56 +574,49 @@ function Overview({
 
 /* ── the other tabs ───────────────────────────────────────────────────────── */
 
-function LeaveTab({ d, onRequestLeave }: { d: MyHrData; onRequestLeave: () => void }) {
-  // A row of zeroes for a type nobody has any standing in says nothing.
-  const balances = (d.balances.data || []).filter((b) => b.balance !== 0 || b.accrued !== 0 || b.taken !== 0);
+function LeaveTab({ onRequestLeave, balances }: { balances: MyHrData["balances"]; onRequestLeave: () => void }) {
+  const [view, setView] = useView(LEAVE_TABS, "balance");
   return (
-    <div className="space-y-6">
-      <Panel title={tr("Leave Balance")}>
-        <List res={{ ...d.balances, data: balances }} empty={tr("No leave earned yet.")}>
-          {(rows) => (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {rows.map((b) => (
-                <div key={b.leave_type_id} className="lux-card flex items-baseline justify-between gap-3 p-4">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{b.name}</p>
-                    {/* Where the number came from, so "you have 4 days" is never taken on trust. */}
-                    <p className="text-xs text-muted-foreground">
-                      {tv("{{earned}} earned, {{taken}} taken, {{year}}", {
-                        earned: num(b.accrued + b.carried),
-                        taken: num(b.taken),
-                        year: b.period_year,
-                      })}
-                    </p>
-                  </div>
-                  <span className={`num text-lg font-semibold ${b.balance <= 0 ? "text-[rgb(var(--bad))]" : "text-foreground"}`}>
-                    {num(b.balance)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </List>
-      </Panel>
-
-      <Panel
-        title={tr("My Requests")}
-        action={
-          <Button size="sm" onClick={onRequestLeave}>
-            {tr("Request Leave")}
-          </Button>
-        }
-      >
-        <List res={d.leave} empty={tr("You have not asked for leave yet.")}>
+    <div>
+      <SubTabs label={tr("Leave views")} views={LEAVE_TABS} value={view} onChange={setView} names={LEAVE_VIEW_LABEL} />
+      {view === "balance" && (
+        <>
+          <div className="mb-3 flex justify-end">
+            <Button size="sm" onClick={onRequestLeave}>
+              {tr("Request Leave")}
+            </Button>
+          </div>
+          <LeaveBalances balances={balances} />
+        </>
+      )}
+      {view === "requests" && (
+        <PagedView<Leave>
+          path="/leave/mine"
+          searchLabel={tr("Search leave requests")}
+          years
+          empty={tr("You have not asked for leave yet.")}
+          emptyFiltered={tr("No leave request matches that.")}
+          action={
+            <Button size="sm" onClick={onRequestLeave}>
+              {tr("Request Leave")}
+            </Button>
+          }
+        >
           {(rows) =>
             rows.map((l) => (
               <div key={l.leave_request_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-foreground">
-                    {l.leave_type_name || humanize(l.kind || "leave")}
-                  </span>
-                  <Pill tone={leaveTone(l.status)}>{labelFor(LEAVE_STATUS_LABEL, l.status)}</Pill>
-                  {l.amount ? <span className="num text-sm">{money(l.amount)}</span> : null}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-foreground">
+                      {l.leave_type_name || humanize(l.kind || "leave")}
+                    </span>
+                    <Pill tone={leaveTone(l.status)}>{labelFor(LEAVE_STATUS_LABEL, l.status)}</Pill>
+                    {l.amount ? <span className="num text-sm">{money(l.amount)}</span> : null}
+                  </div>
+                  {l.status === "CANCELLED" && l.cancel_note && (
+                    // @prose:keep the cancellation note is the record of why, not help text
+                    <p className="mt-1 text-sm text-muted-foreground">{l.cancel_note}</p>
+                  )}
                 </div>
                 <div className="num text-xs text-muted-foreground">
                   {dateFmt(l.starts_on)}
@@ -578,9 +626,48 @@ function LeaveTab({ d, onRequestLeave }: { d: MyHrData; onRequestLeave: () => vo
               </div>
             ))
           }
-        </List>
-      </Panel>
+        </PagedView>
+      )}
     </div>
+  );
+}
+
+function LeaveBalances({ balances: res }: { balances: MyHrData["balances"] }) {
+  // A row of zeroes for a type nobody has any standing in says nothing.
+  const balances = (res.data || []).filter((b) => b.balance !== 0 || b.accrued !== 0 || b.taken !== 0);
+  return (
+    <List res={{ ...res, data: balances }} empty={tr("No leave earned yet.")}>
+      {(rows) => (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {rows.map((b) => (
+            <div key={b.leave_type_id} className="lux-card flex items-baseline justify-between gap-3 p-4">
+              <div>
+                <p className="text-sm font-semibold text-foreground">{b.name}</p>
+                {/* Where the number came from, so "you have 4 days" is never taken on trust.
+                    Days given back by a cancellation are said, or "6 earned, 2 taken"
+                    beside a balance of 6 reads as a sum that does not add up. */}
+                <p className="text-xs text-muted-foreground">
+                  {tv(
+                    b.returned > 0
+                      ? "{{earned}} earned, {{taken}} taken, {{returned}} returned, {{year}}"
+                      : "{{earned}} earned, {{taken}} taken, {{year}}",
+                    {
+                      earned: num(b.accrued + b.carried),
+                      taken: num(b.taken),
+                      returned: num(b.returned),
+                      year: b.period_year,
+                    },
+                  )}
+                </p>
+              </div>
+              <span className={`num text-lg font-semibold ${b.balance <= 0 ? "text-[rgb(var(--bad))]" : "text-foreground"}`}>
+                {num(b.balance)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </List>
   );
 }
 
@@ -600,6 +687,12 @@ function PayTab({
   const [confirm, confirmDialog] = useConfirm();
   const [confirmSign, signUi] = useSigningProof();
   const toast = useToast();
+  const refresh = useRefreshPaths();
+  const [view, setView] = useView(PAY_TABS, "payslips");
+  // The payslip email links here with ?acknowledge=<payslip>, which has to find
+  // that payslip whichever sub-tab is open. The first page is the same request
+  // the Payslips sub-tab makes, so this is one read, not two.
+  const recent = useListPaged<Payslip>("/payroll/mine", { pageSize: PAGE_SIZE });
 
   /*
    * Confirming receipt (14820): your own signature on your own payslip, in its
@@ -615,17 +708,17 @@ function PayTab({
     try {
       await hrApi.acknowledgePayslip(p.payroll_run_item_id, proof);
       toast.success(tr("Receipt confirmed"));
-      d.payslips.reload();
+      refresh("/payroll/mine");
     } catch (e) {
       if (e instanceof ApiError && e.code === "NO_SIGNATURE_ON_FILE") setNoSignature(true);
       else setError(errMsg(e));
     } finally {
       setBusy(null);
     }
-  }, [confirmSign, d.payslips, toast]);
+  }, [confirmSign, refresh, toast]);
 
   const asked = params.get("acknowledge");
-  const rows = d.payslips.data;
+  const rows = recent.rows;
   React.useEffect(() => {
     if (!asked || !rows) return;
     setParams((prev) => {
@@ -660,27 +753,42 @@ function PayTab({
   }
 
   return (
-    <div className="space-y-6">
+    <div>
       {confirmDialog}
       {signUi}
-      <Panel title={tr("Payslips")}>
-        {error && (
-          <div className="mb-3">
-            <ErrorState message={error} />
-          </div>
-        )}
-        {noSignature && (
-          <div className="mb-3">
-            <Callout
-              tone="warn"
-              title={tr("Add your signature first.")}
-              action={<AccessLink to="/workspace/my-signature">{tr("Open My Signature")}</AccessLink>}
-            >
-              {tr("Your signature is what confirms receipt.")}
-            </Callout>
-          </div>
-        )}
-        <List res={d.payslips} empty={tr("No payslip yet. It appears once your first payroll is approved.")}>
+      <SubTabs
+        label={tr("Pay views")}
+        views={PAY_TABS}
+        value={view}
+        onChange={setView}
+        names={PAY_VIEW_LABEL}
+        counts={{ "advance-requests": d.requests.rows?.length || undefined }}
+      />
+      {error && (
+        <div className="mb-3">
+          <ErrorState message={error} />
+        </div>
+      )}
+      {noSignature && (
+        <div className="mb-3">
+          <Callout
+            tone="warn"
+            title={tr("Add your signature first.")}
+            action={<AccessLink to="/workspace/my-signature">{tr("Open My Signature")}</AccessLink>}
+          >
+            {tr("Your signature is what confirms receipt.")}
+          </Callout>
+        </div>
+      )}
+
+      {view === "payslips" && (
+        <PagedView<Payslip>
+          path="/payroll/mine"
+          searchLabel={tr("Search payslips")}
+          years
+          empty={tr("No payslip yet. It appears once your first payroll is approved.")}
+          emptyFiltered={tr("No payslip matches that.")}
+        >
           {(rows) =>
             rows.map((p) => (
               <div key={p.payroll_run_item_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
@@ -724,33 +832,38 @@ function PayTab({
               </div>
             ))
           }
-        </List>
-      </Panel>
+        </PagedView>
+      )}
 
-      <Panel
-        title={tr("Advance Requests")}
-        action={
-          <Button size="sm" onClick={onRequestAdvance}>
-            {tr("Request an Advance")}
-          </Button>
-        }
-      >
-        <List res={d.requests} empty={tr("You have not asked for an advance.")}>
+      {view === "advance-requests" && (
+        <PagedView<hrApi.AdvanceRequest>
+          path="/payroll/advance-requests/mine"
+          searchLabel={tr("Search advance requests")}
+          empty={tr("You have not asked for an advance.")}
+          emptyFiltered={tr("No advance request matches that.")}
+          action={
+            <Button size="sm" onClick={onRequestAdvance}>
+              {tr("Request an Advance")}
+            </Button>
+          }
+        >
           {(rows) => (
             <MyAdvanceRequests
               rows={rows}
               onSign={onSign}
-              onChanged={() => {
-                d.requests.reload();
-                d.advances.reload();
-              }}
+              onChanged={() => refresh("/payroll/advance", "/payroll/advances")}
             />
           )}
-        </List>
-      </Panel>
+        </PagedView>
+      )}
 
-      <Panel title={tr("Advances and Deductions")}>
-        <List res={d.advances} empty={tr("Nothing is being taken from your pay.")}>
+      {view === "deductions" && (
+        <PagedView<hrApi.SalaryAdvance>
+          path="/payroll/advances/mine"
+          searchLabel={tr("Search deductions")}
+          empty={tr("Nothing is being taken from your pay.")}
+          emptyFiltered={tr("No deduction matches that.")}
+        >
           {(rows) =>
             rows.map((a) => {
               const kind = (a.kind || "ADVANCE") as hrApi.DeductionKind;
@@ -784,21 +897,23 @@ function PayTab({
               );
             })
           }
-        </List>
-      </Panel>
+        </PagedView>
+      )}
     </div>
   );
 }
 
 function ReviewsTab({ d }: { d: MyHrData }) {
+  const [view, setView] = useView(REVIEW_TABS, "performance");
   return (
-    <div className="space-y-6">
-      <Panel title={tr("Performance Reviews")}>
+    <div>
+      <SubTabs label={tr("Review views")} views={REVIEW_TABS} value={view} onChange={setView} names={REVIEW_VIEW_LABEL} />
+      {view === "performance" && (
         <List res={d.reviews} empty={tr("No review yet. One appears once your manager has written it and the cycle is released.")}>
           {(rows) => rows.map((r) => <MyReviewCard key={r.appraisal_review_id} review={r} onSaved={d.reviews.reload} />)}
         </List>
-      </Panel>
-      <Panel title={tr("Appraisals")}>
+      )}
+      {view === "appraisals" && (
         <List res={d.appraisals} empty={tr("No appraisal yet.")}>
           {(rows) =>
             rows.map((a) => (
@@ -815,7 +930,7 @@ function ReviewsTab({ d }: { d: MyHrData }) {
             ))
           }
         </List>
-      </Panel>
+      )}
     </div>
   );
 }
@@ -865,9 +980,19 @@ function ContractsTab({ d }: { d: MyHrData }) {
 }
 
 function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => void }) {
+  const [view, setView] = useView(DISCIPLINE_TABS, "queries");
+  const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN").length;
   return (
-    <div className="space-y-6">
-      <Panel title={tr("Queries")}>
+    <div>
+      <SubTabs
+        label={tr("Discipline views")}
+        views={DISCIPLINE_TABS}
+        value={view}
+        onChange={setView}
+        names={DISCIPLINE_VIEW_LABEL}
+        counts={{ queries: openQueries || undefined }}
+      />
+      {view === "queries" && (
         <List res={d.queries} empty={tr("No query on file.")}>
           {(rows) =>
             rows.map((q) => (
@@ -901,9 +1026,9 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
             ))
           }
         </List>
-      </Panel>
+      )}
 
-      <Panel title={tr("Sanctions")}>
+      {view === "sanctions" && (
         <List res={d.sanctions} empty={tr("Nothing on your disciplinary record.")}>
           {(rows) =>
             rows.map((s) => (
@@ -923,7 +1048,7 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
             ))
           }
         </List>
-      </Panel>
+      )}
     </div>
   );
 }
@@ -931,8 +1056,47 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
 /* ── the page ─────────────────────────────────────────────────────────────── */
 
 export function MyHrPage() {
-  const [tab, setTab] = useUrlTab(MY_HR_TABS, "overview");
+  const [tab] = useUrlTab(MY_HR_TABS, "overview");
+  const [params, setParams] = useSearchParams();
+  const refresh = useRefreshPaths();
   const d = useMyHr();
+
+  // A link that names only a sub-tab (`?tab=payslips`, which is what ⌘K opens)
+  // is rewritten to the pair it means.
+  const named = params.get("tab") || "";
+  React.useEffect(() => {
+    const parent = VIEW_OF[named];
+    if (!parent) return;
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("tab", parent);
+        next.set("view", named);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [named, setParams]);
+
+  // Changing tab drops the sub-tab, which belongs to the tab that was left.
+  // One write, not `setTopTab` then a second `setParams`: both read the address
+  // as it was before either landed, so the second would put the old tab back.
+  const setTab = React.useCallback(
+    (next: MyHrTab) => {
+      setParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          if (next === "overview") p.delete("tab");
+          else p.set("tab", next);
+          p.delete("view");
+          p.delete("field");
+          return p;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
   const [answering, setAnswering] = React.useState<Query | null>(null);
   const [requestingLeave, setRequestingLeave] = React.useState(false);
   // `existing: null` asks for a new advance; a request opens it at the signature.
@@ -941,13 +1105,13 @@ export function MyHrPage() {
   // one is reopened at its signature rather than answered with an error.
   const requestAdvance = () =>
     setAdvance({
-      existing: (d.requests.data || []).find((r) => r.status === "AWAITING_SIGNATURE") || null,
+      existing: (d.requests.rows || [])[0] || null,
     });
   const signAdvance = (r: hrApi.AdvanceRequest) => setAdvance({ existing: r });
 
   const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN").length;
   const toAnswer = (d.reviews.data || []).filter((r) => r.status === "SUBMITTED").length;
-  const toSign = (d.requests.data || []).filter((r) => r.status === "AWAITING_SIGNATURE").length;
+  const toSign = (d.requests.rows || []).length;
   // A count on a tab only where it is something to DO, so a number always
   // means "go here".
   const count: Partial<Record<MyHrTab, number>> = {
@@ -984,7 +1148,7 @@ export function MyHrPage() {
         />
       )}
       {tab === "attendance" && <AttendanceHistory scope="self" />}
-      {tab === "leave" && <LeaveTab d={d} onRequestLeave={() => setRequestingLeave(true)} />}
+      {tab === "leave" && <LeaveTab balances={d.balances} onRequestLeave={() => setRequestingLeave(true)} />}
       {tab === "pay" && <PayTab d={d} onRequestAdvance={requestAdvance} onSign={signAdvance} />}
       {tab === "reviews" && <ReviewsTab d={d} />}
       {tab === "contracts" && <ContractsTab d={d} />}
@@ -997,17 +1161,17 @@ export function MyHrPage() {
         <RequestLeaveForm
           balances={d.balances.data || []}
           onClose={() => setRequestingLeave(false)}
-          onSaved={d.leave.reload}
+          onSaved={() => {
+            refresh("/leave/mine");
+            d.balances.reload();
+          }}
         />
       )}
       {advance && (
         <RequestAdvanceModal
           existing={advance.existing}
           onClose={() => setAdvance(null)}
-          onDone={() => {
-            d.requests.reload();
-            d.advances.reload();
-          }}
+          onDone={() => refresh("/payroll/advance", "/payroll/advances")}
         />
       )}
     </section>

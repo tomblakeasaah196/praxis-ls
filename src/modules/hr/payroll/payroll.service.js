@@ -359,6 +359,9 @@ async function get(client, id) {
 }
 const list = (client, q) => repo.listRuns(client, q);
 const myPayslips = (client, employeeId) => (employeeId ? repo.payslipsForEmployee(client, employeeId) : Promise.resolve([]));
+/** One page of the caller's own payslips, with the total (My HR, Pay). */
+const myPayslipsPage = (client, employeeId, q = {}) =>
+  employeeId ? repo.payslipsPage(client, employeeId, q) : Promise.resolve({ rows: [], total: 0 });
 /** The manager's view (profile 360): every stage of the run, because the
  *  question a manager asks is "has this month's payslip been computed for
  *  this person", not only "what have they been paid". */
@@ -470,4 +473,4 @@ async function effectiveRates(client, { entityId, asOf = null }) {
   };
 }
 
-module.exports = { createRun, compute, setStatus, get, list, myPayslips, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };
+module.exports = { createRun, compute, setStatus, get, list, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };

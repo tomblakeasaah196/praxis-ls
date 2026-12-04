@@ -3985,6 +3985,78 @@
       "title": "My HR: Discipline",
       "title_fr": "Mon RH : discipline",
       "record_types": []
+    },
+    {
+      "id": "my_hr_leave_balance",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "balance",
+      "title": "My HR: Leave Balance",
+      "title_fr": "Mon RH : solde de congés",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_leave_requests",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "requests",
+      "title": "My HR: Leave Requests",
+      "title_fr": "Mon RH : demandes de congé",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_pay_payslips",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "payslips",
+      "title": "My HR: Payslips",
+      "title_fr": "Mon RH : bulletins de paie",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_pay_advance_requests",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "advance-requests",
+      "title": "My HR: Advance Requests",
+      "title_fr": "Mon RH : demandes d'avance",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_pay_deductions",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "deductions",
+      "title": "My HR: Advances and Deductions",
+      "title_fr": "Mon RH : avances et retenues",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_reviews_performance",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "performance",
+      "title": "My HR: Performance Reviews",
+      "title_fr": "Mon RH : évaluations de performance",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_reviews_appraisals",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "appraisals",
+      "title": "My HR: Appraisals",
+      "title_fr": "Mon RH : appréciations",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_discipline_queries",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "queries",
+      "title": "My HR: Queries",
+      "title_fr": "Mon RH : demandes d'explication",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_discipline_sanctions",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "sanctions",
+      "title": "My HR: Sanctions",
+      "title_fr": "Mon RH : sanctions",
+      "record_types": []
     }
   ]
 }

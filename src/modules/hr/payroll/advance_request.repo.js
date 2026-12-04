@@ -32,6 +32,32 @@ async function list(client, { status = null, employeeId = null } = {}) {
   return rows;
 }
 
+/**
+ * One page of one employee's requests with the true total (My HR). `status` is
+ * a comma list, so the Overview can ask only for "AWAITING_SIGNATURE".
+ */
+async function pageFor(client, employeeId, q = {}) {
+  const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+  const { limit, offset } = page(q);
+  const params = [employeeId, limit, offset];
+  const wh = ["r.employee_id = $1"];
+  const statuses = String(q.status || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (statuses.length) { params.push(statuses); wh.push(`r.status = ANY($${params.length}::text[])`); }
+  const text = String(q.q || "").trim();
+  if (text) {
+    params.push(`%${text}%`);
+    wh.push(`(r.status ILIKE $${params.length} OR r.first_period_code ILIKE $${params.length} OR coalesce(r.reason, '') ILIKE $${params.length})`);
+  }
+  const { rows } = await client.query(
+    `${SELECT.replace("SELECT r.*,", `SELECT r.*, ${TOTAL_COL},`)}
+      WHERE ${wh.join(" AND ")}
+      ORDER BY r.created_at DESC
+      LIMIT $2 OFFSET $3`,
+    params,
+  );
+  return splitTotal(rows);
+}
+
 /** The request this employee already has in flight, if any. */
 async function openFor(client, employeeId) {
   const { rows } = await client.query(
@@ -93,4 +119,4 @@ async function transition(client, id, { from, patch }) {
   return rows[0] ? rows[0].salary_advance_request_id : null;
 }
 
-module.exports = { get, list, openFor, employeeSnapshot, insert, transition };
+module.exports = { get, list, pageFor, openFor, employeeSnapshot, insert, transition };
