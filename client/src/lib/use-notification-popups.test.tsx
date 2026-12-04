@@ -18,11 +18,11 @@ import { playOnce } from "./notif-sound";
 
 let popUp: ((n: PopUpNotification) => void) | null = null;
 const opened: string[] = [];
-function Probe({ unread }: { unread: number }) {
+function Probe({ unread }: { unread: number | null }) {
   popUp = useNotificationPopups(unread, (url) => opened.push(url));
   return null;
 }
-const view = (unread: number) =>
+const view = (unread: number | null) =>
   render(
     <ToastProvider>
       <Probe unread={unread} />
@@ -66,6 +66,19 @@ describe("notification pop-ups", () => {
     });
     expect(seen).toHaveBeenCalledTimes(1);
     window.removeEventListener(NOTIFICATION_ARRIVED_EVENT, seen);
+  });
+
+  it("never pops the backlog up on load: the count is unknown, then known (found live 04/12)", async () => {
+    tenant.mockResolvedValue([{ notification_id: "old1", title: "An old unread one" }]);
+    const { rerender } = view(null);
+    rerender(
+      <ToastProvider>
+        <Probe unread={76} />
+      </ToastProvider>,
+    );
+    await act(async () => {});
+    expect(tenant).not.toHaveBeenCalled();
+    expect(screen.queryByText("An old unread one")).toBeNull();
   });
 
   it("catches up what the live channel missed when the unread count rises", async () => {
