@@ -30,9 +30,12 @@ d("Documents library: access follows the record, names come from it", () => {
     ).then((r) => r.user_id);
   const vault = (docType, entityRef, extra = {}) =>
     one(
-      `INSERT INTO document_vault (doc_type, entity_ref, storage_path, status, original_name, public_media_scope, uploaded_by)
-       VALUES ($1, $2, $3, 'VERIFIED', $4, $5, $6) RETURNING doc_id`,
-      [docType, entityRef, extra.path || "vault/test/file.pdf", extra.name || "scan_0042.pdf", extra.scope || null, extra.by || null],
+      `INSERT INTO document_vault (doc_type, entity_ref, storage_path, status, original_name, public_media_scope, uploaded_by,
+                                   title, area, tags, replaces_doc_id, version_no, client_id)
+       VALUES ($1, $2, $3, $7, $4, $5, $6, $8, $9, $10, $11, $12, $13) RETURNING doc_id`,
+      [docType, entityRef, extra.path || "vault/test/file.pdf", extra.name || "scan_0042.pdf", extra.scope || null, extra.by || null,
+        extra.status || "VERIFIED", extra.title || null, extra.area || null, extra.tags || [], extra.replaces || null, extra.version || 1,
+        extra.client || null],
     ).then((r) => r.doc_id);
 
   beforeAll(async () => {
@@ -82,6 +85,12 @@ d("Documents library: access follows the record, names come from it", () => {
     await c.query(ids.site ? "RELEASE SAVEPOINT site_media" : "ROLLBACK TO SAVEPOINT site_media");
     ids.upload = await vault(null, null, { name: "Insurance certificate 2026.pdf", by: ids.uploader });
     ids.placeholder = await vault("FINAL_INVOICE", `invoice:${invoice.invoice_id}`, { path: `pending://invoice:${invoice.invoice_id}` });
+    // Filed on the library itself (14980): a titled HR upload, and a finance
+    // policy uploaded twice, the second a new version of the first.
+    ids.hrPolicy = await vault(null, null, { title: "Leave Policy 2027", area: "hr", tags: ["policy"], by: ids.uploader, path: "vault/test/policy.docx" });
+    ids.policyV1 = await vault(null, null, { title: "Fire Insurance", area: "finance", by: ids.uploader, status: "PENDING", path: "vault/test/fire.png" });
+    ids.policyV2 = await vault(null, null, { title: "Fire Insurance", area: "finance", by: ids.uploader, replaces: ids.policyV1, version: 2, path: "vault/test/fire2.pdf", client: client.client_id });
+    ids.client = client.client_id;
   });
 
   afterAll(async () => {
@@ -103,6 +112,9 @@ d("Documents library: access follows the record, names come from it", () => {
     expect(payslip).toMatchObject({ type_label: "Payslip", number: "Nov 2026", party: "Jean Mbarga", area: "hr", category: "business" });
     expect(mail).toMatchObject({ type_label: "Mail Attachment", category: "mail", mail_subject: "BL for shipment 42", file_name: "BL-42" });
     expect(upload).toMatchObject({ type_label: "Document", file_name: "Insurance certificate 2026", number: null, party: null, area: "company" });
+    const service = require("../../src/modules/vault/document_vault/document_vault.service");
+    expect(service.shapeLibraryRow(invoice).record_url).toBe(`/finance/invoices?focus=${invoice.ref_id}`);
+    expect(service.shapeLibraryRow(payslip).record_url).toBeNull();
   });
 
   test("the CEO sees every business document and every mail attachment, never a placeholder or a website picture", async () => {
@@ -134,8 +146,9 @@ d("Documents library: access follows the record, names come from it", () => {
   test("MOD-64 view alone opens nothing; a module grant opens that module's documents", async () => {
     expect(ours(await listed(reach({ userId: ids.stranger })))).toEqual([]);
     expect(await repo().isReadable(c, reach({ userId: ids.stranger }), ids.invoice)).toBe(false);
-    expect(ours(await listed(reach({ userId: ids.stranger, modules: ["MOD-51"] })))).toEqual([String(ids.invoice)]);
-    expect(ours(await listed(reach({ userId: ids.stranger, modules: ["MOD-17"] })))).toEqual([String(ids.payslip)]);
+    // Each grant also reads its area's files filed on the library (14980).
+    expect(ours(await listed(reach({ userId: ids.stranger, modules: ["MOD-51"] }))).sort()).toEqual([ids.invoice, ids.policyV2].map(String).sort());
+    expect(ours(await listed(reach({ userId: ids.stranger, modules: ["MOD-17"] }))).sort()).toEqual([ids.payslip, ids.hrPolicy].map(String).sort());
   });
 
   test("a mail attachment is the mailbox's: its member sees it on the Mail tab, nobody else does", async () => {
@@ -144,7 +157,7 @@ d("Documents library: access follows the record, names come from it", () => {
   });
 
   test("the uploader always sees what they uploaded", async () => {
-    expect(ours(await listed(reach({ userId: ids.uploader })))).toEqual([String(ids.upload)]);
+    expect(ours(await listed(reach({ userId: ids.uploader }))).sort()).toEqual([ids.upload, ids.hrPolicy, ids.policyV2].map(String).sort());
   });
 
   test("⌘K finds a document only for a reader who may open it", async () => {
@@ -158,6 +171,40 @@ d("Documents library: access follows the record, names come from it", () => {
     const [hit] = await provider.search(c, { term: "dangote", folded: "dangote", limit: 10, fuzzy: false, context: reach({ ceo: true }) });
     expect(hit).toMatchObject({ title: "Final Invoice FAC-TEST-0142 · Dangote Cement Test", ref: "FAC-TEST-0142" });
     expect(await find("bl-42", reach({ ceo: true }))).toEqual([]);
+  });
+
+  test("a file filed on the library is read through its area, named by its title", async () => {
+    expect(ours(await listed(reach({ userId: ids.stranger, modules: ["MOD-17"] })))).toEqual(expect.arrayContaining([String(ids.hrPolicy)]));
+    expect(ours(await listed(reach({ userId: ids.stranger, modules: ["MOD-51"] })))).not.toContain(String(ids.hrPolicy));
+    const [row] = await repo().libraryRows(c, [ids.hrPolicy]);
+    expect(row).toMatchObject({ title: "Leave Policy 2027", area: "hr", tags: ["policy"] });
+    const service = require("../../src/modules/vault/document_vault/document_vault.service");
+    expect(service.shapeLibraryRow(row)).toMatchObject({ name: "Leave Policy 2027", extension: "docx", download_name: "Leave Policy 2027.docx" });
+  });
+
+  test("a new version replaces the old one in the list; its history keeps both", async () => {
+    const docs = ours(await listed(reach({ ceo: true })));
+    expect(docs).toContain(String(ids.policyV2));
+    expect(docs).not.toContain(String(ids.policyV1));
+    const history = await repo().versionsOf(c, ids.policyV1);
+    expect(history.map((v) => String(v.doc_id))).toEqual([String(ids.policyV2), String(ids.policyV1)]);
+  });
+
+  test("filters: mine, format, date added, belongs to a client", async () => {
+    const ceo = reach({ ceo: true, userId: ids.uploader });
+    const page = async (q) => ours((await repo().libraryPage(c, ceo, { tab: "documents", limit: 200, ...q })).rows.map((r) => String(r.doc_id)));
+    expect((await page({ mine: "1" })).sort()).toEqual([ids.upload, ids.hrPolicy, ids.policyV2].map(String).sort());
+    expect(await page({ format: "office" })).toEqual([String(ids.hrPolicy)]);
+    expect(await page({ format: "pdf", mine: "1" })).toEqual(expect.arrayContaining([String(ids.policyV2), String(ids.upload)]));
+    expect(await page({ from: "2999-01-01" })).toEqual([]);
+    expect((await page({ belongs_kind: "client", belongs_id: ids.client })).sort()).toEqual([ids.invoice, ids.policyV2].map(String).sort());
+  });
+
+  test("tiles count what the reader may see", async () => {
+    const tiles = await repo().libraryTiles(c, reach({ userId: ids.uploader }), { tab: "documents" });
+    expect(tiles).toMatchObject({ all: 3, this_month: 3, signed: 0 });
+    const none = await repo().libraryTiles(c, reach({ userId: ids.stranger }), { tab: "documents" });
+    expect(none.all).toBe(0);
   });
 
   test("a search holds every word to the row: type, number and party", async () => {

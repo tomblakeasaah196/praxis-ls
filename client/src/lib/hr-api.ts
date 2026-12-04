@@ -1536,6 +1536,8 @@ export type EmployeeDocumentInput = {
   notes?: string | null;
   file_data_url?: string | null;
   file_name?: string | null;
+  /** A file already in the vault (uploaded through the engine first). */
+  vault_id?: string | null;
 };
 
 /* ── Standing pay lines (12765) ──────────────────────────────────────────── */

@@ -207,7 +207,7 @@ function shapeLibraryRow(row) {
       ? row.file_name || row.type_label
       : row.number || row.party
         ? [kind, row.party].filter(Boolean).join(" · ")
-        : row.file_name || row.type_label;
+        : row.title || row.file_name || row.type_label;
   const contentType = contentTypeForPath(row.storage_path);
   const extension = EXT_BY_MIME[contentType] || (nodePath.extname(String(row.storage_path || "")).slice(1).toLowerCase() || "bin");
   const area = library.AREAS.find((a) => a.key === row.area) || null;
@@ -223,6 +223,7 @@ function shapeLibraryRow(row) {
     area_label_fr: area ? area.label_fr : null,
     content_type: contentType,
     extension,
+    record_url: library.recordUrl(row),
     download_name: `${String(name).replace(/[^\p{L}\p{N} ._·-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Document"}.${extension}`,
   };
 }
@@ -243,6 +244,30 @@ async function listLibrary(client, reach, q = {}) {
 async function namedDocument(client, id) {
   const [row] = await repo.libraryRows(client, [id]);
   return row ? shapeLibraryRow(row) : null;
+}
+
+/** The four tiles of the library for one reader (repo.libraryTiles). */
+const libraryTiles = (client, reach, q = {}) => repo.libraryTiles(client, reach, q);
+
+/** Every version of a file, newest first. */
+const versionsOf = (client, id) => repo.versionsOf(client, id);
+
+/**
+ * What a new version inherits from the file it replaces: where it is filed
+ * and what it is, so the history reads as one document. The caller has
+ * already checked the person may read that file.
+ */
+async function newVersionOf(client, replacesId) {
+  const old = await repo.get(client, replacesId);
+  if (!old) throw new AppError("NOT_FOUND", "The file this replaces was not found", 404);
+  const newer = await client.query("SELECT 1 FROM document_vault WHERE replaces_doc_id = $1 LIMIT 1", [replacesId]);
+  if (newer.rows.length) throw new AppError("ALREADY_REPLACED", "A newer version of this file exists. Replace that one.", 409);
+  return {
+    entityRef: old.entity_ref, docType: old.doc_type, dossierId: old.dossier_id, docTypeRefId: old.doc_type_ref_id,
+    clientId: old.client_id, fileContext: old.file_context, folderRef: old.folder_ref,
+    title: old.title, area: old.area, tags: old.tags, expiresOn: old.expires_on,
+    replacesDocId: old.doc_id, versionNo: Number(old.version_no || 1) + 1,
+  };
 }
 
 /** One library row, by id, for a reader who may open it (null otherwise). */
@@ -274,6 +299,8 @@ async function createDocument(client, opts) {
     // PENDING for a file a CLIENT sent through the portal (14150): real bytes,
     // but nobody has looked at it yet — staff accept it (→ VERIFIED) or reject it.
     status = "VERIFIED",
+    // 14980 — filed on the library: see the migration for each.
+    title = null, area = null, tags = null, expiresOn = null, replacesDocId = null, versionNo = null,
     slug, actor = {},
   } = opts;
   if (status !== "VERIFIED" && status !== "PENDING") {
@@ -357,6 +384,8 @@ async function createDocument(client, opts) {
     // registry code so every existing reader keeps working.
     doc_type_ref_id: docTypeRefId, client_id: clientId,
     original_name: originalName,
+    title, area, tags: tags || [], expires_on: expiresOn, replaces_doc_id: replacesDocId,
+    ...(versionNo ? { version_no: versionNo } : {}),
     // Through `resolveActorId`, not `actor.user_id` (DATA 2.4). `uploaded_by`
     // REFERENCES app_user, but identity lives in the LIVE schema while this
     // write can land in SANDBOX — where that user does not exist and Postgres
@@ -378,4 +407,4 @@ async function archiveDocument(client, { id, actor = {} }) {
   return row;
 }
 
-module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, getLibraryRow, namedDocument, shapeLibraryRow, assertDocumentAccess, createDocument, archiveDocument, resolveStatus, hasBytes };
+module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf, assertDocumentAccess, createDocument, archiveDocument, resolveStatus, hasBytes };

@@ -1,0 +1,178 @@
+/**
+ * The Documents library (Vault & Compliance · Documents, doc/DOCUMENT_LIBRARY.md).
+ *
+ * The server lists only what the reader may open and names each row from its
+ * record; this module is its client: the tiles, the type list, a file's
+ * versions, and the guided upload, which files a document through the record
+ * it belongs to when it has one.
+ *
+ * A file that belongs to a corporate entity, a client, a supplier or an
+ * employee goes on that record's own register (entity_document,
+ * client_document, supplier_document, employee_document), with that register's
+ * type, number and expiry, so the renewal reminders that already read those
+ * registers read it too. The bytes go to the vault through the upload engine
+ * and the register row points at them. Anything else is filed on the library
+ * itself, with a title, an area, tags and an expiry of its own.
+ */
+import { tenant, uploadFile } from "@/lib/api-client";
+import * as md from "@/lib/masterdata-api";
+import * as hr from "@/lib/hr-api";
+
+export const AREAS = ["finance", "sales", "operations", "procurement", "hr", "company"] as const;
+export type Area = (typeof AREAS)[number];
+
+/** One row of the library, as `GET /documents` answers it. */
+export type LibraryRow = {
+  doc_id: string;
+  name: string;
+  type_label: string | null;
+  number: string | null;
+  party: string | null;
+  belongs_to: string | null;
+  area: Area | null;
+  area_label: string | null;
+  area_label_fr: string | null;
+  category: "business" | "mail";
+  status: string;
+  version_no: number | null;
+  created_at: string;
+  uploaded_by_name: string | null;
+  file_name: string | null;
+  original_name: string | null;
+  mail_subject: string | null;
+  extension: string;
+  content_type: string;
+  download_name: string;
+  record_url: string | null;
+  title: string | null;
+  tags: string[] | null;
+  expires_on: string | null;
+  signed: boolean;
+  doc_type: string | null;
+  doc_type_ref_id: string | null;
+  dossier_id: string | null;
+};
+
+export type LibraryTiles = { all: number; this_month: number; pending: number; signed: number };
+export type LibraryType = { code: string; label: string; label_fr: string | null };
+export type LibraryVersion = {
+  doc_id: string;
+  version_no: number;
+  created_at: string;
+  original_name: string | null;
+  status: string;
+  uploaded_by_name: string | null;
+};
+
+export const libraryTiles = (tab: "documents" | "mail") =>
+  tenant<LibraryTiles>(`/documents/tiles?tab=${tab}`);
+export const libraryTypes = () => tenant<LibraryType[]>("/documents/types");
+export const documentVersions = (id: string) =>
+  tenant<LibraryVersion[]>(`/documents/${encodeURIComponent(id)}/versions`);
+export const archiveDocument = (id: string) =>
+  tenant(`/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/** What a document belongs to, when it is filed through a record. */
+export type BelongsKind = "none" | "entity" | "client" | "supplier" | "employee" | "dossier";
+
+/** The grant each register's write asks for, so the form offers only what saves. */
+export const BELONGS_MODULE: Record<Exclude<BelongsKind, "none">, string> = {
+  entity: "MOD-01",
+  client: "MOD-03",
+  supplier: "MOD-04",
+  employee: "MOD-12",
+  dossier: "MOD-29",
+};
+
+export type UploadFiling = {
+  belongs: BelongsKind;
+  /** The record's id: entity, client, supplier, employee or operations file. */
+  belongsId: string | null;
+  /** A register's own type (party, entity or staff document type), or the
+   *  library's Document Type (dictionary) for a file with no register. */
+  typeId: string | null;
+  title: string;
+  number: string;
+  expiresOn: string;
+  area: Area | "";
+  tags: string;
+  /** Upload New Version: the file this one replaces. */
+  replacesId: string | null;
+};
+
+type Ctx = { onProgress: (percent: number) => void; signal: AbortSignal };
+type Uploaded = { doc_id: string };
+
+const vaultUpload = (file: File, fields: Record<string, unknown>, ctx: Ctx) =>
+  uploadFile<Uploaded>("/tenant/documents", file, { fields, onProgress: ctx.onProgress, signal: ctx.signal });
+
+const orNull = (v: string) => (v.trim() ? v.trim() : null);
+
+/**
+ * File one document. Returns the vault id of the stored file.
+ *
+ * A register row is created first and the file names it (`<table>:<id>`), as
+ * every register screen does; if linking the file then fails, the vault's
+ * attachment outbox still knows which row the file was for and links it.
+ */
+export async function fileDocument(file: File, f: UploadFiling, ctx: Ctx): Promise<Uploaded> {
+  const name = file.name;
+  if (f.replacesId) {
+    return vaultUpload(file, { replaces_doc_id: f.replacesId, original_name: name, title: orNull(f.title) }, ctx);
+  }
+  const register = {
+    document_type_id: f.typeId || undefined,
+    document_number: orNull(f.number),
+    expires_on: orNull(f.expiresOn),
+  };
+  switch (f.belongs) {
+    case "entity": {
+      const row = await md.addEntityChild<md.EntityDocument>(f.belongsId as string, "documents", {
+        ...register,
+        title: orNull(f.title),
+      });
+      const up = await vaultUpload(file, { doc_type: "ENTITY_DOCUMENT", entity_ref: `entity_document:${row.document_id}`, original_name: name }, ctx);
+      await md.updateEntityChild(f.belongsId as string, "documents", row.document_id, { vault_id: up.doc_id });
+      return up;
+    }
+    case "client":
+    case "supplier": {
+      const kind = f.belongs;
+      const row = await md.documents.create(kind, f.belongsId as string, register);
+      const table = kind === "client" ? "client_document" : "supplier_document";
+      const up = await vaultUpload(
+        file,
+        { doc_type: kind === "client" ? "CLIENT_DOCUMENT" : "SUPPLIER_DOCUMENT", entity_ref: `${table}:${row.document_id}`, original_name: name },
+        ctx,
+      );
+      await md.documents.update(kind, f.belongsId as string, row.document_id, { vault_id: up.doc_id });
+      return up;
+    }
+    case "employee": {
+      // The staff file names its scans after the person (`employee:<id>`), so
+      // the file goes first and the register row carries its id.
+      const up = await vaultUpload(file, { doc_type: "EMPLOYEE_DOCUMENT", entity_ref: `employee:${f.belongsId}`, original_name: name }, ctx);
+      await hr.addEmployeeDocument(f.belongsId as string, { ...register, title: orNull(f.title), vault_id: up.doc_id });
+      return up;
+    }
+    default:
+      return vaultUpload(
+        file,
+        {
+          original_name: name,
+          title: orNull(f.title),
+          area: f.area || undefined,
+          tags: orNull(f.tags),
+          expires_on: orNull(f.expiresOn),
+          doc_type_ref_id: f.typeId || undefined,
+          dossier_id: f.belongs === "dossier" ? f.belongsId : undefined,
+          entity_ref: f.belongs === "dossier" ? `dossier:${f.belongsId}` : undefined,
+        },
+        ctx,
+      );
+  }
+}
+
+/** What a row is called on screen: its name, else its file's. */
+export const rowName = (r: Pick<LibraryRow, "name" | "original_name" | "file_name">, fallback: string) =>
+  r.name || r.original_name || r.file_name || fallback;

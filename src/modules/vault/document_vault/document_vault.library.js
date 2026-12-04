@@ -210,13 +210,18 @@ function recordOf(prefix) {
 
 /** One expression per prefix, as a CASE over r.p; NULL where a prefix gives none. */
 function perPrefix(key) {
+  return perPrefixBy((spec) => spec[key]);
+}
+
+function perPrefixBy(pick) {
   const arms = [];
   for (const prefix of Object.keys(RECORDS)) {
     const spec = recordOf(prefix);
-    if (!spec || !spec[key]) continue;
+    const expr = spec && pick(spec);
+    if (!expr) continue;
     const value = spec.from
-      ? `(SELECT ${spec[key]} FROM ${spec.from} WHERE ${spec.pk} = r.rid LIMIT 1)`
-      : `(${spec[key]})`;
+      ? `(SELECT ${expr} FROM ${spec.from} WHERE ${spec.pk} = r.rid LIMIT 1)`
+      : `(${expr})`;
     // A record with a table needs a parsed id; one without (the open
     // application) is read from the vault row itself.
     arms.push(`WHEN r.p = ${quote(prefix)}${spec.from ? " AND r.rid IS NOT NULL" : ""} THEN ${value}`);
@@ -233,7 +238,15 @@ function ownersSql() {
     .map((p) => [p, recordOf(p)])
     .filter(([, spec]) => spec && spec.owners)
     .map(([p, spec]) => `WHEN r.p = ${quote(p)} THEN ${arr(spec.owners)}`);
-  return `CASE ${byType.join(" ")} ${byPrefix.join(" ")} ELSE ARRAY[]::text[] END`;
+  // A file filed on the library with no record is read through its area: any
+  // module grant of that part of the business (14980).
+  const byArea = AREA_KEYS.map((key) => `WHEN dv.area = ${quote(key)} THEN ${arr(areaModules(key))}`);
+  return `CASE ${byType.join(" ")} ${byPrefix.join(" ")} ${byArea.join(" ")} ELSE ARRAY[]::text[] END`;
+}
+
+/** The module keys the library knows in one area, in the order they are asked. */
+function areaModules(key) {
+  return moduleKeys().filter((m) => m !== ADMIN_MODULE && areaOf(m) === key);
 }
 
 /** A registered type's name; a dictionary type's; else the code opened out. */
@@ -281,6 +294,30 @@ function areaSql(ownersExpr) {
 }
 
 /**
+ * The client or supplier a record belongs to, read from the join its spec
+ * already makes (`c` the client, `s` the supplier, `x` the record itself).
+ */
+const clientOf = (spec) =>
+  /client_master c\b/.test(spec.from || "") ? "c.client_id" : /^client_master x\b/.test(spec.from || "") || /^client_document x\b/.test(spec.from || "") ? "x.client_id" : null;
+const supplierOf = (spec) =>
+  /supplier_master s\b/.test(spec.from || "") ? "s.supplier_id" : /^supplier_master x\b/.test(spec.from || "") ? "x.supplier_id" : null;
+
+/** File formats a person filters by, from the stored file's extension. */
+const FORMATS = {
+  pdf: "dv.storage_path ~* '\\.pdf$'",
+  image: "dv.storage_path ~* '\\.(png|jpe?g|webp|gif|heic|tiff?)$'",
+  office: "dv.storage_path ~* '\\.(docx?|xlsx?|pptx?|odt|ods|csv|txt)$'",
+};
+FORMATS.other = `NOT (${FORMATS.pdf} OR ${FORMATS.image} OR ${FORMATS.office})`;
+
+/** Signed: a completed signature request, or a signature bound to the file. */
+const SIGNED = `(EXISTS (SELECT 1 FROM signature_request sr WHERE sr.document_vault_id = dv.doc_id AND sr.status = 'COMPLETED')
+  OR EXISTS (SELECT 1 FROM document_signature ds WHERE ds.document_vault_id = dv.doc_id))`;
+
+/** A file a newer version replaces leaves the list; its history keeps it. */
+const CURRENT = "NOT EXISTS (SELECT 1 FROM document_vault nv WHERE nv.replaces_doc_id = dv.doc_id)";
+
+/**
  * The derived columns of a library row. A file with neither a number nor a
  * party keeps the name it was uploaded with (its extension dropped).
  */
@@ -295,12 +332,14 @@ function columns() {
     number,
     party,
     owners,
-    area: areaSql(owners),
+    area: `COALESCE(dv.area, ${areaSql(owners)})`,
     category: CATEGORY,
     personal: personalSql(),
     subject_employee: perPrefix("employee"),
     corporate_entity: `COALESCE(${perPrefix("entity")}, (SELECT d.entity_id FROM dossier d WHERE d.dossier_id = dv.dossier_id))`,
     file_name: fileName,
+    client_ref: `COALESCE(dv.client_id, ${perPrefixBy(clientOf)})`,
+    supplier_ref: perPrefixBy(supplierOf),
     mail_subject: `CASE WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN (SELECT m.subject FROM email_message m WHERE m.email_message_id = r.rid)
                         WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_draft x WHERE x.email_draft_id = r.rid) END`,
   };
@@ -375,7 +414,49 @@ const ownOnly = (user) => ({
   ceo: false, userId: (user && user.user_id) || null, employeeId: (user && user.employee_id) || null, modules: [], admin: false,
 });
 
+/**
+ * Where a document's record opens, the same screens ⌘K opens them on. A row
+ * with no screen of its own (a payslip, a mail attachment) has none; the
+ * client offers Open Record only when the reader may open that screen.
+ */
+const enc = encodeURIComponent;
+const RECORD_URLS = {
+  invoice: (r) => `/finance/invoices?focus=${enc(r.ref_id)}`,
+  final_invoice: (r) => `/finance/invoices?focus=${enc(r.ref_id)}`,
+  credit_note: (r) => `/finance/invoices?focus=${enc(r.ref_id)}`,
+  advance: (r) => `/finance/proformas?focus=${enc(r.ref_id)}`,
+  proforma_advance: (r) => `/finance/proformas?focus=${enc(r.ref_id)}`,
+  quotation: (r) => `/sales/quotations?focus=${enc(r.ref_id)}`,
+  purchase_order: (r) => `/procurement/purchase-orders?focus=${enc(r.ref_id)}`,
+  supplier_invoice: (r) => `/procurement/supplier-invoices?focus=${enc(r.ref_id)}`,
+  cash_request: (r) => `/costing/cash-requests/${enc(r.ref_id)}`,
+  costing: (r) => `/costing/costing/${enc(r.ref_id)}`,
+  delivery_note: (r) => `/operations/delivery-notes/${enc(r.ref_id)}`,
+  transit_order: (r) => `/operations/transit-orders/${enc(r.ref_id)}`,
+  dossier: (r) => `/operations/files/${enc(r.ref_id)}`,
+  hr_contract: (r) => `/hr/contracts/${enc(r.ref_id)}`,
+  employment_contract: (r) => `/hr/contracts/${enc(r.ref_id)}`,
+  applicant: (r) => `/hr/candidates/${enc(r.ref_id)}`,
+  training: (r) => `/hr/training/sessions/${enc(r.ref_id)}`,
+  client: (r) => r.client_ref && `/master/clients?focus=${enc(r.client_ref)}`,
+  client_document: (r) => r.client_ref && `/master/clients?focus=${enc(r.client_ref)}`,
+  supplier: (r) => r.supplier_ref && `/master/suppliers?focus=${enc(r.supplier_ref)}`,
+  supplier_document: (r) => r.supplier_ref && `/master/suppliers?focus=${enc(r.supplier_ref)}`,
+  entity_document: (r) => r.corporate_entity_id && `/master/corporate-entities/${enc(r.corporate_entity_id)}`,
+  employee: (r) => r.subject_employee && `/hr/employees?focus=${enc(r.subject_employee)}`,
+};
+
+/** The screen a library row's record opens on, or null. */
+function recordUrl(row) {
+  const to = row.ref_id && RECORD_URLS[row.ref_prefix];
+  if (to) return to(row) || null;
+  if (row.dossier_id) return `/operations/files/${enc(row.dossier_id)}`;
+  return null;
+}
+
 module.exports = {
+  recordUrl,
   REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
-  columns, readable, reachFor, ownOnly, moduleKeys, areaOf, titled, recordOf,
+  columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, recordOf,
+  FORMATS, SIGNED, CURRENT,
 };

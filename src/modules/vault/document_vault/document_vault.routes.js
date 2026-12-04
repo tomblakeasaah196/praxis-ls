@@ -61,6 +61,9 @@ function requireDocumentPermission(action) {
 }
 
 router.get("/", requirePermission(MODULE, "view"), controller.list);
+router.get("/tiles", requirePermission(MODULE, "view"), controller.tiles);
+router.get("/types", requirePermission(MODULE, "view"), controller.types);
+router.get("/:id/versions", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.versions);
 router.get("/:id", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.get);
 router.get("/:id/download", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.download);
 // Writes: upload a document and soft-delete (archive).
@@ -69,6 +72,8 @@ router.get("/:id/download", requirePermission(MODULE, "view"), requireDocumentPe
 // multer, and until it has run req.body is empty for those requests. It is a
 // no-op for a JSON request, so the legacy base64 transport is untouched.
 router.post("/", requirePermission(MODULE, "create"), singleFile("file"), validator.create, controller.create);
-router.delete("/:id", requirePermission(MODULE, "delete"), controller.archive);
+// Archiving a file asks the same of the person as changing it: they must be
+// able to reach it through its record, not only hold the vault's delete grant.
+router.delete("/:id", requirePermission(MODULE, "delete"), requireDocumentPermission("edit"), controller.archive);
 
 module.exports = { basePath: "/documents", feature: null, router };

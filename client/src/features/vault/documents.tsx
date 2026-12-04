@@ -1,443 +1,531 @@
 /**
- * Vault: the document library. Upload, browse, download.
+ * Vault & Compliance · Documents: the document library (doc/DOCUMENT_LIBRARY.md).
  *
  * The server lists only what this reader may open (the document's own module
  * grant, their own payslip or contract, what they uploaded, MOD-64 edit for
  * the rest of the business documents) and names each row from its record:
  * "Final Invoice FAC-2026-0142 · Dangote Cement". Mail attachments sit apart,
  * under Mail Attachments, for the mailboxes the reader belongs to.
+ *
+ * Desktop: tiles, area chips and one search above a split pane, the list on
+ * the left and the open document (preview, details, versions) on the right.
+ * Phone: the list is the page and a tapped document opens in a sheet. Every
+ * filter is the server's, so a page of 25 is always 25 of the matches.
  */
-
+import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import i18n, { tr, trc } from "@/lib/i18n";
-import * as React from "react";
-import { useFocusRow } from "@/lib/use-focus-row";
-import { tenant, uploadFile } from "@/lib/api-client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { dateFmt, num } from "@/lib/format";
+import { tenant } from "@/lib/api-client";
+import { errMsg, useListPaged, useRefresh, useResource } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { useCan } from "@/lib/route-access";
+import { isDesktopNow } from "@/lib/use-media-query";
+import {
+  AREAS,
+  archiveDocument,
+  libraryTiles,
+  libraryTypes,
+  rowName,
+  type Area,
+  type LibraryRow,
+} from "@/lib/document-library-api";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { EmptyState, ErrorState } from "@/components/ui/states";
-import { SkeletonTable } from "@/components/ui/skeleton";
-import { errMsg, useListPaged, useRefresh, type Row } from "@/lib/use-resource";
-import { useDebounced } from "@/lib/use-debounced";
-import { Pagination } from "@/components/ui/pagination";
-import { cell, dateFmt } from "@/lib/format";
-import { StatusPill } from "@/components/ui/pill";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Chips } from "@/components/ui/chips";
-import { downloadVaultDoc } from "@/lib/vault-file";
-import { useUpload } from "@/lib/use-upload";
-import { FilePicker, UploadList } from "@/components/ui/image-upload";
+import { Dialog } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DateField } from "@/components/ui/date-field";
+import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { SplitPane } from "@/components/ui/split-pane";
+import { IndexRow } from "@/components/ui/index-row";
+import { StatusPill } from "@/components/ui/pill";
+import { Pagination } from "@/components/ui/pagination";
+import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { SearchSelect, type Row } from "@/components/ui/search-select";
+import { EntityPicker } from "@/components/entity-picker";
+import { EmployeePicker } from "@/components/employee-picker";
+import { OperationsFilePicker, fileLabel } from "@/components/operations/file-picker";
 import {
   VaultPreviewDialog,
   type VaultPreviewDocument,
 } from "@/components/vault-preview-dialog";
-import { useCan } from "@/lib/route-access";
+import { DocumentPanel } from "./document-panel";
+import { DocumentUploadDialog } from "./document-upload";
 
-const FILE_CONTEXTS = [
-  /* The product-wide spelling of an empty option, and NOT title-cased here.
-     `entity-picker.tsx`, `department-select.tsx` and nine sales forms render
-     the same string, one of them pinned by name in entity-picker.test.tsx, so
-     retitling this copy alone would put two spellings of one option in the
-     product. Its em dashes are a separate job of the same size: §3.18.
-     @prose:keep product-wide empty-option label, swept with the other nine. */
-  { value: "", label: "— none —" },
-  { value: "OPS", label: "Operations" },
-  { value: "OVH", label: "Overhead" },
-];
+const PAGE_SIZE = 25;
 
-function UploadDocumentForm({
-  open,
-  onClose,
-  onSaved,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [docType, setDocType] = React.useState("");
-  const [entityRef, setEntityRef] = React.useState("");
-  const [fileContext, setFileContext] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  /**
-   * Deferred (`autoStart: false`): the type, reference and context below are
-   * typed AFTER the file is chosen and travel in the same request, so the
-   * upload waits for Save. The preview and the compression do not wait — both
-   * happen the moment the file is picked.
-   *
-   * `profile: "document"` is the conservative one: a vault scan is downscaled
-   * and re-encoded but never tonally corrected, because it has to keep matching
-   * the paper it came from. See lib/image-compress.ts.
-   */
-  const upload = useUpload<{ doc_id: string }>({
-    profile: "document",
-    autoStart: false,
-    maxBytes: 25 * 1024 * 1024,
-    send: (picked, ctx) =>
-      uploadFile("/tenant/documents", picked, {
-        fields: {
-          doc_type: docType.trim() || undefined,
-          entity_ref: entityRef.trim() || undefined,
-          file_context: fileContext || undefined,
-          original_name: picked.name,
-        },
-        onProgress: ctx.onProgress,
-        signal: ctx.signal,
-      }),
-  });
-
-  const item = upload.items[0] ?? null;
-  const resetForm = upload.reset;
-
-  React.useEffect(() => {
-    if (!open) return;
-    resetForm();
-    setDocType("");
-    setEntityRef("");
-    setFileContext("");
-    setError(null);
-  }, [open, resetForm]);
-
-  const canSubmit = !!item && item.state !== "error" && !busy;
-
-  async function submit() {
-    if (!item) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const { ok } = await upload.start();
-      if (!ok) {
-        // The per-item card already names the failure; this keeps the form open
-        // rather than closing over a document that never landed.
-        setError("That upload did not go through. Try again.");
-        return;
-      }
-      onSaved();
-      onClose();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Upload Document"
-      description="Stored in the confidential vault with a SHA-256 fingerprint (max 25 MB)."
-      size="lg"
-    >
-      <div className="space-y-4">
-        <Field label={tr("File")} required>
-          <FilePicker
-            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx,.xlsx"
-            hint="PDF, image, text or Office file · up to 25 MB"
-            onPick={(files) => void upload.pick(files)}
-          />
-        </Field>
-        <UploadList
-          items={upload.items}
-          onRemove={upload.remove}
-          onRetry={upload.retry}
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Document Type")} hint="e.g. invoice, bill_of_lading">
-            <Input
-              value={docType}
-              onChange={(e) => setDocType(e.target.value)}
-              placeholder="invoice"
-            />
-          </Field>
-          <Field label="File Context">
-            <Select
-              value={fileContext}
-              onChange={(e) => setFileContext(e.target.value)}
-            >
-              {FILE_CONTEXTS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            label={tr("Reference")}
-            hint="Optional business key (entity_ref)"
-            className="sm:col-span-2"
-          >
-            <Input
-              value={entityRef}
-              onChange={(e) => setEntityRef(e.target.value)}
-              placeholder="DOSSIER-2026-0042"
-            />
-          </Field>
-        </div>
-        {error && <ErrorState message={error} />}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            Upload
-          </Button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
+type View = "documents" | "mail";
 const VIEWS = [
   { value: "documents", label: tr("Documents") },
   { value: "mail", label: tr("Mail Attachments") },
 ];
-const DOC_FILTERS = [
-  { value: "", label: "All" },
-  { value: "VERIFIED", label: "Verified" },
-  { value: "ARCHIVED", label: "Archived" },
-];
-const PAGE_SIZE = 25;
+const AREA_LABEL: Record<Area, string> = {
+  finance: "Finance",
+  sales: "Sales",
+  operations: "Operations",
+  procurement: "Procurement",
+  hr: "HR",
+  company: "Company",
+};
+const AREA_CHIPS = [{ value: "", label: tr("All") }, ...AREAS.map((a) => ({ value: a, label: tr(AREA_LABEL[a]) }))];
 
-/** What the preview dialog needs from a library row. */
-const previewOf = (r: Row): VaultPreviewDocument => ({
-  doc_id: String(r.doc_id),
-  title: r.name ? String(r.name) : tr("Document"),
-  filename: r.download_name == null ? null : String(r.download_name),
-});
+type BelongsFilter = "client" | "supplier" | "entity" | "employee" | "dossier";
+const BELONGS_LABEL: Record<BelongsFilter, string> = {
+  client: "Client",
+  supplier: "Supplier",
+  entity: "Corporate Entity",
+  employee: "Employee",
+  dossier: "Operations File",
+};
 
-/** The row's area in the reader's language (the server sends both). */
-const areaOf = (r: Row) =>
+type Filters = {
+  doc_type: string;
+  belongs_kind: BelongsFilter | "";
+  belongs_id: string;
+  belongs_label: string;
+  mine: boolean;
+  from: string;
+  to: string;
+  status: string;
+  format: string;
+  signed: boolean;
+};
+const NO_FILTERS: Filters = {
+  doc_type: "",
+  belongs_kind: "",
+  belongs_id: "",
+  belongs_label: "",
+  mine: false,
+  from: "",
+  to: "",
+  status: "",
+  format: "",
+  signed: false,
+};
+
+/** How many of the More Filters are set, for the button's count. */
+const filterCount = (f: Filters) =>
+  [f.doc_type, f.belongs_id, f.mine, f.from || f.to, f.status, f.format, f.signed].filter(Boolean).length;
+
+const firstOfMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+};
+
+const areaOf = (r: LibraryRow) =>
   String((i18n.language?.startsWith("fr") ? r.area_label_fr : r.area_label) ?? "");
+
+function DocumentIndexRow({
+  r,
+  selected,
+  onOpen,
+  mail,
+}: {
+  r: LibraryRow;
+  selected: boolean;
+  onOpen: () => void;
+  mail: boolean;
+}) {
+  const sub = mail ? [r.mail_subject, dateFmt(r.created_at)] : [r.type_label, areaOf(r), dateFmt(r.created_at)];
+  return (
+    <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-medium">{rowName(r, tr("Document"))}</span>
+        <span className="truncate text-xs text-muted-foreground">{sub.filter(Boolean).join(" · ")}</span>
+      </span>
+      {r.status && r.status.toUpperCase() !== "VERIFIED" ? <StatusPill status={r.status} /> : null}
+    </IndexRow>
+  );
+}
+
+function MoreFilters({
+  open,
+  onClose,
+  value,
+  onChange,
+}: {
+  open: boolean;
+  onClose: () => void;
+  value: Filters;
+  onChange: (f: Filters) => void;
+}) {
+  const types = useResource(() => libraryTypes(), []);
+  const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch });
+  const pick = (id: string | null, label: string) => set({ belongs_id: id || "", belongs_label: label });
+  const any = { value: "", label: tr("Any") };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={tr("More Filters")}
+      placement="right"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => onChange(NO_FILTERS)}>
+            {tr("Clear Filters")}
+          </Button>
+          <Button onClick={onClose}>{tr("Done")}</Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <Field label={tr("Document Type")}>
+          <Select
+            aria-label={tr("Document Type")}
+            value={value.doc_type}
+            onValueChange={(v) => set({ doc_type: v })}
+            options={[any, ...(types.data ?? []).map((t) => ({ value: t.code, label: t.label }))]}
+            placeholder={tr("Any")}
+          />
+        </Field>
+        <Field label={tr("Belongs To")}>
+          <Select
+            aria-label={tr("Belongs To")}
+            value={value.belongs_kind}
+            onValueChange={(v) => set({ belongs_kind: v as BelongsFilter | "", belongs_id: "", belongs_label: "" })}
+            options={[
+              any,
+              ...(Object.keys(BELONGS_LABEL) as BelongsFilter[]).map((k) => ({ value: k, label: tr(BELONGS_LABEL[k]) })),
+            ]}
+            placeholder={tr("Any")}
+          />
+        </Field>
+        {value.belongs_kind === "entity" && (
+          <EntityPicker value={value.belongs_id || null} onChange={(id) => pick(id, "")} label={tr("Corporate Entity")} />
+        )}
+        {(value.belongs_kind === "client" || value.belongs_kind === "supplier") && (
+          <SearchSelect
+            path={value.belongs_kind === "client" ? "/clients" : "/suppliers"}
+            label={tr(BELONGS_LABEL[value.belongs_kind])}
+            value={value.belongs_label}
+            placeholder={tr("Search by name")}
+            getKey={(r: Row) => String(r.client_id ?? r.supplier_id)}
+            getLabel={(r: Row) => String(r.name ?? "")}
+            onSelect={(r: Row) => pick(String(r.client_id ?? r.supplier_id), String(r.name ?? ""))}
+          />
+        )}
+        {value.belongs_kind === "employee" &&
+          (value.belongs_id ? (
+            <div className="flex items-center justify-between gap-2 rounded-[10px] border px-3 py-2 text-sm">
+              <span className="truncate">{value.belongs_label}</span>
+              <Button size="sm" variant="ghost" onClick={() => pick(null, "")}>
+                {tr("Change")}
+              </Button>
+            </div>
+          ) : (
+            <EmployeePicker label={tr("Employee")} onPick={(e) => pick(e.employee_id, e.full_name || "")} />
+          ))}
+        {value.belongs_kind === "dossier" && (
+          <OperationsFilePicker
+            label={tr("Operations File")}
+            value={value.belongs_id || null}
+            onSelect={(f) => pick(f.dossier_id, fileLabel(f))}
+            onClear={() => pick(null, "")}
+          />
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={tr("Added From")}>
+            <DateField value={value.from} onChange={(v) => set({ from: v })} max={value.to || undefined} />
+          </Field>
+          <Field label={tr("Added To")}>
+            <DateField value={value.to} onChange={(v) => set({ to: v })} min={value.from || undefined} />
+          </Field>
+        </div>
+        <Field label={tr("Status")}>
+          <Select
+            aria-label={tr("Status")}
+            value={value.status}
+            onValueChange={(v) => set({ status: v })}
+            options={[
+              any,
+              { value: "VERIFIED", label: tr("Verified") },
+              { value: "PENDING", label: tr("Pending Review") },
+              { value: "ARCHIVED", label: tr("Archived") },
+            ]}
+            placeholder={tr("Any")}
+          />
+        </Field>
+        <Field label={tr("Format")}>
+          <Select
+            aria-label={tr("Format")}
+            value={value.format}
+            onValueChange={(v) => set({ format: v })}
+            options={[
+              any,
+              { value: "pdf", label: "PDF" },
+              { value: "image", label: tr("Image") },
+              { value: "office", label: tr("Office File") },
+              { value: "other", label: tr("Other") },
+            ]}
+            placeholder={tr("Any")}
+          />
+        </Field>
+        <Checkbox checked={value.mine} onCheckedChange={(v) => set({ mine: v })} label={tr("Added By Me")} />
+        <Checkbox checked={value.signed} onCheckedChange={(v) => set({ signed: v })} label={tr("Signed")} />
+      </div>
+    </Dialog>
+  );
+}
 
 export function DocumentsPage() {
   const can = useCan("MOD-64");
   const reload = useRefresh();
-  const [page, setPage] = React.useState(0);
-  const [uploadOpen, setUploadOpen] = React.useState(false);
-  const [view, setView] = React.useState("documents");
+  const [confirm, confirmDialog] = useConfirm();
+  const [params, setParams] = useSearchParams();
+  const [view, setView] = React.useState<View>("documents");
   const mail = view === "mail";
-  const [filter, setFilter] = React.useState("");
+  const [area, setArea] = React.useState("");
+  const [filters, setFilters] = React.useState<Filters>(NO_FILTERS);
+  const [moreOpen, setMoreOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
   const search = useDebounced(q, 300);
-  React.useEffect(() => {
-    setPage(0);
-  }, [view, filter, search]);
-  const { rows, error, total } = useListPaged<Row>("/documents", {
+  const [page, setPage] = React.useState(0);
+  const [selected, setSelected] = React.useState<LibraryRow | null>(null);
+  const [upload, setUpload] = React.useState<{ open: boolean; replaces: LibraryRow | null }>({
+    open: false,
+    replaces: null,
+  });
+  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => setPage(0), [view, area, filters, search]);
+
+  const list = useListPaged<LibraryRow>("/documents", {
     page,
     pageSize: PAGE_SIZE,
     tab: view,
-    status: filter || undefined,
+    area: mail ? undefined : area || undefined,
     q: search,
+    doc_type: filters.doc_type || undefined,
+    belongs_kind: filters.belongs_id ? filters.belongs_kind : undefined,
+    belongs_id: filters.belongs_id || undefined,
+    mine: filters.mine ? "1" : undefined,
+    from: filters.from || undefined,
+    to: filters.to || undefined,
+    status: filters.status || undefined,
+    format: filters.format || undefined,
+    signed: filters.signed ? "1" : undefined,
   });
-  React.useEffect(() => {
-    // Archiving the last row on the last page should land on the page before it.
-    if (rows?.length === 0 && page > 0) setPage(page - 1);
-  }, [rows, page]);
-  const [rowBusy, setRowBusy] = React.useState<string | null>(null);
-  const [rowError, setRowError] = React.useState<string | null>(null);
-  // In-app preview — the same dialog the operations file's Documents tab uses,
-  // so a document can be looked at from the vault register without downloading
-  // it first. Null when nothing is open.
-  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(
-    null,
-  );
-  // `?focus=<doc_id>` — a ⌘K result or a link — opens that document's preview
-  // once the register has loaded it (meeting 6, G5), then drops the param so a
-  // closed preview stays closed on refresh.
-  const { focusId, clear: clearFocus } = useFocusRow(rows);
-  React.useEffect(() => {
-    if (!focusId || !rows) return;
-    const hit = rows.find((r) => String(r.doc_id) === focusId);
-    // A document older than the register's first page is still opened: the
-    // preview reads it by id, and the server holds it to the same reader rule.
-    setPreview(hit ? previewOf(hit) : { doc_id: focusId, title: tr("Document") });
-    clearFocus();
-  }, [focusId, rows, clearFocus]);
+  const rows = list.rows;
+  const tiles = useResource(() => libraryTiles(view), [view, rows]);
 
-  async function withRow(id: string, fn: () => Promise<unknown>) {
-    setRowBusy(id);
-    setRowError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setRowError(errMsg(e));
-    } finally {
-      setRowBusy(null);
-    }
-  }
-  const archive = (id: string) =>
-    withRow(id, async () => {
-      await tenant(`/documents/${id}`, { method: "DELETE" });
-      reload();
-    });
-  // Saved under the row's own name with the extension of what is stored (a
-  // scan stays a .png). A real Save-As (anchor click) rather than a pop-up
-  // tab: the fetch is awaited first, so window.open after it gets pop-up
-  // blocked and the button appears to do nothing.
-  const download = (r: Row) =>
-    withRow(String(r.doc_id), () =>
-      downloadVaultDoc(String(r.doc_id), String(r.download_name ?? "document")),
+  // A ⌘K result or a link (`?focus=<doc_id>`) opens that document, on this
+  // page of the list or not: the server reads it by id under the same rule.
+  const focusId = params.get("focus");
+  React.useEffect(() => {
+    if (!focusId) return;
+    let live = true;
+    tenant<LibraryRow>(`/documents/${encodeURIComponent(focusId)}`)
+      .then((row) => {
+        if (live && row) setSelected(row);
+      })
+      .catch((e) => {
+        if (live) setError(errMsg(e));
+      });
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        p.delete("focus");
+        return p;
+      },
+      { replace: true },
     );
+    return () => {
+      live = false;
+    };
+  }, [focusId, setParams]);
+
+  // On a desktop the first document opens with the list, so the right pane is
+  // never an empty frame. On a phone nothing opens until a row is tapped.
+  React.useEffect(() => {
+    if (!selected && !focusId && rows && rows.length && isDesktopNow()) setSelected(rows[0]);
+  }, [rows, selected, focusId]);
+
+  const clearAll = () => {
+    setArea("");
+    setQ("");
+    setFilters(NO_FILTERS);
+  };
+
+  const archive = async (row: LibraryRow) => {
+    const ok = await confirm({
+      title: tr("Archive Document"),
+      body: rowName(row, tr("Document")),
+      confirmLabel: tr("Archive"),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await archiveDocument(row.doc_id);
+      setSelected(null);
+      reload();
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  };
+
+  const tile = (key: "all" | "this_month" | "pending" | "signed") => num(tiles.data?.[key] ?? 0);
+  const monthOn = filters.from === firstOfMonth() && !filters.to;
+  const more = filterCount(filters);
+  const narrowed = !!search.trim() || !!area || more > 0;
+  const openUpload = () => setUpload({ open: true, replaces: null });
 
   return (
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Vault & Compliance" to="/vault" />}
         title={tr("Documents")}
-        description="Uploaded evidence, held with a tamper-evident fingerprint for each file."
-        action={
-          can("create") && <Button onClick={() => setUploadOpen(true)}>Upload document</Button>
-        }
+        action={can("create") ? <Button onClick={openUpload}>{tr("Upload Documents")}</Button> : undefined}
       />
       <HubTabs />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Chips
-            label={tr("Document View")}
-            value={view}
-            options={VIEWS}
-            onChange={setView}
-          />
-          <Chips
-            label="Filter documents by status"
-            value={filter}
-            options={DOC_FILTERS}
-            onChange={setFilter}
-          />
-        </div>
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={tr("Search name, number or party")}
-          aria-label={tr("Search name, number or party")}
-          className="max-w-xs"
+      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <Chips
+          label={tr("Document View")}
+          value={view}
+          options={VIEWS}
+          onChange={(v) => {
+            setView(v as View);
+            setSelected(null);
+          }}
         />
+        <div className="flex items-center gap-2">
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={tr("Search name, number or party")}
+            aria-label={tr("Search name, number or party")}
+            className="lg:w-80"
+          />
+          <Button variant="outline" onClick={() => setMoreOpen(true)}>
+            {more ? `${tr("More Filters")} (${more})` : tr("More Filters")}
+          </Button>
+        </div>
       </div>
 
-      {rowError && (
-        <div className="mb-3">
-          <ErrorState message={rowError} />
-        </div>
-      )}
-
-      {error ? (
-        <ErrorState message={error} />
-      ) : rows === null ? (
-        <SkeletonTable />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          title={
-            filter || search.trim()
-              ? "No documents match"
-              : mail
-                ? tr("No Mail Attachments")
-                : "No documents yet"
-          }
-          hint={
-            filter || search.trim()
-              ? "Try another filter or search."
-              : mail
-                ? undefined
-                : "Upload a document to the vault."
-          }
-        />
-      ) : (
+      {!mail && (
         <>
-          <Table>
-            <THead>
-              <TR>
-                <TH>{tr("Name")}</TH>
-                <TH>{mail ? tr("Mail Subject") : tr("Type")}</TH>
-                {!mail && <TH>{trc("Area", "document")}</TH>}
-                <TH>Ver.</TH>
-                <TH>{tr("Status")}</TH>
-                <TH>Uploaded</TH>
-                <TH>{tr("Actions")}</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {rows.map((r) => {
-                const id = String(r.doc_id);
-                const archived =
-                  String(r.status ?? "").toUpperCase() === "ARCHIVED";
-                return (
-                  <TR key={id}>
-                    <TD className="text-sm font-medium">{cell(r.name)}</TD>
-                    <TD className="text-sm">
-                      {cell(mail ? r.mail_subject : r.type_label)}
-                    </TD>
-                    {!mail && <TD className="text-sm">{cell(areaOf(r))}</TD>}
-                    <TD className="num text-sm">{cell(r.version_no)}</TD>
-                    <TD className="text-sm">
-                      <StatusPill status={String(r.status ?? "—")} />
-                    </TD>
-                    <TD className="text-sm">{dateFmt(r.created_at)}</TD>
-                    <TD>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={archived}
-                          onClick={() => setPreview(previewOf(r))}
-                        >
-                          {tr("Preview")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          loading={rowBusy === id}
-                          onClick={() => download(r)}
-                        >
-                          Download
-                        </Button>
-                        {!archived && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            loading={rowBusy === id}
-                            onClick={() => archive(id)}
-                          >
-                            Archive
-                          </Button>
-                        )}
-                      </div>
-                    </TD>
-                  </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={total}
-            onPageChange={setPage}
-            className="flex-col items-start sm:flex-row sm:items-center"
-          />
+          <KpiRow>
+            <KpiTile label={tr("All")} value={tile("all")} tone={narrowed ? "accent" : "info"} onClick={clearAll} />
+            <KpiTile
+              label={tr("Added This Month")}
+              value={tile("this_month")}
+              tone={monthOn ? "info" : "accent"}
+              onClick={() => setFilters({ ...filters, from: monthOn ? "" : firstOfMonth(), to: "" })}
+            />
+            <KpiTile
+              label={tr("Pending Review")}
+              value={tile("pending")}
+              tone={filters.status === "PENDING" ? "warn" : "accent"}
+              onClick={() => setFilters({ ...filters, status: filters.status === "PENDING" ? "" : "PENDING" })}
+            />
+            <KpiTile
+              label={tr("Signed")}
+              value={tile("signed")}
+              tone={filters.signed ? "ok" : "accent"}
+              onClick={() => setFilters({ ...filters, signed: !filters.signed })}
+            />
+          </KpiRow>
+          <div className="mt-3">
+            <Chips label={trc("Area", "document")} value={area} options={AREA_CHIPS} onChange={setArea} />
+          </div>
         </>
       )}
 
-      <UploadDocumentForm
-        open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
+      {error && (
+        <div className="mt-3">
+          <ErrorState message={error} />
+        </div>
+      )}
+
+      <div className="mt-4">
+        {list.error ? (
+          <ErrorState message={list.error} />
+        ) : (
+          <SplitPane
+            storageKey="vault.documents"
+            label={tr("Document list width")}
+            defaultSize={380}
+            min={260}
+            max={560}
+            activeKind={tr("Document")}
+            active={!!selected}
+            onClose={() => setSelected(null)}
+            sheetTitle={selected ? rowName(selected, tr("Document")) : null}
+          >
+            <div className="space-y-2">
+              <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+                {rows === null ? (
+                  <LoadingRow label={tr("Loading…")} />
+                ) : rows.length === 0 ? (
+                  <EmptyState
+                    title={
+                      narrowed ? tr("No documents match") : mail ? tr("No Mail Attachments") : tr("No documents yet")
+                    }
+                    action={
+                      narrowed ? (
+                        <Button variant="outline" onClick={clearAll}>
+                          {tr("Clear Filters")}
+                        </Button>
+                      ) : !mail && can("create") ? (
+                        <Button onClick={openUpload}>{tr("Upload Documents")}</Button>
+                      ) : undefined
+                    }
+                  />
+                ) : (
+                  rows.map((r) => (
+                    <DocumentIndexRow
+                      key={r.doc_id}
+                      r={r}
+                      mail={mail}
+                      selected={!!selected && selected.doc_id === r.doc_id}
+                      onOpen={() => setSelected(r)}
+                    />
+                  ))
+                )}
+              </div>
+              <Pagination page={page} pageSize={PAGE_SIZE} total={list.total} onPageChange={setPage} />
+            </div>
+            {selected ? (
+              <DocumentPanel
+                key={selected.doc_id}
+                row={selected}
+                onNewVersion={(row) => setUpload({ open: true, replaces: row })}
+                onArchive={archive}
+                onOpenVersion={(id) => {
+                  if (id !== selected.doc_id) setPreview({ doc_id: id, title: rowName(selected, tr("Document")) });
+                }}
+              />
+            ) : (
+              <EmptyState title={tr("No document open")} />
+            )}
+          </SplitPane>
+        )}
+      </div>
+
+      <MoreFilters open={moreOpen} onClose={() => setMoreOpen(false)} value={filters} onChange={setFilters} />
+
+      <DocumentUploadDialog
+        open={upload.open}
+        replaces={upload.replaces}
+        onClose={() => setUpload({ open: false, replaces: null })}
         onSaved={() => {
           setPage(0);
+          setSelected(null);
           reload();
         }}
       />
 
-      <VaultPreviewDialog
-        document={preview}
-        onClose={() => setPreview(null)}
-      />
+      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
+      {confirmDialog}
     </section>
   );
 }
-
-/* ═══════════════════════════════════ SIGNATURES ═══════════════════════════════════ */

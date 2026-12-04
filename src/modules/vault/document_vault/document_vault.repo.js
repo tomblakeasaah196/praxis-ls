@@ -106,9 +106,13 @@ async function namedRows(client, ids) {
   const { rows } = await client.query(
     `SELECT dv.doc_id, dv.doc_type, dv.entity_ref, dv.status, dv.version_no, dv.created_at, dv.updated_at,
             dv.original_name, dv.uploaded_by, dv.storage_path, dv.client_id, dv.dossier_id, dv.content_hash,
+            dv.title, dv.tags, dv.expires_on, dv.replaces_doc_id, dv.doc_type_ref_id,
+            ${library.SIGNED} AS signed, NOT ${library.CURRENT} AS replaced,
             ${c.type_label} AS type_label, ${c.number} AS number, ${c.party} AS party, ${c.area} AS area,
             ${c.category} AS category, ${c.file_name} AS file_name, ${c.mail_subject} AS mail_subject,
             ${c.corporate_entity} AS corporate_entity_id,
+            r.p AS ref_prefix, r.rid AS ref_id, ${c.client_ref} AS client_ref, ${c.supplier_ref} AS supplier_ref,
+            ${c.subject_employee} AS subject_employee,
             (SELECT u.full_name FROM app_user u WHERE u.user_id = dv.uploaded_by) AS uploaded_by_name
        FROM document_vault dv ${library.REF_JOIN}
       WHERE dv.doc_id = ANY($1::uuid[])`,
@@ -128,15 +132,13 @@ function libraryPage(client, reach, q = {}) {
   return withoutJit(client, () => pageOf(client, reach, q));
 }
 
-async function pageOf(client, reach, q) {
-  const { limit, offset } = page(q);
-  const params = [limit, offset];
-  const c = library.columns();
+/** The library's filters, as SQL over `dv`, `r` and `h`, binding onto `params`. */
+function filtersOf(reach, q, params, c) {
   const bind = (v, cast) => {
     params.push(v);
     return `$${params.length}::${cast}`;
   };
-  const wh = [HAS_FILE, `${c.category} = ${bind(q.tab === "mail" ? "mail" : "business", "text")}`];
+  const wh = [HAS_FILE, library.CURRENT, `${c.category} = ${bind(q.tab === "mail" ? "mail" : "business", "text")}`];
   wh.push(library.readable(reach, params, c));
   if (q.status) wh.push(`dv.status = ${bind(String(q.status).toUpperCase(), "text")}`);
   else wh.push("dv.status <> 'ARCHIVED'");
@@ -145,24 +147,125 @@ async function pageOf(client, reach, q) {
   if (q.entity_ref) wh.push(`dv.entity_ref = ${bind(q.entity_ref, "text")}`);
   if (q.dossier_id) wh.push(`dv.dossier_id = ${bind(q.dossier_id, "uuid")}`);
   if (q.client_id) wh.push(`dv.client_id = ${bind(q.client_id, "uuid")}`);
+  if (truthy(q.mine)) wh.push(`dv.uploaded_by = ${bind(reach.userId, "uuid")}`);
+  if (q.from) wh.push(`dv.created_at >= ${bind(q.from, "date")}`);
+  if (q.to) wh.push(`dv.created_at < ${bind(q.to, "date")} + 1`);
+  if (q.format && library.FORMATS[q.format]) wh.push(library.FORMATS[q.format]);
+  if (truthy(q.signed)) wh.push(library.SIGNED);
+  if (q.belongs_kind && q.belongs_id) {
+    const id = bind(q.belongs_id, "uuid");
+    const by = {
+      client: `${c.client_ref} = ${id}`,
+      supplier: `${c.supplier_ref} = ${id}`,
+      entity: `${c.corporate_entity} = ${id}`,
+      employee: `${c.subject_employee} = ${id}`,
+      dossier: `(dv.dossier_id = ${id} OR (r.p = 'dossier' AND r.rid = ${id}))`,
+    }[q.belongs_kind];
+    if (by) wh.push(by);
+  }
   const words = String(q.q || "").split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
-  // The searchable text is built once per row, in its own LATERAL, after the
-  // cheap conditions: written into each word's condition it was planned once
-  // per word, and a two-word search spent a second planning.
-  const hay = words.length
-    ? `CROSS JOIN LATERAL (SELECT search_fold(concat_ws(' ', dv.original_name, dv.doc_type, ${c.type_label}, ${c.number}, ${c.party}, ${c.mail_subject})) AS text) h`
+  for (const word of words) {
+    wh.push(`h.text LIKE search_fold(${bind(`%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`, "text")})`);
+  }
+  return { wh, words };
+}
+
+/** A query-string flag: `1`, `true` or a real true. */
+const truthy = (v) => v === true || v === "1" || v === "true";
+
+/**
+ * The searchable text is built once per row, in its own LATERAL, after the
+ * cheap conditions: written into each word's condition it was planned once
+ * per word, and a two-word search spent a second planning.
+ */
+const hayOf = (c, words) =>
+  words.length
+    ? `CROSS JOIN LATERAL (SELECT search_fold(concat_ws(' ', dv.original_name, dv.title, array_to_string(dv.tags, ' '), dv.doc_type, ${c.type_label}, ${c.number}, ${c.party}, ${c.mail_subject})) AS text) h`
     : "";
-  const matched = words.map((word) => `h.text LIKE search_fold(${bind(`%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`, "text")})`);
+
+async function pageOf(client, reach, q) {
+  const { limit, offset } = page(q);
+  const params = [limit, offset];
+  const c = library.columns();
+  const { wh, words } = filtersOf(reach, q, params, c);
   const { rows } = await client.query(
     `SELECT dv.doc_id, ${TOTAL_COL}
-       FROM document_vault dv ${library.REF_JOIN} ${hay}
-      WHERE ${wh.concat(matched).join(" AND ")}
+       FROM document_vault dv ${library.REF_JOIN} ${hayOf(c, words)}
+      WHERE ${wh.join(" AND ")}
       ORDER BY dv.created_at DESC, dv.doc_id DESC
       LIMIT $1 OFFSET $2`,
     params,
   );
   const { rows: ids, total } = splitTotal(rows);
   return { rows: await namedRows(client, ids.map((r) => r.doc_id)), total };
+}
+
+/**
+ * The four tiles over what this reader may see on the tab: every document,
+ * those added this month, those waiting for review, those signed. Counted
+ * before the other filters, so a tile reads the same whatever is narrowed.
+ */
+function libraryTiles(client, reach, q = {}) {
+  return withoutJit(client, async () => {
+    const params = [];
+    const c = library.columns();
+    const { wh } = filtersOf(reach, { tab: q.tab }, params, c);
+    const { rows } = await client.query(
+      `SELECT count(*)::int AS all,
+              count(*) FILTER (WHERE dv.created_at >= date_trunc('month', now()))::int AS this_month,
+              count(*) FILTER (WHERE dv.status = 'PENDING')::int AS pending,
+              count(*) FILTER (WHERE ${library.SIGNED})::int AS signed
+         FROM document_vault dv ${library.REF_JOIN}
+        WHERE ${wh.join(" AND ")}`,
+      params,
+    );
+    return rows[0];
+  });
+}
+
+/**
+ * Every version of a file, newest first: the files it replaced and the files
+ * that replaced it, followed both ways from the one asked.
+ */
+async function versionsOf(client, docId) {
+  const { rows } = await client.query(
+    `WITH RECURSIVE back AS (
+       SELECT dv.doc_id, dv.replaces_doc_id, 0 AS depth FROM document_vault dv WHERE dv.doc_id = $1::uuid
+       UNION ALL
+       SELECT p.doc_id, p.replaces_doc_id, b.depth + 1 FROM document_vault p JOIN back b ON p.doc_id = b.replaces_doc_id
+        WHERE b.depth < 50
+     ), fwd AS (
+       SELECT dv.doc_id, 0 AS depth FROM document_vault dv WHERE dv.doc_id = $1::uuid
+       UNION ALL
+       SELECT n.doc_id, f.depth + 1 FROM document_vault n JOIN fwd f ON n.replaces_doc_id = f.doc_id
+        WHERE f.depth < 50
+     )
+     SELECT dv.doc_id, dv.version_no, dv.created_at, dv.original_name, dv.status,
+            (SELECT u.full_name FROM app_user u WHERE u.user_id = dv.uploaded_by) AS uploaded_by_name
+       FROM document_vault dv
+      WHERE dv.doc_id IN (SELECT doc_id FROM back UNION SELECT doc_id FROM fwd)
+      ORDER BY dv.version_no DESC, dv.created_at DESC`,
+    [docId],
+  );
+  return rows;
+}
+
+/** Title, area, tags, expiry and version of a file filed on the library. */
+async function updateFiling(client, docId, patch) {
+  const sets = [];
+  const params = [docId];
+  const cols = [["title", "text"], ["area", "text"], ["tags", "text[]"], ["expires_on", "date"], ["replaces_doc_id", "uuid"], ["version_no", "int"]];
+  for (const [col, cast] of cols) {
+    if (patch[col] === undefined) continue;
+    params.push(patch[col]);
+    sets.push(`${col} = $${params.length}::${cast}`);
+  }
+  if (!sets.length) return get(client, docId);
+  const { rows } = await client.query(
+    `UPDATE document_vault SET ${sets.join(", ")}, updated_at = now() WHERE doc_id = $1 RETURNING *`,
+    params,
+  );
+  return rows[0];
 }
 
 /** Whether this reader may read this document (any status, placeholder or not). */
@@ -180,4 +283,7 @@ async function readableOne(client, reach, docId) {
   return rows.length > 0;
 }
 
-module.exports = { getByRef, insert, updateSync, get, list, listPaged, archive, libraryPage, libraryRows, isReadable };
+module.exports = {
+  getByRef, insert, updateSync, get, list, listPaged, archive,
+  libraryPage, libraryRows, libraryTiles, versionsOf, updateFiling, isReadable,
+};

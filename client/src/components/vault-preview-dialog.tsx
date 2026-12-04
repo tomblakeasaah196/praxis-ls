@@ -16,25 +16,32 @@ export type VaultPreviewDocument = {
 const browserPreviewable = (type: string) =>
   type === "application/pdf" || type.startsWith("image/") || type.startsWith("text/");
 
-export function VaultPreviewDialog({
-  document,
-  onClose,
+/**
+ * The stored file itself, shown where the browser can: a PDF, an image or
+ * plain text. Anything else (Word, Excel) says so and is downloaded instead.
+ * Used by the preview dialog and by the Documents library's side panel.
+ */
+export function VaultPreviewBody({
+  docId,
+  title,
+  className = "h-[70vh]",
 }: {
-  document: VaultPreviewDocument | null;
-  onClose: () => void;
+  docId: string;
+  title: string;
+  /** Height of the shown file. */
+  className?: string;
 }) {
   const [url, setUrl] = React.useState<string | null>(null);
   const [type, setType] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (!document) return;
     let disposed = false;
     let objectUrl: string | null = null;
     setUrl(null);
     setType("");
     setError(null);
-    fetchVaultDoc(document.doc_id)
+    fetchVaultDoc(docId)
       .then((blob) => {
         if (disposed) return;
         objectUrl = URL.createObjectURL(blob);
@@ -48,11 +55,44 @@ export function VaultPreviewDialog({
       disposed = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [document]);
+  }, [docId]);
 
+  const canPreview = url && browserPreviewable(type);
+  return (
+    <>
+      {!url && !error && <LoadingRow label={tr("Loading document…")} />}
+      {error && <ErrorState message={error} />}
+      {canPreview && type.startsWith("image/") && (
+        <div className={`flex justify-center overflow-auto rounded-lg border border-border bg-muted/30 p-3 ${className}`}>
+          <img src={url} alt={title} className="max-h-full max-w-full object-contain" />
+        </div>
+      )}
+      {canPreview && !type.startsWith("image/") && (
+        <iframe src={url} title={title} className={`w-full rounded-lg border border-border bg-white ${className}`} />
+      )}
+      {url && !canPreview && (
+        <div className="rounded-lg border border-border bg-muted/30 px-4 py-8 text-center">
+          <p className="text-sm font-medium text-foreground">
+            {tr("This file type cannot be displayed by the browser.")}
+          </p>
+          <p className="micro mt-1 text-muted-foreground">
+            {tr("Download it to open it in Word, Excel, or another installed application.")}
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function VaultPreviewDialog({
+  document,
+  onClose,
+}: {
+  document: VaultPreviewDocument | null;
+  onClose: () => void;
+}) {
   if (!document) return null;
   const filename = document.filename || document.title || "document";
-  const canPreview = url && browserPreviewable(type);
 
   return (
     <Dialog
@@ -63,37 +103,10 @@ export function VaultPreviewDialog({
       size="wide"
     >
       <div className="space-y-3">
-        {!url && !error && <LoadingRow label={tr("Loading document…")} />}
-        {error && <ErrorState message={error} />}
-        {canPreview && type.startsWith("image/") && (
-          <div className="flex max-h-[70vh] justify-center overflow-auto rounded-lg border border-border bg-muted/30 p-3">
-            <img src={url} alt={document.title} className="max-h-[66vh] max-w-full object-contain" />
-          </div>
-        )}
-        {canPreview && !type.startsWith("image/") && (
-          <iframe
-            src={url}
-            title={document.title}
-            className="h-[70vh] w-full rounded-lg border border-border bg-white"
-          />
-        )}
-        {url && !canPreview && (
-          <div className="rounded-lg border border-border bg-muted/30 px-4 py-8 text-center">
-            <p className="text-sm font-medium text-foreground">
-              {tr("This file type cannot be displayed by the browser.")}
-            </p>
-            <p className="micro mt-1 text-muted-foreground">
-              {tr("Download it to open it in Word, Excel, or another installed application.")}
-            </p>
-          </div>
-        )}
+        <VaultPreviewBody docId={document.doc_id} title={document.title} />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>{tr("Close")}</Button>
-          <Button
-            type="button"
-            disabled={!url}
-            onClick={() => void downloadVaultDoc(document.doc_id, filename)}
-          >
+          <Button type="button" onClick={() => downloadVaultDoc(document.doc_id, filename)}>
             {tr("Download")}
           </Button>
         </div>

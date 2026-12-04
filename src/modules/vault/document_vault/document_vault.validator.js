@@ -2,6 +2,16 @@
 const { z } = require("zod");
 const { passthrough } = require("../../../shared/http/validate");
 const { AppError } = require("../../../utils/errors");
+const { AREA_KEYS } = require("./document_vault.library");
+
+/**
+ * Tags arrive as a list (JSON) or as one comma-separated field (multipart,
+ * where every part is a string). Either way: trimmed, unique, at most 20.
+ */
+const tagList = z
+  .union([z.array(z.string().max(40)).max(20), z.string().max(800)])
+  .transform((v) => [...new Set((Array.isArray(v) ? v : v.split(",")).map((t) => t.trim()).filter(Boolean))].slice(0, 20));
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date is YYYY-MM-DD");
 
 const schemas = {
   create: z.object({
@@ -23,6 +33,14 @@ const schemas = {
     // What the person called the file. `storage_path` is a random key, so
     // without this the vault cannot answer "where is the one I uploaded".
     original_name: z.string().max(255).optional().nullable(),
+    // 14980 — a file filed on the library itself, belonging to no record:
+    // what it is, which part of the business reads it, words to find it by,
+    // when it stops being valid, and the file it is a new version of.
+    title: z.string().trim().max(200).optional().nullable(),
+    area: z.enum(AREA_KEYS).optional().nullable(),
+    tags: tagList.optional().nullable(),
+    expires_on: isoDate.optional().nullable(),
+    replaces_doc_id: z.string().guid().optional().nullable(),
   }),
   // AI-facing: the document is in the URL for the HTTP routes, but a copilot
   // call has no URL — it passes one flat object, so the id must be IN the schema.
