@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Lean access (14930, 4 Dec 2026) changes nobody's access. Proven on Postgres.
+ * Lean access (14950, 4 Dec 2026) changes nobody's access. Proven on Postgres.
  *
  * ── WHAT "NOBODY GAINS OR LOSES ACCESS" MEANS HERE ─────────────────────────
  *
@@ -20,7 +20,7 @@
  *
  * ── WHAT RUNS BETWEEN BEFORE AND AFTER ─────────────────────────────────────
  *
- *   1. 14930 itself, again (it must be idempotent, and it writes no grant).
+ *   1. 14950 itself, again (it must be idempotent, and it writes no grant).
  *   2. For EVERY role and EVERY module whose grant reads as a level (not
  *      Custom), that level is written back through the same function the new
  *      role screen calls. A level must be a lossless name for its ticks: if
@@ -69,7 +69,7 @@ const { access } = require("@praxis/shared");
 const hasDb = !!process.env.DATABASE_URL;
 const d = hasDb ? describe : describe.skip;
 
-const MIGRATION = path.join(__dirname, "..", "..", "migrations", "tenant", "14930_lean_access.sql");
+const MIGRATION = path.join(__dirname, "..", "..", "migrations", "tenant", "14950_lean_access.sql");
 const COLS = access.FLAGS.join(", ");
 
 d("lean access changes nobody's access (real schema)", () => {

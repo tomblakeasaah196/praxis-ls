@@ -9,14 +9,14 @@ const base = makeRepo({ table: "role", pk: "role_id", activeColumn: null, search
   filterable: [],
   // SEC H3. The body reaches only these. `code` is here for CREATE, where the
   // service makes it from the name; an update never carries it (the validator
-  // refuses it, the service drops it, and 14930's trigger refuses the change).
+  // refuses it, the service drops it, and 14950's trigger refuses the change).
   // `is_system` and `personal_user_id` are never a request's to write.
   writable: ["code", "name", "description", "is_line_manager"],
 });
 
 /**
  * Every role an administrator can see and assign: everything except the
- * hidden per-person roles that hold one person's extras (14930). Unpaginated,
+ * hidden per-person roles that hold one person's extras (14950). Unpaginated,
  * because the role list is short and every picker needs all of it; the old
  * page of 50 would have cut roles off a picker without saying so. System
  * roles first, then by name, so the starter roles read as the templates.

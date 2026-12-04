@@ -218,7 +218,7 @@ module.exports = {
   // security-critical permission.changed event (→ Watch-the-Watcher) and
   // invalidates the grant cache, same as create/update above.
   async upsertGrant(client, { data, actor }) {
-    // A person's own extras (14930) are written through PUT /users/:id/extras,
+    // A person's own extras (14950) are written through PUT /users/:id/extras,
     // which refuses your own. This door would otherwise skip that check.
     const { rows: owner } = await client.query(
       "SELECT personal_user_id FROM role WHERE role_id = $1", [data.role_id]);

@@ -13,7 +13,7 @@
  *
  * ── EXTRAS ARE A ROLE THAT BELONGS TO ONE PERSON ──────────────────────────
  *
- * See migrations/tenant/14930_lean_access.sql. The role is made the first time
+ * See migrations/tenant/14950_lean_access.sql. The role is made the first time
  * someone is given an extra, assigned through `user_role`, and read by
  * `requirePermission` exactly as every other role is. So an extra can never be
  * enforced differently from a role grant: there is one resolution path.

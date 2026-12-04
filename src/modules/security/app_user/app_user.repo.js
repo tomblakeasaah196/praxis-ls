@@ -314,10 +314,10 @@ async function setStatus(client, id, status) {
   return rows[0] || null;
 }
 /**
- * Replace a person's ASSIGNED roles. Their own-access role (14930) is not one
+ * Replace a person's ASSIGNED roles. Their own-access role (14950) is not one
  * of those: the user form never shows it, so it never sends it, and a save
  * that deleted it would quietly take away every extra they were given. It is
- * left in place; 14930's trigger refuses one named for somebody else.
+ * left in place; 14950's trigger refuses one named for somebody else.
  */
 async function setRoles(client, id, roleIds) {
   await client.query(
@@ -335,7 +335,7 @@ async function roleCodes(client, id) {
   const { rows } = await client.query("SELECT r.code FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = $1", [id]);
   return rows.map((r) => r.code);
 }
-/** A person's ASSIGNED roles: never their own-access role (14930), which no
+/** A person's ASSIGNED roles: never their own-access role (14950), which no
  *  form shows and nobody assigns. Every caller compares these with what a
  *  role picker sends (SEC H4), or shows them as role chips. */
 async function roleIds(client, id) {

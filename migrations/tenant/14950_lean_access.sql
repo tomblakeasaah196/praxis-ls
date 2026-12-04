@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT — 14930 Lean access: per-person extras, and a role code that holds
+-- TENANT — 14950 Lean access: per-person extras, and a role code that holds
 -- (owner decisions of 4 Dec 2026; SmartLS tracker I-01, I-02, I-03).
 --
 -- ── NOTHING HERE CHANGES WHO CAN DO WHAT ──────────────────────────────────
@@ -37,7 +37,7 @@
 ALTER TABLE role ADD COLUMN IF NOT EXISTS personal_user_id uuid;
 
 COMMENT ON COLUMN role.personal_user_id IS
-  'Set on the one role that holds a person''s own extra access (14930). Hidden from role lists; assignable only to that person (trigger user_role_personal_owner). NULL on every ordinary role.';
+  'Set on the one role that holds a person''s own extra access (14950). Hidden from role lists; assignable only to that person (trigger user_role_personal_owner). NULL on every ordinary role.';
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_role_personal_user
     ON role(personal_user_id)

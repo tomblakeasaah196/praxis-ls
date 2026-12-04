@@ -7,7 +7,7 @@
  * tracker I-03). An administrator types a name; the code is derived once, with
  * a suffix on a clash and on the two codes the product gives meaning to (CEO is
  * the bypass every check honours), and is then locked here, in the validator,
- * and by 14930's trigger. Before this, `PATCH /roles/:id` on an `edit` grant
+ * and by 14950's trigger. Before this, `PATCH /roles/:id` on an `edit` grant
  * could set any role's code to CEO.
  *
  * START FROM ANOTHER ROLE. `from_role_id` creates the role as a copy of an
