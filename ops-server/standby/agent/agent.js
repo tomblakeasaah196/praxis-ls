@@ -1157,12 +1157,38 @@ async function reverseSync() {
   await syncRoles(CFG.localDb, CFG.mainDb);
   const done = [];
   for (const db of dbs.filter(plan.plainIdent)) {
+    // A way back begun before (a retry, as on the first drill): its subscription
+    // holds a connection to the database, which then cannot be set aside. It is
+    // rebuilt below like the rest, so it goes, and its slot here with it.
+    const back = plan.backName(db);
+    const hadBack = await onMain("postgres", async (cli) => (await cli.query(
+      "SELECT 1 FROM pg_subscription s JOIN pg_database d ON d.oid = s.subdbid WHERE s.subname = $1 AND d.datname = $2", [back, db])).rows.length > 0);
+    if (hadBack) {
+      await onMain(db, async (cli) => {
+        await cli.query(`ALTER SUBSCRIPTION ${ident(back)} DISABLE`);
+        await cli.query(`ALTER SUBSCRIPTION ${ident(back)} SET (slot_name = NONE)`);
+        await cli.query(`DROP SUBSCRIPTION ${ident(back)}`);
+      });
+      await onLocal(db, (cli) => cli.query(
+        "SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = $1 AND NOT active", [back])).catch(() => {});
+      log("an earlier way back removed before rebuilding it", { db, subscription: back });
+    }
     await onMain("postgres", async (cli) => {
       await cli.query("SET praxis.no_capture = 'on'");
       // The slot this server used to copy from, left behind at promotion.
       await cli.query("SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = $1 AND NOT active", [plan.subName(db)]);
       const { rows } = await cli.query("SELECT 1 FROM pg_database WHERE datname = $1", [db]);
-      if (rows.length) await cli.query(`ALTER DATABASE ${ident(db)} RENAME TO ${ident(`${db}__before_${stamp}`.slice(0, 63))}`);
+      if (!rows.length) return;
+      // The apply worker of a subscription just dropped takes a moment to leave.
+      for (let i = 0; ; i += 1) {
+        try {
+          await cli.query(`ALTER DATABASE ${ident(db)} RENAME TO ${ident(`${db}__before_${stamp}`.slice(0, 63))}`);
+          break;
+        } catch (err) {
+          if (err.code !== "55006" || i >= 30) throw err; // object_in_use
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
     });
     await buildCopy(db, {
       source: CFG.localDb,
