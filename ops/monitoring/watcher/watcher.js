@@ -77,8 +77,15 @@ const DEFAULT_TARGETS = [
   { key: "app", name: "App", kind: "http", url: "https://praxisls.com/api/health/ready" },
   { key: "monitor", name: "Monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
   { key: "admin", name: "Admin Console", kind: "http", url: "https://admin.praxisls.com/" },
-  // praxisls.com points straight at the main server (DNS only, not proxied).
+  // The main server's own address (WATCH_SERVER_HOST): once praxisls.com goes
+  // through Cloudflare's proxy, the name no longer reaches the server itself.
   { key: "server", name: "Main Server", kind: "tcp", host: process.env.WATCH_SERVER_HOST || "praxisls.com", port: 22, expect: "SSH-" },
+  // The app, asked at the main server's own address with its own name and
+  // certificate (doc/STANDBY_RUNBOOK.md): the standby's first observer, which
+  // must not depend on Cloudflare, the second one.
+  ...(process.env.WATCH_ORIGIN_IP
+    ? [{ key: "origin", name: "Main Server App (direct)", kind: "origin", ip: process.env.WATCH_ORIGIN_IP, host: process.env.WATCH_ORIGIN_HOST || "praxisls.com", path: "/api/health" }]
+    : []),
 ];
 
 function targets() {
@@ -129,7 +136,23 @@ function checkTcp(t) {
   });
 }
 
-const check = (t) => (t.kind === "tcp" ? checkTcp(t) : checkHttp(t));
+/** HTTPS to an address, with the name for TLS and Host (the certificate is still checked). */
+function checkOrigin(t) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const req = require("https").get(
+      { host: t.ip, servername: t.host, headers: { Host: t.host, "User-Agent": "praxis-ops-watcher" }, path: t.path || "/", timeout: TIMEOUT_MS },
+      (res) => {
+        res.resume();
+        res.on("end", () => resolve({ ok: res.statusCode === (t.status || 200), ms: Date.now() - started, detail: `answered ${res.statusCode}` }));
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("no answer")));
+    req.on("error", (err) => resolve({ ok: false, ms: Date.now() - started, detail: err.code || err.message }));
+  });
+}
+
+const check = (t) => (t.kind === "tcp" ? checkTcp(t) : t.kind === "origin" ? checkOrigin(t) : checkHttp(t));
 
 /* ── Deciding (pure, for the tests) ─────────────────────────────────────── */
 

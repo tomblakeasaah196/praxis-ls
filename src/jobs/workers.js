@@ -1203,6 +1203,10 @@ async function main() {
     return;
   }
 
+  // Dormant while the standby server is in charge (role-guard.js): jobs run
+  // on whichever server is active, never on both.
+  await require("../services/platform/standby/role-guard").gate("worker");
+
   await initRedis();
   startWorkers();
   // Monitoring: the Worker check on Status reads this beat.

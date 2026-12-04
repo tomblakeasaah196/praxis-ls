@@ -53,6 +53,10 @@ router.get("/ops/backups/preflight", requireCap("ops.read"), c.backupPreflight);
 router.get("/ops/backups/wal", requireCap("ops.read"), c.walStatus);
 // The pass for the ops server's watch screens (doc/OPS_ADMIN_CONSOLE.md).
 router.get("/ops/watch-pass", requireCap("ops.read"), c.watchPass);
+// The live copy's Switch Now and Switch Back Now (doc/STANDBY_RUNBOOK.md): a
+// ten-minute permission for one of them, which the ops server's watch service
+// checks. ops.restore, like every other recovery action.
+router.post("/ops/standby/token", requireCap("ops.restore"), validateBody("standbyToken"), c.standbyToken);
 router.post("/ops/backups", requireCap("ops.operate"), c.backupAll);
 router.post("/ops/backups/prune", requireCap("ops.operate"), c.backupPrune);
 router.post("/ops/backups/:slug", requireCap("ops.operate"), validateParams("slug"), c.backupOne);

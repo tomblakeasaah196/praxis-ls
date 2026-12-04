@@ -177,8 +177,8 @@ sudo docker exec praxis-standby-agent node agent.js verify          # exact row 
 sudo docker exec praxis-standby-agent node agent.js resync <db>     # rebuild one copy from scratch
 ```
 
-`promote`, `reverse-sync`, `return-status` and `return` are the switch's; see the
-runbook before using them.
+`switch-now`, `switch-back-now`, `drill`, `promote`, `reverse-sync`,
+`return-status` and `return` are the switch's; see `doc/STANDBY_RUNBOOK.md` first.
 
 ## 8. Proven, and kept proven
 
@@ -234,3 +234,6 @@ agent builds the copies, the app and the relay.
 | `ops-server/standby/setup-repl-user.sh` | The tunnel's account, once per server |
 | `scripts/ops/documents-to-r2.js` | The one-time move of the documents |
 | `scripts/ci/standby-replication.js` | The CI proof against every real migration |
+| `ops-server/standby/agent/controller.js`, `switch.js`, `cloudflare.js` | The switch: when (two observers, hold-off, quiet hour), and how |
+| `src/services/platform/standby/role.js`, `role-guard.js`, `scripts/ops/standby-role.js` | Which server is in charge, and the main server staying dormant while it is not |
+| `ops-server/standby/cloudflare-real-ip.sh` | The main server's nginx reading visitors' real addresses behind Cloudflare |

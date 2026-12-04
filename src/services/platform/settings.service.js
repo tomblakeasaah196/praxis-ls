@@ -46,6 +46,11 @@ const SPEC = {
   // reconstructed here. Testing a reconstruction is how a test passes against
   // settings nothing else reads.
   "storage.backup": { probe: probes.backupStorage, cfg: () => ({}) },
+  // The live copy's switch (doc/STANDBY_RUNBOOK.md): a Cloudflare token that
+  // may edit praxisls.com's DNS only. The standby agent reads it from its copy
+  // of this table (so it works while the main server is down) and moves the
+  // proxied records with it; it also proves the ops server's certificate.
+  "standby.cloudflare": { probe: probes.cloudflareDns, cfg: (value, secret) => ({ token: secret, zone: value && value.zone }) },
   // doc/OPS_PLATFORM_PLAN.md decision 1. The key every backup set is encrypted
   // with: secret only. The probe checks it is an age key and shows its public
   // half. The same key is on the ops server and in the owner's Bitwarden.

@@ -348,11 +348,16 @@ describe("ops server bundle", () => {
       "ops-server/standby/install.sh",
       "ops-server/standby/agent/agent.js",
       "ops-server/standby/agent/plan.js",
+      "ops-server/standby/agent/controller.js",
+      "ops-server/standby/agent/cloudflare.js",
+      "ops-server/standby/agent/switch.js",
+      "ops-server/standby/cloudflare-real-ip.sh",
       "ops-server/standby/link/link.sh",
       ".github/workflows/deploy-ops.yaml",
     ];
     // Loopback and "every interface" are not addresses anyone could find the server by.
-    const named = (f) => (read(f).match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g) || []).filter((a) => !a.startsWith("127.") && a !== "0.0.0.0");
+    // Cloudflare's published ranges (a.b.c.d/nn) are Cloudflare's, not ours.
+    const named = (f) => (read(f).match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b(?!\/\d)/g) || []).filter((a) => !a.startsWith("127.") && a !== "0.0.0.0");
     for (const f of files) expect([f, named(f)]).toEqual([f, []]);
   });
 });

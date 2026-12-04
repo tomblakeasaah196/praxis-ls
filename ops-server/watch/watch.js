@@ -60,8 +60,12 @@ const CFG = {
   port: Number(process.env.WATCH_PORT || 8090),
   watcherFile: process.env.WATCHER_STATUS || "/watcher/status.json",
   agentState: process.env.AGENT_STATE || "/backups/state/state.json",
-  // The live copy's standby agent (doc/STANDBY.md), every ten seconds.
+  // The live copy's standby agent (doc/STANDBY.md), every ten seconds, and
+  // its signed note of which server is in charge.
   standbyStatus: process.env.STANDBY_STATUS || "/standby/status.json",
+  standbyRole: process.env.STANDBY_ROLE || "/standby/role.json",
+  // Where an accepted Switch Now / Switch Back Now is left for the agent.
+  requestsDir: process.env.STANDBY_REQUESTS || "/requests",
   dataDir: process.env.BACKUP_DATA || "/backups/data",
   keyFile: process.env.KEY_FILE || "/secrets/watch.key",
   stateDir: process.env.WATCH_STATE_DIR || "/state",
@@ -232,6 +236,31 @@ function standbyShape(standby, now = Date.now()) {
     settings_error: s.settings && s.settings.error ? String(s.settings.error) : null,
     problems: (s.problems || []).map(String).slice(0, 10),
     history: (s.history || []).slice(-10).map((h) => ({ at: h.at || null, event: String(h.event || ""), ms: num(h.ms), reason: h.reason ? String(h.reason) : null })),
+    switch: switchShape(s.switch),
+  };
+}
+
+const VERDICTS = ["up", "down", "unknown"];
+
+/** The switch's state (doc/STANDBY_RUNBOOK.md), for the console's Switch Over card. */
+function switchShape(w) {
+  if (!w || typeof w !== "object") return null;
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const str = (v) => (typeof v === "string" ? v : null);
+  return {
+    phase: ["normal", "holdoff", "standing_in"].includes(w.phase) ? w.phase : "normal",
+    armed: w.armed === true,
+    armed_why: str(w.armedWhy),
+    incident: w.incident ? { deadline: str(w.incident.deadline), hold_minutes: num(w.incident.holdMinutes), down_since: str(w.incident.downSince) } : null,
+    stand_in: w.standIn ? { since: str(w.standIn.since), reason: str(w.standIn.reason), return_at: str(w.standIn.returnAt), drill: w.standIn.drill === true } : null,
+    reverse: ["none", "building", "in_step", "behind"].includes(w.reverse) ? w.reverse : null,
+    observers: {
+      watcher: VERDICTS.includes(w.observers && w.observers.watcher) ? w.observers.watcher : "unknown",
+      edge: VERDICTS.includes(w.observers && w.observers.edge) ? w.observers.edge : "unknown",
+    },
+    last_drill: w.lastDrill ? { at: str(w.lastDrill.at), over_ms: num(w.lastDrill.overMs), back_ms: num(w.lastDrill.backMs) } : null,
+    drills: { enabled: !!(w.drills && w.drills.enabled), next: w.drills ? str(w.drills.next) : null },
+    last_error: w.lastError ? { at: str(w.lastError.at), action: str(w.lastError.action), error: String(w.lastError.error || "").slice(0, 300) } : null,
   };
 }
 
@@ -437,6 +466,16 @@ async function handle(req, res) {
     return send(res, w && Date.now() - w.mtimeMs < WATCHER_FRESH_MS ? 204 : 503);
   }
 
+  // Which server is in charge (src/services/platform/standby/role.js): the
+  // agent's signed note, passed on exactly as written. Public: it names no
+  // address and means nothing without the key both servers hold. The main
+  // server reads it every few seconds, so it costs one small file read.
+  if (p === "/watch/role" && req.method === "GET") {
+    const r = await readJson(CFG.standbyRole);
+    if (!r) return send(res, 404, err("NO_ROLE", "The standby agent has not written a role note yet."));
+    return send(res, 200, r.doc);
+  }
+
   const ip = clientIp(req);
   if (limited(ip)) return send(res, 429, err("TOO_MANY_ATTEMPTS", "Too many failed attempts. Wait 15 minutes."));
   const identity = readKey();
@@ -493,7 +532,84 @@ async function handle(req, res) {
     return send(res, 200, { data: { pass: issued.pass, expires_at: issued.expires_at } });
   }
 
+  if (p === "/watch/switch" && req.method === "POST") return switchRequest(req, res, identity, ip);
+
   return send(res, 404, err("NOT_FOUND", "Not found"));
+}
+
+/**
+ * Switch Now / Switch Back Now (doc/STANDBY_RUNBOOK.md). Accepted only with:
+ *
+ *   a TOKEN   a ten-minute permission for exactly this action, issued to a
+ *             person signed in with ops.restore by whichever server serves the
+ *             console (POST /api/platform/ops/standby/token); or
+ *   a LINK    the one-time "Switch now" link from a hold-off email (proof of the
+ *             mailbox), together with this device's pass (proof of a sign-in);
+ *             it can only switch over, and only until that hold-off ends.
+ *
+ * Either is good once. An accepted request is a file the standby agent picks up
+ * within ten seconds; it decides again for itself (a switch back still needs the
+ * main server to hold everything entered on the standby).
+ */
+async function switchRequest(req, res, identity, ip) {
+  let b;
+  try {
+    b = JSON.parse((await readBody(req)) || "{}");
+  } catch (e) {
+    return send(res, e.status || 400, err("BAD_REQUEST", "Send JSON: { \"action\": \"switch-now\", \"token\": \"...\" }."));
+  }
+  const action = b.action;
+  if (action !== "switch-now" && action !== "switch-back-now") return send(res, 400, err("BAD_ACTION", "The action must be switch-now or switch-back-now."));
+  let who;
+  let via;
+  let once;
+  let incident = null;
+  if (b.token) {
+    const v = passes.verify(identity, String(b.token));
+    if (!v.ok || v.payload.kind !== "switch" || !(v.payload.caps || []).includes("ops.restore") || !(v.payload.caps || []).includes(`standby:${action}`)) {
+      failed(ip);
+      return send(res, 401, err("TOKEN_INVALID", v.reason === "expired" ? "This permission has expired. Press the button again." : "This permission does not allow that."));
+    }
+    who = v.payload.email || v.payload.name || v.payload.sub;
+    via = "console";
+    once = v.payload;
+  } else if (b.link) {
+    if (action !== "switch-now") return send(res, 400, err("BAD_ACTION", "A link from an email can only switch over."));
+    const l = passes.verify(identity, String(b.link));
+    if (!l.ok || l.payload.kind !== "switch-link") {
+      failed(ip);
+      return send(res, 401, err("LINK_INVALID", l.reason === "expired" ? "This link has expired: the hold-off it belonged to is over." : "This link is not valid."));
+    }
+    const auth = String(req.headers.authorization || "");
+    const presented = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    const v = passes.verify(identity, presented);
+    if (!presented || !v.ok || v.payload.kind !== "pass" || revoked(v.payload, await revocations())) {
+      failed(ip);
+      return send(res, 401, err("PASS_REQUIRED", "Open the link on a device that has signed in to the console before (it holds a pass)."));
+    }
+    who = v.payload.email || v.payload.name || v.payload.sub;
+    via = "email link";
+    once = l.payload;
+    incident = String(l.payload.sub).split(":")[2] || null;
+  } else {
+    return send(res, 401, err("TOKEN_REQUIRED", "A switch needs a permission from a signed-in session, or the link from the email."));
+  }
+  const first = await oneAtATime(async () => {
+    if ((await usedLinks())[once.sub]) return false;
+    await markUsed(once.sub, once.exp);
+    return true;
+  });
+  if (!first) {
+    failed(ip);
+    return send(res, 401, err("ALREADY_USED", "This permission or link has already been used."));
+  }
+  const id = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
+  await fsp.mkdir(CFG.requestsDir, { recursive: true });
+  const tmp = path.join(CFG.requestsDir, `.${id}.tmp`);
+  await fsp.writeFile(tmp, JSON.stringify({ action, by: who, via, incident, at: new Date().toISOString() }));
+  await fsp.rename(tmp, path.join(CFG.requestsDir, `${id}.json`));
+  log("switch requested", { action, by: who, via, ip });
+  return send(res, 202, { data: { accepted: true, action, message: action === "switch-now" ? "Accepted. The standby server takes over within a minute." : "Accepted. The switch back starts within a minute, once the main server holds everything." } });
 }
 
 function start() {
@@ -542,4 +658,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { revoke, revoked, revocations, shape, standbyShape, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS, STANDBY_FRESH_MS };
+module.exports = { revoke, revoked, revocations, shape, standbyShape, switchRequest, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS, STANDBY_FRESH_MS };

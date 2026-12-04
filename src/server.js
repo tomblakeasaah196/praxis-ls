@@ -1062,7 +1062,9 @@ function start() {
   // up, returning 200, and silently doing nothing. The depreciation bug had
   // 100% uptime and a zero error rate; the only symptom was a number that
   // should have been rising and was flat.
-  require("./shared/observability/business-metrics").start();
+  // Not on the live copy (STANDBY_MODE): its connections are read-only, and
+  // these write. They start when it takes over, with STANDBY_MODE=false.
+  if (!config.STANDBY_MODE) require("./shared/observability/business-metrics").start();
 
   // If workers are enabled in-process (e.g. ENABLE_WORKERS=true in dev or single-container mode), start the worker runtime.
   if (config.ENABLE_WORKERS && !config.STANDBY_MODE) {
@@ -1076,7 +1078,7 @@ function start() {
     logger.info({ port: config.PORT, env: config.NODE_ENV }, "praxis-ls api listening"),
   );
   // Monitoring: this process says it is alive once a minute (process_beat).
-  require("./shared/observability/process-beat").start("api");
+  if (!config.STANDBY_MODE) require("./shared/observability/process-beat").start("api");
   // Real-time layer (Smart Comms) attaches to the same HTTP server.
   require("./realtime").initSocket(server);
   const shutdown = (sig) => {
@@ -1088,6 +1090,12 @@ function start() {
   return server;
 }
 
-if (require.main === module) start();
+// Dormant while the standby server is in charge (role-guard.js): the API then
+// opens no database connection and answers 503, until this server is active.
+if (require.main === module) {
+  require("./services/platform/standby/role-guard")
+    .gate("api")
+    .then(() => start());
+}
 
 module.exports = { buildApp, start, buildCorsOptions, buildCspDirectives, buildPublicCspDirectives, buildScriptSrc };

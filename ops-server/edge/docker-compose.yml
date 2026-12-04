@@ -30,11 +30,14 @@ services:
       - ./conf:/etc/caddy:ro
       - ./local:/etc/caddy-local:ro
       - ./console:/srv/console:ro
+      # The live copy's certificate for the tenant addresses (doc/STANDBY_RUNBOOK.md).
+      - ../standby/certs:/certs:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
       - watch
-    networks: [edge]
+    # `standby`: the live copy's network, to reach its app when it stands in.
+    networks: [edge, standby]
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
@@ -60,6 +63,8 @@ services:
       WATCHER_STATUS: /watcher/status.json
       AGENT_STATE: /backups/state/state.json
       STANDBY_STATUS: /standby/status.json
+      STANDBY_ROLE: /standby/role.json
+      STANDBY_REQUESTS: /requests
       BACKUP_DATA: /backups/data
       KEY_FILE: /secrets/watch.key
       WATCH_STATE_DIR: /state
@@ -77,6 +82,9 @@ services:
       # The live copy's status (doc/STANDBY.md); only status.json in it is
       # readable by this service's group.
       - ../standby/state:/standby:ro
+      # The one place it may write besides its own state: an accepted switch
+      # request, for the standby agent to pick up (and check again itself).
+      - ../standby/requests:/requests
       - ./secrets:/secrets:ro
     # Healthy while it answers at all: a 503 from /watch/health is the
     # WATCHER having stopped, which the GitHub probe reports, not this.
@@ -93,6 +101,10 @@ services:
 
 networks:
   edge: {}
+  # Created by install-all.sh, shared with ops-server/standby/docker-compose.yml.
+  standby:
+    name: praxis-standby-net
+    external: true
 
 volumes:
   caddy-data:
