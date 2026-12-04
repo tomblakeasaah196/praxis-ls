@@ -249,6 +249,8 @@ async function recordReport(body) {
       detail: {
         documents_held: body.drive.configured && Array.isArray(body.drive.documents) ? body.drive.documents.length : null,
         listing_error: body.drive.configured ? listingError(body.drive) : null,
+        // The last daily retention: what Drive kept and removed (morning summary).
+        retention: body.drive.configured ? body.drive.retention || null : null,
       },
     });
   }
