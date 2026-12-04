@@ -45,8 +45,10 @@ function paged(rows, limit, offset) {
 
 /**
  * One query as the case dialog reads it: the employee, who raised it, who
- * closed it, and every sanction that cites it (newest first, declined ones
- * included, so the record shows a decline as well as what replaced it).
+ * closed it, and every sanction that cites it: the live one first, then the
+ * declined ones newest first, so the record shows a decline as well as what
+ * replaced it. Status before time, because two decisions taken in one
+ * transaction share a created_at.
  */
 async function get(client, id) {
   const { rows } = await client.query(
@@ -58,7 +60,7 @@ async function get(client, id) {
                        'reason', s.reason, 'effective_date', s.effective_date, 'end_date', s.end_date,
                        'query_unanswered', s.query_unanswered, 'decision_note', s.decision_note,
                        'approved_at', s.approved_at, 'created_at', s.created_at)
-                     ORDER BY s.created_at DESC)
+                     ORDER BY (s.status = 'REJECTED'), s.created_at DESC)
                 FROM hr_sanction s WHERE s.hr_query_id = hq.hr_query_id
             ), '[]'::json) AS sanctions
        FROM hr_query hq
