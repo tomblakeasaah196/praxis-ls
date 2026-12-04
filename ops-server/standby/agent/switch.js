@@ -208,7 +208,7 @@ reverse_proxy praxis-standby-api:8080 {
     saving: `# Written by the standby agent. The data is being handed back to the main server.
 header Retry-After 60
 header Content-Type "text/html; charset=utf-8"
-respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Saving</title><body style='font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1b2430'><h1 style='font-size:1.4rem'>Saving your work</h1><p>Praxis LS is moving back to its main server. This takes about a minute. Nothing you entered is lost. Reload this page shortly.</p><script>setTimeout(function(){location.reload()},20000)</script>" 503
+respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><meta http-equiv=refresh content=20><title>Saving</title><body style='font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1b2430'><h1 style='font-size:1.4rem'>Saving your work</h1><p>Praxis LS is moving back to its main server. This takes about a minute. Nothing you entered is lost. Reload this page shortly.</p>" 503
 `,
   };
 
