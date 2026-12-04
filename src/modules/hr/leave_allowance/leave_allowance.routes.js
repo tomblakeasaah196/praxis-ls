@@ -36,6 +36,8 @@ router.get("/mine", controller.mine);
 router.get("/mine/balances", controller.myBalances);
 // Self-service request — the employee is the caller, no MOD grant needed.
 router.post("/mine", validator.mineCreate, controller.createMine);
+// Cancelling or withdrawing your own request. A note is required, as for HR.
+router.post("/mine/:id/cancel", validator.cancel, controller.cancelMine);
 
 /* ── Catalogues, before /:id ── */
 router.get("/types", requirePermission(M, "view"), controller.listTypes);

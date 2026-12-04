@@ -12,6 +12,12 @@ import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harn
 import { MyHrPage } from "./my-hr";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
+// Only the cancel call is replaced, so a test can see what it was sent.
+const cancelMyLeave = vi.fn();
+vi.mock("@/lib/hr-api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
+  return { ...actual, cancelMyLeave: (...a: unknown[]) => cancelMyLeave(...a) };
+});
 // The Pay tab's Confirm Receipt and the advance dialog's signing step both
 // read who is signed in.
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -49,6 +55,8 @@ const ROUTES = {
       status: "CANCELLED",
       cancel_note: "Plans changed",
     },
+    { leave_request_id: "l3", kind: "leave", leave_type_name: "Sick leave", starts_on: "2099-03-02", ends_on: "2099-03-03", days: 2, status: "APPROVED" },
+    { leave_request_id: "l4", kind: "leave", leave_type_name: "Unpaid leave", starts_on: "2099-05-04", ends_on: "2099-05-05", days: 2, status: "REQUESTED" },
   ],
   "/payroll/mine": [
     { payroll_run_item_id: "p11", period_code: "2026-11", gross: 250000, net_pay: 185000, status: "DISBURSED" },
@@ -215,6 +223,27 @@ describe("My HR", () => {
     const user = open("/workspace/my-hr?tab=leave");
     await user.click(await screen.findByRole("button", { name: /My Requests/ }));
     expect(await screen.findByText("Plans changed")).toBeInTheDocument();
+  });
+
+  it("lets the employee cancel approved leave that has not ended, or withdraw a pending one", async () => {
+    open("/workspace/my-hr?tab=requests");
+    await screen.findByText("Sick leave");
+    // Over in August 2026: HR's to change. Already cancelled: nothing to do.
+    expect(screen.getAllByRole("button", { name: "Cancel Leave" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Withdraw Request" })).toHaveLength(1);
+  });
+
+  it("will not cancel without a note, and sends the note when there is one", async () => {
+    cancelMyLeave.mockReset().mockResolvedValue({});
+    const user = open("/workspace/my-hr?tab=requests");
+    await screen.findByText("Sick leave");
+    await user.click(screen.getByRole("button", { name: "Cancel Leave" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel Leave" }));
+    expect(cancelMyLeave).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByRole("textbox"), "Trip postponed");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel Leave" }));
+    expect(cancelMyLeave).toHaveBeenCalledWith("l3", "Trip postponed");
   });
 
   it("drops the sub-tab when the tab changes", async () => {

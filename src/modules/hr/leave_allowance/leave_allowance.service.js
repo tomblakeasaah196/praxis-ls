@@ -330,6 +330,28 @@ module.exports = {
   },
 
   /**
+   * An employee cancels their OWN request (owner, 4 Dec 2026): a pending one is
+   * withdrawn, an approved one gives its days back, and either needs a note.
+   *
+   * Someone else's request is a 404, not a 403: whether it exists is not theirs
+   * to learn. Leave that has already ended is HR's to change, because giving
+   * back days that were taken is a correction, not a change of plan.
+   */
+  async cancelMine(client, { id, note, actor = {} }) {
+    if (!actor.employee_id) throw new AppError("NO_EMPLOYEE", "No employee record on this account", 422);
+    const row = await repo.findById(client, id);
+    if (!row || row.employee_id !== actor.employee_id) {
+      throw new AppError("NOT_FOUND", "Leave request not found", 404);
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const ends = row.ends_on instanceof Date ? row.ends_on.toISOString().slice(0, 10) : String(row.ends_on || "").slice(0, 10);
+    if (row.status === "APPROVED" && isLeave(row.kind) && ends && ends < today) {
+      throw new AppError("INVALID_TRANSITION", "That leave has already ended. Ask HR to change it.", 422);
+    }
+    return this.cancel(client, { id, note, actor });
+  },
+
+  /**
    * Give the days back.
    *
    * APPROVED used to be terminal, so an employee whose plans changed left a

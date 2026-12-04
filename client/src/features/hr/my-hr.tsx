@@ -53,6 +53,7 @@ import { DEDUCTION_KIND_LABEL, periodLabel } from "./payroll-shared";
 import { useSearchParams } from "react-router-dom";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
+import { usePrompt } from "@/components/ui/use-prompt";
 import { Callout } from "@/components/ui/callout";
 import { AccessLink } from "@/components/ui/access-link";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
@@ -574,10 +575,53 @@ function Overview({
 
 /* ── the other tabs ───────────────────────────────────────────────────────── */
 
+/** Can this request still be cancelled by the person it belongs to? A pending
+ *  one can be withdrawn; an approved one until its last day has passed. */
+function cancellable(l: Leave): boolean {
+  if (l.status === "REQUESTED") return true;
+  if (l.status !== "APPROVED" || (l.kind || "leave") !== "leave") return false;
+  const ends = String(l.ends_on || "").slice(0, 10);
+  // Two ISO days compared as text; nothing here is shown to anyone.
+  return !ends || ends >= new Date().toISOString().slice(0, 10);
+}
+
 function LeaveTab({ onRequestLeave, balances }: { balances: MyHrData["balances"]; onRequestLeave: () => void }) {
   const [view, setView] = useView(LEAVE_TABS, "balance");
+  const [prompt, promptDialog] = usePrompt();
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const refresh = useRefreshPaths();
+  const toast = useToast();
+
+  async function cancel(l: Leave) {
+    const withdrawing = l.status === "REQUESTED";
+    const note = await prompt({
+      title: withdrawing ? tr("Withdraw this request?") : tr("Cancel this leave?"),
+      description: withdrawing
+        ? tr("HR will no longer see it.")
+        : tr("The days go back to your balance and HR is told."),
+      label: tr("Reason for Cancelling"),
+      multiline: true,
+      validate: (v) => (v.trim().length < 3 ? tr("Say why, in a few words.") : null),
+      confirmLabel: withdrawing ? tr("Withdraw Request") : tr("Cancel Leave"),
+      cancelLabel: tr("Keep Leave"),
+    });
+    if (note === null) return;
+    setBusy(l.leave_request_id);
+    try {
+      await hrApi.cancelMyLeave(l.leave_request_id, note);
+      toast.success(withdrawing ? tr("Request withdrawn") : tr("Leave cancelled"));
+      refresh("/leave/mine");
+      balances.reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div>
+      {promptDialog}
       <SubTabs label={tr("Leave views")} views={LEAVE_TABS} value={view} onChange={setView} names={LEAVE_VIEW_LABEL} />
       {view === "balance" && (
         <>
@@ -618,10 +662,23 @@ function LeaveTab({ onRequestLeave, balances }: { balances: MyHrData["balances"]
                     <p className="mt-1 text-sm text-muted-foreground">{l.cancel_note}</p>
                   )}
                 </div>
-                <div className="num text-xs text-muted-foreground">
-                  {dateFmt(l.starts_on)}
-                  {l.ends_on ? ` → ${dateFmt(l.ends_on)}` : ""}
-                  {Number(l.days) > 0 ? `, ${tv("{{n}} days", { n: Number(l.days) })}` : ""}
+                <div className="flex items-center gap-3">
+                  <div className="num text-xs text-muted-foreground">
+                    {dateFmt(l.starts_on)}
+                    {l.ends_on ? ` → ${dateFmt(l.ends_on)}` : ""}
+                    {Number(l.days) > 0 ? `, ${tv("{{n}} days", { n: Number(l.days) })}` : ""}
+                  </div>
+                  {cancellable(l) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={busy === l.leave_request_id}
+                      disabled={busy !== null}
+                      onClick={() => void cancel(l)}
+                    >
+                      {l.status === "REQUESTED" ? tr("Withdraw Request") : tr("Cancel Leave")}
+                    </Button>
+                  )}
                 </div>
               </div>
             ))

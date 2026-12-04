@@ -37,6 +37,13 @@ module.exports = {
     });
   }),
 
+  /** The caller cancels their own request. No MOD grant: it is theirs, and
+   *  the service refuses anyone else's. */
+  cancelMine: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.cancelMine(c, { id: req.params.id, note: req.body.note, actor: actor(req) }));
+    res.json({ data: row });
+  }),
+
   decide: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.decide(c, { id: req.params.id, status: req.body.status, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Leave request not found", 404);

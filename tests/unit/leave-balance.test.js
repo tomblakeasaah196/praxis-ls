@@ -191,6 +191,58 @@ describe("cancelling leave", () => {
   });
 });
 
+describe("an employee cancelling their own request", () => {
+  const FUTURE = { starts_on: "2099-08-03", ends_on: "2099-08-07" };
+  const me = { user_id: "u1", employee_id: "e1" };
+
+  it("gives approved days back, with the note", async () => {
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, ...FUTURE, status: "APPROVED" });
+    const posted = withLedger([{ kind: "ACCRUAL", days: 9 }, { kind: "TAKEN", days: -5 }]);
+
+    const row = await service.cancelMine(db, { id: "req-1", note: "Plans changed", actor: me });
+
+    expect(row.status).toBe("CANCELLED");
+    expect(row.cancel_note).toBe("Plans changed");
+    expect(posted).toEqual([expect.objectContaining({ kind: "RETURNED", days: 5 })]);
+  });
+
+  it("withdraws a pending request, returning nothing", async () => {
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, ...FUTURE, status: "REQUESTED" });
+    const posted = withLedger([]);
+    const row = await service.cancelMine(db, { id: "req-1", note: "Not needed", actor: me });
+    expect(row.status).toBe("CANCELLED");
+    expect(posted).toHaveLength(0);
+  });
+
+  it("needs a note", async () => {
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, ...FUTURE, status: "APPROVED" });
+    const posted = withLedger([]);
+    await expect(service.cancelMine(db, { id: "req-1", note: "", actor: me })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(posted).toHaveLength(0);
+  });
+
+  it("will not touch someone else's request, and does not say it exists", async () => {
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, ...FUTURE, status: "APPROVED" });
+    const posted = withLedger([]);
+    await expect(service.cancelMine(db, { id: "req-1", note: "Mine now", actor: { user_id: "u2", employee_id: "e2" } }))
+      .rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+    expect(posted).toHaveLength(0);
+  });
+
+  it("leaves leave that has already ended to HR", async () => {
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, status: "APPROVED" }); // August 2026, over
+    const posted = withLedger([]);
+    await expect(service.cancelMine(db, { id: "req-1", note: "Changed my mind", actor: me }))
+      .rejects.toMatchObject({ code: "INVALID_TRANSITION" });
+    expect(posted).toHaveLength(0);
+  });
+
+  it("needs an employee record on the account", async () => {
+    await expect(service.cancelMine(db, { id: "req-1", note: "x y z", actor: { user_id: "u9" } }))
+      .rejects.toMatchObject({ code: "NO_EMPLOYEE" });
+  });
+});
+
 describe("raising a request", () => {
   it("prices it in working days and stores the count", async () => {
     const created = [];

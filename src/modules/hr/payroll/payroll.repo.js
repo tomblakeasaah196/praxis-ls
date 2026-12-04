@@ -255,8 +255,19 @@ async function payslipsPage(client, employeeId, q = {}) {
   const text = String(q.q || "").trim();
   if (text) {
     params.push(`%${text}%`);
-    wh.push(`(pr.period_code ILIKE $${params.length}
-              OR to_char(to_date(pr.period_code || '-01', 'YYYY-MM-DD'), 'FMMonth YYYY') ILIKE $${params.length})`);
+    const like = params.length;
+    // "août" and "août 2026": the French month name becomes a month number and
+    // is matched against the period code, so no database locale is involved.
+    const fr = require("./period-search").frenchMonthSearch(text);
+    let french = "";
+    if (fr.months.length) {
+      params.push(fr.months);
+      french = ` OR (substr(pr.period_code, 6, 2) = ANY($${params.length}::text[])`;
+      if (fr.year) { params.push(fr.year); french += ` AND substr(pr.period_code, 1, 4) = $${params.length}`; }
+      french += ")";
+    }
+    wh.push(`(pr.period_code ILIKE $${like}
+              OR to_char(to_date(pr.period_code || '-01', 'YYYY-MM-DD'), 'FMMonth YYYY') ILIKE $${like}${french})`);
   }
   const { rows } = await client.query(
     `SELECT pri.payroll_run_item_id, pri.gross, pri.net_pay,

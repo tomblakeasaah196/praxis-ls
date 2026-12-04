@@ -1354,6 +1354,11 @@ export const decideLeave = (id: string, status: "APPROVED" | "REJECTED") =>
 export const cancelLeave = (id: string, note: string) =>
   tenant<LeaveRequest>(`/leave/${id}/cancel`, { method: "POST", body: { note } });
 
+/** Cancel (approved) or withdraw (pending) your OWN request. The note is
+ *  required, as it is when HR cancels. */
+export const cancelMyLeave = (id: string, note: string) =>
+  tenant<LeaveRequest>(`/leave/mine/${id}/cancel`, { method: "POST", body: { note } });
+
 export const leaveTypes = () => tenant<LeaveType[]>("/leave/types");
 export const publicHolidays = () => tenant<PublicHoliday[]>("/leave/holidays");
 export const leaveBalances = (employeeId: string, year?: number) =>
