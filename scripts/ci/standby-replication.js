@@ -188,6 +188,9 @@ async function backupDumpAsTenantRole() {
   const su = m.client(TENANT_DB, { superuser: true });
   await su.connect();
   try {
+    // Test scaffolding, not a schema change: kept out of the copy's replay,
+    // where this role does not exist (the agent syncs roles in production).
+    await su.query("SET praxis.no_capture = 'on'");
     await su.query(`DROP ROLE IF EXISTS ${role}`).catch(() => {});
     await su.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
     await su.query(`GRANT CONNECT ON DATABASE ${TENANT_DB} TO ${role}`);
