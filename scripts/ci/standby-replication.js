@@ -146,6 +146,9 @@ async function main() {
   say("5. schemas and row counts, main against copy");
   await compareAll();
 
+  say("5a. the 6-hour backup's dump, as the tenant's own role, with the standby objects present");
+  await backupDumpAsTenantRole();
+
   say("5b. the nightly sandbox reset (TEST rebuilt from scratch on a database being copied)");
   // Exactly the core of provisioning's wipeSandbox: one transaction that drops
   // the schema and replays every migration and seed into it.
@@ -170,6 +173,94 @@ async function main() {
 
   say("6. taking over: copies stopped, every sequence exactly past its column");
   await takeOver();
+}
+
+/**
+ * The backup dumps each tenant database as the tenant's own role
+ * (backup-set.service.js dumpDatabase), not the superuser. On 4 Dec 2026 both
+ * tenant dumps failed with "permission denied for schema praxis_standby"
+ * until the publisher granted read access. A role that can read the tenant's
+ * own schemas, and nothing granted on praxis_standby by hand, must dump it.
+ */
+async function backupDumpAsTenantRole() {
+  const role = "ci_tenant_app";
+  const password = "ci-only-tenant";
+  const { Client } = require("pg");
+  // The main server, and the copy: a switch back rebuilds the main server's
+  // databases from the copy, grants included, so the copy must carry it too.
+  const servers = [
+    { label: "main", host: config.DB_HOST, port: Number(config.DB_PORT) },
+    { label: "copy", host: env.LOCAL_DB_HOST, port: Number(env.LOCAL_DB_PORT) },
+  ];
+  const superuser = (srv, database = TENANT_DB) =>
+    new Client({ host: srv.host, port: srv.port, database, user: config.TENANT_DB_SUPERUSER, password: config.TENANT_DB_SUPERUSER_PASSWORD });
+
+  // The tenant registry names the role each tenant database is dumped as; the
+  // publisher and the agent grant read access on praxis_standby to it alone.
+  const plat = superuser(servers[0], config.DB_NAME);
+  await plat.connect();
+  try {
+    const t = await plat.query(
+      "INSERT INTO platform.tenant (slug, legal_name, display_name) VALUES ('standbycheck', 'Standby check', 'Standby check') ON CONFLICT (slug) DO UPDATE SET display_name = EXCLUDED.display_name RETURNING tenant_id",
+    );
+    await plat.query(
+      "INSERT INTO platform.tenant_database (tenant_id, db_host, db_name, app_role, secret_ref) VALUES ($1, 'localhost', $2, $3, 'ci') ON CONFLICT DO NOTHING",
+      [t.rows[0].tenant_id, TENANT_DB, role],
+    );
+  } finally {
+    await plat.end();
+  }
+
+  for (const srv of servers) {
+    const su = superuser(srv);
+    await su.connect();
+    try {
+      // Test scaffolding, not a schema change: kept out of the copy's replay,
+      // where this role would not exist (the agent syncs roles in production).
+      await su.query("SET praxis.no_capture = 'on'");
+      await su.query(`DROP ROLE IF EXISTS ${role}`).catch(() => {});
+      await su.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+      await su.query(`GRANT CONNECT ON DATABASE ${TENANT_DB} TO ${role}`);
+      // Every schema the tenant's role owns in production, except the
+      // standby's, whose access must come from the publisher and the agent.
+      const { rows } = await su.query(
+        "SELECT quote_ident(nspname) AS s FROM pg_namespace WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'praxis_standby') AND left(nspname, 3) <> 'pg_'",
+      );
+      for (const { s: schema } of rows) {
+        await su.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
+        await su.query(`GRANT SELECT ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
+        await su.query(`GRANT SELECT ON ALL SEQUENCES IN SCHEMA ${schema} TO ${role}`);
+      }
+    } finally {
+      await su.end();
+    }
+  }
+
+  // The real paths: the publisher on the main server (every deploy runs it),
+  // the agent's addGuards on the copy (every loop), once the registry row has
+  // reached the copy.
+  await publisher.ensureDatabase(TENANT_DB);
+  await waitInStep([config.DB_NAME], { minutes: 2, quiet: true });
+  const copy = superuser(servers[1]);
+  await copy.connect();
+  try {
+    await agent.addGuards(copy);
+  } finally {
+    await copy.end();
+  }
+
+  for (const srv of servers) {
+    const out = path.join(ROOT, `tenant-${srv.label}.dump`);
+    try {
+      execFileSync("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "-h", srv.host, "-p", String(srv.port), "-U", role, "-f", out, TENANT_DB], {
+        env: { ...env, PGPASSWORD: password },
+        stdio: ["ignore", "ignore", "pipe"],
+      });
+    } catch (err) {
+      throw new Error(`the backup's dump of a tenant database failed as the tenant's role on the ${srv.label}: ${String(err.stderr || err.message).trim().slice(-400)}`);
+    }
+    say(`   dumped ${TENANT_DB} on the ${srv.label} as ${role}: ${fs.statSync(out).size} bytes`);
+  }
 }
 
 /** Schemas, row counts and database access, main against copy. */

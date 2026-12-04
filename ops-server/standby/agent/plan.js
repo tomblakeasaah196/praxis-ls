@@ -56,6 +56,11 @@ function buildAppEnv(mainEnvText, local = {}, { active = false } = {}) {
     // Only the main server prepares databases to be copied; the way back is
     // set up by the agent itself (reverseSync).
     STANDBY_PUBLISH: "false",
+    // The role note is for the MAIN server's processes. The copy's app must
+    // never read it: it would take itself for the main server and stand down
+    // the moment this server takes over (first drill, 4 Dec 2026, 5 minutes of
+    // "dormant" for every user). The agent decides this app's role.
+    STANDBY_ROLE_URL: "",
     // This server's relay first while it stands in; the main server's relay as
     // the TCP fallback (smartcomm.turn.service.js).
     TURN_HOST_OVERRIDE: local.STANDBY_TURN_HOST || "",
@@ -73,10 +78,18 @@ function buildAppEnv(mainEnvText, local = {}, { active = false } = {}) {
     UPTIME_PROBE_IN_PROCESS: "false",
     MONITOR_EXPECT_COLLECTOR: "false",
   };
+  // Main's own line for a key set below is left out, so each key has ONE value
+  // here rather than depending on which duplicate a reader keeps.
+  const ours = new Set(Object.keys(overrides));
+  const mainLines = String(mainEnvText || "").replace(/\r\n/g, "\n").split("\n")
+    .filter((l) => {
+      const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(l);
+      return !(m && ours.has(m[1]));
+    });
   const lines = [
     "# Written by the standby agent from the main server's settings. Do not edit:",
     "# it is rewritten whenever the main server's settings change (doc/STANDBY.md).",
-    String(mainEnvText || "").replace(/\r\n/g, "\n").trimEnd(),
+    mainLines.join("\n").trimEnd(),
     "",
     "# ── this server's own values (standby agent) ──",
     ...Object.entries(overrides).map(([k, v]) => `${k}=${v}`),

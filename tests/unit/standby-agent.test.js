@@ -24,7 +24,18 @@ describe("standby agent: the copy's app settings", () => {
     expect(env.TURN_HOST_OVERRIDE).toBe("turn2.example");
     expect(env.TURN_HOST_BACKUP).toBe("turn.example");
     expect(env.TURN_EXTERNAL_IP).toBe("203.0.113.9/10.0.0.9");
-    expect(text.lastIndexOf("DB_HOST=postgres")).toBeGreaterThan(text.indexOf("DB_HOST=localhost"));
+    // Main's own line for a key the agent sets is left out: one value per key.
+    expect(text).not.toContain("DB_HOST=localhost");
+    expect(text.match(/^DB_HOST=/gm)).toHaveLength(1);
+  });
+
+  test("the copy's app never reads the role note, or it stands down when this server takes over", () => {
+    const withNote = ["STANDBY_ROLE_URL=https://admin.example/watch/role", "ENCRYPTION_KEY='k'", ""].join("\n");
+    for (const active of [false, true]) {
+      const text = plan.buildAppEnv(withNote, {}, { active });
+      expect(plan.parseEnv(text).STANDBY_ROLE_URL).toBe("");
+      expect(text).not.toContain("admin.example/watch/role");
+    }
   });
 
   test("as the copy: read-only connections and no jobs; standing in: neither", () => {
@@ -123,7 +134,38 @@ describe("standby objects: the safety properties of the SQL", () => {
 
   test("setting the objects up is never itself recorded", () => {
     expect(sql.trimStart().startsWith("SET LOCAL praxis.no_capture = 'on';")).toBe(true);
-    expect(objects.GRANTS_SQL).toContain("SET LOCAL praxis.no_capture = 'on'");
+    expect(objects.GRANTS_SQL.trimStart().startsWith("SET LOCAL praxis.no_capture = 'on';")).toBe(true);
+  });
+
+  test("the backups' read grant goes to the tenant's own role only, never to PUBLIC", () => {
+    // ddl_log.query is the whole statement a client sent, so it may carry a
+    // data change's values: only the role that already reads the tenant's data.
+    const grant = objects.readGrantSql(["praxis_acme"]);
+    expect(grant).toContain("rolname IN ('praxis_acme')");
+    expect(grant).not.toMatch(/\bPUBLIC\b/);
+    expect(objects.GRANTS_SQL).not.toMatch(/\bTO\s+PUBLIC\b/);
+    // A role this server lacks is skipped, not an error (never stops a copy).
+    expect(grant).toContain("FROM pg_roles WHERE rolname IN");
+    // Nothing to grant, nothing run; a name that could break out is dropped.
+    expect(objects.readGrantSql([])).toBe("");
+    expect(objects.readGrantSql(["x'); DROP TABLE t; --"])).toBe("");
+    expect(objects.DUMP_ROLES_SQL).toContain("FROM platform.tenant_database");
+  });
+
+  test("the read grant is never replayed, on the main server or the copies", () => {
+    const read = (file) => require("fs").readFileSync(require("path").join(__dirname, "../..", file), "utf8");
+    // The publisher: inside the same transaction, after capture is switched off.
+    const pub = read("src/services/platform/standby/publisher.js");
+    const at = pub.indexOf("objects.readGrantSql(roles)");
+    expect(at).toBeGreaterThan(0);
+    expect(pub.slice(at, at + 200)).toContain("SET LOCAL praxis.no_capture = 'on'");
+    // The agent: wherever it adds guards (every copy, and the main server's
+    // databases when a switch back rebuilds them), capture off.
+    const agentSrc = read("ops-server/standby/agent/agent.js");
+    const from = agentSrc.indexOf("async function addGuards");
+    const addGuards = agentSrc.slice(from, agentSrc.indexOf("UNGUARDED_TABLES_SQL", from));
+    expect(addGuards).toContain("objects.readGrantSql(roles)");
+    expect(addGuards).toContain("SET LOCAL praxis.no_capture = 'on'; ${read}");
   });
 
   test("capture never blocks a schema change and skips the copy's own", () => {

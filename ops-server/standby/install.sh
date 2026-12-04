@@ -18,7 +18,7 @@ DEST=/opt/praxis-ops/standby
 VERSION="$(tr -cd 'A-Za-z0-9._-' < "$SRC/../VERSION" 2>/dev/null || true)"
 WATCH_GID=2470
 
-install -d -m 755 "$DEST" "$DEST/agent" "$DEST/link" "$DEST/turn" "$DEST/turn/no-tls" "$DEST/src" "$DEST/appdata" "$DEST/logs"
+install -d -m 755 "$DEST" "$DEST/agent" "$DEST/link" "$DEST/turn" "$DEST/turn/no-tls" "$DEST/src" "$DEST/appdata" "$DEST/appmedia" "$DEST/appuploads" "$DEST/logs"
 install -d -m 700 "$DEST/secrets" "$DEST/secrets/link"
 # status.json and role.json are read by the watch service (group 2470),
 # nothing else here is. requests/ is where it leaves an accepted switch.
@@ -26,7 +26,7 @@ install -d -m 750 -o root -g "$WATCH_GID" "$DEST/state"
 install -d -m 770 -o root -g "$WATCH_GID" "$DEST/requests"
 install -d -m 755 "$DEST/certs"
 # The app writes here as its own user (uid 1000 in the image).
-chown 1000:1000 "$DEST/appdata" "$DEST/logs"
+chown 1000:1000 "$DEST/appdata" "$DEST/appmedia" "$DEST/appuploads" "$DEST/logs"
 
 install -m 644 "$SRC/docker-compose.yml" "$DEST/docker-compose.yml"
 install -m 644 "$SRC"/agent/*.js "$SRC/agent/Dockerfile" "$DEST/agent/"

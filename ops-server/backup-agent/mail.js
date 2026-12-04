@@ -61,6 +61,13 @@ function parseEnv(text) {
   return out;
 }
 
+/** `Name <a@b>` or `a@b` into the envelope address and the From header. */
+function splitFrom(value) {
+  const header = String(value || "").replace(/[\r\n]+/g, " ").trim();
+  const from = ((/<([^<>]+)>/.exec(header) || [])[1] || header).trim();
+  return { from, fromHeader: header.includes("<") ? header : `Praxis LS <${from}>` };
+}
+
 function readSettings(file) {
   let env;
   try {
@@ -79,7 +86,10 @@ function readSettings(file) {
     secure: String(env.SMTP_SECURE || "true").toLowerCase() !== "false",
     user: env.SMTP_USER,
     pass: env.SMTP_PASS,
-    from: env.SMTP_FROM || env.SMTP_USER,
+    // SMTP_FROM may carry a display name ("Praxis LS Ops <a@b>", as the
+    // watcher reads it): the envelope takes the address alone, or the mail
+    // host refuses the message (501, seen on the first drill, 4 Dec 2026).
+    ...splitFrom(env.SMTP_FROM || env.SMTP_USER),
     to,
     // Identifies WHICH password was refused, so a new one releases the brake.
     // A hash, never the password, is what goes into the agent's state file.
@@ -211,7 +221,7 @@ async function deliver(s, { subject, text, html }, { timeoutMs = 30_000 } = {}) 
       await c.cmd(`RCPT TO:<${to}>`, [250, 251]);
       await c.cmd("DATA", [354]);
       const msg = [
-        `From: Praxis LS <${s.from}>`,
+        `From: ${s.fromHeader}`,
         `To: <${to}>`,
         `Date: ${new Date().toUTCString()}`,
         `Message-ID: <${crypto.randomUUID()}@${s.host}>`,
@@ -258,4 +268,4 @@ async function send(file, brake, message, now = Date.now(), transport = deliver)
   }
 }
 
-module.exports = { send, deliver, content, layout, verdict, readSettings, parseEnv, isSignInRefusal, FAILURES_BEFORE_BRAKE, BACKOFF_MINUTES };
+module.exports = { send, deliver, content, layout, verdict, readSettings, splitFrom, parseEnv, isSignInRefusal, FAILURES_BEFORE_BRAKE, BACKOFF_MINUTES };

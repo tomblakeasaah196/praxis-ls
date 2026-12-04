@@ -363,6 +363,42 @@ GRANT USAGE ON SCHEMA praxis_standby TO praxis_replicator;
 GRANT SELECT, INSERT, UPDATE ON praxis_standby.beat TO praxis_replicator;
 `;
 
+/** The tenant registry's role for a database: the role its backup dumps as. */
+const DUMP_ROLES_SQL = `
+SELECT DISTINCT app_role FROM platform.tenant_database
+ WHERE db_name = $1 AND app_role IS NOT NULL ORDER BY 1`;
+
+/**
+ * Read access on the bookkeeping for the role the backup dumps a tenant
+ * database as (the tenant's own role, platform.tenant_database.app_role). The
+ * backup's pg_dump reads every schema: without this, both tenant dumps failed
+ * with "permission denied for schema praxis_standby" (4 Dec 2026, 07:00 set).
+ *
+ * Named roles only, not PUBLIC: `ddl_log.query` is the whole statement a
+ * client sent (`current_query()`), so a client that sends a schema change and a
+ * data change in one string leaves the data change's values there too. The
+ * tenant's own role already reads all of the tenant's data; no other role is
+ * let in. A role this server does not have is skipped, and callers run it with
+ * capture off, so it is never replayed onto a copy that lacks the role.
+ */
+function readGrantSql(roles) {
+  const names = [...new Set((roles || []).filter((r) => /^[A-Za-z_][A-Za-z0-9_$-]{0,62}$/.test(String(r))))];
+  if (!names.length) return "";
+  return String.raw`
+DO $read$
+DECLARE r text;
+BEGIN
+  IF to_regnamespace('praxis_standby') IS NULL THEN RETURN; END IF;
+  FOR r IN SELECT rolname FROM pg_roles WHERE rolname IN (${names.map((n) => `'${n}'`).join(", ")}) LOOP
+    EXECUTE format('GRANT USAGE ON SCHEMA praxis_standby TO %I', r);
+    EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA praxis_standby TO %I', r);
+    EXECUTE format('GRANT SELECT ON ALL SEQUENCES IN SCHEMA praxis_standby TO %I', r);
+  END LOOP;
+END
+$read$;
+`;
+}
+
 /**
  * Tables of the copy that have no guard yet, and the statements that add one.
  * Only the copy needs guards; adding them to a database that is being copied
@@ -392,6 +428,8 @@ module.exports = {
   REPLICATOR,
   COMMON_SQL,
   GRANTS_SQL,
+  DUMP_ROLES_SQL,
+  readGrantSql,
   UNGUARDED_TABLES_SQL,
   guardSql,
 };

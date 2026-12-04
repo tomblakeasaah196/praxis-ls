@@ -70,6 +70,7 @@ function sibling(name, repoPath) {
 }
 const objects = sibling("objects", "../../../src/services/platform/standby/objects");
 const roleNote = sibling("role", "../../../src/services/platform/standby/role");
+const sqlSplit = sibling("sql-split", "../../../src/services/platform/standby/sql-split");
 // Optional: without it the agent logs instead of emailing.
 const mail = sibling("mail", "../../backup-agent/mail");
 
@@ -297,6 +298,39 @@ function creds() {
   };
 }
 
+/**
+ * A schema dump, loaded in batches of statements, one round trip each. psql
+ * sends a dump one statement at a time, and the way back crosses the Atlantic:
+ * on the first drill (4 Dec 2026) tenant_acme's 13,492 statements went at 7 a
+ * second, and the 15-minute limit cut the load half way. Each batch is its own
+ * transaction, on one session, so the dump's SET lines hold for all of them.
+ */
+async function loadSchema(target, db, text, { batch = 250 } = {}) {
+  // pg_dump 16.10+ brackets the dump in psql meta-commands (\restrict).
+  const sql = text.split("\n").filter((l) => !/^\\/.test(l)).join("\n");
+  let statements;
+  try {
+    statements = sqlSplit.split(sql);
+  } catch (err) {
+    if (!(err instanceof sqlSplit.UnsplittableSql)) throw err;
+    statements = [sql.replace(/;\s*$/, "")]; // one batch, one round trip
+  }
+  const cli = await connect(target, db, { queryTimeoutMs: 10 * 60_000, options: "-c praxis.no_capture=on" });
+  try {
+    for (let i = 0; i < statements.length; i += batch) {
+      const part = statements.slice(i, i + batch);
+      try {
+        await cli.query(part.map((s) => `${s};`).join("\n"));
+      } catch (err) {
+        throw new Error(`schema load failed in statements ${i + 1} to ${i + part.length} of ${statements.length}: ${err.message}`);
+      }
+    }
+  } finally {
+    await cli.end().catch(() => {});
+  }
+  return statements.length;
+}
+
 async function connect(where, database, extra = {}) {
   const c = creds();
   const cli = new Client({
@@ -411,6 +445,17 @@ async function setSequences(cli, { margin = 0 } = {}) {
 
 /** Guards on every table that has none yet (objects.js). */
 async function addGuards(cli) {
+  // The backups' read access on the bookkeeping, for the tenant's own role,
+  // here too: a switch back rebuilds the main server's databases from these,
+  // grants included, and a stand-in's own backups dump them. The role comes
+  // from this server's copy of the tenant registry; capture off, never replayed.
+  const db = (await cli.query("SELECT current_database() AS d")).rows[0].d;
+  const roles = await onLocal(creds().platformDb, async (p) => {
+    const reg = await p.query("SELECT to_regclass('platform.tenant_database') IS NOT NULL AS ok");
+    return reg.rows[0].ok ? (await p.query(objects.DUMP_ROLES_SQL, [db])).rows.map((r) => r.app_role) : [];
+  });
+  const read = objects.readGrantSql(roles);
+  if (read) await cli.query(`BEGIN; SET LOCAL praxis.no_capture = 'on'; ${read} COMMIT;`);
   const { rows } = await cli.query(objects.UNGUARDED_TABLES_SQL);
   if (!rows.length) return 0;
   // One round trip for all of them: over the tunnel, four statements a table
@@ -509,10 +554,7 @@ async function buildCopy(db, { source = CFG.mainDb, target = CFG.localDb, subNam
         `--snapshot=${rows[0].s}`, "--schema-only", "--no-subscriptions", "-f", file],
       { env: { PGPASSWORD: c.password }, timeoutMs: 15 * 60_000 });
       if (dump.code !== 0) throw new Error(`schema dump failed: ${dump.err.trim().slice(-400)}`);
-      const load = await run("psql", ["-h", target.host, "-p", String(target.port), "-U", c.user, "-d", db,
-        "-q", "-v", "ON_ERROR_STOP=1", "-o", "/dev/null", "-f", file],
-      { env: { PGPASSWORD: c.password, PGOPTIONS: "-c praxis.no_capture=on" }, timeoutMs: 15 * 60_000 });
-      if (load.code !== 0) throw new Error(`schema load failed: ${load.err.trim().slice(-400)}`);
+      await loadSchema(target, db, await fsp.readFile(file, "utf8"));
     } finally {
       await fsp.rm(tmp, { recursive: true, force: true });
     }
@@ -1126,12 +1168,38 @@ async function reverseSync() {
   await syncRoles(CFG.localDb, CFG.mainDb);
   const done = [];
   for (const db of dbs.filter(plan.plainIdent)) {
+    // A way back begun before (a retry, as on the first drill): its subscription
+    // holds a connection to the database, which then cannot be set aside. It is
+    // rebuilt below like the rest, so it goes, and its slot here with it.
+    const back = plan.backName(db);
+    const hadBack = await onMain("postgres", async (cli) => (await cli.query(
+      "SELECT 1 FROM pg_subscription s JOIN pg_database d ON d.oid = s.subdbid WHERE s.subname = $1 AND d.datname = $2", [back, db])).rows.length > 0);
+    if (hadBack) {
+      await onMain(db, async (cli) => {
+        await cli.query(`ALTER SUBSCRIPTION ${ident(back)} DISABLE`);
+        await cli.query(`ALTER SUBSCRIPTION ${ident(back)} SET (slot_name = NONE)`);
+        await cli.query(`DROP SUBSCRIPTION ${ident(back)}`);
+      });
+      await onLocal(db, (cli) => cli.query(
+        "SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = $1 AND NOT active", [back])).catch(() => {});
+      log("an earlier way back removed before rebuilding it", { db, subscription: back });
+    }
     await onMain("postgres", async (cli) => {
       await cli.query("SET praxis.no_capture = 'on'");
       // The slot this server used to copy from, left behind at promotion.
       await cli.query("SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = $1 AND NOT active", [plan.subName(db)]);
       const { rows } = await cli.query("SELECT 1 FROM pg_database WHERE datname = $1", [db]);
-      if (rows.length) await cli.query(`ALTER DATABASE ${ident(db)} RENAME TO ${ident(`${db}__before_${stamp}`.slice(0, 63))}`);
+      if (!rows.length) return;
+      // The apply worker of a subscription just dropped takes a moment to leave.
+      for (let i = 0; ; i += 1) {
+        try {
+          await cli.query(`ALTER DATABASE ${ident(db)} RENAME TO ${ident(`${db}__before_${stamp}`.slice(0, 63))}`);
+          break;
+        } catch (err) {
+          if (err.code !== "55006" || i >= 30) throw err; // object_in_use
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
     });
     await buildCopy(db, {
       source: CFG.localDb,
@@ -1343,4 +1411,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { CFG, agentToken, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, returnReadiness, giveBack, verify, inCharge, setInCharge };
+module.exports = { CFG, agentToken, addGuards, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, returnReadiness, giveBack, verify, inCharge, setInCharge };
