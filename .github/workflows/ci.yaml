@@ -84,8 +84,15 @@ on:
 #   main — DO NOT cancel. A main run is the deploy trigger; cancelling it drops
 #          the deploy for that commit and CI history gains a hole exactly where
 #          "was this commit ever green?" needs answering.
+#
+# PRs are grouped by their NUMBER, never by github.ref (4 Dec 2026). Editing
+# the description of an already-merged PR fires `edited`, which starts a PR
+# run with cancel-in-progress. Seventeen seconds after one started for merged
+# PR #703, the in-progress main run for b361b485 was cancelled: its Deploy was
+# skipped and that commit silently did not ship. A PR run must never be able
+# to share main's group, whatever ref GitHub gives a closed PR's event.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
