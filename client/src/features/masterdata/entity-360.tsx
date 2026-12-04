@@ -3581,7 +3581,7 @@ function ShareDocumentsDialog({
       const taken = new Set<string>();
       const entries: { name: string; data: Blob }[] = [];
       for (const d of shareable) {
-        const blob = await fetchVaultDoc(d.vault_id as string);
+        const blob = await fetchVaultDoc(d.vault_id as string, "download");
         const name = uniqueName(
           zipSafeName(`${docLabel(d)}${BLOB_EXT[blob.type] || ""}`),
           taken,

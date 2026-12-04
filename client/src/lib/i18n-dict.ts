@@ -4866,6 +4866,12 @@ export const en = {
     "No documents match": "No documents match",
     "No documents yet": "No documents yet",
     "Some files did not upload. Try again.": "Some files did not upload. Try again.",
+    "Recent": "Recent",
+    "Expiring Soon": "Expiring Soon",
+    "Uploaded": "Uploaded",
+    "New Version": "New Version",
+    "No activity yet": "No activity yet",
+    "Nothing opened yet": "Nothing opened yet",
     "PDF, image, text or Office file · up to 25 MB": "PDF, image, text or Office file · up to 25 MB",
 
     // ── The verification portal card (vault hub) ──────────────────────────
@@ -10625,6 +10631,12 @@ export const fr: Dict = {
     "No documents match": "Aucun document ne correspond",
     "No documents yet": "Aucun document pour l’instant",
     "Some files did not upload. Try again.": "Certains fichiers n’ont pas été envoyés. Réessayez.",
+    "Recent": "Récents",
+    "Expiring Soon": "Expire bientôt",
+    "Uploaded": "Téléversé",
+    "New Version": "Nouvelle version",
+    "No activity yet": "Aucune activité pour l’instant",
+    "Nothing opened yet": "Rien d’ouvert pour l’instant",
     "PDF, image, text or Office file · up to 25 MB": "PDF, image, texte ou fichier Office · 25 Mo maximum",
 
     // ── The verification portal card (vault hub) ──────────────────────────

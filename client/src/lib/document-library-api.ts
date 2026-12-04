@@ -47,13 +47,57 @@ export type LibraryRow = {
   title: string | null;
   tags: string[] | null;
   expires_on: string | null;
+  /** The expiry the library shows: the file's own, or its register's. */
+  expires: string | null;
+  uploaded_by: string | null;
   signed: boolean;
   doc_type: string | null;
   doc_type_ref_id: string | null;
   dossier_id: string | null;
 };
 
-export type LibraryTiles = { all: number; this_month: number; pending: number; signed: number };
+export type LibraryTiles = {
+  all: number;
+  this_month: number;
+  pending: number;
+  signed: number;
+  expiring: number;
+  expired: number;
+};
+
+/** One line of the activity log, as `/documents/activity` answers it. */
+export type ActivityAction = "OPENED" | "DOWNLOADED" | "UPLOADED" | "NEW_VERSION" | "ARCHIVED";
+export type ActivityRow = {
+  activity_id: string;
+  doc_id: string;
+  user_id: string | null;
+  user_name: string | null;
+  action: ActivityAction;
+  created_at: string;
+  doc_name?: string | null;
+};
+export const ACTIVITY_LABEL: Record<ActivityAction, string> = {
+  OPENED: "Opened",
+  DOWNLOADED: "Downloaded",
+  UPLOADED: "Uploaded",
+  NEW_VERSION: "New Version",
+  ARCHIVED: "Archived",
+};
+
+/** Within this many days of its expiry a file is Expiring Soon (the server's own). */
+export const EXPIRING_DAYS = 60;
+
+/** Where a file's expiry stands today: expired, expiring soon, or neither. */
+export function expiryState(expires: string | null | undefined, today = new Date()): "expired" | "soon" | null {
+  if (!expires) return null;
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const on = String(expires).slice(0, 10);
+  if (on < day) return "expired";
+  const limit = new Date(today);
+  limit.setDate(limit.getDate() + EXPIRING_DAYS);
+  const last = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, "0")}-${String(limit.getDate()).padStart(2, "0")}`;
+  return on <= last ? "soon" : null;
+}
 export type LibraryType = { code: string; label: string; label_fr: string | null };
 export type LibraryVersion = {
   doc_id: string;

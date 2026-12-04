@@ -3,7 +3,8 @@
 Owner decisions of 4 December 2026. Code: `src/modules/vault/document_vault/document_vault.library.js`
 (the rule and the names), `document_vault.repo.js` (`libraryPage`, `libraryRows`, `isReadable`),
 `client/src/features/vault/documents.tsx` (the screen), `document-panel.tsx` (the open document),
-`document-upload.tsx` and `client/src/lib/document-library-api.ts` (the guided upload).
+`document-upload.tsx` and `client/src/lib/document-library-api.ts` (the guided upload),
+`document_vault.expiry.js` and `src/jobs/handlers/document-expiry.js` (the reminders).
 
 ## 1. Who sees a document
 
@@ -71,10 +72,11 @@ All filters are the server's (`filtersOf` in the repo), so a page of 25 is alway
 
 | Control | Filter |
 |---|---|
-| Tiles | All (clears every filter), Added This Month (`from` = the 1st), Pending Review (`status=PENDING`), Signed (`signed=1`: a completed signature request or a document signature). Each counts what this reader may open |
+| Views | Documents, Recent (`recent=1`: what this reader opened or downloaded, most recent first), Mail Attachments, Activity (MOD-64 `edit`, §9) |
+| Tiles | All (clears every filter), Added This Month (`from` = the 1st), Pending Review (`status=PENDING`), Expiring Soon (`expiry=soon`), Signed (`signed=1`: a completed signature request or a document signature). Each counts what this reader may open |
 | Area chips | `area` |
 | Search | Name, number, party, title, tags, file name (`q`) |
-| More Filters | Document Type (`doc_type`), Belongs To (`belongs_kind` client, supplier, entity, employee or dossier, with `belongs_id`), Added By Me (`mine`), Added From and To (`from`, `to`), Status, Format (`pdf`, `image`, `office`, `other`), Signed |
+| More Filters | Document Type (`doc_type`), Belongs To (`belongs_kind` client, supplier, entity, employee or dossier, with `belongs_id`), Added By Me (`mine`), Added From and To (`from`, `to`), Status, Expiry (`expiry` `soon` or `expired`), Format (`pdf`, `image`, `office`, `other`), Signed |
 
 Only the newest version of a file is listed (`CURRENT`). `?focus=<doc_id>` opens one document,
 read by id under the same rule. The open document's **Open Record** goes to its record's screen
@@ -90,8 +92,8 @@ read by id under the same rule. The open document's **Open Record** goes to its 
 | Corporate Entity (MOD-01 `edit`) | `entity_document`, the entity's register | The register's expiry, read by its renewal reminders |
 | Client (MOD-03) or Supplier (MOD-04) | `client_document`, `supplier_document` | The register's expiry |
 | Employee (MOD-12) | `employee_document`, the staff file | The register's expiry |
-| Operations File (MOD-29) | The library, with `dossier_id` | The library's own (PR 3) |
-| No Record | The library, with the area chosen | The library's own (PR 3) |
+| Operations File (MOD-29) | The library, with `dossier_id` | The library's own |
+| No Record | The library, with the area chosen | The library's own |
 
 A register row is created first and the file names it (`<table>:<id>`); if linking the file then
 fails, the attachment outbox links it. The Document Type is the register's own list, or the
@@ -105,10 +107,45 @@ replaced refuses a second new version (409 `ALREADY_REPLACED`). The open documen
 version; an older one opens in the preview. Archiving asks for the vault's `delete` grant and the
 right to change the file through its record.
 
-## 9. Build plan
+## 9. Activity
+
+`document_activity` (14990) holds one line per thing a person did to a file: **Opened** (its
+preview; once per person and file in ten minutes), **Downloaded** (the Download button and the
+entity ZIP export, `?as=download`), **Uploaded**, **New Version**, **Archived**. Opens and downloads
+are written after the file is sent and never cost the reader the file.
+
+| Who | Reads |
+|---|---|
+| MOD-64 `edit` | The Activity view: every line on a file they may read, newest first, by action. A payslip's lines stay hidden with the payslip |
+| The vault administrators, the CEO, the uploader | A file's own Activity, in its panel |
+| Anyone | Recent: their own opens and downloads |
+
+## 10. Expiry and reminders
+
+A file's expiry is where it was filed (§7): its register's row for a corporate entity, client,
+supplier or employee file, `document_vault.expires_on` for a library file. The library shows either
+(`expires`): **Expiring Soon** within 60 days, **Expired** after the day.
+
+Each morning at 07:05 (`DOCUMENT_EXPIRY_CRON`, LIVE only) the reminders go out at 60, 30 and 7 days
+before and on the day, and once more as expired within the week after. Each step is sent once per
+expiry date (`event_log`, `document_vault.expiring` and `document_vault.expired`, with the step and
+date), so a missed morning is caught up and a renewed date starts again.
+
+| File | Told | Opens |
+|---|---|---|
+| Corporate entity register | MOD-01 `view`, and who filed it | The entity |
+| Client or supplier register | MOD-03 or MOD-04 `view`, and who filed it | The client or supplier |
+| Employee register | MOD-12 `view`, and who filed it | The employee |
+| Library | MOD-64 `edit`, and who uploaded it | The file, on Documents |
+
+Only the current file is watched: not an archived or replaced file, an inactive register row, or a
+register row with a later one of the same type for the same record (its renewal). From a week out
+a reminder is HIGH. The Compliance notification category carries them.
+
+## 11. Build plan
 
 | PR | Scope | State |
 |---|---|---|
 | 1 | Access follows the record (list, open, download, ⌘K, AI read); names; areas; Mail Attachments apart; download names | Done |
-| 2 | Library screen: KPI tiles (All, Added This Month, Pending Review, Signed), area chips, one search, More Filters (type, Belongs To, Mine, date added, status, format), side panel with preview, details, versions and Open Record; guided upload (title, Document Type with + Add, Belongs To, expiry, tags, several files, Upload New Version). A file for a corporate entity, client, supplier or employee goes through that record's register, with its expiry and reminders | This PR |
-| 3 | Document activity (opens, downloads), Recently Opened, Activity tab for MOD-64 `edit` and per document; Expiring Soon tile, Expired status and 60/30/7/day reminders for files with no register | After 2 |
+| 2 | Library screen: KPI tiles (All, Added This Month, Pending Review, Signed), area chips, one search, More Filters (type, Belongs To, Mine, date added, status, format), side panel with preview, details, versions and Open Record; guided upload (title, Document Type with + Add, Belongs To, expiry, tags, several files, Upload New Version). A file for a corporate entity, client, supplier or employee goes through that record's register, with its expiry and reminders | Done |
+| 3 | Document activity (opens, downloads), Recent, Activity view for MOD-64 `edit` and per document; Expiring Soon tile, Expired status and 60/30/7/day reminders, for library files and the four registers | This PR |

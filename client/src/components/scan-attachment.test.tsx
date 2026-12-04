@@ -158,7 +158,7 @@ describe("ScanAttachment", () => {
       expect(open).toHaveBeenCalledWith("blob:vault-1", "_blank", "noopener"),
     );
     expect(fetch).toHaveBeenCalledWith(
-      "/api/tenant/documents/vault-1/download",
+      "/api/tenant/documents/vault-1/download?as=open",
       expect.objectContaining({
         headers: expect.objectContaining({
           "X-Praxis-Env": expect.any(String),
