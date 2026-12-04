@@ -16,7 +16,8 @@ services:
     container_name: praxis-backup-agent
     restart: unless-stopped
     environment:
-      MAIN_URL: ${MAIN_URL:-https://praxisls.com}
+      # The main server directly, never through Cloudflare's proxy (doc/STANDBY_RUNBOOK.md section 9).
+      MAIN_URL: ${MAIN_URL:-https://main-server.praxisls.com}
       DRIVE_REMOTE: ${DRIVE_REMOTE:-gdrive:Praxis LS backups}
       SCRATCH_HOST: scratch-db
     env_file: ./secrets/scratch.env

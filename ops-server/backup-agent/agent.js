@@ -57,7 +57,12 @@ const VERSION = "1.5.0";
 const CHUNK_FILE = /^docs-\d{8}T\d{4}Z(-legacy)?\.tar\.age$/;
 
 const CFG = {
-  mainUrl: (process.env.MAIN_URL || "https://praxisls.com").replace(/\/+$/, ""),
+  // The main server ITSELF, by a DNS-only name the standby switch never moves:
+  // praxisls.com goes through Cloudflare's proxy (4 Dec 2026), so it would carry
+  // every backup set through Cloudflare and, during a switch, point at this
+  // server. main-server.praxisls.com is a grey-cloud A record to the main
+  // server, which serves every *.praxisls.com name with its own certificate.
+  mainUrl: (process.env.MAIN_URL || "https://main-server.praxisls.com").replace(/\/+$/, ""),
   dataDir: process.env.DATA_DIR || "/data",
   stateDir: process.env.STATE_DIR || "/state",
   keyFile: process.env.KEY_FILE || "/secrets/backup.key",
