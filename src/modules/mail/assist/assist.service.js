@@ -86,7 +86,8 @@ const SUMMARY_TRIGGER = 5;
  * platform's chat primary, because mail is the one place the model's prose
  * goes out under the tenant's name: the tenant reviewed DeepSeek's reply drafts
  * and judged them poor, and Gemini handles French and English business mail
- * markedly better. DeepSeek stays as the second hop so a Gemini outage (or a
+ * markedly better. Claude is the second hop (DeepSeek was, until it was retired
+ * on 3 Dec 2026), so a Gemini outage (or a
  * Gemini credential that is missing or misconfigured; `llm.chat` falls through
  * on those too, and logs them loudly) still leaves the operator a draft rather
  * than the stub. Same shape as the call-summary pin in Smart Comms.
@@ -94,7 +95,7 @@ const SUMMARY_TRIGGER = 5;
  * Transcription (`transcribe` below) is a different vendor and a different
  * service and is NOT governed by this.
  */
-const MAIL_VENDOR = Object.freeze({ vendorName: "gemini", fallbackVendor: "deepseek" });
+const MAIL_VENDOR = Object.freeze({ vendorName: "gemini", fallbackVendor: "anthropic" });
 
 /* ── 1. The gate ───────────────────────────────────────────────────────────── */
 

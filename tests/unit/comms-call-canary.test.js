@@ -36,7 +36,7 @@ const okProviders = async () => [
   { key: "groq", label: "Transcription via Groq", ok: true, ms: 800, error: null },
   { key: "gemini_transcribe", label: "Transcription via Gemini (forced)", ok: true, ms: 1200, error: null },
   { key: "gemini_summary", label: "Summary via Gemini", ok: true, ms: 900, error: null },
-  { key: "deepseek_summary", label: "Summary via DeepSeek (forced)", ok: true, ms: 1500, error: null },
+  { key: "claude_summary", label: "Summary via Claude (forced)", ok: true, ms: 1500, error: null },
 ];
 
 function deps(over = {}) {
@@ -111,7 +111,7 @@ describe("a run", () => {
     const out = await canary.run(d);
     expect(out.status).toBe("PASSED");
     expect(d.platform.rows[0].checks.map((c) => c.key)).toEqual([
-      "queue", "signals", "schedules", "groq", "gemini_transcribe", "gemini_summary", "deepseek_summary", "relay",
+      "queue", "signals", "schedules", "groq", "gemini_transcribe", "gemini_summary", "claude_summary", "relay",
     ]);
     expect(d.platform.rows[0].tenant_checks.map((t) => `${t.slug}/${t.env}`)).toEqual(["acme/live", "acme/sandbox", "beta/live"]);
     expect(d.notify).not.toHaveBeenCalled();

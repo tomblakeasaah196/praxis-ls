@@ -1167,7 +1167,7 @@ describe("how calls are processed (audit G2)", () => {
   test("names only the vendors that are configured, in the pipeline's order", async () => {
     const vendors = require("../../src/services/platform/ai-vendor.service");
     const spy = jest.spyOn(vendors, "getConfig").mockImplementation(async (v) =>
-      (v === "deepseek" ? null : { vendor: v, api_key: "k", is_active: true }));
+      (v === "anthropic" ? null : { vendor: v, api_key: "k", is_active: true }));
     // The test environment sets no vendor keys, so the platform credentials decide.
     const out = await service.processingDisclosure({ query: async () => ({ rows: [{ state: "on", tenant_enabled: true }] }) });
     spy.mockRestore();

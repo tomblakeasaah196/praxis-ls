@@ -356,14 +356,14 @@ describe("mail generation is pinned to Gemini, DeepSeek as fallback", () => {
     ["rewrite", () => assist.rewrite(fakeClient([ON]), { text: "hello", action: "grammar" }, ME)],
     ["translate", () => assist.translate(fakeClient([ON]), { text: "hello", to: "fr" }, ME)],
     ["voice", () => assist.voice(fakeClient([ON]), { transcript: "tell them it cleared" }, ME)],
-  ])("%s asks for gemini first and deepseek second", async (_fn, run) => {
+  ])("%s asks for gemini first and anthropic second", async (_fn, run) => {
     await run();
     expect(llm.chat).toHaveBeenCalledWith(expect.objectContaining({
-      vendorName: "gemini", fallbackVendor: "deepseek",
+      vendorName: "gemini", fallbackVendor: "anthropic",
     }));
   });
 
   test("the pin is one named constant", () => {
-    expect(assist.MAIL_VENDOR).toEqual({ vendorName: "gemini", fallbackVendor: "deepseek" });
+    expect(assist.MAIL_VENDOR).toEqual({ vendorName: "gemini", fallbackVendor: "anthropic" });
   });
 });

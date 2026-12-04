@@ -19,6 +19,7 @@
  * be asserted in order — the ORDER is the correctness property (see the
  * partial-unique-index note on `setChatPrimary`).
  */
+jest.mock("../../src/services/ai/claude.provider", () => require("../helpers/claude-as-openai"));
 jest.mock("../../src/services/platform/db", () => {
   const client = { query: jest.fn(), release: jest.fn() };
   return {
@@ -49,7 +50,7 @@ describe("setChatPrimary", () => {
   test("refuses a vendor that does not answer chat calls, before touching the database", async () => {
     await expect(svc.setChatPrimary({ vendor: "groq" })).rejects.toMatchObject({ status: 422, code: "VALIDATION_ERROR" });
     await expect(svc.setChatPrimary({ vendor: "embeddings" })).rejects.toMatchObject({ status: 422 });
-    await expect(svc.setChatPrimary({ vendor: "groq" })).rejects.toThrow(/deepseek, gemini, openai/);
+    await expect(svc.setChatPrimary({ vendor: "groq" })).rejects.toThrow(/anthropic, gemini, openai/);
     expect(db.getPool).not.toHaveBeenCalled();
     expect(client.query).not.toHaveBeenCalled();
   });
@@ -86,7 +87,7 @@ describe("setChatPrimary", () => {
     client.query.mockImplementation(async (sql) => (/is_chat_primary = true/.test(String(sql)) ? { rows: [ROW] } : { rows: [] }));
     await svc.setChatPrimary({ vendor: "gemini" });
     const audit = client.query.mock.calls.find((c) => /platform_audit/.test(String(c[0])));
-    expect(audit[1][3]).toEqual({ vendor: "gemini", previous: "deepseek" });
+    expect(audit[1][3]).toEqual({ vendor: "gemini", previous: "anthropic" });
   });
 
   test("a vendor with no row rolls back and 404s — the deployment is never left with no primary", async () => {
@@ -129,14 +130,17 @@ describe("getChatPrimary", () => {
 describe("read shapes carry chat_capable", () => {
   test("list() marks the chat vendors and nothing else", async () => {
     db.query.mockResolvedValue({ rows: [
-      { vendor: "deepseek", is_chat_primary: true },
+      { vendor: "anthropic", is_chat_primary: true },
+      { vendor: "deepseek", is_chat_primary: false },
       { vendor: "embeddings", is_chat_primary: false },
       { vendor: "gemini", is_chat_primary: false },
       { vendor: "groq", is_chat_primary: false },
     ] });
     const rows = await svc.list();
     expect(rows.map((r) => [r.vendor, r.chat_capable])).toEqual([
-      ["deepseek", true], ["embeddings", false], ["gemini", true], ["groq", false],
+      // DeepSeek left the chat chain on 3 Dec 2026 (platform 0133): its row stays
+      // for history, but it is no longer offered as a chat provider.
+      ["anthropic", true], ["deepseek", false], ["embeddings", false], ["gemini", true], ["groq", false],
     ]);
     // The list read includes the flag, so the console needs no second call.
     expect(db.query.mock.calls[0][0]).toMatch(/is_chat_primary/);

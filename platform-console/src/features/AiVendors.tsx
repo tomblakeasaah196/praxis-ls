@@ -14,7 +14,7 @@ import { Button, Card, ConfirmModal, Empty, Field, Loading, Pill } from "@/compo
  * The API marks one row `is_chat_primary`; the runtime reads it on every call,
  * so a switch here reaches every tenant's next turn with no restart. The
  * fallback is not chosen separately — it is the default chain with the primary
- * removed, so choosing Gemini makes DeepSeek the fallback and vice versa. Only
+ * removed, so choosing Gemini makes Claude the fallback and vice versa. Only
  * `chat_capable` vendors get the control: Groq (voice) and the embeddings
  * endpoint cannot answer a chat call and the API refuses them regardless.
  */
@@ -24,7 +24,11 @@ export function AiVendorsSection() {
   const primary = rows.find((v) => v.is_chat_primary && v.chat_capable) || null;
   // The runtime's fallback is "the default chain minus the primary". Shown so
   // the operator sees the whole chain a turn will walk, not just its head.
-  const fallback = rows.find((v) => v.chat_capable && v.vendor !== (primary ? primary.vendor : "deepseek")) || null;
+  // Mirrors `src/services/ai/chat-vendors.js` DEFAULT_CHAIN: Claude, then Gemini
+  // (DeepSeek was retired on 3 Dec 2026).
+  const head = primary ? primary.vendor : "anthropic";
+  const fallbackName = ["anthropic", "gemini"].find((v) => v !== head) || "gemini";
+  const fallback = rows.find((v) => v.vendor === fallbackName && v.is_active) || null;
   return (
     <section style={{ marginTop: 24 }}>
       <div style={{ marginBottom: 10 }}>
@@ -35,7 +39,7 @@ export function AiVendorsSection() {
         {!loading && !error && rows.length > 0 && (
           <div className="row" style={{ gap: 8, marginTop: 8, fontSize: 12.5 }} data-testid="ai-chat-chain">
             <span className="dim">Chat chain:</span>
-            <Pill tone="ok">{primary ? primary.display_name || primary.vendor : "DeepSeek (default)"}</Pill>
+            <Pill tone="ok">{primary ? primary.display_name || primary.vendor : "Anthropic Claude (default)"}</Pill>
             <span className="muted">→</span>
             <Pill tone="mute">{fallback ? fallback.display_name || fallback.vendor : "—"}</Pill>
             <span className="muted">
@@ -129,7 +133,9 @@ function MakePrimaryButton({ v, onDone }: { v: AiVendor; onDone: () => void }) {
                 </div>
               )}
               <div className="muted" style={{ fontSize: 12 }}>
-                Spend is metered per vendor at the prices set in each tenant's AI Control → Vendors; check the {name} row is priced.
+                {v.vendor === "anthropic"
+                  ? "Claude is priced automatically from Anthropic's price list, cache savings included, and counted against each organisation's monthly AI cap."
+                  : `Spend is metered at the prices set for ${name} in each organisation's AI rates; check they are set.`}
               </div>
             </div>
           }

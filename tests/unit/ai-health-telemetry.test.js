@@ -14,6 +14,7 @@
  *      while measuring nothing, which is the exact failure H2 is about.
  */
 
+jest.mock("../../src/services/ai/claude.provider", () => require("../helpers/claude-as-openai"));
 jest.mock("axios");
 jest.mock("../../src/services/platform/ai-vendor.service", () => ({
   getConfig: jest.fn(async (name) => ({

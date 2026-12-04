@@ -659,13 +659,13 @@ async function checkReferenceClips({ clips, onResult = null }) {
   return checks;
 }
 
-/** Gemini, then DeepSeek forced: schema, language, quoted key points. */
+/** Gemini, then Claude forced: schema, language, quoted key points. */
 async function checkSummaries({ transcript, onResult = null }) {
   const checks = [];
   const call = { call_id: "diagnostics", caller_id: null, callee_id: null, duration_seconds: 60 };
   const parts = transcript.rows.map((r) => ({ side: r.side, part_index: r.part_index, transcript_status: "OK", duration_seconds: 30 }));
   const text = pipeline.buildAttributedTranscript({ rows: transcript.rows, names: transcript.names }).text;
-  for (const only of ["gemini", "deepseek"]) {
+  for (const only of ["gemini", "anthropic"]) {
     const started = Date.now();
     let out = null;
     let error = null;

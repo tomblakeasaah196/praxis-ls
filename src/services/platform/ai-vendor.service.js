@@ -172,6 +172,23 @@ async function test(vendor) {
   const cfg = await getConfig(vendor);
   if (!cfg || !cfg.api_key) return { ok: false, error: "no API key configured for " + vendor };
   if (!cfg.endpoint_url) return { ok: false, error: "no endpoint_url configured for " + vendor };
+  if (vendor === "anthropic") {
+    // Claude is not an OpenAI-shaped API: its key goes in `x-api-key`, not a
+    // Bearer header, so the generic check below would read every good key as
+    // refused. The SDK lists the models the key can use instead.
+    try {
+      const claude = require("../ai/claude.provider");
+      const { models, hasModel } = await claude.check(cfg);
+      if (!hasModel) {
+        return { ok: false, vendor, models, error: `the key works, but the model "${cfg.model}" is not available to it` };
+      }
+      return { ok: true, vendor, models };
+    } catch (err) {
+      const status = typeof err.status === "number" ? err.status : null;
+      const words = status === 401 ? "the key was refused (wrong or revoked key)" : status === 403 ? "the key is not allowed to use the API" : err.message;
+      return { ok: false, vendor, status, error: words };
+    }
+  }
   try {
     const base = String(cfg.endpoint_url).replace(/\/$/, "");
     const res = await axios.get(base + "/models", { headers: { Authorization: "Bearer " + cfg.api_key }, timeout: 15000 });

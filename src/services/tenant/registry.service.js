@@ -250,6 +250,44 @@ async function resolveBySlug(slug) {
   return rows[0] || null;
 }
 
+/**
+ * Tenant meta by id, for code that holds a tenant client and must reach the
+ * OTHER environment of the same tenant.
+ *
+ * The one caller today is AI metering: spend is a property of the organisation,
+ * not of the environment (owner decision 3 Dec 2026, "Test and Live count
+ * together"), so a question asked in TEST is recorded in the LIVE ledger. The
+ * sandbox client knows its tenant id (`tenantIdOf`) but not its connection
+ * details, which is what this returns.
+ *
+ * Cached for a minute, keyed by id, bounded: a question makes several metered
+ * calls and each would otherwise re-read the platform tables.
+ */
+const byIdCache = new Map();
+const BY_ID_TTL_MS = 60_000;
+const BY_ID_MAX = 256;
+
+async function resolveById(tenantId) {
+  const id = String(tenantId || "").trim();
+  if (!id) return null;
+  const hit = byIdCache.get(id);
+  if (hit && hit.at > Date.now() - BY_ID_TTL_MS) return hit.meta;
+  const { rows } = await platform().query(
+    `SELECT t.slug, t.tenant_id, t.status, t.is_live, t.sandbox_wipe_days,
+            td.db_host, td.db_port, td.db_name, td.app_role, td.secret_ref,
+            td.live_schema, td.sandbox_schema, td.pool_max
+       FROM platform.tenant t
+       JOIN platform.tenant_database td ON td.tenant_id = t.tenant_id AND td.is_active
+      WHERE t.tenant_id = $1
+      LIMIT 1`,
+    [id],
+  );
+  const meta = rows[0] || null;
+  if (byIdCache.size >= BY_ID_MAX) byIdCache.delete(byIdCache.keys().next().value);
+  byIdCache.set(id, { meta, at: Date.now() });
+  return meta;
+}
+
 /** The schema this tenant's connections default to when nothing says otherwise. */
 const liveSchemaOf = (meta) => meta.live_schema || "live";
 const schemaFor = (meta, env) =>
@@ -729,6 +767,7 @@ async function workspaceOrigin(tenantId) {
 module.exports = {
   resolveByHost,
   resolveBySlug,
+  resolveById,
   workspaceOrigin,
   invalidateHost,
   invalidatePool,

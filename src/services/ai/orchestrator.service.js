@@ -18,6 +18,9 @@ const health = require("./health.service");
 const actionAuthz = require("./action-authz");
 const { buildSources, buildTrace } = require("./answer-sources");
 const { config } = require("../../config/env");
+const { TurnData, labelOf } = require("./datasets");
+const { DATA_TOOLS, DATA_TOOL_NAMES, runDataTool } = require("./data-tools");
+const { runRead, maskedKeysFor, hiddenPropsFor } = require("./read-runner");
 
 /**
  * How many past turns are replayed to the model. Stored history is unbounded —
@@ -179,6 +182,40 @@ const FINAL_PASS_NOTE =
   "results above already contain. Do not say you will look something up, do not describe what you intend " +
   "to do next, and do not ask whether to continue. If something the user asked for could not be " +
   "established from what you read, say which part and why, then give them everything you did establish.";
+
+/**
+ * What a proposed write gets back as its tool result.
+ *
+ * Every tool call needs a result before the model is called again (Claude
+ * rejects a request with an unanswered `tool_use`). A write is not executed
+ * here: it becomes an action card the person confirms, so its result says
+ * exactly that, and tells the model not to propose it twice.
+ */
+const WRITE_PROPOSED_NOTE =
+  "Prepared for the user as an action card. It runs only when they confirm it; do not propose it again in this turn. " +
+  "In your reply, say in one sentence what you prepared and that it is waiting for their confirmation.";
+
+/** The dataset label a read is shown under: `list_employees` → "Employees". */
+const readLabel = (def) => labelOf(String(def.action_key || "").replace(/^(list|get|fetch|effective|search)_/, ""));
+
+/**
+ * The status line while a round runs and the model said nothing first (with
+ * thinking on, Claude usually calls a tool without a sentence before it).
+ * Plain words, never an action key.
+ */
+function statusFor(calls, ctx) {
+  const name = ((calls || []).find((c) => c && c.function && c.function.name) || { function: {} }).function.name || "";
+  if (name === "aggregate_data") return "Working out the figures";
+  if (name === "query_data") return "Looking through the records";
+  const def = ctx.defFor({ function: { name } });
+  if (def && def.is_write) return "Preparing the change for you to confirm";
+  return name ? `Reading ${readLabel({ action_key: name }).toLowerCase()}` : "Working on it";
+}
+
+/** Today, day-first with the month in words (the house style), for the prompt's dynamic tail. */
+function todayWords(now = new Date()) {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(now);
+}
 
 /** Order-insensitive key for "the same call with the same arguments". */
 function stableJson(value) {
@@ -927,6 +964,30 @@ const SYSTEM_RULES =
   "  or ask the user which record they mean — in plain language, naming the record, not the field. " +
   "• Leave an OPTIONAL id out entirely rather than filling it with a placeholder. An omitted " +
   "  optional field is correct; an invented one is a wrong record. " +
+  // ── DATA (tracker B-13, 3 Dec 2026) ──────────────────────────────────────
+  //
+  // A list read no longer arrives as raw rows cut at 6 000 characters (which is
+  // how "how many employees" came back as three names and "truncated
+  // mid-entry"). It arrives as a dataset summary computed over every row
+  // (`datasets.js`), and the model is told what that summary means, so it
+  // answers from the totals instead of counting a sample, and stops reporting
+  // a truncation that no longer exists.
+  "DATA — how a read reaches you, and how to answer from it: " +
+  "• A list read returns a DATASET SUMMARY, not raw rows: `rows` is how many records matched (this IS the " +
+  "  answer to 'how many'), every column with its type and its figures over ALL rows (sum, min, max and " +
+  "  average for numbers; the most common values with their counts; the date range), and a short sample. " +
+  "  Those figures are complete. Use them; never count the sample. " +
+  "• NEVER say data was truncated, cut off or incomplete, unless the summary says complete: false, and then " +
+  "  say exactly what it says. " +
+  "• To list, rank or find specific records, call query_data on the dataset; to count, total or average by a " +
+  "  column, or by month, quarter or year, call aggregate_data. Both run over every row. Prefer one read plus " +
+  "  these tools over several reads. " +
+  "• A column marked hidden (or listed in hidden_for_this_user) is restricted for this person's role. Say that " +
+  "  figure is not available to them; never estimate or infer it. " +
+  "• Name columns as a person would: 'job title', not job_title. " +
+  "REPLY LANGUAGE — answer in the language the user wrote in: a question in French gets an answer in French, " +
+  "a question in English an answer in English. Name screens, tabs, buttons and menus in English, exactly as the " +
+  "application shows them. " +
   // ── WRITING QUALITY (audit B6) ────────────────────────────────────────────
   //
   // "Response quality/grammar currently rides entirely on the model." Every
@@ -975,8 +1036,11 @@ const SYSTEM_RULES =
  * `full` string. The caller sends `full` as the system message and passes
  * `staticPrefix` to llm as the cacheable prefix.
  */
-function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", mode, hits = [] }) {
+function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", mode, hits = [], now = new Date() }) {
   const dynamic =
+    // In the per-turn tail, never in SYSTEM_RULES: a date in the static prefix
+    // would change the cached bytes every day.
+    `\n\nToday is ${todayWords(now)}.` +
     whoIsAsking(user) +
     patternBlock +
     feedbackBlock +
@@ -993,7 +1057,7 @@ function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsB
   return { staticPrefix: SYSTEM_RULES, dynamic, full: SYSTEM_RULES + dynamic };
 }
 
-async function ask({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, skipRetrieval = false }) {
+async function ask({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, skipRetrieval = false, maskedKeys, allowWrites = true }) {
   // Governance gate (AI_ARCHITECTURE §6): feature enabled + user granted + budget
   // not hard-capped. Nothing hits a model when the gate is closed.
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: feature });
@@ -1087,8 +1151,16 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // them in the question. "all" adds nothing, as intended.
   const contextText = [scope && scope !== "all" ? scope : "", message, ...history.turns.map((m) => m.content || "")].join(" ");
   const offered = selectTools(tools, contextText);
-  let res = await llm.chat({ client, messages, tools: offered.map(toOpenAiTool) });
-  await recordUsage(client, { user, conversationId: history.conversationId, res, feature });
+  // One id for every model call this question makes, so AI Control can show
+  // what the question cost (ledger `turn_id`).
+  const turnId = crypto.randomUUID();
+  const ctx = await turnContext({ client, user, registry, tools, maskedKeys, allowWrites });
+  const offeredTools = toolList(offered, ctx);
+  const chatOnce = (extra) => llm.chat({ client, effort: effortFor(mode), cacheTail: true, ...extra });
+  const meter = (r) => recordUsage(client, { user, conversationId: history.conversationId, res: r, feature, turnId });
+
+  let res = await chatOnce({ messages, tools: offeredTools });
+  await meter(res);
   // Whether the anti-stall nudge below had to fire. A step in the trace, because
   // "the model needed prodding" is part of how this answer came about.
   let nudged = false;
@@ -1098,57 +1170,30 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // "continue". When that happens, nudge it ONCE to actually act in this turn.
   // The nudge message is not persisted — only the real question + final answer.
   if (!res.toolCalls.length && isStall(res.text || "")) {
-    const retry = await llm.chat({
-      client,
+    const retry = await chatOnce({
       messages: [
         ...messages,
-        { role: "assistant", content: res.text || "" },
+        { role: "assistant", content: res.text || "", _claude: res.raw },
         { role: "user", content: "Proceed NOW: if this needs an action, call the function in THIS reply; otherwise give the answer directly. Do not just say you will." },
       ],
-      tools: offered.map(toOpenAiTool),
+      tools: offeredTools,
     });
-    await recordUsage(client, { user, conversationId: history.conversationId, res: retry, feature });
+    await meter(retry);
     if (retry.toolCalls.length || (retry.text && retry.text.trim())) {
       res = retry;
       nudged = true;
     }
   }
 
-  // Split the model's tool calls: reads are pure, so we run them NOW and let the
-  // model narrate the data back (a single bounded hop); writes are proposed as
-  // action cards that a human confirms. `writeCalls` collects both the writes from
-  // this turn and any write the follow-up proposes after seeing the read data.
-  const defFor = (call) => tools.find((t) => t.action_key === call.function.name);
   // Reads available to this caller — the set a reference field's picker may draw
   // from (buildFieldMeta only offers a picker whose read is in here).
   const availableReads = new Set(tools.filter((t) => !t.is_write).map((t) => t.action_key));
-  const writeCalls = [];
-
-  /**
-   * What every read actually returned — the ground truth behind the citations
-   * under the answer and the steps in its trace (`answer-sources.js`).
-   *
-   * Captured HERE, unredacted and uncapped, and not recovered later from the
-   * tool messages: those are truncated to 6 000 characters and scrubbed for
-   * egress to the model, so a row count taken from them would be a count of what
-   * survived the cap, not of what was read. Nothing in this array reaches a
-   * model — only a label, a route and a row count reach the browser.
-   *
-   * It accumulates ACROSS ROUNDS, so a two-hop answer cites both hops.
-   */
-  const readTrace = [];
 
   /**
    * WHAT COUNTS AS THE ANSWER, and what is merely the model thinking aloud.
    *
-   * They were briefly the same thing, and that was a mistake worth recording.
-   * Concatenating every round's prose fixed the wipe (the old code REPLACED it)
-   * but shipped the model's working-out to the user as the reply: eight rounds
-   * of "I need the dossier's internal ID. Let me look at the dossier list." glued
-   * end to end, presented as an answer to a pricing question.
-   *
    * Interim prose is a step, and steps have a home already — the trace. Only the
-   * prose from the pass that had no tools to reach for is the answer. In the
+   * prose from the pass that had nothing left to reach for is the answer. In the
    * streaming path the interim text is still SHOWN, live, as an ephemeral status
    * line; here there is nothing to stream to, so it is simply not the answer.
    */
@@ -1157,106 +1202,53 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   /**
    * THE LOOP (see `MAX_TOOL_ROUNDS`, `MAX_DUPLICATE_READS`).
    *
-   * Each round: split this response's calls into reads and writes, run the
-   * reads, feed the rows back, ask again. It stops when the model stops calling
-   * reads — which is the model saying it has what it needs.
+   * Each round runs every call the model made (`executeRound`): reads become
+   * datasets, data tools run over them, writes become proposals. Every call
+   * gets a result, then the model is asked again. It stops when the model
+   * stops reaching, which is the model saying it has what it needs.
    *
    * A WRITE ENDS THE CHAIN. A proposed write is a question to the user, not a
-   * step the assistant may take, so the round that proposes one is the last: its
-   * reads still run (they are what the write's payload was built from), the
-   * model gets one toolless pass to explain itself, and the turn ends on the
-   * action card awaiting a human.
+   * step the assistant may take, so the round that proposes one is the last: the
+   * model gets one final pass to explain itself, and the turn ends on the action
+   * card awaiting a human.
    */
   const convo = [...messages];
-  const seenReads = new Map();
-  let duplicates = 0;
-  // How the loop ENDED, for the health counters (audit H2). `round` is scoped
-  // to the for, and the two conditions worth counting — running out of rounds
-  // while still reaching, and being stopped by the duplicate guard — are only
-  // distinguishable from outside it.
   let lastRound = 0;
   let usedTools = false;
   let current = res;
   let lastText = res.text || "";
   for (let round = 1; round <= MAX_TOOL_ROUNDS; round++) {
     lastRound = round;
-    const roundReads = [];
-    for (const call of current.toolCalls || []) {
-      const def = defFor(call);
-      if (!def) continue;
-      (def.is_write ? writeCalls : roundReads).push({ call, def });
-    }
-    if (roundReads.length && registry) usedTools = true;
-    if (!roundReads.length || !registry) {
-      // No reads left to run: this pass had nothing to reach for, so its prose
+    if (!(current.toolCalls || []).length || !registry) {
+      // No calls left to run: this pass had nothing to reach for, so its prose
       // is the answer.
       answer = (current.text || "").trim();
       break;
     }
-
-    const toolMsgs = [];
-    for (const { call, def } of roundReads) {
-      let payload = {};
-      try { payload = JSON.parse(call.function.arguments || "{}"); } catch { payload = {}; }
-
-      // ── Duplicate guard ──
-      // Refused BEFORE the executor runs, so a groove costs a round rather than
-      // a round plus a query. The refusal goes back as the tool result, which is
-      // the only channel the model is listening on at this point.
-      const key = readKey(def.action_key, payload);
-      if (seenReads.has(key)) {
-        duplicates += 1;
-        toolMsgs.push({ role: "tool", tool_call_id: call.id, content: DUPLICATE_READ_NOTE });
-        continue;
-      }
-      seenReads.set(key, true);
-
-      let content;
-      const step = { actionKey: def.action_key, payload, result: null, failed: false, error: null };
-      try {
-        // SEC H1. `def.required_permission` was selected into the tool list and
-        // never compared against anything. A read action returns tenant data
-        // the caller may hold no grant to see, so it is gated on the same terms
-        // as a write — and the model gets the denial as tool output rather than
-        // an exception, so it can tell the user why instead of the turn dying.
-
-        await actionAuthz.assertAllowed(client, user, def);
-        const fn = registry[def.action_key];
-        const out = fn ? await fn({ client, user, payload }) : { error: "no executor" };
-        step.result = out && out.data !== undefined ? out.data : out;
-        // A missing executor is reported, not thrown, so it lands here rather
-        // than in the catch — and a read that produced only an error grounds
-        // nothing, so it must not become a citation.
-        if (!fn) { step.failed = true; step.error = "no executor"; }
-        content = JSON.stringify(step.result);
-      } catch (err) {
-        step.failed = true;
-        step.error = err.message;
-        content = JSON.stringify({ error: err.message });
-      }
-      readTrace.push(step);
-      // Cap + redact so a big list can't blow the context or leak sensitive text.
-      toolMsgs.push({ role: "tool", tool_call_id: call.id, content: redactForReasoning(content).slice(0, 6000) });
+    const done = await executeRound(ctx, current);
+    if (done.reads) usedTools = true;
+    convo.push(
+      { role: "assistant", content: current.text || null, tool_calls: done.calls, _claude: current.raw },
+      ...done.toolMsgs,
+    );
+    if (!done.reads && ctx.writeCalls.length) {
+      // Only proposals this round: the text that came with them is the answer,
+      // exactly as before; no further call is needed to say "please confirm".
+      answer = (current.text || "").trim();
+      break;
     }
 
-    // The assistant message lists only the READ calls, because only those have
-    // tool results below it — a tool_call without a matching tool message is a
-    // malformed request to every provider.
-    convo.push(
-      { role: "assistant", content: current.text || null, tool_calls: roundReads.map((r) => r.call) },
-      ...toolMsgs,
-    );
-
     const finalPass =
-      round === MAX_TOOL_ROUNDS || writeCalls.length > 0 || duplicates >= MAX_DUPLICATE_READS;
-    current = await llm.chat({
-      client,
-      // The final pass is TOLD it is final. Removing the tools without saying so
-      // just moved the stall to the last round.
+      round === MAX_TOOL_ROUNDS || ctx.writeCalls.length > 0 || ctx.duplicates >= MAX_DUPLICATE_READS;
+    current = await chatOnce({
+      // The final pass is TOLD it is final, and keeps its tools declared with
+      // tool_choice none: removing them would change the prefix Claude's
+      // thinking is bound to.
       messages: finalPass ? [...convo, { role: "system", content: FINAL_PASS_NOTE }] : convo,
-      ...(finalPass ? {} : { tools: offered.map(toOpenAiTool) }),
+      tools: offeredTools,
+      ...(finalPass ? { toolChoice: "none" } : {}),
     });
-    await recordUsage(client, { user, conversationId: history.conversationId, res: current, feature });
+    await meter(current);
     if (current.text && current.text.trim()) lastText = current.text.trim();
     if (finalPass) {
       answer = (current.text || "").trim();
@@ -1267,6 +1259,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // A turn that produced no final prose at all falls back to the last thing the
   // model said, rather than answering with silence.
   if (!answer) answer = lastText;
+  const { readTrace, writeCalls, duplicates } = ctx;
 
   /**
    * Grounding, from the reads rather than from the prose.
@@ -1572,6 +1565,174 @@ async function confirmBatch({ client, user, batchId, registry, allowed }) {
 }
 
 /**
+ * How hard Claude thinks for this turn (owner decision 3 Dec 2026, "balanced"):
+ * drafting is writing, so it runs at the quick level; every other assistant
+ * turn may need to read and reason over data, so it runs one level up. Fixed
+ * for the whole turn: changing effort between rounds would invalidate the
+ * cached conversation.
+ */
+const effortFor = (mode) => (mode === "draft" ? config.AI_CLAUDE_EFFORT : config.AI_CLAUDE_EFFORT_DATA);
+
+/**
+ * The masked-field keys for this person, or EVERY maskable key if they cannot
+ * be resolved. Failing closed is the only safe direction: an assistant that
+ * cannot tell whether salaries are hidden from this person hides them.
+ */
+async function resolveMaskedKeys(client, user, given) {
+  if (Array.isArray(given)) return given;
+  try {
+    return await maskedKeysFor(client, user, governance.onLedger);
+  } catch (err) {
+    logger.warn({ err }, "[ai] field masks unavailable: hiding every restricted field for this turn");
+    const { FIELD_MAP } = require("../../shared/rbac/field-mask");
+    return Object.keys(FIELD_MAP);
+  }
+}
+
+/**
+ * Everything one turn's rounds share: the datasets, the reads already made,
+ * the trace, the proposals, and the counters the loop's stop rules read.
+ */
+async function turnContext({ client, user, registry, tools, maskedKeys, allowWrites = true }) {
+  const keys = await resolveMaskedKeys(client, user, maskedKeys);
+  return {
+    client,
+    user,
+    registry,
+    allowWrites,
+    maskedKeys: keys,
+    data: new TurnData({ hiddenKeys: hiddenPropsFor(keys) }),
+    seenReads: new Map(),
+    readTrace: [],
+    writeCalls: [],
+    duplicates: 0,
+    analysed: 0,
+    // A write the role may not propose (no Create or Edit on Praxis AI) is not
+    // offered, and one named anyway is answered as unavailable.
+    defFor: (c) => {
+      const def = tools.find((t) => t.action_key === (c.function && c.function.name));
+      return def && def.is_write && !allowWrites ? null : def;
+    },
+  };
+}
+
+/**
+ * The tools offered to the model this turn: the two data tools first (always
+ * the same, so the head of the cached prefix never moves), then the catalogue
+ * actions `selectTools` chose, without the writes when this person may not
+ * have the assistant prepare changes.
+ */
+const toolList = (offered, ctx) => [
+  ...DATA_TOOLS,
+  ...offered.filter((t) => ctx.allowWrites || !t.is_write).map(toOpenAiTool),
+];
+
+/**
+ * Run every tool call of one model round and return a result for EACH of them.
+ *
+ *   · data tools (`query_data`, `aggregate_data`) run over the turn's datasets;
+ *   · catalogue reads run with the person's permissions (`actionAuthz`), are
+ *     paged through and masked (`read-runner`), and become datasets the model
+ *     sees as a summary (`datasets.TurnData.ingest`);
+ *   · writes become proposals (action cards), answered with
+ *     `WRITE_PROPOSED_NOTE`;
+ *   · an action that does not exist, or that this person may not use, is
+ *     answered with a plain error, so the model can say so.
+ *
+ * Every call is answered because Claude rejects a request that leaves a
+ * `tool_use` without its `tool_result`, and because the old habit of dropping
+ * unanswered calls (writes, unknown names) left the model guessing what had
+ * happened to them.
+ *
+ * Returns `{ toolMsgs, calls, reads }`; `reads` counts the calls that produced
+ * information (reads and data tools), which is what keeps the loop going.
+ */
+async function executeRound(ctx, current) {
+  const { client, user, registry, data, seenReads, readTrace, writeCalls, maskedKeys } = ctx;
+  const toolMsgs = [];
+  const calls = [];
+  let reads = 0;
+  const answer = (c, content) => toolMsgs.push({ role: "tool", tool_call_id: c.id, content });
+
+  for (const c of current.toolCalls || []) {
+    if (!c || !c.function || !c.function.name) continue;
+    calls.push(c);
+    const name = c.function.name;
+
+    if (DATA_TOOL_NAMES.has(name)) {
+      reads += 1;
+      ctx.analysed += 1;
+      answer(c, redactForReasoning(runDataTool(data, c)));
+      continue;
+    }
+
+    const def = ctx.defFor(c);
+    if (!def) {
+      answer(c, JSON.stringify({ error: `No action named "${name}" is available to you in this conversation.` }));
+      continue;
+    }
+    if (def.is_write) {
+      writeCalls.push({ call: c, def });
+      answer(c, WRITE_PROPOSED_NOTE);
+      continue;
+    }
+
+    reads += 1;
+    let payload = {};
+    try { payload = JSON.parse(c.function.arguments || "{}"); } catch { payload = {}; }
+
+    // ── Duplicate guard ──
+    // Refused BEFORE the executor runs, so a groove costs a round rather than
+    // a round plus a query. The refusal goes back as the tool result, which is
+    // the only channel the model is listening on at this point.
+    const key = readKey(def.action_key, payload);
+    if (seenReads.has(key)) {
+      ctx.duplicates += 1;
+      answer(c, DUPLICATE_READ_NOTE);
+      continue;
+    }
+    seenReads.set(key, true);
+
+    let content;
+    const step = { actionKey: def.action_key, payload, result: null, failed: false, error: null };
+    try {
+      // SEC H1. A read returns tenant data the caller may hold no grant to see,
+      // so it is gated on the same terms as a write — and the model gets the
+      // denial as tool output rather than an exception, so it can tell the user
+      // why instead of the turn dying.
+      await actionAuthz.assertAllowed(client, user, def);
+      const fn = registry[def.action_key];
+      if (!fn) {
+        step.failed = true;
+        step.error = "no executor";
+        content = JSON.stringify({ error: "This read is not available right now." });
+      } else {
+        const got = await runRead({ fn, client, user, payload, actionKey: def.action_key, maskedKeys });
+        step.result = got.data;
+        content = data.ingest({
+          source: def.action_key,
+          label: readLabel(def),
+          payload,
+          data: got.data,
+          complete: got.complete,
+          total: got.total,
+        }).text;
+      }
+    } catch (err) {
+      step.failed = true;
+      step.error = err.message;
+      content = JSON.stringify({ error: err.message });
+    }
+    readTrace.push(step);
+    // REASONING-class redaction (audit A1): payment instruments and government
+    // ids are masked even in the person's own data. No length cut: the dataset
+    // summary is built small and valid, never cut mid-row (B-13).
+    answer(c, redactForReasoning(content));
+  }
+  return { toolMsgs, calls, reads };
+}
+
+/**
  * The signals the TURN produces, as opposed to the ones a vendor call produces.
  *
  * `duplicates`, `round` and `nudged` are already computed by both loops and
@@ -1598,7 +1759,7 @@ function turnHealth({ duplicates, round, nudged, usedTools }) {
   return events;
 }
 
-async function recordUsage(client, { user, conversationId, res, feature, callType = "chat" }) {
+async function recordUsage(client, { user, conversationId, res, feature, callType = "chat", turnId = null }) {
   // Audit H2. The vendor-chain signals — fallback, truncation, timeout, a dead
   // credential — are detected in `llm.service`, which has no user, no thread
   // and no client to persist against. They ride out on the result, and this is
@@ -1611,18 +1772,28 @@ async function recordUsage(client, { user, conversationId, res, feature, callTyp
     conversationId: conversationId || null,
     feature,
   });
-  try {
-    const u = res.usage || {};
-    // Route through governance so the row is tied to the active budget period and
-    // its XAF cost is derived from the vendor's per-token rate (spend caps).
-    await governance.recordUsage(client, {
-      userId: user.user_id, featureKey: feature, conversationId: conversationId || null,
-      provider: res.provider, model: res.model || null, callType,
-      inputTokens: u.prompt_tokens || 0, outputTokens: u.completion_tokens || 0,
-      wasSuccessful: true,
-    });
-  } catch (err) {
-    logger.error({ err }, "ai usage log failed");
+  // The call that answered, plus any call that was billed and thrown away (a
+  // Claude refusal that moved the turn to Gemini). Both cost money; both count.
+  const calls = [...(res.spent || []), ...(res.refusal ? [] : [res])];
+  for (const r of calls) {
+    try {
+      const u = r.usage || {};
+      // Route through governance so the row is tied to the active budget period
+      // and its XAF cost is derived at the day's rate (spend caps). Claude prices
+      // itself (`cost_usd`: cache reads, cache writes and the long-prompt card
+      // are not expressible as one per-1K rate); every other vendor is priced
+      // from its rate row.
+      await governance.recordUsage(client, {
+        userId: user.user_id, featureKey: feature, conversationId: conversationId || null, turnId,
+        provider: r.provider, model: r.model || null, callType,
+        inputTokens: u.prompt_tokens || 0, outputTokens: u.completion_tokens || 0,
+        cacheReadTokens: u.cache_read_tokens || 0, cacheWriteTokens: u.cache_write_tokens || 0,
+        ...(Number.isFinite(u.cost_usd) ? { costNative: u.cost_usd, costNativeCurrency: "USD" } : {}),
+        wasSuccessful: !r.refused,
+      });
+    } catch (err) {
+      logger.error({ err }, "ai usage log failed");
+    }
   }
 }
 
@@ -1647,7 +1818,7 @@ async function recordUsage(client, { user, conversationId, res, feature, callTyp
  * complete). Only the INITIAL model call streams, because that is the one the
  * user stares at while waiting.
  */
-async function* askStream({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope }) {
+async function* askStream({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, maskedKeys, allowWrites = true }) {
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: feature });
   if (!gate.allowed) {
     yield { type: "error", message: `The AI assistant is unavailable: ${gate.reason}.` };
@@ -1705,212 +1876,167 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   // them in the question. "all" adds nothing, as intended.
   const contextText = [scope && scope !== "all" ? scope : "", message, ...history.turns.map((m) => m.content || "")].join(" ");
   const offered = selectTools(tools, contextText);
-
-  /**
-   * ── Round 1, streamed OPTIMISTICALLY into the answer body ──
-   *
-   * Most turns are one round: a question with no tool call, answered in prose.
-   * Streaming that straight into the reply is what makes it type out instead of
-   * landing as a block, and it costs nothing extra when it is right.
-   *
-   * When it is wrong — the model was clearing its throat before a tool call —
-   * the turn emits `reset` below and the text is moved to the status line where
-   * it belongs. That is a deliberate trade: one frame of correction on
-   * tool-using turns, in exchange for no added latency on the common one.
-   */
-  let fullText = "";
-  let finalToolCalls = [];
-  let finalUsage = {};
+  const turnId = crypto.randomUUID();
+  const ctx = await turnContext({ client, user, registry, tools, maskedKeys, allowWrites });
+  const offeredTools = toolList(offered, ctx);
+  const effort = effortFor(mode);
+  const meter = (r) => recordUsage(client, { user, conversationId: history.conversationId, res: r, feature, turnId });
   let provider = null;
   let model = null;
-  // The vendor-chain signals ride out on the TERMINAL chunk (audit H2) — a
-  // generator's return value is invisible to `for await`, which is how this
-  // reads it — so they are lifted here and handed to `recordUsage` below.
-  let streamHealth = [];
 
-  for await (const chunk of llm.chatStream({ client, messages, tools: offered.map(toOpenAiTool), onDelta: (d) => { fullText += d; } })) {
-    if (!chunk.done) {
-      yield { type: "delta", text: chunk.delta };
-    } else {
-      fullText = chunk.text || fullText;
-      finalToolCalls = chunk.toolCalls || [];
-      finalUsage = chunk.usage || {};
-      provider = chunk.provider;
+  /**
+   * One streamed model round. Its text is forwarded as `delta` the moment it is
+   * generated (OPTIMISTICALLY: most rounds that end the turn are prose, and
+   * streaming them straight into the reply is what makes the answer type out),
+   * and the finished round is handed back through `out`, because a generator's
+   * return value is invisible to `yield*`'s caller.
+   *
+   * A `reset` from the vendor layer (Claude declined partway and Gemini is
+   * starting again) is passed on, so the screen drops the abandoned text too.
+   */
+  async function* streamRound(messages_, extra, out) {
+    let text = "";
+    for await (const chunk of llm.chatStream({ client, messages: messages_, tools: offeredTools, effort, cacheTail: true, ...extra })) {
+      if (chunk.reset) {
+        text = "";
+        yield { type: "reset" };
+        continue;
+      }
+      if (!chunk.done) {
+        if (chunk.delta) {
+          text += chunk.delta;
+          yield { type: "delta", text: chunk.delta };
+        }
+        continue;
+      }
+      out.result = {
+        text: chunk.text !== undefined ? chunk.text : text,
+        toolCalls: chunk.toolCalls || [],
+        raw: chunk.raw,
+        usage: chunk.usage || {},
+        provider: chunk.provider,
+        model: chunk.model || null,
+        refusal: chunk.refusal || null,
+        health: chunk.health || [],
+        spent: chunk.spent || [],
+      };
+      provider = chunk.provider || provider;
       model = chunk.model || model;
-      streamHealth = chunk.health || [];
     }
+    if (!out.result) out.result = { text, toolCalls: [], usage: {}, provider: null, model: null, health: [], spent: [] };
+    await meter(out.result);
   }
-  await recordUsage(client, { user, conversationId: history.conversationId, res: { text: fullText, toolCalls: finalToolCalls, usage: finalUsage, provider, model, health: streamHealth }, feature });
 
-  // ── Anti-stall (non-streaming, same as ask) ──
+  // ── Round 1, streamed optimistically into the answer body ──
+  const first = {};
+  yield* streamRound(messages, {}, first);
+  let current = first.result;
+  // Whether text already on screen came from the round that is about to be
+  // replaced (a nudge, or a tool round): the client must drop it.
+  let onScreen = Boolean(current.text && current.text.trim());
+
+  // ── Anti-stall (same rule as ask) ──
   let nudged = false;
-  if (!finalToolCalls.length && isStall(fullText || "")) {
+  if (!current.toolCalls.length && isStall(current.text || "")) {
     const retry = await llm.chat({
       client,
+      effort,
+      cacheTail: true,
       messages: [
         ...messages,
-        { role: "assistant", content: fullText || "" },
+        { role: "assistant", content: current.text || "", _claude: current.raw },
         { role: "user", content: "Proceed NOW: if this needs an action, call the function in THIS reply; otherwise give the answer directly. Do not just say you will." },
       ],
-      tools: offered.map(toOpenAiTool),
+      tools: offeredTools,
     });
-    await recordUsage(client, { user, conversationId: history.conversationId, res: retry, feature });
+    await meter(retry);
     if (retry.toolCalls.length || (retry.text && retry.text.trim())) {
-      // The retry replaces the stalled text. Emit a clear + the new text.
-      yield { type: "delta", text: "\n\n" + (retry.text || "") };
-      fullText = (fullText || "") + "\n\n" + (retry.text || "");
-      finalToolCalls = retry.toolCalls;
+      // The stalled sentence was not the answer: take it off the screen, and
+      // show the retry's text if it is prose rather than a tool call.
+      if (onScreen) yield { type: "reset" };
+      if (!retry.toolCalls.length && retry.text) yield { type: "delta", text: retry.text };
+      onScreen = !retry.toolCalls.length && Boolean(retry.text);
+      current = { ...retry };
+      provider = retry.provider || provider;
+      model = retry.model || model;
       nudged = true;
     }
   }
 
-  // ── Split reads and writes (same logic as ask) ──
-  const defFor = (call) => tools.find((t) => t.action_key === call.function.name);
   const availableReads = new Set(tools.filter((t) => !t.is_write).map((t) => t.action_key));
-  const writeCalls = [];
-  const readTrace = [];
 
   /**
    * THE THREE CHANNELS, and why an answer needs more than one.
    *
-   *   delta   Prose that IS the reply. Appended, never retracted.
+   *   delta   Prose that IS the reply, streamed as it is written.
    *   status  What the assistant is doing right now. Ephemeral, replaced each
    *           round, gone the moment the reply starts. This is where "Let me
-   *           pull the dossier 360°" belongs.
-   *   reset   "What you have seen so far was thinking, not answering." Sent once,
-   *           when an optimistically-streamed round 1 turns out to have made a
-   *           tool call after all.
+   *           read the employee list" belongs.
+   *   reset   "What you have seen so far was thinking, not answering." Sent when
+   *           a round that streamed text turns out to have called tools.
    *
-   * They exist because collapsing them produced the two failures this rewrite
-   * removes. Everything through `delta` meant the model's working-out — eight
-   * near-identical rounds of it — was served to the user as the answer to a
-   * pricing question. Nothing through `delta` until the end meant the reply
-   * arrived as one pasted block after fifteen silent seconds.
+   * EVERY round streams now. The old path streamed round 1, ran the middle
+   * rounds silently, and then paid for one more complete model call whose only
+   * job was to write the answer (tracker I-09, "answers are slow"). A round
+   * that ends without reaching for anything IS the answer, already typed out,
+   * so that extra call is made only when the turn is cut short (out of rounds,
+   * stuck re-reading, or holding a proposal for the person to confirm).
    */
   const convo = [...messages];
-  const seenReads = new Map();
-  let duplicates = 0;
-  let current = { text: fullText, toolCalls: finalToolCalls };
   let usedTools = false;
-  // See the note on `lastRound` in ask(): the loop's exit condition is only
-  // visible from outside the for.
   let lastRound = 0;
   let answer = "";
+  let forced = false;
 
   for (let round = 1; round <= MAX_TOOL_ROUNDS; round++) {
     lastRound = round;
-    const roundReads = [];
-    for (const call of current.toolCalls || []) {
-      const def = defFor(call);
-      if (!def) continue;
-      (def.is_write ? writeCalls : roundReads).push({ call, def });
-    }
-
-    if (!roundReads.length || !registry) {
-      // Nothing to reach for. If this turn never touched a tool, round 1's
-      // optimistic stream is already the answer, on screen, correctly typed out
-      // — take it as-is rather than paying for a pass that would only repeat it.
-      if (!usedTools) answer = (current.text || "").trim();
+    if (!(current.toolCalls || []).length || !registry) {
+      answer = (current.text || "").trim();
       break;
     }
-
-    // The first time a read appears, round 1's optimistic prose is revealed as
-    // narration. Take it out of the reply and put it where it belongs.
-    if (!usedTools) {
-      usedTools = true;
-      yield { type: "reset" };
-    }
+    // This round reached for something, so its text was narration.
+    if (onScreen) yield { type: "reset" };
+    onScreen = false;
     if (current.text && current.text.trim()) yield { type: "status", text: current.text.trim() };
+    else yield { type: "status", text: statusFor(current.toolCalls, ctx) };
 
-    const toolMsgs = [];
-    for (const { call, def } of roundReads) {
-      let payload = {};
-      try { payload = JSON.parse(call.function.arguments || "{}"); } catch { payload = {}; }
-
-      // Duplicate guard — see MAX_DUPLICATE_READS. Refused before the executor
-      // runs, so a groove costs a round rather than a round plus a query.
-      const key = readKey(def.action_key, payload);
-      if (seenReads.has(key)) {
-        duplicates += 1;
-        toolMsgs.push({ role: "tool", tool_call_id: call.id, content: DUPLICATE_READ_NOTE });
-        continue;
-      }
-      seenReads.set(key, true);
-
-      let content;
-      const step = { actionKey: def.action_key, payload, result: null, failed: false, error: null };
-      try {
-        await actionAuthz.assertAllowed(client, user, def);
-        const fn = registry[def.action_key];
-        const out = fn ? await fn({ client, user, payload }) : { error: "no executor" };
-        step.result = out && out.data !== undefined ? out.data : out;
-        if (!fn) { step.failed = true; step.error = "no executor"; }
-        content = JSON.stringify(step.result);
-      } catch (err) {
-        step.failed = true;
-        step.error = err.message;
-        content = JSON.stringify({ error: err.message });
-      }
-      readTrace.push(step);
-      toolMsgs.push({ role: "tool", tool_call_id: call.id, content: redactForReasoning(content).slice(0, 6000) });
-    }
-
+    const done = await executeRound(ctx, current);
+    if (done.reads) usedTools = true;
     convo.push(
-      { role: "assistant", content: current.text || null, tool_calls: roundReads.map((r) => r.call) },
-      ...toolMsgs,
+      { role: "assistant", content: current.text || null, tool_calls: done.calls, _claude: current.raw },
+      ...done.toolMsgs,
     );
-
-    // Stop reaching when we are out of rounds, stuck in a groove, or holding a
-    // write that a human has to approve before anything else happens.
-    if (round === MAX_TOOL_ROUNDS || writeCalls.length > 0 || duplicates >= MAX_DUPLICATE_READS) break;
-
-    current = await llm.chat({ client, messages: convo, tools: offered.map(toOpenAiTool) });
-    await recordUsage(client, { user, conversationId: history.conversationId, res: current, feature });
+    if (!done.reads && ctx.writeCalls.length) {
+      // Only proposals this round: the words that came with them are the reply.
+      answer = (current.text || "").trim();
+      if (answer) yield { type: "delta", text: answer };
+      break;
+    }
+    if (round === MAX_TOOL_ROUNDS || ctx.writeCalls.length > 0 || ctx.duplicates >= MAX_DUPLICATE_READS) {
+      forced = true;
+      break;
+    }
+    const next = {};
+    yield* streamRound(convo, {}, next);
+    current = next.result;
+    onScreen = Boolean(current.text && current.text.trim());
   }
 
   /**
-   * ── The final pass ──
+   * ── The forced final pass ──
    *
-   * A dedicated, toolless, STREAMED call whose only job is to answer. It costs
-   * one model call on tool-using turns and buys back the two things that were
-   * wrong with deriving the answer from whichever round happened to be last:
-   * the reply types out word by word instead of being pasted, and the model is
+   * Only when the loop was cut short. Tools stay declared with tool_choice none
+   * (Claude's thinking is bound to the prefix, tools included), and the model is
    * told in so many words that there is nothing left to look up, so it reports
    * what it found rather than announcing what it plans to do next.
-   *
-   * Skipped entirely when no tool was ever called — that answer is already on
-   * screen and already correct.
    */
-  if (usedTools) {
-    yield { type: "status", text: "Writing the answer…" };
-    let finalText = "";
-    let finalPassUsage = {};
-    let finalPassHealth = [];
-    for await (const chunk of llm.chatStream({
-      client,
-      messages: [...convo, { role: "system", content: FINAL_PASS_NOTE }],
-    })) {
-      if (!chunk.done) {
-        finalText += chunk.delta || "";
-        if (chunk.delta) yield { type: "delta", text: chunk.delta };
-      } else {
-        finalText = chunk.text || finalText;
-        finalPassUsage = chunk.usage || {};
-        provider = chunk.provider || provider;
-        model = chunk.model || model;
-        // The final pass is the one the user KEEPS, so a truncation here is the
-        // one that actually cuts their answer off.
-        finalPassHealth = chunk.health || [];
-      }
-    }
-    await recordUsage(client, {
-      user,
-      conversationId: history.conversationId,
-      res: { text: finalText, toolCalls: [], usage: finalPassUsage, provider, model, health: finalPassHealth },
-      feature,
-    });
-    answer = finalText.trim();
+  if (forced) {
+    yield { type: "status", text: "Writing the answer" };
+    const fin = {};
+    yield* streamRound([...convo, { role: "system", content: FINAL_PASS_NOTE }], { toolChoice: "none" }, fin);
+    answer = (fin.result.text || "").trim();
   }
+  const { readTrace, writeCalls, duplicates } = ctx;
 
   // Grounding is built BEFORE the save (0521) so the stored turn carries its own
   // provenance. It is emitted further down, in the closing events, because the

@@ -985,7 +985,7 @@ describe("finaliseCall — the draft, once every part has a result", () => {
     expect(summary.summary_text).toBe("They agreed the Friday delivery.");
     expect(summary.key_points[0].text).toBe("livraison vendredi");
     // O2: Gemini first, DeepSeek as the last resort.
-    expect(llm.chat.mock.calls[0][0]).toEqual(expect.objectContaining({ vendorName: "gemini", fallbackVendor: "deepseek" }));
+    expect(llm.chat.mock.calls[0][0]).toEqual(expect.objectContaining({ vendorName: "gemini", fallbackVendor: "anthropic" }));
     // O3: the notification opens the conversation with the draft pinned open.
     expect(notifications.notifyMany).toHaveBeenCalledTimes(1);
     const [, recipients, n] = notifications.notifyMany.mock.calls[0];
