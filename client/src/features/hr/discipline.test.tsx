@@ -79,6 +79,49 @@ describe("Discipline", () => {
     expect(options).toEqual(["Warning", "Reprimand", "Suspension", "Demotion", "Dismissal"]);
   });
 
+  it("shows the decision in the case as soon as the sanction is recorded", async () => {
+    // Found on SmartLS TEST, 4 Dec 2026: the case re-opened from a cached copy
+    // and still said "To Decide" after the sanction was saved.
+    // Real-shaped ids: the shared schema refuses a sanction whose employee or
+    // query id is not a UUID, as the API does.
+    const Q = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    const E = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
+    const detail = { ...(ROUTES["/hr/queries/q1"] as object), hr_query_id: Q, employee_id: E };
+    const routes = {
+      ...ROUTES,
+      [`/hr/queries/${Q}`]: detail,
+      "/hr/sanctions": { hr_sanction_id: "s5" },
+    } as Record<string, unknown>;
+    renderScreen(<DisciplinePage />, { routes, path: `/hr/discipline?query=${Q}` });
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("The ferry was cancelled.");
+    await user.click(within(dialog).getByRole("button", { name: "Sanction" }));
+    const form = await screen.findByRole("dialog", { name: "Record Sanction" });
+
+    // What the server now says about the query, once the sanction is saved.
+    routes[`/hr/queries/${Q}`] = {
+      ...detail,
+      status: "CLOSED",
+      sanctions: [{ hr_sanction_id: "s5", type: "WARNING", status: "ACTIVE", reason: "Late arrivals", effective_date: "2026-12-04" }],
+    };
+    await user.click(within(form).getByRole("button", { name: "Record Sanction" }));
+
+    const reopened = await screen.findByRole("dialog", { name: "Ngo Marie" });
+    expect(await within(reopened).findByText("In Effect")).toBeInTheDocument();
+    expect(within(reopened).queryByRole("button", { name: "Sanction" })).toBeNull();
+  });
+
+  it("re-reads the case and the counts on every open, not from the 30-second cache", () => {
+    // The harness's query client has staleTime 0, so the flow above cannot
+    // show the cached copy the app's client (staleTime 30 s) served on TEST.
+    // This pins the option that fixes it, on both reads.
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = readFileSync(resolve(here, "discipline.tsx"), "utf8");
+    expect(src).toMatch(/`\/hr\/sanctions\/\$\{id\}`\),\s*\[kind, id\],\s*\{ fresh: true \}/);
+    expect(src).toMatch(/tenant\("\/hr\/discipline\/summary"\), \[\], \{ fresh: true \}/);
+  });
+
   it("opens a waiting suspension from a bell, with Approve and Decline", async () => {
     open("/hr/discipline?sanction=s2");
     const dialog = await screen.findByRole("dialog");

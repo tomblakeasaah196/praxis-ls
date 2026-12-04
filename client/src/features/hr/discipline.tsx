@@ -487,9 +487,13 @@ function CaseDialog({
   const [confirm, confirmNode] = useConfirm();
   const [prompt, promptNode] = usePrompt();
   const [busy, setBusy] = React.useState<string | null>(null);
+  // `fresh`: the case is re-opened right after a decision taken in another
+  // dialog (Record Sanction), and a cached copy under 30 s old showed it still
+  // "To Decide" on SmartLS TEST (4 Dec 2026). Re-read on every open.
   const res = useResource<QueryDetail | SanctionDetail>(
     () => tenant(kind === "query" ? `/hr/queries/${id}` : `/hr/sanctions/${id}`),
     [kind, id],
+    { fresh: true },
   );
   const query = kind === "query" ? (res.data as QueryDetail | null) : null;
   const sanctionRow = kind === "sanction" ? (res.data as SanctionDetail | null) : null;
@@ -741,7 +745,9 @@ export function DisciplinePage() {
     stage: stage || undefined,
     q,
   });
-  const summary = useResource<Summary>(() => tenant("/hr/discipline/summary"), []);
+  // `fresh`: an employee's answer arrives from My HR, so a cached count would
+  // still say "Awaiting Answer" when HR comes back to the tab.
+  const summary = useResource<Summary>(() => tenant("/hr/discipline/summary"), [], { fresh: true });
   const [creating, setCreating] = React.useState(false);
   const [sanctioning, setSanctioning] = React.useState<{ from: SanctionFrom | null } | null>(null);
   // Bumped after a decision, so an open case re-reads what it now shows.
