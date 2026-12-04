@@ -4,10 +4,13 @@
 .env.*
 !.env.example
 logs/
-# The production checkout IS the build context (scripts/deploy.sh builds in
-# place), so anything the server writes beside the code rides into every image
-# unless it is named here. None of these is tracked in git, so excluding them
-# makes the server's build the same as CI's clean-checkout build.
+# Since 4 Dec 2026 the production images are built by CI from a clean checkout
+# and pushed to ghcr.io (public), so CI's docker-build job also asserts that no
+# .env, backups/ or .git is inside them. These entries still matter for the
+# DEPLOY_MODE=build fallback, where the production checkout IS the build
+# context and anything the server writes beside the code would ride into every
+# image. None of these is tracked in git, so excluding them makes that build
+# the same as CI's.
 #
 # backups/ is the one that filled the disk on 3 Dec 2026: deploy.sh keeps 14
 # pre-deploy pg_dumpall files there (257 MB each, every tenant's data), and

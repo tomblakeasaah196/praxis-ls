@@ -66,8 +66,22 @@ echo "── rolling back"
 echo "   from: $CURRENT"
 echo "   to:   $TARGET"
 
+# Since 4 Dec 2026 CI builds every image and pushes it to GitHub's registry,
+# and deploy.sh keeps only the two newest sets on this server. An older one is
+# downloaded again (about a minute) and given the names compose uses.
+IMAGE_REPO="${DEPLOY_IMAGE_REPO:-ghcr.io/tomblakeasaah196/praxis-ls}"
+RUNTIME_SERVICES="api api-standby migrate puppeteer-preflight"
+WORKER_SERVICES="worker uptime-probe host-stats"
 if ! docker image inspect "praxis-ls-api:$TARGET" >/dev/null 2>&1; then
-  echo "!! No image tagged praxis-ls-api:$TARGET"
+  echo "── praxis-ls-api:$TARGET is not on this server; downloading it from $IMAGE_REPO"
+  if docker pull -q "$IMAGE_REPO-runtime:$TARGET" && docker pull -q "$IMAGE_REPO-worker:$TARGET"; then
+    for svc in $RUNTIME_SERVICES; do docker tag "$IMAGE_REPO-runtime:$TARGET" "praxis-ls-$svc:$TARGET"; done
+    for svc in $WORKER_SERVICES; do docker tag "$IMAGE_REPO-worker:$TARGET" "praxis-ls-$svc:$TARGET"; done
+  fi
+fi
+
+if ! docker image inspect "praxis-ls-api:$TARGET" >/dev/null 2>&1; then
+  echo "!! No image tagged praxis-ls-api:$TARGET, here or in $IMAGE_REPO"
   echo "   Run 'bash scripts/rollback.sh --list' to see what is available."
   echo "   If the image is gone, roll back by checking out the commit and"
   echo "   rebuilding — slower, but the git history is intact:"
@@ -119,18 +133,29 @@ if [ "$CURRENT" != "unknown" ] && git rev-parse --verify "$CURRENT" >/dev/null 2
 fi
 
 echo "── retagging $TARGET as the running image"
-docker tag "praxis-ls-api:$TARGET" "praxis-ls-api:latest"
-if docker image inspect "praxis-ls-worker:$TARGET" >/dev/null 2>&1; then
-  docker tag "praxis-ls-worker:$TARGET" "praxis-ls-worker:latest"
-fi
+# Every compose name, not just api and worker. Each service starts the image
+# called praxis-ls-<service>:latest, so retagging only praxis-ls-api left
+# api-standby on the build being rolled away from. A build made before every
+# name was tagged by commit falls back to the api or worker image of that
+# commit, which is the same image.
+for svc in $RUNTIME_SERVICES; do
+  src="praxis-ls-$svc:$TARGET"
+  if ! docker image inspect "$src" >/dev/null 2>&1; then src="praxis-ls-api:$TARGET"; fi
+  docker tag "$src" "praxis-ls-$svc:latest"
+done
+for svc in $WORKER_SERVICES; do
+  src="praxis-ls-$svc:$TARGET"
+  if ! docker image inspect "$src" >/dev/null 2>&1; then src="praxis-ls-worker:$TARGET"; fi
+  if docker image inspect "$src" >/dev/null 2>&1; then docker tag "$src" "praxis-ls-$svc:latest"; fi
+done
 
 # Standby first, same order as a deploy: nginx keeps serving throughout.
 echo "── rolling api-standby"
-docker compose up -d --no-deps --wait api-standby
+docker compose up -d --no-build --no-deps --wait api-standby
 echo "── rolling api"
-docker compose up -d --no-deps --wait api
+docker compose up -d --no-build --no-deps --wait api
 echo "── rolling worker"
-docker compose up -d --no-deps worker
+docker compose up -d --no-build --no-deps worker
 
 echo "── verifying readiness"
 READY=0

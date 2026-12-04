@@ -263,12 +263,31 @@ jobs:
         # per-app matrix below.
         run: npm run check:fonts
 
+      - name: Runner image
+        id: runner-image
+        # ImageOS and ImageVersion are runner environment variables, which the
+        # `env` expression context does not see, so read them here.
+        run: echo "version=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+      - name: Cached ffmpeg packages
+        # Keyed by the runner image, so the libraries match. A new image (about
+        # weekly) means one cold install, then warm again.
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ffmpeg-debs
+          key: ffmpeg-debs-${{ runner.os }}-${{ steps.runner-image.outputs.version }}
+
       - name: Install ffmpeg
         # The call pipeline converts browser WebM/Opus to FLAC before Gemini
         # (the Docker image installs ffmpeg too). tests/unit/gemini-transcription
         # proves that conversion on a real recording and FAILS rather than
         # skips under CI, so the binary must be here.
-        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
+        #
+        # Never longer than ~5 minutes (scripts/ci/install-ffmpeg.sh says why: a
+        # hung apt mirror held a main run here for 36 minutes on 3 Dec 2026).
+        # A warm run installs the cached packages and never touches apt.
+        timeout-minutes: 6
+        run: bash scripts/ci/install-ffmpeg.sh "$HOME/.cache/ffmpeg-debs"
 
       - name: Test
         # TC-CI3 — coverage is MEASURED here, and the summary is printed.
@@ -886,12 +905,31 @@ jobs:
           docker logs pgbouncer 2>&1 | tail -30 || true
           docker rm -f pgbouncer || true
 
+      - name: Runner image
+        id: runner-image
+        # ImageOS and ImageVersion are runner environment variables, which the
+        # `env` expression context does not see, so read them here.
+        run: echo "version=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+      - name: Cached ffmpeg packages
+        # Keyed by the runner image, so the libraries match. A new image (about
+        # weekly) means one cold install, then warm again.
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ffmpeg-debs
+          key: ffmpeg-debs-${{ runner.os }}-${{ steps.runner-image.outputs.version }}
+
       - name: Install ffmpeg
         # tests/integration/call-pipeline.test.js decodes every uploaded call
         # part with ffmpeg, the way a transcription provider would, so a
         # headerless part (calls audit A3) fails it. Without ffmpeg it checks
         # the container header only.
-        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
+        #
+        # Never longer than ~5 minutes (scripts/ci/install-ffmpeg.sh says why: a
+        # hung apt mirror held a main run here for 36 minutes on 3 Dec 2026).
+        # A warm run installs the cached packages and never touches apt.
+        timeout-minutes: 6
+        run: bash scripts/ci/install-ffmpeg.sh "$HOME/.cache/ffmpeg-debs"
 
       - name: Integration suites against the real database
         # These 11 tests have been dark since they were written. Three of the
@@ -1481,14 +1519,104 @@ jobs:
         if: matrix.app == 'public-web'
         run: npm run check:bundle --prefix public-web
 
+  # THE PRODUCTION IMAGES ARE BUILT HERE (4 Dec 2026).
+  #
+  # The main server used to build every image during the deploy: about eight
+  # minutes of each one, and BuildKit's cache reached 28 GB in two days, filled
+  # the 72 GB disk twice and stopped the 6-hourly backup. Now this job builds
+  # the two images once, in parallel with the tests, and on main pushes them to
+  # GitHub's registry tagged with the commit:
+  #
+  #   ghcr.io/<owner>/praxis-ls-runtime:<sha>   api, api-standby, migrate, preflight
+  #   ghcr.io/<owner>/praxis-ls-worker:<sha>    worker, uptime-probe, host-stats
+  #
+  # Deploy starts only when this whole workflow is green (deploy.yaml's
+  # workflow_run), so a pushed image whose tests then fail never ships. The
+  # server downloads the images (scripts/deploy.sh, DEPLOY_MODE=pull).
+  #
+  # PULL REQUESTS build and smoke-test the same images but push nothing, and
+  # read the layer cache main writes without writing their own: a cache entry
+  # made on a PR branch is visible only to that branch and would push main's
+  # out of the repository's 10 GB.
+  #
+  # The image that is pushed is the one the steps below STARTED and probed,
+  # loaded into the runner's Docker and pushed from there, not a second build.
   docker-build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+      IMAGE_REPO: ghcr.io/${{ github.repository_owner }}/praxis-ls
     steps:
       - uses: actions/checkout@v4
-      - name: Build image (no push)
-        # Catches Dockerfile breakage without needing a registry. Builds the
-        # runtime stage; the worker stage shares the same base.
-        run: docker build --target runtime -t praxis-ls:ci .
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build identity
+        id: meta
+        run: echo "time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the runtime image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          load: true
+          push: false
+          provenance: false
+          tags: praxis-ls:ci
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+            BUILD_TIME=${{ steps.meta.outputs.time }}
+          # Links the package to this repository, which is what lets the
+          # deploy's own token read it (deploy.yaml, packages: read).
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=runtime
+          cache-to: ${{ env.PUBLISH == 'true' && 'type=gha,scope=runtime,mode=max' || '' }}
+
+      - name: Build the worker image
+        # Shares the base and dependency layers just built, so this is mostly
+        # the final copy of the source.
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          load: true
+          push: false
+          provenance: false
+          tags: praxis-ls-worker:ci
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+            BUILD_TIME=${{ steps.meta.outputs.time }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: |
+            type=gha,scope=runtime
+            type=gha,scope=worker
+          cache-to: ${{ env.PUBLISH == 'true' && 'type=gha,scope=worker,mode=max' || '' }}
+
+      - name: The images carry no secrets and no server data
+        # The build context is this clean checkout, so nothing untracked can
+        # be in it; .dockerignore keeps the rest out. Asserted on the images
+        # themselves because they are now downloadable: no .env of any kind
+        # (only the committed examples), no backups/, no .git, no vault.
+        run: |
+          set -euo pipefail
+          for img in praxis-ls:ci praxis-ls-worker:ci; do
+            docker run --rm --entrypoint sh "$img" -c '
+              set -e
+              found="$(find /app -path /app/node_modules -prune -o \( -name ".env" -o -name ".env.*" \) ! -name ".env.example" -print)"
+              [ -z "$found" ] || { echo "env files in the image: $found"; exit 1; }
+              for d in /app/backups /app/.git /app/.deploy-state /app/data /app/media /app/uploads; do
+                [ ! -e "$d" ] || { echo "$d is in the image"; exit 1; }
+              done
+              echo "clean"'
+            rev="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$img")"
+            [ "$rev" = "$GITHUB_SHA" ] || { echo "::error::$img is labelled '$rev', not $GITHUB_SHA"; exit 1; }
+          done
 
       - name: The app runs as node and owns what it ships
         # The Dockerfile sets ownership with `COPY --chown` rather than a
@@ -1662,8 +1790,37 @@ jobs:
             exit 1
           fi
 
+      - name: The worker image holds what its three services run
+        # worker, uptime-probe and host-stats each start a different file from
+        # this image (docker-compose.yml `command:`). Resolving them proves the
+        # files shipped without starting anything that wants Redis or Postgres.
+        run: |
+          docker run --rm --entrypoint sh praxis-ls-worker:ci -c '
+            set -e
+            [ "$(id -un)" = node ]
+            node -e "for (const f of [\"./src/jobs/workers.js\", \"./scripts/ops/uptime-probe.js\", \"./scripts/ops/host-collector.js\"]) require.resolve(f)"
+            echo "worker entry points present"'
+
       - name: Container logs and teardown
         if: always()
         run: |
           docker logs praxis-ci 2>&1 | tail -50 || true
           docker rm -f praxis-ci || true
+
+      - name: Push the images (main only)
+        # Only after every check above passed on THESE images. Tagged with the
+        # full commit, which is the name scripts/deploy.sh asks for.
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag praxis-ls:ci "$IMAGE_REPO-runtime:$GITHUB_SHA"
+          docker tag praxis-ls-worker:ci "$IMAGE_REPO-worker:$GITHUB_SHA"
+          docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA" & runtime=$!
+          docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA" & worker=$!
+          wait "$runtime"
+          wait "$worker"
+          docker logout ghcr.io
+          echo "pushed $IMAGE_REPO-runtime:$GITHUB_SHA and $IMAGE_REPO-worker:$GITHUB_SHA"

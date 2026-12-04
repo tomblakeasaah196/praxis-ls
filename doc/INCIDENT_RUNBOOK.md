@@ -147,6 +147,13 @@ bash scripts/rollback.sh                 # the previous build
 bash scripts/rollback.sh <commit-sha>    # a specific one
 ```
 
+The server keeps the images of the running build and the one before it. An
+older commit's images are downloaded again from GitHub's registry (CI built
+and pushed them when it went green), which takes about a minute. If a deploy
+failed because the download itself failed, set the repository variable
+`DEPLOY_MODE=build` and re-run Deploy to build on the server instead
+(`doc/DEPLOYMENT.md` §6).
+
 Read the header of that script before you need it — it is explicit that the
 database is the hard part, and it is right.
 
