@@ -73,6 +73,18 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
       WHERE item_id LIKE 'docs-%' AND status = 'FAILED'
       GROUP BY place`,
   );
+  // Sets the cloud refused (a FAILED copy row the next cycle has not yet
+  // replaced with an OK one). Sets only: a document chunk the cloud lost is
+  // counted above, with the other places.
+  const { rows: cloudFailed } = await platformDb.query(
+    `SELECT c.item_id AS set_id, c.error
+       FROM platform.backup_copy c
+       JOIN platform.backup_set s ON s.set_id = c.item_id
+      WHERE c.place = 'cloud' AND c.status = 'FAILED'
+        AND s.status IN ('OK','PARTIAL') AND s.removed_local_at IS NULL
+      ORDER BY c.item_id DESC
+      LIMIT 5`,
+  );
   const { rows: placeRows } = await platformDb.query(
     `SELECT place, configured, last_report_at, sets_held, bytes_held, free_bytes, error, detail
        FROM platform.backup_place`,
@@ -131,6 +143,7 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
     settings_captured_at: mainDetail.settings_captured_at || null,
     legacy: mainDetail.legacy || null,
     lost_document_chunks: Object.fromEntries(lostRows.map((r) => [r.place, r.n])),
+    cloud_copy_failures: cloudFailed,
     documents: { files: docs[0].files, bytes: Number(docs[0].bytes) },
     recent_sets: recentSets,
   };
@@ -141,12 +154,47 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
 /**
  * What is wrong right now, as alerts. Pure over the overview, so the rules
  * are testable without a database.
+ *
+ * Every alert is a CONDITION that holds or does not, because the sweep keeps
+ * each one's state (backup-alerts.service.js): told once, repeated hourly,
+ * and closed with an All Clear when it stops holding. `id` names a condition
+ * whose words change from one sweep to the next ("failed" or "incomplete");
+ * the others are told apart by their subject, numbers ignored.
  */
 function problems(o, now = new Date()) {
   const out = [];
   const nowMs = new Date(now).getTime();
   const ageH = (t) => (t ? (nowMs - new Date(t).getTime()) / HOUR : Infinity);
   const good = o.latest_good_set;
+
+  // The newest set that has finished. While it is FAILED or PARTIAL the last
+  // thing the server did was go wrong; the next complete set ends that.
+  const lastDone = (o.recent_sets || []).find((s) => s.status !== "RUNNING");
+  if (lastDone && lastDone.status === "FAILED") {
+    out.push({
+      event: "backup.failed",
+      id: "set-failed",
+      subject: `Backup ${lastDone.set_id} failed`,
+      detail: lastDone.error || null,
+    });
+  } else if (lastDone && lastDone.status === "PARTIAL") {
+    const warnings = Array.isArray(lastDone.warnings) ? lastDone.warnings : [];
+    out.push({
+      event: "backup.failed",
+      id: "set-failed",
+      subject: `Backup ${lastDone.set_id} is incomplete`,
+      detail: warnings.join("\n") || null,
+    });
+  }
+  const cloudFailed = (o.cloud_copy_failures || [])[0];
+  if (cloudFailed) {
+    out.push({
+      event: "backup.failed",
+      id: "cloud-copy-failed",
+      subject: `Backup ${cloudFailed.set_id} was not copied to the cloud`,
+      detail: cloudFailed.error || null,
+    });
+  }
 
   // QUIET problems are shown on the Backups screen and never emailed. "Not
   // set up yet" is a state the owner is working through, not an incident, and

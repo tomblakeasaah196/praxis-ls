@@ -454,22 +454,6 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
 }
 
 /**
- * At most one alert per problem per hour (decision 8: "repeats at most hourly
- * while it lasts"). Kept in memory: the sweep runs in one worker process, and
- * a restart costing one early repeat is a better failure than a missed alert.
- * The key ignores numbers, so "late for 9 hours" and "late for 10 hours" are
- * the same problem. PR 2 replaces this with the stored version that also sends
- * an All Clear.
- */
-const lastRaised = new Map();
-function repeatDue(key, minutes = 60, now = Date.now()) {
-  const last = lastRaised.get(key);
-  if (last && now - last < minutes * 60_000) return false;
-  lastRaised.set(key, now);
-  return true;
-}
-
-/**
  * Evaluate the current ops state and raise whatever it warrants.
  *
  * Called after each ops sweep rather than from inside each service, so the
@@ -509,41 +493,12 @@ async function evaluateAndAlert() {
     logger.error({ err }, "health alert evaluation failed");
   }
 
-  // Backup sets, their copies and the weekly restore test (OPS_PLATFORM_PLAN
-  // decisions 5, 6 and 8). Each problem repeats at most hourly while it lasts.
-  try {
-    const overview = require("./backup-overview.service");
-    const o = await overview.overview();
-    for (const p of o.problems) {
-      // Quiet problems are for the Backups screen only (see backup-overview).
-      if (p.quiet) continue;
-      if (!repeatDue(`${p.event}|${p.subject.replace(/\d+/g, "#")}`)) continue;
-      raised.push(await raise({ event: p.event, subject: p.subject, detail: p.detail }));
-    }
-  } catch (err) {
-    logger.error({ err }, "backup set alert evaluation failed");
-  }
-
-  try {
-    const backup = require("./backup.service");
-    const s = await backup.backupStatus();
-    const stale = s.tenants.filter((t) => t.stale);
-    if (stale.length && repeatDue("backup.stale|tenants")) {
-      raised.push(
-        await raise({
-          event: "backup.stale",
-          subject: `${stale.length} tenant(s) outside the ${s.rpo_hours}h backup RPO`,
-          detail: stale.map((t) => ({
-            slug: t.slug,
-            last_ok_at: t.last_ok_at,
-            never: t.never_backed_up,
-          })),
-        }),
-      );
-    }
-  } catch (err) {
-    logger.error({ err }, "backup alert evaluation failed");
-  }
+  // Backup sets, their copies, the weekly restore test and each organisation's
+  // backup (OPS_PLATFORM_PLAN decisions 5, 6 and 8). These are stored
+  // conditions, not events: told once, repeated hourly while they last, and
+  // ended by an All Clear (backup-alerts.service.js). The emails go out from
+  // there, so nothing is added to `raised`. It never throws.
+  await require("./backup-alerts.service").evaluate();
 
   return raised;
 }
@@ -559,7 +514,6 @@ module.exports = {
   emailDestination,
   recipients,
   parseAddresses,
-  repeatDue,
   mailBrake,
   EVENT_SEVERITY,
   SEVERITIES,
