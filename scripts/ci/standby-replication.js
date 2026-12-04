@@ -146,6 +146,9 @@ async function main() {
   say("5. schemas and row counts, main against copy");
   await compareAll();
 
+  say("5a. the 6-hour backup's dump, as the tenant's own role, with the standby objects present");
+  await backupDumpAsTenantRole();
+
   say("5b. the nightly sandbox reset (TEST rebuilt from scratch on a database being copied)");
   // Exactly the core of provisioning's wipeSandbox: one transaction that drops
   // the schema and replays every migration and seed into it.
@@ -170,6 +173,47 @@ async function main() {
 
   say("6. taking over: copies stopped, every sequence exactly past its column");
   await takeOver();
+}
+
+/**
+ * The backup dumps each tenant database as the tenant's own role
+ * (backup-set.service.js dumpDatabase), not the superuser. On 4 Dec 2026 both
+ * tenant dumps failed with "permission denied for schema praxis_standby"
+ * until the publisher granted read access. A role that can read the tenant's
+ * own schemas, and nothing granted on praxis_standby by hand, must dump it.
+ */
+async function backupDumpAsTenantRole() {
+  const role = "ci_tenant_app";
+  const password = "ci-only-tenant";
+  const su = m.client(TENANT_DB, { superuser: true });
+  await su.connect();
+  try {
+    await su.query(`DROP ROLE IF EXISTS ${role}`).catch(() => {});
+    await su.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+    await su.query(`GRANT CONNECT ON DATABASE ${TENANT_DB} TO ${role}`);
+    // Every schema the tenant's role owns in production, except the standby's,
+    // whose access must come from the publisher alone.
+    const { rows } = await su.query(
+      "SELECT quote_ident(nspname) AS s FROM pg_namespace WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'praxis_standby') AND nspname NOT LIKE 'pg\\_%'",
+    );
+    for (const { s: schema } of rows) {
+      await su.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
+      await su.query(`GRANT SELECT ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
+      await su.query(`GRANT SELECT ON ALL SEQUENCES IN SCHEMA ${schema} TO ${role}`);
+    }
+  } finally {
+    await su.end();
+  }
+  const out = path.join(ROOT, "tenant.dump");
+  try {
+    execFileSync("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "-h", config.DB_HOST, "-p", String(config.DB_PORT), "-U", role, "-f", out, TENANT_DB], {
+      env: { ...env, PGPASSWORD: password },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+  } catch (err) {
+    throw new Error(`the backup's dump of a tenant database failed as the tenant's role: ${String(err.stderr || err.message).trim().slice(-400)}`);
+  }
+  say(`   dumped ${TENANT_DB} as ${role}: ${fs.statSync(out).size} bytes`);
 }
 
 /** Schemas, row counts and database access, main against copy. */

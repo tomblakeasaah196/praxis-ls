@@ -361,6 +361,14 @@ const GRANTS_SQL = String.raw`
 SET LOCAL praxis.no_capture = 'on';
 GRANT USAGE ON SCHEMA praxis_standby TO praxis_replicator;
 GRANT SELECT, INSERT, UPDATE ON praxis_standby.beat TO praxis_replicator;
+-- The 6-hour backup dumps each tenant database as the tenant's OWN role, and
+-- pg_dump reads every schema: without these, both tenant dumps failed with
+-- "permission denied for schema praxis_standby" (4 Dec 2026, 07:00 set). Read
+-- only, to whoever may connect (tenant databases revoke CONNECT from PUBLIC);
+-- the schema holds DDL text and a heartbeat, no tenant data.
+GRANT USAGE ON SCHEMA praxis_standby TO PUBLIC;
+GRANT SELECT ON ALL TABLES IN SCHEMA praxis_standby TO PUBLIC;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA praxis_standby TO PUBLIC;
 `;
 
 /**
