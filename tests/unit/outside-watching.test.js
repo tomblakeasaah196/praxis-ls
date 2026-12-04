@@ -191,6 +191,17 @@ describe("GitHub probe", () => {
     expect(JSON.stringify(probe.targets({}))).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
   });
 
+  test("the main server is knocked on by its DNS-only name, never through the proxy", () => {
+    // praxisls.com goes through Cloudflare since 4 Dec 2026, and Cloudflare
+    // does not carry SSH: checking port 22 there reported the server down
+    // while it was serving everyone.
+    const server = probe.targets({}).find((t) => t.key === "server");
+    expect(server).toMatchObject({ kind: "tcp", host: "main-server.praxisls.com", port: 22, expect: "SSH-" });
+    for (const t of probe.targets({ OPS_SERVER_HOST: "ops.example" })) {
+      if (t.kind === "tcp") expect(t.host).not.toMatch(/^(\*\.)?praxisls\.com$/);
+    }
+  });
+
   test("public issue text names what and when, nothing else", () => {
     const ops = probe.targets({ OPS_SERVER_HOST: "10.1.2.3" }).find((t) => t.key === "ops");
     const texts = [
