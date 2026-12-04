@@ -665,7 +665,6 @@ export function NotificationsPage() {
               filtered
                 ? {
                     title: tr("No matching notifications"),
-                    hint: tr("Try fewer filters."),
                     action: (
                       <Button variant="outline" onClick={clear}>
                         {tr("Clear filters")}
