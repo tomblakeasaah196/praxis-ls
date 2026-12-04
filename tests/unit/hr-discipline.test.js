@@ -264,9 +264,17 @@ describe("migration 14930 moves no data", () => {
     expect(up).not.toMatch(/\bTRUNCATE\b/i);
   });
 
-  test("every type and status already on file stays legal, FINE included", () => {
-    expect(up).toMatch(/CHECK \(type IN \('WARNING','REPRIMAND','SUSPENSION','DEMOTION','FINE','DISMISSAL'\)\)/);
-    expect(up).toMatch(/CHECK \(status IN \('PENDING_APPROVAL','ACTIVE','LIFTED','REJECTED'\)\)/);
+  test("the narrow CHECKs go and none is added: the shared validator and the service hold the rules", () => {
+    // A constraint on a pre-existing table above 13791 breaks provisioning a
+    // new tenant (migration-constraint-ordering.test.js), so the 0475 CHECKs,
+    // which refuse REPRIMAND / PENDING_APPROVAL / REJECTED, are dropped and
+    // not replaced. Every value already on file, FINE included, stays legal.
+    expect(up).toMatch(/DROP CONSTRAINT IF EXISTS hr_sanction_type_check/);
+    expect(up).toMatch(/DROP CONSTRAINT IF EXISTS hr_sanction_status_check/);
+    const code = up.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    expect(code).not.toMatch(/ADD CONSTRAINT|CHECK\s*\(|REFERENCES/);
+    // What refuses a type now: the shared schema, on the one write path.
+    expect(hrDiscipline.sanctionCreate.safeParse({ employee_id: EMP, type: "BANISHMENT", reason: "x" }).success).toBe(false);
   });
 
   test("new columns default to empty, so old rows read as they did", () => {

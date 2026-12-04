@@ -10,7 +10,7 @@
 --   2. HR chooses from Warning, Reprimand, Suspension, Demotion, Dismissal.
 --      REPRIMAND (blâme) is new. FINE is no longer offered: money taken from pay
 --      belongs to the payroll deductions engine, not to a disciplinary record.
---      FINE stays in the CHECK so every fine already on file stays readable.
+--      Every fine already on file stays as it is, and readable.
 --   3. A Suspension or a Dismissal waits for the CEO's approval
 --      (PENDING_APPROVAL) unless the person issuing it may approve it. A
 --      declined one is REJECTED, kept, never deleted.
@@ -19,55 +19,39 @@
 --      records that no answer came (`query_unanswered`).
 --
 -- NO DATA MOVES. Both tables stay exactly as they are and every existing row
--- keeps every value: this file only widens two CHECKs and adds columns that
--- default to NULL or false. The old Queries and Sanctions screens become one
+-- keeps every value: this file only drops two CHECKs that were narrower than
+-- the new rules and adds columns that default to NULL or false. The old Queries and Sanctions screens become one
 -- Discipline tab in the client, and their addresses redirect there.
 -- ============================================================================
 
--- ── Sanction types: add REPRIMAND, keep every type already on file ─────────
+-- ── Sanction type and status: the narrow CHECKs go, the rules stay ────────
 --
--- The 0475 CHECKs were declared inline, so Postgres named them
--- hr_sanction_type_check / hr_sanction_status_check. Dropped and re-added under
--- our own names, guarded per schema (live and sandbox each get their own).
+-- The 0475 CHECKs (inline, so Postgres named them hr_sanction_type_check and
+-- hr_sanction_status_check) refuse REPRIMAND, PENDING_APPROVAL and REJECTED.
+-- They are DROPPED and not re-added: a constraint added to a pre-existing table
+-- above 13791 aborts provisioning a new tenant (13791 mirrors live's
+-- constraints into sandbox before sandbox has the column; see
+-- tests/unit/migration-constraint-ordering.test.js and 13794). Same move as
+-- 14040 made for comms_call.
+--
+-- WHAT ENFORCES THEM INSTEAD. There is one write path for each value:
+--   · type   is parsed by @praxis/shared hrDiscipline.sanctionCreate, which
+--            admits WARNING, REPRIMAND, SUSPENSION, DEMOTION, DISMISSAL only
+--            (FINE stays readable on old rows, and is no longer writable);
+--            sanctionUpdate cannot change it at all;
+--   · status is never taken from a request: hr_sanction.service sets
+--            PENDING_APPROVAL or ACTIVE on create, the repo moves it to
+--            ACTIVE / REJECTED / LIFTED with guarded UPDATEs.
 ALTER TABLE hr_sanction DROP CONSTRAINT IF EXISTS hr_sanction_type_check;
-ALTER TABLE hr_sanction DROP CONSTRAINT IF EXISTS ck_hr_sanction_type;
-DO $$ BEGIN
-  IF NOT EXISTS (
-    SELECT 1
-      FROM pg_constraint c
-      JOIN pg_class t      ON t.oid = c.conrelid
-      JOIN pg_namespace n  ON n.oid = t.relnamespace
-     WHERE c.conname = 'ck_hr_sanction_type'
-       AND t.relname = 'hr_sanction'
-       AND n.nspname = current_schema()
-  ) THEN
-    ALTER TABLE hr_sanction ADD CONSTRAINT ck_hr_sanction_type
-      CHECK (type IN ('WARNING','REPRIMAND','SUSPENSION','DEMOTION','FINE','DISMISSAL'));
-  END IF;
-END $$;
-
--- ── Sanction status: a serious one can wait for approval, or be declined ───
 ALTER TABLE hr_sanction DROP CONSTRAINT IF EXISTS hr_sanction_status_check;
-ALTER TABLE hr_sanction DROP CONSTRAINT IF EXISTS ck_hr_sanction_status;
-DO $$ BEGIN
-  IF NOT EXISTS (
-    SELECT 1
-      FROM pg_constraint c
-      JOIN pg_class t      ON t.oid = c.conrelid
-      JOIN pg_namespace n  ON n.oid = t.relnamespace
-     WHERE c.conname = 'ck_hr_sanction_status'
-       AND t.relname = 'hr_sanction'
-       AND n.nspname = current_schema()
-  ) THEN
-    ALTER TABLE hr_sanction ADD CONSTRAINT ck_hr_sanction_status
-      CHECK (status IN ('PENDING_APPROVAL','ACTIVE','LIFTED','REJECTED'));
-  END IF;
-END $$;
 
+-- Plain columns only, for the same reason: approved_by and closed_by hold an
+-- app_user id stamped by the service through resolveActorId (the guard emit.js
+-- uses), so no foreign key is declared.
 ALTER TABLE hr_sanction
   -- Who approved or declined it, and when. NULL on every sanction issued
   -- before this file, which took effect when it was recorded.
-  ADD COLUMN IF NOT EXISTS approved_by   uuid REFERENCES app_user(user_id),
+  ADD COLUMN IF NOT EXISTS approved_by   uuid,
   ADD COLUMN IF NOT EXISTS approved_at   timestamptz,
   -- The approver's note, mostly the reason for a decline.
   ADD COLUMN IF NOT EXISTS decision_note text,
@@ -78,7 +62,7 @@ ALTER TABLE hr_sanction
 -- ── A query can be closed with no sanction, and says who closed it ─────────
 ALTER TABLE hr_query
   ADD COLUMN IF NOT EXISTS closed_at  timestamptz,
-  ADD COLUMN IF NOT EXISTS closed_by  uuid REFERENCES app_user(user_id),
+  ADD COLUMN IF NOT EXISTS closed_by  uuid,
   ADD COLUMN IF NOT EXISTS close_note text;
 
 -- ── The Discipline list: newest first, filtered by stage, at any volume ────
@@ -109,10 +93,8 @@ COMMENT ON COLUMN hr_sanction.status IS
 -- ALTER TABLE hr_sanction
 --   DROP COLUMN IF EXISTS query_unanswered, DROP COLUMN IF EXISTS decision_note,
 --   DROP COLUMN IF EXISTS approved_at, DROP COLUMN IF EXISTS approved_by;
--- ALTER TABLE hr_sanction DROP CONSTRAINT IF EXISTS ck_hr_sanction_status;
 -- ALTER TABLE hr_sanction ADD CONSTRAINT hr_sanction_status_check
 --   CHECK (status IN ('ACTIVE','LIFTED'));
--- ALTER TABLE hr_sanction DROP CONSTRAINT IF EXISTS ck_hr_sanction_type;
 -- ALTER TABLE hr_sanction ADD CONSTRAINT hr_sanction_type_check
 --   CHECK (type IN ('WARNING','SUSPENSION','DEMOTION','FINE','DISMISSAL'));
 --
