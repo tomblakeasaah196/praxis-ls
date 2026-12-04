@@ -26,7 +26,10 @@
     "has_value": "A query parameter, not a response field: LeadListQuery (client/src/lib/lead-api.ts) is what the Leads list sends to GET /leads, and lead.listQuery in @praxis/shared reads it as the Open Value tile's filter.",
     "hero_eyebrow": "Inside site_about.sections, a jsonb blob (14660) shaped by @praxis/shared siteBrand.aboutSections: the About sections editor's own keys, stored and sent as written, never a column.",
     "principles_title": "Inside site_about.sections, a jsonb blob (14660) shaped by @praxis/shared siteBrand.aboutSections: the About sections editor's own keys, stored and sent as written, never a column.",
-    "clients_caption": "Inside site_about.sections, a jsonb blob (14660) shaped by @praxis/shared siteBrand.aboutSections: the About sections editor's own keys, stored and sent as written, never a column."
+    "clients_caption": "Inside site_about.sections, a jsonb blob (14660) shaped by @praxis/shared siteBrand.aboutSections: the About sections editor's own keys, stored and sent as written, never a column.",
+    "belongs_kind": "Filter state, not a response field: the Documents library's More Filters (vault/documents.tsx) holds the record kind, id and picked name, and sends them as the list's belongs_kind/belongs_id query parameters.",
+    "belongs_id": "Filter state, not a response field: the Documents library's More Filters (vault/documents.tsx) holds the record kind, id and picked name, and sends them as the list's belongs_kind/belongs_id query parameters.",
+    "belongs_label": "Filter state, not a response field: the Documents library's More Filters (vault/documents.tsx) holds the record kind, id and picked name, and sends them as the list's belongs_kind/belongs_id query parameters."
   },
   "tables": [
     "ageing",
@@ -140,6 +143,9 @@
     "vat_mode",
     "vat_registered",
     "weighted_score",
-    "withholding_rate"
+    "withholding_rate",
+    "belongs_kind",
+    "belongs_id",
+    "belongs_label"
   ]
 }
