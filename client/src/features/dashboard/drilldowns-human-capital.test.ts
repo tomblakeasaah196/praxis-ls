@@ -38,7 +38,7 @@ describe("KPI_ROUTE — the HR tiles route to their module hubs", () => {
     expect(KPI_ROUTE.headcount).toBe("/hr/employees");
     expect(KPI_ROUTE.attendance_today).toBe("/hr/attendance");
     expect(KPI_ROUTE.leave_pending).toBe("/hr/leave");
-    expect(KPI_ROUTE.vacancies_open).toBe("/hr/vacancies");
+    expect(KPI_ROUTE.vacancies_open).toBe("/hr/recruitment");
     expect(KPI_ROUTE.payroll_run_state).toBe("/hr/payroll");
     expect(KPI_ROUTE.attrition_90d).toBe("/hr/employees");
   });

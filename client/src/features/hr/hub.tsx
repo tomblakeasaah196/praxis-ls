@@ -1,5 +1,9 @@
 /** People & HR — one hub, deep-linkable tabs (the old /hr/<screen> paths resolve
- *  as sections). Mirrors FleetHub / WarehouseHub. */
+ *  as sections). Mirrors FleetHub / WarehouseHub.
+ *
+ *  Eight tabs since the lean round of 4 Dec 2026, down from twelve. Contracts
+ *  is a view of Employees, Talent Pool a view of Recruitment, and SOPs and
+ *  Trainings one tab; see section-views.tsx. The old paths redirect (app.tsx). */
 import { TabbedHub } from "@/components/tabbed-hub";
 import { hubTabs } from "@/app/layout/areas";
 import { EmployeesPage } from "./employee-360";
@@ -12,7 +16,19 @@ import { AttendancePage } from "./attendance";
 import { LeavePage } from "./leave";
 import { TrainingsPage } from "./trainings";
 import { SopsPage } from "./sops";
-import { TalentPoolPage } from "./talent-pool";
+import { usePeopleView, useTrainingView } from "./section-views";
+
+/** Employees: the staff list, or the contracts register beside it. */
+function PeopleTab() {
+  const [view] = usePeopleView();
+  return view === "contracts" ? <ContractsPage /> : <EmployeesPage />;
+}
+
+/** Training & SOPs: sessions, or the procedures, onboarding and house rules. */
+function TrainingTab() {
+  const [view] = useTrainingView();
+  return view === "trainings" ? <TrainingsPage /> : <SopsPage view={view} />;
+}
 
 export function HrHub() {
   return (
@@ -20,18 +36,15 @@ export function HrHub() {
       eyebrow="People & HR"
       basePath="/hr"
       tabs={hubTabs("/hr", {
-        employees: EmployeesPage,
+        employees: PeopleTab,
         payroll: PayrollPage,
-        vacancies: VacanciesPage,
-        contracts: ContractsPage,
+        recruitment: VacanciesPage,
         appraisals: AppraisalsPage,
         queries: QueriesPage,
         sanctions: SanctionsPage,
         attendance: AttendancePage,
         leave: LeavePage,
-        trainings: TrainingsPage,
-        sops: SopsPage,
-        "talent-pool": TalentPoolPage,
+        training: TrainingTab,
       })}
     />
   );

@@ -1,5 +1,6 @@
 /**
- * HR — the talent pool and succession plans.
+ * HR — the talent pool (a view of Recruitment) and succession plans (a
+ * section of Appraisals). One page until 4 Dec 2026.
  *
  * Split out of `features/hr/pages.tsx` in Phase 4 (audit F7).
  */
@@ -11,18 +12,15 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState, EmptyState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { HubTabs } from "@/components/tabbed-hub";
+import { DataList, type Column } from "@/components/data-list";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
-import { num, dateFmt } from "@/lib/format";
+import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
-import { READINESS, eyebrow, readinessMeta } from "./sops";
-import { shell } from "./shared";
+import { READINESS, readinessMeta } from "./sops";
 import { EmployeePicker } from "@/components/employee-picker";
 import { ConsiderDialog, type ConsiderSource } from "./consider-dialog";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 
 type Talent = {
   talent_pool_id: string;
@@ -425,19 +423,21 @@ function PastApplicants() {
   );
 }
 
-export function TalentPoolPage() {
+/**
+ * Recruitment › Talent Pool (`/hr/recruitment?view=pool`).
+ *
+ * Its own tab until the lean round of 4 Dec 2026, when the owner asked for it
+ * under Vacancies (now Recruitment): it is where recruiters go BACK to people,
+ * so it belongs beside the board they came from. Two lists: past applicants
+ * (applications moved to the pool, and open applications from the careers
+ * page) and the people HR added by hand. Succession plans, which used to share
+ * the page, are about current staff and moved to Appraisals.
+ */
+export function TalentPoolView() {
   const can = useCan("MOD-19");
   const { rows, error, loading, reload } = useList<Talent>("/talent-pool");
-  const plans = useResource(
-    () => tenant<Succession[]>("/succession").then((r) => r),
-    [],
-  );
   const [creating, setCreating] = React.useState(false);
-  const [planning, setPlanning] = React.useState(false);
   const [considering, setConsidering] = React.useState<ConsiderSource | null>(null);
-  const list = rows || [];
-  const planList = plans.data || [];
-  const readyNow = planList.filter((p) => p.readiness === "ready_now").length;
   const cols: Column<Talent>[] = [
     {
       key: "full_name",
@@ -518,22 +518,68 @@ export function TalentPoolPage() {
     },
   ];
   return (
-    <section className={shell}>
-      <PageHeader
-        eyebrow={eyebrow}
-        title="Talent & Succession"
-        description="Successors for key roles, plus the candidate bench for future hiring."
-        action={can("create") && <Button onClick={() => setPlanning(true)}>New plan</Button>}
-      />
-      <HubTabs />{" "}
-      <KpiRow>
-        <KpiTile label="Succession plans" value={num(planList.length)} />
-        <KpiTile label="Ready-now successors" value={num(readyNow)} />
-        <KpiTile label="Bench candidates" value={num(list.length)} />
-      </KpiRow>
+    <>
+      <PastApplicants />
       <div className="sec">
-        <h2>Succession plans</h2>
+        <h2>{tr("Added by Hand")}</h2>
         <span className="ln" />
+        {can("create") && (
+          <button className="text-primary-ink" onClick={() => setCreating(true)}>
+            Add candidate
+          </button>
+        )}
+      </div>
+      <DataList
+        columns={cols}
+        rows={rows}
+        error={error}
+        loading={loading}
+        rowKey={(r) => r.talent_pool_id}
+        empty={{
+          title: "Nobody added by hand",
+          hint: "Add promising candidates you met outside a vacancy.",
+        }}
+      />
+      {creating && (
+        <TalentForm onClose={() => setCreating(false)} onSaved={reload} />
+      )}
+      {considering && (
+        <ConsiderDialog
+          source={considering}
+          onClose={() => setConsidering(null)}
+          onDone={reload}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * Appraisals › Succession Plans: who replaces whom, and how ready they are.
+ * Moved here from the talent pool page on 4 Dec 2026, because a successor is a
+ * member of staff, not an applicant. MOD-19 grants it, so a reader without it
+ * sees nothing rather than a refusal.
+ */
+export function SuccessionPanel() {
+  const open = useCanUseModule("MOD-19");
+  const can = useCan("MOD-19");
+  const plans = useResource(
+    () => (open ? tenant<Succession[]>("/succession") : Promise.resolve([] as Succession[])),
+    [open],
+  );
+  const [planning, setPlanning] = React.useState(false);
+  if (!open) return null;
+  const planList = plans.data || [];
+  return (
+    <>
+      <div className="sec">
+        <h2>{tr("Succession Plans")}</h2>
+        <span className="ln" />
+        {can("create") && (
+          <button className="text-primary-ink" onClick={() => setPlanning(true)}>
+            New plan
+          </button>
+        )}
       </div>
       {plans.error ? (
         <ErrorState message={plans.error} />
@@ -543,7 +589,7 @@ export function TalentPoolPage() {
           hint="Name a successor for a key role to get started."
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {planList.map((p) => {
             const rm = readinessMeta(p.readiness);
             return (
@@ -578,41 +624,12 @@ export function TalentPoolPage() {
           })}
         </div>
       )}
-      <PastApplicants />
-      <div className="sec">
-        <h2>{tr("Talent pool")}</h2>
-        <span className="ln" />
-        <button className="text-primary-ink" onClick={() => setCreating(true)}>
-          Add candidate
-        </button>
-      </div>
-      <DataList
-        columns={cols}
-        rows={rows}
-        error={error}
-        loading={loading}
-        rowKey={(r) => r.talent_pool_id}
-        empty={{
-          title: "Talent pool is empty",
-          hint: "Add promising candidates you met outside a vacancy.",
-        }}
-      />
-      {creating && (
-        <TalentForm onClose={() => setCreating(false)} onSaved={reload} />
-      )}
       {planning && (
         <SuccessionForm
           onClose={() => setPlanning(false)}
           onSaved={plans.reload}
         />
       )}
-      {considering && (
-        <ConsiderDialog
-          source={considering}
-          onClose={() => setConsidering(null)}
-          onDone={reload}
-        />
-      )}
-    </section>
+    </>
   );
 }

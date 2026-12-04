@@ -7,7 +7,7 @@ const validator = require("./sop_onboarding.validator");
 module.exports = {
   entity: "sop_onboarding",
   module_key: "MOD-16",
-  screens: ["sops"],
+  screens: ["training"],
 
   reads: [
     { key: "list_sops", service: service.list, permission: { module: "MOD-16", action: "view" }, describe: "List standard operating procedure documents." },

@@ -753,11 +753,11 @@
     },
     {
       "id": "hr_vacancies",
-      "title": "Vacancies",
-      "route": "/hr/vacancies",
+      "title": "Recruitment",
+      "route": "/hr/recruitment",
       "area": "hr",
       "module_key": "MOD-11",
-      "purpose": "Recruitment vacancies and applicant pipeline: a board per role, and a list of every candidate across roles with filters and bulk moves.",
+      "purpose": "Recruitment (was Vacancies until 4 Dec 2026): the vacancies and their applicant pipeline, a board per role, a list of every candidate across roles with filters and bulk moves, and the talent pool.",
       "actions": [
         "list_vacancies",
         "get_vacancy",
@@ -771,7 +771,8 @@
         "delete_vacancy_permanently",
         "list_candidates"
       ],
-      "title_fr": "Postes vacants"
+      "title_fr": "Recrutement",
+      "synonyms": ["vacancies", "hiring", "postes vacants", "embauche", "offres d'emploi"]
     },
     {
       "id": "hr_candidate",
@@ -813,10 +814,10 @@
     {
       "id": "hr_contracts",
       "title": "Contracts",
-      "route": "/hr/contracts",
+      "route": "/hr/employees?view=contracts",
       "area": "hr",
       "module_key": "MOD-12",
-      "purpose": "HR contracts and letters: employment (fixed term or permanent), internship agreements, consultancy agreements, amendments, offer letters, certificates of employment and termination letters, with the company's own wording for each kind and language on Configure.",
+      "purpose": "A view of Employees since 4 Dec 2026. HR contracts and letters: employment (fixed term or permanent), internship agreements, consultancy agreements, amendments, offer letters, certificates of employment and termination letters, with the company's own wording for each kind and language on Configure.",
       "actions": [
         "list_contracts",
         "create_contract",
@@ -831,12 +832,16 @@
       "route": "/hr/appraisals",
       "area": "hr",
       "module_key": "MOD-13",
-      "purpose": "Performance appraisals against KPI targets.",
+      "purpose": "Performance appraisals against KPI targets, and the succession plans: who replaces whom in a key role, and how ready they are.",
       "actions": [
         "list_appraisals",
         "get_appraisal",
         "create_appraisal",
-        "update_appraisal"
+        "update_appraisal",
+        "list_succession_plans",
+        "get_succession_plan",
+        "create_succession_plan",
+        "update_succession_plan"
       ],
       "title_fr": "Évaluations"
     },
@@ -877,16 +882,28 @@
     },
     {
       "id": "hr_sops",
-      "title": "SOPs",
-      "route": "/hr/sops",
+      "title": "Procedures",
+      "route": "/hr/training?view=procedures",
       "area": "hr",
       "module_key": "MOD-16",
-      "purpose": "Standard operating procedure documents with versioning.",
+      "purpose": "Standard operating procedure documents (SOPs) with versioning, a view of Training & SOPs.",
       "actions": [
         "list_sops",
         "get_sop",
         "create_sop",
-        "update_sop",
+        "update_sop"
+      ],
+      "title_fr": "Procédures",
+      "synonyms": ["sops", "sop", "standard operating procedures", "modes opératoires"]
+    },
+    {
+      "id": "hr_onboarding",
+      "title": "Onboarding",
+      "route": "/hr/training?view=onboarding",
+      "area": "hr",
+      "module_key": "MOD-16",
+      "purpose": "Onboarding checklists for new hires, with due dates, owners and the templates they are raised from; a view of Training & SOPs.",
+      "actions": [
         "list_onboarding_checklists",
         "get_onboarding_checklist",
         "outstanding_onboarding_items",
@@ -898,15 +915,25 @@
         "reschedule_onboarding_checklist",
         "complete_onboarding_checklist"
       ],
-      "title_fr": "Procédures"
+      "title_fr": "Intégration"
+    },
+    {
+      "id": "hr_house_rules",
+      "title": "House Rules",
+      "route": "/hr/training?view=rules",
+      "area": "hr",
+      "module_key": "MOD-16",
+      "purpose": "The house rules the system enforces, such as a lateness deduction; a view of Training & SOPs.",
+      "actions": [],
+      "title_fr": "Règlement intérieur"
     },
     {
       "id": "hr_trainings",
-      "title": "Trainings",
-      "route": "/hr/trainings",
+      "title": "Training & SOPs",
+      "route": "/hr/training",
       "area": "hr",
       "module_key": "MOD-18",
-      "purpose": "Training sessions and attendance roster.",
+      "purpose": "One tab since 4 Dec 2026: training sessions and who is current, then the procedures (SOPs), onboarding checklists and house rules.",
       "actions": [
         "list_trainings",
         "get_training",
@@ -917,24 +944,21 @@
         "add_training_attendee",
         "update_training_attendee"
       ],
-      "title_fr": "Formations"
+      "title_fr": "Formations et procédures",
+      "synonyms": ["trainings", "formations", "learning", "apprentissage"]
     },
     {
       "id": "hr_talent_pool",
       "title": "Talent Pool",
-      "route": "/hr/talent-pool",
+      "route": "/hr/recruitment?view=pool",
       "area": "hr",
       "module_key": "MOD-19",
-      "purpose": "Candidate talent pool.",
+      "purpose": "A view of Recruitment: past applicants worth going back to, and people HR added by hand.",
       "actions": [
         "list_talent",
         "get_talent",
         "create_talent",
-        "update_talent",
-        "list_succession_plans",
-        "get_succession_plan",
-        "create_succession_plan",
-        "update_succession_plan"
+        "update_talent"
       ],
       "title_fr": "Vivier de talents"
     },
@@ -2762,6 +2786,31 @@
   ],
   "redirects": [
     {
+      "route": "/hr/vacancies",
+      "to": "/hr/recruitment",
+      "why": "Vacancies was renamed Recruitment in the Empower lean round (4 Dec 2026); the query string is kept, so ?view=list still lands."
+    },
+    {
+      "route": "/hr/talent-pool",
+      "to": "/hr/recruitment",
+      "why": "Talent Pool became a view of Recruitment (4 Dec 2026); the redirect opens ?view=pool. Succession plans moved to Appraisals."
+    },
+    {
+      "route": "/hr/contracts",
+      "to": "/hr/employees",
+      "why": "Contracts became a view of Employees (4 Dec 2026); the redirect opens ?view=contracts. A contract's own page is unchanged."
+    },
+    {
+      "route": "/hr/trainings",
+      "to": "/hr/training",
+      "why": "Trainings and SOPs became one tab, Training & SOPs (4 Dec 2026)."
+    },
+    {
+      "route": "/hr/sops",
+      "to": "/hr/training",
+      "why": "SOPs joined Trainings in Training & SOPs (4 Dec 2026); the redirect opens ?view=procedures."
+    },
+    {
       "route": "/hr/advances",
       "to": "/hr/payroll",
       "why": "Advances became the Deductions tab of Payroll (14790); the redirect opens ?tab=deductions."
@@ -3767,8 +3816,8 @@
       "id": "vacancies_board",
       "source": "client/src/features/hr/vacancy.tsx",
       "value": "board",
-      "title": "Vacancies: Board",
-      "title_fr": "Postes vacants : tableau",
+      "title": "Recruitment: Board",
+      "title_fr": "Recrutement : tableau",
       "record_types": [
         "applicant"
       ]
@@ -3806,6 +3855,62 @@
       "record_types": [
         "applicant"
       ]
+    },
+    {
+      "id": "vacancies_pool",
+      "source": "client/src/features/hr/vacancy.tsx",
+      "value": "pool",
+      "title": "Recruitment: Talent Pool",
+      "title_fr": "Recrutement : vivier de talents",
+      "record_types": []
+    },
+    {
+      "id": "hr_view_staff",
+      "source": "client/src/features/hr/section-views.ts",
+      "value": "staff",
+      "title": "Employees: Staff",
+      "title_fr": "Employés : personnel",
+      "record_types": []
+    },
+    {
+      "id": "hr_view_contracts",
+      "source": "client/src/features/hr/section-views.ts",
+      "value": "contracts",
+      "title": "Employees: Contracts",
+      "title_fr": "Employés : contrats",
+      "record_types": []
+    },
+    {
+      "id": "hr_view_trainings",
+      "source": "client/src/features/hr/section-views.ts",
+      "value": "trainings",
+      "title": "Training & SOPs: Trainings",
+      "title_fr": "Formations et procédures : formations",
+      "record_types": []
+    },
+    {
+      "id": "hr_view_procedures",
+      "source": "client/src/features/hr/section-views.ts",
+      "value": "procedures",
+      "title": "Training & SOPs: Procedures",
+      "title_fr": "Formations et procédures : procédures",
+      "record_types": []
+    },
+    {
+      "id": "hr_view_onboarding",
+      "source": "client/src/features/hr/section-views.ts",
+      "value": "onboarding",
+      "title": "Training & SOPs: Onboarding",
+      "title_fr": "Formations et procédures : intégration",
+      "record_types": []
+    },
+    {
+      "id": "hr_view_rules",
+      "source": "client/src/features/hr/section-views.ts",
+      "value": "rules",
+      "title": "Training & SOPs: House Rules",
+      "title_fr": "Formations et procédures : règlement intérieur",
+      "record_types": []
     },
     {
       "id": "my_hr_overview",

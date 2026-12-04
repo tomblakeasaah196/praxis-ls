@@ -46,6 +46,7 @@ import { dateTimeFmt, dateFmt, enumLabel } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { useCan, useCanMove } from "@/lib/route-access";
+import { TrainingViews } from "./section-view-switch";
 import { transitionActions } from "@praxis/shared";
 
 const shell = pageShell.wide;
@@ -999,6 +1000,7 @@ export function TrainingsPage() {
         action={can("create") && <Button onClick={() => setEditing(null)}>Schedule training</Button>}
       />
       <HubTabs />
+      <TrainingViews />
 
       {gated ? (
         <Callout tone="warn" title="Training is not enabled for this workspace">

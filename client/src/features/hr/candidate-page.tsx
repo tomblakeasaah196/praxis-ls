@@ -254,7 +254,7 @@ export function CandidatePage() {
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
-        <AccessLink to="/hr/vacancies?view=list" className="text-muted-foreground hover:text-foreground">
+        <AccessLink to="/hr/recruitment?view=list" className="text-muted-foreground hover:text-foreground">
           ← {tr("Candidates")}
         </AccessLink>
       </div>

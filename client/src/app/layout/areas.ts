@@ -238,18 +238,18 @@ export const AREAS: Area[] = [
     label: "People & HR",
     basePath: "/hr",
     sections: [
+      // Lean round, 4 Dec 2026: Contracts is a view of Employees, Talent Pool
+      // of Recruitment (was Vacancies), and SOPs and Trainings share one tab.
+      // features/hr/section-views.tsx; the old paths redirect in app.tsx.
       { key: "employees", label: "Employees" },
       { key: "payroll", label: "Payroll" },
-      { key: "vacancies", label: "Vacancies" },
-      { key: "contracts", label: "Contracts" },
+      { key: "recruitment", label: "Recruitment" },
       { key: "appraisals", label: "Appraisals" },
       { key: "queries", label: "Queries" },
       { key: "sanctions", label: "Sanctions" },
       { key: "attendance", label: "Attendance" },
       { key: "leave", label: "Leave" },
-      { key: "trainings", label: "Trainings" },
-      { key: "sops", label: "SOPs" },
-      { key: "talent-pool", label: "Talent Pool" },
+      { key: "training", label: "Training & SOPs" },
     ],
   },
 

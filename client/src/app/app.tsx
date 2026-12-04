@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import type { ComponentType } from "react";
 import { useLang } from "@/lib/i18n";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { KeepQueryRedirect } from "./keep-query-redirect";
 import { RequireAuth } from "@/app/auth/require-auth";
 import { useAuth } from "@/app/auth/auth-context";
 import { CommsLive } from "@/features/comms/comms-live";
@@ -116,14 +117,6 @@ function ClientSupportRedirect() {
   }
   const q = to.toString();
   return <Navigate to={`/comms/clients${q ? `?${q}` : ""}`} replace />;
-}
-/**
- * A moved screen, with its query string carried across — a `?focus=` deep link
- * to the old address still opens the record at the new one (meeting 6, G6).
- */
-function KeepQueryRedirect({ to }: { to: string }) {
-  const { search, hash } = useLocation();
-  return <Navigate to={`${to}${search}${hash}`} replace />;
 }
 const DashboardPage = lazyNamed(
   () => import("@/features/dashboard"),
@@ -712,6 +705,22 @@ export function App() {
               <Route
                 path="hr/advances"
                 element={<Navigate to="/hr/payroll?tab=deductions" replace />}
+              />
+              {/* The lean round of 4 Dec 2026 folded five tabs into others;
+                  every old address lands on its new place, query kept. */}
+              <Route path="hr/vacancies" element={<KeepQueryRedirect to="/hr/recruitment" />} />
+              <Route
+                path="hr/talent-pool"
+                element={<KeepQueryRedirect to="/hr/recruitment?view=pool" />}
+              />
+              <Route
+                path="hr/contracts"
+                element={<KeepQueryRedirect to="/hr/employees?view=contracts" />}
+              />
+              <Route path="hr/trainings" element={<KeepQueryRedirect to="/hr/training" />} />
+              <Route
+                path="hr/sops"
+                element={<KeepQueryRedirect to="/hr/training?view=procedures" />}
               />
               <Route path="hr/:section" element={<HrHub />} />
               {/* Finance — one hub, deep-linkable tabs (per-section routes still resolve) */}

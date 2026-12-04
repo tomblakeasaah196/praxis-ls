@@ -25,6 +25,7 @@ import { CONTRACT_KINDS, KIND_LABEL } from "./contract-vocab";
 import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
+import { PeopleViews } from "./section-view-switch";
 
 const shell = pageShell.wide;
 const STATUS_TONE: Record<string, Tone> = {
@@ -499,6 +500,7 @@ export function ContractsPage() {
         }
       />
       <HubTabs />{" "}
+      <PeopleViews />
       <LapsingPanel data={lapsing.data} onOpen={openContract} rows={rows.data} />
       {error && (
         <div className="mb-3">

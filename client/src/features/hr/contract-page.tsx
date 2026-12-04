@@ -608,7 +608,7 @@ export function ContractPage() {
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
-        <Link to="/hr/contracts" className="text-muted-foreground hover:text-foreground">
+        <Link to="/hr/employees?view=contracts" className="text-muted-foreground hover:text-foreground">
           ← {tr("Contracts")}
         </Link>
       </div>

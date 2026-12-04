@@ -112,7 +112,7 @@ import { FuelLogPage } from "./fleet/fuel";
 import { IncidentsPage } from "./fleet/incidents";
 import { WorkOrdersPage } from "./fleet/work-orders";
 import { SopsPage } from "./hr/sops";
-import { TalentPoolPage } from "./hr/talent-pool";
+import { TalentPoolView, SuccessionPanel } from "./hr/talent-pool";
 import { SupportPage } from "./support/support-page";
 import { HelpPage } from "./help/help-page";
 import { GodModePage } from "./godmode/godmode-page";
@@ -2182,7 +2182,7 @@ const AREAS: Area[] = [
     screens: [
       {
         name: "SOPs",
-        render: () => <SopsPage />,
+        render: () => <SopsPage view="procedures" />,
         routes: {
           "/sops": [
             {
@@ -2205,8 +2205,18 @@ const AREAS: Area[] = [
       // whole, which is the harness correctly noticing a fetch it was not told
       // about.
       {
+        // Recruitment › Talent Pool, and the succession plans that moved to
+        // Appraisals (4 Dec 2026), rendered together so the fixtures below
+        // still each have a reader. Both are views now, not pages: the h1 is
+        // the host page's (Recruitment's PageHeader), so the harness gives one.
         name: "Talent pool",
-        render: () => <TalentPoolPage />,
+        render: () => (
+          <>
+            <h1>Recruitment</h1>
+            <TalentPoolView />
+            <SuccessionPanel />
+          </>
+        ),
         routes: {
           "/talent-pool": [
             { talent_pool_id: "t1", full_name: "Marie N.", skills: "Customs" },

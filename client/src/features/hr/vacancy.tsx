@@ -42,7 +42,8 @@ import { deleteVacancyPermanently } from "@/lib/candidate-api";
 import { VacancyWizard } from "./vacancy-wizard";
 import { VacancyEditor } from "./vacancy-editor";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { useCan, useCanMove } from "@/lib/route-access";
+import { useCan, useCanMove, useCanUseModule } from "@/lib/route-access";
+import { TalentPoolView } from "./talent-pool";
 import { transitionActions } from "@praxis/shared";
 
 const shell = pageShell.wide;
@@ -950,15 +951,20 @@ function Pipeline({
   );
 }
 
-/** The two views of the page. `?view=list` is a deep link to the candidates. */
-const VIEW_TABS = ["board", "list"] as const;
+/** The views of the page. `?view=list` is a deep link to the candidates, and
+ *  `?view=pool` to the talent pool, which was a tab of its own until the lean
+ *  round of 4 Dec 2026 (the old /hr/talent-pool redirects here). */
+const VIEW_TABS = ["board", "list", "pool"] as const;
 type View = (typeof VIEW_TABS)[number];
 /** The query parameter, named once: `?view=`, not the hub's `?tab=`. */
 const VIEW_PARAM = "view";
 
 export function VacanciesPage() {
   const can = useCan("MOD-11");
-  const [view, setView] = useUrlTab<View>(VIEW_TABS, "board", VIEW_PARAM);
+  // The talent pool is MOD-19: offered only to someone who holds it.
+  const poolOpen = useCanUseModule("MOD-19");
+  const [rawView, setView] = useUrlTab<View>(VIEW_TABS, "board", VIEW_PARAM);
+  const view: View = rawView === "pool" && !poolOpen ? "board" : rawView;
   const [roleFilter, setRoleFilter] = React.useState("");
   const [templatesOpen, setTemplatesOpen] = React.useState(false);
   const vacancies = useResource(() => api.listVacancies(), []);
@@ -995,8 +1001,8 @@ export function VacanciesPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
-        title={tr("Vacancies")}
-        description="Recruitment pipeline: move applicants through the hiring stages, or see every candidate across roles in the list."
+        title={tr("Recruitment")}
+        description="Move applicants through the hiring stages, see every candidate across roles, or go back to the talent pool."
         action={
           <div className="flex flex-wrap items-center gap-2">
             {can("edit") && (
@@ -1017,10 +1023,13 @@ export function VacanciesPage() {
           options={[
             { value: "board", label: tr("Board") },
             { value: "list", label: tr("Candidates") },
+            ...(poolOpen ? [{ value: "pool" as const, label: tr("Talent Pool") }] : []),
           ]}
         />
       </div>
-      {view === "list" ? (
+      {view === "pool" ? (
+        <TalentPoolView />
+      ) : view === "list" ? (
         <CandidatesList vacancies={all} roleFilter={roleFilter} onRoleFilter={setRoleFilter} />
       ) : vacancies.error ? (
         <ErrorState message={vacancies.error} />
