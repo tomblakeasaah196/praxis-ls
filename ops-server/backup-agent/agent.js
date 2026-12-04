@@ -708,6 +708,28 @@ function parseAbout(text) {
 }
 
 /**
+ * The two uploads, every cycle: the WHOLE sets and documents folders, by
+ * "copy", which sends whatever Drive lacks or holds at another size and never
+ * deletes. So when Drive takes uploads again (space freed, a subscription
+ * renewed) the next cycle catches up on every set and document chunk this
+ * server still holds, without anyone touching it, and finishes a set left
+ * half-copied. No age filter, ever: that would leave a gap after an outage.
+ */
+function driveCopyArgs(dataDir, remote) {
+  return ["sets", "documents"].map((sub) => [
+    "copy",
+    path.join(dataDir, sub),
+    `${remote}/${sub}`,
+    "--exclude",
+    "*.partial",
+    "--exclude",
+    ".complete",
+    "--transfers",
+    "2",
+  ]);
+}
+
+/**
  * Copy what Drive lacks (never a sync: a sync from an emptied disk would
  * delete Drive's copies), then apply the ladder to Drive's OWN listing, so
  * Drive keeps the same ladder whatever this disk holds.
@@ -717,18 +739,9 @@ async function toDrive(now = new Date()) {
   const remote = CFG.driveRemote;
   const errors = [];
   const uploadErrors = [];
-  for (const sub of ["sets", "documents"]) {
-    const r = await rclone([
-      "copy",
-      path.join(CFG.dataDir, sub),
-      `${remote}/${sub}`,
-      "--exclude",
-      "*.partial",
-      "--exclude",
-      ".complete",
-      "--transfers",
-      "2",
-    ]);
+  for (const args of driveCopyArgs(CFG.dataDir, remote)) {
+    const sub = path.basename(args[1]);
+    const r = await rclone(args);
     if (r.code !== 0) {
       const answer = driveAnswer(r.err);
       uploadErrors.push(answer);
@@ -1055,7 +1068,11 @@ async function mailAboutPull(state, failedReason) {
   state.unreachable_mailed_at = null;
 }
 
+// A full Drive is the owner's to fix on the Google account, and may stay full
+// for weeks (a lapsed subscription, 4 Dec 2026): reminded once a day. Any other
+// refusal every 6 hours.
 const DRIVE_REPEAT_MS = 6 * 3_600_000;
+const DRIVE_FULL_REPEAT_MS = 24 * 3_600_000;
 
 /**
  * The alert for uploads Drive refused, said as what it is. A full Drive names
@@ -1096,7 +1113,8 @@ function driveAlert(drive, since) {
 }
 
 /**
- * Uploads to Drive failing: told at once, again every 6 hours while it lasts,
+ * Uploads to Drive failing: told at once, again while it lasts (once a day for
+ * a full Drive, every 6 hours otherwise),
  * and an All Clear when an upload succeeds again. Drive being unreadable for a
  * listing alone is not an upload failure and changes nothing here.
  */
@@ -1104,7 +1122,8 @@ async function mailAboutDrive(state, drive, now = new Date()) {
   if (!drive || !drive.configured) return;
   if (drive.uploadError) {
     state.drive_failing_since = state.drive_failing_since || now.toISOString();
-    const due = !state.drive_mailed_at || now.getTime() - new Date(state.drive_mailed_at).getTime() >= DRIVE_REPEAT_MS;
+    const every = drive.full ? DRIVE_FULL_REPEAT_MS : DRIVE_REPEAT_MS;
+    const due = !state.drive_mailed_at || now.getTime() - new Date(state.drive_mailed_at).getTime() >= every;
     if (due && (await notify(state, driveAlert(drive, state.drive_failing_since)))) state.drive_mailed_at = now.toISOString();
     return;
   }
@@ -1300,4 +1319,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { agentToken, lagosNow, readKey, restoreErrors, fetchFile, plainReason, acquireLock, releaseLock, ensureRcloneConf, driveAnswer, isDriveFull, parseAbout, driveAlert, mailAboutDrive, CFG };
+module.exports = { agentToken, lagosNow, readKey, restoreErrors, fetchFile, plainReason, acquireLock, releaseLock, ensureRcloneConf, driveAnswer, isDriveFull, parseAbout, driveAlert, mailAboutDrive, driveCopyArgs, CFG };

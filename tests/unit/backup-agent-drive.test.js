@@ -106,3 +106,57 @@ describe("the alert: at once, every 6 hours while it lasts, then an All Clear", 
     expect(quiet.drive_failing_since).toBe("x");
   });
 });
+
+describe("when Drive takes uploads again, the next cycle catches up on its own", () => {
+  test("every cycle copies the whole sets and documents folders: copy, never sync, no age filter", () => {
+    const calls = agent.driveCopyArgs("/data", "gdrive:Praxis LS backups");
+    expect(calls.map((a) => [a[0], a[1].split(path.sep).join("/"), a[2]])).toEqual([
+      ["copy", "/data/sets", "gdrive:Praxis LS backups/sets"],
+      ["copy", "/data/documents", "gdrive:Praxis LS backups/documents"],
+    ]);
+    for (const args of calls) {
+      expect(args).not.toContain("sync");
+      expect(args.join(" ")).not.toMatch(/--(max|min)-age|--max-transfer|--files-from|--include|--delete/);
+    }
+  });
+});
+
+describe("a full Drive is a daily reminder, not hourly noise", () => {
+  test("once a day for a full Drive, every 6 hours for anything else", async () => {
+    const sent = [];
+    const mailFile = path.join(dir, "alerts.env");
+    // Count what the agent would send, without a mail server: notify goes
+    // through mail.send, which is replaced here.
+    const mail = require("../../ops-server/backup-agent/mail.js");
+    const real = mail.send;
+    mail.send = async (_file, brake, message) => {
+      sent.push(message.subject);
+      return { sent: true, brake };
+    };
+    try {
+      const t0 = Date.parse("2026-12-05T08:00:00Z");
+      const at = (h) => new Date(t0 + h * 3_600_000);
+      const full = { configured: true, uploadError: "googleapi: Error 403: storageQuotaExceeded", full: true };
+      const state = {};
+      for (const h of [0, 1, 6, 12, 23]) await agent.mailAboutDrive(state, full, at(h));
+      expect(sent).toHaveLength(1);
+      await agent.mailAboutDrive(state, full, at(24));
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toMatch(/Google Drive is full: backups are not reaching it/);
+      // Space returns: an All Clear, once.
+      await agent.mailAboutDrive(state, { configured: true, uploadError: null }, at(25));
+      await agent.mailAboutDrive(state, { configured: true, uploadError: null }, at(26));
+      expect(sent).toHaveLength(3);
+      expect(sent[2]).toMatch(/Backups are reaching Google Drive again/);
+      // Another refusal repeats every 6 hours.
+      const other = { configured: true, uploadError: "googleapi: Error 401: Invalid Credentials", full: false };
+      const s2 = {};
+      sent.length = 0;
+      for (const h of [0, 5, 6, 11, 12]) await agent.mailAboutDrive(s2, other, at(h));
+      expect(sent).toHaveLength(3);
+    } finally {
+      mail.send = real;
+    }
+    expect(mailFile).toBeTruthy();
+  });
+});
