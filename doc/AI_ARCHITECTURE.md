@@ -98,8 +98,9 @@ themselves and always pass `actor: user`, so they conform by construction.
 ```
 user turn (text | transcribed voice | extracted doc)  +  {module, record_id}?
   → recall: embed query, vector-search tenant ∪ global corpus (confidentiality-filtered)
-  → plan: DeepSeek with the tool catalogue (reads + writes visible to this user)
-  → read tools run inline for exact/live values
+  → plan: Claude Haiku 5.5 (Gemini as fallback) with the data tools, the answer tools and the
+          tool catalogue (reads + writes visible to this user)
+  → read tools run inline, are paged to the end, masked, and become DATASETS (§4a)
   → if writes proposed → build a PLAN of 1..N actions
        → Zod-validate each payload (≤2 self-correct → else prefilled manual form)
        → RBAC-check each against the caller
@@ -110,6 +111,31 @@ user turn (text | transcribed voice | extracted doc)  +  {module, record_id}?
 ```
 
 Multi-step reads chain freely; **no write executes without confirmation.**
+
+### 4a. Claude, datasets and the answer pages (Dec 2026)
+
+Owner decisions of 3 Dec 2026 (tracker B-13, F-01, A-08, I-09); the full list is in the PR bodies.
+
+- **Vendor.** `claude.provider.js` adapts Anthropic's Messages API (official SDK) to the OpenAI-shaped
+  conversation the orchestrator speaks, so a turn can move to Gemini mid-way. Adaptive thinking; effort
+  `low` for chat and drafting, `medium` for data turns (`AI_CLAUDE_EFFORT*`); no temperature; no
+  prefill; thinking blocks replayed verbatim inside a turn; a final pass keeps its tools with
+  `tool_choice: none`. A refusal (no server-side fallback on Haiku 5.5) moves the turn to Gemini and
+  the declined call is still metered. DeepSeek is retired (platform 0133).
+- **Datasets, not slices** (`datasets.js`, `read-runner.js`). A read result is never cut to a
+  character count again (that was B-13: six thousand characters held three employees). List reads are
+  paged to the end (up to 5,000 rows), masked with the person's `field_visibility`, kept on the
+  server for the turn, and shown to the model as a bounded summary: row count, every column's figures
+  over all rows, a sample. `query_data` and `aggregate_data` work over every row.
+- **Answer pages** (`answer-visuals.js`, `client/src/components/ai/answer-pages.tsx`). Overview
+  (up to 4 figures, up to 4 charts) then Table (every row; 200 inline, Excel re-reads up to 25,000 with
+  today's rights via `answer-replay.js`), Open buttons from `find_screen` (permission-filtered), and
+  follow-up questions on the first two answers of a thread. The model names datasets and columns; the
+  server computes every figure, point and row. A round that writes the answer and only presents is the
+  last round.
+- **Metering.** `claude-pricing.js` prices input, output, cache reads (0.1x), cache writes (1.25x) and
+  the higher card above a 100K-token prompt. Every call of one question shares `ai_usage_ledger.turn_id`.
+  The ledger and the budget live in the LIVE schema for both environments (`governance.onLedger`).
 
 ## 5. Data model (already in migration tenant/0400 + additions)
 

@@ -130,3 +130,67 @@ test("streaming: every round streams, and no extra final call is made when the l
   expect(events.find((e) => e.type === "status").text).toBe("Reading employees");
   expect(events.find((e) => e.type === "answer").text).toBe("There are 137.");
 });
+
+describe("answers with data: Overview and Table pages", () => {
+  test("a reply that writes the answer AND draws its charts and table is the last round", async () => {
+    llm.chat
+      .mockResolvedValueOnce(reply({ toolCalls: [toolCall("t1", "list_employees")] }))
+      .mockResolvedValueOnce(reply({ toolCalls: [toolCall("a1", "aggregate_data", { dataset: "d1", group_by: ["department"], date_bucket: null, metrics: [{ op: "count", column: null }], filters: null, sort_by: null, descending: null, limit: null })] }))
+      .mockResolvedValueOnce(reply({
+        text: "SmartLS has 137 employees, most of them in Operations.",
+        toolCalls: [
+          toolCall("v1", "show_figures", { figures: [{ label: "Employees", dataset: "d1", op: "count", column: null, filters: null, unit: null }] }),
+          toolCall("v2", "show_chart", { title: "Employees by department", dataset: "d1a1", kind: "bar", x: "department", series: [{ column: "count", label: "Employees" }], unit: null }),
+          toolCall("v3", "show_table", { title: "Employees", dataset: "d1", columns: ["full_name", "department"], filters: null, sort_by: null, descending: null }),
+          toolCall("v4", "suggest_follow_ups", { questions: ["Break this down by job title", "Who joined this year?"] }),
+        ],
+      }));
+
+    const out = await orchestrator.ask({ client: fakeClient(), user: ceo, message: "How many employees, by department?", registry });
+
+    expect(llm.chat).toHaveBeenCalledTimes(3); // no fourth call to repeat the answer
+    expect(out.answer).toBe("SmartLS has 137 employees, most of them in Operations.");
+    expect(out.visuals.figures).toEqual([expect.objectContaining({ label: "Employees", value: 137 })]);
+    expect(out.visuals.charts[0].points.reduce((a, p) => a + p.s0, 0)).toBe(137);
+    expect(out.visuals.tables[0]).toMatchObject({ total: 137, title: "Employees" });
+    expect(out.visuals.follow_ups).toHaveLength(2);
+  });
+
+  test("streaming: the answer's text stays on screen and the visuals follow it", async () => {
+    const rounds = [
+      [{ done: true, ...reply({ toolCalls: [toolCall("t1", "list_employees")] }) }],
+      [
+        { delta: "137 employees.", done: false },
+        { done: true, ...reply({ text: "137 employees.", toolCalls: [toolCall("v1", "show_figures", { figures: [{ label: "Employees", dataset: "d1", op: "count", column: null, filters: null, unit: null }] })] }) },
+      ],
+    ];
+    llm.chatStream.mockImplementation(async function* () {
+      for (const c of rounds.shift()) yield c;
+    });
+    const events = [];
+    for await (const e of orchestrator.askStream({ client: fakeClient(), user: ceo, message: "How many employees?", registry })) events.push(e);
+
+    expect(llm.chatStream).toHaveBeenCalledTimes(2);
+    const kinds = events.map((e) => e.type);
+    // No reset after the final text: it is the answer, not narration.
+    expect(kinds.lastIndexOf("reset")).toBeLessThan(kinds.indexOf("delta"));
+    const visuals = events.find((e) => e.type === "visuals");
+    expect(visuals.visuals.figures[0].value).toBe(137);
+    expect(kinds.indexOf("visuals")).toBeGreaterThan(kinds.indexOf("answer"));
+  });
+
+  test("follow-up suggestions are offered only while the thread has had fewer than two", async () => {
+    const client = fakeClient();
+    const base = client.query.getMockImplementation();
+    client.query.mockImplementation(async (sql, params) => {
+      if (/visuals \? 'follow_ups'/.test(sql)) return { rows: [{ n: 2 }] };
+      if (/FROM ai_conversation|currentConversation|INSERT INTO ai_conversation/.test(sql)) return { rows: [{ conversation_id: "c1" }] };
+      return base(sql, params);
+    });
+    llm.chat.mockResolvedValueOnce(reply({ text: "Hello." }));
+    await orchestrator.ask({ client, user: ceo, message: "hello", registry });
+    const offered = llm.chat.mock.calls[0][0].tools.map((t) => t.function.name);
+    expect(offered).toContain("show_chart");
+    expect(offered).not.toContain("suggest_follow_ups");
+  });
+});

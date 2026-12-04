@@ -211,9 +211,9 @@ describe("buildTrace", () => {
       writes: [{ actionKey: "draft_receipt" }],
     });
     expect(steps).toEqual([
-      "Searched the knowledge base — 6 passages recalled",
-      "Read receivables ageing — computed",
-      "Read final invoices (status: OVERDUE) — 2 records",
+      "Searched the knowledge base: 6 passages recalled",
+      "Read receivables ageing: computed",
+      "Read final invoices (status: OVERDUE): 2 records",
       "Proposed draft receipt for your confirmation",
     ]);
   });
@@ -228,7 +228,7 @@ describe("buildTrace", () => {
         },
       ],
     });
-    expect(step).toBe("Read final invoices — nothing matched");
+    expect(step).toBe("Read final invoices: nothing matched");
   });
 
   it("keeps a UUID filter out of the step, same rule the labels keep", () => {
@@ -241,7 +241,7 @@ describe("buildTrace", () => {
         },
       ],
     });
-    expect(step).toBe("Read final invoices — nothing matched");
+    expect(step).toBe("Read final invoices: nothing matched");
   });
 
   it("says a read was refused rather than letting it read as empty", () => {
@@ -254,7 +254,7 @@ describe("buildTrace", () => {
         },
       ],
     });
-    expect(step).toMatch(/failed: permission denied/);
+    expect(step).toMatch(/failed, permission denied/);
   });
 
   it("records the anti-stall nudge, because it is part of how the answer happened", () => {

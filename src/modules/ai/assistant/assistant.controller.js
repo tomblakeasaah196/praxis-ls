@@ -2,7 +2,7 @@
 // search:none — the assistant's own conversations; a transcript is the caller's, read in Praxis AI, not a record others look up.
 "use strict";
 const service = require("./assistant.service");
-const { asyncHandler } = require("../../../utils/errors");
+const { asyncHandler, AppError } = require("../../../utils/errors");
 const { buildTablesWorkbook } = require("./assistant.export");
 const { resolveContext, exportFilename } = require("../../../services/spreadsheet");
 const { readPermissions } = require("../../../middleware/rbac");
@@ -41,6 +41,58 @@ const exportTables = asyncHandler(async (req, res) => {
       askedBy: req.user && (req.user.full_name || req.user.username),
       env: req.env,
     });
+  });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base: "praxis-ai", env: req.env, extension: "xlsx" })}"`);
+  res.setHeader("Content-Length", buf.length);
+  res.send(buf);
+});
+
+/**
+ * One table of a stored answer → .xlsx, EVERY row (up to 25,000), read again
+ * with the caller's current rights and masks (`service.answerTable`).
+ *
+ * The workbook is drawn by `buildAnswerWorkbook` when the designed builder is
+ * present, and by the plain table builder otherwise, so the download works in
+ * either order of deployment.
+ */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const exportAnswerTable = asyncHandler(async (req, res) => {
+  const n = Number(req.params.n);
+  if (!UUID_RE.test(String(req.params.id || "")) || !Number.isInteger(n) || n < 1 || n > 10) {
+    throw new AppError("VALIDATION_ERROR", "That is not an answer table.", 422);
+  }
+  const buf = await req.tenantDb(async (client) => {
+    const table = await service.answerTable(client, { user: user(req), messageId: req.params.id, n });
+    const context = await resolveContext(client, {
+      title: table.title || "Praxis AI",
+      actor: user(req),
+    });
+    const exporter = require("./assistant.export");
+    if (typeof exporter.buildAnswerWorkbook === "function") {
+      return exporter.buildAnswerWorkbook({
+        title: table.title,
+        question: table.question,
+        askedBy: (req.user && (req.user.display_name || req.user.full_name)) || null,
+        askedAt: table.answered_at,
+        env: req.env,
+        figures: (table.figures || []).map((f) => ({ label: f.label, value: f.value, unit: f.unit })),
+        tables: [{
+          title: table.title,
+          columns: table.columns,
+          rows: table.rows,
+          total: table.total,
+          complete: !table.truncated,
+          source: table.source,
+          masked: table.hidden,
+        }],
+      }, context);
+    }
+    return buildTablesWorkbook([{
+      title: table.title,
+      header: table.columns.map((c) => c.label),
+      rows: table.rows.map((r) => table.columns.map((c) => (r[c.key] === null || r[c.key] === undefined ? "" : String(r[c.key])))),
+    }], context);
   });
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base: "praxis-ai", env: req.env, extension: "xlsx" })}"`);
@@ -270,5 +322,6 @@ module.exports = {
   clearHistory,
   options,
   exportTables,
+  exportAnswerTable,
   feedback,
 };

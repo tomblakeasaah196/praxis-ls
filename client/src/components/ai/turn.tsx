@@ -58,6 +58,7 @@ import {
   TraceIcon,
 } from "./icons";
 import { useSpeech } from "./speech";
+import { AnswerPages } from "./answer-pages";
 import { AI_MODES } from "./context";
 import type { AiTurn } from "./thread";
 import type { AiActionRun } from "@/lib/ai-api";
@@ -111,6 +112,7 @@ export function AiTurnView({
   doneActions,
   onOpenCanvas,
   compact,
+  onAsk,
 }: {
   turn: AiTurn;
   isLast: boolean;
@@ -123,6 +125,8 @@ export function AiTurnView({
    *  opening a pane that is not there. */
   onOpenCanvas?: (turn: AiTurn, output: TurnOutput) => void;
   compact?: boolean;
+  /** Ask a suggested follow-up question in this thread. */
+  onAsk?: (question: string) => void;
 }) {
   if (turn.role === "user") return <UserTurn turn={turn} />;
   return (
@@ -136,6 +140,7 @@ export function AiTurnView({
       doneActions={doneActions}
       onOpenCanvas={onOpenCanvas}
       compact={compact}
+      onAsk={onAsk}
     />
   );
 }
@@ -187,6 +192,7 @@ function AssistantTurn({
   doneActions,
   onOpenCanvas,
   compact,
+  onAsk,
 }: {
   turn: AiTurn;
   isLast: boolean;
@@ -197,6 +203,7 @@ function AssistantTurn({
   doneActions: Record<string, boolean>;
   onOpenCanvas?: (turn: AiTurn, output: TurnOutput) => void;
   compact?: boolean;
+  onAsk?: (question: string) => void;
 }) {
   const sources = React.useMemo(
     () => mergeSources(extractSources(turn.text), turn.sources),
@@ -247,6 +254,20 @@ function AssistantTurn({
           </div>
         )}
 
+        {/* The answer's Overview and Table pages, its Open buttons and its
+            follow-up questions: drawn from the data on the server, never
+            from numbers in the prose. */}
+        {!turn.failed && turn.visuals && (
+          <AnswerPages
+            visuals={turn.visuals}
+            messageId={turn.messageId}
+            compact={compact}
+            isLast={isLast}
+            busy={busy}
+            onAsk={onAsk}
+          />
+        )}
+
         {pending.length > 0 && (
           <div className="mt-2.5 space-y-2">
             {pending.map((a) => (
@@ -268,7 +289,7 @@ function AssistantTurn({
                 className="flex items-center gap-1.5 text-micro text-ok"
               >
                 <CheckIcon width={12} height={12} />
-                <span>{a.action_key.replace(/_/g, " ")} — done</span>
+                <span>{a.action_key.replace(/_/g, " ")}: done</span>
               </div>
             ))}
           </div>
@@ -305,8 +326,8 @@ function AssistantTurn({
                 only an administrator can change. Audit G4. */}
             {turn.failureKind === "provider" && (
               <span className="text-micro text-muted-foreground">
-                Retrying will not help until an administrator fixes the vendor
-                credentials in AI Control → Vendors.
+                Retrying will not help until a Praxis administrator fixes the
+                AI provider key in the admin console.
               </span>
             )}
           </div>

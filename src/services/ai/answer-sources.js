@@ -249,7 +249,7 @@ function buildTrace({ reads = [], writes = [], recalled = 0, nudged = false }) {
   if (!reads.length && !writes.length) return [];
 
   const steps = [];
-  if (recalled > 0) steps.push(`Searched the knowledge base — ${recalled} passage${recalled === 1 ? "" : "s"} recalled`);
+  if (recalled > 0) steps.push(`Searched the knowledge base: ${recalled} passage${recalled === 1 ? "" : "s"} recalled`);
   if (nudged) steps.push("Re-prompted: the first reply announced an action without taking it");
 
   for (const r of reads) {
@@ -257,13 +257,13 @@ function buildTrace({ reads = [], writes = [], recalled = 0, nudged = false }) {
     const filters = filterPhrase(r.payload);
     const head = `Read ${what}${filters ? ` (${filters})` : ""}`;
     if (r.failed) {
-      steps.push(`${head} — failed: ${String(r.error || "unknown error").slice(0, 120)}`);
+      steps.push(`${head}: failed, ${String(r.error || "unknown error").slice(0, 120)}`);
       continue;
     }
     const rows = rowsOf(r.result);
-    if (rows === null) steps.push(`${head} — computed`);
-    else if (rows.length === 0) steps.push(`${head} — nothing matched`);
-    else steps.push(`${head} — ${rows.length} record${rows.length === 1 ? "" : "s"}`);
+    if (rows === null) steps.push(`${head}: computed`);
+    else if (rows.length === 0) steps.push(`${head}: nothing matched`);
+    else steps.push(`${head}: ${rows.length} record${rows.length === 1 ? "" : "s"}`);
   }
 
   for (const w of writes) steps.push(`Proposed ${phrase(w.actionKey)} for your confirmation`);

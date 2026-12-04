@@ -85,6 +85,9 @@ export type AskResult = {
   sources?: AiSourceLike[];
   /** Ordered, human-readable steps taken to reach the answer. */
   trace?: string[];
+  /** What the answer shows besides its words, and the stored answer's id (for downloads). */
+  visuals?: AiVisuals | null;
+  message_id?: string | null;
 };
 
 /**
@@ -92,6 +95,44 @@ export type AskResult = {
  * where you left off, across reloads and devices, because the transcript lives
  * in `ai_message` rather than in component state.
  */
+/**
+ * What an answer SHOWS besides its words (src/services/ai/answer-visuals.js):
+ * headline figures and charts (the Overview page), tables (the Table page),
+ * Open buttons, and follow-up questions. Every number in it was computed by
+ * the server from the answer's data, never typed by the model.
+ */
+export type AiFigure = { label: string; value: number | null; unit?: string | null; partial?: boolean };
+export type AiChartKind = "bar" | "horizontal_bar" | "stacked_bar" | "line" | "area" | "donut";
+export type AiChart = {
+  id: string;
+  kind: AiChartKind;
+  title: string;
+  x_label?: string;
+  series: Array<{ key: string; label: string }>;
+  points: Array<{ x: string } & Record<string, string | number | null>>;
+  unit?: string | null;
+  note?: string;
+  partial?: boolean;
+};
+export type AiColumnType = "text" | "number" | "date" | "datetime" | "boolean" | "json" | "id";
+export type AiVisualTable = {
+  n: number;
+  title: string;
+  columns: Array<{ key: string; label: string; type: AiColumnType }>;
+  rows: Array<Record<string, string | number | boolean | null>>;
+  /** Every matching row, of which `rows` carries the first 200. */
+  total: number;
+  complete: boolean;
+};
+export type AiVisuals = {
+  version: number;
+  figures?: AiFigure[];
+  charts?: AiChart[];
+  tables?: AiVisualTable[];
+  links?: Array<{ route: string; label: string; title: string }>;
+  follow_ups?: string[];
+};
+
 export type AiHistoryMessage = {
   ai_message_id: string;
   role: "user" | "assistant";
@@ -106,6 +147,8 @@ export type AiHistoryMessage = {
    */
   sources?: AiSourceLike[] | null;
   trace?: string[] | null;
+  /** Figures, charts and tables the answer showed (14830); null before then. */
+  visuals?: AiVisuals | null;
   created_at: string;
 };
 export type AiHistory = {
@@ -350,6 +393,7 @@ export type AiStreamEvent =
   | { type: "actions"; actions: AiActionRun[]; batch_id?: string | null }
   | { type: "sources"; sources: AiSourceLike[] }
   | { type: "trace"; trace: string[] }
+  | { type: "visuals"; visuals: AiVisuals; message_id?: string | null }
   | { type: "done"; conversation_id?: string | null; provider?: string | null }
   | { type: "error"; message: string };
 
@@ -414,6 +458,8 @@ export async function* askPraxisStream(
     if (result.sources?.length)
       yield { type: "sources", sources: result.sources };
     if (result.trace?.length) yield { type: "trace", trace: result.trace };
+    if (result.visuals)
+      yield { type: "visuals", visuals: result.visuals, message_id: result.message_id ?? null };
     yield {
       type: "done",
       conversation_id: result.conversation_id,
@@ -436,6 +482,8 @@ export async function* askPraxisStream(
       if (result.sources?.length)
         yield { type: "sources", sources: result.sources };
       if (result.trace?.length) yield { type: "trace", trace: result.trace };
+      if (result.visuals)
+        yield { type: "visuals", visuals: result.visuals, message_id: result.message_id ?? null };
       yield {
         type: "done",
         conversation_id: result.conversation_id,
@@ -555,6 +603,21 @@ export const submitAiFeedback = (feedback: {
   action_keys?: string[];
 }) =>
   tenant<{ ok: boolean }>("/ai/feedback", { method: "POST", body: feedback });
+
+/**
+ * Every row of one table of a stored answer, as a designed Excel workbook. The
+ * server reads the table again with the person's current rights (up to 25,000
+ * rows), so the file can hold far more than the 200 the Table page shows.
+ */
+export async function downloadAnswerTable(messageId: string, n: number, title?: string): Promise<void> {
+  const safe = (title || "praxis-ai").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "praxis-ai";
+  await downloadPost(
+    `/tenant/ai/answers/${encodeURIComponent(messageId)}/tables/${n}/export`,
+    {},
+    // @date-format:filename ISO day in a filename: "/" is not legal there, and ISO sorts.
+    `${safe}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  );
+}
 
 export async function downloadAiTables(
   tables: AiExportTable[],

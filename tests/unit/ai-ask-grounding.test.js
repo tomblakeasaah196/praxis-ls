@@ -117,8 +117,8 @@ describe("ask() returns grounding derived from the reads it ran", () => {
       { label: expect.stringContaining("· 2"), href: INVOICES, kind: "record" },
     ]);
     expect(res.trace).toEqual([
-      "Searched the knowledge base — 2 passages recalled",
-      "Read final invoices (status: OVERDUE) — 2 records",
+      "Searched the knowledge base: 2 passages recalled",
+      "Read final invoices (status: OVERDUE): 2 records",
     ]);
   });
 
@@ -169,7 +169,7 @@ describe("ask() returns grounding derived from the reads it ran", () => {
     expect(res.trace).toEqual([
       expect.stringMatching(/passages recalled/),
       expect.stringMatching(
-        /^Read final invoices — failed: You do not have permission/,
+        /^Read final invoices: failed, You do not have permission/,
       ),
     ]);
   });

@@ -82,6 +82,9 @@ const schemas = {
   // the rows are markdown cells lifted from a reply the caller already has on
   // screen, so nothing here widens what they can read — the limits are about
   // refusing to build an unbounded workbook, not about access.
+  // The Excel download of one table of an answer. Everything it needs is in
+  // the path (the answer and the table number); the body must be empty.
+  exportAnswerTable: z.object({}).strict(),
   exportTables: z.object({
     tables: z
       .array(

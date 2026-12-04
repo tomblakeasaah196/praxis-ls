@@ -20,6 +20,8 @@ const { buildSources, buildTrace } = require("./answer-sources");
 const { config } = require("../../config/env");
 const { TurnData, labelOf } = require("./datasets");
 const { DATA_TOOLS, DATA_TOOL_NAMES, runDataTool } = require("./data-tools");
+const { AnswerVisuals, visualTools, onlyPresentation, PRESENTATION, LOOKUP } = require("./answer-visuals");
+const identityCache = require("../../shared/cache/identity-cache");
 const { runRead, maskedKeysFor, hiddenPropsFor } = require("./read-runner");
 
 /**
@@ -278,10 +280,13 @@ const history_ = {
         // has scrolled past the summariser's boundary but is not yet summarised.
         turns: await convo.recentMessages(client, id, REPLAY_TURNS),
         summary: state.summary || null,
+        // How many answers in this thread already offered follow-up questions:
+        // the owner wants them on the first two only.
+        followUpsShown: await convo.followUpAnswers(client, id).catch(() => 0),
       };
     } catch (err) {
       logger.warn({ err }, "[ai] conversation history unavailable");
-      return { conversationId: conversationId || null, turns: [], summary: null };
+      return { conversationId: conversationId || null, turns: [], summary: null, followUpsShown: 0 };
     }
   },
   /**
@@ -296,22 +301,27 @@ const history_ = {
    * way to the user by the time this runs, so a failure here costs recall, never
    * the reply.
    */
-  async save(client, { conversationId, question, answer, sources, trace }) {
-    if (!conversationId) return;
+  async save(client, { conversationId, question, answer, sources, trace, visuals }) {
+    if (!conversationId) return null;
     try {
       await convo.addMessage(client, { conversationId, role: "user", content: question });
       if (answer) {
-        await convo.addMessage(client, {
+        const row = await convo.addMessage(client, {
           conversationId,
           role: "assistant",
           content: answer,
           sources: sources || [],
           trace: trace || [],
+          // The figures, charts and table specs the answer showed, so a reopened
+          // thread draws them again and its tables can be downloaded later.
+          visuals: visuals || null,
         });
+        return (row && row.ai_message_id) || null;
       }
     } catch (err) {
       logger.warn({ err }, "[ai] conversation turn not persisted");
     }
+    return null;
   },
 
   /**
@@ -1012,14 +1022,30 @@ const SYSTEM_RULES =
   // Kept inside SYSTEM_RULES rather than the per-turn tail so it stays in the
   // cacheable invariant prefix (B5) — a style contract that re-bills on every
   // question is one somebody will delete for cost.
+  // ── ANSWERS WITH DATA (owner, 3 Dec 2026: "charts as MyCity does on the first
+  // page and then tables on the second ... build all three or four without
+  // stopping") ─────────────────────────────────────────────────────────────
+  "ANSWERS WITH DATA — the Overview page and the Table page: " +
+  "• When the answer is about figures or records, in the SAME reply as your written answer call " +
+  "  show_figures (1 to 4 headline numbers), show_chart (1 to 4 charts that make the pattern " +
+  "  visible: build every useful chart now, do not ask whether to) and show_table (the rows). " +
+  "  Aggregate first with aggregate_data, then chart the aggregate. A single number needs no chart. " +
+  "• The server draws every figure, point and row from the data: never type a number into a tool. " +
+  "• Your written answer then leads with the finding in one or two sentences and adds at most three " +
+  "  short points. Never repeat the table's rows or the chart's values in prose. " +
+  "• 'Where do I...', 'how do I...', 'take me to...': call find_screen, answer in two or three short " +
+  "  steps naming the screen as the app shows it, and call show_links with the screens found. " +
+  "• When suggest_follow_ups is offered, call it with 2 or 3 short follow-up questions, in the " +
+  "  language of the question. " +
   "WRITING — the house style, and it applies to every answer: " +
   "• Concise business English, correct grammar, complete sentences. British spelling " +
   "  (organise, analyse, colour). No filler openers (\"Certainly!\", \"Great question\"), " +
   "  no restating the question back, no closing offers of further help. " +
   "• Lead with the answer. Put the figure or the finding in the first sentence, then the " +
   "  detail behind it. Never make the reader scroll past a preamble to reach it. " +
-  "• Tabular data goes in a Markdown table, not in prose. Three or more records with the " +
-  "  same fields is a table. One record is a sentence. " +
+  "• Records you read belong on the Table page (show_table), never in a Markdown table or a list " +
+  "  in prose. A Markdown table is only for a small comparison you composed yourself (8 rows at " +
+  "  most). One record is a sentence. " +
   "• WRITE DATES DAY-FIRST, and write the month as a word when you can: \"3 July 2026\" or " +
   "  \"03/07/2026\" — NEVER \"07/03/2026\" for that date. This corridor reads day-first, and a " +
   "  date the reader resolves the wrong way is indistinguishable from a correct one. " +
@@ -1154,7 +1180,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // One id for every model call this question makes, so AI Control can show
   // what the question cost (ledger `turn_id`).
   const turnId = crypto.randomUUID();
-  const ctx = await turnContext({ client, user, registry, tools, maskedKeys, allowWrites });
+  const ctx = await turnContext({ client, user, registry, tools, maskedKeys, allowWrites, followUps: (history.followUpsShown || 0) < 2 });
   const offeredTools = toolList(offered, ctx);
   const chatOnce = (extra) => llm.chat({ client, effort: effortFor(mode), cacheTail: true, ...extra });
   const meter = (r) => recordUsage(client, { user, conversationId: history.conversationId, res: r, feature, turnId });
@@ -1225,12 +1251,19 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
       answer = (current.text || "").trim();
       break;
     }
+    // The answer, written in the same reply as its charts, tables and
+    // suggestions: draw them and stop. Asking again would only repeat it.
+    const finishing = onlyPresentation(current.toolCalls) && Boolean((current.text || "").trim());
     const done = await executeRound(ctx, current);
     if (done.reads) usedTools = true;
     convo.push(
       { role: "assistant", content: current.text || null, tool_calls: done.calls, _claude: current.raw },
       ...done.toolMsgs,
     );
+    if (finishing) {
+      answer = current.text.trim();
+      break;
+    }
     if (!done.reads && ctx.writeCalls.length) {
       // Only proposals this round: the text that came with them is the answer,
       // exactly as before; no further call is needed to say "please confirm".
@@ -1281,15 +1314,20 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
     nudged,
   });
 
+  // What the answer shows besides its words (figures, charts, tables, links,
+  // follow-up questions), drawn from the turn's datasets.
+  const visuals = ctx.visuals.toJSON();
+
   // Persist the exchange AFTER the answer is finalised (post read-narration), so
   // the stored assistant turn is what the user actually saw — not the empty text
   // of a turn that only made tool calls. Best-effort; never blocks the response.
-  await history_.save(client, {
+  const messageId = await history_.save(client, {
     conversationId: history.conversationId,
     question: message,
     answer: answer || null,
     sources,
     trace,
+    visuals,
   });
 
   // Audit H2 — the turn's own signals. Recorded once, here, rather than inside
@@ -1355,6 +1393,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
     conversation_id: history.conversationId,
     ...(sources.length ? { sources } : {}),
     ...(trace.length ? { trace } : {}),
+    ...(visuals ? { visuals, message_id: messageId } : {}),
   };
 }
 
@@ -1593,15 +1632,35 @@ async function resolveMaskedKeys(client, user, given) {
  * Everything one turn's rounds share: the datasets, the reads already made,
  * the trace, the proposals, and the counters the loop's stop rules read.
  */
-async function turnContext({ client, user, registry, tools, maskedKeys, allowWrites = true }) {
+async function turnContext({ client, user, registry, tools, maskedKeys, allowWrites = true, followUps = true }) {
   const keys = await resolveMaskedKeys(client, user, maskedKeys);
+  const data = new TurnData({ hiddenKeys: hiddenPropsFor(keys) });
+  const grants = new Map();
   return {
     client,
     user,
     registry,
     allowWrites,
     maskedKeys: keys,
-    data: new TurnData({ hiddenKeys: hiddenPropsFor(keys) }),
+    data,
+    visuals: new AnswerVisuals({ data, followUpsAllowed: followUps }),
+    followUps,
+    // May this person open screens of `moduleKey`? The same grant a screen's
+    // route asks for (view). Memoised per turn: navigation asks it per screen.
+    canOpen: async (moduleKey) => {
+      if (user && user.is_ceo) return true;
+      if (!grants.has(moduleKey)) {
+        let ok = false;
+        try {
+          const rows = await identityCache.getGrants(client, { role_ids: (user && user.role_ids) || [], module: moduleKey });
+          ok = rows.some((g) => g.can_read === true);
+        } catch (err) {
+          logger.warn({ err, moduleKey }, "[ai] screen access check failed: the screen is not offered");
+        }
+        grants.set(moduleKey, ok);
+      }
+      return grants.get(moduleKey);
+    },
     seenReads: new Map(),
     readTrace: [],
     writeCalls: [],
@@ -1624,6 +1683,7 @@ async function turnContext({ client, user, registry, tools, maskedKeys, allowWri
  */
 const toolList = (offered, ctx) => [
   ...DATA_TOOLS,
+  ...visualTools({ followUps: ctx.followUps }),
   ...offered.filter((t) => ctx.allowWrites || !t.is_write).map(toOpenAiTool),
 ];
 
@@ -1663,6 +1723,13 @@ async function executeRound(ctx, current) {
       reads += 1;
       ctx.analysed += 1;
       answer(c, redactForReasoning(runDataTool(data, c)));
+      continue;
+    }
+    if (PRESENTATION.has(name) || LOOKUP.has(name)) {
+      // A lookup (find_screen) is information the model still has to use; a
+      // presentation call (a chart, a table, a link) is not.
+      if (LOOKUP.has(name)) reads += 1;
+      answer(c, await ctx.visuals.run(c, { canOpen: ctx.canOpen }));
       continue;
     }
 
@@ -1877,7 +1944,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   const contextText = [scope && scope !== "all" ? scope : "", message, ...history.turns.map((m) => m.content || "")].join(" ");
   const offered = selectTools(tools, contextText);
   const turnId = crypto.randomUUID();
-  const ctx = await turnContext({ client, user, registry, tools, maskedKeys, allowWrites });
+  const ctx = await turnContext({ client, user, registry, tools, maskedKeys, allowWrites, followUps: (history.followUpsShown || 0) < 2 });
   const offeredTools = toolList(offered, ctx);
   const effort = effortFor(mode);
   const meter = (r) => recordUsage(client, { user, conversationId: history.conversationId, res: r, feature, turnId });
@@ -1994,11 +2061,16 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
       answer = (current.text || "").trim();
       break;
     }
-    // This round reached for something, so its text was narration.
-    if (onScreen) yield { type: "reset" };
-    onScreen = false;
-    if (current.text && current.text.trim()) yield { type: "status", text: current.text.trim() };
-    else yield { type: "status", text: statusFor(current.toolCalls, ctx) };
+    // Text that came WITH only charts, tables and suggestions is the answer,
+    // already on screen: keep it, draw the visuals, stop. Otherwise this round
+    // reached for something, so its text was narration.
+    const finishing = onlyPresentation(current.toolCalls) && Boolean((current.text || "").trim());
+    if (!finishing) {
+      if (onScreen) yield { type: "reset" };
+      onScreen = false;
+      if (current.text && current.text.trim()) yield { type: "status", text: current.text.trim() };
+      else yield { type: "status", text: statusFor(current.toolCalls, ctx) };
+    }
 
     const done = await executeRound(ctx, current);
     if (done.reads) usedTools = true;
@@ -2006,6 +2078,10 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
       { role: "assistant", content: current.text || null, tool_calls: done.calls, _claude: current.raw },
       ...done.toolMsgs,
     );
+    if (finishing) {
+      answer = current.text.trim();
+      break;
+    }
     if (!done.reads && ctx.writeCalls.length) {
       // Only proposals this round: the words that came with them are the reply.
       answer = (current.text || "").trim();
@@ -2049,13 +2125,16 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
     nudged,
   });
 
+  const visuals = ctx.visuals.toJSON();
+
   // Persist the exchange.
-  await history_.save(client, {
+  const messageId = await history_.save(client, {
     conversationId: history.conversationId,
     question: message,
     answer: answer || null,
     sources,
     trace,
+    visuals,
   });
 
   // Audit H2 — the turn's own signals, through the SAME helper ask() uses, so
@@ -2103,6 +2182,8 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   yield { type: "answer", text: answer };
   if (actions.length) yield { type: "actions", actions, batch_id: batchId };
 
+  // The Overview and Table pages, after the words they illustrate.
+  if (visuals) yield { type: "visuals", visuals, message_id: messageId };
   if (sources.length) yield { type: "sources", sources };
   if (trace.length) yield { type: "trace", trace };
 

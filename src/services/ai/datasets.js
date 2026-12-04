@@ -214,10 +214,12 @@ class TurnData {
   }
 
   /** Register rows; returns the dataset. */
-  add({ source, label, payload = {}, rows, total = null, complete = true, parent = null, op = null }) {
+  add({ source, label, payload = {}, rows, total = null, complete = true, parent = null, op = null, path = null }) {
     const id = parent ? `${parent}a${(this.sets.get(parent).children += 1)}` : `d${(this.seq += 1)}`;
     const columns = columnsOf(rows);
-    const ds = { id, source, label: label || source, payload, rows, total, complete, columns, children: 0, parent, op };
+    // `path`: for a list found INSIDE one record (a dossier's cost lines), the
+    // key it sat under, so the list can be found again when it is re-read.
+    const ds = { id, source, label: label || source, payload, rows, total, complete, columns, children: 0, parent, op, path };
     this.sets.set(id, ds);
     return ds;
   }
@@ -254,7 +256,7 @@ class TurnData {
       if (typeof value === "string") return value.length > strMax ? `${value.slice(0, strMax)}…` : value;
       if (Array.isArray(value)) {
         if (value.length > nestAt && value.every(isPlainObject)) {
-          const ds = this.add({ source, label: `${label || source}: ${labelOf(path || "rows")}`, payload, rows: value, complete: true });
+          const ds = this.add({ source, label: `${label || source}: ${labelOf(path || "rows")}`, payload, rows: value, complete: true, path: path || null });
           return { dataset: ds.id, rows: value.length, note: "A list; use query_data or aggregate_data on this dataset." };
         }
         return value.slice(0, 50).map((v) => compact(v, depth + 1, path, strMax, nestAt));
@@ -438,6 +440,20 @@ function query(data, { dataset, columns, filters, sort_by: sortBy, descending, l
   };
 }
 
+/**
+ * Every row of a dataset that matches, in order, as raw values (no shortening):
+ * what a table on the answer's Table page is built from.
+ */
+function select(data, { dataset, filters, sort_by: sortBy, descending }) {
+  const ds = data.get(dataset);
+  if (!ds) return { error: `No dataset "${dataset}" in this turn.` };
+  const filtered = applyFilters.call(data, ds, filters);
+  if (filtered.error) return { error: filtered.error };
+  const bad = unknownColumn(ds, sortBy);
+  if (bad) return { error: bad };
+  return { rows: sortRows(filtered.rows, sortBy, descending), dataset: ds };
+}
+
 const BUCKETS = ["day", "week", "month", "quarter", "year"];
 
 /** The bucket a date falls in, as a sortable label: 2026-03, 2026-Q1, 2026. */
@@ -561,6 +577,8 @@ function aggregate(data, { dataset, group_by: groupBy, date_bucket: dateBucket, 
 module.exports = {
   TurnData,
   rowsOf,
+  select,
+  dayOf,
   columnsOf,
   inferType,
   statsOf,
