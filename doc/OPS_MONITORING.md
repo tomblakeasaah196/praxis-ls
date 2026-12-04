@@ -45,7 +45,13 @@ server" is sent.
   and requests a minute against targets, over Hour, Day, Week or Month; then
   Processor, Memory and Disk split by service, Full In for the disk, Network,
   Server and the slowest routes. **Edit Targets** changes the targets, including
-  the disk level that sends the urgent alert (85% by default).
+  the disk level that sends the urgent alert (85% by default). A **Main Server /
+  Ops Server** switch at the top (on the console served from the ops server,
+  which is admin.praxisls.com) shows the ops server instead: the same Processor,
+  Memory, Disk, Network and Server cards, and a Processor and Memory strip in
+  place of the app's traffic, which that server does not serve. It reads the
+  ops server's watch service, so it loads while the main server is down.
+  `?server=ops` opens it directly.
 - **Faults**: the Error Center, now with Came Back (a fault marked fixed that
   fired again), Spiking, Today, People affected and the organisation's tag.
 
@@ -55,6 +61,9 @@ server" is sent.
 | --- | --- | --- | --- |
 | The app fails its ready check two minutes running | Urgent email and phone push | Hourly while it lasts | All clear |
 | The disk passes its alert target (85%) | Urgent email and phone push | Hourly while it lasts | All clear |
+| Memory over its High target (90%) for 5 minutes running | Urgent email and phone push | Hourly while it lasts | All clear, after 5 minutes under |
+| The processor over its High target (85%) for 15 minutes running | Urgent email and phone push | Hourly while it lasts | All clear, after 5 minutes under |
+| The same three about the OPS server, and its collector silent for 10 minutes ("Monitoring cannot see the ops server") | Urgent email from the outside watcher, through the ops server's own mail settings and brake | Hourly | All clear |
 | The host collector silent for 10 minutes ("Monitoring cannot see the main server": no disk alert is possible meanwhile) | Urgent email and phone push | Hourly while it lasts | All clear |
 | A fatal fault is seen for the first time | Urgent email and phone push, ONE per fault however many organisations it hit (they are listed). At most 3 a minute; the rest as one "N more" alert, at most hourly | Never | (nothing) |
 | The worker inside stops (no sample or worker beat for 5 minutes): `/api/health/monitor` answers 503 | Urgent email from the outside watcher, and a GitHub issue | Hourly | All clear |
@@ -69,6 +78,42 @@ to the recipients configured in Console → Integrations → Ops alerts (and
 /opt/praxis-ops/alerts.env on the ops server).
 Phone pushes go to every console user who may read Monitoring and has pressed
 "Turn on alerts on this device".
+
+## Two servers, one design
+
+The owner's choice on 4 December 2026: watch the ops server "like this", with
+a server switch on Performance and the same alerts for both servers. Nothing is
+written twice:
+
+| | Main server | Ops server |
+| --- | --- | --- |
+| Collector | `host-stats` (main `docker-compose.yml`) | `host-stats` in `/opt/praxis-ops/monitoring` |
+| Same script | `scripts/ops/host-collector.js` | the same, `HOST_PROFILE=ops`, `HOST_STATS_HISTORY=1` |
+| Grouped by | compose service (App, Worker, Database...) | compose project and service: Standby Database Copy, Standby App, Backup Agent, Watcher, Admin Console, Call Relay |
+| Disk split into | databases, documents, backups, images, logs | Backups Held Here, Standby Database Copies, Docker Images (including `/var/lib/containerd`), logs |
+| History | `platform.perf_sample` (35 days) | `hoststats/host-history.json`: every minute for 25 hours, every hour for 36 days |
+| Shaped by | `src/services/platform/host-perf.js` | the same file, beside the watch service |
+| Served by | `GET /api/platform/ops/monitoring/performance` | `GET /watch/performance` (a watch pass) |
+| Alerts | `monitoring-alerts.service.js` | `ops/monitoring/watcher/watcher.js` |
+| Alert rules and words | `host-perf.js hostConditions` | the same |
+
+**Levels.** Both servers are judged by the targets in Edit Targets.
+`/api/health/monitor` carries the six server levels (`server_targets`); the
+outside watcher reads them every minute, keeps the last ones while the main
+server is down, and writes them into its `status.json` for the watch service.
+Before it has ever read them, the defaults apply.
+
+**Memory and processor alerts hold.** The disk alerts on the first reading over
+target, as it always has. Memory waits 5 minutes and the processor 15, and each
+clears only after 5 minutes under target: an image build or the Sunday restore
+test runs the processor flat out for a while, and that is work, not trouble.
+A missing minute breaks a run.
+
+```
+# signed in to the ops server: the collector and its last reading
+sudo docker compose -f /opt/praxis-ops/monitoring/docker-compose.yml logs --tail=20 host-stats
+sudo cat /opt/praxis-ops/monitoring/hoststats/host-stats.json
+```
 
 ## The outside watcher (ops server)
 

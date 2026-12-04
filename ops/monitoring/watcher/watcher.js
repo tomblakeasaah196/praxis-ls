@@ -64,7 +64,28 @@ const layout = (() => {
   return null;
 })();
 
+/**
+ * The disk, memory and processor levels and alert rules both servers share
+ * (src/services/platform/host-perf.js), copied beside this file like the
+ * layout. Optional for the same reason: without it the watcher still watches
+ * the main server, and only the ops server's own alerts are missing.
+ */
+const hostPerf = (() => {
+  for (const p of ["./host-perf.js", "../../../src/services/platform/host-perf.js"]) {
+    try {
+      return require(p);
+    } catch {
+      /* try the next place */
+    }
+  }
+  return null;
+})();
+
 const STATE_DIR = process.env.WATCH_STATE_DIR || "/state";
+/** This server's own figures, from the collector beside the watcher (host-collector.js). */
+const HOST_DIR = process.env.WATCH_HOST_STATS_DIR || "/hoststats";
+/** The collector silent this long: the ops server's disk, memory and processor are not watched. */
+const BLIND_AFTER_MS = 10 * 60_000;
 const EVERY_MS = Number(process.env.WATCH_EVERY_MS) || 60_000;
 const TIMEOUT_MS = Number(process.env.WATCH_TIMEOUT_MS) || 10_000;
 const FAILS_TO_DOWN = 2;
@@ -107,9 +128,18 @@ async function checkHttp(t) {
   const started = Date.now();
   try {
     const res = await fetch(t.url, { redirect: "follow", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "User-Agent": "praxis-ops-watcher" } });
-    await res.arrayBuffer().catch(() => null);
+    const body = await res.text().catch(() => "");
     const ok = res.status === (t.status || 200) || (Array.isArray(t.alsoOk) && t.alsoOk.includes(res.status));
-    return { ok, ms: Date.now() - started, detail: `answered ${res.status}` };
+    // /api/health/monitor also says the disk, memory and processor levels set
+    // in Edit Targets, so this server is judged by the same levels as the main.
+    let serverTargets = null;
+    try {
+      const j = body && body.length < 20_000 ? JSON.parse(body) : null;
+      if (j && j.server_targets && typeof j.server_targets === "object") serverTargets = j.server_targets;
+    } catch {
+      serverTargets = null; /* not JSON: a page, not the monitor */
+    }
+    return { ok, ms: Date.now() - started, detail: `answered ${res.status}`, serverTargets };
   } catch (err) {
     return { ok: false, ms: Date.now() - started, detail: (err && err.cause && err.cause.code) || err.name || err.message };
   }
@@ -163,7 +193,7 @@ const check = (t) => (t.kind === "tcp" ? checkTcp(t) : t.kind === "origin" ? che
  * and an All Clear only follows an outage that was announced.
  * @returns {{ state: object, send: null | "urgent" | "still" | "clear" }}
  */
-function step(prev, result, now = Date.now()) {
+function step(prev, result, now = Date.now(), failsToDown = FAILS_TO_DOWN) {
   const s = { fails: 0, down_since: null, last_sent_at: null, announced: false, last_ok_at: null, ...(prev || {}) };
   if (result.ok) {
     const next = { ...s, fails: 0, last_ok_at: new Date(now).toISOString(), last_detail: result.detail };
@@ -177,9 +207,9 @@ function step(prev, result, now = Date.now()) {
   }
   const fails = s.fails + 1;
   const next = { ...s, fails, last_detail: result.detail };
-  if (fails < FAILS_TO_DOWN) return { state: next, send: null };
+  if (fails < failsToDown) return { state: next, send: null };
   // Down since the first failure of the run, not the second.
-  if (!next.down_since) next.down_since = new Date(now - (FAILS_TO_DOWN - 1) * EVERY_MS).toISOString();
+  if (!next.down_since) next.down_since = new Date(now - (failsToDown - 1) * EVERY_MS).toISOString();
   if (!s.announced) return { state: next, send: "urgent" };
   if (now - new Date(s.last_sent_at).getTime() >= REPEAT_MS) return { state: next, send: "still" };
   return { state: next, send: null };
@@ -251,6 +281,81 @@ function message(t, send, state, now = Date.now()) {
     },
     `${since}\n\nLast answer: ${state.last_detail}\nChecked: ${where}\nFrom: ${from}.\n\n${repeat}`,
   );
+}
+
+/** The console page for the ops server's own figures. */
+const PERFORMANCE_PAGE = "/#/ops/performance?server=ops";
+
+/**
+ * The email for one of this server's own conditions (disk, memory,
+ * processor, or the collector gone quiet). The words come from host-perf.js,
+ * the same as the main server's alerts.
+ */
+function hostMessage(c, send, state, now = Date.now()) {
+  const action = { label: "Open Performance", url: `${(layout && layout.DEFAULT_CONSOLE) || "https://admin.praxisls.com"}${PERFORMANCE_PAGE}` };
+  const from = `the ops server (${os.hostname()}), every minute`;
+  if (send === "clear") {
+    const lead = [`This has stopped.`, `It started at ${lagos(state.was_down_since)} Lagos time, about ${minutesBetween(state.was_down_since, now)} ago.`];
+    return compose(
+      `All clear: ${c.cleared}`,
+      { tone: "clear", title: c.cleared, lead, facts: [["From", from]], action, event: `watch.host.${c.key}` },
+      `${lead.join("\n\n")}\n\nFrom: ${from}.`,
+    );
+  }
+  const since = send === "still" ? ` It started at ${lagos(state.down_since)} Lagos time.` : "";
+  const repeat = "You will get this again every hour while it lasts, and an All clear when it is over.";
+  return compose(
+    `${send === "urgent" ? "Urgent" : "Still happening"}: ${c.title}`,
+    {
+      tone: send === "urgent" ? "urgent" : "still",
+      label: send === "urgent" ? "Urgent" : "Still Happening",
+      title: c.title,
+      lead: `${c.detail}${since}`,
+      facts: [["From", from]],
+      sections: [{ title: "What Happens Next", lead: repeat }],
+      action,
+      event: `watch.host.${c.key}`,
+    },
+    `${c.detail}${since}\n\nFrom: ${from}.\n\n${repeat}`,
+  );
+}
+
+/**
+ * This server's own conditions now, from the collector's files: the disk,
+ * memory and processor (hostConditions, the main server's rules) and the
+ * collector itself gone quiet. `open` names the keys announced and not yet
+ * cleared. Pure, for the tests.
+ */
+function hostChecks({ stats, history, levels, open = {}, now = Date.now(), watchingSince = now }) {
+  if (!hostPerf) return [];
+  const out = [];
+  const age = stats && stats.taken_at ? now - Date.parse(stats.taken_at) : null;
+  const silentFor = age === null ? now - watchingSince : age;
+  out.push({
+    key: "blind",
+    active: silentFor > BLIND_AFTER_MS,
+    title: "Monitoring cannot see the ops server",
+    cleared: "Monitoring can see the ops server again",
+    detail:
+      age === null
+        ? "The ops server's collector has not reported since the watcher started, so its disk, memory and processor are not being checked."
+        : `The ops server's collector last reported ${Math.round(age / 60_000)} minutes ago, so its disk, memory and processor are not being checked.`,
+  });
+  const fresh = age !== null && age >= 0 && age < hostPerf.STALE_MS;
+  if (!fresh) return out;
+  const host = stats.host || {};
+  const hold = Math.max(...Object.values(hostPerf.ALERT_HOLD).map((h) => Math.max(h.need, h.clearAfter)));
+  const readings = hostPerf.recentReadings(history, hold, now, host.memory || null);
+  for (const c of hostPerf.hostConditions({ who: "ops", disk: host.disk || null, readings, open, targets: levels })) out.push(c);
+  return out;
+}
+
+async function readHostFile(name) {
+  try {
+    return JSON.parse(await fs.readFile(path.join(HOST_DIR, name), "utf8"));
+  } catch {
+    return null; /* not there yet, or caught mid-write: the next minute reads it */
+  }
 }
 
 /** The --test email. */
@@ -499,12 +604,65 @@ async function writeJson(name, doc) {
 }
 
 let lastNoMailNotice = 0;
+const STARTED_AT = Date.now();
 
-async function round(state, { settings = mailSettings(), send = sendMail } = {}) {
+/**
+ * Email one alert, through the brake. One attempt: a failure is NOT retried
+ * next round; the next try is the hourly repeat, and only if the brake allows
+ * it. Records the send on `state[key]` only when it went.
+ */
+async function mailOne({ state, key, name, what, mail, settings, send, now }) {
+  log(`${name}: ${mail.subject}`);
+  const may = mayMail(state.__mail, settings, now);
+  if (!may.ok) {
+    if (now - lastNoMailNotice > REPEAT_MS) {
+      log(`this alert was NOT emailed: ${may.why}`);
+      lastNoMailNotice = now;
+    }
+    return;
+  }
+  try {
+    await send(settings, mail);
+    state.__mail = afterAttempt(state.__mail, settings, null, now);
+    if (what !== "clear") state[key] = sent(state[key], now);
+    log(`${name}: emailed ${settings.to.length} recipient(s)`);
+  } catch (err) {
+    state.__mail = afterAttempt(state.__mail, settings, err, now);
+    log(`${name}: email FAILED (${err.auth ? "sign-in refused, mail paused until the password changes" : `next try after ${state.__mail.next_try_at}`})`);
+  }
+}
+
+/**
+ * This server's own disk, memory and processor, with the same Urgent, hourly
+ * Still Happening and All Clear as the main server's checks above, through
+ * the same mail settings and brake.
+ */
+async function hostRound(state, status, { settings, send, now, files }) {
+  if (!hostPerf) return;
+  const [stats, history] = files || (await Promise.all([readHostFile("host-stats.json"), readHostFile("host-history.json")]));
+  const open = {};
+  for (const [k, v] of Object.entries(state)) if (k.startsWith("host.") && v && v.down_since) open[k.slice(5)] = true;
+  const checks = hostChecks({ stats, history, levels: state.__levels || null, open, now, watchingSince: STARTED_AT });
+  status.host = [];
+  for (const c of checks) {
+    const key = `host.${c.key}`;
+    const { state: next, send: what } = step(state[key], { ok: !c.active, detail: c.detail }, now, 1);
+    state[key] = next;
+    status.host.push({ key: c.key, title: c.active ? c.title : c.cleared, active: !!c.active, since: next.down_since });
+    if (!what) continue;
+    await mailOne({ state, key, name: c.key, what, mail: hostMessage(c, what, next, now), settings, send, now });
+  }
+}
+
+async function round(state, { settings = mailSettings(), send = sendMail, hostFiles = null } = {}) {
   const list = targets();
   const results = await Promise.all(list.map(check));
   const now = Date.now();
   const status = { checked_at: new Date(now).toISOString(), from: os.hostname(), targets: [] };
+  // The levels from the main server's Edit Targets, kept while it is down.
+  const levels = results.find((r) => r && r.serverTargets);
+  if (levels) state.__levels = levels.serverTargets;
+  status.server_targets = (hostPerf ? hostPerf.targetsOf(state.__levels || null) : state.__levels) || null;
   for (let i = 0; i < list.length; i += 1) {
     const t = list[i];
     const r = results[i];
@@ -515,27 +673,12 @@ async function round(state, { settings = mailSettings(), send = sendMail } = {})
     if (!what) continue;
     // The app down says it all: "monitoring stopped" on top would be noise.
     if (t.key === "monitor" && what !== "clear" && list.some((x, j) => x.key === "app" && !results[j].ok)) continue;
-    const mail = message(t, what, next, now);
-    log(`${t.name}: ${mail.subject}`);
-    const may = mayMail(state.__mail, settings, now);
-    if (!may.ok) {
-      if (now - lastNoMailNotice > REPEAT_MS) {
-        log(`this alert was NOT emailed: ${may.why}`);
-        lastNoMailNotice = now;
-      }
-      continue;
-    }
-    // One attempt. A failure is NOT retried next round: the next try is the
-    // hourly repeat, and only if the brake allows it.
-    try {
-      await send(settings, mail);
-      state.__mail = afterAttempt(state.__mail, settings, null, now);
-      if (what !== "clear") state[t.key] = sent(state[t.key], now);
-      log(`${t.name}: emailed ${settings.to.length} recipient(s)`);
-    } catch (err) {
-      state.__mail = afterAttempt(state.__mail, settings, err, now);
-      log(`${t.name}: email FAILED (${err.auth ? "sign-in refused, mail paused until the password changes" : `next try after ${state.__mail.next_try_at}`})`);
-    }
+    await mailOne({ state, key: t.key, name: t.name, what, mail: message(t, what, next, now), settings, send, now });
+  }
+  try {
+    await hostRound(state, status, { settings, send, now, files: hostFiles });
+  } catch (err) {
+    log(`the ops server's own figures were not checked: ${err.message}`);
   }
   return status;
 }
@@ -587,4 +730,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { step, sent, message, testMessage, mailSettings, mayMail, afterAttempt, sendMail, checkHttp, checkTcp, round, DEFAULT_TARGETS, FAILS_TO_DOWN, REPEAT_MS };
+module.exports = { step, sent, message, hostMessage, hostChecks, hostRound, testMessage, mailSettings, mayMail, afterAttempt, sendMail, checkHttp, checkTcp, round, DEFAULT_TARGETS, FAILS_TO_DOWN, REPEAT_MS };

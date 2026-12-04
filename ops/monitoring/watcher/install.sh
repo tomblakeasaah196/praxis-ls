@@ -23,6 +23,18 @@ if [ -f "$SRC/alert-mail.js" ]; then
 else
   install -m 644 "$SRC/../../../src/services/platform/alert-mail.js" "$DEST/alert-mail.js"
 fi
+# The collector both servers run, and the levels and alert rules both share:
+# beside the watcher in a bundle, in their places in a copy of the repository.
+# Installed before compose starts, for the same reason as the layout above.
+if [ -f "$SRC/host-collector.js" ]; then
+  install -m 644 "$SRC/host-collector.js" "$DEST/host-collector.js"
+  install -m 644 "$SRC/host-perf.js" "$DEST/host-perf.js"
+else
+  install -m 644 "$SRC/../../../scripts/ops/host-collector.js" "$DEST/host-collector.js"
+  install -m 644 "$SRC/../../../src/services/platform/host-perf.js" "$DEST/host-perf.js"
+fi
+# The collector writes here (root); the watcher and the watch service read it.
+install -d -m 755 "$DEST/hoststats"
 install -m 644 "$SRC/docker-compose.yml" "$DEST/docker-compose.yml"
 
 # The mail settings are NOT this script's: /opt/praxis-ops/alerts.env is the one
@@ -38,8 +50,8 @@ fi
 rm -f "$DEST/alerts.env"
 
 cd "$DEST"
-docker compose pull --quiet watcher
-docker compose up -d --force-recreate watcher
+docker compose pull --quiet watcher host-stats
+docker compose up -d --force-recreate watcher host-stats
 sleep 3
-docker compose ps watcher
-docker compose logs --tail=5 watcher
+docker compose ps
+docker compose logs --tail=5 watcher host-stats

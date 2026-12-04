@@ -8,6 +8,10 @@
  * URGENT, STRAIGHT AWAY (decision 8), from this module:
  *   app.down     the API did not answer ready for two minutes running
  *   disk.high    the main server's disk is over its warn target (85%)
+ *   memory.high  its memory over its warn target (90%) for 5 minutes
+ *   cpu.high     its processor over its warn target (85%) for 15 minutes
+ *                (the ops server sends the same three about itself, from the
+ *                outside watcher, with the same words: host-perf.js)
  *   fault.fatal  a fatal fault seen for the first time
  * The others decision 8 names are raised elsewhere: a backup failed or late
  * and a restore test failed by PR 1, and a server down by the outside watcher
@@ -29,6 +33,7 @@
 const _db = require("./db");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
+const hostPerf = require("./host-perf");
 
 const read = (t, p) => _db.query(t, p);
 const write = (t, p) => (_db.opsQuery || _db.query)(t, p);
@@ -272,26 +277,37 @@ async function evaluate({ sample } = {}) {
     logger.warn({ err: err.message }, "collector check not evaluated");
   }
 
-  // Disk over its warn target. Only judged on a fresh reading; a stale one is
-  // the blind alert above, and an open disk alert is left as it stands.
+  // Disk, memory and processor over their targets: the same rules and words
+  // as the ops server's (host-perf.js hostConditions). Disk on the first
+  // reading over target; memory after 5 minutes, the processor after 15.
+  // Only judged on a fresh reading; a stale one is the blind alert above, and
+  // an open alert is left as it stands.
   try {
     const t = await performance.targets();
     const d = stats && stats.fresh && stats.doc.host && stats.doc.host.disk;
-    const pct = d ? performance.diskUsedPct(d) : null;
-    if (pct !== null) {
-      const shown = Math.round(pct);
-      const step = await track({
-        key: "disk.high",
-        kind: "disk.high",
-        active: pct >= Number(t.disk_warn_pct),
-        title: `The main server's disk is ${shown}% full`,
-        cleared: `The main server's disk is back under ${t.disk_warn_pct}%`,
-        detail: `${gb(d.used_mb)} used, ${gb(d.free_mb)} left. The alert level is ${t.disk_warn_pct}%.`,
-      });
-      if (step) sent.push(["disk.high", step]);
+    const { rows: recent } = await read(
+      `SELECT cpu_busy_pct, memory_in_use_mb, memory_total_mb FROM platform.perf_sample
+        ORDER BY minute DESC LIMIT $1`,
+      [Math.max(...Object.values(hostPerf.ALERT_HOLD).map((h) => Math.max(h.need, h.clearAfter)))],
+    );
+    const readings = stats && stats.fresh
+      ? recent.map((r) => ({
+          cpu_pct: r.cpu_busy_pct === null ? null : Number(r.cpu_busy_pct),
+          memory_pct: hostPerf.memoryPct({ total_mb: r.memory_total_mb, in_use_mb: r.memory_in_use_mb }),
+          memory: { in_use_mb: Number(r.memory_in_use_mb), total_mb: Number(r.memory_total_mb) },
+        }))
+      : [];
+    const { rows: openRows } = await read(
+      `SELECT alert_key FROM platform.monitor_alert WHERE alert_key = ANY($1::text[]) AND cleared_at IS NULL`,
+      [["disk.high", "memory.high", "cpu.high"]],
+    );
+    const open = Object.fromEntries(openRows.map((r) => [r.alert_key, true]));
+    for (const c of hostPerf.hostConditions({ who: "main", disk: d || null, readings, open, targets: t })) {
+      const step = await track(c);
+      if (step) sent.push([c.key, step]);
     }
   } catch (err) {
-    logger.warn({ err: err.message }, "disk check not evaluated");
+    logger.warn({ err: err.message }, "disk, memory and processor checks not evaluated");
   }
 
   // A new serious (fatal) fault from the server: once per SIGNATURE, naming

@@ -290,6 +290,21 @@ router.get("/health/ready", async (_req, res) => {
  */
 const MONITOR_STALE_S = 300;
 
+/** The server levels from Edit Targets, or null when there are none yet (the defaults apply). */
+async function serverTargets(db) {
+  const { SERVER_TARGETS } = require("../services/platform/host-perf");
+  try {
+    const { rows } = await Promise.race([
+      db.query(`SELECT ${SERVER_TARGETS.join(", ")} FROM platform.performance_target WHERE singleton LIMIT 1`),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), PROBE_TIMEOUT_MS)),
+    ]);
+    if (!rows[0]) return null;
+    return Object.fromEntries(SERVER_TARGETS.map((k) => [k, rows[0][k] === null ? null : Number(rows[0][k])]));
+  } catch {
+    return null; /* @silent:teardown the watcher keeps the levels it last had, or the defaults */
+  }
+}
+
 router.get("/health/monitor", async (_req, res) => {
   try {
     const db = require("../services/platform/db");
@@ -308,6 +323,10 @@ router.get("/health/monitor", async (_req, res) => {
       status: stale ? "stale" : "watching",
       sample_age_s: r.sample_age_s ?? null,
       worker_age_s: r.worker_age_s ?? null,
+      // The disk, memory and processor levels set in Edit Targets. The outside
+      // watcher reads them every minute, so the ops server is judged by the
+      // same levels as this one (host-perf.js). Levels only, nothing private.
+      server_targets: await serverTargets(db),
     });
   } catch (err) {
     if (err && err.code === "42P01") return res.json({ ok: true, status: "unknown" });

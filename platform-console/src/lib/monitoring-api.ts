@@ -45,9 +45,12 @@ export type PerfWindow = "hour" | "day" | "week" | "month";
 export type ServiceShare = { key: string; label: string; value: number; containers: number | null };
 
 export type Performance = {
+  /** "ops" when it is the ops server's, read from its watch service (no app traffic there). */
+  source?: "main" | "ops";
   window: PerfWindow;
   targets: Targets;
-  kpis: {
+  /** Null for the ops server, which serves no app traffic. */
+  kpis: null | {
     availability_pct: number | null;
     response_p95_ms: number | null;
     failed_pct: number | null;
@@ -119,6 +122,8 @@ export type Performance = {
     release: string | null;
     processes: Array<{ role: string; host: string; release: string | null; started_at: string; last_beat_at: string; memory_mb: number | null; heap_mb: number | null; loop_delay_ms: number | null; alive: boolean }>;
     restarts: number;
+    /** The ops server: how many containers the collector saw. */
+    containers?: number | null;
   };
   slowest_routes: Array<{ method: string; route: string; requests: number; failed_pct: number; mean_ms: number | null; p95_ms: number | null; max_ms: number | null }>;
 };

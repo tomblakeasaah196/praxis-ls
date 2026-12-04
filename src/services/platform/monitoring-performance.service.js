@@ -33,6 +33,8 @@ const _db = require("./db");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const { BOUNDS_MS } = require("../../shared/observability/request-stats");
+const hostPerf = require("./host-perf");
+const { DEFAULT_TARGETS, diskUsedPct, levelOf, fullIn, rowOf } = hostPerf;
 
 /** Reads for the screen use the serving pool; the worker's writes use the ops pool. */
 const read = (t, p) => _db.query(t, p);
@@ -46,18 +48,6 @@ const HOLD = 120;
 const RETENTION_DAYS = 35;
 /** How long the API has to answer ready. */
 const PROBE_MS = 3000;
-
-const DEFAULT_TARGETS = Object.freeze({
-  availability_pct: 99.9,
-  response_p95_ms: 800,
-  error_pct: 1,
-  disk_warn_pct: 85,
-  disk_down_pct: 95,
-  memory_warn_pct: 90,
-  memory_down_pct: 95,
-  cpu_warn_pct: 85,
-  cpu_down_pct: 95,
-});
 
 /** Window name -> span in minutes and the size of one point on the chart. */
 const WINDOWS = Object.freeze({
@@ -119,40 +109,6 @@ async function apiReady(bases = config.MONITOR_API_URL) {
 }
 
 const minuteOf = (d) => new Date(Math.floor(d.getTime() / 60_000) * 60_000);
-
-/** The perf_sample row for one minute, from the collector's reading. Pure, for the tests. */
-function rowOf(minute, stats, apiUp) {
-  const h = (stats.fresh && stats.doc && stats.doc.host) || {};
-  const mem = h.memory || {};
-  const dsk = h.disk || {};
-  const v = (x) => (x === undefined ? null : x);
-  return {
-    minute: minute.toISOString(),
-    cores: v(h.cores),
-    cpu_busy_pct: v(h.cpu_busy_pct),
-    cpu_steal_pct: v(h.cpu_steal_pct),
-    cpu_iowait_pct: v(h.cpu_iowait_pct),
-    load_1m: v(h.load_1m),
-    memory_total_mb: v(mem.total_mb),
-    memory_in_use_mb: v(mem.in_use_mb),
-    memory_cache_mb: v(mem.cache_mb),
-    memory_free_mb: v(mem.free_mb),
-    swap_total_mb: v(mem.swap_total_mb),
-    swap_used_mb: v(mem.swap_used_mb),
-    disk_total_mb: v(dsk.total_mb),
-    disk_used_mb: v(dsk.used_mb),
-    disk_free_mb: v(dsk.free_mb),
-    disk_read_kb: v(h.disk_read_kb),
-    disk_written_kb: v(h.disk_written_kb),
-    disk_busy_pct: v(h.disk_busy_pct),
-    network_in_kb: v(h.network_in_kb),
-    network_out_kb: v(h.network_out_kb),
-    tcp_connections: v(h.tcp),
-    services: (stats.fresh && stats.doc && stats.doc.services) || {},
-    collector_age_s: stats.age_s,
-    api_up: apiUp,
-  };
-}
 
 const COLUMNS = [
   "minute", "cores", "cpu_busy_pct", "cpu_steal_pct", "cpu_iowait_pct", "load_1m",
@@ -284,57 +240,7 @@ async function setTargets(input, actorId = null) {
 
 /* ── The screen ──────────────────────────────────────────────────────────── */
 
-const round = (n, places = 0) => {
-  if (n === null || n === undefined || !Number.isFinite(Number(n))) return null;
-  const f = 10 ** places;
-  return Math.round(Number(n) * f) / f;
-};
-
-/**
- * How full the disk is, the way df says it: used / (used + available). The
- * filesystem keeps a reserve (5% on ext4) that only root may write, so used /
- * total read 95% at the moment Postgres could no longer write at all.
- */
-function diskUsedPct(d) {
-  if (!d) return null;
-  const used = Number(d.used_mb);
-  const free = Number(d.free_mb);
-  if (!Number.isFinite(used) || !Number.isFinite(free) || used + free <= 0) return null;
-  return Math.round((used * 1000) / (used + free)) / 10;
-}
-
-/** Level of a share against a warn and a down threshold. */
-function levelOf(value, warn, down) {
-  if (value === null || value === undefined) return "unknown";
-  if (value >= down) return "down";
-  if (value >= warn) return "degraded";
-  return "up";
-}
-
-/**
- * Days until the disk is full at the rate it grew over the last week: a least
- * squares line through hourly averages. Null when it is not growing or there is
- * less than a day of history (a slope from an hour of data is noise).
- */
-function fullIn(points, freeMb) {
-  if (!Array.isArray(points) || points.length < 24 || !(freeMb > 0)) return { days: null, growth_mb_per_day: null };
-  const xs = points.map((p) => new Date(p.at).getTime() / 86_400_000);
-  const ys = points.map((p) => Number(p.used_mb));
-  const n = xs.length;
-  const mx = xs.reduce((a, b) => a + b, 0) / n;
-  const my = ys.reduce((a, b) => a + b, 0) / n;
-  let sxy = 0;
-  let sxx = 0;
-  for (let i = 0; i < n; i += 1) {
-    sxy += (xs[i] - mx) * (ys[i] - my);
-    sxx += (xs[i] - mx) ** 2;
-  }
-  const slope = sxx > 0 ? sxy / sxx : 0; // MB a day
-  return {
-    growth_mb_per_day: round(slope, 1),
-    days: slope > 0.5 ? Math.round(freeMb / slope) : null,
-  };
-}
+const round = hostPerf.round;
 
 /** Availability over a window, against expected minutes from the first sample. */
 function availabilityOf({ up, first, windowMinutes, now = Date.now() }) {
@@ -434,15 +340,7 @@ async function performance({ window = "day" } = {}) {
   const spanStart = Math.max(Date.now() - w.minutes * 60_000, t.first_minute ? new Date(t.first_minute).getTime() : Date.now());
   const spanMinutes = Math.max(1, (Date.now() - spanStart) / 60_000);
   const s = latest.rows[0] || null;
-  const services = (s && s.services) || {};
-
-  const memTotal = s ? Number(s.memory_total_mb) : null;
-  const memUse = s ? Number(s.memory_in_use_mb) : null;
-  const memPct = memTotal ? round((memUse * 100) / memTotal, 1) : null;
-  const diskTotal = s ? Number(s.disk_total_mb) : null;
-  const diskUsed = s ? Number(s.disk_used_mb) : null;
-  const diskFree = s ? Number(s.disk_free_mb) : null;
-  const diskPct = s ? diskUsedPct({ used_mb: diskUsed, free_mb: diskFree }) : null;
+  const diskFree = s ? num(s.disk_free_mb) : null;
   const trend = fullIn(diskTrend.rows, diskFree);
   const facts = (host.doc && host.doc.facts) || {};
 
@@ -455,13 +353,19 @@ async function performance({ window = "day" } = {}) {
     redisVersion = null; /* @silent:teardown the version line is informational */
   }
 
-  const serviceList = (field) =>
-    Object.entries(services)
-      .map(([key, v]) => ({ key, label: SERVICE_LABELS[key] || key, value: v ? num(v[field]) : null, containers: v ? v.containers : null }))
-      .filter((x) => x.value !== null)
-      .sort((x, y) => Object.keys(SERVICE_LABELS).indexOf(x.key) - Object.keys(SERVICE_LABELS).indexOf(y.key));
-
   const peak = peaks.rows[0] || {};
+  // Processor, Memory, Disk and Network: the same shaping as the ops server's
+  // (host-perf.js), from this server's own history.
+  const cards = hostPerf.resourceCards({
+    row: s,
+    facts,
+    targets: tgt,
+    labels: SERVICE_LABELS,
+    peak,
+    trend,
+    parts: disk.rows[0] ? disk.rows[0].parts : null,
+    partsAt: disk.rows[0] ? disk.rows[0].taken_at : null,
+  });
   return {
     window: window in WINDOWS ? window : "day",
     targets: tgt,
@@ -484,51 +388,10 @@ async function performance({ window = "day" } = {}) {
       up_pct: r.samples ? round((r.up * 100) / Math.max(r.samples, w.stepMinutes), 1) : null,
     })),
     collector: { fresh: host.fresh, age_s: host.age_s, measured_at: s ? s.minute : null },
-    processor: s && {
-      state: levelOf(num(s.cpu_busy_pct), tgt.cpu_warn_pct, tgt.cpu_down_pct),
-      busy_pct: num(s.cpu_busy_pct),
-      steal_pct: num(s.cpu_steal_pct),
-      iowait_pct: num(s.cpu_iowait_pct),
-      load_1m: num(s.load_1m),
-      cores: s.cores,
-      model: facts.cpu_model || null,
-      services: serviceList("cpu_pct"),
-      peak: peak.cpu || null,
-    },
-    memory: s && {
-      state: levelOf(memPct, tgt.memory_warn_pct, tgt.memory_down_pct),
-      total_mb: memTotal,
-      in_use_mb: memUse,
-      in_use_pct: memPct,
-      cache_mb: num(s.memory_cache_mb),
-      free_mb: num(s.memory_free_mb),
-      swap_total_mb: num(s.swap_total_mb),
-      swap_used_mb: num(s.swap_used_mb),
-      services: serviceList("memory_mb"),
-    },
-    disk: s && {
-      state: levelOf(diskPct, tgt.disk_warn_pct, tgt.disk_down_pct),
-      total_mb: diskTotal,
-      used_mb: diskUsed,
-      free_mb: diskFree,
-      used_pct: diskPct,
-      read_kb_s: s.disk_read_kb === null ? null : round(Number(s.disk_read_kb) / 60, 1),
-      written_kb_s: s.disk_written_kb === null ? null : round(Number(s.disk_written_kb) / 60, 1),
-      busy_pct: num(s.disk_busy_pct),
-      full_in_days: trend.days,
-      growth_mb_per_day: trend.growth_mb_per_day,
-      parts: disk.rows[0] ? disk.rows[0].parts : null,
-      parts_at: disk.rows[0] ? disk.rows[0].taken_at : null,
-    },
-    network: s && {
-      in_kb_s: s.network_in_kb === null ? null : round(Number(s.network_in_kb) / 60, 1),
-      out_kb_s: s.network_out_kb === null ? null : round(Number(s.network_out_kb) / 60, 1),
-      peak_in_kb_s: peak.net && peak.net.in_kb !== null ? round(peak.net.in_kb / 60, 1) : null,
-      peak_out_kb_s: peak.net && peak.net.out_kb !== null ? round(peak.net.out_kb / 60, 1) : null,
-      total_in_mb: peak.net && peak.net.total_in_kb !== null ? round(peak.net.total_in_kb / 1024, 1) : null,
-      total_out_mb: peak.net && peak.net.total_out_kb !== null ? round(peak.net.total_out_kb / 1024, 1) : null,
-      tcp_connections: s.tcp_connections,
-    },
+    processor: cards.processor,
+    memory: cards.memory,
+    disk: cards.disk,
+    network: cards.network,
     server: {
       os: facts.os || null,
       kernel: facts.kernel || null,

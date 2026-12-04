@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Target } from "lucide-react";
 import { canOperate } from "@/lib/ops-api";
 import { monitoring, mb, bytes, pct, kbs, NOT_MEASURED, type Performance, type PerfWindow, type Targets, type ServiceShare } from "@/lib/monitoring-api";
 import { useAsync } from "@/lib/useAsync";
+import { watchAvailable, watchPerformance } from "@/lib/watch-api";
 import { fmtDateTime } from "@/lib/format";
 import { Button, Card, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
 import { Callout, EmptyState, HealthPill, KeyValue, KpiGrid, KpiTile, Segmented, StackBar, type Health, type KpiTone, type StackPart } from "@/components/blocks";
@@ -19,7 +21,22 @@ import { Gauge } from "lucide-react";
  *
  * Anything not measured says Not Measured. A server whose collector stopped is
  * the case this page must make obvious, never one it quietly draws as zero.
+ *
+ * MAIN SERVER / OPS SERVER (owner's choice, 4 Dec 2026). The same cards for
+ * the ops server, read from its watch service (the same collector, shaped by
+ * the same src/services/platform/host-perf.js), so they still load while the
+ * main server is down. That server serves no app traffic, so the app's
+ * figures give way to its processor and memory history. Only on the console
+ * served from the ops server, where the watch service is: elsewhere there is
+ * no switch. `?server=ops` opens it directly (the ops server's alert emails).
  */
+
+type ServerKey = "main" | "ops";
+
+const SERVERS: ReadonlyArray<readonly [ServerKey, string]> = [
+  ["main", "Main Server"],
+  ["ops", "Ops Server"],
+];
 
 const WINDOWS: ReadonlyArray<readonly [PerfWindow, string]> = [
   ["hour", "Hour"],
@@ -41,7 +58,20 @@ function against(value: number | null, target: number, higherIsBetter: boolean):
 export function OpsPerformance() {
   const [win, setWin] = useState<PerfWindow>("day");
   const [editing, setEditing] = useState(false);
-  const { data, loading, error, reload } = useAsync<Performance>(() => monitoring.performance(win), [win]);
+  const [params, setParams] = useSearchParams();
+  const both = watchAvailable();
+  const server: ServerKey = both && params.get("server") === "ops" ? "ops" : "main";
+  const pick = (v: ServerKey) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (v === "ops") next.set("server", "ops");
+        else next.delete("server");
+        return next;
+      },
+      { replace: true },
+    );
+  const { data, loading, error, reload } = useAsync<Performance>(() => (server === "ops" ? watchPerformance(win) : monitoring.performance(win)), [win, server]);
 
   // A minute's sample is the finest grain, so refreshing faster shows nothing new.
   useEffect(() => {
@@ -53,10 +83,15 @@ export function OpsPerformance() {
     <>
       <PageHeader
         title="Performance"
-        desc="Availability counts the minutes the app answered its ready check. Response time is the 95th percentile of every request. Server figures come from the host collector each minute."
-        sub="The App and the Server, Against Target"
+        desc={
+          server === "ops"
+            ? "The ops server holds the backups, the live copy of every database and this console. Its figures come from its own host collector each minute, read through the ops server itself, so they load while the main server is down."
+            : "Availability counts the minutes the app answered its ready check. Response time is the 95th percentile of every request. Server figures come from the host collector each minute."
+        }
+        sub={server === "ops" ? "The Ops Server, Against Target" : "The App and the Server, Against Target"}
         actions={
           <div className="row wrap" style={{ gap: 10 }}>
+            {both && <Segmented label="Server" value={server} options={SERVERS} onChange={pick} />}
             <Segmented label="Window" value={win} options={WINDOWS} onChange={setWin} />
             {canOperate() && (
               <Button onClick={() => setEditing(true)}>
@@ -94,17 +129,36 @@ function Body({ data }: { data: Performance }) {
   const k = data.kpis;
   const t = data.targets;
   const words = WINDOW_WORD[data.window];
+  const stale = !data.collector.fresh && (
+    <div style={{ marginBottom: 12 }}>
+      <Callout tone="warn">
+        {data.collector.age_s === null
+          ? "The host collector is not running on this server, so processor, memory and disk are Not Measured."
+          : `The host collector last reported ${Math.round(data.collector.age_s / 60)} minutes ago. The server figures below are from then.`}
+      </Callout>
+    </div>
+  );
+  if (!k) {
+    // The ops server: no app traffic, so its own history comes first.
+    return (
+      <>
+        {stale}
+        <HostChart data={data} />
+        <div className="grid3" style={{ marginBottom: 16 }}>
+          <Processor data={data} />
+          <Memory data={data} />
+          <Disk data={data} />
+        </div>
+        <div className="grid2" style={{ marginBottom: 16 }}>
+          <Network data={data} />
+          <Server data={data} />
+        </div>
+      </>
+    );
+  }
   return (
     <>
-      {!data.collector.fresh && (
-        <div style={{ marginBottom: 12 }}>
-          <Callout tone="warn">
-            {data.collector.age_s === null
-              ? "The host collector is not running on this server, so processor, memory and disk are Not Measured."
-              : `The host collector last reported ${Math.round(data.collector.age_s / 60)} minutes ago. The server figures below are from then.`}
-          </Callout>
-        </div>
-      )}
+      {stale}
 
       <KpiGrid>
         <KpiTile
@@ -197,6 +251,44 @@ function TrafficChart({ data }: { data: Performance }) {
   );
 }
 
+/** The ops server's history strip: the processor as bars, memory as the strip under them. */
+function HostChart({ data }: { data: Performance }) {
+  const pts = data.series;
+  if (!pts.length) return null;
+  const t = data.targets;
+  const H = 64;
+  const memColour = (m: number | null) => (m === null ? "var(--line)" : m >= t.memory_down_pct ? "var(--bad)" : m >= t.memory_warn_pct ? "var(--warn)" : "var(--ok)");
+  return (
+    <Card title="Processor and Memory" about="Each bar is one point of the window: how busy the processor was on average. A red bar was over the Processor High target. The strip under the bars is memory: green under Memory High, amber over it, red over Memory Critical." style={{ marginBottom: 16 }}>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 1, height: H, minWidth: 0 }} aria-hidden="true">
+        {pts.map((p) => (
+          <div
+            key={p.at}
+            title={`${fmtDateTime(p.at)}: processor ${pct(p.cpu_pct, 1)}, memory ${pct(p.memory_pct, 1)}`}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              height: Math.max(2, Math.round(((p.cpu_pct ?? 0) / 100) * H)),
+              borderRadius: 2,
+              background: p.cpu_pct !== null && p.cpu_pct >= t.cpu_warn_pct ? "var(--bad)" : "var(--series-1)",
+              opacity: p.cpu_pct === null ? 0.3 : 1,
+            }}
+          />
+        ))}
+      </div>
+      <div style={{ display: "flex", gap: 1, height: 6, marginTop: 4, minWidth: 0 }} aria-hidden="true">
+        {pts.map((p) => (
+          <div key={p.at} style={{ flex: 1, minWidth: 0, borderRadius: 2, background: memColour(p.memory_pct) }} />
+        ))}
+      </div>
+      <div className="row between muted" style={{ fontSize: 12, marginTop: 6, gap: 8, flexWrap: "wrap" }}>
+        <span>{fmtDateTime(pts[0].at)}</span>
+        <span>{fmtDateTime(pts[pts.length - 1].at)}</span>
+      </div>
+    </Card>
+  );
+}
+
 /* ── The three resource cards ────────────────────────────────────────────── */
 
 function ResourceCard({ title, state, children }: { title: string; state: Health; children: ReactNode }) {
@@ -277,6 +369,16 @@ function Memory({ data }: { data: Performance }) {
   );
 }
 
+/** The ops server's disk, as the collector's ops profile splits it. */
+const OPS_DISK_PARTS: ReadonlyArray<readonly [string, string]> = [
+  ["backups_held", "Backups Held Here"],
+  ["standby_databases", "Standby Database Copies"],
+  ["images", "Docker Images"],
+  ["container_logs", "Container Logs"],
+  ["system_logs", "System Logs"],
+  ["other_volumes", "Other Volumes"],
+];
+
 /** The disk's parts as a person names them, in bytes from disk_use. */
 const DISK_PARTS: ReadonlyArray<readonly [string, string]> = [
   ["tenant_databases", "Organisation Databases"],
@@ -295,15 +397,16 @@ function Disk({ data }: { data: Performance }) {
   const d = data.disk;
   if (!d || d.total_mb === null || d.used_mb === null) return notMeasured("Disk");
   const raw = d.parts || {};
+  const ops = data.source === "ops";
   const list: StackPart[] = [];
-  for (const [key, label] of DISK_PARTS) {
+  for (const [key, label] of ops ? OPS_DISK_PARTS : DISK_PARTS) {
     const v = raw[key];
     if (typeof v === "number" && v > 0) list.push({ key, label, value: v / 1048576, figure: bytes(v) });
   }
   // The database volume holds more than the databases (write-ahead log, free
   // pages): shown as its own part so the parts add up to what is on disk.
   const dbs = (raw.tenant_databases || 0) + (raw.platform_database || 0) + (raw.other_databases || 0);
-  const overhead = (raw.database_files || 0) - dbs;
+  const overhead = ops ? 0 : (raw.database_files || 0) - dbs;
   if (overhead > 0) list.push({ key: "db_overhead", label: "Database Logs", value: overhead / 1048576, figure: bytes(overhead) });
   const named = list.reduce((a, p) => a + p.value, 0);
   const other = d.used_mb - named;
@@ -318,7 +421,7 @@ function Disk({ data }: { data: Performance }) {
           ["Full In", d.full_in_days === null ? (d.growth_mb_per_day === null ? "Not enough history" : "Not filling up") : `About ${d.full_in_days.toLocaleString("en-GB")} days`],
           ["Growth", d.growth_mb_per_day === null ? NOT_MEASURED : `${mb(d.growth_mb_per_day)} a day`],
           ["Read, Write", `${kbs(d.read_kb_s)}, ${kbs(d.written_kb_s)}`],
-          ["Organisations", typeof raw.tenant_database_count === "number" ? `${raw.tenant_database_count} databases` : NOT_MEASURED],
+          ...(ops ? [] : [["Organisations", typeof raw.tenant_database_count === "number" ? `${raw.tenant_database_count} databases` : NOT_MEASURED] as const]),
           ["Measured", d.parts_at ? fmtDateTime(d.parts_at) : NOT_MEASURED],
         ]}
       />
@@ -348,6 +451,19 @@ function Network({ data }: { data: Performance }) {
 
 function Server({ data }: { data: Performance }) {
   const s = data.server;
+  if (data.source === "ops") {
+    return (
+      <Card title="Server">
+        <KeyValue
+          items={[
+            ["System", [s.os, s.kernel && `kernel ${s.kernel}`].filter(Boolean).join(", ") || NOT_MEASURED],
+            ["Up Since", s.up_since ? fmtDateTime(s.up_since) : NOT_MEASURED],
+            ["Containers", s.containers === null || s.containers === undefined ? NOT_MEASURED : String(s.containers)],
+          ]}
+        />
+      </Card>
+    );
+  }
   const v = s.versions;
   const alive = s.processes.filter((p) => p.alive);
   const roles = ["api", "worker"].map((r) => `${alive.filter((p) => p.role === r).length} ${r === "api" ? "app" : "worker"}`).join(", ");

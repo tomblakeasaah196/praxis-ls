@@ -47,6 +47,16 @@
  * a platform.perf_sample row. Sizes and counts only: no file names, no people.
  * Anything it cannot read is null, and the screen says Not Measured for it.
  *
+ * THE OPS SERVER RUNS THE SAME SCRIPT (HOST_PROFILE=ops, in
+ * ops/monitoring/watcher/docker-compose.yml). The profile changes only how
+ * containers are grouped (by compose project and service: the live copy's
+ * database, its app, the backup agent, the watcher...) and which folders the
+ * disk is split into (the backups held there, the live copy's databases). That
+ * server has no database of its own to keep samples in, so it also keeps
+ * host-history.json beside the reading (HOST_STATS_HISTORY=1): every minute
+ * for a day and every hour for 36 days, which the watch service reads for the
+ * console and the watcher reads for its alerts.
+ *
  *   node scripts/ops/host-collector.js            run forever, a reading a minute
  *   node scripts/ops/host-collector.js --once     one reading, then exit
  */
@@ -59,6 +69,9 @@ const PATHS = {
   proc: process.env.HOST_PROC || "/proc",
   cgroup: process.env.HOST_CGROUP || "/host/cgroup",
   docker: process.env.HOST_DOCKER || "/host/docker",
+  // Docker 29 with the containerd image store keeps images here, not under
+  // /var/lib/docker (the ops server does). Absent elsewhere, and then null.
+  containerd: process.env.HOST_CONTAINERD || "/host/containerd",
   log: process.env.HOST_LOG || "/host/log",
   app: process.env.HOST_APP || "/host/app",
   osRelease: process.env.HOST_OS_RELEASE || "/host/os-release",
@@ -66,6 +79,9 @@ const PATHS = {
 };
 
 const EVERY_MS = 60_000;
+/** main (the default) or ops: which groups and which folders. */
+const PROFILE = process.env.HOST_PROFILE === "ops" ? "ops" : "main";
+const KEEP_HISTORY = process.env.HOST_STATS_HISTORY === "1";
 // Hourly, not every 15 minutes: walking Docker's layers and every volume is
 // real disk work, and the moment it matters most is a server already short of
 // disk. It runs at the lowest CPU and I/O priority too (sizeOf).
@@ -84,6 +100,21 @@ const GROUPS = [
   { key: "calls", services: ["turn"] },
   { key: "monitoring", services: ["host-stats", "uptime-probe", "puppeteer-preflight"] },
 ];
+
+/**
+ * The ops server's containers (doc/STANDBY.md, doc/OPS_ADMIN_CONSOLE.md), by
+ * `<compose project>/<service>`: several projects there have an `agent`.
+ */
+const OPS_GROUPS = [
+  { key: "standby_db", services: ["praxis-standby/postgres", "praxis-standby/link", "praxis-standby/agent"] },
+  { key: "standby_app", services: ["praxis-standby/api", "praxis-standby/worker", "praxis-standby/redis"] },
+  { key: "backups", services: ["praxis-backups/agent", "praxis-backups/scratch-db"] },
+  { key: "watcher", services: ["praxis-ops-monitoring/watcher", "praxis-ops-monitoring/host-stats"] },
+  { key: "console", services: ["praxis-ops-edge/caddy", "praxis-ops-edge/watch"] },
+  { key: "calls", services: ["praxis-standby/turn"] },
+];
+
+const groupsFor = (profile = PROFILE) => (profile === "ops" ? OPS_GROUPS : GROUPS);
 
 /** A whole disk, never a partition, a loop device or a RAM disk. */
 const WHOLE_DISK = /^(sd[a-z]+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|nvme\d+n\d+|mmcblk\d+)$/;
@@ -231,36 +262,42 @@ async function containerDirs(p = PATHS) {
 
 const labelCache = new Map();
 
-/** The compose service a container belongs to, from its own config file. */
+/** The compose service and project a container belongs to, from its own config file. */
 async function serviceOf(id, p = PATHS) {
   if (labelCache.has(id)) return labelCache.get(id);
-  let name = null;
+  let name = { service: null, project: null };
   const raw = await text(path.join(p.docker, "containers", id, "config.v2.json"));
   if (raw) {
     try {
       const c = JSON.parse(raw);
       const labels = (c.Config && c.Config.Labels) || {};
-      name = labels["com.docker.compose.service"] || String(c.Name || "").replace(/^\//, "") || null;
+      name = {
+        service: labels["com.docker.compose.service"] || String(c.Name || "").replace(/^\//, "") || null,
+        project: labels["com.docker.compose.project"] || null,
+      };
     } catch {
-      name = null; /* @silent:parse a half-written config reads as unnamed */
+      name = { service: null, project: null }; /* @silent:parse a half-written config reads as unnamed */
     }
   }
   labelCache.set(id, name);
   return name;
 }
 
-const groupOf = (service) => {
-  const g = GROUPS.find((x) => x.services.includes(service));
+/** The group of a compose service: by `<project>/<service>` first, then by the service alone. */
+const groupOf = (service, project = null, groups = groupsFor()) => {
+  const full = project ? `${project}/${service}` : null;
+  const g = (full && groups.find((x) => x.services.includes(full))) || groups.find((x) => x.services.includes(service));
   return g ? g.key : "other";
 };
 
 /** CPU time (usec, cumulative) and memory less file cache (MB) of each group of containers. */
-async function services(p = PATHS) {
+async function services(p = PATHS, profile = PROFILE) {
   const dirs = await containerDirs(p);
   if (!dirs.length) return null;
   const out = {};
   for (const { id, dir } of dirs) {
-    const key = groupOf(await serviceOf(id, p));
+    const who = await serviceOf(id, p);
+    const key = groupOf(who.service, who.project, groupsFor(profile));
     const cpu = await text(path.join(dir, "cpu.stat"));
     const current = await text(path.join(dir, "memory.current"));
     const stat = await text(path.join(dir, "memory.stat"));
@@ -292,9 +329,9 @@ async function load1m(p = PATHS) {
 }
 
 /** One reading of everything: counters to diff, gauges as they stand. */
-async function read(p = PATHS) {
+async function read(p = PATHS, profile = PROFILE) {
   const [cpu, mem, dsk, io, net, tcp, svc, n, load] = await Promise.all([
-    cpuTimes(p), memory(p), disk(p), diskIo(p), network(p), connections(p), services(p), cores(p), load1m(p),
+    cpuTimes(p), memory(p), disk(p), diskIo(p), network(p), connections(p), services(p, profile), cores(p), load1m(p),
   ]);
   return { at: Date.now(), cores: n, load_1m: load, cpu, memory: mem, disk: dsk, io, net, tcp, services: svc };
 }
@@ -413,9 +450,36 @@ async function volumes(p = PATHS) {
 
 const sum = (...xs) => (xs.every((x) => x === null) ? null : xs.reduce((a, x) => a + (x || 0), 0));
 
+/**
+ * What fills the ops server's disk: the backups held there (the whole ladder,
+ * doc/OPS_PLATFORM_PLAN.md decision 5) and the live copy's databases. Its
+ * project folder (/opt/praxis-ops) is mounted where the main server's is.
+ */
+async function opsUses(p = PATHS) {
+  const [backups, vols, containerLogs, systemLogs, overlay, image, buildkit, containerd] = [
+    await sizeOf(path.join(p.app, "backups/data")),
+    await volumes(p),
+    await sizeOf(path.join(p.docker, "containers")),
+    await sizeOf(p.log),
+    await sizeOf(path.join(p.docker, "overlay2")),
+    await sizeOf(path.join(p.docker, "image")),
+    await sizeOf(path.join(p.docker, "buildkit")),
+    await sizeOf(p.containerd),
+  ];
+  return {
+    backups_held: backups,
+    standby_databases: vols.database_files,
+    other_volumes: vols.other_volumes,
+    container_logs: containerLogs,
+    system_logs: systemLogs,
+    images: sum(overlay, image, buildkit, containerd),
+  };
+}
+
 /** What fills the disk. Slow (du), so hourly, at the lowest priority. */
-async function uses(p = PATHS) {
-  const [documents, backups, media, uploads, appLogs, systemLogs, vols, containerLogs, overlay, image, buildkit] = [
+async function uses(p = PATHS, profile = PROFILE) {
+  if (profile === "ops") return opsUses(p);
+  const [documents, backups, media, uploads, appLogs, systemLogs, vols, containerLogs, overlay, image, buildkit, containerd] = [
     await sizeOf(path.join(p.app, "data/vault")),
     await sizeOf(path.join(p.app, "data/backups")),
     await sizeOf(path.join(p.app, "media")),
@@ -427,6 +491,7 @@ async function uses(p = PATHS) {
     await sizeOf(path.join(p.docker, "overlay2")),
     await sizeOf(path.join(p.docker, "image")),
     await sizeOf(path.join(p.docker, "buildkit")),
+    await sizeOf(p.containerd),
   ];
   return {
     documents,
@@ -437,7 +502,7 @@ async function uses(p = PATHS) {
     database_files: vols.database_files,
     other_volumes: vols.other_volumes,
     container_logs: containerLogs,
-    images: sum(overlay, image, buildkit),
+    images: sum(overlay, image, buildkit, containerd),
   };
 }
 
@@ -468,22 +533,116 @@ async function write(doc, p = PATHS) {
   return target;
 }
 
+/* ── History, for a server with no database (the ops server) ───────────── */
+
+/** Every minute for 25 hours, every hour for 36 days: a few hundred KB. */
+const KEEP_MINUTES = 1500;
+const KEEP_HOURS = 36 * 24;
+
+const emptyHistory = () => ({ version: 1, minutes: [], hours: [] });
+
+/** The minute kept for one reading: what the chart, the peaks and the alerts read. */
+function minuteRow(at, host) {
+  const h = host || {};
+  const mem = h.memory || {};
+  const dsk = h.disk || {};
+  const v = (x) => (x === undefined ? null : x);
+  return {
+    at: new Date(Math.floor(at / 60_000) * 60_000).toISOString(),
+    cpu: v(h.cpu_busy_pct),
+    mem: mem.total_mb ? Math.round((mem.in_use_mb * 1000) / mem.total_mb) / 10 : null,
+    used_mb: v(dsk.used_mb),
+    free_mb: v(dsk.free_mb),
+    in_kb: v(h.network_in_kb),
+    out_kb: v(h.network_out_kb),
+  };
+}
+
+/**
+ * Add one minute to the history: the minute itself, and into its hour, kept
+ * as sums and counts so an hour averages however many minutes it got. Changes
+ * and returns the object it is given.
+ */
+function addToHistory(hist, row) {
+  const h = hist && hist.version === 1 && Array.isArray(hist.minutes) && Array.isArray(hist.hours) ? hist : emptyHistory();
+  const last = h.minutes[h.minutes.length - 1];
+  if (last && last.at === row.at) h.minutes[h.minutes.length - 1] = row;
+  else h.minutes.push(row);
+  if (h.minutes.length > KEEP_MINUTES) h.minutes.splice(0, h.minutes.length - KEEP_MINUTES);
+
+  const hourAt = new Date(Math.floor(Date.parse(row.at) / 3_600_000) * 3_600_000).toISOString();
+  let hour = h.hours[h.hours.length - 1];
+  if (!hour || hour.at !== hourAt) {
+    hour = { at: hourAt, cpu_sum: 0, cpu_n: 0, cpu_max: null, mem_sum: 0, mem_n: 0, used_sum: 0, used_n: 0, free_mb: null, in_kb: 0, out_kb: 0, in_max: null, out_max: null };
+    h.hours.push(hour);
+    if (h.hours.length > KEEP_HOURS) h.hours.splice(0, h.hours.length - KEEP_HOURS);
+  }
+  const ok = (x) => x !== null && x !== undefined && Number.isFinite(Number(x));
+  const max = (a, b) => (a === null ? b : Math.max(a, b));
+  if (ok(row.cpu)) {
+    hour.cpu_sum += row.cpu;
+    hour.cpu_n += 1;
+    hour.cpu_max = max(hour.cpu_max, row.cpu);
+  }
+  if (ok(row.mem)) {
+    hour.mem_sum += row.mem;
+    hour.mem_n += 1;
+  }
+  if (ok(row.used_mb)) {
+    hour.used_sum += row.used_mb;
+    hour.used_n += 1;
+  }
+  if (ok(row.free_mb)) hour.free_mb = row.free_mb;
+  if (ok(row.in_kb)) {
+    hour.in_kb += row.in_kb;
+    hour.in_max = max(hour.in_max, row.in_kb);
+  }
+  if (ok(row.out_kb)) {
+    hour.out_kb += row.out_kb;
+    hour.out_max = max(hour.out_max, row.out_kb);
+  }
+  return h;
+}
+
+async function readHistory(p = PATHS) {
+  try {
+    const h = JSON.parse(await fs.readFile(path.join(p.out, "host-history.json"), "utf8"));
+    return h && h.version === 1 && Array.isArray(h.minutes) && Array.isArray(h.hours) ? h : emptyHistory();
+  } catch {
+    return emptyHistory(); /* @silent:parse no history yet, or a damaged one: it starts again */
+  }
+}
+
+/** A file beside the reading, renamed into place and readable by the watch service. */
+async function writeBeside(name, doc, p = PATHS) {
+  await fs.mkdir(p.out, { recursive: true });
+  const target = path.join(p.out, name);
+  const tmp = path.join(p.out, `.${name}.${process.pid}.tmp`);
+  await fs.writeFile(tmp, JSON.stringify(doc));
+  await fs.chmod(tmp, 0o644).catch(() => {
+    /* @silent:teardown a filesystem without modes is still readable */
+  });
+  await fs.rename(tmp, target);
+  return target;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function loop({ once = false, p = PATHS } = {}) {
-  let previous = await read(p);
+async function loop({ once = false, p = PATHS, profile = PROFILE, history = KEEP_HISTORY } = {}) {
+  let previous = await read(p, profile);
+  let hist = history ? await readHistory(p) : null;
   await sleep(1000);
   let lastUses = null;
   let lastUsesAt = null;
   let usesRunning = false;
   for (;;) {
-    const now = await read(p);
+    const now = await read(p, profile);
     const r = rates(previous, now);
     previous = now;
     // Folder sizes in the background: a slow du must never hold up the minute.
     if (!usesRunning && (!lastUsesAt || Date.now() - lastUsesAt >= USES_EVERY_MS)) {
       usesRunning = true;
-      const measuring = uses(p)
+      const measuring = uses(p, profile)
         .then((u) => {
           lastUses = u;
           lastUsesAt = Date.now();
@@ -505,11 +664,20 @@ async function loop({ once = false, p = PATHS } = {}) {
           uses: lastUses,
           uses_at: lastUsesAt ? new Date(lastUsesAt).toISOString() : null,
           facts: await facts(p),
+          profile,
         },
         p,
       );
     } catch (err) {
       console.error(`[host-collector] could not write: ${err.message}`);
+    }
+    if (hist) {
+      try {
+        hist = addToHistory(hist, minuteRow(now.at, r.host));
+        await writeBeside("host-history.json", hist, p);
+      } catch (err) {
+        console.error(`[host-collector] history not written: ${err.message}`);
+      }
     }
     if (once) return;
     await sleep(EVERY_MS - (Date.now() % EVERY_MS) + 2000);
@@ -523,4 +691,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { GROUPS, PATHS, cpuTimes, memory, disk, diskIo, network, connections, services, read, rates, uses, facts, write, groupOf, loop };
+module.exports = { GROUPS, OPS_GROUPS, groupsFor, PATHS, PROFILE, minuteRow, addToHistory, readHistory, emptyHistory, writeBeside, opsUses, KEEP_MINUTES, KEEP_HOURS, cpuTimes, memory, disk, diskIo, network, connections, services, read, rates, uses, facts, write, groupOf, loop };
