@@ -122,6 +122,10 @@ services:
       # this server stands in is on this server's disk, not in a container layer.
       - ./appmedia:/app/media
       - ./appuploads:/app/uploads
+      # This machine's own disk, memory and processor (the ops server's host
+      # collector), so a stand-in's Performance page and alerts report it rather
+      # than waiting for the main server's collector.
+      - ../monitoring/hoststats:/app/data/monitoring:ro
       - ./logs:/app/logs
     depends_on:
       postgres: { condition: service_healthy }
@@ -149,6 +153,10 @@ services:
       # this server stands in is on this server's disk, not in a container layer.
       - ./appmedia:/app/media
       - ./appuploads:/app/uploads
+      # This machine's own disk, memory and processor (the ops server's host
+      # collector), so a stand-in's Performance page and alerts report it rather
+      # than waiting for the main server's collector.
+      - ../monitoring/hoststats:/app/data/monitoring:ro
       - ./logs:/app/logs
     depends_on:
       postgres: { condition: service_healthy }
