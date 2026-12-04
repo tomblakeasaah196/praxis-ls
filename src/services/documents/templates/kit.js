@@ -236,6 +236,11 @@ function t(pair, lang = "bilingual") {
  * summarised, nothing is measured at render time — the value is computed from
  * the record, which is what makes it unit-testable.
  *
+ * The model is right to within a millimetre or two, so it is not the only
+ * line: `pdf.service.holdToOnePage` prints the sheet, and if it ran to a second
+ * page tightens `--k` a step and prints again (4 Dec 2026, a payslip 0.4mm too
+ * tall). A model that comes out short still costs a second render; fix it.
+ *
  * `FIT_FLOOR` is deliberately far below what anyone would call comfortable.
  * A one-page instrument is a CONTRACT, not a preference: the transit order is
  * signed, stamped and filed as a single sheet, and the second sheet is the one

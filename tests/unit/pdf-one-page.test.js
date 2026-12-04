@@ -1,0 +1,71 @@
+/**
+ * A one-page instrument prints on one page (owner, 4 Dec 2026: "PAYSLIP IS ONE
+ * PAGE"). The template's height model is the first line; pdf.service's backstop
+ * is the second: a `.doc > .sheet` document whose PDF runs to two pages has its
+ * `--k` tightened a step and is printed again.
+ */
+"use strict";
+
+const { holdToOnePage, pdfPageCount } = require("../../src/services/pdf.service");
+const { FIT_FLOOR } = require("../../src/services/documents/templates/kit");
+
+const pdfOf = (pages) => Buffer.from("%PDF-1.4\n" + Array.from({ length: pages }, (_, i) => `${i + 3} 0 obj << /Type /Page /Parent 2 0 R >>`).join("\n") + "\n2 0 obj << /Type /Pages /Count " + pages + " >>");
+
+/** A fake page: one sheet that fits once `--k` is at or below `fitsAt`. */
+function fakePage({ k = 0.77, fitsAt = 0.75, oneSheet = true } = {}) {
+  const state = { k, prints: 0, ks: [] };
+  const page = {
+    // The backstop's two evaluate calls: read --k (no argument), set --k (one).
+    evaluate: async (_fn, next) => {
+      if (next === undefined) return oneSheet ? state.k : null;
+      state.k = next;
+      state.ks.push(next);
+      return undefined;
+    },
+  };
+  const print = async () => {
+    state.prints += 1;
+    return pdfOf(state.k <= fitsAt ? 1 : 2);
+  };
+  return { page, print, state };
+}
+
+describe("pdfPageCount", () => {
+  test("counts page objects, not the page tree", () => {
+    expect(pdfPageCount(pdfOf(1))).toBe(1);
+    expect(pdfPageCount(pdfOf(2))).toBe(2);
+  });
+});
+
+describe("holdToOnePage", () => {
+  test("a page that already fits is printed once and not touched", async () => {
+    const { page, print, state } = fakePage({ k: 0.7 });
+    const pdf = await holdToOnePage(page, print);
+    expect(pdfPageCount(pdf)).toBe(1);
+    expect(state.prints).toBe(1);
+    expect(state.ks).toEqual([]);
+  });
+
+  test("a one-page sheet that spills is tightened until it fits", async () => {
+    const { page, print, state } = fakePage({ k: 0.771, fitsAt: 0.75 });
+    const pdf = await holdToOnePage(page, print);
+    expect(pdfPageCount(pdf)).toBe(1);
+    expect(state.ks.length).toBeGreaterThan(0);
+    expect(state.k).toBeLessThanOrEqual(0.75);
+    // Each step is small: the page shrinks by what it needs, not by a lot.
+    expect(state.ks[0]).toBeCloseTo(0.748, 3);
+  });
+
+  test("a document that is not a single sheet may run to several pages", async () => {
+    const { page, print, state } = fakePage({ oneSheet: false });
+    const pdf = await holdToOnePage(page, print);
+    expect(pdfPageCount(pdf)).toBe(2);
+    expect(state.prints).toBe(1);
+  });
+
+  test("never goes below the kit's floor", async () => {
+    const { page, print, state } = fakePage({ k: 0.4, fitsAt: 0.1 });
+    await holdToOnePage(page, print);
+    expect(Math.min(...state.ks)).toBe(FIT_FLOOR);
+  });
+});

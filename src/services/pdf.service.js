@@ -76,6 +76,56 @@ function pageFooterOptions(html) {
   return { displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate };
 }
 
+/**
+ * THE ONE-PAGE BACKSTOP (owner, 4 Dec 2026: "PAYSLIP IS ONE PAGE").
+ *
+ * A payslip, a delivery note and a transit order are each ONE sheet: signed,
+ * stamped and filed as one, and the second sheet is the one that goes missing.
+ * Each template solves its `--k` from a height model of measured constants
+ * (kit.fitScale), and that model is right to within a millimetre or two. A
+ * millimetre was enough: the unsigned payslip sample measured 265.4mm on a
+ * 265mm page, and Chromium printed a second sheet for the last 0.4mm.
+ *
+ * So the model is the first line and this is the second. A document whose page
+ * is a single `.doc > .sheet` declares itself a one-page instrument; if its PDF
+ * comes out longer than one page, `--k` is tightened a step and it is printed
+ * again, until it fits or `--k` reaches the kit's floor (where the blocks that
+ * never shrink, the seals and their QR, own the page and it honestly spills).
+ * Nothing is dropped and nothing is measured on a page that already fits, so
+ * the ordinary render costs nothing extra.
+ *
+ * `page` is anything with Playwright's `evaluate` and `pdf`; `pdfOnce` prints.
+ */
+const ONE_PAGE_STEP = 0.97;
+const { FIT_FLOOR: ONE_PAGE_FLOOR } = require("./documents/templates/kit"); // below it nothing is legible
+const ONE_PAGE_TRIES = 12;
+
+/** Pages in a PDF Chromium printed: one `/Type /Page` object each. */
+function pdfPageCount(buffer) {
+  return (Buffer.from(buffer).toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+}
+
+/* global document, getComputedStyle -- the two evaluate callbacks below run in the page, not in Node */
+async function holdToOnePage(page, pdfOnce) {
+  let pdf = await pdfOnce();
+  if (pdfPageCount(pdf) <= 1) return pdf;
+  const k0 = await page.evaluate(() => {
+    const sheets = document.querySelectorAll(".doc > .sheet");
+    if (sheets.length !== 1) return null;
+    const k = parseFloat(getComputedStyle(document.querySelector(".doc")).getPropertyValue("--k"));
+    return Number.isFinite(k) ? k : 1;
+  });
+  if (k0 === null) return pdf; // not a one-page instrument: a contract may run to several
+  let k = k0;
+  for (let i = 0; i < ONE_PAGE_TRIES && k > ONE_PAGE_FLOOR; i += 1) {
+    k = Math.max(ONE_PAGE_FLOOR, Math.round(k * ONE_PAGE_STEP * 1000) / 1000);
+    await page.evaluate((next) => document.querySelector(".doc").style.setProperty("--k", String(next)), k);
+    pdf = await pdfOnce();
+    if (pdfPageCount(pdf) <= 1) return pdf;
+  }
+  return pdf;
+}
+
 async function renderHtml(html) {
   /// eslint-disable-next-line global-require
   const { chromium } = require("playwright-core");
@@ -111,7 +161,8 @@ async function renderHtml(html) {
     // ArrayBuffer, and taking `.buffer` would grab the whole backing store
     // (trailing slack and all) rather than the view. `Buffer.from(typedArray)`
     // copies the view's own bytes, which is what we want.
-    return Buffer.from(await page.pdf({ format: "A4", printBackground: true, ...pageFooterOptions(html) }));
+    const options = { format: "A4", printBackground: true, ...pageFooterOptions(html) };
+    return Buffer.from(await holdToOnePage(page, () => page.pdf(options)));
   } finally {
     await browser.close();
   }
@@ -209,6 +260,6 @@ async function renderDocType(client, { docType, data = {}, entityRef, key, rende
 }
 
 module.exports = {
-  contentHash, renderHtml, renderAndStore, pageFooterOptions,
+  contentHash, renderHtml, renderAndStore, pageFooterOptions, holdToOnePage, pdfPageCount,
   renderDocType, interpolate, cssVarsBlock, buildHtml,
 };
