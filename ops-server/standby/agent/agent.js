@@ -253,7 +253,9 @@ POSTGRES_DB=postgres
 
 /** Start whatever of the copy's services is not running (cheap when all are). */
 async function servicesUp(role) {
-  const r = await compose(["up", "-d", "--build", "postgres", "link", "redis", "turn"]);
+  // No --build: install.sh builds the images; rebuilding here every 5 minutes
+  // recreated the tunnel each time and cut every copy for a moment.
+  const r = await compose(["up", "-d", "postgres", "link", "redis", "turn"]);
   if (r.code !== 0) log("could not start the copy's services", { err: r.err.trim().slice(-300) });
   const img = await run("docker", ["image", "inspect", "praxis-standby-app:current", "--format", "{{.Id}}"]);
   if (img.code === 0) {

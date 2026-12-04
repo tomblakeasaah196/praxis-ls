@@ -214,6 +214,7 @@ respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=d
 
   async function writeIfChanged(file, text) {
     if ((await fsp.readFile(file, "utf8").catch(() => null)) === text) return false;
+    await fsp.mkdir(path.dirname(file), { recursive: true });
     await fsp.writeFile(`${file}.partial`, text, { mode: 0o644 });
     await fsp.rename(`${file}.partial`, file);
     return true;
@@ -432,10 +433,17 @@ respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=d
         if (diffs) throw new Error(`${diffs} table(s) have different row counts on the two servers; not taking over`);
         step(`row counts equal on all ${tables} tables`);
       }
+      const pStart = Date.now() - t0;
       const p = await ctx.promote({ reason: a.reason });
-      for (const s of p.steps) steps.push({ name: s.name, ms: Date.now() - t0 });
-      await route("active");
-      step("this server's web server routes to the app");
+      for (const s of p.steps) steps.push({ name: s.name, ms: pStart + s.ms });
+      // From here the data lives on this server: a step that fails is reported
+      // and the switch carries on, rather than leaving users nowhere.
+      try {
+        await route("active");
+        step("this server's web server routes to the app");
+      } catch (err) {
+        step(`web server route NOT set (${err.message}); set it by hand (runbook section 7)`);
+      }
       if (cf && ips.main && ips.standby) {
         const zone = await cloudflare.zoneId(cf.token, cf.zone);
         const moved = await cloudflare.move(cf.token, zone, { from: ips.main, to: ips.standby });
@@ -472,8 +480,9 @@ respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=d
     try {
       await route("saving");
       step('"saving" page shown');
+      const gStart = Date.now() - t0;
       const g = await ctx.giveBack();
-      for (const s of g.steps) steps.push({ name: s.name, ms: Date.now() - t0 });
+      for (const s of g.steps) steps.push({ name: s.name, ms: gStart + s.ms });
       tables = g.tables || null;
       // The main server's dormant processes restart and start for real.
       const until = Date.now() + 3 * MIN;
@@ -491,7 +500,7 @@ respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=d
       }
       await route("standby");
       const pauseMs = Date.now() - t0;
-      step("this server is the copy again");
+      step("this server's web server stops serving the tenant addresses");
       const report = { event: "switch-back", reason: a.reason, by: a.by || null, steps, ms: pauseMs, pauseMs, at: new Date().toISOString(), tables };
       await ctx.record(report);
       await tell(state, "switched_back", report);
