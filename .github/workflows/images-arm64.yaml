@@ -18,6 +18,11 @@
 # Native arm runner, no emulation. Only while the repository is public:
 # GitHub's free arm runners exist only for public repositories.
 name: Images (arm64)
+# Name each run after the commit it BUILDS. A workflow_run run is otherwise
+# listed under whatever main's newest commit was when it started: on 4 Dec 2026
+# the run that built ec0f32b7 was shown as 2f927350, which read as "2f927350
+# built fine" while 2f927350's own run had not started yet.
+run-name: arm64 images for ${{ github.event.workflow_run.head_sha || github.event.inputs.sha }}
 
 on:
   workflow_run:
