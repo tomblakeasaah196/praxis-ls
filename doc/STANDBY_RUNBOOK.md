@@ -167,10 +167,19 @@ its report by email.
    from Let's Encrypt with that key (DNS proof, like the main server's), within a
    minute of the key being saved.
 3. **The addresses through Cloudflare's proxy** (with the owner's OK at that moment):
-   SSL/TLS mode **Full (strict)**; the main server's nginx trusts Cloudflare's
-   addresses for the visitor's real address (`CF-Connecting-IP`); then the apex and
-   the wildcard record switched to proxied. TURN, mail and the admin console stay
-   DNS only.
-4. **The main server reads the note**: `STANDBY_ROLE_URL=https://admin.praxisls.com/watch/role`
+   first a Configuration Rule keeping SSL **Full** for `webmail.praxisls.com` (it is
+   already proxied, and the mail host's certificate carries its provider's name, so
+   strict would answer 526); then the zone's SSL/TLS mode **Full (strict)**; the main
+   server's nginx trusts Cloudflare's addresses for the visitor's real address
+   (`CF-Connecting-IP`); then the apex and the wildcard record switched to proxied.
+   TURN, mail and the admin console stay DNS only.
+4. **Tenants' own domains** live in their own Cloudflare zone, which the key cannot
+   edit. Each is a proxied CNAME to the apex `praxisls.com`, so it follows whatever
+   the apex points at. Its zone stays SSL **Full** (not strict): both servers answer
+   it with a certificate that does not carry its name (the main server the
+   praxisls.com one, the ops server its web server's internal one). The ops server
+   reads the list from the copy (`platform.subdomain`, `is_custom_domain`), so a
+   new one needs no change here. smartlsgroup.com and www since 4 Dec 2026.
+5. **The main server reads the note**: `STANDBY_ROLE_URL=https://admin.praxisls.com/watch/role`
    in its `.env`, then a deploy.
-5. **The first drill**, on the owner's go; the numbers go in section 8.
+6. **The first drill**, on the owner's go; the numbers go in section 8.

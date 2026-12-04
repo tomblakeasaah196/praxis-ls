@@ -156,3 +156,34 @@ describe("standing in, and the switch back", () => {
     expect(c.step({ phase: "standing_in", standIn: {} }, { ...up }, DAY).ctl.phase).toBe("normal");
   });
 });
+
+describe("the ops server's site for the tenant addresses", () => {
+  const sw = require("../../ops-server/standby/agent/switch");
+  const ranges = ["173.245.48.0/20"];
+
+  test("the zone's names use the wildcard certificate, as before", () => {
+    const site = sw.siteText("praxisls.com", ranges, []);
+    expect(site).toContain("*.praxisls.com, praxisls.com {");
+    expect(site).toContain("tls /certs/live/praxisls.com/fullchain.pem /certs/live/praxisls.com/privkey.pem");
+    expect(site).not.toContain("tls internal");
+  });
+
+  test("a tenant's own domain stands in too, Cloudflare only, through the same route", () => {
+    const site = sw.siteText("praxisls.com", ranges, ["smartlsgroup.com", "www.smartlsgroup.com"]);
+    const own = site.slice(site.indexOf("smartlsgroup.com, www.smartlsgroup.com {"));
+    expect(own).toContain("tls internal");
+    expect(own).toContain("@notcloudflare not remote_ip 173.245.48.0/20");
+    expect(own).toContain("import /etc/caddy-local/standby-route.caddy");
+  });
+
+  test("only well-formed names outside the zone reach the web server's configuration", () => {
+    expect(sw.isOwnDomain("smartlsgroup.com", "praxisls.com")).toBe(true);
+    expect(sw.isOwnDomain("praxisls.com", "praxisls.com")).toBe(false);
+    expect(sw.isOwnDomain("acme.praxisls.com", "praxisls.com")).toBe(false);
+    for (const bad of ["evil.com {", "a b.com", "x.com\nimport /etc/passwd", "", "localhost", "-x.com"]) {
+      expect(sw.isOwnDomain(bad, "praxisls.com")).toBe(false);
+    }
+    const site = sw.siteText("praxisls.com", ranges, ["evil.com {\n respond hi"]);
+    expect(site).not.toContain("evil.com");
+  });
+});

@@ -38,6 +38,53 @@ const CF_RANGES_FALLBACK = [
   "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
 ];
 
+/**
+ * A host name safe to write into the web server's configuration, and not one
+ * of the zone's own names (those the wildcard site already answers).
+ */
+function isOwnDomain(host, zone) {
+  const h = String(host || "").toLowerCase();
+  if (h.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)) return false;
+  return h !== zone && !h.endsWith(`.${zone}`);
+}
+
+/**
+ * The web server's site for the tenant addresses (doc/STANDBY_RUNBOOK.md).
+ * The zone's names use the Let's Encrypt wildcard, so Cloudflare can check it
+ * (Full, strict). A tenant's own domain gets the web server's internal
+ * certificate: its zone runs Full, which encrypts without checking the name,
+ * exactly as the main server answers it today. Only Cloudflare may connect.
+ */
+function siteText(zone, ranges, own = []) {
+  const body = (refuse) => `	@notcloudflare not remote_ip ${ranges.join(" ")}
+	respond @notcloudflare "${refuse}" 403
+	encode zstd gzip
+	import /etc/caddy-local/standby-route.caddy
+	log {
+		output stdout
+		format console
+	}
+`;
+  let site = `# Written by the standby agent (doc/STANDBY_RUNBOOK.md). Do not edit.
+# The tenant addresses, for when this server stands in. Only Cloudflare may
+# connect (the addresses go through its proxy), so its CF-Connecting-IP is the
+# visitor's real address and nobody can claim another by coming here directly.
+*.${zone}, ${zone} {
+	tls /certs/live/${zone}/fullchain.pem /certs/live/${zone}/privkey.pem
+${body(`Use https://${zone}`)}}
+`;
+  const names = own.filter((h) => isOwnDomain(h, zone));
+  if (names.length) {
+    site += `
+# Tenants' own domains, from the copy's platform.subdomain.
+${names.join(", ")} {
+	tls internal
+${body("Not served from here")}}
+`;
+  }
+  return site;
+}
+
 function createSwitch(ctx) {
   const { CFG, log, run, compose, writeSecret, mainEnv, localEnv, onLocal, onMain, mail, passes } = ctx;
   const SW = {
@@ -272,26 +319,28 @@ respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=d
     return { ok: true, issued: true };
   }
 
+  /**
+   * Tenants' own domains (smartlsgroup.com and www, 4 Dec 2026): CNAMEs in their
+   * own Cloudflare zone to the praxisls.com apex, so they follow a switch
+   * without the key needing that zone. Read from the copy; on a failed read
+   * the last list is kept rather than dropping a live domain from the site.
+   */
+  async function ownDomains(state) {
+    const e = mainEnv();
+    const got = await onLocal((e && e.DB_NAME) || "praxislsdata", async (cli) => (await cli.query(
+      "SELECT lower(host::text) AS host FROM platform.subdomain WHERE is_custom_domain ORDER BY 1")).rows.map((r) => r.host))
+      .catch((err) => {
+        log("own domains", { err: err.message });
+        return null;
+      });
+    if (got) state.ownDomains = got.filter((h) => isOwnDomain(h, SW.zone));
+    return state.ownDomains || [];
+  }
+
   /** The tenant addresses' site on this server, once it has a certificate. */
   async function ensureSite(state) {
     if (!certInfo()) return false;
-    const ranges = await cfRanges(state);
-    const site = `# Written by the standby agent (doc/STANDBY_RUNBOOK.md). Do not edit.
-# The tenant addresses, for when this server stands in. Only Cloudflare may
-# connect (the addresses go through its proxy), so its CF-Connecting-IP is the
-# visitor's real address and nobody can claim another by coming here directly.
-*.${SW.zone}, ${SW.zone} {
-	tls /certs/live/${SW.zone}/fullchain.pem /certs/live/${SW.zone}/privkey.pem
-	@notcloudflare not remote_ip ${ranges.join(" ")}
-	respond @notcloudflare "Use https://${SW.zone}" 403
-	encode zstd gzip
-	import /etc/caddy-local/standby-route.caddy
-	log {
-		output stdout
-		format console
-	}
-}
-`;
+    const site = siteText(SW.zone, await cfRanges(state), await ownDomains(state));
     const routeFile = path.join(SW.edgeLocal, "standby-route.caddy");
     if (!fs.existsSync(routeFile)) await fsp.writeFile(routeFile, ROUTES.standby, { mode: 0o644 });
     if (await writeIfChanged(path.join(SW.edgeLocal, "standby-site.caddy"), site)) await reloadCaddy();
@@ -653,4 +702,4 @@ respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=d
   return { tick, switchOver, switchBack, route, ensureCertificate, originHealth, edgeObs, watcherObs, nextDrill, takeRequests, proxy, ROUTES };
 }
 
-module.exports = { createSwitch, CF_RANGES_FALLBACK, CERTBOT_IMAGE };
+module.exports = { createSwitch, siteText, isOwnDomain, CF_RANGES_FALLBACK, CERTBOT_IMAGE };
