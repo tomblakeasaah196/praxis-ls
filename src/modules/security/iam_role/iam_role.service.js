@@ -56,7 +56,10 @@ async function update(client, { id, patch, actor }) {
   }
   // `code` is not in the shared schema, so the route refuses it with a 422.
   // This is for any other caller of the service.
-  const { code, is_system: _s, personal_user_id: _p, ...rest } = patch || {};
+  const { code, ...rest } = patch || {};
+  // Never a caller's to change: what the product seeded, and whose own role it is.
+  delete rest.is_system;
+  delete rest.personal_user_id;
   if (code !== undefined && before && String(code) !== String(before.code)) {
     throw new AppError("ROLE_CODE_LOCKED", "A role's code is made from its first name and cannot change.", 422);
   }

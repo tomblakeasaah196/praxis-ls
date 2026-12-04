@@ -188,7 +188,7 @@ const SECTIONS: Section[] = [
         icon: "comms",
       },
       {
-        to: "/notifications",
+        to: "/workspace/notifications",
         label: "Notifications",
         desc: "Your channel & category preferences",
         icon: "comms",
@@ -214,15 +214,15 @@ const SECTIONS: Section[] = [
         icon: "key",
       },
       {
-        to: "/security/users",
+        to: "/governance/users",
         label: "IAM & Security",
-        desc: "Users, audit log, sessions & access",
+        desc: "People, what each can do, signing authorities and sessions",
         icon: "shield",
       },
       {
-        to: "/security/roles",
+        to: "/governance/roles",
         label: "Roles & Access",
-        desc: "Permission matrix (Org & Workflow)",
+        desc: "Each role's access by family or module, and its hidden fields",
         icon: "shield",
       },
       {

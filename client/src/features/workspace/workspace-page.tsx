@@ -88,13 +88,13 @@ export function WorkspacePage() {
             : the month.
           </li>
           <li>
-            <AccessLink to="/approvals" whenDenied="text" className="text-primary-ink hover:underline">
+            <AccessLink to="/governance/approvals" whenDenied="text" className="text-primary-ink hover:underline">
               Approvals
             </AccessLink>
             : the queue this page used to summarise.
           </li>
           <li>
-            <Link to="/notifications" className="text-primary-ink hover:underline">
+            <Link to="/workspace/notifications" className="text-primary-ink hover:underline">
               Notifications
             </Link>
             : every alert, not just the unread ones.

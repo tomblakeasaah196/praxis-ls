@@ -47,13 +47,19 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({
 let mockClient = null;
 jest.mock("../../src/modules/catalogue/catalogue.repo", () => ({
   listModules: async () => {
+    // A savepoint, because a failed read inside the test's transaction would
+    // abort everything after it (CI's first run: "current transaction is
+    // aborted" on every query that followed).
+    await mockClient.query("SAVEPOINT catalogue_probe");
     try {
       const { rows } = await mockClient.query(
         "SELECT module_key, group_key, name, sort_order FROM platform.module_catalogue ORDER BY sort_order, module_key",
       );
+      await mockClient.query("RELEASE SAVEPOINT catalogue_probe");
       if (rows.length) return rows;
     } catch {
       /* @silent:storage — no platform schema in this database; the grant keys stand in for the catalogue. */
+      await mockClient.query("ROLLBACK TO SAVEPOINT catalogue_probe");
     }
     const { rows } = await mockClient.query(
       "SELECT DISTINCT module_key::text AS module_key FROM permission ORDER BY 1",
