@@ -53,7 +53,7 @@ vi.mock("@/lib/hr-api", async () => {
 });
 
 import * as api from "@/lib/hr-api";
-import { EditEmployeeForm, LiveCopyNotice } from "./employee-360";
+import { EditEmployeeForm, LiveCopyNotice, ProfilePanel } from "./employee-360";
 
 /**
  * The server's requirement list, as `GET /employees/readiness-requirements`
@@ -327,5 +327,69 @@ describe("Employee 360 — a live person seen in Test", () => {
   it("says nothing in Live", () => {
     renderScreen(<LiveCopyNotice employee={COPY} />);
     expect(screen.queryByText("A real employee, copied from Live")).not.toBeInTheDocument();
+  });
+});
+
+/* ── I-05: payout details on the profile ───────────────────────────────────
+ *
+ * The CEO demo (3 Dec 2026): mobile money imported with the employees was
+ * saved but shown nowhere. The import writes the wallet into `bank_block`
+ * beside the account, and the profile only printed "Paid by". */
+describe("Employee 360: where the pay goes", () => {
+  /** The value printed beside a label in the profile's definition list. */
+  const fact = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
+
+  it("shows the imported mobile money wallet", () => {
+    renderScreen(
+      <ProfilePanel
+        e={{
+          ...EMPLOYEE,
+          payment_method: "MOBILE_MONEY",
+          bank_block: {
+            mobile_money_operator: "ORANGE",
+            mobile_money_number: "+237 690 12 34 56",
+            mobile_money_name: "Elisha Godwin",
+          },
+        }}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Salary Payment" })).toBeInTheDocument();
+    expect(fact("Paid By")).toBe("Mobile money");
+    expect(fact("Mobile Money Operator")).toBe("Orange");
+    expect(fact("Mobile Money Number")).toBe("+237 690 12 34 56");
+    expect(fact("Mobile Money Holder")).toBe("Elisha Godwin");
+    // Nothing about a bank account they do not have.
+    expect(screen.queryByText("Account Number")).not.toBeInTheDocument();
+  });
+
+  it("shows the bank account, with the holder the import names", () => {
+    renderScreen(
+      <ProfilePanel
+        e={{
+          ...EMPLOYEE,
+          payment_method: "BANK_TRANSFER",
+          bank_block: {
+            bank_name: "Afriland First Bank",
+            account_name: "E. Godwin",
+            account_number: "10005 00001 01234567890 12",
+          },
+        }}
+      />,
+    );
+    expect(fact("Bank")).toBe("Afriland First Bank");
+    expect(fact("Account Holder")).toBe("E. Godwin");
+    expect(fact("Account Number")).toBe("10005 00001 01234567890 12");
+    // A blank on the method's own block is shown as one, so it can be chased.
+    expect(fact("IBAN")).toBe("—");
+    expect(screen.queryByText("Mobile Money Number")).not.toBeInTheDocument();
+  });
+
+  it("shows none of the details to a role the salary mask hides them from", () => {
+    renderScreen(
+      <ProfilePanel e={{ ...EMPLOYEE, payment_method: "MOBILE_MONEY", bank_block: null }} />,
+    );
+    expect(fact("Paid By")).toBe("Mobile money");
+    expect(screen.queryByText("Mobile Money Number")).not.toBeInTheDocument();
+    expect(screen.queryByText("Account Number")).not.toBeInTheDocument();
   });
 });

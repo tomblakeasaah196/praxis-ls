@@ -650,11 +650,20 @@ export const platform = <T = unknown>(p: string, o?: Opts) =>
  * a plain <a href> can't carry the Bearer token, so this fetches then saves.
  */
 export async function download(path: string, filename: string): Promise<void> {
-  const h = new Headers();
-  h.set("X-Praxis-Env", tokenStore.getEnv());
-  const t = tokenStore.getAccess();
-  if (t) h.set("Authorization", `Bearer ${t}`);
-  const res = await send(`/api${path}`, { headers: h });
+  const headers = () => {
+    const h = new Headers();
+    h.set("X-Praxis-Env", tokenStore.getEnv());
+    const t = tokenStore.getAccess();
+    if (t) h.set("Authorization", `Bearer ${t}`);
+    return h;
+  };
+  let res = await send(`/api${path}`, { headers: headers() });
+  // An access token lasts fifteen minutes. `api()` refreshes on a 401 and asks
+  // again; a download did not, so the first click after a quiet spell failed
+  // and the second (after some other call had refreshed it) worked (B-08).
+  if (res.status === 401 && (await tryRefresh())) {
+    res = await send(`/api${path}`, { headers: headers() });
+  }
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     let message = res.statusText;
@@ -674,7 +683,10 @@ export async function download(path: string, filename: string): Promise<void> {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Not revoked on the spot: the click only STARTS the download, and Firefox
+  // and Safari read the blob after it returns, so a URL revoked in the same
+  // tick can cancel the file that was asked for (B-08).
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 export const tenantDownload = (p: string, filename: string) =>
   download(`/tenant${p}`, filename);

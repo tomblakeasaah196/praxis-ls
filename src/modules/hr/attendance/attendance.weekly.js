@@ -183,7 +183,7 @@ async function upsertWeeklyQuery(client, { employeeId, weekStart, weekEnd, lateD
 async function lateDaysInWeek(client, { weekStart, weekEnd }) {
   const { rows } = await client.query(
     `SELECT d.employee_id, d.work_date, d.minutes_late, d.justified,
-            e.full_name, e.entity_id, e.work_days, e.expected_start_time, e.grace_minutes
+            e.full_name, e.entity_id, e.work_days, e.work_schedule, e.expected_start_time, e.grace_minutes
        FROM attendance_day d
        JOIN employee e ON e.employee_id = d.employee_id
       WHERE d.work_date BETWEEN $1 AND $2
@@ -259,6 +259,7 @@ async function runWeekly(client, { weekStart = null, weekEnd = null, today = nul
   const expectedFor = (r) => calendar.forEmployee(ctx, {
     entity_id: r.entity_id,
     work_days: r.work_days,
+    work_schedule: r.work_schedule,
     expected_start_time: r.expected_start_time,
     grace_minutes: r.grace_minutes,
   }, r.work_date);

@@ -157,12 +157,51 @@ function pickLang(fr, en, language) {
  * slightly wrong offset on a label beats no file at all.
  */
 function safeTimezone(tz) {
+  const key = String(tz || "UTC");
+  const known = SAFE_ZONES.get(key);
+  if (known) return known;
+  let out;
   try {
-    new Intl.DateTimeFormat("en-CA", { timeZone: String(tz || "UTC") });
-    return String(tz);
+    // @date-format:parts: a validity probe, nothing is rendered.
+    new Intl.DateTimeFormat("en-CA", { timeZone: key });
+    out = key;
   } catch {
-    return "UTC";
+    out = "UTC";
   }
+  // Bounded: a timezone is tenant configuration, but a cache keyed by any
+  // string a caller passes must not be a way to grow memory.
+  if (SAFE_ZONES.size >= 256) SAFE_ZONES.clear();
+  SAFE_ZONES.set(key, out);
+  return out;
+}
+
+/*
+ * Built once per timezone, not once per cell. Constructing an
+ * Intl.DateTimeFormat costs about 0.1 ms, which is nothing for one date and
+ * 4 seconds of a blocked event loop for a 25,000-row export with a date
+ * column (measured on the Praxis AI answer workbook, 3 Dec 2026). A process
+ * meets a handful of timezones, so the caches stay tiny.
+ */
+const SAFE_ZONES = new Map();
+const WALL_FORMATS = new Map();
+
+function wallFormat(timezone) {
+  const zone = safeTimezone(timezone);
+  let fmt = WALL_FORMATS.get(zone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    });
+    WALL_FORMATS.set(zone, fmt);
+  }
+  return fmt;
 }
 
 /**
@@ -174,16 +213,7 @@ function safeTimezone(tz) {
 function wallClock(value, timezone) {
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return null;
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: safeTimezone(timezone),
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).formatToParts(d);
+  const parts = wallFormat(timezone).formatToParts(d);
   const get = (type) => Number(parts.find((p) => p.type === type).value);
   return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour") % 24, minute: get("minute"), second: get("second") };
 }

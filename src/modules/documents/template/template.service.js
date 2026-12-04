@@ -1827,7 +1827,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (docType === "SALARY_ADVANCE_AGREEMENT") {
     // The employee's own advance request (14810). The same projection the
     // canonical payload hashes, so the page and the seal cannot disagree.
-    return require("../../hr/payroll/advance_request.document").agreementData(client, recordId);
+    // `opts.variant` carries the bilingual printing (B-09).
+    return require("../../hr/payroll/advance_request.document").agreementData(client, recordId, opts);
   }
 
   return null;
@@ -2076,7 +2077,7 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
  * `origin` is the host the QR should resolve on. The HTTP path passes the
  * request's own host; the worker passes the tenant's. See verify-link.js.
  */
-async function generate(client, { docType, entityId, recordId, actor, origin = null, language = null, env = "live", variant = null }) {
+async function generate(client, { docType, entityId, recordId, actor, origin = null, language = null, env = "live", variant = null, store = true }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
   const rec = recordId ? await loadRecord(client, docType, recordId, { variant }) : null;
@@ -2092,6 +2093,15 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
   const verify = await verifyBlockFor(client, { entityRef, origin, signatures, env });
   const seals = await sealsFor(client, { entityRef, entity, data, cfg, origin, signatures, env });
   const html = tpl.build(seals.length ? { ...data, seals } : data, cfg, entity, verify);
+  /*
+   * `store: false` renders a COPY and keeps nothing (B-09). The vault holds one
+   * row per entity_ref and a render replaces its bytes, and the signatures'
+   * artifact hash is written back from it. So a translation of a signed
+   * agreement, or its bilingual printing, must not go through here with the
+   * default: it would replace the signed master as the deduction's evidence
+   * and as the artifact the signature attests to.
+   */
+  if (!store) return { buffer: await pdf.renderHtml(html), language: cfg.language };
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType, actor });
   await recordArtifact(client, signatures, out);
   return out;
