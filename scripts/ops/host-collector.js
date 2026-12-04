@@ -14,6 +14,7 @@
  *   network_mode: host               /proc/net is the server's, not a container's
  *   /sys/fs/cgroup     -> /host/cgroup   (ro)  every container's CPU and memory
  *   /var/lib/docker    -> /host/docker   (ro)  container labels, image and log sizes
+ *   /var/lib/containerd -> /host/containerd (ro)  images, with the containerd image store
  *   /var/log           -> /host/log      (ro)  system log size
  *   . (the project)    -> /host/app      (ro)  documents, backups, uploads, logs
  *   /etc/os-release    -> /host/os-release (ro)
@@ -479,9 +480,11 @@ async function opsUses(p = PATHS) {
 /** What fills the disk. Slow (du), so hourly, at the lowest priority. */
 async function uses(p = PATHS, profile = PROFILE) {
   if (profile === "ops") return opsUses(p);
-  const [documents, backups, media, uploads, appLogs, systemLogs, vols, containerLogs, overlay, image, buildkit, containerd] = [
+  const [documents, backups, backupsDir, media, uploads, appLogs, systemLogs, vols, containerLogs, overlay, image, buildkit, containerd] = [
     await sizeOf(path.join(p.app, "data/vault")),
     await sizeOf(path.join(p.app, "data/backups")),
+    // The project's own backups folder, beside data/ (3.6 GB on 4 Dec 2026).
+    await sizeOf(path.join(p.app, "backups")),
     await sizeOf(path.join(p.app, "media")),
     await sizeOf(path.join(p.app, "uploads")),
     await sizeOf(path.join(p.app, "logs")),
@@ -495,7 +498,7 @@ async function uses(p = PATHS, profile = PROFILE) {
   ];
   return {
     documents,
-    backups,
+    backups: sum(backups, backupsDir),
     uploads: sum(media, uploads),
     app_logs: appLogs,
     system_logs: systemLogs,

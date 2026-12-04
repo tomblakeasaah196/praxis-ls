@@ -395,9 +395,13 @@ services:
     volumes:
       - /sys/fs/cgroup:/host/cgroup:ro
       - /var/lib/docker:/host/docker:ro
+      # Docker's containerd image store keeps the images here, not under
+      # /var/lib/docker: without it they count as System and Other.
+      - /var/lib/containerd:/host/containerd:ro
       - /var/log:/host/log:ro
       - /etc/os-release:/host/os-release:ro
       - ./data:/host/app/data:ro
+      - ./backups:/host/app/backups:ro
       - ./media:/host/app/media:ro
       - ./uploads:/host/app/uploads:ro
       - ./logs:/host/app/logs:ro

@@ -285,4 +285,26 @@ describe("deployed together", () => {
     for (const m of mounts) expect(m.endsWith(":ro") || m.includes(":/out")).toBe(true);
     expect(read("ops-server/edge/docker-compose.yml")).toMatch(/- \.\.\/monitoring\/hoststats:\/hoststats:ro/);
   });
+
+  test("both collectors see Docker's containerd image store, read-only, so images are not System and Other", () => {
+    for (const file of ["docker-compose.yml", "ops/monitoring/watcher/docker-compose.yml"]) {
+      const compose = read(file);
+      const part = compose.slice(compose.indexOf("  host-stats:"));
+      // Up to the next service: the first line indented two spaces after it.
+      const next = part.slice(2).search(/\n {2}[a-z][\w-]*:\n/);
+      expect(next === -1 ? part : part.slice(0, next + 2)).toMatch(/- \/var\/lib\/containerd:\/host\/containerd:ro/);
+    }
+    // The main server's own backups folder, beside data/, is measured too.
+    const main = read("docker-compose.yml");
+    expect(main.slice(main.indexOf("  host-stats:"))).toMatch(/- \.\/backups:\/host\/app\/backups:ro/);
+  });
+});
+
+describe("the hourly disk record", () => {
+  const performance = require("../../src/services/platform/monitoring-performance.service");
+
+  test("waits while a running collector has yet to measure its folders, instead of recording the databases alone", async () => {
+    // A fresh reading with no folder sizes: the collector just restarted (a deploy).
+    await expect(performance.recordDiskUse({ fresh: true, age_s: 30, doc: { version: 1, uses: null } })).resolves.toBe(false);
+  });
 });
