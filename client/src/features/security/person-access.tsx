@@ -27,7 +27,7 @@ import { Select } from "@/components/ui/modal";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { PageHeader, DataList, type Column } from "@/components/data-list";
+import { PageHeader, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
 import { RowActions } from "@/components/ui/row-actions";
@@ -49,6 +49,8 @@ import {
 } from "@/lib/access-api";
 import { AccessEditor } from "./access-editor";
 import { type Capability, type Role, type Session, type User, shell } from "./shared";
+import { SessionHistory } from "./session-history";
+import { useSessionHistory } from "./use-session-history";
 
 function Chips<T>({
   items,
@@ -119,7 +121,7 @@ export function PersonPage({
   const [copyFrom, setCopyFrom] = React.useState("");
   const caps = useList<Capability>("/capabilities");
   const [scopes, setScopes] = React.useState<ScopeNode[]>([]);
-  const sessions = useList<Session>(seesSessions ? `/sessions/users/${userId}` : null);
+  const sessions = useSessionHistory(seesSessions ? `/sessions/users/${userId}` : null);
 
   const load = React.useCallback(() => {
     setLoadErr(null);
@@ -388,13 +390,11 @@ export function PersonPage({
         {seesSessions && (
           <section className="space-y-3">
             <Heading>{tr("Sessions")}</Heading>
-            <DataList
+            <SessionHistory
+              history={sessions}
               columns={sessionCols}
-              rows={sessions.rows}
-              error={sessions.error}
-              loading={sessions.loading}
-              rowKey={(s) => s.session_id}
-              empty={{ title: tr("Not signed in anywhere") }}
+              emptyTitle={tr("Not signed in anywhere")}
+              labels={{ ended: tr("Expired"), revoked: tr("Signed Out") }}
             />
           </section>
         )}

@@ -12,15 +12,16 @@
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
-import { DataList, type Column } from "@/components/data-list";
+import { type Column } from "@/components/data-list";
 import { Pill } from "@/components/ui/pill";
-import { useList } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
 import { useAction } from "@/lib/use-action";
 import { RowActions } from "@/components/ui/row-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { type Session } from "./shared";
+import { SessionHistory } from "./session-history";
+import { useSessionHistory } from "./use-session-history";
 
 /**
  * Your own sessions, as a section of My Security (4 Dec 2026). The Sessions
@@ -42,7 +43,7 @@ export function MySessions() {
    * body here, and the hub's caption is gone.
    */
   const [confirm, confirmDialog] = useConfirm();
-  const mine = useList<Session>("/sessions/mine");
+  const mine = useSessionHistory("/sessions/mine");
 
   const killAllMine = useAction(
     () => tenant("/sessions/mine/revoke-all", { method: "POST" }),
@@ -161,13 +162,11 @@ export function MySessions() {
         </Button>
       </div>
       {error && <ErrorState message={error} />}
-      <DataList
+      <SessionHistory
+        history={mine}
         columns={withKill}
-        rows={mine.rows}
-        error={mine.error}
-        loading={mine.loading}
-        rowKey={(r) => r.session_id}
-        empty={{ title: tr("Signed in on this device only") }}
+        emptyTitle={tr("Signed in on this device only")}
+        labels={{ ended: tr("Ended"), revoked: tr("Revoked") }}
       />
     </section>
   );
