@@ -219,6 +219,6 @@ describe("Claude's strict-schema budget", () => {
     expect(newest.rows[0].hire_date).toBe(years[years.length - 1]);
     const q = JSON.parse(runDataTool(data, { function: { name: "query_data", arguments: JSON.stringify({ dataset: "d1", columns: [], filters: [{ column: "is_active", op: "eq", value: "true" }], sort_by: "", order: "default", limit: 0, offset: 0 }) } }));
     expect(q.matched).toBe(staff(40).filter((r) => r.is_active).length);
-    expect(q.returned).toBe(36 > 50 ? 50 : q.matched);
+    expect(q.returned).toBe(Math.min(50, q.matched));
   });
 });
