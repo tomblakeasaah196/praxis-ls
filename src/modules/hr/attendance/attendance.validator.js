@@ -271,6 +271,19 @@ const justify = z
 
 const reconcileRun = z.object({ date: d.optional() });
 
+/** HR correcting one person's day (14940). `status: null` hands the day back
+ *  to the reconciler; setting one needs a reason, as a waiver does. LATE is not
+ *  offered: lateness is a fact about a punch, not a decision. */
+const correctDay = z
+  .object({
+    status: z.enum(["PRESENT", "ABSENT", "ON_LEAVE", "OFF"]).nullable(),
+    reason: z.string().max(1000).optional(),
+  })
+  .refine((v) => v.status === null || !!(v.reason && v.reason.trim()), {
+    path: ["reason"],
+    message: "Say why this day is being changed.",
+  });
+
 /** Self-service rename. LABEL ONLY — there is deliberately no `status` key, so
  *  the employee-facing grant this rides on can never approve a device. */
 const deviceRename = z.object({ label: z.string().trim().min(1).max(80) });
@@ -279,7 +292,7 @@ const update = create.partial();
 const workSiteUpdate = workSite.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ attendance_id: z.string().guid() });
-const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, aiUpdate };
+const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, correctDay, aiUpdate };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -318,6 +331,7 @@ module.exports = {
   weeklyRun: mw("weeklyRun"),
   justify: mw("justify"),
   reconcileRun: mw("reconcileRun"),
+  correctDay: mw("correctDay"),
   schemas,
   MAX_WINDOW_DAYS,
   MAX_EMPLOYEE_IDS,

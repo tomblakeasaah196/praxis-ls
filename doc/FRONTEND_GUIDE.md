@@ -366,6 +366,7 @@ return `{ rows | data, error, loading, reload }`.
 | Bulk actions                     | `<BulkBar>` + `useRowSelection`                                                           | Announces the count; scoped to visible rows (§7.2).                                                                                                             |
 | Column control                   | `<ColumnsMenu>` + `useColumnVisibility`                                                   | Persists the HIDDEN set, per screen (§7.2).                                                                                                                     |
 | Row actions                      | `<RowActions>`                                                                            | Also what bounds the row-action button to the row height (§7.1).                                                                                                |
+| A map of places                  | `<GeoMap>`                                                                                | `components/geo-map/geo-map`. Street tiles through our own signed `/api/map-tiles` route (the provider key never reaches a browser), zoom and pinch, geofence circles, pins grouped when close, token colours. Lazy: Leaflet is never in the main bundle. Hand it plain pins and fences; it fetches nothing. |
 
 **See them all:** `npm run workbench` in `client/` opens the Ladle workbench —
 every primitive, every state, light and dark, with an a11y panel.

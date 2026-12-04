@@ -42,6 +42,19 @@ module.exports = {
     );
     return rows[0] || null;
   },
+  /** The schedule facts for a SET of employees, for lateness on the log
+   *  (owner decision, 4 Dec 2026). No 50-person cap: the set comes from rows
+   *  the server already read, never from a query string. */
+  async schedulesFor(client, employeeIds) {
+    const ids = Array.isArray(employeeIds) ? employeeIds.filter(Boolean) : [];
+    if (!ids.length) return [];
+    const { rows } = await client.query(
+      `SELECT employee_id, entity_id, work_schedule, work_days, expected_start_time, grace_minutes
+         FROM employee WHERE employee_id = ANY($1::uuid[])`,
+      [ids],
+    );
+    return rows;
+  },
   /** A punch by the phone's own reference, scoped to the employee who made it. */
   async findByClientRef(client, employeeId, clientRef) {
     const { rows } = await client.query(

@@ -15,23 +15,26 @@ import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { AttendanceDaysView } from "./attendance-days";
 import { AttendanceHistory, PeriodChips } from "./attendance-history";
 import { AttendanceMapTab } from "./attendance-map";
 import { periodRange, type Period } from "./attendance-period";
 import { SitePill } from "./attendance-site-pill";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { dateFmt, dateTimeFmt } from "@/lib/format";
+import { dateFmt, dateTimeFmt, distanceFmt, timeFmt, todayISO } from "@/lib/format";
+import { ZoneNote } from "./attendance-zone-note";
+import { InfoHint } from "@/components/ui/info-hint";
 import * as api from "@/lib/hr-api";
 import { reportActionError } from "@/lib/action-error";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 
 const shell = pageShell.wide;
-const today = () => new Date().toISOString().slice(0, 10);
+/* The LOCAL day: `toISOString()` is the UTC one, which in Douala between
+ * midnight and 01:00 is still yesterday. */
+const today = todayISO;
 
-const metres = (v: unknown) =>
-  v == null ? null : `${Math.round(Number(v))} m`;
+/** "734 km" rather than "734426 m"; null when nothing was measured. */
+const metres = (v: unknown) => (v == null ? null : distanceFmt(v));
 
 /**
  * Why a punch had no location, in a manager's words (14403).
@@ -110,7 +113,7 @@ export function HeldPunches() {
       label: "Clock In",
       render: (r) => (
         <span className="flex items-center gap-2">
-          <span className="num">{dateTimeFmt(r.clock_in_at)}</span>
+          <span className="num">{dateTimeFmt(r.clock_in_at, r.timezone)}</span>
           {r.punched_offline && <Pill tone="mute">Offline</Pill>}
         </span>
       ),
@@ -163,6 +166,7 @@ export function HeldPunches() {
       {promptDialog}
       <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
         Held for Approval <Pill tone="warn">{rows.length}</Pill>
+        <ZoneNote timeZone={rows[0]?.timezone} />
       </h2>
       <DataList
         columns={cols}
@@ -220,7 +224,9 @@ function AttendanceLog({ date }: { date: string }) {
       label: "Clock In",
       render: (r) => (
         <span className="flex items-center gap-2">
-          <span className="num">{dateFmt(r.clock_in_at)}</span>
+          <span className="num" title={r.expected_start ? `${tr("Expected at")} ${r.expected_start}` : undefined}>
+            {timeFmt(r.clock_in_at, r.timezone, date)}
+          </span>
           {r.is_late && (
             <Pill tone="bad">
               Late{r.minutes_late ? ` ${r.minutes_late}m` : ""}
@@ -237,9 +243,9 @@ function AttendanceLog({ date }: { date: string }) {
       label: "Clock Out",
       render: (r) =>
         r.clock_out_at ? (
-          <span className="num">{dateFmt(r.clock_out_at)}</span>
+          <span className="num">{timeFmt(r.clock_out_at, r.timezone, date)}</span>
         ) : (
-          <Pill tone="warn">open</Pill>
+          <Pill tone="warn">{tr("Still In")}</Pill>
         ),
     },
     {
@@ -310,8 +316,8 @@ function AttendanceLog({ date }: { date: string }) {
   return (
     <div>
       {confirmDialog}
-      <h2 className="mb-2 text-sm font-semibold text-muted-foreground">
-        Clock-ins
+      <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+        Clock-ins <ZoneNote timeZone={log.data?.[0]?.timezone} />
       </h2>
       <DataList
         columns={cols}
@@ -339,16 +345,17 @@ function AbsencePanel({ date }: { date: string }) {
   const provisional = a.data && a.data.reconciled === false;
   return (
     <div>
-      <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-        {provisional ? "Not in yet" : "Absent"}{" "}
-        <Pill tone={rows.length ? "bad" : "ok"}>{a.data?.count ?? 0}</Pill>
-      </h2>
-      {provisional && (
-        <p className="mb-2 text-[11px] text-muted-foreground">
-          This day has not been reconciled. People on approved leave are already
-          excluded; everyone else here may simply not have arrived.
-        </p>
-      )}
+      <div className="mb-2 flex items-center gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+          {provisional ? "Not In Yet" : "Absent"}{" "}
+          <Pill tone={rows.length ? "bad" : "ok"}>{a.data?.count ?? 0}</Pill>
+        </h2>
+        {provisional && (
+          <InfoHint label={tr("About Not In Yet")}>
+            {tr("Days are settled automatically every night. Until then this lists everyone expected who has not clocked in yet. People on approved leave are left out.")}
+          </InfoHint>
+        )}
+      </div>
       {a.loading ? (
         <div className="py-3 text-center micro">{tr("Loading…")}</div>
       ) : a.error ? (
@@ -982,13 +989,18 @@ function Devices() {
   );
 }
 
-type AttendanceView = "day" | "history" | "map" | "month";
+/*
+ * Three views (owner decision, 4 Dec 2026). "Reconciled Days" folded into
+ * History: History already showed every settled day with its deduction and
+ * its Waive button, and now carries the only-charged filter, the re-run and
+ * the per-person correction too. One place for the past.
+ */
+type AttendanceView = "day" | "history" | "map";
 
 const VIEWS: { key: AttendanceView; label: string }[] = [
   { key: "day", label: "Today" },
-  { key: "history", label: "History & Analytics" },
+  { key: "history", label: "History" },
   { key: "map", label: "Map" },
-  { key: "month", label: "Reconciled Days" },
 ];
 
 /**
@@ -1022,11 +1034,9 @@ function MapView() {
 export function AttendancePage() {
   const [date, setDate] = React.useState(today);
   /*
-   * The log answers "who badged in today"; the reconciled month answers "what
-   * did this cost, and is any of it wrong"; History & analytics (PR2) answers
-   * the one neither could — "what does this look like over a period, for the
-   * people I pick". Different questions, different windows, so they stay
-   * separate views rather than one crowded page.
+   * Today answers "who badged in, when and where"; History answers "what did
+   * this period look like and cost, for the people I pick", and is where a
+   * settled day is waived, corrected or re-run; Map answers "where from".
    *
    * History is the SAME widget My HR and the employee 360 mount, at a wider
    * scope. Three copies of this screen would be three answers to one question.
@@ -1077,10 +1087,8 @@ export function AttendancePage() {
         </>
       ) : view === "history" ? (
         <AttendanceHistory scope="hr" />
-      ) : view === "map" ? (
-        <MapView />
       ) : (
-        <AttendanceDaysView />
+        <MapView />
       )}
     </section>
   );

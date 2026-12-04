@@ -2,6 +2,7 @@
 "use strict";
 
 const service = require("./attendance.service");
+const reconcile = require("./attendance.reconcile");
 const validator = require("./attendance.validator");
 const { z } = require("zod");
 
@@ -45,6 +46,14 @@ module.exports = {
       permission: { module: "MOD-14", action: "approve" },
       confirm: true,
       describe: "Approve or reject a held clock-in. Approving makes the day count for pay; rejecting needs a reason.",
+    },
+    {
+      key: "correct_attendance_day",
+      service: (c, p, actor) => reconcile.correctDay(c, { id: p.attendance_day_id, status: p.status, reason: p.reason || null, actor }),
+      schema: validator.schemas.correctDay.and(z.object({ attendance_day_id: z.string().guid() })),
+      permission: { module: "MOD-14", action: "approve" },
+      confirm: true,
+      describe: "Change one employee's settled attendance day to Present, Absent, On leave or Day off, with a reason (status null undoes the change). The nightly run keeps the change; Absent carries the absence deduction, the others none.",
     },
     {
       key: "reopen_attendance",

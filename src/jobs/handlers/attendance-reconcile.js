@@ -92,9 +92,43 @@ async function runWeeklyStep(tenantMeta, env) {
   }
 }
 
+/**
+ * Catch-up (owner decision, 4 Dec 2026): any of the last two weeks the nightly
+ * run never wrote, oldest first, each on its own connection so one bad date
+ * cannot stop the others or yesterday. Only on the scheduled run (no explicit
+ * `date`): a job asked for one date does exactly that. Never throws.
+ */
+const CATCH_UP_DAYS = 14;
+async function catchUp(tenantMeta, env) {
+  let dates = [];
+  try {
+    dates = await registry.withTenantConnection(tenantMeta, env, async (c) => {
+      const timeZone = await reconcile.timezoneOf(c);
+      const yesterday = rules.localDate(new Date(Date.now() - 86400000), timeZone);
+      const missing = await reconcile.missingDates(c, { timeZone, days: CATCH_UP_DAYS });
+      return missing.filter((d) => d !== yesterday);
+    });
+  } catch (err) {
+    logger.error({ tenant: tenantMeta.slug, env, err: err && err.message }, "[attendance] catch-up could not list missed days");
+    return [];
+  }
+  const done = [];
+  for (const day of dates) {
+    try {
+      await registry.withTenantConnection(tenantMeta, env, (c) => reconcile.reconcileDate(c, { date: day }));
+      done.push(day);
+    } catch (err) {
+      logger.error({ tenant: tenantMeta.slug, env, day, err: err && err.message }, "[attendance] catch-up of a missed day failed");
+    }
+  }
+  if (done.length) logger.info({ tenant: tenantMeta.slug, env, days: done }, "[attendance] missed days reconciled");
+  return done;
+}
+
 module.exports = async function attendanceReconcile(job) {
   const { tenantMeta, env = "live", date = null } = job.data || {};
   if (!tenantMeta) throw new Error("attendance-reconcile job needs tenantMeta");
+  if (!date) await catchUp(tenantMeta, env);
   const out = await registry.withTenantConnection(tenantMeta, env, (c) => reconcile.reconcileDate(c, { date }));
   logger.info({ tenant: tenantMeta.slug, env, ...out }, "[attendance] day reconciled");
   // AFTER the reconcile has committed, on a connection of its own.
@@ -106,3 +140,4 @@ module.exports = async function attendanceReconcile(job) {
 // writer leaves the reconcile result untouched.
 module.exports.weeklyStep = weeklyStep;
 module.exports.runWeeklyStep = runWeeklyStep;
+module.exports.catchUp = catchUp;

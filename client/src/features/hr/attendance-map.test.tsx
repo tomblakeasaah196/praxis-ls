@@ -1,23 +1,24 @@
 /**
- * The attendance map tab and My HR's own pins (PR3).
+ * The attendance map tab and My HR's own pins, on the shared street map
+ * (owner decision, 4 Dec 2026).
  *
  * WHAT THESE PIN
  *
  *   - A pin is only ever drawn for a punch that HAD a coordinate. `Number(null)`
- *     is 0, so the failure mode is not a missing pin — it is a confident one in
- *     the Gulf of Guinea, which reads as a plausible outlier rather than as a
- *     null.
- *   - The ops overlay is fetched ONLY when the server said the caller holds the
- *     grant. An attendance-only manager must not fire a request that 403s, and
- *     must not see a commercial lane.
- *   - My HR reads `/attendance/punches/mine`, never the map endpoint. That is
- *     the boundary for "own pins only": an HR manager on their own My HR page
- *     must see themselves, not their team.
- *   - No tile key degrades to an OSM link rather than to a broken-looking map.
+ *     is 0, so the failure mode is not a missing pin: it is a confident one in
+ *     the Gulf of Guinea.
+ *   - A pin's popup says who, the exact clock times in the workplace's zone,
+ *     and the distance in km, never "734426 m".
+ *   - The street tiles come from the URL the server handed out; with none, the
+ *     map still draws and says the street map is off.
+ *   - My HR reads `/attendance/punches/mine`, never the map endpoint, so an HR
+ *     manager on their own My HR page sees themselves, not their team.
+ *
+ * Leaflet itself does not run in jsdom (no layout), so GeoMap is replaced by a
+ * stand-in that lists the data it was handed. The data is the contract.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen } from "@testing-library/react";
 
 /** Hoisted: `vi.mock` factories run before the module body, so a plain `const`
  *  declared below would not exist yet when the factory closes over it. */
@@ -52,10 +53,24 @@ vi.mock("@/lib/hr-api", async () => {
   };
 });
 
-// The coastline is a 500 kB dynamic import that adds nothing to these
-// assertions; the component is built to render without it (land is drawn
-// behind everything, so it may arrive late or never).
-vi.mock("@/features/dashboard/map/use-land", () => ({ useLandRings: () => null }));
+const geoMap = vi.fn();
+vi.mock("@/components/geo-map/geo-map", () => ({
+  GeoMap: (props: { pins: { id: string; title: string; tone: string; lines: string[] }[]; fences?: { id: string; label: string }[]; tileUrl?: string | null; label: string }) => {
+    geoMap(props);
+    return (
+      <div role="region" aria-label={props.label} data-tiles={props.tileUrl || ""}>
+        {props.pins.map((p) => (
+          <div key={p.id} data-testid="pin" data-tone={p.tone}>
+            {[p.title, ...p.lines].join(" | ")}
+          </div>
+        ))}
+        {(props.fences || []).map((f) => (
+          <div key={f.id} data-testid="fence">{f.label}</div>
+        ))}
+      </div>
+    );
+  },
+}));
 
 import { renderScreen } from "@/test/screen-harness";
 import { AttendanceMapTab, MyAttendanceMap } from "./attendance-map";
@@ -95,25 +110,6 @@ const mapPayload = (over: Partial<AttendanceMap> = {}): AttendanceMap => ({
   ...over,
 });
 
-/** The `coords` projection `toLanes` plots when a file carries no itinerary
- *  legs — the minimum shape that yields one drawable lane. */
-const TOWER = {
-  live_shipments: [
-    {
-      dossier_id: "d1",
-      ref: "OPS-1",
-      mode: "SEA",
-      status: "IN_TRANSIT",
-      origin: "Douala",
-      destination: "Antwerp",
-      coords: {
-        from: { name: "Douala", latitude: 4.05, longitude: 9.7 },
-        to: { name: "Antwerp", latitude: 51.22, longitude: 4.4 },
-      },
-    },
-  ],
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
   attendanceMap.mockResolvedValue(mapPayload());
@@ -124,122 +120,107 @@ beforeEach(() => {
 
 describe("AttendanceMapTab", () => {
   it("asks for the window it was given, and draws the pins and the fence", async () => {
-    const { container } = renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
-    await waitFor(() => expect(attendanceMap).toHaveBeenCalledWith({ from: FROM, to: TO }));
-    await screen.findByText(/1 pin/);
-    // One punch pin, plus the fence ring and its centre dot.
-    expect(container.querySelectorAll("svg circle").length).toBeGreaterThanOrEqual(3);
-    expect(screen.getByText(/1 worksite\(s\)/)).toBeInTheDocument();
+    renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
+    expect(await screen.findAllByTestId("pin")).toHaveLength(1);
+    expect(attendanceMap).toHaveBeenCalledWith({ from: FROM, to: TO });
+    expect(screen.getByTestId("fence")).toHaveTextContent("Bonabéri yard");
+    expect(screen.getByRole("region", { name: "Map of clock-in locations" })).toBeInTheDocument();
   });
 
-  it("does NOT fetch the operations lanes without the grant", async () => {
-    renderScreen(<AttendanceMapTab from={FROM} to={TO} />, {
-      routes: { "/dashboard/control-tower": TOWER },
-    });
-    await screen.findByText(/1 pin/);
-    // Attendance-only HR must never see commercial lanes — and must not fire a
-    // request that would 403 on their behalf.
-    expect(h.tenantSpy).not.toHaveBeenCalledWith("/dashboard/control-tower");
-    expect(screen.queryByText(/order leg/)).not.toBeInTheDocument();
-  });
-
-  it("fetches and draws the lanes when the server says the caller may see them", async () => {
-    attendanceMap.mockResolvedValue(mapPayload({ ops: { allowed: true } }));
-    renderScreen(<AttendanceMapTab from={FROM} to={TO} />, {
-      routes: { "/dashboard/control-tower": TOWER },
-    });
-    await waitFor(() =>
-      expect(h.tenantSpy).toHaveBeenCalledWith("/dashboard/control-tower"),
+  it("says who, the exact times in Douala time, and how far, in km", async () => {
+    attendanceMap.mockResolvedValue(
+      mapPayload({
+        punches: [
+          pin({
+            clock_in_at: "2026-12-04T07:47:00Z",
+            clock_out_at: "2026-12-04T16:05:00Z",
+            distance_m: 734426,
+            within_geofence: false,
+            location_status: "off_site",
+            work_site_id: "s1",
+          }),
+        ],
+      }),
     );
-    expect(await screen.findByText(/order leg/)).toBeInTheDocument();
-  });
-
-  it("counts no-GPS punches instead of pinning them", async () => {
-    attendanceMap.mockResolvedValue(mapPayload({ punches: [pin()], no_gps_count: 3 }));
     renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
-    // Never placed at 0,0 — said out loud instead.
-    expect(await screen.findByText(/3 punch\(es\) with no location/)).toBeInTheDocument();
+    const p = await screen.findByTestId("pin");
+    // 07:47 UTC is 08:47 in Douala.
+    expect(p).toHaveTextContent("Ada Mbarga");
+    expect(p).toHaveTextContent("04/12/2026");
+    expect(p).toHaveTextContent("In 08:47");
+    expect(p).toHaveTextContent("Out 17:05");
+    expect(p).toHaveTextContent("734 km from Bonabéri yard");
+    expect(p).not.toHaveTextContent("734426");
+    expect(p).toHaveAttribute("data-tone", "bad");
+    expect(screen.getByText(/Times in Douala time/)).toBeInTheDocument();
   });
 
-  it("degrades to an OSM link when no tile provider is configured", async () => {
-    const { container } = renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
-    expect(await screen.findByText(/No map tiles configured/)).toBeInTheDocument();
+  it("passes the server's tile URL through, and says when the street map is off", async () => {
+    attendanceMap.mockResolvedValue(mapPayload({ tile_url: "/api/map-tiles/{z}/{x}/{y}{r}.png?t=abc", tiles: "geoapify" }));
+    const first = renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
+    expect(await screen.findByRole("region")).toHaveAttribute("data-tiles", "/api/map-tiles/{z}/{x}/{y}{r}.png?t=abc");
+    expect(screen.queryByText(/Street map off/)).not.toBeInTheDocument();
+    first.unmount();
 
-    const dots = container.querySelectorAll("svg circle");
-    await userEvent.click(dots[dots.length - 1]);
-    const link = await screen.findByRole("link", { name: /OpenStreetMap/i });
-    expect(link.getAttribute("href")).toContain("mlat=4.05");
-    expect(link.getAttribute("href")).toContain("mlon=9.7");
-  });
-
-  it("says so when the window was cut short rather than showing a partial map silently", async () => {
-    attendanceMap.mockResolvedValue(mapPayload({ truncated: true }));
+    attendanceMap.mockResolvedValue(mapPayload({ tile_url: null }));
     renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
-    expect(await screen.findByText(/Too many punches to plot/)).toBeInTheDocument();
+    expect(await screen.findByText(/Street map off/)).toBeInTheDocument();
   });
 
-  it("tells a self-scoped caller that the pins are only their own", async () => {
+  it("counts the punches with no location instead of placing them", async () => {
+    attendanceMap.mockResolvedValue(mapPayload({ no_gps_count: 3 }));
+    renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
+    expect(await screen.findByText("3 punch(es) with no location")).toBeInTheDocument();
+  });
+
+  it("names a self-scoped map as the caller's own", async () => {
     attendanceMap.mockResolvedValue(mapPayload({ scope: "self", worksites: [] }));
     renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
-    expect(await screen.findByText(/Your own clock-in locations/)).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Map of your clock-in locations" })).toBeInTheDocument();
   });
 
-  it("renders an honest empty state when nothing in the window had a location", async () => {
-    attendanceMap.mockResolvedValue(mapPayload({ punches: [], worksites: [], no_gps_count: 2 }));
+  it("explains an empty window rather than drawing an empty map", async () => {
+    attendanceMap.mockResolvedValue(mapPayload({ punches: [], worksites: [] }));
     renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
-    expect(await screen.findByText(/Nothing to map/)).toBeInTheDocument();
+    expect(await screen.findByText("Nothing to map")).toBeInTheDocument();
+    expect(geoMap).not.toHaveBeenCalled();
   });
 });
 
-/* ── My HR: own pins only ─────────────────────────────────────────────────── */
+/* ── My HR ────────────────────────────────────────────────────────────────── */
 
 describe("MyAttendanceMap", () => {
   const row = (over: Partial<AttendanceRow> = {}): AttendanceRow => ({
-    attendance_id: "p1",
+    attendance_id: "r1",
     employee_id: "me",
-    employee_name: "Ada Mbarga",
+    employee_name: "Me",
     clock_in_at: "2026-08-03T06:20:00Z",
+    clock_out_at: null,
     latitude: 4.05,
     longitude: 9.7,
-    within_geofence: true,
-    geo_label: "Bonabéri yard",
     location_status: "on_site",
     ...over,
   });
 
-  it("reads /punches/mine — NOT the map endpoint", async () => {
+  it("reads the caller's own punches, never the team map", async () => {
     myPunches.mockResolvedValue([row()]);
-    renderScreen(<MyAttendanceMap from={FROM} to={TO} />);
-    await waitFor(() => expect(myPunches).toHaveBeenCalledWith({ from: FROM, to: TO }));
-    // The map endpoint would hand an HR manager their whole team on their own
-    // My HR page. The boundary is the endpoint, not a filter applied after.
+    renderScreen(<MyAttendanceMap from={FROM} to={TO} timeZone="Africa/Douala" tileUrl="/t" />);
+    expect(await screen.findAllByTestId("pin")).toHaveLength(1);
+    expect(myPunches).toHaveBeenCalledWith({ from: FROM, to: TO });
     expect(attendanceMap).not.toHaveBeenCalled();
+    expect(screen.getByRole("region")).toHaveAttribute("data-tiles", "/t");
   });
 
   it("never pins a punch that had no coordinates", async () => {
-    myPunches.mockResolvedValue([
-      row(),
-      row({ attendance_id: "p2", latitude: null, longitude: null, location_status: "no_gps" }),
-    ]);
-    const { container } = renderScreen(<MyAttendanceMap from={FROM} to={TO} />);
-    await screen.findByText(/1 pin/);
-    // `Number(null)` is 0: without a presence check this would be a second,
-    // confident pin at 0°N 0°E rather than a missing one.
-    expect(container.querySelectorAll("svg circle")).toHaveLength(1);
-    expect(screen.getByText(/1 punch\(es\) with no location/)).toBeInTheDocument();
-  });
-
-  it("draws no worksite fences — the site register is not 'my attendance'", async () => {
-    myPunches.mockResolvedValue([row()]);
+    myPunches.mockResolvedValue([row(), row({ attendance_id: "r2", latitude: null, longitude: null, location_status: "no_gps" })]);
     renderScreen(<MyAttendanceMap from={FROM} to={TO} />);
-    await screen.findByText(/1 pin/);
-    expect(screen.queryByText(/worksite\(s\)/)).not.toBeInTheDocument();
+    expect(await screen.findAllByTestId("pin")).toHaveLength(1);
+    expect(screen.getByText("1 punch(es) with no location")).toBeInTheDocument();
   });
 
   it("explains an empty map rather than showing a blank box", async () => {
-    myPunches.mockResolvedValue([]);
+    myPunches.mockResolvedValue([row({ latitude: null, longitude: null })]);
     renderScreen(<MyAttendanceMap from={FROM} to={TO} />);
-    expect(await screen.findByText(/Nothing to map/)).toBeInTheDocument();
-    expect(screen.getByText(/it is flagged, not refused/)).toBeInTheDocument();
+    expect(await screen.findByText("Nothing to map")).toBeInTheDocument();
   });
 });

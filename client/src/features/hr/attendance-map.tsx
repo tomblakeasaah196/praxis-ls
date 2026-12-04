@@ -1,310 +1,128 @@
 /**
- * The attendance map — punches as pins, worksites as fences, and (only for
- * somebody who may see them) the operations lanes underneath.
+ * The attendance map: clock-ins as pins on a real street map, worksites as
+ * their geofence circles (owner decision, 4 Dec 2026).
  *
- * ── IT IS THE SAME MAP AS OPERATIONS, NOT A SECOND ONE ─────────────────────
+ * ── ONE MAP, TWO HOMES ─────────────────────────────────────────────────────
  *
- * Decision 8 asks for the "same family as operations orders", and the way that
- * is honoured is by REUSING the Control Tower's projection (`buildMapModel`)
- * rather than restating it. Two projections in one product means a pin and the
- * yard it was taken at can land in different places, and nobody can tell which
- * of the two is lying. `buildMapModel` gained one additive option for this —
- * `points`, which fold into the same viewport fit — so an attendance-only user
- * with no lanes at all still gets a fitted map instead of `null`.
+ * The HR Map tab and an employee's own My HR history both draw the shared
+ * `<GeoMap>`, through the one `toPins` below, so a manager and the employee
+ * looking at the same punch read the same colour, time and distance.
  *
  * ── AND IT IS RBAC-GATED, WHICH IS WHY THE CLIENT DOES NOT CHOOSE ──────────
  *
- * The pins are whatever `/attendance/map` returned. The server decided the
- * scope from the caller's grants and says which row of the matrix they landed
- * on; this component never picks between a "team" and a "self" request. A
- * client that chose would be the thing enforcing the boundary, and the first
- * bug in it would be a colleague's coordinates.
+ * The HR pins are whatever `/attendance/map` returned. The server decided the
+ * scope from the caller's grants; this component never picks between a "team"
+ * and a "self" request. My HR reads `/attendance/punches/mine`, which resolves
+ * the employee from the token, so an HR manager on their own My HR page sees
+ * themselves, not their team.
  *
- * The lanes are fetched SEPARATELY, from the Control Tower's own endpoint,
- * and only when the map payload said the caller holds that grant. So an
- * attendance-only manager never makes the request at all, and HR does not carry
- * a second copy of the operations query.
- *
- * ── NO TILES IS NOT A BROKEN MAP ───────────────────────────────────────────
- *
- * Preview tiles need a platform Geoapify key. Without one the map degrades to
- * coastline, fences and pins — which is most of what it was for — plus an OSM
- * link per pin, rather than an empty grey rectangle that reads as an outage.
+ * The operations lanes the old outline map drew underneath are gone: on a
+ * street map zoomed to a Douala yard, a lane to Bangui is a line off the edge
+ * of the screen, and fetching the Control Tower for it cost a second request.
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { dateFmt } from "@/lib/format";
+import { dateDmy, distanceFmt, isoDayIn, timeFmt, zoneCity } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { tenant } from "@/lib/api-client";
 import * as api from "@/lib/hr-api";
-import {
-  buildMapModel,
-  landPaths,
-  MAP_H,
-  MAP_W,
-} from "@/features/dashboard/map/projection";
-import { useLandRings } from "@/features/dashboard/map/use-land";
-import { LANE_STROKE } from "@/features/dashboard/map/shipment-map";
-import { toLanes, type Lane, type Row } from "@/features/dashboard/model";
+import { GeoMap, type GeoFence, type GeoPin, type GeoTone } from "@/components/geo-map/geo-map";
 
-/** Metres per degree of latitude — good to a fraction of a percent anywhere,
- *  and this is a fence drawn at country zoom, not a survey. */
-const M_PER_DEG_LAT = 111320;
-
-/** Pin colour by what the punch's location actually was. Deliberately the same
- *  three words the pills use, so the map and the table cannot disagree. */
-const PIN_FILL: Record<string, string> = {
-  on_site: "rgb(var(--ok))",
-  off_site: "rgb(var(--bad))",
-  unfenced: "rgb(var(--warn))",
-  // A reading that arrived after the tap (14403): drawn, but in the warning
-  // colour, because it is where the phone found itself LATER, not a verdict.
-  delayed_gps: "rgb(var(--warn))",
-  no_gps: "rgb(var(--muted-foreground))",
+/** Pin colour by what the punch's location actually was. The same words the
+ *  pills use, so the map and the table cannot disagree. */
+const TONE: Record<string, GeoTone> = {
+  on_site: "ok",
+  off_site: "bad",
+  unfenced: "warn",
+  // A reading that arrived after the tap (14403): where the phone found itself
+  // LATER, not a verdict, so it is drawn in the warning colour.
+  delayed_gps: "warn",
+  no_gps: "mute",
 };
 
-const pinFill = (status?: string | null) =>
-  (status && PIN_FILL[status]) || "rgb(var(--muted-foreground))";
+const STATUS_WORD: Record<string, string> = {
+  on_site: "On-site",
+  off_site: "Off-site",
+  unfenced: "No Worksite Set",
+  delayed_gps: "Late Location",
+  no_gps: "No Location",
+};
 
-/** Where a coordinate can be looked at without a provider key. */
-const osmLink = (lat: number, lng: number) =>
-  `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`;
+/** Punches and fences as the map's plain data: who, when, where, how far. */
+function toPins(
+  punches: api.MapPunch[],
+  worksites: api.MapWorkSite[],
+  timeZone?: string | null,
+): GeoPin[] {
+  const siteName = new Map(worksites.map((w) => [w.work_site_id, w.name]));
+  return punches.map((p) => {
+    const lines: string[] = [];
+    if (p.clock_in_at) {
+      const day = isoDayIn(new Date(p.clock_in_at), timeZone);
+      const inAt = timeFmt(p.clock_in_at, timeZone);
+      const outAt = p.clock_out_at ? timeFmt(p.clock_out_at, timeZone, day) : tr("still open");
+      lines.push(`${dateDmy(day)} · ${tr("In")} ${inAt} · ${tr("Out")} ${outAt}`);
+    }
+    const status = p.location_status ? tr(STATUS_WORD[p.location_status] || p.location_status) : "";
+    if (p.distance_m != null) {
+      const site = (p.work_site_id && siteName.get(p.work_site_id)) || tr("the worksite");
+      lines.push(`${status ? `${status} · ` : ""}${distanceFmt(p.distance_m)} ${tr("from")} ${site}`);
+    } else if (status) {
+      lines.push(status);
+    }
+    if (p.geo_label) lines.push(p.geo_label);
+    return {
+      id: p.attendance_id,
+      lat: p.latitude,
+      lng: p.longitude,
+      tone: (p.location_status && TONE[p.location_status]) || "mute",
+      title: p.employee_name || tr("Clock-in"),
+      lines,
+    };
+  });
+}
 
-export type MapPoint = { lat: number; lng: number };
+function toFences(worksites: api.MapWorkSite[]): GeoFence[] {
+  return worksites.map((w) => ({ id: w.work_site_id, lat: w.latitude, lng: w.longitude, radius_m: w.radius_m, label: w.name }));
+}
 
-/* ── The canvas ───────────────────────────────────────────────────────────── */
-
-/**
- * Pure presentation: it is handed the pins it may draw and draws them. No
- * fetching and no permission logic, so the two containers below (the HR tab and
- * My HR's own-pins strip) cannot end up applying different rules to the same
- * picture.
- */
-export function AttendanceMapCanvas({
-  punches,
-  worksites = [],
-  lanes = [],
-  tiles = null,
-  noGpsCount = 0,
-  emptyHint,
+/** The line under every map: how many pins, the zone the times are in, and the
+ *  punches that had no location (counted, never placed). */
+function MapFooter({
+  pins,
+  fences,
+  noGps,
+  timeZone,
+  tiles,
 }: {
-  punches: api.MapPunch[];
-  worksites?: api.MapWorkSite[];
-  lanes?: Lane[];
-  tiles?: "geoapify" | null;
-  noGpsCount?: number;
-  emptyHint?: string;
+  pins: number;
+  fences: number;
+  noGps: number;
+  timeZone?: string | null;
+  tiles: boolean;
 }) {
-  const rings = useLandRings();
-  /*
-   * Two states, not one. With a single `active` toggled by both handlers, a
-   * mouse user's click ARRIVES AFTER their own mouseenter has already selected
-   * the pin — so clicking a pin closed the card that hovering had just opened,
-   * which reads as the map refusing to open. Hover previews; a click pins the
-   * card open and clicking again releases it. Keyboard and touch reach the same
-   * card through the click path alone.
-   */
-  const [hovered, setHovered] = React.useState<string | null>(null);
-  const [pinned, setPinned] = React.useState<string | null>(null);
-  const active = pinned || hovered;
-
-  const model = React.useMemo(() => {
-    // Everything that must be inside the frame: the pins AND the fences. A fit
-    // computed from the pins alone would push a worksite circle off the edge
-    // exactly when nobody clocked in near it, which is the case you most want
-    // to see.
-    const points: MapPoint[] = [
-      ...punches.map((p) => ({ lat: p.latitude, lng: p.longitude })),
-      ...worksites.map((w) => ({ lat: w.latitude, lng: w.longitude })),
-    ];
-    return buildMapModel(lanes, { points });
-  }, [punches, worksites, lanes]);
-
-  // `useLandRings` resolves to null until the 110m outlines have arrived, and
-  // deliberately stays null if they never do — the coast is drawn BEHIND
-  // everything, so a map without it is complete, just plainer.
-  const land = React.useMemo(
-    () => (model && rings && rings.length ? landPaths(model, rings) : ""),
-    [model, rings],
-  );
-
-  if (!model) {
-    return (
-      <EmptyState
-        title={tr("Nothing to map")}
-        hint={
-          emptyHint ||
-          tr(
-            "No punch in this window carried a location. Punches without GPS are still recorded — they are flagged, not placed.",
-          )
-        }
-      />
-    );
-  }
-
-  const activePunch = punches.find((p) => p.attendance_id === active) || null;
-
+  const city = zoneCity(timeZone);
   return (
-    <div>
-      <div className="rounded-lg border bg-[rgb(var(--surface-2))]">
-        <svg
-          viewBox={`0 0 ${MAP_W} ${MAP_H}`}
-          className="h-auto w-full"
-          role="img"
-          aria-label={tr("Map of clock-in locations")}
-        >
-          {land && (
-            <path d={land} fill="rgb(var(--muted))" stroke="none" opacity={0.55} />
-          )}
-          <path d={model.grid} stroke="rgb(var(--border))" strokeWidth={0.5} fill="none" />
-
-          {/* Lanes UNDER everything HR. They are context for where the work is,
-              not the subject of this screen, so they are drawn thin and dimmed
-              — but in the operations map's own per-mode colours, read from the
-              one exported table, so the two screens never describe the same
-              leg in different colours. */}
-          {model.lanes.map((l) => (
-            <path
-              key={l.id}
-              d={l.d}
-              fill="none"
-              stroke={LANE_STROKE[l.mode]}
-              strokeWidth={1.25}
-              strokeDasharray="4 3"
-              opacity={0.4}
-            >
-              <title>{l.title}</title>
-            </path>
-          ))}
-
-          {/* Worksite geofences. The radius is projected by measuring a point
-              one radius NORTH of the centre through the same projection —
-              rather than inventing a metres-per-pixel constant, which would be
-              wrong at every zoom but one. */}
-          {worksites.map((w) => {
-            const c = model.project(w.longitude, w.latitude);
-            const edge = model.project(
-              w.longitude,
-              w.latitude + w.radius_m / M_PER_DEG_LAT,
-            );
-            const r = Math.max(3, Math.abs(c.y - edge.y));
-            return (
-              <g key={w.work_site_id}>
-                <circle
-                  cx={c.x}
-                  cy={c.y}
-                  r={r}
-                  fill="rgb(var(--primary))"
-                  fillOpacity={0.08}
-                  stroke="rgb(var(--primary))"
-                  strokeOpacity={0.5}
-                  strokeWidth={1}
-                  strokeDasharray="3 2"
-                />
-                <circle cx={c.x} cy={c.y} r={2.5} fill="rgb(var(--primary))" />
-                <title>{`${w.name} — ${w.radius_m} m`}</title>
-              </g>
-            );
-          })}
-
-          {/* Pins last, so a punch is never hidden under a fence. */}
-          {punches.map((p) => {
-            const { x, y } = model.project(p.longitude, p.latitude);
-            const on = active === p.attendance_id;
-            return (
-              <g key={p.attendance_id}>
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={on ? 6 : 4}
-                  fill={pinFill(p.location_status)}
-                  stroke="rgb(var(--surface-1))"
-                  strokeWidth={1.25}
-                  className="cursor-pointer"
-                  onMouseEnter={() => setHovered(p.attendance_id)}
-                  onMouseLeave={() => setHovered(null)}
-                  onClick={() =>
-                    setPinned(pinned === p.attendance_id ? null : p.attendance_id)
-                  }
-                >
-                  <title>
-                    {[p.employee_name, dateFmt(p.clock_in_at), p.geo_label]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </title>
-                </circle>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+      <span className="micro normal-case text-muted-foreground">
+        {pins} {tr("pin(s)")}
+        {fences ? ` · ${fences} ${tr("worksite(s)")}` : ""}
+        {city ? ` · ${tr("Times in")} ${city} ${tr("time")}` : ""}
+      </span>
+      {noGps > 0 && (
+        /* Counted, never placed. Inventing a coordinate for a punch that had
+           none is the spoofing the guide forbids; dropping them in silence
+           makes the map read as "everybody was on site". */
+        <Pill tone="mute">
+          {noGps} {tr("punch(es) with no location")}
+        </Pill>
+      )}
+      {!tiles && (
         <span className="micro normal-case text-muted-foreground">
-          {punches.length} {tr("pin(s)")}
-          {worksites.length ? ` · ${worksites.length} ${tr("worksite(s)")}` : ""}
-          {model.lanes.length ? ` · ${model.lanes.length} ${tr("order leg(s)")}` : ""}
+          {tr("Street map off: add the Geoapify key in the platform console.")}
         </span>
-        {noGpsCount > 0 && (
-          /* Counted, never placed. Inventing a coordinate for a punch that had
-             none is the spoofing the guide forbids; dropping them in silence
-             makes the map read as "everybody was on site". */
-          <Pill tone="mute">
-            {noGpsCount} {tr("punch(es) with no location")}
-          </Pill>
-        )}
-        {!tiles && (
-          <span className="micro normal-case text-muted-foreground">
-            {tr("No map tiles configured — open a pin to view it on OpenStreetMap.")}
-          </span>
-        )}
-      </div>
-
-      {activePunch && (
-        <div className="mt-2 rounded-lg border p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-foreground">
-              {activePunch.employee_name || "—"}
-            </span>
-            <span className="num micro text-muted-foreground">
-              {dateFmt(activePunch.clock_in_at)}
-            </span>
-            {activePunch.location_status && (
-              <Pill
-                tone={
-                  activePunch.location_status === "on_site"
-                    ? "ok"
-                    : activePunch.location_status === "off_site"
-                      ? "bad"
-                      : "mute"
-                }
-              >
-                {activePunch.location_status}
-              </Pill>
-            )}
-          </div>
-          <p className="micro normal-case text-muted-foreground">
-            {activePunch.geo_label || tr("No place name")}
-            {activePunch.distance_m != null
-              ? ` · ${Math.round(activePunch.distance_m)} m ${tr("from the worksite")}`
-              : ""}
-            {activePunch.device_label ? ` · ${activePunch.device_label}` : ""}
-          </p>
-          <p className="num micro text-muted-foreground">
-            {activePunch.latitude.toFixed(5)}, {activePunch.longitude.toFixed(5)}{" "}
-            <a
-              className="underline"
-              href={osmLink(activePunch.latitude, activePunch.longitude)}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              {tr("Open on OpenStreetMap")}
-            </a>
-          </p>
-        </div>
       )}
     </div>
   );
@@ -313,14 +131,21 @@ export function AttendanceMapCanvas({
 /* ── My HR: the caller's own pins ─────────────────────────────────────────── */
 
 /**
- * The last unfinished PR2 contract item (guide §3.2, "own map pins only").
- *
- * Reads `/attendance/punches/mine`, which resolves the employee from the TOKEN
- * — not `/attendance/map`, which would hand an HR manager looking at their own
- * My HR page the whole team's pins. The endpoint is the boundary here, not a
- * filter applied afterwards.
+ * Reads `/attendance/punches/mine`, which resolves the employee from the TOKEN.
+ * The tile URL and the zone come from the history report the page already
+ * loaded, so this costs one request, not two.
  */
-export function MyAttendanceMap({ from, to }: { from: string; to: string }) {
+export function MyAttendanceMap({
+  from,
+  to,
+  timeZone,
+  tileUrl = null,
+}: {
+  from: string;
+  to: string;
+  timeZone?: string | null;
+  tileUrl?: string | null;
+}) {
   const punches = useResource(() => api.myPunches({ from, to }), [from, to]);
 
   const { pins, noGps } = React.useMemo(() => {
@@ -330,7 +155,7 @@ export function MyAttendanceMap({ from, to }: { from: string; to: string }) {
     for (const r of rows) {
       const lat = Number(r.latitude);
       const lng = Number(r.longitude);
-      // `Number(null)` is 0, so presence is tested before the coercion — a
+      // `Number(null)` is 0, so presence is tested before the coercion: a
       // finite check alone would pin every no-GPS punch at 0°N 0°E.
       if (r.latitude == null || r.longitude == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
         missing += 1;
@@ -347,25 +172,30 @@ export function MyAttendanceMap({ from, to }: { from: string; to: string }) {
         distance_m: r.distance_m == null ? null : Number(r.distance_m),
         within_geofence: r.within_geofence ?? null,
         geo_label: r.geo_label || null,
+        work_site_id: r.work_site_id || null,
         location_status: r.location_status,
       });
     }
-    return { pins: out, noGps: missing };
-  }, [punches.data]);
+    return { pins: toPins(out, [], timeZone), noGps: missing };
+  }, [punches.data, timeZone]);
 
   if (punches.error) return <ErrorState message={errMsg(punches.error)} />;
   if (punches.loading && !punches.data) {
     return <div className="micro text-muted-foreground">{tr("Loading…")}</div>;
   }
-
+  if (!pins.length) {
+    return (
+      <EmptyState
+        title={tr("Nothing to map")}
+        hint={tr("None of your clock-ins in this window carried a location.")}
+      />
+    );
+  }
   return (
-    <AttendanceMapCanvas
-      punches={pins}
-      noGpsCount={noGps}
-      emptyHint={tr(
-        "None of your punches in this window carried a location. A punch without GPS still counts — it is flagged, not refused.",
-      )}
-    />
+    <div>
+      <GeoMap pins={pins} tileUrl={tileUrl} label={tr("Map of your clock-in locations")} />
+      <MapFooter pins={pins.length} fences={0} noGps={noGps} timeZone={timeZone} tiles={!!tileUrl} />
+    </div>
   );
 }
 
@@ -381,55 +211,47 @@ export function AttendanceMapTab({
   className?: string;
 }) {
   const map = useResource(() => api.attendanceMap({ from, to }), [from, to]);
-  const allowedOps = !!map.data?.ops.allowed;
-
-  /*
-   * The lanes, from the Control Tower's OWN endpoint — and only once the map
-   * payload has confirmed the grant. Requesting them first and letting a 403
-   * decide would put a permission error on the screen of every attendance-only
-   * manager, for a layer they were never offered.
-   */
-  const tower = useResource(
-    () => (allowedOps ? tenant<Row>("/dashboard/control-tower") : Promise.resolve(null)),
-    [allowedOps],
+  const data = map.data;
+  const pins = React.useMemo(
+    () => (data ? toPins(data.punches, data.worksites, data.timezone) : []),
+    [data],
   );
-
-  const lanes = React.useMemo<Lane[]>(() => {
-    if (!allowedOps || !tower.data) return [];
-    const raw = Array.isArray(tower.data.live_shipments)
-      ? (tower.data.live_shipments as Row[])
-      : [];
-    return toLanes(raw);
-  }, [allowedOps, tower.data]);
+  const fences = React.useMemo(() => (data ? toFences(data.worksites) : []), [data]);
 
   if (map.error) return <ErrorState message={errMsg(map.error)} />;
-  if (map.loading && !map.data) {
+  if (map.loading && !data) {
     return <div className="micro text-muted-foreground">{tr("Loading…")}</div>;
   }
+  if (!pins.length && !fences.length) {
+    return (
+      <EmptyState
+        title={tr("Nothing to map")}
+        hint={tr("No clock-in in this window carried a location.")}
+      />
+    );
+  }
 
-  const data = map.data;
   return (
     <div className={cn("space-y-3", className)}>
-      <div>
-        <h2 className="text-sm font-semibold text-muted-foreground">{tr("Map")}</h2>
-        <p className="micro normal-case text-muted-foreground">
-          {data?.scope === "self"
-            ? tr("Your own clock-in locations. Other people's pins need the attendance view grant.")
-            : tr("Clock-in locations and worksite geofences for the window.")}
-          {allowedOps ? " " + tr("Order legs are shown underneath.") : ""}
-        </p>
-      </div>
       {data?.truncated && (
         <p className="micro normal-case text-[rgb(var(--warn))]">
-          {tr("Too many punches to plot them all — narrow the window.")}
+          {tr("Too many punches to plot them all. Narrow the window.")}
         </p>
       )}
-      <AttendanceMapCanvas
-        punches={data?.punches || []}
-        worksites={data?.worksites || []}
-        lanes={lanes}
-        tiles={data?.tiles ?? null}
-        noGpsCount={data?.no_gps_count || 0}
+      <GeoMap
+        pins={pins}
+        fences={fences}
+        tileUrl={data?.tile_url ?? null}
+        label={
+          data?.scope === "self" ? tr("Map of your clock-in locations") : tr("Map of clock-in locations")
+        }
+      />
+      <MapFooter
+        pins={pins.length}
+        fences={fences.length}
+        noGps={data?.no_gps_count || 0}
+        timeZone={data?.timezone}
+        tiles={!!data?.tile_url}
       />
     </div>
   );

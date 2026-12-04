@@ -241,6 +241,8 @@ function reconcileClient({ roster, firstDay = "2026-11-02" }) {
       if (/first_day/.test(s)) return { rows: firstDay ? [{ entity_id: "e1", first_day: firstDay }] : [] };
       if (/FROM attendance_log/.test(s)) return { rows: [] };
       if (/FROM leave_request/.test(s)) return { rows: [] };
+      // HR corrections for the date (14940): none in these fixtures.
+      if (/corrected_status IS NOT NULL/.test(s)) return { rows: [] };
       if (/FROM app_user/.test(s)) return { rows: [] };
       if (/INSERT INTO attendance_day/.test(s)) {
         const row = { employee_id: params[0], work_date: params[1], status: params[2], deduction_amount: params[10], justified: false };

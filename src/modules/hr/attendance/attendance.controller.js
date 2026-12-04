@@ -6,6 +6,7 @@ const service = require("./attendance.service");
 const reconcile = require("./attendance.reconcile");
 const weekly = require("./attendance.weekly");
 const geoapify = require("../../../services/geoapify.service");
+const mapTiles = require("../../../services/map-tiles.service");
 const identityCache = require("../../../shared/cache/identity-cache");
 const { resolveContext } = require("../../../services/spreadsheet");
 const { canSeeRegistrations } = require("../../master/_shared/confidential");
@@ -207,6 +208,13 @@ module.exports = {
     if (!row) throw new AppError("NOT_FOUND", "Attendance day not found", 404);
     res.json({ data: row });
   }),
+  correctDay: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => reconcile.correctDay(c, {
+      id: req.params.dayId, status: req.body.status, reason: req.body.reason ?? null, actor: actor(req),
+    }));
+    if (!row) throw new AppError("NOT_FOUND", "Attendance day not found", 404);
+    res.json({ data: row });
+  }),
   // Re-run a date by hand — after a punch is corrected, a leave is approved
   // late, or a rule is switched on. Idempotent by construction (see the
   // reconciler), so this is safe to press twice.
@@ -230,7 +238,11 @@ module.exports = {
   }),
   myAnalytics: asyncHandler(async (req, res) => {
     const { from, to } = req.validatedQuery;
-    res.json({ data: await req.tenantDb((c) => service.myAnalytics(c, { from, to, actor: actor(req) })) });
+    // The street-map tiles for My HR's own-pins map ride on the report the page
+    // already loads, resolved OUTSIDE the tenant connection like `map` below.
+    const tileUrl = await mapTiles.tileTemplate();
+    const data = await req.tenantDb((c) => service.myAnalytics(c, { from, to, actor: actor(req) }));
+    res.json({ data: { ...data, tile_url: tileUrl } });
   }),
 
   myPunches: asyncHandler(async (req, res) => {
@@ -318,6 +330,9 @@ module.exports = {
      * connection is held, and a rule with an exception is a rule people forget.
      */
     const tiles = (await geoapify.hasKey()) ? "geoapify" : null;
+    // The street-map tiles, through our own route so the key stays on the
+    // server (routes/map-tiles.js). Null without a provider key.
+    const tileUrl = tiles ? mapTiles.template() : null;
     const scope = canTeam ? "team" : "self";
     const data = await req.tenantDb((c) => service.mapLayer(c, { from, to, scope, actor: actor(req) }));
     res.json({
@@ -327,6 +342,7 @@ module.exports = {
          * degrades to coordinates and an OSM link rather than an empty grey
          * box that looks like a broken map. */
         tiles,
+        tile_url: tileUrl,
         ops: { allowed: canOps },
       },
     });

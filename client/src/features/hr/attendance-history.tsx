@@ -37,12 +37,14 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { money, dateFmt, enumLabel } from "@/lib/format";
+import { money, dateFmt, enumLabel, timeFmt } from "@/lib/format";
+import { useCan } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { SitePill } from "./attendance-site-pill";
 import { MyAttendanceMap } from "./attendance-map";
-import { WaiveModal } from "./attendance-days";
+import { CorrectDayModal, RerunDayModal, WaiveModal } from "./attendance-day-dialogs";
+import { ZoneNote } from "./attendance-zone-note";
 import { PERIODS, periodRange, type Period } from "./attendance-period";
 
 export type HistoryScope = "self" | "hr";
@@ -267,15 +269,21 @@ function DayTable({
   showEmployee,
   canDecide,
   busy,
+  timeZone,
   onWaive,
   onUphold,
+  onCorrect,
 }: {
   days: api.AttendanceDay[];
   showEmployee: boolean;
   canDecide: boolean;
   busy: string | null;
+  /** The workplace zone the clock times are read in (Africa/Douala). */
+  timeZone?: string | null;
   onWaive: (d: api.AttendanceDay) => void;
   onUphold: (d: api.AttendanceDay) => void;
+  /** HR changes one person's day. Absent = no Change button. */
+  onCorrect?: (d: api.AttendanceDay) => void;
 }) {
   return (
     <div className="lux-card overflow-hidden">
@@ -317,13 +325,18 @@ function DayTable({
                       <Pill tone={STATUS_TONE[d.status] || "mute"}>{d.status}</Pill>
                       {d.leave_type_name && <span className="micro normal-case">{d.leave_type_name}</span>}
                       {d.justified && <Pill tone="mute">{tr("Waived")}</Pill>}
+                      {d.corrected_status && (
+                        <span title={d.correction_reason || undefined}>
+                          <Pill tone="mute">{tr("Changed by HR")}</Pill>
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="num whitespace-nowrap px-3 py-1.5 text-muted-foreground">
-                    {d.first_clock_in_at ? dateFmt(d.first_clock_in_at) : "—"}
+                    {d.first_clock_in_at ? timeFmt(d.first_clock_in_at, timeZone, d.work_date) : "—"}
                   </td>
                   <td className="num whitespace-nowrap px-3 py-1.5 text-muted-foreground">
-                    {d.last_clock_out_at ? dateFmt(d.last_clock_out_at) : "—"}
+                    {d.last_clock_out_at ? timeFmt(d.last_clock_out_at, timeZone, d.work_date) : "—"}
                   </td>
                   <td className="num whitespace-nowrap px-3 py-1.5 text-right text-muted-foreground">
                     {d.minutes_late > 0 ? `${d.minutes_late} ${tr("min")}` : "—"}
@@ -345,8 +358,13 @@ function DayTable({
                   </td>
                   {canDecide && (
                     <td className="whitespace-nowrap px-3 py-1.5 text-right">
-                      {/* Waive/uphold stays exactly where it was: on the history
-                          rows that carry a deduction, and nowhere else. */}
+                      {/* Change is on every settled day; waive/uphold only on
+                          the rows that carry a deduction. */}
+                      {onCorrect && (
+                        <Button size="sm" variant="ghost" className="mr-1" onClick={() => onCorrect(d)}>
+                          {tr("Change")}
+                        </Button>
+                      )}
                       {charged &&
                         (d.justified ? (
                           <Button size="sm" variant="outline" loading={busy === d.attendance_day_id} onClick={() => onUphold(d)}>
@@ -427,6 +445,10 @@ export function AttendanceHistory({
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [waiving, setWaiving] = React.useState<api.AttendanceDay | null>(null);
+  const [correcting, setCorrecting] = React.useState<api.AttendanceDay | null>(null);
+  const [rerunning, setRerunning] = React.useState(false);
+  const [onlyCharged, setOnlyCharged] = React.useState(false);
+  const can = useCan("MOD-14");
 
   const self = scope === "self";
   // The selectors only make sense when the scope is not already decided.
@@ -465,7 +487,16 @@ export function AttendanceHistory({
   }, [employees.data]);
 
   const data = q.data;
-  const days = data ? data.days : [];
+  const days = React.useMemo(() => {
+    const all = data ? data.days : [];
+    return onlyCharged ? all.filter((d) => num(d.deduction_amount) > 0) : all;
+  }, [data, onlyCharged]);
+  // Yesterday: today is still running and settles tonight.
+  const yesterday = React.useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }, []);
 
   async function download(format: api.ExportFormat) {
     setDownloading(format);
@@ -512,7 +543,22 @@ export function AttendanceHistory({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PeriodChips period={period} window={win} onPeriod={choosePeriod} onWindow={setWin} />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {!self && (
+            <button
+              type="button"
+              className={cn("chip", onlyCharged && "on")}
+              aria-pressed={onlyCharged}
+              onClick={() => setOnlyCharged((v) => !v)}
+            >
+              {tr("Only Charged Days")}
+            </button>
+          )}
+          {!self && can("edit") && (
+            <Button size="sm" variant="outline" onClick={() => setRerunning(true)}>
+              {tr("Run a Day Again")}
+            </Button>
+          )}
           <Button size="sm" variant="outline" loading={downloading === "csv"} onClick={() => download("csv")}>
             {tr("CSV")}
           </Button>
@@ -585,18 +631,25 @@ export function AttendanceHistory({
 
           {days.length === 0 ? (
             <EmptyState
-              title={tr("No reconciled days in this window")}
-              hint={tr("Reconciliation runs overnight on completed days, so today is never here yet.")}
+              title={onlyCharged ? tr("Nothing charged in this window") : tr("No settled days in this window")}
+              hint={tr("Days settle on their own every night, so today appears tomorrow.")}
             />
           ) : (
-            <DayTable
-              days={days}
-              showEmployee={!self && !employeeId}
-              canDecide={!self}
-              busy={busy}
-              onWaive={setWaiving}
-              onUphold={uphold}
-            />
+            <div className="flex flex-col gap-1">
+              <div className="flex justify-end">
+                <ZoneNote timeZone={data.timezone} />
+              </div>
+              <DayTable
+                days={days}
+                showEmployee={!self && !employeeId}
+                canDecide={!self && can("approve")}
+                busy={busy}
+                timeZone={data.timezone}
+                onWaive={setWaiving}
+                onUphold={uphold}
+                onCorrect={!self && can("approve") ? setCorrecting : undefined}
+              />
+            </div>
           )}
 
           {/* Own map pins (guide §3.2) — SELF ONLY, and on the window the
@@ -607,7 +660,7 @@ export function AttendanceHistory({
           {self && !employeeId && (
             <div className="flex flex-col gap-2">
               <p className="micro">{tr("Where you clocked in")}</p>
-              <MyAttendanceMap from={win.from} to={win.to} />
+              <MyAttendanceMap from={win.from} to={win.to} timeZone={data.timezone} tileUrl={data.tile_url ?? null} />
             </div>
           )}
 
@@ -624,6 +677,17 @@ export function AttendanceHistory({
 
       {/* Waiving moves money off a payslip, so it keeps its reason and its own
           dialog — the SAME one the reconciled-days view raises, not a copy. */}
+      {correcting && (
+        <CorrectDayModal day={correcting} onClose={() => setCorrecting(null)} onSaved={q.reload} />
+      )}
+      {rerunning && (
+        <RerunDayModal
+          defaultDate={win.to < yesterday ? win.to : yesterday}
+          maxDate={yesterday}
+          onClose={() => setRerunning(false)}
+          onDone={q.reload}
+        />
+      )}
       {waiving && (
         <WaiveModal day={waiving} onClose={() => setWaiving(null)} onSaved={q.reload} />
       )}

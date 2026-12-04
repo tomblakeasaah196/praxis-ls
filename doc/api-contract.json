@@ -2,11 +2,11 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 143,
-  "route_count": 2026,
+  "route_count": 2032,
   "tiers": {
-    "public": 95,
-    "self-scoped": 146,
-    "gated": 1785
+    "public": 96,
+    "self-scoped": 147,
+    "gated": 1789
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -928,6 +928,12 @@
       "tier": "public"
     },
     "GET /api/platform/backup-agent/file": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/platform/backup-agent/host-settings": {
       "auth": false,
       "rbac": false,
       "validated": false,
@@ -3825,6 +3831,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/payroll/advance-requests/:requestId/agreement/view": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/payroll/advance-requests/mine": {
       "auth": true,
       "rbac": false,
@@ -3832,6 +3844,12 @@
       "tier": "self-scoped"
     },
     "GET /api/tenant/payroll/advance-requests/mine/:requestId/agreement": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/payroll/advance-requests/mine/:requestId/agreement/view": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -7221,6 +7239,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/platform/ops/standby/token": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/platform/ops/uptime/probe": {
       "auth": true,
       "rbac": true,
@@ -7360,6 +7384,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/ai/actions/:id/confirm": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/ai/answers/:id/tables/:n/export": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -7526,6 +7556,12 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "POST /api/tenant/attendance/days/:dayId/correct": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "POST /api/tenant/attendance/days/:dayId/justify": {
       "auth": true,

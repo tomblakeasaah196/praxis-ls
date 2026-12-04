@@ -147,6 +147,10 @@ function isWorkingDay(dayNumber, { work_days = null, weekendDays = [0, 6] } = {}
  *
  * @returns { status, minutes_late, deduction_pct, deduction_amount, hr_rule_id }
  */
+/** What HR may set a reconciled day to by hand (14940). LATE is not offered:
+ *  lateness is a fact about a punch, not a decision. */
+const CORRECTABLE_STATUSES = ["PRESENT", "ABSENT", "ON_LEAVE", "OFF"];
+
 function reconcileDay({
   clock_in_at = null,
   clock_out_at = null,
@@ -160,8 +164,27 @@ function reconcileDay({
   daily_rate = 0,
   latenessRule = null,
   absenceRule = null,
+  corrected_status = null,
 } = {}) {
   const nothing = { minutes_late: 0, deduction_pct: 0, deduction_amount: 0, hr_rule_id: null };
+
+  // HR's correction of ONE person's day (14940) outranks everything derived
+  // below, because it is a decision about what the day actually was. Only an
+  // ABSENT correction costs anything, and then exactly what an absence costs.
+  if (corrected_status && CORRECTABLE_STATUSES.includes(corrected_status)) {
+    if (corrected_status === "PRESENT") {
+      return { ...nothing, status: "PRESENT", first_clock_in_at: clock_in_at, last_clock_out_at: clock_out_at };
+    }
+    if (corrected_status === "ON_LEAVE" || corrected_status === "OFF") return { ...nothing, status: corrected_status };
+    const pctAbs = absenceRule && absenceRule.effect === "DEDUCT_PCT_DAY" ? Number(absenceRule.effect_value || 0) : 0;
+    return {
+      status: "ABSENT",
+      minutes_late: 0,
+      deduction_pct: pctAbs,
+      deduction_amount: round2((Number(daily_rate) * pctAbs) / 100),
+      hr_rule_id: absenceRule ? absenceRule.hr_rule_id : null,
+    };
+  }
 
   // Approved leave wins outright. Unpaid leave still costs the day, but it is
   // not a lateness and not misconduct — payroll prorates it (0698) and no rule
@@ -237,6 +260,7 @@ function resolveReward({ effect, effect_value, monthlySalary = 0 } = {}) {
 }
 
 module.exports = {
+  CORRECTABLE_STATUSES,
   round2,
   wallClock,
   parseHHMM,

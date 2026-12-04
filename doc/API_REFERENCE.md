@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2026 |
+| Routes | 2032 |
 | Modules mounted | 143 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2026 mounted routes, grouped by path prefix.
+All 2032 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -76,6 +76,7 @@ All 2026 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/platform/backup-agent/catalogue` | — |
 | GET | `/api/platform/backup-agent/file` | — |
+| GET | `/api/platform/backup-agent/host-settings` | — |
 | POST | `/api/platform/backup-agent/report` | — |
 
 ### `platform/catalogue`
@@ -181,6 +182,7 @@ All 2026 mounted routes, grouped by path prefix.
 | POST | `/api/platform/ops/objects/:slug/scan` | — |
 | POST | `/api/platform/ops/objects/:slug/sync` | — |
 | POST | `/api/platform/ops/restore/:slug` | — |
+| POST | `/api/platform/ops/standby/token` | — |
 | GET | `/api/platform/ops/support/:ticketId/context` | — |
 | GET | `/api/platform/ops/telemetry/:slug` | — |
 | GET | `/api/platform/ops/uptime` | — |
@@ -288,6 +290,7 @@ All 2026 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | POST | `/api/tenant/ai/actions/:id/confirm` | — |
+| POST | `/api/tenant/ai/answers/:id/tables/:n/export` | — |
 | POST | `/api/tenant/ai/ask` | — |
 | POST | `/api/tenant/ai/ask/stream` | — |
 | POST | `/api/tenant/ai/batches/:batchId/confirm` | — |
@@ -369,6 +372,7 @@ All 2026 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/attendance/clock-in` | — |
 | POST | `/api/tenant/attendance/clock-out` | — |
 | GET | `/api/tenant/attendance/days` | — |
+| POST | `/api/tenant/attendance/days/:dayId/correct` | — |
 | POST | `/api/tenant/attendance/days/:dayId/justify` | — |
 | GET | `/api/tenant/attendance/days/mine` | — |
 | GET | `/api/tenant/attendance/devices` | — |
@@ -1655,11 +1659,13 @@ All 2026 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/payroll/advance-requests` | — |
 | GET | `/api/tenant/payroll/advance-requests/:requestId` | — |
 | GET | `/api/tenant/payroll/advance-requests/:requestId/agreement` | — |
+| GET | `/api/tenant/payroll/advance-requests/:requestId/agreement/view` | — |
 | POST | `/api/tenant/payroll/advance-requests/:requestId/approve` | — |
 | POST | `/api/tenant/payroll/advance-requests/:requestId/decline` | — |
 | GET | `/api/tenant/payroll/advance-requests/mine` | — |
 | POST | `/api/tenant/payroll/advance-requests/mine` | — |
 | GET | `/api/tenant/payroll/advance-requests/mine/:requestId/agreement` | — |
+| GET | `/api/tenant/payroll/advance-requests/mine/:requestId/agreement/view` | — |
 | POST | `/api/tenant/payroll/advance-requests/mine/:requestId/cancel` | — |
 | POST | `/api/tenant/payroll/advance-requests/mine/:requestId/sign` | — |
 | GET | `/api/tenant/payroll/advances` | — |

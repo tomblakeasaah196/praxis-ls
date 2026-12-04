@@ -52,6 +52,8 @@ function clientFor({ punches = [], leaves = [], roster = [{
       if (/first_day/.test(s)) return { rows: [{ entity_id: "e1", first_day: "2026-01-05" }] };
       if (/FROM attendance_log/.test(s)) return { rows: punches };
       if (/FROM leave_request/.test(s)) return { rows: leaves };
+      // HR corrections for the date (14940): none in these fixtures.
+      if (/corrected_status IS NOT NULL/.test(s)) return { rows: [] };
       if (/FROM app_user/.test(s)) return { rows: [] };
       if (/INSERT INTO attendance_day/.test(s)) {
         const row = {

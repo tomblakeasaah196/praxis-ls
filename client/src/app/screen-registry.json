@@ -819,7 +819,7 @@
       "route": "/hr/attendance",
       "area": "hr",
       "module_key": "MOD-14",
-      "purpose": "Clock-in/out logs with optional GPS.",
+      "purpose": "Today's clock-ins with exact times, the history of settled days (waive, change one person's day, run a day again) and a street map of where people clocked in.",
       "actions": [
         "list_attendance",
         "get_attendance",
@@ -828,7 +828,8 @@
         "clock_out_attendance",
         "list_held_punches",
         "review_held_punch",
-        "reopen_attendance"
+        "reopen_attendance",
+        "correct_attendance_day"
       ],
       "title_fr": "Présences"
     },

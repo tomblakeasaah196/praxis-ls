@@ -306,6 +306,44 @@ function lateness(clockInAt, policy) {
 const NOTHING_RECORDED = new Set(["ABSENT", "WEEKEND", "OFF", "HOLIDAY"]);
 
 /**
+ * Lateness against each employee's OWN schedule (owner decision, 4 Dec 2026).
+ *
+ * The log and the clock-in query used to judge every punch against the tenant
+ * policy (08:00 + 10 minutes) while the reconciler charged against the
+ * person's own start and grace. Somebody who starts at 09:00 was shown "Late"
+ * and sent a query at 08:30, then charged nothing that night. This resolves
+ * the same calendar the reconciler uses, for a batch of rows in two queries.
+ *
+ * Returns a function: row -> { is_late, minutes_late, expected_start, timezone }.
+ */
+async function scheduleLateness(client, rows, policy) {
+  const ids = [...new Set(rows.map((r) => r && r.employee_id).filter(Boolean))];
+  const roster = await repo.schedulesFor(client, ids);
+  const byId = new Map(roster.map((e) => [e.employee_id, e]));
+  const ctx = roster.length
+    ? await calendar.loadContext(client, { entityIds: roster.map((e) => e.entity_id) })
+    : null;
+  return (row) => {
+    const none = { is_late: false, minutes_late: 0, expected_start: policy.startText, timezone: policy.timeZone };
+    if (!row || !row.clock_in_at) return none;
+    const emp = byId.get(row.employee_id);
+    if (!emp || !ctx) return { ...none, ...lateness(row.clock_in_at, policy) };
+    const cal = ctx.calendarFor(emp.entity_id);
+    const zone = (cal && cal.timezone) || ctx.fallbackTimezone || policy.timeZone;
+    const exp = calendar.forEmployee(ctx, emp, rules.localDate(row.clock_in_at, zone));
+    // A punch on a day off or a holiday is not late for anything.
+    if (!exp.isWorkingDay || exp.isHoliday) return { ...none, expected_start: exp.expectedStart, timezone: zone };
+    const minutes = rules.minutesLate({
+      clock_in_at: row.clock_in_at,
+      expected_start_time: exp.expectedStart,
+      grace_minutes: exp.graceMinutes,
+      timeZone: zone,
+    });
+    return { is_late: minutes > 0, minutes_late: minutes, expected_start: exp.expectedStart, timezone: zone };
+  };
+}
+
+/**
  * A reconciled row that records nothing true about the day (I-06).
  *
  * Two kinds, both left behind by the nightly run before it knew better:
@@ -638,9 +676,12 @@ module.exports = {
   async list(client, q = {}) {
     const policy = await attendancePolicy(client);
     const rows = await repo.list(client, { ...q, timeZone: policy.timeZone });
+    const lateFor = await scheduleLateness(client, rows, policy);
+    // `timezone` on each row so the screen prints the clock time in the
+    // workplace's zone and says which zone that is, not the reader's device.
     return rows.map((r) => ({
       ...r,
-      ...lateness(r.clock_in_at, policy),
+      ...lateFor(r),
       location_status: locationStatus(r),
     }));
   },
@@ -968,19 +1009,21 @@ module.exports = {
      *   keyed on (employee, work_date, rule). Without that the employee gets
      *   asked twice about one late morning.
      */
-    const policy = await attendancePolicy(client);
-    const late = lateness(row.clock_in_at, policy);
-    if (late.is_late) {
+    {
       try {
-        const rule = await latenessRule(client);
+        // Inside the try: resolving the schedule reads the database, and a
+        // failure there must not be the reason somebody cannot clock in.
+        const policy = await attendancePolicy(client);
+        const late = (await scheduleLateness(client, [row], policy))(row);
+        const rule = late.is_late ? await latenessRule(client) : null;
         if (rule && rule.auto_query) {
           await hrQuery.upsertAutoQuery(client, {
             employeeId: empId,
-            workDate: rules.localDate(row.clock_in_at, policy.timeZone),
+            workDate: rules.localDate(row.clock_in_at, late.timezone),
             rule,
             source: "CLOCK_IN",
             minutesLate: late.minutes_late,
-            expectedStart: policy.startText,
+            expectedStart: late.expected_start,
             // Not computed here: the daily rate depends on the month's working
             // days and the reconciler owns that arithmetic. Quoting a figure
             // the settlement might not match is worse than quoting none.
@@ -1181,7 +1224,8 @@ module.exports = {
    */
   async reviewQueue(client) {
     const rows = await repo.reviewQueue(client);
-    return rows.map((r) => ({ ...r, location_status: locationStatus(r) }));
+    const timezone = (await attendancePolicy(client)).timeZone;
+    return rows.map((r) => ({ ...r, timezone, location_status: locationStatus(r) }));
   },
 
   /**

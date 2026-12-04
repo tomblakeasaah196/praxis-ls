@@ -61,6 +61,10 @@ export type AttendanceRow = {
   device_status?: HrDevice["status"] | null;
   is_late?: boolean;
   minutes_late?: number;
+  /** The start the lateness was measured against: the person's own schedule. */
+  expected_start?: string | null;
+  /** The workplace zone the clock times belong to (e.g. Africa/Douala). */
+  timezone?: string | null;
   department?: string | null;
 };
 
@@ -307,7 +311,14 @@ export type AttendanceDay = {
   distance_m?: number | string | null;
   device_label?: string | null;
   device_trusted?: boolean | null;
+  /** HR's correction of this one day (14940). Null = as reconciled. */
+  corrected_status?: CorrectableStatus | null;
+  correction_reason?: string | null;
+  corrected_at?: string | null;
 };
+
+/** What HR may set a reconciled day to by hand. LATE is not offered. */
+export type CorrectableStatus = "PRESENT" | "ABSENT" | "ON_LEAVE" | "OFF";
 
 export type HrRule = {
   hr_rule_id: string;
@@ -342,6 +353,9 @@ export const myAttendanceDays = (p: { from: string; to: string }) =>
   tenant<AttendanceDay[]>("/attendance/days/mine" + qs(p));
 export const justifyDay = (dayId: string, body: { justified: boolean; justification?: string }) =>
   tenant<AttendanceDay>(`/attendance/days/${dayId}/justify`, { method: "POST", body });
+/** Change one person's reconciled day, or hand it back (`status: null`). */
+export const correctDay = (dayId: string, body: { status: CorrectableStatus | null; reason?: string }) =>
+  tenant<AttendanceDay>(`/attendance/days/${dayId}/correct`, { method: "POST", body });
 export const runReconcile = (date?: string) =>
   tenant<{ work_date: string; employees: number; written: number; chargeable: number }>(
     "/attendance/reconcile",
@@ -432,6 +446,8 @@ export type AttendanceAnalytics = {
   /** The row ceiling cut the window short. Narrow the selection. */
   truncated: boolean;
   timezone: string | null;
+  /** Street-map tiles for the own-pins map (see AttendanceMap.tile_url). */
+  tile_url?: string | null;
   /** "calendar" when expected days were resolved; null when they could not be. */
   expected_source: "calendar" | null;
 };
@@ -534,6 +550,8 @@ export type AttendanceMap = {
   timezone?: string | null;
   /** A tile provider, or null → coordinates plus an OSM link. */
   tiles?: "geoapify" | null;
+  /** Street-map tile template through our own server, or null with no key. */
+  tile_url?: string | null;
   ops: { allowed: boolean };
 };
 
