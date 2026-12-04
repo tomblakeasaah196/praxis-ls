@@ -168,6 +168,29 @@ const watchPass = asyncHandler(async (req, res) => {
   return res.json({ data: { pass, expires_at, reason: null } });
 });
 
+/**
+ * A ten-minute permission for one switch of the live copy (doc/STANDBY_RUNBOOK.md),
+ * for the console to hand to the ops server's watch service, which acts on it.
+ * Signed like a watch pass (the backup key), but its own kind, good for ONE
+ * action, once: a pass alone never switches anything. Issued by whichever server
+ * is serving the console, so it works while the standby stands in too.
+ */
+const STANDBY_TOKEN_MS = 10 * 60_000;
+const standbyToken = asyncHandler(async (req, res) => {
+  const key = await require("../../../services/platform/backup-crypto.service").resolveKey();
+  if (!key) throw new AppError("BACKUP_KEY_NOT_SET", "No backup encryption key is set, so the ops server cannot check a switch request", 503);
+  const u = req.platformUser;
+  const { pass, expires_at } = require("../../../services/platform/watch-pass").sign(key.identity, {
+    sub: `switch:${require("crypto").randomBytes(9).toString("base64url")}:${u.platform_user_id}`,
+    email: u.email,
+    name: u.full_name,
+    kind: "switch",
+    caps: ["ops.restore", `standby:${req.body.action}`],
+    ms: STANDBY_TOKEN_MS,
+  });
+  return res.json({ data: { token: pass, expires_at } });
+});
+
 // `pruneBackups`, not `pruneRetention`: the button says "apply retention", and
 // retention means the dumps AND the WAL archive. Calling the single-prefix
 // helper here is how the console spent months reporting a completed sweep that
@@ -514,6 +537,7 @@ module.exports = {
   backupOverview,
   backupPrune,
   watchPass,
+  standbyToken,
   objectStatus,
   objectSync,
   objectScan,

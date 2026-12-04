@@ -480,7 +480,9 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
     # Then prepare every database for the live copy (doc/STANDBY.md); it does
     # nothing unless STANDBY_PUBLISH=true, and never fails the deploy.
-    command: sh -c "npm run db:migrate:platform && npm run db:migrate:tenants && node scripts/db/standby-publish.js"
+    # Refused first while the standby server is in charge (doc/STANDBY_RUNBOOK.md):
+    # this server's databases are then out of date, or being rebuilt as copies.
+    command: sh -c "node scripts/ops/standby-role.js --require-active && npm run db:migrate:platform && npm run db:migrate:tenants && node scripts/db/standby-publish.js"
     restart: "no"
 
   api:

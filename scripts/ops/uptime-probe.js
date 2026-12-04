@@ -145,6 +145,9 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
 (async function main() {
+  // Dormant while the standby server is in charge (doc/STANDBY_RUNBOOK.md):
+  // its samples would land in this server's out-of-date copy.
+  await require("../../src/services/platform/standby/role-guard").gate("probe");
   if (!config.DATABASE_URL && !config.DB_HOST) {
     logger.error("no database configuration — the prober writes samples to the platform DB and cannot start without it");
     process.exit(1);

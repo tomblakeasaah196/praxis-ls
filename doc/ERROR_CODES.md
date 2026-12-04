@@ -82,7 +82,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ATTACHMENT_TOO_LARGE` | — | 1× | — |
 | `AUDIO_TOO_LARGE` | 413 | 1× | — |
 | `AUTH_REQUIRED` | 401 | 16× | — |
-| `BACKUP_KEY_NOT_SET` | 503 | 1× | — |
+| `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 16× | `INVALID_AMOUNT` |
 | `BAD_APPLIES_TO` | 422 | 1× | — |

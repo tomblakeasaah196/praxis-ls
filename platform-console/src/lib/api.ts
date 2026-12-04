@@ -562,6 +562,10 @@ export const platform = {
   ),
   putSetting: (section: string, key: string, body: { value?: Record<string, unknown>; secret?: string }) =>
     api<PlatformSetting>(`/settings/${encodeURIComponent(section)}/${encodeURIComponent(key)}`, { method: "PUT", body }),
+  /** A ten-minute permission for one switch of the live copy (doc/STANDBY_RUNBOOK.md),
+   *  handed to the ops server's watch service, which acts on it. ops.restore. */
+  standbyToken: (action: "switch-now" | "switch-back-now") =>
+    api<{ token: string; expires_at: string }>("/ops/standby/token", { method: "POST", body: { action } }),
   testSetting: (section: string, key: string) =>
     api<SettingTestResult>(`/settings/${encodeURIComponent(section)}/${encodeURIComponent(key)}/test`, { method: "POST" }),
   generateVapid: (subject?: string) =>

@@ -32,6 +32,7 @@ export function Integrations() {
           <MicrosoftGraphCard row={byKey["mail.microsoft_graph"]} onSaved={reload} />
           <GoogleGmailCard row={byKey["mail.google_gmail"]} onSaved={reload} />
           <BackupStorageCard row={byKey["storage.backup"]} keyRow={byKey["backup.encryption"]} onSaved={reload} />
+          <StandbySwitchCard row={byKey["standby.cloudflare"]} onSaved={reload} />
           <TurnCard />
           <SignwellCard rows={byKey} onSaved={reload} />
           <AlertsCard rows={byKey} onSaved={reload} />
@@ -270,6 +271,45 @@ function BackupStorageCard({ row, keyRow, onSaved }: { row?: PlatformSetting; ke
         </Field>
       </div>
 
+      <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+        <Button variant="primary" onClick={save} loading={busy}>Save</Button>
+      </div>
+    </Card>
+  );
+}
+
+/* Standby switch (doc/STANDBY_RUNBOOK.md) -----------------------------------
+ * A Cloudflare API token that may edit praxisls.com's DNS and nothing else
+ * (owner, 4 Dec 2026). The second server's standby agent reads it from its
+ * copy of the platform database, so it works when this server is down, and
+ * uses it to move the addresses between the two servers and to get its own
+ * certificate for them. Test only reads: the token, the zone, its records.
+ * ------------------------------------------------------------------------- */
+function StandbySwitchCard({ row, onSaved }: { row?: PlatformSetting; onSaved: () => void }) {
+  const v = (row?.value || {}) as Record<string, string>;
+  const { toast } = useToast();
+  const [zone, setZone] = useState(v.zone || "praxisls.com");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await platform.putSetting("standby", "cloudflare", { value: { zone: zone.trim() }, secret: secret.trim() || undefined });
+      toast("Standby switch key saved");
+      setSecret("");
+      onSaved();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Save failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="Standby Switch" actions={<TestButton section="standby" keyName="cloudflare" />}>
+      <div className="cols2">
+        <Field label="Cloudflare Zone"><input className="in" value={zone} onChange={(e) => setZone(e.target.value)} placeholder="praxisls.com" /></Field>
+        <Field label="Cloudflare API Token" hint={<SecretHint row={row} label="token" />}><input className="in" type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="••••••••" /></Field>
+      </div>
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
         <Button variant="primary" onClick={save} loading={busy}>Save</Button>
       </div>

@@ -1,0 +1,176 @@
+# Standby runbook: switching over, and back
+
+What happens when the main server fails, how long it takes, and how to act by hand.
+How the live copy itself is kept is `doc/STANDBY.md`. Addresses, accounts and keys
+are not in this public repository.
+
+## 1. The promise, and how the design meets it
+
+| Promised to customers | How it is met | Margin |
+| --- | --- | --- |
+| 99.9% a month (43 minutes) | Only a failure of the main server costs time, and a switch costs at most the times below | One failure a month fits |
+| Back within **15 minutes** by day (07:00 to 19:00 Lagos) | Detection up to 2 min, then the 10-minute hold-off, then the switch (measured in the drill, section 8) | See section 8 |
+| Back within **25 minutes** at night | The same with a 20-minute hold-off | See section 8 |
+| At most **1 minute** of entered data at risk | The copy runs a second or two behind (measured every 10 seconds, end to end); an email if it falls 60 seconds behind for 3 minutes | About 58 seconds |
+
+"Switch Now" (an email link or the console) skips the hold-off entirely.
+
+## 2. Who decides: the standby agent on the ops server
+
+It runs every 10 seconds (`ops-server/standby/agent/`, rules in `controller.js`,
+pinned by `tests/unit/standby-switch.test.js`).
+
+### Two independent observers
+
+1. **The outside watcher** on the ops server checks the main server **directly**
+   every minute: its app at its own address, with its own certificate, not through
+   any name that Cloudflare carries.
+2. **Cloudflare**, asked through its proxy every minute. A 521 to 524 is Cloudflare's
+   own network saying it cannot reach the main server; a 502 to 504 is the main
+   server's web server saying the app is not there. If the ops server cannot reach
+   Cloudflare at all, that proves nothing about the main server (the ops server is
+   the one cut off), so it never counts as "down".
+
+Both must say down. One alone never starts anything.
+
+### The hold-off
+
+A provider restart can take 4 to 5 minutes, so the agent waits: **10 minutes** from
+07:00 to 19:00 Lagos, **20 minutes** otherwise. It emails (and pushes to the admin
+app) at the start and every 5 minutes with the countdown and a one-time **Switch
+now** link. If either observer says the main server answers again, it emails
+"Main server back: no switch needed" and stops. At the end, if both still say down,
+it switches.
+
+Automatic switching is **armed** only when the addresses already go through
+Cloudflare's proxy to one of the two servers, the Cloudflare key is saved, and the
+ops server holds its certificate. Ops Server shows "Armed" or "Manual Only" and why.
+
+## 3. The switch over
+
+In order, each step timed and kept in the history (Ops Server, Last Switch):
+
+1. **The main server is told to stand down.** The agent writes a signed note,
+   "the standby is in charge" (`src/services/platform/standby/role.js`), served at
+   `/watch/role` on the ops server. The main server's API, worker, uptime probe and
+   migrations read it every few seconds and stay **dormant** while it says so: no
+   database connection, no jobs, 503 to every request. A main server that comes
+   back after the switch therefore never takes writes or sends emails twice.
+2. **If the main server still answers** (a drill, or Switch Now while it limps):
+   its app stops writing, its last rows reach the copy (a heartbeat through each
+   database), and every table is counted on both servers. Any difference stops the
+   switch. Nothing is lost.
+3. **The copy becomes the database**: the subscriptions stop, schema changes still
+   waiting are applied, every sequence is set exactly past its column.
+4. **The app on the ops server restarts as a normal server**, with the worker.
+5. **The ops server's web server routes the tenant addresses to it**
+   (`standby-route.caddy`).
+6. **Cloudflare moves the addresses**: the proxied A records pointing at the main
+   server now point at the ops server. Only those; DNS-only records (the admin
+   console, the call relays, mail) are never touched. Users keep the same
+   addresses and stay signed in (their sessions are in the copied databases).
+
+What is not carried: jobs waiting in the main server's queue at the moment it died
+(the next run of each recurring job picks up), and data entered in the last second
+or two before an unplanned failure.
+
+## 4. Standing in, and the switch back
+
+When the main server answers again (its database reachable through the tunnel):
+
+1. **Its databases are rebuilt as copies of the ops server's.** Its own stale
+   databases are renamed aside, `<name>__before_<time>`, never dropped: they may
+   hold the last second of writes from before the failure. Delete them once the
+   owner agrees nothing in them is needed.
+2. **When it has been back 30 minutes and holds everything** entered on the
+   standby, the switch back is booked for the next quiet time (22:00 to 05:00
+   Lagos; within the window, 15 minutes ahead), with an email when booked and 30
+   minutes before. Switch Back Now does it sooner.
+3. **The switch back**: the ops server shows a "saving" page; its app and worker
+   stop; one last heartbeat proves the main server has every row; every table is
+   counted on both servers (any difference: nothing is switched, the standby serves
+   again, and an urgent email says why); the main server's sequences are set; the
+   ops server subscribes to the main server again from that exact point (no fresh
+   copy); the note says "the main server is in charge"; its dormant processes
+   restart for real; once its app answers, Cloudflare moves the addresses back; an
+   email reports the pause and the counts.
+
+## 5. Never two writers
+
+| Risk | What stops it |
+| --- | --- |
+| The main server comes back after the switch and serves | The signed note: its API, worker, probe and migrations stay dormant, from their first second (the last note is also kept on its disk, in case the ops server cannot be reached at that moment) |
+| A deploy reaches the main server during a stand-in | `migrate` runs `scripts/ops/standby-role.js --require-active` first and fails, so the Deploy stops before anything changes |
+| Someone writes to the copy before it takes over | Its app's connections are read-only (`PGOPTIONS`); its worker does not run |
+| A switch back with rows missing on the main server | Exact counts of every table on both sides first; any difference and nothing is switched |
+| Switching back to a main server that never caught up | The switch back waits for "in step" (a heartbeat round trip) |
+
+## 6. Doing it by hand
+
+On the ops server (`ssh ubuntu@<ops server>`):
+
+```
+sudo docker exec praxis-standby-agent node agent.js status          # everything it last saw
+sudo docker exec praxis-standby-agent node agent.js switch-now      # switch over (planned if the main server answers)
+sudo docker exec praxis-standby-agent node agent.js switch-back-now # switch back, once the main server holds everything
+sudo docker exec praxis-standby-agent node agent.js return-status   # how far the main server is behind
+sudo docker exec praxis-standby-agent node agent.js verify          # exact row counts, both servers
+sudo docker logs -f praxis-standby-agent                            # what it is doing
+```
+
+In the admin console: **Ops Server**, card **Switch Over** (needs `ops.restore`).
+During a hold-off, the email's **Switch now** link works once, until the switch, on
+a device that has signed in to the console before.
+
+If the ops server itself is gone for good and the main server must serve again
+(EMERGENCY ONLY, never while the standby serves users):
+
+```
+cd /root/praxis-ls && docker compose run --rm api node scripts/ops/standby-role.js --take-over
+docker compose restart api api-standby worker uptime-probe
+```
+
+## 7. If a switch stops half way
+
+The agent never tries again on its own after a failed switch; it emails "URGENT"
+and waits for a person.
+
+- **Over, stopped before step 3** (counts differed, the main server's last rows
+  did not arrive): the agent hands the note straight back, so the main server
+  serves again within seconds. If it ever did not, `node agent.js release-main`
+  does it (refused once the ops server has taken over).
+- **Over, stopped after step 3**: the ops server holds the data. Finish by hand:
+  check `status`, move the Cloudflare records to the ops server in the dashboard if
+  step 6 did not run, check the web server route (`/opt/praxis-ops/edge/local/standby-route.caddy`).
+- **Back, stopped**: the ops server serves again by itself (it restarts its app and
+  route). Read the email for why; most often a count differed, which means a row
+  reached one side only: compare with `verify`, then try again.
+
+## 8. Measured
+
+The drill switches over and back on purpose, at a quiet hour, with the main server
+healthy (so the switch over is the planned kind, counts compared). Monthly drills
+(first Sunday, 02:00 Lagos) are switched on with
+`node agent.js drills on` only after the owner approves the first one; each sends
+its report by email.
+
+| Drill | Switch over | Switch back ("saving" pause) | Rows lost |
+| --- | --- | --- | --- |
+| First drill | to be measured | to be measured | to be measured |
+
+## 9. Setup for the switch (once)
+
+1. **The Cloudflare key**, created by the owner: My Profile, API Tokens, "Edit zone
+   DNS", zone praxisls.com only. Pasted in the console: Integrations, **Standby
+   Switch**, then Test.
+2. **The ops server's certificate** for `*.praxisls.com`: the agent gets it by itself
+   from Let's Encrypt with that key (DNS proof, like the main server's), within a
+   minute of the key being saved.
+3. **The addresses through Cloudflare's proxy** (with the owner's OK at that moment):
+   SSL/TLS mode **Full (strict)**; the main server's nginx trusts Cloudflare's
+   addresses for the visitor's real address (`CF-Connecting-IP`); then the apex and
+   the wildcard record switched to proxied. TURN, mail and the admin console stay
+   DNS only.
+4. **The main server reads the note**: `STANDBY_ROLE_URL=https://admin.praxisls.com/watch/role`
+   in its `.env`, then a deploy.
+5. **The first drill**, on the owner's go; the numbers go in section 8.

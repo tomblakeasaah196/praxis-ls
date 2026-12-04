@@ -63,6 +63,11 @@ else
   echo "unchanged"
 fi
 
+# The network the live copy and the web server share (it must exist before
+# either compose project starts).
+docker network inspect praxis-standby-net >/dev/null 2>&1 || docker network create praxis-standby-net >/dev/null
+install -d -m 755 "$OPS/standby" "$OPS/standby/certs"
+
 echo "== live copy (doc/STANDBY.md)"
 # A failure here must not keep the console and the watch service from their
 # update: it is reported, the edge is installed, and the run still fails at
@@ -147,7 +152,7 @@ if changed edge-conf edge; then
   # Check the new Caddyfile before it replaces the one that works.
   check="$(mktemp -d)"
   cp "$SRC/edge/conf/Caddyfile" "$check/Caddyfile"
-  if ! docker run --rm --network none -v "$check:/etc/caddy:ro" -v "$EDGE/local:/etc/caddy-local:ro" "$CADDY_IMAGE" \
+  if ! docker run --rm --network none -v "$check:/etc/caddy:ro" -v "$EDGE/local:/etc/caddy-local:ro" -v "$OPS/standby/certs:/certs:ro" "$CADDY_IMAGE" \
       caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>"$check/err"; then
     cat "$check/err" >&2
     rm -rf "$check"

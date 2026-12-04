@@ -43,7 +43,8 @@ cp "$ROOT/ops-server/deploy/"{install-all.sh,receive.sh,tls-mode.sh} "$STAGE/"
 # components, the tunnel, the relay's entrypoint (the main server's own), and
 # this commit's source for the agent to build the app from, natively for ARM.
 cp "$ROOT/ops-server/standby/"{docker-compose.yml,install.sh} "$STAGE/standby/"
-cp "$ROOT/ops-server/standby/agent/"{agent.js,plan.js,Dockerfile} "$ROOT/src/services/platform/standby/objects.js" \
+cp "$ROOT/ops-server/standby/agent/"{agent.js,plan.js,controller.js,cloudflare.js,switch.js,Dockerfile} \
+   "$ROOT/src/services/platform/standby/"{objects.js,role.js} "$ROOT/src/services/platform/watch-pass.js" \
    "$ROOT/ops-server/backup-agent/mail.js" "$ROOT/src/services/platform/alert-mail.js" "$STAGE/standby/agent/"
 cp "$ROOT/ops-server/standby/link/"{Dockerfile,link.sh} "$STAGE/standby/link/"
 cp "$ROOT/docker/coturn/docker-entrypoint.sh" "$STAGE/standby/turn/"

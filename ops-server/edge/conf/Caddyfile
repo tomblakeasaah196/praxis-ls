@@ -74,6 +74,11 @@
 	}
 }
 
+# The tenant addresses, for when the live copy stands in (doc/STANDBY_RUNBOOK.md).
+# Written by the standby agent once it holds a certificate for them; until then
+# the pattern matches no file, which Caddy accepts.
+import /etc/caddy-local/standby-site*.caddy
+
 # Any other name or a bare address on port 80: only the watcher's health, for
 # the GitHub probe, which checks this server by its address (a secret) and so
 # needs neither DNS nor a certificate. Everything else is refused.

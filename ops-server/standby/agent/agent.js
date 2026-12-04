@@ -18,12 +18,23 @@
  * backup key) so the copy's app runs with exactly the main server's `.env`,
  * and it builds the copy's app image when a deploy brings new code.
  *
+ * It also runs the switch (switch.js, with the rules in controller.js):
+ * the two observers, the hold-off and its emails, the switch over and back,
+ * Cloudflare, this server's web server route and certificate, and drills.
+ *
  * Commands (docker exec praxis-standby-agent node agent.js <command>):
  *
  *   status           what the loop last saw
  *   verify           exact row counts of every table, main against copy
+ *   switch-now       ask the loop to switch over now (as the console does)
+ *   switch-back-now  ask the loop to switch back, once the main server holds
+ *                    everything entered here
+ *   drill            switch over and straight back, timed, report emailed
+ *   drills on|off    the monthly drill (first Sunday, 02:00 Lagos)
+ *   release-main     hand the role note back to the main server after a
+ *                    switch over that stopped before this server took over
  *   promote          take over: stop copying, set sequences, start the app
- *                    for real (the switch of addresses is the controller's)
+ *                    for real (switch-now also moves the addresses)
  *   reverse-sync     after a stand-in, rebuild the main server's databases as
  *                    copies of this one (the stale ones are kept aside)
  *   return           at a quiet moment: freeze, let the main server catch the
@@ -56,6 +67,7 @@ function sibling(name, repoPath) {
   return null;
 }
 const objects = sibling("objects", "../../../src/services/platform/standby/objects");
+const roleNote = sibling("role", "../../../src/services/platform/standby/role");
 // Optional: without it the agent logs instead of emailing.
 const mail = sibling("mail", "../../backup-agent/mail");
 
@@ -697,6 +709,32 @@ async function writeRole(role) {
   await fsp.writeFile(path.join(CFG.stateDir, "role"), `${role}\n`, { mode: 0o644 });
 }
 
+/**
+ * Which server is in charge, as the signed note the main server reads
+ * (src/services/platform/standby/role.js, served at /watch/role). Written
+ * BEFORE this server takes over, so a main server that still runs goes
+ * dormant within seconds, and AFTER it hands back, so the main server starts
+ * serving only once this one has stopped. The epoch only grows.
+ */
+const ROLE_NOTE = () => path.join(CFG.stateDir, "role.json");
+
+async function inCharge() {
+  const e = mainEnv();
+  const n = await readJson(ROLE_NOTE(), null);
+  return e && n ? roleNote.verify(e.ENCRYPTION_KEY, n) : null;
+}
+
+async function setInCharge(active) {
+  const e = mainEnv();
+  if (!e || !e.ENCRYPTION_KEY) throw new Error("the main server's ENCRYPTION_KEY is not here, so the role note cannot be signed");
+  const cur = await inCharge();
+  if (cur && cur.active === active) return cur;
+  const note = roleNote.sign(e.ENCRYPTION_KEY, { active, epoch: (cur ? cur.epoch : 0) + 1 });
+  await writeJson(ROLE_NOTE(), note, 0o644);
+  log("role note written", { active, epoch: note.epoch });
+  return note;
+}
+
 /* ── a lock, so a command and the loop never act at once ─────────────────── */
 
 const LOCK = () => path.join(CFG.stateDir, "command.lock");
@@ -746,6 +784,9 @@ async function cycle(state) {
     status.problems.push(state.settings?.error || "the main server's settings are not here yet");
     return status;
   }
+
+  // A role note from the start, so the main server's guard always has one.
+  if (!(await inCharge())) await setInCharge(status.role === "active" ? "standby" : "main").catch((err) => log("role note not written", { err: err.message }));
 
   await maybeBuild(state);
   status.build = state.build || null;
@@ -844,6 +885,26 @@ async function alerts(state, status) {
   log(out.sent ? "alert emailed" : "alert not emailed", { subject, reason: out.reason || null });
 }
 
+/* ── the switch (switch.js decides with controller.js; this gives it hands) ─ */
+
+const passes = sibling("watch-pass", "../../../src/services/platform/watch-pass");
+// Built on first use, once every helper below exists.
+let swInstance = null;
+const sw = {
+  tick: (...a) => switchModule().tick(...a),
+};
+function switchModule() {
+  if (!swInstance) {
+    swInstance = require("./switch").createSwitch({
+      CFG, log, run, compose, readJson, writeJson, writeSecret, mainEnv, localEnv, onLocal, onMain, mail, passes,
+      identity: readIdentity,
+      lastStatus: () => readJson(path.join(CFG.stateDir, "status.json"), {}),
+      record, readRole, promote, giveBack, reverseSync, returnReadiness, countRows, setInCharge,
+    });
+  }
+  return swInstance;
+}
+
 async function loop() {
   log("standby agent started", { root: CFG.root });
   for (;;) {
@@ -853,14 +914,17 @@ async function loop() {
       try {
         const status = await cycle(state);
         await alerts(state, status);
-        status.history = (state.history || []).slice(-20);
+        if (mainEnv()) await sw.tick(state, status).catch((err) => log("switch tick failed", { err: err.message }));
+        status.history = (await readJson(HISTORY(), [])).slice(-20);
         await writeJson(path.join(CFG.stateDir, "status.json"), status, 0o644);
       } catch (err) {
         log("cycle failed", { err: err.message });
       } finally {
+        // Saved while the lock is still held, so a command waiting for it
+        // reads this state, and its own change is not overwritten by ours.
+        await writeJson(path.join(CFG.stateDir, "agent.json"), state, 0o600).catch(() => {});
         await dropLock();
       }
-      await writeJson(path.join(CFG.stateDir, "agent.json"), state, 0o600);
     }
     const wait = Math.max(1000, CFG.loopSeconds * 1000 - (Date.now() - started));
     await new Promise((r) => setTimeout(r, wait));
@@ -869,11 +933,12 @@ async function loop() {
 
 /* ── commands ────────────────────────────────────────────────────────────── */
 
+/** Switches and their timings, newest last (its own file: the loop rewrites agent.json). */
+const HISTORY = () => path.join(CFG.stateDir, "history.json");
 async function record(event) {
-  const file = path.join(CFG.stateDir, "agent.json");
-  const state = await readJson(file, {});
-  state.history = [...(state.history || []), { at: new Date().toISOString(), ...event }].slice(-50);
-  await writeJson(file, state, 0o600);
+  const list = await readJson(HISTORY(), []);
+  list.push({ at: new Date().toISOString(), ...event });
+  await writeJson(HISTORY(), list.slice(-50), 0o644);
 }
 
 /**
@@ -920,6 +985,9 @@ async function promote({ reason = "by hand" } = {}) {
   const steps = [];
   const step = (name) => steps.push({ name, ms: Date.now() - t0 });
   if ((await readRole()) === "active") throw new Error("this server is already the active one");
+  // First: the main server, if it still runs, goes dormant (role-guard.js).
+  await setInCharge("standby");
+  step("main server told to stand down");
   const { dbs, received } = await promoteDatabases(step);
   await writeRole("active");
   await writeAppEnv({ active: true });
@@ -950,10 +1018,19 @@ async function reverseSync() {
   const dbs = await onLocal(c.platformDb, async (cli) => [c.platformDb, ...(await cli.query(
     "SELECT DISTINCT db_name FROM platform.tenant_database WHERE coalesce(is_active, true) ORDER BY db_name")).rows
     .map((r) => r.db_name).filter((d) => d !== c.platformDb)]);
-  const busy = await onMain("postgres", async (cli) => (await cli.query(
-    "SELECT count(*)::int AS n FROM pg_stat_activity WHERE backend_type = 'client backend' AND application_name <> 'praxis-standby-agent' AND datname = ANY($1)",
-    [dbs])).rows[0].n);
-  if (busy > 0) throw new Error(`the main server's databases have ${busy} open connection(s): stop its app first (fence it)`);
+  // The role note says this server is in charge, so the main server's API,
+  // worker and probe are dormant (role-guard.js) and hold no connection. Give
+  // a process that has not noticed yet a minute, then close what is left: the
+  // databases are about to be renamed aside.
+  const others = () => onMain("postgres", async (cli) => (await cli.query(
+    "SELECT pid, datname, application_name FROM pg_stat_activity WHERE backend_type = 'client backend' AND application_name <> 'praxis-standby-agent' AND pid <> pg_backend_pid() AND datname = ANY($1)",
+    [dbs])).rows);
+  for (let i = 0; i < 60 && (await others()).length; i += 1) await new Promise((r) => setTimeout(r, 1000));
+  const left = await others();
+  if (left.length) {
+    log("closing the main server's remaining connections", { connections: left.map((x) => `${x.datname}:${x.application_name || "?"}`) });
+    await onMain("postgres", (cli) => cli.query("SELECT pg_terminate_backend(pid) FROM unnest($1::int[]) AS pid", [left.map((x) => x.pid)]));
+  }
   await syncRoles(CFG.localDb, CFG.mainDb);
   const done = [];
   for (const db of dbs.filter(plan.plainIdent)) {
@@ -1043,7 +1120,8 @@ async function giveBack() {
     await record({ event: "return-refused", differences, steps });
     throw new Error(`row counts differ between the servers; nothing was switched: ${JSON.stringify(differences).slice(0, 500)}`);
   }
-  step("row counts equal on every table");
+  const tables = (await Promise.all(dbs.map((db) => countRows(CFG.localDb, db)))).reduce((n, counts) => n + Object.keys(counts).length, 0);
+  step(`row counts equal on all ${tables} tables`);
 
   for (const db of dbs) {
     await applyDeferred(db, { target: CFG.mainDb });
@@ -1075,7 +1153,10 @@ async function giveBack() {
   await writeAppEnv({ active: false });
   await compose(["up", "-d", "api"]);
   step("this server is the copy again");
-  const out = { event: "return", databases: dbs, steps, ms: Date.now() - t0 };
+  // Last: the main server's dormant processes see this and start for real.
+  await setInCharge("main");
+  step("main server told to serve");
+  const out = { event: "return", databases: dbs, steps, ms: Date.now() - t0, tables };
   await record(out);
   return out;
 }
@@ -1093,6 +1174,15 @@ async function verify() {
 async function command(name, args) {
   if (name === "status") return readJson(path.join(CFG.stateDir, "status.json"), {});
   if (name === "verify") return verify();
+  // A request for the loop to act on within ten seconds, like the console's
+  // buttons: it decides with the same rules (doc/STANDBY_RUNBOOK.md).
+  if (["switch-now", "switch-back-now", "drill"].includes(name)) {
+    const dir = path.join(CFG.root, "requests");
+    await fsp.mkdir(dir, { recursive: true });
+    const id = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
+    await fsp.writeFile(path.join(dir, `${id}.json`), JSON.stringify({ action: name, by: args.join(" ") || "command line on the ops server", via: "command", at: new Date().toISOString() }));
+    return { requested: name, note: "the agent acts on it within ten seconds; watch: docker logs -f praxis-standby-agent" };
+  }
   // The loop holds the lock for a few seconds, or a few minutes while it
   // builds a copy; wait up to 10 minutes for it.
   const until = Date.now() + 10 * 60_000;
@@ -1105,6 +1195,22 @@ async function command(name, args) {
     if (name === "reverse-sync") return await reverseSync();
     if (name === "return-status") return await returnReadiness();
     if (name === "return") return await giveBack();
+    if (name === "release-main") {
+      // A switch over that stopped before this server took over leaves the
+      // note saying the standby is in charge, and the main server dormant.
+      if ((await readRole()) === "active") throw new Error("this server has taken over; switch back instead (switch-back-now)");
+      return await setInCharge("main");
+    }
+    if (name === "drills") {
+      // Monthly drills (first Sunday, 02:00 Lagos), switched on only on the owner's go.
+      const on = args[0] === "on";
+      const file = path.join(CFG.stateDir, "agent.json");
+      const state = await readJson(file, {});
+      state.switch = state.switch || {};
+      state.switch.drills = { enabled: on, next: on ? switchModule().nextDrill(new Date()).toISOString() : null };
+      await writeJson(file, state, 0o600);
+      return state.switch.drills;
+    }
     if (name === "resync") {
       const db = args[0];
       if (!plan.plainIdent(db)) throw new Error("resync <database>");
@@ -1139,4 +1245,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { CFG, agentToken, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, giveBack, verify };
+module.exports = { CFG, agentToken, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, returnReadiness, giveBack, verify, inCharge, setInCharge };

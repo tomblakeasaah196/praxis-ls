@@ -483,4 +483,27 @@ async function backupKey(cfg) {
   };
 }
 
-module.exports = { s3, geoapify, smtp, vapid, signwell, alertWebhook, alertEmail, backupStorage, backupKey, microsoftGraph, googleGmail, turn };
+/**
+ * The live copy's switch key (doc/STANDBY_RUNBOOK.md): a Cloudflare API token
+ * that may edit the zone's DNS and nothing else. Read-only checks: the token
+ * is active, it sees the zone, and it can list the zone's records (what a
+ * switch reads before it moves any). It says which records a switch would
+ * move: the proxied A records, and whether they go through the proxy yet.
+ */
+async function cloudflareDns(cfg) {
+  if (!cfg.token) throw new Error("no Cloudflare API token saved");
+  const zoneName = cfg.zone || "praxisls.com";
+  const headers = { Authorization: `Bearer ${cfg.token}` };
+  const api = "https://api.cloudflare.com/client/v4";
+  const verify = await axios.get(`${api}/user/tokens/verify`, { headers, timeout: 10000 });
+  if (!verify.data || !verify.data.result || verify.data.result.status !== "active") throw new Error("the token is not active");
+  const zones = await axios.get(`${api}/zones`, { headers, params: { name: zoneName }, timeout: 10000 });
+  const zone = zones.data && zones.data.result && zones.data.result[0];
+  if (!zone) throw new Error(`the token cannot see the ${zoneName} zone`);
+  const recs = await axios.get(`${api}/zones/${zone.id}/dns_records`, { headers, params: { type: "A", per_page: 500 }, timeout: 10000 });
+  const list = (recs.data && recs.data.result) || [];
+  const proxied = list.filter((r) => r.proxied).map((r) => r.name);
+  return { zone: zoneName, records: list.length, proxied: proxied.length ? proxied.join(", ") : "none yet" };
+}
+
+module.exports = { s3, geoapify, smtp, vapid, signwell, alertWebhook, alertEmail, backupStorage, backupKey, microsoftGraph, googleGmail, turn, cloudflareDns };

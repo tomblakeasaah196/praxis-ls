@@ -15,7 +15,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
-import { session } from "@/lib/api";
+import { platform, session } from "@/lib/api";
+import { useToast } from "@/components/Toast";
 import { fmtDateTime } from "@/lib/format";
 import { ago, fmtBytes } from "@/lib/ops-api";
 import {
@@ -25,12 +26,13 @@ import {
   storedPass,
   watchAvailable,
   watchOverview,
+  requestSwitch,
   type WatchOverview,
   type WatchStandby,
   type WatchStandbyDb,
   type WatchTarget,
 } from "@/lib/watch-api";
-import { Button, Card, Empty, Loading, PageHeader } from "@/components/ui";
+import { Button, Card, ConfirmModal, Empty, Loading, PageHeader } from "@/components/ui";
 import { Callout, HealthPill, KeyValue, StatusList, StatusRow } from "@/components/blocks";
 import logo from "@/assets/praxis-ls-logo.webp";
 
@@ -103,6 +105,150 @@ function LiveCopyCard({ s }: { s: WatchStandby | null | undefined }) {
         </StatusList>
       )}
     </Card>
+  );
+}
+
+const LAGOS_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Switch over and back (doc/STANDBY_RUNBOOK.md). The buttons ask whichever
+ * server is serving this console for a ten-minute permission (ops.restore) and
+ * hand it to the second server, whose agent acts on it with the same rules as
+ * the automatic switch: a switch back still waits until the main server holds
+ * everything entered on the standby.
+ */
+function SwitchCard({ s }: { s: WatchStandby | null | undefined }) {
+  const { toast } = useToast();
+  const [confirm, setConfirm] = useState<"switch-now" | "switch-back-now" | null>(null);
+  const w = s?.switch ?? null;
+  const go = async (action: "switch-now" | "switch-back-now") => {
+    try {
+      const { token } = await platform.standbyToken(action);
+      const r = await requestSwitch({ action, token });
+      toast(r.message);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      toast(action === "switch-now" ? `Not switched: ${why}. If the main server is down, use the Switch now link in the alert email.` : `Not switched back: ${why}`);
+      throw e;
+    }
+  };
+  if (!w) {
+    return (
+      <Card title="Switch Over" about="Moves Praxis LS to the live copy on the second server, and back again.">
+        <div className="empty-state"><b>The live copy has not reported yet</b></div>
+      </Card>
+    );
+  }
+  const deadline = w.incident?.deadline ? new Date(w.incident.deadline) : null;
+  const minutesLeft = deadline ? Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / 60_000)) : null;
+  const returnAt = w.stand_in?.return_at ? new Date(w.stand_in.return_at) : null;
+  const standInLine = returnAt
+    ? `The switch back is booked for ${LAGOS_TIME.format(returnAt)} Lagos.`
+    : w.reverse === "in_step"
+      ? "The main server holds everything; the switch back is booked once it has been back 30 minutes."
+      : w.reverse === "building" || w.reverse === "behind"
+        ? "The main server is catching up with what was entered here."
+        : "Waiting for the main server to come back.";
+  const pillState = w.phase === "normal" ? (w.armed ? "up" : "unknown") : w.phase === "holdoff" ? "down" : "degraded";
+  const pillLabel = w.phase === "holdoff" ? "Main Server Down" : w.phase === "standing_in" ? "Standing In" : w.armed ? "Armed" : "Manual Only";
+  return (
+    <Card
+      title="Switch Over"
+      about="If the main server stops answering and two independent checks agree, the second server takes over by itself after 10 minutes by day (07:00 to 19:00 Lagos) or 20 at night, emailing at the start and every 5 minutes. Once the main server is back and holds everything entered meanwhile, it switches back at the next quiet time (22:00 to 05:00 Lagos)."
+      actions={<HealthPill state={pillState} label={pillLabel} />}
+    >
+      <div className="stack" style={{ gap: 12 }}>
+        {w.phase === "holdoff" && deadline && (
+          <Callout tone="bad">
+            The main server is not answering. The second server takes over at {LAGOS_TIME.format(deadline)} Lagos, in {minutesLeft} minute{minutesLeft === 1 ? "" : "s"}, unless it comes back.
+          </Callout>
+        )}
+        {w.phase === "standing_in" && (
+          <Callout tone="warn">
+            Praxis LS runs on the second server since {fmtDateTime(w.stand_in?.since ?? "")}. {standInLine}
+          </Callout>
+        )}
+        {!w.armed && w.phase === "normal" && w.armed_why && <Callout tone="info">Automatic switching is off: {w.armed_why}. The buttons still work.</Callout>}
+        {w.last_error && <Callout tone="bad">Last switch problem ({fmtDateTime(w.last_error.at)}): {w.last_error.error}</Callout>}
+        <KeyValue
+          items={[
+            ["Watcher Sees The Main Server", w.observers.watcher === "up" ? "Answering" : w.observers.watcher === "down" ? "Not answering" : "Unknown"],
+            ["Cloudflare Sees The Main Server", w.observers.edge === "up" ? "Answering" : w.observers.edge === "down" ? "Not answering" : "Unknown"],
+            ["Last Drill", w.last_drill ? `${fmtDateTime(w.last_drill.at)}: over in ${Math.round(w.last_drill.over_ms / 1000)} s, back in ${Math.round(w.last_drill.back_ms / 1000)} s` : "None yet"],
+            ["Monthly Drills", w.drills.enabled ? `On, next ${w.drills.next ? fmtDateTime(w.drills.next) : "being booked"}` : "Off until the first drill is approved"],
+          ]}
+        />
+        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+          {w.phase !== "standing_in" ? (
+            <Button variant="danger" onClick={() => setConfirm("switch-now")}>Switch Now</Button>
+          ) : (
+            <Button variant="primary" onClick={() => setConfirm("switch-back-now")} disabled={w.reverse !== "in_step"}>Switch Back Now</Button>
+          )}
+        </div>
+      </div>
+      {confirm === "switch-now" && (
+        <ConfirmModal
+          title="Move Praxis LS To The Second Server?"
+          danger
+          confirmLabel="Switch To The Second Server"
+          body="Every user moves to the live copy on the second server within about a minute; they keep the same addresses and stay signed in. If the main server still answers, it hands over its last rows first and every table is counted on both sides, so nothing is lost. Praxis LS then stays on the second server until the main server holds everything entered there, and moves back at a quiet hour."
+          onConfirm={() => go("switch-now")}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+      {confirm === "switch-back-now" && (
+        <ConfirmModal
+          title="Move Praxis LS Back To The Main Server Now?"
+          confirmLabel="Switch Back Now"
+          body="Users see a saving page for about a minute while the last changes reach the main server. Every table is counted on both servers before the move, and if any count differs nothing is switched."
+          onConfirm={() => go("switch-back-now")}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+    </Card>
+  );
+}
+
+/** The one-time Switch now link from a hold-off email arrives as ?switch=... on this page. */
+function SwitchLinkBanner({ link, onDone }: { link: string; onDone: () => void }) {
+  const [state, setState] = useState<"ask" | "busy" | "done" | "failed">("ask");
+  const [message, setMessage] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const press = async () => {
+    setState("busy");
+    try {
+      const r = await requestSwitch({ action: "switch-now", link });
+      setMessage(r.message);
+      setState("done");
+      onDone();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+      setState("failed");
+    }
+  };
+  return (
+    <div style={{ marginBottom: 16 }}>
+      {state === "done" ? (
+        <Callout tone="ok">{message}</Callout>
+      ) : (
+        <Callout
+          tone={state === "failed" ? "bad" : "warn"}
+          action={state === "failed" ? undefined : <Button variant="danger" onClick={() => setConfirming(true)} loading={state === "busy"}>Switch Now</Button>}
+        >
+          {state === "failed" ? message : "You opened the Switch now link from the alert email. The second server takes over within a minute of pressing it, instead of waiting for the end of the hold-off."}
+        </Callout>
+      )}
+      {confirming && (
+        <ConfirmModal
+          title="Move Praxis LS To The Second Server Now?"
+          danger
+          confirmLabel="Switch To The Second Server"
+          body="Every user moves to the live copy within about a minute. Data entered on the main server in its last seconds before it failed may be missing; everything before that is on the second server."
+          onConfirm={press}
+          onClose={() => setConfirming(false)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -229,14 +375,7 @@ export function OpsServerPanels({ data, only }: { data: WatchOverview; only?: "s
     </Card>
   );
 
-  const switchCard = (
-    <Card title="Switch Over" about="Moves Praxis LS to the live copy on the second server, and back again. It comes with the automatic switch update.">
-      <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-        <Button variant="primary" disabled>Switch Now</Button>
-        <span className="muted">Not available yet</span>
-      </div>
-    </Card>
-  );
+  const switchCard = <SwitchCard s={data.standby} />;
 
   return (
     <div className="stack" style={{ gap: 16 }}>
@@ -320,6 +459,7 @@ export function OpsServer() {
 
   const ready = live && !redeeming && renewed;
   const { data, error, loading, reload } = useWatchOverview(ready);
+  const switchLink = new URLSearchParams(useLocation().search).get("switch");
 
   return (
     <>
@@ -341,6 +481,7 @@ export function OpsServer() {
           <Callout tone="bad">{failure}</Callout>
         </div>
       )}
+      {switchLink && live && <SwitchLinkBanner link={switchLink} onDone={reload} />}
       {!live ? (
         <Empty title="This copy of the console runs on the main server">It cannot show what the second server knows.</Empty>
       ) : !ready || loading ? (

@@ -20,6 +20,10 @@ services:
     env_file:
       - path: ../alerts.env
         required: false
+      # The main server's own address, for the checks that must reach it
+      # directly (written by ops-server/standby/install.sh; never in git).
+      - path: ./origin.env
+        required: false
     environment:
       TZ: Africa/Lagos
       WATCH_STATE_DIR: /state

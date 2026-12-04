@@ -79,7 +79,35 @@ export type WatchStandby = {
   settings_error: string | null;
   problems: string[];
   history: { at: string | null; event: string; ms: number | null; reason: string | null }[];
+  /** The switch (doc/STANDBY_RUNBOOK.md): null until the agent has run one tick. */
+  switch?: WatchSwitch | null;
 };
+
+export type WatchSwitch = {
+  phase: "normal" | "holdoff" | "standing_in";
+  armed: boolean;
+  armed_why: string | null;
+  incident: { deadline: string; hold_minutes: number; down_since: string } | null;
+  stand_in: { since: string; reason: string | null; return_at: string | null; drill: boolean } | null;
+  reverse: "none" | "building" | "in_step" | "behind" | null;
+  observers: { watcher: "up" | "down" | "unknown"; edge: "up" | "down" | "unknown" };
+  last_drill: { at: string; over_ms: number; back_ms: number } | null;
+  drills: { enabled: boolean; next: string | null };
+  last_error: { at: string; action: string; error: string } | null;
+};
+
+/**
+ * Switch Now or Switch Back Now (doc/STANDBY_RUNBOOK.md). Either a ten-minute
+ * permission from a signed-in session (`token`, from POST /ops/standby/token),
+ * or the one-time link from a hold-off email (`link`), which also needs this
+ * device's pass. The ops server's agent acts on it within ten seconds.
+ */
+export async function requestSwitch(body: { action: "switch-now" | "switch-back-now"; token?: string; link?: string }): Promise<{ accepted: boolean; message: string }> {
+  const p = storedPass();
+  const headers: Record<string, string> = { Accept: "application/json", "Content-Type": "application/json" };
+  if (p) headers.Authorization = "Bearer " + p.pass;
+  return call<{ accepted: boolean; message: string }>("/switch", { method: "POST", headers, body: JSON.stringify(body) });
+}
 
 export class WatchError extends Error {
   code?: string;

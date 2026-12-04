@@ -59,6 +59,10 @@ const QUERY_SCHEMAS = {
   }),
   // The ops server asking for one encrypted backup file. The service checks
   // the path against the rows; this only bounds it.
+  // The live copy's switch (doc/STANDBY_RUNBOOK.md): which way, nothing else.
+  standbyToken: z
+    .object({ action: z.enum(["switch-now", "switch-back-now"]) })
+    .strict(),
   agentFile: z.object({
     path: z.string().min(1).max(300),
   }),

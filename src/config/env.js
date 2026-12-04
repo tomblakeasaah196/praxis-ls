@@ -740,6 +740,11 @@ const Schema = z.object({
   // The ops server's address, for the compose `standby-link` service (the way
   // back after the ops server has stood in). Read by compose, not by the app.
   STANDBY_OPS_HOST: z.string().default(""),
+  // Which server is in charge (src/services/platform/standby/role-guard.js):
+  // the ops server's signed note, read by the main server only. Empty = off.
+  // The last note that verified is kept at STANDBY_ROLE_CACHE.
+  STANDBY_ROLE_URL: z.string().default(""),
+  STANDBY_ROLE_CACHE: z.string().default("./data/standby/role.json"),
 
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_PATH: z.string().default("./data/vault"),
