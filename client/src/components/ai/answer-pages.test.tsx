@@ -120,3 +120,14 @@ describe("AnswerPages", () => {
     expect(onAsk).toHaveBeenCalledWith("Who joined this year?");
   });
 });
+
+describe("arrange: no chart sits beside an empty half of the page", () => {
+  const c = (id: string, kind: AiVisuals["charts"] extends (infer T)[] | undefined ? T extends { kind: infer K } ? K : never : never) =>
+    ({ id, kind, title: id, series: [{ key: "s0", label: "n" }], points: [{ x: "a", s0: 1 }] }) as NonNullable<AiVisuals["charts"]>[number];
+
+  it("pairs compact charts even when a wide one comes between them, and widens a lone one", async () => {
+    const { arrange } = await import("./answer-pages");
+    const placed = arrange([c("h", "horizontal_bar"), c("d", "donut"), c("l", "line"), c("b", "bar"), c("s", "stacked_bar")]);
+    expect(placed.map((p) => `${p.chart.id}:${p.span ? "full" : "half"}`)).toEqual(["h:full", "d:half", "b:half", "l:full", "s:full"]);
+  });
+});

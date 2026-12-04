@@ -455,18 +455,20 @@ export function AnswerChartImpl({
 
   const horizontal = chart.kind === "horizontal_bar";
   const stacked = chart.kind === "stacked_bar";
-  const crowded = compact && !horizontal && rows.length >= 4;
+  // Every category gets its label: more than four bars (or four on a phone)
+  // and the labels are angled into their own lanes rather than skipped.
+  const crowded = !horizontal && rows.length <= 24 && (rows.length > 4 || (compact && rows.length >= 4));
   const h = horizontal ? Math.max(height, rows.length * 26 + 32) : height;
   const longTick = (v: string) => (v.length > 22 ? `${v.slice(0, 21)}…` : v);
   return (
     <div className="flex h-full min-w-0 flex-col overflow-hidden" style={{ height: h }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows} layout={horizontal ? "vertical" : "horizontal"} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <BarChart data={rows} layout={horizontal ? "vertical" : "horizontal"} margin={{ top: 8, right: 8, bottom: 0, left: crowded ? 24 : 0 }}>
           <CartesianGrid stroke={CHART_INK.grid} horizontal={!horizontal} vertical={horizontal} />
           {horizontal ? (
             <XAxis type="number" tickFormatter={f} tick={AXIS_TICK} axisLine={false} tickLine={false} />
           ) : (
-            <XAxis dataKey="x" tickFormatter={short} tick={AXIS_TICK} axisLine={false} tickLine={false} interval={crowded ? 0 : "preserveStartEnd"} angle={crowded ? -35 : 0} textAnchor={crowded ? "end" : "middle"} height={crowded ? 58 : 30} />
+            <XAxis dataKey="x" tickFormatter={short} tick={AXIS_TICK} axisLine={false} tickLine={false} interval={crowded ? 0 : "preserveStartEnd"} angle={crowded ? -35 : 0} textAnchor={crowded ? "end" : "middle"} height={crowded ? 66 : 30} />
           )}
           {horizontal ? (
             <YAxis type="category" dataKey="x" width={compact ? 96 : 140} tickFormatter={longTick} tick={AXIS_TICK} axisLine={false} tickLine={false} interval={0} />

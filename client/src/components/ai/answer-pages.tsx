@@ -30,7 +30,7 @@ import { ArrowRightIcon, ChevronIcon, DownloadIcon } from "@/components/ui/icons
 import { useToast } from "@/components/ui/toast";
 import { amount, dateFmt, dateTimeFmt, moneyCompact, num } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
-import { downloadAnswerTable, type AiVisuals, type AiVisualTable } from "@/lib/ai-api";
+import { downloadAnswerTable, type AiChart, type AiVisuals, type AiVisualTable } from "@/lib/ai-api";
 
 const CURRENCY = /^[A-Z]{3}$/;
 
@@ -65,6 +65,37 @@ function cellText(v: unknown, type: string): string {
   if (type === "datetime") return dateTimeFmt(String(v));
   if (type === "boolean") return v === true || v === "true" ? "Yes" : "No";
   return String(v);
+}
+
+/**
+ * The Overview's chart layout on a two-column grid. Horizontal bars, lines and
+ * areas take the full width (their labels and time axes need it). Compact
+ * charts (bars, stacked bars, donuts) sit two to a row: one with no partner is
+ * paired with the next compact chart the answer drew, and a compact chart left
+ * with none at all takes the full width, so no card ever sits beside an empty
+ * half of the page.
+ */
+type Placed = { chart: AiChart; span: boolean };
+export function arrange(charts: AiChart[]): Placed[] {
+  const wide = (c: AiChart) => c.kind === "horizontal_bar" || c.kind === "line" || c.kind === "area";
+  if (charts.length < 2) return charts.map((chart) => ({ chart, span: true }));
+  const pending = [...charts];
+  const out: Placed[] = [];
+  while (pending.length) {
+    const c = pending.shift() as AiChart;
+    if (wide(c)) {
+      out.push({ chart: c, span: true });
+      continue;
+    }
+    const mate = pending.findIndex((x) => !wide(x));
+    if (mate >= 0) {
+      const [m] = pending.splice(mate, 1);
+      out.push({ chart: c, span: false }, { chart: m, span: false });
+    } else {
+      out.push({ chart: c, span: true });
+    }
+  }
+  return out;
 }
 
 const compareCells = (a: unknown, b: unknown, type: string) => {
@@ -109,7 +140,7 @@ export function AnswerPages({
       )}
       {charts.length > 0 && (
         <div className={cn("grid gap-4", !compact && charts.length > 1 && "sm:grid-cols-2")}>
-          {charts.map((c) => {
+          {arrange(charts).map(({ chart: c, span }) => {
             // A horizontal bar grows with its categories; everything else is one height.
             const height = c.kind === "horizontal_bar" ? Math.max(220, c.points.length * 26 + 32) : 220;
             return (
@@ -119,10 +150,7 @@ export function AnswerPages({
                 description={c.note}
                 ariaLabel={`${c.title}: ${c.points.length} ${c.points.length === 1 ? "point" : "points"}.`}
                 height={height}
-                className={cn(
-                  "rounded-[var(--radius)] border bg-card p-3",
-                  (c.kind === "horizontal_bar" || c.kind === "line" || c.kind === "area") && charts.length > 1 && "sm:col-span-2",
-                )}
+                className={cn("rounded-[var(--radius)] border bg-card p-3", span && "sm:col-span-2")}
                 titleAs="h5"
               >
                 <AnswerChart chart={c} height={height} formatValue={(v) => compactNumber(v, c.unit)} />
