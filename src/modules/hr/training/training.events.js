@@ -7,6 +7,8 @@ module.exports = {
   STATUS_CHANGED: "training.status_changed",
   ATTENDEE_ADDED: "training.attendee_added",
   ATTENDEE_UPDATED: "training.attendee_updated",
+  // 4 Dec 2026: booking a whole department made a wrong booking a real case.
+  ATTENDEE_REMOVED: "training.attendee_removed",
   // 0702 — the live session. Joining and leaving are audit-only: they happen
   // dozens of times per session and emitting a domain event for each would
   // drown every other HR notification in the room's connection quality.

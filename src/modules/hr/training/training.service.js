@@ -365,6 +365,30 @@ async function addAttendee(client, { trainingId, data, actor = {} }) {
 }
 
 /**
+ * Take somebody off a session they were booked on by mistake.
+ *
+ * Only a booking that is still just a booking: once the session is over, or
+ * the person is marked attended, the row is evidence (a pass a compliance
+ * answer rests on, a certificate) and removing it would rewrite history.
+ * Untick "attended" first if the tick itself was the mistake; that is audited.
+ */
+async function removeAttendee(client, { trainingId, attendeeId, actor = {} }) {
+  const before = await repo.getAttendee(client, attendeeId);
+  if (!before || before.training_id !== trainingId) return null;
+  const training = await repo.get(client, trainingId);
+  if (training && (training.status === "DONE" || training.status === "CANCELLED")) {
+    throw new AppError("TRAINING_CLOSED", "This session is over, so its roster is a record and cannot be changed.", 409);
+  }
+  if (before.attended) {
+    throw new AppError("ATTENDEE_ATTENDED", "This person is marked attended. Untick attended first if that was the mistake.", 409);
+  }
+  const row = await repo.deleteAttendee(client, attendeeId);
+  await emitEvent(client, { eventTypeKey: events.ATTENDEE_REMOVED, moduleKey: events.MODULE, entityRef: ref(trainingId), actorUserId: actor.user_id || null });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.ATTENDEE_REMOVED, moduleKey: events.MODULE, entityRef: ref(trainingId), before });
+  return row;
+}
+
+/**
  * Update one roster row. Ticking `attended` by hand stamps who did it, and
  * clears `attendance_observed` — a human decision is no longer a derivation,
  * and `settleAttendance` must not quietly overturn it later.
@@ -496,6 +520,6 @@ module.exports = {
   create, update, get, setStatus,
   join, leave, settleAttendance,
   addNote, dictateAudio, appendDictation, summarise,
-  listAttendees, addAttendee, updateAttendee,
+  listAttendees, addAttendee, updateAttendee, removeAttendee,
   listRequirements, createRequirement, updateRequirement, compliance, expiringCertificates,
 };

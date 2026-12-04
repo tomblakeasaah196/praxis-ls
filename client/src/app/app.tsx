@@ -186,6 +186,11 @@ const ContractConfigurePage = lazyNamed(
 );
 // Candidate 360 (14760): the CV beside notes, interviews, mail and documents.
 // Its own chunk for the same reason: the rich text editor and pdf.js.
+// A training session on its own page (4 Dec 2026): details and every participant.
+const TrainingSessionPage = lazyNamed(
+  () => import("@/features/hr/training-session-page"),
+  "TrainingSessionPage",
+);
 const CandidatePage = lazyNamed(
   () => import("@/features/hr/candidate-page"),
   "CandidatePage",
@@ -699,6 +704,7 @@ export function App() {
               <Route path="hr/contracts/configure" element={<ContractConfigurePage />} />
               <Route path="hr/contracts/:contractId" element={<ContractPage />} />
               <Route path="hr/candidates/:applicantId" element={<CandidatePage />} />
+              <Route path="hr/training/sessions/:trainingId" element={<TrainingSessionPage />} />
               <Route path="hr/employees/import" element={<ImportEmployeesPage />} />
               <Route path="hr/payroll/runs/:runId" element={<PayrollRunPage />} />
               {/* Advances became the Deductions tab of Payroll (14790). */}

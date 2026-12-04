@@ -51,6 +51,7 @@ router.get("/:id", requirePermission(M, "view"), controller.get);
 router.get("/:id/attendees", requirePermission(M, "view"), controller.listAttendees);
 router.post("/:id/attendees", requirePermission(M, "edit"), validator.attendee, controller.addAttendee);
 router.patch("/:id/attendees/:attendeeId", requirePermission(M, "edit"), validator.attendeeUpdate, controller.updateAttendee);
+router.delete("/:id/attendees/:attendeeId", requirePermission(M, "edit"), controller.removeAttendee);
 
 /* ── Live session ───────────────────────────────────────────────────────── */
 // Joining is `edit` and not `create`: the roster row is bookkeeping for an act

@@ -114,7 +114,7 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
       onClose={onClose}
       size="lg"
       title="New Onboarding Checklist"
-      description="Pick a template and a start date — every due date is worked out from it."
+      description="Pick a template and a start date. Every due date is worked out from it."
     >
       <form className="space-y-4" onSubmit={submit}>
         {/* Was a <Select> over an unpaginated /employees call the API caps at 50
@@ -122,7 +122,7 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
             checklist at all. */}
         <EmployeePicker
           id="onboarding-employee"
-          label={employeeName ? `Employee — ${employeeName}` : "Employee"}
+          label={employeeName ? `Employee: ${employeeName}` : "Employee"}
           onPick={(e) => {
             setEmployeeId(e.employee_id);
             setEmployeeName(e.full_name || e.employee_id);
@@ -149,7 +149,7 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
             chased. Set a start date, or reschedule the checklist later.
           </Callout>
         )}
-        <Field label="Extra Steps" hint="One per line. Optional — for anything the template does not cover.">
+        <Field label="Extra Steps" hint="One per line, for anything the template does not cover.">
           <textarea
             className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm"
             rows={3}
@@ -236,7 +236,7 @@ function ChecklistDrawer({
 
           <div className="space-y-1.5">
             {c.items.length === 0 ? (
-              <p className="micro">No items yet — add the first step below.</p>
+              <p className="micro">No items yet. Add the first step below.</p>
             ) : (
               c.items.map((item) => (
                 <div
@@ -550,7 +550,7 @@ function NewTemplateForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
           </Field>
         </div>
         <p className="text-xs text-muted-foreground">
-          Created inactive. Add its steps, then activate it — the most specific
+          Created inactive. Add its steps, then activate it: the most specific
           matching template wins when somebody is hired.
         </p>
         {error && <ErrorState message={error} />}
@@ -644,7 +644,7 @@ export function OnboardingView() {
       ) : board.error ? (
         <ErrorState message={board.error} />
       ) : list.length === 0 ? (
-        <EmptyState title="No onboarding checklists" hint="Start a checklist for a new hire, or hire an applicant — one is raised automatically." />
+        <EmptyState title="No onboarding checklists" hint="Start a checklist for a new hire, or hire an applicant: one is raised automatically." />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((c) => {

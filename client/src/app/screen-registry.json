@@ -881,6 +881,24 @@
       "title_fr": "Congés et indemnités"
     },
     {
+      "id": "hr_training_session",
+      "title": "Training Session",
+      "route": "/hr/training/sessions/:trainingId",
+      "area": "hr",
+      "module_key": "MOD-18",
+      "purpose": "One training session on its own page: when and how long (planned and actual), where or the link, the facilitator, places and the qualification it gives; every participant with department, role, join and leave times, observed or marked attendance and certificate; book by person, department or role, and take a mistaken booking off; notes, the recording and the AI minutes.",
+      "actions": [
+        "get_training",
+        "list_attendees",
+        "update_training",
+        "set_training_status",
+        "add_training_attendee",
+        "update_training_attendee",
+        "remove_training_attendee"
+      ],
+      "title_fr": "Séance de formation"
+    },
+    {
       "id": "hr_sops",
       "title": "Procedures",
       "route": "/hr/training?view=procedures",
@@ -936,13 +954,7 @@
       "purpose": "One tab since 4 Dec 2026: training sessions and who is current, then the procedures (SOPs), onboarding checklists and house rules.",
       "actions": [
         "list_trainings",
-        "get_training",
-        "list_attendees",
-        "create_training",
-        "update_training",
-        "set_training_status",
-        "add_training_attendee",
-        "update_training_attendee"
+        "create_training"
       ],
       "title_fr": "Formations et procédures",
       "synonyms": ["trainings", "formations", "learning", "apprentissage"]

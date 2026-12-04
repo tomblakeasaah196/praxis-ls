@@ -35,13 +35,16 @@ import { Markdown } from "@/components/markdown";
 import { dateFmt } from "@/lib/format";
 import { num } from "@/lib/format";
 import { shell } from "./shared";
+import { aiVendorLabel } from "@/lib/ai-vendor";
+import { DepartmentSelect, type DepartmentValue } from "@/components/department-select";
+import { JobTitleSelect } from "@/components/job-title-select";
 import { type TrainingView } from "./section-views";
 import { TrainingViews } from "./section-view-switch";
 import * as api from "@/lib/hr-api";
 
 export const READINESS: { value: string; label: string; tone: Tone }[] = [
   { value: "ready_now", label: "Ready now", tone: "ok" },
-  { value: "1_2_years", label: "1–2 years", tone: "warn" },
+  { value: "1_2_years", label: "1 to 2 years", tone: "warn" },
   { value: "3_plus_years", label: "3+ years", tone: "mute" },
 ];
 export const readinessMeta = (v?: string | null) =>
@@ -74,19 +77,19 @@ function DraftFactsFields({
     <>
       <Field
         label={tr("Purpose")}
-        hint="What this procedure is for, in the company's own words. This is the substance the document is written from."
+        about="What this procedure is for, in the company's own words. This is the substance the document is written from."
       >
         <textarea
           className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm"
           rows={3}
           value={f.purpose}
           onChange={(e) => set("purpose", e.target.value)}
-          placeholder="e.g. Every container arriving at the Douala depot must be photographed, weighed and checked against the manifest before it is cleared for delivery."
+          placeholder="Every container arriving at the Douala depot must be photographed, weighed and checked against the manifest before it is cleared for delivery."
         />
       </Field>
       <Field
         label="Steps You Already Know"
-        hint="One per line. The AI orders and expands them — it does not invent a process it has never seen."
+        about="One per line. The AI orders and expands them. It does not invent a process it has never seen."
       >
         <textarea
           className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm font-mono"
@@ -114,13 +117,15 @@ function SopForm({
     category: "",
     version_no: "1",
     scope: "COMPANY",
-    department: "",
     owner_role: "",
     effective_on: "",
     purpose: "",
     steps: "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  // Picked from the organigramme, like the employee and vacancy forms (4 Dec
+  // 2026): a typed "Warehouse" and "warehouse " were two departments.
+  const [dept, setDept] = React.useState<DepartmentValue>({ scope_id: null, department: null });
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -137,8 +142,8 @@ function SopForm({
         category: f.category || undefined,
         version_no: f.version_no === "" ? undefined : Number(f.version_no),
         scope: f.scope as "COMPANY" | "DEPARTMENT" | "OPERATIONS",
-        department: f.department || undefined,
-        owner_role: f.owner_role || undefined,
+        department: f.scope === "DEPARTMENT" ? dept.department?.trim() || undefined : undefined,
+        owner_role: f.owner_role.trim() || undefined,
         effective_on: f.effective_on || undefined,
         summary: f.purpose || undefined,
       });
@@ -163,6 +168,8 @@ function SopForm({
   }
 
   const haveWords = f.purpose.trim().length > 0 || f.steps.trim().length > 0;
+  // "One department" with no department is a procedure addressed to nobody.
+  const needsDept = f.scope === "DEPARTMENT" && !dept.department?.trim();
 
   return (
     <Modal
@@ -170,59 +177,22 @@ function SopForm({
       onClose={onClose}
       size="lg"
       title="New SOP"
-      description="State the facts the company knows — the AI writes the professional document around them, never inventing policy."
+      description="State the facts the company knows. The AI writes the professional document around them and never invents policy."
     >
       <form className="space-y-4" onSubmit={(e) => submit(e, true)}>
+        <Field label={tr("Title")} required>
+          <Input
+            value={f.title}
+            onChange={(e) => set("title", e.target.value)}
+            placeholder="Container receiving procedure"
+          />
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Title")} required>
-            <Input
-              value={f.title}
-              onChange={(e) => set("title", e.target.value)}
-              placeholder="Container receiving procedure"
-            />
-          </Field>
-          <Field label={tr("Category")} hint="Keeps the register filterable.">
+          <Field label={tr("Category")} about="Keeps the register filterable.">
             <Input
               value={f.category}
               onChange={(e) => set("category", e.target.value)}
               placeholder="Warehouse operations"
-            />
-          </Field>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label={tr("Applies To")}
-            hint="Who the document speaks to. Getting this wrong is how a procedure ends up addressed to nobody."
-          >
-            <Select value={f.scope} onChange={(e) => set("scope", e.target.value)}>
-              <option value="COMPANY">All staff</option>
-              <option value="DEPARTMENT">One department</option>
-              <option value="OPERATIONS">Whoever performs the task</option>
-            </Select>
-          </Field>
-          {f.scope === "DEPARTMENT" ? (
-            <Field label={tr("Department")}>
-              <Input
-                value={f.department}
-                onChange={(e) => set("department", e.target.value)}
-                placeholder="Warehouse"
-              />
-            </Field>
-          ) : (
-            <Field label="Owned By" hint="A ROLE, never a name.">
-              <Input
-                value={f.owner_role}
-                onChange={(e) => set("owner_role", e.target.value)}
-                placeholder="Warehouse Supervisor"
-              />
-            </Field>
-          )}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Effective From")}>
-            <DateField
-              value={f.effective_on}
-              onChange={(iso) => set("effective_on", iso)}
             />
           </Field>
           <Field label={tr("Version")}>
@@ -234,17 +204,56 @@ function SopForm({
             />
           </Field>
         </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={tr("Applies To")}
+            about="Who the document speaks to. Getting this wrong is how a procedure ends up addressed to nobody."
+          >
+            <Select value={f.scope} onChange={(e) => set("scope", e.target.value)}>
+              <option value="COMPANY">All staff</option>
+              <option value="DEPARTMENT">One department</option>
+              <option value="OPERATIONS">Whoever performs the task</option>
+            </Select>
+          </Field>
+          {f.scope === "DEPARTMENT" && (
+            <Field label={tr("Department")} required htmlFor="sop-department">
+              <DepartmentSelect
+                id="sop-department"
+                value={dept}
+                onChange={(v) => {
+                  setDept(v);
+                  set("owner_role", "");
+                }}
+              />
+            </Field>
+          )}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={tr("Owned By")}
+            about="The role that keeps this procedure up to date: a role, never a person's name, so it survives a resignation."
+            htmlFor="sop-owner"
+          >
+            <JobTitleSelect
+              id="sop-owner"
+              value={f.owner_role}
+              department={f.scope === "DEPARTMENT" ? dept.department : null}
+              emptyLabel="No owner yet"
+              onChange={(v) => set("owner_role", v)}
+            />
+          </Field>
+          <Field label={tr("Effective From")}>
+            <DateField
+              value={f.effective_on}
+              onChange={(iso) => set("effective_on", iso)}
+            />
+          </Field>
+        </div>
 
         <DraftFactsFields
           f={f}
           set={(k, v) => set(k, v)}
         />
-
-        <p className="text-xs text-muted-foreground">
-          {haveWords
-            ? "The draft will state ONLY what you wrote above. Where the material is thin it says so under “To be completed:” instead of inventing a clause nobody agreed."
-            : "Save without a draft and the register keeps a skeleton you can draft later — the document never invents policy you did not state."}
-        </p>
 
         {error && <ErrorState message={error} />}
         <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
@@ -255,7 +264,7 @@ function SopForm({
             type="button"
             variant="outline"
             loading={busy === "save"}
-            disabled={!f.title || !!busy}
+            disabled={!f.title || needsDept || !!busy}
             onClick={(e) => submit(e, false)}
           >
             Save skeleton
@@ -263,7 +272,7 @@ function SopForm({
           <Button
             type="submit"
             loading={busy === "draft"}
-            disabled={!f.title || !!busy}
+            disabled={!f.title || needsDept || !!busy}
           >
             {haveWords ? "Save & draft with AI" : "Save & open"}
           </Button>
@@ -351,7 +360,7 @@ function SopDocumentModal({
           {sop.is_active === false && <Pill tone="mute">Archived</Pill>}
           {hasBody && (
             <Pill tone={sop.ai_generated ? "blue" : "mute"}>
-              {sop.ai_generated ? `Drafted by ${sop.ai_model || "AI"}` : "Skeleton — drafted by hand/template"}
+              {sop.ai_generated ? `Drafted by ${aiVendorLabel(sop.ai_model)}` : "Skeleton: written by hand or from the template"}
             </Pill>
           )}
         </div>
@@ -403,7 +412,7 @@ function SopDocumentModal({
             <p className="text-sm text-foreground">No document yet.</p>
             <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
               State the purpose and the steps the company already knows, and the
-              AI writes the professional document around them — or paste the
+              AI writes the professional document around them. Or paste the
               text you have with “Write text”.
             </p>
             <div className="mt-3 flex justify-center gap-2">
@@ -543,10 +552,10 @@ function ProceduresView() {
       render: (r) =>
         r.body_md ? (
           <Pill tone={r.ai_generated ? "blue" : "mute"}>
-            {r.ai_generated ? `AI · ${r.ai_model || ""}` : "Written"}
+            {r.ai_generated ? `AI · ${aiVendorLabel(r.ai_model)}` : "Written"}
           </Pill>
         ) : (
-          <span className="text-xs text-muted-foreground">Skeleton — not drafted yet</span>
+          <span className="text-xs text-muted-foreground">Skeleton: not drafted yet</span>
         ),
     },
     {

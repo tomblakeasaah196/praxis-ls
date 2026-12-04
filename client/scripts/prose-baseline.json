@@ -83,7 +83,7 @@
     "client/src/features/help/help-page.tsx": 2,
     "client/src/features/hr/advances.tsx": 5,
     "client/src/features/hr/applicant-drawer.tsx": 5,
-    "client/src/features/hr/appraisal.tsx": 3,
+    "client/src/features/hr/appraisal.tsx": 2,
     "client/src/features/hr/attendance-days.tsx": 1,
     "client/src/features/hr/attendance-history.tsx": 1,
     "client/src/features/hr/attendance.tsx": 5,
@@ -99,9 +99,9 @@
     "client/src/features/hr/onboarding.tsx": 8,
     "client/src/features/hr/payroll.tsx": 2,
     "client/src/features/hr/self-service.tsx": 3,
-    "client/src/features/hr/sops.tsx": 11,
+    "client/src/features/hr/sops.tsx": 6,
     "client/src/features/hr/talent-pool.tsx": 2,
-    "client/src/features/hr/trainings.tsx": 13,
+    "client/src/features/hr/trainings.tsx": 9,
     "client/src/features/hr/vacancy-editor.tsx": 13,
     "client/src/features/hr/vacancy-wizard.tsx": 2,
     "client/src/features/hr/vacancy.tsx": 8,
@@ -241,7 +241,8 @@
     "client/src/features/workspace/tasks/task-board.tsx": 2,
     "client/src/features/workspace/tasks/task-panel.tsx": 4,
     "client/src/features/workspace/today.tsx": 3,
-    "client/src/lib/client-families-state.ts": 1
+    "client/src/lib/client-families-state.ts": 1,
+    "client/src/features/hr/training-session-page.tsx": 1
   },
   "longCopy": {
     "client/src/components/ai/turn.tsx": 1,
@@ -271,7 +272,7 @@
     "client/src/features/hr/house-rules.tsx": 2,
     "client/src/features/hr/my-hr.tsx": 2,
     "client/src/features/hr/onboarding.tsx": 3,
-    "client/src/features/hr/sops.tsx": 5,
+    "client/src/features/hr/sops.tsx": 2,
     "client/src/features/hr/trainings.tsx": 1,
     "client/src/features/hr/vacancy-editor.tsx": 1,
     "client/src/features/hr/vacancy-wizard.tsx": 1,
@@ -396,7 +397,6 @@
     "client/src/features/hr/my-hr.tsx": 1,
     "client/src/features/hr/onboarding.tsx": 2,
     "client/src/features/hr/payroll.tsx": 2,
-    "client/src/features/hr/talent-pool.tsx": 3,
     "client/src/features/hr/vacancy.tsx": 1,
     "client/src/features/master/clients.tsx": 4,
     "client/src/features/master/treasury/dossier.tsx": 4,
@@ -461,7 +461,7 @@
     "client/src/features/hr/employee-wizard.tsx": 3,
     "client/src/features/hr/onboarding.tsx": 2,
     "client/src/features/hr/sops.tsx": 3,
-    "client/src/features/hr/trainings.tsx": 2,
+    "client/src/features/hr/trainings.tsx": 1,
     "client/src/features/hr/vacancy.tsx": 1,
     "client/src/features/masterdata/entity-kpi-drill.tsx": 1,
     "client/src/features/masterdata/financial-dictionary-import.tsx": 4,
@@ -484,7 +484,8 @@
     "client/src/lib/format.ts": 49,
     "client/src/lib/operations-api.ts": 9,
     "client/src/lib/quote-request-api.ts": 4,
-    "client/src/lib/rbac.ts": 6
+    "client/src/lib/rbac.ts": 6,
+    "client/src/features/hr/training-shared.ts": 1
   },
   "catalogue": {
     "client/src/lib/i18n-dict.ts": 2

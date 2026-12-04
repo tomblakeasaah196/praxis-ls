@@ -96,6 +96,13 @@ async function list(client, q = {}) {
 const insertAttendee = (client, data) => insertOne(client, "training_attendance", data);
 const getAttendee = (client, id) => getById(client, "training_attendance", "training_attendance_id", id);
 const updateAttendee = (client, id, patch) => updateOne(client, "training_attendance", "training_attendance_id", id, patch);
+async function deleteAttendee(client, id) {
+  const { rows } = await client.query(
+    "DELETE FROM training_attendance WHERE training_attendance_id = $1 RETURNING *",
+    [id],
+  );
+  return rows[0] || null;
+}
 
 async function listAttendees(client, trainingId) {
   const { rows } = await listComplete(
@@ -264,7 +271,7 @@ async function expiringCertificates(client, { days = 60 } = {}) {
 module.exports = {
   ...base,
   get, list,
-  insertAttendee, getAttendee, updateAttendee, listAttendees, findAttendee, presenceRows,
+  insertAttendee, getAttendee, updateAttendee, deleteAttendee, listAttendees, findAttendee, presenceRows,
   insertNote, listNotes, appendTranscript,
   insertRequirement, getRequirement, updateRequirement, listRequirements,
   complianceRows, expiringCertificates,

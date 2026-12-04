@@ -2782,6 +2782,12 @@ export const setTrainingAttendee = (
     method: "PATCH",
     body: patch,
   });
+/** Take a booking off the roster. Refused (409) once the person is marked
+ *  attended or the session is over: the row is then a record. */
+export const removeTrainingAttendee = (trainingId: string, attendeeId: string) =>
+  tenant<TrainingAttendee>(`/trainings/${trainingId}/attendees/${attendeeId}`, {
+    method: "DELETE",
+  });
 
 /* Live session. Join is idempotent server-side — the FIRST join is the one
  * that counts, so a flaky connection does not shorten somebody's presence. */

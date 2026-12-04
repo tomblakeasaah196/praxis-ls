@@ -1,4 +1,3 @@
-// search:none — trainings are a short catalogue on HR › Trainings.
 "use strict";
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
@@ -36,6 +35,13 @@ module.exports = {
   updateAttendee: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) =>
       service.updateAttendee(c, { trainingId: req.params.id, attendeeId: req.params.attendeeId, patch: req.body, actor: actor(req) }),
+    );
+    if (!row) throw new AppError("NOT_FOUND", "Attendee not found", 404);
+    res.json({ data: row });
+  }),
+  removeAttendee: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) =>
+      service.removeAttendee(c, { trainingId: req.params.id, attendeeId: req.params.attendeeId, actor: actor(req) }),
     );
     if (!row) throw new AppError("NOT_FOUND", "Attendee not found", 404);
     res.json({ data: row });
