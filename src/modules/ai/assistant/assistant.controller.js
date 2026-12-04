@@ -5,29 +5,31 @@ const service = require("./assistant.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { buildTablesWorkbook } = require("./assistant.export");
 const { resolveContext, exportFilename } = require("../../../services/spreadsheet");
-const { canSeeRegistrations } = require("../../../modules/master/_shared/confidential");
 const user = (req) => req.user || { user_id: null };
 
 /**
- * Answer tables → one .xlsx, one sheet per table.
+ * Answer tables to one designed .xlsx: a sheet per table, typed cells, live
+ * totals and an About This File sheet (assistant.export / answer-workbook).
  *
  * The ANSWER's rows arrive in the body because they were already rendered to
- * this caller, under their own permissions — the endpoint still runs no query
+ * this caller, under their own permissions: the endpoint still runs no query
  * for them. The one read it makes is the tenant's branding/currency context,
  * so the workbook this returns is branded like every other export (tenant
- * colours, cover, sandbox stamp) rather than a neutral orphan: configuration
+ * colours, logo, Test stamp) rather than a neutral orphan: configuration
  * only, never user data, so the no-widening property is unchanged.
  */
 const exportTables = asyncHandler(async (req, res) => {
   const buf = await req.tenantDb(async (client) => {
     const context = await resolveContext(client, {
-      title: req.user && req.user.full_name ? `AI — ${req.user.full_name}` : "AI export",
+      title: req.body.title || "Praxis AI Answer",
       actor: user(req),
-      // PR-04: the cover's RCCM/NIU are registration numbers, so they follow
-      // the requester's MOD-01 view grant like every other export.
-      registrationNumbers: await canSeeRegistrations(req),
     });
-    return buildTablesWorkbook(req.body.tables, context);
+    return buildTablesWorkbook(req.body.tables, context, {
+      title: req.body.title,
+      question: req.body.question,
+      askedBy: req.user && (req.user.full_name || req.user.username),
+      env: req.env,
+    });
   });
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base: "praxis-ai", env: req.env, extension: "xlsx" })}"`);

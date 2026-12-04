@@ -275,6 +275,56 @@ export const emptyDraft = (): EmployeeDraft => ({
 /** The bank-block keys the form edits; anything else rides in `bank_extra`. */
 const FORM_BANK_KEYS = new Set(["bank_name", "branch", "account_number", "iban", "swift"]);
 
+/* ── Where the pay goes, as the profile shows it (I-05) ─────────────────────
+ *
+ * The employee import writes a wallet into the same `bank_block` as an account
+ * (employees.import.columns: `mobile_money_operator`, `mobile_money_number`,
+ * `mobile_money_name`), and the edit form only has inputs for the account. So
+ * an imported mobile money number was saved, carried through every edit in
+ * `bank_extra`, and shown nowhere: the CEO demo of 3 Dec 2026 found it.
+ *
+ * `null` when the API sent no block at all, which is what the salary mask does
+ * (`employee.salary` in shared/rbac/field-mask nulls `bank_block`): a role that
+ * may not see pay is shown nothing, not a row of blanks that reads "not on
+ * file". An unmasked record always has an object (the column is NOT NULL). */
+export type PayoutFact = { label: string; value: string };
+export type PayoutDetails = { bank: PayoutFact[] | null; mobile: PayoutFact[] | null };
+
+export function payoutDetails(
+  e: Pick<Employee, "payment_method" | "bank_block">,
+): PayoutDetails | null {
+  const b = e.bank_block;
+  if (!b || typeof b !== "object") return null;
+  const v = (...keys: string[]) => {
+    for (const k of keys) {
+      const raw = (b as Record<string, unknown>)[k];
+      if (raw !== null && raw !== undefined && String(raw).trim() !== "") return String(raw).trim();
+    }
+    return "";
+  };
+  const bank: PayoutFact[] = [
+    { label: "Bank", value: v("bank_name") },
+    { label: "Branch", value: v("branch") },
+    { label: "Account Holder", value: v("account_name", "beneficiary_name") },
+    { label: "Account Number", value: v("account_number") },
+    { label: "IBAN", value: v("iban") },
+    { label: "SWIFT", value: v("swift", "swift_bic") },
+  ];
+  const mobile: PayoutFact[] = [
+    { label: "Mobile Money Operator", value: v("mobile_money_operator") },
+    { label: "Mobile Money Number", value: v("mobile_money_number") },
+    { label: "Mobile Money Holder", value: v("mobile_money_name") },
+  ];
+  const any = (list: PayoutFact[]) => list.some((f) => f.value);
+  // The method's own block is always shown, blanks and all, so a mobile money
+  // employee with no number on file is visibly missing one. The other block
+  // only when something is in it.
+  return {
+    bank: e.payment_method === "BANK_TRANSFER" || any(bank) ? bank : null,
+    mobile: e.payment_method === "MOBILE_MONEY" || any(mobile) ? mobile : null,
+  };
+}
+
 /** Seed the form from a saved record — the sectioned edit form's entry point. */
 export function draftFrom(e: Employee): EmployeeDraft {
   const d = emptyDraft();

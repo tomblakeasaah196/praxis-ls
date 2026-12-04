@@ -108,13 +108,19 @@ async function reconcileDate(client, { date = null, actor = {} } = {}) {
   if (!parsed) throw new Error(`reconcileDate: unusable date ${day}`);
 
   const { rows: roster } = await client.query(
-    `SELECT employee_id, full_name, base_salary, expected_start_time, grace_minutes, work_days, entity_id
+    `SELECT employee_id, full_name, base_salary, expected_start_time, grace_minutes, work_days,
+            work_schedule, hired_on, terminated_on, entity_id
        FROM employee WHERE is_active ORDER BY employee_id`,
   );
 
   const ctx = await calendar.loadContext(client, {
     entityIds: roster.map((e) => e.entity_id),
   });
+  // When each entity started clocking in (I-06). A day before that, or before
+  // the person was hired, is not a day they could have been absent on: the
+  // nightly run used to write ABSENT for every working day since the employee
+  // record existed, clock or no clock, which is what filled the year view.
+  const starts = await calendar.trackingStarts(client, { timeZone });
 
   // ALL punches in the window, not DISTINCT ON employee. The earliest punch in
   // a ±1 day window is often YESTERDAY's — filtering to today's local date
@@ -151,8 +157,15 @@ async function reconcileDate(client, { date = null, actor = {} } = {}) {
   const actorId = await resolveActorId(client, actor.user_id);
   let charged = 0;
   let written = 0;
+  let untracked = 0;
 
   for (const emp of roster) {
+    // Nothing is written, rather than OFF: no row is what "not tracked yet"
+    // honestly is, and a re-run once the date is tracked writes the real one.
+    if (!calendar.isTracked(calendar.trackedSpan(emp, starts), day)) {
+      untracked += 1;
+      continue;
+    }
     const expected = calendar.forEmployee(ctx, emp, day);
     const punch = (punchesByEmp[emp.employee_id] || []).find(
       (p) => rules.localDate(p.clock_in_at, expected.timezone) === day,
@@ -224,9 +237,9 @@ async function reconcileDate(client, { date = null, actor = {} } = {}) {
     action: "attendance.reconciled",
     moduleKey: MODULE,
     entityRef: `attendance_day:${day}`,
-    after: { work_date: day, employees: roster.length, chargeable: charged },
+    after: { work_date: day, employees: roster.length, chargeable: charged, untracked },
   });
-  return { work_date: day, employees: roster.length, written, chargeable: charged };
+  return { work_date: day, employees: roster.length, written, chargeable: charged, untracked };
 }
 
 /** Yesterday in the workplace zone — see reconcileDate's note on `date`. */

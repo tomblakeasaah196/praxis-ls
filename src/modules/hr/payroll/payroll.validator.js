@@ -103,7 +103,12 @@ const advanceRequest = z.object({
 const advanceRequestSign = z.object({
   add_name_stamp: z.boolean().optional(),
   proof: signingProofSchema,
+  // The language the employee read the agreement in, and so signed it in (B-09).
+  language: z.enum(["en", "fr"]).optional(),
 }).strict();
+// Which printing of the agreement to read or download (B-09): one language, or
+// both side by side. Absent means the language it was signed in.
+const agreementQuery = z.object({ lang: z.enum(["en", "fr", "both"]).optional() });
 const advanceRequestDecline = z.object({ reason: z.string().trim().min(1, "Say why").max(1000) });
 // Approve and withdraw carry no body; validated so nothing else rides along.
 const advanceRequestNoBody = z.object({});
@@ -116,13 +121,20 @@ const aiAdvanceRequestApprove = z.object({ salary_advance_request_id: z.string()
 const aiAdvanceRequestDecline = advanceRequestDecline.extend({ salary_advance_request_id: z.string().guid() });
 const schemas = {
   createRun, compute, status, acknowledge, sendPayslips, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate,
-  advanceRequest, advanceRequestSign, advanceRequestDecline, advanceRequestNoBody,
+  advanceRequest, advanceRequestSign, advanceRequestDecline, advanceRequestNoBody, agreementQuery,
   aiAdvanceRequestApprove, aiAdvanceRequestDecline,
 };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body || {});
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
   req.body = p.data;
+  return next();
+};
+/** Same as `mw`, against req.query: the body middleware would reject every GET. */
+const qmw = (k) => (req, _res, next) => {
+  const p = schemas[k].safeParse(req.query || {});
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid query", 422, p.error.flatten().fieldErrors));
+  req.validatedQuery = p.data;
   return next();
 };
 module.exports = {
@@ -138,5 +150,6 @@ module.exports = {
   advanceRequestSign: mw("advanceRequestSign"),
   advanceRequestDecline: mw("advanceRequestDecline"),
   advanceRequestNoBody: mw("advanceRequestNoBody"),
+  agreementQuery: qmw("agreementQuery"),
   schemas,
 };

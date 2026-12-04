@@ -335,7 +335,8 @@ module.exports = {
     params.push(Math.min(Math.max(Number(limit) || 2000, 1), 2000));
     const { rows } = await client.query(
       `SELECT e.employee_id, e.full_name, e.department, e.entity_id,
-              e.work_days, e.expected_start_time, e.grace_minutes
+              e.work_days, e.work_schedule, e.expected_start_time, e.grace_minutes,
+              e.hired_on, e.terminated_on
          FROM employee e
         ${wh.length ? "WHERE " + wh.join(" AND ") : ""}
         ORDER BY e.full_name
