@@ -156,7 +156,46 @@ its report by email.
 
 | Drill | Switch over | Switch back ("saving" pause) | Rows lost |
 | --- | --- | --- | --- |
-| First drill | to be measured | to be measured | to be measured |
+| First drill, 4 Dec 2026, 08:59 UTC (owner's go) | 44.7 s | 67.4 s | 0 (counts equal on all 1,741 tables, both ways; 0 files written while standing in) |
+
+**First drill, step by step** (the agent's own timings):
+
+| Switch over | s | Switch back | s |
+| --- | --- | --- | --- |
+| Main told to stand down | 0.0 | "Saving" page shown | 0.1 |
+| Main's app stopped writing | 13.8 | Writes stopped on the ops server | 10.2 |
+| Every row of main on the ops server | 18.0 | Main has every row | 13.1 |
+| Row counts equal on 1,741 tables | 26.1 | Row counts equal on 1,741 tables | 23.3 |
+| Copies stopped, sequences set | 26.3 | Main holds the data; the ops server copies it again | 39.0 |
+| Ops app answering as the active server | 42.2 | Main told to serve | 50.6 |
+| Cloudflare addresses moved | 44.7 | Main's app answering | 66.5 |
+| | | Cloudflare addresses moved back | 67.3 |
+
+**What users saw** (praxisls.com asked once a second from outside): the switch
+back left them without the app for 89 s, the 67 s pause plus about 22 s while
+Cloudflare's machines took up the move; a few of them still sent requests to the
+ops server, which answered "not served from this server", for another 50 s. The
+switch over would have been the same shape, but a defect (below) made the ops app
+stand down too, for 5 minutes, until it was fixed by hand.
+
+**What the first drill found, all fixed (#718, #719):**
+
+- The copy's app inherited `STANDBY_ROLE_URL` from main's settings and stood down
+  with the main server: 09:00 to 09:05 UTC, every user saw "dormant".
+- The ops agents' alert emails were refused (`MAIL FROM` with a display name).
+- The way back's schema load ran one statement per round trip across the
+  Atlantic and the 15-minute limit cut it; now batches of 250 (52 s for
+  tenant_acme). A retried way back could not set main's database aside.
+- Main's `standby-link` had never been started, and main's Postgres copied back
+  with 4 workers (one table at a time); now 16, and every deploy starts the link.
+- The tenant backups could not dump `praxis_standby` (the 07:00 set left both
+  tenants out); the publisher grants read access.
+- A stand-in reported no disk, memory or processor (no host-stats mount), and the
+  daily call check called the switch a queue failure.
+
+Still to improve: the lagging Cloudflare machines after a move. The server being
+left could pass requests on to the other one for a few minutes instead of
+answering "not served".
 
 ## 9. Setup for the switch (once)
 
