@@ -1842,6 +1842,8 @@ export declare namespace hrDiscipline {
   const sanctionUpdate: z.ZodType<Partial<Pick<SanctionCreateInput, "reason" | "effective_date" | "end_date">>, unknown>;
   const sanctionDecide: z.ZodType<{ note?: string | null }, unknown>;
   const sanctionRef: z.ZodType<{ hr_sanction_id: string }, unknown>;
+}
+
 export type AccessLevel = "none" | "view" | "work" | "approve" | "full";
 export type AccessFlag =
   | "can_read" | "can_create" | "can_update" | "can_delete" | "can_approve"
