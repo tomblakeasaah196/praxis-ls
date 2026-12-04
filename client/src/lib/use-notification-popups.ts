@@ -8,8 +8,11 @@
  *     written (use-live-notifications). The shell calls `popUp` for it.
  *   · CATCH-UP: the 60-second badge poll finds MORE unread than last time
  *     (the socket was down, the tab was asleep). The newest unread are read
- *     and any not already shown pop up. The first count after load is the
- *     baseline: a backlog is the bell's job, not a burst of pop-ups on sign-in.
+ *     and any not already shown pop up. The first count READ from the server
+ *     is the baseline (`null` until then): a backlog is the bell's job, not a
+ *     burst of pop-ups on load. The first live version took the 0 shown before
+ *     the first answer as the baseline, so every page load popped the newest
+ *     three unread up as if new (found on the live site, 04/12/2026).
  *
  * The pop-up is small, says what arrived, and opens it. Only an INTERRUPT also
  * makes a sound: that is the user's own per-category choice resolved on the
@@ -39,7 +42,7 @@ const CATCH_UP_MAX = 3;
 const SEEN_CAP = 300;
 
 export function useNotificationPopups(
-  unreadCount: number,
+  unreadCount: number | null,
   openInApp: (url: string) => void,
 ): (n: PopUpNotification) => void {
   const toast = useToast();
@@ -70,6 +73,7 @@ export function useNotificationPopups(
 
   const last = React.useRef<number | null>(null);
   React.useEffect(() => {
+    if (unreadCount === null) return;
     const before = last.current;
     last.current = unreadCount;
     if (before === null || unreadCount <= before) return;

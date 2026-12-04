@@ -183,6 +183,9 @@ function initialsOf(nameOrEmail?: string | null): string {
 function useUnreadCounts(env: string): {
   messages: number;
   notifications: number;
+  /** The notification count has actually been READ from the server (not the
+   *  0 shown before the first answer, nor a 0 standing in for a failed read). */
+  notificationsKnown: boolean;
   reload: () => void;
 } {
   const qc = useQueryClient();
@@ -251,6 +254,7 @@ function useUnreadCounts(env: string): {
       return {
         messages: m.status === "fulfilled" ? sumUnread(m.value) : 0,
         notifications: n.status === "fulfilled" ? num(n.value) : 0,
+        notificationsKnown: n.status === "fulfilled",
       };
     },
     refetchInterval: 60_000,
@@ -265,6 +269,7 @@ function useUnreadCounts(env: string): {
 
   const messages = q.data?.messages ?? 0;
   const notifications = q.data?.notifications ?? 0;
+  const notificationsKnown = q.data?.notificationsKnown === true;
 
   /* The number on the installed app's icon follows the same count the bell
      shows. This is the half of the badge the PAGE owns: whenever the user reads
@@ -277,7 +282,7 @@ function useUnreadCounts(env: string): {
     if (q.isSuccess) setAppBadge(messages + notifications);
   }, [q.isSuccess, messages, notifications]);
 
-  return { messages, notifications, reload };
+  return { messages, notifications, notificationsKnown, reload };
 }
 
 /**
@@ -838,7 +843,10 @@ export function AppShell() {
   useWorkerNavigation();
   const liveRefresh = useLiveRefresh();
   const openInApp = useOpenInApp();
-  const popUp = useNotificationPopups(unread.notifications, openInApp);
+  // `null` until the count is really known: the 0 shown before the first
+  // answer must not become the baseline, or every page load pops the newest
+  // unread notifications up as if they had just arrived.
+  const popUp = useNotificationPopups(unread.notificationsKnown ? unread.notifications : null, openInApp);
 
   useLiveNotifications(
     React.useCallback(
