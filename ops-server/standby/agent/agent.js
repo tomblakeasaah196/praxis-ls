@@ -392,23 +392,26 @@ SELECT s.oid::regclass::text AS seq, c.oid::regclass::text AS rel, a.attname AS 
 
 /** Set every owned sequence from its column: exactly past the top, or `margin` beyond it. */
 async function setSequences(cli, { margin = 0 } = {}) {
-  const { rows } = await cli.query(SEQUENCES_SQL);
-  for (const r of rows) {
-    const max = (await cli.query(`SELECT max(${ident(r.col)})::bigint AS m FROM ${r.rel}`)).rows[0].m;
-    const t = plan.sequenceTarget(max, { margin });
-    await cli.query("SELECT setval($1::regclass, $2, $3)", [r.seq, t.value, t.isCalled]);
-  }
-  return rows.length;
+  // One query for all of them (the main server may be 160 ms away): each
+  // column's highest value read on the server, then the same rule as
+  // plan.sequenceTarget: past the top (plus the margin), or 1 not yet used.
+  const { rows } = await cli.query(
+    `WITH s AS (${SEQUENCES_SQL.replace(/\s+ORDER BY 1\s*$/, "")}),
+          m AS (SELECT seq, coalesce((xpath('/row/m/text()', query_to_xml(format('SELECT max(%I)::bigint AS m FROM %s', col, rel), false, true, '')))[1]::text::bigint, 0) AS mx FROM s)
+     SELECT count(*)::int AS n FROM (
+       SELECT setval(seq::regclass, CASE WHEN mx + $1::bigint > 0 THEN mx + $1::bigint ELSE 1 END, mx + $1::bigint > 0) FROM m) x`,
+    [margin]);
+  return rows[0].n;
 }
 
 /** Guards on every table that has none yet (objects.js). */
 async function addGuards(cli) {
   const { rows } = await cli.query(objects.UNGUARDED_TABLES_SQL);
   if (!rows.length) return 0;
-  await cli.query("BEGIN");
-  await cli.query("SET LOCAL praxis.no_capture = 'on'");
-  for (const r of rows) for (const sql of objects.guardSql(r.rel)) await cli.query(sql);
-  await cli.query("COMMIT");
+  // One round trip for all of them: over the tunnel, four statements a table
+  // for 840 tables took minutes.
+  const all = rows.flatMap((r) => objects.guardSql(r.rel));
+  await cli.query(`BEGIN; SET LOCAL praxis.no_capture = 'on'; ${all.join("; ")}; COMMIT;`);
   return rows.length;
 }
 
