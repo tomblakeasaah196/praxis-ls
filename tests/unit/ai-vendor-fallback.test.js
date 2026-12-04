@@ -59,7 +59,11 @@ describe("the platform's primary choice is what a call actually walks", () => {
     // the one tried before it — the health event does not assume Claude is
     // always the primary.
     expect(res.health).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: "fallback", provider: "anthropic", detail: { after: ["gemini"] } }),
+      expect.objectContaining({
+        kind: "fallback",
+        provider: "anthropic",
+        detail: { after: ["gemini"], failures: [{ vendor: "gemini", status: 503, message: expect.any(String) }] },
+      }),
     ]));
   });
 

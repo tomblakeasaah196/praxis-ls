@@ -35,9 +35,17 @@ function decorate(row) {
   return { ...row, chat_capable: CHAT_VENDORS.includes(row.vendor) };
 }
 
+/**
+ * Every vendor row, with what it last did on a real call (`last_ok_at`,
+ * `last_failure`: when, the HTTP status, the vendor's own words). Read from
+ * `vendor-status`, which the AI runtime writes on every call: a key can pass
+ * its Test and still be refused on every question, and this is where that
+ * shows (4 Dec 2026).
+ */
 async function list() {
   const { rows } = await platformDb.query(`SELECT ${SAFE} FROM ai_vendor_credential ORDER BY vendor`);
-  return rows.map(decorate);
+  const activity = await require("../ai/vendor-status").read(rows.map((r) => r.vendor));
+  return rows.map((r) => decorate({ ...r, last_ok_at: null, last_failure: null, ...(activity[r.vendor] || {}) }));
 }
 
 /** Upsert a vendor: apply editable fields, and rotate the key when apiKey given. */
@@ -182,7 +190,12 @@ async function test(vendor) {
       if (!hasModel) {
         return { ok: false, vendor, models, error: `the key works, but the model "${cfg.model}" is not available to it` };
       }
-      return { ok: true, vendor, models };
+      // Listing models proves the key, not that Claude takes a Praxis AI
+      // request: on 4 Dec 2026 this said "Connected" while every question was
+      // refused. So the Test also sends one, the real shape (see claude-probe).
+      const probe = await require("../ai/claude-probe").run(cfg);
+      if (!probe.ok) return { ok: false, vendor, models, status: probe.status, stage: probe.stage, error: probe.error };
+      return { ok: true, vendor, models, probe };
     } catch (err) {
       const status = typeof err.status === "number" ? err.status : null;
       const words = status === 401 ? "the key was refused (wrong or revoked key)" : status === 403 ? "the key is not allowed to use the API" : err.message;

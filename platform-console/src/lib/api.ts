@@ -614,7 +614,12 @@ export type AiVendor = {
   is_chat_primary: boolean;
   /** Answers /chat/completions, so CAN be primary. Computed by the API from the runtime's list. */
   chat_capable: boolean;
+  /** When this vendor last answered a real call (kept 14 days), or null. */
+  last_ok_at?: string | null;
+  /** The last real call it failed, in the vendor's own words, or null. */
+  last_failure?: AiVendorFailure | null;
 };
+export type AiVendorFailure = { at: string; status: number | null; message: string; streaming: boolean };
 /** `null` clears a column; absent leaves it alone. */
 export type AiVendorInput = { api_key?: string; display_name?: string | null; endpoint_url?: string | null; default_model?: string | null; current_model?: string | null; is_active?: boolean };
 
