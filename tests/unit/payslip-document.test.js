@@ -186,7 +186,9 @@ describe("one sheet, whatever it carries", () => {
     // Chromium on one sheet. The box is the cost of a page that never reflows.
     // 0.738 since the signature got its fixed 14mm and the job title its own
     // line (owner, 4 Dec 2026): the seal is 40mm, not 29 (kit.SEAL_MM).
-    expect(scaleOf(render(TPL.sampleData, "fr"))).toBeGreaterThanOrEqual(0.735);
+    // 0.724 once the box's margin and padding were counted (signHead 11.0):
+    // at 0.738 the unsigned sample measured 265.4mm and printed two sheets.
+    expect(scaleOf(render(TPL.sampleData, "fr"))).toBeGreaterThanOrEqual(0.72);
   });
 
   it("sets a fuller payslip tighter, monotonically, rather than on two sheets", () => {

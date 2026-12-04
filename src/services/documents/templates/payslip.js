@@ -57,7 +57,11 @@ const HEIGHT_MM = {
   wordsLine: 2.4,    // each line of the net in words
   lower: 29.4,       // year to date beside payment and leave
   foot: 7.4,         // the rule, the page label and the provenance line
-  signHead: 5.6,     // the signature boxes' heading band and the margin above them
+  // The signature boxes around the seal: the margin above them (2.2), their
+  // heading band (5.6) and the box's own padding above and below the seal
+  // (3.2). Was 5.6, which left out the margin and the padding: on 4 Dec 2026
+  // the unsigned payslip measured 265.4mm on a 265mm page and printed two.
+  signHead: 11.0,
 };
 /*
  * Millimetres that do not shrink with k.
