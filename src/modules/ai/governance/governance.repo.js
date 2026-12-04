@@ -87,16 +87,19 @@ async function claimBudgetAlert(client, { month, level, spentXaf, capXaf }) {
  * One row per QUESTION in [from, to): the AI calls a single question cost,
  * summed, with who asked and when.
  *
- * A question is the ledger rows of one assistant turn. Until the ledger
- * carries a turn id of its own, a turn is found by its question: the first
- * user message saved in the same conversation at or after the call (the
- * orchestrator saves the exchange after the model has answered). Calls with no
- * conversation (mail drafting, a quotation draft, a voice note) are one
- * question each, named by their feature.
+ * A question is the ledger rows of one assistant turn, which share a
+ * `turn_id` (14910). Rows written before that column existed have none; for
+ * them a turn is found by its question instead: the first user message saved
+ * in the same conversation at or after the call (the orchestrator saves the
+ * exchange after the model has answered). The question's TEXT is found that
+ * way for every row, so a question asked in Test, whose messages live in the
+ * sandbox while the ledger is live, shows its feature name rather than its
+ * words. Calls with no conversation and no turn (mail drafting, a quotation
+ * draft, a voice note) are one question each, named by their feature.
  */
 const TURNS_SQL = `
   WITH calls AS (
-    SELECT l.usage_id, l.user_id, l.feature_key, l.occurred_at, l.cost_xaf,
+    SELECT l.usage_id, l.turn_id, l.user_id, l.feature_key, l.occurred_at, l.cost_xaf,
            q.ai_message_id AS question_id, q.content AS question
       FROM ai_usage_ledger l
       LEFT JOIN LATERAL (
@@ -111,7 +114,7 @@ const TURNS_SQL = `
       ) q ON true
      WHERE l.occurred_at >= $1::date AND l.occurred_at < $2::date
   )
-  SELECT COALESCE(c.question_id::text, 'call:' || c.usage_id) AS turn_key,
+  SELECT COALESCE(c.turn_id::text, c.question_id::text, 'call:' || c.usage_id) AS turn_key,
          (array_agg(c.user_id) FILTER (WHERE c.user_id IS NOT NULL))[1] AS user_id,
          (array_agg(c.feature_key ORDER BY c.occurred_at))[1]          AS feature_key,
          max(c.question)                                               AS question,

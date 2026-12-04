@@ -322,6 +322,17 @@ describe("setting the cap: one number", () => {
   });
 });
 
+describe("what one question cost", () => {
+  it("sums the calls that share a turn_id first, then a saved question, then counts a lone call alone", async () => {
+    const query = jest.fn(async () => ({ rows: [] }));
+    await repo.questionsBetween({ query }, "2026-12-01", "2027-01-01", { limit: 5 });
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toMatch(/COALESCE\(c\.turn_id::text, c\.question_id::text, 'call:' \|\| c\.usage_id\) AS turn_key/);
+    expect(sql).toMatch(/GROUP BY 1/);
+    expect(params).toEqual(["2026-12-01", "2027-01-01", 5]);
+  });
+});
+
 describe("AI Control overview", () => {
   it("counts questions, not model calls, and averages the cost of one", async () => {
     tenantWith({ spent: { value: 900 } });
