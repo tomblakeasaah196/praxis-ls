@@ -314,8 +314,8 @@ describe("the signatory box, and the engine behind it", () => {
   test("a signed order carries the seal, with the evidence on it", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
     expect(html).toContain('class="seal"');
-    expect(html).toContain("Jean Mbarga");
-    expect(html).toContain("Directeur Commercial");
+    expect(html).toContain("Jean MBARGA");
+    expect(html).toContain("Directeur commercial");
     expect(html).toContain("Approuvé pour expédition");
     // The method is on the verification page, not the paper (14800).
     expect(html).not.toContain("Vérifié par code e-mail");

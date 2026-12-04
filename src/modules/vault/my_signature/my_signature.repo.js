@@ -4,12 +4,13 @@
  *
  * Runs on the IDENTITY connection (the LIVE schema): a person's signature is
  * the same person in TEST, the way a passkey is. Rows are never updated in
- * place except to stamp `replaced_at` / `revoked_at`: "what did my signature
- * look like in March" stays answerable.
+ * place except to stamp `replaced_at` / `revoked_at` (and `normalized_at`,
+ * which records a check, not a change): "what did my signature look like in
+ * March" stays answerable.
  */
 "use strict";
 
-const MARK_COLS = "mark_id, user_id, kind, source, image_ref, storage_key, content_hash, proof_method, set_at, set_ip, set_user_agent, replaced_at";
+const MARK_COLS = "mark_id, user_id, kind, source, image_ref, storage_key, content_hash, proof_method, set_at, set_ip, set_user_agent, replaced_at, normalized_at";
 const SEAL_COLS = "seal_id, entity_id, image_ref, storage_key, content_hash, source, uploaded_by, uploaded_at, replaced_at";
 
 /** The person's live marks (at most one per kind). */
@@ -22,7 +23,7 @@ async function liveMarks(client, userId) {
 }
 
 /** Retire the live mark of one kind and write its successor, in one transaction. */
-async function replaceMark(client, { userId, kind, source, imageRef, storageKey, contentHash, proofMethod, ip, userAgent }) {
+async function replaceMark(client, { userId, kind, source, imageRef, storageKey, contentHash, proofMethod, ip, userAgent, normalized = false }) {
   await client.query("BEGIN");
   try {
     await client.query(
@@ -30,10 +31,10 @@ async function replaceMark(client, { userId, kind, source, imageRef, storageKey,
       [userId, kind],
     );
     const { rows } = await client.query(
-      `INSERT INTO signature_mark (user_id, kind, source, image_ref, storage_key, content_hash, proof_method, set_ip, set_user_agent)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO signature_mark (user_id, kind, source, image_ref, storage_key, content_hash, proof_method, set_ip, set_user_agent, normalized_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $10::boolean THEN now() END)
        RETURNING ${MARK_COLS}`,
-      [userId, kind, source, imageRef, storageKey || null, contentHash || null, proofMethod, ip || null, userAgent || null],
+      [userId, kind, source, imageRef, storageKey || null, contentHash || null, proofMethod, ip || null, userAgent || null, Boolean(normalized)],
     );
     await client.query("COMMIT");
     return rows[0];
@@ -41,6 +42,50 @@ async function replaceMark(client, { userId, kind, source, imageRef, storageKey,
     await client.query("ROLLBACK");
     throw err;
   }
+}
+
+/**
+ * The one-time trim of a signature saved before 14920: retire `mark` and write
+ * its trimmed successor, carrying over how and when it was set. Returns the
+ * new row, or null when `mark` is no longer the live one (another request got
+ * there first, or the person changed it meanwhile): nothing is written then.
+ */
+async function writeNormalized(client, mark, { imageRef, storageKey, contentHash }) {
+  await client.query("BEGIN");
+  try {
+    const { rowCount } = await client.query(
+      "UPDATE signature_mark SET replaced_at = now() WHERE mark_id = $1 AND replaced_at IS NULL",
+      [mark.mark_id],
+    );
+    if (!rowCount) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    const { rows } = await client.query(
+      `INSERT INTO signature_mark (user_id, kind, source, image_ref, storage_key, content_hash, proof_method,
+                                   set_at, set_ip, set_user_agent, normalized_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
+       RETURNING ${MARK_COLS}`,
+      [mark.user_id, mark.kind, mark.source, imageRef, storageKey || null, contentHash || null, mark.proof_method,
+        mark.set_at, mark.set_ip || null, mark.set_user_agent || null],
+    );
+    await client.query("COMMIT");
+    return rows[0];
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  }
+}
+
+/**
+ * A signature the trim could not improve keeps its image and is stamped as
+ * checked, so it is not tried again on every signing. The image is untouched.
+ */
+async function stampNormalized(client, markId) {
+  await client.query(
+    "UPDATE signature_mark SET normalized_at = now() WHERE mark_id = $1 AND normalized_at IS NULL",
+    [markId],
+  );
 }
 
 async function retireMark(client, { userId, kind }) {
@@ -161,5 +206,5 @@ async function userContact(client, userId) {
 }
 
 module.exports = {
-  liveMarks, replaceMark, retireMark, sealsHeldBy, sealBoard, activeUsers, entityExists, replaceSeal, setHolders, userContact,
+  liveMarks, replaceMark, writeNormalized, stampNormalized, retireMark, sealsHeldBy, sealBoard, activeUsers, entityExists, replaceSeal, setHolders, userContact,
 };

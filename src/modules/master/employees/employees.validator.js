@@ -59,7 +59,10 @@ const base = {
   base_salary: z.number().nonnegative().optional().nullable(),
   risk_class_rate: z.number().min(0).max(1).optional(),
   bank_block: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
-  signatory_name: z.string().max(160).optional(),
+  // How the person signs on paper ("Joel EFALA"), printed under every signature
+  // they make (document_signature signInternal). Clearable: null falls back to
+  // the full name, formatted by services/signatures/names.
+  signatory_name: z.string().trim().max(160).optional().nullable(),
   avatar_ref: z.string().max(400).optional(),
   is_driver: z.boolean().optional(),
 

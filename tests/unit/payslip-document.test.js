@@ -184,7 +184,9 @@ describe("one sheet, whatever it carries", () => {
   it("prints a typical payslip at a readable size, with its signature box reserved", () => {
     // 0.893 before the box (14790); 0.775 with it (14820), measured in
     // Chromium on one sheet. The box is the cost of a page that never reflows.
-    expect(scaleOf(render(TPL.sampleData, "fr"))).toBeGreaterThanOrEqual(0.77);
+    // 0.738 since the signature got its fixed 14mm and the job title its own
+    // line (owner, 4 Dec 2026): the seal is 40mm, not 29 (kit.SEAL_MM).
+    expect(scaleOf(render(TPL.sampleData, "fr"))).toBeGreaterThanOrEqual(0.735);
   });
 
   it("sets a fuller payslip tighter, monotonically, rather than on two sheets", () => {
@@ -200,10 +202,15 @@ describe("one sheet, whatever it carries", () => {
     expect(scaleOf(render(plain, "fr", {}, VERIFY))).toBe(unsigned);
   });
 
-  it("budgets a company seal as millimetres that do not shrink", () => {
+  it("budgets a company seal beside the signature at the seal's own height, never less", () => {
+    // The 27mm round seal stands BESIDE the signature in the employer's box,
+    // and the drawn seal (14mm signature, name, title, evidence) is the taller
+    // of the two since Dec 2026: a stamped seal costs no extra height, and it
+    // never gets a smaller budget than a plain one.
     const plain = scaleOf(render({ ...sized(8, 2), seals: [SEAL({ companySealB64: null, nameStampB64: null })] }, "fr"));
     const stamped = scaleOf(render({ ...sized(8, 2), seals: [SEAL()] }, "fr"));
-    expect(stamped).toBeLessThan(plain);
+    expect(stamped).toBe(plain);
+    expect(TPL.FIXED_MM.stampedSeal).toBeGreaterThanOrEqual(TPL.FIXED_MM.seal);
   });
 
   it("solves against the real printable height", () => {
@@ -234,9 +241,10 @@ describe("the two signature boxes (14820)", () => {
   it("puts the employer's seal in the company box and the acknowledgement in the employee's", () => {
     const html = visible(render({ ...TPL.sampleData, seals: [SEAL(), ACK] }, "fr"));
     const [company, employee] = html.split("Reçu par le salarié");
-    expect(company).toContain("Aïssatou Njoya");
-    expect(company).not.toContain("Jean Mballa · Chef de quai");
-    expect(employee).toContain("Jean Mballa · Chef de quai");
+    expect(company).toContain("Aïssatou NJOYA");
+    expect(company).not.toContain("Jean MBALLA");
+    // The name, then the job title on its own line.
+    expect(employee).toMatch(/Jean MBALLA<\/div><div class="who-role">Chef de quai/);
     expect(employee).toContain("Accusé de réception");
   });
 

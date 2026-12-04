@@ -32,6 +32,7 @@ const crypto = require("crypto");
 const argon2 = require("argon2");
 const repo = require("./my_signature.repo");
 const imagePipeline = require("../../../services/image-pipeline.service");
+const { normalizeSignature, fromDataUrl } = require("../../../services/signatures/mark-normalize");
 const brandLogo = require("../../../services/brand-logo.service");
 const emailService = require("../../../services/email.service");
 const sessionStore = require("../../../shared/cache/session-store");
@@ -77,13 +78,79 @@ async function processMark(file, { slug, segmentId, prefix }) {
   return { imageRef: dataUrl(stored.master), storageKey: stored.key, contentHash: stored.content_hash };
 }
 
+/**
+ * A signature is trimmed to its ink and its paper made transparent before it
+ * is stored (mark-normalize), so it fills the 14mm × 60mm print box instead of
+ * printing a few millimetres wide in a rectangle of paper. A name stamp is a
+ * stamp: its frame is part of it, and it is stored as uploaded.
+ */
+async function trimmedFile(kind, file) {
+  if (kind !== "SIGNATURE" || !file || !Buffer.isBuffer(file.buffer) || !file.buffer.length) return file;
+  if (!ACCEPTED.has(String(file.mimetype || "").toLowerCase())) return file; // processMark refuses it with the right message
+  const png = await normalizeSignature(file.buffer);
+  return { ...file, buffer: png, mimetype: "image/png", originalname: "signature.png", size: png.length };
+}
+
+/**
+ * The one-time trim of a signature saved before 14920, the first time it is
+ * loaded. Written as any change to a mark is (a new row, the old one retired),
+ * audited, and never emailed: the person changed nothing.
+ *
+ * It must never stand between a person and a signature they are applying, so
+ * a failure keeps the image as it was. An old upload with no ink the trim can
+ * find is stamped as checked and left alone; any other failure is logged and
+ * tried again next time.
+ */
+async function trimSaved(client, mark) {
+  try {
+    const src = fromDataUrl(mark.image_ref);
+    if (!src) {
+      await repo.stampNormalized(client, mark.mark_id);
+      return mark;
+    }
+    const png = await normalizeSignature(src.buffer);
+    const prefix = mark.storage_key ? String(mark.storage_key).replace(/\/[^/]*$/, "") : `tenant_default/marks/${mark.user_id}`;
+    const stored = await imagePipeline.storeImage(
+      { buffer: png, mimetype: "image/png", originalname: "signature.png", size: png.length },
+      { key: `${prefix}/signature_${crypto.randomBytes(6).toString("hex")}`, profile: "brand" },
+    );
+    const row = await repo.writeNormalized(client, mark, {
+      imageRef: dataUrl(stored.master), storageKey: stored.key, contentHash: stored.content_hash,
+    });
+    if (!row) {
+      // Another request trimmed it first, or the person replaced it meanwhile.
+      const live = await repo.liveMarks(client, mark.user_id);
+      return live.find((m) => m.kind === mark.kind) || null;
+    }
+    await audit(client, {
+      actorUserId: mark.user_id, action: "signature_mark.normalized", moduleKey: MODULE, entityRef: markRef(mark.user_id),
+      before: { content_hash: mark.content_hash }, after: { kind: mark.kind, content_hash: row.content_hash }, isSensitive: true,
+    });
+    return row;
+  } catch (err) {
+    if (err instanceof AppError && err.code === "EMPTY_SIGNATURE") {
+      await repo.stampNormalized(client, mark.mark_id);
+    } else {
+      logger.warn({ err, mark_id: mark.mark_id }, "[my-signature] could not trim a saved signature; kept as it was");
+    }
+    return mark;
+  }
+}
+
+/** The person's live marks, with a signature saved before 14920 trimmed on the way. */
+async function liveMarks(client, userId) {
+  const marks = await repo.liveMarks(client, userId);
+  const out = await Promise.all(marks.map((m) => (m.kind === "SIGNATURE" && !m.normalized_at ? trimSaved(client, m) : m)));
+  return out.filter(Boolean);
+}
+
 const presentMark = (m) => (m ? {
   mark_id: m.mark_id, kind: m.kind, source: m.source, image: m.image_ref, set_at: m.set_at, proof_method: m.proof_method,
 } : null);
 
 /** The page: my signature, my name stamp, the seals I may apply. */
 async function overview(client, { userId, canManageSeals = false }) {
-  const marks = await repo.liveMarks(client, userId);
+  const marks = await liveMarks(client, userId);
   const seals = await repo.sealsHeldBy(client, userId);
   return {
     signature: presentMark(marks.find((m) => m.kind === "SIGNATURE")),
@@ -100,7 +167,7 @@ async function overview(client, { userId, canManageSeals = false }) {
  * session's user, never from a body (document_signature.service resolveMarks).
  */
 async function forSigning(client, userId) {
-  const marks = await repo.liveMarks(client, userId);
+  const marks = await liveMarks(client, userId);
   const sig = marks.find((m) => m.kind === "SIGNATURE");
   const stamp = marks.find((m) => m.kind === "NAME_STAMP");
   const seals = await repo.sealsHeldBy(client, userId);
@@ -172,9 +239,9 @@ async function setMark(client, { userId, kindParam, source, file, proofMethod, i
   const kind = kindOf(kindParam);
   const src = kind === "NAME_STAMP" ? "UPLOADED" : String(source || "UPLOADED").toUpperCase();
   if (!SOURCES.has(src)) throw new AppError("VALIDATION_ERROR", "A signature is drawn or uploaded.", 422);
-  const processed = await processMark(file, { slug, segmentId: userId, prefix: kind.toLowerCase() });
+  const processed = await processMark(await trimmedFile(kind, file), { slug, segmentId: userId, prefix: kind.toLowerCase() });
   const row = await repo.replaceMark(client, {
-    userId, kind, source: src, ...processed, proofMethod, ip, userAgent,
+    userId, kind, source: src, ...processed, proofMethod, ip, userAgent, normalized: kind === "SIGNATURE",
   });
   await audit(client, {
     actorUserId: userId, action: "signature_mark.set", moduleKey: MODULE, entityRef: markRef(userId),

@@ -11,6 +11,7 @@
 const { fontFaceCss, PDF_FONT_BODY, PDF_FONT_MONO } = require("../../pdf.fonts");
 const blocks = require("./letterhead-blocks");
 const { walkToContrast, parseHex } = require("@praxis/shared/design/color");
+const { formatSignerName, formatSignerRole } = require("../../signatures/names");
 
 /**
  * The brand colour as TEXT on white paper (meeting 5).
@@ -622,7 +623,7 @@ function shell(title, bodyHtml, cfg = {}) {
        so nothing overflows in the first place — but a signer with an unusually
        long name must never push the evidence rows outside the border, which is
        what an unclipped max-height does. Caught by rendering it, not by reading it. */
-    .seal { width: 88mm; max-height: 34mm; overflow: hidden;
+    .seal { width: 88mm; max-height: 48mm; overflow: hidden;
             border: 0.25mm solid #9aa0a6; padding: 2.5mm; box-sizing: border-box;
             display: flex; gap: 2.5mm; page-break-inside: avoid; break-inside: avoid; }
     .seal .body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -631,13 +632,25 @@ function shell(title, bodyHtml, cfg = {}) {
     .seal .pos { font-family: ${c.monoFont}; color: #4b5563; font-weight: 400; letter-spacing: 0.04em; white-space: nowrap; }
     .seal .rule { border-top: 0.4mm solid ${c.accent}; margin: 0.9mm 0 1.4mm; }
     .seal .reason { font-size: 9pt; font-weight: 600; color: #111827; line-height: 1.15; }
-    .seal .who { font-size: 7.5pt; color: #1f2937; margin-top: 0.6mm; line-height: 1.2; }
-    /* DRAWN: the image IS the headline, so the name stays at body size. Promoting
-       it to 9pt semibold (the first attempt) made "Aïssatou Njoya · Procurement
-       Manager" wrap to two lines and pushed the whole block past 34mm. */
-    .seal .who-drawn { font-size: 7.5pt; font-weight: 600; color: #111827; line-height: 1.2; }
+    /* The signer (owner, 4 Dec 2026): the name on its own line, the job title on
+       the line below it, smaller. Never "Name · Role" on one line: a real-length
+       "Aïssatou NJOYA · Procurement manager" wrapped wherever it liked. The name
+       is a step larger than the title and the title a step lighter, so the eye
+       reads who first and what second. */
+    .seal .who { margin-top: 0.6mm; }
+    .seal .who-name { font-size: 8pt; font-weight: 600; color: #111827; line-height: 1.2; }
+    .seal .who-role { font-size: 6.5pt; color: #374151; line-height: 1.25; }
     .seal .reason-sub { font-size: 7pt; color: #374151; line-height: 1.2; margin-top: 0.3mm; }
-    .seal .drawn { max-height: 8mm; max-width: 44mm; display: block; margin-bottom: 0.4mm; }
+    /* DRAWN: the signature is the headline, centred, with the name and title
+       centred under it. The image box is a FIXED 14mm tall and up to 60mm wide,
+       and the picture is contained in it: every signature prints the same size
+       whatever was uploaded. It was max 8mm x 44mm, and a signature with paper
+       around the ink shrank to a few millimetres inside that. My Signature now
+       trims the paper away on save (services/signatures/mark-normalize), so the
+       ink fills the box. */
+    .seal .signer { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .seal .drawn { display: block; height: 14mm; width: 100%; max-width: 60mm;
+                   object-fit: contain; object-position: center; margin: 0 auto 0.6mm; }
     /* Footnotes to the sentence above, and set as such.
        5.5pt, NOT 6pt: at 6pt a monospace character is ~1.27mm, so the 45-character
        date+method line needs ~58mm and the text column is 58.5mm — it wrapped, and
@@ -650,7 +663,7 @@ function shell(title, bodyHtml, cfg = {}) {
        wide (a 2:1 stamp, a little smaller than the seal), and they stand in
        their own columns so nothing ever overlaps the signature or the QR.
        Images print as uploaded: object-fit only, never a filter. */
-    .seal.stamped { width: auto; max-width: 182mm; max-height: 36mm; align-items: center; }
+    .seal.stamped { width: auto; max-width: 182mm; max-height: 48mm; align-items: center; }
     .seal .cseal { flex: none; width: 27mm; height: 27mm; object-fit: contain; display: block; }
     .seal .nstamp { flex: none; width: 27mm; max-height: 18mm; object-fit: contain; display: block; }
     /* Narrow (a half-width box): the stamps take a row above the signature. */
@@ -876,8 +889,10 @@ function sealBlock(sig = {}, cfg = {}, { titled = false, narrow = false } = {}) 
   const reason = sig.reason
     ? `<div class="${isDrawn ? "reason-sub" : "reason"}">${esc(sig.reason)}</div>`
     : "";
-  const who = `<div class="${isDrawn ? "who-drawn" : "who"}">${esc(sig.signerName)}${
-    sig.signerRole ? ` · ${esc(sig.signerRole)}` : ""
+  // Name, then the job title on its own line (services/signatures/names).
+  const role = formatSignerRole(sig.signerRole);
+  const who = `<div class="who"><div class="who-name">${esc(formatSignerName(sig.signerName))}</div>${
+    role ? `<div class="who-role">${esc(role)}</div>` : ""
   }</div>`;
 
   // §3.12 (14800): under the signature, ONLY the moment and the content hash,
@@ -890,7 +905,7 @@ function sealBlock(sig = {}, cfg = {}, { titled = false, narrow = false } = {}) 
   // Order matters: drawn mark (if any), then who, then the attestation. For a
   // stamp the reason leads because it is the claim; for a drawn mark the image
   // leads because that is what the eye goes to first.
-  const identity = isDrawn ? `${drawn}${who}${reason}` : `${reason}${who}`;
+  const identity = isDrawn ? `<div class="signer">${drawn}${who}${reason}</div>` : `${reason}${who}`;
 
   /*
    * `titled` — the seal is sitting inside a block that ALREADY names the party
@@ -937,17 +952,30 @@ function sealBlock(sig = {}, cfg = {}, { titled = false, narrow = false } = {}) 
 }
 
 /**
+ * The height one seal takes in a titled box, in millimetres: what every
+ * template's fit budget and every reserved signature well uses.
+ *
+ * MEASURED, not chosen (Chromium, print scale, Dec 2026): a drawn seal in a
+ * titled box is 39.4mm since the signature got its fixed 14mm and the job title
+ * its own line (owner, 4 Dec 2026). It was 29. A stamp seal is shorter
+ * (~31mm); budgeting it at the drawn height only leaves slack, and slack never
+ * costs a second sheet. Re-measure with scripts/dev/render-seal.js after any
+ * change to sealBlock or its CSS.
+ */
+const SEAL_MM = 40;
+
+/**
  * The seals of one signatory box, or the box RESERVED for them (14800).
  *
  * Every signable document reserves its signature box on every copy: an
  * unsigned copy prints an empty well the height of one seal, so signing never
  * reflows the page and the two copies of a document are the same sheet.
- * `reserveMm` is that height (29mm, the measured seal); nothing is printed in
+ * `reserveMm` is that height (SEAL_MM, the measured seal); nothing is printed in
  * it, not even a placeholder line.
  */
-function sealsOrReserve(seals = [], cfg = {}, { narrow = false, titled = true, reserveMm = 29 } = {}) {
+function sealsOrReserve(seals = [], cfg = {}, { narrow = false, titled = true, reserveMm = SEAL_MM } = {}) {
   const list = (Array.isArray(seals) ? seals : []).filter(Boolean);
-  if (!list.length) return `<div class="seal-reserve" style="height:${Number(reserveMm) || 29}mm"></div>`;
+  if (!list.length) return `<div class="seal-reserve" style="height:${Number(reserveMm) || SEAL_MM}mm"></div>`;
   return list.map((sig) => sealBlock(sig, cfg, { titled, narrow })).join("");
 }
 
@@ -958,7 +986,7 @@ function sealsOrReserve(seals = [], cfg = {}, { narrow = false, titled = true, r
  */
 function sealsFixedMm(seals = [], F = {}) {
   const list = (Array.isArray(seals) ? seals : []).filter(Boolean);
-  const one = Number(F.seal) || 29;
+  const one = Number(F.seal) || SEAL_MM;
   if (!list.length) return one;
   const row = Number(F.stampRow) || 0;
   return list.reduce((mm, sig) => mm + one + (sig.companySealB64 || sig.nameStampB64 ? row : 0), 0);
@@ -1608,6 +1636,6 @@ module.exports = {
   bankBlock, termsBlock, signatureBlock, signerBlock,
   tick, clause, clauseText, factsGrid, ruledBlock, pairRow, cargoTable, instrumentHead,
   docName, signStrip, instrumentFoot, fitScale, headFixedMm, sheetHeightMm, fitBudgetMm, FIT_FLOOR,
-  sealBlock, sealsOrReserve, sealsFixedMm, printBarcode, formatPrintCode, verifyBlock, formatVerifyCode, watermark, watermarkFor, footer,
+  sealBlock, sealsOrReserve, sealsFixedMm, SEAL_MM, printBarcode, formatPrintCode, verifyBlock, formatVerifyCode, watermark, watermarkFor, footer,
   standardHead, standardFoot, shellMm, composed, zoneHtml, blocks,
 };

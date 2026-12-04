@@ -528,6 +528,14 @@ function EmploymentStep({
             placeholder={tr("Responsable commercial")}
           />
         </Field>
+        <Field label={tr("Signatory Name")} about={tr("How they sign on paper, when it is not their full name. First name, then the surname in capitals.")}>
+          <Input
+            value={f.signatory_name}
+            onChange={(e) => set("signatory_name", e.target.value)}
+            placeholder="Joel EFALA"
+            maxLength={160}
+          />
+        </Field>
         <Field label={tr("Contract Type")}>
           <Select
             value={f.employment_type}
