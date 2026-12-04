@@ -64,7 +64,7 @@ test("it validates EVERY tool for free, then asks one real, turn-sized question"
 
   expect(asked.path).toMatch(/^\/v1\/messages/);
   expect(asked.body.tools.length).toBeLessThanOrEqual(64);
-  expect(asked.body.tools.filter((t) => t.strict)).toHaveLength(8);
+  expect(asked.body.tools.filter((t) => t.strict)).toHaveLength(0);
   expect(asked.body).toMatchObject({ model: "claude-haiku-5-5", thinking: { type: "adaptive" }, output_config: { effort: "low" }, tool_choice: { type: "auto" } });
 });
 

@@ -179,6 +179,32 @@ describe("answers with data: Overview and Table pages", () => {
     expect(kinds.indexOf("visuals")).toBeGreaterThan(kinds.indexOf("answer"));
   });
 
+  test("streaming: a turn that drew its chart but wrote no words gets one more pass, told to answer now", async () => {
+    // Live on Gemini 2.5, 4 Dec 2026: the chart arrived and no sentence did.
+    const seen = [];
+    const rounds = [
+      [{ done: true, ...reply({ toolCalls: [toolCall("t1", "list_employees")] }) }],
+      [{ done: true, ...reply({ toolCalls: [toolCall("v1", "show_chart", { title: "Employees by department", dataset: "d1", kind: "bar", x: "department", series: [{ column: "employee_id", label: "Employees" }], unit: "" })] }) }],
+      [{ done: true, ...reply({ text: "" }) }],
+      [
+        { delta: "SmartLS has 137 employees.", done: false },
+        { done: true, ...reply({ text: "SmartLS has 137 employees." }) },
+      ],
+    ];
+    llm.chatStream.mockImplementation(async function* (opts) {
+      seen.push(opts);
+      for (const c of rounds.shift()) yield c;
+    });
+    const events = [];
+    for await (const e of orchestrator.askStream({ client: fakeClient(), user: ceo, message: "How many employees, by department?", registry })) events.push(e);
+
+    expect(llm.chatStream).toHaveBeenCalledTimes(4);
+    const last = seen[3];
+    expect(last.toolChoice).toBe("none");
+    expect(last.messages[last.messages.length - 1]).toMatchObject({ role: "system", content: expect.stringMatching(/^You have no more actions available/) });
+    expect(events.find((e) => e.type === "answer").text).toBe("SmartLS has 137 employees.");
+  });
+
   test("follow-up suggestions are offered only while the thread has had fewer than two", async () => {
     const client = fakeClient();
     const base = client.query.getMockImplementation();

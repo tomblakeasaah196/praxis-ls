@@ -52,10 +52,10 @@ describe("buildParams: the request Claude receives", () => {
     expect(p.output_config).toEqual({ effort: "medium" });
   });
 
-  test("tools are translated, strict only where asked, and a final pass keeps them declared with tool_choice none", () => {
+  test("tools are translated WITHOUT strict (Haiku 5.5 refused the compiled grammar), and a final pass keeps them declared with tool_choice none", () => {
     const tools = [tool("query_data", { strict: true }), tool("list_employees")];
     const live = claude.buildParams(vendor, { messages: [{ role: "user", content: "x" }], tools });
-    expect(live.tools.map((t) => [t.name, t.strict === true])).toEqual([["query_data", true], ["list_employees", false]]);
+    expect(live.tools.map((t) => [t.name, t.strict === true])).toEqual([["query_data", false], ["list_employees", false]]);
     expect(live.tools[1].input_schema).toEqual({ type: "object", properties: { q: { type: "string" } } });
     expect(live.tool_choice).toEqual({ type: "auto" });
 

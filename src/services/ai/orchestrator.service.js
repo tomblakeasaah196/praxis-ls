@@ -2098,10 +2098,15 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
     onScreen = Boolean(current.text && current.text.trim());
   }
 
+  // A turn that read data and drew its charts but never said anything in words
+  // (live on Gemini 2.5, 4 Dec 2026: a chart under the question and no
+  // sentence) gets the final pass too. The person always reads an answer.
+  if (!forced && !answer && usedTools) forced = true;
+
   /**
    * ── The forced final pass ──
    *
-   * Only when the loop was cut short. Tools stay declared with tool_choice none
+   * When the loop was cut short, or ended with no words. Tools stay declared with tool_choice none
    * (Claude's thinking is bound to the prefix, tools included), and the model is
    * told in so many words that there is nothing left to look up, so it reports
    * what it found rather than announcing what it plans to do next.
