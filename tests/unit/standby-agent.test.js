@@ -137,19 +137,35 @@ describe("standby objects: the safety properties of the SQL", () => {
     expect(objects.GRANTS_SQL.trimStart().startsWith("SET LOCAL praxis.no_capture = 'on';")).toBe(true);
   });
 
-  test("the backups' read grant is never replayed, names no role a copy could lack, and reaches the copies too", () => {
-    // Inside GRANTS_SQL, after capture is switched off (4 Dec 2026: a replayed
-    // grant to a role the copy lacked stopped the copy in CI).
-    const g = objects.GRANTS_SQL;
-    expect(g.indexOf(objects.READ_GRANTS_SQL)).toBeGreaterThan(g.indexOf("SET LOCAL praxis.no_capture = 'on'"));
-    const targets = [...objects.READ_GRANTS_SQL.matchAll(/\bTO\s+([A-Za-z_"]+)/g)].map((m) => m[1]);
-    expect(targets.length).toBe(3);
-    expect(new Set(targets)).toEqual(new Set(["PUBLIC"]));
-    // The agent applies it, capture off, wherever it adds guards: every copy, and
-    // the main server's databases when a switch back rebuilds them.
-    const agentSrc = require("fs").readFileSync(require("path").join(__dirname, "../../ops-server/standby/agent/agent.js"), "utf8");
-    const addGuards = agentSrc.slice(agentSrc.indexOf("async function addGuards"), agentSrc.indexOf("UNGUARDED_TABLES_SQL", agentSrc.indexOf("async function addGuards")));
-    expect(addGuards).toContain("SET LOCAL praxis.no_capture = 'on'; ${objects.READ_GRANTS_SQL}");
+  test("the backups' read grant goes to the tenant's own role only, never to PUBLIC", () => {
+    // ddl_log.query is the whole statement a client sent, so it may carry a
+    // data change's values: only the role that already reads the tenant's data.
+    const grant = objects.readGrantSql(["praxis_acme"]);
+    expect(grant).toContain("rolname IN ('praxis_acme')");
+    expect(grant).not.toMatch(/\bPUBLIC\b/);
+    expect(objects.GRANTS_SQL).not.toMatch(/\bTO\s+PUBLIC\b/);
+    // A role this server lacks is skipped, not an error (never stops a copy).
+    expect(grant).toContain("FROM pg_roles WHERE rolname IN");
+    // Nothing to grant, nothing run; a name that could break out is dropped.
+    expect(objects.readGrantSql([])).toBe("");
+    expect(objects.readGrantSql(["x'); DROP TABLE t; --"])).toBe("");
+    expect(objects.DUMP_ROLES_SQL).toContain("FROM platform.tenant_database");
+  });
+
+  test("the read grant is never replayed, on the main server or the copies", () => {
+    const read = (file) => require("fs").readFileSync(require("path").join(__dirname, "../..", file), "utf8");
+    // The publisher: inside the same transaction, after capture is switched off.
+    const pub = read("src/services/platform/standby/publisher.js");
+    const at = pub.indexOf("objects.readGrantSql(roles)");
+    expect(at).toBeGreaterThan(0);
+    expect(pub.slice(at, at + 200)).toContain("SET LOCAL praxis.no_capture = 'on'");
+    // The agent: wherever it adds guards (every copy, and the main server's
+    // databases when a switch back rebuilds them), capture off.
+    const agentSrc = read("ops-server/standby/agent/agent.js");
+    const from = agentSrc.indexOf("async function addGuards");
+    const addGuards = agentSrc.slice(from, agentSrc.indexOf("UNGUARDED_TABLES_SQL", from));
+    expect(addGuards).toContain("objects.readGrantSql(roles)");
+    expect(addGuards).toContain("SET LOCAL praxis.no_capture = 'on'; ${read}");
   });
 
   test("capture never blocks a schema change and skips the copy's own", () => {

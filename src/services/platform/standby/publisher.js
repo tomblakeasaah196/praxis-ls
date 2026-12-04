@@ -51,8 +51,22 @@ async function ensureReplicator(password = config.STANDBY_REPL_PASSWORD) {
   }
 }
 
+/** The role each tenant database is dumped as, from the tenant registry. */
+async function dumpRoles(dbName) {
+  const cli = m.client(config.DB_NAME, { superuser: true });
+  await cli.connect();
+  try {
+    const reg = await cli.query("SELECT to_regclass('platform.tenant_database') IS NOT NULL AS ok");
+    if (!reg.rows[0].ok) return [];
+    return (await cli.query(objects.DUMP_ROLES_SQL, [dbName])).rows.map((r) => r.app_role);
+  } finally {
+    await cli.end();
+  }
+}
+
 /** The objects and the publication in one database. */
 async function ensureDatabase(dbName) {
+  const roles = await dumpRoles(dbName);
   const cli = m.client(dbName, { superuser: true });
   await cli.connect();
   try {
@@ -64,6 +78,13 @@ async function ensureDatabase(dbName) {
       // CONNECT is revoked from PUBLIC on these databases (each tenant role
       // may open only its own), so the replication role is let in by name.
       await cli.query(`GRANT CONNECT ON DATABASE "${String(dbName).replace(/"/g, '""')}" TO ${objects.REPLICATOR}`);
+    }
+    // The tenant's own role reads the bookkeeping, so its backup can dump the
+    // database (objects.readGrantSql). Capture is off: never replayed.
+    const read = objects.readGrantSql(roles);
+    if (read) {
+      await cli.query("SET LOCAL praxis.no_capture = 'on'");
+      await cli.query(read);
     }
     // A month of recorded changes is plenty: the copy replays each one within
     // seconds of it being made, and a copy that falls further behind than the

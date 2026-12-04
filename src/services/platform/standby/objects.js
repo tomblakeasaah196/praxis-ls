@@ -357,34 +357,47 @@ $do$;
  * The replication role's rights in one database: read everything (the first
  * copy of each table), update the heartbeat. Run after COMMON_SQL.
  */
-/**
- * Read access on the bookkeeping for whoever may connect. The 6-hour backup
- * dumps each tenant database as the tenant's OWN role, and pg_dump reads every
- * schema: without this, both tenant dumps failed with "permission denied for
- * schema praxis_standby" (4 Dec 2026, 07:00 set). Tenant databases revoke
- * CONNECT from PUBLIC, and the schema holds DDL text and a heartbeat, no tenant
- * data. PUBLIC exists on every server, so nothing here names a role the copy
- * might lack; callers run it with capture off, so it is never replayed. The
- * agent applies it on the copies too (addGuards): a switch back rebuilds the
- * main server's databases from them, grants included.
- */
-const READ_GRANTS_SQL = String.raw`
-DO $read$
-BEGIN
-  IF to_regnamespace('praxis_standby') IS NOT NULL THEN
-    GRANT USAGE ON SCHEMA praxis_standby TO PUBLIC;
-    GRANT SELECT ON ALL TABLES IN SCHEMA praxis_standby TO PUBLIC;
-    GRANT SELECT ON ALL SEQUENCES IN SCHEMA praxis_standby TO PUBLIC;
-  END IF;
-END
-$read$;
-`;
-
 const GRANTS_SQL = String.raw`
 SET LOCAL praxis.no_capture = 'on';
 GRANT USAGE ON SCHEMA praxis_standby TO praxis_replicator;
 GRANT SELECT, INSERT, UPDATE ON praxis_standby.beat TO praxis_replicator;
-${READ_GRANTS_SQL}`;
+`;
+
+/** The tenant registry's role for a database: the role its backup dumps as. */
+const DUMP_ROLES_SQL = `
+SELECT DISTINCT app_role FROM platform.tenant_database
+ WHERE db_name = $1 AND app_role IS NOT NULL ORDER BY 1`;
+
+/**
+ * Read access on the bookkeeping for the role the backup dumps a tenant
+ * database as (the tenant's own role, platform.tenant_database.app_role). The
+ * backup's pg_dump reads every schema: without this, both tenant dumps failed
+ * with "permission denied for schema praxis_standby" (4 Dec 2026, 07:00 set).
+ *
+ * Named roles only, not PUBLIC: `ddl_log.query` is the whole statement a
+ * client sent (`current_query()`), so a client that sends a schema change and a
+ * data change in one string leaves the data change's values there too. The
+ * tenant's own role already reads all of the tenant's data; no other role is
+ * let in. A role this server does not have is skipped, and callers run it with
+ * capture off, so it is never replayed onto a copy that lacks the role.
+ */
+function readGrantSql(roles) {
+  const names = [...new Set((roles || []).filter((r) => /^[A-Za-z_][A-Za-z0-9_$-]{0,62}$/.test(String(r))))];
+  if (!names.length) return "";
+  return String.raw`
+DO $read$
+DECLARE r text;
+BEGIN
+  IF to_regnamespace('praxis_standby') IS NULL THEN RETURN; END IF;
+  FOR r IN SELECT rolname FROM pg_roles WHERE rolname IN (${names.map((n) => `'${n}'`).join(", ")}) LOOP
+    EXECUTE format('GRANT USAGE ON SCHEMA praxis_standby TO %I', r);
+    EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA praxis_standby TO %I', r);
+    EXECUTE format('GRANT SELECT ON ALL SEQUENCES IN SCHEMA praxis_standby TO %I', r);
+  END LOOP;
+END
+$read$;
+`;
+}
 
 /**
  * Tables of the copy that have no guard yet, and the statements that add one.
@@ -415,7 +428,8 @@ module.exports = {
   REPLICATOR,
   COMMON_SQL,
   GRANTS_SQL,
-  READ_GRANTS_SQL,
+  DUMP_ROLES_SQL,
+  readGrantSql,
   UNGUARDED_TABLES_SQL,
   guardSql,
 };

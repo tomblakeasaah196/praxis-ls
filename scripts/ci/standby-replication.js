@@ -192,8 +192,27 @@ async function backupDumpAsTenantRole() {
     { label: "main", host: config.DB_HOST, port: Number(config.DB_PORT) },
     { label: "copy", host: env.LOCAL_DB_HOST, port: Number(env.LOCAL_DB_PORT) },
   ];
+  const superuser = (srv, database = TENANT_DB) =>
+    new Client({ host: srv.host, port: srv.port, database, user: config.TENANT_DB_SUPERUSER, password: config.TENANT_DB_SUPERUSER_PASSWORD });
+
+  // The tenant registry names the role each tenant database is dumped as; the
+  // publisher and the agent grant read access on praxis_standby to it alone.
+  const plat = superuser(servers[0], config.DB_NAME);
+  await plat.connect();
+  try {
+    const t = await plat.query(
+      "INSERT INTO platform.tenant (slug, legal_name, display_name) VALUES ('standbycheck', 'Standby check', 'Standby check') ON CONFLICT (slug) DO UPDATE SET display_name = EXCLUDED.display_name RETURNING tenant_id",
+    );
+    await plat.query(
+      "INSERT INTO platform.tenant_database (tenant_id, db_host, db_name, app_role, secret_ref) VALUES ($1, 'localhost', $2, $3, 'ci') ON CONFLICT DO NOTHING",
+      [t.rows[0].tenant_id, TENANT_DB, role],
+    );
+  } finally {
+    await plat.end();
+  }
+
   for (const srv of servers) {
-    const su = new Client({ host: srv.host, port: srv.port, database: TENANT_DB, user: config.TENANT_DB_SUPERUSER, password: config.TENANT_DB_SUPERUSER_PASSWORD });
+    const su = superuser(srv);
     await su.connect();
     try {
       // Test scaffolding, not a schema change: kept out of the copy's replay,
@@ -215,6 +234,22 @@ async function backupDumpAsTenantRole() {
     } finally {
       await su.end();
     }
+  }
+
+  // The real paths: the publisher on the main server (every deploy runs it),
+  // the agent's addGuards on the copy (every loop), once the registry row has
+  // reached the copy.
+  await publisher.ensureDatabase(TENANT_DB);
+  await waitInStep([config.DB_NAME], { minutes: 2, quiet: true });
+  const copy = superuser(servers[1]);
+  await copy.connect();
+  try {
+    await agent.addGuards(copy);
+  } finally {
+    await copy.end();
+  }
+
+  for (const srv of servers) {
     const out = path.join(ROOT, `tenant-${srv.label}.dump`);
     try {
       execFileSync("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "-h", srv.host, "-p", String(srv.port), "-U", role, "-f", out, TENANT_DB], {

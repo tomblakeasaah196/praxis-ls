@@ -445,10 +445,17 @@ async function setSequences(cli, { margin = 0 } = {}) {
 
 /** Guards on every table that has none yet (objects.js). */
 async function addGuards(cli) {
-  // The backups' read access on the bookkeeping, here too: a switch back
-  // rebuilds the main server's databases from these, grants included, and a
-  // stand-in's own backups dump them. Capture off, so it is never replayed.
-  await cli.query(`BEGIN; SET LOCAL praxis.no_capture = 'on'; ${objects.READ_GRANTS_SQL} COMMIT;`);
+  // The backups' read access on the bookkeeping, for the tenant's own role,
+  // here too: a switch back rebuilds the main server's databases from these,
+  // grants included, and a stand-in's own backups dump them. The role comes
+  // from this server's copy of the tenant registry; capture off, never replayed.
+  const db = (await cli.query("SELECT current_database() AS d")).rows[0].d;
+  const roles = await onLocal(creds().platformDb, async (p) => {
+    const reg = await p.query("SELECT to_regclass('platform.tenant_database') IS NOT NULL AS ok");
+    return reg.rows[0].ok ? (await p.query(objects.DUMP_ROLES_SQL, [db])).rows.map((r) => r.app_role) : [];
+  });
+  const read = objects.readGrantSql(roles);
+  if (read) await cli.query(`BEGIN; SET LOCAL praxis.no_capture = 'on'; ${read} COMMIT;`);
   const { rows } = await cli.query(objects.UNGUARDED_TABLES_SQL);
   if (!rows.length) return 0;
   // One round trip for all of them: over the tunnel, four statements a table
@@ -1404,4 +1411,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { CFG, agentToken, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, returnReadiness, giveBack, verify, inCharge, setInCharge };
+module.exports = { CFG, agentToken, addGuards, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, returnReadiness, giveBack, verify, inCharge, setInCharge };
