@@ -189,7 +189,7 @@ function SuccessionForm({
           <div>
             <EmployeePicker
               id="succession-incumbent"
-              label={names.incumbent ? `Incumbent — ${names.incumbent}` : "Incumbent"}
+              label={names.incumbent ? `Incumbent: ${names.incumbent}` : "Incumbent"}
               placeholder="Search for the current holder…"
               onPick={(e) => {
                 set("incumbent_id", e.employee_id);
@@ -200,7 +200,7 @@ function SuccessionForm({
           <div>
             <EmployeePicker
               id="succession-successor"
-              label={names.successor ? `Successor — ${names.successor}` : "Successor"}
+              label={names.successor ? `Successor: ${names.successor}` : "Successor"}
               placeholder="Search for the successor…"
               onPick={(e) => {
                 set("successor_id", e.employee_id);

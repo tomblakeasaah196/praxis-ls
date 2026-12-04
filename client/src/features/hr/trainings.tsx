@@ -39,29 +39,19 @@ import { Callout } from "@/components/ui/callout";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { EmployeePicker } from "@/components/employee-picker";
-import { Markdown } from "@/components/markdown";
+import { DepartmentSelect, type DepartmentValue } from "@/components/department-select";
+import { JobTitleSelect } from "@/components/job-title-select";
 import { useResource, errMsg, isFeatureDisabled } from "@/lib/use-resource";
 import { dateTimeFmt, dateFmt, enumLabel } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
-import { useCan, useCanMove } from "@/lib/route-access";
+import { useCan } from "@/lib/route-access";
 import { TrainingViews } from "./section-view-switch";
-import { transitionActions } from "@praxis/shared";
+import { STATUS_TONE, MODE_LABEL, sessionPath } from "./training-shared";
+import { useNavigate } from "react-router-dom";
 
 const shell = pageShell.wide;
 
-const STATUS_TONE: Record<string, Tone> = {
-  SCHEDULED: "blue",
-  LIVE: "ok",
-  DONE: "mute",
-  CANCELLED: "bad",
-};
-const MODE_LABEL: Record<string, string> = {
-  IN_PERSON: "In person",
-  ONLINE: "Online",
-  HYBRID: "Hybrid",
-};
 /** The four compliance states, in the order somebody would act on them.
  *  EXPIRING is `warn` and not `ok`: it is the only one where doing something
  *  now still prevents a lapse, so it has to catch the eye. */
@@ -126,7 +116,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
  * surface as a visible line, because a recording that silently drops its
  * middle is worse than none: the facilitator believes the record is complete.
  */
-function MeetingRecorder({
+export function MeetingRecorder({
   trainingId,
   canRecord,
   onChunk,
@@ -174,7 +164,7 @@ function MeetingRecorder({
           setError(
             e instanceof Error
               ? e.message
-              : "One slice could not be transcribed — the rest are still being sent.",
+              : "One slice could not be transcribed. The rest are still being sent.",
           );
         }
         setSent((n) => n + 1);
@@ -190,7 +180,7 @@ function MeetingRecorder({
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      setError("No microphone access — allow the mic permission and try again.");
+      setError("No microphone access. Allow the microphone permission and try again.");
       return;
     }
     // Prefer Opus webm; fall back to whatever this browser records in.
@@ -240,7 +230,7 @@ function MeetingRecorder({
             canRecord
               ? recording
                 ? "Stop recording"
-                : "Record the whole meeting — press just before it starts, stop when it ends"
+                : "Record the whole meeting: press just before it starts, stop when it ends"
               : "A cancelled session cannot be recorded"
           }
           onClick={recording ? stop : () => void start()}
@@ -282,7 +272,7 @@ function MeetingRecorder({
 
 /* ══ Schedule form ═════════════════════════════════════════════════════════ */
 
-function ScheduleForm({
+export function ScheduleForm({
   training,
   requirements,
   onClose,
@@ -350,7 +340,7 @@ function ScheduleForm({
       onClose={onClose}
       size="lg"
       title={training ? "Edit Session" : "Schedule a training"}
-      description="A session has a time, a way in, and — optionally — the qualification it satisfies."
+      description="A session has a time, a way in and, optionally, the qualification it satisfies."
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Title")} required>
@@ -437,304 +427,18 @@ function ScheduleForm({
 
 /* ══ The open session ══════════════════════════════════════════════════════ */
 
-function AttendeeRow({
-  a,
-  onToggle,
-  busy,
-}: {
-  a: api.TrainingAttendee;
-  onToggle: () => void;
-  busy: boolean;
-}) {
-  return (
-    <li className="flex items-center justify-between gap-3 py-1.5">
-      <div className="min-w-0">
-        <p className="truncate text-sm text-foreground">
-          {a.employee_name || a.employee_id?.slice(0, 8) || "—"}
-        </p>
-        <p className="truncate text-xs text-muted-foreground">
-          {a.joined_at ? `Joined ${dateTimeFmt(a.joined_at)}` : "Not joined"}
-          {a.certificate_expires_on ? ` · certificate to ${dateFmt(a.certificate_expires_on)}` : ""}
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {/* Observed vs asserted, said out loud. A tick somebody typed and a
-            join the system watched are different kinds of evidence, and the
-            appraisal scorer treats them differently. */}
-        {a.attended && a.attendance_observed && <Pill tone="ok">Observed</Pill>}
-        <Button size="sm" variant={a.attended ? "default" : "outline"} loading={busy} onClick={onToggle}>
-          {a.attended ? "Attended" : "Mark attended"}
-        </Button>
-      </div>
-    </li>
-  );
-}
-
-function SessionPanel({
-  trainingId,
-  onClose,
-  onChanged,
-}: {
-  trainingId: string;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
-  // A status move asks for a different grant per target state. The map is the
-  // one the route mounts, so only the moves this role may make are offered.
-  const mayMove = useCanMove("MOD-18", transitionActions.trainingStatus);
-  const session = useResource(() => api.getTraining(trainingId), [trainingId]);
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState("");
-  // Slices transcribed during THIS open panel session (10708). The server's
-  // `transcript` only refreshes on reload, so the running words the recorder
-  // produces are appended here and folded into the display — and cleared once
-  // a reload shows the server has them (the column never shrinks, so any
-  // growth means the chunks landed server-side and would otherwise display
-  // twice).
-  const [captured, setCaptured] = React.useState<string[]>([]);
-  const t = session.data;
-  const serverLen = (t?.transcript || "").length;
-  const lastServerLen = React.useRef<number | null>(null);
-  React.useEffect(() => {
-    if (lastServerLen.current === null) {
-      lastServerLen.current = serverLen;
-      return;
-    }
-    if (serverLen > lastServerLen.current) {
-      lastServerLen.current = serverLen;
-      setCaptured([]);
-    }
-  }, [serverLen]);
-
-  async function run(key: string, fn: () => Promise<unknown>) {
-    setBusy(key);
-    setError(null);
-    try {
-      await fn();
-      session.reload();
-      onChanged();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  if (session.loading) return <div className="lux-card p-6 micro">Loading session…</div>;
-  if (session.error) return <ErrorState message={session.error} />;
-  if (!t) return null;
-
-  const roster = t.attendees || [];
-  const cap = t.capacity_state;
-  const notes = t.notes || [];
-  const canOpen = t.status === "SCHEDULED";
-  const canClose = t.status === "SCHEDULED" || t.status === "LIVE";
-
-  return (
-    <div className="lux-card flex max-h-[calc(100vh-11rem)] flex-col gap-4 overflow-y-auto p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate font-medium text-foreground">{t.title}</p>
-          <p className="text-xs text-muted-foreground">
-            {t.starts_at ? dateTimeFmt(t.starts_at) : "Unscheduled"}
-            {t.planned_minutes ? ` · ${t.planned_minutes} min` : ""}
-            {t.mode ? ` · ${MODE_LABEL[t.mode] || t.mode}` : ""}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Pill tone={STATUS_TONE[t.status] || "mute"}>{enumLabel(t.status)}</Pill>
-          <button type="button" className="chip" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-
-      {/* The join link, and why it is not usable when it is not. */}
-      {t.join_state && (
-        <div className="flex flex-wrap items-center gap-2">
-          {t.join_state.can_join && t.join_url ? (
-            <a className="chip on" href={t.join_url} target="_blank" rel="noreferrer noopener">
-              Open the session link
-            </a>
-          ) : null}
-          <span className="micro">{t.join_state.message}</span>
-        </div>
-      )}
-      {t.location && <p className="text-xs text-muted-foreground">Location: {t.location}</p>}
-
-      <div className="flex flex-wrap gap-2">
-        {canOpen && mayMove("LIVE") && (
-          <Button size="sm" loading={busy === "LIVE"} onClick={() => run("LIVE", () => api.setTrainingStatus(t.training_id, "LIVE"))}>
-            Start session
-          </Button>
-        )}
-        {canClose && mayMove("DONE") && (
-          <Button
-            size="sm"
-            variant="outline"
-            loading={busy === "DONE"}
-            onClick={() => run("DONE", () => api.setTrainingStatus(t.training_id, "DONE"))}
-          >
-            End &amp; settle attendance
-          </Button>
-        )}
-        {t.status !== "CANCELLED" && t.status !== "DONE" && mayMove("CANCELLED") && (
-          <Button
-            size="sm"
-            variant="outline"
-            loading={busy === "CANCELLED"}
-            onClick={() => run("CANCELLED", () => api.setTrainingStatus(t.training_id, "CANCELLED"))}
-          >
-            Cancel
-          </Button>
-        )}
-      </div>
-
-      {t.status === "LIVE" && (
-        <Callout tone="info" title="Session is open">
-          Attendance is being recorded from who joins. Ending the session marks
-          those people attended and leaves everyone it has no evidence for
-          exactly as they are — it never marks anybody absent.
-        </Callout>
-      )}
-
-      {/* ── Roster ─────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <p className="micro">{tr("Roster")}</p>
-          <p className="micro">
-            {roster.length} booked
-            {cap?.capacity ? ` of ${cap.capacity}` : ""}
-            {cap?.is_over ? " · over capacity" : ""}
-          </p>
-        </div>
-        {roster.length === 0 ? (
-          <p className="rounded-lg border border-dashed px-3 py-4 text-center micro">Nobody booked yet.</p>
-        ) : (
-          <ul className="divide-y divide-border rounded-lg border px-3">
-            {roster.map((a) => (
-              <AttendeeRow
-                key={a.training_attendance_id}
-                a={a}
-                busy={busy === a.training_attendance_id}
-                onToggle={() =>
-                  run(a.training_attendance_id, () =>
-                    api.setTrainingAttendee(t.training_id, a.training_attendance_id, { attended: !a.attended }),
-                  )
-                }
-              />
-            ))}
-          </ul>
-        )}
-        {t.status !== "DONE" && t.status !== "CANCELLED" && (
-          <EmployeePicker
-            exclude={new Set(roster.map((a) => a.employee_id || ""))}
-            disabled={!!busy || !!cap?.is_full}
-            onPick={(e) => run("add", () => api.addTrainingAttendee(t.training_id, e.employee_id))}
-          />
-        )}
-        {cap?.is_full && <p className="micro">This session is full.</p>}
-      </div>
-
-      {/* ── Notes and minutes ──────────────────────────────────────────── */}
-      <div className="flex flex-col gap-2">
-        <p className="micro">Notes &amp; minutes</p>
-
-        {/* Live recording (10708). Press just before the meeting starts —
-            the whole session is recorded, sliced, transcribed, and the AI
-            drafts the minutes from the transcript + the notes. */}
-        <MeetingRecorder
-          trainingId={t.training_id}
-          canRecord={t.status !== "CANCELLED"}
-          onChunk={(text) => setCaptured((prev) => [...prev, text])}
-        />
-
-        {/* The running transcript — what the recorder has picked up. */}
-        {((t.transcript && t.transcript.trim()) || captured.length > 0) && (
-          <details className="rounded-lg border">
-            <summary className="cursor-pointer px-3 py-1.5 text-xs text-muted-foreground">
-              Transcript (
-              {[
-                (t.transcript || "").trim(),
-                captured.join("\n").trim(),
-              ]
-                .filter(Boolean)
-                .join("\n")
-                .split(/\s+/)
-                .filter(Boolean).length}{" "}
-              words)
-            </summary>
-            <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap px-3 pb-3 text-xs leading-relaxed text-muted-foreground">
-              {[t.transcript || "", ...captured].filter(Boolean).join("\n")}
-            </pre>
-          </details>
-        )}
-
-        {notes.length > 0 && (
-          <ul className="max-h-40 space-y-2 overflow-y-auto rounded-lg border p-3">
-            {notes.map((n) => (
-              <li key={n.training_note_id} className="text-sm">
-                <span className={cn("mr-2 text-xs", n.is_minutes ? "text-[rgb(var(--ok))]" : "text-muted-foreground")}>
-                  {n.is_minutes ? "Minutes" : "Note"}
-                </span>
-                {n.body}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex gap-2">
-          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was covered…" />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!note.trim() || !!busy}
-            loading={busy === "note"}
-            onClick={() => run("note", async () => {
-              await api.addTrainingNote(t.training_id, note.trim(), true);
-              setNote("");
-            })}
-          >
-            Add
-          </Button>
-        </div>
-        <Button
-          size="sm"
-          variant="outline"
-          loading={busy === "sum"}
-          // Notes OR a recording — either is source the AI can pick points
-          // out of (10708).
-          disabled={
-            (notes.length === 0 && !(t.transcript || "").trim() && captured.length === 0) || !!busy
-          }
-          onClick={() => run("sum", () => api.summariseTraining(t.training_id))}
-        >
-          {t.ai_summary ? "Redraft minutes" : "Draft minutes with AI"}
-        </Button>
-        {t.ai_summary && (
-          <div className="rounded-lg border p-3">
-            <div className="mb-2 flex items-center gap-2">
-              {/* Which produced it. A raw-notes filing must never be read as a
-                  reviewed summary. */}
-              <Pill tone={t.ai_model && t.ai_model !== "notes" ? "blue" : "mute"}>
-                {t.ai_model && t.ai_model !== "notes" ? `Drafted by ${t.ai_model}` : "Your notes, filed as-is"}
-              </Pill>
-            </div>
-            <Markdown text={t.ai_summary} />
-          </div>
-        )}
-      </div>
-
-      {error && <ErrorState message={error} />}
-    </div>
-  );
-}
+/* The session itself (roster, details, notes and minutes) is its own page
+ * since 4 Dec 2026: training-session-page.tsx, at /hr/training/sessions/:id. */
 
 /* ══ Requirements & compliance ═════════════════════════════════════════════ */
 
 function RequirementForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = React.useState({ title: "", department: "", job_title: "", valid_months: "", warn_days: "30" });
+  const [f, setF] = React.useState({ title: "", job_title: "", valid_months: "", warn_days: "30" });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  // Picked, not typed (4 Dec 2026): the rule matches the employee's own
+  // department and job title, so a spelling the roster does not use covers
+  // nobody, silently. The department's NAME is what is stored and compared.
+  const [dept, setDept] = React.useState<DepartmentValue>({ scope_id: null, department: null });
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   return (
@@ -742,7 +446,7 @@ function RequirementForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
       open
       onClose={onClose}
       title="New Requirement"
-      description="A rule about a role — who must hold this, and for how long it lasts."
+      description="A rule about a role: who must hold this qualification, and how long a pass lasts."
     >
       <form
         className="space-y-4"
@@ -753,8 +457,8 @@ function RequirementForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
           try {
             await api.createTrainingRequirement({
               title: f.title,
-              department: f.department || null,
-              job_title: f.job_title || null,
+              department: dept.department?.trim() || null,
+              job_title: f.job_title.trim() || null,
               valid_months: f.valid_months ? Number(f.valid_months) : null,
               warn_days: f.warn_days ? Number(f.warn_days) : 30,
             });
@@ -771,18 +475,32 @@ function RequirementForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
           <Input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="Manual handling" />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Department")} hint="Blank means everybody.">
-            <Input value={f.department} onChange={(e) => set("department", e.target.value)} />
+          <Field label={tr("Department")} about="Leave it on All departments to cover everybody." htmlFor="req-department">
+            <DepartmentSelect
+              id="req-department"
+              value={dept}
+              placeholder={tr("All departments")}
+              onChange={(v) => {
+                setDept(v);
+                // A role picked for another department may not exist in this one.
+                set("job_title", "");
+              }}
+            />
           </Field>
-          <Field label={tr("Job Title")} hint="Blank means every role in the department.">
-            <Input value={f.job_title} onChange={(e) => set("job_title", e.target.value)} />
+          <Field label={tr("Role")} about="The job titles on staff records in that department. Leave it on Every role to cover the whole department." htmlFor="req-role">
+            <JobTitleSelect
+              id="req-role"
+              value={f.job_title}
+              department={dept.department}
+              onChange={(v) => set("job_title", v)}
+            />
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Valid for (Months)" hint="Blank means it never lapses.">
-            <Input type="number" min="1" className="num text-right" value={f.valid_months} onChange={(e) => set("valid_months", e.target.value)} />
+          <Field label="Valid for (Months)" about="Leave it blank for a qualification that never lapses, such as an induction.">
+            <Input type="number" min="1" className="num text-right" placeholder={tr("Never lapses")} value={f.valid_months} onChange={(e) => set("valid_months", e.target.value)} />
           </Field>
-          <Field label="Warn (Days Before)" hint="How much notice you need to book a refresher.">
+          <Field label="Warn (Days Before)" about="How much notice you need to book a refresher before a pass lapses.">
             <Input type="number" min="0" className="num text-right" value={f.warn_days} onChange={(e) => set("warn_days", e.target.value)} />
           </Field>
         </div>
@@ -826,7 +544,7 @@ function CompliancePanel() {
             {rows.map((r) => (
               <option key={r.training_requirement_id} value={r.training_requirement_id}>
                 {r.title}
-                {r.department ? ` — ${r.department}` : ""}
+                {[r.department, r.job_title].filter(Boolean).map((x) => ` · ${x}`).join("")}
               </option>
             ))}
           </Select>
@@ -841,7 +559,7 @@ function CompliancePanel() {
       {rows.length === 0 ? (
         <EmptyState
           title="No training requirements"
-          hint="A requirement states who must hold a qualification and how long it lasts. Without one, compliance can only be answered backwards — who came to a course — never who was supposed to."
+          hint="A requirement states who must hold a qualification and how long it lasts. Without one, compliance can only be answered backwards (who came to a course), never who was supposed to."
           action={can("create") && <Button onClick={() => setCreating(true)}>New requirement</Button>}
         />
       ) : compliance.loading ? (
@@ -922,7 +640,7 @@ export function TrainingsPage() {
   const requirements = useResource(() => api.listTrainingRequirements(), []);
   const [tab, setTab] = React.useState<"sessions" | "compliance">("sessions");
   const [editing, setEditing] = React.useState<api.Training | null | undefined>(undefined);
-  const [openId, setOpenId] = React.useState<string | null>(null);
+  const navigate = useNavigate();
 
   // THE dark-screen case. The backend has always sent the discriminator and the
   // screen used to throw it away — the difference between "the tenant does not
@@ -977,11 +695,20 @@ export function TrainingsPage() {
       label: "",
       render: (t) => (
         <div className="flex justify-end gap-2">
-          <Button size="sm" variant="ghost" onClick={() => setEditing(t)}>
-            Edit
-          </Button>
-          <Button size="sm" variant={t.status === "LIVE" ? "default" : "outline"} onClick={() => setOpenId(t.training_id)}>
-            {t.status === "LIVE" ? "Open live" : "Open"}
+          {can("edit") && t.status === "SCHEDULED" && (
+            <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditing(t); }}>
+              {tr("Edit")}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant={t.status === "LIVE" ? "default" : "outline"}
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(sessionPath(t.training_id));
+            }}
+          >
+            {t.status === "LIVE" ? tr("Open Live") : tr("Open")}
           </Button>
         </div>
       ),
@@ -1005,7 +732,7 @@ export function TrainingsPage() {
       {gated ? (
         <Callout tone="warn" title="Training is not enabled for this workspace">
           The module is switched off in the platform console. An administrator
-          can enable it there — this is not a permissions problem, so a role
+          can enable it there. This is not a permissions problem, so a role
           change will not help.
         </Callout>
       ) : (
@@ -1022,29 +749,20 @@ export function TrainingsPage() {
           {tab === "compliance" ? (
             <CompliancePanel />
           ) : (
-            /* Desktop: list and open session side by side, so opening one does
-               not hide the list you are working down. Below xl the detail moves
-               under the list rather than squeezing both. */
-            <div className={cn("grid gap-4", openId && "xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]")}>
-              <DataList
-                columns={cols}
-                rows={trainings.data}
-                error={trainings.error}
-                loading={trainings.loading}
-                rowKey={(t) => t.training_id}
-                empty={{
-                  title: "No trainings",
-                  hint: "Schedule a session to get started.",
-                }}
-              />
-              {openId && (
-                <SessionPanel
-                  trainingId={openId}
-                  onClose={() => setOpenId(null)}
-                  onChanged={trainings.reload}
-                />
-              )}
-            </div>
+            /* A session opens on its own page: its details and every
+               participant (owner, 4 Dec 2026). */
+            <DataList
+              columns={cols}
+              rows={trainings.data}
+              error={trainings.error}
+              loading={trainings.loading}
+              rowKey={(t) => t.training_id}
+              onRowClick={(t) => navigate(sessionPath(t.training_id))}
+              empty={{
+                title: "No trainings",
+                hint: "Schedule a session to get started.",
+              }}
+            />
           )}
         </>
       )}

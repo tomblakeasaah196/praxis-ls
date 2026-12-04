@@ -81,7 +81,7 @@ function RewardForm({
             onChange={(e) => setAmount(e.target.value)}
           />
         </Field>
-        <Field label={tr("Label")} hint="Optional — shows on the payslip">
+        <Field label={tr("Label")} about="Optional. Printed on the payslip beside the amount.">
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
@@ -139,7 +139,7 @@ function CyclesPanel({ onOpenReview }: { onOpenReview: (id: string) => void }) {
       // button safe to press twice.
       setNote(
         `Scored ${out.scored} rating(s) across ${out.employees} employee(s).` +
-          (out.skipped ? ` ${out.skipped} left alone — already set by a person.` : ""),
+          (out.skipped ? ` ${out.skipped} left alone, already set by a person.` : ""),
       );
       reviews.reload();
     } catch (e) {

@@ -88,6 +88,9 @@ const DETAIL = {
   // A candidate's own page (14760): an @mention, a booked interview and a
   // "documents received" notice all open the person, not the board.
   applicant: { prefix: "/hr/candidates/" },
+  // A training session's own page (4 Dec 2026): a booking, a status change or
+  // filed minutes open the session with its details and every participant.
+  training: { prefix: "/hr/training/sessions/" },
   insight_article: { prefix: "/settings/website/articles/" },
   // Not a path segment: the inbox reads `?thread=` as its initial selection
   // (features/comms/inbox/index.tsx) and strips it afterwards, so a refresh

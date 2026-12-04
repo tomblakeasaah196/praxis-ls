@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (777)
+## All codes (779)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -80,6 +80,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ASSET_DISPOSED` | 422 | 1× | — |
 | `ASSIGNEE_UNAVAILABLE` | 422 | 1× | — |
 | `ATTACHMENT_TOO_LARGE` | — | 1× | — |
+| `ATTENDEE_ATTENDED` | 409 | 1× | — |
 | `AUDIO_TOO_LARGE` | 413 | 1× | — |
 | `AUTH_REQUIRED` | 401 | 16× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
@@ -422,7 +423,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 839× | — |
+| `NOT_FOUND` | 404, 422 | 840× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -747,6 +748,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TOO_MANY_STAGES` | 422 | 2× | — |
 | `TOO_MANY_TILES` | 422 | 1× | — |
 | `TOO_MANY_UNITS` | 422 | 1× | — |
+| `TRAINING_CLOSED` | — | 1× | — |
 | `TRAINING_FULL` | 422 | 2× | — |
 | `TRAINING_NOT_JOINABLE` | 422 | 1× | — |
 | `TRANSCRIPTION_UNAVAILABLE` | 502 | 3× | — |

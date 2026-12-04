@@ -183,10 +183,10 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
               set("effect", kind === "REWARD" ? "BONUS_FIXED" : kind === "CONDUCT" ? "QUERY_ONLY" : "DEDUCT_PCT_DAY");
             }}
           >
-            <option value="REWARD">Reward — pays</option>
-            <option value="CONDUCT">Conduct — asks</option>
-            <option value="LATENESS">Lateness — charges</option>
-            <option value="ABSENCE">Absence — charges</option>
+            <option value="REWARD">Reward: pays</option>
+            <option value="CONDUCT">Conduct: asks</option>
+            <option value="LATENESS">Lateness: charges</option>
+            <option value="ABSENCE">Absence: charges</option>
           </Select>
         </Field>
         <Field label="Description">

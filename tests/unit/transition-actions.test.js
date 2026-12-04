@@ -134,7 +134,7 @@ describe("the routes mount the shared map, not a copy", () => {
       "client/src/features/wms/outbound.tsx": "outboundStatus",
       "client/src/features/hr/contracts.tsx": "contractStatus",
       "client/src/features/hr/vacancy.tsx": "vacancyStatus",
-      "client/src/features/hr/trainings.tsx": "trainingStatus",
+      "client/src/features/hr/training-session-page.tsx": "trainingStatus",
       "client/src/features/operations/operation-files.tsx": "operationsFileTransition",
       "client/src/features/operations/file-360.tsx": "operationsFileTransition",
       "client/src/features/costing/cash-request-actions.tsx": "cashRequestTransition",

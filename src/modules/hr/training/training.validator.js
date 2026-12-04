@@ -78,7 +78,8 @@ const aiUpdate = update.extend({ training_id: z.string().guid() });
 const aiStatus = status.extend({ training_id: z.string().guid() });
 const aiAttendee = attendee.extend({ training_id: z.string().guid() });
 const aiAttendeeUpdate = attendeeUpdate.extend({ training_id: z.string().guid(), training_attendance_id: z.string().guid() });
-const schemas = { create, update, status, attendee, attendeeUpdate, presence, note, dictate, requirement, requirementUpdate, aiUpdate, aiStatus, aiAttendee, aiAttendeeUpdate };
+const aiAttendeeRemove = z.object({ training_id: z.string().guid(), training_attendance_id: z.string().guid() }).strict();
+const schemas = { create, update, status, attendee, attendeeUpdate, presence, note, dictate, requirement, requirementUpdate, aiUpdate, aiStatus, aiAttendee, aiAttendeeUpdate, aiAttendeeRemove };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);

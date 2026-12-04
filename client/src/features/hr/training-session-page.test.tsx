@@ -1,0 +1,165 @@
+/**
+ * A training session on its own page (owner, 4 Dec 2026: "Click each session
+ * opens a page and gives us details about the session and all the
+ * participants"), and the department and role pickers on it.
+ */
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { screen, within, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { TrainingSessionPage } from "./training-session-page";
+import { jobTitlesOf } from "@/lib/job-titles";
+
+vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+const { add, remove } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
+vi.mock("@/lib/hr-api", async (orig) => ({
+  ...(await orig<typeof import("@/lib/hr-api")>()),
+  addTrainingAttendee: add,
+  removeTrainingAttendee: remove,
+}));
+
+const SESSION = {
+  training_id: "t1",
+  title: "Forklift Safety",
+  status: "SCHEDULED",
+  starts_at: "2026-12-10T08:00:00Z",
+  ends_at: "2026-12-10T10:00:00Z",
+  planned_minutes: 120,
+  mode: "IN_PERSON",
+  location: "Douala depot",
+  facilitator_name: "Jean Kamga",
+  capacity: 4,
+  capacity_state: { capacity: 4, booked: 2, is_full: false, is_over: false },
+  requirement_title: "Forklift ticket",
+  requirement_valid_months: 12,
+  notes: [],
+  attendees: [
+    {
+      training_attendance_id: "a1",
+      training_id: "t1",
+      employee_id: "e1",
+      employee_name: "Ada Mbarga",
+      department: "Warehouse",
+      job_title: "Forklift Operator",
+      attended: true,
+      attendance_observed: true,
+      joined_at: "2026-12-10T08:02:00Z",
+      left_at: "2026-12-10T09:58:00Z",
+      certificate_expires_on: "2027-12-10",
+    },
+    {
+      training_attendance_id: "a2",
+      training_id: "t1",
+      employee_id: "e2",
+      employee_name: "Ben Fotso",
+      department: "Warehouse",
+      job_title: "Picker",
+      attended: false,
+    },
+  ],
+};
+
+const STAFF = [
+  { employee_id: "e1", full_name: "Ada Mbarga", department: "Warehouse", job_title: "Forklift Operator" },
+  { employee_id: "e2", full_name: "Ben Fotso", department: "Warehouse", job_title: "Picker" },
+  { employee_id: "e3", full_name: "Carine Ewane", department: "Warehouse", job_title: "forklift operator " },
+  { employee_id: "e4", full_name: "Didier Nkolo", department: "Warehouse", job_title: "Picker" },
+  { employee_id: "e5", full_name: "Eric Tabi", department: "Warehouse", job_title: "Picker" },
+  { employee_id: "e6", full_name: "Flore Abena", department: "Finance", job_title: "Accountant" },
+  { employee_id: "e7", full_name: "Gone Person", department: "Warehouse", job_title: "Picker", is_active: false },
+];
+
+function renderSession(over: Record<string, unknown> = {}) {
+  return renderScreen(<TrainingSessionPage />, {
+    path: "/hr/training/sessions/t1",
+    pattern: "/hr/training/sessions/:trainingId",
+    routes: {
+      "/trainings/t1": { ...SESSION, ...over },
+      "/trainings/requirements": [],
+      "/employees": STAFF,
+      "/scopes/options": [
+        { scope_id: "s-wh", code: "WAREHOUSE", name: "Warehouse" },
+        { scope_id: "s-fi", code: "FINANCE", name: "Finance" },
+      ],
+    },
+  });
+}
+
+beforeEach(() => {
+  add.mockReset().mockResolvedValue({});
+  remove.mockReset().mockResolvedValue({});
+});
+
+describe("jobTitlesOf", () => {
+  it("lists each role once, in the first spelling, for active staff in the department", () => {
+    expect(jobTitlesOf(STAFF, "warehouse")).toEqual(["Forklift Operator", "Picker"]);
+    expect(jobTitlesOf(STAFF)).toEqual(["Accountant", "Forklift Operator", "Picker"]);
+  });
+});
+
+describe("TrainingSessionPage", () => {
+  it("shows what the session is and every participant", async () => {
+    renderSession();
+    expect(await screen.findByRole("heading", { name: "Forklift Safety" })).toBeInTheDocument();
+    expect(screen.getByText("Douala depot")).toBeInTheDocument();
+    expect(screen.getByText("Jean Kamga")).toBeInTheDocument();
+    expect(screen.getByText(/Forklift ticket/)).toBeInTheDocument();
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Ada Mbarga")).toBeInTheDocument();
+    expect(within(table).getByText("Ben Fotso")).toBeInTheDocument();
+    expect(within(table).getByText("Forklift Operator")).toBeInTheDocument();
+    // Observed, not ticked; and the time actually spent in the room.
+    expect(within(table).getByText("Observed")).toBeInTheDocument();
+    expect(within(table).getByText("1 h 56 min")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Training & SOPs/ })).toHaveAttribute("href", "/hr/training");
+  });
+
+  it("books a whole department in one go, within the places left", async () => {
+    renderSession();
+    await screen.findByRole("heading", { name: "Forklift Safety" });
+    await userEvent.selectOptions(await screen.findByLabelText("Department", { selector: "#book-department" }), "s-wh");
+    // Warehouse has e3, e4, e5 unbooked and active; two places are left.
+    const book = await screen.findByRole("button", { name: "Book 2" });
+    await userEvent.click(book);
+    const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
+    expect(within(dialog).getByText(/1 more do not fit/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Book 2" }));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
+    expect(add.mock.calls.map((c) => c[1])).toEqual(["e3", "e4"]);
+  });
+
+  it("narrows a booking to one role, matched however it was typed", async () => {
+    renderSession({ capacity: null, capacity_state: { capacity: null, booked: 2, is_full: false, is_over: false } });
+    await screen.findByRole("heading", { name: "Forklift Safety" });
+    await screen.findByRole("option", { name: "Warehouse" });
+    await userEvent.selectOptions(screen.getByLabelText("Department", { selector: "#book-department" }), "s-wh");
+    await userEvent.selectOptions(await screen.findByLabelText("Role", { selector: "#book-role" }), "Forklift Operator");
+    await userEvent.click(await screen.findByRole("button", { name: "Book 1" }));
+    const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Book 1" }));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    expect(add.mock.calls[0][1]).toBe("e3");
+  });
+
+  it("takes a booking off after asking, and never offers it for someone who attended", async () => {
+    renderSession();
+    const table = await screen.findByRole("table");
+    const rows = within(table).getAllByRole("row");
+    const ada = rows.find((r) => within(r).queryByText("Ada Mbarga"))!;
+    const ben = rows.find((r) => within(r).queryByText("Ben Fotso"))!;
+    expect(within(ada).queryByRole("button", { name: "Remove" })).toBeNull();
+    await userEvent.click(within(ben).getByRole("button", { name: "Remove" }));
+    const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove from Session" }));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("t1", "a2"));
+  });
+
+  it("offers no booking or removal once the session is over", async () => {
+    renderSession({ status: "DONE" });
+    await screen.findByRole("heading", { name: "Forklift Safety" });
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(screen.queryByText("Book a Department or Role")).toBeNull();
+  });
+});

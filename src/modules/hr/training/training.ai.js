@@ -56,5 +56,13 @@ module.exports = {
       confirm: true,
       describe: "Mark an attendee attended and/or attach a certificate.",
     },
+    {
+      key: "remove_training_attendee",
+      service: (c, p, actor) => service.removeAttendee(c, { trainingId: p.training_id, attendeeId: p.training_attendance_id, actor }),
+      schema: validator.schemas.aiAttendeeRemove,
+      permission: { module: "MOD-18", action: "edit" },
+      confirm: true,
+      describe: "Take a booked (not yet attended) employee off a scheduled or live training session.",
+    },
   ],
 };
