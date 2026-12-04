@@ -103,7 +103,8 @@ export function OpsPerformance() {
         }
       />
 
-      {loading && !data ? (
+      {/* Never one server's cards under the other's heading while the switch loads. */}
+      {(loading && !data) || (data && (data.source === "ops") !== (server === "ops") && !error) ? (
         <Loading />
       ) : error ? (
         <Empty title="Performance could not be loaded" action={<Button onClick={reload}>Try Again</Button>}>{error.message}</Empty>
