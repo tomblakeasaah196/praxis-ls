@@ -53,7 +53,7 @@ async function resolveDepartment(identityClient, { scope_id = null, department =
   if (!rows.length) {
     throw new AppError(
       "UNKNOWN_DEPARTMENT",
-      "That department doesn't exist. Pick one from the list — departments are the scopes in Security › Scopes.",
+      "That department doesn't exist. Pick one from the list: departments are kept on People & HR › Organisation.",
       422,
     );
   }
@@ -66,6 +66,15 @@ async function resolveDepartment(identityClient, { scope_id = null, department =
  * identity schema rather than whichever environment the user is viewing.
  */
 async function withDepartment(req, body = {}) {
+  // A body that names neither field is a partial edit about something else (a
+  // reporting line moved on the Organisation chart is `{ reports_to }` alone).
+  // Resolving it anyway answered `{ scope_id: null, department: null }`, which
+  // the merge below then wrote over the person's department: dragging somebody
+  // onto a new manager emptied their department. Nothing to resolve, nothing
+  // merged. A create without either key lands on the columns' NULL default,
+  // which is what the old merge wrote too.
+  const has = (k) => Object.prototype.hasOwnProperty.call(body || {}, k);
+  if (!has("scope_id") && !has("department")) return body;
   const resolved = await req.identityDb((c) =>
     resolveDepartment(c, { scope_id: body.scope_id, department: body.department }),
   );

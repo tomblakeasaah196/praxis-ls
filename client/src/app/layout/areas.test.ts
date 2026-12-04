@@ -87,6 +87,7 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
   "/costing": ["costing", "cost-tracking", "reconciliation", "cash-requests", "regie"],
   "/hr": [
     "employees",
+    "organisation",
     "payroll",
     "recruitment",
     "appraisals",

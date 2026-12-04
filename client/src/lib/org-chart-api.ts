@@ -1,0 +1,96 @@
+/**
+ * The Organisation chart (People & HR › Organisation).
+ *
+ * One read, `GET /employees/org-chart`: every employee not terminated, with or
+ * without a login, and the department tree (`scope`, company → branch →
+ * department). Gated on the employees module's `view`, like the roster.
+ *
+ * The writes are the ones that already exist, so the chart can never drift from
+ * the record: a person moves through the ordinary employee PATCH (MOD-02
+ * `edit`, with its loop check on `reports_to`), and a department through the
+ * scope routes (MOD-67), which keep the approval tree and its cache in step.
+ */
+import { tenant, tenantDownload } from "./api-client";
+
+export type OrgDepartment = {
+  scope_id: string;
+  code: string;
+  name: string;
+  parent_scope_id: string | null;
+  /** Resolved by the server against the people on the chart: null when the
+   *  head left or was picked in the other environment. */
+  head_employee_id: string | null;
+  headcount: number;
+};
+
+export type OrgPerson = {
+  employee_id: string;
+  full_name: string;
+  job_title: string | null;
+  staff_no: string | null;
+  status: string;
+  /** Whether this person can sign in. Nobody is left off for lacking one. */
+  has_account: boolean;
+  scope_id: string | null;
+  reports_to: string | null;
+};
+
+export type OrgChart = {
+  departments: OrgDepartment[];
+  people: OrgPerson[];
+  totals: {
+    departments: number;
+    people: number;
+    without_account: number;
+    without_department: number;
+  };
+};
+
+export const fetchOrgChart = () => tenant<OrgChart>("/employees/org-chart");
+
+/** The whole chart as a PDF, drawn on the server by the document engine. */
+export const downloadOrgChartPdf = (lang: "en" | "fr") =>
+  tenantDownload(
+    `/employees/org-chart/pdf?lang=${lang}`,
+    lang === "fr" ? "organigramme.pdf" : "organisation-chart.pdf",
+  );
+
+/* ── People: the ordinary employee edit ─────────────────────────────────── */
+
+/** `null` puts them at the top of the chart. A loop is refused by the server. */
+export const setManager = (employeeId: string, managerId: string | null) =>
+  tenant(`/employees/${employeeId}`, {
+    method: "PATCH",
+    body: { reports_to: managerId },
+  });
+
+/** `null` takes them out of every department. */
+export const setDepartment = (employeeId: string, scopeId: string | null) =>
+  tenant(`/employees/${employeeId}`, {
+    method: "PATCH",
+    body: { scope_id: scopeId },
+  });
+
+/* ── Departments: the scope routes ──────────────────────────────────────── */
+
+export const createDepartment = (body: {
+  code: string;
+  name: string;
+  parent_scope_id: string | null;
+}) => tenant<{ scope_id: string }>("/scopes", { method: "POST", body });
+
+export const renameDepartment = (scopeId: string, name: string) =>
+  tenant(`/scopes/${scopeId}`, { method: "PATCH", body: { name } });
+
+/** `null` makes it a top-level unit. A loop is refused by the server. */
+export const moveDepartment = (scopeId: string, parentId: string | null) =>
+  tenant(`/scopes/${scopeId}`, {
+    method: "PATCH",
+    body: { parent_scope_id: parentId },
+  });
+
+export const setDepartmentHead = (scopeId: string, employeeId: string | null) =>
+  tenant(`/scopes/${scopeId}/head`, {
+    method: "PUT",
+    body: { employee_id: employeeId },
+  });

@@ -32,6 +32,12 @@ router.get("/import/template", requirePermission(MODULE, "create"), controller.i
 router.post("/import/preview", requirePermission(MODULE, "create"), requirePermission(MODULE, "edit"), validator.importUpload, controller.importPreview);
 router.post("/import/commit", requirePermission(MODULE, "create"), requirePermission(MODULE, "edit"), validator.importCommit, controller.importCommit);
 router.get("/drivers", requirePermission(MODULE, "view"), controller.drivers);
+// The Organisation chart (People & HR › Organisation): every employee, account
+// or not, in the department tree. Before `/:id`, like `/mine`. `view`, because
+// it carries nothing the roster does not: names, posts, departments, managers.
+// Moving somebody on the chart is the ordinary PATCH /:id below (`edit`).
+router.get("/org-chart", requirePermission(MODULE, "view"), controller.orgChart);
+router.get("/org-chart/pdf", requirePermission(MODULE, "view"), controller.orgChartPdf);
 // The staff-document registry (12764), and the contract-requirement list the
 // creation wizard scores an unsaved draft against. Both before `/:id`, same
 // reason as `/mine`.

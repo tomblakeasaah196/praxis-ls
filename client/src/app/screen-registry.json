@@ -741,6 +741,19 @@
       "title_fr": "Employés"
     },
     {
+      "id": "hr_organisation",
+      "title": "Organisation",
+      "route": "/hr/organisation",
+      "area": "hr",
+      "module_key": "MOD-02",
+      "purpose": "The company structure as a chart: every employee in HR records, with or without a login, in their department (company, branch, department) and under their line manager. Add and rename departments, set a department's head, move a department under another, move a person to a new manager or department, and download the chart as a PDF.",
+      "actions": [
+        "employee_org_chart"
+      ],
+      "title_fr": "Organisation",
+      "synonyms": ["org chart", "organigram", "organogram", "organigramme", "departments", "départements", "structure", "hierarchy", "hiérarchie", "reporting lines", "who reports to whom"]
+    },
+    {
       "id": "hr_employees_import",
       "title": "Import Employees",
       "route": "/hr/employees/import",

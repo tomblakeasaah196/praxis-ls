@@ -12,6 +12,7 @@ const k = require("./kit");
 const { groupLines } = require("./client-headings");
 const costingDocument = require("./costing-document");
 const companyProfileDocument = require("./company-profile-document");
+const orgChartDocument = require("./org-chart-document");
 const quotationDocument = require("./quotation-document");
 const payslipDocument = require("./payslip");
 const salaryAdvanceAgreement = require("./salary-advance-agreement");
@@ -2264,6 +2265,20 @@ TEMPLATES.COMPANY_PROFILE = {
   fields: ["sections (fixed)", "cover image"],
   build: (data, cfg, entity) => companyProfileDocument.build(data, cfg, entity),
   sampleData: companyProfileDocument.sampleData,
+};
+
+/**
+ * The Organisation chart (People & HR › Organisation, Download PDF). Prints
+ * `employees.orgchart.assemble()`: the departments and every employee the
+ * screen draws. Rendered on demand and not vaulted. See org-chart-document.js.
+ */
+TEMPLATES.ORG_CHART = {
+  docType: "ORG_CHART",
+  title: { fr: "Organigramme", en: "Organisation Chart" },
+  module: "master/employees",
+  fields: ["departments (fixed)", "reporting lines (fixed)"],
+  build: (data, cfg, entity) => orgChartDocument.build(data, cfg, entity),
+  sampleData: orgChartDocument.sampleData,
 };
 
 TEMPLATES.VAT_RETURN.build = vatReturnBuild;

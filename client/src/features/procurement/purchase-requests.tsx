@@ -105,7 +105,7 @@ export function PrForm({
       <form className="space-y-4" onSubmit={submit}>
         <Field
           label={tr("Department")}
-          hint={tr("From your organigramme — Security › Scopes.")}
+          hint={tr("From your organisation chart: People & HR › Organisation.")}
           htmlFor="pr-department"
         >
           <DepartmentSelect id="pr-department" value={dept} onChange={setDept} />

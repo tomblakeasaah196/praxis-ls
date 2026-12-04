@@ -242,6 +242,9 @@ export const AREAS: Area[] = [
       // of Recruitment (was Vacancies), and SOPs and Trainings share one tab.
       // features/hr/section-views.tsx; the old paths redirect in app.tsx.
       { key: "employees", label: "Employees" },
+      // The company structure, drawn with every employee (owner, 4 Dec 2026).
+      // Was Security › Scopes, which drew only people with a login.
+      { key: "organisation", label: "Organisation" },
       { key: "payroll", label: "Payroll" },
       { key: "recruitment", label: "Recruitment" },
       { key: "appraisals", label: "Appraisals" },

@@ -8,10 +8,18 @@ const importer = require("./employees.import.service");
 const { COLUMN } = require("./employees.import.rules");
 const { exportFilename } = require("../../../services/spreadsheet");
 const self = require("./employees.self");
+const orgchart = require("./employees.orgchart");
 const { maskForUserVia, maskedKeysFor, maskedPropsFor } = require("../../../shared/rbac/field-mask");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
+
+/** The chart's two halves, each on its own connection (employees.orgchart.js). */
+async function readOrgChart(req) {
+  const departments = await req.identityDb((c) => orgchart.departmentRows(c));
+  const people = await req.tenantDb((c) => orgchart.peopleRows(c));
+  return orgchart.assemble({ departments, people });
+}
 
 // Read employee data on the env (business) client, but resolve the masked
 // field_keys from the identity schema (req.identityDb) — field_visibility is
@@ -48,6 +56,17 @@ module.exports = {
   managers: asyncHandler(async (req, res) => res.json({
     data: await maskForUserVia(req.identityDb, req.user, await req.tenantDb((c) => service.managerChain(c, req.params.id))),
   })),
+  // The Organisation chart (People & HR › Organisation). Two reads on two
+  // connections, one after the other and never nested: the departments are
+  // identity data (live schema), the people are env-selected business data.
+  // See employees.orgchart.js. Not field-masked: the projection is the mask.
+  orgChart: asyncHandler(async (req, res) => res.json({ data: await readOrgChart(req) })),
+  orgChartPdf: asyncHandler(async (req, res) => {
+    const chart = await readOrgChart(req);
+    const lang = req.query && typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : null;
+    const { buffer, filename } = await req.tenantDb((c) => orgchart.renderPdf(c, chart, { language: lang }));
+    res.type("application/pdf").set("Content-Disposition", `attachment; filename="${filename}"`).send(buffer);
+  }),
   // Department is a scope (0490) — resolved on the identity client, since the
   // scope tree lives in the live schema while `employee` does not.
   // Resolved BEFORE the tenant callback opens: `withDepartment` reads the
