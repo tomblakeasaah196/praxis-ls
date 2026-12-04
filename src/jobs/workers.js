@@ -61,6 +61,9 @@ const PROCESSORS = [
   // The daily platform call check (PR-7, O5): one run a day, console only.
   { name: "comms-call-canary", concurrency: 1, handler: require("./handlers/comms-call-canary") },
   { name: "turn-secret-sync", concurrency: 1, handler: require("./handlers/turn-secret-sync") },
+  // Sign-in history older than the retention window (security/session): one
+  // bounded DELETE a tenant, once a day.
+  { name: "session-retention", concurrency: 1, handler: require("./handlers/session-retention") },
   /**
    * Smart Comms link previews. Concurrency 2 rather than 1: the work is one
    * outbound HTTP request to a third party that may take seconds, and two
@@ -440,6 +443,12 @@ async function scheduleRecurring() {
       repeat: canary, attempts: 1, removeOnComplete: 30, removeOnFail: 30,
     });
   }
+  // Sign-in history retention: daily, in the small hours of the corridor, when
+  // nobody is waiting on the table the DELETE touches.
+  await require("./queue-producer").enqueue("session-retention", "run", {}, {
+    repeat: { pattern: "30 3 * * *", tz: "Africa/Douala" },
+    attempts: 1, removeOnComplete: 30, removeOnFail: 30,
+  });
   // The relay's shared secret, when the console owns it. Every 10 minutes:
   // the rotation overlap is 35, so a retired secret is dropped from coturn
   // well inside the window it was promised, and a set that drifted for any
