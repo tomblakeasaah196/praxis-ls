@@ -1,0 +1,164 @@
+# arm64 images for the ops server's live standby copy (doc/STANDBY.md).
+#
+# The ops server is arm64 and its standby copy must run exactly the commit the
+# main server runs. CI's docker-build job builds the amd64 images and pushes
+# them as <sha> and <sha>-amd64; this workflow builds the same two images for
+# arm64, pushes <sha>-arm64, and joins both under <sha>, so one tag per commit
+# serves both machines and each `docker pull` picks its own platform. There is
+# no moving tag on purpose: the standby must never run "latest".
+#
+# WHY A SEPARATE WORKFLOW, AFTER CI. Inside CI it would sit on the deploy's
+# critical path: chained after the amd64 build it finishes after the slowest
+# test job and would delay every deploy by minutes, for a machine that is not
+# serving. Here it runs beside the Deploy workflow, which also starts when CI
+# succeeds, and can never hold it up or fail it. Re-tagging <sha> while the
+# main server pulls it is safe: the new two-platform tag holds the very same
+# amd64 image.
+#
+# Native arm runner, no emulation. Only while the repository is public:
+# GitHub's free arm runners exist only for public repositories.
+name: Images (arm64)
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Full commit SHA whose amd64 images CI already pushed"
+        required: true
+        type: string
+
+concurrency:
+  group: images-arm64-${{ github.event.workflow_run.head_sha || github.event.inputs.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  arm64:
+    if: >-
+      github.event.repository.private == false &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'))
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_REPO: ghcr.io/${{ github.repository_owner }}/praxis-ls
+      SHA: ${{ github.event.workflow_run.head_sha || github.event.inputs.sha }}
+    steps:
+      - name: Which commit
+        run: |
+          set -euo pipefail
+          printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::'$SHA' is not a full commit SHA"; exit 1; }
+          echo "building arm64 images for $SHA"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build identity
+        id: meta
+        run: echo "time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the arm64 runtime image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          load: true
+          push: false
+          provenance: false
+          tags: praxis-ls:arm64
+          build-args: |
+            BUILD_SHA=${{ env.SHA }}
+            BUILD_TIME=${{ steps.meta.outputs.time }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=runtime-arm64
+          cache-to: type=gha,scope=runtime-arm64,mode=max
+
+      - name: Build the arm64 worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          load: true
+          push: false
+          provenance: false
+          tags: praxis-ls-worker:arm64
+          build-args: |
+            BUILD_SHA=${{ env.SHA }}
+            BUILD_TIME=${{ steps.meta.outputs.time }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: |
+            type=gha,scope=runtime-arm64
+            type=gha,scope=worker-arm64
+          cache-to: type=gha,scope=worker-arm64,mode=max
+
+      - name: The arm64 images are clean and labelled
+        # The same checks CI's docker-build makes on amd64: no env files or
+        # server data inside, and the commit label scripts/deploy.sh checks.
+        run: |
+          set -euo pipefail
+          for img in praxis-ls:arm64 praxis-ls-worker:arm64; do
+            docker run --rm --entrypoint sh "$img" -c '
+              set -e
+              [ "$(uname -m)" = aarch64 ]
+              found="$(find /app -path /app/node_modules -prune -o \( -name ".env" -o -name ".env.*" \) ! -name ".env.example" -print)"
+              [ -z "$found" ] || { echo "env files in the image: $found"; exit 1; }
+              for d in /app/backups /app/.git /app/.deploy-state /app/data; do
+                [ ! -e "$d" ] || { echo "$d is in the image"; exit 1; }
+              done
+              echo "clean"'
+            rev="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$img")"
+            [ "$rev" = "$SHA" ] || { echo "::error::$img is labelled '$rev', not $SHA"; exit 1; }
+          done
+
+      - name: The arm64 api starts and serves
+        # Liveness only, with the same throwaway values as CI's smoke test.
+        run: |
+          set -euo pipefail
+          docker run -d --name praxis-arm \
+            -e NODE_ENV=production -e LOG_LEVEL=warn -e PORT=8080 \
+            -e JWT_ACCESS_SECRET=ci_access_a1b2c3d4e5f6a7b8c9d0e1f2 \
+            -e JWT_REFRESH_SECRET=ci_refresh_9f8e7d6c5b4a39281706f5e4 \
+            -e ENCRYPTION_KEY=7c4a8d09ca3762af61e59520943dc26494f8941b7c4a8d09ca3762af61e59520 \
+            -e DB_PASSWORD=ci-only-not-a-secret \
+            -p 8080:8080 praxis-ls:arm64
+          for i in $(seq 1 45); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/health || true)
+            if [ "$code" = "200" ]; then
+              echo "arm64 api serving after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the arm64 image never served /api/health within 45s"
+          docker logs praxis-arm 2>&1 | tail -60
+          exit 1
+
+      - name: Push arm64 and join both platforms under the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag praxis-ls:arm64 "$IMAGE_REPO-runtime:$SHA-arm64"
+          docker tag praxis-ls-worker:arm64 "$IMAGE_REPO-worker:$SHA-arm64"
+          docker push -q "$IMAGE_REPO-runtime:$SHA-arm64"
+          docker push -q "$IMAGE_REPO-worker:$SHA-arm64"
+          for img in runtime worker; do
+            docker buildx imagetools create -t "$IMAGE_REPO-$img:$SHA" \
+              "$IMAGE_REPO-$img:$SHA-amd64" "$IMAGE_REPO-$img:$SHA-arm64"
+            docker buildx imagetools inspect "$IMAGE_REPO-$img:$SHA" | grep -E "Platform:"
+          done
+          docker logout ghcr.io

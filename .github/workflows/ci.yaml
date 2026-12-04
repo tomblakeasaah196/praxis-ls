@@ -84,8 +84,15 @@ on:
 #   main — DO NOT cancel. A main run is the deploy trigger; cancelling it drops
 #          the deploy for that commit and CI history gains a hole exactly where
 #          "was this commit ever green?" needs answering.
+#
+# PRs are grouped by their NUMBER, never by github.ref (4 Dec 2026). Editing
+# the description of an already-merged PR fires `edited`, which starts a PR
+# run with cancel-in-progress. Seventeen seconds after one started for merged
+# PR #703, the in-progress main run for b361b485 was cancelled: its Deploy was
+# skipped and that commit silently did not ship. A PR run must never be able
+# to share main's group, whatever ref GitHub gives a closed PR's event.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -1816,11 +1823,19 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # <sha> is what the main server pulls. <sha>-amd64 is the same image
+          # under a second name, which images-arm64.yaml joins with its arm64
+          # build into one two-platform <sha>. Pulling <sha> on the x86 server
+          # resolves to this exact image either way.
           docker tag praxis-ls:ci "$IMAGE_REPO-runtime:$GITHUB_SHA"
           docker tag praxis-ls-worker:ci "$IMAGE_REPO-worker:$GITHUB_SHA"
+          docker tag praxis-ls:ci "$IMAGE_REPO-runtime:$GITHUB_SHA-amd64"
+          docker tag praxis-ls-worker:ci "$IMAGE_REPO-worker:$GITHUB_SHA-amd64"
           docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA" & runtime=$!
           docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA" & worker=$!
           wait "$runtime"
           wait "$worker"
+          docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA-amd64"
+          docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA-amd64"
           docker logout ghcr.io
-          echo "pushed $IMAGE_REPO-runtime:$GITHUB_SHA and $IMAGE_REPO-worker:$GITHUB_SHA"
+          echo "pushed $IMAGE_REPO-runtime and -worker as $GITHUB_SHA and $GITHUB_SHA-amd64"
