@@ -94,6 +94,21 @@ When the main server answers again (its database reachable through the tunnel):
    copy); the note says "the main server is in charge"; its dormant processes
    restart for real; once its app answers, Cloudflare moves the addresses back; an
    email reports the pause and the counts.
+4. **Files written while standing in.** Until documents live in object storage
+   (`STORAGE_DRIVER=s3`, section 9), an upload, generated PDF, signature or
+   attachment written on the ops server lands on ITS disk and is not on the main
+   server after the switch back. Before the switch back, list them and copy them
+   to the same paths on the main server, with checksums:
+
+   ```
+   # on the ops server
+   sudo find /opt/praxis-ops/standby/appdata /opt/praxis-ops/standby/appmedia      /opt/praxis-ops/standby/appuploads -type f -newermt '<stand-in start, UTC>'
+   ```
+
+   `appdata` is the main server's `./data` (documents in `./data/vault`),
+   `appmedia` its `./media`, `appuploads` its `./uploads`. First drill (4 Dec 2026):
+   none. With documents in object storage both servers read the same bucket and
+   this step goes away.
 
 ## 5. Never two writers
 
@@ -193,6 +208,11 @@ its report by email.
    are there (`scripts/deploy.sh`); by hand:
    `docker compose --profile standby up -d standby-link`, then
    `docker exec <postgres> pg_isready -h standby-link -p 5433`.
+   Its Postgres copies back with up to 16 workers (`ALTER SYSTEM SET
+   max_worker_processes = 24`, `max_logical_replication_workers = 16`,
+   `max_sync_workers_per_subscription = 4`, then a restart; done 4 Dec 2026). With
+   the default 4, three subscriptions leave room to copy one table at a time, and
+   the way back takes over an hour.
 6. **The main server reads the note**: `STANDBY_ROLE_URL=https://admin.praxisls.com/watch/role`
    in its `.env`, then a deploy.
 7. **The first drill**, on the owner's go; the numbers go in section 8.

@@ -118,6 +118,10 @@ services:
       - "127.0.0.1:3100:8080"
     volumes:
       - ./appdata:/app/data
+      # The same folders the main server's app writes, so a file written while
+      # this server stands in is on this server's disk, not in a container layer.
+      - ./appmedia:/app/media
+      - ./appuploads:/app/uploads
       - ./logs:/app/logs
     depends_on:
       postgres: { condition: service_healthy }
@@ -141,6 +145,10 @@ services:
     command: ["node", "src/jobs/workers.js"]
     volumes:
       - ./appdata:/app/data
+      # The same folders the main server's app writes, so a file written while
+      # this server stands in is on this server's disk, not in a container layer.
+      - ./appmedia:/app/media
+      - ./appuploads:/app/uploads
       - ./logs:/app/logs
     depends_on:
       postgres: { condition: service_healthy }
