@@ -56,7 +56,6 @@ const exportAnswerTable = asyncHandler(async (req, res) => {
     const context = await resolveContext(client, {
       title: table.title || "Praxis AI",
       actor: user(req),
-      registrationNumbers: await canSeeRegistrations(req),
     });
     const exporter = require("./assistant.export");
     if (typeof exporter.buildAnswerWorkbook === "function") {
