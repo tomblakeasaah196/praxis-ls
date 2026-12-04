@@ -17,7 +17,6 @@
  * onboarding and house rules MOD-16. A view nobody may open is never the one
  * shown; the first one they may open is.
  */
-import { Segmented } from "@/components/ui/segmented";
 import { tr } from "@/lib/i18n";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useCanUseModule } from "@/lib/route-access";
@@ -31,6 +30,8 @@ export type PeopleView = (typeof PEOPLE_VIEW_TABS)[number];
 export const TRAINING_VIEW_TABS = ["trainings", "procedures", "onboarding", "rules"] as const;
 export type TrainingView = (typeof TRAINING_VIEW_TABS)[number];
 
+export type ViewState<T extends string> = [T, (v: T) => void, { value: T; label: string }[]];
+
 type Option<T extends string> = { value: T; label: string; allowed: boolean };
 
 /**
@@ -42,7 +43,7 @@ function useViews<T extends string>(
   tabs: readonly T[],
   fallback: T,
   options: Option<T>[],
-): [T, (v: T) => void, { value: T; label: string }[]] {
+): ViewState<T> {
   const [raw, setView] = useUrlTab<T>(tabs, fallback, VIEW_PARAM);
   const open = options.filter((o) => o.allowed);
   const view = open.some((o) => o.value === raw) ? raw : open[0]?.value ?? raw;
@@ -68,29 +69,4 @@ export function useTrainingView() {
     { value: "onboarding", label: tr("Onboarding"), allowed: sops },
     { value: "rules", label: tr("House Rules"), allowed: sops },
   ]);
-}
-
-/** The switch itself, drawn under the hub's tab bar. Nothing when one view. */
-function ViewSwitch<T extends string>({
-  label,
-  state,
-}: {
-  label: string;
-  state: [T, (v: T) => void, { value: T; label: string }[]];
-}) {
-  const [value, onChange, options] = state;
-  if (options.length < 2) return null;
-  return (
-    <div className="mb-3">
-      <Segmented label={label} value={value} onChange={onChange} options={options} />
-    </div>
-  );
-}
-
-export function PeopleViews() {
-  return <ViewSwitch label={tr("Employees view")} state={usePeopleView()} />;
-}
-
-export function TrainingViews() {
-  return <ViewSwitch label={tr("Training & SOPs view")} state={useTrainingView()} />;
 }

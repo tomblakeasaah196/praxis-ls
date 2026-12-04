@@ -25,7 +25,7 @@ import { CONTRACT_KINDS, KIND_LABEL } from "./contract-vocab";
 import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
-import { PeopleViews } from "./section-views";
+import { PeopleViews } from "./section-view-switch";
 
 const shell = pageShell.wide;
 const STATUS_TONE: Record<string, Tone> = {

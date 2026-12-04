@@ -35,7 +35,8 @@ import { Markdown } from "@/components/markdown";
 import { dateFmt } from "@/lib/format";
 import { num } from "@/lib/format";
 import { shell } from "./shared";
-import { TrainingViews, type TrainingView } from "./section-views";
+import { type TrainingView } from "./section-views";
+import { TrainingViews } from "./section-view-switch";
 import * as api from "@/lib/hr-api";
 
 export const READINESS: { value: string; label: string; tone: Tone }[] = [

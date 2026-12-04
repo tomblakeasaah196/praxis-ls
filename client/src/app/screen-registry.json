@@ -3866,7 +3866,7 @@
     },
     {
       "id": "hr_view_staff",
-      "source": "client/src/features/hr/section-views.tsx",
+      "source": "client/src/features/hr/section-views.ts",
       "value": "staff",
       "title": "Employees: Staff",
       "title_fr": "Employés : personnel",
@@ -3874,7 +3874,7 @@
     },
     {
       "id": "hr_view_contracts",
-      "source": "client/src/features/hr/section-views.tsx",
+      "source": "client/src/features/hr/section-views.ts",
       "value": "contracts",
       "title": "Employees: Contracts",
       "title_fr": "Employés : contrats",
@@ -3882,7 +3882,7 @@
     },
     {
       "id": "hr_view_trainings",
-      "source": "client/src/features/hr/section-views.tsx",
+      "source": "client/src/features/hr/section-views.ts",
       "value": "trainings",
       "title": "Training & SOPs: Trainings",
       "title_fr": "Formations et procédures : formations",
@@ -3890,7 +3890,7 @@
     },
     {
       "id": "hr_view_procedures",
-      "source": "client/src/features/hr/section-views.tsx",
+      "source": "client/src/features/hr/section-views.ts",
       "value": "procedures",
       "title": "Training & SOPs: Procedures",
       "title_fr": "Formations et procédures : procédures",
@@ -3898,7 +3898,7 @@
     },
     {
       "id": "hr_view_onboarding",
-      "source": "client/src/features/hr/section-views.tsx",
+      "source": "client/src/features/hr/section-views.ts",
       "value": "onboarding",
       "title": "Training & SOPs: Onboarding",
       "title_fr": "Formations et procédures : intégration",
@@ -3906,7 +3906,7 @@
     },
     {
       "id": "hr_view_rules",
-      "source": "client/src/features/hr/section-views.tsx",
+      "source": "client/src/features/hr/section-views.ts",
       "value": "rules",
       "title": "Training & SOPs: House Rules",
       "title_fr": "Formations et procédures : règlement intérieur",
