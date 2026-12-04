@@ -467,7 +467,7 @@ const metricKey = (m) => (m.op === "count" && !m.column ? "count" : `${m.op}_${m
  * one of them. The result is itself a dataset (`d1a1`), so it can be charted,
  * tabled or queried further.
  */
-function aggregate(data, { dataset, group_by: groupBy, date_bucket: dateBucket, metrics, filters, sort_by: sortBy, descending = true, limit }) {
+function aggregate(data, { dataset, group_by: groupBy, date_bucket: dateBucket, metrics, filters, sort_by: sortBy, descending, limit }) {
   const ds = data.get(dataset);
   if (!ds) return { error: `No dataset "${dataset}" in this turn. Datasets: ${data.list().map((d) => d.id).join(", ") || "none yet"}.` };
   const groups = (Array.isArray(groupBy) ? groupBy : groupBy ? [groupBy] : []).filter(Boolean).slice(0, 2);
@@ -524,8 +524,11 @@ function aggregate(data, { dataset, group_by: groupBy, date_bucket: dateBucket, 
     ...compute(rows),
   }));
   const firstMetric = metricKey(ms[0]);
-  const by = sortBy || (dateBucket && groups.length ? groups[0] : firstMetric);
-  const desc = sortBy || !(dateBucket && groups.length) ? descending !== false : false;
+  // Default order: time buckets oldest first, everything else largest first.
+  // An order the model asked for wins either way.
+  const byTime = Boolean(dateBucket && groups.length && !sortBy);
+  const by = sortBy || (byTime ? groups[0] : firstMetric);
+  const desc = descending === undefined || descending === null ? !byTime : descending === true;
   out = sortRows(out, by, desc);
   // Time buckets read oldest to newest unless asked otherwise.
   const cap = Math.min(AGG_MAX_GROUPS, Math.max(1, Number(limit) || AGG_MAX_GROUPS));

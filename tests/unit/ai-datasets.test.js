@@ -175,3 +175,50 @@ describe("runRead: the whole list, as this person may see it", () => {
     expect(pagedService.mock.calls[pagedService.mock.calls.length - 1][0].payload).toEqual({ limit: 10 });
   });
 });
+
+describe("Claude's strict-schema budget", () => {
+  /**
+   * Claude refuses a whole request ("Schema is too complex for compilation",
+   * HTTP 400) past 24 optional or 16 union-typed parameters across ALL strict
+   * tools. That 400 would not look like an error: every question would quietly
+   * fall back to Gemini. So the strict tools carry NONE of either, and this
+   * walks every schema to keep it that way.
+   */
+  function budget(schema, out = { optional: 0, unions: 0 }) {
+    if (!schema || typeof schema !== "object") return out;
+    if (Array.isArray(schema.anyOf) || Array.isArray(schema.oneOf) || Array.isArray(schema.type)) out.unions += 1;
+    if (schema.properties) {
+      const req = new Set(schema.required || []);
+      for (const [k, v] of Object.entries(schema.properties)) {
+        if (!req.has(k)) out.optional += 1;
+        budget(v, out);
+      }
+    }
+    if (schema.items) budget(schema.items, out);
+    for (const alt of schema.anyOf || []) budget(alt, out);
+    return out;
+  }
+
+  test("the data tools have no optional and no union-typed parameters", () => {
+    const total = { optional: 0, unions: 0 };
+    for (const t of DATA_TOOLS) {
+      const b = budget(t.function.parameters);
+      total.optional += b.optional;
+      total.unions += b.unions;
+    }
+    expect(total).toEqual({ optional: 0, unions: 0 });
+  });
+
+  test("'nothing' is spelled as an empty value, and the engine reads it as absent", () => {
+    const data = new D.TurnData();
+    data.ingest({ source: "list_employees", label: "Employees", data: staff(40) });
+    const agg = JSON.parse(runDataTool(data, { function: { name: "aggregate_data", arguments: JSON.stringify({ dataset: "d1", group_by: ["hire_date"], date_bucket: "year", metrics: [{ op: "count", column: "" }], filters: [], sort_by: "", order: "default", limit: 0 }) } }));
+    const years = agg.rows.map((r) => r.hire_date);
+    expect(years).toEqual([...years].sort()); // default for time: oldest first
+    const newest = JSON.parse(runDataTool(data, { function: { name: "aggregate_data", arguments: JSON.stringify({ dataset: "d1", group_by: ["hire_date"], date_bucket: "year", metrics: [{ op: "count", column: "" }], filters: [], sort_by: "", order: "desc", limit: 0 }) } }));
+    expect(newest.rows[0].hire_date).toBe(years[years.length - 1]);
+    const q = JSON.parse(runDataTool(data, { function: { name: "query_data", arguments: JSON.stringify({ dataset: "d1", columns: [], filters: [{ column: "is_active", op: "eq", value: "true" }], sort_by: "", order: "default", limit: 0, offset: 0 }) } }));
+    expect(q.matched).toBe(staff(40).filter((r) => r.is_active).length);
+    expect(q.returned).toBe(36 > 50 ? 50 : q.matched);
+  });
+});
