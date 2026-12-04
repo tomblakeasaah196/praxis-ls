@@ -12,8 +12,8 @@
  *      Anthropic's own words, without paying for a question.
  *   2. One real question, small, with the rules, the eight answer tools and a
  *      turn-sized slice of the catalogue (the assistant offers at most 64
- *      tools a turn). It proves the key may generate, the model answers, and
- *      the strict answer tools compile. Costs about a fifth of a US cent.
+ *      tools a turn). It proves the key may generate and the model answers
+ *      with the real tool set. Costs about a fifth of a US cent.
  *
  * A failure says which step and what Anthropic said, so the card can show it.
  */

@@ -143,11 +143,14 @@ function toClaudeTools(tools) {
         description: String(fn.description || fn.name).slice(0, 4000),
         input_schema: inputSchemaOf(fn.parameters),
       };
-      // Only our own tools (charts, tables, data queries) carry `strict`: their
-      // schemas are written for it (additionalProperties false, no numeric
-      // bounds). The catalogue's generated schemas are not, and one strict
-      // schema the API refuses fails the whole request.
-      if (fn.strict === true) out.strict = true;
+      // `strict` is NOT sent, even on our own tools that are written for it.
+      // Live on 4 Dec 2026 every Claude Haiku 5.5 request was refused with
+      // 400 "The compiled grammar is too large, which would cause performance
+      // issues. Simplify your tool schemas or reduce the number of strict
+      // tools": the eight answer tools together were over the limit, so every
+      // question fell through to Gemini. The server checks every tool's
+      // arguments itself (`data-tools.normalise`, `answer-visuals.run`), and
+      // MyCity's engine, which works on Claude, sends no strict tools either.
       return out;
     });
 }
