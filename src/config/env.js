@@ -358,6 +358,16 @@ const Schema = z.object({
    */
   STUN_URLS: z.string().default(""),
   TURN_HOST: z.string().default(""),
+  /**
+   * The live copy (doc/STANDBY.md) runs a second relay on the ops server.
+   * `TURN_HOST_BACKUP` is handed to callers AS WELL, over TCP only: a browser
+   * ranks a UDP relay above a TCP one, so calls keep using the nearer relay
+   * and fall back to this one only when it does not answer. Same secret.
+   * `TURN_HOST_OVERRIDE` replaces the console's relay host; the standby sets
+   * it to its own relay so that, while it stands in, its relay comes first.
+   */
+  TURN_HOST_BACKUP: z.string().default(""),
+  TURN_HOST_OVERRIDE: z.string().default(""),
   TURN_PORT_TCP: int(3478),
   TURN_PORT_UDP: int(3478),
   TURN_TRANSPORTS: z.string().default("udp,tcp"),
@@ -712,6 +722,24 @@ const Schema = z.object({
   META_WA_TOKEN: z.string().default(""),
   META_WA_PHONE_ID: z.string().default(""),
   META_WA_API_VERSION: z.string().default("v18.0"),
+
+  // ── The live copy on the ops server (doc/STANDBY.md) ──────────────────────
+  //
+  // STANDBY_PUBLISH: this server's databases are copied. `migrate` then sets up
+  //   the `praxis_standby` objects in every database (schema changes recorded
+  //   for the copy, a heartbeat, the publication) and the replication role.
+  // STANDBY_REPL_PASSWORD: that role's password. Generated on the server, never
+  //   typed by a person; the ops server receives it with the rest of `.env`.
+  // STANDBY_MODE: THIS process is the copy. Its database connections are
+  //   read-only (a stray write would break the copy, and could never reach the
+  //   main server anyway), and the worker waits instead of running jobs. The
+  //   standby agent restarts it with STANDBY_MODE=false when it takes over.
+  STANDBY_PUBLISH: bool(false),
+  STANDBY_REPL_PASSWORD: z.string().default(""),
+  STANDBY_MODE: bool(false),
+  // The ops server's address, for the compose `standby-link` service (the way
+  // back after the ops server has stood in). Read by compose, not by the app.
+  STANDBY_OPS_HOST: z.string().default(""),
 
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_PATH: z.string().default("./data/vault"),

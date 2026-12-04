@@ -56,10 +56,27 @@ services:
     # The real fix for the ceiling is PgBouncer (WS-S1), which is deployed but
     # carries no traffic yet. When TENANT_DB_POOLER_HOST is set, the binding
     # limit becomes PGBOUNCER_MAX_DB_CONNECTIONS and this can come back down.
+    #
+    # THE LIVE COPY (doc/STANDBY.md). The ops server keeps a live copy of every
+    # database by LOGICAL replication (physical streaming cannot cross from this
+    # x86 server to its ARM one). That needs wal_level=logical, and a slot and
+    # a sender per database copied plus one per table during a first copy, so
+    # 20 of each. max_slot_wal_keep_size caps what a stalled copy can make this
+    # server keep: past 3 GB the copy is dropped and rebuilt, rather than this
+    # disk filling. Switched on 4 Dec 2026 (ALTER SYSTEM, one 3-second restart);
+    # repeated here so a rebuilt server starts the same way.
     command:
       - postgres
       - -c
       - max_connections=${POSTGRES_MAX_CONNECTIONS:-300}
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=20
+      - -c
+      - max_wal_senders=20
+      - -c
+      - max_slot_wal_keep_size=3GB
     ports:
       # loopback only — never expose Postgres to the public interface
       - "127.0.0.1:5432:5432"
@@ -387,6 +404,36 @@ services:
       - ./data/monitoring:/out
     command: ["node", "scripts/ops/host-collector.js"]
 
+  # ── The way back from the live copy (doc/STANDBY.md) ─────────────────────
+  #
+  # While the ops server stands in, it is the one taking writes, and this
+  # server catches up from it before taking over again. This keeps an SSH
+  # tunnel open to the ops server's copy, so this server's Postgres can
+  # subscribe to it at `standby-link:5433`. The ops server lets the key in for
+  # exactly that one forward and nothing else (no shell). Opt-in behind the
+  # `standby` profile; deploy.sh never touches it, like `turn`.
+  standby-link:
+    build:
+      context: ./ops-server/standby/link
+    container_name: praxis_standby_link
+    profiles: ["standby"]
+    restart: unless-stopped
+    environment:
+      REMOTE_HOST: ${STANDBY_OPS_HOST:-}
+      REMOTE_USER: praxis-repl
+      LOCAL_PORT: "5433"
+      REMOTE_PORT: "5433"
+    volumes:
+      # link_key (this server's key for the ops server) and known_hosts (the
+      # ops server's host key). Root-only, and OUTSIDE ./data on purpose: the
+      # api and worker mount ./data, and deploy.sh hands it to their user.
+      - /etc/praxis/standby-link:/secrets:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   # One-shot deployment gate: prove the image can launch Alpine's system
   # Chromium through Puppeteer and render a valid PDF before any migration or
   # application process is allowed to start.
@@ -431,7 +478,9 @@ services:
       # to localhost, NOT DB_HOST) — it must also point at the postgres service
       TENANT_DB_HOST_DEFAULT: postgres
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
-    command: sh -c "npm run db:migrate:platform && npm run db:migrate:tenants"
+    # Then prepare every database for the live copy (doc/STANDBY.md); it does
+    # nothing unless STANDBY_PUBLISH=true, and never fails the deploy.
+    command: sh -c "npm run db:migrate:platform && npm run db:migrate:tenants && node scripts/db/standby-publish.js"
     restart: "no"
 
   api:

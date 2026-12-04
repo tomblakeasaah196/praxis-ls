@@ -51,7 +51,34 @@ export type WatchOverview = {
     restore_errors: number;
     error: string | null;
   } | null;
+  /** The live copy (doc/STANDBY.md): null until the standby agent has reported. */
+  standby?: WatchStandby | null;
   restore: { available: boolean };
+};
+
+export type WatchStandbyDb = {
+  db: string;
+  level: "ok" | "behind" | "broken" | "copying";
+  says: string;
+  lag_seconds: number | null;
+  lag_bytes: number | null;
+  tables_total: number | null;
+  tables_ready: number | null;
+  deferred: number;
+  stale: boolean;
+};
+
+export type WatchStandby = {
+  at: string | null;
+  fresh: boolean;
+  role: "standby" | "active";
+  main_reachable: boolean | null;
+  databases: WatchStandbyDb[];
+  app: { up: boolean; commit: string | null; standby: boolean } | null;
+  build: { built: string | null; building: string | null; failed: string | null } | null;
+  settings_error: string | null;
+  problems: string[];
+  history: { at: string | null; event: string; ms: number | null; reason: string | null }[];
 };
 
 export class WatchError extends Error {

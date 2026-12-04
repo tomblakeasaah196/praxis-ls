@@ -45,6 +45,7 @@ function withTurn(overrides) {
   Object.assign(config, {
     STUN_URLS: "", TURN_HOST: "", TURN_CREDENTIAL_SECRET: "", TURN_PORT_UDP: 3478,
     TURN_PORT_TCP: 3478, TURN_TRANSPORTS: "udp,tcp", TURN_TLS_PORT: 0,
+    TURN_HOST_BACKUP: "", TURN_HOST_OVERRIDE: "",
   }, overrides);
 }
 const runtimeConfig = require("../../src/services/platform/runtime-config.service");
@@ -266,6 +267,37 @@ describe("C12: STUN from configuration; Google only as the unconfigured fallback
     withTurn({ TURN_HOST: "turn.example.com", TURN_CREDENTIAL_SECRET: "k", TURN_TLS_PORT: 5349 });
     const ice = turn.iceConfigFor({ token: "t", ttlSeconds: 120, relay: await relay() });
     expect(turnServers(ice).map((s) => s.urls[0])).toContain("turns:turn.example.com:5349?transport=tcp");
+  });
+});
+
+/* ── The live copy's second relay (doc/STANDBY.md) ───────────────────────── */
+
+describe("the second relay on the ops server", () => {
+  test("is handed out as well, over TCP only, so browsers prefer the main relay's UDP", async () => {
+    withTurn({ TURN_HOST: "turn.example.com", TURN_CREDENTIAL_SECRET: "k", TURN_HOST_BACKUP: "turn2.example.com" });
+    const ice = turn.iceConfigFor({ token: "t", ttlSeconds: 120, relay: await relay() });
+    const urls = turnServers(ice).map((s) => s.urls[0]);
+    expect(urls).toEqual([
+      "turn:turn.example.com:3478?transport=udp",
+      "turn:turn.example.com:3478?transport=tcp",
+      "turn:turn2.example.com:3478?transport=tcp",
+    ]);
+    // Both relays verify the same credential.
+    const creds = new Set(turnServers(ice).map((s) => `${s.username}|${s.credential}`));
+    expect(creds.size).toBe(1);
+  });
+
+  test("on the standby, its own relay comes first whatever the console says", async () => {
+    withTurn({ TURN_HOST: "turn.example.com", TURN_CREDENTIAL_SECRET: "k", TURN_HOST_OVERRIDE: "turn2.example.com", TURN_HOST_BACKUP: "turn.example.com" });
+    const ice = turn.iceConfigFor({ token: "t", ttlSeconds: 120, relay: await relay() });
+    expect(turnServers(ice)[0].urls[0]).toBe("turn:turn2.example.com:3478?transport=udp");
+    expect(turnServers(ice).map((s) => s.urls[0])).toContain("turn:turn.example.com:3478?transport=tcp");
+  });
+
+  test("is not repeated when it names the same relay", async () => {
+    withTurn({ TURN_HOST: "turn.example.com", TURN_CREDENTIAL_SECRET: "k", TURN_HOST_BACKUP: "turn.example.com" });
+    const ice = turn.iceConfigFor({ token: "t", ttlSeconds: 120, relay: await relay() });
+    expect(turnServers(ice)).toHaveLength(2);
   });
 });
 

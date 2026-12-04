@@ -316,6 +316,84 @@ const s3 = {
   },
 };
 
+/* ── the bucket itself, whatever the driver ─────────────────────────────── */
+
+/**
+ * Bucket operations the request path never needs but two jobs do, and both
+ * must work while the driver is still `local`:
+ *
+ *   - the one-time move of the documents into the bucket
+ *     (scripts/ops/documents-to-r2.js), which runs BEFORE the switch;
+ *   - the 6-hour backup sets, which keep carrying every new or changed
+ *     document to the ops server and Google Drive after the switch, so a
+ *     suspended bucket (a declined card, say) loses nothing
+ *     (backup-set.service.js, doc/STANDBY.md).
+ *
+ * Same configuration as the s3 driver (the console's Document Storage, else
+ * S3_*), so they always talk to the bucket the app writes to.
+ */
+const bucket = {
+  async config() {
+    const cfg = await resolveS3();
+    return { bucket: cfg.bucket, endpoint: cfg.endpoint };
+  },
+  /** Every object: { key, size, lastModified (ms), etag }. */
+  async *list(prefix = undefined) {
+    const { ListObjectsV2Command } = require("@aws-sdk/client-s3");
+    const cfg = await resolveS3();
+    const client = await s3Client();
+    let token;
+    do {
+      const out = await client.send(new ListObjectsV2Command({ Bucket: cfg.bucket, Prefix: prefix, ContinuationToken: token }));
+      for (const o of out.Contents || []) {
+        yield { key: o.Key, size: Number(o.Size), lastModified: new Date(o.LastModified).getTime(), etag: String(o.ETag || "").replace(/"/g, "") };
+      }
+      token = out.IsTruncated ? out.NextContinuationToken : undefined;
+    } while (token);
+  },
+  /** { size, etag, metadata } or null when the object is not there. */
+  async head(key) {
+    const { HeadObjectCommand } = require("@aws-sdk/client-s3");
+    const cfg = await resolveS3();
+    const client = await s3Client();
+    try {
+      const out = await client.send(new HeadObjectCommand({ Bucket: cfg.bucket, Key: assertSafeKey(key) }));
+      return { size: Number(out.ContentLength), etag: String(out.ETag || "").replace(/"/g, ""), metadata: out.Metadata || {} };
+    } catch (err) {
+      if (err && (err.name === "NotFound" || (err.$metadata && err.$metadata.httpStatusCode === 404))) return null;
+      throw err;
+    }
+  },
+  /** Upload a local file under `key`, returning the ETag the bucket computed. */
+  async putFile(key, file, { contentType, metadata } = {}) {
+    const { PutObjectCommand } = require("@aws-sdk/client-s3");
+    const fsSync = require("fs");
+    const cfg = await resolveS3();
+    const client = await s3Client();
+    const st = await fs.stat(file);
+    const out = await client.send(new PutObjectCommand({
+      Bucket: cfg.bucket,
+      Key: assertSafeKey(key),
+      Body: fsSync.createReadStream(file),
+      ContentLength: st.size,
+      ContentType: contentType,
+      Metadata: metadata,
+    }));
+    return { etag: String(out.ETag || "").replace(/"/g, "") };
+  },
+  /** Download `key` to `file` (its folders made as needed). */
+  async downloadTo(key, file) {
+    const { GetObjectCommand } = require("@aws-sdk/client-s3");
+    const fsSync = require("fs");
+    const { pipeline } = require("stream/promises");
+    const cfg = await resolveS3();
+    const client = await s3Client();
+    const out = await client.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: assertSafeKey(key) }));
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await pipeline(out.Body, fsSync.createWriteStream(file));
+  },
+};
+
 /* ── driver selection ──────────────────────────────────────────────────── */
 
 const impl = DRIVER === "s3" ? s3 : local;
@@ -332,4 +410,6 @@ module.exports = {
   publicUrl,
   driver: DRIVER,
   resetCache,
+  bucket,
+  assertSafeKey,
 };

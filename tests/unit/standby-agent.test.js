@@ -1,0 +1,176 @@
+"use strict";
+
+/**
+ * The live copy's standby agent (doc/STANDBY.md): what it decides, without a
+ * database. The replication itself is proven against real Postgres in the
+ * `standby-replication` CI job (scripts/ci/standby-replication.sh).
+ */
+
+const plan = require("../../ops-server/standby/agent/plan");
+const objects = require("../../src/services/platform/standby/objects");
+
+describe("standby agent: the copy's app settings", () => {
+  const main = "DB_HOST=localhost\nREDIS_PASSWORD=r3d1s # inline note\nENCRYPTION_KEY='k'\nTURN_HOST=turn.example\n";
+  const local = { STANDBY_TURN_HOST: "turn2.example", MAIN_TURN_HOST: "turn.example", OPS_PUBLIC_IP: "203.0.113.9", OPS_PRIVATE_IP: "10.0.0.9" };
+
+  test("keeps the main server's settings and puts this server's values last", () => {
+    const text = plan.buildAppEnv(main, local);
+    expect(text).toContain("ENCRYPTION_KEY='k'");
+    const env = plan.parseEnv(text);
+    // A later line wins in an env file, so the overrides are what the app sees.
+    expect(env.DB_HOST).toBe("postgres");
+    expect(env.TENANT_DB_HOST_DEFAULT).toBe("postgres");
+    expect(env.REDIS_URL).toBe("redis://:r3d1s@redis:6379");
+    expect(env.TURN_HOST_OVERRIDE).toBe("turn2.example");
+    expect(env.TURN_HOST_BACKUP).toBe("turn.example");
+    expect(env.TURN_EXTERNAL_IP).toBe("203.0.113.9/10.0.0.9");
+    expect(text.lastIndexOf("DB_HOST=postgres")).toBeGreaterThan(text.indexOf("DB_HOST=localhost"));
+  });
+
+  test("as the copy: read-only connections and no jobs; standing in: neither", () => {
+    const copy = plan.parseEnv(plan.buildAppEnv(main, local, { active: false }));
+    expect(copy.STANDBY_MODE).toBe("true");
+    expect(copy.PGOPTIONS).toBe("-c default_transaction_read_only=on");
+    const active = plan.parseEnv(plan.buildAppEnv(main, local, { active: true }));
+    expect(active.STANDBY_MODE).toBe("false");
+    expect(active.PGOPTIONS).toBe("");
+    // Only the main server prepares databases to be copied.
+    expect(copy.STANDBY_PUBLISH).toBe("false");
+    expect(active.STANDBY_PUBLISH).toBe("false");
+  });
+
+  test("parseEnv reads quotes, inline comments and skips comment lines", () => {
+    expect(plan.parseEnv("# c\nA=1 # note\nB=\"two words\"\nC='x#y'\n=bad\n")).toEqual({ A: "1", B: "two words", C: "x#y" });
+  });
+});
+
+describe("standby agent: tables and health", () => {
+  test("a published table the copy has is added; one it lacks is reported", () => {
+    const g = plan.tableGaps(["live.a", "live.b", "live.c"], ["live.a"], ["live.a", "live.b"]);
+    expect(g).toEqual({ toAdd: ["live.b"], absent: ["live.c"] });
+  });
+
+  test("health reads first copy, stopped, behind and in step", () => {
+    expect(plan.dbHealth({ exists: false }).level).toBe("copying");
+    expect(plan.dbHealth({ exists: true, subscribed: false }).level).toBe("broken");
+    expect(plan.dbHealth({ exists: true, subscribed: true, tablesTotal: 10, tablesReady: 4 }).says).toBe("first copy: 4 of 10 tables");
+    expect(plan.dbHealth({ exists: true, subscribed: true, tablesTotal: 2, tablesReady: 2, running: false, error: "x" }).level).toBe("broken");
+    expect(plan.dbHealth({ exists: true, subscribed: true, tablesTotal: 2, tablesReady: 2, running: true, lagSeconds: 90 }).level).toBe("behind");
+    expect(plan.dbHealth({ exists: true, subscribed: true, tablesTotal: 2, tablesReady: 2, running: true, lagSeconds: 0.4, deferred: 0 })).toEqual({
+      level: "ok",
+      says: "up to the second",
+    });
+  });
+});
+
+describe("standby agent: when it emails", () => {
+  const t0 = Date.parse("2026-12-04T10:00:00Z");
+  const min = 60_000;
+
+  test("nothing for a problem shorter than three minutes", () => {
+    let s = plan.alertStep({}, ["a: behind"], t0);
+    expect(s.send).toBeNull();
+    s = plan.alertStep(s.next, ["a: behind"], t0 + 2 * min);
+    expect(s.send).toBeNull();
+    s = plan.alertStep(s.next, [], t0 + 2.5 * min);
+    expect(s.send).toBeNull();
+  });
+
+  test("once at three minutes, again after an hour, then an all clear", () => {
+    let s = plan.alertStep({}, ["a: behind"], t0);
+    s = plan.alertStep(s.next, ["a: behind"], t0 + 3 * min);
+    expect(s.send).toBe("first");
+    s = plan.alertStep(s.next, ["a: behind"], t0 + 30 * min);
+    expect(s.send).toBeNull();
+    s = plan.alertStep(s.next, ["a: behind"], t0 + 64 * min);
+    expect(s.send).toBe("repeat");
+    s = plan.alertStep(s.next, [], t0 + 70 * min);
+    expect(s.send).toBe("clear");
+    expect(s.next).toEqual({});
+  });
+});
+
+describe("standby agent: sequences, counts, names", () => {
+  test("taking over sets each sequence exactly past its column; the copy keeps them far ahead", () => {
+    expect(plan.sequenceTarget(41)).toEqual({ value: 41, isCalled: true });
+    expect(plan.sequenceTarget(null)).toEqual({ value: 1, isCalled: false });
+    expect(plan.sequenceTarget(41, { margin: 1_000_000 })).toEqual({ value: 1_000_041, isCalled: true });
+  });
+
+  test("row counts that differ are listed, and only those", () => {
+    expect(plan.countDiff({ "live.a": 3, "live.b": 5 }, { "live.a": 3, "live.b": 4, "live.c": 1 })).toEqual([
+      { table: "live.b", a: 5, b: 4 },
+      { table: "live.c", a: null, b: 1 },
+    ]);
+  });
+
+  test("only plain names reach SQL unquoted", () => {
+    expect(plan.plainIdent("tenant_smartls")).toBe(true);
+    expect(plan.plainIdent("praxislsdata")).toBe(true);
+    expect(plan.plainIdent("x; DROP")).toBe(false);
+    expect(plan.plainIdent("Tenant")).toBe(false);
+    expect(plan.subName("tenant_smartls")).toBe("praxis_standby_tenant_smartls");
+    expect(plan.backName("tenant_smartls")).toBe("praxis_back_tenant_smartls");
+  });
+
+  test("Lagos time is UTC+1", () => {
+    expect(plan.lagosParts(new Date("2026-12-04T21:30:00Z"))).toMatchObject({ hour: 22, minute: 30 });
+  });
+});
+
+describe("standby objects: the safety properties of the SQL", () => {
+  const sql = objects.COMMON_SQL;
+
+  test("setting the objects up is never itself recorded", () => {
+    expect(sql.trimStart().startsWith("SET LOCAL praxis.no_capture = 'on';")).toBe(true);
+    expect(objects.GRANTS_SQL).toContain("SET LOCAL praxis.no_capture = 'on'");
+  });
+
+  test("capture never blocks a schema change and skips the copy's own", () => {
+    const capture = sql.slice(sql.indexOf("FUNCTION praxis_standby.capture_ddl"), sql.indexOf("-- Keeps a replayed change"));
+    expect(capture).toMatch(/EXCEPTION WHEN OTHERS THEN\s+RAISE WARNING/);
+    expect(capture).toContain("current_setting('session_replication_role') = 'replica'");
+    expect(capture).toContain("s.subenabled");
+    expect(capture).toMatch(/NOT LIKE 'pg\\_temp%'/);
+  });
+
+  test("replay acts only inside an apply worker, and only after the copy's schema dump", () => {
+    const replay = sql.slice(sql.indexOf("FUNCTION praxis_standby.replay_ddl"));
+    expect(replay).toContain("IF current_setting('session_replication_role') <> 'replica' THEN");
+    expect(replay).toContain("praxis.replay_after");
+    expect(sql).toContain("ALTER TABLE praxis_standby.ddl_log ENABLE ALWAYS TRIGGER replay");
+  });
+
+  test("only a rule that waits for rows is deferred; anything else stops the stream", () => {
+    const replay = sql.slice(sql.indexOf("FUNCTION praxis_standby.replay_ddl"));
+    expect(replay).toContain("IF SQLSTATE LIKE '23%' THEN");
+    expect(replay).toMatch(/ELSE\s+RAISE;/);
+  });
+
+  test("guards act only while a change is replayed", () => {
+    expect(sql).toMatch(/IF mode = 'strict' OR \(mode = 'lenient' AND TG_OP = 'INSERT'\) THEN\s+RETURN NULL;/);
+    expect(objects.guardSql("live.t")).toEqual([
+      "CREATE TRIGGER praxis_standby_guard BEFORE INSERT OR UPDATE OR DELETE ON live.t FOR EACH ROW EXECUTE FUNCTION praxis_standby.guard()",
+      "CREATE TRIGGER praxis_standby_guard_after AFTER INSERT ON live.t FOR EACH ROW EXECUTE FUNCTION praxis_standby.guard_after()",
+      "ALTER TABLE live.t ENABLE ALWAYS TRIGGER praxis_standby_guard",
+      "ALTER TABLE live.t ENABLE ALWAYS TRIGGER praxis_standby_guard_after",
+    ]);
+  });
+
+  test("a table left without a primary key is given a full replica identity, on both sides", () => {
+    // Otherwise the publication refuses UPDATE and DELETE on it, on the MAIN
+    // server (10771 makes such a table for a moment; a sandbox reset replays it).
+    expect(sql).toContain("EXECUTE format('ALTER TABLE %s REPLICA IDENTITY FULL', r.rel)");
+    const capture = sql.slice(sql.indexOf("FUNCTION praxis_standby.capture_ddl"), sql.indexOf("-- Keeps a replayed change"));
+    expect(capture).toContain("PERFORM praxis_standby.fix_identities()");
+    const apply = sql.slice(sql.indexOf("FUNCTION praxis_standby.apply_change"), sql.indexOf("CREATE TABLE IF NOT EXISTS praxis_standby.deferred"));
+    expect(apply).toContain("PERFORM praxis_standby.fix_identities()");
+    // The fixer's own ALTER is not recorded, and recording is restored after it.
+    const fix = sql.slice(sql.indexOf("FUNCTION praxis_standby.fix_identities"), sql.indexOf("-- Never lets a schema change fail"));
+    expect(fix).toMatch(/set_config\('praxis\.no_capture', 'on', true\);\s+EXECUTE[^;]+;\s+PERFORM set_config\('praxis\.no_capture', saved, true\)/);
+  });
+
+  test("one publication for every table", () => {
+    expect(sql).toContain("CREATE PUBLICATION praxis_standby FOR ALL TABLES");
+  });
+});

@@ -11,6 +11,7 @@
 #
 #   watcher        ops/monitoring/watcher (PR 2), by its own install.sh
 #   backup agent   ops-server/backup-agent (PR 1), by its own install.sh
+#   live copy      ops-server/standby (doc/STANDBY.md), by its own install.sh
 #   edge           Caddy, the console's files and the watch service (PR 3)
 #
 # It never touches the backup key, the Drive settings, the mail file, the
@@ -58,6 +59,22 @@ echo "== backup agent"
 if changed backups backup-agent; then
   (cd "$SRC/backup-agent" && bash install.sh)
   installed backups
+else
+  echo "unchanged"
+fi
+
+echo "== live copy (doc/STANDBY.md)"
+# A failure here must not keep the console and the watch service from their
+# update: it is reported, the edge is installed, and the run still fails at
+# the end so the workflow shows it.
+standby_failed=0
+if changed standby standby; then
+  if bash "$SRC/standby/install.sh"; then
+    installed standby
+  else
+    echo "!! the live copy did not install; see above" >&2
+    standby_failed=1
+  fi
 else
   echo "unchanged"
 fi
@@ -168,4 +185,8 @@ docker compose ps
 code="$(docker compose exec -T watch node -e "require('http').get('http://127.0.0.1:8090/watch/health',r=>{console.log(r.statusCode);process.exit(0)}).on('error',()=>{console.log('none');process.exit(0)})")"
 echo "watch service health: $code (204 = the outside watcher is checking)"
 echo "certificate mode: $(bash "$OPS/tls-mode.sh")"
+if [ "$standby_failed" = 1 ]; then
+  echo "== done: $VERSION, EXCEPT the live copy (see above)" >&2
+  exit 1
+fi
 echo "== done: $VERSION"

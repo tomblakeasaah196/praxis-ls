@@ -284,4 +284,37 @@ async function recordReport(body) {
   return { recorded: true, test_recorded: testRecorded, pruned_local: pruned ? pruned.removed.length : 0 };
 }
 
-module.exports = { authenticate, catalogue, resolveFile, recordReport, syncPlace, listingError, MISSES_BEFORE_LOST };
+/**
+ * The newest capture of this server's settings (`.env` and the compose files),
+ * made by every deploy and encrypted to the backup key (backup-set.service
+ * copySettings). The live copy on the ops server runs with this server's
+ * settings, so it fetches the capture after each deploy instead of waiting up
+ * to six hours for the next backup set to carry it (doc/STANDBY.md).
+ *
+ * Only a capture made with the CURRENT key is offered: one made with an older
+ * key is a file the caller cannot open, and handing it over would only turn a
+ * clear "not captured yet" into a confusing decryption failure over there.
+ */
+async function settingsCapture() {
+  const key = await keys.resolveKey();
+  if (!key) return null;
+  const path = require("path");
+  const fsp = require("fs/promises");
+  const root = await store.localRoot();
+  let recipient;
+  try {
+    recipient = (await fsp.readFile(path.join(root, "host-settings.recipient"), "utf8")).trim();
+  } catch {
+    return null;
+  }
+  if (recipient !== key.recipient) return null;
+  const file = path.join(root, "host-settings.tar.age");
+  try {
+    const st = await fsp.stat(file);
+    return { file, captured_at: st.mtime.toISOString(), bytes: st.size };
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { authenticate, catalogue, resolveFile, recordReport, syncPlace, listingError, settingsCapture, MISSES_BEFORE_LOST };

@@ -431,13 +431,65 @@ async function writeChunk({ chunkId, root, take, bytes, recipient }) {
   }
 }
 
+/** Every object in the documents bucket, in the shape walkDocuments returns. */
+async function listBucketDocuments() {
+  const storage = require("../storage.service");
+  const out = [];
+  for await (const o of storage.bucket.list()) {
+    out.push({ storage_path: o.key, bytes: o.size, mtime_ms: o.lastModified });
+  }
+  return out.sort((a, b) => (a.storage_path < b.storage_path ? -1 : 1));
+}
+
+/**
+ * New or changed documents when they live in a bucket (STORAGE_DRIVER=s3,
+ * doc/STANDBY.md): the same "copied once" chunks as for the disk, so the ops
+ * server and Google Drive keep every document even if the bucket itself is
+ * lost (an account suspended over a declined card, say). The chosen objects
+ * are downloaded into a staging folder beside the backups, tarred and
+ * encrypted exactly like local files, and the staging folder removed.
+ * Downloads from the bucket cost nothing.
+ */
+async function writeBucketChunk(setId, recipient) {
+  const storage = require("../storage.service");
+  const files = await listBucketDocuments();
+  const { rows } = await platformDb.query("SELECT storage_path, bytes, mtime_ms FROM platform.backup_document");
+  const known = new Map(rows.map((r) => [r.storage_path, r]));
+  const capBytes = Number(config.BACKUP_DOCUMENTS_CHUNK_MB) * 1024 * 1024;
+  const { take, bytes, pending } = pickChanged(files, known, capBytes);
+  if (!take.length) return { chunk: null, pending: 0, total_files: files.length, cap_left: capBytes, known };
+  const backupRoot = await store.localRoot();
+  // Twice the bytes: the staged originals and the chunk exist together briefly.
+  const free = await freeBytes(backupRoot);
+  if (free !== null && free - 2 * bytes < floorBytes()) {
+    return {
+      refused: `documents not copied: staging ${Math.ceil(bytes / 1024 ** 2)} MB would leave less than the ${config.BACKUP_MIN_FREE_GB} GB floor (${gb(free)} GB free)`,
+      pending: pending + take.length,
+      total_files: files.length,
+      cap_left: 0,
+      known,
+    };
+  }
+  const stage = await fs.mkdtemp(path.join(backupRoot, ".staging-docs-"));
+  try {
+    for (const f of take) await storage.bucket.downloadTo(f.storage_path, path.join(stage, f.storage_path));
+    const w = await writeChunk({
+      chunkId: `docs-${setId}`,
+      root: stage,
+      take: take.map((f) => ({ ...f, member: f.storage_path })),
+      bytes,
+      recipient,
+    });
+    if (w.refused) return { refused: w.refused, pending: pending + take.length, total_files: files.length, cap_left: 0, known };
+    return { ...w, pending, total_files: files.length, cap_left: Math.max(0, capBytes - bytes), known };
+  } finally {
+    await fs.rm(stage, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 /** New or changed documents in the live store, up to the chunk cap. */
 async function writeDocumentsChunk(setId, recipient) {
-  if (config.STORAGE_DRIVER !== "local") {
-    // The plain `objects` sync keeps running for a bucket-backed store
-    // (workers.js), so these documents are still copied, just not here.
-    return { skipped: "documents live in a bucket (STORAGE_DRIVER=s3); the objects sync copies them" };
-  }
+  if (config.STORAGE_DRIVER === "s3") return writeBucketChunk(setId, recipient);
   const root = path.resolve(config.STORAGE_LOCAL_PATH);
   const files = await walkDocuments(root);
   const { rows } = await platformDb.query("SELECT storage_path, bytes, mtime_ms FROM platform.backup_document");

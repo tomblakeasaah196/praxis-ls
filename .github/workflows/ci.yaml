@@ -958,6 +958,79 @@ jobs:
             exit 1
           fi
 
+  # The live copy on the ops server (doc/STANDBY.md) against EVERY real
+  # migration. Logical replication carries rows, not schema: each schema change
+  # reaches the copy only by being replayed from praxis_standby.ddl_log at its
+  # place in the stream. A migration that the replay cannot follow, or a table
+  # without a primary key, fails here, not on the night the copy is needed.
+  standby-replication:
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      LOG_LEVEL: warn
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: praxis_platform
+      DB_USER: praxis-admin
+      DB_PASSWORD: ci-only-not-a-secret
+      TENANT_DB_HOST_DEFAULT: localhost
+      TENANT_DB_PORT_DEFAULT: "5432"
+      TENANT_DB_SUPERUSER: praxis-admin
+      TENANT_DB_SUPERUSER_PASSWORD: ci-only-not-a-secret
+      STANDBY_REPL_PASSWORD: ci-only-repl
+      COPY_DB_HOST: localhost
+      COPY_DB_PORT: "5433"
+      MAIN_DB_HOST_FROM_COPY: main-db
+      MAIN_DB_PORT_FROM_COPY: "5432"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      - name: Two Postgres 16 servers, the main one with logical replication
+        # Started by hand rather than as services: a service container cannot
+        # be given `-c wal_level=logical`, and the copy must reach the main one
+        # by name on a network of their own. Both with production's connection
+        # count (300): the sandbox reset is one transaction over every table of
+        # a schema, and the lock table grows with max_connections, so the stock
+        # 100 runs out where production does not.
+        run: |
+          docker network create standby
+          docker run -d --name main-db --network standby -p 5432:5432 \
+            -e POSTGRES_USER=praxis-admin -e POSTGRES_PASSWORD=ci-only-not-a-secret -e POSTGRES_DB=praxis_platform \
+            pgvector/pgvector:pg16 postgres -c max_connections=300 -c wal_level=logical -c max_replication_slots=20 -c max_wal_senders=20
+          docker run -d --name copy-db --network standby -p 5433:5432 \
+            -e POSTGRES_USER=praxis-admin -e POSTGRES_PASSWORD=ci-only-not-a-secret \
+            pgvector/pgvector:pg16 postgres -c max_connections=300 -c max_locks_per_transaction=128 -c wal_level=logical -c max_logical_replication_workers=16 \
+            -c max_worker_processes=24 -c max_sync_workers_per_subscription=4
+          for i in $(seq 1 60); do
+            docker exec main-db pg_isready -U praxis-admin -q && docker exec copy-db pg_isready -U praxis-admin -q && break
+            sleep 1
+          done
+
+      - name: pg_dump and psql 16
+        # The agent copies the schema with them, and pg_dump refuses a server
+        # newer than itself.
+        run: |
+          if ! pg_dump --version | grep -q " 16\."; then
+            sudo install -d /usr/share/postgresql-common/pgdg
+            sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
+            echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          fi
+          pg_dump --version
+
+      - name: Every migration reaches the copy through the stream
+        run: node scripts/ci/standby-replication.js
+
+      - name: The copy's Postgres log, if it went wrong
+        if: failure()
+        run: docker logs copy-db 2>&1 | grep -E "ERROR|WARNING" | tail -40
+
   security:
     runs-on: ubuntu-latest
     steps:

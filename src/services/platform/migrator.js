@@ -1,6 +1,7 @@
 /**
  * Migration file applier — reusable core shared by the CLI scripts and the
- * platform API. Plain `pg` (no ORM); DDL runs as multi-statement simple queries.
+ * platform API. Plain `pg` (no ORM); each file runs inside one transaction, one
+ * statement at a time (runFileSql says why).
  * Idempotent via a per-database ledger public.schema_migration(scope, filename),
  * so migrate/provision re-run safely and existing tenants can be upgraded.
  */
@@ -12,6 +13,7 @@ const crypto = require("crypto");
 const { Client } = require("pg");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
+const { split, UnsplittableSql } = require("./standby/sql-split");
 
 const MIGRATIONS = path.resolve(__dirname, "../../../migrations");
 
@@ -167,6 +169,47 @@ async function appliedSet(cli, scope) {
   return set;
 }
 
+/**
+ * Run one migration file's SQL on `cli`, ONE STATEMENT AT A TIME, after its
+ * `SET search_path`.
+ *
+ * The live copy on the ops server replays each schema change at the exact
+ * place in the stream where it happened, and it can only do that when every
+ * change is its own statement (standby/sql-split.js says why). The file still
+ * runs inside the caller's transaction, so it is exactly as atomic as before.
+ *
+ * A file the splitter cannot split safely (it refuses rather than guesses)
+ * is sent whole, as it always was; the live copy then replays it as one.
+ */
+async function runFileSql(cli, sql, searchPath) {
+  let statements;
+  try {
+    statements = split(sql);
+  } catch (err) {
+    if (!(err instanceof UnsplittableSql)) throw err;
+    logger.warn({ reason: err.message }, "migration sent whole: it could not be split into statements");
+    statements = null;
+  }
+  if (searchPath) await cli.query(`SET search_path = ${searchPath}`);
+  if (!statements) {
+    await cli.query(sql);
+    return;
+  }
+  for (let i = 0; i < statements.length; i += 1) {
+    try {
+      await cli.query(statements[i]);
+    } catch (err) {
+      // Name the statement, so the error points at the line to look at.
+      const first = statements[i]
+        .split("\n")
+        .map((l) => l.trim())
+        .find((l) => l && !l.startsWith("--"));
+      err.message = `${err.message} (statement ${i + 1} of ${statements.length}: ${String(first || "").slice(0, 120)})`;
+      throw err;
+    }
+  }
+}
+
 async function applyTracked(cli, fileList, opts) {
   const searchPath = opts.searchPath;
   const scope = opts.scope;
@@ -188,9 +231,6 @@ async function applyTracked(cli, fileList, opts) {
     const name = ledgerKey(f);
     if (done.has(name)) continue;
     const sql = fs.readFileSync(f, "utf8");
-    const prefixed = searchPath
-      ? `SET search_path = ${searchPath};\n${sql}`
-      : sql;
     // DATA 3.1: the DDL and the ledger row must commit together.
     //
     // These used to be two separate statements. A multi-statement simple query
@@ -208,11 +248,12 @@ async function applyTracked(cli, fileList, opts) {
     // 99 migration files in the repository uses one.
     //
     // The SET search_path is inside the transaction deliberately: it must not
-    // leak to the next file, and ROLLBACK reverts it.
+    // leak to the next file, and ROLLBACK reverts it. The file's statements
+    // then run one by one (runFileSql), still inside this one transaction.
     try {
       if (wrap) await cli.query("BEGIN");
       try {
-        await cli.query(prefixed);
+        await runFileSql(cli, sql, searchPath);
         await cli.query(
           "INSERT INTO public.schema_migration(scope, filename, sha256) VALUES ($1,$2,$3)",
           [scope, name, hashFile(f)],
@@ -244,10 +285,7 @@ async function applyFiles(cli, fileList, opts = {}) {
   const searchPath = opts.searchPath;
   for (const f of fileList) {
     const sql = fs.readFileSync(f, "utf8");
-    const prefixed = searchPath
-      ? `SET search_path = ${searchPath};\n${sql}`
-      : sql;
-    await cli.query(prefixed);
+    await runFileSql(cli, sql, searchPath);
   }
 }
 
@@ -313,6 +351,7 @@ module.exports = {
   appliedSet,
   applyTracked,
   applyFiles,
+  runFileSql,
   hashFile,
   contentDrift,
   slugOk,

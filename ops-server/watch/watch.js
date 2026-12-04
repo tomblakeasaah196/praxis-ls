@@ -60,6 +60,8 @@ const CFG = {
   port: Number(process.env.WATCH_PORT || 8090),
   watcherFile: process.env.WATCHER_STATUS || "/watcher/status.json",
   agentState: process.env.AGENT_STATE || "/backups/state/state.json",
+  // The live copy's standby agent (doc/STANDBY.md), every ten seconds.
+  standbyStatus: process.env.STANDBY_STATUS || "/standby/status.json",
   dataDir: process.env.BACKUP_DATA || "/backups/data",
   keyFile: process.env.KEY_FILE || "/secrets/watch.key",
   stateDir: process.env.WATCH_STATE_DIR || "/state",
@@ -197,11 +199,47 @@ function testSummary(t) {
   };
 }
 
+/** The standby agent's status is fresh while it is under two minutes old. */
+const STANDBY_FRESH_MS = 2 * 60_000;
+
+/**
+ * The live copy, as the console shows it (doc/STANDBY.md): which server is
+ * active, each database's copy and its lag, the app's build, and the last
+ * switches. Only what the console needs; never a setting or an address.
+ */
+function standbyShape(standby, now = Date.now()) {
+  const s = standby && standby.doc;
+  if (!s) return null;
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  return {
+    at: s.at || null,
+    fresh: now - standby.mtimeMs < STANDBY_FRESH_MS,
+    role: s.role === "active" ? "active" : "standby",
+    main_reachable: s.main ? s.main.reachable !== false : null,
+    databases: (s.databases || []).map((d) => ({
+      db: String(d.db || ""),
+      level: ["ok", "behind", "broken", "copying"].includes(d.level) ? d.level : "broken",
+      says: String(d.says || ""),
+      lag_seconds: num(d.lagSeconds),
+      lag_bytes: num(d.lagBytes),
+      tables_total: num(d.tablesTotal),
+      tables_ready: num(d.tablesReady),
+      deferred: num(d.deferred) || 0,
+      stale: !!d.stale,
+    })),
+    app: s.app ? { up: !!s.app.up, commit: s.app.commit ? String(s.app.commit).slice(0, 12) : null, standby: s.app.standby === true } : null,
+    build: s.build ? { built: s.build.built || null, building: s.build.building || null, failed: s.build.failed || null } : null,
+    settings_error: s.settings && s.settings.error ? String(s.settings.error) : null,
+    problems: (s.problems || []).map(String).slice(0, 10),
+    history: (s.history || []).slice(-10).map((h) => ({ at: h.at || null, event: String(h.event || ""), ms: num(h.ms), reason: h.reason ? String(h.reason) : null })),
+  };
+}
+
 /**
  * What the console shows. Pure apart from the reads above, so the shape is
  * the same in the tests as on the server.
  */
-function shape({ watcher, agent, sets, documents, free, now = Date.now() }) {
+function shape({ watcher, agent, sets, documents, free, standby = null, now = Date.now() }) {
   const w = watcher && watcher.doc;
   const a = agent && agent.doc;
   // The newer of the two: the test reported to the main server, or the one
@@ -244,16 +282,17 @@ function shape({ watcher, agent, sets, documents, free, now = Date.now() }) {
         : null,
     },
     restore_test: testSummary(tests[0]),
-    // PR 4 puts the one-button stand-in here. Until then the console says so.
+    standby: standbyShape(standby, now),
+    // The switch buttons come with the controller (doc/STANDBY.md, PR 2).
     restore: { available: false },
   };
 }
 
 async function overview() {
-  const [watcher, agent] = await Promise.all([readJson(CFG.watcherFile), readJson(CFG.agentState)]);
+  const [watcher, agent, standby] = await Promise.all([readJson(CFG.watcherFile), readJson(CFG.agentState), readJson(CFG.standbyStatus)]);
   const sets = await heldSets().catch(() => null);
   const documents = await heldDocuments().catch(() => null);
-  return shape({ watcher, agent, sets, documents, free: await freeBytes() });
+  return shape({ watcher, agent, sets, documents, standby, free: await freeBytes() });
 }
 
 /* ── Passes and one-time links ──────────────────────────────────────────── */
@@ -503,4 +542,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { revoke, revoked, revocations, shape, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS };
+module.exports = { revoke, revoked, revocations, shape, standbyShape, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS, STANDBY_FRESH_MS };

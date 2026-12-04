@@ -1,0 +1,185 @@
+/**
+ * The standby agent's decisions, without any I/O, so the tests can pin them
+ * (tests/unit/standby-agent.test.js). agent.js does the talking to databases,
+ * Docker and mail; everything it DECIDES comes from here.
+ */
+"use strict";
+
+/** Lagos is UTC+1 all year (no daylight saving). */
+const LAGOS_OFFSET_MIN = 60;
+
+function lagosParts(date = new Date()) {
+  const t = new Date(date.getTime() + LAGOS_OFFSET_MIN * 60_000);
+  return { hour: t.getUTCHours(), minute: t.getUTCMinutes(), weekday: t.getUTCDay(), iso: t.toISOString().slice(0, 16).replace("T", " ") };
+}
+
+/** KEY=VALUE lines into an object. Comments and blanks are skipped, quotes removed. */
+function parseEnv(text) {
+  const out = {};
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const m = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!m) continue;
+    let v = m[2];
+    // An unquoted value may carry a trailing "# comment" (the main .env does).
+    if (/^(['"]).*\1$/.test(v)) v = v.slice(1, -1);
+    else v = v.replace(/\s+#.*$/, "").trim();
+    out[m[1]] = v;
+  }
+  return out;
+}
+
+/**
+ * The settings the copy's app runs with: the main server's `.env`, with the
+ * handful of values that must differ on this server put last (a later line
+ * wins in an env file). `local` is this server's own file (its address, its
+ * relay's name), never committed.
+ *
+ *   active=false  the copy: read-only, no jobs (STANDBY_MODE=true)
+ *   active=true   standing in: a normal server
+ */
+function buildAppEnv(mainEnvText, local = {}, { active = false } = {}) {
+  const main = parseEnv(mainEnvText);
+  const overrides = {
+    NODE_ENV: "production",
+    // This server's own Postgres and Redis, by their compose service names
+    // (the tenant registry already names the database host "postgres").
+    DB_HOST: "postgres",
+    TENANT_DB_HOST_DEFAULT: "postgres",
+    REDIS_URL: `redis://:${main.REDIS_PASSWORD || ""}@redis:6379`,
+    STANDBY_MODE: active ? "false" : "true",
+    // The copy's own connections cannot write: a stray write would collide
+    // with the rows replication brings. node-postgres reads PGOPTIONS for
+    // every pool. Cleared when this server takes over.
+    PGOPTIONS: active ? "" : "-c default_transaction_read_only=on",
+    // Only the main server prepares databases to be copied; the way back is
+    // set up by the agent itself (reverseSync).
+    STANDBY_PUBLISH: "false",
+    // This server's relay first while it stands in; the main server's relay as
+    // the TCP fallback (smartcomm.turn.service.js).
+    TURN_HOST_OVERRIDE: local.STANDBY_TURN_HOST || "",
+    TURN_HOST_BACKUP: local.MAIN_TURN_HOST || "",
+    TURN_REALM: local.STANDBY_TURN_HOST || "",
+    TURN_EXTERNAL_IP: local.OPS_PUBLIC_IP && local.OPS_PRIVATE_IP ? `${local.OPS_PUBLIC_IP}/${local.OPS_PRIVATE_IP}` : "",
+    TURN_LISTENING_IP: "",
+    TURN_TLS_PORT: "0",
+    TURN_SECRET_SOURCE: "env",
+    // A narrower relay range than the main server's: each port is a firewall
+    // rule on this server's cloud network.
+    TURN_MIN_PORT: local.STANDBY_TURN_MIN_PORT || "49152",
+    TURN_MAX_PORT: local.STANDBY_TURN_MAX_PORT || "50151",
+    // The probes and collectors of the main server have no twin here.
+    UPTIME_PROBE_IN_PROCESS: "false",
+    MONITOR_EXPECT_COLLECTOR: "false",
+  };
+  const lines = [
+    "# Written by the standby agent from the main server's settings. Do not edit:",
+    "# it is rewritten whenever the main server's settings change (doc/STANDBY.md).",
+    String(mainEnvText || "").replace(/\r\n/g, "\n").trimEnd(),
+    "",
+    "# ── this server's own values (standby agent) ──",
+    ...Object.entries(overrides).map(([k, v]) => `${k}=${v}`),
+    "",
+  ];
+  return lines.join("\n");
+}
+
+/** Published tables the copy is not receiving yet, and ones it lacks entirely. */
+function tableGaps(published, subscribed, localTables) {
+  const sub = new Set(subscribed);
+  const have = new Set(localTables);
+  const missing = published.filter((t) => !sub.has(t));
+  return {
+    toAdd: missing.filter((t) => have.has(t)),
+    absent: missing.filter((t) => !have.has(t)),
+  };
+}
+
+/**
+ * One database's health, from what the agent measured:
+ *   { subscribed, running, tablesTotal, tablesReady, lagSeconds, deferred, error }
+ */
+function dbHealth(m, { maxLagSeconds = 60 } = {}) {
+  if (!m.exists) return { level: "copying", says: "being set up" };
+  if (!m.subscribed) return { level: "broken", says: "not receiving changes (no subscription)" };
+  if (m.tablesReady < m.tablesTotal) {
+    return { level: "copying", says: `first copy: ${m.tablesReady} of ${m.tablesTotal} tables` };
+  }
+  if (!m.running) return { level: "broken", says: m.error ? `stopped: ${m.error}` : "stopped" };
+  if (m.lagSeconds === null || m.lagSeconds === undefined) return { level: "behind", says: "lag not measured yet" };
+  if (m.lagSeconds > maxLagSeconds) return { level: "behind", says: `${Math.round(m.lagSeconds)} s behind` };
+  if (m.deferred > 0) return { level: "ok", says: `${m.deferred} schema change(s) waiting for their rows` };
+  return { level: "ok", says: m.lagSeconds < 2 ? "up to the second" : `${Math.round(m.lagSeconds)} s behind` };
+}
+
+/**
+ * Should the agent email? `prev` is its saved alert record, `bad` the list of
+ * databases now not ok (copying does not count: a first copy is expected).
+ * Mails once when a problem has lasted `afterMinutes`, again at most every
+ * `repeatMinutes`, and an all clear when it ends.
+ */
+function alertStep(prev = {}, bad = [], now = Date.now(), { afterMinutes = 3, repeatMinutes = 60 } = {}) {
+  const since = prev.since ? Date.parse(prev.since) : null;
+  if (!bad.length) {
+    if (prev.mailed) return { send: "clear", next: {} };
+    return { send: null, next: {} };
+  }
+  const start = since || now;
+  const next = { since: new Date(start).toISOString(), mailed: prev.mailed || null, bad };
+  if (now - start < afterMinutes * 60_000) return { send: null, next };
+  const last = prev.mailed ? Date.parse(prev.mailed) : 0;
+  if (!last || now - last >= repeatMinutes * 60_000) {
+    return { send: last ? "repeat" : "first", next: { ...next, mailed: new Date(now).toISOString() } };
+  }
+  return { send: null, next };
+}
+
+/**
+ * Where each sequence must be set. On the copy, far ahead of anything used
+ * (a replayed change's temporary rows must never collide with real ones);
+ * when taking over, exactly past the highest value in its column.
+ */
+function sequenceTarget(maxInColumn, { margin = 0 } = {}) {
+  const max = maxInColumn === null || maxInColumn === undefined ? 0 : Number(maxInColumn);
+  if (max <= 0 && margin === 0) return { value: 1, isCalled: false };
+  return { value: max + margin, isCalled: true };
+}
+
+/** Row counts that differ between two sides: [{ table, a, b }]. */
+function countDiff(a, b) {
+  const tables = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const out = [];
+  for (const t of [...tables].sort()) {
+    if (Number(a[t]) !== Number(b[t])) out.push({ table: t, a: a[t] ?? null, b: b[t] ?? null });
+  }
+  return out;
+}
+
+/** Safe as an unquoted Postgres identifier here (database, slot, subscription names). */
+function plainIdent(s) {
+  return typeof s === "string" && /^[a-z_][a-z0-9_]{0,62}$/.test(s);
+}
+
+function subName(db) {
+  return `praxis_standby_${db}`.slice(0, 63);
+}
+
+/** The subscription on the MAIN server while it catches up from this one. */
+function backName(db) {
+  return `praxis_back_${db}`.slice(0, 63);
+}
+
+module.exports = {
+  lagosParts,
+  parseEnv,
+  buildAppEnv,
+  tableGaps,
+  dbHealth,
+  alertStep,
+  sequenceTarget,
+  countDiff,
+  plainIdent,
+  subName,
+  backName,
+};

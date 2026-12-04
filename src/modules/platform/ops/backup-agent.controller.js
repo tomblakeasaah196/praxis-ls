@@ -98,4 +98,17 @@ const report = asyncHandler(async (req, res) => {
   res.json({ data: await agent.recordReport(req.body) });
 });
 
-module.exports = { requireAgent, catalogue, file, report };
+/**
+ * The newest settings capture, still encrypted to the backup key: the live
+ * copy on the ops server runs with these settings (doc/STANDBY.md). 404 when
+ * no deploy has captured them with the current key yet.
+ */
+const settings = asyncHandler(async (_req, res) => {
+  const found = await agent.settingsCapture();
+  if (!found) throw new AppError("NOT_FOUND", "Not found", 404);
+  res.set("Cache-Control", "no-store");
+  res.set("X-Captured-At", found.captured_at);
+  return res.sendFile(found.file, { dotfiles: "deny", headers: { "Content-Type": "application/octet-stream" } });
+});
+
+module.exports = { requireAgent, catalogue, file, report, settings };

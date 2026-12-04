@@ -1,0 +1,1142 @@
+/**
+ * The standby agent: keeps the live copy on the ops server (doc/STANDBY.md).
+ *
+ * It runs beside the copy's Postgres and does, every ten seconds:
+ *
+ *   1. for each database the main server holds (the platform one and every
+ *      tenant's): make sure a copy exists and is subscribed, building one the
+ *      first time (roles, schema, then the first copy of every table);
+ *   2. write a heartbeat on the main server and see how long it takes to reach
+ *      the copy: that is the lag, measured end to end, the number the promise
+ *      ("at most 1 minute of entered data at risk") is about;
+ *   3. pick up tables a migration added (the copy starts receiving a new table
+ *      only when told to) and schema changes that had to wait for their rows;
+ *   4. write status.json for the watch service and the console, and email when
+ *      a copy has been behind or stopped for three minutes, then an all clear.
+ *
+ * Every 15 minutes it fetches the main server's settings (encrypted to the
+ * backup key) so the copy's app runs with exactly the main server's `.env`,
+ * and it builds the copy's app image when a deploy brings new code.
+ *
+ * Commands (docker exec praxis-standby-agent node agent.js <command>):
+ *
+ *   status           what the loop last saw
+ *   verify           exact row counts of every table, main against copy
+ *   promote          take over: stop copying, set sequences, start the app
+ *                    for real (the switch of addresses is the controller's)
+ *   reverse-sync     after a stand-in, rebuild the main server's databases as
+ *                    copies of this one (the stale ones are kept aside)
+ *   return           at a quiet moment: freeze, let the main server catch the
+ *                    last rows, prove the counts equal, hand back, and become
+ *                    the copy again without copying everything afresh
+ *   resync <db>      throw one copy away and build it again
+ *
+ * Runs as root in its container with the Docker socket (it restarts the app it
+ * looks after), on a server that is already ours. Nothing in it listens.
+ */
+"use strict";
+
+const fs = require("fs");
+const fsp = require("fs/promises");
+const path = require("path");
+const crypto = require("crypto");
+const { spawn } = require("child_process");
+const { Client } = require("pg");
+const plan = require("./plan");
+
+/** Beside this file in a bundle (bundle.sh copies them); in the repository, where they live. */
+function sibling(name, repoPath) {
+  for (const p of [`./${name}`, repoPath]) {
+    try {
+      return require(p);
+    } catch (err) {
+      if (err.code !== "MODULE_NOT_FOUND") throw err;
+    }
+  }
+  return null;
+}
+const objects = sibling("objects", "../../../src/services/platform/standby/objects");
+// Optional: without it the agent logs instead of emailing.
+const mail = sibling("mail", "../../backup-agent/mail");
+
+const ROOT = process.env.STANDBY_ROOT || "/opt/praxis-ops/standby";
+const CFG = {
+  root: ROOT,
+  stateDir: path.join(ROOT, "state"),
+  secretsDir: path.join(ROOT, "secrets"),
+  srcDir: path.join(ROOT, "src"),
+  composeFile: path.join(ROOT, "docker-compose.yml"),
+  project: process.env.STANDBY_PROJECT || "praxis-standby",
+  keyFile: process.env.KEY_FILE || "/backup.key",
+  mailFile: process.env.MAIL_FILE || "/config/alerts.env",
+  mainUrl: (process.env.MAIN_URL || "https://praxisls.com").replace(/\/+$/, ""),
+  mainDb: { host: process.env.MAIN_DB_HOST || "link", port: Number(process.env.MAIN_DB_PORT || 5432) },
+  // Where the copy's own Postgres reaches the main server's. The same as the
+  // agent's way in production (both on the compose network); a test runs the
+  // agent outside that network.
+  mainDbFromCopy: {
+    host: process.env.MAIN_DB_HOST_FROM_COPY || process.env.MAIN_DB_HOST || "link",
+    port: Number(process.env.MAIN_DB_PORT_FROM_COPY || process.env.MAIN_DB_PORT || 5432),
+  },
+  localDb: { host: process.env.LOCAL_DB_HOST || "postgres", port: Number(process.env.LOCAL_DB_PORT || 5432) },
+  apiUrl: process.env.STANDBY_API_URL || "http://api:8080",
+  loopSeconds: Number(process.env.LOOP_SECONDS || 10),
+  maxLagSeconds: Number(process.env.MAX_LAG_SECONDS || 60),
+  sequenceMargin: 1_000_000,
+};
+
+/* ── small helpers ───────────────────────────────────────────────────────── */
+
+// The loop logs to stdout (docker logs); a command prints its result there,
+// so its progress goes to stderr.
+const COMMAND_MODE = require.main === module && process.argv.length > 2;
+function log(msg, extra) {
+  (COMMAND_MODE ? process.stderr : process.stdout).write(JSON.stringify({ t: new Date().toISOString(), msg, ...(extra || {}) }) + "\n");
+}
+
+function ident(name) {
+  return `"${String(name).replace(/"/g, '""')}"`;
+}
+
+function lit(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+async function readJson(file, fallback) {
+  try {
+    return JSON.parse(await fsp.readFile(file, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeJson(file, value, mode = 0o640) {
+  await fsp.mkdir(path.dirname(file), { recursive: true });
+  const tmp = `${file}.partial`;
+  await fsp.writeFile(tmp, JSON.stringify(value, null, 2), { mode });
+  await fsp.rename(tmp, file);
+}
+
+async function writeSecret(file, text) {
+  const tmp = `${file}.partial`;
+  await fsp.writeFile(tmp, text, { mode: 0o600 });
+  await fsp.rename(tmp, file);
+}
+
+function run(bin, args, { env = {}, input = null, timeoutMs = 0 } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(bin, args, { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"] });
+    let out = "";
+    let err = "";
+    let timer = null;
+    if (timeoutMs) timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    child.stdout.on("data", (d) => (out = (out + d).slice(-2_000_000)));
+    child.stderr.on("data", (d) => (err = (err + d).slice(-20_000)));
+    child.on("error", (e) => resolve({ code: -1, out, err: String(e.message) }));
+    child.on("close", (code) => {
+      if (timer) clearTimeout(timer);
+      resolve({ code, out, err });
+    });
+    if (input !== null) child.stdin.end(input);
+    else child.stdin.end();
+  });
+}
+
+function compose(args, opts) {
+  return run("docker", ["compose", "-p", CFG.project, "-f", CFG.composeFile, ...args], opts);
+}
+
+/* ── settings: the main server's .env, and this server's own values ──────── */
+
+function readIdentity() {
+  try {
+    const m = /AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}/.exec(fs.readFileSync(CFG.keyFile, "utf8"));
+    return m ? m[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Same derivation as backup-crypto.agentToken on the main server. */
+function agentToken(identity) {
+  return crypto.createHmac("sha256", identity).update("praxis-backup-agent:v1").digest("hex");
+}
+
+function mainEnv() {
+  try {
+    return plan.parseEnv(fs.readFileSync(path.join(CFG.secretsDir, "main.env"), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** This server's own values (.env beside the compose file, written at setup). */
+function localEnv() {
+  try {
+    return plan.parseEnv(fs.readFileSync(path.join(CFG.root, ".env"), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Fetch the main server's newest settings capture, open it with the backup
+ * key and keep its `.env`. Returns { changed } or { error }.
+ */
+async function refreshSettings() {
+  const identity = readIdentity();
+  if (!identity) return { error: `no backup key at ${CFG.keyFile}` };
+  let res;
+  try {
+    res = await fetch(`${CFG.mainUrl}/api/platform/backup-agent/host-settings`, {
+      headers: { Authorization: `Bearer ${agentToken(identity)}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (err) {
+    return { error: `the main server did not answer for its settings: ${err.message}` };
+  }
+  if (res.status === 404) return { error: "the main server has not captured its settings with the current backup key yet (the next deploy does)" };
+  if (!res.ok) return { error: `the main server refused the settings request (HTTP ${res.status})` };
+  const sealed = Buffer.from(await res.arrayBuffer());
+  const dir = await fsp.mkdtemp(path.join(CFG.secretsDir, ".settings-"));
+  try {
+    await fsp.writeFile(path.join(dir, "s.tar.age"), sealed, { mode: 0o600 });
+    const opened = await run("sh", ["-c", 'age -d -i "$1" "$2" | tar -xO -f - .env', "sh", CFG.keyFile, path.join(dir, "s.tar.age")]);
+    if (opened.code !== 0 || !opened.out.includes("DB_PASSWORD")) {
+      return { error: `could not open the main server's settings: ${opened.err.trim().slice(0, 200) || "no .env inside"}` };
+    }
+    const file = path.join(CFG.secretsDir, "main.env");
+    let before = "";
+    try {
+      before = await fsp.readFile(file, "utf8");
+    } catch {
+      /* first time */
+    }
+    if (before === opened.out) return { changed: false, capturedAt: res.headers.get("x-captured-at") };
+    await writeSecret(file, opened.out);
+    return { changed: true, capturedAt: res.headers.get("x-captured-at") };
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The copy's Postgres starts with the main server's superuser name and
+ * password, so the app's settings work here unchanged. Used on first start
+ * only (Postgres ignores it once its data exists; syncRoles keeps the
+ * password in step after that).
+ */
+async function writeDbEnv() {
+  const e = mainEnv();
+  if (!e) return false;
+  const text = `POSTGRES_USER=${e.TENANT_DB_SUPERUSER || e.DB_USER}
+POSTGRES_PASSWORD=${e.TENANT_DB_SUPERUSER_PASSWORD || e.DB_PASSWORD}
+POSTGRES_DB=postgres
+`;
+  const file = path.join(CFG.secretsDir, "db.env");
+  if ((await fsp.readFile(file, "utf8").catch(() => "")) === text) return false;
+  await writeSecret(file, text);
+  return true;
+}
+
+/** Start whatever of the copy's services is not running (cheap when all are). */
+async function servicesUp(role) {
+  const r = await compose(["up", "-d", "--build", "postgres", "link", "redis", "turn"]);
+  if (r.code !== 0) log("could not start the copy's services", { err: r.err.trim().slice(-300) });
+  const img = await run("docker", ["image", "inspect", "praxis-standby-app:current", "--format", "{{.Id}}"]);
+  if (img.code === 0) {
+    await compose(["up", "-d", "api"]);
+    if (role === "active") await compose(["--profile", "active", "up", "-d", "worker"]);
+  }
+  return r.code === 0;
+}
+
+/** Write app.env for the copy's app. True when it changed. */
+async function writeAppEnv({ active }) {
+  const env = await fsp.readFile(path.join(CFG.secretsDir, "main.env"), "utf8").catch(() => null);
+  if (!env) return false;
+  const text = plan.buildAppEnv(env, localEnv(), { active });
+  const file = path.join(CFG.root, "app.env");
+  const before = await fsp.readFile(file, "utf8").catch(() => "");
+  if (before === text) return false;
+  await writeSecret(file, text);
+  return true;
+}
+
+/* ── database connections ────────────────────────────────────────────────── */
+
+function creds() {
+  const e = mainEnv();
+  if (!e) throw new Error("the main server's settings have not been fetched yet");
+  return {
+    user: e.TENANT_DB_SUPERUSER || e.DB_USER,
+    password: e.TENANT_DB_SUPERUSER_PASSWORD || e.DB_PASSWORD,
+    platformDb: e.DB_NAME || "praxislsdata",
+    replPassword: e.STANDBY_REPL_PASSWORD || "",
+  };
+}
+
+async function connect(where, database, extra = {}) {
+  const c = creds();
+  const cli = new Client({
+    host: where.host,
+    port: where.port,
+    database,
+    user: c.user,
+    password: c.password,
+    connectionTimeoutMillis: 10_000,
+    query_timeout: extra.queryTimeoutMs || 120_000,
+    application_name: "praxis-standby-agent",
+    options: extra.options,
+  });
+  cli.on("error", () => {});
+  await cli.connect();
+  return cli;
+}
+
+async function withDb(where, database, fn, extra) {
+  const cli = await connect(where, database, extra);
+  try {
+    return await fn(cli);
+  } finally {
+    await cli.end().catch(() => {});
+  }
+}
+
+const onMain = (db, fn, extra) => withDb(CFG.mainDb, db, fn, extra);
+const onLocal = (db, fn, extra) => withDb(CFG.localDb, db, fn, extra);
+
+/** The databases the main server holds and has prepared to be copied. */
+async function mainDatabases() {
+  const c = creds();
+  return onMain(c.platformDb, async (cli) => {
+    const { rows } = await cli.query(
+      "SELECT DISTINCT db_name FROM platform.tenant_database WHERE coalesce(is_active, true) ORDER BY db_name",
+    );
+    const names = [c.platformDb, ...rows.map((r) => r.db_name).filter((d) => d !== c.platformDb)];
+    return names.filter(plan.plainIdent);
+  });
+}
+
+/* ── roles: the main server's, with their passwords ──────────────────────── */
+
+const ROLE_FLAGS = [
+  ["rolcanlogin", "LOGIN", "NOLOGIN"],
+  ["rolreplication", "REPLICATION", "NOREPLICATION"],
+  ["rolcreatedb", "CREATEDB", "NOCREATEDB"],
+  ["rolcreaterole", "CREATEROLE", "NOCREATEROLE"],
+  ["rolinherit", "INHERIT", "NOINHERIT"],
+];
+
+/** Copy every role from `fromDb`'s server to `toDb`'s, passwords included. */
+async function syncRoles(from = CFG.mainDb, to = CFG.localDb) {
+  const c = creds();
+  const roles = await withDb(from, "postgres", async (cli) => (await cli.query(
+    `SELECT rolname, rolpassword, rolcanlogin, rolreplication, rolcreatedb, rolcreaterole, rolinherit, rolsuper, rolconnlimit
+       FROM pg_authid WHERE rolname NOT LIKE 'pg\\_%' ORDER BY rolname`,
+  )).rows);
+  const members = await withDb(from, "postgres", async (cli) => (await cli.query(
+    `SELECT r.rolname AS role, m.rolname AS member FROM pg_auth_members a
+       JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
+      WHERE m.rolname NOT LIKE 'pg\\_%'`,
+  )).rows);
+  await withDb(to, "postgres", async (cli) => {
+    await cli.query("SET praxis.no_capture = 'on'");
+    const have = new Set((await cli.query("SELECT rolname FROM pg_roles")).rows.map((r) => r.rolname));
+    for (const r of roles) {
+      const pw = r.rolpassword ? `PASSWORD ${lit(r.rolpassword)}` : "PASSWORD NULL";
+      if (r.rolname === c.user) {
+        // The superuser both servers sign in with: its password only.
+        await cli.query(`ALTER ROLE ${ident(r.rolname)} ${pw}`);
+        continue;
+      }
+      if (!have.has(r.rolname)) await cli.query(`CREATE ROLE ${ident(r.rolname)}`);
+      const flags = ROLE_FLAGS.map(([k, yes, no]) => (r[k] ? yes : no)).join(" ");
+      await cli.query(`ALTER ROLE ${ident(r.rolname)} ${flags} ${r.rolsuper ? "SUPERUSER" : "NOSUPERUSER"} CONNECTION LIMIT ${Number(r.rolconnlimit)} ${pw}`);
+    }
+    for (const m of members) {
+      await cli.query(`GRANT ${ident(m.role)} TO ${ident(m.member)}`).catch(() => {});
+    }
+  });
+  return roles.length;
+}
+
+/* ── one copy ────────────────────────────────────────────────────────────── */
+
+/** Owned sequences of a database and the column each one feeds. */
+const SEQUENCES_SQL = `
+SELECT s.oid::regclass::text AS seq, c.oid::regclass::text AS rel, a.attname AS col
+  FROM pg_class s
+  JOIN pg_depend d ON d.objid = s.oid AND d.classid = 'pg_class'::regclass
+                  AND d.refclassid = 'pg_class'::regclass AND d.deptype IN ('a', 'i')
+  JOIN pg_class c ON c.oid = d.refobjid
+  JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.refobjsubid
+ WHERE s.relkind = 'S'
+ ORDER BY 1`;
+
+/** Set every owned sequence from its column: exactly past the top, or `margin` beyond it. */
+async function setSequences(cli, { margin = 0 } = {}) {
+  const { rows } = await cli.query(SEQUENCES_SQL);
+  for (const r of rows) {
+    const max = (await cli.query(`SELECT max(${ident(r.col)})::bigint AS m FROM ${r.rel}`)).rows[0].m;
+    const t = plan.sequenceTarget(max, { margin });
+    await cli.query("SELECT setval($1::regclass, $2, $3)", [r.seq, t.value, t.isCalled]);
+  }
+  return rows.length;
+}
+
+/** Guards on every table that has none yet (objects.js). */
+async function addGuards(cli) {
+  const { rows } = await cli.query(objects.UNGUARDED_TABLES_SQL);
+  if (!rows.length) return 0;
+  await cli.query("BEGIN");
+  await cli.query("SET LOCAL praxis.no_capture = 'on'");
+  for (const r of rows) for (const sql of objects.guardSql(r.rel)) await cli.query(sql);
+  await cli.query("COMMIT");
+  return rows.length;
+}
+
+/**
+ * Who may open the database, and per-role settings inside it, exactly as on
+ * the source. pg_dump of one database carries neither. They matter: on the
+ * main server CONNECT is revoked from PUBLIC so each tenant's role opens only
+ * its own database (WS-S2), and each tenant role's search_path is set per
+ * database. A copy without them would let a tenant's role into another
+ * tenant's database while it stands in.
+ */
+async function copyDatabaseAccess(source, target, db) {
+  const acl = await withDb(source, "postgres", async (cli) => (await cli.query(
+    `SELECT pg_get_userbyid(d.datdba) AS owner, d.datacl IS NULL AS default_acl,
+            CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END AS grantee,
+            a.privilege_type, a.is_grantable
+       FROM pg_database d LEFT JOIN LATERAL aclexplode(d.datacl) a ON true
+      WHERE d.datname = $1`, [db])).rows);
+  const settings = await withDb(source, "postgres", async (cli) => (await cli.query(
+    `SELECT r.rolname, s.setconfig FROM pg_db_role_setting s
+       JOIN pg_database d ON d.oid = s.setdatabase LEFT JOIN pg_roles r ON r.oid = s.setrole
+      WHERE d.datname = $1`, [db])).rows);
+  if (!acl.length) return;
+  await withDb(target, "postgres", async (cli) => {
+    await cli.query("SET praxis.no_capture = 'on'");
+    const have = new Set((await cli.query("SELECT rolname FROM pg_roles")).rows.map((r) => r.rolname));
+    if (have.has(acl[0].owner)) await cli.query(`ALTER DATABASE ${ident(db)} OWNER TO ${ident(acl[0].owner)}`);
+    if (!acl[0].default_acl) {
+      await cli.query(`REVOKE ALL ON DATABASE ${ident(db)} FROM PUBLIC`);
+      for (const a of acl) {
+        if (!a.grantee || (a.grantee !== "PUBLIC" && !have.has(a.grantee))) continue;
+        const to = a.grantee === "PUBLIC" ? "PUBLIC" : ident(a.grantee);
+        await cli.query(`GRANT ${a.privilege_type} ON DATABASE ${ident(db)} TO ${to}${a.is_grantable ? " WITH GRANT OPTION" : ""}`);
+      }
+    }
+    for (const s of settings) {
+      for (const kv of s.setconfig || []) {
+        const i = kv.indexOf("=");
+        const key = kv.slice(0, i);
+        const value = kv.slice(i + 1);
+        // This agent's own marker is set per copy, never carried across.
+        if (!/^[a-z_][a-z0-9_.]*$/.test(key) || key.startsWith("praxis.")) continue;
+        // search_path is a list (live, public), every other value one literal.
+        const v = key === "search_path" ? value.split(",").map((p) => ident(p.trim().replace(/^"(.*)"$/, "$1"))).join(", ") : lit(value);
+        if (s.rolname && have.has(s.rolname)) await cli.query(`ALTER ROLE ${ident(s.rolname)} IN DATABASE ${ident(db)} SET ${key} = ${v}`);
+        else if (!s.rolname) await cli.query(`ALTER DATABASE ${ident(db)} SET ${key} = ${v}`);
+      }
+    }
+  });
+}
+
+/**
+ * Build the copy of `db` from nothing: database, schema (in one snapshot with
+ * the last schema change it holds), guards, sequences far ahead, subscription.
+ * The first copy of the rows then runs inside Postgres, table by table.
+ * `source`/`target` are swapped by reverseSync to rebuild the main server.
+ */
+async function buildCopy(db, { source = CFG.mainDb, target = CFG.localDb, subName = plan.subName(db), conn } = {}) {
+  if (!plan.plainIdent(db)) throw new Error(`not a database name this agent handles: ${db}`);
+  const c = creds();
+  log("building a copy", { db, subscription: subName });
+
+  // A slot of the same name left on the source by an earlier attempt.
+  await withDb(source, db, (cli) => cli.query(
+    "SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = $1 AND NOT active",
+    [subName],
+  ));
+
+  await withDb(target, "postgres", async (cli) => {
+    await cli.query("SET praxis.no_capture = 'on'");
+    const { rows } = await cli.query("SELECT 1 FROM pg_database WHERE datname = $1", [db]);
+    if (rows.length) await cli.query(`DROP DATABASE ${ident(db)} WITH (FORCE)`);
+    await cli.query(`CREATE DATABASE ${ident(db)}`);
+  });
+
+  // Schema, in the same snapshot as the number of the last change it holds.
+  const snap = await connect(source, db);
+  let replayAfter;
+  try {
+    await snap.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+    const { rows } = await snap.query(
+      "SELECT pg_export_snapshot() AS s, (SELECT coalesce(max(id), 0) FROM praxis_standby.ddl_log) AS last",
+    );
+    replayAfter = String(rows[0].last);
+    // Through a file, not a pipe: each side's exit code is then its own.
+    const tmp = await fsp.mkdtemp(path.join(require("os").tmpdir(), "praxis-schema-"));
+    const file = path.join(tmp, "schema.sql");
+    try {
+      const dump = await run("pg_dump", ["-h", source.host, "-p", String(source.port), "-U", c.user, "-d", db,
+        `--snapshot=${rows[0].s}`, "--schema-only", "--no-subscriptions", "-f", file],
+      { env: { PGPASSWORD: c.password }, timeoutMs: 15 * 60_000 });
+      if (dump.code !== 0) throw new Error(`schema dump failed: ${dump.err.trim().slice(-400)}`);
+      const load = await run("psql", ["-h", target.host, "-p", String(target.port), "-U", c.user, "-d", db,
+        "-q", "-v", "ON_ERROR_STOP=1", "-o", "/dev/null", "-f", file],
+      { env: { PGPASSWORD: c.password, PGOPTIONS: "-c praxis.no_capture=on" }, timeoutMs: 15 * 60_000 });
+      if (load.code !== 0) throw new Error(`schema load failed: ${load.err.trim().slice(-400)}`);
+    } finally {
+      await fsp.rm(tmp, { recursive: true, force: true });
+    }
+    await snap.query("COMMIT");
+  } finally {
+    await snap.end().catch(() => {});
+  }
+
+  await copyDatabaseAccess(source, target, db);
+  await withDb(target, "postgres", (cli) => cli.query(`ALTER DATABASE ${ident(db)} SET praxis.replay_after = ${lit(replayAfter)}`));
+  await withDb(target, db, async (cli) => {
+    await cli.query("SET praxis.no_capture = 'on'");
+    // The copy's ddl_log and deferred list start empty: their rows arrive with
+    // the first copy (ddl_log) or are this copy's own (deferred).
+    await cli.query("TRUNCATE praxis_standby.ddl_log, praxis_standby.deferred");
+    await addGuards(cli);
+    await setSequences(cli, { margin: CFG.sequenceMargin });
+    await cli.query(
+      `CREATE SUBSCRIPTION ${ident(subName)} CONNECTION ${lit(conn || `host=${CFG.mainDbFromCopy.host} port=${CFG.mainDbFromCopy.port} dbname=${db} user=${objects.REPLICATOR} password=${c.replPassword} sslmode=disable`)}
+         PUBLICATION ${objects.PUBLICATION}
+         WITH (copy_data = true, origin = none, run_as_owner = true, streaming = on, slot_name = ${lit(subName)})`,
+    );
+  });
+  return { replayAfter };
+}
+
+/** What one copy looks like now (no writes, except the heartbeat on the source). */
+async function measure(db, { source = CFG.mainDb, target = CFG.localDb, subName = plan.subName(db) } = {}) {
+  const out = { db, exists: false, subscribed: false, running: false, tablesTotal: 0, tablesReady: 0, lagSeconds: null, lagBytes: null, deferred: 0, error: null };
+  const present = await withDb(target, "postgres", async (cli) => (await cli.query("SELECT 1 FROM pg_database WHERE datname = $1", [db])).rows.length > 0);
+  if (!present) return out;
+  out.exists = true;
+  await withDb(target, db, async (cli) => {
+    const sub = (await cli.query(
+      `SELECT s.subenabled, st.pid, st.last_msg_receipt_time, ss.apply_error_count, ss.sync_error_count
+         FROM pg_subscription s LEFT JOIN pg_stat_subscription st ON st.subid = s.oid AND st.relid IS NULL
+         LEFT JOIN pg_stat_subscription_stats ss ON ss.subid = s.oid
+        WHERE s.subname = $1`, [subName])).rows[0];
+    if (!sub) return;
+    out.subscribed = true;
+    out.enabled = sub.subenabled;
+    out.running = Boolean(sub.pid);
+    out.applyErrors = Number(sub.apply_error_count || 0);
+    out.syncErrors = Number(sub.sync_error_count || 0);
+    const rel = (await cli.query(
+      `SELECT count(*)::int AS total, count(*) FILTER (WHERE r.srsubstate = 'r')::int AS ready
+         FROM pg_subscription_rel r JOIN pg_subscription s ON s.oid = r.srsubid WHERE s.subname = $1`, [subName])).rows[0];
+    out.tablesTotal = rel.total;
+    out.tablesReady = rel.ready;
+    out.deferred = (await cli.query("SELECT count(*)::int AS n FROM praxis_standby.deferred WHERE done_at IS NULL")).rows[0].n;
+  });
+  if (!out.subscribed) return out;
+  // The heartbeat: written on the source, timed until it shows on the copy.
+  const wrote = await withDb(source, db, async (cli) => {
+    const slot = (await cli.query(
+      "SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)::bigint AS behind FROM pg_replication_slots WHERE slot_name = $1",
+      [subName])).rows[0];
+    out.lagBytes = slot ? Number(slot.behind) : null;
+    return (await cli.query(
+      `INSERT INTO praxis_standby.beat (id, beat_at, origin) VALUES (1, clock_timestamp(), 'source')
+       ON CONFLICT (id) DO UPDATE SET beat_at = EXCLUDED.beat_at RETURNING beat_at`)).rows[0].beat_at;
+  });
+  const deadline = Date.now() + 3000;
+  await withDb(target, db, async (cli) => {
+    for (;;) {
+      const r = (await cli.query("SELECT beat_at, clock_timestamp() AS now FROM praxis_standby.beat WHERE id = 1")).rows[0];
+      if (r && r.beat_at >= wrote) {
+        out.lagSeconds = Math.max(0, (Date.now() - wrote.getTime()) / 1000);
+        return;
+      }
+      if (Date.now() > deadline) {
+        out.lagSeconds = r ? Math.max(0, (Date.now() - r.beat_at.getTime()) / 1000) : null;
+        return;
+      }
+      await new Promise((r2) => setTimeout(r2, 200));
+    }
+  });
+  return out;
+}
+
+/**
+ * Tables a migration added: the copy receives a new table only once told to
+ * (REFRESH PUBLICATION). Its rows on the copy so far can only be ones a
+ * replayed statement put there, so they are cleared first and the table is
+ * then copied whole from the source.
+ */
+async function pickUpNewTables(db, { source = CFG.mainDb, target = CFG.localDb, subName = plan.subName(db) } = {}) {
+  const published = await withDb(source, db, async (cli) => (await cli.query(
+    "SELECT format('%I.%I', schemaname, tablename) AS t FROM pg_publication_tables WHERE pubname = $1", [objects.PUBLICATION],
+  )).rows.map((r) => r.t));
+  return withDb(target, db, async (cli) => {
+    const subscribed = (await cli.query(
+      `SELECT r.srrelid::regclass::text AS t FROM pg_subscription_rel r JOIN pg_subscription s ON s.oid = r.srsubid WHERE s.subname = $1`,
+      [subName])).rows.map((r) => r.t);
+    const local = (await cli.query(
+      `SELECT c.oid::regclass::text AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'`,
+    )).rows.map((r) => r.t);
+    // regclass text is schema-qualified only when outside the search_path;
+    // compare in one form.
+    const norm = (t) => (t.includes(".") ? t : `public.${t}`);
+    const gaps = plan.tableGaps(published.map(norm), subscribed.map(norm), local.map(norm));
+    if (gaps.toAdd.length) {
+      await addGuards(cli);
+      await cli.query("BEGIN");
+      await cli.query("SET LOCAL session_replication_role = replica");
+      for (const t of gaps.toAdd) await cli.query(`DELETE FROM ${t}`);
+      await cli.query("COMMIT");
+      await cli.query(`ALTER SUBSCRIPTION ${ident(subName)} REFRESH PUBLICATION WITH (copy_data = true)`);
+      log("new tables picked up", { db, tables: gaps.toAdd });
+    }
+    return gaps;
+  });
+}
+
+/** Schema changes that waited for rows the copy did not have yet (objects.js). */
+async function applyDeferred(db, { target = CFG.localDb, since = null } = {}) {
+  return withDb(target, db, async (cli) => {
+    const { rows } = await cli.query(
+      `SELECT id, query, search_path, run_as FROM praxis_standby.deferred
+        WHERE done_at IS NULL AND ($1::timestamptz IS NULL OR deferred_at >= $1) ORDER BY ddl_id, id`, [since]);
+    let done = 0;
+    for (const d of rows) {
+      try {
+        await cli.query("BEGIN");
+        await cli.query("SET LOCAL session_replication_role = replica");
+        await cli.query("SELECT praxis_standby.apply_change($1, $2, $3)", [d.query, d.search_path, d.run_as]);
+        await cli.query("UPDATE praxis_standby.deferred SET done_at = now(), attempts = attempts + 1 WHERE id = $1", [d.id]);
+        await cli.query("COMMIT");
+        done += 1;
+      } catch (err) {
+        await cli.query("ROLLBACK").catch(() => {});
+        await cli.query("UPDATE praxis_standby.deferred SET attempts = attempts + 1, last_error = $2 WHERE id = $1", [d.id, err.message]);
+        break; // keep their order: a later one may depend on this one
+      }
+    }
+    return { pending: rows.length - done, done };
+  });
+}
+
+/** Exact row counts of every table, in one snapshot. */
+async function countRows(where, db) {
+  return withDb(where, db, async (cli) => {
+    await cli.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const { rows } = await cli.query(
+      `SELECT format('%I.%I', n.nspname, c.relname) AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'praxis_standby') AND n.nspname NOT LIKE 'pg\\_%'
+        ORDER BY 1`);
+    const out = {};
+    for (const r of rows) out[r.t] = Number((await cli.query(`SELECT count(*) AS n FROM ${r.t}`)).rows[0].n);
+    await cli.query("COMMIT");
+    return out;
+  }, { queryTimeoutMs: 600_000 });
+}
+
+/* ── the app on this server ──────────────────────────────────────────────── */
+
+async function appHealth() {
+  try {
+    const res = await fetch(`${CFG.apiUrl}/api/health`, { signal: AbortSignal.timeout(5000) });
+    const body = await res.json().catch(() => ({}));
+    return { up: res.ok, commit: body && body.build ? body.build.commit : null, standby: body ? body.standby : null };
+  } catch (err) {
+    return { up: false, error: err.message };
+  }
+}
+
+/** Build the app image from the newest source a deploy brought, in the background. */
+let building = null;
+async function maybeBuild(state) {
+  if (building) return;
+  const wanted = (await fsp.readFile(path.join(CFG.srcDir, "wanted"), "utf8").catch(() => "")).trim();
+  if (!wanted || !/^[0-9a-f]{7,40}$/.test(wanted) || state.build?.built === wanted) return;
+  if (state.build?.failed === wanted && Date.now() - Date.parse(state.build.failedAt || 0) < 3600_000) return;
+  const dir = path.join(CFG.srcDir, wanted);
+  if (!fs.existsSync(path.join(dir, "Dockerfile"))) return;
+  log("building the app image", { commit: wanted });
+  state.build = { ...(state.build || {}), building: wanted, startedAt: new Date().toISOString() };
+  building = (async () => {
+    const logFile = path.join(CFG.stateDir, "build.log");
+    const r = await run("sh", ["-c",
+      'docker build --target runtime --build-arg BUILD_SHA="$1" --build-arg BUILD_TIME="$(date -u +%FT%TZ)" -t praxis-standby-app:"$1" "$2" > "$3" 2>&1',
+      "sh", wanted, dir, logFile], { timeoutMs: 90 * 60_000 });
+    if (r.code === 0) {
+      await run("docker", ["tag", `praxis-standby-app:${wanted}`, "praxis-standby-app:current"]);
+      state.build = { built: wanted, builtAt: new Date().toISOString() };
+      log("app image built", { commit: wanted });
+      await compose(["up", "-d", "api"]);
+      if ((await readRole()) === "active") await compose(["--profile", "active", "up", "-d", "worker"]);
+      // Keep the image in use and the newest other one; drop older ones.
+      await run("sh", ["-c", "docker images praxis-standby-app --format '{{.Tag}}' | grep -E '^[0-9a-f]{7,40}$' | grep -v \"$1\" | tail -n +2 | xargs -r -I{} docker rmi praxis-standby-app:{}", "sh", wanted]);
+    } else {
+      state.build = { ...(state.build || {}), building: null, failed: wanted, failedAt: new Date().toISOString(), error: "see state/build.log" };
+      log("app image build failed", { commit: wanted });
+    }
+  })().finally(() => {
+    building = null;
+  });
+}
+
+async function readRole() {
+  return (await fsp.readFile(path.join(CFG.stateDir, "role"), "utf8").catch(() => "standby")).trim() || "standby";
+}
+
+async function writeRole(role) {
+  await fsp.writeFile(path.join(CFG.stateDir, "role"), `${role}\n`, { mode: 0o644 });
+}
+
+/* ── a lock, so a command and the loop never act at once ─────────────────── */
+
+const LOCK = () => path.join(CFG.stateDir, "command.lock");
+
+async function takeLock(name) {
+  try {
+    await fsp.writeFile(LOCK(), JSON.stringify({ name, pid: process.pid, at: new Date().toISOString() }), { flag: "wx" });
+    return true;
+  } catch {
+    const held = await readJson(LOCK(), null);
+    // A lock older than two hours belongs to a command that died.
+    if (held && Date.now() - Date.parse(held.at) > 2 * 3600_000) {
+      await fsp.rm(LOCK(), { force: true });
+      return takeLock(name);
+    }
+    return false;
+  }
+}
+
+const dropLock = () => fsp.rm(LOCK(), { force: true });
+
+/* ── the loop ────────────────────────────────────────────────────────────── */
+
+async function cycle(state) {
+  const now = Date.now();
+  const status = { at: new Date(now).toISOString(), role: await readRole(), databases: [], problems: [] };
+
+  // Settings every 15 minutes, and at start.
+  if (!state.settingsAt || now - Date.parse(state.settingsAt) > 15 * 60_000 || !mainEnv()) {
+    const s = await refreshSettings();
+    state.settingsAt = new Date(now).toISOString();
+    state.settings = s.error ? { error: s.error, at: state.settingsAt } : { capturedAt: s.capturedAt, at: state.settingsAt };
+    if (s.changed) log("main server settings updated");
+    await writeDbEnv();
+    if (await writeAppEnv({ active: status.role === "active" })) {
+      log("app settings rewritten");
+      if ((await appHealth()).up) await compose(["up", "-d", "api"]);
+    }
+  }
+  // The services, at start and every 5 minutes (a no-op when all run).
+  if (mainEnv() && (!state.servicesAt || now - Date.parse(state.servicesAt) > 5 * 60_000)) {
+    await servicesUp(status.role);
+    state.servicesAt = new Date(now).toISOString();
+  }
+  status.settings = state.settings;
+  if (!mainEnv()) {
+    status.problems.push(state.settings?.error || "the main server's settings are not here yet");
+    return status;
+  }
+
+  await maybeBuild(state);
+  status.build = state.build || null;
+  status.app = await appHealth();
+
+  if (status.role !== "standby") {
+    // Standing in: nothing to copy from the main server. The way back is
+    // reverseSync's, run by a person or the controller.
+    status.databases = state.lastDatabases || [];
+    return status;
+  }
+
+  let dbs;
+  try {
+    dbs = await mainDatabases();
+    status.main = { reachable: true };
+  } catch (err) {
+    status.main = { reachable: false, error: err.message };
+    status.databases = (state.lastDatabases || []).map((d) => ({ ...d, stale: true }));
+    status.problems.push(`the main server's databases cannot be reached: ${err.message}`);
+    return status;
+  }
+
+  // Roles every 5 minutes.
+  if (!state.rolesAt || now - Date.parse(state.rolesAt) > 5 * 60_000) {
+    try {
+      await syncRoles();
+      state.rolesAt = new Date(now).toISOString();
+    } catch (err) {
+      status.problems.push(`roles: ${err.message}`);
+    }
+  }
+
+  state.copies = state.copies || {};
+  for (const db of dbs) {
+    const copy = (state.copies[db] = state.copies[db] || {});
+    let m;
+    try {
+      m = await measure(db);
+      if (!m.exists || !m.subscribed) {
+        if (!copy.buildFailedAt || now - Date.parse(copy.buildFailedAt) > 30 * 60_000) {
+          // Noted BEFORE building: a schema change the copy defers during its
+          // first copy is dated after this, and applyDeferred looks from here.
+          const startedAt = new Date().toISOString();
+          try {
+            await buildCopy(db);
+            copy.builtAt = startedAt;
+            copy.buildError = null;
+            copy.buildFailedAt = null;
+          } catch (err) {
+            copy.buildError = err.message;
+            copy.buildFailedAt = new Date().toISOString();
+            log("could not build a copy", { db, err: err.message });
+          }
+        }
+        m = await measure(db);
+      } else if (m.tablesReady === m.tablesTotal) {
+        const gaps = await pickUpNewTables(db);
+        if (gaps.absent.length) m.error = `tables missing on the copy: ${gaps.absent.join(", ")}`;
+        if (m.deferred) {
+          const d = await applyDeferred(db, { since: copy.builtAt || null });
+          m.deferred = d.pending;
+        }
+        await withDb(CFG.localDb, db, (cli) => addGuards(cli));
+        if (!copy.seqAt || now - Date.parse(copy.seqAt) > 10 * 60_000) {
+          await withDb(CFG.localDb, db, (cli) => setSequences(cli, { margin: CFG.sequenceMargin }));
+          copy.seqAt = new Date().toISOString();
+        }
+      }
+    } catch (err) {
+      m = m || { db, exists: true };
+      m.error = err.message;
+    }
+    if (copy.buildError && !m.subscribed) m.error = copy.buildError;
+    const h = plan.dbHealth(m, { maxLagSeconds: CFG.maxLagSeconds });
+    status.databases.push({ ...m, level: h.level, says: h.says, builtAt: copy.builtAt || null });
+  }
+  state.lastDatabases = status.databases;
+  return status;
+}
+
+async function alerts(state, status) {
+  const bad = status.databases.filter((d) => d.level === "behind" || d.level === "broken").map((d) => `${d.db}: ${d.says}`);
+  if (status.main && status.main.reachable === false) bad.push(`main server databases unreachable: ${status.main.error}`);
+  const step = plan.alertStep(state.alert || {}, bad);
+  state.alert = step.next;
+  if (!step.send || !mail) return;
+  const subject = step.send === "clear"
+    ? "Live copy: back in step"
+    : "Live copy: falling behind";
+  const text = step.send === "clear"
+    ? "The live copy on the ops server is receiving every change from the main server again."
+    : `The live copy on the ops server has not been receiving changes for at least 3 minutes:\n\n${bad.map((b) => `  - ${b}`).join("\n")}\n\nIf the main server fails now, up to that much entered data could be lost. Ops Server in the admin console shows the details.`;
+  const out = await mail.send(CFG.mailFile, state.mailBrake || {}, { subject: `[Praxis LS] ${subject}`, text });
+  state.mailBrake = out.brake;
+  log(out.sent ? "alert emailed" : "alert not emailed", { subject, reason: out.reason || null });
+}
+
+async function loop() {
+  log("standby agent started", { root: CFG.root });
+  for (;;) {
+    const started = Date.now();
+    const state = await readJson(path.join(CFG.stateDir, "agent.json"), {});
+    if (await takeLock("loop")) {
+      try {
+        const status = await cycle(state);
+        await alerts(state, status);
+        status.history = (state.history || []).slice(-20);
+        await writeJson(path.join(CFG.stateDir, "status.json"), status, 0o644);
+      } catch (err) {
+        log("cycle failed", { err: err.message });
+      } finally {
+        await dropLock();
+      }
+      await writeJson(path.join(CFG.stateDir, "agent.json"), state, 0o600);
+    }
+    const wait = Math.max(1000, CFG.loopSeconds * 1000 - (Date.now() - started));
+    await new Promise((r) => setTimeout(r, wait));
+  }
+}
+
+/* ── commands ────────────────────────────────────────────────────────────── */
+
+async function record(event) {
+  const file = path.join(CFG.stateDir, "agent.json");
+  const state = await readJson(file, {});
+  state.history = [...(state.history || []), { at: new Date().toISOString(), ...event }].slice(-50);
+  await writeJson(file, state, 0o600);
+}
+
+/**
+ * Take over. Order matters:
+ *   1. stop every subscription (the main server, if it still answers, can no
+ *      longer change this copy) and keep what each had received;
+ *   2. apply schema changes still waiting;
+ *   3. set every sequence exactly past its column's highest value;
+ *   4. mark this server active and restart its app as a normal server, with
+ *      the worker.
+ * Moving the addresses and fencing the main server are the controller's.
+ */
+/** The databases' part of taking over (promote, and the CI test of it). */
+async function promoteDatabases(step = () => {}) {
+  const dbs = await onLocal("postgres", async (cli) => (await cli.query(
+    "SELECT d.datname FROM pg_subscription s JOIN pg_database d ON d.oid = s.subdbid WHERE s.subname LIKE 'praxis\\_standby\\_%' ORDER BY 1",
+  )).rows.map((r) => r.datname));
+  const received = {};
+  for (const db of dbs) {
+    await onLocal(db, async (cli) => {
+      const sub = plan.subName(db);
+      const r = (await cli.query(
+        "SELECT st.latest_end_lsn::text AS lsn, (SELECT beat_at FROM praxis_standby.beat WHERE id = 1) AS beat FROM pg_subscription s LEFT JOIN pg_stat_subscription st ON st.subid = s.oid AND st.relid IS NULL WHERE s.subname = $1",
+        [sub])).rows[0] || {};
+      received[db] = { lsn: r.lsn || null, lastBeat: r.beat || null };
+      await cli.query("SET praxis.no_capture = 'on'");
+      await cli.query(`ALTER SUBSCRIPTION ${ident(sub)} DISABLE`);
+      // Leave the slot on the main server alone: it may be unreachable now,
+      // and reverseSync drops it when it is back.
+      await cli.query(`ALTER SUBSCRIPTION ${ident(sub)} SET (slot_name = NONE)`);
+      await cli.query(`DROP SUBSCRIPTION ${ident(sub)}`);
+    });
+  }
+  step("copies stopped");
+  for (const db of dbs) await applyDeferred(db);
+  step("waiting schema changes applied");
+  for (const db of dbs) await onLocal(db, (cli) => setSequences(cli, { margin: 0 }));
+  step("sequences set");
+  return { dbs, received };
+}
+
+async function promote({ reason = "by hand" } = {}) {
+  const t0 = Date.now();
+  const steps = [];
+  const step = (name) => steps.push({ name, ms: Date.now() - t0 });
+  if ((await readRole()) === "active") throw new Error("this server is already the active one");
+  const { dbs, received } = await promoteDatabases(step);
+  await writeRole("active");
+  await writeAppEnv({ active: true });
+  await compose(["up", "-d", "api"]);
+  await compose(["--profile", "active", "up", "-d", "worker"]);
+  for (let i = 0; i < 90; i += 1) {
+    if ((await appHealth()).up) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  const health = await appHealth();
+  step(health.up ? "app answering as the active server" : "app NOT answering yet");
+  const out = { event: "promote", reason, databases: dbs, received, steps, ms: Date.now() - t0, app: health };
+  await record(out);
+  return out;
+}
+
+/**
+ * After a stand-in, rebuild each of the main server's databases as a copy of
+ * this one. The main server's own (stale) databases are renamed aside, never
+ * dropped: <db>__before_<time>. The main server's app must be stopped first
+ * (the controller fences it); this refuses to start if it can see it running.
+ * Uses the main server's own link (standby-link:5433) for its subscriptions.
+ */
+async function reverseSync() {
+  if ((await readRole()) !== "active") throw new Error("this server is not the active one; nothing to sync back");
+  const c = creds();
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 13);
+  const dbs = await onLocal(c.platformDb, async (cli) => [c.platformDb, ...(await cli.query(
+    "SELECT DISTINCT db_name FROM platform.tenant_database WHERE coalesce(is_active, true) ORDER BY db_name")).rows
+    .map((r) => r.db_name).filter((d) => d !== c.platformDb)]);
+  const busy = await onMain("postgres", async (cli) => (await cli.query(
+    "SELECT count(*)::int AS n FROM pg_stat_activity WHERE backend_type = 'client backend' AND application_name <> 'praxis-standby-agent' AND datname = ANY($1)",
+    [dbs])).rows[0].n);
+  if (busy > 0) throw new Error(`the main server's databases have ${busy} open connection(s): stop its app first (fence it)`);
+  await syncRoles(CFG.localDb, CFG.mainDb);
+  const done = [];
+  for (const db of dbs.filter(plan.plainIdent)) {
+    await onMain("postgres", async (cli) => {
+      await cli.query("SET praxis.no_capture = 'on'");
+      // The slot this server used to copy from, left behind at promotion.
+      await cli.query("SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = $1 AND NOT active", [plan.subName(db)]);
+      const { rows } = await cli.query("SELECT 1 FROM pg_database WHERE datname = $1", [db]);
+      if (rows.length) await cli.query(`ALTER DATABASE ${ident(db)} RENAME TO ${ident(`${db}__before_${stamp}`.slice(0, 63))}`);
+    });
+    await buildCopy(db, {
+      source: CFG.localDb,
+      target: CFG.mainDb,
+      subName: plan.backName(db),
+      conn: `host=standby-link port=5433 dbname=${db} user=${objects.REPLICATOR} password=${c.replPassword} sslmode=disable`,
+    });
+    done.push(db);
+  }
+  const out = { event: "reverse-sync", databases: done, keptAside: `__before_${stamp}` };
+  await record(out);
+  return out;
+}
+
+/** How far each main-server database is from this one, while it catches up. */
+async function returnReadiness() {
+  const c = creds();
+  const dbs = await onLocal(c.platformDb, async (cli) => [c.platformDb, ...(await cli.query(
+    "SELECT DISTINCT db_name FROM platform.tenant_database WHERE coalesce(is_active, true)")).rows.map((r) => r.db_name).filter((d) => d !== c.platformDb)]);
+  const out = [];
+  for (const db of dbs) {
+    const m = await measure(db, { source: CFG.localDb, target: CFG.mainDb, subName: plan.backName(db) });
+    out.push({ ...m, ...plan.dbHealth(m) });
+  }
+  return out;
+}
+
+/**
+ * Hand back to the main server (doc/STANDBY.md, "Switching back"):
+ *   1. stop this server's worker and app: no more writes here;
+ *   2. wait for one last heartbeat to reach every main-server database: every
+ *      row before it is there;
+ *   3. count every table on both sides and refuse to go on if one differs;
+ *   4. on the main server: apply waiting schema changes, set sequences, stop
+ *      its subscriptions;
+ *   5. while nothing writes anywhere, open a slot on the main server for each
+ *      database and subscribe this server to it with no first copy: both sides
+ *      are identical at that instant, so the copy continues from there;
+ *   6. this server becomes the copy again (read-only app, no worker).
+ * Starting the main server's app and moving the addresses are the controller's.
+ */
+async function giveBack() {
+  const t0 = Date.now();
+  const steps = [];
+  const step = (name, extra) => steps.push({ name, ms: Date.now() - t0, ...(extra || {}) });
+  if ((await readRole()) !== "active") throw new Error("this server is not the active one");
+  const ready = await returnReadiness();
+  const notReady = ready.filter((d) => d.level !== "ok");
+  if (notReady.length) throw new Error(`the main server has not caught up: ${notReady.map((d) => `${d.db} ${d.says}`).join("; ")}`);
+  const c = creds();
+  const dbs = ready.map((d) => d.db);
+
+  await compose(["stop", "worker", "api"]);
+  step("writes stopped here");
+
+  for (const db of dbs) {
+    const wrote = await onLocal(db, async (cli) => (await cli.query(
+      `INSERT INTO praxis_standby.beat (id, beat_at, origin) VALUES (1, clock_timestamp(), 'final')
+       ON CONFLICT (id) DO UPDATE SET beat_at = EXCLUDED.beat_at, origin = 'final' RETURNING beat_at`)).rows[0].beat_at);
+    const deadline = Date.now() + 120_000;
+    for (;;) {
+      const got = await onMain(db, async (cli) => (await cli.query("SELECT beat_at FROM praxis_standby.beat WHERE id = 1")).rows[0]);
+      if (got && got.beat_at >= wrote) break;
+      if (Date.now() > deadline) throw new Error(`${db}: the last changes did not reach the main server within 2 minutes; this server's app stays stopped, nothing was switched`);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  step("main server has every row");
+
+  const differences = {};
+  for (const db of dbs) {
+    const [a, b] = await Promise.all([countRows(CFG.localDb, db), countRows(CFG.mainDb, db)]);
+    const diff = plan.countDiff(a, b);
+    if (diff.length) differences[db] = diff;
+  }
+  if (Object.keys(differences).length) {
+    step("row counts differ", { differences });
+    await record({ event: "return-refused", differences, steps });
+    throw new Error(`row counts differ between the servers; nothing was switched: ${JSON.stringify(differences).slice(0, 500)}`);
+  }
+  step("row counts equal on every table");
+
+  for (const db of dbs) {
+    await applyDeferred(db, { target: CFG.mainDb });
+    await onMain(db, async (cli) => {
+      await cli.query("SET praxis.no_capture = 'on'");
+      const back = plan.backName(db);
+      await cli.query(`ALTER SUBSCRIPTION ${ident(back)} DISABLE`);
+      await cli.query(`ALTER SUBSCRIPTION ${ident(back)} SET (slot_name = NONE)`);
+      await cli.query(`DROP SUBSCRIPTION ${ident(back)}`);
+      await setSequences(cli, { margin: 0 });
+      await cli.query("SELECT pg_create_logical_replication_slot($1, 'pgoutput')", [plan.subName(db)]);
+    });
+    await onLocal("postgres", (cli) => cli.query(
+      "SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = $1 AND NOT active", [plan.backName(db)]));
+    await onLocal(db, async (cli) => {
+      await cli.query("SET praxis.no_capture = 'on'");
+      await addGuards(cli);
+      await setSequences(cli, { margin: CFG.sequenceMargin });
+      await cli.query(
+        `CREATE SUBSCRIPTION ${ident(plan.subName(db))} CONNECTION ${lit(`host=${CFG.mainDbFromCopy.host} port=${CFG.mainDbFromCopy.port} dbname=${db} user=${objects.REPLICATOR} password=${c.replPassword} sslmode=disable`)}
+           PUBLICATION ${objects.PUBLICATION}
+           WITH (create_slot = false, slot_name = ${lit(plan.subName(db))}, copy_data = false, origin = none, run_as_owner = true, streaming = on)`,
+      );
+    });
+  }
+  step("main server holds the data; this server copies it again");
+
+  await writeRole("standby");
+  await writeAppEnv({ active: false });
+  await compose(["up", "-d", "api"]);
+  step("this server is the copy again");
+  const out = { event: "return", databases: dbs, steps, ms: Date.now() - t0 };
+  await record(out);
+  return out;
+}
+
+async function verify() {
+  const dbs = await mainDatabases();
+  const out = {};
+  for (const db of dbs) {
+    const [a, b] = await Promise.all([countRows(CFG.mainDb, db), countRows(CFG.localDb, db)]);
+    out[db] = { tables: Object.keys(a).length, differences: plan.countDiff(a, b) };
+  }
+  return out;
+}
+
+async function command(name, args) {
+  if (name === "status") return readJson(path.join(CFG.stateDir, "status.json"), {});
+  if (name === "verify") return verify();
+  // The loop holds the lock for a few seconds, or a few minutes while it
+  // builds a copy; wait up to 10 minutes for it.
+  const until = Date.now() + 10 * 60_000;
+  while (!(await takeLock(name))) {
+    if (Date.now() > until) throw new Error("another command has been running for over 10 minutes");
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  try {
+    if (name === "promote") return await promote({ reason: args.join(" ") || "by hand" });
+    if (name === "reverse-sync") return await reverseSync();
+    if (name === "return-status") return await returnReadiness();
+    if (name === "return") return await giveBack();
+    if (name === "resync") {
+      const db = args[0];
+      if (!plan.plainIdent(db)) throw new Error("resync <database>");
+      await onLocal(db, (cli) => cli.query(`ALTER SUBSCRIPTION ${ident(plan.subName(db))} DISABLE`)).catch(() => {});
+      await onLocal(db, async (cli) => {
+        await cli.query(`ALTER SUBSCRIPTION ${ident(plan.subName(db))} SET (slot_name = NONE)`);
+        await cli.query(`DROP SUBSCRIPTION ${ident(plan.subName(db))}`);
+      }).catch(() => {});
+      return await buildCopy(db);
+    }
+    throw new Error(`unknown command: ${name}`);
+  } finally {
+    await dropLock();
+  }
+}
+
+if (require.main === module) {
+  const [name, ...args] = process.argv.slice(2);
+  if (!name) {
+    loop();
+  } else {
+    command(name, args).then(
+      (out) => {
+        process.stdout.write(JSON.stringify(out, null, 2) + "\n");
+        process.exit(0);
+      },
+      (err) => {
+        process.stderr.write(`${err.message}\n`);
+        process.exit(1);
+      },
+    );
+  }
+}
+
+module.exports = { CFG, agentToken, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, giveBack, verify };

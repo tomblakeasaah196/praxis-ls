@@ -228,6 +228,56 @@ describe("watch service", () => {
   });
 });
 
+describe("the live copy's status on the watch service (doc/STANDBY.md)", () => {
+  const now = Date.parse("2026-12-04T12:00:00Z");
+  const doc = {
+    at: "2026-12-04T11:59:55Z",
+    role: "standby",
+    main: { reachable: true },
+    databases: [
+      { db: "tenant_smartls", level: "ok", says: "up to the second", lagSeconds: 0.4, lagBytes: 120, tablesTotal: 839, tablesReady: 839, deferred: 0 },
+      { db: "praxislsdata", level: "weird", says: "x", lagSeconds: "no" },
+    ],
+    app: { up: true, commit: "0123456789abcdef", standby: true },
+    build: { built: "0123456789ab", building: null },
+    settings: { capturedAt: "2026-12-04T10:00:00Z" },
+    problems: [],
+    history: [{ at: "2026-12-01T22:00:00Z", event: "promote", ms: 41000, reason: "drill", received: { secret: "x" } }],
+  };
+
+  test("is shaped to what the console needs, and fresh while recent", () => {
+    const s = watch.standbyShape({ doc, mtimeMs: now - 10_000 }, now);
+    expect(s.fresh).toBe(true);
+    expect(s.role).toBe("standby");
+    expect(s.databases[0]).toMatchObject({ db: "tenant_smartls", level: "ok", lag_seconds: 0.4, tables_ready: 839 });
+    // An unknown level reads as broken, a non-number as none.
+    expect(s.databases[1]).toMatchObject({ level: "broken", lag_seconds: null });
+    expect(s.app).toEqual({ up: true, commit: "0123456789ab", standby: true });
+    // History carries the event and its timing, nothing else of the record.
+    expect(s.history).toEqual([{ at: "2026-12-01T22:00:00Z", event: "promote", ms: 41000, reason: "drill" }]);
+    expect(JSON.stringify(s)).not.toMatch(/secret/);
+  });
+
+  test("goes stale after two minutes, and is null before the agent has written", () => {
+    expect(watch.standbyShape({ doc, mtimeMs: now - 3 * 60_000 }, now).fresh).toBe(false);
+    expect(watch.standbyShape(null, now)).toBeNull();
+  });
+
+  test("every image the live copy runs is pinned by digest", () => {
+    const root = path.join(__dirname, "..", "..");
+    const compose = fs.readFileSync(path.join(root, "ops-server/standby/docker-compose.yml"), "utf8");
+    const images = compose.match(/image: [^\s]+/g).map((l) => l.slice(7)).filter((i) => !i.startsWith("praxis-standby"));
+    expect(images.length).toBeGreaterThanOrEqual(3);
+    for (const i of images) expect(i).toMatch(/@sha256:[0-9a-f]{64}$/);
+    expect(fs.readFileSync(path.join(root, "ops-server/standby/link/Dockerfile"), "utf8")).toMatch(/^FROM alpine:[\d.]+@sha256:[0-9a-f]{64}$/m);
+  });
+
+  test("the watch service reads it read-only", () => {
+    const edge = fs.readFileSync(path.join(__dirname, "..", "..", "ops-server/edge/docker-compose.yml"), "utf8");
+    expect(edge).toMatch(/- \.\.\/standby\/state:\/standby:ro/);
+  });
+});
+
 describe("ops server bundle", () => {
   const root = path.join(__dirname, "..", "..");
   const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
@@ -259,7 +309,7 @@ describe("ops server bundle", () => {
   });
 
   test("images are pinned by digest, the same digest everywhere", () => {
-    const files = ["ops-server/edge/docker-compose.yml", "ops-server/deploy/install-all.sh", "ops/monitoring/watcher/docker-compose.yml", "ops-server/backup-agent/Dockerfile"];
+    const files = ["ops-server/edge/docker-compose.yml", "ops-server/deploy/install-all.sh", "ops/monitoring/watcher/docker-compose.yml", "ops-server/backup-agent/Dockerfile", "ops-server/standby/agent/Dockerfile"];
     const refs = files.flatMap((f) => read(f).match(/\b(?:caddy|node):\d[\w.-]*(?:@sha256:[0-9a-f]{64})?/g) || []);
     expect(refs.length).toBeGreaterThan(0);
     for (const r of refs) expect(r).toMatch(/@sha256:[0-9a-f]{64}$/);
@@ -294,10 +344,15 @@ describe("ops server bundle", () => {
       "ops-server/deploy/bootstrap.sh",
       "ops-server/deploy/tls-mode.sh",
       "ops-server/watch/watch.js",
+      "ops-server/standby/docker-compose.yml",
+      "ops-server/standby/install.sh",
+      "ops-server/standby/agent/agent.js",
+      "ops-server/standby/agent/plan.js",
+      "ops-server/standby/link/link.sh",
       ".github/workflows/deploy-ops.yaml",
     ];
-    // Loopback is not an address anyone could find the server by.
-    const named = (f) => (read(f).match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g) || []).filter((a) => !a.startsWith("127."));
+    // Loopback and "every interface" are not addresses anyone could find the server by.
+    const named = (f) => (read(f).match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g) || []).filter((a) => !a.startsWith("127.") && a !== "0.0.0.0");
     for (const f of files) expect([f, named(f)]).toEqual([f, []]);
   });
 });

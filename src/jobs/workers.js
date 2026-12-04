@@ -1193,6 +1193,16 @@ async function main() {
     report(err, { origin: "worker", severity: "fatal", route: "uncaughtException" });
   });
 
+  // The live copy's app (doc/STANDBY.md): its database is a read-only copy of
+  // the main server's, and jobs there would email, sync and charge twice. The
+  // standby agent starts the worker only once this server has taken over, with
+  // STANDBY_MODE=false; this guards against starting it by hand before that.
+  if (config.STANDBY_MODE) {
+    logger.warn("STANDBY_MODE: this is the live copy; jobs run only once it takes over");
+    setInterval(() => {}, 1 << 30);
+    return;
+  }
+
   await initRedis();
   startWorkers();
   // Monitoring: the Worker check on Status reads this beat.

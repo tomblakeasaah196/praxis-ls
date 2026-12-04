@@ -126,7 +126,7 @@ function routesOf(r, prefix = "") {
  * `backupAgentCheck` instead, which accepts only the token derived from the
  * backup key. Asserted below, so an ungated route added here still fails.
  */
-const AGENT = new Set(["get /catalogue", "get /file", "post /report"]);
+const AGENT = new Set(["get /catalogue", "get /file", "post /report", "get /host-settings"]);
 
 const routes = routesOf(router);
 const gated = routes.filter(

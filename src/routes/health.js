@@ -177,6 +177,9 @@ router.get("/health", (_req, res) => {
     status: "alive",
     uptime_s: Math.floor(process.uptime()),
     build: buildInfo(),
+    // The live copy on the ops server says so (doc/STANDBY.md); the standby
+    // agent reads this to tell the copy's app from one that has taken over.
+    ...(config.STANDBY_MODE ? { standby: true } : {}),
   });
 });
 

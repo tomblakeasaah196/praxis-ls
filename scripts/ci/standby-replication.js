@@ -1,0 +1,258 @@
+#!/usr/bin/env node
+/**
+ * The live copy against EVERY real migration (doc/STANDBY.md). CI job
+ * `standby-replication`; also runnable by hand against two scratch servers.
+ *
+ * Logical replication carries rows, not schema. Schema changes reach the copy
+ * only through praxis_standby.ddl_log, replayed in the stream at the place
+ * each one happened (src/services/platform/standby/objects.js). This proves
+ * that path with the migrations that will actually run in production:
+ *
+ *   1. the main server's platform database is migrated, and a tenant database
+ *      is created with only its bootstrap (extensions); both are prepared to be
+ *      copied (the publisher, as `migrate` does in production);
+ *   2. the standby agent builds the copies (its own code, as on the ops server)
+ *      from those nearly empty schemas;
+ *   3. EVERY tenant migration and seed, in both schemas, runs on the main
+ *      server through the real migrator, one statement at a time. Each schema
+ *      change reaches the copy only by being replayed;
+ *   4. the agent picks up the tables those migrations made and applies any
+ *      change that waited for rows, until the copy is in step;
+ *   5. the schemas must be identical (a pg_dump of each, the copy's own guard
+ *      triggers aside) and every table must hold the same number of rows;
+ *   6. taking over: the copies stop, every sequence is set exactly past its
+ *      column, and a row can then be written on the copy.
+ *
+ * Environment: the app's DB_* and TENANT_DB_* for the main server (logical
+ * replication on), COPY_DB_HOST/COPY_DB_PORT for the copy, and
+ * MAIN_DB_HOST_FROM_COPY/MAIN_DB_PORT_FROM_COPY for how the copy's Postgres
+ * reaches the main one. Needs pg_dump and psql 16 on the PATH.
+ */
+"use strict";
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+const env = process.env;
+const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "standby-ci-"));
+fs.mkdirSync(path.join(ROOT, "secrets"));
+fs.mkdirSync(path.join(ROOT, "state"));
+env.STANDBY_PUBLISH = "true";
+env.STANDBY_REPL_PASSWORD = env.STANDBY_REPL_PASSWORD || "ci-only-repl";
+fs.writeFileSync(
+  path.join(ROOT, "secrets", "main.env"),
+  [
+    `DB_USER=${env.TENANT_DB_SUPERUSER || env.DB_USER}`,
+    `DB_PASSWORD=${env.TENANT_DB_SUPERUSER_PASSWORD || env.DB_PASSWORD}`,
+    `DB_NAME=${env.DB_NAME}`,
+    `STANDBY_REPL_PASSWORD=${env.STANDBY_REPL_PASSWORD}`,
+  ].join("\n") + "\n",
+);
+env.STANDBY_ROOT = ROOT;
+env.MAIN_DB_HOST = env.MAIN_DB_HOST || env.DB_HOST;
+env.MAIN_DB_PORT = env.MAIN_DB_PORT || env.DB_PORT || "5432";
+env.LOCAL_DB_HOST = env.COPY_DB_HOST || "localhost";
+env.LOCAL_DB_PORT = env.COPY_DB_PORT || "5433";
+
+const { config } = require("../../src/config/env");
+const m = require("../../src/services/platform/migrator");
+const prov = require("../../src/services/platform/provisioning.service");
+const publisher = require("../../src/services/platform/standby/publisher");
+const agent = require("../../ops-server/standby/agent/agent");
+
+const TENANT_DB = "tenant_standbycheck";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const say = (msg) => console.warn(`[standby-ci] ${msg}`);
+
+async function waitInStep(dbs, { minutes = 15, quiet = false } = {}) {
+  const until = Date.now() + minutes * 60_000;
+  for (;;) {
+    const states = [];
+    let allGood = true;
+    for (const db of dbs) {
+      const s = await agent.measure(db);
+      if (s.subscribed && s.tablesReady === s.tablesTotal) {
+        const gaps = await agent.pickUpNewTables(db);
+        if (gaps.absent.length) throw new Error(`${db}: tables missing on the copy: ${gaps.absent.join(", ")}`);
+        if (gaps.toAdd.length) allGood = false;
+        if (s.deferred) {
+          const d = await agent.applyDeferred(db);
+          if (d.pending) allGood = false;
+        }
+      }
+      const ok = s.subscribed && s.running && s.tablesReady === s.tablesTotal && s.lagSeconds !== null && s.lagSeconds < 5;
+      if (!ok) allGood = false;
+      states.push(`${db}: ${s.tablesReady}/${s.tablesTotal} tables, lag ${s.lagSeconds === null ? "?" : s.lagSeconds.toFixed(1)} s, running ${s.running}, apply errors ${s.applyErrors}`);
+    }
+    if (!quiet) say(states.join("; "));
+    if (allGood) return;
+    if (Date.now() > until) throw new Error(`the copy did not reach step within ${minutes} minutes: ${states.join("; ")}`);
+    await sleep(5000);
+  }
+}
+
+function dumpSchema(host, port, db) {
+  const out = execFileSync("pg_dump", ["-h", host, "-p", String(port), "-U", config.TENANT_DB_SUPERUSER, "-d", db, "--schema-only", "--no-subscriptions", "--no-publications"], {
+    env: { ...env, PGPASSWORD: config.TENANT_DB_SUPERUSER_PASSWORD },
+    maxBuffer: 256 * 1024 * 1024,
+  }).toString();
+  return out
+    .split("\n")
+    .filter((l) => l.trim() && !l.startsWith("--") && !/^\\(un)?restrict /.test(l))
+    // The copy's own guards (and the ALTER that enables them) exist only there.
+    .filter((l) => !/praxis_standby_guard/.test(l))
+    .join("\n");
+}
+
+async function main() {
+  say("1. main server: platform database, and a tenant database with only its bootstrap");
+  await prov.migratePlatform();
+  await m.ensureDatabase(TENANT_DB);
+  const boot = m.client(TENANT_DB, { superuser: true });
+  await boot.connect();
+  await m.applyTracked(boot, m.files.tenantBootstrap(), { scope: "db" });
+  await boot.end();
+  await publisher.ensureReplicator();
+  await publisher.ensureDatabase(config.DB_NAME);
+  await publisher.ensureDatabase(TENANT_DB);
+
+  say("2. the standby agent builds the copies");
+  await agent.syncRoles();
+  await agent.buildCopy(config.DB_NAME);
+  await agent.buildCopy(TENANT_DB);
+  await waitInStep([config.DB_NAME, TENANT_DB], { minutes: 5 });
+
+  say("3. every tenant migration and seed, both schemas, on the main server (statement by statement)");
+  // Exactly what provisioning's migrateTenantDb runs.
+  const t0 = Date.now();
+  const cli = m.client(TENANT_DB, { superuser: true });
+  await cli.connect();
+  let applied = 0;
+  try {
+    for (const schema of ["live", "sandbox"]) {
+      applied += await m.applyTracked(cli, m.files.tenantSchema(), { searchPath: `${schema},public`, scope: schema });
+      applied += await m.applyTracked(cli, m.files.tenantSeeds(), { searchPath: `${schema},public`, scope: `${schema}-seed` });
+    }
+  } finally {
+    await cli.end();
+  }
+  say(`   ${applied} migration files applied in ${Math.round((Date.now() - t0) / 1000)} s`);
+
+  say("4. the copy catches up through the stream");
+  await waitInStep([config.DB_NAME, TENANT_DB], { minutes: 20 });
+
+  say("5. schemas and row counts, main against copy");
+  await compareAll();
+
+  say("5b. the nightly sandbox reset (TEST rebuilt from scratch on a database being copied)");
+  // Exactly the core of provisioning's wipeSandbox: one transaction that drops
+  // the schema and replays every migration and seed into it.
+  const wipe = m.client(TENANT_DB, { superuser: true });
+  await wipe.connect();
+  try {
+    await wipe.query("BEGIN");
+    await wipe.query("DROP SCHEMA IF EXISTS sandbox CASCADE");
+    await wipe.query("CREATE SCHEMA sandbox");
+    await wipe.query("DELETE FROM public.schema_migration WHERE scope IN ('sandbox','sandbox-seed')");
+    await m.applyTracked(wipe, m.files.tenantSchema(), { searchPath: "sandbox,public", scope: "sandbox", wrapTransaction: false });
+    await m.applyTracked(wipe, m.files.tenantSeeds(), { searchPath: "sandbox,public", scope: "sandbox-seed", wrapTransaction: false });
+    await wipe.query("COMMIT");
+  } catch (err) {
+    await wipe.query("ROLLBACK").catch(() => {});
+    throw new Error(`the sandbox reset failed on the main side: ${err.message}`);
+  } finally {
+    await wipe.end();
+  }
+  await waitInStep([config.DB_NAME, TENANT_DB], { minutes: 20 });
+  await compareAll();
+
+  say("6. taking over: copies stopped, every sequence exactly past its column");
+  await takeOver();
+}
+
+/** Schemas, row counts and database access, main against copy. */
+async function compareAll() {
+  const failures = [];
+  for (const db of [config.DB_NAME, TENANT_DB]) {
+    const a = dumpSchema(config.DB_HOST, config.DB_PORT, db);
+    const b = dumpSchema(env.LOCAL_DB_HOST, env.LOCAL_DB_PORT, db);
+    if (a !== b) {
+      const al = a.split("\n");
+      const bl = new Set(b.split("\n"));
+      const onlyMain = al.filter((l) => !bl.has(l)).slice(0, 20);
+      const am = new Set(al);
+      const onlyCopy = b.split("\n").filter((l) => !am.has(l)).slice(0, 20);
+      failures.push(`${db}: schemas differ\n  only on main: ${JSON.stringify(onlyMain)}\n  only on the copy: ${JSON.stringify(onlyCopy)}`);
+    } else {
+      say(`   ${db}: schema identical (${a.split("\n").length} lines)`);
+    }
+    const [ca, cb] = await Promise.all([agent.countRows(agent.CFG.mainDb, db), agent.countRows(agent.CFG.localDb, db)]);
+    const tables = Object.keys(ca).length;
+    const rows = Object.values(ca).reduce((x, y) => x + y, 0);
+    const diff = Object.keys({ ...ca, ...cb }).filter((t) => ca[t] !== cb[t]);
+    if (diff.length) failures.push(`${db}: row counts differ in ${diff.length} table(s): ${diff.slice(0, 10).map((t) => `${t} ${ca[t]} vs ${cb[t]}`).join(", ")}`);
+    else say(`   ${db}: ${tables} tables, ${rows} rows, every count equal`);
+  }
+  // Who may open each database, and per-role settings in it: pg_dump of one
+  // database carries neither, and they are what keeps tenants apart.
+  const { Client: PgClient } = require("pg");
+  const access = async (host, port) => {
+    const cli = new PgClient({ host, port: Number(port), database: "postgres", user: config.TENANT_DB_SUPERUSER, password: config.TENANT_DB_SUPERUSER_PASSWORD });
+    await cli.connect();
+    const { rows } = await cli.query(
+      `SELECT d.datname, pg_get_userbyid(d.datdba) AS owner,
+              (SELECT array_agg(a::text ORDER BY a::text) FROM unnest(d.datacl) a) AS acl,
+              (SELECT array_agg(coalesce(r.rolname, '*') || ':' || array_to_string(s.setconfig, ';') ORDER BY 1)
+                 FROM pg_db_role_setting s LEFT JOIN pg_roles r ON r.oid = s.setrole
+                WHERE s.setdatabase = d.oid AND NOT EXISTS (SELECT 1 FROM unnest(s.setconfig) c WHERE c LIKE 'praxis.%')) AS settings
+         FROM pg_database d WHERE d.datname = ANY($1) ORDER BY 1`, [[config.DB_NAME, TENANT_DB]]);
+    await cli.end();
+    return JSON.stringify(rows);
+  };
+  const [accMain, accCopy] = await Promise.all([access(config.DB_HOST, config.DB_PORT), access(env.LOCAL_DB_HOST, env.LOCAL_DB_PORT)]);
+  if (accMain !== accCopy) failures.push(`database access differs:\n  main: ${accMain}\n  copy: ${accCopy}`);
+  else say("   database access and per-role settings identical");
+  if (failures.length) throw new Error(failures.join("\n"));
+}
+
+async function takeOver() {
+  const p = await agent.promoteDatabases();
+  if (p.dbs.length !== 2) throw new Error(`expected 2 copies to stop, stopped ${p.dbs.join(", ")}`);
+  const { Client } = require("pg");
+  const copy = new Client({
+    host: env.LOCAL_DB_HOST,
+    port: Number(env.LOCAL_DB_PORT),
+    database: TENANT_DB,
+    user: config.TENANT_DB_SUPERUSER,
+    password: config.TENANT_DB_SUPERUSER_PASSWORD,
+  });
+  await copy.connect();
+  const subs = (await copy.query("SELECT count(*)::int AS n FROM pg_subscription")).rows[0].n;
+  if (subs !== 0) throw new Error(`${subs} subscription(s) left after taking over`);
+  const { rows } = await copy.query(`
+    SELECT s.oid::regclass::text AS seq, c.oid::regclass::text AS rel, a.attname AS col
+      FROM pg_class s
+      JOIN pg_depend d ON d.objid = s.oid AND d.classid = 'pg_class'::regclass AND d.refclassid = 'pg_class'::regclass AND d.deptype IN ('a','i')
+      JOIN pg_class c ON c.oid = d.refobjid
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.refobjsubid
+     WHERE s.relkind = 'S'`);
+  for (const r of rows) {
+    const max = (await copy.query(`SELECT coalesce(max("${r.col}"), 0)::bigint AS m FROM ${r.rel}`)).rows[0].m;
+    const seq = (await copy.query(`SELECT last_value, is_called FROM ${r.seq}`)).rows[0];
+    const next = seq.is_called ? Number(seq.last_value) + 1 : Number(seq.last_value);
+    if (next !== Number(max) + 1) throw new Error(`${r.seq}: next value ${next}, but ${r.rel}.${r.col} tops out at ${max}`);
+  }
+  say(`   ${rows.length} sequences exactly past their columns`);
+  await copy.end();
+  say("PASSED: every migration reached the copy; schemas, access and counts identical; take-over clean");
+}
+
+main().then(
+  () => process.exit(0),
+  (err) => {
+    console.error(`[standby-ci] FAILED: ${err.stack || err.message}`);
+    process.exit(1);
+  },
+);

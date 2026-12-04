@@ -108,6 +108,13 @@ function iceConfigFor({ token, ttlSeconds, relayOnly = false, relay, secret }) {
     if (Number(relay.tlsPort) > 0) {
       urls.push(`turns:${relay.host}:${relay.tlsPort}?transport=tcp`);
     }
+    // The other server's relay (doc/STANDBY.md), TCP only: browsers rank a
+    // UDP relay above a TCP one, so calls stay on the nearer relay and use
+    // this one only when that does not answer. Both verify the same secret.
+    const backup = String(relay.backupHost || "").trim();
+    if (backup && backup !== relay.host) {
+      urls.push(`turn:${backup}:${relay.portTcp}?transport=tcp`);
+    }
     for (const url of urls) {
       servers.push({ urls: [url], username: cred.username, credential: cred.password });
     }

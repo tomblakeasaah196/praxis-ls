@@ -1,0 +1,198 @@
+# The live copy of Praxis LS on the ops server (doc/STANDBY.md).
+#
+# Installed at /opt/praxis-ops/standby by install.sh (Deploy Ops Server). The
+# standby agent is the only service install.sh starts; it brings up the others
+# once it holds the main server's settings (it needs them to start Postgres
+# with the same superuser, and the app with the same .env).
+#
+#   postgres  the copy of every database, by logical replication
+#   link      SSH tunnel to the main server's Postgres (only that one forward)
+#   redis     the app's cache and queues, this server's own
+#   api       the app, the SAME commit as the main server, built here for ARM.
+#             STANDBY_MODE: read-only, receiving no traffic, until it takes over
+#   worker    the jobs; runs only while this server stands in (profile active)
+#   turn      the second call relay (TURN_HOST_BACKUP on the main server)
+#   agent     keeps all of the above (agent/agent.js)
+#
+# Ports: Postgres on 127.0.0.1:5433 only (the main server's way back comes in
+# over SSH to that loopback port), the app on 127.0.0.1:3100 only (Caddy in
+# front when it stands in), and the relay on the host network. Nothing else.
+#
+# Local values (this server's addresses, the relays' names) are in .env beside
+# this file, written once at setup and never committed; app.env and
+# secrets/db.env are written by the agent from the main server's settings.
+name: praxis-standby
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+    container_name: praxis-standby-db
+    restart: unless-stopped
+    env_file:
+      - path: ./secrets/db.env
+        required: false
+    # wal_level=logical: while this server stands in, the main server catches
+    # up from it the same way. 300 connections: the app's own budget check
+    # (src/config/connection-budget.js) wants what the main server has.
+    # Twice the main server's locks per transaction: the copy replays a whole
+    # transaction at once, and a sandbox reset touches every table of a schema.
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_connections=300
+      - -c
+      - max_locks_per_transaction=128
+      - -c
+      - max_replication_slots=20
+      - -c
+      - max_wal_senders=20
+      - -c
+      - max_worker_processes=24
+      - -c
+      - max_logical_replication_workers=16
+      - -c
+      - max_sync_workers_per_subscription=4
+      - -c
+      - shared_buffers=2GB
+      - -c
+      - max_slot_wal_keep_size=10GB
+      - -c
+      - wal_receiver_timeout=60s
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging:
+      driver: json-file
+      options: { max-size: "50m", max-file: "5" }
+
+  link:
+    build: ./link
+    image: praxis-standby-link
+    container_name: praxis-standby-link
+    restart: unless-stopped
+    environment:
+      REMOTE_HOST: ${MAIN_HOST:-}
+      REMOTE_USER: praxis-repl
+      LOCAL_PORT: "5432"
+      REMOTE_PORT: "5432"
+    volumes:
+      - ./secrets/link:/secrets:ro
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    container_name: praxis-standby-redis
+    restart: unless-stopped
+    env_file: ./app.env
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD"']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  api:
+    image: praxis-standby-app:current
+    container_name: praxis-standby-api
+    restart: unless-stopped
+    env_file: ./app.env
+    environment:
+      PORT: "8080"
+      ENABLE_WORKERS: "false"
+    ports:
+      - "127.0.0.1:3100:8080"
+    volumes:
+      - ./appdata:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    logging:
+      driver: json-file
+      options: { max-size: "50m", max-file: "5" }
+
+  worker:
+    image: praxis-standby-app:current
+    container_name: praxis-standby-worker
+    profiles: ["active"]
+    restart: unless-stopped
+    env_file: ./app.env
+    command: ["node", "src/jobs/workers.js"]
+    volumes:
+      - ./appdata:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    logging:
+      driver: json-file
+      options: { max-size: "50m", max-file: "5" }
+
+  # The second call relay. Host networking for the relay's UDP port range, so
+  # the entrypoint (the main server's own, docker/coturn) refuses every
+  # private, loopback and Docker peer, exactly as on the main server.
+  turn:
+    image: coturn/coturn:4.18.0@sha256:bbefd3e1fdfdc0d58770fe01b581fd8b00d9f3a5580d00acb77cf719a6bc78e3
+    container_name: praxis-standby-turn
+    restart: unless-stopped
+    network_mode: host
+    env_file: ./app.env
+    entrypoint: ["/bin/sh", "/usr/local/bin/praxis-turn-entrypoint.sh"]
+    volumes:
+      - ./turn/docker-entrypoint.sh:/usr/local/bin/praxis-turn-entrypoint.sh:ro
+      - ./turn/no-tls:/etc/turn-tls:ro
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+
+  agent:
+    build: ./agent
+    image: praxis-standby-agent
+    container_name: praxis-standby-agent
+    restart: unless-stopped
+    environment:
+      STANDBY_ROOT: /opt/praxis-ops/standby
+      TZ: Africa/Lagos
+    volumes:
+      # The same path inside, so `docker compose` run from the agent resolves
+      # this file's relative paths to the host's.
+      - /opt/praxis-ops/standby:/opt/praxis-ops/standby
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The backup key opens the main server's settings capture and signs
+      # the request for it; the one mail file every ops component reads.
+      - ../backups/secrets/backup.key:/backup.key:ro
+      - ../alerts.env:/config/alerts.env:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now() - require('fs').statSync('/opt/praxis-ops/standby/state/status.json').mtimeMs < 180000 ? 0 : 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+volumes:
+  pgdata:
+  redisdata:
