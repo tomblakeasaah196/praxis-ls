@@ -60,7 +60,26 @@ module.exports = {
   // connections, one after the other and never nested: the departments are
   // identity data (live schema), the people are env-selected business data.
   // See employees.orgchart.js. Not field-masked: the projection is the mask.
-  orgChart: asyncHandler(async (req, res) => res.json({ data: await readOrgChart(req) })),
+  // The screen's read adds the person-card fields (photo, work contacts, login,
+  // last seen). The PDF and the AI read below do not: see "THE PERSON CARD" in
+  // employees.orgchart.js.
+  orgChart: asyncHandler(async (req, res) => {
+    const chart = await readOrgChart(req);
+    const cards = await req.tenantDb((c) => orgchart.cardRows(c));
+    res.json({ data: orgchart.withCards(chart, cards) });
+  }),
+  // Who is online right now, by login id: a small poll the chart makes every
+  // half minute so the green dot is live. Advisory (an empty map on any failure).
+  orgChartPresence: asyncHandler(async (req, res) => {
+    const cards = await req.tenantDb((c) => orgchart.cardRows(c));
+    const userIds = cards.filter((c) => c.user_id && !c.presence_hidden).map((c) => c.user_id);
+    const online = await orgchart.onlineNow({
+      slug: req.tenant && req.tenant.slug,
+      env: req.env || "live",
+      userIds,
+    });
+    res.json({ data: { online } });
+  }),
   orgChartPdf: asyncHandler(async (req, res) => {
     const chart = await readOrgChart(req);
     const lang = req.query && typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : null;

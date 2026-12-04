@@ -33,6 +33,19 @@ export type OrgPerson = {
   has_account: boolean;
   scope_id: string | null;
   reports_to: string | null;
+  /* The person card (5 Dec 2026). Absent on the PDF and AI reads, and all of
+     them optional so a chart without them still draws. */
+  /** Photo URL when HR has one; the avatar falls back to initials. */
+  avatar_ref?: string | null;
+  /** WORK email and phones. The personal ones are field-masked and never here. */
+  email?: string | null;
+  phone_mobile?: string | null;
+  phone_desk?: string | null;
+  /** The login to message and to read presence for. Null: no login. */
+  user_id?: string | null;
+  /** The member chose to hide when they were last here. */
+  presence_hidden?: boolean;
+  last_seen_at?: string | null;
 };
 
 export type OrgChart = {
@@ -47,6 +60,10 @@ export type OrgChart = {
 };
 
 export const fetchOrgChart = () => tenant<OrgChart>("/employees/org-chart");
+
+/** Who is online right now, keyed by login id. Advisory: `{}` when unknown. */
+export const fetchOrgPresence = () =>
+  tenant<{ online: Record<string, boolean> }>("/employees/org-chart/presence");
 
 /** The whole chart as a PDF, drawn on the server by the document engine. */
 export const downloadOrgChartPdf = (lang: "en" | "fr") =>

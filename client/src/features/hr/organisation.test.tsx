@@ -26,6 +26,7 @@ const fetchOrgChart = vi.fn();
 const setManager = vi.fn();
 const setDepartment = vi.fn();
 const moveDepartment = vi.fn();
+const fetchOrgPresence = vi.fn();
 vi.mock("@/lib/org-chart-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/org-chart-api")>("@/lib/org-chart-api");
   return {
@@ -34,6 +35,7 @@ vi.mock("@/lib/org-chart-api", async () => {
     setManager: (...a: unknown[]) => setManager(...a),
     setDepartment: (...a: unknown[]) => setDepartment(...a),
     moveDepartment: (...a: unknown[]) => moveDepartment(...a),
+    fetchOrgPresence: (...a: unknown[]) => fetchOrgPresence(...a),
   };
 });
 
@@ -57,10 +59,11 @@ const CHART: OrgChart = {
 
 const drag = { dataTransfer: { setData: () => {}, effectAllowed: "" } };
 
-/** The draggable row or card a person's name sits on. */
+/** The draggable avatar a person sits on, or the box a department's name sits on. */
 function boxOf(name: string): HTMLElement {
-  // By exact text: "Head: Amina Ndongo" on her department's box must not match.
-  const label = screen.getAllByText(name)[0];
+  // A person is an avatar button named "Name, Post"; a department is its heading.
+  const label =
+    screen.queryByRole("button", { name: new RegExp(`^${name}(,|$)`) }) ?? screen.getAllByText(name)[0];
   const box = label.closest("[draggable]");
   if (!box) throw new Error(`no draggable box for ${name}`);
   return box as HTMLElement;
@@ -115,14 +118,70 @@ describe("OrganisationPage", () => {
     setManager.mockReset().mockResolvedValue({});
     setDepartment.mockReset().mockResolvedValue({});
     moveDepartment.mockReset().mockResolvedValue({});
+    fetchOrgPresence.mockReset().mockResolvedValue({ online: {} });
   });
 
   it("shows employees who have no login, and who sit in no department", async () => {
+    const user = userEvent.setup();
     renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
     expect(await screen.findByRole("button", { name: /Brice Tchana/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Joseph Nkou/ })).toBeInTheDocument();
-    expect(screen.getAllByText("No Login").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("No Department")).toBeInTheDocument();
+    // The login is on the card, not printed beside every avatar.
+    await user.click(screen.getByRole("button", { name: /Brice Tchana/ }));
+    expect(await screen.findByText("No login yet")).toBeInTheDocument();
+  });
+
+  it("draws people as avatars, with no name or post printed in the box", async () => {
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await screen.findByRole("button", { name: /Brice Tchana/ });
+    // A name is written only as the avatar's accessible name and in the head
+    // line of the box: no second copy, and no pill beside it.
+    expect(screen.queryByText("Brice Tchana")).not.toBeInTheDocument();
+    expect(screen.queryByText("No Login")).not.toBeInTheDocument();
+    expect(screen.getByText("Head: Amina Ndongo")).toBeInTheDocument();
+    // The code and the per-box plus are gone; adding sits in the sheet.
+    expect(screen.queryByText("OPS")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add a department under/ })).not.toBeInTheDocument();
+  });
+
+  it("an avatar's card shows the person and offers Manage", async () => {
+    const user = userEvent.setup();
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await user.click(await screen.findByRole("button", { name: /^Amina Ndongo,/ }));
+    const card = await screen.findByRole("dialog", { name: "Amina Ndongo" });
+    expect(within(card).getByText("Managing Director")).toBeInTheDocument();
+    expect(within(card).getByText("SL-001")).toBeInTheDocument();
+    expect(within(card).getByText("Has a login")).toBeInTheDocument();
+    // Direct Reports: Brice reports to her.
+    expect(within(card).getByText("Direct Reports").nextElementSibling).toHaveTextContent("1");
+    expect(within(card).getByRole("button", { name: "Manage" })).toBeInTheDocument();
+  });
+
+  it("shows the work email, phone and a live online line when the chart carries them", async () => {
+    const user = userEvent.setup();
+    fetchOrgChart.mockResolvedValue({
+      ...CHART,
+      people: [
+        { ...CHART.people[0], user_id: "u-amina", email: "amina@smartls.cm", phone_mobile: "+237 600 000 000", last_seen_at: "2026-12-04T09:00:00Z" },
+        ...CHART.people.slice(1),
+      ],
+    });
+    fetchOrgPresence.mockResolvedValue({ online: { "u-amina": true } });
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await user.click(await screen.findByRole("button", { name: /^Amina Ndongo,/ }));
+    const card = await screen.findByRole("dialog", { name: "Amina Ndongo" });
+    expect(within(card).getByRole("link", { name: "amina@smartls.cm" })).toHaveAttribute("href", "mailto:amina@smartls.cm");
+    expect(within(card).getByRole("link", { name: "+237 600 000 000" })).toHaveAttribute("href", "tel:+237600000000");
+    await waitFor(() => expect(within(card).getByText("Online now")).toBeInTheDocument());
+  });
+
+  it("does not offer Message for someone with no login", async () => {
+    const user = userEvent.setup();
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await user.click(await screen.findByRole("button", { name: /Brice Tchana/ }));
+    const card = await screen.findByRole("dialog", { name: "Brice Tchana" });
+    expect(within(card).queryByRole("button", { name: /Message/ })).not.toBeInTheDocument();
   });
 
   it("dropping a person on another sets their manager through the employee edit", async () => {
@@ -171,7 +230,8 @@ describe("OrganisationPage", () => {
     const user = userEvent.setup();
     renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
     await user.click(await screen.findByRole("button", { name: /Joseph Nkou/ }));
-    const sheet = await screen.findByRole("dialog");
+    await user.click(await screen.findByRole("button", { name: "Manage" }));
+    const sheet = await screen.findByRole("dialog", { name: "Joseph Nkou" });
     await user.selectOptions(within(sheet).getByLabelText("Manager"), "p-boss");
     await user.click(within(sheet).getByRole("button", { name: "Change Manager" }));
     await waitFor(() => expect(setManager).toHaveBeenCalledWith("p-guard", "p-boss"));
