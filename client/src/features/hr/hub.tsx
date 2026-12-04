@@ -7,7 +7,7 @@
 import { TabbedHub } from "@/components/tabbed-hub";
 import { hubTabs } from "@/app/layout/areas";
 import { EmployeesPage } from "./employee-360";
-import { QueriesPage, SanctionsPage } from "./discipline";
+import { DisciplinePage } from "./discipline";
 import { PayrollPage } from "./payroll";
 import { VacanciesPage } from "./vacancy";
 import { ContractsPage } from "./contracts";
@@ -40,8 +40,7 @@ export function HrHub() {
         payroll: PayrollPage,
         recruitment: VacanciesPage,
         appraisals: AppraisalsPage,
-        queries: QueriesPage,
-        sanctions: SanctionsPage,
+        discipline: DisciplinePage,
         attendance: AttendancePage,
         leave: LeavePage,
         training: TrainingTab,

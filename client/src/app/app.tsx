@@ -722,6 +722,11 @@ export function App() {
                 path="hr/sops"
                 element={<KeepQueryRedirect to="/hr/training?view=procedures" />}
               />
+              {/* Queries and Sanctions became one Discipline tab (tracker I-07,
+                  4 Dec 2026). The old addresses keep working, query string
+                  included, so a bookmark or a bell still lands. */}
+              <Route path="hr/queries" element={<KeepQueryRedirect to="/hr/discipline" />} />
+              <Route path="hr/sanctions" element={<KeepQueryRedirect to="/hr/discipline" />} />
               <Route path="hr/:section" element={<HrHub />} />
               {/* Finance — one hub, deep-linkable tabs (per-section routes still resolve) */}
               <Route path="finance" element={<FinanceHub />} />

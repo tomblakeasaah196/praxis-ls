@@ -50,6 +50,7 @@ const search = require("./schemas/search");
 const companyProfile = require("./schemas/company-profile");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
+const hrDiscipline = require("./schemas/hr-discipline");
 
 // Named `exports.x =` assignments, NOT `module.exports = { x }`.
 //
@@ -242,3 +243,7 @@ exports.websiteMessages = websiteMessages;
 // Which grant a status change asks for, by target state: mounted by the routes
 // and read by the screens, so a button and its route cannot disagree.
 exports.transitionActions = transitionActions;
+// HR discipline (tracker I-07): the sanction types offered, which ones wait for
+// the CEO, the default answer deadline and the case stage. Shared because the
+// Discipline tab says "needs approval" on exactly the sanctions the API holds.
+exports.hrDiscipline = hrDiscipline;

@@ -1,10 +1,15 @@
 /**
  * AI action manifest (AI_ARCHITECTURE §2) for HR sanctions (MOD-71).
  *
- * A sanction is a disciplinary decision with a payroll consequence (a FINE
- * carries `amount_xaf`), so the assistant should be able to report on them and
- * to draft one for confirmation — never to apply one unseen. Every write here
- * is confirm-gated, like all of them, which is the point.
+ * A sanction is a disciplinary decision, so the assistant should be able to
+ * report on them and to draft one for confirmation, never to apply one unseen.
+ * Every write here is confirm-gated, like all of them, which is the point.
+ *
+ * A Suspension or Dismissal drafted here WAITS for an approver unless the CEO
+ * is the one asking: the AI path carries no MOD-71 approve grant, only the
+ * CEO flag (hr_sanction.service canApprove).
+ * Approving and declining are the approver's own writes, gated on `approve`.
+ * No fines: money from pay goes through payroll deductions (owner, 4 Dec 2026).
  */
 "use strict";
 
@@ -19,7 +24,7 @@ module.exports = {
   screens: [],
 
   reads: [
-    { key: "list_hr_sanctions", service: service.list, permission: { module: MOD, action: "view" }, describe: "List HR sanctions (filter by employee, type or active/lifted)." },
+    { key: "list_hr_sanctions", service: service.list, permission: { module: MOD, action: "view" }, describe: "List HR sanctions (filter by employee_id or status: PENDING_APPROVAL, ACTIVE, LIFTED, REJECTED)." },
     { key: "get_hr_sanction", service: service.get, permission: { module: MOD, action: "view" }, describe: "Get one HR sanction by id, with the query it followed." },
   ],
 
@@ -30,7 +35,7 @@ module.exports = {
       schema: validator.schemas.create,
       permission: { module: MOD, action: "create" },
       confirm: true,
-      describe: "Record a sanction against an employee (WARNING/SUSPENSION/DEMOTION/FINE/DISMISSAL), optionally citing the HR query it followed.",
+      describe: "Record a sanction against an employee (WARNING, REPRIMAND, SUSPENSION, DEMOTION or DISMISSAL), optionally citing the HR query it followed, which closes that query. A SUSPENSION needs an end_date. A SUSPENSION or DISMISSAL waits for the CEO's approval unless the CEO records it.",
     },
     {
       key: "update_hr_sanction",
@@ -38,7 +43,7 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: MOD, action: "edit" },
       confirm: true,
-      describe: "Amend a sanction by id (reason, amount, effective or end date).",
+      describe: "Amend a sanction by id (reason, effective or end date). Its type cannot change.",
     },
     {
       key: "lift_hr_sanction",
@@ -47,6 +52,22 @@ module.exports = {
       permission: { module: MOD, action: "edit" },
       confirm: true,
       describe: "Lift a sanction by id, ending it early.",
+    },
+    {
+      key: "approve_hr_sanction",
+      service: (c, p, actor) => service.approve(c, { id: p.hr_sanction_id, note: p.note, actor }),
+      schema: validator.schemas.aiDecide,
+      permission: { module: MOD, action: "approve" },
+      confirm: true,
+      describe: "Approve a Suspension or Dismissal that is waiting for approval, by id, so it takes effect. Optional note.",
+    },
+    {
+      key: "reject_hr_sanction",
+      service: (c, p, actor) => service.reject(c, { id: p.hr_sanction_id, note: p.note, actor }),
+      schema: validator.schemas.aiDecide,
+      permission: { module: MOD, action: "approve" },
+      confirm: true,
+      describe: "Decline a Suspension or Dismissal that is waiting for approval, by id, with a note saying why. The query it followed opens again for HR to decide.",
     },
   ],
 };

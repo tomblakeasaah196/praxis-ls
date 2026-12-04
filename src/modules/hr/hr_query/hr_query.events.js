@@ -5,4 +5,5 @@ module.exports = {
   UPDATED: "hr_query.updated",
   ARCHIVED: "hr_query.archived",
   RESPONDED: "hr_query.responded",
+  CLOSED: "hr_query.closed",
 };

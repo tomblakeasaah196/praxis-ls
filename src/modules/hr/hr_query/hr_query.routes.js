@@ -3,7 +3,7 @@
  *   GET  /hr/queries/mine
  *   POST /hr/queries/:id/respond
  * HR admin (MOD-71 grant; CEO bypasses):
- *   GET/POST/GET:id/PATCH:id/DELETE:id
+ *   GET/POST/GET:id/PATCH:id/DELETE:id, POST :id/close
  * The literal /mine is registered before /:id so it can't be captured as an id.
  */
 "use strict";
@@ -26,6 +26,9 @@ router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(M, "view"), controller.get);
 router.patch("/:id", requirePermission(M, "edit"), validator.update, controller.update);
+// Close with no sanction ("explanation accepted"). Sanctioning closes it too,
+// from POST /hr/sanctions with hr_query_id.
+router.post("/:id/close", requirePermission(M, "edit"), validator.close, controller.close);
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
 
 module.exports = { basePath: "/hr/queries", feature: null, router };

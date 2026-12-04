@@ -146,6 +146,10 @@ const NOTIFIABLE = {
   // ── HR lifecycle ──
   "leave_allowance.decided": { action: "view", title: "Leave request decided" },
   "hr_contract.status_changed": { action: "view", title: "Contract status changed" },
+  // Discipline (tracker I-07): an answer is the moment HR decides, so the
+  // people who hold MOD-71 are told. The employee is told about their own
+  // query and sanction directly by the hr_query / hr_sanction services.
+  "hr_query.responded": { action: "view", title: "An employee answered a query" },
 
   // ── Assets ──
   "asset.disposed": { action: "view", title: "Asset disposed" },
