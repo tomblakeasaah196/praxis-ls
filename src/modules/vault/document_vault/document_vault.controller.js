@@ -9,6 +9,7 @@ const COST_PROOF_TYPES = [
 const path = require("path");
 const service = require("./document_vault.service");
 const library = require("./document_vault.library");
+const { DOC_TYPES } = require("./document_vault.types");
 const outbox = require("./attachment_outbox.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
@@ -146,6 +147,34 @@ module.exports = {
     sendPaged(res, await req.tenantDb((c) => service.listLibrary(c, reach, req.query)));
   }),
 
+  // All, Added This Month, Pending Review, Signed: over what this reader may
+  // open on the tab asked, before any other filter.
+  tiles: asyncHandler(async (req, res) => {
+    const reach = await req.identityDb((c) => library.reachFor(c, req.user));
+    res.json({ data: await req.tenantDb((c) => service.libraryTiles(c, reach, { tab: req.query.tab })) });
+  }),
+
+  // The types a person filters by: the system's own (final invoice, payslip…)
+  // and the tenant's Document Type list, each once, by name. Labels only, so
+  // the list says nothing about which documents exist.
+  types: asyncHandler(async (req, res) => {
+    const system = Object.entries(DOC_TYPES)
+      .filter(([code]) => !library.OTHER_TYPES.includes(code))
+      .map(([code, t]) => ({ code, label: library.titled(t.label), label_fr: t.label_fr || null }));
+    const tenantTypes = await req.tenantDb(async (c) =>
+      (await c.query(
+        "SELECT code, name_en AS label, name_fr AS label_fr FROM dictionary_ref WHERE kind = 'DOCUMENT_TYPE' AND is_active ORDER BY sort_order, name_en",
+      )).rows);
+    const seen = new Set(system.map((t) => t.code));
+    res.json({ data: [...system, ...tenantTypes.filter((t) => !seen.has(t.code))].sort((a, b) => String(a.label).localeCompare(String(b.label))) });
+  }),
+
+  // The route has checked the reader may open this file; its versions are the
+  // same document, so they share its reader.
+  versions: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => service.versionsOf(c, req.params.id)) });
+  }),
+
   // The route has already checked this reader may open it; the row carries
   // its library name and area beside the stored fields callers already read.
   get: asyncHandler(async (req, res) => {
@@ -171,11 +200,20 @@ module.exports = {
   }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
+    // A new version may only replace a file this person may read: the same
+    // rule as opening it, checked before a byte is stored.
+    if (b.replaces_doc_id) {
+      const readable = await req.tenantDb((docClient) =>
+        req.identityDb((identityClient) =>
+          service.assertDocumentAccess(docClient, identityClient, b.replaces_doc_id, req.user, "view")));
+      if (!readable) throw new AppError("NOT_FOUND", "The file this replaces was not found", 404);
+    }
     const data = await req.tenantDb(async (c) => {
+      const inherited = b.replaces_doc_id ? await service.newVersionOf(c, b.replaces_doc_id) : {};
       // A registry reference decides the stored `doc_type` text, so the two can
       // never drift. A caller that sends only the free-text type still works —
       // that is every pre-0669 caller.
-      let docType = b.doc_type || null;
+      let docType = b.doc_type || inherited.docType || null;
       if (b.doc_type_ref_id) {
         const { rows } = await c.query(
           "SELECT code FROM dictionary_ref WHERE ref_id = $1 AND kind = 'DOCUMENT_TYPE'",
@@ -187,11 +225,18 @@ module.exports = {
       // One call for both transports: multipart lands on req.file, the legacy
       // base64 body on req.body.data_url. See shared/http/upload.middleware.
       const file = readUpload(req);
+      // What the person typed wins; a new version takes the rest from the
+      // file it replaces.
+      const given = (key, from) => (b[key] !== undefined && b[key] !== null ? b[key] : inherited[from] ?? null);
       const uploaded = await service.createDocument(c, {
-        entityRef: b.entity_ref, docType, dataUrl: b.data_url, file,
-        fileContext: b.file_context, folderRef: b.folder_ref, dossierId: b.dossier_id,
-        docTypeRefId: b.doc_type_ref_id || null, clientId: b.client_id || null,
+        entityRef: given("entity_ref", "entityRef"), docType, dataUrl: b.data_url, file,
+        fileContext: given("file_context", "fileContext"), folderRef: given("folder_ref", "folderRef"),
+        dossierId: given("dossier_id", "dossierId"),
+        docTypeRefId: given("doc_type_ref_id", "docTypeRefId"), clientId: given("client_id", "clientId"),
         originalName: b.original_name || (file && file.originalname) || null,
+        title: given("title", "title"), area: given("area", "area"), tags: given("tags", "tags"),
+        expiresOn: given("expires_on", "expiresOn"),
+        replacesDocId: inherited.replacesDocId || null, versionNo: inherited.versionNo || null,
         // An upload attached to an operations file follows legacy's rules —
         // 5 MB, PDF/PNG/JPG, contents checked. Uploads elsewhere (HR files,
         // finance scans) keep the vault's wider defaults untouched.
@@ -204,7 +249,7 @@ module.exports = {
         // evidence live in somebody's inbox instead of on the line it proves.
         // The cap rises with the type list because a multi-page colour scan of
         // a customs file clears 5 MB routinely; contents are still sniffed.
-        ...(b.dossier_id
+        ...(given("dossier_id", "dossierId")
           ? docType === "COST_PROOF"
             ? { maxBytes: 15 * 1024 * 1024, allowedTypes: COST_PROOF_TYPES, sniff: true }
             : { maxBytes: 5 * 1024 * 1024, allowedTypes: ["application/pdf", "image/png", "image/jpeg", "image/jpg"], sniff: true }

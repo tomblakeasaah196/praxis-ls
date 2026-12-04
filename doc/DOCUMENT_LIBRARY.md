@@ -2,7 +2,8 @@
 
 Owner decisions of 4 December 2026. Code: `src/modules/vault/document_vault/document_vault.library.js`
 (the rule and the names), `document_vault.repo.js` (`libraryPage`, `libraryRows`, `isReadable`),
-`client/src/features/vault/documents.tsx` (the screen).
+`client/src/features/vault/documents.tsx` (the screen), `document-panel.tsx` (the open document),
+`document-upload.tsx` and `client/src/lib/document-library-api.ts` (the guided upload).
 
 ## 1. Who sees a document
 
@@ -14,6 +15,7 @@ One rule (`library.readable`) serves all four doors.
 | CEO | Everything |
 | Anyone | What they uploaded |
 | Holder of the document's module grant (`view`) | That module's documents: MOD-51 final invoices, MOD-17 payslips, MOD-60 purchase orders… |
+| Holder of any module grant of an area (`view`) | A file uploaded to the library under that area: an HR policy is read by HR, a tariff by Sales. MOD-64 does not count as an area's grant |
 | The employee a personal document is about | Their own payslip, contract, salary advance agreement. Never anyone else's |
 | Vault administrator (MOD-64 `edit`) | Every business document except personal ones (payslips, contracts, CVs, staff files) and mail |
 | MOD-64 `view` alone | The screen, not the files |
@@ -56,16 +58,57 @@ stays a `.png`.
 Finance, Sales, Operations, Procurement, HR, Company, from the module number (MOD-01..10 Company,
 11..19 and 71 HR, 20..28 Sales, 29..45 Operations, 46..59 and 76 Finance, 60..62 Procurement).
 The vault's own files (signature certificates, certified exports) and untyped uploads are Company.
+A file uploaded to the library names its area (`document_vault.area`), and that wins.
 
 ## 5. Preview
 
 The preview dialog shows PDF, images and plain text. Office files (Word, Excel) and anything else
 are downloaded.
 
-## 6. Build plan
+## 6. Finding a document
+
+All filters are the server's (`filtersOf` in the repo), so a page of 25 is always 25 matches.
+
+| Control | Filter |
+|---|---|
+| Tiles | All (clears every filter), Added This Month (`from` = the 1st), Pending Review (`status=PENDING`), Signed (`signed=1`: a completed signature request or a document signature). Each counts what this reader may open |
+| Area chips | `area` |
+| Search | Name, number, party, title, tags, file name (`q`) |
+| More Filters | Document Type (`doc_type`), Belongs To (`belongs_kind` client, supplier, entity, employee or dossier, with `belongs_id`), Added By Me (`mine`), Added From and To (`from`, `to`), Status, Format (`pdf`, `image`, `office`, `other`), Signed |
+
+Only the newest version of a file is listed (`CURRENT`). `?focus=<doc_id>` opens one document,
+read by id under the same rule. The open document's **Open Record** goes to its record's screen
+(`recordUrl`) and is offered only when the reader may open that screen.
+
+## 7. Uploading
+
+**Upload Documents** (MOD-64 `create`) takes one or several files through the upload engine.
+**Belongs To** decides where each is filed, and offers only the records the person may change:
+
+| Belongs To | Filed on | Expiry and reminders |
+|---|---|---|
+| Corporate Entity (MOD-01 `edit`) | `entity_document`, the entity's register | The register's expiry, read by its renewal reminders |
+| Client (MOD-03) or Supplier (MOD-04) | `client_document`, `supplier_document` | The register's expiry |
+| Employee (MOD-12) | `employee_document`, the staff file | The register's expiry |
+| Operations File (MOD-29) | The library, with `dossier_id` | The library's own (PR 3) |
+| No Record | The library, with the area chosen | The library's own (PR 3) |
+
+A register row is created first and the file names it (`<table>:<id>`); if linking the file then
+fails, the attachment outbox links it. The Document Type is the register's own list, or the
+`DOCUMENT_TYPE` dictionary for the library (**+** adds one, MOD-05 `create`).
+
+## 8. Versions
+
+**Upload New Version** files one file with `replaces_doc_id`. It takes the place, type, title,
+area, tags and expiry of the file it replaces, and its version number plus one. A file already
+replaced refuses a second new version (409 `ALREADY_REPLACED`). The open document lists every
+version; an older one opens in the preview. Archiving asks for the vault's `delete` grant and the
+right to change the file through its record.
+
+## 9. Build plan
 
 | PR | Scope | State |
 |---|---|---|
-| 1 | Access follows the record (list, open, download, ⌘K, AI read); names; areas; Mail Attachments apart; download names | This PR |
-| 2 | Library screen: KPI tiles (All, Added This Month, Pending Review, Signed), area chips, one search, More Filters (type, Belongs To, Mine, date added, status, format), side panel with preview, details, versions and Open Record; guided upload (title, Document Type with + Add, Belongs To, expiry, tags, several files, Upload New Version). A file for a corporate entity, client, supplier or employee goes through that record's register, with its expiry and reminders | Next |
+| 1 | Access follows the record (list, open, download, ⌘K, AI read); names; areas; Mail Attachments apart; download names | Done |
+| 2 | Library screen: KPI tiles (All, Added This Month, Pending Review, Signed), area chips, one search, More Filters (type, Belongs To, Mine, date added, status, format), side panel with preview, details, versions and Open Record; guided upload (title, Document Type with + Add, Belongs To, expiry, tags, several files, Upload New Version). A file for a corporate entity, client, supplier or employee goes through that record's register, with its expiry and reminders | This PR |
 | 3 | Document activity (opens, downloads), Recently Opened, Activity tab for MOD-64 `edit` and per document; Expiring Soon tile, Expired status and 60/30/7/day reminders for files with no register | After 2 |
