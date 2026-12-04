@@ -56,20 +56,22 @@ const BASELINE = path.join(
  *
  * It answers the queries applyTracked actually issues — ensureLedger's two
  * DDL statements, appliedSet's SELECT, the per-file BEGIN/COMMIT, the
- * migration SQL itself (prefixed with SET search_path) and the ledger
- * INSERT — and records enough about each to let the tests below say not
- * just "how many" but "which file, with which hash, and in what order".
+ * migration itself (its SET search_path, then its statements one at a time,
+ * migrator.runFileSql) and the ledger INSERT — and records enough about each
+ * to let the tests below say not just "how many" but "which file, with which
+ * hash, and in what order".
  */
 function ledgerClient() {
   const applied = new Map(); // scope -> Map(filename -> sha256)
   const out = {
     applied,
-    ddl: [], // every migration-SQL execution, in order
+    ddl: [], // every run of a migration file (its SET search_path), in order
+    statements: [], // every statement those runs sent, in order
     inserts: [], // every ledger INSERT's params, in order
     begins: 0,
     commits: 0,
     rollbacks: 0,
-    failOnDdl: null, // 1-based index into `ddl` that throws (failure injection)
+    failOnDdl: null, // 1-based index into `ddl`: that file run fails part way (failure injection)
     async query(text, params) {
       if (/CREATE TABLE IF NOT EXISTS public\.schema_migration/.test(text)) {
         return { rows: [] }; // the table "exists" from the first call on
@@ -101,11 +103,16 @@ function ledgerClient() {
         out.rollbacks += 1;
         return { rows: [] };
       }
-      // Everything else is a migration file's SQL, prefixed with its
-      // SET search_path — the thing a replay must prove runs exactly once.
-      out.ddl.push(text);
+      // A file runs as its SET search_path, then its statements one by one
+      // (migrator.runFileSql). The SET marks one run of a file — the thing a
+      // replay must prove happens exactly once.
+      if (/^SET search_path = /.test(text)) {
+        out.ddl.push(text);
+        return { rows: [] };
+      }
+      out.statements.push(text);
       if (out.failOnDdl === out.ddl.length) {
-        throw new Error(`injected failure on ddl #${out.ddl.length}`);
+        throw new Error(`injected failure in file run #${out.ddl.length}`);
       }
       return { rows: [] };
     },

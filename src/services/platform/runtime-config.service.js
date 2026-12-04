@@ -235,7 +235,9 @@ async function turn() {
   const row = await readVault("network", "turn");
   const v = (row && row.value) || {};
 
-  const host = String(pick(v.host, config.TURN_HOST, "") || "").trim();
+  // The standby names its own relay here (doc/STANDBY.md): the console's
+  // value is replicated from the main server and names the main relay.
+  const host = String(config.TURN_HOST_OVERRIDE || pick(v.host, config.TURN_HOST, "") || "").trim();
   // The VALUE is deliberately not a field on the object below. This is a
   // description of the relay — passed around, returned to callers, shaped
   // into a console response — and the one value that must not leak has no
@@ -252,6 +254,9 @@ async function turn() {
   return {
     // Settable from the console: the API is their only reader.
     host,
+    // The other server's relay, offered over TCP only so it is the fallback
+    // (smartcomm.turn.service.js). Env-only: it follows the servers, not a tenant.
+    backupHost: String(config.TURN_HOST_BACKUP || "").trim(),
     portTcp: num(pick(v.port_tcp, config.TURN_PORT_TCP), 3478),
     transports: String(pick(v.transports, config.TURN_TRANSPORTS, "udp,tcp")),
     stunUrls: String(pick(v.stun_urls, config.STUN_URLS, "") || ""),

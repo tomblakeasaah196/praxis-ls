@@ -7,8 +7,10 @@
  * last weekly restore test went. Status and Backups show these same panels
  * when the main server does not answer.
  *
- * The Restore button that brings Praxis LS up here is the next update (PR 4).
- * Its place is kept, switched off, so nobody looks for it elsewhere.
+ * The live copy (doc/STANDBY.md) is shown here too: which server is active,
+ * how far behind each database's copy is, and the last switches. The buttons
+ * that switch over and back come with the controller; their place is kept,
+ * switched off, so nobody looks for them elsewhere.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -24,6 +26,8 @@ import {
   watchAvailable,
   watchOverview,
   type WatchOverview,
+  type WatchStandby,
+  type WatchStandbyDb,
   type WatchTarget,
 } from "@/lib/watch-api";
 import { Button, Card, Empty, Loading, PageHeader } from "@/components/ui";
@@ -35,6 +39,71 @@ const EVERY_MS = 60_000;
 function targetState(t: WatchTarget): "up" | "degraded" | "down" {
   if (t.ok) return "up";
   return t.down_since ? "down" : "degraded";
+}
+
+function copyState(d: WatchStandbyDb): "up" | "degraded" | "down" {
+  if (d.stale) return "degraded";
+  if (d.level === "ok") return "up";
+  return d.level === "broken" ? "down" : "degraded";
+}
+
+function copyDetail(d: WatchStandbyDb): string {
+  if (d.level === "copying") return d.says;
+  if (d.lag_seconds === null) return d.says;
+  return d.lag_seconds < 2 ? "Up to the second" : `${Math.round(d.lag_seconds)} s behind${d.deferred ? `, ${d.deferred} schema change(s) waiting` : ""}`;
+}
+
+const EVENT_LABEL: Record<string, string> = {
+  promote: "Took over",
+  "reverse-sync": "Main server catching up",
+  return: "Handed back",
+  "return-refused": "Hand back refused",
+};
+
+/** The live copy on the second server, from its standby agent. */
+function LiveCopyCard({ s }: { s: WatchStandby | null | undefined }) {
+  if (!s) {
+    return (
+      <Card title="Live Copy" about="A copy of every database on the second server, kept a few seconds behind the main server, ready to take over if it fails.">
+        <div className="empty-state"><b>The live copy has not reported yet</b></div>
+      </Card>
+    );
+  }
+  const worst = s.databases.some((d) => d.level === "broken") ? "down" : s.databases.every((d) => d.level === "ok" && !d.stale) && s.databases.length ? "up" : "degraded";
+  const label = s.role === "active" ? "Standing In" : worst === "up" ? "In Step" : worst === "down" ? "Stopped" : s.databases.some((d) => d.level === "copying") ? "First Copy" : "Behind";
+  const last = s.history.length ? s.history[s.history.length - 1] : null;
+  return (
+    <Card
+      title="Live Copy"
+      about="A copy of every database on the second server, kept a few seconds behind the main server, ready to take over if it fails. Documents live in shared storage that both servers read."
+      actions={<HealthPill state={s.role === "active" ? "degraded" : worst} label={label} />}
+      flush
+    >
+      {(!s.fresh || s.problems.length > 0 || s.settings_error) && (
+        <div className="stack" style={{ padding: 12, gap: 8 }}>
+          {!s.fresh && <Callout tone="warn">The standby agent last reported {ago(s.at)}. It may have stopped.</Callout>}
+          {s.settings_error && <Callout tone="warn">{s.settings_error}</Callout>}
+          {s.problems.filter((p) => p !== s.settings_error).map((p) => <Callout key={p} tone="bad">{p}</Callout>)}
+        </div>
+      )}
+      <div style={{ padding: 12 }}>
+        <KeyValue
+          items={[
+            ["Active Server", s.role === "active" ? "Second server (standing in)" : "Main server"],
+            ["App On The Copy", s.app ? `${s.app.up ? "Running" : "Not running"}${s.app.commit ? `, version ${s.app.commit.slice(0, 8)}` : ""}${s.build?.building ? ", new version building" : ""}` : "Not built yet"],
+            ["Last Switch", last ? `${EVENT_LABEL[last.event] ?? last.event}, ${fmtDateTime(last.at ?? "")}${last.ms ? ` (${Math.round(last.ms / 1000)} s)` : ""}` : "None yet"],
+          ]}
+        />
+      </div>
+      {s.databases.length > 0 && (
+        <StatusList label="Database copies">
+          {s.databases.map((d) => (
+            <StatusRow key={d.db} state={copyState(d)} name={d.db} detail={copyDetail(d)} />
+          ))}
+        </StatusList>
+      )}
+    </Card>
+  );
 }
 
 /** The overview, reloaded every minute while the page is open. */
@@ -160,10 +229,10 @@ export function OpsServerPanels({ data, only }: { data: WatchOverview; only?: "s
     </Card>
   );
 
-  const restoreCard = (
-    <Card title="Restore" about="Brings Praxis LS up on the second server from the newest backup and points praxisls.com at it. It comes with the stand-in update.">
+  const switchCard = (
+    <Card title="Switch Over" about="Moves Praxis LS to the live copy on the second server, and back again. It comes with the automatic switch update.">
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-        <Button variant="primary" disabled>Restore On This Server</Button>
+        <Button variant="primary" disabled>Switch Now</Button>
         <span className="muted">Not available yet</span>
       </div>
     </Card>
@@ -172,9 +241,10 @@ export function OpsServerPanels({ data, only }: { data: WatchOverview; only?: "s
   return (
     <div className="stack" style={{ gap: 16 }}>
       {only !== "backups" && mainCard}
+      {only !== "backups" && <LiveCopyCard s={data.standby} />}
       {only !== "status" && backupsCard}
       {only !== "status" && testCard}
-      {restoreCard}
+      {switchCard}
     </div>
   );
 }

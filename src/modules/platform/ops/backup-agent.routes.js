@@ -16,5 +16,6 @@ const router = express.Router();
 router.get("/catalogue", c.requireAgent, c.catalogue);
 router.get("/file", c.requireAgent, validateQuery("agentFile"), c.file);
 router.post("/report", c.requireAgent, validateBody("agentReport"), c.report);
+router.get("/host-settings", c.requireAgent, c.settings);
 
 module.exports = router;

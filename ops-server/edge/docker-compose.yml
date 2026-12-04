@@ -59,6 +59,7 @@ services:
       TZ: Africa/Lagos
       WATCHER_STATUS: /watcher/status.json
       AGENT_STATE: /backups/state/state.json
+      STANDBY_STATUS: /standby/status.json
       BACKUP_DATA: /backups/data
       KEY_FILE: /secrets/watch.key
       WATCH_STATE_DIR: /state
@@ -73,6 +74,9 @@ services:
       - ../monitoring/state:/watcher:ro
       - ../backups/state:/backups/state:ro
       - ../backups/data:/backups/data:ro
+      # The live copy's status (doc/STANDBY.md); only status.json in it is
+      # readable by this service's group.
+      - ../standby/state:/standby:ro
       - ./secrets:/secrets:ro
     # Healthy while it answers at all: a 503 from /watch/health is the
     # WATCHER having stopped, which the GitHub probe reports, not this.

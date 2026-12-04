@@ -29,13 +29,27 @@ test -f "$ROOT/platform-console/dist/index.html" || { echo "no console build in 
 grep -rqs --include='*.js' "$VITE_PLATFORM_API_BASE" "$ROOT/platform-console/dist/assets" \
   || { echo "the console build does not carry $VITE_PLATFORM_API_BASE; rebuild with it set" >&2; exit 1; }
 
-mkdir -p "$STAGE/edge" "$STAGE/site" "$STAGE/watch" "$STAGE/watcher" "$STAGE/backup-agent"
+mkdir -p "$STAGE/edge" "$STAGE/site" "$STAGE/watch" "$STAGE/watcher" "$STAGE/backup-agent" \
+  "$STAGE/standby/agent" "$STAGE/standby/link" "$STAGE/standby/turn"
 cp -R "$ROOT/ops-server/edge/conf" "$ROOT/ops-server/edge/docker-compose.yml" "$STAGE/edge/"
 cp -R "$ROOT/platform-console/dist/." "$STAGE/site/"
 cp "$ROOT/ops-server/watch/watch.js" "$ROOT/src/services/platform/watch-pass.js" "$ROOT/src/services/platform/backup-ladder.js" "$STAGE/watch/"
 cp "$ROOT/ops/monitoring/watcher/watcher.js" "$ROOT/ops/monitoring/watcher/docker-compose.yml" "$ROOT/ops/monitoring/watcher/install.sh" "$ROOT/src/services/platform/alert-mail.js" "$STAGE/watcher/"
 cp "$ROOT/ops-server/backup-agent/"{agent.js,mail.js,Dockerfile,docker-compose.yml,install.sh} "$ROOT/src/services/platform/backup-ladder.js" "$ROOT/src/services/platform/alert-mail.js" "$STAGE/backup-agent/"
 cp "$ROOT/ops-server/deploy/"{install-all.sh,receive.sh,tls-mode.sh} "$STAGE/"
+
+# The live copy (doc/STANDBY.md): the agent with the database objects it
+# shares with the main server and the mail it shares with the other ops
+# components, the tunnel, the relay's entrypoint (the main server's own), and
+# this commit's source for the agent to build the app from, natively for ARM.
+cp "$ROOT/ops-server/standby/"{docker-compose.yml,install.sh} "$STAGE/standby/"
+cp "$ROOT/ops-server/standby/agent/"{agent.js,plan.js,Dockerfile} "$ROOT/src/services/platform/standby/objects.js" \
+   "$ROOT/ops-server/backup-agent/mail.js" "$ROOT/src/services/platform/alert-mail.js" "$STAGE/standby/agent/"
+cp "$ROOT/ops-server/standby/link/"{Dockerfile,link.sh} "$STAGE/standby/link/"
+cp "$ROOT/docker/coturn/docker-entrypoint.sh" "$STAGE/standby/turn/"
+# Only what the image build reads (.dockerignore drops the rest anyway).
+git -C "$ROOT" archive --format=tar.gz -o "$STAGE/standby/source.tar.gz" HEAD -- . \
+  ':(exclude)doc' ':(exclude)tests' ':(exclude)postman' ':(exclude)client/e2e'
 
 # The commit checked out, which is the one deployed (GITHUB_SHA names the run's
 # trigger, which after a rollback Deploy is not what was shipped).
