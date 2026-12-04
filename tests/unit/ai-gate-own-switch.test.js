@@ -13,8 +13,8 @@ jest.mock("../../src/modules/ai/governance/governance.repo", () => ({
   featureStateOn: jest.fn(),
   getFlag: jest.fn(async () => null),
   grantFor: jest.fn(async () => null),
-  activeBudget: jest.fn(async () => null),
-  spentInPeriod: jest.fn(async () => 0),
+  currentCap: jest.fn(async () => null),
+  spentBetween: jest.fn(async () => 0),
 }));
 jest.mock("../../src/services/platform/entitlement.service", () => ({ guard: jest.fn(async () => true) }));
 jest.mock("../../src/services/tenant/registry.service", () => ({ tenantIdOf: () => "t1" }));
@@ -60,11 +60,11 @@ describe("canUseFeature — whose switch", () => {
     },
   );
 
-  it("the per-user grant still applies to the posting feature", async () => {
-    repo.grantFor.mockResolvedValueOnce({ revoked_at: "2026-10-01T00:00:00Z" });
+  it("a per-person grant no longer applies to it (3 Dec 2026: no per-person AI grants)", async () => {
+    repo.grantFor.mockResolvedValue({ revoked_at: "2026-10-01T00:00:00Z" });
     const out = await governance.canUseFeature({}, { userId: "u1", featureKey: "ai.dictionary_posting" });
-    expect(out.allowed).toBe(false);
-    expect(out.reason).toMatch(/no active access grant/);
+    expect(out.allowed).toBe(true);
+    expect(repo.grantFor).not.toHaveBeenCalled();
   });
 });
 

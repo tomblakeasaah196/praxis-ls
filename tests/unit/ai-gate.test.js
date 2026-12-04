@@ -43,18 +43,18 @@ describe("assistant governance gate", () => {
     expect(v.allowed).toBe(true);
   });
 
-  test("enabled but the user's grant is revoked → blocked", async () => {
+  test("a revoked per-person grant no longer blocks: access is the MOD-78 role line", async () => {
     const v = await governance.canUseFeature(
       fakeClient({ enabled: true, grant: { revoked_at: "2026-01-01" } }),
       { userId: user.user_id, featureKey: "assistant" },
     );
-    expect(v.allowed).toBe(false);
+    expect(v.allowed).toBe(true);
   });
 
   test("enabled + budget hard-capped → blocked", async () => {
     const client = fakeClient({
       enabled: true,
-      period: { period_id: "p1", soft_cap_xaf: 100, hard_cap_xaf: 200 },
+      period: { period_id: "p1", hard_cap_xaf: 200 },
       spent: 250,
     });
     const res = await orchestrator.ask({ client, user, message: "hi" });

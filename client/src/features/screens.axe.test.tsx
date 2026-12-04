@@ -1923,23 +1923,53 @@ const AREAS: Area[] = [
     area: "AI control",
     screens: [
       {
-        name: "AI vendors",
-        render: () => <aiControl.AiVendorsPage />,
+        name: "AI overview",
+        render: () => <aiControl.AiOverviewPage />,
         routes: {
-          "/ai": [
-            {
-              vendor: "anthropic",
-              current_model: "claude",
-              has_key: true,
-              is_active: true,
+          "/ai/governance/overview": {
+            budget: {
+              month_start: "2026-12-01",
+              month_end: "2026-12-31",
+              spent_xaf: 84000,
+              cap_xaf: 100000,
+              warn_at_xaf: 80000,
+              pct_used: 84,
+              state: "WARN",
             },
-          ],
+            questions: 3,
+            avg_cost_per_question_xaf: 12.5,
+            people: [{ user_id: "u1", name: "Awa", questions: 3, spent_xaf: 84000 }],
+            recent: [
+              {
+                key: "m1",
+                asked_at: "2026-12-04T09:00:00Z",
+                user_id: "u1",
+                name: "Awa",
+                question: "How many open files?",
+                feature_key: "assistant",
+                cost_xaf: 12.5,
+              },
+            ],
+          },
         },
       },
       {
-        name: "AI features",
-        render: () => <aiControl.AiFeaturesPage />,
-        routes: { "/ai": [{ feature_key: "summarise", is_enabled: true }] },
+        name: "AI settings",
+        render: () => <aiControl.AiSettingsPage />,
+        routes: {
+          "/ai/governance/budget": {
+            month_start: "2026-12-01",
+            month_end: "2026-12-31",
+            spent_xaf: 0,
+            cap_xaf: 100000,
+            warn_at_xaf: 80000,
+            pct_used: 0,
+            state: "OK",
+          },
+          "/ai/governance/features": [
+            { feature_key: "ai.dictionary_posting", is_enabled: true },
+          ],
+        },
       },
     ],
   },

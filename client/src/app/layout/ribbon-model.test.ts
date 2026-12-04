@@ -31,7 +31,7 @@ function grant(byGroup: Record<string, string[]>): NavAccess {
 }
 
 const ALL = grant({
-  monitor: ["MOD-00A", "MOD-64", "MOD-74"],
+  monitor: ["MOD-00A", "MOD-64", "MOD-74", "MOD-78"],
   engage: [
     "MOD-20",
     "MOD-21",
@@ -119,6 +119,21 @@ function placement() {
   return out;
 }
 
+describe("Praxis AI is a role permission (MOD-78, 3 Dec 2026)", () => {
+  const monitorAreas = (byGroup: Record<string, string[]>) =>
+    (buildRibbon(grant(byGroup)).find((f) => f.key === "monitor")?.areas ?? []).map(
+      (a) => a.area.key,
+    );
+
+  it("is not offered to a role without the Praxis AI line", () => {
+    expect(monitorAreas({ monitor: ["MOD-00A", "MOD-64", "MOD-74"] })).not.toContain("ai");
+  });
+
+  it("is offered, under Overview, to a role that holds it", () => {
+    expect(monitorAreas({ monitor: ["MOD-00A", "MOD-78"] })).toContain("ai");
+  });
+});
+
 describe("an area lands under exactly one verb", () => {
   it("puts every area somewhere, and only once", () => {
     const placed = Object.values(placement()).flat();
@@ -129,10 +144,10 @@ describe("an area lands under exactly one verb", () => {
 
   it("files each area where a person would look for it", () => {
     expect(placement()).toEqual({
-      // `ai` is the assistant's workspace, gated on MOD-00A like the Control
-      // Tower — so it votes `monitor` and files under Overview. Its admin
-      // counterpart, `ai-control` (MOD-67), stays in `configure`. The split is
-      // deliberate: use the assistant here, govern it there.
+      // `ai` is the assistant's workspace, gated on MOD-78 (Praxis AI), which
+      // sits in the monitor group, so it files under Overview. Its admin
+      // counterpart, `ai-control` (MOD-70), stays in `configure`. The split is
+      // deliberate: use the assistant here, set its budget there.
       monitor: ["tower", "workspace", "ai", "comms", "support"],
       engage: ["sales", "commercial", "procurement"],
       fulfill: ["operations", "wms", "fleet"],

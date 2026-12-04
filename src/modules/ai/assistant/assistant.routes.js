@@ -1,8 +1,19 @@
 /** AI assistant surface (/api/tenant/ai). Auth + ai.assistant.backend feature;
- *  governance.canUseFeature is re-checked inside the orchestrator. */
+ *  governance.canUseFeature is re-checked inside the orchestrator.
+ *
+ *  WHO MAY USE IT is the Praxis AI line in role permissions, MOD-78 (owner
+ *  decision, 3 Dec 2026; there is no per-person AI grant any more):
+ *    view            every route here: ask, read your own threads, export a table
+ *    create or edit  also CONFIRM a change the assistant prepared; the
+ *                    controller tells the orchestrator the same thing up front
+ *                    (`allowWrites`) so it does not prepare one for a reader
+ *  The target module's own grant is still checked on every confirm by
+ *  `actionAuthz`: MOD-78 decides whether a person may talk to the assistant,
+ *  never what it may see or change on their behalf. */
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
+const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
 const c = require("./assistant.controller");
 const { validate } = require("./assistant.validator");
@@ -27,8 +38,16 @@ const aiAskLimiter = makeLimiter({
   keyGenerator: (req) => `ai:${req.user && req.user.user_id ? req.user.user_id : req.ip}`,
 });
 
+/** Praxis AI (platform 0134). Exported for the controller and the tests. */
+const MODULE = "MOD-78";
+/** Confirming a prepared change: create or edit on MOD-78, either will do. */
+const WRITE_GRANTS = [[MODULE, "create"], [MODULE, "edit"]];
+
 const router = express.Router();
 router.use(authMiddleware);
+// Every route below is part of using the assistant, so one gate covers them;
+// mounted before the routes so none can be added without it.
+router.use(requirePermission(MODULE, "view"));
 router.post("/ask", aiAskLimiter, validate("ask"), c.ask);
 // Streaming variant — SSE (text/event-stream). Same body schema as /ask.
 // Mounted BEFORE the catch-all because express matches in order; /ask/stream
@@ -47,8 +66,8 @@ router.delete("/conversations/:id", c.removeConversation);
 router.get("/options", c.options);
 router.get("/history", c.history);
 router.post("/history/clear", c.clearHistory);
-router.post("/actions/:id/confirm", validate("confirm"), c.confirm);
-router.post("/batches/:batchId/confirm", c.confirmBatch);
+router.post("/actions/:id/confirm", requireAnyPermission(WRITE_GRANTS), validate("confirm"), c.confirm);
+router.post("/batches/:batchId/confirm", requireAnyPermission(WRITE_GRANTS), c.confirmBatch);
 // User feedback on AI answers (thumbs up/down). Drives the self-improvement
 // loop — bad answers with comments are injected into the system prompt as
 // "PATTERNS USERS DISLIKED" so the model avoids repeating known mistakes.
@@ -63,4 +82,4 @@ router.post("/export/tables", validate("exportTables"), c.exportTables);
 // of the caller's own conversations.
 router.post("/answers/:id/tables/:n/export", validate("exportAnswerTable"), c.exportAnswerTable);
 
-module.exports = { basePath: "/ai", feature: "ai.assistant.backend", router };
+module.exports = { basePath: "/ai", feature: "ai.assistant.backend", router, MODULE, WRITE_GRANTS };

@@ -137,7 +137,7 @@ const TWO_TABS = grant({
 /** All six, as a CEO resolves. */
 const SIX_TABS = grant(
   {
-    monitor: ["MOD-00A", "MOD-64", "MOD-74"],
+    monitor: ["MOD-00A", "MOD-64", "MOD-74", "MOD-78"],
     engage: [
       "MOD-20",
       "MOD-21",
@@ -374,10 +374,11 @@ describe("row B is the hub's tabs, in the chrome", () => {
     // `monitor` is single-screen areas throughout. A row that insisted on
     // sections would be a lone dropdown with nothing beside it.
     //
-    // MOD-00A carries three of them — the Control Tower, My workspace and
-    // Praxis AI — which is also the case that proves an area needs no module of
-    // its own to be filed correctly, only a registry entry naming one.
-    access.current = grant({ monitor: ["MOD-00A", "MOD-74"] });
+    // MOD-00A carries two of them, the Control Tower and My workspace, which is
+    // also the case that proves an area needs no module of its own to be filed
+    // correctly, only a registry entry naming one. Praxis AI has its own line
+    // in role permissions (MOD-78, monitor group) since 3 Dec 2026.
+    access.current = grant({ monitor: ["MOD-00A", "MOD-74", "MOD-78"] });
     renderRibbon("/");
     const areas = await screen.findByRole("navigation", {
       name: "Monitor areas",

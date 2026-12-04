@@ -150,10 +150,16 @@ describe("the palette offers only what this user can open", () => {
     expect(labels()).toContain("New invoice");
   });
 
-  it("keeps 'Ask Praxis AI…', which is not a route at all", async () => {
-    // It opens a panel, and it is gated by the TENANT's AI flag rather than by
-    // a module. A route filter it does not participate in must not remove it.
+  it("offers 'Ask Praxis AI…' only to a role holding the Praxis AI line", async () => {
+    // It opens a panel rather than a route, but since 3 Dec 2026 who may use
+    // Praxis AI is a role permission (MOD-78, which gates /ai): the panel
+    // would refuse every question from anyone without it.
     open(shell([]));
+    expect(within(dialog()).queryByText("Ask Praxis AI…")).toBeNull();
+  });
+
+  it("keeps 'Ask Praxis AI…' for a role that holds MOD-78", async () => {
+    open(shell(["MOD-78"]));
     expect(labels()).toContain("Ask Praxis AI…");
   });
 
@@ -292,7 +298,7 @@ describe("actions and recents", () => {
     const heard: unknown[] = [];
     const on = (e: Event) => heard.push((e as CustomEvent).detail);
     window.addEventListener("praxis:open-copilot", on);
-    open(shell([]));
+    open(shell(["MOD-78"]));
     await type("overdue invoices this month");
     fireEvent.click(within(group("Actions")).getByText(/Ask Praxis AI about/));
     window.removeEventListener("praxis:open-copilot", on);

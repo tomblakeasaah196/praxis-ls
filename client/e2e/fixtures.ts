@@ -92,7 +92,7 @@ function threads(n: number) {
  */
 const NAV_ACCESS = (() => {
   const byGroup: Record<string, string[]> = {
-    monitor: ["MOD-00A", "MOD-64", "MOD-74"],
+    monitor: ["MOD-00A", "MOD-64", "MOD-74", "MOD-78"],
     engage: [
       "MOD-20",
       "MOD-21",

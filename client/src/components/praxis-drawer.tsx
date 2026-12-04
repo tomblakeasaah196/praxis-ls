@@ -39,6 +39,7 @@ import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { useNavigate } from "react-router-dom";
 import { useAiEnabled } from "@/components/ai-actions";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { Tooltip } from "@/components/ui/tooltip";
 import { XIcon } from "@/components/ui/icons";
 import { AiComposer, type ComposerValue } from "@/components/ai/composer";
@@ -73,7 +74,11 @@ function initialWidth(): number {
 }
 
 export function PraxisDrawer() {
-  const aiEnabled = useAiEnabled();
+  // The tenant has AI, and this person's role holds the Praxis AI line
+  // (MOD-78 gates /ai). Either one missing and the drawer does not exist,
+  // so ⌘K and the rail cannot open a copilot that would refuse every question.
+  const canOpen = useCanOpenRoute();
+  const aiEnabled = useAiEnabled() && canOpen("/ai");
   const [open, setOpen] = React.useState(false);
   // Remounts the body on every open, which is what makes "every open is a new
   // thread" true rather than aspirational: the thread hook's state goes with it.

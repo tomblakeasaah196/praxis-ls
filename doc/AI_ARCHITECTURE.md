@@ -143,20 +143,21 @@ Owner decisions of 3 Dec 2026 (tracker B-13, F-01, A-08, I-09); the full list is
 - `ai_action_run` — one per proposed action; states `PROPOSED → VALIDATION_FAILED | AWAITING_CONFIRM → CONFIRMED → EXECUTED | MANUAL_FALLBACK | REJECTED`. **Add:** `batch_id uuid` so a plan's actions group, confirm, and commit together.
 - `ai_conversation` / `ai_message` — sessions + turns.
 - `ai_document` / `ai_chunk` (pgvector) — the tenant corpus (schema cards, entity cards, docs).
-- Governance: `ai_feature_flag`, `ai_access_grant`, `ai_vendor_credential` (encrypted keys), `ai_budget_period`, `ai_usage_ledger`.
+- Governance: `ai_feature_flag`, `ai_vendor_credential` (encrypted keys), `ai_budget_period`, `ai_usage_ledger`, `ai_budget_alert` (14880, one row per month and alert level). `ai_access_grant` is still in the schema with its history but is no longer read: who may use the assistant is a role permission (§6).
 - `ai_health_event` (13940) — the QUALITY signals, append-only, deliberately separate from `ai_usage_ledger`. The ledger answers what a call cost, is tied to a budget period and is read by the spend cap; a turn that fell back to another vendor and came back truncated still *succeeded* in the only sense the ledger means. `conversation_id` carries no FK, matching the ledger, because a conversation can now be purged (13930) and an FK with no `ON DELETE` would block that.
 
 ## 6. Governance & safety
 
 - **EMV toggle** per tenant: `feature_state` — `ai.assistant` (UI), `ai.assistant.backend` (server actions), `ai.vectorization` (recall). Off → nothing runs.
-- **Spend caps**: per-tenant / per-feature (`ai_budget_period`, `ai_usage_ledger`); soft cap warns, hard cap blocks.
+- **Who may use Praxis AI** (owner decision, 3 Dec 2026): the Praxis AI line in role permissions, `MOD-78` (group `monitor`, platform 0134). View = ask, and see answers, charts and tables; Create or Edit = the assistant may also prepare changes for the person to confirm. Every `/api/tenant/ai` route needs View; the two confirm routes also need Create or Edit; the controller passes `allowWrites` so the orchestrator prepares no change for a reader. In every area the assistant still sees and changes only what the role allows there. There is no per-person grant and no per-person limit.
+- **Spend cap**: one monthly budget per organisation in CFA (`ai_budget_period.hard_cap_xaf`, standing until changed; AI Control → Settings). Spend is the calendar month's `ai_usage_ledger` total, Test and Live together. From 80% of it the gate is `WARN` and the people holding MOD-70 are notified once that month; at 100% it is `BLOCK`, every AI feature stops until the 1st of next month or until the budget is raised, the refusal says so and names who can raise it, and they are notified once more. A stored `soft_cap_xaf` is ignored: the warning always follows the cap. The plan's `ai_spend_xaf` entitlement (platform) is a separate, Praxis-set limit; the admin console shows it per organisation under Integrations, AI providers.
 - **What a call costs**: `governance.recordUsage` prices every metered call as
   tokens (or audio minutes) × the rates on that vendor's `ai_vendor_credential`
   row, in the vendor's own currency (`cost_native` / `cost_native_currency`),
   then converts it once into the tenant's base currency through MOD-08's
   `fx_rate_daily` for `cost_xaf` — the column budget caps read. Two consequences
-  worth knowing: a vendor whose rates are still 0 meters every call at zero
-  (AI Control → Vendors flags it "Not priced"), and a currency with no FX rate
+  worth knowing: a vendor whose rates are still 0 meters every call at zero,
+  and a currency with no FX rate
   on file leaves `cost_xaf` at 0 with the true figure preserved in
   `cost_native` — never the raw foreign amount passed through, which would
   understate spend by the size of the rate.

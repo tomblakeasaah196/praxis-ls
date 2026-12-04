@@ -4,6 +4,7 @@ import { useAsync } from "@/lib/useAsync";
 import { useToast } from "@/components/Toast";
 import { Button, Card, Empty, Field, Loading, PageHeader, Pill } from "@/components/ui";
 import { AiVendorsSection } from "@/features/AiVendors";
+import { AiSpendSection } from "@/features/AiSpend";
 import { fmtDateTime } from "@/lib/format";
 
 /**
@@ -38,6 +39,8 @@ export function Integrations() {
       )}
       {/* AI providers are deploy-wide integrations too — one shared key set. */}
       <AiVendorsSection />
+      {/* This month's AI spend per organisation against its plan (A-09). */}
+      <AiSpendSection />
     </>
   );
 }

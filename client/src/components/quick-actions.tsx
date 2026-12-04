@@ -120,7 +120,11 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
         done();
       },
     });
-    if (aiEnabled) {
+    // Both gates: the tenant has AI, AND this person's role holds the Praxis
+    // AI line (MOD-78, which gates /ai in the registry). Without the second a
+    // role the owner chose to leave out would still get an icon that opens a
+    // copilot whose every question is refused.
+    if (aiEnabled && canOpen("/ai")) {
       list.push({
         key: "ai",
         label: "Praxis AI",

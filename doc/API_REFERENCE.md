@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 1918 |
-| Modules mounted | 141 |
+| Routes | 2026 |
+| Modules mounted | 143 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 1918 mounted routes, grouped by path prefix.
+All 2026 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -67,7 +67,16 @@ All 1918 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | POST | `/api/platform/auth/login` | — |
+| POST | `/api/platform/auth/pin/login` | — |
 | POST | `/api/platform/auth/refresh` | — |
+
+### `platform/backup-agent`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/platform/backup-agent/catalogue` | — |
+| GET | `/api/platform/backup-agent/file` | — |
+| POST | `/api/platform/backup-agent/report` | — |
 
 ### `platform/catalogue`
 
@@ -111,6 +120,20 @@ All 1918 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/platform/health/summary` | — |
 
+### `platform/me`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/platform/me` | — |
+| DELETE | `/api/platform/me/avatar` | — |
+| GET | `/api/platform/me/avatar` | — |
+| POST | `/api/platform/me/avatar` | — |
+| DELETE | `/api/platform/me/pin` | — |
+| GET | `/api/platform/me/pin` | — |
+| PUT | `/api/platform/me/pin` | — |
+| GET | `/api/platform/me/profile` | — |
+| PATCH | `/api/platform/me/profile` | — |
+
 ### `platform/notifications`
 
 | Method | Path | Body validated |
@@ -128,6 +151,7 @@ All 1918 mounted routes, grouped by path prefix.
 | GET | `/api/platform/ops/backups` | — |
 | POST | `/api/platform/ops/backups` | — |
 | POST | `/api/platform/ops/backups/:slug` | — |
+| GET | `/api/platform/ops/backups/overview` | — |
 | GET | `/api/platform/ops/backups/preflight` | — |
 | POST | `/api/platform/ops/backups/prune` | — |
 | GET | `/api/platform/ops/backups/runs` | — |
@@ -146,6 +170,12 @@ All 1918 mounted routes, grouped by path prefix.
 | GET | `/api/platform/ops/maintenance` | — |
 | POST | `/api/platform/ops/maintenance` | — |
 | DELETE | `/api/platform/ops/maintenance/:id` | — |
+| GET | `/api/platform/ops/monitoring/brief` | — |
+| GET | `/api/platform/ops/monitoring/performance` | — |
+| GET | `/api/platform/ops/monitoring/status` | — |
+| GET | `/api/platform/ops/monitoring/targets` | — |
+| PUT | `/api/platform/ops/monitoring/targets` | — |
+| POST | `/api/platform/ops/monitoring/test-alert` | — |
 | GET | `/api/platform/ops/objects` | — |
 | POST | `/api/platform/ops/objects/:slug/restore` | — |
 | POST | `/api/platform/ops/objects/:slug/scan` | — |
@@ -161,6 +191,7 @@ All 1918 mounted routes, grouped by path prefix.
 | GET | `/api/platform/ops/usage/:tenantId` | — |
 | POST | `/api/platform/ops/usage/measure` | — |
 | GET | `/api/platform/ops/usage/metrics` | — |
+| GET | `/api/platform/ops/watch-pass` | — |
 
 ### `platform/plans`
 
@@ -172,6 +203,14 @@ All 1918 mounted routes, grouped by path prefix.
 | PATCH | `/api/platform/plans/:id` | — |
 | GET | `/api/platform/plans/:id/features` | — |
 | PUT | `/api/platform/plans/:id/features` | — |
+
+### `platform/push`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/platform/push/key` | — |
+| POST | `/api/platform/push/subscribe` | — |
+| POST | `/api/platform/push/unsubscribe` | — |
 
 ### `platform/roles`
 
@@ -239,6 +278,9 @@ All 1918 mounted routes, grouped by path prefix.
 | POST | `/api/platform/users` | — |
 | DELETE | `/api/platform/users/:id` | — |
 | PATCH | `/api/platform/users/:id` | — |
+| DELETE | `/api/platform/users/:id/avatar` | — |
+| GET | `/api/platform/users/:id/avatar` | — |
+| POST | `/api/platform/users/:id/avatar` | — |
 | POST | `/api/platform/users/:id/password` | — |
 
 ### `tenant/ai`
@@ -259,11 +301,9 @@ All 1918 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/ai/governance/can-use` | — |
 | GET | `/api/tenant/ai/governance/features` | — |
 | PATCH | `/api/tenant/ai/governance/features/:key` | — |
-| GET | `/api/tenant/ai/governance/grants` | — |
-| POST | `/api/tenant/ai/governance/grants` | — |
-| POST | `/api/tenant/ai/governance/grants/revoke` | — |
 | GET | `/api/tenant/ai/governance/health` | — |
 | GET | `/api/tenant/ai/governance/health/events` | — |
+| GET | `/api/tenant/ai/governance/overview` | — |
 | GET | `/api/tenant/ai/governance/usage` | — |
 | GET | `/api/tenant/ai/history` | — |
 | POST | `/api/tenant/ai/history/clear` | — |
@@ -416,6 +456,43 @@ All 1918 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/branding/pwa/icon` | — |
 | POST | `/api/tenant/branding/site/hero` | — |
 
+### `tenant/candidates`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/candidates/` | — |
+| GET | `/api/tenant/candidates/:id` | — |
+| GET | `/api/tenant/candidates/:id/access` | — |
+| DELETE | `/api/tenant/candidates/:id/access/:grantId` | — |
+| GET | `/api/tenant/candidates/:id/cv` | — |
+| GET | `/api/tenant/candidates/:id/cv/preview` | — |
+| POST | `/api/tenant/candidates/:id/document-requests` | — |
+| DELETE | `/api/tenant/candidates/:id/document-requests/:requestId` | — |
+| GET | `/api/tenant/candidates/:id/documents` | — |
+| POST | `/api/tenant/candidates/:id/documents` | — |
+| DELETE | `/api/tenant/candidates/:id/documents/:documentId` | — |
+| GET | `/api/tenant/candidates/:id/documents/:documentId/file` | — |
+| GET | `/api/tenant/candidates/:id/documents/:documentId/preview` | — |
+| POST | `/api/tenant/candidates/:id/email` | — |
+| GET | `/api/tenant/candidates/:id/followups` | — |
+| POST | `/api/tenant/candidates/:id/followups` | — |
+| POST | `/api/tenant/candidates/:id/followups/:taskId/done` | — |
+| GET | `/api/tenant/candidates/:id/interviews` | — |
+| POST | `/api/tenant/candidates/:id/interviews` | — |
+| PATCH | `/api/tenant/candidates/:id/interviews/:interviewId` | — |
+| PUT | `/api/tenant/candidates/:id/interviews/:interviewId/feedback` | — |
+| GET | `/api/tenant/candidates/:id/notes` | — |
+| POST | `/api/tenant/candidates/:id/notes` | — |
+| DELETE | `/api/tenant/candidates/:id/notes/:noteId` | — |
+| PATCH | `/api/tenant/candidates/:id/notes/:noteId` | — |
+| POST | `/api/tenant/candidates/:id/status` | — |
+| GET | `/api/tenant/candidates/:id/timeline` | — |
+| POST | `/api/tenant/candidates/bulk-status` | — |
+| GET | `/api/tenant/candidates/people` | — |
+| GET | `/api/tenant/candidates/templates` | — |
+| DELETE | `/api/tenant/candidates/templates/:key/:language` | — |
+| PUT | `/api/tenant/candidates/templates/:key/:language` | — |
+
 ### `tenant/capabilities`
 
 | Method | Path | Body validated |
@@ -437,6 +514,8 @@ All 1918 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/careers/:token/apply` | yes |
 | POST | `/api/tenant/careers/alerts` | — |
 | POST | `/api/tenant/careers/alerts/unsubscribe/:token` | — |
+| GET | `/api/tenant/careers/documents/:token` | — |
+| POST | `/api/tenant/careers/documents/:token/items/:itemId` | — |
 | POST | `/api/tenant/careers/open-application` | yes |
 | GET | `/api/tenant/careers/settings/public` | — |
 
@@ -580,11 +659,23 @@ All 1918 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/contracts/:id` | — |
 | GET | `/api/tenant/contracts/:id/dossier` | — |
 | POST | `/api/tenant/contracts/:id/draft` | — |
+| POST | `/api/tenant/contracts/:id/preview` | — |
 | POST | `/api/tenant/contracts/:id/renew` | — |
-| POST | `/api/tenant/contracts/:id/review` | — |
+| POST | `/api/tenant/contracts/:id/review` | yes |
+| POST | `/api/tenant/contracts/:id/sign` | — |
 | POST | `/api/tenant/contracts/:id/status` | — |
+| GET | `/api/tenant/contracts/:id/workspace` | — |
+| GET | `/api/tenant/contracts/config` | — |
+| PUT | `/api/tenant/contracts/config` | — |
 | GET | `/api/tenant/contracts/lapsing` | — |
 | GET | `/api/tenant/contracts/mine` | — |
+| GET | `/api/tenant/contracts/mine/:id` | — |
+| POST | `/api/tenant/contracts/mine/:id/sign` | — |
+| GET | `/api/tenant/contracts/templates` | — |
+| DELETE | `/api/tenant/contracts/templates/:kind/:language` | — |
+| GET | `/api/tenant/contracts/templates/:kind/:language` | — |
+| PUT | `/api/tenant/contracts/templates/:kind/:language` | — |
+| POST | `/api/tenant/contracts/templates/:kind/:language/preview` | — |
 
 ### `tenant/cost-tracking`
 
@@ -787,6 +878,9 @@ All 1918 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/employees/:id/team` | — |
 | GET | `/api/tenant/employees/document-types` | — |
 | GET | `/api/tenant/employees/drivers` | — |
+| POST | `/api/tenant/employees/import/commit` | — |
+| POST | `/api/tenant/employees/import/preview` | — |
+| GET | `/api/tenant/employees/import/template` | — |
 | GET | `/api/tenant/employees/mine` | — |
 | PATCH | `/api/tenant/employees/mine` | — |
 | GET | `/api/tenant/employees/readiness-requirements` | — |
@@ -1263,20 +1357,29 @@ All 1918 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/mail/senders` | — |
 | PATCH | `/api/tenant/mail/senders/:id` | — |
 | GET | `/api/tenant/mail/sent` | — |
+| GET | `/api/tenant/mail/settings/undo-window` | — |
+| PUT | `/api/tenant/mail/settings/undo-window` | — |
 | GET | `/api/tenant/mail/signature` | — |
 | PUT | `/api/tenant/mail/signature` | — |
+| GET | `/api/tenant/mail/signature/addresses` | — |
+| PUT | `/api/tenant/mail/signature/addresses` | — |
 | POST | `/api/tenant/mail/signature/batch` | — |
 | GET | `/api/tenant/mail/signature/card` | — |
+| GET | `/api/tenant/mail/signature/copy` | — |
 | GET | `/api/tenant/mail/signature/diagnose` | — |
 | GET | `/api/tenant/mail/signature/palette` | — |
 | GET | `/api/tenant/mail/signature/png` | — |
 | POST | `/api/tenant/mail/signature/png` | — |
 | GET | `/api/tenant/mail/signature/preview` | — |
 | GET | `/api/tenant/mail/signature/staff` | — |
+| GET | `/api/tenant/mail/signature/staff/:userId/copy` | — |
+| POST | `/api/tenant/mail/signature/staff/:userId/send` | — |
 | GET | `/api/tenant/mail/signature/templates` | — |
 | PATCH | `/api/tenant/mail/signature/templates/:id` | — |
 | GET | `/api/tenant/mail/signature/templates/:id/motto` | — |
 | POST | `/api/tenant/mail/signature/templates/:id/motto` | — |
+| GET | `/api/tenant/mail/signature/templates/:id/notices` | — |
+| POST | `/api/tenant/mail/signature/templates/:id/notices` | — |
 | PUT | `/api/tenant/mail/signature/templates/:id/palette` | — |
 | GET | `/api/tenant/mail/sla-policies` | — |
 | POST | `/api/tenant/mail/sla-policies` | — |
@@ -1329,6 +1432,7 @@ All 1918 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/mail/verified-domains/:id` | — |
 | POST | `/api/tenant/mail/webhook/google` | — |
 | POST | `/api/tenant/mail/webhook/microsoft` | — |
+| GET | `/api/tenant/mail/zoho-preset` | — |
 
 ### `tenant/margin-simulations`
 
@@ -1411,6 +1515,20 @@ All 1918 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/milestones/templates` | — |
 | POST | `/api/tenant/milestones/templates/:templateId/activate` | — |
 | PATCH | `/api/tenant/milestones/templates/stages/:stageId` | — |
+
+### `tenant/my-signature`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/my-signature/` | — |
+| GET | `/api/tenant/my-signature/apply-options` | — |
+| GET | `/api/tenant/my-signature/history` | — |
+| POST | `/api/tenant/my-signature/history/:id/disown` | — |
+| POST | `/api/tenant/my-signature/marks/:kind` | — |
+| POST | `/api/tenant/my-signature/marks/:kind/remove` | — |
+| GET | `/api/tenant/my-signature/seals` | — |
+| POST | `/api/tenant/my-signature/seals/:entityId` | — |
+| PUT | `/api/tenant/my-signature/seals/:entityId/holders` | — |
 
 ### `tenant/notifications`
 
@@ -1532,17 +1650,31 @@ All 1918 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/payroll/` | — |
 | GET | `/api/tenant/payroll/:id` | — |
 | POST | `/api/tenant/payroll/:id/compute` | — |
+| POST | `/api/tenant/payroll/:id/payslips/send` | — |
 | POST | `/api/tenant/payroll/:id/status` | — |
+| GET | `/api/tenant/payroll/advance-requests` | — |
+| GET | `/api/tenant/payroll/advance-requests/:requestId` | — |
+| GET | `/api/tenant/payroll/advance-requests/:requestId/agreement` | — |
+| POST | `/api/tenant/payroll/advance-requests/:requestId/approve` | — |
+| POST | `/api/tenant/payroll/advance-requests/:requestId/decline` | — |
+| GET | `/api/tenant/payroll/advance-requests/mine` | — |
+| POST | `/api/tenant/payroll/advance-requests/mine` | — |
+| GET | `/api/tenant/payroll/advance-requests/mine/:requestId/agreement` | — |
+| POST | `/api/tenant/payroll/advance-requests/mine/:requestId/cancel` | — |
+| POST | `/api/tenant/payroll/advance-requests/mine/:requestId/sign` | — |
 | GET | `/api/tenant/payroll/advances` | — |
 | POST | `/api/tenant/payroll/advances` | — |
 | GET | `/api/tenant/payroll/advances/:advanceId` | — |
 | PATCH | `/api/tenant/payroll/advances/:advanceId` | — |
+| GET | `/api/tenant/payroll/advances/:advanceId/evidence` | — |
+| POST | `/api/tenant/payroll/advances/:advanceId/evidence` | — |
 | GET | `/api/tenant/payroll/advances/mine` | — |
 | GET | `/api/tenant/payroll/config` | — |
 | POST | `/api/tenant/payroll/config` | — |
 | GET | `/api/tenant/payroll/config/effective` | — |
 | GET | `/api/tenant/payroll/employees/:employeeId/payslips` | — |
 | GET | `/api/tenant/payroll/mine` | — |
+| POST | `/api/tenant/payroll/mine/:runItemId/acknowledge` | — |
 | GET | `/api/tenant/payroll/mine/:runItemId/pdf` | — |
 
 ### `tenant/permissions`
@@ -2556,6 +2688,7 @@ All 1918 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/vacancies/:id/criteria` | — |
 | POST | `/api/tenant/vacancies/:id/criteria` | — |
 | DELETE | `/api/tenant/vacancies/:id/criteria/:criterionId` | — |
+| DELETE | `/api/tenant/vacancies/:id/permanent` | — |
 | POST | `/api/tenant/vacancies/:id/publish` | — |
 | GET | `/api/tenant/vacancies/:id/questions` | — |
 | POST | `/api/tenant/vacancies/:id/questions` | — |
