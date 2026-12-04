@@ -2,7 +2,15 @@
 #
 # Triggers after the CI workflow SUCCEEDS on main (never deploys a red build),
 # or manually via workflow_dispatch. The server does the actual work in
-# scripts/deploy.sh: build → migrate → roll standby → roll primary → worker.
+# scripts/deploy.sh: download images → migrate → roll standby → roll primary →
+# worker. The images are built by CI's `docker-build` job, in parallel with the
+# tests, and pushed to ghcr.io tagged with the commit; "CI succeeded" therefore
+# means both the tests and the images are ready. The server no longer builds.
+#
+# Repository VARIABLE (Settings → Secrets and variables → Actions → Variables):
+#   DEPLOY_MODE      `pull` (default when unset) or `build`. `build` is the old
+#                    build-on-the-server path, kept for one release as a
+#                    fallback should a download-based deploy misbehave.
 # nginx's backup upstream (praxis-ls-standby on :3001) absorbs traffic while
 # the primary restarts, so the reload is effectively zero-downtime.
 #
@@ -48,10 +56,12 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # Read-only, and the only thing it is used for: the server fetching this
-    # repo over HTTPS with the token forwarded in the deploy step.
+    # Read-only, and the only things it is used for: the server fetching this
+    # repo over HTTPS, and downloading this commit's images from ghcr.io, with
+    # the token forwarded in the deploy step.
     permissions:
       contents: read
+      packages: read
     # TC-D5, the half that lives in this repo.
     #
     # The finding: this job holds a shell on the production host, authenticated
@@ -142,6 +152,15 @@ jobs:
           # over anything stored on the host.
           DEPLOY_GIT_TOKEN: ${{ secrets.DEPLOY_GIT_TOKEN || github.token }}
           DEPLOY_GIT_REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+          # Where the images come from (scripts/deploy.sh "Where the images
+          # come from"). The token is this run's, read-only for packages and
+          # dead when the run ends, so the server stores no registry login.
+          DEPLOY_MODE: ${{ vars.DEPLOY_MODE || 'pull' }}
+          DEPLOY_IMAGE_REPO: ghcr.io/${{ github.repository_owner }}/praxis-ls
+          DEPLOY_REGISTRY_TOKEN: ${{ github.token }}
+          # `auto` lets the server skip a commit older than the one already
+          # running (newest commit wins). A deploy run by hand is never skipped.
+          DEPLOY_TRIGGER: ${{ github.event_name == 'workflow_run' && 'auto' || 'manual' }}
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
@@ -165,6 +184,10 @@ jobs:
             printf 'export DEPLOY_GIT_TOKEN=%q\n' "$DEPLOY_GIT_TOKEN"
             printf 'export DEPLOY_REF=%q\n' "$DEPLOY_REF"
             printf 'export DEPLOY_GIT_REMOTE=%q\n' "$DEPLOY_GIT_REMOTE"
+            printf 'export DEPLOY_MODE=%q\n' "$DEPLOY_MODE"
+            printf 'export DEPLOY_IMAGE_REPO=%q\n' "$DEPLOY_IMAGE_REPO"
+            printf 'export DEPLOY_REGISTRY_TOKEN=%q\n' "$DEPLOY_REGISTRY_TOKEN"
+            printf 'export DEPLOY_TRIGGER=%q\n' "$DEPLOY_TRIGGER"
             cat <<'REMOTE'
           set -euo pipefail
 

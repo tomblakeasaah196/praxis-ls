@@ -163,6 +163,13 @@ COPY --chown=node:node --from=deps /app/node_modules ./node_modules
 COPY --chown=node:node . .
 ENV NODE_ENV=production
 ENV ENABLE_WORKERS=true
+# Same build identity as `runtime`. CI builds this image and the deploy only
+# downloads it, so scripts/deploy.sh checks this label against the commit it is
+# deploying before anything runs it.
+ARG BUILD_SHA=""
+ARG BUILD_TIME=""
+LABEL org.opencontainers.image.revision=$BUILD_SHA \
+      org.opencontainers.image.created=$BUILD_TIME
 # SEC-L1 — same treatment as `runtime`; the worker mounts the same ./data.
 RUN chown node:node /app
 USER node

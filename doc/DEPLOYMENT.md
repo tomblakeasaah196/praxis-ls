@@ -232,17 +232,56 @@ provider's key + run its **Test**. Full rollout steps: **`doc/PLATFORM_CONSOLE_D
 
 ## 6. Updating a running deployment
 
-**Automatic (CI/CD):** every push to `main` runs CI (lint / tests / image
-build); when CI is green, the Deploy workflow SSHes to the server and runs
-`scripts/deploy.sh` — build → migrate → roll the standby api → roll the primary
-(nginx serves from the standby during the gap) → worker. One-time setup: add
-repo secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (private key whose
-public half is in the server's `~/.ssh/authorized_keys`).
+**Automatic (CI/CD):** every push to `main` runs CI. Its test jobs and its
+`docker-build` job run **at the same time**: `docker-build` builds the two
+production images (`runtime` and `worker`), starts and probes them, and pushes
+them to GitHub's registry tagged with the commit:
+
+```
+ghcr.io/<owner>/praxis-ls-runtime:<sha>   api, api-standby, migrate, puppeteer-preflight
+ghcr.io/<owner>/praxis-ls-worker:<sha>    worker, uptime-probe, host-stats
+```
+
+When the whole of CI is green (tests **and** images), the Deploy workflow SSHes
+to the server and runs `scripts/deploy.sh`: pre-deploy dump (the images
+download meanwhile) → check each image's commit label → browser preflight →
+validate `.env` → migrate → roll the standby api → roll the primary (nginx
+serves from the standby during the gap) → worker → readiness and tenant smoke
+gates. **The server builds nothing**: no `docker compose build`, no BuildKit
+cache. Each download is tagged with every name compose uses
+(`praxis-ls-<service>:latest` and `:<sha>`), so any `docker compose` command
+finds its image already there.
+
+The server keeps **two** image sets: the running one and the one before it,
+which is what an automatic rollback starts. `scripts/rollback.sh <sha>` downloads
+an older set again from the registry if it is no longer on the box.
+
+The Deploy workflow forwards its own token (read-only for packages, valid for
+the length of the run), so the server stores no registry login. A deploy run
+by hand downloads anonymously, which needs the two packages to be public
+(GitHub → the package → Package settings → Change visibility).
+
+One-time setup: add repo secrets `DEPLOY_HOST`, `DEPLOY_USER`,
+`DEPLOY_SSH_KEY` (private key whose public half is in the server's
+`~/.ssh/authorized_keys`).
+
+**Newest commit wins.** Deploys run one at a time. An automatic deploy of a
+commit that the running build already contains (its CI finished after a newer
+commit's had already deployed) is skipped and leaves production alone. A deploy
+started by hand is never skipped.
+
+**Fallback: building on the server (one release only).** If a download-based
+deploy misbehaves, set the repository variable `DEPLOY_MODE=build` (Settings →
+Secrets and variables → Actions → Variables) and re-run Deploy: the old path,
+`docker compose build` on the server, runs unchanged. Delete the variable to go
+back to `pull`. This fallback is removed once two download-based deploys have
+gone through cleanly.
 
 **Manual (same thing, by hand):**
 
 ```bash
-cd ~/praxis-ls && bash scripts/deploy.sh
+cd ~/praxis-ls && bash scripts/deploy.sh                 # downloads the images
+cd ~/praxis-ls && DEPLOY_MODE=build bash scripts/deploy.sh   # builds them here
 ```
 
 Migrations are tracked per file — re-running is safe. Keep them **additive**
