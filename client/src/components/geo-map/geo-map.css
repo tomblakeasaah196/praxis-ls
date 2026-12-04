@@ -1,0 +1,127 @@
+/*
+ * GeoMap: Leaflet, dressed in the tenant's tokens.
+ *
+ * Leaflet's own stylesheet paints its controls and popups white with grey
+ * text, which is wrong in dark mode and ignores the tenant's palette. Every
+ * colour here is a token, so a white-labelled tenant's map is theirs.
+ */
+.geo-map {
+  height: clamp(280px, 55vh, 520px);
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  overflow: hidden;
+  font: inherit;
+  /* Leaflet panes sit up to z-index 1000; keep them under the app's dialogs. */
+  isolation: isolate;
+}
+
+.geo-map .leaflet-control-zoom a,
+.geo-map .leaflet-bar a {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.geo-map .leaflet-control-zoom a:hover {
+  background: var(--muted);
+}
+.geo-map .leaflet-control-attribution {
+  background: var(--card);
+  color: var(--muted-foreground);
+  opacity: 0.85;
+}
+.geo-map .leaflet-control-attribution a {
+  color: var(--muted-foreground);
+}
+
+.geo-map .leaflet-popup-content-wrapper,
+.geo-map .leaflet-popup-tip {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+}
+.geo-map .leaflet-popup-content {
+  margin: 10px 14px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.geo-map .leaflet-container a.leaflet-popup-close-button {
+  color: var(--muted-foreground);
+}
+.geo-map .geo-pop-title {
+  font-weight: 600;
+}
+.geo-map .geo-pop-line {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.geo-map .geo-pop-list {
+  max-height: 180px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.geo-map .geo-pop-list li + li {
+  margin-top: 6px;
+}
+
+/* Dark mode: the street tiles are drawn light, so dim them rather than let a
+   white map glare out of a dark screen. */
+.dark .geo-map .leaflet-tile-pane {
+  filter: brightness(0.78) contrast(1.08) saturate(0.85);
+}
+
+/* ── Pins and groups ─────────────────────────────────────────────────────── */
+
+.geo-pin {
+  border-radius: 9999px;
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  background: var(--muted-foreground);
+}
+.geo-pin:focus-visible,
+.geo-cluster:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.geo-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 3px solid var(--card);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+  color: var(--card);
+  font-weight: 700;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--muted-foreground);
+}
+
+.geo-tone--ok {
+  background: rgb(var(--ok-fill));
+}
+.geo-tone--bad {
+  background: rgb(var(--bad-fill));
+}
+.geo-tone--warn {
+  background: rgb(var(--warn-fill));
+}
+.geo-tone--mute {
+  background: var(--muted-foreground);
+}
+
+/* The worksite fence: Leaflet draws it as an SVG path with this class. */
+.geo-map .geo-fence {
+  fill: var(--primary);
+  fill-opacity: 0.12;
+  stroke: var(--primary);
+  stroke-opacity: 0.8;
+  stroke-width: 2;
+}
+.geo-map .geo-fence-centre {
+  fill: var(--primary);
+  stroke: var(--card);
+  stroke-width: 2;
+}

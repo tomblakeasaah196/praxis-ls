@@ -26,6 +26,7 @@ const { buildAccessLog } = require("./middleware/access-log");
 const { report } = require("./shared/observability/error-reporter");
 const { router: clientErrorsRouter } = require("./routes/client-errors");
 const { router: metricsRouter } = require("./routes/metrics");
+const mapTilesRouter = require("./routes/map-tiles");
 const { initRateLimitStore, apiLimiter } = require("./shared/http/rate-limit");
 const { isPublicMediaPath } = require("./shared/http/media-guard");
 const { visitorIp } = require("./shared/http/visitor-ip");
@@ -445,6 +446,11 @@ function buildApp() {
   // OBS-M1: Prometheus scrape target. Mounted alongside health — no tenant
   // resolution, no token, same reasoning as the probes.
   app.use("/api", metricsRouter);
+
+  // Attendance map tiles: a signed URL instead of a token (an <img> cannot
+  // carry one), and before the API limiter, since one map view is dozens of
+  // tiles. See routes/map-tiles.js.
+  app.use("/api", mapTilesRouter);
 
   /**
    * API F-18. `/api/v1/...` and `/api/...` serve the SAME router: unversioned

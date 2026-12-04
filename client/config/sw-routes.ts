@@ -33,6 +33,10 @@ export type RouteMatch = { request: Request; sameOrigin: boolean };
 export const isOwnFont = ({ request, sameOrigin }: RouteMatch): boolean =>
   sameOrigin && request.destination === "font";
 
-/** An image this origin serves: the logo, the login hero, avatars, /media. */
+/** An image this origin serves: the logo, the login hero, avatars, /media.
+ *  NOT the attendance map's street tiles (/api/map-tiles, 4 Dec 2026): one map
+ *  view is dozens of them, and in this 60-entry cache they would push out the
+ *  logo and the login hero it exists to keep. The browser's own cache holds
+ *  tiles for a day. Inline on purpose: workbox serialises this function. */
 export const isOwnImage = ({ request, sameOrigin }: RouteMatch): boolean =>
-  sameOrigin && request.destination === "image";
+  sameOrigin && request.destination === "image" && !String(request.url || "").includes("/api/map-tiles/");

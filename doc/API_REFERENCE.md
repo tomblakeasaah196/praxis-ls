@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2026 |
-| Modules mounted | 143 |
+| Routes | 2047 |
+| Modules mounted | 144 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2026 mounted routes, grouped by path prefix.
+All 2047 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -76,6 +76,7 @@ All 2026 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/platform/backup-agent/catalogue` | — |
 | GET | `/api/platform/backup-agent/file` | — |
+| GET | `/api/platform/backup-agent/host-settings` | — |
 | POST | `/api/platform/backup-agent/report` | — |
 
 ### `platform/catalogue`
@@ -181,6 +182,7 @@ All 2026 mounted routes, grouped by path prefix.
 | POST | `/api/platform/ops/objects/:slug/scan` | — |
 | POST | `/api/platform/ops/objects/:slug/sync` | — |
 | POST | `/api/platform/ops/restore/:slug` | — |
+| POST | `/api/platform/ops/standby/token` | — |
 | GET | `/api/platform/ops/support/:ticketId/context` | — |
 | GET | `/api/platform/ops/telemetry/:slug` | — |
 | GET | `/api/platform/ops/uptime` | — |
@@ -288,6 +290,7 @@ All 2026 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | POST | `/api/tenant/ai/actions/:id/confirm` | — |
+| POST | `/api/tenant/ai/answers/:id/tables/:n/export` | — |
 | POST | `/api/tenant/ai/ask` | — |
 | POST | `/api/tenant/ai/ask/stream` | — |
 | POST | `/api/tenant/ai/batches/:batchId/confirm` | — |
@@ -369,6 +372,7 @@ All 2026 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/attendance/clock-in` | — |
 | POST | `/api/tenant/attendance/clock-out` | — |
 | GET | `/api/tenant/attendance/days` | — |
+| POST | `/api/tenant/attendance/days/:dayId/correct` | — |
 | POST | `/api/tenant/attendance/days/:dayId/justify` | — |
 | GET | `/api/tenant/attendance/days/mine` | — |
 | GET | `/api/tenant/attendance/devices` | — |
@@ -883,6 +887,8 @@ All 2026 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/employees/import/template` | — |
 | GET | `/api/tenant/employees/mine` | — |
 | PATCH | `/api/tenant/employees/mine` | — |
+| GET | `/api/tenant/employees/org-chart` | — |
+| GET | `/api/tenant/employees/org-chart/pdf` | — |
 | GET | `/api/tenant/employees/readiness-requirements` | — |
 | GET | `/api/tenant/employees/roster` | — |
 
@@ -1097,11 +1103,14 @@ All 2026 mounted routes, grouped by path prefix.
 
 | Method | Path | Body validated |
 |---|---|---|
+| GET | `/api/tenant/hr/discipline/` | — |
+| GET | `/api/tenant/hr/discipline/summary` | — |
 | GET | `/api/tenant/hr/queries/` | — |
 | POST | `/api/tenant/hr/queries/` | — |
 | DELETE | `/api/tenant/hr/queries/:id` | — |
 | GET | `/api/tenant/hr/queries/:id` | — |
 | PATCH | `/api/tenant/hr/queries/:id` | — |
+| POST | `/api/tenant/hr/queries/:id/close` | — |
 | POST | `/api/tenant/hr/queries/:id/respond` | — |
 | GET | `/api/tenant/hr/queries/mine` | — |
 | GET | `/api/tenant/hr/sanctions/` | — |
@@ -1109,7 +1118,9 @@ All 2026 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/hr/sanctions/:id` | — |
 | GET | `/api/tenant/hr/sanctions/:id` | — |
 | PATCH | `/api/tenant/hr/sanctions/:id` | — |
+| POST | `/api/tenant/hr/sanctions/:id/approve` | — |
 | POST | `/api/tenant/hr/sanctions/:id/lift` | — |
+| POST | `/api/tenant/hr/sanctions/:id/reject` | — |
 | GET | `/api/tenant/hr/sanctions/mine` | — |
 
 ### `tenant/inbound`
@@ -1655,11 +1666,13 @@ All 2026 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/payroll/advance-requests` | — |
 | GET | `/api/tenant/payroll/advance-requests/:requestId` | — |
 | GET | `/api/tenant/payroll/advance-requests/:requestId/agreement` | — |
+| GET | `/api/tenant/payroll/advance-requests/:requestId/agreement/view` | — |
 | POST | `/api/tenant/payroll/advance-requests/:requestId/approve` | — |
 | POST | `/api/tenant/payroll/advance-requests/:requestId/decline` | — |
 | GET | `/api/tenant/payroll/advance-requests/mine` | — |
 | POST | `/api/tenant/payroll/advance-requests/mine` | — |
 | GET | `/api/tenant/payroll/advance-requests/mine/:requestId/agreement` | — |
+| GET | `/api/tenant/payroll/advance-requests/mine/:requestId/agreement/view` | — |
 | POST | `/api/tenant/payroll/advance-requests/mine/:requestId/cancel` | — |
 | POST | `/api/tenant/payroll/advance-requests/mine/:requestId/sign` | — |
 | GET | `/api/tenant/payroll/advances` | — |
@@ -1686,7 +1699,9 @@ All 2026 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/permissions/:id` | — |
 | GET | `/api/tenant/permissions/:id` | — |
 | PATCH | `/api/tenant/permissions/:id` | — |
+| POST | `/api/tenant/permissions/copy` | — |
 | PUT | `/api/tenant/permissions/grant` | — |
+| PUT | `/api/tenant/permissions/level` | — |
 | GET | `/api/tenant/permissions/matrix` | — |
 | GET | `/api/tenant/permissions/mine` | — |
 
@@ -2104,6 +2119,7 @@ All 2026 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/scopes/:id` | — |
 | GET | `/api/tenant/scopes/:id` | — |
 | PATCH | `/api/tenant/scopes/:id` | — |
+| PUT | `/api/tenant/scopes/:id/head` | — |
 | GET | `/api/tenant/scopes/:id/members` | — |
 | POST | `/api/tenant/scopes/:id/members` | — |
 | DELETE | `/api/tenant/scopes/:id/members/:userId` | — |
@@ -2170,6 +2186,7 @@ All 2026 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/sessions/:id/kill` | — |
 | GET | `/api/tenant/sessions/mine` | — |
 | POST | `/api/tenant/sessions/mine/revoke-all` | — |
+| GET | `/api/tenant/sessions/users/:userId` | — |
 
 ### `tenant/settings`
 
@@ -2574,6 +2591,7 @@ All 2026 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/trainings/:id` | — |
 | GET | `/api/tenant/trainings/:id/attendees` | — |
 | POST | `/api/tenant/trainings/:id/attendees` | — |
+| DELETE | `/api/tenant/trainings/:id/attendees/:attendeeId` | — |
 | PATCH | `/api/tenant/trainings/:id/attendees/:attendeeId` | — |
 | POST | `/api/tenant/trainings/:id/dictate` | — |
 | POST | `/api/tenant/trainings/:id/join` | — |
@@ -2652,8 +2670,11 @@ All 2026 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/users/:id` | — |
 | PATCH | `/api/tenant/users/:id` | — |
 | POST | `/api/tenant/users/:id/2fa/reset` | — |
+| GET | `/api/tenant/users/:id/access` | — |
+| POST | `/api/tenant/users/:id/copy-access` | — |
 | GET | `/api/tenant/users/:id/email-signature` | — |
 | PUT | `/api/tenant/users/:id/email-signature` | — |
+| PUT | `/api/tenant/users/:id/extras` | — |
 | POST | `/api/tenant/users/:id/invite` | — |
 | POST | `/api/tenant/users/:id/password` | — |
 | POST | `/api/tenant/users/:id/status` | — |

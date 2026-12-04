@@ -196,8 +196,28 @@ export function toDateInput(v: unknown): string {
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
 }
 
-/** Short date + time, e.g. "21 Jul 2026, 23:00". */
-export function dateTimeFmt(d: string | Date | null | undefined): string {
+/** A time zone the browser can use, or undefined (the device's own). An
+ *  unknown IANA name throws a RangeError out of Intl, and a screen must not
+ *  break because a setting was mistyped. */
+function usableZone(timeZone?: string | null): string | undefined {
+  if (!timeZone) return undefined;
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone });
+    return timeZone;
+  } catch {
+    // @silent:parse an invalid zone name falls back to the device clock.
+    return undefined;
+  }
+}
+
+/**
+ * Short date + time, e.g. "21 Jul 2026, 23:00".
+ *
+ * `timeZone` pins the wall clock to a place (attendance passes the workplace's
+ * zone, Africa/Douala for SmartLS), so a manager reading from Lagos or Paris
+ * sees the time the employee's own clock showed. Without it, the device's zone.
+ */
+export function dateTimeFmt(d: string | Date | null | undefined, timeZone?: string | null): string {
   if (!d) return "—";
   const dt = typeof d === "string" ? new Date(d) : d;
   if (Number.isNaN(dt.getTime())) return "—";
@@ -207,7 +227,61 @@ export function dateTimeFmt(d: string | Date | null | undefined): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: usableZone(timeZone),
   });
+}
+
+/** The calendar day of an instant in a zone, as `YYYY-MM-DD`, for comparing
+ *  and keying (never for showing: show it through `dateDmy`). */
+export function isoDayIn(dt: Date, timeZone?: string | null): string {
+  timeZone = usableZone(timeZone);
+  // @date-format:parts built only for formatToParts; the result is compared, never shown.
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(dt);
+  const part = (t: string) => parts.find((p) => p.type === t)?.value || "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/**
+ * A clock time, 24-hour, e.g. "08:47", in the given zone.
+ *
+ * With `onDay` (the `YYYY-MM-DD` the row is about), a time that fell on a
+ * different calendar day says so: a night shift's clock-out reads
+ * "02:10, 04 Dec" rather than a bare "02:10" that looks like the same morning.
+ */
+export function timeFmt(d: string | Date | null | undefined, timeZone?: string | null, onDay?: string | null): string {
+  if (!d) return "—";
+  const dt = typeof d === "string" ? new Date(d) : d;
+  if (Number.isNaN(dt.getTime())) return "—";
+  const zone = usableZone(timeZone);
+  const time = dt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone });
+  if (onDay && isoDayIn(dt, zone) !== onDay.slice(0, 10)) {
+    const day = dt.toLocaleDateString(frDateLocale(), { day: "2-digit", month: "short", timeZone: zone });
+    return `${time}, ${day}`;
+  }
+  return time;
+}
+
+/**
+ * Where a zone is, in words a reader recognises: "Douala" for Africa/Douala.
+ * Used beside clock times so it is never a guess whose clock they are.
+ */
+export function zoneCity(timeZone?: string | null): string {
+  const zone = usableZone(timeZone);
+  if (!zone) return "";
+  const city = zone.split("/").pop() || zone;
+  return city.replace(/_/g, " ");
+}
+
+/** A distance for a person: "120 m" under a kilometre, "1.4 km" under ten,
+ *  then whole kilometres ("734 km"). Never "734426 m". */
+export function distanceFmt(metres: unknown): string {
+  if (metres === null || metres === undefined || metres === "") return "—";
+  const m = Number(metres);
+  if (!Number.isFinite(m)) return "—";
+  if (m < 1000) return `${Math.round(m)} m`;
+  if (m < 10000) return `${(m / 1000).toLocaleString(currentLocale(), { maximumFractionDigits: 1 })} km`;
+  return `${Math.round(m / 1000).toLocaleString(currentLocale())} km`;
 }
 
 /**

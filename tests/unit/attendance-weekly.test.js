@@ -422,16 +422,18 @@ describe("the nightly hook", () => {
     // of which is inside `weeklyStep`'s own frame. The swallow has to sit
     // outside it or those two take the whole job down.
     jest.spyOn(reconcile, "reconcileDate").mockResolvedValue(RESULT);
+    // Call 1 is the catch-up's look for missed days (4 Dec 2026), call 2 the
+    // reconcile; the weekly step's own acquire is the third, and it fails.
     let call = 0;
     jest.spyOn(registry, "withTenantConnection").mockImplementation((_meta, _env, fn) => {
       call += 1;
-      if (call === 1) return fn(clientFor());
+      if (call <= 2) return fn(clientFor());
       throw new Error("pool exhausted");
     });
 
     const out = await handler({ data: { tenantMeta: META, env: "live" } });
     expect(out).toEqual(RESULT);
-    expect(call).toBe(2);
+    expect(call).toBe(3);
   });
 
   it("runs the weekly step on a SEPARATE connection, AFTER the reconcile committed", async () => {
@@ -454,8 +456,63 @@ describe("the nightly hook", () => {
     jest.useFakeTimers().setSystemTime(new Date("2026-08-17T02:00:00Z"));
 
     await handler({ data: { tenantMeta: META, env: "live" } });
-    // Two acquisitions, not one — the reconcile's transaction is closed before
-    // the weekly writer can touch anything.
-    expect(order).toEqual(["acquire", "acquire"]);
+    // The catch-up's look, the reconcile, then the weekly step: each its own
+    // acquisition, so the reconcile's transaction is closed before the weekly
+    // writer can touch anything.
+    expect(order).toEqual(["acquire", "acquire", "acquire"]);
+  });
+});
+
+describe("the catch-up of missed nights (owner decision, 4 Dec 2026)", () => {
+  const handler = require("../../src/jobs/handlers/attendance-reconcile");
+  const reconcile = require("../../src/modules/hr/attendance/attendance.reconcile");
+  const registry = require("../../src/services/tenant/registry.service");
+  const META = { slug: "acme" };
+  const RESULT = { work_date: "2026-12-03", employees: 9, written: 9, chargeable: 0 };
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  it("settles each missed day oldest first, then yesterday, each on its own connection", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-04T02:00:00Z")); // Friday, 03:00 Douala
+    jest.spyOn(reconcile, "missingDates").mockResolvedValue(["2026-11-28", "2026-12-01", "2026-12-03"]);
+    const ran = [];
+    jest.spyOn(reconcile, "reconcileDate").mockImplementation(async (_c, { date }) => {
+      ran.push(date);
+      return RESULT;
+    });
+    let acquired = 0;
+    jest.spyOn(registry, "withTenantConnection").mockImplementation((_m, _e, fn) => {
+      acquired += 1;
+      return fn(clientFor());
+    });
+    await handler({ data: { tenantMeta: META, env: "live" } });
+    // Yesterday (03 Dec) is not run twice: the catch-up leaves it to the main run.
+    expect(ran).toEqual(["2026-11-28", "2026-12-01", null]);
+    expect(acquired).toBe(5); // look, two missed days, yesterday, weekly step
+  });
+
+  it("keeps going when one missed day fails", async () => {
+    jest.spyOn(reconcile, "missingDates").mockResolvedValue(["2026-11-28", "2026-11-29"]);
+    const ran = [];
+    jest.spyOn(reconcile, "reconcileDate").mockImplementation(async (_c, { date }) => {
+      if (date === "2026-11-28") throw new Error("bad day");
+      ran.push(date);
+      return RESULT;
+    });
+    jest.spyOn(registry, "withTenantConnection").mockImplementation((_m, _e, fn) => fn(clientFor()));
+    const out = await handler({ data: { tenantMeta: META, env: "live" } });
+    expect(out).toEqual(RESULT);
+    expect(ran).toEqual(["2026-11-29", null]);
+  });
+
+  it("does not catch up when the job was asked for one date", async () => {
+    const missing = jest.spyOn(reconcile, "missingDates").mockResolvedValue(["2026-11-28"]);
+    jest.spyOn(reconcile, "reconcileDate").mockResolvedValue(RESULT);
+    jest.spyOn(registry, "withTenantConnection").mockImplementation((_m, _e, fn) => fn(clientFor()));
+    await handler({ data: { tenantMeta: META, env: "live", date: "2026-11-30" } });
+    expect(missing).not.toHaveBeenCalled();
+    expect(reconcile.reconcileDate).toHaveBeenCalledTimes(1);
   });
 });

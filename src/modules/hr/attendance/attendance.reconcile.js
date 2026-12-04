@@ -96,7 +96,7 @@ function workingDaysInMonth(year, month, decide) {
  *              still in progress has no absences, only people who have not
  *              arrived yet, and charging them at 09:00 would be nonsense.
  */
-async function reconcileDate(client, { date = null, actor = {} } = {}) {
+async function reconcileDate(client, { date = null, actor = {}, employeeIds = null } = {}) {
   const timeZone = await timezoneOf(client);
   const day = date || defaultDate(timeZone);
   const [latenessRule, absenceRule] = await Promise.all([
@@ -107,10 +107,19 @@ async function reconcileDate(client, { date = null, actor = {} } = {}) {
   const parsed = leaveRules.parseDate(day);
   if (!parsed) throw new Error(`reconcileDate: unusable date ${day}`);
 
+  // `employeeIds` narrows the pass to the people a correction touched (14960):
+  // re-pricing the whole roster to change one person's Tuesday is work nobody
+  // asked for. Named people are read whether or not they are still active: a
+  // leaver's last month is exactly what payroll corrects, and their tracked
+  // span already stops at the termination date. The nightly run passes
+  // nothing and covers the active roster.
+  const only = Array.isArray(employeeIds) ? employeeIds.filter(Boolean) : [];
   const { rows: roster } = await client.query(
     `SELECT employee_id, full_name, base_salary, expected_start_time, grace_minutes, work_days,
             work_schedule, hired_on, terminated_on, entity_id
-       FROM employee WHERE is_active ORDER BY employee_id`,
+       FROM employee WHERE ${only.length ? "employee_id = ANY($1::uuid[])" : "is_active"}
+      ORDER BY employee_id`,
+    only.length ? [only] : [],
   );
 
   const ctx = await calendar.loadContext(client, {
@@ -149,6 +158,12 @@ async function reconcileDate(client, { date = null, actor = {} } = {}) {
     [day],
   );
   const leaveBy = Object.fromEntries(leaves.map((l) => [l.employee_id, l]));
+  // HR's corrections for this date (14960). A decision, so a re-run keeps it.
+  const { rows: corrections } = await client.query(
+    "SELECT employee_id, corrected_status FROM attendance_day WHERE work_date = $1 AND corrected_status IS NOT NULL",
+    [day],
+  );
+  const correctedBy = Object.fromEntries(corrections.map((c) => [c.employee_id, c.corrected_status]));
   const punchesByEmp = {};
   for (const p of punches) {
     (punchesByEmp[p.employee_id] || (punchesByEmp[p.employee_id] = [])).push(p);
@@ -188,6 +203,7 @@ async function reconcileDate(client, { date = null, actor = {} } = {}) {
       daily_rate: dailyRate,
       latenessRule,
       absenceRule,
+      corrected_status: correctedBy[emp.employee_id] || null,
     });
 
     const row = await upsertDay(client, {
@@ -240,6 +256,75 @@ async function reconcileDate(client, { date = null, actor = {} } = {}) {
     after: { work_date: day, employees: roster.length, chargeable: charged, untracked },
   });
   return { work_date: day, employees: roster.length, written, chargeable: charged, untracked };
+}
+
+/**
+ * The recent days the nightly run never wrote (owner decision, 4 Dec 2026).
+ *
+ * The nightly job reconciles YESTERDAY. A night the worker was down (a deploy,
+ * a standby switch) used to leave that date unreconciled for good: History
+ * showed it as "Not reconciled" and nobody's absence on it ever counted. So the
+ * job also fills any of the last `days` dates that have no row at all, before
+ * yesterday. A date that HAS rows is left alone: re-running it is the button's
+ * job, and the nightly run should not quietly re-price days people have seen.
+ *
+ * Dates before tracking began come back too (nothing is ever written for
+ * them); re-running one writes nothing and costs one roster pass.
+ */
+async function missingDates(client, { timeZone, days = 14 } = {}) {
+  const yesterday = defaultDate(timeZone);
+  const { rows } = await client.query(
+    `SELECT g::date::text AS day
+       FROM generate_series($1::date - ($2::int - 1), $1::date, interval '1 day') g
+      WHERE NOT EXISTS (SELECT 1 FROM attendance_day d WHERE d.work_date = g::date)
+      ORDER BY g`,
+    [yesterday, days],
+  );
+  return rows.map((r) => r.day);
+}
+
+/**
+ * Correct ONE person's reconciled day, or hand it back to the reconciler
+ * (`status: null`). The owner's "they can modify for each person" (4 Dec 2026).
+ *
+ * The day is re-derived at once for that person only, so the status, the money
+ * and the query all move together, and the nightly run keeps the correction.
+ * A correction that cites no rule (Present, On leave, Day off) closes the day's
+ * open query: the employee should not still be asked to explain a day HR has
+ * settled.
+ */
+async function correctDay(client, { id, status = null, reason = null, actor = {} }) {
+  const { rows: found } = await client.query("SELECT * FROM attendance_day WHERE attendance_day_id = $1", [id]);
+  const before = found[0];
+  if (!before) return null;
+  const actorId = await resolveActorId(client, actor.user_id);
+  const next = status && rules.CORRECTABLE_STATUSES.includes(status) ? status : null;
+  await client.query(
+    `UPDATE attendance_day
+        SET corrected_status = $2,
+            correction_reason = CASE WHEN $2::text IS NULL THEN NULL ELSE $3 END,
+            corrected_by = CASE WHEN $2::text IS NULL THEN NULL ELSE $4::uuid END,
+            corrected_at = CASE WHEN $2::text IS NULL THEN NULL ELSE now() END,
+            updated_at = now()
+      WHERE attendance_day_id = $1`,
+    [id, next, reason, actorId],
+  );
+  const workDate = calendar.isoDay(before.work_date);
+  await reconcileDate(client, { date: workDate, actor, employeeIds: [before.employee_id] });
+  const { rows } = await client.query("SELECT * FROM attendance_day WHERE attendance_day_id = $1", [id]);
+  const row = rows[0] || null;
+  if (next && row && row.hr_query_id && !row.hr_rule_id) {
+    await client.query("UPDATE hr_query SET status = 'CLOSED', updated_at = now() WHERE hr_query_id = $1 AND status <> 'CLOSED'", [row.hr_query_id]);
+  }
+  await audit(client, {
+    actorUserId: actorId,
+    action: next ? "attendance.day_corrected" : "attendance.day_correction_cleared",
+    moduleKey: MODULE,
+    entityRef: `attendance_day:${id}`,
+    before,
+    after: row,
+  });
+  return row;
 }
 
 /** Yesterday in the workplace zone — see reconcileDate's note on `date`. */
@@ -458,4 +543,4 @@ async function chargesFor(client, { from, to }) {
   return rows;
 }
 
-module.exports = { reconcileDate, setJustified, daysFor, chargesFor, workingDaysInMonth, timezoneOf, DAYS_LIMIT, MAX_EMPLOYEE_IDS };
+module.exports = { reconcileDate, missingDates, correctDay, setJustified, daysFor, chargesFor, workingDaysInMonth, timezoneOf, DAYS_LIMIT, MAX_EMPLOYEE_IDS };

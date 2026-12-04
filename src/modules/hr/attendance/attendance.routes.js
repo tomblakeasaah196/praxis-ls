@@ -79,6 +79,9 @@ router.get("/absence", view, controller.absence);
 router.get("/days/mine", validator.dayWindow, controller.myDays);
 router.get("/days", view, validator.dayWindow, controller.days);
 router.post("/days/:dayId/justify", requirePermission(M, "approve"), validator.justify, controller.justifyDay);
+// HR changes one person's reconciled day (14960). `approve`, like a waiver:
+// it decides whether a day is paid.
+router.post("/days/:dayId/correct", requirePermission(M, "approve"), validator.correctDay, controller.correctDay);
 router.post("/reconcile", edit, validator.reconcileRun, controller.runReconcile);
 
 // Registered devices (0524). The clock never calls this route: a device is

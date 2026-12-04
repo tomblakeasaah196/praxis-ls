@@ -328,12 +328,41 @@ async function searchPlaces(text, { limit = 6, bias = null, countryCodes = null 
  * no HTTP call — which is why a caller may hold a tenant connection across it,
  * unlike every other function in this module.
  */
+/**
+ * One map tile (attendance map, owner decision 4 Dec 2026).
+ *
+ * Fetched HERE, server-side, so the deploy-wide key never reaches a browser:
+ * the client asks our own `/api/map-tiles` route, which caches what this
+ * returns, so each tile is paid for once rather than once per viewer.
+ * Best-effort like everything in this module: null on no key or any upstream
+ * failure, and the failure is logged through `describeError`, which never
+ * carries the key.
+ */
+const TILE_URL = "https://maps.geoapify.com/v1/tile/osm-bright";
+const TILE_TIMEOUT_MS = 5000;
+async function fetchTile({ z, x, y, retina = false }) {
+  const apiKey = await resolveKey();
+  if (!apiKey) return null;
+  try {
+    const res = await axios.get(`${TILE_URL}/${z}/${x}/${y}${retina ? "@2x" : ""}.png`, {
+      params: { apiKey },
+      responseType: "arraybuffer",
+      timeout: TILE_TIMEOUT_MS,
+    });
+    return { body: Buffer.from(res.data), contentType: String(res.headers["content-type"] || "image/png") };
+  } catch (err) {
+    logger.warn({ upstream: describeError(err), z, x, y }, "[geoapify] map tile failed");
+    return null;
+  }
+}
+
 async function hasKey() {
   return !!(await resolveKey());
 }
 
 module.exports = {
   hasKey,
+  fetchTile,
   reverseGeocode,
   forwardGeocode,
   searchPlaces,

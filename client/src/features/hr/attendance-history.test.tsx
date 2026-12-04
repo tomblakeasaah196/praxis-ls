@@ -344,13 +344,13 @@ describe("the report", () => {
   it("is honest when the window has no reconciled days", async () => {
     myAttendanceAnalytics.mockResolvedValue(payload({ days: [] }));
     renderScreen(<AttendanceHistory scope="self" />);
-    expect(await screen.findByText("No reconciled days in this window")).toBeInTheDocument();
+    expect(await screen.findByText("No settled days in this window")).toBeInTheDocument();
   });
 
   it("surfaces a failure rather than rendering an empty report", async () => {
     myAttendanceAnalytics.mockRejectedValue(new Error("nope"));
     renderScreen(<AttendanceHistory scope="self" />);
     await waitFor(() => expect(myAttendanceAnalytics).toHaveBeenCalled());
-    expect(screen.queryByText("No reconciled days in this window")).not.toBeInTheDocument();
+    expect(screen.queryByText("No settled days in this window")).not.toBeInTheDocument();
   });
 });
