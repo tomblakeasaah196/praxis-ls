@@ -22,8 +22,20 @@
  *
  * ── WHAT IS NOT ON IT ───────────────────────────────────────────────────────
  * The projection IS the mask: name, post, matricule, department, manager. No
- * salary, bank, identity or contact field leaves this read, which is why it is
- * not passed through field-mask like the roster reads are.
+ * salary, bank or identity field leaves this read, which is why it is not
+ * passed through field-mask like the roster reads are.
+ *
+ * ── THE PERSON CARD (5 Dec 2026) ────────────────────────────────────────────
+ * Clicking a person's avatar opens a small card, and the owner asked it to carry
+ * a photo, the WORK email and phone, whether they are online and when they were
+ * last seen, and a Message button. Those ride in `cardRows`, merged onto the
+ * people by `withCards` for the HTTP chart read ONLY. `assemble` stays as it was,
+ * so the PDF and the AI read still never see a contact. The PERSONAL email and
+ * WhatsApp number are not here: they are field-masked on the roster and stay so.
+ *
+ * "Last seen" honours the member's own "hide last seen" choice (Smart Comms ›
+ * Calls), exactly as the colleague directory does, and so does "online now":
+ * a person who hides it reads as unknown, not as offline.
  */
 "use strict";
 
@@ -48,6 +60,78 @@ async function peopleRows(client) {
       ORDER BY e.full_name ASC`,
   );
   return rows;
+}
+
+/**
+ * What the person card needs beyond the chart: photo, work contacts, the login
+ * to message and the presence floor. Run on the env-selected (tenant) connection.
+ *
+ * `live.user_preference` is the identity schema, qualified the way the colleague
+ * directory qualifies it (smartcomm.repo.js listColleagues), so one connection
+ * reads both. One row per employee: `DISTINCT ON` keeps a single login if an
+ * employee somehow has two.
+ */
+async function cardRows(client) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (e.employee_id)
+            e.employee_id, e.avatar_ref, e.email, e.phone_mobile, e.phone_desk,
+            au.user_id,
+            (au.user_id IS NOT NULL AND EXISTS (
+               SELECT 1 FROM live.user_preference hp
+                WHERE hp.user_id = au.user_id AND hp.section = 'calls'
+                  AND hp.key = 'hide_last_seen' AND hp.value = 'true'::jsonb)) AS presence_hidden,
+            p.last_seen_at
+       FROM employee e
+       LEFT JOIN app_user au ON au.employee_id = e.employee_id AND au.status = 'ACTIVE'
+       LEFT JOIN comms_user_presence p ON p.user_id = au.user_id
+      WHERE e.status <> 'TERMINATED'
+      ORDER BY e.employee_id, au.user_id`,
+  );
+  return rows;
+}
+
+/**
+ * The chart with each person's card fields added. Pure. A person who hides their
+ * presence has no `last_seen_at`, and is flagged so the live read leaves them out.
+ */
+function withCards(chart, cards = []) {
+  const byId = new Map(cards.map((c) => [c.employee_id, c]));
+  return {
+    ...chart,
+    people: chart.people.map((p) => {
+      const c = byId.get(p.employee_id);
+      if (!c) return p;
+      return {
+        ...p,
+        avatar_ref: c.avatar_ref || null,
+        email: c.email ? String(c.email) : null,
+        phone_mobile: c.phone_mobile || null,
+        phone_desk: c.phone_desk || null,
+        user_id: c.user_id || null,
+        presence_hidden: Boolean(c.presence_hidden),
+        last_seen_at: c.presence_hidden || !c.last_seen_at ? null : new Date(c.last_seen_at).toISOString(),
+      };
+    }),
+  };
+}
+
+/**
+ * Who is online RIGHT NOW, by login. Advisory, like every presence read here: a
+ * Redis that is down yields an empty map (the card then shows "last seen"), and
+ * never an error on the chart. Logins that hide their presence are not asked.
+ */
+async function onlineNow({ slug, env, userIds, redis }) {
+  const ids = (userIds || []).filter(Boolean);
+  if (!ids.length) return {};
+  try {
+    const presence = require("../../smartcomm/smartcomm.presence");
+    const client = redis || require("../../../config/redis").getClient();
+    return await presence.onlineMap(client, { slug, env, userIds: ids });
+  } catch (err) {
+    // @silent:expected — presence is advisory; the card falls back to "last seen".
+    require("../../../config/logger").logger.warn({ err }, "org chart: presence read failed");
+    return {};
+  }
 }
 
 /**
@@ -139,4 +223,4 @@ async function renderPdf(client, chart, { language = null, today = new Date() } 
   return { buffer, filename: cfg.language === "fr" ? "organigramme.pdf" : "organisation-chart.pdf" };
 }
 
-module.exports = { departmentRows, peopleRows, assemble, orgChart, renderPdf };
+module.exports = { departmentRows, peopleRows, cardRows, withCards, onlineNow, assemble, orgChart, renderPdf };

@@ -98,10 +98,81 @@ describe("GET /employees/org-chart", () => {
     };
     const res = { json: jest.fn() };
     await controller.orgChart(req, res, (e) => { throw e; });
-    expect(order).toEqual(["identity", "tenant"]);
+    // The chart, then the person-card fields: three reads, none nested.
+    expect(order).toEqual(["identity", "tenant", "tenant"]);
     const { data } = res.json.mock.calls[0][0];
     expect(data.people).toHaveLength(3);
     expect(data.people.some((p) => !p.has_account)).toBe(true);
+  });
+});
+
+describe("the person card: photo, work contacts, login and presence", () => {
+  const CARDS = [
+    { employee_id: "p-boss", avatar_ref: "/media/amina.jpg", email: "amina@smartls.cm", phone_mobile: "+237 600 000 000", phone_desk: null, user_id: "u-amina", presence_hidden: false, last_seen_at: "2026-12-04T09:00:00.000Z" },
+    { employee_id: "p-driver", avatar_ref: null, email: null, phone_mobile: null, phone_desk: null, user_id: null, presence_hidden: false, last_seen_at: null },
+    // Somebody who chose to hide when they were last here.
+    { employee_id: "p-guard", avatar_ref: null, email: null, phone_mobile: null, phone_desk: null, user_id: "u-joseph", presence_hidden: true, last_seen_at: "2026-12-04T10:00:00.000Z" },
+  ];
+  const base = orgchart.assemble({ departments: DEPTS, people: PEOPLE });
+  const merged = orgchart.withCards(base, CARDS);
+
+  test("withCards adds the photo, the work contacts and the login to each person", () => {
+    const boss = merged.people.find((p) => p.employee_id === "p-boss");
+    expect(boss).toMatchObject({ avatar_ref: "/media/amina.jpg", email: "amina@smartls.cm", phone_mobile: "+237 600 000 000", user_id: "u-amina" });
+    expect(boss.last_seen_at).toBe("2026-12-04T09:00:00.000Z");
+  });
+
+  test("a member who hides their presence has no last seen", () => {
+    const guard = merged.people.find((p) => p.employee_id === "p-guard");
+    expect(guard.presence_hidden).toBe(true);
+    expect(guard.last_seen_at).toBeNull();
+  });
+
+  test("the plain chart, which the PDF and the AI read, carries no contact at all", () => {
+    for (const p of base.people) {
+      expect(p).not.toHaveProperty("email");
+      expect(p).not.toHaveProperty("phone_mobile");
+      expect(p).not.toHaveProperty("user_id");
+    }
+  });
+
+  test("the card read leaves out the personal email and the WhatsApp number", async () => {
+    const client = { query: jest.fn(async () => ({ rows: CARDS })) };
+    await orgchart.cardRows(client);
+    const sql = client.query.mock.calls[0][0];
+    expect(sql).toMatch(/e\.email/);
+    expect(sql).not.toMatch(/personal_email|phone_whatsapp|base_salary|bank_block|cnps/);
+    // Presence honours the member's own choice, as the colleague directory does.
+    expect(sql).toMatch(/hide_last_seen/);
+    expect(sql).toMatch(/status <> 'TERMINATED'/);
+  });
+
+  test("online now asks only for the logins it is given, and never errors the chart", async () => {
+    const exec = jest.fn(async () => [[null, 1], [null, 0]]);
+    const redis = { pipeline: () => ({ zcount: jest.fn(), exec }) };
+    expect(await orgchart.onlineNow({ slug: "smart", env: "live", userIds: ["u-amina", "u-joseph"], redis })).toEqual({ "u-amina": true, "u-joseph": false });
+    expect(await orgchart.onlineNow({ slug: "smart", env: "live", userIds: [], redis })).toEqual({});
+    const broken = { pipeline: () => { throw new Error("redis down"); } };
+    expect(await orgchart.onlineNow({ slug: "smart", env: "live", userIds: ["u-amina"], redis: broken })).toEqual({});
+  });
+
+  test("GET /employees/org-chart/presence leaves out anybody who hides their presence", async () => {
+    const asked = [];
+    const spy = jest.spyOn(orgchart, "onlineNow").mockImplementation(async ({ userIds }) => {
+      asked.push(...userIds);
+      return Object.fromEntries(userIds.map((u) => [u, true]));
+    });
+    const req = {
+      tenant: { slug: "smart" },
+      env: "live",
+      tenantDb: jest.fn(async (fn) => fn({ query: async () => ({ rows: CARDS }) })),
+    };
+    const res = { json: jest.fn() };
+    await controller.orgChartPresence(req, res, (e) => { throw e; });
+    spy.mockRestore();
+    // Amina has a login and shows it; Brice has none; Joseph hides his.
+    expect(asked).toEqual(["u-amina"]);
+    expect(res.json.mock.calls[0][0]).toEqual({ data: { online: { "u-amina": true } } });
   });
 });
 

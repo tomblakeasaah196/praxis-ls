@@ -26,6 +26,7 @@
  * same grant its route checks, and is not drawn for a role that lacks it.
  */
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,9 +46,12 @@ import { PlusIcon, DownloadIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { useAuth } from "@/app/auth/auth-context";
+import { createChannel } from "@/lib/smartcomm-api";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/org-chart-api";
+import { OrgAvatar } from "./org-avatar";
 import type { OrgChart, OrgDepartment, OrgPerson } from "@/lib/org-chart-api";
 import {
   buildOrgModel,
@@ -64,8 +68,12 @@ import { shell } from "./shared";
 type View = "departments" | "people";
 type Drag = { kind: "person" | "dept"; id: string } | null;
 
-/** A department box lists this many people before "Show All". */
-const BOX_PEOPLE = 6;
+/** A department box draws this many avatars before a "+N" button. An avatar is
+ *  the same size whatever the name, so a box holds far more of them than it ever
+ *  held names. */
+const BOX_PEOPLE = 12;
+/** How often the green dots are refreshed while the screen is open. */
+const PRESENCE_POLL_MS = 30_000;
 /** The box id the people without a department sit in. */
 const UNPLACED = "__unplaced__";
 
@@ -80,6 +88,12 @@ export function OrganisationPage() {
   const model = React.useMemo(() => buildOrgModel(chart.data), [chart.data]);
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  // Message is offered only to a role that can open Smart Comms, like every
+  // other link into another area (the seventh frontend rule).
+  const canOpen = useCanOpenRoute();
+  const canChat = canOpen("/comms");
 
   const [view, setView] = React.useState<View>("departments");
   const [q, setQ] = React.useState("");
@@ -102,6 +116,56 @@ export function OrganisationPage() {
       chart.data.people.filter(personHit).length + chart.data.departments.filter(deptHit).length
     );
   }, [term, chart.data, personHit, deptHit]);
+
+  /* ── presence: the green dots ─────────────────────────────────────────── */
+
+  // Who is online right now, by login id. Advisory: a failed poll leaves the
+  // last answer, and an empty map reads as "unknown", never as "offline".
+  const [online, setOnline] = React.useState<Record<string, boolean>>({});
+  const loaded = Boolean(chart.data);
+  React.useEffect(() => {
+    if (!loaded) return;
+    let alive = true;
+    const poll = () => {
+      if (document.visibilityState === "hidden") return;
+      api
+        .fetchOrgPresence()
+        .then((r) => {
+          if (alive && r?.online) setOnline(r.online);
+        })
+        .catch(() => {
+          /* @silent:network presence is advisory; the card falls back to "last seen". */
+        });
+    };
+    poll();
+    const timer = window.setInterval(poll, PRESENCE_POLL_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [loaded]);
+
+  /** People who report to each person, for the card. */
+  const reportCount = React.useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of chart.data?.people ?? []) if (p.reports_to) m.set(p.reports_to, (m.get(p.reports_to) ?? 0) + 1);
+    return m;
+  }, [chart.data]);
+
+  const [messaging, setMessaging] = React.useState<string | null>(null);
+  /** A direct conversation in Smart Comms: opens the existing one when there is one. */
+  async function messagePerson(p: OrgPerson) {
+    if (!p.user_id || !canOpen("/comms")) return;
+    setMessaging(p.employee_id);
+    try {
+      const ch = await createChannel({ name: p.full_name, kind: "DIRECT", member_ids: [p.user_id] });
+      navigate(`/comms?channel=${ch.group_id}`);
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setMessaging(null);
+    }
+  }
 
   const name = (id: string | null | undefined) =>
     (id && model.personById.get(id)?.full_name) || "";
@@ -274,44 +338,48 @@ export function OrganisationPage() {
     );
   };
 
-  const personRow = (p: OrgPerson, head = false) => {
-    const hit = personHit(p);
-    return (
-      // Dragging is a pointer shortcut layered over the real button inside,
-      // which opens the sheet where Change Manager does the same by keyboard.
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-      <li
-        key={p.employee_id}
-        draggable={movesPeople}
-        onDragStart={startDrag({ kind: "person", id: p.employee_id })}
-        onDragEnd={endDrag}
-        {...dropProps({ kind: "person", id: p.employee_id })}
-        className={cn(
-          "rounded-md border border-transparent",
-          isOver("person", p.employee_id) && "org-drop",
-          hit && "border-ring bg-accent",
-          drag?.kind === "person" && drag.id === p.employee_id && "opacity-50",
-        )}
-      >
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpenPerson(p.employee_id);
-          }}
-          className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-accent"
-        >
-          <Avatar name={p.full_name} size="sm" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{p.full_name}</span>
-            {p.job_title && <span className="block truncate text-xs text-muted-foreground">{p.job_title}</span>}
-          </span>
-          {head && <Pill tone="blue">{tr("Head")}</Pill>}
-          {!p.has_account && <Pill tone="mute">{tr("No Login")}</Pill>}
-        </button>
-      </li>
-    );
-  };
+  /**
+   * The avatar and its card, shared by both views. `online` is undefined (not
+   * false) for someone with no login or who hides it, so the card says nothing
+   * rather than "offline".
+   */
+  const avatarOf = (p: OrgPerson, isHead = false) => (
+    <OrgAvatar
+      person={p}
+      isHead={isHead}
+      online={p.user_id && !p.presence_hidden ? online[p.user_id] : undefined}
+      hit={personHit(p)}
+      department={deptName(p.scope_id)}
+      manager={name(p.reports_to)}
+      directReports={reportCount.get(p.employee_id) ?? 0}
+      canMessage={canChat && Boolean(p.user_id) && p.user_id !== user?.user_id}
+      messaging={messaging === p.employee_id}
+      onMessage={() => void messagePerson(p)}
+      onManage={() => setOpenPerson(p.employee_id)}
+    />
+  );
+
+  /** An avatar in a department box: draggable onto a manager or a department,
+   *  and a drop target for somebody who should report to this person. */
+  const personAvatar = (p: OrgPerson, isHead = false) => (
+    // Dragging is a pointer shortcut layered over the real button inside, whose
+    // card opens the sheet where Change Manager does the same by keyboard.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <span
+      key={p.employee_id}
+      draggable={movesPeople}
+      onDragStart={startDrag({ kind: "person", id: p.employee_id })}
+      onDragEnd={endDrag}
+      {...dropProps({ kind: "person", id: p.employee_id })}
+      className={cn(
+        "inline-flex rounded-full",
+        isOver("person", p.employee_id) && "org-drop",
+        drag?.kind === "person" && drag.id === p.employee_id && "opacity-50",
+      )}
+    >
+      {avatarOf(p, isHead)}
+    </span>
+  );
 
   const deptBox = (n: DeptNode) => {
     const all = opened.has(n.scope_id);
@@ -328,51 +396,36 @@ export function OrganisationPage() {
         onDragEnd={endDrag}
         {...dropProps({ kind: "dept", id: n.scope_id })}
         className={cn(
-          "relative w-64 rounded-xl border border-border bg-card px-3 pb-4 pt-2.5 text-left shadow-sm transition-colors",
+          // Sized by its people, not by a fixed width: the name and the head are
+          // written out in full (no truncation), and the avatars wrap.
+          "relative w-max min-w-44 max-w-80 rounded-xl border border-border bg-card px-3.5 pb-4 pt-3 text-left shadow-sm transition-colors",
           isOver("dept", n.scope_id) && "org-drop",
           deptHit(n) && "border-ring ring-2 ring-ring/30",
           drag?.kind === "dept" && drag.id === n.scope_id && "opacity-50",
         )}
       >
-        <div className="flex items-start gap-2">
-          <button
-            type="button"
-            onClick={() => setOpenDept(n.scope_id)}
-            className="min-w-0 flex-1 text-left"
-          >
-            <span className="block truncate font-semibold">{n.name}</span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {head ? tv("Head: {{name}}", { name: head.full_name }) : tr("No Head")}
-            </span>
-          </button>
-          <span className="micro shrink-0 pt-0.5">{n.code}</span>
-          {addsDepts && (
-            <button
-              type="button"
-              onClick={() => setAdding({ parent: n.scope_id })}
-              aria-label={tv("Add a department under {{name}}", { name: n.name })}
-              title={tr("Add Department")}
-              className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground"
-            >
-              <PlusIcon width={14} height={14} aria-hidden />
-            </button>
-          )}
-        </div>
+        <button type="button" onClick={() => setOpenDept(n.scope_id)} className="block w-full text-left">
+          <span className="block break-words font-semibold">{n.name}</span>
+          <span className="block break-words text-xs text-muted-foreground">
+            {head ? tv("Head: {{name}}", { name: head.full_name }) : tr("No Head")}
+          </span>
+        </button>
         {n.members.length ? (
-          <ul className="mt-2 space-y-0.5">
-            {shown.map((p) => personRow(p, p.employee_id === n.head_employee_id))}
-          </ul>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {shown.map((p) => personAvatar(p, p.employee_id === n.head_employee_id))}
+            {n.members.length > shown.length && (
+              <button
+                type="button"
+                onClick={() => setOpened((o) => new Set(o).add(n.scope_id))}
+                aria-label={tv("Show All {{n}}", { n: n.members.length })}
+                className="grid h-9 w-9 place-items-center rounded-full border border-border text-xs font-semibold text-muted-foreground hover:bg-accent"
+              >
+                +{n.members.length - shown.length}
+              </button>
+            )}
+          </div>
         ) : (
           <p className="mt-2 text-xs text-muted-foreground">{tr("Nobody in this department")}</p>
-        )}
-        {n.members.length > shown.length && (
-          <button
-            type="button"
-            onClick={() => setOpened((o) => new Set(o).add(n.scope_id))}
-            className="mt-1 text-xs font-medium text-primary-ink hover:underline"
-          >
-            {tv("Show All {{n}}", { n: n.members.length })}
-          </button>
         )}
         {foldButton(n.scope_id, n.children.length)}
       </div>
@@ -393,7 +446,7 @@ export function OrganisationPage() {
         <div
           {...dropProps({ kind: "dept", id: UNPLACED })}
           className={cn(
-            "relative w-64 rounded-xl border border-dashed border-input px-3 pb-3 pt-2.5",
+            "relative w-max min-w-44 max-w-80 rounded-xl border border-dashed border-input px-3.5 pb-3 pt-3",
             isOver("dept", UNPLACED) && "org-drop",
           )}
         >
@@ -402,9 +455,9 @@ export function OrganisationPage() {
             <span className="micro">{model.unplaced.length}</span>
           </div>
           {model.unplaced.length > 0 && (
-            <ul className="mt-2 space-y-0.5">
-              {model.unplaced.map((p) => personRow(p))}
-            </ul>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {model.unplaced.map((p) => personAvatar(p))}
+            </div>
           )}
         </div>
       </li>
@@ -429,7 +482,7 @@ export function OrganisationPage() {
           drag?.kind === "person" && drag.id === n.employee_id && "opacity-50",
         )}
       >
-        <Avatar name={n.full_name} className="mx-auto mb-1.5" />
+        <div className="mb-1.5 flex justify-center">{avatarOf(n)}</div>
         <button
           type="button"
           onClick={() => setOpenPerson(n.employee_id)}

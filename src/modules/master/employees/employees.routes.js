@@ -38,6 +38,7 @@ router.get("/drivers", requirePermission(MODULE, "view"), controller.drivers);
 // Moving somebody on the chart is the ordinary PATCH /:id below (`edit`).
 router.get("/org-chart", requirePermission(MODULE, "view"), controller.orgChart);
 router.get("/org-chart/pdf", requirePermission(MODULE, "view"), controller.orgChartPdf);
+router.get("/org-chart/presence", requirePermission(MODULE, "view"), controller.orgChartPresence);
 // The staff-document registry (12764), and the contract-requirement list the
 // creation wizard scores an unsaved draft against. Both before `/:id`, same
 // reason as `/mine`.
