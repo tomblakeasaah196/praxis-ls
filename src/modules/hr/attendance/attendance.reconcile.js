@@ -109,12 +109,15 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
 
   // `employeeIds` narrows the pass to the people a correction touched (14940):
   // re-pricing the whole roster to change one person's Tuesday is work nobody
-  // asked for. The nightly run passes nothing and covers everybody.
+  // asked for. Named people are read whether or not they are still active: a
+  // leaver's last month is exactly what payroll corrects, and their tracked
+  // span already stops at the termination date. The nightly run passes
+  // nothing and covers the active roster.
   const only = Array.isArray(employeeIds) ? employeeIds.filter(Boolean) : [];
   const { rows: roster } = await client.query(
     `SELECT employee_id, full_name, base_salary, expected_start_time, grace_minutes, work_days,
             work_schedule, hired_on, terminated_on, entity_id
-       FROM employee WHERE is_active${only.length ? " AND employee_id = ANY($1::uuid[])" : ""}
+       FROM employee WHERE ${only.length ? "employee_id = ANY($1::uuid[])" : "is_active"}
       ORDER BY employee_id`,
     only.length ? [only] : [],
   );

@@ -82,7 +82,7 @@ describe("reconcile.correctDay", () => {
         // correctDay rather than the whole reconciler (covered elsewhere).
         if (/FROM setting/.test(s)) return { rows: [] };
         if (/FROM hr_rule/.test(s)) return { rows: [] };
-        if (/FROM employee WHERE is_active/.test(s)) return { rows: [] };
+        if (/FROM employee WHERE (is_active|employee_id = ANY)/.test(s)) return { rows: [] };
         if (/first_day/.test(s)) return { rows: [] };
         if (/FROM attendance_log/.test(s)) return { rows: [] };
         if (/FROM leave_request/.test(s)) return { rows: [] };
@@ -101,8 +101,9 @@ describe("reconcile.correctDay", () => {
     expect(row).toBeTruthy();
     const upd = c.calls.find((x) => /UPDATE attendance_day SET corrected_status/.test(x.s));
     expect(upd.params.slice(0, 3)).toEqual(["d1", "PRESENT", "Forgot to clock in"]);
-    const roster = c.calls.find((x) => /FROM employee WHERE is_active/.test(x.s));
-    expect(roster.s).toMatch(/ANY\(\$1::uuid\[\]\)/);
+    // Only that person, and read even if they have since left.
+    const roster = c.calls.find((x) => /FROM employee WHERE employee_id = ANY\(\$1::uuid\[\]\)/.test(x.s));
+    expect(roster.s).not.toMatch(/is_active/);
     expect(roster.params).toEqual([["e1"]]);
     expect(c.calls.some((x) => /UPDATE hr_query SET status = 'CLOSED'/.test(x.s))).toBe(true);
   });
