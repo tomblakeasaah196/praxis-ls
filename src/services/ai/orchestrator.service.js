@@ -1241,6 +1241,9 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   const convo = [...messages];
   let lastRound = 0;
   let usedTools = false;
+  // Is the reply that holds the answer already in `convo` (it came with tool
+  // calls, which were run and logged)? The Overview pass replays it if not.
+  let answerLogged = false;
   let current = res;
   let lastText = res.text || "";
   for (let round = 1; round <= MAX_TOOL_ROUNDS; round++) {
@@ -1261,10 +1264,12 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
       ...done.toolMsgs,
     );
     if (finishing) {
+      answerLogged = true;
       answer = current.text.trim();
       break;
     }
     if (!done.reads && ctx.writeCalls.length) {
+      answerLogged = true;
       // Only proposals this round: the text that came with them is the answer,
       // exactly as before; no further call is needed to say "please confirm".
       answer = (current.text || "").trim();
@@ -1292,6 +1297,18 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // A turn that produced no final prose at all falls back to the last thing the
   // model said, rather than answering with silence.
   if (!answer) answer = lastText;
+  if (wantsOverview(ctx, answer)) {
+    await overviewPass(ctx, convo, {
+      answer,
+      logged: answerLogged,
+      raw: current && current.raw,
+      call: async (msgs) => {
+        const r = await chatOnce({ messages: msgs, tools: offeredTools });
+        await meter(r);
+        return r;
+      },
+    });
+  }
   const { readTrace, writeCalls, duplicates } = ctx;
 
   /**
@@ -1676,6 +1693,69 @@ async function turnContext({ client, user, registry, tools, maskedKeys, allowWri
 }
 
 /**
+ * THE OVERVIEW PASS (owner, 3 Dec 2026: an answer about data opens on its
+ * figures and charts, then its table).
+ *
+ * The rules ask for show_figures / show_chart / show_table in the same reply as
+ * the written answer, and usually that is what comes back. Live on 4 Dec 2026
+ * Claude answered "How many employees do we have, by department?" in words
+ * alone: a correct answer with no Overview page. The same happens when a chart
+ * call fails after the answer was already final (a non-number column, a
+ * dataset id mistyped): the turn ended on that round, so the model never saw
+ * the error.
+ *
+ * So a turn that read records and ends with an answer but no figure, chart or
+ * table gets up to OVERVIEW_ROUNDS more model calls, not streamed (the answer
+ * is already on screen and stays as written), told to draw the Overview and to
+ * correct any call that comes back with an error. Its text is ignored.
+ */
+const OVERVIEW_NOTE =
+  "Your written answer is already on the person's screen: do not write it again. Now draw its Overview " +
+  "page from the data you read: call show_figures (1 to 4 headline numbers); when there is a pattern to " +
+  "see, aggregate first with aggregate_data and then call show_chart on the aggregate; and call " +
+  "show_table for the records. If a tool answers with an error, correct the call. Reply with tool calls only.";
+const OVERVIEW_ROUNDS = 3;
+
+/** Did this turn read records (more than one row) and draw nothing to show them? */
+function wantsOverview(ctx, answer) {
+  if (!answer || !ctx.registry) return false;
+  // A turn holding a proposed change ends on its action card, not on charts.
+  if (ctx.writeCalls.length) return false;
+  const v = ctx.visuals;
+  if (v.figures.length || v.charts.length || v.tables.length) return false;
+  return ctx.data.list().some((ds) => Array.isArray(ds.rows) && ds.rows.length > 1);
+}
+
+/**
+ * Run the Overview pass. `call(messages)` makes one metered, non-streamed model
+ * call with the turn's tools. `raw` is the final reply's own content (Claude's
+ * thinking included), replayed with the answer unless `logged` says that
+ * reply is already in the conversation (it came with tool calls).
+ */
+async function overviewPass(ctx, soFar, { answer, logged, raw, call }) {
+  const msgs = logged
+    ? [...soFar]
+    : [...soFar, { role: "assistant", content: answer, ...(Array.isArray(raw) && raw.length ? { _claude: raw } : {}) }];
+  msgs.push({ role: "system", content: OVERVIEW_NOTE });
+  for (let i = 0; i < OVERVIEW_ROUNDS; i++) {
+    let res;
+    try {
+      res = await call(msgs);
+    } catch (err) {
+      logger.warn({ err }, "[ai] overview pass failed; the answer stands without its charts");
+      return;
+    }
+    if (!res || !(res.toolCalls || []).length) return;
+    const done = await executeRound(ctx, res);
+    msgs.push({ role: "assistant", content: res.text || null, tool_calls: done.calls, _claude: res.raw }, ...done.toolMsgs);
+    const drawn = ctx.visuals.figures.length + ctx.visuals.charts.length + ctx.visuals.tables.length;
+    // Drew something and reached for nothing more: done. A round that only
+    // aggregated goes round again to chart what it aggregated.
+    if (drawn && !done.reads) return;
+  }
+}
+
+/**
  * The tools offered to the model this turn: the two data tools first (always
  * the same, so the head of the cached prefix never moves), then the catalogue
  * actions `selectTools` chose, without the writes when this person may not
@@ -2051,6 +2131,9 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
    */
   const convo = [...messages];
   let usedTools = false;
+  // Is the reply that holds the answer already in `convo` (it came with tool
+  // calls, which were run and logged)? The Overview pass replays it if not.
+  let answerLogged = false;
   let lastRound = 0;
   let answer = "";
   let forced = false;
@@ -2079,10 +2162,12 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
       ...done.toolMsgs,
     );
     if (finishing) {
+      answerLogged = true;
       answer = current.text.trim();
       break;
     }
     if (!done.reads && ctx.writeCalls.length) {
+      answerLogged = true;
       // Only proposals this round: the words that came with them are the reply.
       answer = (current.text || "").trim();
       if (answer) yield { type: "delta", text: answer };
@@ -2111,11 +2196,26 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
    * told in so many words that there is nothing left to look up, so it reports
    * what it found rather than announcing what it plans to do next.
    */
+  let finalRaw = current && current.raw;
   if (forced) {
     yield { type: "status", text: "Writing the answer" };
     const fin = {};
     yield* streamRound([...convo, { role: "system", content: FINAL_PASS_NOTE }], { toolChoice: "none" }, fin);
     answer = (fin.result.text || "").trim();
+    finalRaw = fin.result.raw;
+    answerLogged = false;
+  }
+  if (wantsOverview(ctx, answer)) {
+    await overviewPass(ctx, convo, {
+      answer,
+      logged: answerLogged,
+      raw: finalRaw,
+      call: async (msgs) => {
+        const r = await llm.chat({ client, messages: msgs, tools: offeredTools, effort, cacheTail: true });
+        await meter(r);
+        return r;
+      },
+    });
   }
   const { readTrace, writeCalls, duplicates } = ctx;
 
