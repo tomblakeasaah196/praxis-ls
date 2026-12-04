@@ -693,7 +693,15 @@ async function appHealth() {
  * here for every commit. Built from the source when it was not.
  */
 let building = null;
+// The background's last word. Each loop reads its state afresh and saves it
+// before an update finishes, so the result is carried into the next loop here;
+// without it the next loop forgot the update was done and ran it again.
+let buildResult = null;
 async function maybeBuild(state) {
+  if (buildResult) {
+    state.build = buildResult;
+    buildResult = null;
+  }
   if (building) return;
   const wanted = (await fsp.readFile(path.join(CFG.srcDir, "wanted"), "utf8").catch(() => "")).trim();
   if (!wanted || !/^[0-9a-f]{7,40}$/.test(wanted) || state.build?.built === wanted) return;
@@ -725,7 +733,7 @@ async function maybeBuild(state) {
         const since = await fsp.stat(path.join(CFG.srcDir, "wanted")).then((st) => st.mtimeMs).catch(() => 0);
         if (Date.now() - since < CFG.appImageWaitMs) {
           if (state.build?.waiting !== wanted) log("waiting for GitHub's ARM image", { commit: wanted, why });
-          state.build = { ...(state.build || {}), building: null, waiting: wanted };
+          state.build = buildResult = { ...(state.build || {}), building: null, waiting: wanted };
           return;
         }
         log("no ARM image published for this commit, building it here", { commit: wanted, why });
@@ -739,13 +747,13 @@ async function maybeBuild(state) {
     }
     if (how) {
       await run("docker", ["tag", `praxis-standby-app:${wanted}`, "praxis-standby-app:current"]);
-      state.build = { built: wanted, builtAt: new Date().toISOString(), how };
+      state.build = buildResult = { built: wanted, builtAt: new Date().toISOString(), how };
       log("app image ready", { commit: wanted, how });
       await compose(["up", "-d", "api"]);
       if ((await readRole()) === "active") await compose(["--profile", "active", "up", "-d", "worker"]);
       await tidyImages(wanted);
     } else {
-      state.build = { ...(state.build || {}), building: null, failed: wanted, failedAt: new Date().toISOString(), error: "see state/build.log" };
+      state.build = buildResult = { ...(state.build || {}), building: null, failed: wanted, failedAt: new Date().toISOString(), error: "see state/build.log" };
       log("app image build failed", { commit: wanted });
     }
   })().finally(() => {
