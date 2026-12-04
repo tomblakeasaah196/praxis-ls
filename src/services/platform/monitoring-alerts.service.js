@@ -391,7 +391,7 @@ async function gather() {
   const checks = require("./monitoring-checks.service");
   const performance = require("./monitoring-performance.service");
   const faults = require("./monitoring-faults.service");
-  const [status, perf, lastDay, alerts] = await Promise.all([
+  const [status, perf, lastDay, alerts, drive] = await Promise.all([
     checks.status(),
     performance.performance({ window: "day" }).catch(() => null),
     faults.lastDay().catch(() => ({ new: [], came_back: [], spiking: [] })),
@@ -401,8 +401,32 @@ async function gather() {
            OR cleared_at IS NULL
         ORDER BY first_at DESC LIMIT 30`,
     ).then((r) => r.rows).catch(() => []),
+    // Google Drive, the backups' third copy: what it holds and its last daily
+    // retention, as the ops server last reported them.
+    read(`SELECT configured, sets_held, detail FROM platform.backup_place WHERE place = 'drive'`)
+      .then((r) => r.rows[0] || null)
+      .catch(() => null),
   ]);
-  return { status, perf, lastDay, alerts };
+  return { status, perf, lastDay, alerts, drive };
+}
+
+/** The morning summary's Google Drive section, or null when Drive is not set up. */
+function driveSection(drive) {
+  if (!drive || !drive.configured) return null;
+  const d = drive.detail || {};
+  const r = d.retention;
+  const facts = [["Holds", `${drive.sets_held ?? "?"} backup sets, ${d.documents_held ?? "?"} document copies`]];
+  const items = [];
+  if (r) {
+    facts.push(["Last Clean-Up", `${lagosTime(r.at)}: kept ${r.kept} sets`]);
+    if (r.stopped) items.push({ tag: "Stopped", tone: "bad", text: `Nothing was removed: ${r.stopped}.` });
+    else if (r.removed.length || r.chunks_removed.length) {
+      for (const id of r.removed) items.push({ tag: "Removed", tone: "neutral", text: `Backup set ${id}` });
+      for (const c of r.chunks_removed) items.push({ tag: "Removed", tone: "neutral", text: `Document copy ${c}` });
+    } else items.push({ tag: "Kept", tone: "ok", text: "Nothing was old enough to remove." });
+    for (const e of r.errors || []) items.push({ tag: "Failed", tone: "bad", text: e });
+  }
+  return { title: "Google Drive", lead: "Keeps every backup of the last 30 days and one a month for 12 months.", facts, items };
 }
 
 const pctOr = (n, digits = 2) => (n === null || n === undefined ? "not measured" : `${Number(n).toFixed(digits)}%`);
@@ -475,7 +499,7 @@ const LEVEL_TONE = { fatal: "bad", error: "bad", warn: "warn", warning: "warn", 
  * same facts as render(), as headed sections with coloured tags. Pure, for
  * the tests. `render()` stays the Download Brief's plain text.
  */
-function summaryMail({ status, perf, lastDay, alerts }, { day, consoleUrl }) {
+function summaryMail({ status, perf, lastDay, alerts, drive = null }, { day, consoleUrl }) {
   const notUp = status.checks.filter((c) => c.state !== "up");
   const sections = [];
 
@@ -530,6 +554,9 @@ function summaryMail({ status, perf, lastDay, alerts }, { day, consoleUrl }) {
       text: `${a.title} (from ${lagosTime(a.first_at)}${a.cleared_at ? ` to ${lagosTime(a.cleared_at)}` : ""})`,
     })),
   });
+
+  const ds = driveSection(drive);
+  if (ds) sections.push(ds);
 
   const n = status.checks_down || notUp.length;
   const title = status.checks_down
@@ -642,4 +669,4 @@ async function purge({ days = 90 } = {}) {
   return { alerts: a.rowCount || 0, digests: d.rowCount || 0 };
 }
 
-module.exports = { BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS, lagosTime };
+module.exports = { BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, driveSection, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS, lagosTime };

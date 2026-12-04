@@ -97,7 +97,20 @@ const BODY_SCHEMAS = {
   agentReport: z.object({
     agent_version: z.string().max(40).nullish(),
     ops: PLACE_HOLDING,
-    drive: PLACE_HOLDING.extend({ configured: z.boolean() }).nullish(),
+    drive: PLACE_HOLDING.extend({
+      configured: z.boolean(),
+      // The last daily retention on Drive (owner, 4 Dec 2026), for the morning summary.
+      retention: z
+        .object({
+          at: z.string().max(40),
+          kept: z.number().int().min(0),
+          removed: z.array(SET_ID).max(5000),
+          chunks_removed: z.array(CHUNK_ID).max(50000),
+          stopped: z.string().max(500).nullish(),
+          errors: z.array(z.string().max(500)).max(20).nullish(),
+        })
+        .nullish(),
+    }).nullish(),
     test: z
       .object({
         set_id: SET_ID,

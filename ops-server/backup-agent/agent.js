@@ -50,7 +50,7 @@ const ladder = (() => {
 
 const mail = require("./mail.js");
 
-const VERSION = "1.6.0";
+const VERSION = "1.7.0";
 
 // A document chunk: `docs-<set id>` (new documents) or `docs-<set id>-legacy`
 // (the old layout's copies, archived on the main server).
@@ -715,7 +715,7 @@ function parseAbout(text) {
  * server still holds, without anyone touching it, and finishes a set left
  * half-copied. No age filter, ever: that would leave a gap after an outage.
  */
-function driveCopyArgs(dataDir, remote) {
+function driveCopyArgs(dataDir, remote, skipSets = []) {
   return ["sets", "documents"].map((sub) => [
     "copy",
     path.join(dataDir, sub),
@@ -724,22 +724,283 @@ function driveCopyArgs(dataDir, remote) {
     "*.partial",
     "--exclude",
     ".complete",
+    // Sets this server still holds that Drive's retention does not keep (a
+    // daily older than 30 days, a monthly older than 12 months), named one by
+    // one: otherwise each cycle would upload again what retention removed.
+    ...(sub === "sets" ? skipSets.flatMap((s) => ["--exclude", `/${s.tier}/${s.id}/**`]) : []),
     "--transfers",
     "2",
   ]);
 }
 
+/** Sets held here that Drive's retention would not keep, judged with what Drive holds. */
+function setsDriveDoesNotKeep(local, onDrive, now = new Date()) {
+  const all = new Map();
+  for (const s of [...(onDrive || []), ...local]) all.set(s.id, { id: s.id, tier: s.tier });
+  const plan = driveRetentionPlan([...all.values()], [], { now, maxShare: 1 });
+  if (plan.stopped) return [];
+  const keep = new Set(plan.keep.map((s) => s.id));
+  return local.filter((s) => !keep.has(s.id)).map((s) => ({ id: s.id, tier: s.tier }));
+}
+
+/* ── Drive retention (owner, 4 Dec 2026) ────────────────────────────────── */
+
+/**
+ * WHAT DRIVE KEEPS: every set of the last 30 days, plus one set a month for 12
+ * months (the month's monthly set, or its first set when it has none). Drive
+ * only: the ops server's ladder and R2 are never touched from here.
+ *
+ * Documents are chunks shared between sets, and a restore of any set replays
+ * every chunk up to it, in order (backup-set.service.js). So a chunk is needed
+ * by every kept set made at or after it, and goes only when no kept set is.
+ */
+const DRIVE_KEEP_DAYS = 30;
+const DRIVE_KEEP_MONTHS = 12;
+// The plan stops, and says so, instead of removing more than this share of the
+// sets on Drive in one go: a clock gone wrong, or a listing that read badly,
+// must never empty Drive.
+const DRIVE_MAX_REMOVE_SHARE = Number(process.env.DRIVE_MAX_REMOVE_SHARE || 0.5);
+
+const DRIVE_SET_DIR = /^sets\/(6h|daily|monthly)\/\d{8}T\d{4}Z(\/[A-Za-z0-9_.-]+)*$/;
+const DRIVE_CHUNK = /^documents\/docs-\d{8}T\d{4}Z(-legacy)?\.tar\.age$/;
+
+/** `YYYY-MM`, `n` Lagos months before `month`. */
+function monthsBefore(month, n) {
+  const [y, m] = month.split("-").map(Number);
+  const total = y * 12 + (m - 1) - n;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}
+
+/**
+ * The plan, from what Drive holds: { keep, remove, removeChunks, stopped }.
+ * Pure. Anything it cannot read (a name that is not a set id or a chunk) is
+ * kept: removing what we could not read is the one mistake retention must
+ * never make.
+ */
+function driveRetentionPlan(sets, chunks, { now = new Date(), maxShare = DRIVE_MAX_REMOVE_SHARE } = {}) {
+  const nowMs = new Date(now).getTime();
+  const oldestMonth = monthsBefore(ladder.lagosMonth(now), DRIVE_KEEP_MONTHS - 1);
+  const keep = new Map();
+  const readable = [];
+  for (const s of sets) {
+    const at = ladder.setIdToDate(s.id);
+    if (!at) keep.set(s.id, s);
+    else readable.push({ ...s, at });
+  }
+  // The last 30 days, whole.
+  for (const s of readable) if (nowMs - s.at.getTime() <= DRIVE_KEEP_DAYS * 86_400_000) keep.set(s.id, s);
+  // One a month for 12 months: the monthly set, else the month's first set.
+  const byMonth = new Map();
+  for (const s of readable) {
+    const month = ladder.lagosMonth(s.at);
+    if (month < oldestMonth) continue;
+    if (!byMonth.has(month)) byMonth.set(month, []);
+    byMonth.get(month).push(s);
+  }
+  for (const list of byMonth.values()) {
+    list.sort((a, b) => a.id.localeCompare(b.id));
+    const pick = list.find((s) => s.tier === "monthly") || list[0];
+    keep.set(pick.id, pick);
+  }
+  const plain = (s) => ({ id: s.id, tier: s.tier });
+  const remove = readable.filter((s) => !keep.has(s.id)).map(plain);
+  const keptIds = [...keep.keys()].filter((id) => ladder.isSetId(id)).sort();
+  const removeChunks = (chunks || []).filter((c) => {
+    const m = /^docs-(\d{8}T\d{4}Z)(-legacy)?$/.exec(c);
+    if (!m) return false; // not a chunk name we can read: kept
+    // Needed by every kept set made at or after it; a chunk newer than every
+    // kept set belongs to a set still on its way, and is kept too.
+    return keptIds.length > 0 && !keptIds.some((id) => id >= m[1]) && m[1] < keptIds[0];
+  });
+  const plan = { keep: [...keep.values()].map(plain), remove, removeChunks, stopped: null };
+  if (!keep.size && sets.length) plan.stopped = "it would remove every set on Drive";
+  else if (sets.length && remove.length > maxShare * sets.length) {
+    plan.stopped = `it would remove ${remove.length} of the ${sets.length} sets on Drive, more than ${Math.round(maxShare * 100)}%`;
+  }
+  if (plan.stopped) {
+    plan.remove = [];
+    plan.removeChunks = [];
+  }
+  return plan;
+}
+
+/**
+ * The ONE way anything on Drive is removed: a path inside the backup folder
+ * (CFG.driveRemote, which must name a folder, never the account's top), and
+ * only a set's own files and folders or a document chunk. The account holds
+ * the owner's own files too; nothing else can ever be named here.
+ */
+function drivePath(rel, kind) {
+  const remote = String(CFG.driveRemote || "");
+  const colon = remote.indexOf(":");
+  const folder = colon > 0 ? remote.slice(colon + 1).replace(/^\/+|\/+$/g, "") : "";
+  if (!folder) throw new Error(`refusing to remove anything: DRIVE_REMOTE "${remote}" names no backup folder`);
+  const p = String(rel || "");
+  if (p.split("/").some((seg) => !seg || seg === "." || seg === "..")) throw new Error(`refusing to remove ${p}: not a plain path`);
+  const ok = kind === "chunk" ? DRIVE_CHUNK.test(p) : DRIVE_SET_DIR.test(p);
+  if (!ok) throw new Error(`refusing to remove ${p}: not a backup set or document chunk`);
+  return `${remote.replace(/\/+$/, "")}/${p}`;
+}
+
+/** Remove one set from Drive: each of its files by name, then its empty folders. No purge. */
+async function removeSetFromDrive(tier, id) {
+  const dir = `sets/${tier}/${id}`;
+  const base = drivePath(dir, "set");
+  const files = await rclone(["lsf", "-R", "--files-only", base]);
+  if (files.code !== 0) throw new Error(`list ${dir}: ${driveAnswer(files.err)}`);
+  for (const f of files.out.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const r = await rclone(["deletefile", drivePath(`${dir}/${f}`, "set")]);
+    if (r.code !== 0) throw new Error(`remove ${dir}/${f}: ${driveAnswer(r.err)}`);
+  }
+  const dirs = await rclone(["lsf", "-R", "--dirs-only", base]);
+  const sub = dirs.code === 0 ? dirs.out.split("\n").map((l) => l.trim().replace(/\/+$/, "")).filter(Boolean) : [];
+  for (const d of sub.sort((a, b) => b.split("/").length - a.split("/").length)) {
+    await rclone(["rmdir", drivePath(`${dir}/${d}`, "set")]);
+  }
+  const r = await rclone(["rmdir", base]);
+  if (r.code !== 0) throw new Error(`remove the folder ${dir}: ${driveAnswer(r.err)}`);
+}
+
+/**
+ * What Drive holds: complete sets (every file the set should have is there),
+ * half-copied ones, and the document chunks. `sets` and `documents` are null
+ * when the listing failed: Drive unreadable for a minute is not Drive empty.
+ */
+async function driveHoldings(errors = []) {
+  const remote = CFG.driveRemote;
+  const listing = await rclone(["lsf", "-R", "--files-only", `${remote}/sets`]);
+  const onDrive = new Map();
+  if (listing.code === 0) {
+    for (const line of listing.out.split("\n")) {
+      const m = /^(6h|daily|monthly)\/(\d{8}T\d{4}Z)\/(.+)$/.exec(line.trim());
+      if (!m) continue;
+      const k = `${m[1]}/${m[2]}`;
+      if (!onDrive.has(k)) onDrive.set(k, new Set());
+      onDrive.get(k).add(m[3]);
+    }
+  } else if (!/directory not found/i.test(listing.err)) errors.push(`list sets: ${driveAnswer(listing.err)}`);
+  const complete = [];
+  const half = [];
+  for (const [k, names] of onDrive) {
+    const [tier, id] = k.split("/");
+    let want = null;
+    try {
+      const marker = JSON.parse(await fsp.readFile(path.join(CFG.dataDir, "sets", tier, id, ".complete"), "utf8"));
+      want = marker.files.map((f) => f.path.split("/").slice(3).join("/"));
+    } catch {
+      want = null; // aged out here already; judge by the manifest alone
+    }
+    const ok = want ? want.every((n) => names.has(n)) : names.has("manifest.json.age");
+    (ok ? complete : half).push({ id, tier, finishable: Boolean(want) });
+  }
+  const docs = await rclone(["lsf", "--files-only", `${remote}/documents`]);
+  let documents = null;
+  if (docs.code === 0) {
+    documents = docs.out.split("\n").map((l) => l.trim()).filter((l) => CHUNK_FILE.test(l)).map((l) => l.replace(/\.tar\.age$/, ""));
+  } else if (/directory not found/i.test(docs.err)) {
+    documents = []; // nothing copied there yet
+  } else {
+    errors.push(`list documents: ${driveAnswer(docs.err)}`);
+  }
+  const setsListed = listing.code === 0 || /directory not found/i.test(listing.err);
+  return {
+    sets: setsListed ? complete.map(({ id, tier }) => ({ id, tier })) : null,
+    half: setsListed ? half : [],
+    documents,
+  };
+}
+
+/**
+ * Apply the retention to Drive: plan, say exactly what goes, then remove it.
+ * With `dryRun`, the plan only. Returns what the daily report shows.
+ */
+async function applyDriveRetention({ dryRun = false, now = new Date() } = {}) {
+  const at = now.toISOString();
+  if (!(await driveConfigured())) return { at, configured: false };
+  const errors = [];
+  const held = await driveHoldings(errors);
+  if (!held.sets || !held.documents) {
+    return { at, kept: null, removed: [], chunks_removed: [], stopped: `Drive could not be listed: ${errors.join("; ")}`, errors };
+  }
+  const plan = driveRetentionPlan(held.sets, held.documents, { now });
+  log(dryRun ? "drive retention plan (dry run)" : "drive retention plan", {
+    sets: held.sets.length,
+    keep: plan.keep.length,
+    remove: plan.remove.map((s) => `${s.tier}/${s.id}`),
+    chunks: plan.removeChunks,
+    stopped: plan.stopped,
+  });
+  const result = { at, dry_run: dryRun, kept: plan.keep.length, removed: [], chunks_removed: [], stopped: plan.stopped, errors };
+  if (dryRun || plan.stopped) {
+    result.would_remove = plan.remove.map((s) => s.id);
+    result.would_remove_chunks = plan.removeChunks;
+    return result;
+  }
+  for (const s of plan.remove) {
+    try {
+      await removeSetFromDrive(s.tier, s.id);
+      result.removed.push(s.id);
+    } catch (err) {
+      errors.push(err.message);
+    }
+  }
+  for (const c of plan.removeChunks) {
+    const r = await rclone(["deletefile", drivePath(`documents/${c}.tar.age`, "chunk")]);
+    if (r.code === 0) result.chunks_removed.push(c);
+    else errors.push(`remove documents/${c}: ${driveAnswer(r.err)}`);
+  }
+  log("drive retention done", { removed: result.removed, chunks_removed: result.chunks_removed, errors });
+  return result;
+}
+
+/** The retention result as the main server accepts it (ops.validator agentReport). */
+function retentionReport(r) {
+  return {
+    at: String(r.at || ""),
+    kept: Number.isInteger(r.kept) ? r.kept : 0,
+    removed: (r.removed || []).filter((id) => ladder.isSetId(id)),
+    chunks_removed: (r.chunks_removed || []).filter((c) => /^docs-\d{8}T\d{4}Z(-legacy)?$/.test(c)),
+    stopped: r.stopped ? String(r.stopped).slice(0, 500) : null,
+    errors: (r.errors || []).map((e) => String(e).slice(0, 500)).slice(0, 20),
+  };
+}
+
+/**
+ * Once a Lagos day, from the cycle: the retention, its result kept for the
+ * report, and an alert when it stopped instead of removing.
+ */
+async function dailyDriveRetention(state, now = new Date()) {
+  const day = ladder.lagosDay(now);
+  if (state.drive_retention_day === day) return;
+  const r = await applyDriveRetention({ now });
+  if (r.configured === false) return;
+  state.drive_retention = r;
+  state.drive_retention_day = day;
+  if (r.stopped) {
+    await notify(state, {
+      event: "backup.drive",
+      head: "Urgent",
+      subject: "Google Drive clean-up stopped: nothing was removed",
+      lead: [`It stopped because ${r.stopped}.`, "Every backup on Drive is still there. Nothing else changes."],
+      facts: [["Would Remove", (r.would_remove || []).join(", ") || "nothing"]],
+    });
+  }
+}
+
 /**
  * Copy what Drive lacks (never a sync: a sync from an emptied disk would
- * delete Drive's copies), then apply the ladder to Drive's OWN listing, so
- * Drive keeps the same ladder whatever this disk holds.
+ * delete Drive's copies). What Drive keeps is decided once a day by the
+ * retention above, never here.
  */
 async function toDrive(now = new Date()) {
   if (!(await driveConfigured())) return { configured: false, sets: [], documents: [] };
   const remote = CFG.driveRemote;
   const errors = [];
   const uploadErrors = [];
-  for (const args of driveCopyArgs(CFG.dataDir, remote)) {
+  const local = await heldSets().catch(() => []);
+  const before = await driveHoldings([]);
+  const skip = setsDriveDoesNotKeep(local, before.sets, now);
+  for (const args of driveCopyArgs(CFG.dataDir, remote, skip)) {
     const sub = path.basename(args[1]);
     const r = await rclone(args);
     if (r.code !== 0) {
@@ -756,63 +1017,25 @@ async function toDrive(now = new Date()) {
   }
 
   // What Drive holds: a set counts only when every file it should have is there.
-  const listing = await rclone(["lsf", "-R", "--files-only", `${remote}/sets`]);
-  const onDrive = new Map();
-  if (listing.code === 0) {
-    for (const line of listing.out.split("\n")) {
-      const m = /^(6h|daily|monthly)\/(\d{8}T\d{4}Z)\/(.+)$/.exec(line.trim());
-      if (!m) continue;
-      const k = `${m[1]}/${m[2]}`;
-      if (!onDrive.has(k)) onDrive.set(k, new Set());
-      onDrive.get(k).add(m[3]);
-    }
-  } else errors.push(`list sets: ${listing.err.trim().split("\n").pop()}`);
-
-  const complete = [];
-  for (const [k, names] of onDrive) {
-    const [tier, id] = k.split("/");
-    let want = null;
+  const held = await driveHoldings(errors);
+  for (const h of held.half) {
+    if (h.finishable || now.getTime() - ladder.setIdToDate(h.id).getTime() <= 2 * 86_400_000) continue;
+    // Half-copied, more than 2 days old, and no complete copy here to finish
+    // it from: it can never be completed, so it goes (file by file, guarded).
     try {
-      const marker = JSON.parse(await fsp.readFile(path.join(CFG.dataDir, "sets", tier, id, ".complete"), "utf8"));
-      want = marker.files.map((f) => f.path.split("/").slice(3).join("/"));
-    } catch {
-      want = null; // aged out here already; judge by the manifest alone
+      await removeSetFromDrive(h.tier, h.id);
+      log("half-copied set removed from Drive", { set: h.id });
+    } catch (err) {
+      errors.push(`remove half-copied ${h.id}: ${err.message}`);
     }
-    const ok = want ? want.every((n) => names.has(n)) : names.has("manifest.json.age");
-    if (ok) complete.push({ id, tier });
-    else if (!want && now.getTime() - ladder.setIdToDate(id).getTime() > 2 * 86_400_000) {
-      // Half-copied, more than 2 days old, and no complete copy here to finish
-      // it from: it can never be completed, so it goes.
-      const r = await rclone(["purge", `${remote}/sets/${tier}/${id}`]);
-      if (r.code !== 0) errors.push(`remove half-copied ${id}: ${r.err.trim().split("\n").pop()}`);
-      else log("half-copied set removed from Drive", { set: id });
-    }
-  }
-
-  const { remove } = ladder.applyLadder(complete, { now });
-  for (const s of remove) {
-    const r = await rclone(["purge", `${remote}/sets/${s.tier}/${s.id}`]);
-    if (r.code !== 0) errors.push(`remove ${s.id}: ${r.err.trim().split("\n").pop()}`);
-  }
-  const removed = new Set(remove.map((s) => s.id));
-
-  const docs = await rclone(["lsf", "--files-only", `${remote}/documents`]);
-  let documents = null;
-  if (docs.code === 0) {
-    documents = docs.out.split("\n").map((l) => l.trim()).filter((l) => CHUNK_FILE.test(l)).map((l) => l.replace(/\.tar\.age$/, ""));
-  } else if (/directory not found/i.test(docs.err)) {
-    documents = []; // nothing copied there yet
-  } else {
-    errors.push(`list documents: ${docs.err.trim().split("\n").pop()}`);
   }
 
   // A listing that failed is reported as null, never as an empty list: Drive
   // being unreadable for a minute is not Drive having lost everything.
-  const setsListed = listing.code === 0 || /directory not found/i.test(listing.err);
   return {
     configured: true,
-    sets: setsListed ? complete.filter((s) => !removed.has(s.id)).map((s) => s.id).sort() : null,
-    documents: documents ? documents.sort() : null,
+    sets: held.sets ? held.sets.map((s) => s.id).sort() : null,
+    documents: held.documents ? held.documents.sort() : null,
     error: errors.length ? errors.join("; ").slice(0, 1900) : null,
     uploadError: uploadErrors.length ? uploadErrors[0] : null,
     full: uploadErrors.some(isDriveFull),
@@ -1216,6 +1439,13 @@ async function cycle({ forceTest = false } = {}) {
     drive = { configured: true, sets: null, documents: null, error: err.message };
   }
   await mailAboutDrive(state, drive).catch((err) => log("drive alert not sent", { error: err.message }));
+  // What Drive keeps, once a day, after the copy (owner, 4 Dec 2026).
+  if (drive.configured && drive.sets) {
+    await dailyDriveRetention(state).catch((err) => {
+      errors.push(`drive retention: ${err.message}`);
+      log("drive retention failed", { error: err.message });
+    });
+  }
 
   const sets = await listOrNull(heldSets, "the backup sets on this server", errors);
   const chunksHeld = await listOrNull(heldChunks, "the document copies on this server", errors);
@@ -1240,6 +1470,8 @@ async function cycle({ forceTest = false } = {}) {
       sets: drive.configured ? (drive.sets ?? null) : [],
       documents: drive.configured ? (drive.documents ?? null) : [],
       error: drive.error || null,
+      // The last daily retention, for the morning summary: what it kept and removed.
+      retention: drive.configured && state.drive_retention ? retentionReport(state.drive_retention) : null,
     },
     test: state.pending_test || null,
   };
@@ -1292,6 +1524,29 @@ async function main() {
     await lockedCycle({ forceTest });
     return;
   }
+  // By hand: `node agent.js --drive-retention --dry-run` prints the plan;
+  // without --dry-run it applies it, as the daily run does.
+  if (process.argv.includes("--drive-retention")) {
+    const dryRun = process.argv.includes("--dry-run");
+    if (!(await acquireLock())) {
+      log("another run of the agent is working; try again in a few minutes");
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      const r = await applyDriveRetention({ dryRun });
+      process.stdout.write(`${JSON.stringify(r, null, 2)}\n`);
+      if (!dryRun && r.configured !== false) {
+        const state = await readState();
+        state.drive_retention = r;
+        state.drive_retention_day = ladder.lagosDay(new Date());
+        await writeState(state);
+      }
+    } finally {
+      await releaseLock();
+    }
+    return;
+  }
   let running = false;
   let retry = null;
   const tick = async () => {
@@ -1319,4 +1574,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { agentToken, lagosNow, readKey, restoreErrors, fetchFile, plainReason, acquireLock, releaseLock, ensureRcloneConf, driveAnswer, isDriveFull, parseAbout, driveAlert, mailAboutDrive, driveCopyArgs, CFG };
+module.exports = { agentToken, lagosNow, readKey, restoreErrors, fetchFile, plainReason, acquireLock, releaseLock, ensureRcloneConf, driveAnswer, isDriveFull, parseAbout, driveAlert, mailAboutDrive, driveCopyArgs, driveRetentionPlan, drivePath, setsDriveDoesNotKeep, retentionReport, monthsBefore, CFG };
