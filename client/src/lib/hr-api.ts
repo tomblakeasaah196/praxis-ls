@@ -311,7 +311,7 @@ export type AttendanceDay = {
   distance_m?: number | string | null;
   device_label?: string | null;
   device_trusted?: boolean | null;
-  /** HR's correction of this one day (14940). Null = as reconciled. */
+  /** HR's correction of this one day (14950). Null = as reconciled. */
   corrected_status?: CorrectableStatus | null;
   correction_reason?: string | null;
   corrected_at?: string | null;

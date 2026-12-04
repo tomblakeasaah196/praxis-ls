@@ -1,12 +1,12 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 143,
-  "route_count": 2032,
+  "modules_mounted": 144,
+  "route_count": 2041,
   "tiers": {
     "public": 96,
     "self-scoped": 147,
-    "gated": 1789
+    "gated": 1798
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -784,6 +784,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/trainings/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/trainings/:id/attendees/:attendeeId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -2439,6 +2445,18 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/employees/org-chart": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/employees/org-chart/pdf": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/employees/readiness-requirements": {
       "auth": true,
       "rbac": true,
@@ -2782,6 +2800,18 @@
       "tier": "gated"
     },
     "GET /api/tenant/goods-received/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/hr/discipline/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/hr/discipline/summary": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8691,6 +8721,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/hr/queries/:id/close": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/hr/queries/:id/respond": {
       "auth": true,
       "rbac": false,
@@ -8703,7 +8739,19 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/hr/sanctions/:id/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/hr/sanctions/:id/lift": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/hr/sanctions/:id/reject": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12067,6 +12115,12 @@
       "auth": true,
       "rbac": true,
       "validated": true,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/scopes/:id/head": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
       "tier": "gated"
     },
     "PUT /api/tenant/service-types/:id/containers": {

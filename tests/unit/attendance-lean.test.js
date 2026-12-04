@@ -15,7 +15,7 @@ const rules = require("../../src/modules/hr/attendance/attendance.rules");
 
 /* ── The correction, in the pure rule ─────────────────────────────────────── */
 
-describe("reconcileDay with HR's correction (14940)", () => {
+describe("reconcileDay with HR's correction (14950)", () => {
   const absenceRule = { hr_rule_id: "abs", effect: "DEDUCT_PCT_DAY", effect_value: 100 };
   const latenessRule = { hr_rule_id: "late", effect: "DEDUCT_PCT_DAY", tiers: [{ after_minutes: 1, deduction_pct: 25 }] };
   const base = {

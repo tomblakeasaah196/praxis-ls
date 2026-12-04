@@ -107,7 +107,7 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
   const parsed = leaveRules.parseDate(day);
   if (!parsed) throw new Error(`reconcileDate: unusable date ${day}`);
 
-  // `employeeIds` narrows the pass to the people a correction touched (14940):
+  // `employeeIds` narrows the pass to the people a correction touched (14950):
   // re-pricing the whole roster to change one person's Tuesday is work nobody
   // asked for. Named people are read whether or not they are still active: a
   // leaver's last month is exactly what payroll corrects, and their tracked
@@ -158,7 +158,7 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
     [day],
   );
   const leaveBy = Object.fromEntries(leaves.map((l) => [l.employee_id, l]));
-  // HR's corrections for this date (14940). A decision, so a re-run keeps it.
+  // HR's corrections for this date (14950). A decision, so a re-run keeps it.
   const { rows: corrections } = await client.query(
     "SELECT employee_id, corrected_status FROM attendance_day WHERE work_date = $1 AND corrected_status IS NOT NULL",
     [day],

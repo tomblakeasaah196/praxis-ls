@@ -271,7 +271,7 @@ const justify = z
 
 const reconcileRun = z.object({ date: d.optional() });
 
-/** HR correcting one person's day (14940). `status: null` hands the day back
+/** HR correcting one person's day (14950). `status: null` hands the day back
  *  to the reconciler; setting one needs a reason, as a waiver does. LATE is not
  *  offered: lateness is a fact about a punch, not a decision. */
 const correctDay = z

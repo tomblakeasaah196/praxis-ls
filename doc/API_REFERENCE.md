@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2032 |
-| Modules mounted | 143 |
+| Routes | 2041 |
+| Modules mounted | 144 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2032 mounted routes, grouped by path prefix.
+All 2041 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -887,6 +887,8 @@ All 2032 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/employees/import/template` | — |
 | GET | `/api/tenant/employees/mine` | — |
 | PATCH | `/api/tenant/employees/mine` | — |
+| GET | `/api/tenant/employees/org-chart` | — |
+| GET | `/api/tenant/employees/org-chart/pdf` | — |
 | GET | `/api/tenant/employees/readiness-requirements` | — |
 | GET | `/api/tenant/employees/roster` | — |
 
@@ -1101,11 +1103,14 @@ All 2032 mounted routes, grouped by path prefix.
 
 | Method | Path | Body validated |
 |---|---|---|
+| GET | `/api/tenant/hr/discipline/` | — |
+| GET | `/api/tenant/hr/discipline/summary` | — |
 | GET | `/api/tenant/hr/queries/` | — |
 | POST | `/api/tenant/hr/queries/` | — |
 | DELETE | `/api/tenant/hr/queries/:id` | — |
 | GET | `/api/tenant/hr/queries/:id` | — |
 | PATCH | `/api/tenant/hr/queries/:id` | — |
+| POST | `/api/tenant/hr/queries/:id/close` | — |
 | POST | `/api/tenant/hr/queries/:id/respond` | — |
 | GET | `/api/tenant/hr/queries/mine` | — |
 | GET | `/api/tenant/hr/sanctions/` | — |
@@ -1113,7 +1118,9 @@ All 2032 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/hr/sanctions/:id` | — |
 | GET | `/api/tenant/hr/sanctions/:id` | — |
 | PATCH | `/api/tenant/hr/sanctions/:id` | — |
+| POST | `/api/tenant/hr/sanctions/:id/approve` | — |
 | POST | `/api/tenant/hr/sanctions/:id/lift` | — |
+| POST | `/api/tenant/hr/sanctions/:id/reject` | — |
 | GET | `/api/tenant/hr/sanctions/mine` | — |
 
 ### `tenant/inbound`
@@ -2110,6 +2117,7 @@ All 2032 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/scopes/:id` | — |
 | GET | `/api/tenant/scopes/:id` | — |
 | PATCH | `/api/tenant/scopes/:id` | — |
+| PUT | `/api/tenant/scopes/:id/head` | — |
 | GET | `/api/tenant/scopes/:id/members` | — |
 | POST | `/api/tenant/scopes/:id/members` | — |
 | DELETE | `/api/tenant/scopes/:id/members/:userId` | — |
@@ -2580,6 +2588,7 @@ All 2032 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/trainings/:id` | — |
 | GET | `/api/tenant/trainings/:id/attendees` | — |
 | POST | `/api/tenant/trainings/:id/attendees` | — |
+| DELETE | `/api/tenant/trainings/:id/attendees/:attendeeId` | — |
 | PATCH | `/api/tenant/trainings/:id/attendees/:attendeeId` | — |
 | POST | `/api/tenant/trainings/:id/dictate` | — |
 | POST | `/api/tenant/trainings/:id/join` | — |
