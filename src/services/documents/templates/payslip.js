@@ -68,7 +68,10 @@ const HEIGHT_MM = {
  * the box's padding). The QR is inside the seal now and the foot no longer
  * prints a second one, so the foot's QR is gone from this budget.
  */
-const FIXED_MM = { seal: 29, stampedSeal: 34, stampRow: 21, rowRule: 0.15, blockRules: 0.5 };
+// `seal` and `stampedSeal` are both the measured seal (kit.SEAL_MM) since the
+// drawn signature got its fixed 14mm: the company seal beside it (27mm) is no
+// longer the taller of the two.
+const FIXED_MM = { seal: k.SEAL_MM, stampedSeal: k.SEAL_MM, stampRow: 21, rowRule: 0.15, blockRules: 0.5 };
 
 /* How many characters a line holds, for the wrap estimate (measured). */
 const PER_LINE = { facts4: 28, label: 44, why: 50, words: 34 };

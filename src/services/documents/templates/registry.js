@@ -389,15 +389,15 @@ const TEMPLATES = {
       manifestRow: 6.7, // one row of THREE manifest cells
       position: 13,    // the "delivery 2 of 3" band, when there is one
       reserves: 20,    // the client's own words, always a fillable box
-      /* The strip LESS the seal, which is in FIXED_MM: at k=1 the whole block
-         measures ~58mm, of which the seal's own 29 do not scale. */
+      /* The strip LESS the seal, which is in FIXED_MM: the seal's own
+         millimetres (kit.SEAL_MM) do not scale. */
       strip: 17,       // the two signatory boxes, ruled well only
       foot: 9,
       gap: 2.2,
     },
     /* `stampRow`: a seal carrying a company seal or name stamp prints them in a
        row above the signature in this half-width box (kit.sealBlock narrow). */
-    FIXED_MM: { seal: 29, stampRow: 21, footVfy: 24 },
+    FIXED_MM: { seal: k.SEAL_MM, stampRow: 21, footVfy: 24 },
     build: (data, cfg, entity, verify) => {
       const lang = cfg.language;
       const H = TEMPLATES.DELIVERY_NOTE.HEIGHT_MM;
@@ -465,6 +465,15 @@ const TEMPLATES = {
        * parts that genuinely follow --k.
        */
       const shell = k.shellMm(entity, cfg);
+      /*
+       * The foot is as tall as its TALLER column. `shell.foot` measures only
+       * the tenant's footer lines on the left; the right column (page claim,
+       * provenance) is printed whatever the tenant configured, so a letterhead
+       * with no footer lines still has an 8.8mm foot. Counting `shell.foot`
+       * alone budgeted it at 0, and the signed transit order with the 14mm
+       * signature (4 Dec 2026) went to a second, blank sheet over it.
+       */
+      const footMm = Math.max(H.foot, shell.foot);
       const scalingMm = shell.headScaling
         + H.name + H.ident + H.consignee
         /*
@@ -479,7 +488,7 @@ const TEMPLATES = {
         + (showManifest ? H.manifestHead + manifestRows * H.manifestRow : 0)
         + (pos ? H.position : 0)
         + H.reserves + H.strip
-        + shell.foot + blocks * H.gap;
+        + footMm + blocks * H.gap;
       // The signature box is reserved on EVERY copy (14800): an unsigned note
       // keeps an empty box the height of one seal, so signing never reflows it.
       const fixedMm = shell.fixed + k.sealsFixedMm(seals, F) + (seals.length ? 0 : F.footVfy);
@@ -774,7 +783,7 @@ const TEMPLATES = {
      * by a couple of millimetres, which is a second sheet.
      */
     FIXED_MM: {
-      seal: 29,        // one seal: attestation, signer, evidence rows, QR
+      seal: k.SEAL_MM, // one seal: signature, signer, title, evidence rows, QR
       stampRow: 21,    // its company seal / name stamp row, in this half-width box
       footVfy: 24,     // the foot's verification block, when no seal holds one
     },
@@ -817,12 +826,21 @@ const TEMPLATES = {
        * parts that genuinely follow --k.
        */
       const shell = k.shellMm(entity, cfg);
+      /*
+       * The foot is as tall as its TALLER column. `shell.foot` measures only
+       * the tenant's footer lines on the left; the right column (page claim,
+       * provenance) is printed whatever the tenant configured, so a letterhead
+       * with no footer lines still has an 8.8mm foot. Counting `shell.foot`
+       * alone budgeted it at 0, and the signed transit order with the 14mm
+       * signature (4 Dec 2026) went to a second, blank sheet over it.
+       */
+      const footMm = Math.max(H.foot, shell.foot);
       const scalingMm = shell.headScaling + H.name + H.ident + H.facts
         + H.cargoHead + lines.length * H.cargoRow + wraps * H.cargoWrap + (data.declared_value_text ? H.cargoFoot : 0)
         + H.regime + H.liability + H.docs
         + (hasNote ? H.note : 0) + (hasLodged ? H.lodged : 0)
         + H.strip
-        + shell.foot + blocks * H.gap;
+        + footMm + blocks * H.gap;
       const fixedMm = shell.fixed + k.sealsFixedMm(seals, F) + (seals.length ? 0 : F.footVfy);
       const cfgFit = { ...cfg, fit: k.fitScale(scalingMm, k.fitBudgetMm(cfg), fixedMm) };
 

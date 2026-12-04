@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (772)
+## All codes (773)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -244,6 +244,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_PAGE` | 422 | 1× | — |
 | `EMPTY_RECONCILIATION` | 422 | 1× | — |
 | `EMPTY_SET` | 422 | 1× | — |
+| `EMPTY_SIGNATURE` | 422 | 1× | — |
 | `EMPTY_SIGNATURE_MENU` | 422 | 2× | — |
 | `EMPTY_STATEMENT` | 422 | 2× | — |
 | `EMPTY_TRANSCRIPT` | 422 | 1× | — |

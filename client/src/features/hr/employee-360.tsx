@@ -328,6 +328,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
           <Fact label="Employer" value={e.entity_name} />
           <Fact label="Department" value={e.department} />
           <Fact label="Job title" value={e.job_title} />
+          <Fact label="Signatory name" value={e.signatory_name} />
           <Fact
             label="Contract type"
             value={e.employment_type && enumLabel(e.employment_type)}
@@ -1419,6 +1420,14 @@ export function EditEmployeeForm({
               <Input
                 value={f.job_title}
                 onChange={(e) => set("job_title", e.target.value)}
+              />
+            </Field>
+            <Field data-field="signatory_name" label={tr("Signatory Name")} about={tr("How they sign on paper, when it is not their full name. First name, then the surname in capitals.")}>
+              <Input
+                value={f.signatory_name}
+                onChange={(e) => set("signatory_name", e.target.value)}
+                placeholder="Joel EFALA"
+                maxLength={160}
               />
             </Field>
             <Field label={tr("Contract Type")}>

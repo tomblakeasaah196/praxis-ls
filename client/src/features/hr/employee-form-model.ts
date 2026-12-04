@@ -179,6 +179,8 @@ export type EmployeeDraft = {
   /* employment */
   entity_id: string;
   job_title: string;
+  /** How they sign on paper ("Joel EFALA"), when it is not their full name. */
+  signatory_name: string;
   employment_type: string;
   email: string;
   hired_on: string;
@@ -243,6 +245,7 @@ export const emptyDraft = (): EmployeeDraft => ({
   emergency_contact_phone: "",
   entity_id: "",
   job_title: "",
+  signatory_name: "",
   employment_type: "CDI",
   email: "",
   hired_on: "",
@@ -359,6 +362,7 @@ export function draftFrom(e: Employee): EmployeeDraft {
     emergency_contact_phone: s(e.emergency_contact_phone),
     entity_id: s(e.entity_id),
     job_title: s(e.job_title),
+    signatory_name: s(e.signatory_name),
     employment_type: s(e.employment_type) || d.employment_type,
     email: s(e.email),
     hired_on: s(e.hired_on).slice(0, 10),
@@ -422,6 +426,7 @@ export function draftToPayload(
     department: dept.department || undefined,
     reports_to: reportsTo || undefined,
     job_title: t(f.job_title),
+    signatory_name: t(f.signatory_name),
     email: t(f.email),
     employment_type: t(f.employment_type),
     cnps_number: t(f.cnps_number),

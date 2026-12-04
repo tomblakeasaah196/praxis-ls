@@ -29,6 +29,15 @@ const employee = (over: Partial<api.Employee> = {}) =>
 const dept = { scope_id: null, department: null };
 
 describe("draftToPatch", () => {
+  it("saves the signatory name, and clears it back to the full name when emptied", () => {
+    const e = employee({ signatory_name: "Paul SPECIMEN" } as Partial<api.Employee>);
+    expect(draftFrom(e).signatory_name).toBe("Paul SPECIMEN");
+    const typed = draftToPatch(employee(), { ...draftFrom(employee()), signatory_name: " Paul SPECIMEN " }, dept, "e-2");
+    expect(typed.signatory_name).toBe("Paul SPECIMEN");
+    const cleared = draftToPatch(e, { ...draftFrom(e), signatory_name: "" }, dept, "e-2");
+    expect(cleared.signatory_name).toBeNull();
+  });
+
   it("sends null for the NIU and CNPS number once they are emptied", () => {
     const e = employee();
     const f = { ...draftFrom(e), niu: "", cnps_number: "  " };

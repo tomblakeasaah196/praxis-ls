@@ -731,7 +731,7 @@ stops forty tenants inventing forty different legal-looking blocks.
 ```
 
 **With My Signature (`14800`).** Left to right: the **company seal** (round, ~27 mm), the drawn
-signature with, under it, *name · role*, the reason, then **only** the timestamp and the labelled
+signature with, under it, the name and then the role on their own lines, the reason, then **only** the timestamp and the labelled
 content hash; the **name stamp** to the right of the signature, a little smaller (~27 mm wide for a
 2:1 stamp); the QR at the far right. Each is its own column and nothing overlaps. In a **narrow**
 box (half the page, two signing parties side by side) the two stamps move into a row above the
@@ -745,8 +745,34 @@ glance and what lets them check it.
 It reads as a sentence: *For Smart Logistics, approved for dispatch, by Jean Mbarga, Commercial
 Director, on 20 August 2026.* Everything below that sentence is a footnote, and is typeset like one.
 
-**`DRAWN` variant** — same frame, same evidence rows; the drawn PNG occupies the attestation slot at
-`max-height: 10mm`, with the name beneath it and the reason moved down one line.
+**`DRAWN` variant** — same frame, same evidence rows; the drawn PNG occupies the attestation slot,
+with the name beneath it and the reason moved down one line.
+
+**The drawn signature's size (owner, 4 Dec 2026).** The signature prints in a fixed **14 mm × 60 mm**
+box, `object-fit: contain`, centred. It used to be `max-height: 8mm; max-width: 44mm`, and an upload
+that was mostly paper came out a few millimetres wide. Two halves fix it, and both are needed:
+
+1. **The box** (`kit.sealBlock`, `.seal .drawn`): a fixed height, so every signature prints the same
+   height whatever its proportions. A seal with a signature is now about 40 mm tall, which is
+   `kit.SEAL_MM`: every template's `FIXED_MM.seal` and the unsigned reserve read it, so a document
+   still lands on one sheet and signing still never reflows it.
+2. **The image** (`services/signatures/mark-normalize.js`, run by `my_signature.service.setMark`):
+   trimmed to the ink with an even margin (6% of the ink's height, at least 4 px), and white or
+   off-white paper made transparent. **Only the alpha channel is written**: the ink keeps its exact
+   colour. An image that is already cut out (a drawn signature) is only trimmed; a speck of dust far
+   from the signature is ignored; a blank image is refused (`EMPTY_SIGNATURE`). Name stamps are not
+   trimmed: their frame is part of them. A signature saved before `14920` is trimmed **once**, the
+   first time it is loaded (`normalized_at`), as a new row with the old one retired and an audit
+   entry; documents already signed keep the image they snapshotted.
+
+**The name and role under it.** Two centred lines, never one: the name at 8 pt semibold, the role
+beneath at 6.5 pt (`services/signatures/names.js`). The name prints with the given names capitalised
+and the **surname in capitals** ("Timothee MASSOMBA"): a word already typed in capitals is taken as
+the surname and keeps its place, otherwise the last word is. The role prints in sentence case,
+acronyms kept ("Head of HR"). The exact form a person wants is `employee.signatory_name` ("Joel
+EFALA" for *ESSAMA EFALA Joel Raphael*), set on the employee record and preferred by `signInternal`
+over the full name everywhere that person signs. The stored signature keeps the name exactly as it
+was; the formatting is applied when the seal is drawn.
 
 #### Five things it does that the first mockup did not
 

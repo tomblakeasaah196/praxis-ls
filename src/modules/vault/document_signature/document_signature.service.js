@@ -359,7 +359,7 @@ async function signInternal(client, opts) {
    */
   const { rows: users } = await client.query(
     `SELECT u.user_id,
-            COALESCE(e.signatory_name, u.full_name) AS full_name,
+            COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS full_name,
             e.job_title,
             u.email
        FROM app_user u

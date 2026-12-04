@@ -86,7 +86,7 @@ describe("the seal — what it must say", () => {
   });
 
   test("leads with the attestation, then the signer", () => {
-    expect(en.indexOf("Approved for dispatch")).toBeLessThan(en.indexOf("Jean Mbarga"));
+    expect(en.indexOf("Approved for dispatch")).toBeLessThan(en.indexOf("Jean MBARGA"));
     expect(en).toMatch(/class="reason">Approved for dispatch/);
   });
 
@@ -106,7 +106,7 @@ describe("the seal — the DRAWN variant", () => {
 
   test("puts the drawn mark in the attestation slot, with the name under it", () => {
     expect(drawn).toContain('class="drawn"');
-    expect(drawn.indexOf('class="drawn"')).toBeLessThan(drawn.indexOf("Jean Mbarga"));
+    expect(drawn.indexOf('class="drawn"')).toBeLessThan(drawn.indexOf("Jean MBARGA"));
   });
 
   test("keeps the same evidence rows, so the block holds one shape and one height", () => {
@@ -139,7 +139,7 @@ describe("the seal — company seal and name stamp (14800)", () => {
   test("a narrow box moves the stamps into a row above the signature", () => {
     const narrow = k.sealBlock({ ...SIG, companySealB64: SEAL, nameStampB64: STAMP }, { language: "en" }, { narrow: true });
     expect(narrow).toContain('class="stamps"');
-    expect(narrow.indexOf('class="stamps"')).toBeLessThan(narrow.indexOf("Jean Mbarga"));
+    expect(narrow.indexOf('class="stamps"')).toBeLessThan(narrow.indexOf("Jean MBARGA"));
   });
 
   test("a signature with neither keeps the bare seal's shape", () => {
@@ -168,7 +168,7 @@ describe("the seal — geometry invariants", () => {
     // BUG 1: max-height alone does not clip. A long signer name pushed the
     // evidence rows visibly OUTSIDE the seal's border on the printed page.
     expect(css).toMatch(/\.seal\s*\{[^}]*overflow:\s*hidden/);
-    expect(css).toMatch(/\.seal\s*\{[^}]*max-height:\s*34mm/);
+    expect(css).toMatch(/\.seal\s*\{[^}]*max-height:\s*48mm/);
   });
 
   test("evidence rows are 5.5pt, which is what stops them wrapping", () => {
@@ -180,11 +180,33 @@ describe("the seal — geometry invariants", () => {
 
   test("the drawn variant does not promote the name to the reason's size", () => {
     // BUG 1's cause: styling the name as .reason (9pt semibold) made a
-    // real-length name wrap and pushed the block past 34mm.
+    // real-length name wrap and pushed the block past its height.
     const drawn = k.sealBlock({ ...SIG, markImageB64: "data:image/png;base64,x" }, { language: "en" });
-    expect(drawn).toContain('class="who-drawn"');
+    expect(drawn).toContain('class="who-name"');
     expect(drawn).not.toMatch(/class="reason">Aïssatou|class="reason">Jean/);
-    expect(css).toMatch(/\.seal \.who-drawn\s*\{[^}]*font-size:\s*7\.5pt/);
+    expect(css).toMatch(/\.seal \.who-name\s*\{[^}]*font-size:\s*8pt/);
+  });
+
+  test("the signature prints in a fixed 14mm box up to 60mm wide, whatever was uploaded", () => {
+    // Owner, 4 Dec 2026: it was max 8mm x 44mm, and a signature with paper
+    // around the ink printed a few millimetres tall.
+    expect(css).toMatch(/\.seal \.drawn\s*\{[^}]*height:\s*14mm/);
+    expect(css).toMatch(/\.seal \.drawn\s*\{[^}]*max-width:\s*60mm/);
+    expect(css).toMatch(/\.seal \.drawn\s*\{[^}]*object-fit:\s*contain/);
+  });
+
+  test("centres the name under the signature, and the job title on its own line below it, smaller", () => {
+    const drawn = k.sealBlock({ ...SIG, signerName: "ESSAMA EFALA joel raphael", signerRole: "Procurement Manager", markImageB64: "data:image/png;base64,x" }, { language: "en" });
+    expect(drawn).toMatch(/<div class="signer"><img class="drawn"[^>]*><div class="who"><div class="who-name">ESSAMA EFALA Joel Raphael<\/div><div class="who-role">Procurement manager<\/div><\/div>/);
+    expect(drawn).not.toContain(" · ");
+    expect(css).toMatch(/\.seal \.signer\s*\{[^}]*align-items:\s*center[^}]*text-align:\s*center/);
+    expect(css).toMatch(/\.seal \.who-role\s*\{[^}]*font-size:\s*6\.5pt/);
+  });
+
+  test("every template budgets the measured seal height, and the unsigned well is the same height", () => {
+    expect(k.SEAL_MM).toBe(40);
+    expect(k.sealsOrReserve([], {})).toContain("height:40mm");
+    expect(k.sealsFixedMm([], {})).toBe(40);
   });
 });
 

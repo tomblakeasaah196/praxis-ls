@@ -382,7 +382,7 @@ describe("the signatory box, and the engine behind it", () => {
   test("a signed note carries the seal, with the evidence on it", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
     expect(html).toContain('class="seal"');
-    expect(html).toContain("Jean Mbarga");
+    expect(html).toContain("Jean MBARGA");
     expect(html).toContain("Chef de quai");
     expect(html).toContain("Marchandise remise au client");
     expect(html).toContain('<svg id="seal-qr">');
