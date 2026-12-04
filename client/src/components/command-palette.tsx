@@ -261,9 +261,10 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
   const records = useRecordSearch(q, pendingTab ? pendingTab.recordTypes : null, open);
 
   // `to` is carried on the action rather than buried in the closure so the
-  // filter below can see where each one goes. "Ask Praxis AI…" has no route:
-  // it opens a panel, is gated by the tenant's AI flag rather than by a
-  // module, and must not be filtered out by a route check it does not take.
+  // filter below can see where each one goes. "Ask Praxis AI…" has no route of
+  // its own (it opens a panel), but it is offered only to a role holding the
+  // Praxis AI line, MOD-78, which is what gates /ai in the registry: the
+  // panel would refuse every question from anyone else (3 Dec 2026).
   const actions: Row[] = React.useMemo(() => {
     const base = [
       { key: "act:new-dossier", label: tr("New operations file"), Icon: PlusIcon, to: "/operations" },
@@ -274,6 +275,7 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
       .filter((a) => canOpen(a.to))
       .map((a) => ({ key: a.key, label: a.label, Icon: a.Icon, run: () => go(a.to) }));
     const filtered = q ? base.filter((a) => fold(a.label).includes(fold(q))) : base;
+    if (!canOpen("/ai")) return filtered;
     return [
       ...filtered,
       q

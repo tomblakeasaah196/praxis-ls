@@ -39,7 +39,7 @@ function grant(byGroup: Record<string, string[]>): NavAccess {
 }
 
 const CEO = grant({
-  monitor: ["MOD-00A", "MOD-64", "MOD-74"],
+  monitor: ["MOD-00A", "MOD-64", "MOD-74", "MOD-78"],
   engage: [
     "MOD-20",
     "MOD-21",

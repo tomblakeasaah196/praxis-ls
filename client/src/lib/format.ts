@@ -383,6 +383,8 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-73": "Document vault",
   "MOD-74": "Support & feedback",
   "MOD-75": "Governance & approvals",
+  // Praxis AI as a role permission (owner decision 3 Dec 2026, 0134).
+  "MOD-78": "Praxis AI",
 };
 
 /**

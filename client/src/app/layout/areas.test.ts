@@ -129,7 +129,7 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "sessions",
     "my-security",
   ],
-  "/ai-control": ["features", "access", "budget", "usage", "health"],
+  "/ai-control": ["overview", "settings"],
 };
 
 const Stub = () => null;

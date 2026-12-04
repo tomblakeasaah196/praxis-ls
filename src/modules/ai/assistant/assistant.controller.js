@@ -5,7 +5,18 @@ const service = require("./assistant.service");
 const { asyncHandler } = require("../../../utils/errors");
 const { buildTablesWorkbook } = require("./assistant.export");
 const { resolveContext, exportFilename } = require("../../../services/spreadsheet");
+const { readPermissions } = require("../../../middleware/rbac");
 const user = (req) => req.user || { user_id: null };
+
+/**
+ * May the assistant PREPARE changes for this person? Create or edit on MOD-78
+ * (Praxis AI) says yes; view alone means answers, charts and tables only.
+ * The confirm routes check the same pair, so a reader is never offered a card
+ * they could not confirm. `readPermissions` never throws and answers false
+ * when it cannot tell, which is the safe direction here.
+ */
+const allowWrites = async (req) =>
+  (await readPermissions(req, [["MOD-78", "create"], ["MOD-78", "edit"]])).some(Boolean);
 
 /**
  * Answer tables to one designed .xlsx: a sheet per table, typed cells, live
@@ -38,6 +49,7 @@ const exportTables = asyncHandler(async (req, res) => {
 });
 
 const ask = asyncHandler(async (req, res) => {
+  const writes = await allowWrites(req);
   const out = await req.tenantDb((client) =>
     service.ask(client, {
       user: user(req),
@@ -46,6 +58,7 @@ const ask = asyncHandler(async (req, res) => {
       allowed: req.aiAllowed || ["normal"],
       mode: req.body.mode,
       scope: req.body.scope,
+      allowWrites: writes,
     }),
   );
   res.json({ data: out });
@@ -103,6 +116,7 @@ const askStream = async (req, res) => {
   };
 
   try {
+    const writes = await allowWrites(req);
     // `req.tenantDb` acquires the tenant connection for the generator's lifetime.
     // The generator itself is consumed inside the callback so the connection is
     // held until all events are emitted or the client disconnects.
@@ -114,6 +128,7 @@ const askStream = async (req, res) => {
         allowed: req.aiAllowed || ["normal"],
         mode: req.body.mode,
         scope: req.body.scope,
+        allowWrites: writes,
       });
       for await (const event of stream) {
         if (aborted) break;
