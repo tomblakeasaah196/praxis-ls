@@ -40,8 +40,14 @@ function targets(env = process.env) {
     // A 404 is this release not deployed yet, not an outage.
     { key: "monitor", name: "Monitoring", shown: "praxisls.com monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
     { key: "admin", name: "Admin Console", shown: "admin.praxisls.com", kind: "http", url: "https://admin.praxisls.com/" },
-    // praxisls.com points straight at the main server (DNS only, not proxied).
-    { key: "server", name: "Main Server", shown: "the main server", kind: "tcp", host: "praxisls.com", port: 22, expect: "SSH-" },
+    // The machine itself, by a name that always points straight at it. Since
+    // the cutover of 4 Dec 2026, praxisls.com and *.praxisls.com go through
+    // Cloudflare's proxy, which carries web traffic only: SSH to praxisls.com
+    // never answers, so checking it there opened "Down: Main Server" while
+    // the server was fine. main-server.praxisls.com is DNS only (never
+    // proxied, never moved by a switch), the same name the backup and
+    // standby agents use.
+    { key: "server", name: "Main Server", shown: "the main server", kind: "tcp", host: "main-server.praxisls.com", port: 22, expect: "SSH-" },
   ];
   if (env.OPS_SERVER_HOST) {
     list.push({ key: "ops", name: "Ops Server", shown: "the ops server", kind: "tcp", host: env.OPS_SERVER_HOST, port: 22, expect: "SSH-" });
