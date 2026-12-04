@@ -10,6 +10,7 @@ const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const controller = require("./permission.controller");
 const validator = require("./permission.validator");
+const accessValidator = require("./permission-access.validator");
 
 const MODULE = "MOD-67";
 const router = express.Router();
@@ -36,6 +37,11 @@ router.get("/matrix", requirePermission(MODULE, "view"), controller.matrix);
 router.post("/", requirePermission(MODULE, "approve"), validator.create, controller.create);
 // Grant-matrix upsert by (role_id, module_key). Before /:id so "grant" isn't
 // swallowed as an :id param (different verb anyway, but explicit is safer).
+// Lean access (4 Dec 2026): one level on a family, a list of modules or
+// everything, and "copy access from another role". The same `approve` bar as
+// the single-cell grant, because they write the same rows.
+router.put("/level", requirePermission(MODULE, "approve"), accessValidator.level, controller.setLevel);
+router.post("/copy", requirePermission(MODULE, "approve"), accessValidator.copy, controller.copyRole);
 router.put("/grant", requirePermission(MODULE, "approve"), validator.grant, controller.upsertGrant);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.patch("/:id", requirePermission(MODULE, "approve"), validator.update, controller.update);

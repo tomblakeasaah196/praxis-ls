@@ -34,7 +34,11 @@ router.get("/:id/kpi", requirePermission(MODULE, "view"), kpiController.get);
 router.put("/:id/kpi", requirePermission(MODULE, "edit"), validateKpiConfig, kpiController.put);
 
 router.get("/", requirePermission(MODULE, "view"), controller.list);
-router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
+// Starting a role from another copies that role's grants, which is a
+// permission write: it takes `approve` as well, like every other grant write.
+const approveIfCopying = (req, res, next) =>
+  req.body && req.body.from_role_id ? requirePermission(MODULE, "approve")(req, res, next) : next();
+router.post("/", requirePermission(MODULE, "create"), validator.create, approveIfCopying, controller.create);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
 router.delete("/:id", requirePermission(MODULE, "delete"), controller.archive);

@@ -2,6 +2,7 @@
 "use strict";
 const { asyncHandler } = require("../../../utils/errors");
 const service = require("./app_user.service");
+const accessService = require("./app_user.access");
 const knownDevice = require("./known-device");
 const signingWindow = require("../../vault/document_signature/signing-window.service");
 const { logger } = require("../../../config/logger");
@@ -23,6 +24,9 @@ const create = asyncHandler(async (req, res) => res.status(201).json({ data: awa
 /** Re-send an activation link — the invitation expired, or the first one bounced. */
 const resendInvite = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.issueInvite(c, { userId: req.params.id, origin: linkOrigin(req), actor: actor(req) })) }));
 const update = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.updateUser(c, { id: req.params.id, patch: req.body, actor: actor(req) })) }));
+const getAccess = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => accessService.getAccess(c, req.params.id)) }));
+const setExtras = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => accessService.setExtras(c, { userId: req.params.id, data: req.body, actor: actor(req) })) }));
+const copyAccess = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => accessService.copyAccess(c, { userId: req.params.id, data: req.body, actor: actor(req) })) }));
 const setPassword = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.setPassword(c, { id: req.params.id, newPassword: req.body.new_password, actor: actor(req) })) }));
 const setStatus = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, actor: actor(req) })) }));
 const getSignature = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.getSignature(c, req.params.id)) }));
@@ -255,6 +259,7 @@ const resetMfa = asyncHandler(async (req, res) => {
 module.exports = {
   resendInvite,
   list, get, linkableEmployees, create, update, setPassword, setStatus, getSignature, setSignature,
+  getAccess, setExtras, copyAccess,
   pinStatus, pinSet, pinRemove, pinLogin, device,
   pinRegisterLegacy, pinDevicesLegacy, pinRevokeLegacy,
   login,

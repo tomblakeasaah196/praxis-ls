@@ -19,6 +19,7 @@
 const repo = require("./permission.repo");
 const crypto = require("crypto");
 const catalogueRepo = require("../../catalogue/catalogue.repo");
+const { AppError } = require("../../../utils/errors");
 
 /**
  * What the navigation shell may render for the CALLER.
@@ -217,6 +218,13 @@ module.exports = {
   // security-critical permission.changed event (→ Watch-the-Watcher) and
   // invalidates the grant cache, same as create/update above.
   async upsertGrant(client, { data, actor }) {
+    // A person's own extras (14930) are written through PUT /users/:id/extras,
+    // which refuses your own. This door would otherwise skip that check.
+    const { rows: owner } = await client.query(
+      "SELECT personal_user_id FROM role WHERE role_id = $1", [data.role_id]);
+    if (owner[0] && owner[0].personal_user_id) {
+      throw new AppError("PERSONAL_ROLE", "This is one person's own access. Change it on that person.", 409);
+    }
     const row = await repo.upsertGrant(client, data);
     await identityCache.invalidateGrants();
     if (isUnreadable(row)) await pruneRoleKpiBestEffort(client, row && row.role_id, "upsertGrant");

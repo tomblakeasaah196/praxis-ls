@@ -11,6 +11,7 @@ const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const controller = require("./app_user.controller");
 const validator = require("./app_user.validator");
+const accessValidator = require("./app_user-access.validator");
 const { deprecate } = require("../../../middleware/api-version");
 // Abuse guards. Moved to shared/http/rate-limit.js on 2026-08-04 (audit SEC-C3
 // + SEC-H5): the limiters that existed here were in-memory (so a two-container
@@ -47,6 +48,13 @@ usersRouter.get("/employees", requirePermission(MODULE, "view"), controller.link
 usersRouter.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 usersRouter.get("/:id", requirePermission(MODULE, "view"), controller.get);
 usersRouter.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
+// One person's access on one page (4 Dec 2026, tracker I-01). Reading it is
+// `view`, like the user list. Extras and "copy access from" write
+// `permission` rows, so they take the matrix's `approve`, and refuse your
+// own (app_user.access.js).
+usersRouter.get("/:id/access", requirePermission(MODULE, "view"), controller.getAccess);
+usersRouter.put("/:id/extras", requirePermission(MODULE, "approve"), accessValidator.extras, controller.setExtras);
+usersRouter.post("/:id/copy-access", requirePermission(MODULE, "approve"), accessValidator.copy, controller.copyAccess);
 usersRouter.post("/:id/password", requirePermission(MODULE, "edit"), validator.password, controller.setPassword);
 usersRouter.post("/:id/status", requirePermission(MODULE, "edit"), validator.status, controller.setStatus);
 // Clear somebody else's authenticator — a lost phone with no recovery code
