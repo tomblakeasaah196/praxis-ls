@@ -66,7 +66,7 @@ export const TYPE_LABEL: Record<string, { en: string; fr: string; one: string; o
   client: { en: "Clients", fr: "Clients", one: "client", oneFr: "client", route: "/master/clients" },
   supplier: { en: "Suppliers", fr: "Fournisseurs", one: "supplier", oneFr: "fournisseur", route: "/master/suppliers" },
   employee: { en: "Employees", fr: "Employés", one: "employee", oneFr: "employé", route: "/hr/employees" },
-  applicant: { en: "Candidates", fr: "Candidats", one: "candidate", oneFr: "candidat", route: "/hr/vacancies" },
+  applicant: { en: "Candidates", fr: "Candidats", one: "candidate", oneFr: "candidat", route: "/hr/recruitment" },
   treasury_account: { en: "Treasury accounts", fr: "Comptes de trésorerie", one: "account", oneFr: "compte", route: "/master/treasury-accounts" },
   corporate_entity: { en: "Corporate entities", fr: "Entités", one: "entity", oneFr: "entité", route: "/master/corporate-entities" },
   service_type: { en: "Service types", fr: "Types de service", one: "service type", oneFr: "type de service", route: "/master/service-types" },

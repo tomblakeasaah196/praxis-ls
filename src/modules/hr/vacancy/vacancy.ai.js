@@ -8,7 +8,7 @@ const careersLink = require("../careers/careers.link");
 module.exports = {
   entity: "vacancy",
   module_key: "MOD-11",
-  screens: ["vacancies"],
+  screens: ["recruitment"],
 
   reads: [
     { key: "list_vacancies", service: service.list, permission: { module: "MOD-11", action: "view" }, describe: "List job vacancies." },

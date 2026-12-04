@@ -35,6 +35,7 @@ import { Markdown } from "@/components/markdown";
 import { dateFmt } from "@/lib/format";
 import { num } from "@/lib/format";
 import { shell } from "./shared";
+import { TrainingViews, type TrainingView } from "./section-views";
 import * as api from "@/lib/hr-api";
 
 export const READINESS: { value: string; label: string; tone: Tone }[] = [
@@ -642,46 +643,33 @@ function ProceduresView() {
  * due dates, owners and a completion guard, which is more than fits beside the
  * SOP documents it used to share a file with. */
 
-export function SopsPage() {
-  const [view, setView] = React.useState<"procedures" | "onboarding" | "rules">(
-    "procedures",
-  );
+/** The three SOP views of Training & SOPs. The view comes from the URL
+ *  (`?view=`, section-views.tsx): until 4 Dec 2026 this page kept it in local
+ *  state behind chips, so nothing on it could be linked to. */
+const SOP_TITLE: Record<Exclude<TrainingView, "trainings">, string> = {
+  procedures: "Procedures",
+  onboarding: "Onboarding",
+  rules: "House Rules",
+};
+
+export function SopsPage({ view }: { view: Exclude<TrainingView, "trainings"> }) {
   return (
     <section className={shell}>
       <PageHeader
         eyebrow={eyebrow}
-        title="SOPs & Onboarding"
-        description="Standard operating procedures, plus per-new-hire onboarding checklists."
+        title={tr(SOP_TITLE[view])}
+        description="Standard operating procedures, onboarding checklists for new hires, and the house rules the system enforces."
       />
       <HubTabs />{" "}
-      <div className="chips mb-4">
-        <button
-          className={`chip ${view === "procedures" ? "on" : ""}`}
-          onClick={() => setView("procedures")}
-        >
-          Procedures
-        </button>
-        <button
-          className={`chip ${view === "onboarding" ? "on" : ""}`}
-          onClick={() => setView("onboarding")}
-        >
-          Onboarding
-        </button>
-        {/* The clauses the system enforces. Beside the documents rather than in
-            attendance settings, because a lateness deduction IS a clause — see
-            house-rules.tsx. */}
-        <button
-          className={`chip ${view === "rules" ? "on" : ""}`}
-          onClick={() => setView("rules")}
-        >
-          House rules
-        </button>
-      </div>
+      <TrainingViews />
       {view === "procedures" ? (
         <ProceduresView />
       ) : view === "onboarding" ? (
         <OnboardingView />
       ) : (
+        /* The clauses the system enforces. Beside the documents rather than in
+           attendance settings, because a lateness deduction IS a clause; see
+           house-rules.tsx. */
         <HouseRulesView />
       )}
     </section>

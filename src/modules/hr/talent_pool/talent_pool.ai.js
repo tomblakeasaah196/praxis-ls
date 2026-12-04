@@ -7,7 +7,7 @@ const validator = require("./talent_pool.validator");
 module.exports = {
   entity: "talent_pool",
   module_key: "MOD-19",
-  screens: ["talent-pool"],
+  screens: ["recruitment"],
 
   reads: [
     { key: "list_talent", service: service.list, permission: { module: "MOD-19", action: "view" }, describe: "List talent-pool candidates." },

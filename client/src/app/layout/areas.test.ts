@@ -88,16 +88,13 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
   "/hr": [
     "employees",
     "payroll",
-    "vacancies",
-    "contracts",
+    "recruitment",
     "appraisals",
     "queries",
     "sanctions",
     "attendance",
     "leave",
-    "trainings",
-    "sops",
-    "talent-pool",
+    "training",
   ],
   "/master": [
     "clients",

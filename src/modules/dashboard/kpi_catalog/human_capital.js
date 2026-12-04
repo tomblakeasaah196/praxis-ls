@@ -79,7 +79,7 @@ const ENTRIES = [
     badgeKey: null,
     tone: "mute",
     icon: "people",
-    drillTo: "/hr/vacancies",
+    drillTo: "/hr/recruitment",
     sensitive_field: null,
   },
   {

@@ -69,6 +69,7 @@ import {
 } from "./employee-form-model";
 import { MobileMoneyFields } from "./mobile-money-fields";
 import { useNavigate } from "react-router-dom";
+import { PeopleViews } from "./section-views";
 
 const shell = pageShell.wide;
 /** The lifecycle (12763). PENDING is `warn` rather than `mute` on purpose: a
@@ -2342,6 +2343,7 @@ export function EmployeesPage() {
         }
       />
       <HubTabs />{" "}
+      <PeopleViews />
       {employees.error ? (
         <ErrorState message={employees.error} />
       ) : (

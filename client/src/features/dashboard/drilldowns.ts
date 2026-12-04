@@ -56,7 +56,7 @@ export const KPI_ROUTE: Record<string, string> = {
   headcount: "/hr/employees",
   attendance_today: "/hr/attendance",
   leave_pending: "/hr/leave",
-  vacancies_open: "/hr/vacancies",
+  vacancies_open: "/hr/recruitment",
   payroll_run_state: "/hr/payroll",
   attrition_90d: "/hr/employees",
   // Operations, Fleet & Warehouse (PR-2) — folded in from the temporary

@@ -7,7 +7,7 @@ const validator = require("./training.validator");
 module.exports = {
   entity: "training",
   module_key: "MOD-18",
-  screens: ["trainings"],
+  screens: ["training"],
 
   reads: [
     { key: "list_trainings", service: service.list, permission: { module: "MOD-18", action: "view" }, describe: "List training sessions." },

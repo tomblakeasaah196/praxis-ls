@@ -29,7 +29,7 @@ async function reviewOf(client, id) {
 module.exports = {
   entity: "hr_contract",
   module_key: "MOD-12",
-  screens: ["contracts"],
+  screens: ["employees"],
 
   reads: [
     { key: "list_contracts", service: service.list, permission: { module: "MOD-12", action: "view" }, describe: "List HR contracts and letters: EMPLOYMENT (fixed term or permanent), INTERNSHIP, CONSULTANCY, AMENDMENT, OFFER_LETTER, CONFIRMATION, TERMINATION." },

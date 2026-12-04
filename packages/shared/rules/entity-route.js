@@ -153,7 +153,7 @@ const SECTION = {
   payroll: "/hr/payroll",
   payroll_run: "/hr/payroll",
   advance: "/hr/advances",
-  vacancy: "/hr/vacancies",
+  vacancy: "/hr/recruitment",
   hr_contract: "/hr/contracts",
   leave_allowance: "/hr/leave",
   leave_request: "/hr/leave",

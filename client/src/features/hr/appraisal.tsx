@@ -18,6 +18,7 @@ import { AppraisalReviewModal } from "./appraisal-review";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
+import { SuccessionPanel } from "./talent-pool";
 
 const shell = pageShell.wide;
 const rate = (v: string | number | null | undefined) =>
@@ -314,6 +315,8 @@ export function AppraisalsPage() {
       />
       <HubTabs />{" "}
       <CyclesPanel onOpenReview={setReviewId} />
+      {/* Moved from the old Talent Pool tab (4 Dec 2026): successors are staff. */}
+      <SuccessionPanel />
       <DataList
         columns={cols}
         rows={list.data}
