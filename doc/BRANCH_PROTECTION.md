@@ -39,7 +39,11 @@ Tick every job the CI workflow defines:
   numbering, migration reversibility
 - `security` — dependency audit (reporting), secret scan
 - `frontend (client)` and `frontend (platform-console)` — lint, contrast,
-  tests, build, bundle-graph cycle check
+  tests (platform-console), build, bundle-graph cycle check
+- `client-test (1/3)`, `client-test (2/3)` and `client-test (3/3)` — the
+  client's unit tests, split in three so they run beside `frontend (client)`
+  instead of inside it (4 Dec 2026). Tick all three: each runs a different
+  third of the files, so a red one is real tests that did not pass
 - `docker-build`
 
 `docker-build` matters more than it looks: the `@praxis/shared` bug

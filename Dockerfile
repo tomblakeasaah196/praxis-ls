@@ -41,7 +41,8 @@ WORKDIR /app
 
 FROM base AS deps
 COPY package.json package-lock.json* ./
-# packages/ MUST be copied before install. package.json declares
+# packages/shared MUST be present before install (its package.json, see the
+# 4 Dec 2026 note below the history). package.json declares
 #   "@praxis/shared": "file:packages/shared"
 # and a file: dependency is resolved at install time — without the directory
 # present, npm cannot link it.
@@ -59,7 +60,14 @@ COPY package.json package-lock.json* ./
 #
 # Caught by `npm test` (ai-readiness + ai-writes), which is the argument for
 # running the suite rather than reasoning about it.
-COPY packages/ ./packages/
+#
+# Only packages/shared's package.json, not the directory (4 Dec 2026). npm links
+# a `file:` dependency (the lockfile says `"link": true`: node_modules/@praxis/
+# shared is a symlink to ../packages/shared) and needs only the target's
+# manifest to do it, so the install layer is keyed on package.json files alone
+# and survives every change to a schema. The files themselves arrive with
+# `COPY . .` in the runtime and worker stages, where the symlink resolves.
+COPY packages/shared/package.json ./packages/shared/package.json
 # `npm install`, NOT `npm ci`: the lockfile is Windows-generated, so `ci` would
 # omit the Linux/musl platform binaries (sharp, argon2, …) and the app would
 # crash at require-time. install re-resolves platform-specific optional deps.
@@ -68,21 +76,34 @@ RUN npm install --omit=dev --no-audit --no-fund
 # ---- SPA build ------------------------------------------------------------
 # server.js serves client/dist as the single-origin PWA when it exists — the
 # deployed container must ship it or users get a bare API. The client declares
-# "praxis-ls": "file:.." so the whole repo is the build context here. Same
+# "praxis-ls": "file:.." so npm needs the repo root's manifests here. Same
 # Windows-lockfile caveat → npm install (vite/rollup need linux-musl binaries).
+#
+# The dependencies are installed from the manifests alone, in a layer of their
+# own (4 Dec 2026): a change to the code re-runs the build but not the install,
+# which is the slower half of this stage. npm needs three manifests to resolve
+# the client's tree, because it links `praxis-ls: file:..` (the repo root) and
+# `@praxis/shared: file:../packages/shared`: the client's own, the root's and
+# packages/shared's. Checked by installing from copies of those manifests alone:
+# the same links, and nothing else needed. `COPY . .` then adds the code on top
+# of node_modules (.dockerignore keeps every node_modules out of the context).
 FROM base AS clientbuild
+COPY package.json package-lock.json* ./
+COPY packages/shared/package.json ./packages/shared/package.json
+COPY client/package.json client/package-lock.json* ./client/
+RUN npm install --prefix client --no-audit --no-fund
 COPY . .
-RUN npm install --prefix client --no-audit --no-fund \
- && npm run build --prefix client
+RUN npm run build --prefix client
 
 # ---- Platform console build ----------------------------------------------
 # The Praxis-side admin console (platform-console/) is its own Vite app; server.js
 # serves its dist ONLY on the admin host (PLATFORM_CONSOLE_HOST). Same Windows-
 # lockfile caveat → npm install (vite/rollup need linux-musl binaries).
 FROM base AS consolebuild
+COPY platform-console/package.json platform-console/package-lock.json* ./platform-console/
+RUN npm install --prefix platform-console --no-audit --no-fund
 COPY platform-console/ ./platform-console/
-RUN npm install --prefix platform-console --no-audit --no-fund \
- && npm run build --prefix platform-console
+RUN npm run build --prefix platform-console
 
 # ---- Public web build ------------------------------------------------------
 # The stranger-facing app (public-web/): /public/* marketing and /portal/* for
@@ -91,7 +112,7 @@ RUN npm install --prefix platform-console --no-audit --no-fund \
 # `COPY . .` rather than the app directory alone, because the app depends on
 # `file:../packages/brand` (`@praxis/brand/tokens.css` is imported by its
 # index.css), and npm needs the package's own folder present at install time —
-# the same reason the clientbuild stage above copies the whole repo.
+# the same reason the clientbuild stage above copies the repo root's manifests.
 #
 # `npm ci`, deliberately — unlike the clientbuild stage above, whose lockfile was
 # generated on Windows and therefore has to be installed with `npm install`. This
@@ -104,10 +125,17 @@ RUN npm install --prefix platform-console --no-audit --no-fund \
 # reviewed. Verified: `npm ci --prefix public-web` installs 413 packages clean
 # (344 before fontkit, which `check:fonts-fallback` needs and which this stage
 # discards — the runtime stage copies public-web/dist and no node_modules).
+#
+# As in the client stage, the install is its own layer, keyed on the manifests:
+# public-web's two and `@praxis/brand`'s, which npm links and needs only the
+# manifest of to do it. The folder's files arrive with `COPY . .` before the
+# build.
 FROM base AS publicwebbuild
+COPY packages/brand/package.json ./packages/brand/package.json
+COPY public-web/package.json public-web/package-lock.json* ./public-web/
+RUN npm ci --prefix public-web --no-audit --no-fund
 COPY . .
-RUN npm ci --prefix public-web --no-audit --no-fund \
- && npm run build --prefix public-web
+RUN npm run build --prefix public-web
 
 FROM base AS runtime
 # `--chown` on every COPY rather than a `chown -R` afterwards: same ownership,

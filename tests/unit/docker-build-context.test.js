@@ -62,16 +62,39 @@ describe("the image layers", () => {
   });
 });
 
+describe("the frontend stages keep their dependencies in a layer of their own", () => {
+  // A code-only change must not re-run `npm install`: it is the slow half of each
+  // stage, and the layer is reused only while nothing before it has changed.
+  const stage = (name) => {
+    const m = dockerfile.match(new RegExp(`^FROM base AS ${name}\\n([\\s\\S]*?)(?=^FROM |$(?![\\s\\S]))`, "m"));
+    expect(m).not.toBeNull();
+    return m[1].split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+  };
+
+  for (const name of ["clientbuild", "consolebuild", "publicwebbuild"]) {
+    it(`${name} installs before it copies the code, from manifests only`, () => {
+      const body = stage(name);
+      const install = body.search(/^RUN npm (install|ci) /m);
+      const code = body.search(/^COPY (\. \.|platform-console\/ \.\/platform-console\/)$/m);
+      expect(install).toBeGreaterThan(-1);
+      expect(code).toBeGreaterThan(install);
+      // Everything copied ahead of the install is a package.json or a lockfile.
+      for (const line of body.slice(0, install).split("\n").filter((l) => l.startsWith("COPY "))) {
+        expect(line).toMatch(/package(-lock)?\.json/);
+      }
+      // And the build is its own step, after the code is in.
+      expect(body.slice(install)).toMatch(/^RUN npm run build --prefix /m);
+    });
+  }
+});
+
 describe("scripts/deploy.sh and the disk", () => {
   const disk = deploy.indexOf('echo "── disk"');
   const backup = deploy.indexOf('echo "── backing up the database (pre-migration)"');
-  // The command itself, at the start of a line: the phrase also appears in comments.
-  const build = deploy.search(/^\s*docker compose build\b/m);
 
-  it("checks free space and prunes the build cache before the backup and the build", () => {
+  it("checks free space and prunes the build cache before the backup", () => {
     expect(disk).toBeGreaterThan(-1);
     expect(disk).toBeLessThan(backup);
-    expect(backup).toBeLessThan(build);
     expect(deploy.slice(disk, backup)).toMatch(/docker builder prune/);
   });
 
@@ -85,34 +108,45 @@ describe("scripts/deploy.sh and the disk", () => {
     expect(keep).toBeGreaterThanOrEqual(3);
   });
 
-  it("tags the image it just built, not the one the running container uses", () => {
+  it("tags the image it downloaded, not the one the running container uses", () => {
     // `docker compose images` lists the CONTAINERS' images, which are still the
     // previous build until the rolling restart: the SHA went on the wrong build.
     const code = deploy.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
     expect(code).not.toMatch(/docker compose images -q/);
-    expect(deploy).toMatch(/docker image inspect -f '\{\{\.Id\}\}' "praxis-ls-\$svc:latest"/);
+    expect(code).toMatch(/docker tag "\$RUNTIME_IMAGE" "praxis-ls-\$svc:\$BUILD_SHA"/);
+    expect(code).toMatch(/docker tag "\$WORKER_IMAGE" "praxis-ls-\$svc:\$BUILD_SHA"/);
   });
 
   it("bounds the build cache after a successful deploy too", () => {
     const pruning = deploy.indexOf('echo "── pruning');
-    expect(pruning).toBeGreaterThan(build);
-    expect(deploy.slice(pruning)).toMatch(/docker builder prune -f --filter "until=/);
+    expect(pruning).toBeGreaterThan(backup);
+    expect(deploy.slice(pruning)).toMatch(/docker builder prune -af/);
   });
 });
 
 /**
  * 4 Dec 2026: the server stopped building. CI builds the images once and the
- * deploy downloads them (DEPLOY_MODE=pull, the default); `build` stays for one
- * release as a fallback. BuildKit's cache had reached 28 GB in two days and
- * stopped the 6-hourly backup.
+ * deploy downloads them. The build-on-the-server fallback (DEPLOY_MODE=build)
+ * was removed the same day, after three clean download deploys: there is no mode
+ * switch any more and nothing in the script builds. BuildKit's cache had reached
+ * 28 GB in two days and stopped the 6-hourly backup.
  */
 describe("scripts/deploy.sh downloads what CI built", () => {
   const code = deploy.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
-  const pullBranch = code.slice(code.indexOf('echo "── waiting for the image download"'), code.search(/^\s*docker compose build\b/m));
+  const pullBranch = code.slice(
+    code.indexOf('echo "── waiting for the image download"'),
+    code.indexOf('echo "── running Puppeteer/Chromium PDF-render preflight"'),
+  );
 
-  it("defaults to pull and accepts only pull or build", () => {
-    expect(deploy).toMatch(/DEPLOY_MODE="\$\{DEPLOY_MODE:-pull\}"/);
-    expect(deploy).toMatch(/pull\|build\) ;;/);
+  it("has no build-on-the-server fallback and no mode switch", () => {
+    expect(code).not.toMatch(/DEPLOY_MODE/);
+    expect(code).not.toMatch(/docker compose build/);
+    expect(code).not.toMatch(/docker build\b/);
+    const workflow = read(".github/workflows/deploy.yaml")
+      .split("\n")
+      .filter((l) => !/^\s*#/.test(l))
+      .join("\n");
+    expect(workflow).not.toMatch(/DEPLOY_MODE/);
   });
 
   it("starts the download before the backup and waits for it after", () => {
@@ -151,13 +185,13 @@ describe("scripts/deploy.sh downloads what CI built", () => {
     expect(pulled).toEqual(built);
   });
 
-  it("never builds on the server in pull mode", () => {
+  it("never builds on the server", () => {
     expect(pullBranch).not.toMatch(/docker compose build/);
-    for (const line of code.split("\n").filter((l) => /docker compose up -d/.test(l))) {
-      expect(line).toMatch(/\$NO_BUILD/);
-    }
+    const ups = code.split("\n").filter((l) => /docker compose up -d/.test(l));
+    expect(ups.length).toBeGreaterThan(0);
+    for (const line of ups) expect(line).toMatch(/--no-build/);
     const disk = code.slice(code.indexOf('echo "── disk"'), code.indexOf('echo "── backing up'));
-    expect(disk).toMatch(/if \[ "\$DEPLOY_MODE" = "pull" \]; then\n\s+docker builder prune -af/);
+    expect(disk).toMatch(/docker builder prune -af/);
   });
 
   it("keeps two image sets: this build and the rollback target", () => {
