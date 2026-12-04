@@ -17,7 +17,42 @@ const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
 const { AppError } = require("../../utils/errors");
 
-const mine = (client, actor, q) => repo.mine(client, actor.user_id, q);
+const { timezoneOf, zonedWallClockToUtc } = require("../dashboard/workspace/workspace.time");
+
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** A bare `YYYY-MM-DD` as midnight at the start of that day in the workplace zone. */
+function dayStart(value, tz, field) {
+  const m = DAY.exec(String(value));
+  if (!m) throw new AppError("VALIDATION_ERROR", `${field} must be a date (YYYY-MM-DD)`, 422, { [field]: ["Use YYYY-MM-DD"] });
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    throw new AppError("VALIDATION_ERROR", `${field} is not a real date`, 422, { [field]: ["Not a real date"] });
+  }
+  return { year, month, day, tz };
+}
+
+/**
+ * The caller's inbox page. `from` / `to` are inclusive calendar days; they become
+ * a half-open window of instants on the WORKPLACE clock, so "today" means the
+ * tenant's today, not UTC's (a Lagos 00:30 notification is still today there).
+ */
+async function mine(client, actor, q = {}) {
+  const query = { ...q };
+  if (q.from || q.to) {
+    const tz = await timezoneOf(client);
+    if (q.from) query.createdFrom = zonedWallClockToUtc(dayStart(q.from, tz, "from"), tz);
+    if (q.to) {
+      const d = dayStart(q.to, tz, "to");
+      // Day AFTER `to`, exclusive: Date.UTC rolls month and year ends for us.
+      const next = new Date(Date.UTC(d.year, d.month - 1, d.day + 1));
+      query.createdBefore = zonedWallClockToUtc(
+        { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() }, tz);
+    }
+  }
+  return repo.mine(client, actor.user_id, query);
+}
+const summary = (client, actor) => repo.summary(client, actor.user_id);
 
 /**
  * Minimal branded HTML for a notification email.
@@ -976,6 +1011,6 @@ async function unsubscribePush(client, actor, { endpoint }) {
 module.exports = {
   DEDUPE_MS, DEDUPE_TTL_S, shouldDedupe, claimDedupe, recentDedupe, claimEmailWindow, emailWindows,
   notifyMany, deliverOutbound, resolveTenantMeta,
-  mine, notify, listCategories, unreadCount, markRead, markAllRead, getPreferences, setPreferences,
+  mine, summary, notify, listCategories, unreadCount, markRead, markAllRead, getPreferences, setPreferences,
   pushPublicKey, subscribePush, unsubscribePush, rotatePush, pushDevices, sendPushTest,
 };

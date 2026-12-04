@@ -1,18 +1,67 @@
 /** Notification repository. Everything is scoped to the caller's user_id — a
  *  user only ever reads/marks their OWN notifications. All SQL lives here. */
 "use strict";
-const { page } = require("../../shared/db/query-helpers");
+const { page, TOTAL_COL, splitTotal } = require("../../shared/db/query-helpers");
 
+/** Escape LIKE metacharacters so a search for "100%" or "a_b" matches literally. */
+const likeEscape = (v) => String(v).replace(/[\\%_]/g, (c) => "\\" + c);
+
+/**
+ * The caller's own inbox, newest first, one page at a time.
+ *
+ * Filters: `unread`, `channel`, `category`, `priority` (HIGH | NORMAL),
+ * `q` (title, body, event type or category) and a created-at window the SERVICE has
+ * already turned into instants (`createdFrom` inclusive, `createdBefore` exclusive),
+ * because "a day" is a wall-clock idea that belongs to the workplace timezone.
+ *
+ * The returned array carries the true match count on a non-enumerable `_total`
+ * (same shape as hr_discipline) so the controller can send `meta.total`: `page()`
+ * clamps every list to 50 rows, and a screen that counts what it was handed is
+ * counting a prefix.
+ */
 async function mine(client, userId, q = {}) {
   const { limit, offset } = page(q);
-  const params = [userId, limit, offset]; const wh = ["user_id = $1"];
+  const params = [userId, limit, offset];
+  const wh = ["user_id = $1"];
+  const add = (sql, value) => { params.push(value); wh.push(sql.replace("?", "$" + params.length)); };
   if (q.unread === "true" || q.unread === true) wh.push("read_at IS NULL");
-  if (q.channel) { params.push(q.channel); wh.push("channel = $" + params.length); }
-  if (q.category) { params.push(q.category); wh.push("category = $" + params.length); }
+  if (q.channel) add("channel = ?", q.channel);
+  if (q.category) add("category = ?", q.category);
+  const priority = String(q.priority || "").toUpperCase();
+  if (priority === "HIGH" || priority === "NORMAL") add("priority = ?", priority);
+  if (q.createdFrom) add("created_at >= ?::timestamptz", q.createdFrom);
+  if (q.createdBefore) add("created_at < ?::timestamptz", q.createdBefore);
+  const text = typeof q.q === "string" ? q.q.trim().slice(0, 100) : "";
+  if (text) {
+    params.push("%" + likeEscape(text) + "%");
+    const n = "$" + params.length;
+    wh.push(
+      `(title ILIKE ${n} OR body ILIKE ${n} OR category ILIKE ${n}` +
+      ` OR replace(replace(event_type_key, '.', ' '), '_', ' ') ILIKE ${n})`,
+    );
+  }
   const { rows } = await client.query(
-    "SELECT * FROM notification WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $2 OFFSET $3", params);
-  return rows;
+    `SELECT *, ${TOTAL_COL} FROM notification WHERE ${wh.join(" AND ")} ORDER BY created_at DESC, notification_id DESC LIMIT $2 OFFSET $3`,
+    params,
+  );
+  const split = splitTotal(rows);
+  Object.defineProperty(split.rows, "_total", { value: split.total, enumerable: false });
+  Object.defineProperty(split.rows, "_page", { value: { limit, offset }, enumerable: false });
+  return split.rows;
 }
+
+/** The three figures above the inbox, in one pass: whole inbox, never the filter. */
+async function summary(client, userId) {
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE read_at IS NULL)::int AS unread,
+            COUNT(*) FILTER (WHERE priority = 'HIGH')::int AS high
+       FROM notification WHERE user_id = $1`,
+    [userId],
+  );
+  return rows[0];
+}
+
 /**
  * Insert a single IN_APP notification targeted at ONE user. Used by
  * security-flow producers (e.g. password reset) that need to notify the affected
@@ -391,7 +440,7 @@ async function activeEmailsFor(client, userIds) {
 }
 
 module.exports = {
-  mine, insertForUser, unreadCount, markRead, markAllRead,
+  mine, summary, insertForUser, unreadCount, markRead, markAllRead,
   getPreferences, putPreferences, isChannelEnabled,
   preferencesFor, insertForUsers, activeEmailsFor, unreadCountsFor,
   savePushSubscription, deletePushSubscription,
