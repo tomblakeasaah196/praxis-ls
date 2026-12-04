@@ -3068,3 +3068,95 @@
 /* Loading placeholders reuse Tailwind's `animate-pulse` in the markup — the
    motion gate does not scan Tailwind's own keyframes, and a second copy of a
    shimmer here would only be one more timed declaration to keep under budget. */
+
+/* ── The Organisation chart (People & HR › Organisation) ──────────────────────
+   A top-down tree drawn with borders, not SVG, so the connectors follow each
+   box's height without measuring anything. Every <li> draws the elbow above
+   it; the first and last child trim theirs so the bar spans only between
+   siblings. Roots carry no connector and wrap, so a company whose reporting
+   lines are still unrecorded opens as rows of people rather than one row a
+   screen and a half wide. */
+.org-tree {
+  overflow-x: auto;
+  padding: 8px 4px 12px;
+}
+/* `safe center`: a branch wider than the screen starts at the left edge, where
+   the scroll can reach it, instead of hanging off both sides. `flex: none` on
+   every item, so a wide branch scrolls rather than squeezing its boxes. */
+.org-tree ul {
+  display: flex;
+  justify-content: safe center;
+  position: relative;
+  padding: 22px 0 0;
+  margin: 0;
+  list-style: none;
+}
+.org-tree li {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding: 22px 8px 0;
+  list-style: none;
+}
+.org-tree li::before,
+.org-tree li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 22px;
+  border-top: 2px solid var(--input);
+}
+.org-tree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 2px solid var(--input);
+}
+.org-tree li:only-child::before,
+.org-tree li:only-child::after {
+  display: none;
+}
+.org-tree li:only-child {
+  padding-top: 0;
+}
+.org-tree li:first-child::before,
+.org-tree li:last-child::after {
+  border: 0 none;
+}
+.org-tree li:last-child::before {
+  border-right: 2px solid var(--input);
+  border-radius: 0 7px 0 0;
+}
+.org-tree li:first-child::after {
+  border-radius: 7px 0 0 0;
+}
+.org-tree ul ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 22px;
+  border-left: 2px solid var(--input);
+}
+.org-tree > ul {
+  padding-top: 0;
+  flex-wrap: wrap;
+  row-gap: 20px;
+  margin: 0 auto;
+}
+.org-tree > ul > li {
+  padding-top: 0;
+}
+.org-tree > ul > li::before,
+.org-tree > ul > li::after {
+  display: none;
+}
+/* The box a dragged person or department would land on. */
+.org-tree .org-drop {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent);
+}

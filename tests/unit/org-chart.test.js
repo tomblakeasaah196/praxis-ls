@@ -1,0 +1,184 @@
+/**
+ * People & HR › Organisation (owner's decision, 4 Dec 2026).
+ *
+ * The chart's promises, each pinned here:
+ *   · every employee in HR records is on it, whether or not they can sign in
+ *     (the Security › Scopes organigramme drew only app users);
+ *   · a reference the chart cannot draw makes a root, never a missing person;
+ *   · a move on the chart is the ordinary employee edit, so its loop refusal
+ *     holds, and moving somebody's manager does not empty their department;
+ *   · a department head must be somebody on the staff;
+ *   · the PDF prints the same people, with dates day-first.
+ */
+"use strict";
+
+jest.mock("../../src/modules/master/employees/employees.repo", () => ({
+  getBare: jest.fn(),
+  wouldCycle: jest.fn(),
+  update: jest.fn(),
+  listDocuments: jest.fn(async () => []),
+}));
+jest.mock("../../src/shared/events/emit", () => ({
+  emitEvent: jest.fn(async () => {}),
+  audit: jest.fn(async () => {}),
+  resolveActorId: jest.fn(async () => null),
+}));
+
+const orgchart = require("../../src/modules/master/employees/employees.orgchart");
+const controller = require("../../src/modules/master/employees/employees.controller");
+const service = require("../../src/modules/master/employees/employees.service");
+const repo = require("../../src/modules/master/employees/employees.repo");
+const { withDepartment } = require("../../src/shared/rbac/department-scope");
+const scopeService = require("../../src/modules/security/scope/scope.service");
+const scopeValidator = require("../../src/modules/security/scope/scope.validator");
+const registry = require("../../src/services/documents/templates/registry");
+const kit = require("../../src/services/documents/templates/kit");
+
+const DEPTS = [
+  { scope_id: "d-hq", code: "HQ", name: "Head Office", parent_scope_id: null, head_employee_id: "p-boss" },
+  { scope_id: "d-ops", code: "OPS", name: "Operations", parent_scope_id: "d-hq", head_employee_id: "p-gone" },
+];
+const PEOPLE = [
+  { employee_id: "p-boss", full_name: "Amina Ndongo", job_title: "Managing Director", scope_id: "d-hq", reports_to: null, status: "ACTIVE", has_account: true },
+  // A driver with no login: the person the old chart left out.
+  { employee_id: "p-driver", full_name: "Brice Tchana", job_title: "Driver", scope_id: "d-ops", reports_to: "p-boss", status: "ACTIVE", has_account: false },
+  // A department that is not on the chart, and a manager who is not either.
+  { employee_id: "p-guard", full_name: "Joseph Nkou", job_title: "Guard", scope_id: "d-deleted", reports_to: "p-left", status: "SUSPENDED", has_account: false },
+];
+
+describe("assemble: every employee, account or not", () => {
+  const chart = orgchart.assemble({ departments: DEPTS, people: PEOPLE });
+
+  test("everybody is on the chart, including people with no login", () => {
+    expect(chart.people.map((p) => p.employee_id)).toEqual(["p-boss", "p-driver", "p-guard"]);
+    expect(chart.people.find((p) => p.employee_id === "p-driver").has_account).toBe(false);
+    expect(chart.totals).toMatchObject({ people: 3, without_account: 2, departments: 2, without_department: 1 });
+  });
+
+  test("a department or manager not on the chart makes a root, not a missing person", () => {
+    const guard = chart.people.find((p) => p.employee_id === "p-guard");
+    expect(guard.scope_id).toBeNull();
+    expect(guard.reports_to).toBeNull();
+  });
+
+  test("a head who is not among the people reads as no head", () => {
+    expect(chart.departments.find((d) => d.scope_id === "d-hq").head_employee_id).toBe("p-boss");
+    expect(chart.departments.find((d) => d.scope_id === "d-ops").head_employee_id).toBeNull();
+  });
+
+  test("headcount counts the people placed in each department", () => {
+    expect(chart.departments.find((d) => d.scope_id === "d-ops").headcount).toBe(1);
+  });
+
+  test("the people read starts from employee, not from app users", async () => {
+    const client = { query: jest.fn(async () => ({ rows: PEOPLE })) };
+    await orgchart.peopleRows(client);
+    const sql = client.query.mock.calls[0][0];
+    expect(sql).toMatch(/FROM employee e/);
+    expect(sql).not.toMatch(/user_scope/);
+    // The login is reported, never required.
+    expect(sql).toMatch(/EXISTS \(SELECT 1 FROM app_user/);
+    expect(sql).toMatch(/status <> 'TERMINATED'/);
+  });
+});
+
+describe("GET /employees/org-chart", () => {
+  test("departments from the identity schema, people from the env schema, never nested", async () => {
+    const order = [];
+    const req = {
+      identityDb: jest.fn(async (fn) => {
+        order.push("identity");
+        return fn({ query: async () => ({ rows: DEPTS }) });
+      }),
+      tenantDb: jest.fn(async (fn) => {
+        order.push("tenant");
+        return fn({ query: async () => ({ rows: PEOPLE }) });
+      }),
+      query: {},
+    };
+    const res = { json: jest.fn() };
+    await controller.orgChart(req, res, (e) => { throw e; });
+    expect(order).toEqual(["identity", "tenant"]);
+    const { data } = res.json.mock.calls[0][0];
+    expect(data.people).toHaveLength(3);
+    expect(data.people.some((p) => !p.has_account)).toBe(true);
+  });
+});
+
+describe("a move on the chart is the ordinary employee edit", () => {
+  beforeEach(() => {
+    repo.getBare.mockReset();
+    repo.wouldCycle.mockReset();
+    repo.update.mockReset();
+  });
+
+  test("dragging a manager onto somebody who reports to them is refused as a loop", async () => {
+    repo.getBare.mockImplementation(async (_c, id) => ({ employee_id: id, full_name: id === "p-boss" ? "Amina Ndongo" : "Brice Tchana", reports_to: null }));
+    repo.wouldCycle.mockResolvedValue(true);
+    await expect(
+      service.update({}, { id: "p-boss", patch: { reports_to: "p-driver" }, actor: {} }),
+    ).rejects.toMatchObject({ code: "REPORTING_CYCLE", status: 422 });
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  test("nobody becomes their own manager", async () => {
+    repo.getBare.mockResolvedValue({ employee_id: "p-boss", reports_to: null });
+    await expect(
+      service.update({}, { id: "p-boss", patch: { reports_to: "p-boss" }, actor: {} }),
+    ).rejects.toMatchObject({ code: "REPORTING_CYCLE" });
+  });
+
+  test("a manager-only patch leaves the department alone", async () => {
+    const req = { identityDb: jest.fn() };
+    const body = { reports_to: "p-boss" };
+    expect(await withDepartment(req, body)).toBe(body);
+    expect(req.identityDb).not.toHaveBeenCalled();
+  });
+
+  test("a department patch still resolves the scope and refreshes the name", async () => {
+    const req = {
+      identityDb: jest.fn(async (fn) => fn({ query: async () => ({ rows: [{ scope_id: "d-ops", name: "Operations" }] }) })),
+    };
+    expect(await withDepartment(req, { scope_id: "d-ops" })).toEqual({ scope_id: "d-ops", department: "Operations" });
+  });
+});
+
+describe("a department's head", () => {
+  test("the body is strict: one employee id, or null to clear", () => {
+    const { head } = scopeValidator.schemas;
+    expect(head.safeParse({ employee_id: null }).success).toBe(true);
+    expect(head.safeParse({ employee_id: "8f14e45f-ceea-4c7d-9a5e-1a2b3c4d5e6f" }).success).toBe(true);
+    expect(head.safeParse({ head_id: "8f14e45f-ceea-4c7d-9a5e-1a2b3c4d5e6f" }).success).toBe(false);
+  });
+
+  test("somebody who has left cannot head a department", async () => {
+    const left = { query: async () => ({ rows: [{ status: "TERMINATED" }] }) };
+    await expect(scopeService.assertHeadOnStaff(left, "x")).rejects.toMatchObject({ code: "UNKNOWN_EMPLOYEE", status: 422 });
+    const nobody = { query: async () => ({ rows: [] }) };
+    await expect(scopeService.assertHeadOnStaff(nobody, "x")).rejects.toMatchObject({ code: "UNKNOWN_EMPLOYEE" });
+    const here = { query: async () => ({ rows: [{ status: "ACTIVE" }] }) };
+    await expect(scopeService.assertHeadOnStaff(here, "x")).resolves.toBeUndefined();
+  });
+});
+
+describe("the PDF", () => {
+  const tpl = registry.get("ORG_CHART");
+  const chart = { ...orgchart.assemble({ departments: DEPTS, people: PEOPLE }), generated_on: "2026-12-04" };
+
+  test("prints every person, the department tree and a day-first date", () => {
+    const html = tpl.build(chart, kit.mergeCfg({}, { language: "en" }), { legal_name: "Smart Logistics" });
+    for (const p of PEOPLE) expect(html).toContain(p.full_name);
+    expect(html).toContain("Head Office");
+    expect(html).toContain("Reporting Lines");
+    expect(html).toContain("No Department");
+    expect(html).toContain("04/12/2026");
+    expect(html).not.toContain("2026-12-04");
+  });
+
+  test("in French, the sheet is French", () => {
+    const html = tpl.build(chart, kit.mergeCfg({}, { language: "fr" }), { legal_name: "Smart Logistics" });
+    expect(html).toContain("Organigramme");
+    expect(html).toContain("Liens hiérarchiques");
+    expect(html).not.toContain("Reporting Lines");
+  });
+});

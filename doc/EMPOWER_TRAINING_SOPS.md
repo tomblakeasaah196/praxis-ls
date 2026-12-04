@@ -25,7 +25,7 @@ its module. Old addresses redirect: `/hr/trainings` and `/hr/sops`
 ## Who it applies to: department and role pickers
 
 - **Department** is `<DepartmentSelect>` (departments are `scope` rows, the organigramme;
-  Security › Scopes). The department's NAME is stored on the requirement or SOP.
+  People & HR › Organisation). The department's NAME is stored on the requirement or SOP.
 - **Role** is `<JobTitleSelect>` (`client/src/components/job-title-select.tsx`): the
   job titles already on active staff records, narrowed to the department picked.
   "Type another role…" covers a post nobody holds yet.

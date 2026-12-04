@@ -6,16 +6,18 @@
 "use strict";
 const service = require("./employees.service");
 const validator = require("./employees.validator");
+const orgchart = require("./employees.orgchart");
 
 module.exports = {
   entity: "employee",
   module_key: "MOD-02",
-  screens: ["hr_employees"],
+  screens: ["hr_employees", "hr_organisation"],
   reads: [
     { key: "list_employees", service: service.list, permission: { module: "MOD-02", action: "view" }, describe: "List employees (filter by entity, department, employment_type, driver, active, or text)." },
     { key: "get_employee", service: service.get, permission: { module: "MOD-02", action: "view" }, describe: "Get one employee by id, with corporate entity name." },
     { key: "employee_roster", service: service.roster, permission: { module: "MOD-02", action: "view" }, describe: "Active-employee roster (payroll inputs: salary, CNPS, risk class)." },
     { key: "employee_drivers", service: service.drivers, permission: { module: "MOD-02", action: "view" }, describe: "Active drivers, for fleet dispatch/incident assignment." },
+    { key: "employee_org_chart", service: (c) => orgchart.orgChart(c), permission: { module: "MOD-02", action: "view" }, describe: "The Organisation chart: every employee not terminated (with or without an app login), their department, their line manager (reports_to), each department's parent and head, and headcounts." },
     { key: "employee_references", service: service.references, permission: { module: "MOD-02", action: "view" }, describe: "Where an employee is referenced (delete-safety check)." },
   ],
   writes: [

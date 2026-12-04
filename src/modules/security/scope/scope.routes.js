@@ -17,6 +17,7 @@ const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const { asyncHandler } = require("../../../utils/errors");
+const service = require("./scope.service");
 const controller = require("./scope.controller");
 const validator = require("./scope.validator");
 const members = require("./scope.members");
@@ -57,6 +58,20 @@ router.post("/", requirePermission(MODULE, "create"), validator.create, controll
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
 router.delete("/:id", requirePermission(MODULE, "delete"), controller.archive);
+
+// A department's head (14940), set from the Organisation chart. `edit` on this
+// module, like renaming or re-parenting a department: the chart's department
+// writes all stay on the scope routes. The employee is checked on the
+// env-selected connection FIRST (that is where employees live) and the scope is
+// written on the identity one after; never nested, see middleware/tenant-context.
+const setHead = asyncHandler(async (req, res) => {
+  const employeeId = req.body.employee_id;
+  if (employeeId) await req.tenantDb((c) => service.assertHeadOnStaff(c, employeeId));
+  res.json({
+    data: await req.identityDb((c) => service.setHead(c, { id: req.params.id, employeeId, actor: actor(req) })),
+  });
+});
+router.put("/:id/head", requirePermission(MODULE, "edit"), validator.head, setHead);
 
 // Membership. Assigning someone to a branch changes what they can approve, so
 // it is an "edit" on the IAM module, not a lesser action.

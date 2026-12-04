@@ -542,7 +542,7 @@ export function VacancyEditor({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={tr("Department")}
-            hint={tr("From your organigramme — Security › Scopes.")}
+            hint={tr("From your organisation chart: People & HR › Organisation.")}
             htmlFor="vacancy-department"
           >
             <DepartmentSelect id="vacancy-department" value={dept} onChange={setDept} />

@@ -77,10 +77,43 @@ async function assertEntityResolvable(client, entityId) {
   }
 }
 
+/**
+ * Set (or clear) the employee who heads a department (14940).
+ *
+ * Runs on the IDENTITY connection, where the scope row lives. The employee is
+ * NOT looked up here: they live in the env-selected schema, so the route checks
+ * them on req.tenantDb first and hands over an id it has already seen (see
+ * scope.routes.js and 14940 for why there is no foreign key). Unlike a parent
+ * change, a head changes nobody's access, so the grant cache is left alone.
+ */
+async function setHead(client, { id, employeeId = null, actor = {} }) {
+  const row = await base.update(client, { id, patch: { head_employee_id: employeeId || null }, actor });
+  if (!row) throw new AppError("NOT_FOUND", "Department not found", 404);
+  return row;
+}
+
+/**
+ * The head must be somebody on the chart: an employee in the ENV-SELECTED
+ * schema who has not left. Run on req.tenantDb, before setHead runs on the
+ * identity connection. A clear 422 rather than a head the chart then cannot
+ * draw (it resolves heads against the people it shows).
+ */
+async function assertHeadOnStaff(tenantClient, employeeId) {
+  const { rows } = await tenantClient.query(
+    "SELECT status FROM employee WHERE employee_id = $1",
+    [employeeId],
+  );
+  if (!rows.length || rows[0].status === "TERMINATED") {
+    throw new AppError("UNKNOWN_EMPLOYEE", "That person is not in HR records, or has left", 422);
+  }
+}
+
 module.exports = {
   ...base,
   assertNoCycle,
   assertEntityResolvable,
+  setHead,
+  assertHeadOnStaff,
   async create(client, args) {
     await assertEntityResolvable(client, args && args.data ? args.data.entity_id : null);
     const r = await base.create(client, args);

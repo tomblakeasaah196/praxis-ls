@@ -445,7 +445,7 @@ function NewVacancyForm({
         )}
         <Field
           label={tr("Department")}
-          hint={tr("From your organigramme — Security › Scopes.")}
+          hint={tr("From your organisation chart: People & HR › Organisation.")}
           htmlFor="vacancy-filter-department"
         >
           <DepartmentSelect id="vacancy-filter-department" value={dept} onChange={setDept} />

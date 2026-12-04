@@ -50,7 +50,11 @@ const update = z.object({
 // column — two different errors for the same mistake.
 const member = z.object({ user_id: z.string().guid() }).strict();
 
+// PUT /scopes/:id/head (14940). `null` clears the head. Strict, so a typo such
+// as `head_id` is refused rather than read as "no head" and clearing one.
+const head = z.object({ employee_id: z.string().guid().nullable() }).strict();
+
 module.exports = {
-  create: check(create), update: check(update), member: check(member),
-  schemas: { create, update, member },
+  create: check(create), update: check(update), member: check(member), head: check(head),
+  schemas: { create, update, member, head },
 };
