@@ -104,7 +104,7 @@ async function update(id, { fullName, role, isActive, profile = {}, actorId = nu
   if (sets.length === 0) return getOr404(id);
   params.push(id);
   const { rows } = await platformDb.query(
-    `UPDATE platform.platform_user SET ${sets.join(", ")} WHERE platform_user_id = ${params.length} RETURNING ${SAFE}`,
+    `UPDATE platform.platform_user SET ${sets.join(", ")} WHERE platform_user_id = $${params.length} RETURNING ${SAFE}`,
     params,
   );
   // Field NAMES only: the Audit Trail says a phone number changed and who

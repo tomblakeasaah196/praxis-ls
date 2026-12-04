@@ -96,10 +96,38 @@ describe("service", () => {
     const update = mockQuery.mock.calls.find((c) => /^\s*UPDATE/i.test(c[0]));
     expect(update[0]).toMatch(/job_title = \$1, phone = \$2/);
     expect(update[1]).toEqual(["Managing Partner", "+237 600 000 000", ID]);
+    // The id is a bound parameter. Without the `$` Postgres reads `= 3` as an
+    // integer and fails with "operator does not exist: uuid = integer".
+    expect(update[0]).toMatch(/WHERE platform_user_id = \$3 RETURNING/);
     const [actor, action, ref, payload] = audits()[0];
     expect([actor, action, ref]).toEqual([ID, "platform_user.profile_updated", `platform_user:${ID}`]);
     expect(payload).toEqual({ fields: ["job_title", "phone"], by_self: true });
     expect(JSON.stringify(payload)).not.toMatch(/237/);
+  });
+
+  test("every staff edit binds the id as a parameter, never as a bare number", async () => {
+    mockQuery.mockImplementation(async (sql) => {
+      if (/^\s*SELECT/i.test(sql)) return { rows: [{ platform_user_id: ID, role: "PLATFORM_SUPPORT", is_active: true }] };
+      if (/^\s*UPDATE/i.test(sql)) return { rows: [{ platform_user_id: ID }] };
+      return { rows: [] };
+    });
+    const cases = [
+      [{ fullName: "A Person" }, 1],
+      [{ role: "PLATFORM_BILLING" }, 1],
+      [{ isActive: false }, 1],
+      [{ fullName: "A Person", role: "PLATFORM_BILLING", isActive: true, profile: { job_title: "Lead", time_zone: "Africa/Douala" } }, 5],
+    ];
+    for (const [input, fields] of cases) {
+      mockQuery.mockClear();
+      await users.update(ID, { ...input, actorId: OTHER });
+      const update = mockQuery.mock.calls.find((c) => /^\s*UPDATE/i.test(c[0]));
+      expect(update[1]).toHaveLength(fields + 1);
+      expect(update[1][fields]).toBe(ID);
+      expect(update[0]).toContain(`WHERE platform_user_id = $${fields + 1} RETURNING`);
+      // Every placeholder in the statement is `$n` and points at a real value.
+      const used = [...update[0].matchAll(/\$(\d+)/g)].map((m) => Number(m[1]));
+      expect(Math.max(...used)).toBe(update[1].length);
+    }
   });
 
   test("every read carries the profile and whether there is a photo, never the key", async () => {
