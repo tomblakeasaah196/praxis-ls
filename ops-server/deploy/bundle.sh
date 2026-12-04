@@ -56,6 +56,8 @@ git -C "$ROOT" archive --format=tar.gz -o "$STAGE/standby/source.tar.gz" HEAD --
 # trigger, which after a rollback Deploy is not what was shipped).
 commit="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
 printf '%s\n' "$commit" > "$STAGE/VERSION"
+# The full id too: the standby pulls the app image GitHub published under it.
+git -C "$ROOT" rev-parse HEAD > "$STAGE/standby/COMMIT" 2>/dev/null || true
 
 # LF only: these run on Linux whatever machine built the bundle.
 find "$STAGE" -type f \( -name '*.sh' -o -name 'Caddyfile' -o -name '*.yml' -o -name '*.js' -o -name 'Dockerfile' \) -not -path "$STAGE/site/*" \

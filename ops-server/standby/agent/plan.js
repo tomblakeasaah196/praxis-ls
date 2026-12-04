@@ -170,7 +170,32 @@ function backName(db) {
   return `praxis_back_${db}`.slice(0, 63);
 }
 
+/**
+ * The published app image for a commit (GitHub builds linux/arm64 beside the
+ * main server's amd64 one, one tag per FULL commit id, since #706). Null when
+ * the deploy did not say which full commit it is, or the two ids disagree:
+ * then the agent builds from source as before.
+ */
+function appImageRef(repo, fullCommit, shortCommit) {
+  const full = String(fullCommit || "").trim();
+  const short = String(shortCommit || "").trim();
+  if (!/^[0-9a-f]{40}$/.test(full) || !/^[0-9a-f]{7,40}$/.test(short) || !full.startsWith(short)) return null;
+  if (!/^[a-z0-9][a-z0-9._/-]*[a-z0-9]$/.test(String(repo || ""))) return null;
+  return `${repo}:${full}`;
+}
+
+/**
+ * Is a pulled image the one asked for? `inspect` is `<revision label> <architecture>`.
+ * A tag that exists only for amd64 (its arm64 build failed) is refused, never run
+ * under emulation, and so is an image whose label names another commit.
+ */
+function pulledImageOk(inspect, fullCommit) {
+  return String(inspect || "").trim() === `${fullCommit} arm64`;
+}
+
 module.exports = {
+  appImageRef,
+  pulledImageOk,
   lagosParts,
   parseEnv,
   buildAppEnv,

@@ -174,3 +174,31 @@ describe("standby objects: the safety properties of the SQL", () => {
     expect(sql).toContain("CREATE PUBLICATION praxis_standby FOR ALL TABLES");
   });
 });
+
+describe("the app image: pulled from GitHub when published for ARM, built here otherwise", () => {
+  const REPO = "ghcr.io/tomblakeasaah196/praxis-ls-runtime";
+  const FULL = "3d7ab7c05bd761f086a19d1d848c922c6d8a4eb0";
+
+  test("the tag is the FULL commit id the deploy named", () => {
+    expect(plan.appImageRef(REPO, `${FULL}\n`, "3d7ab7c05bd7")).toBe(`${REPO}:${FULL}`);
+  });
+
+  test("no full id, or one that disagrees with the short one, means build from source", () => {
+    expect(plan.appImageRef(REPO, "", "3d7ab7c05bd7")).toBeNull();
+    expect(plan.appImageRef(REPO, FULL, "79ff5b108b33")).toBeNull();
+    expect(plan.appImageRef(REPO, "3d7ab7c05bd7", "3d7ab7c05bd7")).toBeNull();
+    expect(plan.appImageRef("bad repo;rm", FULL, "3d7ab7c05bd7")).toBeNull();
+  });
+
+  test("only an ARM image labelled with that exact commit is run", () => {
+    expect(plan.pulledImageOk(`${FULL} arm64\n`, FULL)).toBe(true);
+    expect(plan.pulledImageOk(`${FULL} amd64`, FULL)).toBe(false);
+    expect(plan.pulledImageOk(" arm64", FULL)).toBe(false);
+    expect(plan.pulledImageOk(`79ff5b108b33aaaa arm64`, FULL)).toBe(false);
+  });
+
+  test("the agent never prunes volumes: the copy's data lives in one", () => {
+    const src = require("fs").readFileSync(require("path").join(__dirname, "../../ops-server/standby/agent/agent.js"), "utf8");
+    expect(src).not.toMatch(/volume["',\s]+prune|system["',\s]+prune/);
+  });
+});

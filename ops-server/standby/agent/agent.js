@@ -76,6 +76,10 @@ const mail = sibling("mail", "../../backup-agent/mail");
 const ROOT = process.env.STANDBY_ROOT || "/opt/praxis-ops/standby";
 const CFG = {
   root: ROOT,
+  // Where GitHub publishes the app image (public; one multi-platform tag per commit).
+  appImageRepo: process.env.STANDBY_APP_IMAGE || "ghcr.io/tomblakeasaah196/praxis-ls-runtime",
+  // How long after a deploy to keep asking for that image before building here.
+  appImageWaitMs: Number(process.env.STANDBY_APP_IMAGE_WAIT_MIN || 20) * 60_000,
   stateDir: path.join(ROOT, "state"),
   secretsDir: path.join(ROOT, "secrets"),
   srcDir: path.join(ROOT, "src"),
@@ -682,7 +686,12 @@ async function appHealth() {
   }
 }
 
-/** Build the app image from the newest source a deploy brought, in the background. */
+/**
+ * The app image for the commit a deploy brought, in the background. Pulled
+ * from GitHub's registry when that commit was published for ARM (#706): the
+ * same image the main server runs, in a minute instead of a 1.9 GB build
+ * here for every commit. Built from the source when it was not.
+ */
 let building = null;
 async function maybeBuild(state) {
   if (building) return;
@@ -691,21 +700,50 @@ async function maybeBuild(state) {
   if (state.build?.failed === wanted && Date.now() - Date.parse(state.build.failedAt || 0) < 3600_000) return;
   const dir = path.join(CFG.srcDir, wanted);
   if (!fs.existsSync(path.join(dir, "Dockerfile"))) return;
-  log("building the app image", { commit: wanted });
+  const full = (await fsp.readFile(path.join(dir, "COMMIT"), "utf8").catch(() => "")).trim();
+  if (state.build?.waiting !== wanted) log("updating the app image", { commit: wanted });
   state.build = { ...(state.build || {}), building: wanted, startedAt: new Date().toISOString() };
   building = (async () => {
     const logFile = path.join(CFG.stateDir, "build.log");
-    const r = await run("sh", ["-c",
-      'docker build --target runtime --build-arg BUILD_SHA="$1" --build-arg BUILD_TIME="$(date -u +%FT%TZ)" -t praxis-standby-app:"$1" "$2" > "$3" 2>&1',
-      "sh", wanted, dir, logFile], { timeoutMs: 90 * 60_000 });
-    if (r.code === 0) {
+    let how = null;
+    const ref = plan.appImageRef(CFG.appImageRepo, full, wanted);
+    if (ref) {
+      const p = await run("docker", ["pull", "--platform", "linux/arm64", ref], { timeoutMs: 30 * 60_000 });
+      const inspect = p.code === 0
+        ? await run("docker", ["image", "inspect", ref, "--format", '{{index .Config.Labels "org.opencontainers.image.revision"}} {{.Architecture}}'])
+        : null;
+      if (inspect && inspect.code === 0 && plan.pulledImageOk(inspect.out, full)) {
+        await run("docker", ["tag", ref, `praxis-standby-app:${wanted}`]);
+        await run("docker", ["rmi", ref]); // the tag only; the image stays as praxis-standby-app:<commit>
+        how = "pulled";
+      } else {
+        if (p.code === 0) await run("docker", ["rmi", ref]);
+        const why = p.code !== 0 ? (p.err || "").trim().split("\n").pop() : (inspect && inspect.out.trim()) || "inspect failed";
+        // GitHub finishes the ARM half 6 to 7 minutes after main's CI, about
+        // when a deploy brings the source here: wait for it (the loop asks
+        // again each minute) before spending a 1.9 GB build on this server.
+        const since = await fsp.stat(path.join(CFG.srcDir, "wanted")).then((st) => st.mtimeMs).catch(() => 0);
+        if (Date.now() - since < CFG.appImageWaitMs) {
+          if (state.build?.waiting !== wanted) log("waiting for GitHub's ARM image", { commit: wanted, why });
+          state.build = { ...(state.build || {}), building: null, waiting: wanted };
+          return;
+        }
+        log("no ARM image published for this commit, building it here", { commit: wanted, why });
+      }
+    }
+    if (!how) {
+      const r = await run("sh", ["-c",
+        'docker build --target runtime --build-arg BUILD_SHA="$1" --build-arg BUILD_TIME="$(date -u +%FT%TZ)" -t praxis-standby-app:"$1" "$2" > "$3" 2>&1',
+        "sh", wanted, dir, logFile], { timeoutMs: 90 * 60_000 });
+      if (r.code === 0) how = "built";
+    }
+    if (how) {
       await run("docker", ["tag", `praxis-standby-app:${wanted}`, "praxis-standby-app:current"]);
-      state.build = { built: wanted, builtAt: new Date().toISOString() };
-      log("app image built", { commit: wanted });
+      state.build = { built: wanted, builtAt: new Date().toISOString(), how };
+      log("app image ready", { commit: wanted, how });
       await compose(["up", "-d", "api"]);
       if ((await readRole()) === "active") await compose(["--profile", "active", "up", "-d", "worker"]);
-      // Keep the image in use and the newest other one; drop older ones.
-      await run("sh", ["-c", "docker images praxis-standby-app --format '{{.Tag}}' | grep -E '^[0-9a-f]{7,40}$' | grep -v \"$1\" | tail -n +2 | xargs -r -I{} docker rmi praxis-standby-app:{}", "sh", wanted]);
+      await tidyImages(wanted);
     } else {
       state.build = { ...(state.build || {}), building: null, failed: wanted, failedAt: new Date().toISOString(), error: "see state/build.log" };
       log("app image build failed", { commit: wanted });
@@ -713,6 +751,17 @@ async function maybeBuild(state) {
   })().finally(() => {
     building = null;
   });
+}
+
+/**
+ * Keep the image in use and the one before it (a quick way back); drop older
+ * ones, then the layers and build cache nothing refers to any more. Volumes are
+ * NEVER pruned here: the copy's data is in one.
+ */
+async function tidyImages(wanted) {
+  await run("sh", ["-c", "docker images praxis-standby-app --format '{{.Tag}}' | grep -E '^[0-9a-f]{7,40}$' | grep -v \"$1\" | tail -n +2 | xargs -r -I{} docker rmi praxis-standby-app:{}", "sh", wanted]);
+  await run("docker", ["image", "prune", "--force"]);
+  await run("docker", ["builder", "prune", "--force", "--filter", "until=72h"]);
 }
 
 async function readRole() {
