@@ -67,6 +67,7 @@ import {
   fileTooLarge,
   type EmployeeDraft,
 } from "./employee-form-model";
+import { MobileMoneyFields } from "./mobile-money-fields";
 import { useNavigate } from "react-router-dom";
 
 const shell = pageShell.wide;
@@ -1617,6 +1618,7 @@ export function EditEmployeeForm({
               />
             </Field>
           </div>
+          <MobileMoneyFields f={f} set={set} />
         </Section>
 
         {error && <ErrorState message={error} />}
