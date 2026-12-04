@@ -558,3 +558,26 @@ describe("the driving licence", () => {
     );
   });
 });
+
+describe("mobile money payout", () => {
+  it("appears when the pay method is mobile money, and rides in the hire's bank block", async () => {
+    const u = setup();
+    render();
+    await u.type(await nameBox(), "SPECIMEN Marie");
+    await u.click(screen.getByRole("button", { name: /Continue/i }));
+    expect(screen.queryByLabelText(/Mobile Money Number/i)).toBeNull();
+
+    await u.selectOptions(screen.getByLabelText(/Paid By/i), "MOBILE_MONEY");
+    await u.type(screen.getByLabelText(/Mobile Money Operator/i), "MTN");
+    await u.type(screen.getByLabelText(/Mobile Money Number/i), "670000000");
+    await u.type(screen.getByLabelText(/Mobile Money Holder/i), "SPECIMEN Marie");
+
+    await u.click(screen.getByRole("button", { name: /Continue/i }));
+    await u.click(screen.getByRole("button", { name: /Save/i }));
+    expect(createEmployee.mock.calls[0][0].bank_block).toEqual({
+      mobile_money_operator: "MTN",
+      mobile_money_number: "670000000",
+      mobile_money_name: "SPECIMEN Marie",
+    });
+  });
+});

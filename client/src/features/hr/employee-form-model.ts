@@ -208,10 +208,15 @@ export type EmployeeDraft = {
   bank_account_number: string;
   bank_iban: string;
   bank_swift: string;
-  /** Bank-block keys this form has no input for (the account holder, the
-   *  mobile-money wallet the employee import writes). Carried through
-   *  untouched, because the payload REPLACES the block and a save would
-   *  otherwise erase them without anyone having seen them. */
+  /** The mobile money wallet: `mobile_money_operator`, `mobile_money_number`
+   *  and `mobile_money_name` in the bank block, the keys the employee import
+   *  writes and the profile and payslip read. */
+  momo_operator: string;
+  momo_number: string;
+  momo_holder: string;
+  /** Bank-block keys this form has no input for (the account holder, for one).
+   *  Carried through untouched, because the payload REPLACES the block and a
+   *  save would otherwise erase them without anyone having seen them. */
   bank_extra: Record<string, string>;
 };
 
@@ -269,11 +274,35 @@ export const emptyDraft = (): EmployeeDraft => ({
   bank_account_number: "",
   bank_iban: "",
   bank_swift: "",
+  momo_operator: "",
+  momo_number: "",
+  momo_holder: "",
   bank_extra: {},
 });
 
 /** The bank-block keys the form edits; anything else rides in `bank_extra`. */
-const FORM_BANK_KEYS = new Set(["bank_name", "branch", "account_number", "iban", "swift"]);
+const FORM_BANK_KEYS = new Set([
+  "bank_name",
+  "branch",
+  "account_number",
+  "iban",
+  "swift",
+  "mobile_money_operator",
+  "mobile_money_number",
+  "mobile_money_name",
+]);
+
+/** Whether the form should draw the mobile money inputs: the method asks for
+ *  them, or a wallet is already on the draft, so a saved number is never hidden
+ *  from editing. The same rule `payoutDetails` applies to the profile. */
+export function showsMobileMoney(
+  f: Pick<EmployeeDraft, "payment_method" | "momo_operator" | "momo_number" | "momo_holder">,
+): boolean {
+  return (
+    f.payment_method === "MOBILE_MONEY" ||
+    [f.momo_operator, f.momo_number, f.momo_holder].some((v) => v.trim() !== "")
+  );
+}
 
 /* ── Where the pay goes, as the profile shows it (I-05) ─────────────────────
  *
@@ -381,6 +410,9 @@ export function draftFrom(e: Employee): EmployeeDraft {
     bank_account_number: s(bank.account_number),
     bank_iban: s(bank.iban),
     bank_swift: s(bank.swift),
+    momo_operator: s(bank.mobile_money_operator),
+    momo_number: s(bank.mobile_money_number),
+    momo_holder: s(bank.mobile_money_name),
     bank_extra: Object.fromEntries(
       Object.entries(bank)
         .filter(([k, v]) => !FORM_BANK_KEYS.has(k) && v !== null && v !== undefined && String(v).trim() !== "")
@@ -414,6 +446,9 @@ export function draftToPayload(
     bank_block.account_number = f.bank_account_number.trim();
   if (t(f.bank_iban)) bank_block.iban = f.bank_iban.trim();
   if (t(f.bank_swift)) bank_block.swift = f.bank_swift.trim();
+  if (t(f.momo_operator)) bank_block.mobile_money_operator = f.momo_operator.trim();
+  if (t(f.momo_number)) bank_block.mobile_money_number = f.momo_number.trim();
+  if (t(f.momo_holder)) bank_block.mobile_money_name = f.momo_holder.trim();
 
   return {
     full_name: f.full_name.trim(),

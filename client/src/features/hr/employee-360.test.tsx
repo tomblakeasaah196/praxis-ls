@@ -393,3 +393,70 @@ describe("Employee 360: where the pay goes", () => {
     expect(screen.queryByText("Account Number")).not.toBeInTheDocument();
   });
 });
+
+describe("Edit employee: mobile money payout", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    employeeDocuments.mockResolvedValue([]);
+    updateEmployee.mockResolvedValue(EMPLOYEE);
+  });
+
+  it("offers the three inputs for a mobile money employee and saves an edit with the right keys", async () => {
+    const user = userEvent.setup();
+    openForm({
+      ...EMPLOYEE,
+      payment_method: "MOBILE_MONEY",
+      bank_block: { mobile_money_operator: "Orange", mobile_money_number: "+237 699 00 00 00" },
+    } as api.Employee);
+
+    const number = await screen.findByRole("textbox", { name: /Mobile Money Number/ });
+    expect(number).toHaveValue("+237 699 00 00 00");
+    expect(screen.getByRole("textbox", { name: /Mobile Money Operator/ })).toHaveValue("Orange");
+
+    await user.type(screen.getByRole("textbox", { name: /Mobile Money Holder/ }), "Elisha Godwin");
+    await user.click(screen.getByRole("button", { name: /Save changes/ }));
+
+    await waitFor(() => expect(updateEmployee).toHaveBeenCalled());
+    expect(updateEmployee.mock.calls[0][1].bank_block).toEqual({
+      mobile_money_operator: "Orange",
+      mobile_money_number: "+237 699 00 00 00",
+      mobile_money_name: "Elisha Godwin",
+    });
+  });
+
+  it("stays out of the way for a bank employee with no wallet", async () => {
+    openForm({ ...EMPLOYEE, payment_method: "BANK_TRANSFER", bank_block: { bank_name: "B" } } as api.Employee);
+    await screen.findByRole("textbox", { name: /Full Name/ });
+    expect(screen.queryByRole("textbox", { name: /Mobile Money Number/ })).toBeNull();
+  });
+
+  it("still shows a wallet held by someone paid by bank, so it can be edited", async () => {
+    openForm({
+      ...EMPLOYEE,
+      payment_method: "BANK_TRANSFER",
+      bank_block: { mobile_money_number: "+237 677 00 00 00" },
+    } as api.Employee);
+    expect(await screen.findByRole("textbox", { name: /Mobile Money Number/ })).toHaveValue(
+      "+237 677 00 00 00",
+    );
+  });
+
+  it("draws the inputs when the method is switched to mobile money", async () => {
+    const user = userEvent.setup();
+    openForm({ ...EMPLOYEE, payment_method: "BANK_TRANSFER" } as api.Employee);
+    await screen.findByRole("textbox", { name: /Full Name/ });
+    expect(screen.queryByRole("textbox", { name: /Mobile Money Number/ })).toBeNull();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: /Paid By/ }), "MOBILE_MONEY");
+    expect(await screen.findByRole("textbox", { name: /Mobile Money Number/ })).toBeInTheDocument();
+  });
+
+  it("sends no bank block for a role the salary mask hides it from", async () => {
+    const user = userEvent.setup();
+    openForm({ ...EMPLOYEE, payment_method: "MOBILE_MONEY", bank_block: null } as unknown as api.Employee);
+    await screen.findByRole("textbox", { name: /Mobile Money Number/ });
+    await user.click(screen.getByRole("button", { name: /Save changes/ }));
+    await waitFor(() => expect(updateEmployee).toHaveBeenCalled());
+    expect(updateEmployee.mock.calls[0][1].bank_block).toBeUndefined();
+  });
+});

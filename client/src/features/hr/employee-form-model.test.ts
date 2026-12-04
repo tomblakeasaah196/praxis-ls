@@ -8,7 +8,7 @@
  * the operator emptied, and only for one the record actually held.
  */
 import { describe, it, expect } from "vitest";
-import { draftFrom, draftToPatch, draftToPayload } from "./employee-form-model";
+import { draftFrom, draftToPatch, draftToPayload, showsMobileMoney } from "./employee-form-model";
 import type * as api from "@/lib/hr-api";
 
 const employee = (over: Partial<api.Employee> = {}) =>
@@ -75,5 +75,77 @@ describe("draftToPatch", () => {
   it("is not used by the wizard: a new hire's blanks stay absent", () => {
     const f = { ...draftFrom(employee()), niu: "" };
     expect(draftToPayload(f, dept, "").niu).toBeUndefined();
+  });
+});
+
+describe("the mobile money wallet", () => {
+  const wallet = {
+    bank_name: "Specimen Bank",
+    mobile_money_operator: "Orange",
+    mobile_money_number: "+237 699 00 00 00",
+    mobile_money_name: "Elisha Godwin",
+    account_name: "Elisha Godwin",
+  };
+
+  it("round-trips from a saved record to the payload, keys exactly as the import writes them", () => {
+    const e = employee({ payment_method: "MOBILE_MONEY", bank_block: wallet });
+    const f = draftFrom(e);
+    expect(f.momo_operator).toBe("Orange");
+    expect(f.momo_number).toBe("+237 699 00 00 00");
+    expect(f.momo_holder).toBe("Elisha Godwin");
+    // They have their own inputs now, so they no longer ride in the carry-over.
+    expect(f.bank_extra).toEqual({ account_name: "Elisha Godwin" });
+    expect(draftToPayload(f, dept, "e-2").bank_block).toEqual(wallet);
+  });
+
+  it("saves a wallet typed into the form", () => {
+    const e = employee({ payment_method: "MOBILE_MONEY", bank_block: {} });
+    const f = {
+      ...draftFrom(e),
+      momo_operator: " MTN ",
+      momo_number: "6 70 00 00 00",
+      momo_holder: "SPECIMEN Paul",
+    };
+    expect(draftToPatch(e, f, dept, "e-2").bank_block).toEqual({
+      mobile_money_operator: "MTN",
+      mobile_money_number: "6 70 00 00 00",
+      mobile_money_name: "SPECIMEN Paul",
+    });
+  });
+
+  it("clears one emptied field and keeps the rest of the block", () => {
+    const e = employee({ payment_method: "MOBILE_MONEY", bank_block: wallet });
+    const f = { ...draftFrom(e), momo_number: "  " };
+    const block = draftToPatch(e, f, dept, "e-2").bank_block as Record<string, string>;
+    expect(block.mobile_money_number).toBeUndefined();
+    expect(block).toMatchObject({
+      bank_name: "Specimen Bank",
+      mobile_money_operator: "Orange",
+      mobile_money_name: "Elisha Godwin",
+      account_name: "Elisha Godwin",
+    });
+  });
+
+  it("empties the block when the wallet is the only thing in it and is emptied", () => {
+    const e = employee({
+      payment_method: "MOBILE_MONEY",
+      bank_block: { mobile_money_number: "+237 699 00 00 00" },
+    });
+    const f = { ...draftFrom(e), momo_number: "" };
+    expect(draftToPatch(e, f, dept, "e-2").bank_block).toEqual({});
+  });
+
+  it("sends nothing about the block when the salary mask hid it, so no wallet is wiped", () => {
+    const e = employee({ payment_method: "MOBILE_MONEY", bank_block: null as never });
+    const f = draftFrom(e);
+    expect(f.momo_number).toBe("");
+    expect(draftToPatch(e, f, dept, "e-2").bank_block).toBeUndefined();
+  });
+
+  it("is drawn for the mobile money method, or whenever a wallet is held", () => {
+    const f = draftFrom(employee({ payment_method: "BANK_TRANSFER" }));
+    expect(showsMobileMoney(f)).toBe(false);
+    expect(showsMobileMoney({ ...f, payment_method: "MOBILE_MONEY" })).toBe(true);
+    expect(showsMobileMoney({ ...f, momo_holder: "Elisha" })).toBe(true);
   });
 });

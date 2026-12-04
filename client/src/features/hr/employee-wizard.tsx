@@ -100,6 +100,7 @@ import {
   type DraftAllowance,
   readinessOf,
 } from "./employee-form-model";
+import { MobileMoneyFields } from "./mobile-money-fields";
 
 /* ── The progress bar ───────────────────────────────────────────────────────
  * A real `<progress>`-shaped control: `role="progressbar"` with the aria value
@@ -855,6 +856,7 @@ function EmploymentStep({
             />
           </Field>
         </div>
+        <MobileMoneyFields f={f} set={set} />
       </fieldset>
     </div>
   );
