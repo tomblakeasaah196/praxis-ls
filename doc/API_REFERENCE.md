@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2041 |
+| Routes | 2047 |
 | Modules mounted | 144 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2041 mounted routes, grouped by path prefix.
+All 2047 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1699,7 +1699,9 @@ All 2041 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/permissions/:id` | — |
 | GET | `/api/tenant/permissions/:id` | — |
 | PATCH | `/api/tenant/permissions/:id` | — |
+| POST | `/api/tenant/permissions/copy` | — |
 | PUT | `/api/tenant/permissions/grant` | — |
+| PUT | `/api/tenant/permissions/level` | — |
 | GET | `/api/tenant/permissions/matrix` | — |
 | GET | `/api/tenant/permissions/mine` | — |
 
@@ -2184,6 +2186,7 @@ All 2041 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/sessions/:id/kill` | — |
 | GET | `/api/tenant/sessions/mine` | — |
 | POST | `/api/tenant/sessions/mine/revoke-all` | — |
+| GET | `/api/tenant/sessions/users/:userId` | — |
 
 ### `tenant/settings`
 
@@ -2667,8 +2670,11 @@ All 2041 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/users/:id` | — |
 | PATCH | `/api/tenant/users/:id` | — |
 | POST | `/api/tenant/users/:id/2fa/reset` | — |
+| GET | `/api/tenant/users/:id/access` | — |
+| POST | `/api/tenant/users/:id/copy-access` | — |
 | GET | `/api/tenant/users/:id/email-signature` | — |
 | PUT | `/api/tenant/users/:id/email-signature` | — |
+| PUT | `/api/tenant/users/:id/extras` | — |
 | POST | `/api/tenant/users/:id/invite` | — |
 | POST | `/api/tenant/users/:id/password` | — |
 | POST | `/api/tenant/users/:id/status` | — |

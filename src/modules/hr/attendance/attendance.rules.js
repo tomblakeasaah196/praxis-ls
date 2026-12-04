@@ -147,7 +147,7 @@ function isWorkingDay(dayNumber, { work_days = null, weekendDays = [0, 6] } = {}
  *
  * @returns { status, minutes_late, deduction_pct, deduction_amount, hr_rule_id }
  */
-/** What HR may set a reconciled day to by hand (14950). LATE is not offered:
+/** What HR may set a reconciled day to by hand (14960). LATE is not offered:
  *  lateness is a fact about a punch, not a decision. */
 const CORRECTABLE_STATUSES = ["PRESENT", "ABSENT", "ON_LEAVE", "OFF"];
 
@@ -168,7 +168,7 @@ function reconcileDay({
 } = {}) {
   const nothing = { minutes_late: 0, deduction_pct: 0, deduction_amount: 0, hr_rule_id: null };
 
-  // HR's correction of ONE person's day (14950) outranks everything derived
+  // HR's correction of ONE person's day (14960) outranks everything derived
   // below, because it is a decision about what the day actually was. Only an
   // ABSENT correction costs anything, and then exactly what an absence costs.
   if (corrected_status && CORRECTABLE_STATUSES.includes(corrected_status)) {

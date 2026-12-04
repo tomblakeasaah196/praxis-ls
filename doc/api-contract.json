@@ -2,11 +2,11 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 144,
-  "route_count": 2041,
+  "route_count": 2047,
   "tiers": {
     "public": 96,
     "self-scoped": 147,
-    "gated": 1798
+    "gated": 1804
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -5115,6 +5115,12 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/sessions/users/:userId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/settings/": {
       "auth": true,
       "rbac": true,
@@ -5938,6 +5944,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/users/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/users/:id/access": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -9777,6 +9789,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/permissions/copy": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/portal/auditor/data-room": {
       "auth": true,
       "rbac": true,
@@ -11595,6 +11613,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/users/:id/copy-access": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/users/:id/invite": {
       "auth": true,
       "rbac": true,
@@ -12105,6 +12129,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/tenant/permissions/level": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/reports/tiles": {
       "auth": true,
       "rbac": true,
@@ -12250,6 +12280,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/users/:id/email-signature": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/users/:id/extras": {
       "auth": true,
       "rbac": true,
       "validated": false,
