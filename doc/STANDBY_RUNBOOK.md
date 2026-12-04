@@ -172,7 +172,14 @@ its report by email.
    strict would answer 526); then the zone's SSL/TLS mode **Full (strict)**; the main
    server's nginx trusts Cloudflare's addresses for the visitor's real address
    (`CF-Connecting-IP`); then the apex and the wildcard record switched to proxied.
-   TURN, mail and the admin console stay DNS only.
+   TURN, mail and the admin console stay DNS only. Every name that must reach the
+   main server by something other than a web page, or must never follow a switch,
+   gets its OWN DNS-only record first, because the proxied wildcard would otherwise
+   answer for it: `turn.praxisls.com` (the call relay) and
+   `main-server.praxisls.com` (the backup agent and the standby agent read the main
+   server through it, so backup sets never cross Cloudflare and never point at the
+   ops server during a switch). The deploy reaches the main server by its address
+   (`DEPLOY_HOST`), since SSH does not pass the proxy. Done 4 Dec 2026, 07:57 UTC.
 4. **Tenants' own domains** live in their own Cloudflare zone, which the key cannot
    edit. Each is a proxied CNAME to the apex `praxisls.com`, so it follows whatever
    the apex points at. Its zone stays SSL **Full** (not strict): both servers answer

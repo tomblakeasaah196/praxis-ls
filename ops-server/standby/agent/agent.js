@@ -83,7 +83,8 @@ const CFG = {
   project: process.env.STANDBY_PROJECT || "praxis-standby",
   keyFile: process.env.KEY_FILE || "/backup.key",
   mailFile: process.env.MAIL_FILE || "/config/alerts.env",
-  mainUrl: (process.env.MAIN_URL || "https://praxisls.com").replace(/\/+$/, ""),
+  // The main server itself, never through Cloudflare (see ops-server/backup-agent/agent.js).
+  mainUrl: (process.env.MAIN_URL || "https://main-server.praxisls.com").replace(/\/+$/, ""),
   mainDb: { host: process.env.MAIN_DB_HOST || "link", port: Number(process.env.MAIN_DB_PORT || 5432) },
   // Where the copy's own Postgres reaches the main server's. The same as the
   // agent's way in production (both on the compose network); a test runs the
