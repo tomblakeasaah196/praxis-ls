@@ -28,6 +28,13 @@ describe("the service worker's runtime routes", () => {
     expect(isOwnImage({ request: req(""), sameOrigin: true })).toBe(false);
   });
 
+  it("leave the map's street tiles out of the media cache, so they cannot evict the logo", () => {
+    const tile = { destination: "image", url: "https://smartls.praxisls.com/api/map-tiles/15/1/2.png?t=x" } as Request;
+    expect(isOwnImage({ request: tile, sameOrigin: true })).toBe(false);
+    const logo = { destination: "image", url: "https://smartls.praxisls.com/media/logo.png" } as Request;
+    expect(isOwnImage({ request: logo, sameOrigin: true })).toBe(true);
+  });
+
   /** Workbox writes each matcher into sw.js with `toString()`, so it may not
    *  reach for anything outside its own body: an import would be undefined. */
   it("are self-contained, because workbox serialises them into sw.js", () => {
