@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { fmtDateDmy } from "@/lib/format";
+import { fmtDateDmy, fmtDateTime } from "@/lib/format";
 import { platform, type AiVendor, type GeminiModelCheck, type PostingModel } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { useToast } from "@/components/Toast";
 import { Button, Card, ConfirmModal, Empty, Field, Loading, Pill } from "@/components/ui";
+import { Callout } from "@/components/blocks";
 
 /**
  * Deploy-wide AI vendor keys — ONE shared set every tenant's AI runtime uses.
@@ -58,18 +59,34 @@ export function AiVendorsSection() {
   );
 }
 
-type TestResult = { ok: boolean; error?: string; status?: number; models?: number };
+/**
+ * `probe` is Claude's real-request check (src/services/ai/claude-probe.js):
+ * the Praxis AI tools validated and one real question answered. Without it a
+ * key that lists models read "Connected" while every question was refused.
+ */
+type TestResult = {
+  ok: boolean;
+  error?: string;
+  status?: number;
+  models?: number;
+  stage?: string;
+  probe?: { tools_checked?: number; input_tokens?: number | null; cost_usd?: number };
+};
 
-function TestButton({ vendor }: { vendor: string }) {
+function TestButton({ vendor, onResult }: { vendor: string; onResult: (r: TestResult | null) => void }) {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<TestResult | null>(null);
+  const show = (r: TestResult | null) => {
+    setRes(r);
+    onResult(r);
+  };
   const run = async () => {
     setBusy(true);
-    setRes(null);
+    show(null);
     try {
-      setRes((await platform.testAiVendor(vendor)) as TestResult);
+      show((await platform.testAiVendor(vendor)) as TestResult);
     } catch (e) {
-      setRes({ ok: false, error: e instanceof Error ? e.message : String(e) });
+      show({ ok: false, error: e instanceof Error ? e.message : String(e) });
     } finally {
       setBusy(false);
     }
@@ -78,9 +95,27 @@ function TestButton({ vendor }: { vendor: string }) {
     <span className="row" style={{ gap: 10 }}>
       <Button variant="ghost" size="sm" onClick={run} loading={busy}>Test</Button>
       {res && (res.ok
-        ? <Pill tone="ok">Connected{typeof res.models === "number" ? ` · ${res.models} models` : ""}</Pill>
-        : <Pill tone="bad">Failed{res.status ? ` · ${res.status}` : ""}{res.error ? ` · ${String(res.error).slice(0, 60)}` : ""}</Pill>)}
+        ? <Pill tone="ok">Connected{typeof res.models === "number" ? ` · ${res.models} models` : ""}{res.probe ? " · Answered a real question" : ""}</Pill>
+        : <Pill tone="bad">Failed{res.status ? ` · ${res.status}` : ""}</Pill>)}
     </span>
+  );
+}
+
+/**
+ * What the vendor did on real calls, from the runtime: the last failure in the
+ * vendor's own words while it is still the latest news, else nothing. A
+ * failure older than the last answer is history, so it is not shown.
+ */
+function LastFailure({ v }: { v: AiVendor }) {
+  const f = v.last_failure;
+  if (!f) return null;
+  if (v.last_ok_at && new Date(v.last_ok_at).getTime() > new Date(f.at).getTime()) return null;
+  return (
+    <div style={{ marginTop: 12 }}>
+      <Callout tone="warn">
+        Last real call failed {fmtDateTime(f.at)}{f.status ? ` (${f.status})` : ""}: {f.message}
+      </Callout>
+    </div>
   );
 }
 
@@ -210,6 +245,7 @@ function VendorCard({ v, onSaved }: { v: AiVendor; onSaved: () => void }) {
   });
   const [busy, setBusy] = useState(false);
   const [saves, setSaves] = useState(0);
+  const [test, setTest] = useState<TestResult | null>(null);
   const set = (k: "current_model" | "endpoint_url" | "api_key") => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const save = async () => {
     setBusy(true);
@@ -242,7 +278,7 @@ function VendorCard({ v, onSaved }: { v: AiVendor; onSaved: () => void }) {
     </span>
   );
   return (
-    <Card title={title} actions={<TestButton vendor={v.vendor} />}>
+    <Card title={title} actions={<TestButton vendor={v.vendor} onResult={setTest} />}>
       <div className="cols2">
         <Field label="Model"><input className="in" value={f.current_model} onChange={set("current_model")} placeholder="model id" /></Field>
         <Field label="Endpoint URL"><input className="in" value={f.endpoint_url} onChange={set("endpoint_url")} placeholder="https://api.provider.com/v1" /></Field>
@@ -257,10 +293,17 @@ function VendorCard({ v, onSaved }: { v: AiVendor; onSaved: () => void }) {
           </label>
         </Field>
       </div>
+      {test && !test.ok && test.error && (
+        <div style={{ marginTop: 12 }}>
+          <Callout tone="bad">Test failed{test.status ? ` (${test.status})` : ""}: {test.error}</Callout>
+        </div>
+      )}
+      <LastFailure v={v} />
       <div className="between" style={{ marginTop: 14 }}>
         <span className="row" style={{ gap: 8 }}>
           {v.has_key ? <Pill tone="ok">Key set</Pill> : <Pill tone="warn">No key</Pill>}
           {v.last_rotated_at && <span className="muted" style={{ fontSize: 12 }}>rotated {fmtDateDmy(v.last_rotated_at)}</span>}
+          {v.last_ok_at && <span className="muted" style={{ fontSize: 12 }}>last answered {fmtDateTime(v.last_ok_at)}</span>}
           {v.vendor === "gemini" && <GeminiModelStatus refreshKey={saves} />}
           {v.vendor === "gemini" && <PostingModelStatus refreshKey={saves} />}
         </span>

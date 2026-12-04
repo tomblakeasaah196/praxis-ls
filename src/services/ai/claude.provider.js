@@ -342,6 +342,49 @@ async function check(vendor) {
   return { models: ids.length, hasModel: ids.includes(vendor.model || DEFAULT_MODEL) };
 }
 
+/**
+ * The admin console's real-request Test (`claude-probe.js`), step 1: count
+ * the tokens of a Praxis AI-shaped request. Free, and Anthropic validates the
+ * whole request (every tool schema included) to count it.
+ */
+async function countTokens(vendor, { system, tools, question }) {
+  const { system: sys, messages } = toClaudeConversation([
+    { role: "system", content: system },
+    { role: "user", content: question },
+  ]);
+  const res = await clientFor(vendor).messages.countTokens({
+    model: vendor.model || DEFAULT_MODEL,
+    system: sys,
+    tools: toClaudeTools(tools),
+    messages,
+  });
+  return res && typeof res.input_tokens === "number" ? res.input_tokens : null;
+}
+
+/**
+ * Step 2: one real question, built by the same `buildParams` a turn uses, so
+ * the Test exercises what the assistant actually sends. Effort low: the point
+ * is that Claude takes the request, not the quality of the answer.
+ */
+async function ask(vendor, { system, tools, question }) {
+  const params = buildParams(vendor, {
+    messages: [{ role: "system", content: system, cachePrefix: system }, { role: "user", content: question }],
+    tools,
+    maxTokens: 0,
+    effort: "low",
+  });
+  const msg = await clientFor(vendor).messages.create(params);
+  const out = fromMessage(vendor, msg);
+  return { stop_reason: (msg && msg.stop_reason) || null, cost_usd: out.usage.cost_usd };
+}
+
+/** Anthropic's own words for a failed call, on one line (the SDK keeps the parsed body on `err.error`). */
+function errorText(err) {
+  const body = err && err.error;
+  const words = (body && body.error && typeof body.error.message === "string" && body.error.message) || (err && err.message) || "unknown error";
+  return String(words).replace(/\s+/g, " ").trim().slice(0, 400);
+}
+
 /** HTTP status of an SDK error (or an axios one, for symmetry), or null. */
 function statusOf(err) {
   if (!err) return null;
@@ -355,6 +398,9 @@ module.exports = {
   call,
   stream,
   check,
+  countTokens,
+  ask,
+  errorText,
   buildParams,
   toClaudeConversation,
   toClaudeTools,
