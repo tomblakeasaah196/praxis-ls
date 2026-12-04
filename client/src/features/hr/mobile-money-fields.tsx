@@ -32,23 +32,23 @@ export function MobileMoneyFields({ f, set }: Props) {
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={tr("Mobile Money Operator")}>
         <Input
-          value={f.momo_operator}
-          onChange={(e) => set("momo_operator", e.target.value)}
+          value={f.mobile_money_operator}
+          onChange={(e) => set("mobile_money_operator", e.target.value)}
           placeholder="MTN / Orange"
         />
       </Field>
       <Field label={tr("Mobile Money Number")}>
         <Input
           type="tel"
-          value={f.momo_number}
-          onChange={(e) => set("momo_number", e.target.value)}
+          value={f.mobile_money_number}
+          onChange={(e) => set("mobile_money_number", e.target.value)}
           placeholder="+237 6 99 00 00 00"
         />
       </Field>
       <Field label={tr("Mobile Money Holder")}>
         <Input
-          value={f.momo_holder}
-          onChange={(e) => set("momo_holder", e.target.value)}
+          value={f.mobile_money_name}
+          onChange={(e) => set("mobile_money_name", e.target.value)}
         />
       </Field>
     </div>
