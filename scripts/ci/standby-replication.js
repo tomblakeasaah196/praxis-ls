@@ -185,38 +185,47 @@ async function main() {
 async function backupDumpAsTenantRole() {
   const role = "ci_tenant_app";
   const password = "ci-only-tenant";
-  const su = m.client(TENANT_DB, { superuser: true });
-  await su.connect();
-  try {
-    // Test scaffolding, not a schema change: kept out of the copy's replay,
-    // where this role does not exist (the agent syncs roles in production).
-    await su.query("SET praxis.no_capture = 'on'");
-    await su.query(`DROP ROLE IF EXISTS ${role}`).catch(() => {});
-    await su.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
-    await su.query(`GRANT CONNECT ON DATABASE ${TENANT_DB} TO ${role}`);
-    // Every schema the tenant's role owns in production, except the standby's,
-    // whose access must come from the publisher alone.
-    const { rows } = await su.query(
-      "SELECT quote_ident(nspname) AS s FROM pg_namespace WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'praxis_standby') AND nspname NOT LIKE 'pg\\_%'",
-    );
-    for (const { s: schema } of rows) {
-      await su.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
-      await su.query(`GRANT SELECT ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
-      await su.query(`GRANT SELECT ON ALL SEQUENCES IN SCHEMA ${schema} TO ${role}`);
+  const { Client } = require("pg");
+  // The main server, and the copy: a switch back rebuilds the main server's
+  // databases from the copy, grants included, so the copy must carry it too.
+  const servers = [
+    { label: "main", host: config.DB_HOST, port: Number(config.DB_PORT) },
+    { label: "copy", host: env.LOCAL_DB_HOST, port: Number(env.LOCAL_DB_PORT) },
+  ];
+  for (const srv of servers) {
+    const su = new Client({ host: srv.host, port: srv.port, database: TENANT_DB, user: config.TENANT_DB_SUPERUSER, password: config.TENANT_DB_SUPERUSER_PASSWORD });
+    await su.connect();
+    try {
+      // Test scaffolding, not a schema change: kept out of the copy's replay,
+      // where this role would not exist (the agent syncs roles in production).
+      await su.query("SET praxis.no_capture = 'on'");
+      await su.query(`DROP ROLE IF EXISTS ${role}`).catch(() => {});
+      await su.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+      await su.query(`GRANT CONNECT ON DATABASE ${TENANT_DB} TO ${role}`);
+      // Every schema the tenant's role owns in production, except the
+      // standby's, whose access must come from the publisher and the agent.
+      const { rows } = await su.query(
+        "SELECT quote_ident(nspname) AS s FROM pg_namespace WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'praxis_standby') AND left(nspname, 3) <> 'pg_'",
+      );
+      for (const { s: schema } of rows) {
+        await su.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
+        await su.query(`GRANT SELECT ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
+        await su.query(`GRANT SELECT ON ALL SEQUENCES IN SCHEMA ${schema} TO ${role}`);
+      }
+    } finally {
+      await su.end();
     }
-  } finally {
-    await su.end();
+    const out = path.join(ROOT, `tenant-${srv.label}.dump`);
+    try {
+      execFileSync("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "-h", srv.host, "-p", String(srv.port), "-U", role, "-f", out, TENANT_DB], {
+        env: { ...env, PGPASSWORD: password },
+        stdio: ["ignore", "ignore", "pipe"],
+      });
+    } catch (err) {
+      throw new Error(`the backup's dump of a tenant database failed as the tenant's role on the ${srv.label}: ${String(err.stderr || err.message).trim().slice(-400)}`);
+    }
+    say(`   dumped ${TENANT_DB} on the ${srv.label} as ${role}: ${fs.statSync(out).size} bytes`);
   }
-  const out = path.join(ROOT, "tenant.dump");
-  try {
-    execFileSync("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "-h", config.DB_HOST, "-p", String(config.DB_PORT), "-U", role, "-f", out, TENANT_DB], {
-      env: { ...env, PGPASSWORD: password },
-      stdio: ["ignore", "ignore", "pipe"],
-    });
-  } catch (err) {
-    throw new Error(`the backup's dump of a tenant database failed as the tenant's role: ${String(err.stderr || err.message).trim().slice(-400)}`);
-  }
-  say(`   dumped ${TENANT_DB} as ${role}: ${fs.statSync(out).size} bytes`);
 }
 
 /** Schemas, row counts and database access, main against copy. */

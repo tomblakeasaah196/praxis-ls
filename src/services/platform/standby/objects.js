@@ -357,19 +357,34 @@ $do$;
  * The replication role's rights in one database: read everything (the first
  * copy of each table), update the heartbeat. Run after COMMON_SQL.
  */
+/**
+ * Read access on the bookkeeping for whoever may connect. The 6-hour backup
+ * dumps each tenant database as the tenant's OWN role, and pg_dump reads every
+ * schema: without this, both tenant dumps failed with "permission denied for
+ * schema praxis_standby" (4 Dec 2026, 07:00 set). Tenant databases revoke
+ * CONNECT from PUBLIC, and the schema holds DDL text and a heartbeat, no tenant
+ * data. PUBLIC exists on every server, so nothing here names a role the copy
+ * might lack; callers run it with capture off, so it is never replayed. The
+ * agent applies it on the copies too (addGuards): a switch back rebuilds the
+ * main server's databases from them, grants included.
+ */
+const READ_GRANTS_SQL = String.raw`
+DO $read$
+BEGIN
+  IF to_regnamespace('praxis_standby') IS NOT NULL THEN
+    GRANT USAGE ON SCHEMA praxis_standby TO PUBLIC;
+    GRANT SELECT ON ALL TABLES IN SCHEMA praxis_standby TO PUBLIC;
+    GRANT SELECT ON ALL SEQUENCES IN SCHEMA praxis_standby TO PUBLIC;
+  END IF;
+END
+$read$;
+`;
+
 const GRANTS_SQL = String.raw`
 SET LOCAL praxis.no_capture = 'on';
 GRANT USAGE ON SCHEMA praxis_standby TO praxis_replicator;
 GRANT SELECT, INSERT, UPDATE ON praxis_standby.beat TO praxis_replicator;
--- The 6-hour backup dumps each tenant database as the tenant's OWN role, and
--- pg_dump reads every schema: without these, both tenant dumps failed with
--- "permission denied for schema praxis_standby" (4 Dec 2026, 07:00 set). Read
--- only, to whoever may connect (tenant databases revoke CONNECT from PUBLIC);
--- the schema holds DDL text and a heartbeat, no tenant data.
-GRANT USAGE ON SCHEMA praxis_standby TO PUBLIC;
-GRANT SELECT ON ALL TABLES IN SCHEMA praxis_standby TO PUBLIC;
-GRANT SELECT ON ALL SEQUENCES IN SCHEMA praxis_standby TO PUBLIC;
-`;
+${READ_GRANTS_SQL}`;
 
 /**
  * Tables of the copy that have no guard yet, and the statements that add one.
@@ -400,6 +415,7 @@ module.exports = {
   REPLICATOR,
   COMMON_SQL,
   GRANTS_SQL,
+  READ_GRANTS_SQL,
   UNGUARDED_TABLES_SQL,
   guardSql,
 };

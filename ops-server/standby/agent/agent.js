@@ -445,6 +445,10 @@ async function setSequences(cli, { margin = 0 } = {}) {
 
 /** Guards on every table that has none yet (objects.js). */
 async function addGuards(cli) {
+  // The backups' read access on the bookkeeping, here too: a switch back
+  // rebuilds the main server's databases from these, grants included, and a
+  // stand-in's own backups dump them. Capture off, so it is never replayed.
+  await cli.query(`BEGIN; SET LOCAL praxis.no_capture = 'on'; ${objects.READ_GRANTS_SQL} COMMIT;`);
   const { rows } = await cli.query(objects.UNGUARDED_TABLES_SQL);
   if (!rows.length) return 0;
   // One round trip for all of them: over the tunnel, four statements a table
