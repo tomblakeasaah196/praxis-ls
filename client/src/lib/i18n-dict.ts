@@ -418,7 +418,7 @@ export const en = {
     kpiDomainHumanCapital: "Human Capital",
     // Role editor step — the band a role's members start with (D6/D7/D11).
     roleKpiSection: "Control Tower Tiles",
-    roleKpiDesc: "The default band for everyone holding this role, and what they may pick from. Tiles follow this role's module grants, so the matrix is decided before the band.",
+    roleKpiDesc: "The default band for everyone holding this role, and what they may pick from. Tiles follow this role's access, so set its access first.",
     roleKpiScopeAll: "Picker shows everything this role can read.",
     roleKpiScopeCustom: "Picker limited to {{n}} of {{total}} readable tiles.",
     roleKpiDefaultsLabel: "Default Band",
@@ -426,7 +426,7 @@ export const en = {
     roleKpiLockCol: "Lock",
     roleKpiReset: "Reset to the Product Default",
     roleKpiNeedsRole: "Save the role to configure its band. Tiles can only follow grants that exist.",
-    roleKpiNoTiles: "No readable metrics for this role yet. Grant a module read access on the Permission matrix and its tiles appear here.",
+    roleKpiNoTiles: "No readable metrics for this role yet. Give the role View or more on a module, under Access above, and its tiles appear here.",
     roleKpiSaved: "Band saved for this role.",
     unitVehicles: "vehicles",
     unitDays: "days",
@@ -6104,7 +6104,7 @@ export const fr: Dict = {
     kpiDomainHumanCapital: "Capital humain",
     roleKpiSection: "Tuiles de la Tour de contrôle",
     roleKpiDesc:
-      "La bande par défaut pour tous les titulaires du rôle, et ce qu'ils peuvent choisir. Les tuiles suivent les droits de lecture du rôle — la matrice se décide avant la bande, jamais après.",
+      "La bande par défaut pour tous les titulaires du rôle, et ce qu'ils peuvent choisir. Les tuiles suivent l'accès du rôle : réglez d'abord son accès.",
     roleKpiScopeAll: "Le sélecteur affiche tout ce que ce rôle peut lire.",
     roleKpiScopeCustom: "Sélecteur limité à {{n}} indicateurs lisibles sur {{total}}.",
     roleKpiDefaultsLabel: "Bande par défaut",
@@ -6113,7 +6113,7 @@ export const fr: Dict = {
     roleKpiReset: "Rétablir la valeur du produit",
     roleKpiNeedsRole: "Enregistrez le rôle pour configurer sa bande — les tuiles ne peuvent suivre que des droits existants.",
     roleKpiNoTiles:
-      "Aucun indicateur lisible pour ce rôle — accordez la lecture d'un module dans la matrice des permissions et ses tuiles apparaîtront ici.",
+      "Aucun indicateur lisible pour ce rôle pour l'instant. Donnez au rôle « Voir » ou plus sur un module, dans Accès ci-dessus, et ses tuiles apparaîtront ici.",
     roleKpiSaved: "Bande enregistrée pour ce rôle.",
     unitVehicles: "véhicules",
     unitDays: "jours",
