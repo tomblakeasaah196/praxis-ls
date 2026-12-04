@@ -4,10 +4,12 @@
  */
 "use strict";
 const crypto = require("crypto");
+const nodePath = require("path");
 const repo = require("./document_vault.repo");
+const library = require("./document_vault.library");
+const { EXT_BY_MIME, contentTypeForPath } = require("./document_vault.mime");
 const events = require("./document_vault.events");
 const { assertDocType, moduleKeyForDocType } = require("./document_vault.types");
-const identityCache = require("../../../shared/cache/identity-cache");
 const storage = require("../../../services/storage.service");
 const imagePipeline = require("../../../services/image-pipeline.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -141,7 +143,6 @@ async function fetchBytes(client, docId) {
 const getByRef = (client, ref) => repo.getByRef(client, ref);
 const get = (client, id) => repo.get(client, id);
 
-const MODULE_KEY = "MOD-64";
 
 /**
  * The vault's own authorisation rule — C-2.
@@ -183,22 +184,72 @@ async function assertDocumentAccess(docClient, identityClient, docId, user, acti
   if (!doc) return null;
   if (user.is_ceo) return doc;
 
-  const owning = moduleKeyForDocType(doc.doc_type);
-  const column = action === "edit" ? "can_update" : "can_read";
-  const roleIds = user.role_ids || [];
-
-  for (const moduleKey of [owning, MODULE_KEY]) {
-    // Sequential on purpose: two grants at most, and the first hit short-
-    // circuits, so the common case is one cache read rather than two.
-    const grants = await identityCache.getGrants(identityClient, { role_ids: roleIds, module: moduleKey });
-    if (grants.some((g) => g[column] === true)) return doc;
-  }
+  // The same question the library's list asks (document_vault.library.js), so
+  // a document that is listed opens and one that is not listed does not: the
+  // record's module grant, the uploader, the person a personal document is
+  // about, the mailbox for a mail attachment, and the vault administrator
+  // (MOD-64 edit) for anything that is neither personal nor mail.
+  const reach = await library.reachFor(identityClient, user, action);
+  if (await repo.isReadable(docClient, reach, docId)) return doc;
 
   throw new AppError(
     "PERMISSION_DENIED",
-    `No permission to read this document (${doc.doc_type || "untyped"} — needs ${owning})`,
+    `No permission to read this document (${doc.doc_type || "untyped"}: needs ${moduleKeyForDocType(doc.doc_type)})`,
     403,
   );
+}
+
+/** A library row as the screen reads it: a name a person recognises, its area, a file name to save it as. */
+function shapeLibraryRow(row) {
+  const kind = row.category === "mail" ? null : [row.type_label, row.number].filter(Boolean).join(" ");
+  const name =
+    row.category === "mail"
+      ? row.file_name || row.type_label
+      : row.number || row.party
+        ? [kind, row.party].filter(Boolean).join(" · ")
+        : row.file_name || row.type_label;
+  const contentType = contentTypeForPath(row.storage_path);
+  const extension = EXT_BY_MIME[contentType] || (nodePath.extname(String(row.storage_path || "")).slice(1).toLowerCase() || "bin");
+  const area = library.AREAS.find((a) => a.key === row.area) || null;
+  // Where the bytes sit and their fingerprint stay on the server.
+  const rest = { ...row };
+  delete rest.storage_path;
+  delete rest.content_hash;
+  return {
+    ...rest,
+    name,
+    belongs_to: row.category === "mail" ? row.mail_subject || null : row.party || null,
+    area_label: area ? area.label : null,
+    area_label_fr: area ? area.label_fr : null,
+    content_type: contentType,
+    extension,
+    download_name: `${String(name).replace(/[^\p{L}\p{N} ._·-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Document"}.${extension}`,
+  };
+}
+
+/**
+ * One page of the Documents library for one reader (`reach` from
+ * library.reachFor): only what they may open, named from its record.
+ */
+async function listLibrary(client, reach, q = {}) {
+  const { rows, total } = await repo.libraryPage(client, reach, q);
+  return { rows: rows.map(shapeLibraryRow), total };
+}
+
+/**
+ * A document's library facts by id, without a reader check: for a route that
+ * has already passed `assertDocumentAccess` (the file itself, its details).
+ */
+async function namedDocument(client, id) {
+  const [row] = await repo.libraryRows(client, [id]);
+  return row ? shapeLibraryRow(row) : null;
+}
+
+/** One library row, by id, for a reader who may open it (null otherwise). */
+async function getLibraryRow(client, reach, id) {
+  if (!(await repo.isReadable(client, reach, id))) return null;
+  const [row] = await repo.libraryRows(client, [id]);
+  return row ? shapeLibraryRow(row) : null;
 }
 const list = (client, q) => repo.list(client, q);
 const listPaged = (client, q) => repo.listPaged(client, q);
@@ -327,4 +378,4 @@ async function archiveDocument(client, { id, actor = {} }) {
   return row;
 }
 
-module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, assertDocumentAccess, createDocument, archiveDocument, resolveStatus, hasBytes };
+module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, getLibraryRow, namedDocument, shapeLibraryRow, assertDocumentAccess, createDocument, archiveDocument, resolveStatus, hasBytes };

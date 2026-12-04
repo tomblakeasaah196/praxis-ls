@@ -49,16 +49,26 @@ const escapeLike = (s) => String(s).replace(/[\\%_]/g, (m) => `\\${m}`);
  * @param {string} [spec.where]       an extra condition (soft-deleted, merged…)
  * @param {string} [spec.order]       a tie-break after the match rank
  * @param {(row: object) => string} spec.url   where the result opens
+ * @param {(identityClient, user) => Promise<object>} [spec.prepare]
+ *        what this reader may reach, worked out once per search on the
+ *        identity connection (grants live there), for a module whose rows are
+ *        not all open to everyone holding its `view` grant
+ * @param {(context: object, params: any[]) => string} [spec.restrict]
+ *        the condition `prepare`'s answer puts on the rows; it binds its own
+ *        values onto `params`. A provider that restricts and is given no
+ *        context answers nothing: it fails closed, never open.
  */
 function recordProvider(spec) {
   for (const k of ["type", "module", "label", "route", "from", "columns", "select", "url"]) {
     if (!spec[k]) throw new Error(`search provider ${spec.type || "?"}: ${k} is required`);
   }
   if (!/^MOD-/.test(spec.module)) throw new Error(`search provider ${spec.type}: module must be a MOD-xx key`);
+  if (!!spec.prepare !== !!spec.restrict) throw new Error(`search provider ${spec.type}: prepare and restrict go together`);
 
   const folded = spec.columns.map((col) => `search_fold(${col}::text)`);
 
-  async function search(c, { folded: q, limit, fuzzy }) {
+  async function search(c, { folded: q, limit, fuzzy, context }) {
+    if (spec.restrict && !context) return [];
     const like = `%${escapeLike(q)}%`;
     const prefix = `${escapeLike(q)}%`;
     const fuzzyOn = fuzzy && q.length >= 4;
@@ -67,13 +77,18 @@ function recordProvider(spec) {
     const rank = folded
       .map((f) => `CASE WHEN ${f} LIKE $2 THEN 3 WHEN ${f} LIKE $1 THEN 2 ELSE 0 END`)
       .concat(fuzzyOn ? folded.map((f) => `word_similarity($3, ${f})`) : []);
+    const params = [like, prefix, q, limit];
+    // Without the typo match the term ($3) is sent but read nowhere, and
+    // PostgreSQL refuses a parameter whose type it cannot tell: every group
+    // then failed on a short term. Naming its type keeps the query valid.
+    const where = [fuzzyOn ? null : "$3::text IS NOT NULL", spec.where, spec.restrict ? spec.restrict(context, params) : null].filter(Boolean);
     const sql = `
       SELECT ${spec.select}, GREATEST(${rank.join(", ")}) AS search_rank
         FROM ${spec.from}
-       WHERE (${matches.join(" OR ")})${spec.where ? ` AND (${spec.where})` : ""}
+       WHERE (${matches.join(" OR ")})${where.map((w) => ` AND (${w})`).join("")}
        ORDER BY search_rank DESC${spec.order ? `, ${spec.order}` : ""}
        LIMIT $4`;
-    const { rows } = await c.query(sql, [like, prefix, q, limit]);
+    const { rows } = await c.query(sql, params);
     // Amounts, dates and statuses travel as data, not as words: the palette
     // formats them in the reader's language (lib/format.ts, day-first).
     return rows.map((r) => ({
@@ -97,6 +112,7 @@ function recordProvider(spec) {
     label: spec.label,
     route: spec.route,
     search,
+    prepare: spec.prepare || null,
     // For tests and the gate: what it reads.
     columns: spec.columns,
   };

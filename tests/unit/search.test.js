@@ -213,10 +213,32 @@ describe("the providers", () => {
     }
   });
 
+  it("a provider that restricts by reader answers nothing, and asks nothing, without that reader", async () => {
+    const restricting = providers.filter((p) => p.prepare);
+    expect(restricting.map((p) => p.type)).toContain("document");
+    for (const p of restricting) {
+      const c = fakeClient(() => [{ id: "x1", ref: "R-1", title: "T" }]);
+      expect(await p.search(c, { term: "acme", folded: "acme", limit: 5, fuzzy: true })).toEqual([]);
+      expect(c.sql).toEqual([]);
+    }
+  });
+
+  it("the document search holds each row to the reader: a payslip only to Payroll or its employee", async () => {
+    const p = providers.find((x) => x.type === "document");
+    const c = fakeClient(() => []);
+    await p.search(c, { term: "payslip", folded: "payslip", limit: 5, fuzzy: false, context: { ceo: false, userId: "u1", employeeId: "e1", modules: ["MOD-51"], admin: false } });
+    const { text, params } = c.sql[0];
+    expect(text).toMatch(/subject_employee|employee_id/);
+    expect(params).toEqual(expect.arrayContaining(["u1", "e1"]));
+    expect(text).not.toMatch(/pending:\/\/%'\s*OR/);
+  });
+
   it.each(registry.providers().map((p) => [p.type, p]))("%s: real columns, folded, limited, gated by a module", async (_t, p) => {
     expect(p.module).toMatch(/^MOD-/);
     const c = fakeClient(() => [{ id: "x1", ref: "R-1", title: "T" }]);
-    const items = await p.search(c, { term: "acme", folded: "acme", limit: 5, fuzzy: true });
+    // A restricting provider is searched with what its reader may reach.
+    const context = p.prepare ? { ceo: false, userId: "u1", employeeId: null, modules: [], admin: false } : undefined;
+    const items = await p.search(c, { term: "acme", folded: "acme", limit: 5, fuzzy: true, context });
     const { text, params } = c.sql[0];
     expect([...checkSql(text, cat), ...checkTables(text, cat)]).toEqual([]);
     expect(text).toMatch(/search_fold\(/);

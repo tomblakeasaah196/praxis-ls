@@ -4826,6 +4826,15 @@ export const en = {
     /* The mailbox's sr-only page name (comms/inbox/index.tsx). Same word as
        screen-registry.json's `comms_mail`, so ⌘K and the heading agree. */
     "Mail": "Mail",
+    // ── The Documents library (vault/documents.tsx) ───────────────────────
+    "Mail Attachments": "Mail Attachments",
+    "No Mail Attachments": "No Mail Attachments",
+    "Mail Subject": "Mail Subject",
+    "Document View": "Document View",
+    "Search name, number or party": "Search name, number or party",
+    /* Finance, Sales, Operations…: the part of the business a document is
+       filed under. `Area` alone is a surface in square metres. */
+    "Area_document": "Area",
 
     // ── The verification portal card (vault hub) ──────────────────────────
     // The portal itself lives on the tenant's public website (public-web);
@@ -10546,6 +10555,13 @@ export const fr: Dict = {
     /* The mailbox's sr-only page name (comms/inbox/index.tsx). Same word as
        screen-registry.json's `comms_mail`, so ⌘K and the heading agree. */
     "Mail": "Messagerie",
+    // ── The Documents library (vault/documents.tsx) ───────────────────────
+    "Mail Attachments": "Pièces jointes",
+    "No Mail Attachments": "Aucune pièce jointe",
+    "Mail Subject": "Objet du message",
+    "Document View": "Vue des documents",
+    "Search name, number or party": "Rechercher un nom, un numéro ou un tiers",
+    "Area_document": "Domaine",
 
     // ── The verification portal card (vault hub) ──────────────────────────
     "Verification Portal": "Portail de vérification",

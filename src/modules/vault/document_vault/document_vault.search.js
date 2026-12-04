@@ -1,24 +1,36 @@
 /**
- * ⌘K search provider — vault documents by file name, type or the record they belong to (MOD-64).
+ * ⌘K search provider: business documents by name, type, number or the party
+ * they belong to (MOD-64 opens the screen).
  *
- * Gated on the module's `view` grant by the search service, run on the
- * request's LIVE or TEST connection, bounded by the service's limit
+ * The screen's `view` grant is not enough to see a file: a document is found
+ * only by whoever may read it there (document_vault.library.js `readable`),
+ * so a payslip is found by Payroll and by the employee it is about, never by
+ * the rest. Mail attachments, placeholders, website pictures and archived
+ * evidence are not documents to look up. The search service runs it on the
+ * request's LIVE or TEST connection and bounds it
  * (src/services/search/provider.js has the contract).
  */
 "use strict";
 const { recordProvider } = require("../../../services/search/provider.js");
+const library = require("./document_vault.library");
+
+const c = library.columns();
 
 module.exports = recordProvider({
   type: "document",
   module: "MOD-64",
   label: { en: "Documents", fr: "Documents" },
   route: "/vault/documents",
-  from: "document_vault dv",
-  columns: ["dv.original_name", "dv.doc_type", "dv.entity_ref"],
-  select: "dv.doc_id AS id, dv.entity_ref AS ref, COALESCE(NULLIF(dv.original_name, ''), dv.doc_type) AS title, NULLIF(concat_ws(' · ', dv.doc_type, dv.entity_ref), '') AS sub, dv.status AS status, dv.created_at AS date",
-  // Archived evidence stays in the vault, not in the search box; a website
-  // image is the website's, not a document.
-  where: "dv.status IS DISTINCT FROM 'ARCHIVED' AND dv.public_media_scope IS NULL",
+  from: `document_vault dv ${library.REF_JOIN}`,
+  columns: ["dv.original_name", `(${c.type_label})`, `(${c.number})`, `(${c.party})`],
+  select: `dv.doc_id AS id, ${c.number} AS ref,
+           CASE WHEN ${c.number} IS NOT NULL OR ${c.party} IS NOT NULL
+                THEN concat_ws(' · ', concat_ws(' ', ${c.type_label}, ${c.number}), ${c.party})
+                ELSE COALESCE(${c.file_name}, ${c.type_label}) END AS title,
+           ${c.type_label} AS sub, dv.status AS status, dv.created_at AS date`,
+  where: `dv.storage_path NOT LIKE 'pending://%' AND dv.status <> 'ARCHIVED' AND ${c.category} = 'business'`,
+  prepare: (identityClient, user) => library.reachFor(identityClient, user),
+  restrict: (reach, params) => library.readable(reach, params, c),
   order: "dv.created_at DESC",
   url: (r) => `/vault/documents?focus=${encodeURIComponent(r.id)}`,
 });

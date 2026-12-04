@@ -41,6 +41,8 @@ type RoomDoc = {
 
 type VaultRow = {
   doc_id: string;
+  /** The library's name for it, from its record (Final Invoice FAC-… · Client). */
+  name?: string | null;
   doc_type: string | null;
   original_name: string | null;
   entity_ref: string | null;
@@ -270,7 +272,8 @@ export function AuditRoomPage() {
                               </option>
                               {attachable.map((v) => (
                                 <option key={v.doc_id} value={v.doc_id}>
-                                  {v.original_name ||
+                                  {v.name ||
+                                    v.original_name ||
                                     `${v.doc_type || "document"} · ${
                                       v.entity_ref || v.doc_id.slice(0, 8)
                                     }`}

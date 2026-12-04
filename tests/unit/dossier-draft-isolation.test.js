@@ -42,6 +42,10 @@ const SRC = path.join(ROOT, "src");
  * belongs on the view.
  */
 const ALLOW_BASE_TABLE = {
+  "modules/vault/document_vault/document_vault.library.js":
+    "Names ONE known document from the file it is filed against (its client, " +
+    "its entity) by dossier_id. A draft's documents are the uploader's and " +
+    "are named like any other; nothing here enumerates dossiers.",
   "modules/operations/operations_file/operations_file.service.js":
     "Owns the draft lifecycle. `sweepDrafts` enumerates drafts ON PURPOSE — it " +
     "is the one query in the codebase whose job is to find them — and the " +
