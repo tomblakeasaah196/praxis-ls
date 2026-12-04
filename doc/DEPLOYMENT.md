@@ -270,18 +270,17 @@ commit that the running build already contains (its CI finished after a newer
 commit's had already deployed) is skipped and leaves production alone. A deploy
 started by hand is never skipped.
 
-**Fallback: building on the server (one release only).** If a download-based
-deploy misbehaves, set the repository variable `DEPLOY_MODE=build` (Settings →
-Secrets and variables → Actions → Variables) and re-run Deploy: the old path,
-`docker compose build` on the server, runs unchanged. Delete the variable to go
-back to `pull`. This fallback is removed once two download-based deploys have
-gone through cleanly.
+**There is no build-on-the-server fallback.** It was removed on 4 Dec 2026,
+after three download-based deploys had gone live cleanly. If the download fails,
+the deploy stops before the migration and leaves the running build alone; the
+fix is in CI (the `docker-build` job of that commit, or the registry), after
+which Deploy is re-run. To ship a specific known-good commit meanwhile, run
+Deploy by hand with that commit's SHA, or `scripts/rollback.sh <sha>`.
 
 **Manual (same thing, by hand):**
 
 ```bash
 cd ~/praxis-ls && bash scripts/deploy.sh                 # downloads the images
-cd ~/praxis-ls && DEPLOY_MODE=build bash scripts/deploy.sh   # builds them here
 ```
 
 Migrations are tracked per file — re-running is safe. Keep them **additive**

@@ -1364,8 +1364,13 @@ jobs:
       - name: Test
         # The client had zero tests until Phase 1 PR2 (audit F15) while the
         # backend carried ~50 suites — on a frontend that drives journal entries,
-        # payroll runs and God-Mode purges. `--if-present` so platform-console
-        # (which still has no suite) does not fail the matrix.
+        # payroll runs and God-Mode purges. `--if-present` so an app with no
+        # suite does not fail the matrix.
+        #
+        # NOT for the client: its 375 test files are the longest step in the
+        # whole pipeline (4.5 minutes of an 8.5 minute job), so they run split
+        # in three in the `client-test` job below, in parallel with this one.
+        if: matrix.app != 'client'
         run: npm run test --if-present --prefix ${{ matrix.app }}
 
       - name: Build
@@ -1526,6 +1531,50 @@ jobs:
         if: matrix.app == 'public-web'
         run: npm run check:bundle --prefix public-web
 
+  # THE CLIENT'S UNIT TESTS, SPLIT IN THREE (4 Dec 2026).
+  #
+  # The `frontend (client)` job used to run them in line: 255 to 285 seconds of
+  # a 495 to 520 second job, and, since the images stopped being built on the
+  # server, the longest stretch between a merge and the deploy starting. They
+  # are independent of everything else the job does (lint, the token gates, the
+  # build and the browser layout gate), so they run here, side by side with it.
+  #
+  # `vitest --shard=i/N` gives each runner a disjoint third of the test files
+  # and, together, every file exactly once. N is taken from the matrix itself
+  # (`strategy.job-total`), so adding a shard to the list can never leave a
+  # slice of the suite running nowhere. A file that fails fails its shard, which
+  # fails CI, which stops Deploy: nothing about what turns the run red moved.
+  #
+  # There is no coverage report to carry across: the client's vitest config has
+  # never measured coverage (only the backend's jest run does, in `build-test`),
+  # and no gate reads a vitest result file. The step is the same command as
+  # before, `npm run test --prefix client`, with one flag added.
+  client-test:
+    name: client-test (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --prefix client
+
+      - name: Install root dependencies (for packages/shared)
+        # Same reason as in the `frontend` job: the shared Zod schemas resolve
+        # `zod` from the repo root.
+        run: npm ci --no-audit --no-fund
+
+      - name: Test (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
+        run: npm run test --prefix client -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
   # THE PRODUCTION IMAGES ARE BUILT HERE (4 Dec 2026).
   #
   # The main server used to build every image during the deploy: about eight
@@ -1539,7 +1588,7 @@ jobs:
   #
   # Deploy starts only when this whole workflow is green (deploy.yaml's
   # workflow_run), so a pushed image whose tests then fail never ships. The
-  # server downloads the images (scripts/deploy.sh, DEPLOY_MODE=pull).
+  # server downloads the images (scripts/deploy.sh).
   #
   # PULL REQUESTS build and smoke-test the same images but push nothing, and
   # read the layer cache main writes without writing their own: a cache entry

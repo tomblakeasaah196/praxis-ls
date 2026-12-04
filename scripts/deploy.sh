@@ -6,9 +6,7 @@
 # Order matters for the zero-downtime window:
 #   1. record what is currently running, so it can be rolled back to
 #   2. back up the database (BEFORE migrations, which have no down path)
-#   3. download the images CI built for the commit (DEPLOY_MODE=pull, the
-#      default), or build them here (DEPLOY_MODE=build, the old way, kept for
-#      one release as a fallback); either way tagged with the commit
+#   3. download the images CI built for the commit and tag them with it
 #   4. run migrations (additive by convention; old code keeps working mid-deploy)
 #   5. restart the STANDBY api first and wait until READY
 #   6. restart the PRIMARY api — nginx fails over to the standby (backup
@@ -46,9 +44,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# How many previous builds to keep. Enough to step back more than once during a
-# bad afternoon; few enough not to fill the disk.
-KEEP_IMAGES="${KEEP_IMAGES:-5}"
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 BACKUP_KEEP="${BACKUP_KEEP:-14}"
 HEALTH_URL="${HEALTH_URL:-http://localhost:3000/api/health/ready}"
@@ -277,7 +272,6 @@ fi
 PREVIOUS_SHA="${PRAXIS_PREVIOUS_SHA:-unknown}"
 echo "   previous: $PREVIOUS_SHA"
 BUILD_SHA="$(git rev-parse HEAD)"
-BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "   deploying: $BUILD_SHA"
 
 # ---------------------------------------------------------------------------
@@ -290,12 +284,11 @@ echo "   deploying: $BUILD_SHA"
 # the commit and pushes them to GitHub's registry (the `docker-build` job in
 # .github/workflows/ci.yaml). This server only downloads them.
 #
-#   pull   (default) download $DEPLOY_IMAGE_REPO-runtime:<sha> and -worker:<sha>
-#   build  the old build-on-this-server path, unchanged. A FALLBACK for one
-#          release, in case the first downloads misbehave: set the repository
-#          variable DEPLOY_MODE=build (Settings, Secrets and variables, Actions,
-#          Variables) and re-run Deploy. To be removed once pull has deployed
-#          cleanly twice.
+# This script downloads $DEPLOY_IMAGE_REPO-runtime:<sha> and -worker:<sha>. The
+# build-on-this-server fallback (DEPLOY_MODE=build) was removed on 4 Dec 2026,
+# after three download-based deploys went live cleanly. If a download ever
+# fails, the deploy stops before touching anything and says so; the way out is
+# to fix CI's docker-build job (or the registry), not to build here.
 #
 # Two images serve seven compose services: `runtime` is api, api-standby,
 # migrate and the browser preflight; `worker` is worker, uptime-probe and
@@ -303,19 +296,13 @@ echo "   deploying: $BUILD_SHA"
 # (praxis-ls-<service>), so every `docker compose` command, rollback.sh and
 # anything run by hand find the image already there and never build.
 # ---------------------------------------------------------------------------
-DEPLOY_MODE="${DEPLOY_MODE:-pull}"
-case "$DEPLOY_MODE" in
-  pull|build) ;;
-  *) echo "!! DEPLOY ABORTED: DEPLOY_MODE is '$DEPLOY_MODE'; it must be 'pull' or 'build'. Nothing has been changed."
-     exit 1 ;;
-esac
 IMAGE_REPO="${DEPLOY_IMAGE_REPO:-ghcr.io/tomblakeasaah196/praxis-ls}"
 RUNTIME_IMAGE="$IMAGE_REPO-runtime:$BUILD_SHA"
 WORKER_IMAGE="$IMAGE_REPO-worker:$BUILD_SHA"
 RUNTIME_SERVICES="api api-standby migrate puppeteer-preflight"
 WORKER_SERVICES="worker uptime-probe host-stats"
-echo "   images:    $DEPLOY_MODE"
-announce "Deploy started on ${HOSTNAME_S} by ${DEPLOYER}: ${PREVIOUS_SHA:0:8} → ${BUILD_SHA:0:8} (${DEPLOY_MODE})"
+echo "   images:    downloaded from ${IMAGE_REPO%%/*}"
+announce "Deploy started on ${HOSTNAME_S} by ${DEPLOYER}: ${PREVIOUS_SHA:0:8} → ${BUILD_SHA:0:8}"
 
 # ---------------------------------------------------------------------------
 # TC-R3 — write down which commit deployed, when, by whom, and whether it
@@ -398,26 +385,7 @@ free_gb() {
   if [ -n "$min" ]; then echo $(( min / 1024 / 1024 )); fi
 }
 
-# Keep the newest $1 tagged builds of each praxis-ls image. `latest` is never
-# removed and is not counted: it is a second name for the newest build, and
-# counting it kept one build fewer than asked. `docker rmi` refuses an image a
-# container is running, so the live build survives even if the ordering were
-# wrong.
-prune_tagged_images() {
-  local keep="$1" svc
-  for svc in $RUNTIME_SERVICES $WORKER_SERVICES; do
-    docker images "praxis-ls-$svc" --format '{{.Tag}} {{.CreatedAt}}' 2>/dev/null \
-      | { grep -v '^latest ' || true; } \
-      | sort -k2 -r | tail -n +$((keep + 1)) | awk '{print $1}' \
-      | while read -r tag; do
-          if [ -n "$tag" ] && [ "$tag" != "latest" ]; then
-            docker rmi "praxis-ls-$svc:$tag" >/dev/null 2>&1 || true
-          fi
-        done
-  done
-}
-
-# Pull mode's retention: keep the image sets of the commits named in "$@" (the
+# Retention: keep the image sets of the commits named in "$@" (the
 # one being deployed and the rollback target, i.e. the two newest) and drop
 # every other commit's tags, on all seven compose names and both registry
 # names. An image's disk is freed when its last tag goes. `latest` is kept,
@@ -479,23 +447,15 @@ disk_report() {
 }
 
 echo "── disk"
-if [ "$DEPLOY_MODE" = "pull" ]; then
-  # Nothing is built here any more, so no build cache is worth keeping.
-  docker builder prune -af >/dev/null 2>&1 || true
-else
-  docker builder prune -f --filter "until=72h" >/dev/null 2>&1 || true
-fi
+# Nothing is built here, so no build cache is worth keeping.
+docker builder prune -af >/dev/null 2>&1 || true
 FREE_GB="$(free_gb)"
 disk_report
 if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
   echo "   ${FREE_GB} GB free, want ${MIN_FREE_GB}: clearing the build cache and older rollback builds"
   docker builder prune -af >/dev/null 2>&1 || true
   docker image prune -f >/dev/null 2>&1 || true
-  if [ "$DEPLOY_MODE" = "pull" ]; then
-    prune_release_images "$PREVIOUS_SHA"
-  else
-    prune_tagged_images 2
-  fi
+  prune_release_images "$PREVIOUS_SHA"
   FREE_GB="$(free_gb)"
 fi
 if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
@@ -516,12 +476,9 @@ echo "   ${FREE_GB:-unknown} GB free"
 # The download runs WHILE the database is backed up: the dump takes two to
 # three minutes and needs none of it, so the images are usually here by the
 # time it finishes. Its output goes to a file and is printed after.
-PULL_PID=""
-if [ "$DEPLOY_MODE" = "pull" ]; then
-  echo "── downloading images in the background: ${IMAGE_REPO}-{runtime,worker}:${BUILD_SHA:0:8}"
-  pull_images > "$STATE_DIR/pull.log" 2>&1 &
-  PULL_PID=$!
-fi
+echo "── downloading images in the background: ${IMAGE_REPO}-{runtime,worker}:${BUILD_SHA:0:8}"
+pull_images > "$STATE_DIR/pull.log" 2>&1 &
+PULL_PID=$!
 
 # ---------------------------------------------------------------------------
 # Database backup — BEFORE migrations.
@@ -603,105 +560,61 @@ fi
 # holding nothing.
 ls -1t "$BACKUP_DIR"/pre-deploy-*.sql.gz 2>/dev/null | tail -n +$((BACKUP_KEEP + 1)) | xargs -r rm -f
 
-if [ "$DEPLOY_MODE" = "pull" ]; then
-  echo "── waiting for the image download"
-  if ! wait "$PULL_PID"; then
-    sed 's/^/   /' "$STATE_DIR/pull.log" 2>/dev/null || true
-    echo "!! DEPLOY ABORTED: could not download ${RUNTIME_IMAGE} and ${WORKER_IMAGE}."
-    echo "   Nothing was migrated or restarted; ${PREVIOUS_SHA:0:8} is still running."
-    echo "   CI pushes images only for commits on main whose docker-build job passed."
-    echo "   To build on this server instead, set the repository variable DEPLOY_MODE=build"
-    echo "   and run Deploy again."
-    announce "DEPLOY ABORTED on ${HOSTNAME_S}: could not download the images for ${BUILD_SHA:0:8}. Nothing was migrated."
+echo "── waiting for the image download"
+if ! wait "$PULL_PID"; then
+  sed 's/^/   /' "$STATE_DIR/pull.log" 2>/dev/null || true
+  echo "!! DEPLOY ABORTED: could not download ${RUNTIME_IMAGE} and ${WORKER_IMAGE}."
+  echo "   Nothing was migrated or restarted; ${PREVIOUS_SHA:0:8} is still running."
+  echo "   CI pushes images only for commits on main whose docker-build job passed."
+  echo "   Check the docker-build job of that commit's CI run, then run Deploy again."
+  announce "DEPLOY ABORTED on ${HOSTNAME_S}: could not download the images for ${BUILD_SHA:0:8}. Nothing was migrated."
+  exit 1
+fi
+sed 's/^/   /' "$STATE_DIR/pull.log" 2>/dev/null || true
+
+# The image says which commit it was built from (Dockerfile LABEL). A tag is
+# only a name, so check the contents match it before anything runs them.
+for img in "$RUNTIME_IMAGE" "$WORKER_IMAGE"; do
+  rev="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$img" 2>/dev/null || true)"
+  if [ "$rev" != "$BUILD_SHA" ]; then
+    echo "!! DEPLOY ABORTED: $img says it was built from '${rev:-nothing}', not $BUILD_SHA."
+    announce "DEPLOY ABORTED on ${HOSTNAME_S}: the downloaded image for ${BUILD_SHA:0:8} was built from another commit. Nothing was migrated."
     exit 1
   fi
-  sed 's/^/   /' "$STATE_DIR/pull.log" 2>/dev/null || true
+done
 
-  # The image says which commit it was built from (Dockerfile LABEL). A tag is
-  # only a name, so check the contents match it before anything runs them.
-  for img in "$RUNTIME_IMAGE" "$WORKER_IMAGE"; do
-    rev="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$img" 2>/dev/null || true)"
-    if [ "$rev" != "$BUILD_SHA" ]; then
-      echo "!! DEPLOY ABORTED: $img says it was built from '${rev:-nothing}', not $BUILD_SHA."
-      announce "DEPLOY ABORTED on ${HOSTNAME_S}: the downloaded image for ${BUILD_SHA:0:8} was built from another commit. Nothing was migrated."
-      exit 1
-    fi
-  done
-
-  # Give each compose service its name for this image, as `latest` (what compose
-  # starts) and as the commit (what rollback.sh finds).
-  for svc in $RUNTIME_SERVICES; do
-    docker tag "$RUNTIME_IMAGE" "praxis-ls-$svc:latest"
-    docker tag "$RUNTIME_IMAGE" "praxis-ls-$svc:$BUILD_SHA"
-  done
-  for svc in $WORKER_SERVICES; do
-    docker tag "$WORKER_IMAGE" "praxis-ls-$svc:latest"
-    docker tag "$WORKER_IMAGE" "praxis-ls-$svc:$BUILD_SHA"
-  done
-  echo "   runtime and worker images for ${BUILD_SHA:0:8} are in place"
-  # Compose would build a missing image; every one is present, and this makes
-  # sure a `docker compose up` below can never quietly fall back to building.
-  NO_BUILD="--no-build"
-else
-  echo "── building images (tagged ${BUILD_SHA:0:8})"
-  docker compose build \
-    --build-arg BUILD_SHA="$BUILD_SHA" \
-    --build-arg BUILD_TIME="$BUILD_TIME"
-  NO_BUILD=""
-fi
+# Give each compose service its name for this image, as `latest` (what compose
+# starts) and as the commit (what rollback.sh finds).
+for svc in $RUNTIME_SERVICES; do
+  docker tag "$RUNTIME_IMAGE" "praxis-ls-$svc:latest"
+  docker tag "$RUNTIME_IMAGE" "praxis-ls-$svc:$BUILD_SHA"
+done
+for svc in $WORKER_SERVICES; do
+  docker tag "$WORKER_IMAGE" "praxis-ls-$svc:latest"
+  docker tag "$WORKER_IMAGE" "praxis-ls-$svc:$BUILD_SHA"
+done
+echo "   runtime and worker images for ${BUILD_SHA:0:8} are in place"
+# Compose would build a missing image; every one is present, and `--no-build`
+# on every `docker compose up` below makes sure it can never quietly fall back
+# to building.
 
 # Prove Chromium is actually usable before migrations or any application
-# rollout. If the first attempt fails, rebuild the protected images once without
-# cache so both `apk add chromium` and `npm install` rerun, then retry. The second
-# failure is a hard stop; runtime package installation is deliberately avoided.
+# rollout. Rebuilding here is not an option (this server builds nothing), and the
+# same image passed this check in CI's smoke test, so a failure is about this
+# server (its .env, its disk), not about how the image was made. Nothing has
+# been migrated or restarted, so production is untouched.
 echo "── running Puppeteer/Chromium PDF-render preflight"
 if ! docker compose run --rm --no-deps puppeteer-preflight; then
-  if [ "$DEPLOY_MODE" = "pull" ]; then
-    # Rebuilding here is the very thing pull mode removed, and the same image
-    # passed this check in CI's smoke test, so a failure here is about this
-    # server (its .env, its disk), not about how the image was made.
-    announce "DEPLOY ABORTED on ${HOSTNAME_S}: browser preflight failed on the downloaded ${BUILD_SHA:0:8} image; nothing was migrated or rolled out"
-    echo "!! Browser preflight failed on the downloaded image. Nothing was migrated or rolled out."
-    exit 1
-  fi
-  echo "!! Browser preflight failed — rebuilding protected images once without cache."
-  if ! docker compose build --no-cache \
-    --build-arg BUILD_SHA="$BUILD_SHA" \
-    --build-arg BUILD_TIME="$BUILD_TIME" \
-    api api-standby worker puppeteer-preflight; then
-    announce "DEPLOY ABORTED on ${HOSTNAME_S}: no-cache browser recovery rebuild failed before migrations"
-    exit 1
-  fi
-
-  echo "── retrying Puppeteer/Chromium PDF-render preflight"
-  if ! docker compose run --rm --no-deps puppeteer-preflight; then
-    announce "DEPLOY ABORTED on ${HOSTNAME_S}: browser preflight failed after the no-cache rebuild; nothing was migrated or rolled out"
-    exit 1
-  fi
+  announce "DEPLOY ABORTED on ${HOSTNAME_S}: browser preflight failed on the downloaded ${BUILD_SHA:0:8} image; nothing was migrated or rolled out"
+  echo "!! Browser preflight failed on the downloaded image. Nothing was migrated or rolled out."
+  exit 1
 fi
 echo "   Puppeteer launched Chromium and rendered a valid PDF"
 
-# Tag what we just built so a rollback has something it can name. Without this
-# every image is `latest` and "the previous one" is not addressable.
-#
-# uptime-probe is in this list because it is now rolled like the others (below).
-# A monitoring container that cannot be rolled back with the rest of the stack
-# is one you end up unable to revert during exactly the incident it is meant to
-# be observing.
-#
-# The image is the one compose just BUILT (`praxis-ls-<svc>:latest`, the name
-# rollback.sh retags). It used to be `docker compose images -q <svc>`, which
-# lists the images of the service's CONTAINERS: those are not recreated until
-# the rolling restart below, so every build's SHA went on the build before it,
-# and rolling back to a SHA landed one build further back than asked.
-#
-# Pull mode tagged every name above already; this is the build path's.
-if [ "$DEPLOY_MODE" = "build" ]; then
-  for svc in $RUNTIME_SERVICES $WORKER_SERVICES; do
-    img="$(docker image inspect -f '{{.Id}}' "praxis-ls-$svc:latest" 2>/dev/null || true)"
-    if [ -n "$img" ]; then docker tag "$img" "praxis-ls-$svc:$BUILD_SHA" || true; fi
-  done
-fi
+# Every compose name already carries the commit tag (the loop above), which is
+# what rollback.sh finds: "the previous one" is addressable, and so is
+# uptime-probe, rolled with the rest so a monitoring container is never the one
+# thing that cannot be reverted during the incident it is watching.
 
 # ---------------------------------------------------------------------------
 # TC-E1 — validate the ENVIRONMENT before touching any database.
@@ -758,13 +671,13 @@ chown -R 1000:1000 ./media ./uploads ./logs ./data 2>/dev/null || \
   echo "   ! could not chown bind mounts — if the API cannot write, run: sudo chown -R 1000:1000 ./media ./uploads ./logs ./data"
 
 echo "── rolling api-standby"
-docker compose up -d $NO_BUILD --no-deps --wait api-standby
+docker compose up -d --no-build --no-deps --wait api-standby
 
 echo "── rolling api (nginx serves from standby during this window)"
-docker compose up -d $NO_BUILD --no-deps --wait api
+docker compose up -d --no-build --no-deps --wait api
 
 echo "── rolling worker"
-docker compose up -d $NO_BUILD --no-deps worker
+docker compose up -d --no-build --no-deps worker
 
 # ---------------------------------------------------------------------------
 # WS-U1 — the external uptime prober.
@@ -845,7 +758,7 @@ elif [ "${IN_PROCESS:-true}" != "false" ]; then
 
 else
   echo "── rolling uptime-probe (external prober)"
-  docker compose up -d $NO_BUILD --no-deps uptime-probe
+  docker compose up -d --no-build --no-deps uptime-probe
   # Prove it is actually up. `up -d` succeeding means Docker accepted the
   # request, not that the process survived its first second — and a prober that
   # crashed on boot looks identical to one quietly working, because both are
@@ -871,7 +784,7 @@ fi
 # ---------------------------------------------------------------------------
 echo "── rolling host-stats (host collector)"
 mkdir -p ./data/monitoring || echo "   ! could not create ./data/monitoring"
-if docker compose up -d $NO_BUILD --no-deps host-stats; then
+if docker compose up -d --no-build --no-deps host-stats; then
   sleep 2
   if [ "$(docker inspect -f '{{.State.Running}}' "$(docker compose ps -q host-stats 2>/dev/null)" 2>/dev/null)" != "true" ]; then
     echo "   ! host-stats is not running: docker compose logs --tail=50 host-stats"
@@ -1035,26 +948,16 @@ echo "$BUILD_SHA" > "$STATE_DIR/current"
 # Image retention.
 #
 # TEST-D1. `docker image prune -f` used to run here unconditionally and take the
-# previous build with it. Now only DANGLING layers older than a week go, and
-# tagged praxis-ls-* images are kept KEEP_IMAGES deep.
-# ---------------------------------------------------------------------------
+# previous build with it, so there was no rollback target.
 #
-# Pull mode keeps exactly two image sets: this build and the one it replaced,
-# which is what an automatic rollback starts. Anything older can be downloaded
-# again by rollback.sh in about a minute, so keeping it here only costs disk.
+# Exactly two image sets are kept: this build and the one it replaced, which is
+# what an automatic rollback starts. Anything older can be downloaded again by
+# rollback.sh in about a minute, so keeping it here only costs disk.
 # ---------------------------------------------------------------------------
-if [ "$DEPLOY_MODE" = "pull" ]; then
-  echo "── pruning (keeping ${BUILD_SHA:0:8} and ${PREVIOUS_SHA:0:8})"
-  prune_release_images "$BUILD_SHA" "$PREVIOUS_SHA"
-  docker image prune -f >/dev/null 2>&1 || true
-  docker builder prune -af >/dev/null 2>&1 || true
-else
-  echo "── pruning (keeping the last $KEEP_IMAGES builds)"
-  docker image prune -f --filter "until=168h" >/dev/null 2>&1 || true
-  prune_tagged_images "$KEEP_IMAGES"
-  # The build cache is not an image, so neither line above ever reached it.
-  docker builder prune -f --filter "until=72h" >/dev/null 2>&1 || true
-fi
+echo "── pruning (keeping ${BUILD_SHA:0:8} and ${PREVIOUS_SHA:0:8})"
+prune_release_images "$BUILD_SHA" "$PREVIOUS_SHA"
+docker image prune -f >/dev/null 2>&1 || true
+docker builder prune -af >/dev/null 2>&1 || true
 docker system df 2>/dev/null | sed 's/^/   /' || true
 
 # ---------------------------------------------------------------------------
