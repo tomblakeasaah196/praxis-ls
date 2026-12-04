@@ -148,4 +148,4 @@ a reminder is HIGH. The Compliance notification category carries them.
 |---|---|---|
 | 1 | Access follows the record (list, open, download, ⌘K, AI read); names; areas; Mail Attachments apart; download names | Done |
 | 2 | Library screen: KPI tiles (All, Added This Month, Pending Review, Signed), area chips, one search, More Filters (type, Belongs To, Mine, date added, status, format), side panel with preview, details, versions and Open Record; guided upload (title, Document Type with + Add, Belongs To, expiry, tags, several files, Upload New Version). A file for a corporate entity, client, supplier or employee goes through that record's register, with its expiry and reminders | Done |
-| 3 | Document activity (opens, downloads), Recent, Activity view for MOD-64 `edit` and per document; Expiring Soon tile, Expired status and 60/30/7/day reminders, for library files and the four registers | This PR |
+| 3 | Document activity (opens, downloads), Recent, Activity view for MOD-64 `edit` and per document; Expiring Soon tile, Expired status and 60/30/7/day reminders, for library files and the four registers | Done |
