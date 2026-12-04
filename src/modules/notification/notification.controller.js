@@ -4,7 +4,15 @@ const service = require("./notification.service");
 const { asyncHandler } = require("../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
-  mine: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.mine(c, actor(req), req.query)) })),
+  mine: asyncHandler(async (req, res) => {
+    const rows = await req.tenantDb((c) => service.mine(c, actor(req), req.query));
+    // `data` stays a bare array (the bell and the AI read it that way); the true
+    // match count rides in `meta` so a client can page instead of counting a prefix.
+    const { limit, offset } = rows._page || { limit: rows.length, offset: 0 };
+    const total = rows._total ?? rows.length;
+    res.json({ data: rows, meta: { total, limit, offset, has_more: offset + rows.length < total } });
+  }),
+  summary: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.summary(c, actor(req))) })),
   unreadCount: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.unreadCount(c, actor(req))) })),
   markRead: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.markRead(c, { id: req.params.id, actor: actor(req) })) })),
   markAllRead: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.markAllRead(c, actor(req))) })),

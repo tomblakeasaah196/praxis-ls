@@ -96,6 +96,7 @@ export function KpiTile({
   onClick,
   ariaLabel,
   stack,
+  active,
 }: {
   label: string;
   value: React.ReactNode;
@@ -111,6 +112,11 @@ export function KpiTile({
    *  the enclosing `<KpiRow>` asked for, which is how the 360s turn it on for a
    *  whole strip at once. Set it here only to override that. */
   stack?: boolean;
+  /** For a tile that acts as a FILTER: whether that filter is on. Sets
+   *  `aria-pressed` and a selected look, so the strip says which figure the list
+   *  below is currently narrowed to. Leave undefined for a plain drill-in tile,
+   *  which is not a toggle and must not announce as one. */
+  active?: boolean;
 }) {
   const rowStack = React.useContext(StackContext);
   const compact = useIsCompact();
@@ -273,12 +279,14 @@ export function KpiTile({
         type="button"
         onClick={onClick}
         aria-label={ariaLabel || `Open ${label}`}
+        aria-pressed={active}
         // The tile keeps the same footprint as the static variant; the button
         // just adds hover feedback, keyboard focus and a pointer cursor so the
         // drill-in affordance reads without a chrome change.
         className={cn(
           shell,
           "text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+          active && "bg-accent shadow-[inset_0_-2px_0_var(--primary)]",
         )}
       >
         {twoLine ? stackedBody : inlineBody}

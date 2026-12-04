@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
@@ -13,8 +13,14 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
-import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { tenant } from "@/lib/api-client";
+import { useResource, useRefresh, errMsg } from "@/lib/use-resource";
+import { useInfiniteQuery, useQuery, keepPreviousData } from "@tanstack/react-query";
+import { tenant, tenantPaged } from "@/lib/api-client";
+import { tenantKey } from "@/lib/query-client";
+import { SearchField } from "@/features/workspace/search-field";
+import { Field } from "@/components/ui/modal";
+import { NativeSelect } from "@/components/ui/select";
+import { DateField } from "@/components/ui/date-field";
 import { num, dateFmt, enumLabel } from "@/lib/format";
 import { PushOptIn } from "@/components/pwa/push-opt-in";
 import { notificationInterrupt, notificationEmailDefault } from "@praxis/shared";
@@ -273,24 +279,102 @@ function PreferencesPanel() {
   );
 }
 
+/** Rows fetched per request. The server clamps anything above 200. */
+const PAGE_SIZE = 25;
+
+type Priority = "" | "HIGH" | "NORMAL";
+type Filters = {
+  unread: boolean;
+  priority: Priority;
+  category: string;
+  /** Inclusive days, ISO `YYYY-MM-DD` (what `DateField` stores). */
+  from: string;
+  to: string;
+  q: string;
+};
+const NO_FILTERS: Filters = {
+  unread: false,
+  priority: "",
+  category: "",
+  from: "",
+  to: "",
+  q: "",
+};
+type Summary = { total: number; unread: number; high: number };
+
+const isFiltered = (f: Filters) =>
+  f.unread || !!(f.priority || f.category || f.from || f.to || f.q.trim());
+
+/** The query string for one page. Only set filters are sent. */
+function inboxPath(f: Filters, offset: number): string {
+  const p = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
+  if (f.unread) p.set("unread", "true");
+  if (f.priority) p.set("priority", f.priority);
+  if (f.category) p.set("category", f.category);
+  if (f.from) p.set("from", f.from);
+  if (f.to) p.set("to", f.to);
+  if (f.q.trim()) p.set("q", f.q.trim());
+  return `/notifications?${p.toString()}`;
+}
+
 export function NotificationsPage() {
   const [tab, setTab] = React.useState<"inbox" | "preferences">("inbox");
-  const { rows, error, loading, reload } =
-    useList<Notification>("/notifications");
-  const [unreadOnly, setUnreadOnly] = React.useState(false);
+  const [filters, setFilters] = React.useState<Filters>(NO_FILTERS);
+  const set = <K extends keyof Filters>(k: K, v: Filters[K]) =>
+    setFilters((f) => ({ ...f, [k]: v }));
+  const refresh = useRefresh();
+
+  // The page is fetched FILTERED and in pieces. It used to take the newest 50
+  // and count them in the browser, so "Total" topped out at 50 and a search could
+  // only ever find something inside that prefix.
+  const inbox = useInfiniteQuery({
+    queryKey: [...tenantKey("/notifications"), "inbox", filters],
+    queryFn: ({ pageParam }) =>
+      tenantPaged<Notification[]>(inboxPath(filters, pageParam)),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) =>
+      last.hasMore ? all.reduce((n, pg) => n + pg.data.length, 0) : undefined,
+    // Keep the old rows on screen while a new filter loads, so typing in the
+    // search box does not flash the table to a skeleton on every keystroke.
+    placeholderData: keepPreviousData,
+  });
+  const list: Notification[] = React.useMemo(
+    () =>
+      (inbox.data?.pages ?? []).flatMap((pg) =>
+        Array.isArray(pg.data) ? pg.data : [],
+      ),
+    [inbox.data],
+  );
+  const matching = inbox.data?.pages.at(-1)?.total ?? list.length;
+
+  // The KPI figures describe the WHOLE inbox and never move with the filters:
+  // a card that shrank to the current filter could not be clicked back out of.
+  const summary = useQuery({
+    queryKey: tenantKey("/notifications/summary"),
+    queryFn: () => tenant<Summary>("/notifications/summary"),
+  });
+  const figure = (n: number | undefined) =>
+    summary.data && typeof n === "number" ? num(n) : "-";
+  const unreadCount = summary.data?.unread ?? 0;
+
+  const categories = useResource<Category[]>(
+    () => tenant("/notifications/categories"),
+    [],
+  );
+  const categoryOptions: Category[] =
+    Array.isArray(categories.data) && categories.data.length
+      ? categories.data
+      : FALLBACK_CATEGORIES;
+
   const [busy, setBusy] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
-
-  const all = rows || [];
-  const unread = all.filter((n) => !n.read_at);
-  const list = unreadOnly ? unread : all;
 
   async function markRead(id: string) {
     setBusy(id);
     setActionError(null);
     try {
       await tenant(`/notifications/${id}/read`, { method: "POST" });
-      reload();
+      refresh();
     } catch (e) {
       setActionError(errMsg(e));
     } finally {
@@ -302,7 +386,7 @@ export function NotificationsPage() {
     setActionError(null);
     try {
       await tenant("/notifications/read-all", { method: "POST" });
-      reload();
+      refresh();
     } catch (e) {
       setActionError(errMsg(e));
     } finally {
@@ -434,6 +518,9 @@ export function NotificationsPage() {
     },
   ];
 
+  const filtered = isFiltered(filters);
+  const clear = () => setFilters(NO_FILTERS);
+
   return (
     <section className={shell}>
       <PageHeader
@@ -441,7 +528,7 @@ export function NotificationsPage() {
         title={tr("Notifications")}
         description="Your inbox, system-generated only. Watch-the-Watcher writes high alerts here on security-critical changes."
         action={
-          tab === "inbox" && unread.length > 0 ? (
+          tab === "inbox" && unreadCount > 0 ? (
             <Button
               variant="outline"
               onClick={markAll}
@@ -462,7 +549,7 @@ export function NotificationsPage() {
         options={[
           {
             value: "inbox",
-            label: `Inbox${unread.length ? ` (${unread.length})` : ""}`,
+            label: `Inbox${unreadCount ? ` (${unreadCount})` : ""}`,
           },
           { value: "preferences", label: "Preferences" },
         ]}
@@ -475,15 +562,31 @@ export function NotificationsPage() {
 
       {tab === "inbox" ? (
         <>
+          {/* The three cards are filters. Unread and High Priority toggle theirs;
+              Total is "everything", so it clears whatever is set. */}
           <KpiRow>
-            <KpiTile label={tr("Unread")} value={num(unread.length)} />
-            <KpiTile label={tr("Total")} value={num(all.length)} />
+            <KpiTile
+              label={tr("Unread")}
+              value={figure(summary.data?.unread)}
+              active={filters.unread}
+              ariaLabel={tr("Show unread notifications")}
+              onClick={() => set("unread", !filters.unread)}
+            />
+            <KpiTile
+              label={tr("Total")}
+              value={figure(summary.data?.total)}
+              active={!filtered}
+              ariaLabel={tr("Show all notifications")}
+              onClick={clear}
+            />
             <KpiTile
               label="High Priority"
-              value={num(
-                all.filter((n) => String(n.priority).toUpperCase() === "HIGH")
-                  .length,
-              )}
+              value={figure(summary.data?.high)}
+              active={filters.priority === "HIGH"}
+              ariaLabel={tr("Show high priority notifications")}
+              onClick={() =>
+                set("priority", filters.priority === "HIGH" ? "" : "HIGH")
+              }
             />
           </KpiRow>
           <div className="mb-3 flex flex-wrap gap-1.5">
@@ -493,9 +596,10 @@ export function NotificationsPage() {
             ].map((o) => (
               <button
                 key={String(o.k)}
-                onClick={() => setUnreadOnly(o.k)}
+                onClick={() => set("unread", o.k)}
+                aria-pressed={filters.unread === o.k}
                 className={
-                  unreadOnly === o.k
+                  filters.unread === o.k
                     ? "rounded-full border border-transparent bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground shadow-sm"
                     : "rounded-full border border-border px-3.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
                 }
@@ -504,17 +608,95 @@ export function NotificationsPage() {
               </button>
             ))}
           </div>
+          <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_repeat(4,minmax(8rem,1fr))]">
+            <Field label={tr("Search")}>
+              <SearchField
+                value={filters.q}
+                onChange={(v) => set("q", v)}
+                label={tr("Search notifications")}
+                placeholder={tr("Title, message or event")}
+              />
+            </Field>
+            <Field label={tr("Priority")}>
+              <NativeSelect
+                value={filters.priority}
+                onChange={(e) => set("priority", e.target.value as Priority)}
+              >
+                <option value="">{tr("All Priorities")}</option>
+                <option value="HIGH">{tr("High")}</option>
+                <option value="NORMAL">{tr("Normal")}</option>
+              </NativeSelect>
+            </Field>
+            <Field label={tr("Category")}>
+              <NativeSelect
+                value={filters.category}
+                onChange={(e) => set("category", e.target.value)}
+              >
+                <option value="">{tr("All Categories")}</option>
+                {categoryOptions.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field label={tr("From")}>
+              <DateField
+                value={filters.from}
+                max={filters.to || undefined}
+                onChange={(v) => set("from", v)}
+              />
+            </Field>
+            <Field label={tr("To")}>
+              <DateField
+                value={filters.to}
+                min={filters.from || undefined}
+                onChange={(v) => set("to", v)}
+              />
+            </Field>
+          </div>
           <DataList
             columns={columns}
-            rows={loading ? null : list}
-            error={error}
-            loading={loading}
+            rows={inbox.isPending ? null : list}
+            error={inbox.error ? errMsg(inbox.error) : null}
+            loading={inbox.isPending}
             rowKey={(r) => r.notification_id}
-            empty={{
-              title: unreadOnly ? "Nothing unread" : "No notifications",
-              hint: "Alerts arrive here as events fire.",
-            }}
+            empty={
+              filtered
+                ? {
+                    title: tr("No matching notifications"),
+                    hint: tr("Try fewer filters."),
+                    action: (
+                      <Button variant="outline" onClick={clear}>
+                        {tr("Clear filters")}
+                      </Button>
+                    ),
+                  }
+                : {
+                    title: tr("No notifications"),
+                    hint: tr("Alerts arrive here as events fire."),
+                  }
+            }
           />
+          {list.length > 0 && (
+            <div className="mt-3 flex flex-col items-center gap-2">
+              <p className="micro" role="status">
+                {tv("Showing {{shown}} of {{total}}", {
+                  shown: num(list.length),
+                  total: num(matching),
+                })}
+              </p>
+              {inbox.hasNextPage && (
+                <Button
+                  variant="outline"
+                  onClick={() => void inbox.fetchNextPage()}
+                  loading={inbox.isFetchingNextPage}
+                >
+                  {tr("Load more")}
+                </Button>
+              )}
+            </div>
+          )}
         </>
       ) : (
         <PreferencesPanel />

@@ -34,6 +34,8 @@ router.post("/push/rotate", rotateLimiter, validator.pushRotate, controller.rota
 router.use(authMiddleware);
 router.get("/", controller.mine);
 router.get("/unread-count", controller.unreadCount);
+// Whole-inbox figures for the KPI cards (never narrowed by the list filters).
+router.get("/summary", controller.summary);
 // Self-service preferences (no MOD grant — you manage your own). Literal path,
 // registered before the /:id route so it can't be captured as an :id.
 router.get("/categories", controller.categories);
