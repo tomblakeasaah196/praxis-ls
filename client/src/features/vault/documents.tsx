@@ -1,11 +1,15 @@
 /**
- * Vault — the document store: upload, browse, download.
+ * Vault: the document library. Upload, browse, download.
  *
- * Split out of `features/vault/pages.tsx` in Phase 4 (audit F7).
+ * The server lists only what this reader may open (the document's own module
+ * grant, their own payslip or contract, what they uploaded, MOD-64 edit for
+ * the rest of the business documents) and names each row from its record:
+ * "Final Invoice FAC-2026-0142 · Dangote Cement". Mail attachments sit apart,
+ * under Mail Attachments, for the mailboxes the reader belongs to.
  */
 
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import i18n, { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { tenant, uploadFile } from "@/lib/api-client";
@@ -188,6 +192,10 @@ function UploadDocumentForm({
   );
 }
 
+const VIEWS = [
+  { value: "documents", label: tr("Documents") },
+  { value: "mail", label: tr("Mail Attachments") },
+];
 const DOC_FILTERS = [
   { value: "", label: "All" },
   { value: "VERIFIED", label: "Verified" },
@@ -195,20 +203,34 @@ const DOC_FILTERS = [
 ];
 const PAGE_SIZE = 25;
 
+/** What the preview dialog needs from a library row. */
+const previewOf = (r: Row): VaultPreviewDocument => ({
+  doc_id: String(r.doc_id),
+  title: r.name ? String(r.name) : tr("Document"),
+  filename: r.download_name == null ? null : String(r.download_name),
+});
+
+/** The row's area in the reader's language (the server sends both). */
+const areaOf = (r: Row) =>
+  String((i18n.language?.startsWith("fr") ? r.area_label_fr : r.area_label) ?? "");
+
 export function DocumentsPage() {
   const can = useCan("MOD-64");
   const reload = useRefresh();
   const [page, setPage] = React.useState(0);
   const [uploadOpen, setUploadOpen] = React.useState(false);
+  const [view, setView] = React.useState("documents");
+  const mail = view === "mail";
   const [filter, setFilter] = React.useState("");
   const [q, setQ] = React.useState("");
   const search = useDebounced(q, 300);
   React.useEffect(() => {
     setPage(0);
-  }, [filter, search]);
+  }, [view, filter, search]);
   const { rows, error, total } = useListPaged<Row>("/documents", {
     page,
     pageSize: PAGE_SIZE,
+    tab: view,
     status: filter || undefined,
     q: search,
   });
@@ -232,21 +254,8 @@ export function DocumentsPage() {
     if (!focusId || !rows) return;
     const hit = rows.find((r) => String(r.doc_id) === focusId);
     // A document older than the register's first page is still opened: the
-    // preview reads it by id, under the same MOD-64 grant the search used.
-    setPreview(
-      hit
-        ? {
-            doc_id: String(hit.doc_id),
-            title: hit.original_name
-              ? String(hit.original_name)
-              : hit.doc_type
-                ? String(hit.doc_type)
-                : tr("Document"),
-            filename:
-              hit.original_name == null ? null : String(hit.original_name),
-          }
-        : { doc_id: focusId, title: tr("Document") },
-    );
+    // preview reads it by id, and the server holds it to the same reader rule.
+    setPreview(hit ? previewOf(hit) : { doc_id: focusId, title: tr("Document") });
     clearFocus();
   }, [focusId, rows, clearFocus]);
 
@@ -266,26 +275,14 @@ export function DocumentsPage() {
       await tenant(`/documents/${id}`, { method: "DELETE" });
       reload();
     });
-  const download = (r: {
-    doc_id: string;
-    doc_type?: string | null;
-    entity_ref?: string | null;
-  }) =>
-    withRow(String(r.doc_id), () => {
-      // A readable filename from what the row shows: type + reference, never a
-      // bare UUID. A real Save-As (anchor click) rather than a pop-up tab —
-      // the fetch is awaited first, so window.open after it gets pop-up
-      // blocked and the button appears to do nothing.
-      const base = [
-        r.doc_type
-          ? String(r.doc_type).toLowerCase().replace(/[^\w.-]+/g, "_")
-          : "document",
-        r.entity_ref
-          ? String(r.entity_ref).replace(/[^\w.-]+/g, "_")
-          : String(r.doc_id).slice(0, 8),
-      ].join("-");
-      return downloadVaultDoc(String(r.doc_id), `${base}.pdf`);
-    });
+  // Saved under the row's own name with the extension of what is stored (a
+  // scan stays a .png). A real Save-As (anchor click) rather than a pop-up
+  // tab: the fetch is awaited first, so window.open after it gets pop-up
+  // blocked and the button appears to do nothing.
+  const download = (r: Row) =>
+    withRow(String(r.doc_id), () =>
+      downloadVaultDoc(String(r.doc_id), String(r.download_name ?? "document")),
+    );
 
   return (
     <section className={pageShell.wide}>
@@ -300,16 +297,25 @@ export function DocumentsPage() {
       <HubTabs />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Chips
-          label="Filter documents by status"
-          value={filter}
-          options={DOC_FILTERS}
-          onChange={setFilter}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <Chips
+            label={tr("Document View")}
+            value={view}
+            options={VIEWS}
+            onChange={setView}
+          />
+          <Chips
+            label="Filter documents by status"
+            value={filter}
+            options={DOC_FILTERS}
+            onChange={setFilter}
+          />
+        </div>
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search type / reference…"
+          placeholder={tr("Search name, number or party")}
+          aria-label={tr("Search name, number or party")}
           className="max-w-xs"
         />
       </div>
@@ -326,11 +332,19 @@ export function DocumentsPage() {
         <SkeletonTable />
       ) : rows.length === 0 ? (
         <EmptyState
-          title={filter || search.trim() ? "No documents match" : "No documents yet"}
+          title={
+            filter || search.trim()
+              ? "No documents match"
+              : mail
+                ? tr("No Mail Attachments")
+                : "No documents yet"
+          }
           hint={
             filter || search.trim()
               ? "Try another filter or search."
-              : "Upload a document to the vault."
+              : mail
+                ? undefined
+                : "Upload a document to the vault."
           }
         />
       ) : (
@@ -338,8 +352,9 @@ export function DocumentsPage() {
           <Table>
             <THead>
               <TR>
-                <TH>{tr("Type")}</TH>
-                <TH>{tr("Reference")}</TH>
+                <TH>{tr("Name")}</TH>
+                <TH>{mail ? tr("Mail Subject") : tr("Type")}</TH>
+                {!mail && <TH>{trc("Area", "document")}</TH>}
                 <TH>Ver.</TH>
                 <TH>{tr("Status")}</TH>
                 <TH>Uploaded</TH>
@@ -353,8 +368,11 @@ export function DocumentsPage() {
                   String(r.status ?? "").toUpperCase() === "ARCHIVED";
                 return (
                   <TR key={id}>
-                    <TD className="text-sm font-medium">{cell(r.doc_type)}</TD>
-                    <TD className="text-sm">{cell(r.entity_ref)}</TD>
+                    <TD className="text-sm font-medium">{cell(r.name)}</TD>
+                    <TD className="text-sm">
+                      {cell(mail ? r.mail_subject : r.type_label)}
+                    </TD>
+                    {!mail && <TD className="text-sm">{cell(areaOf(r))}</TD>}
                     <TD className="num text-sm">{cell(r.version_no)}</TD>
                     <TD className="text-sm">
                       <StatusPill status={String(r.status ?? "—")} />
@@ -366,20 +384,7 @@ export function DocumentsPage() {
                           size="sm"
                           variant="ghost"
                           disabled={archived}
-                          onClick={() =>
-                            setPreview({
-                              doc_id: id,
-                              title: r.original_name
-                                ? String(r.original_name)
-                                : r.doc_type
-                                  ? String(r.doc_type)
-                                  : tr("Document"),
-                              filename:
-                                r.original_name == null
-                                  ? null
-                                  : String(r.original_name),
-                            })
-                          }
+                          onClick={() => setPreview(previewOf(r))}
                         >
                           {tr("Preview")}
                         </Button>
@@ -387,15 +392,7 @@ export function DocumentsPage() {
                           size="sm"
                           variant="outline"
                           loading={rowBusy === id}
-                          onClick={() =>
-                            download({
-                              doc_id: String(r.doc_id),
-                              doc_type:
-                                r.doc_type == null ? undefined : String(r.doc_type),
-                              entity_ref:
-                                r.entity_ref == null ? undefined : String(r.entity_ref),
-                            })
-                          }
+                          onClick={() => download(r)}
                         >
                           Download
                         </Button>

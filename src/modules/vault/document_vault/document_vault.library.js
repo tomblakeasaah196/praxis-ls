@@ -1,0 +1,381 @@
+/**
+ * The Documents library (MOD-64): what each vault row IS, what it is CALLED and
+ * WHO may read it, as SQL the list, one document, ⌘K and the AI all share.
+ *
+ * ── WHY ONE PLACE ───────────────────────────────────────────────────────────
+ *
+ * Before this, the register listed every row of `document_vault` to anyone
+ * holding MOD-64 view, under its raw `doc_type` and `entity_ref`
+ * ("email_message:f172f236…", "vacancy:4a73…"), and opening one accepted MOD-64
+ * view as a key to every department: an operations clerk granted the vault for
+ * shipping paperwork could list and download a colleague's payslip. Reading one
+ * document already followed the record's module (SEC-M3); listing did not.
+ *
+ * Now the list, one document, the search box and the assistant ask the same
+ * question, `readable(reach)`, so they cannot disagree about what a person may
+ * see. The rule (owner decision, 4 Dec 2026):
+ *
+ *   - the CEO reads everything;
+ *   - the uploader reads what they uploaded;
+ *   - a MAIL attachment is read by whoever may read that message (mailbox owner
+ *     or member, and the thread's own visibility), a draft's by its author;
+ *   - a PERSONAL document (payslip, contract, staff file, CV) is read through
+ *     its own module's grant, or by the employee it is about. Never through the
+ *     vault administrator's grant;
+ *   - anything else is read through its own module's grant, or by a vault
+ *     administrator (MOD-64 edit). MOD-64 view opens the screen, not the files.
+ *
+ * ── WHAT A ROW IS CALLED ────────────────────────────────────────────────────
+ *
+ * `entity_ref` is `<prefix>:<record id>`. RECORDS says, for each prefix, which
+ * record that is, its number and its party (client, supplier, employee,
+ * account), so a row reads "Final Invoice FAC-2026-0142 · Dangote Cement" or
+ * "Payslip Nov 2026 · Jean Mbarga". An upload with no record keeps the name
+ * its file had.
+ *
+ * Every expression here is SQL over `dv` (the vault row) and `r` (its parsed
+ * reference: `r.p` the prefix, `r.rid` the record id or NULL). A record id is
+ * only cast when it looks like a uuid, inside a CASE, so a slot name or an
+ * epoch never reaches a cast.
+ */
+"use strict";
+const identityCache = require("../../../shared/cache/identity-cache");
+const { DOC_TYPES } = require("./document_vault.types");
+// The mailbox's own thread rule, never a copy of it.
+const mailVisibility = require("../../mail/triage/visibility");
+
+/** The vault administrator's grant: `edit` on it reads every business document. */
+const ADMIN_MODULE = "MOD-64";
+
+/** The parsed reference, joined once per row. */
+const REF_JOIN = `CROSS JOIN LATERAL (
+    SELECT split_part(COALESCE(dv.entity_ref, ''), ':', 1) AS p,
+           CASE WHEN substring(split_part(COALESCE(dv.entity_ref, ''), ':', 2)
+                               FROM '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}') IS NOT NULL
+                THEN substring(split_part(dv.entity_ref, ':', 2) FROM '^[0-9a-fA-F-]{36}')::uuid END AS rid
+  ) r`;
+
+/** A pay period code ("2026-11") as a person reads it ("Nov 2026"). */
+const period = (col) =>
+  `CASE WHEN ${col} ~ '^[0-9]{4}-[0-9]{2}$' THEN to_char(to_date(${col}, 'YYYY-MM'), 'Mon YYYY') ELSE ${col} END`;
+
+const CLIENT = (col) => `LEFT JOIN client_master c ON c.client_id = ${col}`;
+const SUPPLIER = (col) => `LEFT JOIN supplier_master s ON s.supplier_id = ${col}`;
+const EMPLOYEE = (col) => `LEFT JOIN employee e ON e.employee_id = ${col}`;
+const VIA_DOSSIER = (col) => `LEFT JOIN dossier d ON d.dossier_id = ${col} LEFT JOIN client_master c ON c.client_id = d.client_id`;
+
+/**
+ * What each reference prefix points at. `from` is the record's table aliased `x`
+ * (plus its joins), `pk` its key; `number`, `party` and `employee` are SQL over
+ * those aliases. `owners` are the modules whose `view` grant reads a row of
+ * this prefix when its doc_type does not say (uploads, untyped files).
+ * `personal` marks a record about one person.
+ */
+const RECORDS = {
+  invoice:           { from: `invoice x ${CLIENT("x.client_id")}`, pk: "x.invoice_id", number: "x.doc_number", party: "c.name", entity: "x.entity_id", owners: ["MOD-51"] },
+  final_invoice:     { same: "invoice" },
+  credit_note:       { same: "invoice" },
+  advance:           { from: `advance x ${CLIENT("x.client_id")}`, pk: "x.advance_id", party: "c.name", owners: ["MOD-50"] },
+  proforma_advance:  { same: "advance" },
+  payment_receipt:   { from: `payment_receipt x ${CLIENT("x.client_id")}`, pk: "x.receipt_id", party: "c.name", owners: ["MOD-52"] },
+  quotation:         { from: `quotation x ${CLIENT("x.client_id")}`, pk: "x.quotation_id", number: "x.doc_number", party: "c.name", entity: "x.entity_id", owners: ["MOD-27"] },
+  purchase_order:    { from: `purchase_order x ${SUPPLIER("x.supplier_id")}`, pk: "x.po_id", number: "x.doc_number", party: "COALESCE(s.name, x.supplier_name)", entity: "x.entity_id", owners: ["MOD-60"] },
+  purchase_request:  { from: "purchase_request x LEFT JOIN app_user u ON u.user_id = x.requested_by", pk: "x.pr_id", number: "x.doc_number", party: "u.full_name", owners: ["MOD-62"] },
+  supplier_invoice:  { from: `supplier_invoice x ${SUPPLIER("x.supplier_id")}`, pk: "x.supplier_invoice_id", number: "x.doc_number", party: "s.name", entity: "x.entity_id", owners: ["MOD-61"] },
+  goods_received_note: {
+    from: `goods_received_note x LEFT JOIN purchase_order po ON po.po_id = x.po_id ${SUPPLIER("po.supplier_id")}`,
+    pk: "x.grn_id", number: "x.doc_number", party: "COALESCE(s.name, po.supplier_name)", entity: "x.entity_id", owners: ["MOD-61"],
+  },
+  goods_received:    { same: "goods_received_note" },
+  cash_request:      { from: "cash_request x LEFT JOIN app_user u ON u.user_id = x.requested_by", pk: "x.cash_request_id", number: "x.doc_number", party: "COALESCE(NULLIF(x.beneficiary, ''), u.full_name)", owners: ["MOD-49"] },
+  cash_payment_receipt: {
+    from: "cash_request_payment x JOIN cash_request cr ON cr.cash_request_id = x.cash_request_id LEFT JOIN app_user u ON u.user_id = cr.requested_by",
+    pk: "x.cash_request_payment_id", number: "cr.doc_number", party: "COALESCE(NULLIF(cr.beneficiary, ''), u.full_name)", owners: ["MOD-49"],
+  },
+  regie_advance:     { from: "regie_advance x LEFT JOIN app_user u ON u.user_id = x.holder_user_id", pk: "x.regie_advance_id", number: "x.doc_number", party: "u.full_name", entity: "x.entity_id", owners: ["MOD-49"] },
+  costing:           { from: `costing x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.costing_id", number: "x.doc_number", party: "c.name", owners: ["MOD-46"] },
+  delivery_note:     { from: `delivery_note x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.delivery_note_id", number: "x.doc_number", party: "COALESCE(c.name, x.consignee)", entity: "x.entity_id", owners: ["MOD-32"] },
+  transit_order:     { from: `transit_order x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.transit_order_id", number: "x.ot_number", party: "c.name", entity: "x.entity_id", owners: ["MOD-30"] },
+  reconciliation:    { from: "reconciliation x LEFT JOIN treasury_account t ON t.treasury_account_id = x.treasury_account_id", pk: "x.reconciliation_id", number: "x.doc_number", party: "t.label", entity: "x.entity_id", owners: ["MOD-09"] },
+  cash_count:        { from: "cash_count x LEFT JOIN treasury_account t ON t.treasury_account_id = x.treasury_account_id", pk: "x.cash_count_id", number: "to_char(x.counted_on, 'DD/MM/YYYY')", party: "t.label", entity: "x.entity_id", owners: ["MOD-09"] },
+  reconciliation_statement: {
+    from: `dossier_reconciliation x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.reconciliation_id", number: "d.ref", party: "c.name", owners: ["MOD-76"],
+  },
+  comms_group:       { from: `comms_group x ${CLIENT("x.client_id")}`, pk: "x.group_id", number: "x.name", party: "c.name", owners: [] },
+  payslip: {
+    from: `payroll_run_item x JOIN payroll_run pr ON pr.payroll_run_id = x.payroll_run_id ${EMPLOYEE("x.employee_id")}`,
+    pk: "x.payroll_run_item_id", number: period("pr.period_code"), party: "e.full_name", employee: "x.employee_id", entity: "pr.entity_id",
+    owners: ["MOD-17"], personal: true,
+  },
+  salary_advance_agreement: {
+    from: `salary_advance_request x ${EMPLOYEE("x.employee_id")}`, pk: "x.salary_advance_request_id", number: "x.doc_number",
+    party: "COALESCE(e.full_name, x.employee_name)", employee: "x.employee_id", entity: "x.entity_id", owners: ["MOD-17"], personal: true,
+  },
+  salary_advance_request: { same: "salary_advance_agreement" },
+  salary_advance: {
+    from: `salary_advance x ${EMPLOYEE("x.employee_id")}`, pk: "x.salary_advance_id", number: "x.legal_ref",
+    party: "e.full_name", employee: "x.employee_id", entity: "x.entity_id", owners: ["MOD-17"], personal: true,
+  },
+  hr_contract: {
+    from: `hr_contract x ${EMPLOYEE("x.employee_id")}`, pk: "x.hr_contract_id", number: "x.doc_number",
+    party: "e.full_name", employee: "x.employee_id", entity: "x.entity_id", owners: ["MOD-12"], personal: true,
+  },
+  employment_contract: { same: "hr_contract" },
+  employee: {
+    from: "employee x", pk: "x.employee_id",
+    number: "(SELECT ed.document_number FROM employee_document ed WHERE ed.vault_id = dv.doc_id LIMIT 1)",
+    party: "x.full_name", employee: "x.employee_id", entity: "x.entity_id", owners: ["MOD-02", "MOD-12"], personal: true,
+  },
+  applicant:         { from: "job_applicant x", pk: "x.applicant_id", party: "x.full_name", owners: ["MOD-11"], personal: true },
+  // A CV is filed against the vacancy it answered (or the open application),
+  // so its person is found from the applicant who holds this very file.
+  vacancy: {
+    from: "vacancy x", pk: "x.vacancy_id", number: "x.title", entity: "x.entity_id",
+    party: "(SELECT ja.full_name FROM job_applicant ja WHERE ja.cv_vault_id = dv.doc_id ORDER BY ja.created_at DESC LIMIT 1)",
+    owners: ["MOD-11"], personal: true,
+  },
+  careers: {
+    party: "(SELECT ja.full_name FROM job_applicant ja WHERE ja.cv_vault_id = dv.doc_id ORDER BY ja.created_at DESC LIMIT 1)",
+    owners: ["MOD-11"], personal: true,
+  },
+  client_document:   { from: `client_document x ${CLIENT("x.client_id")}`, pk: "x.document_id", number: "x.document_number", party: "c.name", owners: ["MOD-03"] },
+  supplier_document: { from: `supplier_document x ${SUPPLIER("x.supplier_id")}`, pk: "x.document_id", number: "x.document_number", party: "s.name", owners: ["MOD-04"] },
+  entity_document: {
+    from: "entity_document x LEFT JOIN corporate_entity ce ON ce.entity_id = x.entity_id", pk: "x.document_id",
+    number: "COALESCE(x.document_number, x.title)", party: "ce.legal_name", entity: "x.entity_id", owners: ["MOD-01"],
+  },
+  treasury_account_document: {
+    from: "treasury_account_document x LEFT JOIN treasury_account t ON t.treasury_account_id = x.treasury_account_id", pk: "x.document_id",
+    number: "COALESCE(x.document_number, x.title)", party: "t.label", owners: ["MOD-09"],
+  },
+  dossier:           { from: `dossier x ${CLIENT("x.client_id")}`, pk: "x.dossier_id", number: "x.ref", party: "c.name", entity: "x.entity_id", owners: ["MOD-29"] },
+  client_request:    { from: `client_request x ${CLIENT("x.client_id")}`, pk: "x.client_request_id", number: "x.title", party: "c.name", owners: ["MOD-29", "MOD-03"] },
+  payment_proof:     { from: `payment_proof x ${CLIENT("x.client_id")}`, pk: "x.payment_proof_id", number: "x.reference", party: "c.name", owners: ["MOD-52", "MOD-29"] },
+  client:            { from: "client_master x", pk: "x.client_id", party: "x.name", entity: "x.entity_id", owners: ["MOD-03"] },
+  supplier:          { from: "supplier_master x", pk: "x.supplier_id", party: "x.name", entity: "x.entity_id", owners: ["MOD-04"] },
+  training:          { from: "training x", pk: "x.training_id", number: "x.title", owners: ["MOD-18"] },
+  meeting:           { from: `meeting x ${CLIENT("x.client_id")}`, pk: "x.meeting_id", number: "x.subject", party: "c.name", owners: ["MOD-21"] },
+  quote_request:     { from: "quote_request x", pk: "x.quote_request_id", number: "x.public_ref", party: "COALESCE(NULLIF(x.requester_company, ''), x.requester_name)", entity: "x.entity_id", owners: ["MOD-20"] },
+  sop_document:      { from: "sop_document x", pk: "x.sop_document_id", number: "x.title", owners: ["MOD-16"] },
+};
+
+/** Personal documents by type, whatever reference they were filed under. */
+const PERSONAL_TYPES = [
+  "PAYSLIP", "EMPLOYMENT_CONTRACT", "SALARY_ADVANCE_AGREEMENT", "PAYROLL_DEDUCTION_EVIDENCE",
+  "CV", "CANDIDATE_DOCUMENT", "EMPLOYEE_DOCUMENT",
+];
+
+/** Mail: read by who may read the message, never by the vault administrator. */
+const MAIL_PREFIXES = ["email_message", "email_draft", "email_attachment", "email_thread"];
+
+/**
+ * Files that are not documents anyone looks for: website pictures, chat media,
+ * signature scans waiting to be bound, uploads not yet claimed by a record.
+ * They stay where they belong; the library does not list them.
+ */
+const OTHER_TYPES = [
+  "COMMS_ATTACHMENT", "WET_SIGNATURE_SCAN", "QUOTE_ATTACHMENT", "ENQUIRY_ATTACHMENT", "ENQUIRY_REPLY_ATTACHMENT",
+  "SITE_MEDIA", "INSIGHT_MEDIA", "SERVICE_TYPE_MEDIA", "SUCCESS_STORY_MEDIA",
+];
+const OTHER_PREFIXES = ["client_chat", "contact_enquiry", "site_leader", "site_partner", "site_credential", "site_image", "insight_article", "success_story"];
+
+/**
+ * The library's areas, from the owning module's number, in the order the shell
+ * shows them. `Mail` is its own tab, not an area of business documents.
+ */
+const AREAS = [
+  { key: "company", label: "Company", label_fr: "Société", from: 1, to: 10 },
+  { key: "hr", label: "HR", label_fr: "RH", from: 11, to: 19 },
+  { key: "sales", label: "Sales", label_fr: "Ventes", from: 20, to: 28 },
+  { key: "operations", label: "Operations", label_fr: "Opérations", from: 29, to: 45 },
+  { key: "finance", label: "Finance", label_fr: "Finance", from: 46, to: 59 },
+  { key: "procurement", label: "Procurement", label_fr: "Achats", from: 60, to: 62 },
+  { key: "hr", label: "HR", label_fr: "RH", from: 71, to: 71 },
+  { key: "finance", label: "Finance", label_fr: "Finance", from: 76, to: 76 },
+];
+const AREA_KEYS = [...new Set(AREAS.map((a) => a.key))];
+
+const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+const arr = (values) => (values.length ? `ARRAY[${values.map(quote).join(", ")}]::text[]` : "ARRAY[]::text[]");
+
+/** "Final invoice" → "Final Invoice": a type's name is chrome, Title Case. */
+const titled = (label) => String(label).replace(/(^|[\s/(-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
+
+/** The record each prefix resolves to, with `same:` followed. */
+function recordOf(prefix) {
+  let spec = RECORDS[prefix];
+  for (let hops = 0; spec && spec.same && hops < 3; hops += 1) spec = RECORDS[spec.same];
+  return spec || null;
+}
+
+/** One expression per prefix, as a CASE over r.p; NULL where a prefix gives none. */
+function perPrefix(key) {
+  const arms = [];
+  for (const prefix of Object.keys(RECORDS)) {
+    const spec = recordOf(prefix);
+    if (!spec || !spec[key]) continue;
+    const value = spec.from
+      ? `(SELECT ${spec[key]} FROM ${spec.from} WHERE ${spec.pk} = r.rid LIMIT 1)`
+      : `(${spec[key]})`;
+    // A record with a table needs a parsed id; one without (the open
+    // application) is read from the vault row itself.
+    arms.push(`WHEN r.p = ${quote(prefix)}${spec.from ? " AND r.rid IS NOT NULL" : ""} THEN ${value}`);
+  }
+  return arms.length ? `CASE ${arms.join(" ")} END` : "NULL";
+}
+
+/** The owning modules of a row: its registered type's, else its prefix's. */
+function ownersSql() {
+  const byType = Object.entries(DOC_TYPES)
+    .filter(([, t]) => t.moduleKey)
+    .map(([code, t]) => `WHEN dv.doc_type = ${quote(code)} THEN ${arr([t.moduleKey])}`);
+  const byPrefix = Object.keys(RECORDS)
+    .map((p) => [p, recordOf(p)])
+    .filter(([, spec]) => spec && spec.owners)
+    .map(([p, spec]) => `WHEN r.p = ${quote(p)} THEN ${arr(spec.owners)}`);
+  return `CASE ${byType.join(" ")} ${byPrefix.join(" ")} ELSE ARRAY[]::text[] END`;
+}
+
+/** A registered type's name; a dictionary type's; else the code opened out. */
+function typeLabelSql() {
+  const byType = Object.entries(DOC_TYPES).map(([code, t]) => `WHEN dv.doc_type = ${quote(code)} THEN ${quote(titled(t.label))}`);
+  return `CASE ${byType.join(" ")}
+    WHEN dv.doc_type = 'CV' THEN 'CV'
+    WHEN dv.doc_type_ref_id IS NOT NULL THEN (SELECT dr.name_en FROM dictionary_ref dr WHERE dr.ref_id = dv.doc_type_ref_id)
+    WHEN r.p = ANY(${arr(MAIL_PREFIXES)}) THEN 'Mail Attachment'
+    WHEN NULLIF(dv.doc_type, '') IS NOT NULL THEN initcap(replace(dv.doc_type, '_', ' '))
+    ELSE 'Document' END`;
+}
+
+const CATEGORY = `CASE
+    WHEN r.p = ANY(${arr(MAIL_PREFIXES)}) THEN 'mail'
+    WHEN dv.public_media_scope IS NOT NULL
+      OR dv.doc_type = ANY(${arr(OTHER_TYPES)})
+      OR r.p = ANY(${arr(OTHER_PREFIXES)})
+      OR dv.entity_ref ~ ':(staged|intake|adhoc)$'
+      OR dv.entity_ref ~ ':[0-9]{10,}$'
+      THEN 'other'
+    ELSE 'business' END`;
+
+/** Personal: by type, or by a personal record's prefix (never a website picture). */
+function personalSql() {
+  const prefixes = Object.keys(RECORDS).filter((p) => (recordOf(p) || {}).personal);
+  return `(dv.doc_type = ANY(${arr(PERSONAL_TYPES)}) OR dv.doc_type LIKE 'EMP\\_%'
+    OR (dv.public_media_scope IS NULL AND r.p = ANY(${arr(prefixes)})))`;
+}
+
+/** The area of a module key, or null. */
+function areaOf(moduleKey) {
+  const m = /^MOD-(\d+)/.exec(String(moduleKey || ""));
+  if (!m) return null;
+  const n = Number(m[1]);
+  const hit = AREAS.find((a) => n >= a.from && n <= a.to);
+  return hit ? hit.key : null;
+}
+
+function areaSql(ownersExpr) {
+  const arms = AREAS.map((a) => `WHEN substring((${ownersExpr})[1] FROM '^MOD-([0-9]+)')::int BETWEEN ${a.from} AND ${a.to} THEN ${quote(a.key)}`);
+  // The vault's own files (signature certificates, certified exports) and an
+  // upload with no type are the company's: every document sits in one area.
+  return `CASE ${arms.join(" ")} ELSE 'company' END`;
+}
+
+/**
+ * The derived columns of a library row. A file with neither a number nor a
+ * party keeps the name it was uploaded with (its extension dropped).
+ */
+function columns() {
+  const number = perPrefix("number");
+  const party = perPrefix("party");
+  const owners = ownersSql();
+  const type = typeLabelSql();
+  const fileName = "NULLIF(regexp_replace(COALESCE(dv.original_name, ''), '\\.[A-Za-z0-9]{1,8}$', ''), '')";
+  return {
+    type_label: type,
+    number,
+    party,
+    owners,
+    area: areaSql(owners),
+    category: CATEGORY,
+    personal: personalSql(),
+    subject_employee: perPrefix("employee"),
+    corporate_entity: `COALESCE(${perPrefix("entity")}, (SELECT d.entity_id FROM dossier d WHERE d.dossier_id = dv.dossier_id))`,
+    file_name: fileName,
+    mail_subject: `CASE WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN (SELECT m.subject FROM email_message m WHERE m.email_message_id = r.rid)
+                        WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_draft x WHERE x.email_draft_id = r.rid) END`,
+  };
+}
+
+/**
+ * The readable condition for one reader, appending its parameters to `params`.
+ * Returns SQL over `dv` and `r`. `reach` comes from `reachFor()`.
+ */
+function readable(reach, params, cols = columns()) {
+  if (reach.ceo) return "TRUE";
+  const bind = (v, cast) => {
+    params.push(v);
+    return `$${params.length}::${cast}`;
+  };
+  const user = bind(reach.userId, "uuid");
+  const employee = bind(reach.employeeId, "uuid");
+  const modules = bind(reach.modules, "text[]");
+  const admin = bind(Boolean(reach.admin), "boolean");
+  const mail = `CASE
+      WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN EXISTS (
+        SELECT 1 FROM email_message m
+          JOIN email_thread t ON t.email_thread_id = m.email_thread_id
+          JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+         WHERE m.email_message_id = r.rid
+           AND c.status <> 'ARCHIVED'
+           AND (c.owner_user_id = ${user}
+                OR EXISTS (SELECT 1 FROM email_connection_member cm
+                            WHERE cm.email_connection_id = c.email_connection_id AND cm.user_id = ${user} AND cm.revoked_at IS NULL))
+           AND ${mailVisibility.clause(user)})
+      WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN EXISTS (
+        SELECT 1 FROM email_draft x WHERE x.email_draft_id = r.rid AND x.user_id = ${user})
+      ELSE FALSE END`;
+  return `(dv.uploaded_by = ${user}
+    OR CASE
+         WHEN ${cols.category} = 'mail' THEN ${mail}
+         WHEN ${cols.personal} THEN (${cols.owners}) && ${modules}
+                                   OR (${employee} IS NOT NULL AND ${cols.subject_employee} = ${employee})
+         ELSE (${cols.owners}) && ${modules} OR ${admin}
+       END)`;
+}
+
+/** Every module key the rule can ask about. */
+function moduleKeys() {
+  const keys = new Set([ADMIN_MODULE]);
+  for (const t of Object.values(DOC_TYPES)) if (t.moduleKey) keys.add(t.moduleKey);
+  for (const p of Object.keys(RECORDS)) for (const k of (recordOf(p) || {}).owners || []) keys.add(k);
+  return [...keys];
+}
+
+/**
+ * What one reader may reach, resolved once per request on the identity schema:
+ * the modules they read through (`view`, or `edit` for a change) and whether
+ * they are a vault administrator.
+ */
+async function reachFor(identityClient, user, action = "view") {
+  if (!user) return { ceo: false, userId: null, employeeId: null, modules: [], admin: false };
+  if (user.is_ceo === true) return { ceo: true, userId: user.user_id, employeeId: user.employee_id || null, modules: [], admin: true };
+  const column = action === "edit" ? "can_update" : "can_read";
+  const modules = [];
+  let admin = false;
+  for (const module of moduleKeys()) {
+    const grants = await identityCache.getGrants(identityClient, { role_ids: user.role_ids || [], module });
+    if (module === ADMIN_MODULE) admin = grants.some((g) => g.can_update === true);
+    else if (grants.some((g) => g[column] === true)) modules.push(module);
+  }
+  return { ceo: false, userId: user.user_id || null, employeeId: user.employee_id || null, modules, admin };
+}
+
+/** A reach that sees only what the person uploaded or is about: for callers with no identity connection. */
+const ownOnly = (user) => ({
+  ceo: false, userId: (user && user.user_id) || null, employeeId: (user && user.employee_id) || null, modules: [], admin: false,
+});
+
+module.exports = {
+  REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
+  columns, readable, reachFor, ownOnly, moduleKeys, areaOf, titled, recordOf,
+};

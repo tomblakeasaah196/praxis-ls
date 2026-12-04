@@ -11,9 +11,12 @@ module.exports = {
     const modules = registry.providers().map((p) => p.module);
     // Grants are identity data — env-independent — so they resolve on the
     // identity schema; the rows come from the request's LIVE or TEST schema.
-    const allowed = await req.identityDb((client) => service.allowedModules(client, req.user, modules));
+    const { allowed, contexts } = await req.identityDb(async (client) => {
+      const may = await service.allowedModules(client, req.user, modules);
+      return { allowed: may, contexts: await service.contextsFor(client, req.user, may) };
+    });
     const data = await req.tenantDb((c) =>
-      service.search(c, { q, types: types ? types.split(",") : null, limit, allowed }),
+      service.search(c, { q, types: types ? types.split(",") : null, limit, allowed, contexts }),
     );
     res.json({ data });
   }),

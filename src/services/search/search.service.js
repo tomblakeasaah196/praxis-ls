@@ -91,8 +91,10 @@ async function trigramReady(c) {
  * @param types      record types asked for (null = all)
  * @param limit      rows per group
  * @param allowed    Set of module keys this person may view (allowedModules)
+ * @param contexts   per type, what a restricting provider's `prepare` returned
+ *                   for this person (contextsFor); a missing one answers nothing
  */
-async function search(c, { q, types = null, limit = DEFAULT_LIMIT, allowed }) {
+async function search(c, { q, types = null, limit = DEFAULT_LIMIT, allowed, contexts = {} }) {
   let term = String(q || "").replace(/\s+/g, " ").trim().slice(0, 80);
   const all = registry.providers();
   const known = new Set(all.map((p) => p.type));
@@ -116,12 +118,15 @@ async function search(c, { q, types = null, limit = DEFAULT_LIMIT, allowed }) {
   await atomically(c, async () => {
     // Transaction-local: the timeout and the typo threshold end with this search.
     await c.query(
-      "SELECT set_config('statement_timeout', '2000', true), set_config('pg_trgm.word_similarity_threshold', '0.4', true)",
+      // JIT off: a search is a handful of short queries, and compiling one
+      // the planner prices high (the documents' record names) costs more than
+      // running it.
+      "SELECT set_config('statement_timeout', '2000', true), set_config('pg_trgm.word_similarity_threshold', '0.4', true), set_config('jit', 'off', true)",
     );
     for (const p of run) {
       await c.query("SAVEPOINT praxis_search");
       try {
-        const items = await p.search(c, { term, folded, limit: max, fuzzy });
+        const items = await p.search(c, { term, folded, limit: max, fuzzy, context: contexts[p.type] });
         await c.query("RELEASE SAVEPOINT praxis_search");
         if (items.length) out.groups.push({ type: p.type, module: p.module, label: p.label, route: p.route, items });
       } catch (err) {
@@ -135,4 +140,17 @@ async function search(c, { q, types = null, limit = DEFAULT_LIMIT, allowed }) {
   return out;
 }
 
-module.exports = { search, allowedModules, typeHint, trigramReady, DEFAULT_LIMIT };
+/**
+ * What each restricting provider this person may search lets them reach, on
+ * the identity connection (grants are identity data). Providers without
+ * `prepare` need nothing: their module's `view` grant is the whole rule.
+ */
+async function contextsFor(identityClient, user, allowed) {
+  const out = {};
+  for (const p of registry.providers()) {
+    if (p.prepare && allowed.has(p.module)) out[p.type] = await p.prepare(identityClient, user);
+  }
+  return out;
+}
+
+module.exports = { search, allowedModules, contextsFor, typeHint, trigramReady, DEFAULT_LIMIT };

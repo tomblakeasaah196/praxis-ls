@@ -15,9 +15,13 @@
  * check — it would be the pre-SEC-M3 endpoint again, reached through the
  * assistant. It is left out until the adapter can carry the second connection.
  *
- * `list` and `archive` ARE here because they carry the same gate as their HTTP
- * routes (`MOD-64 view` / `MOD-64 delete`) and no per-record check beyond it,
- * so the assistant's reach is exactly the caller's and not one document wider.
+ * `list_documents` reads the library the screen reads, under the same rule a
+ * file is opened by (document_vault.library.js `readable`). Without an
+ * identity connection the caller's module grants cannot be resolved, so it
+ * runs FAIL CLOSED: the assistant lists only what the caller uploaded and,
+ * for an employee, their own payslips and contracts; never a payslip or a mail
+ * attachment of anyone else. The screen, which has both connections, shows the
+ * rest. `archive` carries the same gate as its HTTP route (`MOD-64 delete`).
  * `create` is left out for a different reason: it takes a base64 data URL, and
  * an upload is a file picker's job, not a sentence's.
  */
@@ -25,6 +29,7 @@
 
 const service = require("./document_vault.service");
 const validator = require("./document_vault.validator");
+const library = require("./document_vault.library");
 
 const MOD = "MOD-64";
 
@@ -34,7 +39,12 @@ module.exports = {
   screens: [],
 
   reads: [
-    { key: "list_documents", service: (c, p) => service.list(c, p || {}), permission: { module: MOD, action: "view" }, describe: "List vaulted documents (filter by dossier, client, doc type or the record they are filed against). Returns metadata, never bytes." },
+    {
+      key: "list_documents",
+      service: (c, p, actor) => service.listLibrary(c, library.ownOnly(actor), { ...(p || {}), tab: "documents" }),
+      permission: { module: MOD, action: "view" },
+      describe: "List documents the caller may read, named from their record (type, number, party). Filter by q (words), area, doc_type, dossier_id, client_id or entity_ref. Returns metadata, never bytes.",
+    },
   ],
 
   writes: [

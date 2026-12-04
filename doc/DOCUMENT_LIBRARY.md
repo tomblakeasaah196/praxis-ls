@@ -1,0 +1,71 @@
+# Documents Library (Vault & Compliance · Documents)
+
+Owner decisions of 4 December 2026. Code: `src/modules/vault/document_vault/document_vault.library.js`
+(the rule and the names), `document_vault.repo.js` (`libraryPage`, `libraryRows`, `isReadable`),
+`client/src/features/vault/documents.tsx` (the screen).
+
+## 1. Who sees a document
+
+A document is listed, found in ⌘K, previewed and downloaded through the record it belongs to.
+One rule (`library.readable`) serves all four doors.
+
+| Reader | Sees |
+|---|---|
+| CEO | Everything |
+| Anyone | What they uploaded |
+| Holder of the document's module grant (`view`) | That module's documents: MOD-51 final invoices, MOD-17 payslips, MOD-60 purchase orders… |
+| The employee a personal document is about | Their own payslip, contract, salary advance agreement. Never anyone else's |
+| Vault administrator (MOD-64 `edit`) | Every business document except personal ones (payslips, contracts, CVs, staff files) and mail |
+| MOD-64 `view` alone | The screen, not the files |
+| Member of a mailbox | That mailbox's attachments, on **Mail Attachments** only, under the mailbox's own rule (owner, member, thread visibility, shares) |
+
+The module of a document comes from its registered type (`document_vault.types.js`) or, for an
+untyped file, from the record its `entity_ref` names (`RECORDS` in the library).
+
+The AI's `list_documents` read has no identity connection to resolve grants, so it runs fail
+closed (`library.ownOnly`): what the caller uploaded and their own personal documents.
+
+## 2. What is listed
+
+| Category | Where it shows |
+|---|---|
+| Business documents | **Documents** |
+| Mail attachments (`email_message:`, `email_draft:`, `email_attachment:`, `email_thread:`) | **Mail Attachments** |
+| Chat files, website pictures, signature scans, staged or intake uploads | Nowhere in the library. Each stays on its own screen |
+| Placeholders (`pending://`, a record whose file is not made yet) | Nowhere |
+| Archived | Only under the **Archived** status filter |
+
+`email_message:<uuid>` was a file received by mail and saved by the mailbox. `vacancy:<uuid>` was
+a candidate's CV filed against the vacancy they applied to; it is now named
+"CV <vacancy> · <candidate>" (CV Logistics Officer · Ada Obi) and read by Recruitment (MOD-11).
+
+## 3. Names
+
+A system document is named from its record: type, number, party.
+
+- Final Invoice FAC-2026-0142 · Dangote Cement
+- Payslip Nov 2026 · Jean Mbarga
+- Purchase Order BC-2026-0031 · Supplier Name
+
+An upload with no record keeps the name it was uploaded with, without its extension. A download
+is saved under the same name with the extension of the stored file (`download_name`), so a scan
+stays a `.png`.
+
+## 4. Areas
+
+Finance, Sales, Operations, Procurement, HR, Company, from the module number (MOD-01..10 Company,
+11..19 and 71 HR, 20..28 Sales, 29..45 Operations, 46..59 and 76 Finance, 60..62 Procurement).
+The vault's own files (signature certificates, certified exports) and untyped uploads are Company.
+
+## 5. Preview
+
+The preview dialog shows PDF, images and plain text. Office files (Word, Excel) and anything else
+are downloaded.
+
+## 6. Build plan
+
+| PR | Scope | State |
+|---|---|---|
+| 1 | Access follows the record (list, open, download, ⌘K, AI read); names; areas; Mail Attachments apart; download names | This PR |
+| 2 | Library screen: KPI tiles (All, Added This Month, Pending Review, Signed), area chips, one search, More Filters (type, Belongs To, Mine, date added, status, format), side panel with preview, details, versions and Open Record; guided upload (title, Document Type with + Add, Belongs To, expiry, tags, several files, Upload New Version). A file for a corporate entity, client, supplier or employee goes through that record's register, with its expiry and reminders | Next |
+| 3 | Document activity (opens, downloads), Recently Opened, Activity tab for MOD-64 `edit` and per document; Expiring Soon tile, Expired status and 60/30/7/day reminders for files with no register | After 2 |

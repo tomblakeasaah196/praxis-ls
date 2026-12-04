@@ -8,6 +8,7 @@ const COST_PROOF_TYPES = [
 ];
 const path = require("path");
 const service = require("./document_vault.service");
+const library = require("./document_vault.library");
 const outbox = require("./attachment_outbox.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
@@ -113,23 +114,58 @@ function fileMeta(doc) {
   return { contentType, extension, filename };
 }
 
+/**
+ * `Content-Disposition` for a library file name: an ASCII `filename` every
+ * browser reads, and the real name (accents, the · between number and party)
+ * in `filename*` (RFC 5987) for those that read it. The name is already held
+ * to letters, digits, spaces and `._·-` (shapeLibraryRow), so no quote or
+ * newline reaches the header.
+ */
+function disposition(name) {
+  const ascii = String(name)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9 ._-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim() || "document";
+  return `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}
+
 module.exports = {
   fileMeta,
+  disposition,
   // Keep the body contract ({ data: [...] }); X-Total-Count lets the Vault
   // register page without making existing array consumers parse a new shape.
-  list: asyncHandler(async (req, res) =>
-    sendPaged(res, await req.tenantDb((c) => service.listPaged(c, req.query)))),
+  //
+  // Only what this reader may open (document_vault.library.js): their grants
+  // are identity data, resolved once, and the rows come from the tenant schema.
+  // `tab=mail` lists mail attachments of the mailboxes they read; anything
+  // else lists business documents.
+  list: asyncHandler(async (req, res) => {
+    const reach = await req.identityDb((c) => library.reachFor(c, req.user));
+    sendPaged(res, await req.tenantDb((c) => service.listLibrary(c, reach, req.query)));
+  }),
 
+  // The route has already checked this reader may open it; the row carries
+  // its library name and area beside the stored fields callers already read.
   get: asyncHandler(async (req, res) => {
-    const r = await req.tenantDb((c) => service.get(c, req.params.id));
+    const r = await req.tenantDb(async (c) => {
+      const doc = await service.get(c, req.params.id);
+      return doc ? { ...doc, ...(await service.namedDocument(c, req.params.id)) } : null;
+    });
     if (!r) throw new AppError("NOT_FOUND", "Document not found", 404);
     res.json({ data: r });
   }),
+  // Saved under the name the library shows ("Final Invoice FAC-2026-0142 ·
+  // Dangote Cement.pdf"), with the extension of what is actually stored.
   download: asyncHandler(async (req, res) => {
-    const { doc, buffer } = await req.tenantDb((c) => service.fetchBytes(c, req.params.id));
+    const { doc, buffer, named } = await req.tenantDb(async (c) => {
+      const out = await service.fetchBytes(c, req.params.id);
+      return { ...out, named: await service.namedDocument(c, req.params.id) };
+    });
     const meta = fileMeta(doc);
     res.setHeader("Content-Type", meta.contentType);
-    res.setHeader("Content-Disposition", `inline; filename="${meta.filename}"`);
+    res.setHeader("Content-Disposition", named ? disposition(named.download_name) : `inline; filename="${meta.filename}"`);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(buffer);
   }),
