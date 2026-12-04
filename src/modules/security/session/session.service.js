@@ -23,8 +23,9 @@ const events = require("./session.events");
 
 const crud = makeService({ repo, moduleKey: events.MODULE, entity: "session", events });
 
-function mine(client, actor) {
-  return repo.listForUser(client, actor.user_id);
+/** One page of the caller's own sessions: { rows, total }. */
+function mine(client, actor, query = {}) {
+  return repo.listForUser(client, actor.user_id, query);
 }
 
 async function kill(client, { id, actor }) {

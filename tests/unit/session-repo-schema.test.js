@@ -36,8 +36,10 @@ function fakeClient() {
       ]
         .map((m) => m[1].toLowerCase())
         .filter((t) => !["only"].includes(t));
+      // A CTE is named by `WITH <name> AS (`, and is not a table.
+      const ctes = new Set([...text.matchAll(/\bWITH\s+([a-z_][a-z0-9_]*)\s+AS\b/gi)].map((m) => m[1].toLowerCase()));
       for (const t of refs) {
-        if (!KNOWN_TABLES.has(t)) {
+        if (!KNOWN_TABLES.has(t) && !ctes.has(t)) {
           const err = new Error(`relation "${t}" does not exist`);
           err.code = "42P01";
           throw err;
