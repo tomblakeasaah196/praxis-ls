@@ -125,7 +125,12 @@ test("streaming: every round streams, and no extra final call is made when the l
   for await (const e of orchestrator.askStream({ client: fakeClient(), user: ceo, message: "How many employees?", registry })) events.push(e);
 
   expect(llm.chatStream).toHaveBeenCalledTimes(2); // no third "write the answer" pass
-  expect(llm.chat).not.toHaveBeenCalled();
+  // The answer read 137 records and drew nothing, so ONE non-streamed Overview
+  // call follows (it returns nothing here); the streamed answer is untouched.
+  expect(llm.chat).toHaveBeenCalledTimes(1);
+  const overview = llm.chat.mock.calls[0][0].messages;
+  expect(overview[overview.length - 1]).toMatchObject({ role: "system", content: expect.stringMatching(/^Your written answer is already on the person's screen/) });
+  expect(overview[overview.length - 2]).toMatchObject({ role: "assistant", content: "There are 137." });
   expect(events.filter((e) => e.type === "delta").map((e) => e.text).join("")).toBe("There are 137.");
   expect(events.find((e) => e.type === "status").text).toBe("Reading employees");
   expect(events.find((e) => e.type === "answer").text).toBe("There are 137.");
@@ -203,6 +208,41 @@ describe("answers with data: Overview and Table pages", () => {
     expect(last.toolChoice).toBe("none");
     expect(last.messages[last.messages.length - 1]).toMatchObject({ role: "system", content: expect.stringMatching(/^You have no more actions available/) });
     expect(events.find((e) => e.type === "answer").text).toBe("SmartLS has 137 employees.");
+  });
+
+  test("an answer in words alone gets its Overview drawn: aggregate, then chart, a failed call corrected", async () => {
+    // Live on Claude, 4 Dec 2026: a correct answer about employees by
+    // department, and no figures or charts.
+    const rounds = [
+      [{ done: true, ...reply({ toolCalls: [toolCall("t1", "list_employees")] }) }],
+      [
+        { delta: "SmartLS has 137 employees, most in Operations.", done: false },
+        { done: true, ...reply({ text: "SmartLS has 137 employees, most in Operations." }) },
+      ],
+    ];
+    llm.chatStream.mockImplementation(async function* () {
+      for (const c of rounds.shift()) yield c;
+    });
+    llm.chat
+      // A chart straight on the raw rows: refused, "Aggregate first".
+      .mockResolvedValueOnce(reply({ toolCalls: [toolCall("o1", "show_chart", { title: "Employees by department", dataset: "d1", kind: "bar", x: "department", series: [{ column: "full_name", label: "Employees" }], unit: "" })] }))
+      .mockResolvedValueOnce(reply({ toolCalls: [
+        toolCall("o2", "aggregate_data", { dataset: "d1", group_by: ["department"], date_bucket: "none", metrics: [{ op: "count", column: "" }], filters: [], sort_by: "", order: "default", limit: 0 }),
+        toolCall("o3", "show_figures", { figures: [{ label: "Employees", dataset: "d1", op: "count", column: "", filters: [], unit: "" }] }),
+      ] }))
+      .mockResolvedValueOnce(reply({ toolCalls: [toolCall("o4", "show_chart", { title: "Employees by department", dataset: "d1a1", kind: "bar", x: "department", series: [{ column: "count", label: "Employees" }], unit: "" })] }));
+
+    const events = [];
+    for await (const e of orchestrator.askStream({ client: fakeClient(), user: ceo, message: "How many employees, by department?", registry })) events.push(e);
+
+    expect(llm.chat).toHaveBeenCalledTimes(3);
+    // The model saw its refused chart's error before correcting it.
+    const second = llm.chat.mock.calls[1][0].messages;
+    expect(second.find((m) => m.role === "tool" && m.tool_call_id === "o1").content).toMatch(/not a number column/);
+    expect(events.find((e) => e.type === "answer").text).toBe("SmartLS has 137 employees, most in Operations.");
+    const visuals = events.find((e) => e.type === "visuals").visuals;
+    expect(visuals.figures).toEqual([expect.objectContaining({ label: "Employees", value: 137 })]);
+    expect(visuals.charts[0].points.reduce((a, p) => a + p.s0, 0)).toBe(137);
   });
 
   test("follow-up suggestions are offered only while the thread has had fewer than two", async () => {
