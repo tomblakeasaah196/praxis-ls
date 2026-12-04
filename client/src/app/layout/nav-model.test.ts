@@ -15,8 +15,8 @@ import { describe, expect, it } from "vitest";
 import { areaEntries, NAV } from "./nav-model";
 
 describe("NAV", () => {
-  it("covers the sixteen top-level areas the audit counted", () => {
-    expect(NAV).toHaveLength(16);
+  it("covers the fifteen top-level areas left after Security & Access joined Governance", () => {
+    expect(NAV).toHaveLength(15);
   });
 
   it("has no duplicate headings or destinations", () => {

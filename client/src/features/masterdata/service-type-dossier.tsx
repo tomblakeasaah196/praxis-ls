@@ -1064,10 +1064,10 @@ function AutomationTab({ st }: { st: api.ServiceType }) {
         </p>
         <p className="mt-2">
           <AccessLink
-            to="/security/permissions"
+            to="/governance/roles"
             className="text-primary-ink underline underline-offset-2 hover:opacity-80"
           >
-            Open permission matrix →
+            Open roles
           </AccessLink>
         </p>
       </div>

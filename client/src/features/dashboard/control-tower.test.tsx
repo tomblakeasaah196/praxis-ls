@@ -528,7 +528,7 @@ describe("Briefing", () => {
     );
     expect(
       screen.getByRole("link", { name: /awaiting approval/ }),
-    ).toHaveAttribute("href", "/approvals");
+    ).toHaveAttribute("href", "/governance/approvals");
     expect(
       screen.getByRole("link", { name: /compliance flag/ }),
     ).toHaveAttribute("href", "/vault/compliance-flags");

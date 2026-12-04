@@ -513,7 +513,7 @@ function UserMenu({
         <DropdownItem to="/workspace/my-signature">
           <PencilIcon /> {t("shell.mySignature")}
         </DropdownItem>
-        <DropdownItem to="/security/my-security">
+        <DropdownItem to="/workspace/my-security">
           <SecurityIcon /> {t("shell.mySecurity")}
         </DropdownItem>
         {/* Points at the PERSONAL screen, not the tenant editor. This menu is

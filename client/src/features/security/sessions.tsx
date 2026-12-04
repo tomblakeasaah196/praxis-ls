@@ -9,13 +9,10 @@
  * revoked, and 4xx/5xx — right. See doc/ERROR_HANDLING.md.
  */
 
-import * as React from "react";
 import { tr } from "@/lib/i18n";
-import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
-import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { DataList, type Column } from "@/components/data-list";
 import { Pill } from "@/components/ui/pill";
 import { useList } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
@@ -23,9 +20,15 @@ import { tenant } from "@/lib/api-client";
 import { useAction } from "@/lib/use-action";
 import { RowActions } from "@/components/ui/row-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { type Session, shell } from "./shared";
+import { type Session } from "./shared";
 
-export function SessionsPage() {
+/**
+ * Your own sessions, as a section of My Security (4 Dec 2026). The Sessions
+ * tab under Security & Access is gone: an administrator now sees a person's
+ * sessions on that person's page (person-access.tsx), and everyone sees their
+ * own here, beside their password and two-factor settings.
+ */
+export function MySessions() {
   /*
    * REVOKING HAD NO CONFIRMATION, AND ITS CONSEQUENCE WAS ON ANOTHER SCREEN.
    *
@@ -39,9 +42,7 @@ export function SessionsPage() {
    * body here, and the hub's caption is gone.
    */
   const [confirm, confirmDialog] = useConfirm();
-  const [tab, setTab] = React.useState<"mine" | "all">("mine");
   const mine = useList<Session>("/sessions/mine");
-  const all = useList<Session>(tab === "all" ? "/sessions" : null);
 
   const killAllMine = useAction(
     () => tenant("/sessions/mine/revoke-all", { method: "POST" }),
@@ -57,10 +58,7 @@ export function SessionsPage() {
     {
       success: "Session revoked",
       idle: "That session was already revoked.",
-      onSuccess: () => {
-        mine.reload();
-        all.reload();
-      },
+      onSuccess: () => mine.reload(),
     },
   );
 
@@ -140,88 +138,37 @@ export function SessionsPage() {
     },
   ];
 
-  const adminCols: Column<Session>[] = [
-    {
-      key: "user_id",
-      label: "User",
-      render: (r) => (
-        <span className="num text-muted-foreground">
-          {r.user_id ? `…${r.user_id.slice(-8)}` : "—"}
-        </span>
-      ),
-    },
-    ...withKill,
-  ];
-
   return (
-    <section className={shell}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Security & Access" to="/security" />}
-        title={tr("Sessions")}
-        description="Every sign-in currently active on this account, and where it came from."
-        action={
-          tab === "mine" ? (
-            <Button
-              variant="outline"
-              onClick={async () => {
-                const ok = await confirm({
-                  title: "Revoke All Other Sessions?",
-                  body: "Every other sign-in on your account stops working at once, on every device. This session stays.",
-                  confirmLabel: "Revoke All Others",
-                  destructive: true,
-                });
-                if (ok) killAllMine.run();
-              }}
-              loading={killAllMine.busy}
-            >
-              Revoke All Mine
-            </Button>
-          ) : undefined
-        }
-      />
+    <section className="space-y-3">
       {confirmDialog}
-      <HubTabs />
-      <Segmented
-        label="Session scope"
-        variant="solid"
-        className="mb-4"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "mine", label: "My Sessions" },
-          { value: "all", label: "All Sessions" },
-        ]}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{tr("My Sessions")}</h2>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            const ok = await confirm({
+              title: "Revoke All Other Sessions?",
+              body: "Every other sign-in on your account stops working at once, on every device. This session stays.",
+              confirmLabel: "Revoke All Others",
+              destructive: true,
+            });
+            if (ok) killAllMine.run();
+          }}
+          loading={killAllMine.busy}
+        >
+          {tr("Revoke All Others")}
+        </Button>
+      </div>
+      {error && <ErrorState message={error} />}
+      <DataList
+        columns={withKill}
+        rows={mine.rows}
+        error={mine.error}
+        loading={mine.loading}
+        rowKey={(r) => r.session_id}
+        empty={{ title: tr("Signed in on this device only") }}
       />
-      {error && (
-        <div className="mb-3">
-          <ErrorState message={error} />
-        </div>
-      )}
-      {tab === "mine" ? (
-        <DataList
-          columns={withKill}
-          rows={mine.rows}
-          error={mine.error}
-          loading={mine.loading}
-          rowKey={(r) => r.session_id}
-          empty={{
-            title: "No active sessions",
-            hint: "You're signed in on this device only.",
-          }}
-        />
-      ) : (
-        <DataList
-          columns={adminCols}
-          rows={all.rows}
-          error={all.error}
-          loading={all.loading}
-          rowKey={(r) => r.session_id}
-          empty={{
-            title: "No sessions",
-            hint: "Listing every tenant session needs the session view grant.",
-          }}
-        />
-      )}
     </section>
   );
 }

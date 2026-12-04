@@ -42,7 +42,7 @@ export function Briefing({
       n: approvals,
       one: "awaiting approval",
       many: "awaiting approval",
-      to: "/approvals",
+      to: "/governance/approvals",
     },
     {
       n: complianceFlags,

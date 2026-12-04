@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import type { ComponentType } from "react";
 import { useLang } from "@/lib/i18n";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { KeepQueryRedirect } from "./keep-query-redirect";
 import { RequireAuth } from "@/app/auth/require-auth";
 import { useAuth } from "@/app/auth/auth-context";
@@ -118,6 +118,29 @@ function ClientSupportRedirect() {
   const q = to.toString();
   return <Navigate to={`/comms/clients${q ? `?${q}` : ""}`} replace />;
 }
+/**
+ * Where each Security & Access tab went (4 Dec 2026). The area joined
+ * Governance as Governance & Security, three tabs were cut because their job
+ * moved onto the person and role pages, two were folded into them, Scopes
+ * became Organisation under People & HR, and My Security moved to My
+ * Workspace. Bookmarks, ⌘K history and links in old emails keep working, with
+ * their query string (`/security/users?provision=<id>` still provisions).
+ */
+const SECURITY_MOVED: Record<string, string> = {
+  overview: "/governance/users",
+  users: "/governance/users",
+  roles: "/governance/roles",
+  permissions: "/governance/roles",
+  capabilities: "/governance/users",
+  "field-visibility": "/governance/roles",
+  sessions: "/governance/users",
+  scopes: "/hr/organisation",
+  "my-security": "/workspace/my-security",
+};
+function SecurityMovedRedirect() {
+  const { section } = useParams();
+  return <KeepQueryRedirect to={SECURITY_MOVED[section || ""] || "/governance/users"} />;
+}
 const DashboardPage = lazyNamed(
   () => import("@/features/dashboard"),
   "DashboardPage",
@@ -152,10 +175,6 @@ const DocumentPage = lazyNamed(
 );
 
 // Hubs — one chunk each, which is also one feature area each.
-const SecurityHub = lazyNamed(
-  () => import("@/features/security/hub"),
-  "SecurityHub",
-);
 const GovernanceHub = lazyNamed(
   () => import("@/features/governance/hub"),
   "GovernanceHub",
@@ -330,24 +349,6 @@ const EntityDossierPage = lazyNamed(
 const TreasuryDossierPage = lazyNamed(
   () => import("@/features/master/treasury"),
   "TreasuryDossierPage",
-);
-
-// Governance leaf screens — all four live in one module, so they share a chunk.
-const AuditPage = lazyNamed(
-  () => import("@/features/governance/audit"),
-  "AuditPage",
-);
-const NotificationsPage = lazyNamed(
-  () => import("@/features/governance/notifications"),
-  "NotificationsPage",
-);
-const WorkflowsPage = lazyNamed(
-  () => import("@/features/governance/workflows"),
-  "WorkflowsPage",
-);
-const ApprovalsPage = lazyNamed(
-  () => import("@/features/governance/approvals"),
-  "ApprovalsPage",
 );
 
 // Settings leaf editors.
@@ -685,10 +686,9 @@ export function App() {
               }
             >
               <Route index element={<DashboardPage />} />
-              {/* Security & access — one hub; the old per-screen paths resolve as its
-            sections, so nav entries, bookmarks and ⌘K hits keep working. */}
-              <Route path="security" element={<SecurityHub />} />
-              <Route path="security/:section" element={<SecurityHub />} />
+              {/* Security & Access joined Governance (4 Dec 2026): see SECURITY_MOVED. */}
+              <Route path="security" element={<KeepQueryRedirect to="/governance/users" />} />
+              <Route path="security/:section" element={<SecurityMovedRedirect />} />
               {/* Fleet — one hub, deep-linkable tabs */}
               <Route path="fleet" element={<FleetHub />} />
               <Route path="fleet/:section" element={<FleetHub />} />
@@ -737,16 +737,21 @@ export function App() {
               {/* Finance — one hub, deep-linkable tabs (per-section routes still resolve) */}
               <Route path="finance" element={<FinanceHub />} />
               <Route path="finance/:section" element={<FinanceHub />} />
+              {/* Governance & Security — one hub, deep-linkable tabs (4 Dec 2026). */}
               <Route path="governance" element={<GovernanceHub />} />
+              <Route path="governance/:section" element={<GovernanceHub />} />
               {/* My HR became a tab of My Workspace (3 Dec 2026). The old
                   address keeps its ?tab= so a link to a tab still lands on it. */}
               <Route path="my-hr" element={<KeepQueryRedirect to="/workspace/my-hr" />} />
               {/* My Signature became a tab of My Workspace too (3 Dec 2026). */}
               <Route path="my-signature" element={<KeepQueryRedirect to="/workspace/my-signature" />} />
-              <Route path="audit" element={<AuditPage />} />
-              <Route path="notifications" element={<NotificationsPage />} />
-              <Route path="workflows" element={<WorkflowsPage />} />
-              <Route path="approvals" element={<ApprovalsPage />} />
+              {/* Governance's screens became tabs of Governance & Security, and
+                  Notifications a tab of My Workspace (4 Dec 2026). The old
+                  addresses keep their query string, so ?focus= still lands. */}
+              <Route path="audit" element={<KeepQueryRedirect to="/governance/audit" />} />
+              <Route path="notifications" element={<KeepQueryRedirect to="/workspace/notifications" />} />
+              <Route path="workflows" element={<KeepQueryRedirect to="/governance/workflows" />} />
+              <Route path="approvals" element={<KeepQueryRedirect to="/governance/approvals" />} />
               <Route path="appearance" element={<AppearancePage />} />
               <Route path="my-appearance" element={<MyAppearancePage />} />
               <Route path="settings" element={<SettingsHub />} />

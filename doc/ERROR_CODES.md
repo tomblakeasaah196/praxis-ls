@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (780)
+## All codes (787)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -172,6 +172,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATALOGUE_TAKEN` | 409 | 1× | — |
 | `CATEGORY_INACTIVE` | 422 | 1× | — |
 | `CATEGORY_LOCKED` | 422 | 2× | — |
+| `CEO_ROLE_FIXED` | 409 | 2× | — |
 | `CERTIFIED_NOT_AVAILABLE` | — | 2× | — |
 | `CLASH_DETECTED` | 409 | 2× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
@@ -423,7 +424,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 841× | — |
+| `NOT_FOUND` | 404, 422 | 843× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -567,6 +568,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
 | `PERMISSION_DENIED` | 403 | 13× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
+| `PERSONAL_ROLE` | 409 | 4× | — |
 | `PIN_EXPIRED` | 422 | 1× | — |
 | `PIN_LOGIN_UNAVAILABLE` | 401 | 1× | — |
 | `PLACE_NAME_TAKEN` | 409 | 1× | — |
@@ -654,6 +656,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `REVIEWS_INCOMPLETE` | 422 | 1× | — |
 | `REVISION_OPEN` | 409 | 1× | — |
 | `REWARD_LOCKED` | 409 | 1× | — |
+| `ROLE_CODE_LOCKED` | 422 | 1× | — |
 | `ROLE_ESCALATION` | — | 1× | — |
 | `ROLE_IN_USE` | 409 | 1× | — |
 | `ROLE_NOT_FOUND` | 404 | 2× | — |
@@ -665,6 +668,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RUN_NOT_PAID` | 422 | 1× | — |
 | `SAME_LANGUAGE` | 422 | 1× | — |
 | `SAME_PASSWORD` | 422 | 1× | — |
+| `SAME_PERSON` | 422 | 1× | — |
+| `SAME_ROLE` | 422 | 1× | — |
 | `SAME_VALIDATOR_APPROVER` | — | 1× | — |
 | `SANCTION_NOT_PENDING` | 409 | 1× | — |
 | `SANDBOX_NO_EMAIL` | 409 | 2× | — |
@@ -676,6 +681,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SCOPE_FORBIDDEN` | 403 | 1× | — |
 | `SCORING_UNAVAILABLE` | 502 | 1× | — |
 | `SECTION_AUTOMATIC` | 422 | 2× | — |
+| `SELF_ACCESS_CHANGE` | 403 | 1× | — |
 | `SELF_APPROVAL` | 403 | 2× | — |
 | `SELF_APPROVE` | 422 | 1× | — |
 | `SELF_DELETE` | 409 | 1× | — |
@@ -776,6 +782,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_MARK` | 404 | 1× | — |
 | `UNKNOWN_METRIC` | 422 | 1× | — |
 | `UNKNOWN_MILESTONE_OWNER` | — | 1× | — |
+| `UNKNOWN_MODULE` | — | 1× | — |
 | `UNKNOWN_PAYLOAD_VERSION` | 422 | 1× | — |
 | `UNKNOWN_RATE` | 422 | 1× | — |
 | `UNKNOWN_REPORT` | 404, 422 | 4× | — |

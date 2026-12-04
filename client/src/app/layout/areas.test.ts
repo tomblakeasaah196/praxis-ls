@@ -115,15 +115,16 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "compliance-flags",
     "reports",
   ],
-  "/security": [
-    "overview",
-    "users",
-    "roles",
-    "permissions",
-    "capabilities",
-    "scopes",
-    "field-visibility",
-    "sessions",
+  // Governance & Security (4 Dec 2026): Security & Access joined Governance.
+  "/governance": ["approvals", "workflows", "users", "roles", "audit"],
+  "/workspace": [
+    "today",
+    "tasks",
+    "calendar",
+    "analytics",
+    "my-hr",
+    "my-signature",
+    "notifications",
     "my-security",
   ],
   "/ai-control": ["overview", "settings"],
@@ -233,8 +234,10 @@ describe("areaForPath", () => {
     expect(areaForPath("/fleet")?.key).toBe("fleet");
   });
 
-  it("finds an area through a section routed outside it", () => {
-    // Governance's four screens are top-level paths for historical reasons.
-    expect(areaForPath("/approvals")?.key).toBe("governance");
+  it("finds Governance & Security from one of its tabs", () => {
+    // Governance's screens were top-level paths until 4 Dec 2026; they are
+    // tabs now, and the old paths redirect.
+    expect(areaForPath("/governance/approvals")?.key).toBe("governance");
+    expect(areaForPath("/governance/users")?.key).toBe("governance");
   });
 });

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
@@ -216,10 +216,11 @@ export function ApprovalsPage() {
     <section className={pageShell.wide}>
       {promptDialog}
       <PageHeader
-        eyebrow={<HubCrumb area="Governance" to="/governance" />}
+        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
         title={tr("Approvals")}
         description="Items routed to you by workflow, waiting on your validation or approval."
       />
+      <HubTabs />
       <KpiRow>
         <KpiTile label={tr("Pending")} value={num(list.length)} />
         <KpiTile

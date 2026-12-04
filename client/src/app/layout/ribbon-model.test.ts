@@ -156,7 +156,6 @@ describe("an area lands under exactly one verb", () => {
       configure: [
         "master",
         "vault",
-        "security",
         "governance",
         "ai-control",
         "settings",

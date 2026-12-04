@@ -1,0 +1,325 @@
+/**
+ * The access editor: one control for a role's access and for a person's
+ * extras (owner decisions of 4 Dec 2026; SmartLS tracker I-01).
+ *
+ * TWO VIEWS, ONE TOGGLE. The owner chose two views over one busy screen:
+ *
+ *   Families  six rows, one level each. Choosing a level writes it on every
+ *             module of that family in one request. A family whose modules
+ *             disagree reads "Mixed" and is changed in the Modules view.
+ *   Modules   every module, grouped by family, each with a tick. Tick several,
+ *             from any family, and set one level on all the ticked ones.
+ *
+ * Give All and Withdraw All sit above both, behind a confirm, because each
+ * changes every module at once.
+ *
+ * The levels are `@praxis/shared` access: a level is a named set of the nine
+ * ticks the server checks. A module whose ticks match no level reads "Custom"
+ * and keeps its ticks until someone sets a level on it, so opening this screen
+ * changes nothing. The ⓘ on a Custom module names its ticks.
+ *
+ * This only ASKS. Every write goes to an API route that checks MOD-67
+ * `approve` itself; `readOnly` just stops offering what would be refused.
+ */
+import * as React from "react";
+import { tr } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
+import { Select } from "@/components/ui/modal";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Pill, type Tone } from "@/components/ui/pill";
+import { InfoHint } from "@/components/ui/info-hint";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
+import { errMsg } from "@/lib/use-resource";
+import { cn } from "@/lib/cn";
+import {
+  FAMILIES,
+  LEVELS,
+  LEVEL_LABEL,
+  LEVEL_ABOUT,
+  familyLevel,
+  flagWords,
+  type AccessLevel,
+  type AccessRow,
+  type AccessTarget,
+  type LevelOrCustom,
+} from "@/lib/access-api";
+
+const TONE: Record<LevelOrCustom | "mixed", Tone> = {
+  none: "mute",
+  view: "blue",
+  work: "ok",
+  approve: "warn",
+  full: "orange",
+  custom: "mute",
+  mixed: "mute",
+};
+
+export function LevelPill({ level }: { level: LevelOrCustom | "mixed" }) {
+  return (
+    <Pill tone={TONE[level]}>
+      {level === "mixed" ? tr("Mixed") : tr(LEVEL_LABEL[level])}
+    </Pill>
+  );
+}
+
+/** The level picker. "" stands for a family that reads Mixed or Custom. */
+function LevelSelect({
+  value,
+  onChange,
+  disabled,
+  label,
+}: {
+  value: LevelOrCustom | "mixed";
+  onChange: (level: AccessLevel) => void;
+  disabled?: boolean;
+  label: string;
+}) {
+  const known = (LEVELS as readonly string[]).includes(value);
+  return (
+    <Select
+      aria-label={label}
+      value={known ? value : ""}
+      disabled={disabled}
+      onChange={(e) => e.target.value && onChange(e.target.value as AccessLevel)}
+      className="h-9 w-40"
+    >
+      {!known && (
+        <option value="" disabled>
+          {value === "mixed" ? tr("Mixed") : tr("Custom")}
+        </option>
+      )}
+      {LEVELS.map((l) => (
+        <option key={l} value={l}>
+          {tr(LEVEL_LABEL[l])}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+export function AccessEditor({
+  rows,
+  onSet,
+  readOnly = false,
+  subject,
+  person = false,
+}: {
+  rows: AccessRow[];
+  /** Write a level on a target. Resolves when the server has answered. */
+  onSet: (target: AccessTarget, level: AccessLevel) => Promise<unknown>;
+  readOnly?: boolean;
+  /** Whose access this is, for confirms and accessible names: "Finance", "Awa Ndiaye". */
+  subject: string;
+  /** On a person, the level edited is their extras and each row also shows
+   *  what their roles give. */
+  person?: boolean;
+}) {
+  const [view, setView] = React.useState<"families" | "modules">("families");
+  const [picked, setPicked] = React.useState<Set<string>>(new Set());
+  const [bulk, setBulk] = React.useState<AccessLevel>("view");
+  const [busy, setBusy] = React.useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+  const toast = useToast();
+
+  const byFamily = React.useMemo(
+    () => FAMILIES.map((f) => ({ ...f, rows: rows.filter((r) => r.group_key === f.key) })),
+    [rows],
+  );
+
+  async function write(target: AccessTarget, level: AccessLevel, done: string) {
+    setBusy(true);
+    try {
+      await onSet(target, level);
+      toast.success(done);
+      setPicked(new Set());
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function giveAll() {
+    const ok = await confirm({
+      title: person ? tr("Give this person Full access to everything?") : tr("Give this role Full access to everything?"),
+      body: person
+        ? tr("Every module, every action, on top of their roles, including delete and paying out cash.")
+        : tr("Everyone who holds this role can then do everything, including delete and paying out cash."),
+      confirmLabel: tr("Give All"),
+    });
+    if (ok) await write({ all: true }, "full", tr("Full access given."));
+  }
+
+  async function withdrawAll() {
+    const ok = await confirm({
+      title: person ? tr("Withdraw every extra from this person?") : tr("Withdraw all access from this role?"),
+      body: person
+        ? tr("What their roles give stays. Only the access given to them alone is removed.")
+        : tr("Everyone who holds this role loses what it gives at once, unless another of their roles gives it."),
+      confirmLabel: tr("Withdraw All"),
+      destructive: true,
+    });
+    if (ok) await write({ all: true }, "none", tr("Access withdrawn."));
+  }
+
+  const toggle = (key: string, on: boolean) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      if (on) n.add(key);
+      else n.delete(key);
+      return n;
+    });
+
+  return (
+    <div className="space-y-4">
+      {confirmDialog}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          label={tr("Access view")}
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "families", label: tr("Families") },
+            { value: "modules", label: tr("Modules") },
+          ]}
+        />
+        {!readOnly && (
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={withdrawAll} disabled={busy}>
+              {tr("Withdraw All")}
+            </Button>
+            <Button size="sm" onClick={giveAll} disabled={busy}>
+              {tr("Give All")}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {view === "families" ? (
+        <ul className="divide-y rounded-xl border" aria-label={`${subject}: ${tr("Families")}`}>
+          {byFamily.map((f) => {
+            const level = familyLevel(f.rows);
+            const effective = person ? familyLevel(f.rows, (r) => r.effective ?? "none") : null;
+            return (
+              <li key={f.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="font-medium">{f.label}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {f.rows.length} {f.rows.length === 1 ? tr("module") : tr("modules")}
+                    {person && effective && effective !== "none" && (
+                      <>
+                        {" · "}
+                        {tr("Can now")}: {effective === "mixed" ? tr("Mixed") : tr(LEVEL_LABEL[effective])}
+                      </>
+                    )}
+                  </div>
+                </div>
+                {readOnly ? (
+                  <LevelPill level={level} />
+                ) : (
+                  <LevelSelect
+                    value={level}
+                    disabled={busy || !f.rows.length}
+                    label={`${f.label}: ${person ? tr("Extra Access") : tr("Access")}`}
+                    onChange={(l) =>
+                      write({ family: f.key }, l, `${f.label}: ${tr(LEVEL_LABEL[l])}`)
+                    }
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="space-y-4">
+          {!readOnly && (
+            <div
+              className={cn(
+                "sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3",
+                !picked.size && "opacity-70",
+              )}
+            >
+              <span className="text-sm font-medium">
+                {picked.size} {tr("selected")}
+              </span>
+              <LevelSelect value={bulk} onChange={setBulk} label={tr("Level for the selected modules")} />
+              <Button
+                size="sm"
+                disabled={!picked.size || busy}
+                onClick={() =>
+                  write({ modules: [...picked] }, bulk, `${picked.size} ${tr("modules")}: ${tr(LEVEL_LABEL[bulk])}`)
+                }
+              >
+                {tr("Set Selected")}
+              </Button>
+              <InfoHint label={tr("About levels")}>
+                {LEVELS.map((l) => `${tr(LEVEL_LABEL[l])}: ${tr(LEVEL_ABOUT[l])}`).join(" ")}
+              </InfoHint>
+            </div>
+          )}
+          {byFamily
+            .filter((f) => f.rows.length)
+            .map((f) => {
+              const all = f.rows.every((r) => picked.has(r.module_key));
+              const some = f.rows.some((r) => picked.has(r.module_key));
+              return (
+                <section key={f.key} className="rounded-xl border">
+                  <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2">
+                    {readOnly ? (
+                      <span className="text-sm font-semibold">{f.label}</span>
+                    ) : (
+                      <Checkbox
+                        checked={all ? true : some ? "indeterminate" : false}
+                        onCheckedChange={(on) =>
+                          setPicked((s) => {
+                            const n = new Set(s);
+                            for (const r of f.rows) {
+                              if (on) n.add(r.module_key);
+                              else n.delete(r.module_key);
+                            }
+                            return n;
+                          })
+                        }
+                        label={<span className="font-semibold">{f.label}</span>}
+                      />
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      {f.rows.length} {tr("modules")}
+                    </span>
+                  </div>
+                  <ul className="divide-y">
+                    {f.rows.map((r) => (
+                      <li key={r.module_key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
+                        {readOnly ? (
+                          <span className="text-sm">{r.name}</span>
+                        ) : (
+                          <Checkbox
+                            checked={picked.has(r.module_key)}
+                            onCheckedChange={(on) => toggle(r.module_key, on)}
+                            label={r.name}
+                          />
+                        )}
+                        <span className="flex items-center gap-2">
+                          {person && r.fromRoles && r.fromRoles !== "none" && (
+                            <span className="text-xs text-muted-foreground">
+                              {tr("Roles")}: {tr(LEVEL_LABEL[r.fromRoles])}
+                            </span>
+                          )}
+                          <LevelPill level={r.level} />
+                          {r.level === "custom" && (
+                            <InfoHint label={`${tr("About")} ${r.name}`}>{flagWords(r.flags)}</InfoHint>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+        </div>
+      )}
+    </div>
+  );
+}

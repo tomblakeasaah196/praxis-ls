@@ -135,30 +135,33 @@ describe("a hub landing page is gated by its sections, not by one module", () =>
 });
 
 describe("a person's own account page needs no module grant", () => {
-  // Someone with Finance and nothing from Security & Access.
+  // Someone with Finance and nothing from Governance & Security.
   const finance = user(["MOD-51"]);
 
   it("opens My Security for anyone, as the account menu offers it to everyone", () => {
+    expect(canOpenRoute(finance, "/workspace/my-security")).toBe(true);
+    expect(canOpenRoute(finance, "/workspace/my-security?highlight=passkey")).toBe(true);
+    // The old address redirects there and must not be refused on the way.
     expect(canOpenRoute(finance, "/security/my-security")).toBe(true);
-    expect(canOpenRoute(finance, "/security/my-security?highlight=passkey")).toBe(true);
   });
 
   it("EVERYONE MAY OPEN THEIR OWN NOTIFICATIONS, whatever their role", () => {
     // The bell is on every screen and its "View All" goes here. The page was
     // registered under Security & Access, so it refused everyone who is not an
     // administrator a list of their own notifications.
+    expect(canOpenRoute(finance, "/workspace/notifications")).toBe(true);
+    expect(canOpenRoute(user([]), "/workspace/notifications")).toBe(true);
     expect(canOpenRoute(finance, "/notifications")).toBe(true);
-    expect(canOpenRoute(user([]), "/notifications")).toBe(true);
   });
 
-  it("still refuses the rest of Security & Access", () => {
-    expect(canOpenRoute(finance, "/security/users")).toBe(false);
-    expect(canOpenRoute(finance, "/security/roles")).toBe(false);
-    expect(canOpenRoute(finance, "/security")).toBe(false);
-    // And the pages that sit beside Notifications in the ribbon and ARE
-    // administration: their APIs require the module.
-    expect(canOpenRoute(finance, "/workflows")).toBe(false);
-    expect(canOpenRoute(finance, "/approvals")).toBe(false);
+  it("still refuses Governance & Security", () => {
+    expect(canOpenRoute(finance, "/governance/users")).toBe(false);
+    expect(canOpenRoute(finance, "/governance/roles")).toBe(false);
+    expect(canOpenRoute(finance, "/governance")).toBe(false);
+    // And the tabs beside them that ARE administration: their APIs require
+    // the module.
+    expect(canOpenRoute(finance, "/governance/workflows")).toBe(false);
+    expect(canOpenRoute(finance, "/governance/approvals")).toBe(false);
   });
 });
 

@@ -1,6 +1,7 @@
 // ai:none — session lifecycle. The AI never issues, extends or revokes a session — it runs on the caller's.
 // search:none — sessions are the person's own devices, on My security.
 "use strict";
+const repo = require("./session.repo");
 const { asyncHandler } = require("../../../utils/errors");
 const { makeController } = require("../../../shared/crud/resource");
 const { withResult } = require("../../../shared/crud/with-result");
@@ -30,4 +31,9 @@ const killAllMine = withResult(
   { idle: "No other sessions to revoke." },
 );
 
-module.exports = { ...crud, mine, kill, killAllMine };
+// One person's sessions, newest first, with whether each has expired. The
+// same read /mine makes for the caller, for an administrator holding MOD-68.
+const forUser = asyncHandler(async (req, res) =>
+  res.json({ data: await req.identityDb((client) => repo.listForUser(client, req.params.userId)) }));
+
+module.exports = { ...crud, mine, kill, killAllMine, forUser };

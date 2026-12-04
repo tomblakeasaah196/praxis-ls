@@ -13,7 +13,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { money, num } from "@/lib/format";
@@ -536,11 +536,12 @@ export function WorkflowsPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Governance" to="/governance" />}
+        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
         title={tr("Workflows")}
         description="Validate and approve chains, bound to the events they route."
         action={can("create") && <Button onClick={() => setCreating(true)}>New workflow</Button>}
       />
+      <HubTabs />
       <KpiRow>
         <KpiTile label={tr("Workflows")} value={num(list.length)} />
         <KpiTile

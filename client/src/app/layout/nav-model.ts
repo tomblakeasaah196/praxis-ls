@@ -95,14 +95,9 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    heading: "Security & Access",
-    prefix: "/security",
-    items: [{ to: "/security", label: "Security & Access" }],
-  },
-  {
-    heading: "Governance",
+    heading: "Governance & Security",
     prefix: "/governance",
-    items: [{ to: "/governance", label: "Governance" }],
+    items: [{ to: "/governance", label: "Governance & Security" }],
   },
   {
     heading: "Settings & Admin",

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
@@ -437,7 +437,7 @@ export function NotificationsPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Governance" to="/governance" />}
+        eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("Notifications")}
         description="Your inbox, system-generated only. Watch-the-Watcher writes high alerts here on security-critical changes."
         action={
@@ -452,6 +452,7 @@ export function NotificationsPage() {
           ) : undefined
         }
       />
+      <HubTabs />
       <Segmented
         label="Notifications section"
         variant="solid"

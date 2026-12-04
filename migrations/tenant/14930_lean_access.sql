@@ -62,8 +62,7 @@ BEGIN
 END
 $fn$;
 
-DROP TRIGGER IF EXISTS user_role_personal_owner ON user_role;
-CREATE TRIGGER user_role_personal_owner
+CREATE OR REPLACE TRIGGER user_role_personal_owner
   BEFORE INSERT OR UPDATE ON user_role
   FOR EACH ROW EXECUTE FUNCTION user_role_personal_owner();
 
@@ -92,8 +91,7 @@ BEGIN
 END
 $fn$;
 
-DROP TRIGGER IF EXISTS role_code_locked ON role;
-CREATE TRIGGER role_code_locked
+CREATE OR REPLACE TRIGGER role_code_locked
   BEFORE UPDATE ON role
   FOR EACH ROW EXECUTE FUNCTION role_code_locked();
 

@@ -21,6 +21,10 @@ router.get("/", requirePermission(MODULE, "view"), controller.list);
 // isn't swallowed as an :id param.
 router.get("/mine", controller.mine);
 router.post("/mine/revoke-all", controller.killAllMine);
+// One person's sessions, for their page under Governance & Security › Users
+// (4 Dec 2026: the Sessions tab folded into each person). Two segments, so
+// "users" is never taken as a session id.
+router.get("/users/:userId", requirePermission(MODULE, "view"), controller.forUser);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);

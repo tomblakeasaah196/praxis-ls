@@ -30,11 +30,11 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import {
   type User,
   type Role,
-  type Capability,
   statusTone,
   shell,
 } from "./shared";
 import { useCan } from "@/lib/route-access";
+import { PersonPage } from "./person-access";
 
 /** What "Provision account" on an employee record hands over: the person to
  *  create the login for, resolved server-side from their employee row. Passed as
@@ -78,11 +78,12 @@ function UserForm({
    */
   const [invite, setInvite] = React.useState(true);
   const [status, setStatus] = React.useState(user?.status || "ACTIVE");
+  // Roles are chosen here only when the account is CREATED, so a new person
+  // has access from their first sign-in. Afterwards they live on the person's
+  // page with everything else about their access, signing authorities
+  // included (4 Dec 2026): this dialog edits who the person is, not what they
+  // can do.
   const [roleIds, setRoleIds] = React.useState<string[]>([]);
-  // Authority overlay (ISSUER/VALIDATOR/APPROVER/LINE_MANAGER) — layered on top of
-  // roles and read by requireCapability() on high-authority routes (e.g. disburse).
-  const allCaps = useList<Capability>("/capabilities");
-  const [capIds, setCapIds] = React.useState<string[]>([]);
   const [employeeId, setEmployeeId] = React.useState(
     user?.employee_id || seed?.employee_id || "",
   );
@@ -94,41 +95,11 @@ function UserForm({
   const inSandbox = tokenStore.getEnv() !== "live";
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [hydrating, setHydrating] = React.useState(editing);
 
   // The list endpoint omits role_ids; the detail endpoint carries them. Current
   // capabilities come from a separate endpoint (identity data, own writer).
-  React.useEffect(() => {
-    if (!user) return;
-    let live = true;
-    tenant<User>(`/users/${user.user_id}`)
-      .then((u) => {
-        if (live) setRoleIds(u.role_ids || []);
-      })
-      .catch(() => {
-        /* leave roles untouched if the read is denied */
-      })
-      .finally(() => {
-        if (live) setHydrating(false);
-      });
-    tenant<Capability[]>(`/capabilities/users/${user.user_id}`)
-      .then((cs) => {
-        if (live) setCapIds((cs || []).map((c) => c.capability_id));
-      })
-      .catch(() => {
-        /* leave caps untouched if the read is denied */
-      });
-    return () => {
-      live = false;
-    };
-  }, [user]);
-
   const toggleRole = (id: string) =>
     setRoleIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  const toggleCap = (id: string) =>
-    setCapIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
 
@@ -145,7 +116,6 @@ function UserForm({
             email,
             username: username || null,
             employee_id: employeeId || null,
-            role_ids: roleIds,
           },
         });
         // Status is a separate endpoint (audited transition, not a field patch).
@@ -155,11 +125,6 @@ function UserForm({
             body: { status },
           });
         }
-        // Capabilities are identity data with their own writer (replace-all).
-        await tenant(`/capabilities/users/${user.user_id}`, {
-          method: "PUT",
-          body: { capability_ids: capIds },
-        });
       } else {
         const created = await tenant<User & { invitation?: { sent?: boolean; error?: string } }>(
           "/users",
@@ -193,13 +158,6 @@ function UserForm({
           onSaved();
           return;
         }
-        // Assign capabilities only after the login exists (needs its user_id).
-        if (created?.user_id && capIds.length) {
-          await tenant(`/capabilities/users/${created.user_id}`, {
-            method: "PUT",
-            body: { capability_ids: capIds },
-          });
-        }
       }
       onSaved();
       onClose();
@@ -224,7 +182,7 @@ function UserForm({
       title={editing ? "Edit User" : "New User"}
       description={
         editing
-          ? "Changing roles re-resolves this user's grants on their next request."
+          ? "Who this person is. What they can do is on their page."
           : "The user signs in with this email and password. Roles decide what they can reach."
       }
     >
@@ -347,15 +305,12 @@ function UserForm({
           )}
         </div>
 
+        {!editing && (
         <Field
           label={tr("Roles")}
           /* @prose:keep roles ADD UP; reading this as an intersection grants
              more than was meant. It is the one thing the chip row cannot show. */
-          hint={
-            hydrating
-              ? "Loading current roles…"
-              : "Access is the union of every assigned role's grants."
-          }
+          hint="Access is the union of every assigned role's grants."
         >
           <div className="flex flex-wrap gap-1.5 rounded-lg border p-2">
             {roles.length === 0 && (
@@ -379,35 +334,7 @@ function UserForm({
           </div>
         </Field>
 
-        <Field
-          label={tr("Capabilities")}
-          about="A segregation-of-duties overlay. High-authority actions such as disbursing cash need one on top of the role grant."
-          /* @prose:keep the CEO holds every capability whatever is ticked here. */
-          hint="The CEO always has all of them."
-        >
-          <div className="flex flex-wrap gap-1.5 rounded-lg border p-2">
-            {(allCaps.rows || []).length === 0 && (
-              <span className="micro">
-                No capabilities defined. Normally the four standard ones are
-                seeded.
-              </span>
-            )}
-            {(allCaps.rows || []).map((c) => {
-              const on = capIds.includes(c.capability_id);
-              return (
-                <button
-                  key={c.capability_id}
-                  type="button"
-                  onClick={() => toggleCap(c.capability_id)}
-                  className={`chip ${on ? "on" : ""}`}
-                >
-                  {c.code}
-                </button>
-              );
-            })}
-          </div>
-        </Field>
-
+        )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button
@@ -549,7 +476,7 @@ export function UsersPage() {
    * ── THE DEEP LINK FROM AN EMPLOYEE RECORD ────────────────────────────────
    *
    * "Provision account" on somebody's HR dossier arrives here as
-   * `/security/users?provision=<employee_id>`, and this resolves it: it asks
+   * `/governance/users?provision=<employee_id>`, and this resolves it: it asks
    * the employees API who that is and opens the New-user dialog with their name,
    * email and employee link already filled in.
    *
@@ -639,6 +566,16 @@ export function UsersPage() {
   }
 
   const all = React.useMemo(() => rows || [], [rows]);
+  // One person's page (4 Dec 2026): `?user=<id>`, so it can be linked to
+  // and Back returns to the list.
+  const openUserId = params.get("user");
+  const openUser = (id: string | null) =>
+    setParams((prev) => {
+      const p = new URLSearchParams(prev);
+      if (id) p.set("user", id);
+      else p.delete("user");
+      return p;
+    });
   const list = all.filter((u) => {
     if (filter !== "ALL" && String(u.status || "").toUpperCase() !== filter)
       return false;
@@ -713,6 +650,9 @@ export function UsersPage() {
           >
             Edit
           </Button>
+          <Button size="sm" variant="outline" onClick={() => openUser(r.user_id)}>
+            {tr("Access")}
+          </Button>
         </RowActions>
       ),
     },
@@ -723,12 +663,24 @@ export function UsersPage() {
   ).length;
   const twofa = all.filter((u) => u.is_2fa_enabled).length;
 
+  if (openUserId) {
+    return (
+      <PersonPage
+        key={openUserId}
+        userId={openUserId}
+        roles={rolesQ.rows || []}
+        people={all}
+        onBack={() => openUser(null)}
+      />
+    );
+  }
+
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Security & Access" to="/security" />}
+        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
         title={tr("Users")}
-        description="Tenant user accounts. Roles decide reach; status decides whether they can sign in at all."
+        description="Tenant user accounts. Open a person to see and change everything they can do."
         action={
           can("create") && <Button onClick={() => setForm({ user: null })}>New user</Button>
         }
@@ -788,7 +740,7 @@ export function UsersPage() {
         error={error}
         loading={loading}
         rowKey={(r) => r.user_id}
-        onRowClick={(r) => setForm({ user: r })}
+        onRowClick={(r) => openUser(r.user_id)}
         empty={{
           title: "No users",
           hint: "Create the first user, or widen the filter.",
