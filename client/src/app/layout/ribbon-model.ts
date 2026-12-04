@@ -100,7 +100,6 @@ const EXTRA_AREA_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   "Smart Comms": CommsIcon,
   "Support & feedback": SupportIcon,
   "Vault & compliance": VaultIcon,
-  "Security & access": AREA_ICON["Security & Access"],
   "Settings & admin": SettingsIcon,
   "Master data": MasterIcon,
   "God mode": GodModeIcon,

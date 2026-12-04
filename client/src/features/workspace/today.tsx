@@ -136,7 +136,7 @@ export function TodayPage() {
             className="min-w-0"
             action={
               <AccessLink
-                to="/approvals"
+                to="/governance/approvals"
                 className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
               >
                 Open queue →
@@ -179,7 +179,7 @@ export function TodayPage() {
                     <li key={id || i}>
                       {id ? (
                         <AccessLink
-                          to={{ pathname: "/approvals", search: `?focus=${encodeURIComponent(id)}` }}
+                          to={{ pathname: "/governance/approvals", search: `?focus=${encodeURIComponent(id)}` }}
                           whenDenied="text"
                           className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
@@ -206,7 +206,7 @@ export function TodayPage() {
             className="min-w-0"
             action={
               <Link
-                to="/notifications"
+                to="/workspace/notifications"
                 className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
               >
                 All notifications →

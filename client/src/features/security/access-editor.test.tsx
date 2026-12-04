@@ -1,0 +1,85 @@
+/**
+ * The access editor (4 Dec 2026; SmartLS tracker I-01): one family is one
+ * choice, several modules are one choice, and Give All is one confirm. The
+ * clicks this saves are the point of the screen, so they are what is pinned.
+ */
+import { describe, it, expect, vi } from "vitest";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderScreen } from "@/test/screen-harness";
+import { AccessEditor } from "./access-editor";
+import type { AccessRow } from "@/lib/access-api";
+
+const ROWS: AccessRow[] = [
+  { module_key: "MOD-51", group_key: "transact", name: "Final Invoice", level: "work" },
+  { module_key: "MOD-55", group_key: "transact", name: "Journal Entries", level: "work" },
+  { module_key: "MOD-29", group_key: "fulfill", name: "Dossier", level: "view" },
+  {
+    module_key: "MOD-30",
+    group_key: "fulfill",
+    name: "Transit Order",
+    level: "custom",
+    flags: { can_read: true, can_delete: true },
+  },
+];
+
+function setup(rows = ROWS) {
+  const onSet = vi.fn(async () => undefined);
+  renderScreen(<AccessEditor rows={rows} subject="Finance" onSet={onSet} />);
+  return onSet;
+}
+
+describe("the families view", () => {
+  it("reads a family as its one level, or Mixed when its modules disagree", () => {
+    setup();
+    expect(screen.getByRole("combobox", { name: /Transact/ })).toHaveValue("work");
+    // Fulfil holds a View and a Custom module.
+    const fulfil = screen.getByRole("combobox", { name: /Fulfil/ });
+    expect(fulfil).toHaveValue("");
+    expect(within(fulfil).getByRole("option", { name: "Mixed" })).toBeInTheDocument();
+  });
+
+  it("gives a whole family in one choice", async () => {
+    const onSet = setup();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /Transact/ }), "approve");
+    expect(onSet).toHaveBeenCalledWith({ family: "transact" }, "approve");
+  });
+});
+
+describe("the modules view", () => {
+  it("sets one level on several modules from different families", async () => {
+    const onSet = setup();
+    await userEvent.click(screen.getByRole("radio", { name: "Modules" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Final Invoice" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Dossier" }));
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Level for the selected modules" }),
+      "full",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Set Selected" }));
+    expect(onSet).toHaveBeenCalledWith({ modules: ["MOD-51", "MOD-29"] }, "full");
+  });
+
+  it("names a Custom module's ticks behind its ⓘ", async () => {
+    setup();
+    await userEvent.click(screen.getByRole("radio", { name: "Modules" }));
+    expect(screen.getByRole("button", { name: "About Transit Order" })).toBeInTheDocument();
+  });
+});
+
+describe("Give All and Withdraw All", () => {
+  it("ask first, then write everything", async () => {
+    const onSet = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Give All" }));
+    expect(onSet).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Give All" }));
+    expect(onSet).toHaveBeenCalledWith({ all: true }, "full");
+  });
+
+  it("are not offered read-only", () => {
+    renderScreen(<AccessEditor rows={ROWS} subject="CEO" readOnly onSet={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Give All" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+});

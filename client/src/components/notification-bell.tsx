@@ -344,7 +344,7 @@ export function NotificationBell({
         </div>
 
         <Link
-          to="/notifications"
+          to="/workspace/notifications"
           onClick={() => setOpen(false)}
           className="block border-t px-3 py-2.5 text-center text-sm font-medium text-primary-ink transition-colors hover:bg-accent/50"
         >

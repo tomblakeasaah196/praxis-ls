@@ -39,10 +39,10 @@ import { passkeyDeviceStore } from "@/lib/passkey-devices";
 import { isPasskeySupported, platformAuthenticatorAvailable } from "@/lib/webauthn";
 
 /** Where the setting lives, spelled the way the navigation spells it. */
-export const PASSKEY_SETTING_PATH = "Configure → Security & access → My security";
+export const PASSKEY_SETTING_PATH = "My Workspace › My Security";
 
 /** The deep link the button follows; my-security reads `highlight`. */
-export const PASSKEY_SETTING_LINK = "/security/my-security?highlight=passkey";
+export const PASSKEY_SETTING_LINK = "/workspace/my-security?highlight=passkey";
 
 export function PasskeyNudge() {
   const { user } = useAuth();

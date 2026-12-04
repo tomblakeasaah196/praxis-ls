@@ -56,9 +56,8 @@ import { LeadsBoard } from "./sales/leads-board";
 import { SuccessStoriesPage } from "./sales/success-stories";
 import { UsersPage } from "./security/users";
 import { RolesPage } from "./security/roles";
-import { CapabilitiesPage } from "./security/capabilities";
-import { FieldVisibilityPage } from "./security/field-visibility";
-import { SessionsPage } from "./security/sessions";
+import { RoleHiddenFields } from "./security/field-visibility";
+import { MySessions } from "./security/sessions";
 import { ReportsPage } from "./vault/reports";
 import { ComplianceFlagsPage } from "./vault/compliance-flags";
 import { DocumentsPage } from "./vault/documents";
@@ -777,38 +776,36 @@ const AREAS: Area[] = [
         },
       },
       {
-        name: "Capabilities",
-        render: () => <CapabilitiesPage />,
-        routes: {
-          "/capabilities": [
-            {
-              capability_id: "cap1",
-              code: "ops.read",
-              description: "Read ops",
-            },
-          ],
-        },
-      },
-      {
-        name: "Field visibility",
-        render: () => <FieldVisibilityPage />,
+        name: "Role hidden fields",
+        // A section of the role page, so it is tested inside one.
+        render: () => (
+          <main>
+            <h1>Ops</h1>
+            <RoleHiddenFields role={{ role_id: "r1", name: "Ops", code: "OPS" }} />
+          </main>
+        ),
         routes: {
           "/field-visibility": [
             {
-              id: "fv1",
-              table_name: "clients",
-              column_name: "credit_limit",
+              field_visibility_id: "fv1",
+              role_id: "r1",
+              field_key: "dossier.margin",
               visibility: "masked",
             },
           ],
-          "/roles": [],
         },
       },
       {
-        name: "Sessions",
-        render: () => <SessionsPage />,
+        name: "My sessions",
+        // A section of My Security, so it is tested inside a page.
+        render: () => (
+          <main>
+            <h1>My Security</h1>
+            <MySessions />
+          </main>
+        ),
         routes: {
-          "/sessions": [
+          "/sessions/mine": [
             {
               session_id: "s1",
               user_id: "u1",

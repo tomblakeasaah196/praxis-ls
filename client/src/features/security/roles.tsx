@@ -1,44 +1,73 @@
 /**
- * Security — roles.
+ * Governance & Security › Roles: the role list, and one page per role
+ * (`?role=<id>`) that holds everything about it (owner decisions of 4 Dec
+ * 2026; SmartLS tracker I-01, I-03).
  *
- * Split out of `features/security/pages.tsx` in Phase 4 (audit F7).
+ * A role page shows, in this order: what the role can do (the access editor,
+ * by family or by module), what it cannot see (its hidden fields, which were
+ * the Field Visibility tab), and its Control Tower band. The permission matrix
+ * that used to be the only way to set access, one tick per click, is gone:
+ * giving a role a family is one choice, and everything is Give All.
+ *
+ * No code field. The code is made from the name by the server and never
+ * changes (I-03); the screen never shows it. Before, the CEO had to invent an
+ * uppercase key for every role, and an `edit` grant could rename a role's code
+ * to CEO, which is the bypass.
+ *
+ * New Role can Start From an existing role, which copies its access and hidden
+ * fields: the starter roles are the templates.
  */
 
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal, Field } from "@/components/ui/modal";
+import { Modal, Field, Select } from "@/components/ui/modal";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
+import { PageSkeleton } from "@/components/ui/skeleton";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
-import { num } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
 import { RowActions } from "@/components/ui/row-actions";
-import i18n from "@/lib/i18n";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
+import { useCan } from "@/lib/route-access";
+import {
+  copyRoleAccess,
+  fetchRoleRows,
+  setRoleLevel,
+  type AccessRow,
+} from "@/lib/access-api";
+import { AccessEditor } from "./access-editor";
+import { RoleHiddenFields } from "./field-visibility";
 import { RoleKpiPanel } from "./role-kpi-panel";
 import { type Role, ConfirmDelete, shell } from "./shared";
-import { useCan } from "@/lib/route-access";
+
+const CRUMB = <HubCrumb area="Governance & Security" to="/governance" />;
+const isCeoRole = (r: Role) => String(r.code).toUpperCase() === "CEO";
 
 function RoleForm({
   role,
+  roles,
   onClose,
   onSaved,
 }: {
   role: Role | null;
+  roles: Role[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: Role) => void;
 }) {
   const editing = !!role;
-  const [code, setCode] = React.useState(role?.code || "");
+  const can = useCan("MOD-67");
   const [name, setName] = React.useState(role?.name || "");
   const [description, setDescription] = React.useState(role?.description || "");
-  const [isLineManager, setIsLineManager] = React.useState(
-    !!role?.is_line_manager,
-  );
+  const [isLineManager, setIsLineManager] = React.useState(!!role?.is_line_manager);
+  const [fromRoleId, setFromRoleId] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -47,16 +76,17 @@ function RoleForm({
     setBusy(true);
     setError(null);
     const body = {
-      code,
       name,
       description: description || null,
       is_line_manager: isLineManager,
+      ...(!editing && fromRoleId ? { from_role_id: fromRoleId } : {}),
     };
     try {
-      if (editing && role)
-        await tenant(`/roles/${role.role_id}`, { method: "PATCH", body });
-      else await tenant("/roles", { method: "POST", body });
-      onSaved();
+      const saved =
+        editing && role
+          ? await tenant<Role>(`/roles/${role.role_id}`, { method: "PATCH", body })
+          : await tenant<Role>("/roles", { method: "POST", body });
+      onSaved(saved);
       onClose();
     } catch (err) {
       setError(errMsg(err));
@@ -70,22 +100,9 @@ function RoleForm({
       open
       onClose={onClose}
       title={editing ? "Edit Role" : "New Role"}
-      description="A role is a job area. Grants are attached to it on the Permission matrix tab."
+      description="A role is a job area. Everyone who holds it gets its access."
     >
-      <div className="space-y-4">
       <form className="space-y-4" onSubmit={submit}>
-        <Field
-          label={tr("Code")}
-          required
-          about="A short uppercase key, unique per tenant."
-        >
-          <Input
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            disabled={editing}
-            placeholder="FINANCE"
-          />
-        </Field>
         <Field label={tr("Name")} required>
           <Input
             value={name}
@@ -100,115 +117,243 @@ function RoleForm({
             placeholder="What this role is responsible for"
           />
         </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isLineManager}
-            onChange={(e) => setIsLineManager(e.target.checked)}
-            className="h-4 w-4 rounded border-input"
-          />
-          <span>Line manager: layers approval authority over this role</span>
-        </label>
+        {/* Copying a role's access is a grant write, which the API gates on
+            `approve`; offer it only to those who hold that. */}
+        {!editing && can("approve") && (
+          <Field
+            label={tr("Start From")}
+            about="Copies that role's access and hidden fields. Change anything afterwards."
+          >
+            <Select value={fromRoleId} onChange={(e) => setFromRoleId(e.target.value)}>
+              <option value="">{tr("An empty role")}</option>
+              {roles
+                .filter((r) => !isCeoRole(r))
+                .map((r) => (
+                  <option key={r.role_id} value={r.role_id}>
+                    {r.name}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+        )}
+        <Checkbox
+          checked={isLineManager}
+          onCheckedChange={setIsLineManager}
+          label={tr("Line Manager")}
+          about="People who hold this role can approve for the people who report to them."
+        />
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-          >
-            Cancel
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
           </Button>
-          <Button
-            type="submit"
-            loading={busy}
-            disabled={busy || !code || !name}
-          >
-            {editing ? "Save changes" : "Create role"}
+          <Button type="submit" loading={busy} disabled={busy || !name.trim()}>
+            {editing ? tr("Save Changes") : tr("Create Role")}
           </Button>
         </div>
       </form>
-      {/* The band step (KPI guide §7.2), after the identity fields because it
-          is after the GRANTS in meaning — which for a new role means after
-          this save. It saves on its own PUT: a band edit and a rename are
-          different acts with different audit lines. */}
-      {role ? (
-        <RoleKpiPanel roleId={role.role_id} />
-      ) : (
-        <p className="text-label text-muted-foreground">
-          {i18n.t("dash.roleKpiNeedsRole")}
-        </p>
-      )}
-      </div>
     </Modal>
+  );
+}
+
+function RolePage({
+  role,
+  roles,
+  onBack,
+  onChanged,
+}: {
+  role: Role;
+  roles: Role[];
+  onBack: () => void;
+  onChanged: () => void;
+}) {
+  const can = useCan("MOD-67");
+  const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
+  const [rows, setRows] = React.useState<AccessRow[] | null>(null);
+  const [loadErr, setLoadErr] = React.useState<string | null>(null);
+  const [editing, setEditing] = React.useState(false);
+  const [copyFrom, setCopyFrom] = React.useState("");
+  const ceo = isCeoRole(role);
+
+  const load = React.useCallback(() => {
+    setLoadErr(null);
+    fetchRoleRows(role.role_id)
+      .then(setRows)
+      .catch((e) => setLoadErr(errMsg(e)));
+  }, [role.role_id]);
+  React.useEffect(load, [load]);
+
+  async function copy() {
+    const from = roles.find((r) => r.role_id === copyFrom);
+    if (!from) return;
+    const ok = await confirm({
+      title: tr("Replace this role's access with a copy?"),
+      body: `${tr("Everything this role can do and every hidden field becomes the same as")} ${from.name}.`,
+      confirmLabel: tr("Copy Access"),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await copyRoleAccess(from.role_id, role.role_id);
+      toast.success(tr("Access copied."));
+      setCopyFrom("");
+      load();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  }
+
+  const ceoRows = React.useMemo(
+    () => (rows || []).map((r) => ({ ...r, level: "full" as const })),
+    [rows],
+  );
+
+  return (
+    <section className={shell}>
+      {confirmDialog}
+      <PageHeader
+        eyebrow={CRUMB}
+        title={role.name}
+        description={role.description || undefined}
+        action={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onBack}>
+              {tr("All Roles")}
+            </Button>
+            {can("edit") && !ceo && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                {tr("Edit Role")}
+              </Button>
+            )}
+          </div>
+        }
+      />
+      <HubTabs />
+      <div className="space-y-8">
+        {ceo && (
+          <Callout tone="info" title={tr("Always Full Access")}>
+            {tr("The CEO passes every check, so this role cannot be limited.")}
+          </Callout>
+        )}
+
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">{tr("Access")}</h2>
+            {!ceo && can("approve") && (
+              <div className="flex items-center gap-2">
+                <Select
+                  aria-label={tr("Copy access from")}
+                  value={copyFrom}
+                  onChange={(e) => setCopyFrom(e.target.value)}
+                  className="h-9 w-56"
+                >
+                  <option value="">{tr("Copy access from…")}</option>
+                  {roles
+                    .filter((r) => r.role_id !== role.role_id && !isCeoRole(r))
+                    .map((r) => (
+                      <option key={r.role_id} value={r.role_id}>
+                        {r.name}
+                      </option>
+                    ))}
+                </Select>
+                <Button size="sm" variant="outline" disabled={!copyFrom} onClick={copy}>
+                  {tr("Copy")}
+                </Button>
+              </div>
+            )}
+          </div>
+          {loadErr ? (
+            <ErrorState message={loadErr} />
+          ) : !rows ? (
+            <PageSkeleton rows={6} cols={2} />
+          ) : (
+            <AccessEditor
+              subject={role.name}
+              rows={ceo ? ceoRows : rows}
+              readOnly={ceo || !can("approve")}
+              onSet={async (target, level) => {
+                await setRoleLevel(role.role_id, target, level);
+                load();
+              }}
+            />
+          )}
+        </section>
+
+        {!ceo && <RoleHiddenFields role={role} />}
+
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">{tr("Control Tower Band")}</h2>
+          <RoleKpiPanel roleId={role.role_id} />
+        </section>
+      </div>
+      {editing && (
+        <RoleForm
+          role={role}
+          roles={roles}
+          onClose={() => setEditing(false)}
+          onSaved={onChanged}
+        />
+      )}
+    </section>
   );
 }
 
 export function RolesPage() {
   const can = useCan("MOD-67");
+  const [params, setParams] = useSearchParams();
   const { rows, error, loading, reload } = useList<Role>("/roles");
-  const [form, setForm] = React.useState<{ role: Role | null } | null>(null);
+  const [creating, setCreating] = React.useState(false);
   const [del, setDel] = React.useState<Role | null>(null);
   const all = React.useMemo(() => rows || [], [rows]);
+  const openId = params.get("role");
+  const open = openId ? all.find((r) => r.role_id === openId) : null;
+
+  const openRole = (id: string | null) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        if (id) n.set("role", id);
+        else n.delete("role");
+        return n;
+      },
+      { replace: false },
+    );
+
+  if (openId && open) {
+    return <RolePage role={open} roles={all} onBack={() => openRole(null)} onChanged={reload} />;
+  }
 
   const columns: Column<Role>[] = [
     {
-      key: "code",
-      label: "Code",
-      render: (r) => (
-        <span className="num font-medium text-primary-ink">{r.code}</span>
-      ),
-    },
-    {
       key: "name",
-      label: "Name",
-      render: (r) => (
-        <span className="font-medium text-foreground">{r.name}</span>
-      ),
+      label: "Role",
+      render: (r) => <span className="font-medium text-foreground">{r.name}</span>,
     },
     {
       key: "description",
       label: "Description",
-      render: (r) => (
-        <span className="text-muted-foreground">{r.description || "—"}</span>
-      ),
-    },
-    {
-      key: "is_line_manager",
-      label: "Authority",
-      render: (r) =>
-        r.is_line_manager ? <Pill tone="blue">Line manager</Pill> : "—",
+      render: (r) => <span className="text-muted-foreground">{r.description || "—"}</span>,
     },
     {
       key: "is_system",
       label: "Origin",
       render: (r) =>
-        r.is_system ? (
-          <Pill tone="mute">{tr("System")}</Pill>
-        ) : (
-          <Pill tone="ok">Tenant</Pill>
-        ),
+        r.is_system ? <Pill tone="mute">{tr("Starter")}</Pill> : <Pill tone="ok">{tr("Yours")}</Pill>,
     },
     {
       key: "_a",
       label: "",
       render: (r) => (
         <RowActions>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setForm({ role: r })}
-          >
-            Edit
+          <Button size="sm" variant="outline" onClick={() => openRole(r.role_id)}>
+            {tr("Open")}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!!r.is_system}
-            onClick={() => setDel(r)}
-          >
-            Delete
-          </Button>
+          {can("delete") && !r.is_system && (
+            <Button size="sm" variant="outline" onClick={() => setDel(r)}>
+              {tr("Delete")}
+            </Button>
+          )}
         </RowActions>
       ),
     },
@@ -217,48 +362,36 @@ export function RolesPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Security & Access" to="/security" />}
+        eyebrow={CRUMB}
         title={tr("Roles")}
-        description="Job areas, stored as rows rather than code. Seeded system roles can't be deleted."
-        action={
-          can("create") && <Button onClick={() => setForm({ role: null })}>New role</Button>
-        }
+        description="A role holds access; people get roles. Starter roles can be copied but not deleted."
+        action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New Role")}</Button>}
       />
       <HubTabs />
-      <KpiRow>
-        <KpiTile label={tr("Roles")} value={num(all.length)} />
-        <KpiTile
-          label="Tenant-defined"
-          value={num(all.filter((r) => !r.is_system).length)}
-        />
-        <KpiTile
-          label="Line-manager Roles"
-          value={num(all.filter((r) => r.is_line_manager).length)}
-        />
-      </KpiRow>
       <DataList
         columns={columns}
         rows={rows}
         error={error}
         loading={loading}
         rowKey={(r) => r.role_id}
-        onRowClick={(r) => setForm({ role: r })}
-        empty={{
-          title: "No roles",
-          hint: "Seeded defaults should appear here; add tenant-specific ones as needed.",
-        }}
+        onRowClick={(r) => openRole(r.role_id)}
+        empty={{ title: tr("No roles yet") }}
       />
-      {form && (
+      {creating && (
         <RoleForm
-          role={form.role}
-          onClose={() => setForm(null)}
-          onSaved={reload}
+          role={null}
+          roles={all}
+          onClose={() => setCreating(false)}
+          onSaved={(saved) => {
+            reload();
+            if (saved?.role_id) openRole(saved.role_id);
+          }}
         />
       )}
       {del && (
         <ConfirmDelete
-          title="Delete role"
-          what={`${del.code} · ${del.name}`}
+          title="Delete Role"
+          what={del.name}
           path={`/roles/${del.role_id}`}
           onClose={() => setDel(null)}
           onDone={reload}
@@ -267,5 +400,3 @@ export function RolesPage() {
     </section>
   );
 }
-
-/* ════════════════════════════ Capabilities ═══════════════════════════════ */

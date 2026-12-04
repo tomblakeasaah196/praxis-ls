@@ -94,10 +94,10 @@ export function ModuleCataloguePage() {
     <section className={pageShell.wide}>
       <PageHeader
         title="Module Catalogue"
-        description="Every MOD-xx the platform knows about: the same list that backs the permission matrix. Read-only."
+        description="Every MOD-xx the platform knows about: the same list role access is set on. Read-only."
         action={
-          <AccessLink to="/security/permissions">
-            <Button variant="outline">Permission matrix</Button>
+          <AccessLink to="/governance/roles">
+            <Button variant="outline">Roles</Button>
           </AccessLink>
         }
       />

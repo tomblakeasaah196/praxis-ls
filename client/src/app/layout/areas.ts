@@ -88,6 +88,13 @@ export const AREAS: Area[] = [
       // it is about the person signed in, and the owner asked for it as a tab
       // of My Workspace. Ungated: it reads only the caller's own marks.
       { key: "my-signature", label: "My Signature" },
+      // Your own alerts and their settings, then how you sign in (4 Dec 2026).
+      // Both are about the person signed in, like My HR and My Signature, and
+      // both were under admin areas (Governance; Security & Access) that most
+      // people cannot open. My Security is LAST, on the owner's word.
+      // Ungated: each reads only the caller's own rows.
+      { key: "notifications", label: "Notifications" },
+      { key: "my-security", label: "My Security" },
     ],
   },
   /**
@@ -284,32 +291,18 @@ export const AREAS: Area[] = [
     ],
   },
   {
-    key: "security",
-    label: "Security & Access",
-    basePath: "/security",
+    key: "governance",
+    label: "Governance & Security",
+    basePath: "/governance",
+    // Governance and Security & Access, merged on 4 Dec 2026 (see
+    // features/governance/hub.tsx for what went where). Work first, the
+    // people and roles that do it next, the record last.
     sections: [
-      { key: "overview", label: "Overview" },
+      { key: "approvals", label: "Approvals" },
+      { key: "workflows", label: "Workflows" },
       { key: "users", label: "Users" },
       { key: "roles", label: "Roles" },
-      { key: "permissions", label: "Permission Matrix" },
-      { key: "capabilities", label: "Capabilities" },
-      { key: "scopes", label: "Scopes" },
-      { key: "field-visibility", label: "Field Visibility" },
-      { key: "sessions", label: "Sessions" },
-      { key: "my-security", label: "My Security" },
-    ],
-  },
-  {
-    key: "governance",
-    label: "Governance",
-    basePath: "/governance",
-    // Routed at the top level rather than under /governance — the hub is a card
-    // grid over four standalone screens, which predates the hub.
-    sections: [
-      { key: "approvals", label: "Approvals", to: "/approvals" },
-      { key: "workflows", label: "Workflows", to: "/workflows" },
-      { key: "audit", label: "Audit Ledger", to: "/audit" },
-      { key: "notifications", label: "Notifications", to: "/notifications" },
+      { key: "audit", label: "Audit Ledger" },
     ],
   },
   {

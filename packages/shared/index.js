@@ -20,6 +20,7 @@ const siteBrand = require("./schemas/site-brand");
 const callSummary = require("./schemas/call-summary");
 const dictionaryPosting = require("./schemas/dictionary-posting");
 const expenseRate = require("./schemas/expense-rate");
+const access = require("./schemas/access");
 const clientPortal = require("./schemas/client-portal");
 const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
@@ -247,3 +248,9 @@ exports.transitionActions = transitionActions;
 // the CEO, the default answer deadline and the case stage. Shared because the
 // Discipline tab says "needs approval" on exactly the sanctions the API holds.
 exports.hrDiscipline = hrDiscipline;
+// Access levels (4 Dec 2026, tracker I-01): No Access, View, Work, Approve,
+// Full, as named sets of the nine permission ticks. Shared because the API
+// writes a level and the role screen reads a grant back as one: two copies of
+// the sets disagree, and the visible failure is a family that says Work over
+// a grant the server reads differently.
+exports.access = access;

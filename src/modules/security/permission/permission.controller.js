@@ -4,6 +4,7 @@
 const { asyncHandler } = require("../../../utils/errors");
 const { makeController } = require("../../../shared/crud/resource");
 const service = require("./permission.service");
+const accessService = require("./permission.access");
 
 // RBAC grants are identity data (env-independent) — pin to the live schema so
 // the grant matrix is the same one the enforcement path (rbac.js) reads.
@@ -30,4 +31,12 @@ const mine = asyncHandler(async (req, res) => {
   res.json({ data: await req.identityDb((c) => service.navAccess(c, req.user)) });
 });
 
-module.exports = { ...base, matrix, upsertGrant, mine };
+// Lean access writes. Identity data, like every grant.
+const setLevel = asyncHandler(async (req, res) => {
+  res.json({ data: await req.identityDb((c) => accessService.setRoleLevel(c, { data: req.body, actor: req.user })) });
+});
+const copyRole = asyncHandler(async (req, res) => {
+  res.json({ data: await req.identityDb((c) => accessService.copyRoleAccess(c, { data: req.body, actor: req.user })) });
+});
+
+module.exports = { ...base, matrix, upsertGrant, mine, setLevel, copyRole };

@@ -202,8 +202,9 @@ export const AREA_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   "Master data": MasterIcon,
   Vault: VaultIcon,
   Comms: CommsIcon,
-  "Security & Access": SecurityIcon,
-  Governance: GovernanceIcon,
+  // Governance and Security & Access became one area on 4 Dec 2026; it keeps
+  // the shield, which is what an administrator looks for.
+  "Governance & Security": SecurityIcon,
   "Settings & Admin": SettingsIcon,
 };
 

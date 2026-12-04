@@ -13,7 +13,7 @@ import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
@@ -556,7 +556,7 @@ export function AuditPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Governance" to="/governance" />}
+        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
         title="Audit Ledger"
         description="Append-only trail of every create, lock, post, reverse, permission change and AI action. Writes are blocked at the database, not just the API."
         action={
@@ -565,6 +565,7 @@ export function AuditPage() {
           ) : undefined
         }
       />
+      <HubTabs />
       <Segmented
         label="Audit section"
         variant="solid"

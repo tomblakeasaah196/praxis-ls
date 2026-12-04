@@ -1843,3 +1843,48 @@ export declare namespace hrDiscipline {
   const sanctionDecide: z.ZodType<{ note?: string | null }, unknown>;
   const sanctionRef: z.ZodType<{ hr_sanction_id: string }, unknown>;
 }
+
+export type AccessLevel = "none" | "view" | "work" | "approve" | "full";
+export type AccessFlag =
+  | "can_read" | "can_create" | "can_update" | "can_delete" | "can_approve"
+  | "can_validate" | "can_disburse" | "can_export" | "can_test";
+export type AccessFamily = "monitor" | "engage" | "fulfill" | "transact" | "empower" | "configure";
+export type AccessFlags = Record<AccessFlag, boolean>;
+export type AccessTarget =
+  | { modules: string[]; family?: undefined; all?: undefined }
+  | { family: AccessFamily; modules?: undefined; all?: undefined }
+  | { all: true; modules?: undefined; family?: undefined };
+export type RoleLevelInput = { role_id: string; level: AccessLevel } & AccessTarget;
+export type PersonLevelInput = { level: AccessLevel } & AccessTarget;
+export type RoleCreateInput = {
+  name: string;
+  description?: string | null;
+  is_line_manager?: boolean;
+  from_role_id?: string | null;
+};
+export type RoleUpdateInput = Partial<Omit<RoleCreateInput, "from_role_id">>;
+
+export declare namespace access {
+  const FLAGS: ReadonlyArray<AccessFlag>;
+  const LEVELS: ReadonlyArray<AccessLevel>;
+  const LEVEL_FLAGS: Readonly<Record<AccessLevel, ReadonlyArray<AccessFlag>>>;
+  const LEVEL_LABEL: Readonly<Record<AccessLevel | "custom", string>>;
+  const LEVEL_ABOUT: Readonly<Record<AccessLevel, string>>;
+  const RESERVED_CODES: ReadonlyArray<string>;
+  /** The full flag object a level writes. */
+  function flagsFor(level: AccessLevel): AccessFlags;
+  /** The level a grant equals exactly, or "custom". A missing grant is "none". */
+  function levelOf(grant: Partial<AccessFlags> | null | undefined): AccessLevel | "custom";
+  /** Position on the ladder; -1 for custom. */
+  function rank(level: AccessLevel | "custom"): number;
+  /** OR of several grants, the way the server combines a person's roles. */
+  function union(grants: ReadonlyArray<Partial<AccessFlags> | null | undefined>): AccessFlags;
+  /** A role code made from its name; clashes and reserved codes get a suffix. */
+  function roleCodeFromName(name: string, taken?: ReadonlyArray<string>): string;
+  const roleLevel: z.ZodType<RoleLevelInput, unknown>;
+  const personLevel: z.ZodType<PersonLevelInput, unknown>;
+  const copyRole: z.ZodType<{ from_role_id: string; to_role_id: string }, unknown>;
+  const copyPerson: z.ZodType<{ from_user_id: string }, unknown>;
+  const roleCreate: z.ZodType<RoleCreateInput, unknown>;
+  const roleUpdate: z.ZodType<RoleUpdateInput, unknown>;
+}

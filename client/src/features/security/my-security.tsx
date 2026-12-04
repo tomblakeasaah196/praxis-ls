@@ -79,6 +79,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
 import { SettingsCard, Field } from "@/components/settings/controls";
+import { MySessions } from "./sessions";
 
 /**
  * How often the authenticator asks, as the owner chooses it (14401).
@@ -613,7 +614,7 @@ export function MySecurityPage() {
       {confirmDialog}
       {promptDialog}
       <PageHeader
-        eyebrow={<HubCrumb area="Security & Access" to="/security" />}
+        eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title="My Security"
         description="How you get into your account: a passkey on this device, a Quick PIN, your password and an authenticator app."
       />
@@ -1094,6 +1095,10 @@ export function MySecurityPage() {
           </SettingsCard>
         </div>
 
+        {/* Where you are signed in. Was the "mine" half of the Sessions tab
+            under Security & Access, which went when My Security moved to My
+            Workspace (4 Dec 2026). */}
+        <MySessions />
       </div>
     </section>
   );

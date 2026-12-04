@@ -313,8 +313,19 @@ async function setStatus(client, id, status) {
   const { rows } = await client.query("UPDATE app_user SET status = $2, updated_at = now() WHERE user_id = $1 RETURNING " + SAFE_COLS, [id, status]);
   return rows[0] || null;
 }
+/**
+ * Replace a person's ASSIGNED roles. Their own-access role (14950) is not one
+ * of those: the user form never shows it, so it never sends it, and a save
+ * that deleted it would quietly take away every extra they were given. It is
+ * left in place; 14950's trigger refuses one named for somebody else.
+ */
 async function setRoles(client, id, roleIds) {
-  await client.query("DELETE FROM user_role WHERE user_id = $1", [id]);
+  await client.query(
+    `DELETE FROM user_role ur
+      WHERE ur.user_id = $1
+        AND NOT EXISTS (SELECT 1 FROM role r WHERE r.role_id = ur.role_id AND r.personal_user_id IS NOT NULL)`,
+    [id],
+  );
   for (const rid of roleIds || []) {
     /// eslint-disable-next-line no-await-in-loop
     await client.query("INSERT INTO user_role (user_id, role_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", [id, rid]);
@@ -324,14 +335,20 @@ async function roleCodes(client, id) {
   const { rows } = await client.query("SELECT r.code FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = $1", [id]);
   return rows.map((r) => r.code);
 }
+/** A person's ASSIGNED roles: never their own-access role (14950), which no
+ *  form shows and nobody assigns. Every caller compares these with what a
+ *  role picker sends (SEC H4), or shows them as role chips. */
 async function roleIds(client, id) {
-  const { rows } = await client.query("SELECT role_id FROM user_role WHERE user_id = $1", [id]);
+  const { rows } = await client.query(
+    "SELECT ur.role_id FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = $1 AND r.personal_user_id IS NULL",
+    [id],
+  );
   return rows.map((r) => r.role_id);
 }
 /** Display names of a user's roles (system roles first), for the account menu. */
 async function roleNames(client, id) {
   const { rows } = await client.query(
-    "SELECT r.name FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = $1 ORDER BY r.is_system DESC, r.name",
+    "SELECT r.name FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = $1 AND r.personal_user_id IS NULL ORDER BY r.is_system DESC, r.name",
     [id],
   );
   return rows.map((r) => r.name);

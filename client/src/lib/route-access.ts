@@ -118,7 +118,14 @@ export function moduleForPath(pathname: string): string | null | undefined {
  * of your access" for anyone who is not an administrator: the first thing a new operations officer
  * with sixty-seven unread notifications is likely to press (tenant report, 17 Nov 2026).
  */
-const OWN_ACCOUNT = ["/security/my-security", "/notifications"];
+// Both moved to My Workspace on 4 Dec 2026. The old addresses redirect there,
+// and stay listed so a link to one is never refused on the way.
+const OWN_ACCOUNT = [
+  "/workspace/my-security",
+  "/workspace/notifications",
+  "/security/my-security",
+  "/notifications",
+];
 
 /**
  * Pages whose server grants access PER RECORD, beyond the module grant.
