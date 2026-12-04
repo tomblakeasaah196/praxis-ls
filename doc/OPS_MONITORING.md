@@ -90,7 +90,7 @@ written twice:
 | Collector | `host-stats` (main `docker-compose.yml`) | `host-stats` in `/opt/praxis-ops/monitoring` |
 | Same script | `scripts/ops/host-collector.js` | the same, `HOST_PROFILE=ops`, `HOST_STATS_HISTORY=1` |
 | Grouped by | compose service (App, Worker, Database...) | compose project and service: Standby Database Copy, Standby App, Backup Agent, Watcher, Admin Console, Call Relay |
-| Disk split into | databases, documents, backups, images, logs | Backups Held Here, Standby Database Copies, Docker Images (including `/var/lib/containerd`), logs |
+| Disk split into | databases, documents, backups (data/backups and backups/), images (including `/var/lib/containerd`), logs | Backups Held Here, Standby Database Copies, Docker Images (including `/var/lib/containerd`), logs |
 | History | `platform.perf_sample` (35 days) | `hoststats/host-history.json`: every minute for 25 hours, every hour for 36 days |
 | Shaped by | `src/services/platform/host-perf.js` | the same file, beside the watch service |
 | Served by | `GET /api/platform/ops/monitoring/performance` | `GET /watch/performance` (a watch pass) |

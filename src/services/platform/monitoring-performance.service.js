@@ -131,8 +131,16 @@ async function addSample(row) {
  * What fills the disk, hourly: the collector's folder sizes, and the
  * databases measured by Postgres itself (tenant databases summed, the platform
  * database on its own). Never throws.
+ *
+ * Not while a RUNNING collector has yet to measure its folders: it does that
+ * in the background for a few minutes after every start (each deploy), and an
+ * hourly row written meanwhile held the databases alone, so the Disk card
+ * showed them and one large System and Other for the next hour. It waits for
+ * the next minute instead. With no collector at all, the databases are still
+ * recorded on their own.
  */
 async function recordDiskUse(stats) {
+  if (stats && stats.fresh && stats.doc && !stats.doc.uses) return false;
   const parts = { ...((stats.doc && stats.doc.uses) || {}) };
   try {
     const { rows } = await write(
