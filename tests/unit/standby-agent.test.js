@@ -24,7 +24,18 @@ describe("standby agent: the copy's app settings", () => {
     expect(env.TURN_HOST_OVERRIDE).toBe("turn2.example");
     expect(env.TURN_HOST_BACKUP).toBe("turn.example");
     expect(env.TURN_EXTERNAL_IP).toBe("203.0.113.9/10.0.0.9");
-    expect(text.lastIndexOf("DB_HOST=postgres")).toBeGreaterThan(text.indexOf("DB_HOST=localhost"));
+    // Main's own line for a key the agent sets is left out: one value per key.
+    expect(text).not.toContain("DB_HOST=localhost");
+    expect(text.match(/^DB_HOST=/gm)).toHaveLength(1);
+  });
+
+  test("the copy's app never reads the role note, or it stands down when this server takes over", () => {
+    const withNote = ["STANDBY_ROLE_URL=https://admin.example/watch/role", "ENCRYPTION_KEY='k'", ""].join("\n");
+    for (const active of [false, true]) {
+      const text = plan.buildAppEnv(withNote, {}, { active });
+      expect(plan.parseEnv(text).STANDBY_ROLE_URL).toBe("");
+      expect(text).not.toContain("admin.example/watch/role");
+    }
   });
 
   test("as the copy: read-only connections and no jobs; standing in: neither", () => {

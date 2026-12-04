@@ -187,6 +187,12 @@ its report by email.
    praxisls.com one, the ops server its web server's internal one). The ops server
    reads the list from the copy (`platform.subdomain`, `is_custom_domain`), so a
    new one needs no change here. smartlsgroup.com and www since 4 Dec 2026.
-5. **The main server reads the note**: `STANDBY_ROLE_URL=https://admin.praxisls.com/watch/role`
+5. **The way back**: the main server's `standby-link` (compose profile `standby`)
+   runs, so after a switch its Postgres can copy back from the ops server. Every
+   deploy starts it when `STANDBY_OPS_HOST` and `/etc/praxis/standby-link/link_key`
+   are there (`scripts/deploy.sh`); by hand:
+   `docker compose --profile standby up -d standby-link`, then
+   `docker exec <postgres> pg_isready -h standby-link -p 5433`.
+6. **The main server reads the note**: `STANDBY_ROLE_URL=https://admin.praxisls.com/watch/role`
    in its `.env`, then a deploy.
-6. **The first drill**, on the owner's go; the numbers go in section 8.
+7. **The first drill**, on the owner's go; the numbers go in section 8.

@@ -86,3 +86,11 @@ test("sign-in refusals are recognised by what servers say", () => {
   expect(mail.isSignInRefusal("AUTH PLAIN: 535 5.7.8 Error: authentication failed")).toBe(true);
   expect(mail.isSignInRefusal("connect ECONNREFUSED")).toBe(false);
 });
+
+test("a display name in SMTP_FROM stays in the header and out of the envelope", () => {
+  expect(mail.splitFrom("Praxis LS Ops <admin@example.com>")).toEqual({ from: "admin@example.com", fromHeader: "Praxis LS Ops <admin@example.com>" });
+  expect(mail.splitFrom("admin@example.com")).toEqual({ from: "admin@example.com", fromHeader: "Praxis LS <admin@example.com>" });
+  const injected = ["Ops <a@example.com>", "Bcc: x@evil.test"].join(String.fromCharCode(13, 10));
+  expect(mail.splitFrom(injected).fromHeader).not.toContain(String.fromCharCode(10));
+  expect(mail.splitFrom(injected).fromHeader).not.toContain(String.fromCharCode(13));
+});

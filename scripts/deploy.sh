@@ -796,6 +796,24 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# The way back to the ops server's live copy (doc/STANDBY_RUNBOOK.md). After a
+# switch, this server's Postgres copies back from the ops server through this
+# tunnel; on the first drill (4 Dec 2026) it had never been started, so the
+# switch back could not have begun. Started whenever this host is set up for
+# the standby: the ops server's address in .env and the tunnel key on disk. It
+# publishes no port. Not fatal: the live copy itself does not use it.
+# ---------------------------------------------------------------------------
+STANDBY_OPS="$(grep -E '^STANDBY_OPS_HOST=' .env 2>/dev/null | cut -d= -f2- | tr -d '"'"'"'' | tr -d '\r' || true)"
+if [ -n "$STANDBY_OPS" ] && [ -f /etc/praxis/standby-link/link_key ]; then
+  echo "── standby link (the way back to the ops server's copy)"
+  if docker compose --profile standby up -d --no-deps standby-link; then
+    echo "   standby-link up"
+  else
+    echo "   ! standby-link did not start: docker compose --profile standby logs --tail=50 standby-link"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 # Readiness gate.
 #
 # OBS-I4 / TEST-D4. The old gate was `curl /api/health`, which could not fail —

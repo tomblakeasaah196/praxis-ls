@@ -70,6 +70,7 @@ function sibling(name, repoPath) {
 }
 const objects = sibling("objects", "../../../src/services/platform/standby/objects");
 const roleNote = sibling("role", "../../../src/services/platform/standby/role");
+const sqlSplit = sibling("sql-split", "../../../src/services/platform/standby/sql-split");
 // Optional: without it the agent logs instead of emailing.
 const mail = sibling("mail", "../../backup-agent/mail");
 
@@ -297,6 +298,39 @@ function creds() {
   };
 }
 
+/**
+ * A schema dump, loaded in batches of statements, one round trip each. psql
+ * sends a dump one statement at a time, and the way back crosses the Atlantic:
+ * on the first drill (4 Dec 2026) tenant_acme's 13,492 statements went at 7 a
+ * second, and the 15-minute limit cut the load half way. Each batch is its own
+ * transaction, on one session, so the dump's SET lines hold for all of them.
+ */
+async function loadSchema(target, db, text, { batch = 250 } = {}) {
+  // pg_dump 16.10+ brackets the dump in psql meta-commands (\restrict).
+  const sql = text.split("\n").filter((l) => !/^\\/.test(l)).join("\n");
+  let statements;
+  try {
+    statements = sqlSplit.split(sql);
+  } catch (err) {
+    if (!(err instanceof sqlSplit.UnsplittableSql)) throw err;
+    statements = [sql.replace(/;\s*$/, "")]; // one batch, one round trip
+  }
+  const cli = await connect(target, db, { queryTimeoutMs: 10 * 60_000, options: "-c praxis.no_capture=on" });
+  try {
+    for (let i = 0; i < statements.length; i += batch) {
+      const part = statements.slice(i, i + batch);
+      try {
+        await cli.query(part.map((s) => `${s};`).join("\n"));
+      } catch (err) {
+        throw new Error(`schema load failed in statements ${i + 1} to ${i + part.length} of ${statements.length}: ${err.message}`);
+      }
+    }
+  } finally {
+    await cli.end().catch(() => {});
+  }
+  return statements.length;
+}
+
 async function connect(where, database, extra = {}) {
   const c = creds();
   const cli = new Client({
@@ -509,10 +543,7 @@ async function buildCopy(db, { source = CFG.mainDb, target = CFG.localDb, subNam
         `--snapshot=${rows[0].s}`, "--schema-only", "--no-subscriptions", "-f", file],
       { env: { PGPASSWORD: c.password }, timeoutMs: 15 * 60_000 });
       if (dump.code !== 0) throw new Error(`schema dump failed: ${dump.err.trim().slice(-400)}`);
-      const load = await run("psql", ["-h", target.host, "-p", String(target.port), "-U", c.user, "-d", db,
-        "-q", "-v", "ON_ERROR_STOP=1", "-o", "/dev/null", "-f", file],
-      { env: { PGPASSWORD: c.password, PGOPTIONS: "-c praxis.no_capture=on" }, timeoutMs: 15 * 60_000 });
-      if (load.code !== 0) throw new Error(`schema load failed: ${load.err.trim().slice(-400)}`);
+      await loadSchema(target, db, await fsp.readFile(file, "utf8"));
     } finally {
       await fsp.rm(tmp, { recursive: true, force: true });
     }
