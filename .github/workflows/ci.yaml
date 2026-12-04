@@ -993,15 +993,18 @@ jobs:
       - name: Two Postgres 16 servers, the main one with logical replication
         # Started by hand rather than as services: a service container cannot
         # be given `-c wal_level=logical`, and the copy must reach the main one
-        # by name on a network of their own.
+        # by name on a network of their own. Both with production's connection
+        # count (300): the sandbox reset is one transaction over every table of
+        # a schema, and the lock table grows with max_connections, so the stock
+        # 100 runs out where production does not.
         run: |
           docker network create standby
           docker run -d --name main-db --network standby -p 5432:5432 \
             -e POSTGRES_USER=praxis-admin -e POSTGRES_PASSWORD=ci-only-not-a-secret -e POSTGRES_DB=praxis_platform \
-            pgvector/pgvector:pg16 postgres -c wal_level=logical -c max_replication_slots=20 -c max_wal_senders=20
+            pgvector/pgvector:pg16 postgres -c max_connections=300 -c wal_level=logical -c max_replication_slots=20 -c max_wal_senders=20
           docker run -d --name copy-db --network standby -p 5433:5432 \
             -e POSTGRES_USER=praxis-admin -e POSTGRES_PASSWORD=ci-only-not-a-secret \
-            pgvector/pgvector:pg16 postgres -c wal_level=logical -c max_logical_replication_workers=16 \
+            pgvector/pgvector:pg16 postgres -c max_connections=300 -c max_locks_per_transaction=128 -c wal_level=logical -c max_logical_replication_workers=16 \
             -c max_worker_processes=24 -c max_sync_workers_per_subscription=4
           for i in $(seq 1 60); do
             docker exec main-db pg_isready -U praxis-admin -q && docker exec copy-db pg_isready -U praxis-admin -q && break

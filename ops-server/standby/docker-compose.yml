@@ -34,12 +34,16 @@ services:
     # wal_level=logical: while this server stands in, the main server catches
     # up from it the same way. 300 connections: the app's own budget check
     # (src/config/connection-budget.js) wants what the main server has.
+    # Twice the main server's locks per transaction: the copy replays a whole
+    # transaction at once, and a sandbox reset touches every table of a schema.
     command:
       - postgres
       - -c
       - wal_level=logical
       - -c
       - max_connections=300
+      - -c
+      - max_locks_per_transaction=128
       - -c
       - max_replication_slots=20
       - -c
