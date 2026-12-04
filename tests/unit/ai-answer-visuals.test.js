@@ -202,3 +202,37 @@ describe("the download reads the table again, with today's rights", () => {
     await expect(replayTable(client, { user, registry, table: visuals.toJSON().tables[0], onLive })).rejects.toThrow(/permission/);
   });
 });
+
+test("all eight strict tools together stay inside Claude's grammar budget (no optional, no union fields)", () => {
+  const { DATA_TOOLS } = require("../../src/services/ai/data-tools");
+  const budget = (schema, out = { optional: 0, unions: 0 }) => {
+    if (!schema || typeof schema !== "object") return out;
+    if (Array.isArray(schema.anyOf) || Array.isArray(schema.oneOf) || Array.isArray(schema.type)) out.unions += 1;
+    if (schema.properties) {
+      const req = new Set(schema.required || []);
+      for (const [k, v] of Object.entries(schema.properties)) {
+        if (!req.has(k)) out.optional += 1;
+        budget(v, out);
+      }
+    }
+    if (schema.items) budget(schema.items, out);
+    return out;
+  };
+  const tools = [...DATA_TOOLS, ...V.visualTools()];
+  expect(tools.filter((t) => t.function.strict)).toHaveLength(8); // Claude allows 20
+  const total = tools.reduce((acc, t) => {
+    const b = budget(t.function.parameters);
+    return { optional: acc.optional + b.optional, unions: acc.unions + b.unions };
+  }, { optional: 0, unions: 0 });
+  expect(total).toEqual({ optional: 0, unions: 0 });
+});
+
+test("the strict spellings of 'nothing' reach the engine as absent", async () => {
+  const { visuals } = turn(staff(30));
+  await visuals.run(call("show_figures", { figures: [{ label: "Employees", dataset: "d1", op: "count", column: "", filters: [], unit: "" }] }), { canOpen: open });
+  await visuals.run(call("show_table", { title: "Staff", dataset: "d1", columns: [], filters: [], sort_by: "", order: "default" }), { canOpen: open });
+  const out = visuals.toJSON();
+  expect(out.figures[0]).toMatchObject({ value: 30, unit: null });
+  expect(out.tables[0].total).toBe(30);
+  expect(out.tables[0].columns.length).toBeGreaterThan(0);
+});

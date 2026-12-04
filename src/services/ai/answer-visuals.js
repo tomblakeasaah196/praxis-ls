@@ -49,20 +49,11 @@ const CHART_KINDS = ["bar", "horizontal_bar", "stacked_bar", "line", "area", "do
 const PRESENTATION = new Set(["show_figures", "show_chart", "show_table", "show_links", "suggest_follow_ups"]);
 const LOOKUP = new Set(["find_screen"]);
 
-const nullable = (schema) => ({ anyOf: [schema, { type: "null" }] });
-const FILTERS = nullable({
-  type: "array",
-  items: {
-    type: "object",
-    properties: {
-      column: { type: "string" },
-      op: { type: "string", enum: ["eq", "ne", "contains", "starts_with", "gt", "gte", "lt", "lte", "in", "empty", "not_empty"] },
-      value: { anyOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }, { type: "null" }] },
-    },
-    required: ["column", "op", "value"],
-    additionalProperties: false,
-  },
-});
+// Same rule as the data tools (data-tools.js): no optional and no union-typed
+// fields in any strict schema, because Claude refuses the WHOLE request past 24
+// optional or 16 union parameters across all strict tools. "Nothing" is an
+// empty value: [] , "" , "default".
+const { FILTERS, ORDER, normalise } = require("./data-tools");
 const fn = (name, description, properties) => ({
   type: "function",
   function: {
@@ -86,9 +77,9 @@ const SHOW_FIGURES = fn(
           label: { type: "string", description: "Two or three words, in the language of the question." },
           dataset: { type: "string" },
           op: { type: "string", enum: ["count", "count_distinct", "sum", "avg", "min", "max"] },
-          column: nullable({ type: "string" }),
+          column: { type: "string", description: "\"\" for a plain count of rows." },
           filters: FILTERS,
-          unit: nullable({ type: "string", description: "A currency code (XAF, EUR, USD), %, or a short word. Null for a plain count." }),
+          unit: { type: "string", description: "A currency code (XAF, EUR, USD), %, or a short word; \"\" for a plain count." },
         },
         required: ["label", "dataset", "op", "column", "filters", "unit"],
         additionalProperties: false,
@@ -118,7 +109,7 @@ const SHOW_CHART = fn(
         additionalProperties: false,
       },
     },
-    unit: nullable({ type: "string" }),
+    unit: { type: "string", description: "A currency code, %, or a short word; \"\" for none." },
   },
 );
 
@@ -129,10 +120,10 @@ const SHOW_TABLE = fn(
   {
     title: { type: "string" },
     dataset: { type: "string" },
-    columns: nullable({ type: "array", items: { type: "string" }, description: "Columns in the order to show; null for a sensible default." }),
+    columns: { type: "array", items: { type: "string" }, description: "Columns in the order to show; [] for a sensible default." },
     filters: FILTERS,
-    sort_by: nullable({ type: "string" }),
-    descending: nullable({ type: "boolean" }),
+    sort_by: { type: "string", description: "\"\" for the dataset's own order." },
+    order: ORDER,
   },
 );
 
@@ -299,6 +290,11 @@ class AnswerVisuals {
       /* @silent:parse — strict tools arrive as valid JSON; anything else is answered as missing arguments below. */
       args = {};
     }
+    args = normalise(args);
+    if (Array.isArray(args.figures)) {
+      args.figures = args.figures.map((f) => normalise({ ...f, ...(f && f.unit === "" ? { unit: null } : {}) }));
+    }
+    if (args.unit === "") args.unit = null;
     try {
       switch (name) {
         case "show_figures": return this.addFigures(args);
