@@ -411,7 +411,7 @@ export function OrganisationPage() {
           </span>
         </button>
         {n.members.length ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             {shown.map((p) => personAvatar(p, p.employee_id === n.head_employee_id))}
             {n.members.length > shown.length && (
               <button
@@ -455,7 +455,7 @@ export function OrganisationPage() {
             <span className="micro">{model.unplaced.length}</span>
           </div>
           {model.unplaced.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-3">
               {model.unplaced.map((p) => personAvatar(p))}
             </div>
           )}
