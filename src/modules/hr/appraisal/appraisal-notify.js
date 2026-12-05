@@ -1,0 +1,177 @@
+/**
+ * Telling people about an appraisal round when it moves (owner, 5 Dec 2026).
+ *
+ * Three moments, each a bell and a phone push through the usual path:
+ *
+ *   OPENED     every person in the round: "Rate yourself on your KPIs".
+ *   RELEASED   each person: "Your review is ready"; HR: how many were released.
+ *   RESPONDED  HR and the manager who submitted it: the employee acknowledged
+ *              the review, or disputed it and said why. A dispute is HIGH.
+ *
+ * Best effort, like every notification: a failure here never fails the move it
+ * describes. Each function returns how many people were told.
+ */
+"use strict";
+
+const { logger } = require("../../../config/logger");
+const { categoryFor } = require("../../../shared/notifications/categories");
+
+const MODULE = "MOD-13";
+const EVENTS = {
+  OPENED: "appraisal.cycle_opened",
+  RELEASED: "appraisal.cycle_released",
+  RESPONDED: "appraisal.review_responded",
+};
+
+const MY_REVIEWS_URL = "/workspace/my-hr?tab=reviews";
+const HR_URL = "/hr/appraisals";
+
+const envCtx = (client) => ({
+  // The queued delivery runs in THIS connection's environment: nothing from
+  // TEST may push or email anyone (notify-events.js).
+  env: client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live",
+});
+
+/** The line an employee reads when a round opens. Pure. */
+function describeOpened({ cycleName }) {
+  return `Rate yourself on your KPIs for ${cycleName || "this round"}. Your manager rates you afterwards.`;
+}
+
+/** The line an employee reads when their review is released. Pure. */
+function describeReleased({ cycleName }) {
+  return `Your review for ${cycleName || "this round"} is ready. Read it, then acknowledge it or say why you disagree.`;
+}
+
+/** The line HR and the manager read when an employee answers. Pure. */
+function describeResponded({ employeeName, cycleName, agree, comment }) {
+  const who = employeeName || "An employee";
+  const round = cycleName || "this round";
+  if (agree) return `${who} acknowledged their review for ${round}.`;
+  const why = String(comment || "").trim();
+  return `${who} disputed their review for ${round}.${why ? ` They said: ${why}` : ""}`;
+}
+
+/** Active user ids for a set of employees. */
+async function usersOf(client, employeeIds) {
+  if (!employeeIds.length) return [];
+  const { rows } = await client.query(
+    "SELECT user_id FROM app_user WHERE employee_id = ANY($1::uuid[]) AND status = 'ACTIVE'",
+    [employeeIds],
+  );
+  return rows.map((r) => r.user_id);
+}
+
+/** Everyone who can approve appraisals (HR), as user ids. */
+async function hrUsers(client) {
+  const notifRepo = require("../../notification/notification.repo");
+  return notifRepo.recipientsWithPermission(client, MODULE, "approve");
+}
+
+/** A round opened: tell every person in it. */
+async function tellOpened(client, { cycle, employeeIds = [] }) {
+  try {
+    if (!cycle || !employeeIds.length) return 0;
+    const notifService = require("../../notification/notification.service");
+    const targets = await usersOf(client, employeeIds);
+    if (!targets.length) return 0;
+    return await notifService.notifyMany(client, targets, {
+      eventTypeKey: EVENTS.OPENED,
+      title: "Self-assessment is open",
+      body: describeOpened({ cycleName: cycle.name }),
+      entityRef: `appraisal_cycle:${cycle.appraisal_cycle_id}`,
+      url: MY_REVIEWS_URL,
+      category: categoryFor(EVENTS.OPENED),
+      priority: "NORMAL",
+      ctx: envCtx(client),
+    });
+  } catch (err) {
+    logger.warn({ err }, "[appraisal] could not tell people a round opened");
+    return 0;
+  }
+}
+
+/** A round released: each person with a review, and HR. */
+async function tellReleased(client, { cycle, actor = {} }) {
+  try {
+    if (!cycle) return 0;
+    const notifService = require("../../notification/notification.service");
+    const { rows } = await client.query(
+      `SELECT employee_id FROM appraisal_review
+        WHERE appraisal_cycle_id = $1 AND status <> 'DRAFT'`,
+      [cycle.appraisal_cycle_id],
+    );
+    const own = await usersOf(client, rows.map((r) => r.employee_id));
+    const entityRef = `appraisal_cycle:${cycle.appraisal_cycle_id}`;
+    let told = 0;
+    if (own.length) {
+      told += await notifService.notifyMany(client, own, {
+        eventTypeKey: EVENTS.RELEASED,
+        title: "Your review is ready",
+        body: describeReleased({ cycleName: cycle.name }),
+        entityRef,
+        url: MY_REVIEWS_URL,
+        category: categoryFor(EVENTS.RELEASED),
+        priority: "NORMAL",
+        ctx: envCtx(client),
+      });
+    }
+    const hr = (await hrUsers(client)).filter((u) => u !== actor.user_id && !own.includes(u));
+    if (hr.length) {
+      told += await notifService.notifyMany(client, hr, {
+        eventTypeKey: EVENTS.RELEASED,
+        title: "Reviews released",
+        body: `${rows.length} ${rows.length === 1 ? "review was" : "reviews were"} released for ${cycle.name}.`,
+        entityRef,
+        url: HR_URL,
+        category: categoryFor(EVENTS.RELEASED),
+        priority: "NORMAL",
+        ctx: envCtx(client),
+      });
+    }
+    return told;
+  } catch (err) {
+    logger.warn({ err }, "[appraisal] could not tell people a round was released");
+    return 0;
+  }
+}
+
+/** An employee answered: HR and the manager who submitted it, not the employee. */
+async function tellResponded(client, { review, agree, comment = null, actor = {} }) {
+  try {
+    if (!review) return 0;
+    const notifService = require("../../notification/notification.service");
+    const owner = await usersOf(client, [review.employee_id]);
+    const targets = new Set(await hrUsers(client));
+    if (review.submitted_by) targets.add(review.submitted_by);
+    const told = [...targets].filter((u) => u !== actor.user_id && !owner.includes(u));
+    if (!told.length) return 0;
+    return await notifService.notifyMany(client, told, {
+      eventTypeKey: EVENTS.RESPONDED,
+      title: agree ? "Review acknowledged" : "Review disputed",
+      body: describeResponded({
+        employeeName: review.employee_name,
+        cycleName: review.cycle_name,
+        agree,
+        comment,
+      }),
+      entityRef: `appraisal_review:${review.appraisal_review_id}`,
+      url: HR_URL,
+      category: categoryFor(EVENTS.RESPONDED),
+      priority: agree ? "NORMAL" : "HIGH",
+      ctx: envCtx(client),
+    });
+  } catch (err) {
+    logger.warn({ err }, "[appraisal] could not tell anyone a review was answered");
+    return 0;
+  }
+}
+
+module.exports = {
+  EVENTS,
+  describeOpened,
+  describeReleased,
+  describeResponded,
+  tellOpened,
+  tellReleased,
+  tellResponded,
+};

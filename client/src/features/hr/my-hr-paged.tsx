@@ -87,9 +87,10 @@ export function PagedView<T>({
   const [page, setPage] = React.useState(0);
   const q = useDebounced(term.trim(), 300);
 
-  // A new search or year starts at the first page: page 4 of a different
-  // question is a place that may not exist.
-  React.useEffect(() => setPage(0), [q, year]);
+  // A new search, year or fixed filter starts at the first page: page 4 of a
+  // different question is a place that may not exist.
+  const extraKey = JSON.stringify(extra || {});
+  React.useEffect(() => setPage(0), [q, year, extraKey]);
 
   const list = useListPaged<T>(path, { page, pageSize: PAGE_SIZE, q, year: year || undefined, ...extra });
   React.useEffect(() => {

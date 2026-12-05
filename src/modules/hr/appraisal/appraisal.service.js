@@ -28,6 +28,41 @@ module.exports = {
   },
   get: (client, id) => repo.findById(client, id),
 
+  /** A page of ratings with each one's reward, and the true total. */
+  async listPage(client, q) {
+    const out = await repo.listPage(client, q);
+    const rewards = await earningRepo.bySourceRefs(client, out.rows.map((r) => ref(r.appraisal_id)));
+    return {
+      total: out.total,
+      rows: out.rows.map((r) => {
+        const rw = rewards[ref(r.appraisal_id)];
+        return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null };
+      }),
+    };
+  },
+
+  /**
+   * The caller's own KPI lines (the legacy My HR list). A line from a round that
+   * has not been released is not theirs to see yet: a rating there may be a
+   * suggestion or a half-finished score. Lines outside any round (the old
+   * hand-rated ones) are shown, and the working columns never leave the server.
+   */
+  async listMine(client, employeeId) {
+    if (!employeeId) return [];
+    const { rows } = await client.query(
+      `SELECT a.appraisal_id, a.period_code, a.actual_value, a.rating, a.comments, a.created_at,
+              kt.metric, kt.target_value, kt.weight
+         FROM appraisal a
+         LEFT JOIN kpi_target kt ON kt.kpi_target_id = a.kpi_target_id
+         LEFT JOIN appraisal_cycle c ON c.appraisal_cycle_id = a.appraisal_cycle_id
+        WHERE a.employee_id = $1
+          AND (a.appraisal_cycle_id IS NULL OR c.status IN ('RELEASED','CLOSED'))
+        ORDER BY a.period_code DESC, kt.metric`,
+      [employeeId],
+    );
+    return rows.map((r) => ({ ...r, weighted_score: weightedScore(r.rating, r.weight) }));
+  },
+
   /**
    * Recommend a performance reward — creates/updates a PENDING employee_earning
    * (a bonus) tied to this appraisal. Payroll adds it to gross next run; once a

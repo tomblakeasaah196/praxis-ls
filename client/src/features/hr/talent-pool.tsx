@@ -10,7 +10,7 @@ import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { ErrorState, EmptyState } from "@/components/ui/states";
+import { ErrorState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
 import { DataList, type Column } from "@/components/data-list";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
@@ -21,6 +21,8 @@ import { READINESS, readinessMeta } from "./sops";
 import { EmployeePicker } from "@/components/employee-picker";
 import { ConsiderDialog, type ConsiderSource } from "./consider-dialog";
 import { useCan, useCanUseModule } from "@/lib/route-access";
+import { PagedView } from "./my-hr-paged";
+import { useRefreshPaths } from "./my-hr-paged-state";
 
 type Talent = {
   talent_pool_id: string;
@@ -563,71 +565,68 @@ export function TalentPoolView() {
 export function SuccessionPanel() {
   const open = useCanUseModule("MOD-19");
   const can = useCan("MOD-19");
-  const plans = useResource(
-    () => (open ? tenant<Succession[]>("/succession") : Promise.resolve([] as Succession[])),
-    [open],
-  );
+  const refresh = useRefreshPaths();
   const [planning, setPlanning] = React.useState(false);
+  const [readiness, setReadiness] = React.useState("");
   if (!open) return null;
-  const planList = plans.data || [];
   return (
     <>
-      <div className="sec">
-        <h2>{tr("Succession Plans")}</h2>
-        <span className="ln" />
-        {can("create") && (
-          <button className="text-primary-ink" onClick={() => setPlanning(true)}>
-            New plan
-          </button>
+      <PagedView<Succession>
+        path="/succession"
+        searchLabel={tr("Search succession plans")}
+        extra={{ readiness: readiness || undefined }}
+        empty={tr("No succession plans yet")}
+        emptyFiltered={tr("No plan matches that.")}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              aria-label={tr("Readiness")}
+              value={readiness}
+              onChange={(e) => setReadiness(e.target.value)}
+              className="w-auto"
+            >
+              <option value="">{tr("All Readiness")}</option>
+              {READINESS.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+            {can("create") && <Button onClick={() => setPlanning(true)}>{tr("New Plan")}</Button>}
+          </div>
+        }
+      >
+        {(planList) => (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {planList.map((p) => {
+              const rm = readinessMeta(p.readiness);
+              return (
+                <div key={p.succession_plan_id} className="lux-card p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-medium text-foreground">{p.role_title || "—"}</div>
+                    {rm && <Pill tone={rm.tone}>{rm.label}</Pill>}
+                  </div>
+                  <div className="mt-3 space-y-1 text-sm">
+                    <div className="flex justify-between gap-2">
+                      <span className="micro">Incumbent</span>
+                      <span className="text-muted-foreground">{p.incumbent_name || "—"}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="micro">Successor</span>
+                      <span className="font-medium text-foreground">{p.successor_name || "—"}</span>
+                    </div>
+                  </div>
+                  {p.notes && <p className="mt-2 text-xs text-muted-foreground">{p.notes}</p>}
+                </div>
+              );
+            })}
+          </div>
         )}
-      </div>
-      {plans.error ? (
-        <ErrorState message={plans.error} />
-      ) : planList.length === 0 ? (
-        <EmptyState
-          title="No succession plans"
-          hint="Name a successor for a key role to get started."
-        />
-      ) : (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {planList.map((p) => {
-            const rm = readinessMeta(p.readiness);
-            return (
-              <div key={p.succession_plan_id} className="lux-card p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="font-medium text-foreground">
-                    {p.role_title || "—"}
-                  </div>
-                  {rm && <Pill tone={rm.tone}>{rm.label}</Pill>}
-                </div>
-                <div className="mt-3 space-y-1 text-sm">
-                  <div className="flex justify-between gap-2">
-                    <span className="micro">Incumbent</span>
-                    <span className="text-muted-foreground">
-                      {p.incumbent_name || "—"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="micro">Successor</span>
-                    <span className="font-medium text-foreground">
-                      {p.successor_name || "—"}
-                    </span>
-                  </div>
-                </div>
-                {p.notes && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {p.notes}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      </PagedView>
       {planning && (
         <SuccessionForm
           onClose={() => setPlanning(false)}
-          onSaved={plans.reload}
+          onSaved={() => refresh("/succession")}
         />
       )}
     </>

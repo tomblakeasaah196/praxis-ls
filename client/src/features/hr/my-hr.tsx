@@ -84,13 +84,6 @@ type Sanction = {
   end_date?: string | null;
   status: string;
 };
-type Appraisal = {
-  appraisal_id: string;
-  period_code?: string | null;
-  rating?: number | null;
-  metric?: string | null;
-  comments?: string | null;
-};
 type Leave = {
   leave_request_id: string;
   kind?: string | null;
@@ -154,11 +147,9 @@ const TAB_LABEL: Record<MyHrTab, string> = {
  */
 export const LEAVE_TABS = ["balance", "requests"] as const;
 export const PAY_TABS = ["payslips", "advance-requests", "deductions"] as const;
-export const REVIEW_TABS = ["performance", "appraisals"] as const;
 export const DISCIPLINE_TABS = ["queries", "sanctions"] as const;
 type LeaveView = (typeof LEAVE_TABS)[number];
 type PayView = (typeof PAY_TABS)[number];
-type ReviewView = (typeof REVIEW_TABS)[number];
 type DisciplineView = (typeof DISCIPLINE_TABS)[number];
 
 // A sub-tab's name is the heading of the card it replaced, so its French is
@@ -169,7 +160,6 @@ const PAY_VIEW_LABEL: Record<PayView, string> = {
   "advance-requests": "Advance Requests",
   deductions: "Advances and Deductions",
 };
-const REVIEW_VIEW_LABEL: Record<ReviewView, string> = { performance: "Performance Reviews", appraisals: "Appraisals" };
 const DISCIPLINE_VIEW_LABEL: Record<DisciplineView, string> = { queries: "Queries", sanctions: "Sanctions" };
 
 /** The tab each sub-tab belongs to, for a link that names only the sub-tab. */
@@ -179,6 +169,7 @@ const VIEW_OF: Record<string, MyHrTab> = {
   payslips: "pay",
   "advance-requests": "pay",
   deductions: "pay",
+  // Reviews and appraisals are one list now (5 Dec 2026); an old link still lands on it.
   performance: "reviews",
   appraisals: "reviews",
   queries: "discipline",
@@ -261,10 +252,8 @@ function thisMonthWindow() {
 function useMyHr() {
   const queries = useResource<Query[]>(() => tenant("/hr/queries/mine"), []);
   const sanctions = useResource<Sanction[]>(() => tenant("/hr/sanctions/mine"), []);
-  const appraisals = useResource<Appraisal[]>(() => tenant("/appraisals/mine"), []);
-  // The half of an appraisal that did not exist (0701). A performance record
-  // that may later justify a dismissal had only ever been seen by the person
-  // who wrote it.
+  // The caller's reviews, every one, for the badge and the Overview: a person
+  // has a review or two a year. The Reviews tab reads them a page at a time.
   const reviews = useResource(() => hrApi.myReviews(), []);
   const balances = useResource(() => hrApi.myLeaveBalances(), []);
   /*
@@ -285,7 +274,7 @@ function useMyHr() {
     status: "AWAITING_SIGNATURE",
   });
   const contracts = useResource<Contract[]>(() => tenant("/contracts/mine"), []);
-  return { queries, sanctions, appraisals, reviews, balances, payslips, advances, requests, contracts };
+  return { queries, sanctions, reviews, balances, payslips, advances, requests, contracts };
 }
 type MyHrData = ReturnType<typeof useMyHr>;
 
@@ -469,7 +458,9 @@ function Overview({
   const attendance = useResource(() => hrApi.myAttendanceAnalytics(month), [month.from, month.to]);
 
   const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN");
-  const toAnswer = (d.reviews.data || []).filter((r) => r.status === "SUBMITTED");
+  // A review needs the person either to rate themselves (round open) or to
+  // answer it (released): the server says which.
+  const toAnswer = (d.reviews.data || []).filter((r) => r.action);
   // An advance asked for and never signed goes nowhere: HR cannot see it yet.
   const toSign = d.requests.rows || [];
   const balances = d.balances.data || [];
@@ -515,7 +506,7 @@ function Overview({
                   </span>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => onTab("reviews")}>
-                  {tr("Respond")}
+                  {r.action === "self_assess" ? tr("Rate Yourself") : tr("Respond")}
                 </Button>
               </li>
             ))}
@@ -961,34 +952,30 @@ function PayTab({
 }
 
 function ReviewsTab({ d }: { d: MyHrData }) {
-  const [view, setView] = useView(REVIEW_TABS, "performance");
+  const refresh = useRefreshPaths();
+  // One list. Each review carries its KPI lines (yours, the manager's, the
+  // evidence), so there is no second place to look for the same thing.
   return (
-    <div>
-      <SubTabs label={tr("Review views")} views={REVIEW_TABS} value={view} onChange={setView} names={REVIEW_VIEW_LABEL} />
-      {view === "performance" && (
-        <List res={d.reviews} empty={tr("No review yet. One appears once your manager has written it and the cycle is released.")}>
-          {(rows) => rows.map((r) => <MyReviewCard key={r.appraisal_review_id} review={r} onSaved={d.reviews.reload} />)}
-        </List>
-      )}
-      {view === "appraisals" && (
-        <List res={d.appraisals} empty={tr("No appraisal yet.")}>
-          {(rows) =>
-            rows.map((a) => (
-              <div key={a.appraisal_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">{a.period_code || "—"}</span>
-                    {a.metric && <span className="text-sm text-muted-foreground">{a.metric}</span>}
-                  </div>
-                  {a.comments && <p className="mt-1 text-sm text-muted-foreground">{a.comments}</p>}
-                </div>
-                {a.rating != null && <span className="num text-lg font-semibold">{a.rating}</span>}
-              </div>
-            ))
-          }
-        </List>
-      )}
-    </div>
+    <PagedView<hrApi.MyReview>
+      path="/appraisals/reviews/mine"
+      searchLabel={tr("Search reviews")}
+      years
+      empty={tr("No review yet. One appears when an appraisal round opens for you.")}
+      emptyFiltered={tr("No review matches that.")}
+    >
+      {(rows) =>
+        rows.map((r) => (
+          <MyReviewCard
+            key={r.appraisal_review_id}
+            review={r}
+            onSaved={() => {
+              refresh("/appraisals/reviews/mine");
+              d.reviews.reload();
+            }}
+          />
+        ))
+      }
+    </PagedView>
   );
 }
 
@@ -1167,7 +1154,7 @@ export function MyHrPage() {
   const signAdvance = (r: hrApi.AdvanceRequest) => setAdvance({ existing: r });
 
   const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN").length;
-  const toAnswer = (d.reviews.data || []).filter((r) => r.status === "SUBMITTED").length;
+  const toAnswer = (d.reviews.data || []).filter((r) => r.action).length;
   const toSign = (d.requests.rows || []).length;
   // A count on a tab only where it is something to DO, so a number always
   // means "go here".

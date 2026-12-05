@@ -1,0 +1,183 @@
+/**
+ * The employee's side of an appraisal round (owner, 5 Dec 2026).
+ *
+ * WHAT THESE PIN
+ *
+ *   - While the round is Open the person rates themselves on each KPI, and the
+ *     rating is saved when the box is left. Nothing scored is on screen.
+ *   - Once scoring starts the ratings are locked.
+ *   - Only after release does the person see the manager's rating, the
+ *     evidence, the overall figure and the training worth considering, and
+ *     only then can they acknowledge or dispute.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+
+vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+const selfRateLine = vi.fn();
+const respondToReview = vi.fn();
+vi.mock("@/lib/hr-api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
+  return {
+    ...actual,
+    selfRateLine: (...a: unknown[]) => selfRateLine(...a),
+    respondToReview: (...a: unknown[]) => respondToReview(...a),
+  };
+});
+
+import { ApiError } from "@/lib/api-client";
+import { MyReviewCard } from "./appraisal-review";
+import type { MyReview } from "@/lib/hr-api";
+
+const LINE = {
+  appraisal_id: "a1",
+  metric: "Punctuality",
+  target_value: 95,
+  weight: 60,
+  scale_max: 5,
+  self_rating: null,
+  self_note: null,
+};
+
+const OPEN: MyReview = {
+  appraisal_review_id: "r1",
+  appraisal_cycle_id: "c1",
+  status: "DRAFT",
+  cycle_name: "H1 Review",
+  cycle_status: "OPEN",
+  scores_visible: false,
+  action: "self_assess",
+  lines: [LINE, { ...LINE, appraisal_id: "a2", metric: "Deliveries", weight: 40 }],
+};
+
+const RELEASED: MyReview = {
+  ...OPEN,
+  status: "SUBMITTED",
+  cycle_status: "RELEASED",
+  scores_visible: true,
+  action: "respond",
+  overall_score: 3.6,
+  band: "Meets",
+  manager_comment: "A steady half.",
+  lines: [{ ...LINE, self_rating: 4, rating: 3.5, evidence_rating: 2.5, evidence: { late_days: 4 } }],
+  training: { metrics: ["Punctuality"], sessions: [{ training_id: "t1", title: "Time management" }] },
+};
+
+const onSaved = vi.fn();
+
+beforeEach(() => {
+  selfRateLine.mockReset().mockResolvedValue({});
+  respondToReview.mockReset().mockResolvedValue({});
+  onSaved.mockReset();
+});
+
+function show(review: MyReview) {
+  renderScreen(<MyReviewCard review={review} onSaved={onSaved} />, {});
+  return userEvent.setup();
+}
+
+describe("while the round is open", () => {
+  it("offers a rating box and a note for each KPI, and nothing scored", () => {
+    show(OPEN);
+    expect(screen.getByLabelText("Your rating for Punctuality")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your rating for Deliveries")).toBeInTheDocument();
+    expect(screen.getByLabelText("Note for Punctuality")).toBeInTheDocument();
+    expect(screen.queryByText("Manager")).not.toBeInTheDocument();
+    expect(screen.queryByText("Evidence")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "I disagree" })).not.toBeInTheDocument();
+  });
+
+  it("saves a rating when the box is left, with the note", async () => {
+    const user = show(OPEN);
+    await user.type(screen.getByLabelText("Note for Punctuality"), "Mostly on time");
+    await user.type(screen.getByLabelText("Your rating for Punctuality"), "4");
+    await user.tab();
+    await vi.waitFor(() => expect(selfRateLine).toHaveBeenCalled());
+    expect(selfRateLine).toHaveBeenLastCalledWith("a1", { rating: 4, note: "Mostly on time" });
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
+  });
+
+  it("does not call the server when nothing changed", async () => {
+    const user = show(OPEN);
+    await user.click(screen.getByLabelText("Your rating for Punctuality"));
+    await user.tab();
+    expect(selfRateLine).not.toHaveBeenCalled();
+  });
+
+  it("holds a rating to the scale of the KPI", async () => {
+    const user = show(OPEN);
+    await user.type(screen.getByLabelText("Your rating for Punctuality"), "9");
+    await user.tab();
+    await vi.waitFor(() => expect(selfRateLine).toHaveBeenCalledWith("a1", { rating: 5, note: null }));
+  });
+
+  it("shows the server's refusal beside the line", async () => {
+    selfRateLine.mockRejectedValue(new ApiError("INVALID_TRANSITION", "Self-assessment is closed for this round", 422));
+    const user = show(OPEN);
+    await user.type(screen.getByLabelText("Your rating for Punctuality"), "3");
+    await user.tab();
+    expect(await screen.findByText("Self-assessment is closed for this round")).toBeInTheDocument();
+  });
+});
+
+describe("once scoring has started", () => {
+  const SCORING: MyReview = {
+    ...OPEN,
+    cycle_status: "SCORING",
+    action: null,
+    lines: [{ ...LINE, self_rating: 4, self_note: "Mostly on time" }],
+  };
+
+  it("locks the ratings and says so, still showing what the person gave", () => {
+    show(SCORING);
+    expect(screen.getByText("Your manager is scoring. Your ratings are locked.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your rating for Punctuality")).not.toBeInTheDocument();
+    expect(screen.getByText("Mostly on time")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.queryByText("Manager")).not.toBeInTheDocument();
+  });
+});
+
+describe("once released", () => {
+  it("shows the manager's rating, the evidence and the overall figure", () => {
+    show(RELEASED);
+    expect(screen.getByText("Manager")).toBeInTheDocument();
+    expect(screen.getByText("Evidence")).toBeInTheDocument();
+    expect(screen.getByText("3.5")).toBeInTheDocument();
+    expect(screen.getByText("2.5")).toBeInTheDocument();
+    expect(screen.getByText("3.6")).toBeInTheDocument();
+    expect(screen.getByText(/Meets/)).toBeInTheDocument();
+    expect(screen.getByText("A steady half.")).toBeInTheDocument();
+    expect(screen.getByText("Needs Your Answer")).toBeInTheDocument();
+  });
+
+  it("names the training worth considering", () => {
+    show(RELEASED);
+    const note = screen.getByText("Training worth considering").parentElement as HTMLElement;
+    expect(within(note).getByText(/Punctuality/)).toBeInTheDocument();
+    expect(within(note).getByText(/Time management/)).toBeInTheDocument();
+  });
+
+  it("acknowledges, or disputes with the reason typed", async () => {
+    let user = show(RELEASED);
+    await user.click(screen.getByRole("button", { name: "I acknowledge this" }));
+    await vi.waitFor(() => expect(respondToReview).toHaveBeenCalledWith("r1", true, undefined));
+
+    respondToReview.mockClear();
+    document.body.innerHTML = "";
+    user = show(RELEASED);
+    await user.type(screen.getByLabelText(/Your comments/), "I covered for Paul in March");
+    await user.click(screen.getByRole("button", { name: "I disagree" }));
+    await vi.waitFor(() => expect(respondToReview).toHaveBeenCalledWith("r1", false, "I covered for Paul in March"));
+  });
+
+  it("asks for nothing once the person has answered, and shows what they said", () => {
+    show({ ...RELEASED, status: "ACKNOWLEDGED", action: null, employee_comment: "Fair." });
+    expect(screen.queryByRole("button", { name: "I disagree" })).not.toBeInTheDocument();
+    expect(screen.getByText("Fair.")).toBeInTheDocument();
+  });
+});
