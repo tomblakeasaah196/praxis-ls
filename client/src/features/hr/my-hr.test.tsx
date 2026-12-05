@@ -36,9 +36,17 @@ const ROUTES = {
     { hr_query_id: "q2", subject: "Missing timesheet", body: "…", severity: "INFO", status: "RESPONDED", response: "Sent." },
   ],
   "/hr/sanctions/mine": [],
-  "/appraisals/mine": [],
   "/appraisals/reviews/mine": [
-    { appraisal_review_id: "r1", appraisal_cycle_id: "c1", employee_id: "e1", cycle_name: "2026 Annual Review", status: "SUBMITTED" },
+    {
+      appraisal_review_id: "r1",
+      appraisal_cycle_id: "c1",
+      cycle_name: "2026 Annual Review",
+      cycle_status: "RELEASED",
+      status: "SUBMITTED",
+      scores_visible: true,
+      action: "respond",
+      lines: [],
+    },
   ],
   "/leave/mine/balances": [
     { leave_type_id: "lt1", code: "ANNUAL", name: "Annual leave", is_paid: true, period_year: 2026, accrued: 18, carried: 2, taken: 6, balance: 14 },

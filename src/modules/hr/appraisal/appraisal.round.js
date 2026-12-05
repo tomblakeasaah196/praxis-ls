@@ -83,6 +83,18 @@ async function peopleIn(client, scope = { mode: "all" }) {
   return rows;
 }
 
+/** The departments a round can be limited to, with how many active people each has. */
+async function departments(client) {
+  const { rows } = await client.query(
+    `SELECT e.department::text AS department, count(*)::int AS people
+       FROM employee e
+      WHERE e.is_active AND e.department IS NOT NULL AND btrim(e.department::text) <> ''
+      GROUP BY e.department::text
+      ORDER BY e.department::text`,
+  );
+  return rows;
+}
+
 /** A person's review row, once. */
 const ensureReview = (client, cycleId, employeeId) =>
   client.query(
@@ -333,24 +345,24 @@ function shapeMine(review, lines, trainingSuggestion = null) {
     action: null,
     employee_comment: review.employee_comment || null,
     responded_at: review.responded_at || null,
-    lines: lines.map((l) => {
-      const out = {
-        appraisal_id: l.appraisal_id,
-        metric: l.metric,
-        target_value: l.target_value,
-        weight: l.weight,
-        scale_max: l.scale_max,
-        self_rating: l.self_rating,
-        self_note: l.self_note,
-      };
-      if (released) {
-        out.rating = l.rating !== null && l.rating !== undefined ? l.rating : l.ai_rating;
-        out.evidence_rating = l.ai_rating;
-        out.evidence = l.ai_evidence || null;
-        out.comments = l.comments || null;
-      }
-      return out;
-    }),
+    lines: lines.map((l) => ({
+      appraisal_id: l.appraisal_id,
+      metric: l.metric,
+      target_value: l.target_value,
+      weight: l.weight,
+      scale_max: l.scale_max,
+      self_rating: l.self_rating,
+      self_note: l.self_note,
+      // The scored columns exist only once the round is released.
+      ...(released
+        ? {
+            rating: l.rating !== null && l.rating !== undefined ? l.rating : l.ai_rating,
+            evidence_rating: l.ai_rating,
+            evidence: l.ai_evidence || null,
+            comments: l.comments || null,
+          }
+        : {}),
+    })),
   };
   if (released) {
     base.overall_score = review.overall_score;
@@ -422,7 +434,7 @@ async function minePage(client, employeeId, q = {}) {
 }
 
 module.exports = {
-  codeFor, peopleIn, createRound,
+  codeFor, peopleIn, departments, createRound,
   listTargets, addTarget, updateTarget, removeTarget,
   selfRate,
   shapeMine, minePage,

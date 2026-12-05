@@ -19,10 +19,12 @@
  * against the summary does not lose one to reach the other.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
+import { Modal, Select } from "@/components/ui/modal";
+import { usePrompt } from "@/components/ui/use-prompt";
+import { SOURCE_LABEL, SOURCES } from "./appraisal-sources";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
@@ -88,7 +90,13 @@ export function AppraisalReviewModal({
   // written so the control can say so.
   const [edits, setEdits] = React.useState<Record<string, string>>({});
   const [lineBusy, setLineBusy] = React.useState<string | null>(null);
+  const [prompt, promptDialog] = usePrompt();
+  // The mini form that adds a KPI to this person while the round is open.
+  const [adding, setAdding] = React.useState(false);
+  const [kpi, setKpi] = React.useState({ metric: "", target: "", weight: "", source: "" });
   const r = q.data;
+  // Targets are set while the round is Open; ratings are given once scoring starts.
+  const isOpen = r?.cycle_status === "OPEN";
 
   // Only seed once the review has loaded, and never clobber what the manager
   // has since typed.
@@ -96,11 +104,11 @@ export function AppraisalReviewModal({
     if (r && comment === null) setComment(r.manager_comment || "");
   }, [r, comment]);
 
-  async function rate(l: api.ReviewLine, rating: number | null) {
+  async function rate(l: api.ReviewLine, rating: number | null, overrideNote?: string) {
     setLineBusy(l.appraisal_id);
     setError(null);
     try {
-      await api.rateAppraisalLine(reviewId, l.appraisal_id, { rating });
+      await api.rateAppraisalLine(reviewId, l.appraisal_id, { rating, override_note: overrideNote });
       // The edit that was committed is no longer an edit — the server's row is
       // the state. Dropping it before reload stops the control flashing the
       // old value while the round trip is in flight.
@@ -117,7 +125,7 @@ export function AppraisalReviewModal({
     }
   }
 
-  function commit(l: api.ReviewLine, raw: string) {
+  async function commit(l: api.ReviewLine, raw: string) {
     const trimmed = raw.trim();
     if (trimmed === "") {
       // Empty = follow the evidence suggestion. If the line was calibrated,
@@ -130,7 +138,91 @@ export function AppraisalReviewModal({
     const scale = Number(l.scale_max) || 5;
     const clamped = Math.min(Math.max(n, 0), scale);
     if (num(l.rating) !== null && Math.abs(num(l.rating)! - clamped) < 0.005) return;
+    // The manager decides and the evidence is a suggestion, so a rating that
+    // differs from it carries a reason. HR reads it; the employee does not.
+    const suggested = num(l.ai_rating);
+    if (suggested !== null && Math.abs(suggested - clamped) >= 0.005) {
+      const why = await prompt({
+        title: tr("Why differ from the evidence?"),
+        description: tv("{{metric}}: the evidence says {{suggested}}, you are giving {{given}}.", {
+          metric: l.metric || tr("This KPI"),
+          suggested,
+          given: clamped,
+        }),
+        label: tr("Reason"),
+        multiline: true,
+        defaultValue: l.override_note || "",
+        validate: (v) => (v.trim().length < 3 ? tr("Give a short reason.") : null),
+        confirmLabel: tr("Save Rating"),
+        cancelLabel: tr("Cancel"),
+      });
+      if (why === null) {
+        // Cancelled: drop the typed number so the box shows what is saved.
+        setEdits((prev) => {
+          const next = { ...prev };
+          delete next[l.appraisal_id];
+          return next;
+        });
+        return;
+      }
+      void rate(l, clamped, why);
+      return;
+    }
     void rate(l, clamped);
+  }
+
+  async function addKpi(e: React.FormEvent) {
+    e.preventDefault();
+    if (!r) return;
+    setBusy("kpi");
+    setError(null);
+    try {
+      await api.addRoundTarget(r.appraisal_cycle_id, {
+        employee_id: r.employee_id,
+        metric: kpi.metric.trim(),
+        target_value: kpi.target === "" ? null : Number(kpi.target),
+        weight: kpi.weight === "" ? null : Number(kpi.weight),
+        auto_source: (kpi.source || null) as api.KpiSource | null,
+      });
+      setKpi({ metric: "", target: "", weight: "", source: "" });
+      setAdding(false);
+      await q.reload();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function dropKpi(l: api.ReviewLine) {
+    if (!l.kpi_target_id) return;
+    setLineBusy(l.appraisal_id);
+    setError(null);
+    try {
+      await api.removeRoundTarget(l.kpi_target_id);
+      await q.reload();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setLineBusy(null);
+    }
+  }
+
+  async function setWeight(l: api.ReviewLine, raw: string) {
+    if (!l.kpi_target_id) return;
+    const next = raw.trim() === "" ? null : Number(raw);
+    if (next !== null && !Number.isFinite(next)) return;
+    if ((next ?? null) === (num(l.weight) ?? null)) return;
+    setLineBusy(l.appraisal_id);
+    setError(null);
+    try {
+      await api.updateRoundTarget(l.kpi_target_id, { weight: next });
+      await q.reload();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setLineBusy(null);
+    }
   }
 
   async function narrate() {
@@ -173,6 +265,7 @@ export function AppraisalReviewModal({
       title={r ? r.employee_name || "Review" : "Review"}
       description={r ? `${r.cycle_name || r.cycle_code} · ${dateFmt(r.starts_on)} – ${dateFmt(r.ends_on)}` : ""}
     >
+      {promptDialog}
       {q.error ? (
         <ErrorState message={q.error} />
       ) : !r ? (
@@ -181,6 +274,7 @@ export function AppraisalReviewModal({
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <Pill tone={STATUS_TONE[r.status] || "mute"}>{r.status}</Pill>
+            {isOpen && <Pill tone="warn">{tr("Round open")}</Pill>}
             {r.overall_score != null && (
               <span className="text-sm text-muted-foreground">
                 Overall <span className="num font-semibold text-foreground">{r.overall_score}</span>
@@ -208,6 +302,72 @@ export function AppraisalReviewModal({
             </Callout>
           )}
 
+          {r.training && r.training.metrics.length > 0 && (
+            <Callout tone="warn" title={tr("Low scores: suggest training")}>
+              {tr("Needs work")}: {r.training.metrics.join(", ")}.
+              {r.training.sessions.length > 0
+                ? ` ${tr("Coming up")}: ${r.training.sessions.map((s) => s.title).join(", ")}.`
+                : ` ${tr("No training session is scheduled yet.")}`}
+            </Callout>
+          )}
+
+          {isOpen && (
+            <div className="rounded-lg border p-3">
+              {adding ? (
+                <form className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_4.5rem_minmax(0,9rem)_auto]" onSubmit={addKpi}>
+                  <Input
+                    aria-label={tr("Metric")}
+                    value={kpi.metric}
+                    onChange={(e) => setKpi((k) => ({ ...k, metric: e.target.value }))}
+                    placeholder={tr("Metric")}
+                  />
+                  <Input
+                    aria-label={tr("Target")}
+                    type="number"
+                    className="num text-right"
+                    value={kpi.target}
+                    onChange={(e) => setKpi((k) => ({ ...k, target: e.target.value }))}
+                    placeholder={tr("Target")}
+                  />
+                  <Input
+                    aria-label={tr("Weight")}
+                    type="number"
+                    min="0"
+                    max="100"
+                    className="num text-right"
+                    value={kpi.weight}
+                    onChange={(e) => setKpi((k) => ({ ...k, weight: e.target.value }))}
+                    placeholder="%"
+                  />
+                  <Select
+                    aria-label={tr("Scored From")}
+                    value={kpi.source}
+                    onChange={(e) => setKpi((k) => ({ ...k, source: e.target.value }))}
+                  >
+                    <option value="">{tr("Set by hand")}</option>
+                    {SOURCES.map((s) => (
+                      <option key={s} value={s}>
+                        {tr(SOURCE_LABEL[s])}
+                      </option>
+                    ))}
+                  </Select>
+                  <div className="flex gap-2">
+                    <Button type="submit" size="sm" loading={busy === "kpi"} disabled={kpi.metric.trim() === "" || !!busy}>
+                      {tr("Add")}
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setAdding(false)}>
+                      {tr("Cancel")}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+                  {tr("Add KPI")}
+                </Button>
+              )}
+            </div>
+          )}
+
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
             {/* THE LINES — evidence and judgement, never merged. */}
             <div className="lux-card overflow-hidden">
@@ -217,13 +377,14 @@ export function AppraisalReviewModal({
                     <tr className="border-b text-left">
                       <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">Metric</th>
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Weight")}</th>
+                      <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Self")}</th>
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Evidence")}</th>
                       {/* The human's number. Editable while DRAFT — the
                           evidence column beside it is the suggestion, this is
                           the decision, and the two are never merged. */}
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">
                         {tr("Rating")}
-                        {!locked && <span className="block text-[10px] font-normal">Yours — type to score</span>}
+                        {!locked && !isOpen && <span className="block text-[10px] font-normal">Yours, type to score</span>}
                       </th>
                     </tr>
                   </thead>
@@ -232,12 +393,52 @@ export function AppraisalReviewModal({
                       <tr key={l.appraisal_id} className="border-b last:border-0 align-top">
                         <td className="px-3 py-1.5">
                           <span className="font-medium text-foreground">{l.metric || "—"}</span>
+                          {isOpen && l.kpi_target_id && (
+                            <button
+                              type="button"
+                              className="ml-2 text-xs text-muted-foreground hover:text-foreground"
+                              aria-label={tv("Remove {{metric}}", { metric: l.metric || tr("this KPI") })}
+                              disabled={!!lineBusy}
+                              onClick={() => void dropKpi(l)}
+                            >
+                              ✕
+                            </button>
+                          )}
                           {workingOf(l) && (
                             <span className="block text-[11px] text-muted-foreground">{workingOf(l)}</span>
                           )}
                         </td>
                         <td className="num px-3 py-1.5 text-right text-muted-foreground">
-                          {l.weight != null ? `${l.weight}%` : "—"}
+                          {isOpen && l.kpi_target_id ? (
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              aria-label={`${tr("Weight")} ${l.metric || ""}`}
+                              disabled={!!lineBusy}
+                              className="h-7 w-14 rounded-md border bg-background px-1.5 text-right text-sm"
+                              defaultValue={l.weight != null ? String(l.weight) : ""}
+                              onBlur={(e) => void setWeight(l, e.target.value)}
+                            />
+                          ) : l.weight != null ? (
+                            `${l.weight}%`
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="num px-3 py-1.5 text-right">
+                          {num(l.self_rating) !== null ? (
+                            <span className="text-foreground" title={l.self_note || undefined}>
+                              {l.self_rating}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground">{tr("Not yet")}</span>
+                          )}
+                          {l.self_note && (
+                            <span className="block max-w-[10rem] truncate text-[11px] text-muted-foreground" title={l.self_note}>
+                              {l.self_note}
+                            </span>
+                          )}
                         </td>
                         <td className="num px-3 py-1.5 text-right">
                           {num(l.ai_rating) !== null ? (
@@ -270,7 +471,7 @@ export function AppraisalReviewModal({
                                 step={0.25}
                                 min={0}
                                 max={Number(l.scale_max) || 5}
-                                disabled={!!lineBusy || !!busy}
+                                disabled={!!lineBusy || !!busy || isOpen}
                                 aria-label={`Your rating for ${l.metric || "this KPI"}`}
                                 placeholder={num(l.ai_rating) !== null ? `AI ${l.ai_rating}` : "—"}
                                 className={cn(
@@ -316,8 +517,8 @@ export function AppraisalReviewModal({
                     ))}
                     {!(r.lines || []).length && (
                       <tr>
-                        <td colSpan={4} className="px-3 py-6 text-center text-sm text-muted-foreground">
-                          No KPI targets for this employee in this cycle.
+                        <td colSpan={5} className="px-3 py-6 text-center text-sm text-muted-foreground">
+                          No KPI targets for this employee in this round.
                         </td>
                       </tr>
                     )}
@@ -371,17 +572,92 @@ export function AppraisalReviewModal({
   );
 }
 
+/** One KPI the employee rates themselves on. Saves when a box is left, so there
+ *  is no Save button to forget, and says so. */
+function SelfRow({ line, onSaved }: { line: api.MyReviewLine; onSaved: () => void }) {
+  const scale = Number(line.scale_max) || 5;
+  const [rating, setRating] = React.useState(line.self_rating == null ? "" : String(line.self_rating));
+  const [note, setNote] = React.useState(line.self_note || "");
+  const [state, setState] = React.useState<"idle" | "saving" | "saved" | { error: string }>("idle");
+
+  async function save() {
+    const raw = rating.trim();
+    const n = raw === "" ? null : Math.min(Math.max(Number(raw), 0), scale);
+    if (n !== null && !Number.isFinite(n)) return;
+    const text = note.trim() || null;
+    if ((n ?? null) === (num(line.self_rating) ?? null) && text === (line.self_note || null)) return;
+    setState("saving");
+    try {
+      await api.selfRateLine(line.appraisal_id, { rating: n, note: text });
+      if (n !== null) setRating(String(n));
+      setState("saved");
+      onSaved();
+    } catch (e) {
+      setState({ error: errMsg(e) });
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-end gap-2">
+        <input
+          type="number"
+          inputMode="decimal"
+          step={0.5}
+          min={0}
+          max={scale}
+          aria-label={tv("Your rating for {{metric}}", { metric: line.metric || tr("this KPI") })}
+          className="h-7 w-16 rounded-md border bg-background px-1.5 text-right text-sm focus:border-ring focus:outline-none"
+          value={rating}
+          onChange={(e) => setRating(e.target.value)}
+          onBlur={() => void save()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              (e.target as HTMLInputElement).blur();
+            }
+          }}
+        />
+        <span className="w-12 text-left text-[11px] text-muted-foreground" aria-live="polite">
+          {state === "saving" ? tr("Saving…") : state === "saved" ? tr("Saved") : `/ ${scale}`}
+        </span>
+      </div>
+      <Input
+        aria-label={tv("Note for {{metric}}", { metric: line.metric || tr("this KPI") })}
+        className="h-7 text-xs"
+        value={note}
+        maxLength={200}
+        onChange={(e) => setNote(e.target.value)}
+        onBlur={() => void save()}
+        placeholder={tr("One line, optional")}
+      />
+      {typeof state === "object" && <span className="text-[11px] text-[rgb(var(--bad))]">{state.error}</span>}
+    </div>
+  );
+}
+
+const MY_STAGE: Record<api.MyReview["cycle_status"], string> = {
+  OPEN: "Open",
+  SCORING: "Scoring",
+  RELEASED: "Released",
+  CLOSED: "Closed",
+};
+
 /**
- * The employee's half — read it, and answer.
+ * The employee's half: rate yourself while the round is open, read the result
+ * once it is released, and answer it.
  *
- * A dispute demands words. "I disagree" with no reason is not a record anybody
- * can act on later, and the entire reason for storing the employee's side is
- * that somebody who was not in the room can read it.
+ * Before release the server sends targets and the person's own ratings and
+ * nothing scored, so this card cannot show a manager's number early even by
+ * mistake. A dispute demands words: "I disagree" with no reason is not a record
+ * anybody can act on later.
  */
-export function MyReviewCard({ review, onSaved }: { review: api.AppraisalReview; onSaved: () => void }) {
+export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSaved: () => void }) {
   const [comment, setComment] = React.useState("");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const open = review.cycle_status === "OPEN";
+  const shown = review.scores_visible;
   const answered = review.status !== "SUBMITTED";
 
   async function respond(agree: boolean) {
@@ -401,12 +677,16 @@ export function MyReviewCard({ review, onSaved }: { review: api.AppraisalReview;
     <div className="lux-card flex flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-foreground">
-            {review.cycle_name || review.cycle_code}
-          </span>
-          <Pill tone={STATUS_TONE[review.status] || "mute"}>{review.status}</Pill>
+          <span className="text-sm font-semibold text-foreground">{review.cycle_name || review.cycle_code}</span>
+          {shown && review.status !== "SUBMITTED" ? (
+            <Pill tone={STATUS_TONE[review.status] || "mute"}>{review.status}</Pill>
+          ) : shown ? (
+            <Pill tone="warn">{tr("Needs Your Answer")}</Pill>
+          ) : (
+            <Pill tone={open ? "warn" : "mute"}>{tr(MY_STAGE[review.cycle_status])}</Pill>
+          )}
         </div>
-        {review.overall_score != null && (
+        {shown && review.overall_score != null && (
           <span className="text-sm">
             <span className="num font-semibold text-foreground">{review.overall_score}</span>
             {review.band ? <span className="text-muted-foreground"> — {review.band}</span> : null}
@@ -414,38 +694,112 @@ export function MyReviewCard({ review, onSaved }: { review: api.AppraisalReview;
         )}
       </div>
 
-      {review.manager_comment && (
+      {open && <Callout tone="info">{tr("Rate yourself on each KPI. Your manager rates you once scoring starts.")}</Callout>}
+      {review.cycle_status === "SCORING" && (
+        <Callout tone="info">{tr("Your manager is scoring. Your ratings are locked.")}</Callout>
+      )}
+
+      {review.lines.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Metric")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Weight")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Yours")}</th>
+                {shown && (
+                  <>
+                    <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Manager")}</th>
+                    <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Evidence")}</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {review.lines.map((l) => (
+                <tr key={l.appraisal_id} className="border-b align-top last:border-0">
+                  <td className="px-3 py-1.5">
+                    <span className="font-medium text-foreground">{l.metric || "—"}</span>
+                    {l.target_value != null && (
+                      <span className="block text-[11px] text-muted-foreground">
+                        {tr("Target")} {l.target_value}
+                      </span>
+                    )}
+                    {shown && l.comments && <span className="block text-[11px] text-muted-foreground">{l.comments}</span>}
+                  </td>
+                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{l.weight != null ? `${l.weight}%` : "—"}</td>
+                  <td className="px-3 py-1.5 text-right">
+                    {open ? (
+                      <SelfRow line={l} onSaved={onSaved} />
+                    ) : (
+                      <>
+                        <span className="num text-foreground">{num(l.self_rating) !== null ? l.self_rating : "—"}</span>
+                        {l.self_note && <span className="block text-[11px] text-muted-foreground">{l.self_note}</span>}
+                      </>
+                    )}
+                  </td>
+                  {shown && (
+                    <>
+                      <td className="num px-3 py-1.5 text-right font-semibold text-foreground">
+                        {num(l.rating) !== null ? l.rating : "—"}
+                      </td>
+                      <td className="num px-3 py-1.5 text-right text-muted-foreground">
+                        {num(l.evidence_rating) !== null ? l.evidence_rating : <span className="text-[11px]">—</span>}
+                        {workingOf({ ai_evidence: l.evidence } as api.ReviewLine) && (
+                          <span className="block text-[11px]">{workingOf({ ai_evidence: l.evidence } as api.ReviewLine)}</span>
+                        )}
+                      </td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {shown && review.manager_comment && (
         <p className="whitespace-pre-line text-sm text-muted-foreground">{review.manager_comment}</p>
       )}
 
-      {answered ? (
-        review.employee_comment ? (
-          <p className="text-xs text-muted-foreground">
-            You said: <span className="text-foreground">{review.employee_comment}</span>
-          </p>
-        ) : null
-      ) : (
-        <div className="flex flex-col gap-2 border-t pt-3">
-          <label className="text-xs text-muted-foreground" htmlFor={`resp-${review.appraisal_review_id}`}>
-            Your comments — required if you disagree.
-          </label>
-          <Input
-            id={`resp-${review.appraisal_review_id}`}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="Anything you want on the record"
-          />
-          {error && <ErrorState message={error} />}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="outline" loading={busy === "dispute"} onClick={() => respond(false)}>
-              I disagree
-            </Button>
-            <Button size="sm" loading={busy === "agree"} onClick={() => respond(true)}>
-              I acknowledge this
-            </Button>
-          </div>
-        </div>
+      {shown && review.training && review.training.metrics.length > 0 && (
+        <Callout tone="info" title={tr("Training worth considering")}>
+          {tr("Needs work")}: {review.training.metrics.join(", ")}.
+          {review.training.sessions.length > 0
+            ? ` ${tr("Coming up")}: ${review.training.sessions.map((t) => t.title).join(", ")}.`
+            : ""}
+        </Callout>
       )}
+
+      {shown &&
+        (answered ? (
+          review.employee_comment ? (
+            <p className="text-xs text-muted-foreground">
+              You said: <span className="text-foreground">{review.employee_comment}</span>
+            </p>
+          ) : null
+        ) : (
+          <div className="flex flex-col gap-2 border-t pt-3">
+            <label className="text-xs text-muted-foreground" htmlFor={`resp-${review.appraisal_review_id}`}>
+              Your comments — required if you disagree.
+            </label>
+            <Input
+              id={`resp-${review.appraisal_review_id}`}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Anything you want on the record"
+            />
+            {error && <ErrorState message={error} />}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="sm" variant="outline" loading={busy === "dispute"} onClick={() => respond(false)}>
+                I disagree
+              </Button>
+              <Button size="sm" loading={busy === "agree"} onClick={() => respond(true)}>
+                I acknowledge this
+              </Button>
+            </div>
+          </div>
+        ))}
     </div>
   );
 }

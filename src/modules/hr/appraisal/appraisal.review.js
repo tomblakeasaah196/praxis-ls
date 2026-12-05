@@ -241,7 +241,7 @@ async function getReview(client, id) {
   const review = rows[0];
   if (!review) return null;
   const { rows: lines } = await client.query(
-    `SELECT a.appraisal_id, a.rating, a.ai_rating, a.ai_evidence, a.is_calibrated, a.comments,
+    `SELECT a.appraisal_id, a.kpi_target_id, a.rating, a.ai_rating, a.ai_evidence, a.is_calibrated, a.comments,
             a.self_rating, a.self_note, a.override_note,
             a.actual_value, kt.metric, kt.target_value, kt.weight, kt.auto_source, kt.scale_max
        FROM appraisal a

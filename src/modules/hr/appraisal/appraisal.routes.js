@@ -26,6 +26,8 @@ router.post("/mine/:appraisalId/self", validator.selfRate, controller.selfRate);
 router.get("/reviews/mine", controller.myReviews);
 router.post("/reviews/:reviewId/respond", validator.reviewRespond, controller.respondToReview);
 
+router.get("/departments", requirePermission(M, "view"), controller.departments);
+
 /* ── KPI templates (15000) ─────────────────────────────────────────────────
  *
  * A template is a named set of KPI lines for a job title. `edit`, like a target:

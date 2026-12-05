@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (788)
+## All codes (789)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -223,7 +223,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DOSSIERS_REQUIRED` | 422 | 1× | — |
 | `DOSSIER_REQUIRED` | 422 | 1× | — |
 | `DRIVER_LICENCE_REQUIRED` | 422 | 1× | — |
-| `DUPLICATE` | 409 | 3× | — |
+| `DUPLICATE` | 409 | 5× | — |
 | `DUPLICATE_CODE` | 409 | 2× | — |
 | `DUPLICATE_CONTAINER` | 422 | 2× | — |
 | `DUPLICATE_DOSSIER` | 422 | 1× | — |
@@ -326,7 +326,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_STATE` | 422 | 1× | — |
 | `INVALID_SUBSCRIPTION` | 422 | 2× | — |
 | `INVALID_TOKEN` | 401 | 10× | — |
-| `INVALID_TRANSITION` | 409, 422 | 29× | — |
+| `INVALID_TRANSITION` | 409, 422 | 31× | — |
 | `INVALID_VALUE` | 409, 422 | 13× | — |
 | `INVITE_FAILED` | 502 | 1× | — |
 | `INVOICE_NOT_ISSUED` | 409 | 1× | — |
@@ -425,7 +425,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 847× | — |
+| `NOT_FOUND` | 404, 422 | 853× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -489,6 +489,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_MODULE` | 422 | 2× | — |
 | `NO_NAME_STAMP` | 422 | 1× | — |
 | `NO_NETWORK` | 422 | 2× | — |
+| `NO_ONE_IN_SCOPE` | 422 | 1× | — |
 | `NO_OPEN_PERIOD` | 422 | 1× | — |
 | `NO_OPEN_SHIFT` | 404 | 1× | — |
 | `NO_ORIGIN` | 422 | 1× | — |
@@ -798,7 +799,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 347× | — |
+| `VALIDATION_ERROR` | 400, 422 | 350× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

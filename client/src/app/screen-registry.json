@@ -800,12 +800,16 @@
       "route": "/hr/appraisals",
       "area": "hr",
       "module_key": "MOD-13",
-      "purpose": "Performance appraisals against KPI targets, and the succession plans: who replaces whom in a key role, and how ready they are.",
+      "purpose": "Appraisal rounds against KPI targets (people rate themselves while a round is open, the manager scores, then it is released), the role templates targets are copied from, and the succession plans: who replaces whom in a key role, and how ready they are.",
       "actions": [
         "list_appraisals",
         "get_appraisal",
         "create_appraisal",
         "update_appraisal",
+        "list_appraisal_cycles",
+        "list_appraisal_reviews",
+        "list_kpi_templates",
+        "start_appraisal_cycle",
         "list_succession_plans",
         "get_succession_plan",
         "create_succession_plan",
@@ -4027,19 +4031,19 @@
       "record_types": []
     },
     {
-      "id": "my_hr_reviews_performance",
-      "source": "client/src/features/hr/my-hr.tsx",
-      "value": "performance",
-      "title": "My HR: Performance Reviews",
-      "title_fr": "Mon RH : évaluations de performance",
+      "id": "hr_appraisals_appraisals",
+      "source": "client/src/features/hr/appraisal.tsx",
+      "value": "appraisals",
+      "title": "Appraisals: Rounds and Ratings",
+      "title_fr": "Évaluations : campagnes et notes",
       "record_types": []
     },
     {
-      "id": "my_hr_reviews_appraisals",
-      "source": "client/src/features/hr/my-hr.tsx",
-      "value": "appraisals",
-      "title": "My HR: Appraisals",
-      "title_fr": "Mon RH : appréciations",
+      "id": "hr_appraisals_succession",
+      "source": "client/src/features/hr/appraisal.tsx",
+      "value": "succession",
+      "title": "Appraisals: Succession Plans",
+      "title_fr": "Évaluations : plans de succession",
       "record_types": []
     },
     {

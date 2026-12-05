@@ -28,6 +28,19 @@ module.exports = {
   },
   get: (client, id) => repo.findById(client, id),
 
+  /** A page of ratings with each one's reward, and the true total. */
+  async listPage(client, q) {
+    const out = await repo.listPage(client, q);
+    const rewards = await earningRepo.bySourceRefs(client, out.rows.map((r) => ref(r.appraisal_id)));
+    return {
+      total: out.total,
+      rows: out.rows.map((r) => {
+        const rw = rewards[ref(r.appraisal_id)];
+        return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null };
+      }),
+    };
+  },
+
   /**
    * The caller's own KPI lines (the legacy My HR list). A line from a round that
    * has not been released is not theirs to see yet: a rating there may be a

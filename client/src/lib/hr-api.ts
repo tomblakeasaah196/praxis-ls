@@ -1025,13 +1025,65 @@ export type AppraisalCycle = {
   name: string;
   starts_on: string;
   ends_on: string;
-  status: "DRAFT" | "OPEN" | "SCORING" | "CALIBRATION" | "RELEASED" | "CLOSED";
+  /** Three stages and an archive flag. Draft and Calibration no longer exist. */
+  status: "OPEN" | "SCORING" | "RELEASED" | "CLOSED";
   review_count?: number;
   settled_count?: number;
+  /** How many people have rated themselves on at least one KPI. */
+  self_count?: number;
+};
+
+/** Who a round covers. */
+export type RoundScope =
+  | { mode: "all" }
+  | { mode: "departments"; departments: string[] }
+  | { mode: "people"; employee_ids: string[] };
+
+export type StartedRound = {
+  cycle: AppraisalCycle;
+  employees: number;
+  with_targets: number;
+  /** People with no matching template and no default: no review was opened. */
+  without_targets: { employee_id: string; full_name: string; job_title: string | null }[];
+};
+
+export type KpiSource =
+  | "attendance_punctuality"
+  | "attendance_absence"
+  | "rule_breaches"
+  | "training_completion"
+  | "kpi_attainment";
+
+export type KpiLineInput = {
+  metric: string;
+  target_value?: number | null;
+  weight?: number | null;
+  auto_source?: KpiSource | null;
+  scale_max?: number;
+};
+
+export type KpiTemplate = {
+  kpi_template_id: string;
+  name: string;
+  job_title: string | null;
+  is_default: boolean;
+  lines: (KpiLineInput & { kpi_template_line_id: string })[];
+};
+
+export type KpiTarget = {
+  kpi_target_id: string;
+  employee_id: string;
+  employee_name?: string | null;
+  metric: string;
+  target_value?: number | string | null;
+  weight?: number | string | null;
+  auto_source?: string | null;
+  scale_max?: number | string | null;
 };
 
 export type ReviewLine = {
   appraisal_id: string;
+  kpi_target_id?: string | null;
   metric?: string | null;
   target_value?: number | string | null;
   actual_value?: number | string | null;
@@ -1046,6 +1098,17 @@ export type ReviewLine = {
   ai_evidence?: Record<string, unknown> | null;
   is_calibrated: boolean;
   comments?: string | null;
+  /** The employee's own rating, written while the round is open. */
+  self_rating?: number | string | null;
+  self_note?: string | null;
+  /** Why the manager's rating differs from the evidence. HR only. */
+  override_note?: string | null;
+};
+
+/** Low scores carry this: the metrics that need work, and what is coming up. */
+export type TrainingSuggestion = {
+  metrics: string[];
+  sessions: { training_id: string; title: string; scheduled_on?: string | null; facilitator?: string | null }[];
 };
 
 export type AppraisalReview = {
@@ -1069,16 +1132,85 @@ export type AppraisalReview = {
   responded_at?: string | null;
   lines?: ReviewLine[];
   weights?: { total: number; target: number; balanced: boolean };
+  training?: TrainingSuggestion | null;
+};
+
+/**
+ * One review as its OWN employee may read it (My HR). Before the round is
+ * released it carries targets and the person's own self-ratings and nothing
+ * scored: the server never sends the rest, so a screen cannot show it by mistake.
+ */
+export type MyReviewLine = {
+  appraisal_id: string;
+  metric?: string | null;
+  target_value?: number | string | null;
+  weight?: number | string | null;
+  scale_max?: number | string | null;
+  self_rating?: number | string | null;
+  self_note?: string | null;
+  // Only once released.
+  rating?: number | string | null;
+  evidence_rating?: number | string | null;
+  evidence?: Record<string, unknown> | null;
+  comments?: string | null;
+};
+export type MyReview = {
+  appraisal_review_id: string;
+  appraisal_cycle_id: string;
+  status: AppraisalReview["status"];
+  cycle_code?: string | null;
+  cycle_name?: string | null;
+  cycle_status: AppraisalCycle["status"];
+  starts_on?: string | null;
+  ends_on?: string | null;
+  scores_visible: boolean;
+  /** What the person has to do: rate themselves, or answer a released review. */
+  action: "self_assess" | "respond" | null;
+  employee_comment?: string | null;
+  responded_at?: string | null;
+  lines: MyReviewLine[];
+  overall_score?: number | string | null;
+  band?: string | null;
+  manager_comment?: string | null;
+  training?: TrainingSuggestion | null;
 };
 
 export const appraisalCycles = () => tenant<AppraisalCycle[]>("/appraisals/cycles");
-export const createAppraisalCycle = (body: {
-  code: string;
+/** Start a round: each person in scope gets their template's KPI targets and a
+ *  bell. The code is made from the name when left out. */
+export const startAppraisalRound = (body: {
   name: string;
   starts_on: string;
   ends_on: string;
-  status?: "DRAFT" | "OPEN";
-}) => tenant<AppraisalCycle>("/appraisals/cycles", { method: "POST", body });
+  scope: RoundScope;
+}) => tenant<StartedRound>("/appraisals/cycles", { method: "POST", body });
+
+/** The departments a round can be limited to, with how many active people each has. */
+export const roundDepartments = () => tenant<{ department: string; people: number }[]>("/appraisals/departments");
+
+export const kpiTemplates = () => tenant<KpiTemplate[]>("/appraisals/templates");
+export type KpiTemplateInput = {
+  name: string;
+  job_title: string | null;
+  is_default: boolean;
+  lines: KpiLineInput[];
+};
+export const createKpiTemplate = (body: KpiTemplateInput) =>
+  tenant<KpiTemplate>("/appraisals/templates", { method: "POST", body });
+export const updateKpiTemplate = (id: string, body: KpiTemplateInput) =>
+  tenant<KpiTemplate>(`/appraisals/templates/${id}`, { method: "PUT", body });
+export const deleteKpiTemplate = (id: string) =>
+  tenant(`/appraisals/templates/${id}`, { method: "DELETE" });
+
+/** A person's targets in a round, while it is open. */
+export const roundTargets = (cycleId: string, employee_id?: string) =>
+  tenant<KpiTarget[]>(`/appraisals/cycles/${cycleId}/targets` + qs(employee_id ? { employee_id } : undefined));
+export const addRoundTarget = (cycleId: string, body: KpiLineInput & { employee_id: string }) =>
+  tenant<KpiTarget>(`/appraisals/cycles/${cycleId}/targets`, { method: "POST", body });
+export const updateRoundTarget = (id: string, body: Partial<KpiLineInput>) =>
+  tenant<KpiTarget>(`/appraisals/targets/${id}`, { method: "PATCH", body });
+export const removeRoundTarget = (id: string) =>
+  tenant(`/appraisals/targets/${id}`, { method: "DELETE" });
 export const setCycleStatus = (id: string, status: string) =>
   tenant<AppraisalCycle>(`/appraisals/cycles/${id}/status`, { method: "POST", body: { status } });
 /** Score from the evidence the system already holds. Calibrated rows — the ones
@@ -1105,7 +1237,7 @@ export const submitReview = (id: string, manager_comment?: string) =>
 export const rateAppraisalLine = (
   reviewId: string,
   appraisalId: string,
-  body: { rating: number | null; comments?: string },
+  body: { rating: number | null; comments?: string; override_note?: string },
 ) =>
   tenant<AppraisalReview>(`/appraisals/reviews/${reviewId}/lines/${appraisalId}/rate`, {
     method: "POST",
@@ -1113,7 +1245,14 @@ export const rateAppraisalLine = (
   });
 export const narrateReview = (id: string) =>
   tenant<AppraisalReview>(`/appraisals/reviews/${id}/narrate`, { method: "POST", body: {} });
-export const myReviews = () => tenant<AppraisalReview[]>("/appraisals/reviews/mine");
+/** All of the caller's reviews: what the badge and the Overview read. */
+export const myReviews = () => tenant<MyReview[]>("/appraisals/reviews/mine");
+/** The caller rates one of their OWN KPI lines while the round is open. */
+export const selfRateLine = (appraisalId: string, body: { rating: number | null; note?: string | null }) =>
+  tenant<{ appraisal_id: string; self_rating: number | null; self_note: string | null }>(
+    `/appraisals/mine/${appraisalId}/self`,
+    { method: "POST", body },
+  );
 export const respondToReview = (id: string, agree: boolean, comment?: string) =>
   tenant<AppraisalReview>(`/appraisals/reviews/${id}/respond`, { method: "POST", body: { agree, comment } });
 

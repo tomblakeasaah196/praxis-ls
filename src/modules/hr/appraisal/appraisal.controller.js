@@ -28,6 +28,18 @@ module.exports = {
   createCycle: asyncHandler(async (req, res) =>
     res.status(201).json({ data: await req.tenantDb((c) => round.createRound(c, { data: req.body, actor: actor(req) })) })),
 
+  /** The departments a round can be limited to, for the wizard. */
+  departments: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => round.departments(c)) })),
+
+  /** The KPI ratings, paged. `rated=1` leaves out the empty lines a round opens. */
+  list: asyncHandler(async (req, res, next) => {
+    if (req.query.limit === undefined) return base.list(req, res, next);
+    const out = await req.tenantDb((c) => service.listPage(c, req.query));
+    res.set("X-Total-Count", String(out.total));
+    return res.json({ data: out.rows });
+  }),
+
   /* ── Targets, per person, while the round is open ── */
   listTargets: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => round.listTargets(c, { cycleId: req.params.cycleId, employeeId: req.query.employee_id || null })) })),
