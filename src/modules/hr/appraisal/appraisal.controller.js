@@ -4,6 +4,8 @@ const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler } = require("../../../utils/errors");
 const service = require("./appraisal.service");
 const review = require("./appraisal.review");
+const round = require("./appraisal.round");
+const templates = require("./appraisal.template");
 const { AppError } = require("../../../utils/errors");
 
 const base = makeController(service, "Appraisal");
@@ -16,13 +18,59 @@ module.exports = {
   mine: asyncHandler(async (req, res) => {
     const employeeId = req.user.employee_id;
     if (!employeeId) return res.json({ data: [] });
-    return res.json({ data: await req.tenantDb((c) => service.list(c, { employee_id: employeeId })) });
+    return res.json({ data: await req.tenantDb((c) => service.listMine(c, employeeId)) });
   }),
   /* ── Cycles (0701) ── */
   listCycles: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => review.listCycles(c)) })),
+  /** Start a round (the wizard): the cycle, each person's targets from their
+   *  template, and a bell to each of them. */
   createCycle: asyncHandler(async (req, res) =>
-    res.status(201).json({ data: await req.tenantDb((c) => review.createCycle(c, { data: req.body, actor: actor(req) })) })),
+    res.status(201).json({ data: await req.tenantDb((c) => round.createRound(c, { data: req.body, actor: actor(req) })) })),
+
+  /* ── Targets, per person, while the round is open ── */
+  listTargets: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => round.listTargets(c, { cycleId: req.params.cycleId, employeeId: req.query.employee_id || null })) })),
+  addTarget: asyncHandler(async (req, res) => {
+    const { employee_id: employeeId, ...data } = req.body;
+    res.status(201).json({ data: await req.tenantDb((c) => round.addTarget(c, { cycleId: req.params.cycleId, employeeId, data, actor: actor(req) })) });
+  }),
+  updateTarget: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => round.updateTarget(c, { id: req.params.targetId, patch: req.body, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Target not found", 404);
+    res.json({ data: row });
+  }),
+  removeTarget: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => round.removeTarget(c, { id: req.params.targetId, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Target not found", 404);
+    res.json({ data: row });
+  }),
+
+  /* ── KPI templates ── */
+  listTemplates: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => templates.list(c)) })),
+  createTemplate: asyncHandler(async (req, res) =>
+    res.status(201).json({ data: await req.tenantDb((c) => templates.create(c, { data: req.body, actor: actor(req) })) })),
+  updateTemplate: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => templates.update(c, { id: req.params.templateId, data: req.body, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Template not found", 404);
+    res.json({ data: row });
+  }),
+  removeTemplate: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => templates.remove(c, { id: req.params.templateId, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Template not found", 404);
+    res.json({ data: row });
+  }),
+
+  /** The caller rates one of their own KPI lines while the round is open. */
+  selfRate: asyncHandler(async (req, res) => {
+    const employeeId = req.user.employee_id;
+    const row = await req.tenantDb((c) => round.selfRate(c, {
+      appraisalId: req.params.appraisalId, rating: req.body.rating, note: req.body.note ?? null,
+      employeeId, actor: actor(req),
+    }));
+    res.json({ data: row });
+  }),
   setCycleStatus: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => review.setCycleStatus(c, { id: req.params.cycleId, status: req.body.status, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Cycle not found", 404);
@@ -83,6 +131,7 @@ module.exports = {
         appraisalId: req.params.appraisalId,
         rating: req.body.rating,
         comments: req.body.comments ?? null,
+        overrideNote: req.body.override_note ?? null,
         actor: actor(req),
       }),
     );
@@ -111,8 +160,13 @@ module.exports = {
   }),
 
   /** The caller's own reviews, and their answer to one. */
-  myReviews: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => review.mine(c, req.user.employee_id)) })),
+  // `limit` asks for a page and its total (X-Total-Count); without it, all of
+  // them, which is what the badge and the Overview read.
+  myReviews: asyncHandler(async (req, res) => {
+    const out = await req.tenantDb((c) => round.minePage(c, req.user.employee_id, req.query));
+    res.set("X-Total-Count", String(out.total));
+    return res.json({ data: out.rows });
+  }),
   respondToReview: asyncHandler(async (req, res) => {
     const employeeId = req.user.employee_id;
     if (!employeeId) throw new AppError("NOT_FOUND", "Review not found", 404);

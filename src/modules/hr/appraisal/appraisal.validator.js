@@ -15,20 +15,63 @@ const reward = z.object({ amount: z.number().nonnegative(), label: z.string().op
 /* ── Cycles + reviews (0701) ───────────────────────────────────────────────── */
 const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in the form YYYY-MM-DD");
 
+/** Who a round covers: everyone, some departments, or picked people. */
+const scope = z
+  .object({
+    mode: z.enum(["all", "departments", "people"]),
+    departments: z.array(z.string().min(1).max(120)).max(100).optional(),
+    employee_ids: z.array(z.string().guid()).max(2000).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.mode === "departments" && !(v.departments || []).length) {
+      ctx.addIssue({ code: "custom", path: ["departments"], message: "Choose at least one department." });
+    }
+    if (v.mode === "people" && !(v.employee_ids || []).length) {
+      ctx.addIssue({ code: "custom", path: ["employee_ids"], message: "Choose at least one person." });
+    }
+  });
+
+/**
+ * Starting a round (the wizard): a name, the period, and who is in it. The code
+ * is optional and made from the name when it is left out. A round is created
+ * OPEN: there is no Draft stage, so there is no status to choose.
+ */
 const cycle = z
   .object({
-    code: z.string().min(1).max(40).regex(/^[A-Za-z0-9_-]+$/, "Letters, numbers, dashes and underscores only"),
+    code: z.string().min(1).max(40).regex(/^[A-Za-z0-9_-]+$/, "Letters, numbers, dashes and underscores only").optional(),
     name: z.string().min(1).max(160),
     starts_on: d,
     ends_on: d,
-    // Only the two states a cycle can legitimately be CREATED in. Everything
-    // after that is a transition, which is where the guards live.
-    status: z.enum(["DRAFT", "OPEN"]).optional(),
+    scope: scope.optional(),
   })
-  .refine((v) => v.ends_on >= v.starts_on, { path: ["ends_on"], message: "The cycle must not end before it starts." });
+  .refine((v) => v.ends_on >= v.starts_on, { path: ["ends_on"], message: "The round must not end before it starts." });
 
+// Three stages and an archive flag (owner, 5 Dec 2026). Draft and Calibration are gone.
 const cycleStatus = z.object({
-  status: z.enum(["DRAFT", "OPEN", "SCORING", "CALIBRATION", "RELEASED", "CLOSED"]),
+  status: z.enum(["SCORING", "RELEASED", "CLOSED"]),
+});
+
+/** One KPI line: on a template, or on a person's targets. */
+const kpiLine = z.object({
+  metric: z.string().trim().min(1).max(160),
+  target_value: z.number().nullable().optional(),
+  weight: z.number().min(0).max(100).nullable().optional(),
+  auto_source: z.enum(["attendance_punctuality", "attendance_absence", "rule_breaches", "training_completion", "kpi_attainment"]).nullable().optional(),
+  scale_max: z.number().positive().max(100).optional(),
+});
+const target = kpiLine.extend({ employee_id: z.string().guid() });
+const targetUpdate = kpiLine.partial();
+const template = z.object({
+  name: z.string().trim().min(1).max(120),
+  job_title: z.string().trim().max(120).nullable().optional(),
+  is_default: z.boolean().optional(),
+  lines: z.array(kpiLine).max(30),
+});
+
+/** The employee's own rating of one of their KPI lines (`null` clears it). */
+const selfRate = z.object({
+  rating: z.number().min(0).max(1000).nullable(),
+  note: z.string().max(2000).nullable().optional(),
 });
 
 const reviewOpen = z.object({ employee_id: z.string().guid() });
@@ -44,6 +87,8 @@ const reviewSubmit = z.object({ manager_comment: z.string().max(8000).optional()
 const lineRate = z.object({
   rating: z.number().min(0).max(1000).nullable(),
   comments: z.string().max(4000).optional().nullable(),
+  // Required, by the service, when the rating differs from the evidence.
+  override_note: z.string().max(1000).optional().nullable(),
 });
 
 /** The employee's answer. A dispute needs words — the service insists too, but
@@ -60,7 +105,7 @@ const scoreRun = z.object({ employee_id: z.string().guid().optional() });
 const update = create.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ appraisal_id: z.string().guid() });
-const schemas = { create, update, reward, cycle, cycleStatus, reviewOpen, reviewSubmit, lineRate, reviewRespond, scoreRun, aiUpdate };
+const schemas = { create, update, reward, cycle, cycleStatus, reviewOpen, reviewSubmit, lineRate, reviewRespond, scoreRun, aiUpdate, target, targetUpdate, template, selfRate };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -80,5 +125,9 @@ module.exports = {
   lineRate: mw("lineRate"),
   reviewRespond: mw("reviewRespond"),
   scoreRun: mw("scoreRun"),
+  target: mw("target"),
+  targetUpdate: mw("targetUpdate"),
+  template: mw("template"),
+  selfRate: mw("selfRate"),
   schemas,
 };

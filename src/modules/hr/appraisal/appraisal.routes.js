@@ -12,6 +12,9 @@ router.use(authMiddleware);
 
 // Self-service — the caller's own appraisals (My HR). No MOD grant.
 router.get("/mine", controller.mine);
+// Rating one of your OWN KPI lines while the round is open (15000). No MOD grant:
+// the line is theirs, and the service refuses anyone else's with a 404.
+router.post("/mine/:appraisalId/self", validator.selfRate, controller.selfRate);
 /* The caller's own REVIEW, and their answer to it (0701).
  *
  * No MOD grant, and that is the point of the whole feature: a performance
@@ -22,6 +25,16 @@ router.get("/mine", controller.mine);
  * disclosure. */
 router.get("/reviews/mine", controller.myReviews);
 router.post("/reviews/:reviewId/respond", validator.reviewRespond, controller.respondToReview);
+
+/* ── KPI templates (15000) ─────────────────────────────────────────────────
+ *
+ * A template is a named set of KPI lines for a job title. `edit`, like a target:
+ * starting a round copies it, and editing one never changes a round already
+ * started. Declared before `/:id`. */
+router.get("/templates", requirePermission(M, "view"), controller.listTemplates);
+router.post("/templates", requirePermission(M, "edit"), validator.template, controller.createTemplate);
+router.put("/templates/:templateId", requirePermission(M, "edit"), validator.template, controller.updateTemplate);
+router.delete("/templates/:templateId", requirePermission(M, "edit"), controller.removeTemplate);
 
 /* ── Cycles ────────────────────────────────────────────────────────────────
  *
@@ -38,6 +51,11 @@ router.post("/cycles", requirePermission(M, "approve"), validator.cycle, control
 router.post("/cycles/:cycleId/status", requirePermission(M, "approve"), validator.cycleStatus, controller.setCycleStatus);
 router.post("/cycles/:cycleId/score", requirePermission(M, "edit"), validator.scoreRun, controller.scoreCycle);
 router.post("/cycles/:cycleId/reviews", requirePermission(M, "edit"), validator.reviewOpen, controller.openReview);
+// A person's targets in a round, while it is open. `edit`: the manager's own work.
+router.get("/cycles/:cycleId/targets", requirePermission(M, "view"), controller.listTargets);
+router.post("/cycles/:cycleId/targets", requirePermission(M, "edit"), validator.target, controller.addTarget);
+router.patch("/targets/:targetId", requirePermission(M, "edit"), validator.targetUpdate, controller.updateTarget);
+router.delete("/targets/:targetId", requirePermission(M, "edit"), controller.removeTarget);
 
 router.get("/reviews", requirePermission(M, "view"), controller.listReviews);
 router.get("/reviews/:reviewId", requirePermission(M, "view"), controller.getReview);

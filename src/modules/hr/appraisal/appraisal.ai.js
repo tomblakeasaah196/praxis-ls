@@ -3,6 +3,9 @@
 
 const service = require("./appraisal.service");
 const validator = require("./appraisal.validator");
+const review = require("./appraisal.review");
+const round = require("./appraisal.round");
+const templates = require("./appraisal.template");
 
 module.exports = {
   entity: "appraisal",
@@ -12,9 +15,20 @@ module.exports = {
   reads: [
     { key: "list_appraisals", service: service.list, permission: { module: "MOD-13", action: "view" }, describe: "List performance appraisals." },
     { key: "get_appraisal", service: service.get, permission: { module: "MOD-13", action: "view" }, describe: "Get one appraisal by id." },
+    { key: "list_appraisal_cycles", service: (c) => review.listCycles(c), permission: { module: "MOD-13", action: "view" }, describe: "List appraisal rounds (Open, Scoring, Released, Closed) with how many reviews and self-assessments each has." },
+    { key: "list_appraisal_reviews", service: (c, q) => review.listReviews(c, q), permission: { module: "MOD-13", action: "view" }, describe: "List the reviews in an appraisal round (pass cycle_id): employee, status, overall score and band." },
+    { key: "list_kpi_templates", service: (c) => templates.list(c), permission: { module: "MOD-13", action: "view" }, describe: "List the KPI templates that start an appraisal round: one per job title, plus a default." },
   ],
 
   writes: [
+    {
+      key: "start_appraisal_cycle",
+      service: (c, p, actor) => round.createRound(c, { data: p, actor }),
+      schema: validator.schemas.cycle,
+      permission: { module: "MOD-13", action: "approve" },
+      confirm: true,
+      describe: "Start an appraisal round: name, the period, and who is in it (everyone, some departments or picked people). Each person's KPI targets are copied from the template for their job title, and each person is told to rate themselves.",
+    },
     {
       key: "create_appraisal",
       service: (c, p, actor) => service.create(c, { data: p, actor }),

@@ -32,6 +32,8 @@ const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emi
 const { AppError } = require("../../../utils/errors");
 const events = require("./appraisal.events");
 const ev = require("./appraisal.evidence");
+const training = require("./appraisal.training");
+const notify = require("./appraisal-notify");
 const llm = require("../../../services/ai/llm.service");
 const { logger } = require("../../../config/logger");
 
@@ -46,7 +48,10 @@ async function listCycles(client) {
             (SELECT count(*) FROM appraisal_review r WHERE r.appraisal_cycle_id = c.appraisal_cycle_id)::int AS review_count,
             (SELECT count(*) FROM appraisal_review r
               WHERE r.appraisal_cycle_id = c.appraisal_cycle_id
-                AND r.status IN ('ACKNOWLEDGED','FINALISED'))::int AS settled_count
+                AND r.status IN ('ACKNOWLEDGED','FINALISED'))::int AS settled_count,
+            (SELECT count(DISTINCT a.employee_id) FROM appraisal a
+              WHERE a.appraisal_cycle_id = c.appraisal_cycle_id
+                AND a.self_rating IS NOT NULL)::int AS self_count
        FROM appraisal_cycle c
       ORDER BY c.starts_on DESC`,
   );
@@ -58,25 +63,11 @@ const getCycle = async (client, id) => {
   return rows[0] || null;
 };
 
-async function createCycle(client, { data, actor = {} }) {
-  const { rows: clash } = await client.query("SELECT 1 FROM appraisal_cycle WHERE code = $1", [data.code]);
-  if (clash[0]) throw new AppError("DUPLICATE", `A cycle with code ${data.code} already exists`, 409);
-  const { rows } = await client.query(
-    `INSERT INTO appraisal_cycle (code, name, starts_on, ends_on, status)
-     VALUES ($1,$2,$3,$4,coalesce($5,'DRAFT')) RETURNING *`,
-    [data.code, data.name, data.starts_on, data.ends_on, data.status],
-  );
-  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_cycle.created", moduleKey: events.MODULE, entityRef: cycleRef(rows[0].appraisal_cycle_id), after: rows[0] });
-  return rows[0];
-}
-
-/** Forward only, with one loop back from CALIBRATION — moderation genuinely
- *  sends scores back for re-scoring, and everything else is a decision. */
+/** Three stages and an archive flag, forward only (owner, 5 Dec 2026). A round
+ *  is created OPEN (see appraisal.round.js), and there is no Calibration. */
 const CYCLE_TRANSITIONS = {
-  DRAFT: ["OPEN"],
   OPEN: ["SCORING"],
-  SCORING: ["CALIBRATION", "RELEASED"],
-  CALIBRATION: ["SCORING", "RELEASED"],
+  SCORING: ["RELEASED"],
   RELEASED: ["CLOSED"],
   CLOSED: [],
 };
@@ -109,6 +100,9 @@ async function setCycleStatus(client, { id, status, actor = {} }) {
   );
   await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: cycleRef(id), actorUserId: actor.user_id || null, payload: { from: before.status, to: status } });
   await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_cycle.status_changed", moduleKey: events.MODULE, entityRef: cycleRef(id), before, after: rows[0] });
+  // Everyone hears the same day: each person that their review is ready, and HR
+  // that the round went out.
+  if (status === "RELEASED") await notify.tellReleased(client, { cycle: rows[0], actor });
   return rows[0];
 }
 
@@ -248,6 +242,7 @@ async function getReview(client, id) {
   if (!review) return null;
   const { rows: lines } = await client.query(
     `SELECT a.appraisal_id, a.rating, a.ai_rating, a.ai_evidence, a.is_calibrated, a.comments,
+            a.self_rating, a.self_note, a.override_note,
             a.actual_value, kt.metric, kt.target_value, kt.weight, kt.auto_source, kt.scale_max
        FROM appraisal a
        LEFT JOIN kpi_target kt ON kt.kpi_target_id = a.kpi_target_id
@@ -255,21 +250,9 @@ async function getReview(client, id) {
       ORDER BY kt.metric`,
     [review.employee_id, review.appraisal_cycle_id],
   );
-  return { ...review, lines, weights: ev.weightCheck(lines) };
-}
-
-/** The caller's own review — only once the cycle has RELEASED. */
-async function mine(client, employeeId) {
-  if (!employeeId) return [];
-  const { rows } = await client.query(
-    `${REVIEW_SELECT}
-      WHERE r.employee_id = $1
-        AND c.status IN ('RELEASED','CLOSED')
-        AND r.status <> 'DRAFT'
-      ORDER BY c.starts_on DESC`,
-    [employeeId],
-  );
-  return rows;
+  // Low scores carry a training suggestion, for the manager to see while rating.
+  const suggestion = await training.suggestFor(client, { employeeId: review.employee_id, lines });
+  return { ...review, lines, weights: ev.weightCheck(lines), training: suggestion };
 }
 
 /** Open (or refresh) the review for one employee in a cycle. */
@@ -352,6 +335,8 @@ async function respond(client, { id, agree, comment = null, employeeId, actor = 
       WHERE appraisal_review_id = $1 RETURNING *`,
     [id, agree ? "ACKNOWLEDGED" : "DISPUTED", comment],
   );
+  // HR and the manager who wrote it are told the same day; a dispute is HIGH.
+  await notify.tellResponded(client, { review: { ...review, ...rows[0] }, agree, comment, actor });
   await emitEvent(client, {
     eventTypeKey: events.UPDATED,
     moduleKey: events.MODULE,
@@ -387,7 +372,7 @@ async function respond(client, { id, agree, comment = null, employeeId, actor = 
  * Only while the review is DRAFT: once submitted the figures are frozen, so
  * the employee reads exactly what was submitted, not a later revision.
  */
-async function rateLine(client, { reviewId, appraisalId, rating, comments = null, actor = {} }) {
+async function rateLine(client, { reviewId, appraisalId, rating, comments = null, overrideNote = null, actor = {} }) {
   const review = await getReview(client, reviewId);
   if (!review) return null;
   if (review.status !== "DRAFT") {
@@ -405,6 +390,18 @@ async function rateLine(client, { reviewId, appraisalId, rating, comments = null
     }
   }
 
+  // The manager decides and the evidence is a suggestion, so disagreeing with
+  // it needs a reason (owner, 5 Dec 2026). The reason is kept for HR; clearing
+  // the rating clears it too.
+  const suggested = line.ai_rating === null || line.ai_rating === undefined ? null : Number(line.ai_rating);
+  const differs = rating !== null && suggested !== null && Math.abs(rating - suggested) >= 0.005;
+  const why = String(overrideNote ?? line.override_note ?? "").trim();
+  if (differs && why.length < 3) {
+    throw new AppError("VALIDATION_ERROR", "Say why you differ from the evidence", 422, {
+      override_note: ["Give a short reason for rating differently from the evidence."],
+    });
+  }
+
   await client.query(
     `UPDATE appraisal
         SET rating = $3,
@@ -412,11 +409,12 @@ async function rateLine(client, { reviewId, appraisalId, rating, comments = null
             rated_at = now(),
             rated_by = $5,
             comments = coalesce($6, comments),
+            override_note = $7,
             updated_at = now()
       WHERE appraisal_id = $1 AND employee_id = $2
       RETURNING *`,
     [appraisalId, review.employee_id, rating, rating !== null,
-      await resolveActorId(client, actor.user_id), comments],
+      await resolveActorId(client, actor.user_id), comments, differs ? why : null],
   );
 
   await emitEvent(client, {
@@ -506,9 +504,9 @@ async function saveNarrative(client, { id, ai_summary, ai_model, evidence = null
 }
 
 module.exports = {
-  listCycles, getCycle, createCycle, setCycleStatus, CYCLE_TRANSITIONS,
+  listCycles, getCycle, setCycleStatus, CYCLE_TRANSITIONS,
   gather, scoreEmployee,
-  listReviews, getReview, mine, upsertReview, submitReview, respond,
+  listReviews, getReview, upsertReview, submitReview, respond,
   rateLine,
   narrate, saveNarrative,
 };
