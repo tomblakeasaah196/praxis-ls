@@ -19,7 +19,16 @@
  * that can open it, and only for someone with a login). "Manage" opens the
  * existing sheet, where Change Manager and Change Department live, because the
  * card is for looking and the sheet is for changing.
+ *
+ * ONE SURFACE AT A TIME. The tooltip and the card hang off the same button, and
+ * on a phone they used to open together: a tap opens the card, focus moves, and
+ * the tooltip's focus handler opens the name on top of it (5 Dec 2026, "the
+ * hover overlaps with the click"). So the tooltip is controlled here. It never
+ * opens on a device with no hover (the card says everything it does), never
+ * while the card is open, and not for a beat after the card closes, because
+ * Radix hands focus back to the avatar then and that focus would reopen it.
  */
+import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -27,7 +36,11 @@ import { Popover, PopoverClose } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
 import { lastSeenText } from "@/features/comms/presence";
 import { cn } from "@/lib/cn";
+import { useMediaQuery } from "@/lib/use-media-query";
 import type { OrgPerson } from "@/lib/org-chart-api";
+
+/** How long after the card closes the tooltip stays shut (Radix returns focus). */
+const TIP_QUIET_MS = 400;
 
 export type OrgAvatarProps = {
   person: OrgPerson;
@@ -69,8 +82,26 @@ export function OrgAvatar({
   const presence = online ? tr("Online now") : seen;
   const phone = person.phone_mobile || person.phone_desk || null;
 
+  // No hover (a phone or tablet): the tooltip never opens, the card is the way in.
+  const noHover = useMediaQuery("(hover: none)", false);
+  const [cardOpen, setCardOpen] = React.useState(false);
+  const [tipOpen, setTipOpen] = React.useState(false);
+  const tipQuietUntil = React.useRef(0);
+
+  const onCardOpenChange = (next: boolean) => {
+    setCardOpen(next);
+    if (next) setTipOpen(false);
+    else tipQuietUntil.current = Date.now() + TIP_QUIET_MS;
+  };
+  const onTipOpenChange = (next: boolean) => {
+    if (next && (noHover || cardOpen || Date.now() < tipQuietUntil.current)) return;
+    setTipOpen(next);
+  };
+
   return (
     <Tooltip
+      open={tipOpen && !cardOpen && !noHover}
+      onOpenChange={onTipOpenChange}
       content={
         <span className="block text-left">
           <span className="block font-medium">{person.full_name}</span>
@@ -84,6 +115,8 @@ export function OrgAvatar({
           label={person.full_name}
           align="center"
           className="w-72"
+          open={cardOpen}
+          onOpenChange={onCardOpenChange}
           trigger={
             <button
               type="button"

@@ -15,6 +15,7 @@
 
 const { logger } = require("../../config/logger");
 const { categoryFor } = require("./categories");
+const recordLabel = require("./record-label");
 
 /**
  * event_type_key → { action, title, priority? }. `action` is the permission that
@@ -149,19 +150,24 @@ const NOTIFIABLE = {
   // Discipline (tracker I-07): an answer is the moment HR decides, so the
   // people who hold MOD-71 are told. The employee is told about their own
   // query and sanction directly by the hr_query / hr_sanction services.
-  "hr_query.responded": { action: "view", title: "An employee answered a query" },
+  //
+  // Named after the person and worded with the query's own subject, so HR can tell
+  // two open queries apart from the bell ("Aicha Ngono answered a query" over
+  // "Late arrival, 12 Oct"), where it used to read "Hr query 91ccc9ef". The static
+  // title is the fallback when the record cannot be read.
+  "hr_query.responded": {
+    action: "view",
+    title: "An employee answered a query",
+    compose: ({ resolved }) =>
+      resolved && resolved.who ? { title: `${resolved.who} answered a query`, body: resolved.label } : null,
+  },
 
   // ── Assets ──
   "asset.disposed": { action: "view", title: "Asset disposed" },
 };
 
-function shortEntity(entityRef) {
-  const [type, id] = String(entityRef || "").split(":");
-  if (!type) return "";
-  const label = type.replace(/_/g, " ");
-  const shortId = id && id.length > 8 ? id.slice(0, 8) : id;
-  return shortId ? `${label} ${shortId}` : label;
-}
+// The old "type + short id" line, kept for a record that cannot be labelled.
+const shortEntity = recordLabel.fallbackRef;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 function fmtAmount(x) {
   const n = Number(x);
@@ -184,18 +190,39 @@ function byLine(by) {
 }
 
 /**
- * The body of an event notification: "New enquiry: Contact enquiry 87817c1a."
+ * The body of an event notification: "Invoice posted: FA-2026-0012, Acme (1,250,000 XAF)."
  *
- * A COLON, never a dash (CLAUDE.md rule six). The owner's bell read
- * "New enquiry — Contact enquiry 87817c1a." on 25 Nov 2026; every event this
- * builder announces went out the same way. Pure, so the test can read the
+ * The record is named by `resolved` (record-label.js: a reference, a name or a
+ * subject) when it could be read, and by its type and short id ("Contact enquiry
+ * 87817c1a") when not. A COLON, never a dash (CLAUDE.md rule six). The owner's
+ * bell read "New enquiry — Contact enquiry 87817c1a." on 25 Nov 2026; every event
+ * this builder announces went out the same way. Pure, so the test can read the
  * output of every title in NOTIFIABLE.
  */
-function composeBody({ title, entityRef = null, payload = {} } = {}) {
+function composeBody({ title, entityRef = null, payload = {}, resolved = null } = {}) {
   const amt = fmtAmount(payload && (payload.amount_xaf ?? payload.amount ?? payload.total_ttc));
-  const ent = shortEntity(entityRef);
+  const ent = resolved ? recordLabel.describe(resolved) : cap(shortEntity(entityRef));
   const who = byLine(payload && payload.by);
-  return `${title}${ent ? `: ${cap(ent)}` : ""}${amt ? ` (${amt})` : ""}.${who ? ` ${who}` : ""}`;
+  const line = `${title}${ent ? `: ${ent}` : ""}${amt ? ` (${amt})` : ""}`;
+  // A subject can already end on a full stop; do not double it.
+  return `${line}${/[.!?]$/.test(line) ? "" : "."}${who ? ` ${who}` : ""}`;
+}
+
+/**
+ * Title and body for one event. An entry's own `compose` wins when it has
+ * something to say (an event about a person is better named after them), and any
+ * failure in it falls back to the standard line: it is wording, not logic.
+ */
+function describeEvent(cfg, { entityRef, payload, resolved }) {
+  if (typeof cfg.compose === "function") {
+    try {
+      const custom = cfg.compose({ resolved, payload: payload || {}, entityRef });
+      if (custom && custom.title && custom.body) return { title: custom.title, body: custom.body };
+    } catch (err) {
+      logger.warn({ err: err && err.message }, "[notify-events] compose failed, using the standard line");
+    }
+  }
+  return { title: cfg.title, body: composeBody({ title: cfg.title, entityRef, payload, resolved }) };
 }
 
 /**
@@ -218,7 +245,8 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
     const repo = require("../../modules/notification/notification.repo");
     const service = require("../../modules/notification/notification.service");
     const recipients = await repo.recipientsWithPermission(client, moduleKey, cfg.action);
-    const body = composeBody({ title: cfg.title, entityRef, payload });
+    const resolved = await recordLabel.resolve(client, entityRef);
+    const { title, body } = describeEvent(cfg, { entityRef, payload, resolved });
     const category = categoryFor(eventTypeKey);
     // PERF S5: one batched call instead of a loop of ~5 queries per recipient.
     // The actor is excluded here rather than inside notifyMany — "do not tell
@@ -233,7 +261,7 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
     // propagated straight out to the caller. Found by the one test in
     // notify-events.test.js that was still asserting the real contract.
     return await service.notifyMany(client, targets, {
-      eventTypeKey, title: cfg.title, body, entityRef, category, priority: cfg.priority || "NORMAL",
+      eventTypeKey, title, body, entityRef, category, priority: cfg.priority || "NORMAL",
       // The queued delivery runs in THIS connection's environment, not LIVE by
       // default: a TEST event then reaches the sandbox, where email.service
       // suppresses every send and no device is registered (devices live in
@@ -246,4 +274,4 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
   }
 }
 
-module.exports = { onEvent, NOTIFIABLE, byLine, composeBody };
+module.exports = { onEvent, NOTIFIABLE, byLine, composeBody, describeEvent };

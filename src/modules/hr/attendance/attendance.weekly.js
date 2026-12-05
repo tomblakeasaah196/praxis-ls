@@ -124,7 +124,7 @@ function isMonday(isoDate) {
 function composeWeekly({ weekStart, weekEnd, lateDays = [], totalMinutes = 0, waivedCount = 0 }) {
   const dates = lateDays.map((d) => d.work_date);
   const n = dates.length;
-  const subject = `Weekly lateness — ${weekStart} → ${weekEnd}`;
+  const subject = `Weekly lateness: ${weekStart} to ${weekEnd}`;
   const head =
     `You clocked in late on ${n} of your expected working day(s) in the week of ` +
     `${weekStart} to ${weekEnd}, for a total of ${totalMinutes} minute(s).`;

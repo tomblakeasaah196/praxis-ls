@@ -53,15 +53,21 @@ export function Tooltip({
   children,
   side = "top",
   className,
+  open,
+  onOpenChange,
 }: {
   content: React.ReactNode;
   /** The trigger. Must accept a ref and be focusable. */
   children: React.ReactNode;
   side?: "top" | "right" | "bottom" | "left";
   className?: string;
+  /** Controlled mode, for a trigger that also opens something else (a Popover)
+   *  and must not show both at once. Pass both, or neither. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   return (
-    <RadixTooltip.Root>
+    <RadixTooltip.Root open={open} onOpenChange={onOpenChange}>
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
       <RadixTooltip.Portal>
         <RadixTooltip.Content
