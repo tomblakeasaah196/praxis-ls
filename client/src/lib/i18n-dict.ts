@@ -5728,6 +5728,9 @@ export const en = {
     "Visible": "Visible",
     "Masked": "Masked",
     // ── Appraisal rounds, role templates and the lean review flow ──
+    "Rule Breaches": "Rule Breaches",
+    "Training Completion": "Training Completion",
+    "Target Attainment": "Target Attainment",
     "Full Name": "Full Name",
     "No appraisal rounds yet": "No appraisal rounds yet",
     "self-assessed": "self-assessed",
@@ -11568,6 +11571,9 @@ export const fr: Dict = {
     "Visible": "Visible",
     "Masked": "Masqué",
     // ── Appraisal rounds, role templates and the lean review flow ──
+    "Rule Breaches": "Infractions au règlement",
+    "Training Completion": "Formations suivies",
+    "Target Attainment": "Objectifs atteints",
     "Full Name": "Nom complet",
     "No appraisal rounds yet": "Aucune campagne d'évaluation pour le moment",
     "self-assessed": "auto-évalués",
