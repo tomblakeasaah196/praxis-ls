@@ -16,6 +16,7 @@
 "use strict";
 
 const { logger } = require("../../config/logger");
+const recordLabel = require("../../shared/notifications/record-label");
 
 /** "invoice:9f8c…" → "invoice 9f8c" (type + short id). */
 function shortEntity(entityRef) {
@@ -71,10 +72,14 @@ async function onTaskOpened(client, { entityRef, roleId, amountXaf = null, exclu
     const recipients = await repo.roleRecipients(client, roleId);
     const amt = fmtAmount(amountXaf);
     const described = await describeEntity(client, entityRef);
+    // The record by its reference and name ("Quotation QT-2026-0042, Acme"), and
+    // by type and short id only when it cannot be read (record-label.js).
+    const resolved = described ? null : await recordLabel.resolve(client, entityRef);
+    const what = resolved ? `${resolved.noun} ${recordLabel.describe(resolved)}` : cap(shortEntity(entityRef));
     // A colon, never a dash (CLAUDE.md rule six): the bell is copy a tenant reads.
     const body = described
       ? `${described} It is awaiting your approval.`
-      : `${cap(shortEntity(entityRef))} is awaiting your approval${amt ? `: ${amt}` : ""}.`;
+      : `${what} is awaiting your approval${amt ? `: ${amt}` : ""}.`;
     let sent = 0;
     for (const userId of recipients) {
       if (excludeUserId && userId === excludeUserId) continue;
@@ -103,11 +108,13 @@ async function onOutcome(client, { entityRef, approved, actorUserId = null }) {
     const service = require("../../modules/notification/notification.service");
     const requester = await repo.requesterFor(client, entityRef);
     if (!requester || requester === actorUserId) return 0; // don't ping the actor about their own decision
+    const resolved = await recordLabel.resolve(client, entityRef);
+    const what = resolved ? `${resolved.noun.toLowerCase()} ${resolved.label}` : shortEntity(entityRef);
     await service.notify(client, {
       userId: requester,
       eventTypeKey: approved ? "approval.approved" : "approval.rejected",
       title: approved ? "Approved" : "Not approved",
-      body: `Your ${shortEntity(entityRef)} was ${approved ? "approved" : "rejected"}.`,
+      body: `Your ${what} was ${approved ? "approved" : "rejected"}.`,
       entityRef,
       category: "approvals",
       priority: approved ? "NORMAL" : "HIGH",

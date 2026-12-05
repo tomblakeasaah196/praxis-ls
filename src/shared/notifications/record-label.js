@@ -1,0 +1,343 @@
+/**
+ * Record labels for notifications: what a person calls the thing, not its id.
+ *
+ * The bell read "An employee answered a query: Hr query 91ccc9ef." (owner,
+ * 5 Dec 2026: "why not the name and query title or so"). An event carries an
+ * entity_ref, `hr_query:<uuid>`, and the builders could only print its type and
+ * the first eight characters of the id. HR cannot act on `91ccc9ef`. They can
+ * act on "Aicha Ngono: Late arrival, 12 Oct".
+ *
+ * `resolve(client, entityRef)` reads ONE row and returns what the people who
+ * receive the alert would say aloud:
+ *
+ *   noun   "Invoice"            what kind of record it is
+ *   label  "FA-2026-0012"       the record: a reference, a name or a subject
+ *   party  "Acme Logistics"     the other half of it: a client, a supplier, a post
+ *   who    "Aicha Ngono"        the person it is about, where there is one
+ *
+ * Anything it cannot say (an unlisted type, a deleted row, a draft with no
+ * number yet, a database error) resolves to null and the caller keeps the old
+ * "type + short id" line. A label is an enrichment: the notification must go out
+ * whether or not this works.
+ *
+ * WHY EVERY LOOKUP IS WRAPPED IN A SAVEPOINT. Event notifications are built on
+ * the CALLER's transaction ("atomic with the change that triggered it"). In
+ * Postgres a failed statement aborts the whole transaction, so one bad column
+ * name here would not fail a label, it would roll back the invoice that was
+ * being posted. The savepoint turns a failed lookup into a rolled-back lookup
+ * and nothing else. Outside a transaction the SAVEPOINT itself errors (25P01),
+ * which is the signal that no guard is needed, the same probe `db/tx.js` uses.
+ *
+ * THE REGISTRY keys on the REAL entity_ref prefix each module writes, verified
+ * per entry against the module that emits it, and not on the CRUD registry's
+ * `entity` string (see security/audit_ledger/entity-label.js for why that is
+ * unreliable). Two things worth knowing:
+ *   - credit notes are written as `invoice:<id>`: they are rows of `invoice`.
+ *   - leave requests are written as `leave_allowance:<id>` but live in
+ *     `leave_request`.
+ * `tests/unit/record-label.test.js` replays the migrations and fails if any
+ * table or column named below does not exist, which is the only thing standing
+ * between a typo here and a silent fallback to the old text.
+ *
+ * DOSSIERS ARE READ THROUGH `dossier_visible`, never the base table. A DRAFT
+ * file is half-typed wizard state, not a file anyone should be told about
+ * (migration 0671, and tests/unit/dossier-draft-isolation.test.js, which fails
+ * any module that reads `dossier` directly). The event fires when a file is
+ * opened for real, so the view sees it; a draft simply keeps the short id.
+ *
+ * `from`, `pk` and the column expressions are constants in this file and never
+ * built from input. Only the id is a query parameter, and it must be a UUID or
+ * no query is sent.
+ */
+"use strict";
+
+const { logger } = require("../../config/logger");
+
+/**
+ * type -> how to read one record's label.
+ *   from   the table (alias `t`) and any joins, aliased so the column checker can read them
+ *   pk     the id column in `from`
+ *   label  the record (a reference, a name, a subject); null means "no label yet"
+ *   party  optional, the other party
+ *   who    optional, the person it concerns
+ */
+const REGISTRY = {
+  // Finance. `invoice` also holds credit notes.
+  invoice: {
+    noun: "Invoice",
+    from: "invoice t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    pk: "t.invoice_id",
+    label: "t.doc_number",
+    party: "c.name",
+  },
+  journal_entry: {
+    noun: "Journal entry",
+    from: "journal_entry t",
+    pk: "t.entry_id",
+    label: "t.entry_no",
+    party: "left(t.description, 60)",
+  },
+  period: {
+    noun: "Period",
+    from: "accounting_period t",
+    pk: "t.period_id",
+    label: "t.code",
+  },
+  asset: {
+    noun: "Asset",
+    from: "asset t",
+    pk: "t.asset_id",
+    label: "t.tag",
+    party: "t.label",
+  },
+
+  // Operations and sales
+  dossier: {
+    noun: "File",
+    from: "dossier_visible t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    pk: "t.dossier_id",
+    label: "t.ref",
+    party: "c.name",
+  },
+  delivery_note: {
+    noun: "Delivery note",
+    from: "delivery_note t",
+    pk: "t.delivery_note_id",
+    label: "t.doc_number",
+    party: "t.consignee",
+  },
+  transit_order: {
+    noun: "Transit order",
+    from: "transit_order t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
+    pk: "t.transit_order_id",
+    label: "t.ot_number",
+    party: "d.ref",
+  },
+  lead: {
+    noun: "Lead",
+    from: "lead t",
+    pk: "t.lead_id",
+    label: "COALESCE(NULLIF(t.company_name, ''), t.contact_name)",
+    party: "CASE WHEN NULLIF(t.company_name, '') IS NOT NULL THEN t.contact_name END",
+  },
+  contact_enquiry: {
+    noun: "Enquiry",
+    from: "contact_enquiry t",
+    pk: "t.contact_enquiry_id",
+    label: "t.name",
+    party: "t.subject",
+  },
+  quotation: {
+    noun: "Quotation",
+    from: "quotation t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    pk: "t.quotation_id",
+    label: "t.doc_number",
+    party: "c.name",
+  },
+
+  // Client portal
+  client_request: {
+    noun: "Client request",
+    from: "client_request t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    pk: "t.client_request_id",
+    label: "COALESCE(NULLIF(t.title, ''), t.doc_type_code)",
+    party: "c.name",
+  },
+  payment_proof: {
+    noun: "Proof of payment",
+    from: "payment_proof t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    pk: "t.payment_proof_id",
+    label: "c.name",
+    party: "t.reference",
+  },
+
+  // Costing and cash
+  costing: {
+    noun: "Costing",
+    from: "costing t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
+    pk: "t.costing_id",
+    label: "t.doc_number",
+    party: "d.ref",
+  },
+  cash_request: {
+    noun: "Cash request",
+    from: "cash_request t",
+    pk: "t.cash_request_id",
+    label: "t.doc_number",
+    party: "t.beneficiary",
+  },
+  dossier_reconciliation: {
+    noun: "Reconciliation",
+    from:
+      "dossier_reconciliation t JOIN dossier_visible d ON d.dossier_id = t.dossier_id " +
+      "LEFT JOIN client_master c ON c.client_id = d.client_id",
+    pk: "t.reconciliation_id",
+    label: "d.ref",
+    party: "c.name",
+  },
+
+  // Procurement
+  goods_received_note: {
+    noun: "Goods received note",
+    from: "goods_received_note t",
+    pk: "t.grn_id",
+    label: "t.doc_number",
+  },
+  supplier_invoice: {
+    noun: "Supplier invoice",
+    from: "supplier_invoice t LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id",
+    pk: "t.supplier_invoice_id",
+    label: "COALESCE(t.doc_number, t.supplier_ref)",
+    party: "s.name",
+  },
+
+  // HR
+  payroll_run: {
+    noun: "Payroll run",
+    from: "payroll_run t",
+    pk: "t.payroll_run_id",
+    label: "t.period_code",
+  },
+  // Written `leave_allowance:<id>`; the row is a leave_request.
+  leave_allowance: {
+    noun: "Leave request",
+    from:
+      "leave_request t LEFT JOIN employee e ON e.employee_id = t.employee_id " +
+      "LEFT JOIN leave_type lt ON lt.leave_type_id = t.leave_type_id",
+    pk: "t.leave_request_id",
+    label: "e.full_name",
+    party: "COALESCE(lt.name, 'Leave') || ', ' || lower(t.status)",
+    who: "e.full_name",
+  },
+  hr_contract: {
+    noun: "Contract",
+    from: "hr_contract t LEFT JOIN employee e ON e.employee_id = t.employee_id",
+    pk: "t.hr_contract_id",
+    label: "e.full_name",
+    party: "t.doc_number",
+    who: "e.full_name",
+  },
+  hr_query: {
+    noun: "Query",
+    from: "hr_query t LEFT JOIN employee e ON e.employee_id = t.employee_id",
+    pk: "t.hr_query_id",
+    label: "t.subject",
+    who: "e.full_name",
+  },
+  hr_sanction: {
+    noun: "Sanction",
+    from: "hr_sanction t LEFT JOIN employee e ON e.employee_id = t.employee_id",
+    pk: "t.hr_sanction_id",
+    label: "e.full_name",
+    party: "t.type",
+    who: "e.full_name",
+  },
+
+  // Fleet. Written `incident:<id>`; the row is a fleet_incident.
+  incident: {
+    noun: "Incident",
+    from: "fleet_incident t LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id",
+    pk: "t.fleet_incident_id",
+    label: "v.registration",
+    party: "left(t.description, 60)",
+  },
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * "invoice:<uuid>" -> { type, id }. A reference can nest another one, as the
+ * reconciliation does when the sheet is not stored yet ("dossier_reconciliation:
+ * dossier:<uuid>"): the inner reference is the one that names a row.
+ */
+function parseRef(entityRef) {
+  let s = String(entityRef || "");
+  let parsed = null;
+  for (let depth = 0; depth < 3; depth += 1) {
+    const i = s.indexOf(":");
+    if (i <= 0 || i === s.length - 1) break;
+    parsed = { type: s.slice(0, i), id: s.slice(i + 1) };
+    if (!/^[a-z_]+:/i.test(parsed.id)) break;
+    s = parsed.id;
+  }
+  return parsed;
+}
+
+/** The SELECT for one registry entry. Exported for the schema test. */
+function buildSql(entry) {
+  return (
+    `SELECT (${entry.label})::text AS label, ` +
+    `${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party, ` +
+    `${entry.who ? `(${entry.who})::text` : "NULL::text"} AS who ` +
+    `FROM ${entry.from} WHERE ${entry.pk} = $1 LIMIT 1`
+  );
+}
+
+/** Run `fn` so that a failure rolls back only itself. See the header. */
+async function guarded(client, fn) {
+  let inTransaction = false;
+  try {
+    await client.query("SAVEPOINT praxis_record_label");
+    inTransaction = true;
+  } catch {
+    // 25P01 "SAVEPOINT can only be used in transaction blocks": autocommit, so
+    // a failed lookup aborts nothing and needs no guard.
+    inTransaction = false;
+  }
+  try {
+    const out = await fn();
+    if (inTransaction) await client.query("RELEASE SAVEPOINT praxis_record_label");
+    return out;
+  } catch (err) {
+    if (inTransaction) {
+      try {
+        await client.query("ROLLBACK TO SAVEPOINT praxis_record_label");
+      } catch {
+        /* @silent:teardown the connection is already unusable; the original error is the useful one */
+      }
+    }
+    logger.warn({ err: err && err.message }, "[record-label] lookup failed, the notification keeps the short id");
+    return null;
+  }
+}
+
+const clean = (v) => {
+  const s = v === null || v === undefined ? "" : String(v).replace(/\s+/g, " ").trim();
+  return s || null;
+};
+
+/**
+ * The label of the record `entityRef` points at, or null.
+ * @returns {Promise<{ noun: string, label: string, party: string|null, who: string|null } | null>}
+ */
+async function resolve(client, entityRef) {
+  const parsed = parseRef(entityRef);
+  if (!parsed) return null;
+  const entry = REGISTRY[parsed.type];
+  if (!entry || !UUID.test(parsed.id)) return null;
+  if (!client || typeof client.query !== "function") return null;
+  return guarded(client, async () => {
+    const { rows } = await client.query(buildSql(entry), [parsed.id]);
+    const row = rows && rows[0];
+    const label = row ? clean(row.label) : null;
+    if (!label) return null;
+    return { noun: entry.noun, label, party: clean(row.party), who: clean(row.who) };
+  });
+}
+
+/** "Invoice FA-2026-0012" style type and short id, for what cannot be resolved. */
+function fallbackRef(entityRef) {
+  const [type, id] = String(entityRef || "").split(":");
+  if (!type) return "";
+  const label = type.replace(/_/g, " ");
+  const shortId = id && id.length > 8 ? id.slice(0, 8) : id;
+  return shortId ? `${label} ${shortId}` : label;
+}
+
+/** "FA-2026-0012, Acme Logistics": the record and its other party, no noun. */
+function describe(resolved) {
+  if (!resolved) return "";
+  return resolved.party ? `${resolved.label}, ${resolved.party}` : resolved.label;
+}
+
+module.exports = { REGISTRY, UUID, parseRef, buildSql, resolve, fallbackRef, describe };
