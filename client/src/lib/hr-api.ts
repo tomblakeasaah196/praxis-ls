@@ -590,6 +590,10 @@ export type SopDocument = {
   created_at?: string | null;
 };
 export const listSops = () => tenant<SopDocument[]>("/sops");
+/** What the register's figures count, and the categories to filter it by: every
+ *  procedure, not the page in view. */
+export type SopSummary = { total: number; active: number; drafted: number; categories: string[] };
+export const sopSummary = () => tenant<SopSummary>("/sops/summary");
 export const getSop = (id: string) => tenant<SopDocument>(`/sops/${id}`);
 export const createSop = (body: {
   title: string;
@@ -806,6 +810,14 @@ export type LegalBasis = (typeof LEGAL_BASES)[number];
 
 export const listAdvances = (p?: { employee_id?: string; status?: string; kind?: string }) =>
   tenant<SalaryAdvance[]>("/payroll/advances" + qs(p));
+/** The four figures above the Deductions table, over every deduction. */
+export type AdvancesSummary = {
+  outstanding: number | string;
+  monthly: number | string;
+  on_hold: number;
+  unbacked: number;
+};
+export const advancesSummary = () => tenant<AdvancesSummary>("/payroll/advances/summary");
 
 /** File the scan behind a deduction (14790). Multipart, with progress, under
  *  the Payroll grant rather than the vault's own. */
@@ -1185,6 +1197,10 @@ export const startAppraisalRound = (body: {
   scope: RoundScope;
 }) => tenant<StartedRound>("/appraisals/cycles", { method: "POST", body });
 
+/** The departments people belong to, with how many active people each has. */
+export const employeeDepartments = () =>
+  tenant<{ department: string; people: number }[]>("/employees/departments");
+
 /** The departments a round can be limited to, with how many active people each has. */
 export const roundDepartments = () => tenant<{ department: string; people: number }[]>("/appraisals/departments");
 
@@ -1343,7 +1359,11 @@ export type PayrollRunDetail = PayrollRun & {
   summary?: PayrollSummary;
 };
 
-export const listPayrollRuns = () => tenant<PayrollRun[]>("/payroll");
+/**
+ * The newest runs, for the screen that must find each entity's open month. Run
+ * History reads the same route a page at a time (`/payroll?limit=25`).
+ */
+export const listPayrollRuns = () => tenant<PayrollRun[]>("/payroll?limit=200&offset=0");
 export const getPayrollRun = (id: string) =>
   tenant<PayrollRunDetail>(`/payroll/${id}`);
 /** One employee's payslips across runs — the profile 360's Payroll tab
@@ -2433,7 +2453,21 @@ export type ApplicantAnswer = {
   rating?: number | string | null;
   notes?: string | null;
 };
-export const listVacancies = () => tenant<Vacancy[]>("/vacancies");
+/**
+ * Every role, for a picker. `limit` asks for the paged route, whose ceiling is
+ * 200; the board itself reads a page at a time (`/vacancies?limit=25`).
+ */
+export const listVacancies = () => tenant<Vacancy[]>("/vacancies?limit=200&offset=0");
+export type VacancyBoardCounts = {
+  all: number;
+  draft: number;
+  open: number;
+  published: number;
+  paused: number;
+  closed: number;
+};
+/** How many vacancies each filter on the board holds, in the caller's scope. */
+export const vacancyBoardCounts = () => tenant<VacancyBoardCounts>("/vacancies/board-counts");
 // `scope_id` is the department reference (0490), carried onto the employee
 // record at hire; `department` is the display snapshot stored beside it.
 export const createVacancy = (body: {
@@ -2748,6 +2782,8 @@ export const searchTalentPool = (params?: { q?: string; limit?: number }) =>
         limit: params?.limit ? String(params.limit) : undefined,
       }),
   );
+// The Past applicants panel reads it a page at a time instead:
+// `useListPaged("/vacancies/talent-pool", { page, pageSize, q })`.
 
 /**
  * Where this tenant's careers page lives.

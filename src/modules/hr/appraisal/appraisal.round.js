@@ -26,6 +26,7 @@ const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const employeeService = require("../../master/employees/employees.service");
+const employeesRepo = require("../../master/employees/employees.repo");
 const events = require("./appraisal.events");
 const ev = require("./appraisal.evidence");
 const templates = require("./appraisal.template");
@@ -84,16 +85,7 @@ async function peopleIn(client, scope = { mode: "all" }) {
 }
 
 /** The departments a round can be limited to, with how many active people each has. */
-async function departments(client) {
-  const { rows } = await client.query(
-    `SELECT e.department::text AS department, count(*)::int AS people
-       FROM employee e
-      WHERE e.is_active AND e.department IS NOT NULL AND btrim(e.department::text) <> ''
-      GROUP BY e.department::text
-      ORDER BY e.department::text`,
-  );
-  return rows;
-}
+const departments = (client) => employeesRepo.departments(client);
 
 /** A person's review row, once. */
 const ensureReview = (client, cycleId, employeeId) =>

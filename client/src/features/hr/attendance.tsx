@@ -19,7 +19,10 @@ import { AttendanceHistory, PeriodChips } from "./attendance-history";
 import { AttendanceMapTab } from "./attendance-map";
 import { periodRange, type Period } from "./attendance-period";
 import { SitePill } from "./attendance-site-pill";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { dateFmt, dateTimeFmt, distanceFmt, timeFmt, todayISO } from "@/lib/format";
 import { ZoneNote } from "./attendance-zone-note";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -181,7 +184,17 @@ export function HeldPunches() {
 
 /* ── Day's clock-ins with lateness ── */
 function AttendanceLog({ date }: { date: string }) {
-  const log = useResource(() => api.listAttendance({ date }), [date]);
+  /*
+   * A DAY'S LOG IS READ A PAGE AT A TIME. Unpaged it was the newest fifty
+   * clock-ins, so on a day with sixty people clocked in the last ten were
+   * simply not there and nothing said so. The search is the server's, for the
+   * same reason: it has to find the person on page three.
+   */
+  const [term, setTerm] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const q = useDebounced(term.trim(), 300);
+  React.useEffect(() => setPage(0), [date, q]);
+  const log = useListPaged<api.AttendanceRow>("/attendance", { page, pageSize: PAGE_SIZE, date, q });
   const [confirm, confirmDialog] = useConfirm();
   const [reopening, setReopening] = React.useState<string | null>(null);
 
@@ -317,19 +330,36 @@ function AttendanceLog({ date }: { date: string }) {
     <div>
       {confirmDialog}
       <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-        Clock-ins <ZoneNote timeZone={log.data?.[0]?.timezone} />
+        Clock-ins <ZoneNote timeZone={log.rows?.[0]?.timezone} />
       </h2>
+      {(q || log.loading || log.total > 0) && (
+        <div className="mb-3">
+          <Input
+            type="search"
+            aria-label={tr("Search clock-ins")}
+            placeholder={tr("Search")}
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            className="w-full sm:w-64"
+          />
+        </div>
+      )}
       <DataList
         columns={cols}
-        rows={log.data}
+        rows={log.rows}
         error={log.error}
         loading={log.loading}
         rowKey={(r) => r.attendance_id}
-        empty={{
-          title: "No clock-ins",
-          hint: "Nobody has clocked in on this day.",
-        }}
+        empty={
+          q
+            ? { title: tr("No clock-in matches that.") }
+            : {
+                title: "No clock-ins",
+                hint: "Nobody has clocked in on this day.",
+              }
+        }
       />
+      <Pagination page={log.page} pageSize={log.pageSize} total={log.total} onPageChange={setPage} />
     </div>
   );
 }

@@ -54,6 +54,9 @@ const base = makeService({ repo, moduleKey: events.MODULE, entity: "vacancy", ev
 
 module.exports = {
   ...base,
+  listPage: (client, q, scopeIds) => repo.listPage(client, q, scopeIds),
+  searchPoolPage: (client, q = {}) => repo.searchPoolPage(client, q),
+  boardCounts: (client, scopeIds) => repo.boardCounts(client, scopeIds),
   listApplicants: (client, vacancyId) => repo.listApplicants(client, vacancyId),
 
   async setStatus(client, { id, status, actor }) {

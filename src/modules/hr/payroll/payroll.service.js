@@ -358,6 +358,7 @@ async function get(client, id) {
   return { ...run, items, summary: summary.summarize(items, previous) };
 }
 const list = (client, q) => repo.listRuns(client, q);
+const listPage = (client, q) => repo.listRunsPage(client, q);
 const myPayslips = (client, employeeId) => (employeeId ? repo.payslipsForEmployee(client, employeeId) : Promise.resolve([]));
 /** One page of the caller's own payslips, with the total (My HR, Pay). */
 const myPayslipsPage = (client, employeeId, q = {}) =>
@@ -473,4 +474,4 @@ async function effectiveRates(client, { entityId, asOf = null }) {
   };
 }
 
-module.exports = { createRun, compute, setStatus, get, list, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };
+module.exports = { createRun, compute, setStatus, get, list, listPage, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };

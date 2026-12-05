@@ -75,6 +75,9 @@ const base = makeService({ repo, moduleKey: events.MODULE, entity: "hr_contract"
 module.exports = {
   ...base,
 
+  /** A page of engagements with all their terms, and how many engagements there are. */
+  listPage: (client, q) => repo.listGroupsPage(client, q),
+
   /**
    * Create a contract, with its wording already in place.
    *

@@ -3,7 +3,7 @@
  * applicant). Adds skill/name search over the pool.
  */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 
 const insert = (client, data) => insertOne(client, "talent_pool", data);
 const findById = (client, id) => getById(client, "talent_pool", "talent_pool_id", id);
@@ -22,10 +22,15 @@ async function list(client, q = {}) {
   if (q.q) { params.push("%" + q.q + "%"); wh.push("(full_name ILIKE $" + params.length + " OR skills ILIKE $" + params.length + ")"); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
-    `SELECT * FROM talent_pool ${where} ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+    `SELECT *, ${TOTAL_COL} FROM talent_pool ${where} ORDER BY created_at DESC, talent_pool_id DESC LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  // The shared list's shape: a plain array that carries its true count on
+  // non-enumerable properties, which makeController reads into `meta`.
+  const split = splitTotal(rows);
+  Object.defineProperty(split.rows, "_total", { value: split.total, enumerable: false });
+  Object.defineProperty(split.rows, "_page", { value: { limit, offset }, enumerable: false });
+  return split.rows;
 }
 
 module.exports = { insert, findById, update, list };

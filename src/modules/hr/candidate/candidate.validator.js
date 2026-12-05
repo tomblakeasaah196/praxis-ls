@@ -15,6 +15,12 @@ const listQuery = z.object({
   status: z.enum(STAGES).optional(),
   q: z.string().trim().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(2000).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+  sort: z.enum(["recent", "score", "rating", "name"]).optional(),
+});
+
+const stageCountsQuery = z.object({
+  vacancy_id: z.union([z.string().guid(), z.literal("none")]).optional(),
 });
 
 const status = z.object({
@@ -89,7 +95,7 @@ const template = z.object({
 }).strict();
 
 const schemas = {
-  listQuery, status, bulkStatus, note, notePatch, interview, interviewPatch, feedback,
+  listQuery, stageCountsQuery, status, bulkStatus, note, notePatch, interview, interviewPatch, feedback,
   document, request, followup, render, template,
 };
 
@@ -108,6 +114,7 @@ const qmw = (k) => (req, _res, next) => {
 
 module.exports = {
   listQuery: qmw("listQuery"),
+  stageCountsQuery: qmw("stageCountsQuery"),
   status: mw("status"),
   bulkStatus: mw("bulkStatus"),
   note: mw("note"),

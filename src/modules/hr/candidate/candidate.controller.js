@@ -10,6 +10,7 @@
  * middleware/tenant-context and the note in vacancy.controller).
  */
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendListOrPage } = require("../../../shared/http/paged");
 const service = require("./candidate.service");
 const activity = require("./candidate.activity");
 const vaultController = require("../../vault/document_vault/document_vault.controller");
@@ -84,8 +85,17 @@ function sendBytes(res, found, { inline = true } = {}) {
 }
 
 module.exports = {
-  list: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => service.list(c, { query: req.validatedQuery || {}, scopeIds: req.scope_ids || null })) });
+  // `limit` asks for a page and its true count (X-Total-Count); without it the
+  // answer is the list as it always was (up to 500, newest first).
+  list: asyncHandler((req, res) => {
+    const args = { query: req.validatedQuery || {}, scopeIds: req.scope_ids || null };
+    return sendListOrPage(req, res, {
+      whole: () => req.tenantDb((c) => service.list(c, args)),
+      page: () => req.tenantDb((c) => service.listPage(c, args)),
+    });
+  }),
+  stageCounts: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => service.stageCounts(c, { query: req.validatedQuery || {}, scopeIds: req.scope_ids || null })) });
   }),
   people: asyncHandler(async (req, res) => {
     res.json({ data: await people(req) });

@@ -62,6 +62,7 @@ router.get("/advance-requests/:requestId/agreement", requirePermission(M, "view"
  * Declared before `/:id` so `/advances` is not read as a run id.
  */
 router.get("/advances", requirePermission(M, "view"), controller.listAdvances);
+router.get("/advances/summary", requirePermission(M, "view"), controller.advancesSummary);
 router.post("/advances", requirePermission(M, "approve"), validator.advance, controller.createAdvance);
 router.get("/advances/:advanceId", requirePermission(M, "view"), controller.getAdvance);
 router.patch("/advances/:advanceId", requirePermission(M, "approve"), validator.advanceUpdate, controller.updateAdvance);

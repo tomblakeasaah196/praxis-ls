@@ -23,7 +23,10 @@ async function get(client, id) {
 async function list(client, { status = null, employeeId = null } = {}) {
   const params = [];
   const wh = [];
-  if (status) { params.push(status); wh.push(`r.status = $${params.length}`); }
+  // One state, or a comma list ("REQUESTED,AWAITING_SIGNATURE"): the decision
+  // queue asks for exactly the open ones instead of filtering the newest 200.
+  const statuses = String(status || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (statuses.length) { params.push(statuses); wh.push(`r.status = ANY($${params.length}::text[])`); }
   if (employeeId) { params.push(employeeId); wh.push(`r.employee_id = $${params.length}`); }
   const { rows } = await client.query(
     `${SELECT} ${wh.length ? `WHERE ${wh.join(" AND ")}` : ""} ORDER BY r.created_at DESC LIMIT 200`,

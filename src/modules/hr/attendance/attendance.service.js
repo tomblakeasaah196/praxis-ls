@@ -668,23 +668,31 @@ function emptyAnalytics(from, to) {
   };
 }
 
+async function listLogPage(client, q) {
+  const policy = await attendancePolicy(client);
+  const out = await repo.listPage(client, { ...q, timeZone: policy.timeZone });
+  const lateFor = await scheduleLateness(client, out.rows, policy);
+  // `timezone` on each row so the screen prints the clock time in the
+  // workplace's zone and says which zone that is, not the reader's device.
+  return {
+    total: out.total,
+    rows: out.rows.map((r) => ({
+      ...r,
+      ...lateFor(r),
+      location_status: locationStatus(r),
+    })),
+  };
+}
+
 module.exports = {
   ...base,
   resolveGeo,
 
   /** Attendance log decorated with lateness + location_status (manager view). */
-  async list(client, q = {}) {
-    const policy = await attendancePolicy(client);
-    const rows = await repo.list(client, { ...q, timeZone: policy.timeZone });
-    const lateFor = await scheduleLateness(client, rows, policy);
-    // `timezone` on each row so the screen prints the clock time in the
-    // workplace's zone and says which zone that is, not the reader's device.
-    return rows.map((r) => ({
-      ...r,
-      ...lateFor(r),
-      location_status: locationStatus(r),
-    }));
-  },
+  list: async (client, q = {}) => (await listLogPage(client, q)).rows,
+
+  /** The same decorated log, one page of it, with the true count of rows. */
+  listPage: (client, q = {}) => listLogPage(client, q),
 
   /**
    * Who was actually absent on a day.

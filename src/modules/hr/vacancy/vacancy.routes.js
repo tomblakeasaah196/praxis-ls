@@ -29,6 +29,7 @@ router.use(authMiddleware);
 
 router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
+router.get("/board-counts", requirePermission(M, "view"), controller.boardCounts);
 // Literal paths BEFORE /:id, or `/talent-pool` is read as a vacancy id and the
 // id guard rejects it as a malformed uuid.
 router.get("/talent-pool", requirePermission(M, "view"), controller.searchPool);

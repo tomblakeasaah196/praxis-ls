@@ -32,6 +32,7 @@ router.delete("/rules/:id", requirePermission(M, "approve"), controller.archiveR
 
 router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
+router.get("/summary", requirePermission(M, "view"), controller.summary);
 router.get("/:id", requirePermission(M, "view"), controller.get);
 router.patch("/:id", requirePermission(M, "edit"), validator.update, controller.update);
 // Drafting is `edit` — it writes the procedure's text. Rendering the PDF is

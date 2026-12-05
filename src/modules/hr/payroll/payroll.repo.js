@@ -23,19 +23,53 @@ async function updateRun(client, id, fields) {
   return updateOne(client, "payroll_run", "payroll_run_id", id, fields, "*", null, { touch: "updated_at" });
 }
 
-async function listRuns(client, q = {}) {
+/**
+ * "A month, the way a person types it": the code ("2026-08"), the English name
+ * ("August 2026") and the French one ("août"). The French name becomes a month
+ * number matched against the code, so no database locale is involved.
+ * Pushes its own parameters and returns the SQL; `col` is the period column.
+ */
+function periodMatch(col, text, params) {
+  params.push(`%${text}%`);
+  const like = params.length;
+  const fr = require("./period-search").frenchMonthSearch(text);
+  let french = "";
+  if (fr.months.length) {
+    params.push(fr.months);
+    french = ` OR (substr(${col}, 6, 2) = ANY($${params.length}::text[])`;
+    if (fr.year) { params.push(fr.year); french += ` AND substr(${col}, 1, 4) = $${params.length}`; }
+    french += ")";
+  }
+  return `(${col} ILIKE $${like}
+            OR to_char(to_date(${col} || '-01', 'YYYY-MM-DD'), 'FMMonth YYYY') ILIKE $${like}${french})`;
+}
+
+/**
+ * The runs the caller asked for. `withTotal` adds the count of ALL matches, for
+ * a page; the whole-list read leaves it off and returns what it always did.
+ * `q` finds a month (any of the three spellings) or an entity, and `status`
+ * takes one state or a comma list.
+ */
+async function runRows(client, q, withTotal) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = [];
-  if (q.entity_id) { params.push(q.entity_id); wh.push("entity_id = $" + params.length); }
-  if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
+  if (q.entity_id) { params.push(q.entity_id); wh.push("r.entity_id = $" + params.length); }
+  const statuses = String(q.status || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (statuses.length) { params.push(statuses); wh.push("r.status = ANY($" + params.length + "::text[])"); }
+  const text = String(q.q || "").trim();
+  if (text) {
+    const month = periodMatch("r.period_code", text, params);
+    params.push(`%${text}%`);
+    wh.push(`(${month} OR ce.legal_name ILIKE $${params.length})`);
+  }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   /* The totals ride on each run because Run History is a list of months and
    * the question it answers is "what did each month cost". They are SUMS of
    * the items, never stored: a recompute replaces the items and a stored total
    * would then describe a payroll that no longer exists. */
   const { rows } = await client.query(
-    `SELECT r.*, ce.legal_name AS entity_name,
+    `SELECT r.*, ce.legal_name AS entity_name,${withTotal ? ` ${TOTAL_COL},` : ""}
             coalesce(t.headcount, 0)::int AS headcount,
             coalesce(t.gross_total, 0)::numeric(18,2) AS gross_total,
             coalesce(t.net_total, 0)::numeric(18,2) AS net_total,
@@ -47,12 +81,16 @@ async function listRuns(client, q = {}) {
                 sum(coalesce((i.breakdown->>'total_employer_charges')::numeric, 0)) AS employer_total
            FROM payroll_run_item i WHERE i.payroll_run_id = r.payroll_run_id
        ) t ON true
-      ${where.replace(/\b(entity_id|status) =/g, "r.$1 =")}
-      ORDER BY r.period_code DESC, r.created_at DESC LIMIT $1 OFFSET $2`,
+      ${where}
+      ORDER BY r.period_code DESC, r.created_at DESC, r.payroll_run_id DESC LIMIT $1 OFFSET $2`,
     params,
   );
   return rows;
 }
+
+const listRuns = (client, q = {}) => runRows(client, q, false);
+/** One page of runs, newest month first, with the true count of matches. */
+const listRunsPage = async (client, q = {}) => splitTotal(await runRows(client, q, true));
 
 /** One run with the same totals the list carries. */
 async function runWithTotals(client, id) {
@@ -253,22 +291,8 @@ async function payslipsPage(client, employeeId, q = {}) {
     wh.push(`pr.period_code LIKE $${params.length}`);
   }
   const text = String(q.q || "").trim();
-  if (text) {
-    params.push(`%${text}%`);
-    const like = params.length;
-    // "août" and "août 2026": the French month name becomes a month number and
-    // is matched against the period code, so no database locale is involved.
-    const fr = require("./period-search").frenchMonthSearch(text);
-    let french = "";
-    if (fr.months.length) {
-      params.push(fr.months);
-      french = ` OR (substr(pr.period_code, 6, 2) = ANY($${params.length}::text[])`;
-      if (fr.year) { params.push(fr.year); french += ` AND substr(pr.period_code, 1, 4) = $${params.length}`; }
-      french += ")";
-    }
-    wh.push(`(pr.period_code ILIKE $${like}
-              OR to_char(to_date(pr.period_code || '-01', 'YYYY-MM-DD'), 'FMMonth YYYY') ILIKE $${like}${french})`);
-  }
+  // "août" and "août 2026" too: see periodMatch.
+  if (text) wh.push(periodMatch("pr.period_code", text, params));
   const { rows } = await client.query(
     `SELECT pri.payroll_run_item_id, pri.gross, pri.net_pay,
             pr.period_code, pr.status, pr.entity_id,
@@ -381,7 +405,7 @@ async function listConfig(client, entityId) {
 }
 
 module.exports = {
-  createRun, findRun, runByPeriod, updateRun, listRuns, runWithTotals, deleteItems, insertItem, listItems,
+  createRun, findRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, insertItem, listItems,
   payrollRoster, allowancesForPeriod, yearToDate, previousItems,
   payslipsForEmployee, payslipsPage, itemBelongsToEmployee, attendanceInputs, periodReconciled,
   configForPeriod, upsertConfig, listConfig,

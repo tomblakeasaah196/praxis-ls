@@ -125,6 +125,69 @@ module.exports = {
     );
     return rows;
   },
+  /**
+   * A page of ENGAGEMENTS, each with every term it has had.
+   *
+   * The screen shows one row per person and kind, the current term on top and
+   * the superseded ones behind it (contracts-grouping.ts). Paging the raw rows
+   * would cut a renewal away from the term it replaced: page 1 would show an
+   * old term as the head and page 2 the current one. So the page is counted in
+   * engagements, and all the terms of each engagement on it come back together.
+   *
+   * The head is the latest `effective_on` (undated last, then the larger id),
+   * the same rule the screen applies. `total` is the number of engagements.
+   * `q` matches the person, the kind, the title and the document number.
+   */
+  async listGroupsPage(client, q = {}) {
+    const { limit, offset } = page(q);
+    const params = [limit, offset];
+    const text = String(q.q || "").trim();
+    let where = "";
+    if (text) {
+      params.push("%" + text + "%");
+      const n = params.length;
+      where = `WHERE (e.full_name ILIKE $${n} OR hc.kind ILIKE $${n} OR hc.title ILIKE $${n} OR hc.doc_number ILIKE $${n})`;
+    }
+    const { rows } = await client.query(
+      `WITH base AS (
+         SELECT hc.*, e.full_name AS employee_name,
+                CASE WHEN hc.employee_id IS NOT NULL
+                     THEN hc.employee_id::text || '::' || COALESCE(hc.kind, '')
+                     ELSE 'solo::' || hc.hr_contract_id::text END AS engagement_key
+           FROM hr_contract hc
+           LEFT JOIN employee e ON e.employee_id = hc.employee_id
+           ${where}
+       ),
+       heads AS (
+         SELECT DISTINCT ON (engagement_key) engagement_key, effective_on, created_at
+           FROM base
+          ORDER BY engagement_key, effective_on DESC NULLS LAST, hr_contract_id DESC
+       ),
+       paged AS (
+         SELECT engagement_key, effective_on, created_at, COUNT(*) OVER() AS _total
+           FROM heads
+          ORDER BY effective_on DESC NULLS LAST, created_at DESC, engagement_key
+          LIMIT $1 OFFSET $2
+       )
+       SELECT b.*, p._total
+         FROM base b
+         JOIN paged p ON p.engagement_key = b.engagement_key
+        ORDER BY p.effective_on DESC NULLS LAST, p.created_at DESC, p.engagement_key,
+                 b.effective_on DESC NULLS LAST, b.hr_contract_id DESC`,
+      params,
+    );
+    const total = rows.length ? Number(rows[0]._total) : 0;
+    return {
+      total,
+      // The helper columns (the count, the grouping key) are the query's, not the row's.
+      rows: rows.map((r) => {
+        const out = { ...r };
+        delete out._total;
+        delete out.engagement_key;
+        return out;
+      }),
+    };
+  },
   async list(client, q = {}) {
     const { limit, offset } = page(q);
     const params = [limit, offset];

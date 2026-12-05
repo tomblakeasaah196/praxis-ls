@@ -23,6 +23,9 @@ router.get("/mine", controller.mine);
 router.patch("/mine", validator.updateMine, controller.updateMine);
 
 router.get("/roster", requirePermission(MODULE, "view"), controller.roster);
+// The departments people belong to, for a filter. Before `/:id`, which would
+// read the word as an employee id.
+router.get("/departments", requirePermission(MODULE, "view"), controller.departments);
 // Bulk import from the Excel template. Before `/:id`, like `/mine`, so
 // "import" is never read as an id. Preview writes nothing but still needs
 // `create` AND `edit`: it reports salaries and identity numbers it is about to

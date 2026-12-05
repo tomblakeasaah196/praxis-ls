@@ -26,7 +26,10 @@ import {
   DepartmentSelect,
   type DepartmentValue,
 } from "@/components/department-select";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { tokenStore } from "@/lib/token-store";
 import { enumLabel, withScheme } from "@/lib/format";
 import * as api from "@/lib/hr-api";
@@ -80,18 +83,16 @@ const VAC_LABEL: Record<string, string> = {
 const FILTERS: {
   key: string;
   label: string;
-  match: (v: api.Vacancy) => boolean;
+  /** The server's query for it, and the count it keeps for it. */
+  query: { status?: string; published?: string };
+  count: keyof api.VacancyBoardCounts;
 }[] = [
-  { key: "", label: "All", match: () => true },
-  { key: "DRAFT", label: "Drafts", match: (v) => v.status === "DRAFT" },
-  { key: "OPEN", label: "Open", match: (v) => v.status === "OPEN" },
-  {
-    key: "PUBLISHED",
-    label: "Published",
-    match: (v) => v.status === "OPEN" && Boolean(v.public_token),
-  },
-  { key: "PAUSED", label: "Paused", match: (v) => v.status === "PAUSED" },
-  { key: "CLOSED", label: "Closed", match: (v) => v.status === "CLOSED" },
+  { key: "", label: "All", query: {}, count: "all" },
+  { key: "DRAFT", label: "Drafts", query: { status: "DRAFT" }, count: "draft" },
+  { key: "OPEN", label: "Open", query: { status: "OPEN" }, count: "open" },
+  { key: "PUBLISHED", label: "Published", query: { published: "1" }, count: "published" },
+  { key: "PAUSED", label: "Paused", query: { status: "PAUSED" }, count: "paused" },
+  { key: "CLOSED", label: "Closed", query: { status: "CLOSED" }, count: "closed" },
 ];
 
 /** Mirrors careers.service + vacancy.service — the same document either way. */
@@ -967,7 +968,32 @@ export function VacanciesPage() {
   const view: View = rawView === "pool" && !poolOpen ? "board" : rawView;
   const [roleFilter, setRoleFilter] = React.useState("");
   const [templatesOpen, setTemplatesOpen] = React.useState(false);
-  const vacancies = useResource(() => api.listVacancies(), []);
+  /*
+   * The board is read a page at a time. It used to fetch the whole list (which
+   * the server cut at 50, silently) and filter it in the browser, so a tenant
+   * with a fifty-first role could not open it. Status, search and the counts on
+   * the filter chips are the server's; the Candidates view and the consider
+   * dialog still want every role for a picker, so that is its own read.
+   */
+  const [filter, setFilter] = React.useState("");
+  const [term, setTerm] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const q = useDebounced(term.trim(), 300);
+  React.useEffect(() => setPage(0), [q, filter]);
+  const chip = FILTERS.find((x) => x.key === filter) || FILTERS[0];
+  const vacancies = useListPaged<api.Vacancy>("/vacancies", {
+    page,
+    pageSize: PAGE_SIZE,
+    q,
+    ...chip.query,
+  });
+  const counts = useResource(() => api.vacancyBoardCounts(), []);
+  const roles = useResource(() => api.listVacancies(), []);
+  const refresh = React.useCallback(() => {
+    vacancies.reload();
+    counts.reload();
+    roles.reload();
+  }, [vacancies, counts, roles]);
   /* Once for the screen, not once per role: it is a fact about the tenant, not
      about the vacancy, and a recruiter clicks through a list of them. */
   const careers = useResource(() => api.getCareersLink(), []);
@@ -979,13 +1005,13 @@ export function VacanciesPage() {
   const [blankForm, setBlankForm] = React.useState(false);
   const [editing, setEditing] = React.useState<api.Vacancy | null>(null);
 
-  const [filter, setFilter] = React.useState("");
-  const all = React.useMemo(() => vacancies.data || [], [vacancies.data]);
-  const rows = React.useMemo(() => {
-    const f = FILTERS.find((x) => x.key === filter) || FILTERS[0];
-    return all.filter(f.match);
-  }, [all, filter]);
-  const selected = rows.find((v) => v.vacancy_id === selId) || null;
+  const rows = React.useMemo(() => vacancies.rows || [], [vacancies.rows]);
+  /* A role just created may not be on the page in view (the list is newest
+     first, and the reader may be on the third page), so it is held here until
+     they choose another. */
+  const [fresh, setFresh] = React.useState<api.Vacancy | null>(null);
+  const selected =
+    rows.find((v) => v.vacancy_id === selId) || (fresh && fresh.vacancy_id === selId ? fresh : null);
   React.useEffect(() => {
     // Also re-selects when a filter change hides the current row, so the pane
     // beside the list never sits on a vacancy the list no longer shows.
@@ -1030,7 +1056,7 @@ export function VacanciesPage() {
       {view === "pool" ? (
         <TalentPoolView />
       ) : view === "list" ? (
-        <CandidatesList vacancies={all} roleFilter={roleFilter} onRoleFilter={setRoleFilter} />
+        <CandidatesList vacancies={roles.data || []} roleFilter={roleFilter} onRoleFilter={setRoleFilter} />
       ) : vacancies.error ? (
         <ErrorState message={vacancies.error} />
       ) : (
@@ -1053,7 +1079,7 @@ export function VacanciesPage() {
             >
               {FILTERS.map((f) => {
                 const on = filter === f.key;
-                const n = all.filter(f.match).length;
+                const n = counts.data?.[f.count] ?? 0;
                 return (
                   <button
                     key={f.key || "all"}
@@ -1074,19 +1100,28 @@ export function VacanciesPage() {
                 );
               })}
             </div>
+            <Input
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+              placeholder={tr("Search roles")}
+              aria-label={tr("Search roles")}
+            />
             <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
               {vacancies.loading ? (
                 <LoadingRow />
               ) : rows.length === 0 ? (
                 <div className="px-3 py-4 micro">
-                  {all.length ? "Nothing in this state." : "No vacancies."}
+                  {filter || q ? "Nothing matches." : "No vacancies."}
                 </div>
               ) : (
                 rows.map((v) => (
                   <IndexRow
                     key={v.vacancy_id}
                     selected={v.vacancy_id === selId}
-                    onClick={() => setSelId(v.vacancy_id)}
+                    onClick={() => {
+                      setFresh(null);
+                      setSelId(v.vacancy_id);
+                    }}
                     className="items-center justify-between gap-2"
                   >
                     <span className="truncate font-medium">
@@ -1099,14 +1134,21 @@ export function VacanciesPage() {
                 ))
               )}
             </div>
+            <Pagination
+              page={vacancies.page}
+              pageSize={vacancies.pageSize}
+              total={vacancies.total}
+              onPageChange={setPage}
+            />
           </div>
           {selected ? (
             <Pipeline
               vacancy={selected}
-              onChanged={vacancies.reload}
+              onChanged={refresh}
               onDeleted={() => {
                 setSelId(null);
-                vacancies.reload();
+                setFresh(null);
+                refresh();
               }}
               onEdit={() => setEditing(selected)}
               careersBase={careers.data?.base || ""}
@@ -1130,7 +1172,8 @@ export function VacanciesPage() {
           // opens on a real row: closing it loses nothing.
           onDrafted={(v) => {
             setCreating(false);
-            vacancies.reload();
+            refresh();
+            setFresh(v);
             setSelId(v.vacancy_id);
             setEditing(v);
           }}
@@ -1140,7 +1183,8 @@ export function VacanciesPage() {
         <NewVacancyForm
           onClose={() => setBlankForm(false)}
           onSaved={(v) => {
-            vacancies.reload();
+            refresh();
+            setFresh(v);
             setSelId(v.vacancy_id);
           }}
         />
@@ -1149,7 +1193,7 @@ export function VacanciesPage() {
         <VacancyEditor
           vacancy={editing}
           onClose={() => setEditing(null)}
-          onSaved={() => vacancies.reload()}
+          onSaved={() => refresh()}
         />
       )}
       {templatesOpen && <TemplateEditor onClose={() => setTemplatesOpen(false)} />}

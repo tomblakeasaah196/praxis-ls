@@ -191,6 +191,8 @@ async function remove(client, { id, actor = {} }) {
 
 const get = (client, id) => repo.get(client, id);
 const list = (client, q) => repo.list(client, q);
+const listPage = (client, q) => repo.listPage(client, q);
+const departments = (client) => repo.departments(client);
 const roster = (client, q = {}) => repo.roster(client, q);
 const drivers = (client, q = {}) => repo.drivers(client, q);
 const references = (client, id) => repo.countReferences(client, id);
@@ -447,7 +449,7 @@ async function setStatus(client, { id, status, terminated_on = null, termination
 }
 
 module.exports = {
-  create, update, setActive, setStatus, remove, get, list, roster, drivers, references, assertActive,
+  create, update, setActive, setStatus, remove, get, list, listPage, departments, roster, drivers, references, assertActive,
   directReports, team, managerChain, assertNoReportingCycle,
   addDocument, listDocuments, documentTypes, updateDocument, removeDocument,
   addAllowance, listAllowances, updateAllowance, removeAllowance, pay,

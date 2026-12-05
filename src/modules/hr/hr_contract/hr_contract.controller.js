@@ -2,6 +2,7 @@
 "use strict";
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendListOrPage } = require("../../../shared/http/paged");
 const service = require("./hr_contract.service");
 const repo = require("./hr_contract.repo");
 const drafter = require("./hr_contract.draft");
@@ -46,6 +47,12 @@ async function renderPreview(c, req, { id, loaded }) {
 
 module.exports = {
   ...base,
+  // `limit` asks for a page of engagements and their count (X-Total-Count);
+  // without it the answer is every contract row, as it always was.
+  list: asyncHandler((req, res) => sendListOrPage(req, res, {
+    whole: () => req.tenantDb((c) => service.list(c, req.query)),
+    page: () => req.tenantDb((c) => service.listPage(c, req.query)),
+  })),
   mine: asyncHandler(async (req, res) => {
     const eid = req.user.employee_id;
     if (!eid) return res.json({ data: [] });

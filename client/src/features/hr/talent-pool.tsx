@@ -13,7 +13,9 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
 import { DataList, type Column } from "@/components/data-list";
-import { useList, useResource, errMsg } from "@/lib/use-resource";
+import { useListPaged, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
 import { tenant } from "@/lib/api-client";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
@@ -22,7 +24,7 @@ import { EmployeePicker } from "@/components/employee-picker";
 import { ConsiderDialog, type ConsiderSource } from "./consider-dialog";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { PagedView } from "./my-hr-paged";
-import { useRefreshPaths } from "./my-hr-paged-state";
+import { PAGE_SIZE, useRefreshPaths } from "./my-hr-paged-state";
 
 type Talent = {
   talent_pool_id: string;
@@ -263,14 +265,14 @@ function SuccessionForm({
  */
 function PastApplicants() {
   const [term, setTerm] = React.useState("");
-  const [q, setQ] = React.useState("");
+  const [page, setPage] = React.useState(0);
   const [considering, setConsidering] = React.useState<ConsiderSource | null>(null);
-  // Committed on submit rather than per keystroke — this query scans applicants
-  // across every vacancy and does not belong on a typing path.
-  const pool = useResource(
-    () => api.searchTalentPool({ q: q || undefined, limit: 100 }),
-    [q],
-  );
+  // The query scans applicants across every vacancy, so it waits for a pause in
+  // the typing, and it is read twenty-five at a time: it used to stop at a
+  // hundred and say nothing about the rest.
+  const q = useDebounced(term.trim(), 400);
+  React.useEffect(() => setPage(0), [q]);
+  const pool = useListPaged<api.Applicant>("/vacancies/talent-pool", { page, pageSize: PAGE_SIZE, q });
 
   const cols: Column<api.Applicant>[] = [
     {
@@ -384,26 +386,17 @@ function PastApplicants() {
         <h2>Past applicants</h2>
         <span className="ln" />
       </div>
-      <form
-        className="mb-3 flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQ(term.trim());
-        }}
-      >
+      <div className="mb-3">
         <Input
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           placeholder="Search by name, skill or assessment…"
           aria-label="Search past applicants"
         />
-        <Button type="submit" variant="outline">
-          Search
-        </Button>
-      </form>
+      </div>
       <DataList
         columns={cols}
-        rows={pool.data}
+        rows={pool.rows}
         error={pool.error}
         loading={pool.loading}
         rowKey={(r) => r.applicant_id}
@@ -414,6 +407,7 @@ function PastApplicants() {
             : "Candidates you reject or move to the pool appear here for future roles.",
         }}
       />
+      <Pagination page={pool.page} pageSize={pool.pageSize} total={pool.total} onPageChange={setPage} />
       {considering && (
         <ConsiderDialog
           source={considering}
@@ -437,7 +431,15 @@ function PastApplicants() {
  */
 export function TalentPoolView() {
   const can = useCan("MOD-19");
-  const { rows, error, loading, reload } = useList<Talent>("/talent-pool");
+  const [term, setTerm] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const q = useDebounced(term.trim(), 400);
+  React.useEffect(() => setPage(0), [q]);
+  const { rows, error, loading, reload, ...paging } = useListPaged<Talent>("/talent-pool", {
+    page,
+    pageSize: PAGE_SIZE,
+    q,
+  });
   const [creating, setCreating] = React.useState(false);
   const [considering, setConsidering] = React.useState<ConsiderSource | null>(null);
   const cols: Column<Talent>[] = [
@@ -531,6 +533,14 @@ export function TalentPoolView() {
           </button>
         )}
       </div>
+      <div className="mb-3">
+        <Input
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder="Search by name or skill…"
+          aria-label="Search added by hand"
+        />
+      </div>
       <DataList
         columns={cols}
         rows={rows}
@@ -538,10 +548,13 @@ export function TalentPoolView() {
         loading={loading}
         rowKey={(r) => r.talent_pool_id}
         empty={{
-          title: "Nobody added by hand",
-          hint: "Add promising candidates you met outside a vacancy.",
+          title: q ? "Nobody matched" : "Nobody added by hand",
+          hint: q
+            ? "Try a different skill or spelling."
+            : "Add promising candidates you met outside a vacancy.",
         }}
       />
+      <Pagination page={paging.page} pageSize={paging.pageSize} total={paging.total} onPageChange={setPage} />
       {creating && (
         <TalentForm onClose={() => setCreating(false)} onSaved={reload} />
       )}

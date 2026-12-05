@@ -10,7 +10,15 @@
  */
 "use strict";
 
-const { insertOne, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, updateOne, page, splitTotal } = require("../../../shared/db/query-helpers");
+
+/** The orders the list can be read in. The id breaks every tie, so a page is stable. */
+const SORTS = {
+  recent: "x.applied_at DESC NULLS LAST, x.created_at DESC",
+  score: "x.ai_score DESC NULLS LAST, x.applied_at DESC NULLS LAST",
+  rating: "x.rating DESC NULLS LAST, x.applied_at DESC NULLS LAST",
+  name: "x.full_name ASC",
+};
 
 /**
  * The columns a list row carries, joined to its role.
@@ -71,6 +79,64 @@ module.exports = {
         ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
         ORDER BY a.applied_at DESC NULLS LAST, a.created_at DESC
         LIMIT ${lim}`,
+      p,
+    );
+    return rows;
+  },
+
+  /**
+   * One page of the same list, in the order the screen chose, with the true
+   * count of matches. The search, role and stage are the server's, so a name on
+   * page four is found; `sort` is one of {@link SORTS}.
+   */
+  async listPage(client, { vacancyId = null, status = null, q = null, scopeIds = null, sort = "recent", ...paging } = {}) {
+    const { limit, offset } = page(paging);
+    const where = [];
+    const p = [limit, offset];
+    const add = (v) => { p.push(v); return `$${p.length}`; };
+    if (vacancyId === "none") where.push("a.vacancy_id IS NULL");
+    else if (vacancyId) where.push(`a.vacancy_id = ${add(vacancyId)}`);
+    if (status) where.push(`a.status = ${add(status)}`);
+    if (q && String(q).trim()) {
+      const like = add(`%${String(q).trim()}%`);
+      where.push(`(a.full_name ILIKE ${like} OR a.email::text ILIKE ${like} OR a.phone ILIKE ${like}
+                   OR array_to_string(a.skills, ' ') ILIKE ${like} OR v.title ILIKE ${like})`);
+    }
+    if (Array.isArray(scopeIds) && scopeIds.length) {
+      where.push(`(a.vacancy_id IS NULL OR v.scope_id IS NULL OR v.scope_id = ANY(${add(scopeIds)}::uuid[]))`);
+    }
+    const order = SORTS[sort] || SORTS.recent;
+    const { rows } = await client.query(
+      `SELECT x.*, COUNT(*) OVER() AS _total
+         FROM (${LIST_SELECT}
+               ${where.length ? `WHERE ${where.join(" AND ")}` : ""}) x
+        ORDER BY ${order}, x.applicant_id
+        LIMIT $1 OFFSET $2`,
+      p,
+    );
+    return splitTotal(rows);
+  },
+
+  /**
+   * How many candidates are at each stage, for the role in view. The stage
+   * filter shows these beside its options, and a page of twenty-five cannot
+   * count the rest.
+   */
+  async stageCounts(client, { vacancyId = null, scopeIds = null } = {}) {
+    const where = [];
+    const p = [];
+    const add = (v) => { p.push(v); return `$${p.length}`; };
+    if (vacancyId === "none") where.push("a.vacancy_id IS NULL");
+    else if (vacancyId) where.push(`a.vacancy_id = ${add(vacancyId)}`);
+    if (Array.isArray(scopeIds) && scopeIds.length) {
+      where.push(`(a.vacancy_id IS NULL OR v.scope_id IS NULL OR v.scope_id = ANY(${add(scopeIds)}::uuid[]))`);
+    }
+    const { rows } = await client.query(
+      `SELECT a.status, count(*)::int AS n
+         FROM job_applicant a
+         LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id
+         ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+        GROUP BY a.status`,
       p,
     );
     return rows;

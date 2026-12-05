@@ -11,6 +11,9 @@ const actor = (req) => req.user || { user_id: null };
 module.exports = {
   ...base,
 
+  /** The register's headline figures and its categories, over every procedure. */
+  summary: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.summary(c)) })),
+
   /* ── House rules (0697) — the clauses the system enforces ── */
   listRules: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => ruleService.list(c, req.query)) })),
