@@ -41,7 +41,10 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { DepartmentSelect, type DepartmentValue } from "@/components/department-select";
 import { JobTitleSelect } from "@/components/job-title-select";
-import { useResource, errMsg, isFeatureDisabled } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg, isFeatureDisabled } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { dateTimeFmt, dateFmt, enumLabel } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
@@ -530,6 +533,19 @@ function CompliancePanel() {
     [active],
   );
   const c = compliance.data;
+  /* Everyone the requirement covers arrives at once (the status of each is
+     worked out together, and the counts above are over all of them), so the
+     table pages and searches that complete list rather than asking again. */
+  const [term, setTerm] = React.useState("");
+  const [cpage, setCPage] = React.useState(0);
+  React.useEffect(() => setCPage(0), [active, term]);
+  const people = React.useMemo(() => {
+    const needle = term.trim().toLowerCase();
+    const all = c?.people || [];
+    return needle
+      ? all.filter((p) => [p.full_name, p.job_title, p.department].some((v) => String(v || "").toLowerCase().includes(needle)))
+      : all;
+  }, [c, term]);
 
   if (reqs.error) return <ErrorState message={reqs.error} />;
 
@@ -578,6 +594,13 @@ function CompliancePanel() {
               </div>
             ))}
           </div>
+          <Input
+            className="max-w-xs"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder={tr("Search staff")}
+            aria-label={tr("Search staff")}
+          />
           <DataList
             columns={
               [
@@ -615,15 +638,18 @@ function CompliancePanel() {
                 },
               ] as Column<api.TrainingCompliance["people"][number]>[]
             }
-            rows={c.people}
+            rows={people.slice(cpage * PAGE_SIZE, (cpage + 1) * PAGE_SIZE)}
             error={compliance.error}
             loading={compliance.loading}
             rowKey={(p) => p.employee_id}
             empty={{
-              title: "Nobody is covered by this requirement",
-              hint: "Narrow it by department or job title, or leave both blank to cover all staff.",
+              title: term ? "Nobody matches that" : "Nobody is covered by this requirement",
+              hint: term
+                ? "Try a name, a job title or a department."
+                : "Narrow it by department or job title, or leave both blank to cover all staff.",
             }}
           />
+          <Pagination page={cpage} pageSize={PAGE_SIZE} total={people.length} onPageChange={setCPage} />
         </>
       ) : null}
 
@@ -636,7 +662,13 @@ function CompliancePanel() {
 
 export function TrainingsPage() {
   const can = useCan("MOD-18");
-  const trainings = useResource(() => api.listTrainings(), []);
+  /* The sessions are read a page at a time and searched on the server: the
+     list was the newest fifty, silently. */
+  const [term, setTerm] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const search = useDebounced(term.trim(), 300);
+  React.useEffect(() => setPage(0), [search]);
+  const trainings = useListPaged<api.Training>("/trainings", { page, pageSize: PAGE_SIZE, q: search });
   const requirements = useResource(() => api.listTrainingRequirements(), []);
   const [tab, setTab] = React.useState<"sessions" | "compliance">("sessions");
   const [editing, setEditing] = React.useState<api.Training | null | undefined>(undefined);
@@ -751,18 +783,28 @@ export function TrainingsPage() {
           ) : (
             /* A session opens on its own page: its details and every
                participant (owner, 4 Dec 2026). */
-            <DataList
-              columns={cols}
-              rows={trainings.data}
-              error={trainings.error}
-              loading={trainings.loading}
-              rowKey={(t) => t.training_id}
-              onRowClick={(t) => navigate(sessionPath(t.training_id))}
-              empty={{
-                title: "No trainings",
-                hint: "Schedule a session to get started.",
-              }}
-            />
+            <div className="space-y-3">
+              <Input
+                className="max-w-xs"
+                value={term}
+                onChange={(e) => setTerm(e.target.value)}
+                placeholder={tr("Search sessions")}
+                aria-label={tr("Search sessions")}
+              />
+              <DataList
+                columns={cols}
+                rows={trainings.rows}
+                error={trainings.error}
+                loading={trainings.loading}
+                rowKey={(t) => t.training_id}
+                onRowClick={(t) => navigate(sessionPath(t.training_id))}
+                empty={{
+                  title: search ? "No session matches that" : "No trainings",
+                  hint: search ? "Try a word from the title." : "Schedule a session to get started.",
+                }}
+              />
+              <Pagination page={trainings.page} pageSize={trainings.pageSize} total={trainings.total} onPageChange={setPage} />
+            </div>
           )}
         </>
       )}

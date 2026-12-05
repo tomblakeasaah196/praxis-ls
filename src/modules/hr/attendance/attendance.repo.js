@@ -5,7 +5,7 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
 const { updateOne } = require("../../../shared/db/query-helpers");
-const { page } = require("../../../shared/db/query-helpers");
+const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 
 const base = makeRepo({ table: "attendance_log", pk: "attendance_id", activeColumn: null, searchColumn: null, orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
@@ -287,11 +287,18 @@ module.exports = {
     return typeof q.timeZone === "string" && q.timeZone.trim() ? q.timeZone.trim() : "Africa/Douala";
   },
 
-  async list(client, q = {}) {
+  /**
+   * One page of the log and how many rows match, so a busy day is read in
+   * pages instead of stopping at the fiftieth clock-in. `q` matches the
+   * person's name.
+   */
+  async listPage(client, q = {}) {
     const { limit, offset } = page(q);
     const params = [limit, offset];
     const wh = [];
     if (q.employee_id) { params.push(q.employee_id); wh.push("al.employee_id = $" + params.length); }
+    const text = String(q.q || "").trim();
+    if (text) { params.push("%" + text + "%"); wh.push("e.full_name ILIKE $" + params.length); }
     // PR2: the log accepts a SET of employees, not only one. `= ANY($n)` rather
     // than an interpolated IN list — the array is one bind parameter, so the
     // shape cannot be widened by whatever the caller put in it.
@@ -310,15 +317,20 @@ module.exports = {
     wh.push(...this.dayWindowSql(params, q, this.zoneOf(q)));
     const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
     const { rows } = await client.query(
-      `SELECT al.*, e.full_name AS employee_name, e.department
+      `SELECT al.*, e.full_name AS employee_name, e.department, ${TOTAL_COL}
          FROM attendance_log al
          LEFT JOIN employee e ON e.employee_id = al.employee_id
          ${where}
-        ORDER BY al.clock_in_at DESC NULLS LAST
+        ORDER BY al.clock_in_at DESC NULLS LAST, al.attendance_id DESC
         LIMIT $1 OFFSET $2`,
       params,
     );
-    return rows;
+    return splitTotal(rows);
+  },
+
+  /** The log as it always was: rows only, for the callers that read it whole. */
+  async list(client, q = {}) {
+    return (await this.listPage(client, q)).rows;
   },
 
   /**

@@ -25,6 +25,7 @@ router.use(authMiddleware);
 // Literal paths BEFORE /:id, or "people" is read as a candidate id.
 router.get("/", requirePermission(M, "view"), v.listQuery, controller.list);
 router.get("/people", requirePermission(M, "view"), controller.people);
+router.get("/stage-counts", requirePermission(M, "view"), v.stageCountsQuery, controller.stageCounts);
 router.post("/bulk-status", requirePermission(M, "edit"), v.bulkStatus, controller.bulkStatus);
 router.get("/templates", requirePermission(M, "view"), controller.listTemplates);
 router.put("/templates/:key/:language", requirePermission(M, "edit"), v.template, controller.saveTemplate);

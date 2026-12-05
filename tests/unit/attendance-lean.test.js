@@ -148,10 +148,13 @@ describe("attendance.service.list lateness", () => {
 
   it("does not call a 09:00 starter late at 08:30, and still flags the 08:00 starter", async () => {
     // 08:30 Douala = 07:30 UTC.
-    jest.spyOn(repo, "list").mockResolvedValue([
-      { attendance_id: "a1", employee_id: "nine", clock_in_at: "2026-12-03T07:30:00Z" },
-      { attendance_id: "a2", employee_id: "eight", clock_in_at: "2026-12-03T07:30:00Z" },
-    ]);
+    jest.spyOn(repo, "listPage").mockResolvedValue({
+      total: 2,
+      rows: [
+        { attendance_id: "a1", employee_id: "nine", clock_in_at: "2026-12-03T07:30:00Z" },
+        { attendance_id: "a2", employee_id: "eight", clock_in_at: "2026-12-03T07:30:00Z" },
+      ],
+    });
     jest.spyOn(repo, "schedulesFor").mockResolvedValue([
       { employee_id: "nine", entity_id: null, expected_start_time: "09:00", grace_minutes: 10, work_days: null, work_schedule: null },
       { employee_id: "eight", entity_id: null, expected_start_time: null, grace_minutes: null, work_days: null, work_schedule: null },

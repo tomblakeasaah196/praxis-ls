@@ -1,6 +1,6 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
-const { insertOne, updateOne, getById, listComplete } = require("../../../shared/db/query-helpers");
+const { insertOne, updateOne, getById, listComplete, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 
 /**
  * What "still hiring" means, in one place.
@@ -79,8 +79,74 @@ const base = makeRepo({
   filterable: [],
 });
 
+/**
+ * The search clause of the talent pool, and the one place it is spelt: the
+ * whole-list read and the paged read must match the same people.
+ * Skills is a text[]; array_to_string lets one ILIKE cover the name, the
+ * stated skills and the model's own summary without three parameters.
+ */
+function poolFilter(q, params) {
+  if (!q || !String(q).trim()) return "";
+  params.push(`%${String(q).trim()}%`);
+  const p = "$" + params.length;
+  return `AND (a.full_name ILIKE ${p} OR array_to_string(a.skills, ' ') ILIKE ${p} OR a.ai_summary ILIKE ${p})`;
+}
+
+/** The filter the board offers: a lifecycle state, or "published" (open with a public link). */
+function boardWhere(q, params, scopeIds) {
+  const wh = [];
+  const status = String(q.status || "").toUpperCase();
+  if (["DRAFT", "OPEN", "PAUSED", "CLOSED"].includes(status)) {
+    params.push(status);
+    wh.push("status = $" + params.length);
+  }
+  if (q.published === "1" || q.published === "true") wh.push("status = 'OPEN' AND public_token IS NOT NULL");
+  if (q.q && String(q.q).trim()) {
+    params.push("%" + String(q.q).trim() + "%");
+    wh.push("title ILIKE $" + params.length);
+  }
+  // The same record-level scope the shared list applies: a vacancy with no
+  // scope is visible to everyone.
+  if (Array.isArray(scopeIds) && scopeIds.length) {
+    params.push(scopeIds);
+    wh.push(`(scope_id IS NULL OR scope_id = ANY($${params.length}::uuid[]))`);
+  }
+  return wh.length ? "WHERE " + wh.join(" AND ") : "";
+}
+
 module.exports = {
   ...base,
+
+  /** One page of the board, newest first, with the true count of matches. */
+  async listPage(client, q = {}, scopeIds = null) {
+    const { limit, offset } = page(q);
+    const params = [limit, offset];
+    const where = boardWhere(q, params, scopeIds);
+    const { rows } = await client.query(
+      `SELECT *, ${TOTAL_COL} FROM vacancy ${where}
+        ORDER BY created_at DESC, vacancy_id DESC LIMIT $1 OFFSET $2`,
+      params,
+    );
+    return splitTotal(rows);
+  },
+
+  /** How many vacancies each filter on the board holds, in the caller's scope. */
+  async boardCounts(client, scopeIds = null) {
+    const params = [];
+    const where = boardWhere({}, params, scopeIds);
+    const { rows } = await client.query(
+      `SELECT count(*)::int AS "all",
+              count(*) FILTER (WHERE status = 'DRAFT')::int AS draft,
+              count(*) FILTER (WHERE status = 'OPEN')::int AS open,
+              count(*) FILTER (WHERE status = 'OPEN' AND public_token IS NOT NULL)::int AS published,
+              count(*) FILTER (WHERE status = 'PAUSED')::int AS paused,
+              count(*) FILTER (WHERE status = 'CLOSED')::int AS closed
+         FROM vacancy ${where}`,
+      params,
+    );
+    return rows[0];
+  },
+
   insertApplicant: (client, data) => insertOne(client, "job_applicant", data),
   getApplicant: (client, id) => getById(client, "job_applicant", "applicant_id", id),
   updateApplicant: (client, id, patch) => updateOne(client, "job_applicant", "applicant_id", id, patch),
@@ -123,14 +189,7 @@ module.exports = {
    * that the right person for this role applied for a different one. */
   async searchPool(client, { q = null, limit = 50 } = {}) {
     const params = [Math.min(Number(limit) || 50, 200)];
-    let filter = "";
-    if (q && String(q).trim()) {
-      params.push(`%${String(q).trim()}%`);
-      const p = "$" + params.length;
-      // Skills is a text[]; array_to_string lets one ILIKE cover the name, the
-      // stated skills and the model's own summary without three parameters.
-      filter = `AND (a.full_name ILIKE ${p} OR array_to_string(a.skills, ' ') ILIKE ${p} OR a.ai_summary ILIKE ${p})`;
-    }
+    const filter = poolFilter(q, params);
     const { rows } = await client.query(
       `SELECT a.*, v.title AS vacancy_title
          FROM job_applicant a
@@ -141,6 +200,23 @@ module.exports = {
       params,
     );
     return rows;
+  },
+
+  /** The same pool, one page of it, with the true count of matches. */
+  async searchPoolPage(client, q = {}) {
+    const { limit, offset } = page(q);
+    const params = [limit, offset];
+    const filter = poolFilter(q.q, params);
+    const { rows } = await client.query(
+      `SELECT a.*, v.title AS vacancy_title, ${TOTAL_COL}
+         FROM job_applicant a
+         LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id
+        WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${filter}
+        ORDER BY a.ai_score DESC NULLS LAST, a.applied_at DESC NULLS LAST, a.applicant_id
+        LIMIT $1 OFFSET $2`,
+      params,
+    );
+    return splitTotal(rows);
   },
 
   /* ── The hiring entity (0526) ──────────────────────────────────────────

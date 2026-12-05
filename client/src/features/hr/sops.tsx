@@ -30,7 +30,10 @@ import { DocButton } from "@/components/doc-button";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { HouseRulesView } from "./house-rules";
 import { OnboardingView } from "./onboarding";
-import { useList, useResource, errMsg } from "@/lib/use-resource";
+import { useListPaged, useResource, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { Markdown } from "@/components/markdown";
 import { dateFmt } from "@/lib/format";
 import { num } from "@/lib/format";
@@ -510,19 +513,32 @@ function SopDocumentModal({
 
 /* Procedures — the versioned SOP document register (with category filter). */
 function ProceduresView() {
-  const { rows, error, loading, reload } = useList<api.SopDocument>("/sops");
+  /* A page at a time, searched and filtered by category on the server: the
+     register was the first fifty procedures, silently, and the figures and the
+     category chips were counted from them. They come from `/sops/summary` now. */
   const [creating, setCreating] = React.useState(false);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [cat, setCat] = React.useState("ALL");
-  const list = rows || [];
-  const activeCount = list.filter((r) => r.is_active !== false).length;
-  const categories = Array.from(
-    new Set(list.map((r) => r.category || "Uncategorised")),
-  ).sort();
-  const filtered =
-    cat === "ALL"
-      ? list
-      : list.filter((r) => (r.category || "Uncategorised") === cat);
+  const [term, setTerm] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const search = useDebounced(term.trim(), 300);
+  React.useEffect(() => setPage(0), [search, cat]);
+  const paged = useListPaged<api.SopDocument>("/sops", {
+    page,
+    pageSize: PAGE_SIZE,
+    q: search,
+    category: cat === "ALL" ? undefined : cat,
+  });
+  const { rows, error, loading } = paged;
+  const summary = useResource(() => api.sopSummary(), []);
+  const reload = React.useCallback(() => {
+    paged.reload();
+    summary.reload();
+  }, [paged, summary]);
+  const total = summary.data?.total ?? 0;
+  const activeCount = summary.data?.active ?? 0;
+  const categories = summary.data?.categories ?? [];
+  const filtered = rows || [];
   const cols: Column<api.SopDocument>[] = [
     {
       key: "title",
@@ -579,15 +595,15 @@ function ProceduresView() {
   return (
     <>
       <KpiRow>
-        <KpiTile label="Procedures" value={num(list.length)} />
+        <KpiTile label="Procedures" value={num(total)} />
         <KpiTile
           label={tr("Active")}
           value={num(activeCount)}
-          hint={`${list.length - activeCount} archived`}
+          hint={`${total - activeCount} archived`}
         />
         <KpiTile
           label="Drafted"
-          value={num(list.filter((r) => r.body_md).length)}
+          value={num(summary.data?.drafted ?? 0)}
           hint="Have a document in them"
         />
         <KpiTile label="Categories" value={num(categories.length)} />
@@ -602,12 +618,6 @@ function ProceduresView() {
                 className={`chip ${cat === c ? "on" : ""}`}
               >
                 {c === "ALL" ? "All" : c}
-                <span className="ct num">
-                  {c === "ALL"
-                    ? list.length
-                    : list.filter((r) => (r.category || "Uncategorised") === c)
-                        .length}
-                </span>
               </button>
             ))}
           </div>
@@ -615,6 +625,15 @@ function ProceduresView() {
           <span />
         )}
         <Button onClick={() => setCreating(true)}>New SOP</Button>
+      </div>
+      <div className="mb-3">
+        <Input
+          className="max-w-xs"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder={tr("Search procedures")}
+          aria-label={tr("Search procedures")}
+        />
       </div>
       <DataList
         columns={cols}
@@ -624,8 +643,12 @@ function ProceduresView() {
         rowKey={(r) => r.sop_document_id}
         // The whole row opens the document — the register's reason to exist.
         onRowClick={(r) => setOpenId(r.sop_document_id)}
-        empty={{ title: "No SOPs", hint: "Add your first procedure document." }}
+        empty={{
+          title: search || cat !== "ALL" ? "No SOP matches that" : "No SOPs",
+          hint: search || cat !== "ALL" ? "Try a word from the title or another category." : "Add your first procedure document.",
+        }}
       />
+      <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={setPage} />
       {creating && (
         <SopForm
           onClose={() => setCreating(false)}

@@ -36,7 +36,10 @@ import { ErrorState } from "@/components/ui/states";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useResource, useList, useListPaged, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { num } from "@/lib/format";
 import * as api from "@/lib/hr-api";
@@ -203,8 +206,17 @@ function CurrentRun({ onCreate }: { onCreate: () => void }) {
 
 function RunHistory() {
   const navigate = useNavigate();
-  const runs = useResource(() => api.listPayrollRuns(), []);
-  const multiEntity = new Set((runs.data || []).map((r) => r.entity_id || "")).size > 1;
+  /* A page at a time: the list used to be the newest fifty, whatever the tenant
+     had run. Search (a month in either language, or an entity) and the status
+     are the server's. */
+  const [term, setTerm] = React.useState("");
+  const [status, setStatus] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const q = useDebounced(term.trim(), 300);
+  React.useEffect(() => setPage(0), [q, status]);
+  const runs = useListPaged<api.PayrollRun>("/payroll", { page, pageSize: PAGE_SIZE, q, status });
+  const { rows: entities } = useList<Entity>("/entities");
+  const multiEntity = (entities || []).length > 1;
 
   const cols: Column<api.PayrollRun>[] = [
     {
@@ -244,15 +256,35 @@ function RunHistory() {
   ];
 
   return (
-    <DataList
-      columns={cols}
-      rows={runs.data}
-      error={runs.error}
-      loading={runs.loading}
-      rowKey={(r) => r.payroll_run_id}
-      onRowClick={(r) => navigate(`/hr/payroll/runs/${r.payroll_run_id}`)}
-      empty={{ title: tr("No payroll runs yet") }}
-    />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          className="max-w-xs"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder={tr("Search runs")}
+          aria-label={tr("Search runs")}
+        />
+        <Select aria-label={tr("Status")} className="w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">{tr("All Statuses")}</option>
+          {Object.keys(RUN_STATUS_LABEL).map((s) => (
+            <option key={s} value={s}>
+              {tr(RUN_STATUS_LABEL[s])}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <DataList
+        columns={cols}
+        rows={runs.rows}
+        error={runs.error}
+        loading={runs.loading}
+        rowKey={(r) => r.payroll_run_id}
+        onRowClick={(r) => navigate(`/hr/payroll/runs/${r.payroll_run_id}`)}
+        empty={{ title: q || status ? tr("No run matches that") : tr("No payroll runs yet") }}
+      />
+      <Pagination page={runs.page} pageSize={runs.pageSize} total={runs.total} onPageChange={setPage} />
+    </div>
   );
 }
 

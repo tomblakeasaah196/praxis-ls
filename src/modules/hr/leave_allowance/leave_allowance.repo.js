@@ -23,7 +23,9 @@ module.exports = {
     const params = [limit, offset];
     const wh = [];
     if (q.employee_id) { params.push(q.employee_id); wh.push("lr.employee_id = $" + params.length); }
-    if (q.status) { params.push(q.status); wh.push("lr.status = $" + params.length); }
+    // One state, or a comma list ("REQUESTED,APPROVED").
+    const statuses = String(q.status || "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (statuses.length) { params.push(statuses); wh.push("lr.status = ANY($" + params.length + "::text[])"); }
     if (q.kind) { params.push(q.kind); wh.push("lr.kind = $" + params.length); }
     /*
      * `exclude_kind` exists because the Leave screen was showing salary
@@ -36,19 +38,33 @@ module.exports = {
      */
     if (q.exclude_kind) { params.push(q.exclude_kind); wh.push("lr.kind <> $" + params.length); }
     if (q.leave_type_id) { params.push(q.leave_type_id); wh.push("lr.leave_type_id = $" + params.length); }
+    // `q` finds the person, the type of leave, the state or the reason.
+    const text = String(q.q || "").trim();
+    if (text) {
+      params.push(`%${text}%`);
+      const n = params.length;
+      wh.push(`(e.full_name ILIKE $${n} OR lt.name ILIKE $${n} OR lr.status ILIKE $${n}
+                OR coalesce(lr.reason, '') ILIKE $${n})`);
+    }
     const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
     const { rows } = await client.query(
       `SELECT lr.*, e.full_name AS employee_name,
-              lt.code AS leave_type_code, lt.name AS leave_type_name, lt.is_paid AS leave_type_is_paid
+              lt.code AS leave_type_code, lt.name AS leave_type_name, lt.is_paid AS leave_type_is_paid,
+              ${TOTAL_COL}
          FROM leave_request lr
          LEFT JOIN employee e ON e.employee_id = lr.employee_id
          LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id
          ${where}
-        ORDER BY lr.starts_on DESC NULLS LAST, lr.created_at DESC
+        ORDER BY lr.starts_on DESC NULLS LAST, lr.created_at DESC, lr.leave_request_id DESC
         LIMIT $1 OFFSET $2`,
       params,
     );
-    return rows;
+    // The shared list's shape: a plain array that carries its true count on
+    // non-enumerable properties, which makeController reads into `meta`.
+    const split = splitTotal(rows);
+    Object.defineProperty(split.rows, "_total", { value: split.total, enumerable: false });
+    Object.defineProperty(split.rows, "_page", { value: { limit, offset }, enumerable: false });
+    return split.rows;
   },
 
   /**

@@ -8,6 +8,7 @@ const signingProof = require("../../vault/document_signature/signing-proof.servi
 const { enqueueDocument } = require("../../../services/documents/generate");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { readUpload } = require("../../../shared/http/upload.middleware");
+const { sendListOrPage } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
 const mySignature = require("../../vault/my_signature/my_signature.service");
 const payslipSeal = require("./payslip.seal");
@@ -38,7 +39,13 @@ const agreementOpts = (req) => ({
 });
 
 module.exports = {
-  list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
+  // `limit` asks for a page and its true count (X-Total-Count); without it the
+  // answer is the list, as it always was.
+  list: asyncHandler(async (req, res) =>
+    sendListOrPage(req, res, {
+      whole: () => req.tenantDb((c) => service.list(c, req.query)),
+      page: () => req.tenantDb((c) => service.listPage(c, req.query)),
+    })),
   mine: asyncHandler(async (req, res) => {
     // `limit` asks for a page and its total (X-Total-Count); without it the
     // answer is the whole list, as it always was.
@@ -118,7 +125,13 @@ module.exports = {
 
   /* ── Salary advances (0698) ── */
   listAdvances: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => advances.list(c, req.query)) })),
+    sendListOrPage(req, res, {
+      whole: () => req.tenantDb((c) => advances.list(c, req.query)),
+      page: () => req.tenantDb((c) => advances.listPage(c, req.query)),
+    })),
+  /** What the Deductions tab totals, over every deduction and not the page in view. */
+  advancesSummary: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => advances.summary(c)) })),
   // The caller's own — "what do I still owe?" is theirs to know without a grant
   // over everybody else's advances.
   myAdvances: asyncHandler(async (req, res) => {

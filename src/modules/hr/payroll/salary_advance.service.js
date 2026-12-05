@@ -98,6 +98,60 @@ async function list(client, q = {}) {
   return rows;
 }
 
+/**
+ * One page of deductions, newest first, with the true count of matches.
+ *
+ * `q` finds the employee, the kind, the reason or the status; `status` takes a
+ * comma list; `kind` and `employee_id` narrow it. The same filters `list`
+ * takes, plus the page.
+ */
+async function listPage(client, q = {}) {
+  const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+  const { limit, offset } = page(q);
+  const params = [limit, offset];
+  const wh = [];
+  if (q.employee_id) { params.push(q.employee_id); wh.push(`a.employee_id = $${params.length}`); }
+  const statuses = String(q.status || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (statuses.length) { params.push(statuses); wh.push(`a.status = ANY($${params.length}::text[])`); }
+  if (q.kind) { params.push(q.kind); wh.push(`coalesce(a.kind, 'ADVANCE') = $${params.length}`); }
+  if (q.entity_id) { params.push(q.entity_id); wh.push(`(a.entity_id IS NULL OR a.entity_id = $${params.length})`); }
+  const text = String(q.q || "").trim();
+  if (text) {
+    params.push(`%${text}%`);
+    const p = `$${params.length}`;
+    wh.push(`(e.full_name ILIKE ${p} OR coalesce(a.kind, 'ADVANCE') ILIKE ${p} OR a.status ILIKE ${p} OR coalesce(a.reason, '') ILIKE ${p})`);
+  }
+  const { rows } = await client.query(
+    `${SELECT.replace("SELECT a.*,", `SELECT a.*, ${TOTAL_COL},`)}
+      ${wh.length ? "WHERE " + wh.join(" AND ") : ""}
+      ORDER BY a.created_at DESC, a.salary_advance_id DESC
+      LIMIT $1 OFFSET $2`,
+    params,
+  );
+  return splitTotal(rows);
+}
+
+/**
+ * The four figures above the Deductions table, over EVERY deduction. A page of
+ * twenty-five cannot total the rest, and a total of the page in view would
+ * change as somebody turned it. The unbacked count applies `legalWarning`'s own
+ * rule: what payroll may take only under an instrument, taken with none.
+ */
+async function summary(client) {
+  const needs = [...NEEDS_INSTRUMENT];
+  const { rows } = await client.query(
+    `SELECT coalesce(sum(outstanding) FILTER (WHERE status IN ('ACTIVE', 'SUSPENDED')), 0)::numeric(18,2) AS outstanding,
+            coalesce(sum(LEAST(instalment_amount, outstanding)) FILTER (WHERE status = 'ACTIVE'), 0)::numeric(18,2) AS monthly,
+            (count(*) FILTER (WHERE status = 'SUSPENDED'))::int AS on_hold,
+            (count(*) FILTER (WHERE status IN ('ACTIVE', 'SUSPENDED') AND (
+               (coalesce(kind, 'ADVANCE') = 'GARNISHMENT' AND coalesce(legal_basis, 'NONE') <> 'COURT_ORDER')
+               OR (coalesce(kind, 'ADVANCE') = ANY($1::text[]) AND coalesce(legal_basis, 'NONE') = 'NONE'))))::int AS unbacked
+       FROM (${SELECT}) a`,
+    [needs],
+  );
+  return rows[0];
+}
+
 async function get(client, id) {
   const { rows } = await client.query(`${SELECT} WHERE a.salary_advance_id = $1`, [id]);
   if (!rows[0]) return null;
@@ -374,5 +428,5 @@ async function applyForRun(client, { payrollRunId, actor = {} }) {
 
 module.exports = {
   KINDS, LEGAL_BASES, EVIDENCE_TYPES, legalWarning,
-  list, get, mine, minePage, create, update, attachEvidence, evidence, dueForPeriod, schedule, clearPending, applyForRun,
+  list, listPage, summary, get, mine, minePage, create, update, attachEvidence, evidence, dueForPeriod, schedule, clearPending, applyForRun,
 };

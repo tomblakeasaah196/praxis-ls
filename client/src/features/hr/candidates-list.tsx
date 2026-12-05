@@ -28,7 +28,10 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useRowSelection } from "@/lib/use-row-selection";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { useCan } from "@/lib/route-access";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/candidate-api";
@@ -44,16 +47,6 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: "rating", label: "Scorecard" },
   { value: "name", label: "Name" },
 ];
-
-function sortRows(rows: Row[], sort: Sort): Row[] {
-  const num = (v: unknown) => (v === null || v === undefined || v === "" ? -1 : Number(v));
-  const out = [...rows];
-  if (sort === "score") out.sort((a, b) => num(b.ai_score) - num(a.ai_score));
-  else if (sort === "rating") out.sort((a, b) => num(b.rating) - num(a.rating));
-  else if (sort === "name") out.sort((a, b) => a.full_name.localeCompare(b.full_name));
-  else out.sort((a, b) => String(b.applied_at || b.created_at || "").localeCompare(String(a.applied_at || a.created_at || "")));
-  return out;
-}
 
 function Score({ row }: { row: Row }) {
   if (typeof row.ai_score !== "number") return <span className="text-muted-foreground">{tr("Not scored")}</span>;
@@ -80,31 +73,32 @@ export function CandidatesList({
   const can = useCan("MOD-11");
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
-  const data = useResource(() => api.listCandidates(), []);
+  /*
+   * READ A PAGE AT A TIME. The list used to fetch up to five hundred applicants
+   * and filter, search and sort them in the browser, so the five hundred and
+   * first was never there and nothing said so. Role, stage, search and sort are
+   * the server's now; the stage counts beside the filter come from their own
+   * call, because a page of twenty-five cannot count the rest.
+   */
   const [stage, setStage] = React.useState<string>("");
-  const [q, setQ] = React.useState("");
+  const [term, setTerm] = React.useState("");
   const [sort, setSort] = React.useState<Sort>("recent");
+  const [page, setPage] = React.useState(0);
   const [busy, setBusy] = React.useState(false);
-
-  const all = React.useMemo(() => data.data || [], [data.data]);
-  const byRole = React.useMemo(
-    () =>
-      all.filter((r) =>
-        !roleFilter ? true : roleFilter === "none" ? !r.vacancy_id : r.vacancy_id === roleFilter,
-      ),
-    [all, roleFilter],
-  );
-  const rows = React.useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const hit = (r: Row) =>
-      !needle ||
-      [r.full_name, r.email, r.phone, r.vacancy_title, r.source, ...(r.skills || [])]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(needle));
-    return sortRows(byRole.filter((r) => (!stage || r.status === stage) && hit(r)), sort);
-  }, [byRole, stage, q, sort]);
-
-  const stageCount = (s: string) => byRole.filter((r) => r.status === s).length;
+  const q = useDebounced(term.trim(), 300);
+  React.useEffect(() => setPage(0), [q, stage, sort, roleFilter]);
+  const data = useListPaged<Row>("/candidates", {
+    page,
+    pageSize: PAGE_SIZE,
+    vacancy_id: roleFilter || undefined,
+    status: stage || undefined,
+    q,
+    sort,
+  });
+  const counts = useResource(() => api.candidateStageCounts(roleFilter || undefined), [roleFilter]);
+  const rows = React.useMemo(() => data.rows || [], [data.rows]);
+  const stageCount = (s: string) => counts.data?.[s as api.Stage] ?? 0;
+  const inRole = Object.values(counts.data || {}).reduce((a, n) => a + (n || 0), 0);
   const rowKey = React.useCallback((r: Row) => r.applicant_id, []);
   const selection = useRowSelection<Row>(rows, rowKey);
 
@@ -164,6 +158,7 @@ export function CandidatesList({
       );
       selection.clear();
       data.reload();
+      counts.reload();
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
@@ -172,7 +167,7 @@ export function CandidatesList({
   }
 
   const open = (r: Row) => navigate(`/hr/candidates/${encodeURIComponent(r.applicant_id)}`);
-  const filtered = Boolean(stage || q.trim() || roleFilter);
+  const filtered = Boolean(stage || q || roleFilter);
 
   return (
     <div className="space-y-3">
@@ -184,7 +179,7 @@ export function CandidatesList({
           onChange={(e) => onRoleFilter(e.target.value)}
           className="w-full sm:w-64"
         >
-          <option value="">{tv("All roles ({{n}})", { n: String(all.length) })}</option>
+          <option value="">{tr("All roles")}</option>
           <option value="none">{tr("Open applications")}</option>
           {vacancies.map((v) => (
             <option key={v.vacancy_id} value={v.vacancy_id}>
@@ -193,7 +188,7 @@ export function CandidatesList({
           ))}
         </Select>
         <Select aria-label={tr("Stage")} value={stage} onChange={(e) => setStage(e.target.value)} className="w-full sm:w-48">
-          <option value="">{tv("Every stage ({{n}})", { n: String(byRole.length) })}</option>
+          <option value="">{tv("Every stage ({{n}})", { n: String(inRole) })}</option>
           {api.STAGES.map((s) => (
             <option key={s} value={s}>
               {tr(STAGE_LABEL[s])} ({stageCount(s)})
@@ -201,8 +196,8 @@ export function CandidatesList({
           ))}
         </Select>
         <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
           placeholder={tr("Search name, email, phone, skill…")}
           aria-label={tr("Search candidates")}
           className="w-full sm:w-72"
@@ -218,7 +213,7 @@ export function CandidatesList({
       </div>
 
       {data.error && <ErrorState message={data.error} />}
-      {data.loading && !data.data && <LoadingRow />}
+      {data.loading && !data.rows && <LoadingRow />}
 
       {!data.loading && !data.error && (
         <ResponsiveList
@@ -233,7 +228,7 @@ export function CandidatesList({
                     variant="outline"
                     onClick={() => {
                       setStage("");
-                      setQ("");
+                      setTerm("");
                       onRoleFilter("");
                     }}
                   >
@@ -283,7 +278,7 @@ export function CandidatesList({
                   variant="outline"
                   onClick={() => {
                     setStage("");
-                    setQ("");
+                    setTerm("");
                     onRoleFilter("");
                   }}
                 >
@@ -294,6 +289,7 @@ export function CandidatesList({
           />
         </ResponsiveList>
       )}
+      <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={setPage} />
 
       {can("edit") && (
         <BulkBar

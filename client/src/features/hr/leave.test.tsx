@@ -13,6 +13,9 @@
  *     the same person on it three times must not make three calls.
  *   - Advances and missions consume no entitlement and are not asked about.
  *   - An approved request can be cancelled; a rejected one cannot.
+ *   - The queue is read a page at a time and searched on the SERVER, with
+ *     advances left out there too. A queue that fetched the newest fifty and
+ *     filtered them in the browser could not show the fifty-first request.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -24,7 +27,20 @@ import {
   renderScreen,
 } from "@/test/screen-harness";
 
-vi.mock("@/lib/api-client", async () => apiClientMock());
+/** What the server says is behind the page it sent; a test raises it for a long queue. */
+let serverTotal: number | null = null;
+vi.mock("@/lib/api-client", async () => {
+  const m = await apiClientMock();
+  return {
+    ...m,
+    // The queue reads `/leave` through the paged route: the rows are whatever
+    // `listLeave` is told to return, and the URL it asked with is what is pinned.
+    tenantPaged: async (url: string) => {
+      const rows = (await listLeave(url)) as unknown[];
+      return { data: rows, total: serverTotal ?? rows.length, limit: 25, offset: 0, hasMore: false, meta: null };
+    },
+  };
+});
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const listLeave = vi.fn();
@@ -97,6 +113,7 @@ const rowFor = async (name: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  serverTotal = null;
   listLeave.mockResolvedValue([REQUEST]);
   leaveBalances.mockResolvedValue([balance()]);
   leaveTypes.mockResolvedValue([
@@ -117,6 +134,53 @@ beforeEach(() => {
 });
 
 describe("the leave queue", () => {
+  it("asks the server for one page of twenty-five, with advances left out there", async () => {
+    renderScreen(<LeavePage />, {});
+
+    await rowFor("Ada Mbarga");
+    const url = String(listLeave.mock.calls[0][0]);
+    expect(url).toMatch(/^\/leave\?/);
+    expect(url).toMatch(/limit=25/);
+    expect(url).toMatch(/offset=0/);
+    // Excluded by the server: dropping them in the browser would show fewer
+    // rows than a page and call that the whole queue.
+    expect(url).toMatch(/exclude_kind=salary_advance/);
+    // Opens on what is waiting for a decision.
+    expect(url).toMatch(/status=REQUESTED/);
+  });
+
+  it("searches on the server, and starts again from the first page", async () => {
+    serverTotal = 60;
+    renderScreen(<LeavePage />, {});
+
+    await rowFor("Ada Mbarga");
+    await userEvent.click(screen.getByRole("button", { name: /next/i }));
+    await vi.waitFor(() => expect(listLeave.mock.calls.some((c) => /offset=25/.test(String(c[0])))).toBe(true));
+
+    await userEvent.type(screen.getByLabelText("Search requests"), "Ada");
+    await vi.waitFor(() =>
+      expect(listLeave.mock.calls.some((c) => /q=Ada/.test(String(c[0])) && /offset=0/.test(String(c[0])))).toBe(true),
+    );
+  });
+
+  it("shows the true count and a way to the next page when the queue is longer than one", async () => {
+    serverTotal = 60;
+    renderScreen(<LeavePage />, {});
+
+    await rowFor("Ada Mbarga");
+    expect(screen.getByText(/1\u201325 of 60|1-25 of 60/)).toBeInTheDocument();
+  });
+
+  it("drops the pending filter when All is chosen", async () => {
+    renderScreen(<LeavePage />, {});
+
+    await rowFor("Ada Mbarga");
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    await vi.waitFor(() =>
+      expect(listLeave.mock.calls.some((c) => !/status=/.test(String(c[0])) && /exclude_kind/.test(String(c[0])))).toBe(true),
+    );
+  });
+
   it("shows what the request costs and what the employee has", async () => {
     renderScreen(<LeavePage />, {});
 

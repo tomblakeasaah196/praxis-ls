@@ -16,7 +16,11 @@ import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useResource, useList, useListPaged, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { dateFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { groupContracts, type ContractGroup } from "./contracts-grouping";
@@ -217,12 +221,11 @@ function NewContractForm({
  */
 function LapsingPanel({
   data,
-  rows,
   onOpen,
 }: {
   data: { expiring: api.LapsingContract[]; probation: api.LapsingContract[] } | null;
-  rows: api.Contract[] | null;
-  onOpen: (c: api.Contract) => void;
+  /** By id, not by row: the contract that lapses need not be on the page in hand. */
+  onOpen: (contractId: string) => void;
 }) {
   if (!data) return null;
   const items = [
@@ -234,7 +237,6 @@ function LapsingPanel({
   return (
     <div className="mb-4 flex flex-col gap-2">
       {items.slice(0, 6).map((l) => {
-        const full = (rows || []).find((r) => r.hr_contract_id === l.hr_contract_id);
         return (
           <div
             key={`${l.hr_contract_id}-${l.what}`}
@@ -250,11 +252,9 @@ function LapsingPanel({
               <Pill tone={l.days_left <= 7 ? "bad" : "warn"}>
                 {l.days_left === 0 ? "today" : `${l.days_left} day(s)`}
               </Pill>
-              {full && (
-                <Button size="sm" variant="outline" onClick={() => onOpen(full)}>
-                  Open
-                </Button>
-              )}
+              <Button size="sm" variant="outline" onClick={() => onOpen(l.hr_contract_id)}>
+                Open
+              </Button>
             </div>
           </div>
         );
@@ -273,7 +273,18 @@ export function ContractsPage() {
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-12", transitionActions.contractStatus);
-  const rows = useResource(() => api.listContracts(), []);
+  /*
+   * READ A PAGE OF ENGAGEMENTS AT A TIME. Unpaged, this was the newest fifty
+   * contract rows, so a renewal could be on the screen while the term it
+   * replaced was not, and the fifty-first contract could not be found at all.
+   * A page counts people-and-kind (one row each, earlier terms behind it), and
+   * brings every term of each, so a renewal never leaves the term it replaced.
+   */
+  const [term, setTerm] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const q = useDebounced(term.trim(), 300);
+  React.useEffect(() => setPage(0), [q]);
+  const rows = useListPaged<api.Contract>("/contracts", { page, pageSize: PAGE_SIZE, q });
   // The two dates nothing has ever read (0700). Asked for once, above the
   // table, because "six contracts lapse this month" is the thing somebody
   // opening this screen most needs to know and it was previously unanswerable.
@@ -285,7 +296,7 @@ export function ContractsPage() {
    *  can send, a page that survives a refresh, and a route the shell can
    *  permission-filter. See features/hr/contract-page. */
   const openContract = React.useCallback(
-    (c: api.Contract) => navigate(`/hr/contracts/${c.hr_contract_id}`),
+    (contractId: string) => navigate(`/hr/contracts/${contractId}`),
     [navigate],
   );
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -293,7 +304,7 @@ export function ContractsPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<Set<string>>(() => new Set());
 
-  const groups = React.useMemo(() => groupContracts(rows.data), [rows.data]);
+  const groups = React.useMemo(() => groupContracts(rows.rows), [rows.rows]);
   /** Which group each contract belongs to, and whether it is a superseded
    *  term — the two things the cell renderers need and a row does not carry. */
   const meta = React.useMemo(() => {
@@ -476,7 +487,7 @@ export function ContractsPage() {
        * signed paper says is what puts it in front of the expiry watcher. */
       render: (c) => (
         <div className="flex justify-end">
-          <Button size="sm" variant="outline" icon={null} onClick={() => openContract(c)}>
+          <Button size="sm" variant="outline" icon={null} onClick={() => openContract(c.hr_contract_id)}>
             {c.status === "DRAFT" ? tr("Edit") : tr("Open")}
           </Button>
         </div>
@@ -501,29 +512,46 @@ export function ContractsPage() {
       />
       <HubTabs />{" "}
       <PeopleViews />
-      <LapsingPanel data={lapsing.data} onOpen={openContract} rows={rows.data} />
+      <LapsingPanel data={lapsing.data} onOpen={openContract} />
       {error && (
         <div className="mb-3">
           <ErrorState message={error} />
         </div>
       )}
+      {(q || rows.loading || rows.total > 0) && (
+        <div className="mb-3">
+          <Input
+            type="search"
+            aria-label={tr("Search contracts")}
+            placeholder={tr("Search")}
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            className="w-full sm:w-64"
+          />
+        </div>
+      )}
       <DataList
         columns={cols}
-        rows={rows.data === null ? null : visible}
+        rows={rows.rows === null ? null : visible}
         error={rows.error}
         loading={rows.loading}
         rowKey={(c) => c.hr_contract_id}
-        empty={{
-          title: "No contracts",
-          hint: "Draft a contract to get started.",
-        }}
+        empty={
+          q
+            ? { title: tr("No contract matches that.") }
+            : {
+                title: "No contracts",
+                hint: "Draft a contract to get started.",
+              }
+        }
       />
+      <Pagination page={rows.page} pageSize={rows.pageSize} total={rows.total} onPageChange={setPage} />
       {creating && (
         <NewContractForm
           onClose={() => setCreating(false)}
           onCreated={(c) => {
             setCreating(false);
-            openContract(c);
+            openContract(c.hr_contract_id);
           }}
         />
       )}

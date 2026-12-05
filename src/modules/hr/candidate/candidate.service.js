@@ -140,6 +140,25 @@ async function list(client, { query = {}, scopeIds = null } = {}) {
   });
 }
 
+/** One page of the list, in the chosen order, with the true count. */
+async function listPage(client, { query = {}, scopeIds = null } = {}) {
+  return repo.listPage(client, {
+    vacancyId: query.vacancy_id || null,
+    status: query.status || null,
+    q: query.q || null,
+    sort: query.sort || "recent",
+    scopeIds,
+    limit: query.limit,
+    offset: query.offset,
+  });
+}
+
+/** `{ APPLIED: 4, SCREENING: 2, ... }` for the role in view. */
+async function stageCounts(client, { query = {}, scopeIds = null } = {}) {
+  const rows = await repo.stageCounts(client, { vacancyId: query.vacancy_id || null, scopeIds });
+  return Object.fromEntries(rows.map((r) => [r.status, r.n]));
+}
+
 async function get(client, { id, scopeIds = null, viaGrant = false }) {
   const row = await repo.get(client, id);
   if (!row || !inScope(row, { scopeIds, viaGrant })) return null;
@@ -812,7 +831,7 @@ async function renderTemplate(client, { id, key, language = "en", interviewId = 
 
 module.exports = {
   EVENTS, GRANT_DAYS, BULK_STAGES, DOC_TYPES, DOC_MAX_BYTES,
-  inScope, list, get, must, cvBytes, cvPreview, guessType, setStatus, bulkStatus,
+  inScope, list, listPage, stageCounts, get, must, cvBytes, cvPreview, guessType, setStatus, bulkStatus,
   listNotes, addNote, updateNote, deleteNote, grantView, listGrants, revokeGrant,
   listInterviews, scheduleInterview, updateInterview, saveFeedback,
   listDocuments, addDocument, removeDocument, documentBytes, documentPreview,

@@ -45,7 +45,10 @@ import { Callout } from "@/components/ui/callout";
 import { FileDrop } from "@/components/ui/file-drop";
 import { compressImage } from "@/lib/image-compress";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useResource, useList, useListPaged, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money, dateFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { EmployeeWizard } from "./employee-wizard";
@@ -68,7 +71,7 @@ import {
   type EmployeeDraft,
 } from "./employee-form-model";
 import { MobileMoneyFields } from "./mobile-money-fields";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { PeopleViews } from "./section-view-switch";
 
 const shell = pageShell.wide;
@@ -2270,13 +2273,58 @@ function EmployeeDetail({
 
 export function EmployeesPage() {
   const can = useCan("MOD-02");
-  const employees = useResource(() => api.listEmployees(), []);
+  /*
+   * THE ROSTER IS READ A PAGE AT A TIME. Unpaged, the list was the first fifty
+   * names in the company and the search box filtered those fifty, so the
+   * fifty-first person could be neither seen nor found. Search and both lenses
+   * are the server's now, which is the only place that can answer for everyone.
+   */
   const [q, setQ] = React.useState("");
+  const [lens, setLens] = React.useState<"ALL" | "NO_LOGIN" | "PENDING">("ALL");
+  const [page, setPage] = React.useState(0);
+  const term = useDebounced(q.trim(), 300);
+  // A new question starts at the first page: page 4 of another list may not exist.
+  React.useEffect(() => setPage(0), [term, lens]);
+  const employees = useListPaged<api.Employee>("/employees", {
+    page,
+    pageSize: PAGE_SIZE,
+    q: term,
+    // "Hired and still has no way to sign in" is `has_account=false` on the
+    // roster, so it composes with the search instead of being a second list.
+    has_account: lens === "NO_LOGIN" ? "false" : undefined,
+    status: lens === "PENDING" ? "PENDING" : undefined,
+  });
+  // The chip's own count, asked of the server: the page in hand cannot know it.
+  const awaiting = useListPaged<api.Employee>("/employees", { page: 0, pageSize: 1, has_account: "false" });
   const [creating, setCreating] = React.useState(false);
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
 
-  const rows = React.useMemo(() => employees.data || [], [employees.data]);
+  const pageRows = React.useMemo(() => employees.rows || [], [employees.rows]);
+  /*
+   * A person opened from a link (`?focus=<id>`, a bell, the org chart) need not
+   * be on the page in hand. Read them by id, and let them join the rows the
+   * URL is resolved against, so the pane opens whichever page the list is on.
+   */
+  const focusId = useSearchParams()[0].get("focus");
+  const [lone, setLone] = React.useState<api.Employee | null>(null);
+  React.useEffect(() => {
+    // Wait for the page: until it has arrived the person may well be on it.
+    if (!focusId || employees.rows === null || pageRows.some((e) => e.employee_id === focusId)) return;
+    if (lone?.employee_id === focusId) return;
+    let live = true;
+    api.getEmployee(focusId).then(
+      (e) => live && setLone(e),
+      () => live && setLone(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [focusId, employees.rows, pageRows, lone]);
+  const rows = React.useMemo(
+    () => (lone && !pageRows.some((e) => e.employee_id === lone.employee_id) ? [...pageRows, lone] : pageRows),
+    [pageRows, lone],
+  );
   /*
    * WHICH RECORD IS OPEN LIVES IN THE URL (`?focus=<id>`), not in state, so
    * that picking one from this list is a step the back and forward arrows can
@@ -2298,28 +2346,17 @@ export function EmployeesPage() {
    * roster now, because as a filter it composes: this entity, this department,
    * awaiting a login — rather than one hard-coded list somebody has to maintain.
    */
-  const [lens, setLens] = React.useState<"ALL" | "NO_LOGIN" | "PENDING">("ALL");
-  const filtered = React.useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return rows.filter((e) => {
-      if (lens === "NO_LOGIN" && e.account_user_id) return false;
-      if (lens === "PENDING" && e.status !== "PENDING") return false;
-      if (!needle) return true;
-      // The matricule is what people quote on the phone, so it searches too.
-      return `${e.full_name || ""} ${e.staff_no || ""} ${e.job_title || ""}`
-        .toLowerCase()
-        .includes(needle);
-    });
-  }, [rows, q, lens]);
-  const awaitingLogin = rows.filter((e) => !e.account_user_id).length;
+  // The matricule is what people quote on the phone, so the server's search
+  // reads it alongside the name and the job title.
+  const filtered = pageRows;
   // The list opens on its first row. `preselect` writes the same param with
   // `replace`: the user did not navigate here, so it must not become a step
   // the back arrow can land on. A desktop only — on a phone the person opens
   // as a full-screen sheet over the list (SplitPane onClose), and opening one
   // unasked would cover the list on arrival.
   React.useEffect(() => {
-    if (!selId && rows.length && isDesktopNow()) preselect(rows[0]);
-  }, [rows, selId, preselect]);
+    if (!selId && pageRows.length && isDesktopNow()) preselect(pageRows[0]);
+  }, [pageRows, selId, preselect]);
   // Names this step for the arrow tooltips and the hold-menu.
   useTrailTitle(selected ? selected.full_name : null);
 
@@ -2368,8 +2405,8 @@ export function EmployeesPage() {
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  ["ALL", `All (${rows.length})`],
-                  ["NO_LOGIN", `Awaiting a login (${awaitingLogin})`],
+                  ["ALL", "All"],
+                  ["NO_LOGIN", `Awaiting a login (${awaiting.total})`],
                   ["PENDING", "Not started"],
                 ] as const
               ).map(([key, label]) => (
@@ -2392,7 +2429,7 @@ export function EmployeesPage() {
               {employees.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
               ) : filtered.length === 0 ? (
-                <div className="px-3 py-4 micro">No employees.</div>
+                <div className="px-3 py-4 micro">{tr(term || lens !== "ALL" ? "No employee matches that." : "No employees.")}</div>
               ) : (
                 filtered.map((e) => (
                   <IndexRow
@@ -2435,9 +2472,10 @@ export function EmployeesPage() {
                 ))
               )}
             </div>
+            <Pagination page={employees.page} pageSize={employees.pageSize} total={employees.total} onPageChange={setPage} />
           </div>
           {selected ? (
-            <EmployeeDetail employee={selected} onChanged={employees.reload} />
+            <EmployeeDetail employee={selected} onChanged={() => { employees.reload(); awaiting.reload(); }} />
           ) : (
             <EmptyState
               title="No employee selected"
@@ -2451,6 +2489,7 @@ export function EmployeesPage() {
           onClose={() => setCreating(false)}
           onSaved={(e, provision) => {
             employees.reload();
+            awaiting.reload();
             selectId(e.employee_id);
             // "Save and provision" hands straight over to Users with this
             // person's details filled in. The navigation belongs here, not in

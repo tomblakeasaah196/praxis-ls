@@ -7,6 +7,9 @@
  *     it, including to open applications with no role at all.
  *   - Search reaches a skill, not only a name: "who do we have that knows
  *     customs?" is the question the list exists for.
+ *   - Role, stage, search and sort are the SERVER's, and the list is read a
+ *     page at a time. A list that fetched five hundred and filtered them in the
+ *     browser could not show the five hundred and first.
  *   - A row opens the candidate's PAGE, not a drawer.
  *   - A bulk Reject asks first, names the count, and sends one request.
  */
@@ -28,7 +31,11 @@ import { Routes, Route } from "react-router-dom";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
-vi.mock("@/lib/api-client", async () => apiClientMock());
+const paged = vi.fn();
+vi.mock("@/lib/api-client", async () => {
+  const m = await apiClientMock();
+  return { ...m, tenantPaged: (p: string) => paged(p) };
+});
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const bulkStatus = vi.fn();
@@ -63,6 +70,34 @@ const VACANCIES = [
 ] as Vacancy[];
 
 
+/** A server that answers as the real one does: filter, search, sort, then slice. */
+function serve(all: CandidateRow[], total?: number) {
+  return async (url: string) => {
+    const u = new URL(url, "http://x");
+    const role = u.searchParams.get("vacancy_id");
+    const status = u.searchParams.get("status");
+    const term = (u.searchParams.get("q") || "").toLowerCase();
+    const sort = u.searchParams.get("sort") || "recent";
+    let out = all.filter((r) => (!role ? true : role === "none" ? !r.vacancy_id : r.vacancy_id === role));
+    if (status) out = out.filter((r) => r.status === status);
+    if (term) {
+      out = out.filter((r) =>
+        [r.full_name, r.vacancy_title, ...(r.skills || [])].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)),
+      );
+    }
+    out = [...out].sort((a, b) =>
+      sort === "name"
+        ? a.full_name.localeCompare(b.full_name)
+        : String(b.applied_at || "").localeCompare(String(a.applied_at || "")),
+    );
+    const limit = Number(u.searchParams.get("limit") || 25);
+    const offset = Number(u.searchParams.get("offset") || 0);
+    return { data: out.slice(offset, offset + limit), total: total ?? out.length, limit, offset, hasMore: false, meta: null };
+  };
+}
+
+const asked = () => paged.mock.calls.map((c) => String(c[0]));
+
 function renderList(roleFilter = "") {
   let current = roleFilter;
   const onRole = vi.fn((v: string) => {
@@ -76,12 +111,20 @@ function renderList(roleFilter = "") {
       />
       <Route path="/hr/candidates/:applicantId" element={<p>Candidate page opened</p>} />
     </Routes>,
-    { path: "/hr/vacancies", routes: { "/candidates": ROWS, "/candidates/bulk-status": { moved: 2, failed: [] } } },
+    {
+      path: "/hr/vacancies",
+      routes: {
+        "/candidates/bulk-status": { moved: 2, failed: [] },
+        "/candidates/stage-counts": { APPLIED: 1, SHORTLISTED: 1, TALENT_POOL: 1 },
+      },
+    },
   );
   return { ...utils, onRole };
 }
 
 beforeEach(() => {
+  paged.mockReset();
+  paged.mockImplementation(serve(ROWS));
   bulkStatus.mockReset();
   bulkStatus.mockResolvedValue({ moved: 2, failed: [] });
 });
@@ -92,25 +135,62 @@ describe("CandidatesList", () => {
     await screen.findAllByText(/Paul Ekane/);
     expect(await names()).toEqual(["Paul Ekane", "Marie Nguema", "Awa Bello"]);
     expect(screen.getAllByText("Open application").length).toBeGreaterThan(0);
+    // One page of twenty-five, newest first, asked of the server.
+    expect(asked()[0]).toMatch(/limit=25/);
+    expect(asked()[0]).toMatch(/offset=0/);
+    expect(asked()[0]).toMatch(/sort=recent/);
+  });
+
+  it("shows the stage counts of the role in view, from the server", async () => {
+    renderList();
+    await screen.findAllByText(/Paul Ekane/);
+    expect(await screen.findByRole("option", { name: "Every stage (3)" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Shortlisted (1)" })).toBeInTheDocument();
   });
 
   it("narrows to one role, or to open applications", async () => {
     renderList("v1");
     await screen.findAllByText(/Marie Nguema/);
     expect(await names()).toEqual(["Marie Nguema"]);
+    expect(asked().some((u) => /vacancy_id=v1/.test(u))).toBe(true);
   });
 
   it("narrows to open applications with no role", async () => {
     renderList("none");
     await screen.findAllByText(/Awa Bello/);
     expect(await names()).toEqual(["Awa Bello"]);
+    expect(asked().some((u) => /vacancy_id=none/.test(u))).toBe(true);
   });
 
   it("searches skills as well as names", async () => {
     renderList();
     await screen.findAllByText(/Marie Nguema/);
     await userEvent.type(screen.getByLabelText("Search candidates"), "customs");
-    expect(await names()).toEqual(["Marie Nguema"]);
+    // The search is the server's, so a person on page four can be found.
+    await vi.waitFor(() => expect(asked().some((u) => /q=customs/.test(u))).toBe(true));
+    await vi.waitFor(async () => expect(await names()).toEqual(["Marie Nguema"]));
+  });
+
+  it("asks for the next page, and starts again from the first when the question changes", async () => {
+    const many = Array.from({ length: 60 }, (_, i) =>
+      row({ applicant_id: `n${i}`, full_name: `Marie Nguema ${i}`, applied_at: `2026-01-${String((i % 28) + 1).padStart(2, "0")}` }),
+    );
+    paged.mockImplementation(serve(many));
+    renderList();
+    await screen.findAllByText(/Marie Nguema/);
+    expect(screen.getByText(/1\u201325 of 60|1-25 of 60/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Next/ }));
+    await vi.waitFor(() => expect(asked().some((u) => /offset=25/.test(u))).toBe(true));
+    await userEvent.type(screen.getByLabelText("Search candidates"), "9");
+    await vi.waitFor(() => expect(asked().some((u) => /q=9/.test(u) && /offset=0/.test(u))).toBe(true));
+  });
+
+  it("sorts on the server", async () => {
+    renderList();
+    await screen.findAllByText(/Marie Nguema/);
+    await userEvent.selectOptions(screen.getByLabelText("Sort"), "name");
+    await vi.waitFor(() => expect(asked().some((u) => /sort=name/.test(u))).toBe(true));
+    await vi.waitFor(async () => expect(await names()).toEqual(["Awa Bello", "Marie Nguema", "Paul Ekane"]));
   });
 
   it("opens the candidate's page from a row", async () => {

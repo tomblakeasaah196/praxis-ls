@@ -25,4 +25,22 @@ function sendPaged(res, { rows, total }) {
   return res.json({ data: rows });
 }
 
-module.exports = { sendPaged };
+/**
+ * A list route that serves a page when the caller asks for one and the whole
+ * list, exactly as before, when it does not.
+ *
+ * `limit` is the signal. Every picker and report that reads a list whole sends
+ * none and keeps its answer; a screen that pages sends `limit` and gets the
+ * page with its true total in `X-Total-Count`. One route, two shapes, no
+ * second endpoint to keep in step.
+ *
+ * @param {object} req
+ * @param {object} res
+ * @param {{ whole: () => Promise<Array>, page: () => Promise<{rows: Array, total: number}> }} how
+ */
+async function sendListOrPage(req, res, { whole, page }) {
+  if (req.query.limit === undefined) return res.json({ data: await whole() });
+  return sendPaged(res, await page());
+}
+
+module.exports = { sendPaged, sendListOrPage };

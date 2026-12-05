@@ -5,7 +5,7 @@
  * (fleet dispatch/incidents), and a cross-module reference count (delete guard).
  */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 
 const insert = (client, data) => insertOne(client, "employee", data);
 
@@ -69,7 +69,7 @@ async function update(client, id, fields) {
  * else. As a filter on the roster, the same question is one query parameter and
  * composes with every other one (this entity, this department, drivers only).
  */
-async function list(client, q = {}) {
+async function listPage(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = [];
@@ -111,7 +111,7 @@ async function list(client, q = {}) {
   const { rows } = await client.query(
     `SELECT e.*, ce.legal_name AS entity_name, ce.code AS entity_code,
             u.user_id AS account_user_id, u.email AS account_email,
-            u.status AS account_status
+            u.status AS account_status, ${TOTAL_COL}
        FROM employee e
        LEFT JOIN corporate_entity ce ON ce.entity_id = e.entity_id
        LEFT JOIN LATERAL (
@@ -122,11 +122,33 @@ async function list(client, q = {}) {
           LIMIT 1
        ) u ON true
        ${where}
-      ORDER BY e.is_active DESC, e.full_name ASC
+      ORDER BY e.is_active DESC, e.full_name ASC, e.employee_id ASC
       LIMIT $1 OFFSET $2`,
     params,
   );
+  return splitTotal(rows);
+}
+
+/**
+ * The departments people belong to, with how many ACTIVE people each has.
+ *
+ * A filter's choices come from here and not from the first page of the roster:
+ * built from `list()` they stopped at the departments of the first fifty names.
+ */
+async function departments(client) {
+  const { rows } = await client.query(
+    `SELECT e.department::text AS department, count(*)::int AS people
+       FROM employee e
+      WHERE e.is_active AND e.department IS NOT NULL AND btrim(e.department::text) <> ''
+      GROUP BY e.department::text
+      ORDER BY e.department::text`,
+  );
   return rows;
+}
+
+/** The list as it always was: rows only, for pickers and reports that read it whole. */
+async function list(client, q = {}) {
+  return (await listPage(client, q)).rows;
 }
 
 /** Active-employee roster for payroll — minimal computed-payroll inputs. */
@@ -461,7 +483,7 @@ async function accountsFor(client, employeeId) {
 }
 
 module.exports = {
-  insert, get, getBare, update, list, roster, drivers, countReferences,
+  insert, get, getBare, update, list, listPage, departments, roster, drivers, countReferences,
   directReports, teamOf, managerChain, wouldCycle,
   allocateStaffNo, staffNoPrefix,
   documentTypes, documentTypeByCode, listDocuments, insertDocument, getDocument,

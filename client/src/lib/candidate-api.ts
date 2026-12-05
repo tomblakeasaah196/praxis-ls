@@ -222,6 +222,9 @@ const c = (id: string) => `/candidates/${encodeURIComponent(id)}`;
 /* ── list + one ── */
 export const listCandidates = (f: { vacancy_id?: string; status?: string; q?: string } = {}) =>
   tenant<CandidateRow[]>(`/candidates${q(f)}`);
+/** How many candidates are at each stage, for one role (or "none"), or for all. */
+export const candidateStageCounts = (vacancyId?: string) =>
+  tenant<Partial<Record<Stage, number>>>(`/candidates/stage-counts${q({ vacancy_id: vacancyId })}`);
 export const getCandidate = (id: string) => tenant<Candidate>(c(id));
 export const listPeople = () => tenant<Person[]>("/candidates/people");
 export const setCandidateStatus = (id: string, status: Stage, startsOn?: string | null) =>

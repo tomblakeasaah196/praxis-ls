@@ -2,6 +2,7 @@
 "use strict";
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendPaged } = require("../../../shared/http/paged");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
 const service = require("./vacancy.service");
 const geo = require("../../../services/geoapify.service");
@@ -17,6 +18,13 @@ const base = makeController(service, "Vacancy");
 
 module.exports = {
   ...base,
+  // `limit` asks for a page and its true count (X-Total-Count); without it the
+  // answer is the list as the shared CRUD kit has always given it.
+  list: asyncHandler(async (req, res, next) => {
+    if (req.query.limit === undefined) return base.list(req, res, next);
+    return sendPaged(res, await req.tenantDb((c) => service.listPage(c, req.query, req.scope_ids ?? null)));
+  }),
+  boardCounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.boardCounts(c, req.scope_ids ?? null)) })),
   // Department is a scope (0490). Overrides the generic create/update so the
   // reference is resolved on the identity client — the scope tree is in the live
   // schema, `vacancy` is not — and so the text snapshot can't drift from it.
@@ -217,8 +225,14 @@ module.exports = {
   }),
 
   /* ── Talent pool + publishing ── */
-  searchPool: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.searchPool(c, { q: req.query.q, limit: req.query.limit })) })),
+  // `offset` asks for a page and its true count (X-Total-Count); without it the
+  // answer is the list, capped by `limit`, as it has always been.
+  searchPool: asyncHandler(async (req, res) => {
+    if (req.query.offset === undefined) {
+      return res.json({ data: await req.tenantDb((c) => service.searchPool(c, { q: req.query.q, limit: req.query.limit })) });
+    }
+    return sendPaged(res, await req.tenantDb((c) => service.searchPoolPage(c, req.query)));
+  }),
   setPublished: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.setPublished(c, { id: req.params.id, published: req.body.published, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Vacancy not found", 404);
@@ -238,7 +252,7 @@ module.exports = {
    * is the host this endpoint exists to stop appearing in a job advert.
    */
   careersLink: asyncHandler(async (req, res) => {
-    const base = await req.tenantDb((c) => careersLink.careersBase(c, { origin: req.get("host") }));
-    res.json({ data: { base, url: careersLink.careersIndexUrl(base) } });
+    const careersBase = await req.tenantDb((c) => careersLink.careersBase(c, { origin: req.get("host") }));
+    res.json({ data: { base: careersBase, url: careersLink.careersIndexUrl(careersBase) } });
   }),
 };

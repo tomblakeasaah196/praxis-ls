@@ -36,7 +36,11 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState, ErrorState } from "@/components/ui/states";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money, dateFmt, enumLabel, timeFmt } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
@@ -476,21 +480,42 @@ export function AttendanceHistory({
     [self, win.from, win.to, employeeId, idsParam, department],
   );
 
-  const employees = useResource(
-    () => (showFilters ? api.listEmployees() : Promise.resolve([] as api.Employee[])),
+  /*
+   * THE FILTERS ASK THE SERVER. Both used to be built from `listEmployees()`,
+   * which is the first fifty names: the department list was only the
+   * departments of those fifty, and the compare chips stopped at the fiftieth
+   * person. The departments come from their own endpoint, and the people are
+   * searched by name, twenty at a time, with whoever is already picked kept
+   * on screen whichever search they came from.
+   */
+  const depts = useResource(
+    () => (showFilters ? api.employeeDepartments() : Promise.resolve([])),
     [showFilters],
   );
-  const departments = React.useMemo(() => {
-    const set = new Set<string>();
-    for (const e of employees.data || []) if (e.department) set.add(e.department);
-    return [...set].sort();
-  }, [employees.data]);
+  const departments = React.useMemo(() => (depts.data || []).map((d) => d.department), [depts.data]);
+  const [findTerm, setFindTerm] = React.useState("");
+  const find = useDebounced(findTerm.trim(), 250);
+  const [names, setNames] = React.useState<Record<string, string>>({});
+  const roster = useList<api.Employee>(
+    showFilters
+      ? `/employees?limit=20&active=true${find ? `&q=${encodeURIComponent(find)}` : ""}${department ? `&department=${encodeURIComponent(department)}` : ""}`
+      : null,
+  );
+  // A day-table page, held here: the report is one capped read, so its rows are
+  // paged in the browser, 25 at a time, rather than in one long scrolling box.
+  const [dayPage, setDayPage] = React.useState(0);
 
   const data = q.data;
   const days = React.useMemo(() => {
     const all = data ? data.days : [];
     return onlyCharged ? all.filter((d) => num(d.deduction_amount) > 0) : all;
   }, [data, onlyCharged]);
+  // A different window, person set or filter is a different list: start again.
+  React.useEffect(() => setDayPage(0), [win.from, win.to, employeeId, idsParam, department, onlyCharged, self]);
+  const pageDays = React.useMemo(
+    () => days.slice(dayPage * PAGE_SIZE, (dayPage + 1) * PAGE_SIZE),
+    [days, dayPage],
+  );
   // Yesterday: today is still running and settles tonight.
   const yesterday = React.useMemo(() => {
     const d = new Date();
@@ -535,8 +560,9 @@ export function AttendanceHistory({
     }
   }
 
-  function toggleEmployee(id: string) {
+  function toggleEmployee(id: string, name?: string | null) {
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    if (name) setNames((prev) => ({ ...prev, [id]: name }));
   }
 
   return (
@@ -593,17 +619,37 @@ export function AttendanceHistory({
             {/* A chip per person rather than a multi-select box: the set is the
                 point of the screen, so what is in it has to be readable at a
                 glance rather than behind a dropdown. */}
+            <Input
+              type="search"
+              aria-label={tr("Find an employee")}
+              placeholder={tr("Search")}
+              value={findTerm}
+              onChange={(e) => setFindTerm(e.target.value)}
+              className="w-full sm:w-64"
+            />
             <div className="chips max-h-24 overflow-y-auto">
-              {(employees.data || [])
-                .filter((e) => e.is_active !== false)
-                .filter((e) => !department || e.department === department)
+              {/* Whoever is picked stays first, so the set is readable whatever
+                  the search box says now. */}
+              {picked.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="chip on"
+                  aria-pressed
+                  onClick={() => toggleEmployee(id)}
+                >
+                  {names[id] || (roster.rows || []).find((e) => e.employee_id === id)?.full_name || "—"}
+                </button>
+              ))}
+              {(roster.rows || [])
+                .filter((e) => !picked.includes(e.employee_id))
                 .map((e) => (
                   <button
                     key={e.employee_id}
                     type="button"
-                    className={cn("chip", picked.includes(e.employee_id) && "on")}
-                    aria-pressed={picked.includes(e.employee_id)}
-                    onClick={() => toggleEmployee(e.employee_id)}
+                    className="chip"
+                    aria-pressed={false}
+                    onClick={() => toggleEmployee(e.employee_id, e.full_name)}
                   >
                     {e.full_name || "—"}
                   </button>
@@ -640,7 +686,7 @@ export function AttendanceHistory({
                 <ZoneNote timeZone={data.timezone} />
               </div>
               <DayTable
-                days={days}
+                days={pageDays}
                 showEmployee={!self && !employeeId}
                 canDecide={!self && can("approve")}
                 busy={busy}
@@ -649,6 +695,7 @@ export function AttendanceHistory({
                 onUphold={uphold}
                 onCorrect={!self && can("approve") ? setCorrecting : undefined}
               />
+              <Pagination page={dayPage} pageSize={PAGE_SIZE} total={days.length} onPageChange={setDayPage} />
             </div>
           )}
 

@@ -53,7 +53,10 @@ import { ErrorState } from "@/components/ui/states";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { DataList, type Column } from "@/components/data-list";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { EmployeePicker, type EmployeeHit } from "@/components/employee-picker";
 import { useUpload } from "@/lib/use-upload";
 import { money, num, dateFmt } from "@/lib/format";
@@ -113,23 +116,25 @@ export const ADVANCE_KINDS: api.DeductionKind[] = ["ADVANCE", "LOAN", "ACOMPTE"]
 export const RECOVERY_KINDS: api.DeductionKind[] = ["DAMAGE", "OVERPAYMENT", "GARNISHMENT", "OTHER"];
 
 /** The person, as the picker returns them. `/employees` also carries the entity. */
-type PickedEmployee = EmployeeHit & { entity_id?: string | null };
+export type PickedEmployee = EmployeeHit & { entity_id?: string | null };
 
 /**
  * Who the deduction is for. A search, not a `<select>` over the roster: a
  * dropdown of every employee stops being usable at about fifteen people.
  */
-function EmployeeChoice({
+export function EmployeeChoice({
   value,
   onChange,
+  id = "deduction-employee",
 }: {
   value: PickedEmployee | null;
   onChange: (e: PickedEmployee | null) => void;
+  id?: string;
 }) {
   if (!value) {
     return (
       <EmployeePicker
-        id="deduction-employee"
+        id={id}
         label={tr("Employee")}
         placeholder={tr("Search by name or staff number")}
         onPick={(e) => onChange(e as PickedEmployee)}
@@ -137,9 +142,9 @@ function EmployeeChoice({
     );
   }
   return (
-    <Field label={tr("Employee")} htmlFor="deduction-employee">
+    <Field label={tr("Employee")} htmlFor={id}>
       <div
-        id="deduction-employee"
+        id={id}
         className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
       >
         <span className="min-w-0 truncate">
@@ -647,26 +652,41 @@ export function DeductionsTab({
 }) {
   const can = useCan("MOD-17");
   const [kind, setKind] = React.useState<KindFilter>("ALL");
-  const q = useResource(() => api.listAdvances(), []);
+  /* The table is read a page at a time and searched on the server. The four
+     figures above it used to be summed from the whole list in the browser, so
+     they come from their own call: a page of twenty-five cannot total the rest. */
+  const [term, setTerm] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const search = useDebounced(term.trim(), 300);
+  React.useEffect(() => setPage(0), [search, kind]);
+  const q = useListPaged<api.SalaryAdvance>("/payroll/advances", {
+    page,
+    pageSize: PAGE_SIZE,
+    q: search,
+    kind: kind === "ALL" ? undefined : kind,
+  });
+  const summary = useResource(() => api.advancesSummary(), []);
   // Advances employees asked for and signed for themselves (14810). Only the
-  // open ones are a decision; an approved one is already a row of the table.
-  const requests = useResource(() => api.listAdvanceRequests(), []);
-  const openRequests = (requests.data || []).filter(
-    (r) => r.status === "REQUESTED" || r.status === "AWAITING_SIGNATURE",
+  // open ones are a decision, and the server is asked for exactly those: an
+  // approved one is already a row of the table.
+  const requests = useResource(
+    () => api.listAdvanceRequests({ status: "REQUESTED,AWAITING_SIGNATURE" }),
+    [],
   );
+  const openRequests = requests.data || [];
   const [editing, setEditing] = React.useState<api.SalaryAdvance | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const reload = React.useCallback(() => {
+    q.reload();
+    summary.reload();
+  }, [q, summary]);
 
-  const all = q.data || [];
-  const rows = kind === "ALL" ? all : all.filter((a) => kindOf(a) === kind);
-  const live = all.filter((a) => a.status === "ACTIVE" || a.status === "SUSPENDED");
-  const outstanding = live.reduce((t, a) => t + n(a.outstanding), 0);
-  const unscheduled = all.filter((a) => a.status === "SUSPENDED").length;
-  const unbacked = live.filter((a) => legalWarningFor(kindOf(a), basisOf(a))).length;
-  const monthly = all
-    .filter((a) => a.status === "ACTIVE")
-    .reduce((t, a) => t + Math.min(n(a.instalment_amount), n(a.outstanding)), 0);
+  const rows = q.rows;
+  const outstanding = n(summary.data?.outstanding);
+  const unscheduled = summary.data?.on_hold ?? 0;
+  const unbacked = summary.data?.unbacked ?? 0;
+  const monthly = n(summary.data?.monthly);
 
   async function toggle(a: api.SalaryAdvance) {
     setBusy(a.salary_advance_id);
@@ -675,7 +695,7 @@ export function DeductionsTab({
       await api.updateAdvance(a.salary_advance_id, {
         status: a.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE",
       });
-      q.reload();
+      reload();
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -795,7 +815,7 @@ export function DeductionsTab({
             canDecide={can("approve")}
             onChanged={() => {
               requests.reload();
-              q.reload();
+              reload();
             }}
           />
         </Panel>
@@ -818,6 +838,13 @@ export function DeductionsTab({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
+        <Input
+          className="max-w-xs"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder={tr("Search deductions")}
+          aria-label={tr("Search deductions")}
+        />
         <label className="text-sm text-muted-foreground" htmlFor="deduction-kind-filter">
           {tr("Kind")}
         </label>
@@ -839,7 +866,7 @@ export function DeductionsTab({
       {error && <ErrorState message={error} />}
       <DataList
         columns={cols}
-        rows={q.data ? rows : null}
+        rows={rows}
         error={q.error}
         loading={q.loading}
         rowKey={(a) => a.salary_advance_id}
@@ -852,13 +879,14 @@ export function DeductionsTab({
               }
             : undefined
         }
-        empty={{ title: tr("No deductions") }}
+        empty={{ title: search || kind !== "ALL" ? tr("No deduction matches that") : tr("No deductions") }}
       />
+      <Pagination page={q.page} pageSize={q.pageSize} total={q.total} onPageChange={setPage} />
       {editing && (
-        <DeductionModal advance={editing} onClose={() => setEditing(null)} onSaved={q.reload} />
+        <DeductionModal advance={editing} onClose={() => setEditing(null)} onSaved={reload} />
       )}
       {creating && (
-        <RecordDeductionForm mode={creating} onClose={() => onCreatingChange(null)} onSaved={q.reload} />
+        <RecordDeductionForm mode={creating} onClose={() => onCreatingChange(null)} onSaved={reload} />
       )}
     </div>
   );

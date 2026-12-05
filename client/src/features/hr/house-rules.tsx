@@ -29,6 +29,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState, EmptyState } from "@/components/ui/states";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
@@ -87,7 +89,8 @@ type SopDoc = { sop_document_id: string; title: string };
  * unreachable while the two that CHARGE them shipped ready to switch on.
  */
 function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const { rows: sops } = useList<SopDoc>("/sops");
+  // Every procedure a rule can point at (200 is the ceiling of one read).
+  const { rows: sops } = useList<SopDoc>("/sops?limit=200&offset=0");
   const [f, setF] = React.useState({
     code: "",
     name: "",
@@ -303,7 +306,8 @@ function RuleEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { rows: sops } = useList<SopDoc>("/sops");
+  // Every procedure a rule can point at (200 is the ceiling of one read).
+  const { rows: sops } = useList<SopDoc>("/sops?limit=200&offset=0");
   const [f, setF] = React.useState({
     name: rule.name,
     description: rule.description || "",
@@ -521,8 +525,23 @@ export function HouseRulesView() {
   const [creating, setCreating] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const rules = q.data || [];
+  const rules = React.useMemo(() => q.data || [], [q.data]);
   const anyActive = rules.some((r) => r.is_active);
+  /* The rules arrive whole (the server returns every one), so the list pages
+     and searches that complete set. The "none is switched on" notice above is
+     about all of them, not about the page in view. */
+  const [term, setTerm] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  React.useEffect(() => setPage(0), [term]);
+  const matching = React.useMemo(() => {
+    const needle = term.trim().toLowerCase();
+    return needle
+      ? rules.filter((r) =>
+          [r.name, r.code, r.kind, r.description, r.sop_title].some((v) => String(v || "").toLowerCase().includes(needle)),
+        )
+      : rules;
+  }, [rules, term]);
+  const shown = matching.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   async function toggle(r: api.HrRule) {
     setBusy(r.hr_rule_id);
@@ -556,6 +575,15 @@ export function HouseRulesView() {
       )}
       {error && <ErrorState message={error} />}
 
+      {rules.length > 0 && (
+        <Input
+          className="max-w-xs"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder={tr("Search rules")}
+          aria-label={tr("Search rules")}
+        />
+      )}
       {q.error ? (
         <ErrorState message={q.error} />
       ) : rules.length === 0 && !q.loading ? (
@@ -566,7 +594,10 @@ export function HouseRulesView() {
         />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
-          {rules.map((r) => (
+          {matching.length === 0 && (
+            <p className="micro lg:col-span-2">{tr("No rule matches that.")}</p>
+          )}
+          {shown.map((r) => (
             <div
               key={r.hr_rule_id}
               className={cn("lux-card flex flex-col gap-2 p-4", !r.is_active && "opacity-70")}
@@ -609,6 +640,7 @@ export function HouseRulesView() {
         </div>
       )}
 
+      <Pagination page={page} pageSize={PAGE_SIZE} total={matching.length} onPageChange={setPage} />
       {editing && (
         <RuleEditor rule={editing} onClose={() => setEditing(null)} onSaved={q.reload} />
       )}

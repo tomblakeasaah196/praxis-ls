@@ -25,6 +25,7 @@ module.exports = {
   __entityMeta: { entity: "sop_onboarding", table: "sop_document", pk: "sop_document_id", activeColumn: "is_active" },
 
   list: (client, q) => repo.list(client, q),
+  summary: (client) => repo.summary(client),
   get: (client, id) => repo.findById(client, id),
 
   async create(client, { data, actor = {} }) {

@@ -10,6 +10,7 @@ const { exportFilename } = require("../../../services/spreadsheet");
 const self = require("./employees.self");
 const orgchart = require("./employees.orgchart");
 const { maskForUserVia, maskedKeysFor, maskedPropsFor } = require("../../../shared/rbac/field-mask");
+const { sendListOrPage } = require("../../../shared/http/paged");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
@@ -25,7 +26,19 @@ async function readOrgChart(req) {
 // field_keys from the identity schema (req.identityDb) — field_visibility is
 // identity data, so masking stays enforced under TEST too.
 module.exports = {
-  list: asyncHandler(async (req, res) => res.json({ data: await maskForUserVia(req.identityDb, req.user, await req.tenantDb((c) => service.list(c, req.query))) })),
+  // `limit` asks for a page and its total (X-Total-Count); without it the answer
+  // is the whole list, as the pickers and reports have always read it.
+  list: asyncHandler(async (req, res) => {
+    const mask = (rows) => maskForUserVia(req.identityDb, req.user, rows);
+    return sendListOrPage(req, res, {
+      whole: async () => mask(await req.tenantDb((c) => service.list(c, req.query))),
+      page: async () => {
+        const out = await req.tenantDb((c) => service.listPage(c, req.query));
+        return { total: out.total, rows: await mask(out.rows) };
+      },
+    });
+  }),
+  departments: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.departments(c)) })),
   roster: asyncHandler(async (req, res) => res.json({ data: await maskForUserVia(req.identityDb, req.user, await req.tenantDb((c) => service.roster(c, req.query))) })),
   drivers: asyncHandler(async (req, res) => res.json({ data: await maskForUserVia(req.identityDb, req.user, await req.tenantDb((c) => service.drivers(c, req.query))) })),
   get: asyncHandler(async (req, res) => {

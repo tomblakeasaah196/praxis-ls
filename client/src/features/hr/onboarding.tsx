@@ -30,6 +30,9 @@
  * mean leaving the checklist you were looking at to see the list it came from.
  */
 import * as React from "react";
+import { tr } from "@/lib/i18n";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
@@ -582,6 +585,22 @@ export function OnboardingView() {
   const list = board.data || [];
   const openCount = list.filter((c) => c.status !== "COMPLETED").length;
   const overdue = list.reduce((a, c) => a + (c.overdue_items || 0), 0);
+  /* Both boards arrive whole (the server returns every checklist and every
+     template, and says so loudly if it ever cannot), and the four figures above
+     are counted over all of them. So a board pages and searches the complete
+     set, twenty-five cards at a time. */
+  const [term, setTerm] = React.useState("");
+  const [cpage, setCPage] = React.useState(0);
+  const [tpage, setTPage] = React.useState(0);
+  React.useEffect(() => {
+    setCPage(0);
+    setTPage(0);
+  }, [term, tab]);
+  const needle = term.trim().toLowerCase();
+  const hit = (...vals: Array<string | null | undefined>) =>
+    !needle || vals.some((v) => String(v || "").toLowerCase().includes(needle));
+  const checklists = list.filter((c) => hit(c.employee_name, c.template_name, c.department, c.job_title));
+  const templateRows = (templates.data || []).filter((t) => hit(t.name, t.department, t.job_title));
 
   return (
     <>
@@ -603,6 +622,13 @@ export function OnboardingView() {
             Templates
           </button>
         </div>
+        <Input
+          className="max-w-xs"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder={tab === "templates" ? tr("Search templates") : tr("Search checklists")}
+          aria-label={tab === "templates" ? tr("Search templates") : tr("Search checklists")}
+        />
         {/* Two grants on one button: the server asks `approve` for a template
             and `create` for a checklist, so the button asks the same. */}
         {can(tab === "templates" ? "approve" : "create") && (
@@ -623,7 +649,8 @@ export function OnboardingView() {
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {(templates.data || []).map((t) => (
+            {templateRows.length === 0 && <p className="micro sm:col-span-2 lg:col-span-3">{tr("No template matches that.")}</p>}
+            {templateRows.slice(tpage * PAGE_SIZE, (tpage + 1) * PAGE_SIZE).map((t) => (
               <button
                 key={t.onboarding_template_id}
                 onClick={() => setOpenTemplate(t.onboarding_template_id)}
@@ -647,7 +674,8 @@ export function OnboardingView() {
         <EmptyState title="No onboarding checklists" hint="Start a checklist for a new hire, or hire an applicant: one is raised automatically." />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((c) => {
+          {checklists.length === 0 && <p className="micro sm:col-span-2 lg:col-span-3">{tr("No checklist matches that.")}</p>}
+          {checklists.slice(cpage * PAGE_SIZE, (cpage + 1) * PAGE_SIZE).map((c) => {
             const pct = c.total_items ? Math.round((c.done_items / c.total_items) * 100) : 0;
             return (
               <button
@@ -682,6 +710,11 @@ export function OnboardingView() {
         </div>
       )}
 
+      {tab === "templates" ? (
+        <Pagination page={tpage} pageSize={PAGE_SIZE} total={templateRows.length} onPageChange={setTPage} />
+      ) : (
+        <Pagination page={cpage} pageSize={PAGE_SIZE} total={checklists.length} onPageChange={setCPage} />
+      )}
       {creating && <NewChecklistForm onClose={() => setCreating(false)} onSaved={board.reload} />}
       {newTemplate && <NewTemplateForm onClose={() => setNewTemplate(false)} onSaved={templates.reload} />}
       {openId && <ChecklistDrawer id={openId} onClose={() => setOpenId(null)} onChanged={board.reload} />}

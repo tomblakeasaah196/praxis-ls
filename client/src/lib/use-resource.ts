@@ -212,6 +212,8 @@ export type ListParams = {
 export type PagedList<T> = {
   rows: T[] | null;
   error: string | null;
+  /** The machine-readable half of `error`, as `useList` has it. */
+  errorCode: string | null;
   loading: boolean;
   reload: () => void;
   /** Rows matching the filter across ALL pages, not just the loaded one. */
@@ -285,6 +287,7 @@ export function useListPaged<T = Record<string, unknown>>(
   return {
     rows,
     error,
+    errorCode: errCode(query.error),
     loading: query.data === undefined && !error,
     reload,
     total,

@@ -32,7 +32,11 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE } from "./my-hr-paged-state";
+import { EmployeeChoice, type PickedEmployee } from "./payroll-deductions";
 import { money, dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
@@ -59,8 +63,6 @@ const isLeave = (r: api.LeaveRequest) => (r.kind || "leave") === "leave";
 const num = (v: unknown) => (v == null ? 0 : Number(v));
 /** "4.5 days" / "1 day", without a trailing ".0" on whole days. */
 const days = (v: number) => `${Math.round(v * 100) / 100} ${v === 1 ? "day" : "days"}`;
-
-type Employee = { employee_id: string; full_name?: string | null };
 
 /**
  * Balances for the employees on screen, fetched once each and cached.
@@ -145,7 +147,10 @@ function NewRequestForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { rows: employees } = useList<Employee>("/employees");
+  /* Who the request is for is a SEARCH, not a dropdown of the roster: the
+     dropdown was built from the first fifty employees, so the fifty-first could
+     not be given leave. */
+  const [employee, setEmployee] = React.useState<PickedEmployee | null>(null);
   const types = useResource(() => api.leaveTypes(), []);
   const [f, setF] = React.useState({
     employee_id: "",
@@ -159,6 +164,7 @@ function NewRequestForm({
   const [halfStart, setHalfStart] = React.useState(false);
   const [halfEnd, setHalfEnd] = React.useState(false);
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  React.useEffect(() => setF((s) => ({ ...s, employee_id: employee?.employee_id || "" })), [employee]);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const isAdvance = f.kind === "salary_advance";
@@ -209,19 +215,7 @@ function NewRequestForm({
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Employee")} required>
-            <Select
-              value={f.employee_id}
-              onChange={(e) => set("employee_id", e.target.value)}
-            >
-              <option value="">—</option>
-              {(employees || []).map((em) => (
-                <option key={em.employee_id} value={em.employee_id}>
-                  {em.full_name || em.employee_id}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <EmployeeChoice id="leave-employee" value={employee} onChange={setEmployee} />
           {/* "Salary advance" was an option here AND a screen of its own, and
               the two wrote DIFFERENT TABLES — this form writes a leave_request
               of kind salary_advance, while the Advances tab writes the
@@ -344,20 +338,24 @@ function NewRequestForm({
 export function LeavePage() {
   const can = useCan("MOD-15");
   const [pendingOnly, setPendingOnly] = React.useState(true);
-  const q = useResource(
-    // Advances have had their own tab since 0698, and were appearing here as
-    // well — decided differently in each place (a date range and a day count
-    // here, an amount and a recovery schedule there). Excluded SERVER-side
-    // because this list is capped at 50 rows: filtering in the browser would
-    // show fewer than fifty leave requests and present that as all of them.
-    () =>
-      api.listLeave({
-        ...(pendingOnly ? { status: "REQUESTED" } : {}),
-        exclude_kind: "salary_advance",
-      }),
-    [pendingOnly],
-  );
-  const balanceFor = useBalances(q.data);
+  /* A page at a time, searched on the server. The list used to be the newest
+     fifty, silently. Advances have had their own tab since 0698 and appeared
+     here as well, decided differently in each place (a date range and a day
+     count here, an amount and a recovery schedule there), so they are excluded
+     SERVER-side: dropping them in the browser would show fewer rows than a
+     page and present that as all of them. */
+  const [term, setTerm] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const search = useDebounced(term.trim(), 300);
+  React.useEffect(() => setPage(0), [search, pendingOnly]);
+  const q = useListPaged<api.LeaveRequest>("/leave", {
+    page,
+    pageSize: PAGE_SIZE,
+    q: search,
+    status: pendingOnly ? "REQUESTED" : undefined,
+    exclude_kind: "salary_advance",
+  });
+  const balanceFor = useBalances(q.rows);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -577,19 +575,31 @@ export function LeavePage() {
           <ErrorState message={error} />
         </div>
       )}
+      <div className="mb-3">
+        <Input
+          className="max-w-xs"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder={tr("Search requests")}
+          aria-label={tr("Search requests")}
+        />
+      </div>
       <DataList
         columns={cols}
-        rows={q.data}
+        rows={q.rows}
         error={q.error}
         loading={q.loading}
         rowKey={(r) => r.leave_request_id}
         empty={{
-          title: pendingOnly ? "Nothing pending" : "No requests",
-          hint: pendingOnly
-            ? "No requests awaiting a decision."
-            : "Raise a request to get started.",
+          title: search ? "No request matches that" : pendingOnly ? "Nothing pending" : "No requests",
+          hint: search
+            ? "Try a name, a type of leave or a word from the reason."
+            : pendingOnly
+              ? "No requests awaiting a decision."
+              : "Raise a request to get started.",
         }}
       />
+      <Pagination page={q.page} pageSize={q.pageSize} total={q.total} onPageChange={setPage} />
       {creating && (
         <NewRequestForm onClose={() => setCreating(false)} onSaved={q.reload} />
       )}

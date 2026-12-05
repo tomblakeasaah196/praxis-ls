@@ -2,6 +2,7 @@
 "use strict";
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendListOrPage } = require("../../../shared/http/paged");
 const service = require("./attendance.service");
 const reconcile = require("./attendance.reconcile");
 const weekly = require("./attendance.weekly");
@@ -69,6 +70,13 @@ function sendFile(res, file) {
 
 module.exports = {
   ...base,
+
+  // `limit` asks for a page and its true count (X-Total-Count); without it the
+  // answer is the log as it always was, for the callers that read it whole.
+  list: asyncHandler((req, res) => sendListOrPage(req, res, {
+    whole: () => req.tenantDb((c) => service.list(c, req.query)),
+    page: () => req.tenantDb((c) => service.listPage(c, req.query)),
+  })),
 
   // ── Self-service time clock ──
   clockIn: asyncHandler(async (req, res) => {
