@@ -1,138 +1,230 @@
 /**
- * Help center (example). A simple in-app guide + FAQ + shortcuts + contact.
- * Reachable from the floating action cluster's Help button and /help.
+ * The Help Center (doc/HELP_CENTER.md §3, §5): the product's own guide, every
+ * chapter cut on the server to the screens and grants of the person reading.
+ *
+ *   /help                         search, Getting Started, the chapters by area
+ *   /help?id=<section|task>       the chapter holding it, scrolled to it
+ *   /help?id=…&step=4             …and the reader's own step 4, marked
+ *   /help?chapter=<slug>          a chapter from its top
+ *
+ * The search words stay in the page, never in the address: an address is
+ * what a reload sends to the server, and nothing typed into Help is kept (§8.5).
  */
-import { useCanOpenRoute } from "@/lib/route-access";
-import { pageShell } from "@/lib/layout";
-import { Link } from "react-router-dom";
-import { cn } from "@/lib/cn";
+import * as React from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/data-list";
+import { Input } from "@/components/ui/input";
+import { EmptyState, LoadingRow } from "@/components/ui/states";
+import { ScreenError } from "@/components/connection/screen-error";
+import { tr } from "@/lib/i18n";
+import { helpHref, type HelpContents } from "./help-api";
+import { GuideBody } from "./guide-body";
+import { HelpResults } from "./help-results";
+import { useHelpChapter, useHelpContents, useHelpSearch } from "./use-help";
 
-const GUIDES: { title: string; body: string; to?: string }[] = [
-  {
-    title: "Getting started",
-    body: "The Control Tower is your home. Use the top-bar areas or ⌘K to jump anywhere.",
-    to: "/",
-  },
-  {
-    title: "Operations files",
-    body: "The operations file is the centre of gravity — route, milestones, costing, money and documents in one 360° view.",
-    to: "/operations",
-  },
-  {
-    title: "Finance & Treasury",
-    body: "Post journals, raise proformas and invoices, record receipts, and run statements.",
-    to: "/finance",
-  },
-  {
-    title: "Test mode",
-    body: "Flip LIVE/TEST in the top bar to work against sandbox data — changes there never touch live.",
-    to: "/appearance",
-  },
-];
-
-const FAQS: { q: string; a: string }[] = [
-  {
-    q: "How do I search?",
-    a: "Press ⌘K (or Ctrl+K) anywhere, or click Search in the top bar. You can jump to screens and run quick actions.",
-  },
-  {
-    q: "Where are my messages and notifications?",
-    a: "The chat and bell icons in the top bar (and the floating button, bottom-right) — both show an unread badge.",
-  },
-  {
-    q: "Why don't I see the Praxis AI assistant?",
-    a: "The AI copilot only appears when AI is enabled for your workspace (Settings › AI Control). Once enabled, sign in again and the Praxis AI button joins the floating cluster.",
-  },
-  {
-    q: "How do I change the look?",
-    a: "Settings › Appearance — name, colours, logos, fonts and radius, with a live preview.",
-  },
-];
-
-const SHORTCUTS: { keys: string; what: string }[] = [
-  { keys: "⌘K / Ctrl+K", what: "Open the command palette" },
-  { keys: "Esc", what: "Close menus, dialogs and the palette" },
-  { keys: "↑ / ↓ then Enter", what: "Navigate and run a palette result" },
-];
+/** The chapter that holds a section or task, from the reader's own contents. */
+function chapterOf(contents: HelpContents, id: string): string | null {
+  for (const c of contents.chapters) {
+    for (const s of c.sections) {
+      if (s.id === id || s.tasks.some((t) => t.id === id)) return c.slug;
+    }
+  }
+  return null;
+}
 
 export function HelpPage() {
-  // A guide is offered for a part of the product the reader can open. One
-  // that points nowhere (`to` unset) is reading, and is always shown.
-  const canOpen = useCanOpenRoute();
-  const guides = GUIDES.filter((g) => !g.to || canOpen(g.to));
+  const [params] = useSearchParams();
+  const id = params.get("id");
+  const stepRaw = Number(params.get("step"));
+  const step = Number.isInteger(stepRaw) && stepRaw > 0 ? stepRaw : null;
+  const contents = useHelpContents();
+
+  if (contents.error) {
+    return (
+      <PageContainer width="reading">
+        <PageHeader title={tr("Help Center")} />
+        <ScreenError message={contents.error} what={tr("Help Center")} onRetry={contents.reload} />
+      </PageContainer>
+    );
+  }
+  if (!contents.data) {
+    return (
+      <PageContainer width="reading">
+        <PageHeader title={tr("Help Center")} />
+        <LoadingRow />
+      </PageContainer>
+    );
+  }
+  const slug = params.get("chapter") || (id ? chapterOf(contents.data, id) : null);
+  if (slug && contents.data.chapters.some((c) => c.slug === slug)) {
+    return <ChapterView slug={slug} focusId={id} step={step} />;
+  }
+  return <HomeView contents={contents.data} missing={Boolean(id || params.get("chapter"))} />;
+}
+
+function HomeView({ contents, missing }: { contents: HelpContents; missing: boolean }) {
+  const [q, setQ] = React.useState("");
+  const search = useHelpSearch(q, { limit: 20 });
+  const typed = q.trim().length > 0;
+  const first = contents.chapters.filter((c) => c.order !== null);
+  const byArea = contents.chapters.filter((c) => c.order === null);
+
   return (
-    <section className={cn(pageShell.reading, "pb-16")}>
-      <header className="mb-6 border-b border-border pb-4">
-        <div className="micro mb-1 uppercase tracking-wide">
-          <Link to="/" className="transition-colors hover:text-primary-ink">
-            Hub
-          </Link>{" "}
-          › Help center
-        </div>
-        <h1 className="font-display text-3xl tracking-tight text-foreground">
-          Help center
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Guides, FAQs and shortcuts for getting around the workspace.
-        </p>
-      </header>
+    <PageContainer width="reading" className="pb-16">
+      <PageHeader
+        title={tr("Help Center")}
+        description={tr("Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.")}
+      />
 
-      <div className="mb-8 grid gap-3 sm:grid-cols-2">
-        {guides.map((g) => (
-          <Link
-            key={g.title}
-            to={g.to || "/"}
-            className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary"
-          >
-            <div className="font-display text-base text-foreground">
-              {g.title}
+      <div className="mb-6">
+        <label htmlFor="help-search" className="sr-only">
+          {tr("Search Help")}
+        </label>
+        <Input
+          id="help-search"
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={tr("Search Help")}
+          autoComplete="off"
+          maxLength={120}
+        />
+      </div>
+
+      {typed ? (
+        <HelpResults results={search.data ? search.data.results : null} loading={search.loading} error={search.error} />
+      ) : (
+        <div className="space-y-8">
+          {missing ? (
+            <EmptyState title={tr("That part of Help is not available to you.")} className="p-6" />
+          ) : null}
+          {!contents.chapters.length ? <EmptyState title={tr("Help has no chapters yet.")} /> : null}
+          {first.map((c) => (
+            <ChapterCard key={c.slug} chapter={c} lead />
+          ))}
+          {byArea.length ? (
+            <section aria-labelledby="help-by-area" className="space-y-3">
+              <h2 id="help-by-area" className="text-h3 font-semibold">
+                {tr("Guides by Area")}
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {byArea.map((c) => (
+                  <ChapterCard key={c.slug} chapter={c} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
+      )}
+    </PageContainer>
+  );
+}
+
+function ChapterCard({ chapter: c, lead = false }: { chapter: HelpContents["chapters"][number]; lead?: boolean }) {
+  // Getting Started stands on its own (h2); an area's chapter sits under
+  // Guides by Area (h3).
+  const Heading = lead ? "h2" : "h3";
+  return (
+    <article className={lead ? "rounded-xl border border-primary/40 bg-card p-4" : "rounded-xl border bg-card p-4"}>
+      <Heading className={lead ? "text-h3 font-semibold" : "text-base font-semibold"}>
+        <Link to={`/help?chapter=${encodeURIComponent(c.slug)}`} className="hover:text-primary-ink">
+          {c.title}
+        </Link>
+      </Heading>
+      <p className="mt-0.5 text-sm text-muted-foreground">{c.summary}</p>
+      <ul className="mt-3 space-y-1">
+        {c.sections.map((s) => (
+          <li key={s.id}>
+            <Link to={helpHref(s.id)} className="text-sm text-primary-ink hover:underline">
+              {s.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
+
+function ChapterView({ slug, focusId, step }: { slug: string; focusId: string | null; step: number | null }) {
+  const chapter = useHelpChapter(slug);
+  const data = chapter.data;
+
+  // Arrive at what was asked for: the step, else the section or task.
+  React.useEffect(() => {
+    if (!data || !focusId) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const target = (step && document.getElementById(`${focusId}-step-${step}`)) || document.getElementById(focusId);
+    target?.scrollIntoView({ block: "start" });
+  }, [data, focusId, step]);
+
+  return (
+    <PageContainer width="reading" className="pb-16">
+      <nav aria-label={tr("Breadcrumb")} className="mb-2 text-sm">
+        <Link to="/help" className="text-primary-ink hover:underline">
+          {tr("Help Center")}
+        </Link>
+      </nav>
+      {chapter.error ? (
+        <ScreenError message={chapter.error} what={tr("Help Center")} onRetry={chapter.reload} />
+      ) : !data ? (
+        <LoadingRow />
+      ) : (
+        <article className="space-y-8">
+          <PageHeader title={data.title} description={data.summary} />
+          <nav aria-labelledby="help-in-chapter" className="rounded-xl border bg-card p-4">
+            <h2 id="help-in-chapter" className="mb-2 text-sm font-semibold">
+              {tr("In This Chapter")}
+            </h2>
+            <ul className="space-y-1 text-sm">
+              {data.sections.map((s) => (
+                <li key={s.id}>
+                  <a href={`#${s.id}`} className="text-primary-ink hover:underline">
+                    {s.title}
+                  </a>
+                  {s.blocks.some((b) => b.kind === "task") ? (
+                    <ul className="mt-1 space-y-1 border-l pl-3">
+                      {s.blocks.flatMap((b) =>
+                        b.kind === "task"
+                          ? [
+                              <li key={b.id}>
+                                <a href={`#${b.id}`} className="text-muted-foreground hover:text-primary-ink hover:underline">
+                                  {b.title}
+                                </a>
+                              </li>,
+                            ]
+                          : [],
+                      )}
+                    </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {data.intro.length ? (
+            <div className="space-y-3">
+              <GuideBody blocks={data.intro} chapter={data.slug} from="page" />
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">{g.body}</p>
-          </Link>
-        ))}
-      </div>
-
-      <h2 className="micro mb-2 uppercase tracking-wide">Frequently asked</h2>
-      <div className="mb-8 divide-y divide-border rounded-xl border border-border bg-card">
-        {FAQS.map((f) => (
-          <details key={f.q} className="group p-4">
-            <summary className="cursor-pointer list-none text-sm font-medium text-foreground marker:content-none">
-              <span className="mr-2 text-muted-foreground transition-transform group-open:rotate-90 inline-block">
-                ›
-              </span>
-              {f.q}
-            </summary>
-            <p className="mt-2 pl-5 text-sm text-muted-foreground">{f.a}</p>
-          </details>
-        ))}
-      </div>
-
-      <h2 className="micro mb-2 uppercase tracking-wide">Keyboard shortcuts</h2>
-      <div className="mb-8 overflow-hidden rounded-xl border border-border bg-card">
-        {SHORTCUTS.map((s) => (
-          <div
-            key={s.keys}
-            className="flex items-center justify-between border-b border-border px-4 py-2.5 last:border-b-0"
-          >
-            <span className="text-sm text-muted-foreground">{s.what}</span>
-            <kbd className="rounded-md border bg-background px-2 py-0.5 text-xs font-semibold">
-              {s.keys}
-            </kbd>
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-xl border border-border bg-card p-4">
-        <div className="font-display text-base text-foreground">
-          Still stuck?
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Ask the Praxis AI assistant (when enabled) from the floating button,
-          or reach your workspace admin. Full documentation is coming to this
-          page.
-        </p>
-      </div>
-    </section>
+          ) : null}
+          {data.sections.map((s) => (
+            <section key={s.id} id={s.id} aria-labelledby={`${s.id}-title`} className="scroll-mt-24 space-y-3 border-t pt-6">
+              <h2 id={`${s.id}-title`} className="text-h3 font-semibold">
+                {s.title}
+              </h2>
+              <GuideBody
+                blocks={s.blocks}
+                chapter={data.slug}
+                from="page"
+                holder={s.id}
+                focus={focusId ? { id: focusId, step } : null}
+              />
+            </section>
+          ))}
+        </article>
+      )}
+    </PageContainer>
   );
 }
 

@@ -120,7 +120,16 @@ function canOpenRoute(access, pathname, model) {
   return wanted.some((m) => held.has(String(m).toUpperCase()));
 }
 
-/** May this reader do `action` on `module`? rbac.js's answer, from navAccess. */
+/**
+ * May this reader do `action` on `module`? rbac.js's answer, from navAccess.
+ *
+ * ONE DELIBERATE DIFFERENCE FROM THE CLIENT. The client's `canDo` offers a
+ * button when `actions` is absent, because a cached record or an older API may
+ * not carry the field and hiding every write button on the first paint after a
+ * deploy is worse than one refusal. Here the caller computed navAccess itself,
+ * so absent means nothing is held, and a guide step is never sent on a guess.
+ * `client/src/lib/route-access-twin.test.ts` pins both halves.
+ */
 function canDo(access, module, action) {
   if (!access) return false;
   if (access.isCeo === true) return true;

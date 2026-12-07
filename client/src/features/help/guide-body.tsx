@@ -1,0 +1,345 @@
+/**
+ * The guide as a reader sees it (doc/HELP_CENTER.md §4): renders the tree the
+ * API sends, already cut to this reader. It parses nothing and decides nothing
+ * about access; a link it receives is a link the reader may follow.
+ *
+ * Names on screen are bold, exactly as the screen reads them; sample data is
+ * italic; what to type is code (doc/manual/README.md §4.6). A screen link
+ * records the way back, so the reader who follows "Open Finance · Journals"
+ * from step 4 gets Back to Help · Step 4 (§3).
+ */
+import * as React from "react";
+import { Link } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
+import { Dialog } from "@/components/ui/dialog";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { tr, tv } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { formatMoment } from "./help-format";
+import { helpHref, type HelpBlock, type HelpInline } from "./help-api";
+import { rememberWayBack } from "./help-bus";
+import { useHelpPicture } from "./use-help-picture";
+
+export type GuideContext = {
+  /** The chapter the blocks belong to: pictures are fetched from it. */
+  chapter: string;
+  /** Where the reader is reading: a followed link remembers it. */
+  from: "page" | "panel";
+  /** The section or task being read, for the way back. */
+  holder?: string;
+  /** The step the reader was sent to, highlighted and scrolled to. */
+  focus?: { id: string; step: number | null } | null;
+  /** Called after a link is followed (the phone's sheet closes). */
+  onFollow?: () => void;
+};
+
+const Ctx = React.createContext<GuideContext>({ chapter: "", from: "page" });
+/** The step an inline sits in, so its link can say which one to come back to. */
+const StepCtx = React.createContext<number | null>(null);
+
+export function GuideBody({ blocks, ...ctx }: GuideContext & { blocks: HelpBlock[] }) {
+  return (
+    <Ctx.Provider value={ctx}>
+      <Blocks blocks={blocks} />
+    </Ctx.Provider>
+  );
+}
+
+/** Only the inline words, for a search result's line or a panel's lead. */
+export function GuideInlines({ nodes, ...ctx }: GuideContext & { nodes: HelpInline[] }) {
+  return (
+    <Ctx.Provider value={ctx}>
+      <Inlines nodes={nodes} />
+    </Ctx.Provider>
+  );
+}
+
+function Blocks({ blocks }: { blocks: HelpBlock[] }) {
+  return (
+    <>
+      {blocks.map((b, k) => (
+        <Block key={k} block={b} />
+      ))}
+    </>
+  );
+}
+
+function Block({ block: b }: { block: HelpBlock }) {
+  const ctx = React.useContext(Ctx);
+  switch (b.kind) {
+    case "para":
+      return (
+        <p className="text-sm leading-relaxed text-foreground">
+          <Inlines nodes={b.inlines} />
+        </p>
+      );
+    case "heading":
+      return <h4 className="pt-2 text-sm font-semibold">{b.title}</h4>;
+    case "note":
+      return (
+        <div
+          role="note"
+          className={cn(
+            "rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed",
+            b.label === "Important" ? "border-warn/40 bg-warn-fill/10" : "border-brand-blue/40 bg-brand-blue/10",
+          )}
+        >
+          {b.paras.map((p, k) => (
+            <p key={k} className={k ? "mt-1.5" : undefined}>
+              {k === 0 && b.label ? (
+                <strong className={b.label === "Important" ? "text-warn" : "text-brand-blue-ink"}>{tr(`${b.label}:`)} </strong>
+              ) : null}
+              <Inlines nodes={p} />
+            </p>
+          ))}
+        </div>
+      );
+    case "code":
+      return <pre className="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">{b.text}</pre>;
+    case "picture":
+      return <Picture shot={b.shot} alt={b.alt} devices={b.devices} marks={b.marks} chapter={ctx.chapter} />;
+    case "table":
+      return (
+        <Table density="compact" maxHeight="none">
+          <THead>
+            <TR>
+              {b.head.map((c, k) => (
+                <TH key={k}>
+                  <Inlines nodes={c} />
+                </TH>
+              ))}
+            </TR>
+          </THead>
+          <TBody>
+            {b.rows.map((r, k) => (
+              <TR key={k}>
+                {r.cells.map((c, j) => (
+                  <TD key={j} className="align-top text-sm">
+                    <Inlines nodes={c} />
+                  </TD>
+                ))}
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      );
+    case "list":
+      return (
+        <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
+          {b.items.map((it, k) => (
+            <li key={k}>
+              <Inlines nodes={it.inlines} />
+              {it.blocks.length ? (
+                <div className="mt-2 space-y-2">
+                  <Blocks blocks={it.blocks} />
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      );
+    case "steps":
+      return <Steps items={b.items} />;
+    case "task":
+      return (
+        <section id={b.id} aria-labelledby={`${b.id}-title`} className="scroll-mt-24 space-y-3 pt-2">
+          <h3 id={`${b.id}-title`} className="text-base font-semibold">
+            {b.title}
+          </h3>
+          <Ctx.Provider value={{ ...ctx, holder: b.id }}>
+            <Blocks blocks={b.blocks} />
+          </Ctx.Provider>
+        </section>
+      );
+    default:
+      return null;
+  }
+}
+
+function Steps({ items }: { items: Extract<HelpBlock, { kind: "steps" }>["items"] }) {
+  const ctx = React.useContext(Ctx);
+  const focused = ctx.focus && ctx.focus.id === ctx.holder ? ctx.focus.step : null;
+  return (
+    <ol className="space-y-3">
+      {items.map((it) => {
+        const on = focused === it.n;
+        return (
+          <li
+            key={it.n}
+            id={ctx.holder ? `${ctx.holder}-step-${it.n}` : undefined}
+            aria-current={on ? "step" : undefined}
+            className={cn(
+              "flex scroll-mt-24 gap-3 rounded-lg px-2 py-1.5 transition-colors",
+              on && "bg-primary/10 ring-1 ring-primary/40",
+            )}
+          >
+            <span
+              aria-hidden
+              className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary-ink"
+            >
+              {it.n}
+            </span>
+            <div className="min-w-0 flex-1 space-y-2">
+              <span className="sr-only">{tv("Step {{n}}", { n: it.n })}: </span>
+              <p className="text-sm leading-relaxed">
+                <StepCtx.Provider value={it.n}>
+                  <Inlines nodes={it.inlines} />
+                </StepCtx.Provider>
+              </p>
+              {it.blocks.length ? (
+                <StepCtx.Provider value={it.n}>
+                  <Blocks blocks={it.blocks} />
+                </StepCtx.Provider>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+const LINK = "font-medium text-primary-ink underline decoration-primary/40 underline-offset-2 hover:decoration-primary";
+
+function Inlines({ nodes }: { nodes: HelpInline[] }) {
+  return (
+    <>
+      {nodes.map((n, k) => (
+        <Inline key={k} node={n} />
+      ))}
+    </>
+  );
+}
+
+function Inline({ node: n }: { node: HelpInline }) {
+  const ctx = React.useContext(Ctx);
+  const step = React.useContext(StepCtx);
+  switch (n.t) {
+    case "text":
+      return <>{n.v}</>;
+    case "b":
+      return <strong className="font-semibold">{n.v}</strong>;
+    case "i":
+      return <em>{n.v}</em>;
+    case "code":
+      return <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.92em]">{n.v}</code>;
+    case "link":
+      // The server sent it, so the reader may open it; AccessLink is the
+      // shell's own answer too, and keeps the words should the two ever differ.
+      return (
+        <AccessLink
+          to={n.to}
+          whenDenied="text"
+          className={LINK}
+          onClick={() => {
+            if (ctx.holder) rememberWayBack({ from: ctx.from, id: ctx.holder, step, to: n.to });
+            ctx.onFollow?.();
+          }}
+        >
+          <Inlines nodes={n.text} />
+        </AccessLink>
+      );
+    case "ref":
+      return (
+        <Link to={helpHref(n.id)} className={LINK} onClick={() => ctx.onFollow?.()}>
+          <Inlines nodes={n.text} />
+        </Link>
+      );
+    case "video":
+      return (
+        <Link
+          to={`/help/videos/${encodeURIComponent(n.slug)}?t=${Math.floor(n.at)}`}
+          className={LINK}
+          onClick={() => ctx.onFollow?.()}
+        >
+          <Inlines nodes={n.text} /> <span className="tabular-nums text-muted-foreground">· {formatMoment(n.at)}</span>
+        </Link>
+      );
+    case "ext":
+      return (
+        <a href={n.href} target="_blank" rel="noopener noreferrer" className={LINK}>
+          <Inlines nodes={n.text} />
+        </a>
+      );
+    default:
+      return null;
+  }
+}
+
+/* ── pictures ────────────────────────────────────────────────────────────── */
+
+function Picture({
+  chapter,
+  shot,
+  alt,
+  devices,
+  marks,
+}: {
+  chapter: string;
+  shot: string;
+  alt: string;
+  devices: ("desktop" | "phone")[];
+  marks?: { n: number; legend: string }[];
+}) {
+  // The phone's picture on a phone, the desktop's on anything wider, and
+  // whichever exists when a picture was taken on one device only.
+  const wide = useMediaQuery("(min-width: 768px)", true);
+  const device = devices.includes(wide ? "desktop" : "phone") ? (wide ? "desktop" : "phone") : devices[0];
+  const { url, error } = useHelpPicture(chapter, shot, device);
+  const [open, setOpen] = React.useState(false);
+  const legendId = React.useId();
+
+  return (
+    <figure className="space-y-2">
+      {error ? (
+        <div className="grid min-h-24 place-items-center rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+          {alt}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={tv("Enlarge: {{alt}}", { alt })}
+          className={cn(
+            "block overflow-hidden rounded-lg border bg-muted shadow-[var(--shadow-s)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            device === "phone" ? "mx-auto max-w-[260px]" : "w-full",
+          )}
+        >
+          {url ? (
+            <img src={url} alt={alt} className="block h-auto w-full" aria-describedby={marks?.length ? legendId : undefined} />
+          ) : (
+            <span className={cn("block animate-pulse bg-muted", device === "phone" ? "aspect-[390/844]" : "aspect-[1440/900]")} />
+          )}
+        </button>
+      )}
+      <figcaption className="text-xs text-muted-foreground">{alt}</figcaption>
+      {marks?.length ? <Legend id={legendId} marks={marks} /> : null}
+      <Dialog open={open} onClose={() => setOpen(false)} title={alt} size="wide">
+        {url ? <img src={url} alt={alt} className="mx-auto block h-auto max-w-full rounded-md border" /> : null}
+        {marks?.length ? <Legend marks={marks} className="mt-3" /> : null}
+      </Dialog>
+    </figure>
+  );
+}
+
+function Legend({ marks, id, className }: { marks: { n: number; legend: string }[]; id?: string; className?: string }) {
+  return (
+    <ol id={id} className={cn("grid gap-1 text-xs sm:grid-cols-2", className)}>
+      {marks.map((m) => (
+        <li key={m.n} className="flex items-start gap-2">
+          <span
+            aria-hidden
+            className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground"
+          >
+            {m.n}
+          </span>
+          <span className="pt-0.5">
+            <span className="sr-only">{tv("Marker {{n}}", { n: m.n })}: </span>
+            {m.legend}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}

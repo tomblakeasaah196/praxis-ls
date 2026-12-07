@@ -37,6 +37,7 @@
  */
 import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
+import { announceDrawer, onOtherDrawer } from "@/features/help/help-bus";
 import { useNavigate } from "react-router-dom";
 import { useAiEnabled } from "@/components/ai-actions";
 import { useCanOpenRoute } from "@/lib/route-access";
@@ -99,13 +100,19 @@ export function PraxisDrawer() {
       setSession((s) => s + 1);
       setPending(prompt ?? null);
       setOpen(true);
+      announceDrawer("ai");
     };
     // The event name is unchanged from the copilot it replaces: the command
     // palette, the quick-actions menu, the touch FAB and every screen's AI
     // action cards already dispatch it, and renaming it would be a rename
     // across four call sites to no benefit.
     window.addEventListener("praxis:open-copilot", onOpen);
-    return () => window.removeEventListener("praxis:open-copilot", onOpen);
+    // One drawer at a time (doc/HELP_CENTER.md §3): Help opening closes this.
+    const off = onOtherDrawer("ai", () => setOpen(false));
+    return () => {
+      window.removeEventListener("praxis:open-copilot", onOpen);
+      off();
+    };
   }, []);
 
   /** Drag the left edge. Width is committed to storage on release, not per frame. */
