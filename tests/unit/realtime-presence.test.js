@@ -47,14 +47,25 @@ function fakeIo() {
   });
   return { ...make(false), local: make(true) };
 }
+// Every socket a test connects, until it disconnects. attachPresence starts a
+// heartbeat interval that only a disconnect clears; one left running outlives
+// this file in the Jest worker, and when it next fires it reaches through a
+// torn-down module registry and throws inside whichever test file is running
+// then (it failed tests/unit/mark-normalize.test.js in CI). afterEach
+// disconnects whatever a test left connected.
+const live = new Set();
 function fakeSocket(userId, id, env = "live") {
   const s = new EventEmitter();
+  live.add(s);
   s.id = id;
   s.data = { tenant: TENANT, tenantSlug: "acme", env, userId };
   s.sent = [];
   const on = s.on.bind(s);
   s.emit = (event, payload) => { s.sent.push({ event, payload }); return true; };
-  s.fire = (event, ...args) => { EventEmitter.prototype.emit.call(s, event, ...args); };
+  s.fire = (event, ...args) => {
+    if (event === "disconnect") live.delete(s);
+    EventEmitter.prototype.emit.call(s, event, ...args);
+  };
   s.on = on;
   return s;
 }
@@ -68,6 +79,10 @@ beforeEach(() => {
   mockDb.contacts = { [A]: [B], [B]: [A], [C]: [] };
   realtime.setIoForTests(fakeIo());
   enqueue.mockClear();
+});
+afterEach(async () => {
+  for (const s of [...live]) s.fire("disconnect");
+  await flush();
 });
 afterAll(() => realtime.setIoForTests(null));
 
