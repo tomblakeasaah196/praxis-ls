@@ -25,6 +25,7 @@
  * // Standalone, no visible name next to it:
  * <Avatar name={owner.full_name} title={owner.full_name} />
  */
+import * as React from "react";
 import { cn } from "@/lib/cn";
 
 /** First letter of the first two words: "Ada Lovelace" → "AL". */
@@ -49,7 +50,10 @@ export function Avatar({
   title?: string;
   className?: string;
 }) {
-  if (src) {
+  // A photo that fails to load falls back to the initials rather than the
+  // browser's broken-image frame. Keyed on the url, so a new one is tried.
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
+  if (src && failedSrc !== src) {
     return (
       // Same accessibility contract as the disc below: the photo is decorative
       // beside a visible name (alt=""), and carries the name itself when it is
@@ -62,6 +66,7 @@ export function Avatar({
           size === "sm" ? "h-7 w-7" : "h-9 w-9",
           className,
         )}
+        onError={() => setFailedSrc(src)}
         {...(title ? {} : { "aria-hidden": true })}
       />
     );

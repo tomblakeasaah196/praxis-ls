@@ -86,6 +86,26 @@ import {
 export type SignInMode = "signin" | "unlock";
 type Stage = "credentials" | "twofa" | "forgot" | "forgot-sent" | "offer-passkey";
 type Route = "passkey" | "pin" | "password";
+/**
+ * The remembered person's picture, or their initial when there is none OR it
+ * fails to load. Before 7 Dec 2026 a picture that failed drew the browser's
+ * broken-image frame on the sign-in and lock screens, which is what an owner
+ * saw on every device after changing their avatar (the R2 switch, see
+ * src/shared/http/media-delivery.js). A failed picture now falls back the same
+ * way a missing one does, and a NEW url is tried afresh.
+ */
+function IdentityAvatar({ url, name }: { url: string | null; name: string }) {
+  const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
+  if (url && failedUrl !== url) {
+    return <img src={url} alt="" className="login-identity-avatar" onError={() => setFailedUrl(url)} />;
+  }
+  return (
+    <span className="login-identity-initial" aria-hidden>
+      {(name || "?").charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
 type Identity = { email: string; display_name?: string | null; avatar_url?: string | null; has_quick_pin?: boolean };
 
 export function FingerprintIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -738,13 +758,7 @@ export function SignInPanel({
         <div className="mt-5 flex flex-col gap-4">
           <div className="login-identity">
             <div className="login-identity-row">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="" className="login-identity-avatar" />
-              ) : (
-                <span className="login-identity-initial" aria-hidden>
-                  {(fullName || rememberedEmail || "?").charAt(0).toUpperCase()}
-                </span>
-              )}
+              <IdentityAvatar url={avatarUrl} name={fullName || rememberedEmail} />
               <div className="min-w-0 flex-1">
                 <p className="login-identity-name">{fullName}</p>
                 <p className="login-identity-email">{rememberedEmail}</p>
@@ -1016,13 +1030,7 @@ export function SignInPanel({
           {remembered && (
             <div className="login-identity">
               <div className="login-identity-row">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="" className="login-identity-avatar" />
-                ) : (
-                  <span className="login-identity-initial" aria-hidden>
-                    {(fullName || rememberedEmail || "?").charAt(0).toUpperCase()}
-                  </span>
-                )}
+                <IdentityAvatar url={avatarUrl} name={fullName || rememberedEmail} />
                 <div className="min-w-0 flex-1">
                   <p className="login-identity-name">{fullName}</p>
                   <p className="login-identity-email">{rememberedEmail}</p>

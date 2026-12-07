@@ -448,6 +448,8 @@ function UserMenu({
   // explain where the app lives any more.
   const [sharing, setSharing] = React.useState(false);
   const updateReady = useUpdateReady();
+  /** The avatar url that failed to load, so a NEW one is tried afresh. */
+  const [avatarFailed, setAvatarFailed] = React.useState<string | null>(null);
 
   // Was a hand-rolled role="menu" (audit F13). It declared menu semantics —
   // which promise arrow keys, Home/End, type-ahead and a managed focus cycle,
@@ -472,11 +474,14 @@ function UserMenu({
             aria-label={`Account: ${name}`}
             className="flex items-center gap-2 rounded-lg border p-1 pr-2 transition-colors hover:bg-accent/50"
           >
-            {user?.avatar_url ? (
+            {user?.avatar_url && avatarFailed !== user.avatar_url ? (
               <img
                 src={user.avatar_url}
                 alt=""
                 className="h-8 w-8 rounded-md object-cover"
+                // A picture that fails falls back to the initials, never the
+                // browser's broken-image frame (see media-delivery.js).
+                onError={() => setAvatarFailed(user.avatar_url ?? null)}
               />
             ) : (
               <span
