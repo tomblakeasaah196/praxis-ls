@@ -121,7 +121,7 @@ export function MySecurityPage() {
    */
   const avatar = useUpload<{ avatar_url: string }>({
     profile: "avatar",
-    maxBytes: 1024 * 1024,
+    maxBytes: 5 * 1024 * 1024,
     send: async (file, ctx) =>
       tenantWithProgress<{ avatar_url: string }>(
         "/auth/avatar",
@@ -139,11 +139,8 @@ export function MySecurityPage() {
   const avatarBusy =
     avatarItem?.state === "uploading" || avatarItem?.state === "compressing";
 
-  React.useEffect(() => {
-    if (avatarItem?.state === "error" && avatarItem.error) {
-      setAvatarMsg({ kind: "err", text: avatarItem.error });
-    }
-  }, [avatarItem?.state, avatarItem?.error]);
+  // A failed upload's reason is drawn ONCE, by <UploadProgress> below. It used
+  // to be copied into avatarMsg as well, so every refusal printed twice.
 
   // --- Password ---
   //
@@ -659,7 +656,7 @@ export function MySecurityPage() {
                 }}
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                PNG, JPG, WEBP or GIF, up to 1 MB.
+                PNG, JPG, WEBP or GIF, up to 5 MB.
               </p>
               {avatarItem && avatarItem.state !== "idle" && (
                 <UploadProgress

@@ -123,7 +123,7 @@ describe("ImageUpload", () => {
     await user.upload(screen.getByLabelText("Scan"), png());
 
     await waitFor(() =>
-      expect(screen.getByText(/the limit here is/)).toBeInTheDocument(),
+      expect(screen.getByText(/the limit here is/i)).toBeInTheDocument(),
     );
     expect(send).not.toHaveBeenCalled();
   });

@@ -885,7 +885,12 @@ async function me(client, user) {
 
 // ── Self-service profile picture ──
 const AVATAR_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/webp": "webp", "image/gif": "gif" };
-const MAX_AVATAR_BYTES = 1024 * 1024; // 1 MB
+// 5 MB of DECODED image (owner, 7 Dec 2026: a phone photo is 2 to 4 MB). The
+// browser normally sends a 512px WebP of a few dozen KB; this is the ceiling for
+// what it passes through untouched (a GIF, or a picture its compressor refused).
+// The body parser and the validator are sized from this: body-limits.js
+// "profile-picture" and app_user.validator.js AVATAR_DATA_URL_MAX.
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 /** Store a base64 data-URL avatar and set it on the user. Returns the /media URL. */
 async function setAvatar(client, { userId, dataUrl, slug }) {
@@ -895,7 +900,7 @@ async function setAvatar(client, { userId, dataUrl, slug }) {
   const ext = AVATAR_EXT[contentType];
   if (!ext) throw new AppError("UNSUPPORTED_IMAGE", `Unsupported image type: ${contentType}`, 415);
   const buffer = Buffer.from(m[2], "base64");
-  if (buffer.length > MAX_AVATAR_BYTES) throw new AppError("IMAGE_TOO_LARGE", "Avatar must be 1 MB or smaller", 413);
+  if (buffer.length > MAX_AVATAR_BYTES) throw new AppError("IMAGE_TOO_LARGE", "Avatar must be 5 MB or smaller", 413);
 
   const key = `tenant_${slug || "t"}/avatars/${userId}_${crypto.randomBytes(5).toString("hex")}.${ext}`;
   // 'avatar': square attention crop (which lands on the face far more reliably
