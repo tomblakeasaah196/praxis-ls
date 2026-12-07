@@ -171,18 +171,19 @@ function Steps({ items }: { items: Extract<HelpBlock, { kind: "steps" }>["items"
             aria-current={on ? "step" : undefined}
             className={cn(
               "flex scroll-mt-24 gap-3 rounded-lg px-2 py-1.5 transition-colors",
-              on && "bg-primary/10 ring-1 ring-primary/40",
+              // Plain tokens: --primary is a bare variable, so `bg-primary/10` is never generated.
+              on && "bg-accent ring-1 ring-primary",
             )}
           >
             <span
               aria-hidden
-              className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary-ink"
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-primary bg-card text-xs font-semibold text-primary-ink"
             >
               {it.n}
             </span>
             <div className="min-w-0 flex-1 space-y-2">
-              <span className="sr-only">{tv("Step {{n}}", { n: it.n })}: </span>
               <p className="text-sm leading-relaxed">
+                <span className="sr-only">{tv("Step {{n}}", { n: it.n })}: </span>
                 <StepCtx.Provider value={it.n}>
                   <Inlines nodes={it.inlines} />
                 </StepCtx.Provider>
@@ -289,6 +290,19 @@ function Picture({
   const { url, error } = useHelpPicture(chapter, shot, device);
   const [open, setOpen] = React.useState(false);
   const legendId = React.useId();
+  // Never larger than life: pictures are taken at twice their size on screen (scripts/guide/shoot.js),
+  // and a cropped window stretched to the text's width reads as a different screen.
+  const [lifeSize, setLifeSize] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    if (!url) return undefined;
+    let alive = true;
+    const probe = new Image();
+    probe.onload = () => alive && setLifeSize(Math.round(probe.naturalWidth / 2));
+    probe.src = url;
+    return () => {
+      alive = false;
+    };
+  }, [url]);
 
   return (
     <figure className="space-y-2">
@@ -305,6 +319,7 @@ function Picture({
             "block overflow-hidden rounded-lg border bg-muted shadow-[var(--shadow-s)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             device === "phone" ? "mx-auto max-w-[260px]" : "w-full",
           )}
+          style={device === "phone" || !lifeSize ? undefined : { maxWidth: lifeSize }}
         >
           {url ? (
             <img src={url} alt={alt} className="block h-auto w-full" aria-describedby={marks?.length ? legendId : undefined} />
@@ -330,7 +345,8 @@ function Legend({ marks, id, className }: { marks: { n: number; legend: string }
         <li key={m.n} className="flex items-start gap-2">
           <span
             aria-hidden
-            className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground"
+            // The markers' own blue, not the tenant's colour: the pictures are always drawn in it.
+            className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand-blue-deep text-[11px] font-semibold text-white"
           >
             {m.n}
           </span>

@@ -27,13 +27,13 @@ jest.mock("../../src/middleware/auth", () => ({
   },
 }));
 
-const ACCESS = {
+const mockAccess = {
   patrick: { modules: [], actions: {}, isCeo: true },
   serge: { modules: ["MOD-51", "MOD-55"], actions: { "MOD-55": ["create"] }, isCeo: false },
   brice: { modules: ["MOD-29"], actions: { "MOD-29": ["create", "edit"] }, isCeo: false },
 };
 jest.mock("../../src/modules/security/permission/permission.service", () => ({
-  navAccess: async (_client, user) => ACCESS[user.user_id],
+  navAccess: async (_client, user) => mockAccess[user.user_id],
 }));
 
 const { help: shared } = require("@praxis/shared");

@@ -56,8 +56,8 @@ the browser's menu, and it opens like an app.
 
 1. In the sign-in window, press **Forgot password?**.
 2. Type your **Email** and press **Send reset link**. ![Asking for a reset link](shot:gs-forgotten-password)
-3. **Check your inbox.** shows. If the email belongs to an account, a link is on its way. It expires in 30
-   minutes. Check your spam folder too.
+3. The window says **Check your inbox.** If the email belongs to an account, a link is on its way. It
+   expires in 30 minutes. Check your spam folder too.
 4. Open the email, press its button, and choose a new password as in
    [Accept Your Invitation](#gs-accept-invitation). Every device you were signed in on is signed out.
 

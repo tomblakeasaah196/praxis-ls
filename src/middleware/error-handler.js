@@ -75,8 +75,9 @@ function reportValidation(req, fields, code) {
       request_id: req.request_id,
       extra: { fields: Object.keys(fields || {}) },
     });
-  } catch {
-    /* reporting a validation failure must never break the 422 response */
+  } catch (reportErr) {
+    // Reporting a validation failure must never break the 422 response; the log keeps the trace.
+    logger.warn({ err: reportErr, request_id: req.request_id }, "validation report failed");
   }
 }
 

@@ -126,7 +126,7 @@ function ChapterCard({ chapter: c, lead = false }: { chapter: HelpContents["chap
   // Guides by Area (h3).
   const Heading = lead ? "h2" : "h3";
   return (
-    <article className={lead ? "rounded-xl border border-primary/40 bg-card p-4" : "rounded-xl border bg-card p-4"}>
+    <article className={lead ? "rounded-xl border border-primary bg-card p-4" : "rounded-xl border bg-card p-4"}>
       <Heading className={lead ? "text-h3 font-semibold" : "text-base font-semibold"}>
         <Link to={`/help?chapter=${encodeURIComponent(c.slug)}`} className="hover:text-primary-ink">
           {c.title}
