@@ -40,6 +40,9 @@ The repository and **Node 20** (`npm ci` in the root and in `client/`), **ffmpeg
    uv pip install -r scripts/video/requirements.txt
    ```
    Point `VIDEO_PYTHON` at `~/.video-venv/bin/python`.
+   The requirements include spaCy's small English model, which the English voice reads through. Without
+   it, the first line with a button name fails with `No virtual environment found`: misaki tries to
+   install the model itself, with `uv pip install` outside the venv.
 4. **Network.** Kokoro downloads its model from `huggingface.co` the first time. A cloud environment on
    limited network access refuses it (`CONNECT tunnel failed, response 403`): allow `huggingface.co`
    and `cdn-lfs.huggingface.co`, or use full access while narrating.

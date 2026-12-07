@@ -8,3 +8,7 @@ kokoro==0.9.4
 misaki==0.9.4
 soundfile==0.14.0
 numpy==2.5.4
+# The English voice (the button names said in English) reads through spaCy's small English model.
+# Missing, misaki tries to download it on first use with `uv pip install` outside the venv, which
+# fails with "No virtual environment found". Installed here instead.
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
