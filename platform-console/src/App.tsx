@@ -28,6 +28,7 @@ import { OpsUsage } from "@/features/ops/OpsUsage";
 import { OpsServer, OpsServerStandalone } from "@/features/ops/OpsServer";
 import { BuildingBlocks } from "@/features/BuildingBlocks";
 import { MySecurity } from "@/features/MySecurity";
+import { HelpVideos } from "@/features/HelpVideos";
 
 /** Draw again whenever the session changes, in this window or another one. */
 function useSession() {
@@ -139,6 +140,7 @@ export default function App() {
       {/* Your own sign-in (password, Quick PIN): opened from the account menu, not the navigation. */}
       <Route path="/my-security" element={<RequireAuth><MySecurity /></RequireAuth>} />
       <Route path="/support" element={<RequireAuth><Support /></RequireAuth>} />
+      <Route path="/help-videos" element={<RequireAuth><HelpVideos /></RequireAuth>} />
       <Route path="*" element={<Navigate to={session.token ? "/overview" : "/login"} replace />} />
     </Routes>
   );

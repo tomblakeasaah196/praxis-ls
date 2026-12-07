@@ -1,0 +1,215 @@
+/**
+ * The help video player, /help/videos/:slug?t=134 (doc/HELP_CENTER.md §5, §7.4).
+ *
+ * The video, its chapters, and its transcript: every line the voice says, in
+ * the reader's language, the one being spoken lit, and a click on any line
+ * seeking to it. A line filmed on a screen the reader can open carries a link
+ * to that screen. **Copy Link at This Moment** gives an address that opens here
+ * at the second it was copied, which is the link the Help panel, ⌘K and Praxis
+ * AI give when they answer "how do I…".
+ *
+ * Bytes come through ticketed addresses (a <video> cannot send the Bearer
+ * header) that the server issued after checking this reader; the ticket names
+ * the file's revision, so a link copied before the files were replaced loads
+ * the new ones on reload. The voice is French and the captions are a <track>
+ * in each language, English shown first, as the house pattern is French voice
+ * with English subtitles (TRAINING_VIDEOS.md).
+ */
+import * as React from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import i18n, { tr, useLang } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
+import { useResource } from "@/lib/use-resource";
+import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
+import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/data-list";
+import { HubCrumb } from "@/components/tabbed-hub";
+import { Button } from "@/components/ui/button";
+import { AccessLink } from "@/components/ui/access-link";
+import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
+import { useToast } from "@/components/ui/toast";
+import {
+  cueIndexAt,
+  fetchVideo,
+  formatMoment,
+  momentFromQuery,
+  momentLink,
+  seriesLine,
+  type Lang,
+  type PlayerVideo,
+} from "./video-api";
+
+const langOf = (): Lang => (i18n.language?.startsWith("fr") ? "fr" : "en");
+
+export function VideoPlayerPage() {
+  useLang();
+  const { slug = "" } = useParams();
+  const { data, error, errorCode, loading } = useResource(() => fetchVideo(slug), [slug]);
+  const missing = errorCode === "HELP_VIDEO_NOT_FOUND";
+  return (
+    <PageContainer width="standard" className="pb-16">
+      {loading ? (
+        <LoadingRow label={tr("Loading the video")} />
+      ) : missing ? (
+        <>
+          <PageHeader eyebrow={<HubCrumb area={tr("Help")} to="/help" />} title={tr("Videos")} />
+          <EmptyState
+            title={tr("This video is not available")}
+            action={
+              <AccessLink to="/help/videos" className="text-primary-ink underline">
+                {tr("See All Videos")}
+              </AccessLink>
+            }
+          />
+        </>
+      ) : error || !data ? (
+        <ErrorState message={error || tr("Could not load the video.")} />
+      ) : (
+        <Player video={data} />
+      )}
+    </PageContainer>
+  );
+}
+
+function Player({ video }: { video: PlayerVideo }) {
+  const lang = langOf();
+  const toast = useToast();
+  const reduced = usePrefersReducedMotion();
+  const [params] = useSearchParams();
+  const ref = React.useRef<HTMLVideoElement>(null);
+  const transcript = React.useRef<HTMLOListElement>(null);
+  const [now, setNow] = React.useState(() => momentFromQuery(params.get("t"), video.duration));
+  const start = React.useRef(now);
+  const spoken = cueIndexAt(video.cues, now);
+  const chapterNow = video.chapters.find((c) => now >= c.start && now < c.end) || null;
+
+  // Seek once to ?t= when the browser knows the file's length; never again, so
+  // a reader who scrubs is not pulled back.
+  const onLoaded = () => {
+    const v = ref.current;
+    if (v && start.current > 0) v.currentTime = start.current;
+    start.current = 0;
+  };
+
+  const seek = (seconds: number, play = true) => {
+    const v = ref.current;
+    if (!v) return;
+    v.currentTime = seconds;
+    setNow(seconds);
+    if (play) {
+      void v.play().catch(() => {
+        /* @silent:teardown: the browser refused to play; the reader presses play */
+      });
+    }
+  };
+
+  // Keep the spoken line in view inside the transcript, without moving the page.
+  React.useEffect(() => {
+    const list = transcript.current;
+    const row = list?.querySelector<HTMLElement>(`[data-cue="${spoken}"]`);
+    if (!list || !row) return;
+    const top = row.offsetTop - list.offsetTop;
+    if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTo({ top: Math.max(0, top - list.clientHeight / 3), behavior: reduced ? "auto" : "smooth" });
+    }
+  }, [spoken, reduced]);
+
+  const copyMoment = async () => {
+    const link = momentLink(window.location.origin, video.slug, ref.current?.currentTime ?? now);
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success(tr("Link copied"));
+    } catch {
+      toast.error(tr("Could not copy the link."));
+    }
+  };
+
+  const series = seriesLine(video, lang);
+  return (
+    <>
+      <PageHeader
+        eyebrow={<HubCrumb area={tr("Help")} to="/help" />}
+        title={video.title[lang]}
+        action={
+          <Button variant="outline" size="sm" onClick={copyMoment} icon={null}>
+            {tr("Copy Link at This Moment")}
+          </Button>
+        }
+      />
+      {series && <div className="eyebrow -mt-2 mb-3">{series}</div>}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-4">
+          <video
+            ref={ref}
+            controls
+            playsInline
+            preload="metadata"
+            poster={video.media.poster}
+            src={video.media.video}
+            onLoadedMetadata={onLoaded}
+            onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+            onSeeked={(e) => setNow(e.currentTarget.currentTime)}
+            className="aspect-video w-full rounded-lg border bg-foreground"
+            aria-label={video.title[lang]}
+          >
+            <track kind="subtitles" srcLang="en" label="English" src={video.media.captions.en} default />
+            <track kind="subtitles" srcLang="fr" label="Français" src={video.media.captions.fr} />
+          </video>
+
+          <section aria-labelledby="video-chapters">
+            <h2 id="video-chapters" className="mb-2 text-sm font-semibold">
+              {tr("Chapters")}
+            </h2>
+            <ol className="flex flex-wrap gap-2">
+              {video.chapters.map((c) => (
+                <li key={c.n}>
+                  <button
+                    type="button"
+                    onClick={() => seek(c.start)}
+                    aria-current={chapterNow?.n === c.n ? "true" : undefined}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      chapterNow?.n === c.n && "border-primary bg-primary/10 text-primary-ink",
+                    )}
+                  >
+                    <span className="tabular-nums text-muted-foreground">{formatMoment(c.start)}</span> {c.title[lang]}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
+        <section aria-labelledby="video-transcript" className="min-w-0">
+          <h2 id="video-transcript" className="mb-2 text-sm font-semibold">
+            {tr("Transcript")}
+          </h2>
+          <ol ref={transcript} className="max-h-[32rem] space-y-1 overflow-y-auto rounded-lg border p-2">
+            {video.cues.map((c, i) => (
+              <li key={i} data-cue={i}>
+                <button
+                  type="button"
+                  onClick={() => seek(c.start)}
+                  aria-current={i === spoken ? "true" : undefined}
+                  className={cn(
+                    "flex w-full gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    i === spoken && "bg-primary/15 font-medium text-foreground ring-1 ring-inset ring-primary/40",
+                  )}
+                >
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{formatMoment(c.start)}</span>
+                  <span>{c[lang]}</span>
+                </button>
+                {c.route && i === spoken && (
+                  <AccessLink to={c.route} className="ml-14 text-xs text-primary-ink underline">
+                    {tr("Open This Screen")}
+                  </AccessLink>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </>
+  );
+}

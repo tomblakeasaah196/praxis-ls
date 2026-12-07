@@ -2,14 +2,20 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2075,
+  "route_count": 2089,
   "tiers": {
     "public": 96,
-    "self-scoped": 155,
-    "gated": 1824
+    "self-scoped": 160,
+    "gated": 1833
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/platform/help-videos/:slug": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -1036,6 +1042,18 @@
       "tier": "gated"
     },
     "GET /api/platform/health/summary": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/help-videos/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/help-videos/:slug/preview": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -2902,6 +2920,36 @@
       "tier": "self-scoped"
     },
     "GET /api/tenant/help/images/:chapter/:file": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/help/videos/": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/help/videos/:slug": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/help/videos/:slug/captions/:lang": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/help/videos/:slug/poster": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/help/videos/:slug/stream": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -6321,6 +6369,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/platform/help-videos/:slug": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PATCH /api/platform/me/profile": {
       "auth": true,
       "rbac": false,
@@ -7312,6 +7366,30 @@
       "tier": "gated"
     },
     "POST /api/platform/escalation/rules/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/help-videos/:slug/revisions": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/help-videos/:slug/revisions/:revisionId/finish": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/help-videos/:slug/revisions/:revisionId/uploads": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/help-videos/:slug/uploads/:uploadId/finish": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12016,6 +12094,12 @@
       "tier": "gated"
     },
     "PUT /api/platform/escalation/rules/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/platform/help-videos/:slug/uploads/:uploadId/pieces/:n": {
       "auth": true,
       "rbac": true,
       "validated": false,

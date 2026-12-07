@@ -101,6 +101,11 @@ const CAP_CATALOGUE = [
   // data back into a live tenant — a decision with data-loss consequences,
   // since everything written after the restored backup is gone.
   "ops.restore",
+  // The Help Center's video library (migration 0135, doc/HELP_CENTER.md §7).
+  // `help.read` lists the videos and previews any of them, published or not;
+  // `help.write` uploads, publishes, unpublishes and removes, which changes
+  // what every tenant's readers are shown. Root Admin and Support hold both.
+  "help.read", "help.write",
 ];
 
 // Root Admin is the built-in superuser: it bypasses capability checks entirely

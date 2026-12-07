@@ -7,7 +7,9 @@
  *   node scripts/video/make.js <scene> prepare              the ground a scene films on: branding, company, cast (its `prepare`)
  *   node scripts/video/make.js <scene> narrate              the French voice for every line (cached by text)
  *   node scripts/video/make.js <scene> film [--only=c03s01,c04s02]   record the shots
- *   node scripts/video/make.js <scene> assemble             cards, subtitles, chapters, sound: the MP4 and its two .srt files
+ *   node scripts/video/make.js <scene> assemble             cards, subtitles, chapters, sound: the MP4 and its two .srt files,
+ *                                                           and the Help Center's manifest, two .vtt files and poster
+ *                                                           (the manifest is also written to doc/manual/videos/<scene>.json)
  *   node scripts/video/make.js <scene> all                  narrate, film and assemble
  *
  * <scene> is a file in scripts/video/scenes/ (with or without .js). Needs the API running on a
@@ -137,8 +139,12 @@ async function main() {
   }
 
   if (steps.includes("assemble")) {
-    const { final, length, chapters } = await require("./assemble").assemble(plan, out, { audioDir, python });
-    console.warn(`\n${final}\n${(length / 60).toFixed(1)} minutes, ${chapters.length} chapters`);
+    const { final, length, chapters, manifest } = await require("./assemble").assemble(plan, out, { audioDir, python });
+    // The manifest is committed with the scene (doc/HELP_CENTER.md §7.1); the files beside the MP4 are uploaded.
+    const committed = path.resolve(__dirname, "../../doc/manual/videos", `${plan.id}.json`);
+    fs.mkdirSync(path.dirname(committed), { recursive: true });
+    fs.writeFileSync(committed, JSON.stringify(manifest, null, 2) + "\n");
+    console.warn(`\n${final}\n${(length / 60).toFixed(1)} minutes, ${chapters.length} chapters\n${path.relative(process.cwd(), committed)}: commit it`);
   }
 }
 

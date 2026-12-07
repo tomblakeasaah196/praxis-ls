@@ -28,6 +28,10 @@ tests/
 # doc/ carries the legacy-codebase reference tree (hundreds of MB of sample
 # uploads/PDFs) plus internal handoffs — never ship it in the image.
 doc/
+# …except the Help Center's video manifests, which the API reads at boot: a help
+# video's chapters, lines and screens ship with the release (doc/HELP_CENTER.md
+# §7.1). Re-included file by file, so nothing else under doc/ rides along.
+!doc/manual/videos/*.json
 docs/
 postman/
 client/dist/

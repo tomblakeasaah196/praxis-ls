@@ -22,6 +22,7 @@ import { helpHref, type HelpContents } from "./help-api";
 import { GuideBody } from "./guide-body";
 import { HelpResults } from "./help-results";
 import { useHelpChapter, useHelpContents, useHelpSearch } from "./use-help";
+import { VideoLibrary } from "./video-library";
 
 /** The chapter that holds a section or task, from the reader's own contents. */
 function chapterOf(contents: HelpContents, id: string): string | null {
@@ -44,7 +45,11 @@ export function HelpPage() {
     return (
       <PageContainer width="reading">
         <PageHeader title={tr("Help Center")} />
-        <ScreenError message={contents.error} what={tr("Help Center")} onRetry={contents.reload} />
+        <ScreenError
+          message={contents.error}
+          what={tr("Help Center")}
+          onRetry={contents.reload}
+        />
       </PageContainer>
     );
   }
@@ -56,14 +61,26 @@ export function HelpPage() {
       </PageContainer>
     );
   }
-  const slug = params.get("chapter") || (id ? chapterOf(contents.data, id) : null);
+  const slug =
+    params.get("chapter") || (id ? chapterOf(contents.data, id) : null);
   if (slug && contents.data.chapters.some((c) => c.slug === slug)) {
     return <ChapterView slug={slug} focusId={id} step={step} />;
   }
-  return <HomeView contents={contents.data} missing={Boolean(id || params.get("chapter"))} />;
+  return (
+    <HomeView
+      contents={contents.data}
+      missing={Boolean(id || params.get("chapter"))}
+    />
+  );
 }
 
-function HomeView({ contents, missing }: { contents: HelpContents; missing: boolean }) {
+function HomeView({
+  contents,
+  missing,
+}: {
+  contents: HelpContents;
+  missing: boolean;
+}) {
   const [q, setQ] = React.useState("");
   const search = useHelpSearch(q, { limit: 20 });
   const typed = q.trim().length > 0;
@@ -74,7 +91,9 @@ function HomeView({ contents, missing }: { contents: HelpContents; missing: bool
     <PageContainer width="reading" className="pb-16">
       <PageHeader
         title={tr("Help Center")}
-        description={tr("Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.")}
+        description={tr(
+          "Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.",
+        )}
       />
 
       <div className="mb-6">
@@ -93,13 +112,22 @@ function HomeView({ contents, missing }: { contents: HelpContents; missing: bool
       </div>
 
       {typed ? (
-        <HelpResults results={search.data ? search.data.results : null} loading={search.loading} error={search.error} />
+        <HelpResults
+          results={search.data ? search.data.results : null}
+          loading={search.loading}
+          error={search.error}
+        />
       ) : (
         <div className="space-y-8">
           {missing ? (
-            <EmptyState title={tr("That part of Help is not available to you.")} className="p-6" />
+            <EmptyState
+              title={tr("That part of Help is not available to you.")}
+              className="p-6"
+            />
           ) : null}
-          {!contents.chapters.length ? <EmptyState title={tr("Help has no chapters yet.")} /> : null}
+          {!contents.chapters.length ? (
+            <EmptyState title={tr("Help has no chapters yet.")} />
+          ) : null}
           {first.map((c) => (
             <ChapterCard key={c.slug} chapter={c} lead />
           ))}
@@ -115,20 +143,55 @@ function HomeView({ contents, missing }: { contents: HelpContents; missing: bool
               </div>
             </section>
           ) : null}
+          <VideoLibrary
+            empty="nothing"
+            columns={2}
+            headingId="help-videos"
+            heading={
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="help-videos" className="text-h3 font-semibold">
+                  {tr("Videos")}
+                </h2>
+                <Link
+                  to="/help/videos"
+                  className="text-sm text-primary-ink hover:underline"
+                >
+                  {tr("See All Videos")}
+                </Link>
+              </div>
+            }
+          />
         </div>
       )}
     </PageContainer>
   );
 }
 
-function ChapterCard({ chapter: c, lead = false }: { chapter: HelpContents["chapters"][number]; lead?: boolean }) {
+function ChapterCard({
+  chapter: c,
+  lead = false,
+}: {
+  chapter: HelpContents["chapters"][number];
+  lead?: boolean;
+}) {
   // Getting Started stands on its own (h2); an area's chapter sits under
   // Guides by Area (h3).
   const Heading = lead ? "h2" : "h3";
   return (
-    <article className={lead ? "rounded-xl border border-primary bg-card p-4" : "rounded-xl border bg-card p-4"}>
-      <Heading className={lead ? "text-h3 font-semibold" : "text-base font-semibold"}>
-        <Link to={`/help?chapter=${encodeURIComponent(c.slug)}`} className="hover:text-primary-ink">
+    <article
+      className={
+        lead
+          ? "rounded-xl border border-primary bg-card p-4"
+          : "rounded-xl border bg-card p-4"
+      }
+    >
+      <Heading
+        className={lead ? "text-h3 font-semibold" : "text-base font-semibold"}
+      >
+        <Link
+          to={`/help?chapter=${encodeURIComponent(c.slug)}`}
+          className="hover:text-primary-ink"
+        >
           {c.title}
         </Link>
       </Heading>
@@ -136,7 +199,10 @@ function ChapterCard({ chapter: c, lead = false }: { chapter: HelpContents["chap
       <ul className="mt-3 space-y-1">
         {c.sections.map((s) => (
           <li key={s.id}>
-            <Link to={helpHref(s.id)} className="text-sm text-primary-ink hover:underline">
+            <Link
+              to={helpHref(s.id)}
+              className="text-sm text-primary-ink hover:underline"
+            >
               {s.title}
             </Link>
           </li>
@@ -146,7 +212,15 @@ function ChapterCard({ chapter: c, lead = false }: { chapter: HelpContents["chap
   );
 }
 
-function ChapterView({ slug, focusId, step }: { slug: string; focusId: string | null; step: number | null }) {
+function ChapterView({
+  slug,
+  focusId,
+  step,
+}: {
+  slug: string;
+  focusId: string | null;
+  step: number | null;
+}) {
   const chapter = useHelpChapter(slug);
   const data = chapter.data;
 
@@ -156,7 +230,9 @@ function ChapterView({ slug, focusId, step }: { slug: string; focusId: string | 
       window.scrollTo({ top: 0 });
       return;
     }
-    const target = (step && document.getElementById(`${focusId}-step-${step}`)) || document.getElementById(focusId);
+    const target =
+      (step && document.getElementById(`${focusId}-step-${step}`)) ||
+      document.getElementById(focusId);
     target?.scrollIntoView({ block: "start" });
   }, [data, focusId, step]);
 
@@ -168,20 +244,30 @@ function ChapterView({ slug, focusId, step }: { slug: string; focusId: string | 
         </Link>
       </nav>
       {chapter.error ? (
-        <ScreenError message={chapter.error} what={tr("Help Center")} onRetry={chapter.reload} />
+        <ScreenError
+          message={chapter.error}
+          what={tr("Help Center")}
+          onRetry={chapter.reload}
+        />
       ) : !data ? (
         <LoadingRow />
       ) : (
         <article className="space-y-8">
           <PageHeader title={data.title} description={data.summary} />
-          <nav aria-labelledby="help-in-chapter" className="rounded-xl border bg-card p-4">
+          <nav
+            aria-labelledby="help-in-chapter"
+            className="rounded-xl border bg-card p-4"
+          >
             <h2 id="help-in-chapter" className="mb-2 text-sm font-semibold">
               {tr("In This Chapter")}
             </h2>
             <ul className="space-y-1 text-sm">
               {data.sections.map((s) => (
                 <li key={s.id}>
-                  <a href={`#${s.id}`} className="text-primary-ink hover:underline">
+                  <a
+                    href={`#${s.id}`}
+                    className="text-primary-ink hover:underline"
+                  >
                     {s.title}
                   </a>
                   {s.blocks.some((b) => b.kind === "task") ? (
@@ -190,7 +276,10 @@ function ChapterView({ slug, focusId, step }: { slug: string; focusId: string | 
                         b.kind === "task"
                           ? [
                               <li key={b.id}>
-                                <a href={`#${b.id}`} className="text-muted-foreground hover:text-primary-ink hover:underline">
+                                <a
+                                  href={`#${b.id}`}
+                                  className="text-muted-foreground hover:text-primary-ink hover:underline"
+                                >
                                   {b.title}
                                 </a>
                               </li>,
@@ -209,7 +298,12 @@ function ChapterView({ slug, focusId, step }: { slug: string; focusId: string | 
             </div>
           ) : null}
           {data.sections.map((s) => (
-            <section key={s.id} id={s.id} aria-labelledby={`${s.id}-title`} className="scroll-mt-24 space-y-3 border-t pt-6">
+            <section
+              key={s.id}
+              id={s.id}
+              aria-labelledby={`${s.id}-title`}
+              className="scroll-mt-24 space-y-3 border-t pt-6"
+            >
               <h2 id={`${s.id}-title`} className="text-h3 font-semibold">
                 {s.title}
               </h2>

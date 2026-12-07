@@ -2061,6 +2061,26 @@
       ]
     },
     {
+      "id": "help_videos",
+      "title": "Videos",
+      "title_fr": "Vidéos",
+      "route": "/help/videos",
+      "area": "support",
+      "module_key": null,
+      "purpose": "The training videos the reader may watch: each is published and gated by the screens it films.",
+      "actions": []
+    },
+    {
+      "id": "help_video_player",
+      "title": "Video",
+      "title_fr": "Vidéo",
+      "route": "/help/videos/:slug",
+      "area": "support",
+      "module_key": null,
+      "purpose": "One training video with its chapters and a transcript that seeks on click; ?t= opens it at a moment.",
+      "actions": []
+    },
+    {
       "id": "governance",
       "title": "Governance & Security",
       "route": "/governance",

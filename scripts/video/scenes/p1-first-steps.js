@@ -33,6 +33,12 @@ module.exports = {
   id: "p1-first-steps",
   file: "Praxis-LS-01-Premiers-Pas-FR-EN",
   meta: { title: "Praxis LS · Premiers pas / First steps (Part 1)", artist: "JBS Praxis" },
+  /**
+   * The Help Center's view of this video (doc/HELP_CENTER.md §7.2). An introduction is for everyone
+   * signed in, whatever their grants. The narration never names the tenant (§6.3): the picture wears
+   * its brand, the words say "your company".
+   */
+  help: { title: { fr: "Premiers pas", en: "First Steps" }, series: "Introduction", part: 1, parts: 2, audience: "all" },
   opening: {
     eyebrow: "Formation Praxis LS · Partie 1",
     title: "Premiers pas",
@@ -64,8 +70,8 @@ module.exports = {
       shots: [{
         kind: "card", card: "opening",
         lines: [
-          { fr: "Bienvenue chez «Smart LS». Cette vidéo vous présente votre nouvel espace de travail, «Praxis LS».",
-            en: "Welcome to Smart LS. This video introduces your new workspace, Praxis LS." },
+          { fr: "Bienvenue. Cette vidéo vous présente votre nouvel espace de travail, «Praxis LS».",
+            en: "Welcome. This video introduces your new workspace, Praxis LS." },
           { fr: "Vous allez voir comment recevoir votre invitation, vous connecter, puis vous repérer sur ordinateur et sur téléphone.",
             en: "You will see how to receive your invitation, sign in, then find your way around on a computer and a phone." },
           { fr: "Un mot sur la langue. La vidéo est en français, mais l'application s'affiche en anglais.",
@@ -127,8 +133,8 @@ module.exports = {
         kind: "desktop", start: "/login", still: true,
         async setup() { await ground.ready([EMAIL]); },
         lines: [
-          { fr: "Voici la page d'accueil de votre espace, aux couleurs de «Smart LS». Votre administrateur vous donne son adresse.",
-            en: "This is the home page of your workspace, in Smart LS colours. Your administrator gives you its address." },
+          { fr: "Voici la page d'accueil de votre espace, aux couleurs de votre entreprise. Votre administrateur vous donne son adresse.",
+            en: "This is the home page of your workspace, in your company's colours. Your administrator gives you its address." },
           { fr: "Appuyez sur «Enter Workspace».",
             en: "Press “Enter Workspace”.",
             do: (s) => s.click("Enter workspace") },
@@ -302,8 +308,8 @@ module.exports = {
           { fr: "Les flèches «Back» et «Forward» fonctionnent comme dans un navigateur, et «Refresh data» recharge les chiffres.",
             en: "The “Back” and “Forward” arrows work like a browser's, and “Refresh data” reloads the figures.",
             do: async (s) => { await soft(s, s.page.getByRole("button", { name: /^back/i }).first()); await s.wait(0.3); await soft(s, s.page.getByRole("button", { name: /^refresh data/i }).first()); } },
-          { fr: "Et si vous avez besoin d'aide, le point d'interrogation en bas ouvre «Help».",
-            en: "And if you need help, the question mark at the bottom opens “Help”.",
+          { fr: "Tout en bas, «Help» ouvre l'aide. Nous y venons dans un instant.",
+            en: "At the very bottom, “Help” opens help. We come to it in a moment.",
             do: (s) => soft(s, s.find("Help")) },
         ],
       }],
@@ -347,6 +353,53 @@ module.exports = {
     },
 
     {
+      name: "Trouver de l'aide",
+      en: "Getting help",
+      shots: [{
+        kind: "desktop", as: "nadege", start: "/", env: "sandbox",
+        lines: [
+          { fr: "Une question sur un écran ? L'aide de Praxis LS est toujours à portée de main.",
+            en: "A question about a screen? Praxis LS help is always within reach." },
+          { fr: "Appuyez sur «Help», en bas de la colonne de gauche. La touche point d'interrogation l'ouvre aussi.",
+            en: "Press “Help” at the bottom of the left column. The question mark key opens it too.",
+            do: (s) => s.click("Help") },
+          { fr: "L'aide s'ouvre à côté de l'écran, pour lire une étape et la faire en même temps.",
+            en: "Help opens beside the screen, so you can read a step and do it at the same time.",
+            before: (s) => s.page.getByRole("dialog", { name: /^help$/i }).last().waitFor({ state: "visible", timeout: 15000 }) },
+          { fr: "«For This Screen» montre le guide de l'écran où vous êtes.",
+            en: "“For This Screen” shows the guide for the screen you are on.",
+            do: (s) => soft(s, s.page.getByRole("region", { name: /^for this screen$/i }).first()) },
+          { fr: "Pour chercher autre chose, tapez dans «Search Help». Par exemple, «password».",
+            en: "To look for something else, type in “Search Help”. For example, “password”.",
+            do: async (s) => { await s.type("Search Help", "password", { delay: 90 }); await s.wait(1.2); } },
+          { fr: "Appuyez sur «Open Help Center» pour voir tout le guide.",
+            en: "Press “Open Help Center” to see the whole guide.",
+            do: (s) => s.click(s.page.getByRole("link", { name: /^open help center$/i }).first()) },
+          { fr: "Le «Help Center» rassemble chaque chapitre. Chacun ne montre que les écrans que vous pouvez ouvrir.",
+            en: "The Help Center holds every chapter. Each one shows only the screens you can open.",
+            before: (s) => heading(s, /^help center$/i).waitFor({ state: "visible", timeout: 15000 }) },
+          { fr: "Plus bas, «Videos» rassemble les vidéos de formation. Un clic sur une ligne de leur transcription vous amène au moment exact.",
+            en: "Further down, “Videos” holds the training videos. A click on a line of their transcript takes you to that exact moment.",
+            do: async (s) => { const h = heading(s, /^videos$/i); await h.scrollIntoViewIfNeeded().catch(() => null); await soft(s, h); } },
+        ],
+      }, {
+        kind: "phone", as: "serge", start: "/",
+        lines: [
+          { fr: "Sur téléphone, l'aide est dans le bouton flottant. Appuyez sur «Quick actions», puis sur «Help».",
+            en: "On a phone, help is in the floating button. Tap “Quick actions”, then “Help”.",
+            do: async (s) => {
+              await s.click(s.page.getByRole("button", { name: /^quick actions/i }).first());
+              await s.wait(0.6);
+              await s.click("Help");
+            } },
+          { fr: "Le même guide s'ouvre, à la partie qui parle de l'écran où vous êtes.",
+            en: "The same guide opens, at the part about the screen you are on.",
+            before: (s) => s.page.getByRole("dialog", { name: /^help$/i }).last().waitFor({ state: "visible", timeout: 15000 }) },
+        ],
+      }],
+    },
+
+    {
       name: "Se déconnecter",
       en: "Signing out",
       shots: [{
@@ -381,8 +434,8 @@ module.exports = {
         lines: [
           { fr: "Voilà pour la prise en main. Vous savez recevoir votre invitation, vous connecter, et retrouver un mot de passe oublié.",
             en: "That wraps up getting started. You can receive your invitation, sign in and recover a forgotten password." },
-          { fr: "Vous savez aussi distinguer «LIVE» et «TEST», lire la «Control Tower», et vous repérer sur ordinateur comme sur téléphone.",
-            en: "You can also tell LIVE from TEST, read the Control Tower, and find your way around on a computer and a phone." },
+          { fr: "Vous savez aussi distinguer «LIVE» et «TEST», lire la «Control Tower», vous repérer sur ordinateur comme sur téléphone, et ouvrir l'aide.",
+            en: "You can also tell LIVE from TEST, read the Control Tower, find your way around on a computer and a phone, and open help." },
           { fr: "Dans la prochaine vidéo, nous verrons des connexions plus sûres : «Quick PIN», clés d'accès et vérification en deux étapes.",
             en: "In the next video we cover safer sign-in: Quick PIN, passkeys and two-step verification." },
           { fr: "Merci d'avoir regardé.",

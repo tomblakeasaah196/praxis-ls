@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (789)
+## All codes (806)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -145,8 +145,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_STATE` | 400, 409, 422 | 37× | `BAD_STATUS` |
 | `BAD_STATUS` | 422 | 6× | — |
 | `BAD_STEP` | 422 | 1× | — |
-| `BAD_STORAGE_BUFFER` | 400 | 2× | — |
-| `BAD_STORAGE_KEY` | 400 | 2× | — |
+| `BAD_STORAGE_BUFFER` | 400 | 4× | — |
+| `BAD_STORAGE_KEY` | 400 | 3× | — |
+| `BAD_STORAGE_PART` | 400 | 1× | — |
 | `BAD_TARGET` | 422 | 1× | — |
 | `BAD_TEMPLATE` | 422 | 4× | — |
 | `BAD_TEXT_SIZE` | — | 1× | — |
@@ -285,6 +286,22 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `HARD_BLOCKED` | 409 | 1× | — |
 | `HAS_ACTIVITY` | 409 | 1× | — |
 | `HAS_SUBSIDIARIES` | 409 | 1× | — |
+| `HELP_FILE_REFUSED` | 422 | 2× | — |
+| `HELP_FILE_TOO_LARGE` | 413 | 1× | — |
+| `HELP_PIECES_MISSING` | — | 1× | — |
+| `HELP_PIECE_OUT_OF_RANGE` | 422 | 1× | — |
+| `HELP_PIECE_SIZE` | 422 | 1× | — |
+| `HELP_REVISION_CLOSED` | 409 | 1× | — |
+| `HELP_REVISION_INCOMPLETE` | — | 1× | — |
+| `HELP_REVISION_NOT_FOUND` | 404 | 1× | — |
+| `HELP_TICKET_INVALID` | 403 | 3× | — |
+| `HELP_UPLOAD_FINISHED` | 409 | 1× | — |
+| `HELP_UPLOAD_NOT_FOUND` | 404 | 1× | — |
+| `HELP_VIDEO_FORBIDDEN` | 403 | 1× | — |
+| `HELP_VIDEO_NOT_FOUND` | 404 | 3× | — |
+| `HELP_VIDEO_NOT_SHIPPED` | 404 | 1× | — |
+| `HELP_VIDEO_NO_FILE` | 404, 409 | 2× | — |
+| `HELP_VIDEO_STALE` | 409 | 1× | — |
 | `HINTERLAND_DIRECTION_REQUIRED` | 422 | 1× | — |
 | `HOST_TAKEN` | 409 | 1× | — |
 | `HUMAN_CHECK_FAILED` | 422 | 1× | — |
@@ -723,7 +740,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
 | `STEPUP_REQUIRED` | 403 | 1× | — |
 | `STEP_EXISTS` | 409 | 1× | — |
-| `STORAGE_LIMIT` | 413 | 1× | — |
+| `STORAGE_LIMIT` | 413 | 2× | — |
 | `STORY_NOT_PUBLISHED` | 422 | 1× | — |
 | `SUBMISSION_BLOCKED` | 422 | 1× | — |
 | `SUMMARY_ALREADY_SENT` | 409 | 2× | — |

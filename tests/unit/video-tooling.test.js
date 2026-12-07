@@ -142,6 +142,12 @@ describe("every scene", () => {
     expect(files.length).toBeGreaterThan(0);
   });
 
+  it.each(files)("%s says what the Help Center calls it", (file) => {
+    const scene = require(path.join(SCENES, file));
+    expect(scene.help && scene.help.title && scene.help.title.fr && scene.help.title.en).toBeTruthy();
+    expect(scene.id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  });
+
   it.each(files)("%s is whole: both languages on every line, English marked in pairs, and no em dash", (file) => {
     const scene = require(path.join(SCENES, file));
     const plan = planOf(scene);
@@ -153,8 +159,78 @@ describe("every scene", () => {
         // A voice reads « » as English: an unpaired mark would read the rest of the sentence in it.
         expect((line.fr.match(/«/g) || []).length).toBe((line.fr.match(/»/g) || []).length);
         for (const text of [line.fr, line.en]) expect(text).not.toMatch(/[–—]|--/);
+        // The words become the Help Center's cues, which never name the tenant (doc/HELP_CENTER.md §6.3).
+        for (const text of [line.fr, line.en]) expect(text).not.toMatch(/smart\s?ls/i);
         expect(line.fr.split(/\s+/).length).toBeLessThanOrEqual(30);
       }
     }
+  });
+});
+
+describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
+  const { routeFor, dominantRoute, buildManifest, vtt, vttStamp } = require("../../scripts/video/manifest");
+  const { checkManifest } = require("../../packages/shared/guide/manifest");
+  const ROUTES = ["/operations/files", "/finance/invoices", "/login", "/"].sort((a, b) => b.length - a.length);
+
+  it("names a path as the screen registry does: a record's page is its list's screen", () => {
+    expect(routeFor("/operations/files/8f2c-11", ROUTES)).toBe("/operations/files");
+    expect(routeFor("/operations/files", ROUTES)).toBe("/operations/files");
+    expect(routeFor("/", ROUTES)).toBe("/");
+    expect(routeFor("/login", ROUTES)).toBe("/login");
+    // A hub landing page is not registered: kept as it is.
+    expect(routeFor("/finance", ROUTES)).toBe("/finance");
+    expect(routeFor("/reset-password", ROUTES)).toBeNull();
+  });
+
+  it("ties a line to the screen on camera for most of it, not the one it ends on", () => {
+    const samples = [{ t: 10, path: "/login" }, { t: 13.5, path: "/" }];
+    // Spoken 11 to 14: three and a half seconds on the sign-in page, half a second on the Control Tower.
+    expect(dominantRoute(samples, 11, 14, ROUTES)).toBe("/login");
+    expect(dominantRoute(samples, 13, 20, ROUTES)).toBe("/");
+    // Before the first sample, the first screen.
+    expect(dominantRoute(samples, 2, 4, ROUTES)).toBe("/login");
+    expect(dominantRoute([], 2, 4, ROUTES)).toBeNull();
+  });
+
+  const plan = {
+    id: "t-video", file: "Praxis-LS-99-Test-FR-EN",
+    opening: { title: "Essai", english: "Trial" },
+    help: { title: { fr: "Essai", en: "Trial" }, series: "Introduction", part: 1, parts: 1, audience: "all" },
+  };
+  const take = {
+    length: 20.004,
+    chapters: [{ name: "Un", en: "One", start: 0 }, { name: "Deux", en: "Two", start: 8.2 }],
+    cues: [
+      { start: 0.35, end: 3.1, chapter: 1, route: null, fr: "Bonjour.", en: "Hello." },
+      { start: 8.55, end: 12.004, chapter: 2, route: "/operations/files", fr: "Ouvrez «Files».|Puis le reste.", en: "Open “Files”.|Then the rest." },
+    ],
+  };
+
+  it("is built on the video's clock, with every cue's screen in its routes, and passes the shared checks", () => {
+    const m = buildManifest(plan, take);
+    expect(m).toMatchObject({ schema: 1, slug: "t-video", voice: "fr", duration: 20, audience: "all", part: 1, parts: 1 });
+    expect(m.file).toBe("Praxis-LS-99-Test-FR-EN.mp4");
+    expect(m.captions).toEqual({ en: "Praxis-LS-99-Test-FR-EN.en.vtt", fr: "Praxis-LS-99-Test-FR-EN.fr.vtt" });
+    expect(m.poster).toBe("Praxis-LS-99-Test-FR-EN.jpg");
+    expect(m.chapters).toEqual([
+      { n: 1, title: { fr: "Un", en: "One" }, start: 0, end: 8.2 },
+      { n: 2, title: { fr: "Deux", en: "Two" }, start: 8.2, end: 20 },
+    ]);
+    expect(m.routes).toEqual(["/operations/files"]);
+    // The subtitle's split mark is a display hint, not words.
+    expect(m.cues[1].fr).toBe("Ouvrez «Files». Puis le reste.");
+    expect(checkManifest(m)).toEqual([]);
+  });
+
+  it("refuses to write a manifest the gate would refuse", () => {
+    const bad = { ...take, cues: [{ ...take.cues[0], en: "Hello \u2014 there." }] };
+    expect(() => buildManifest(plan, bad)).toThrow(/em dash/);
+  });
+
+  it("writes WebVTT the player can load", () => {
+    expect(vttStamp(62.5)).toBe("00:01:02.500");
+    const text = vtt([{ from: 0.35, to: 3.1, text: "Hello." }, { from: 4, to: 5, text: "a --> b" }]);
+    expect(text.startsWith("WEBVTT\n\n1\n00:00:00.350 --> 00:00:03.100\nHello.\n")).toBe(true);
+    expect(text).not.toMatch(/a --> b/);
   });
 });

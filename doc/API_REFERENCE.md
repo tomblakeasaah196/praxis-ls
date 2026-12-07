@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2075 |
+| Routes | 2089 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2075 mounted routes, grouped by path prefix.
+All 2089 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -120,6 +120,20 @@ All 2075 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/platform/health/summary` | — |
+
+### `platform/help-videos`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/platform/help-videos/` | — |
+| DELETE | `/api/platform/help-videos/:slug` | — |
+| PATCH | `/api/platform/help-videos/:slug` | — |
+| GET | `/api/platform/help-videos/:slug/preview` | — |
+| POST | `/api/platform/help-videos/:slug/revisions` | — |
+| POST | `/api/platform/help-videos/:slug/revisions/:revisionId/finish` | — |
+| POST | `/api/platform/help-videos/:slug/revisions/:revisionId/uploads` | — |
+| POST | `/api/platform/help-videos/:slug/uploads/:uploadId/finish` | — |
+| PUT | `/api/platform/help-videos/:slug/uploads/:uploadId/pieces/:n` | — |
 
 ### `platform/me`
 
@@ -1126,6 +1140,11 @@ All 2075 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/help/for-screen` | — |
 | GET | `/api/tenant/help/images/:chapter/:file` | — |
 | POST | `/api/tenant/help/search` | — |
+| GET | `/api/tenant/help/videos/` | — |
+| GET | `/api/tenant/help/videos/:slug` | — |
+| GET | `/api/tenant/help/videos/:slug/captions/:lang` | — |
+| GET | `/api/tenant/help/videos/:slug/poster` | — |
+| GET | `/api/tenant/help/videos/:slug/stream` | — |
 
 ### `tenant/hr`
 
