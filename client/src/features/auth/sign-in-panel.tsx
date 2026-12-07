@@ -51,6 +51,7 @@
  * signing in. "Not now" snoozes it for a week on this device.
  */
 import * as React from "react";
+import { useImageFallback } from "@/lib/use-image-fallback";
 import { tr } from "@/lib/i18n";
 import { useAuth } from "@/app/auth/auth-context";
 import { useBranding } from "@/app/branding/branding-context";
@@ -95,9 +96,9 @@ type Route = "passkey" | "pin" | "password";
  * way a missing one does, and a NEW url is tried afresh.
  */
 function IdentityAvatar({ url, name }: { url: string | null; name: string }) {
-  const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
-  if (url && failedUrl !== url) {
-    return <img src={url} alt="" className="login-identity-avatar" onError={() => setFailedUrl(url)} />;
+  const pic = useImageFallback(url);
+  if (url && !pic.failed) {
+    return <img ref={pic.ref} src={url} alt="" className="login-identity-avatar" />;
   }
   return (
     <span className="login-identity-initial" aria-hidden>
