@@ -511,7 +511,7 @@ working on this programme). It ticks its row here and adds to the change log (§
 |---|---|---|---|---|
 | **0** | This file, `doc/manual/README.md`, the eighth rule in `CLAUDE.md`, the pointer in `doc/TRAINING_VIDEOS.md` and the PR template. Docs only | Opus 5.5 · high | The planning chat | Done when merged |
 | **1 · Guide engine** | §12.1 | Opus 5.5 · xhigh | After PR 0, **in parallel with PR 2** | Done 07/12/2026 |
-| **2 · Video library** | §12.2 | Opus 5.5 · high | After PR 0, **in parallel with PR 1** | Built; the two videos are re-filmed once PR 1 merges (decision 17) |
+| **2 · Video library** | §12.2 | Opus 5.5 · high | After PR 0, **in parallel with PR 1** | Done 07/12/2026; the two videos are filmed in a follow-up PR (decision 17) |
 | **3 · Search, moments and Praxis AI** | §12.3 | Opus 5.5 · high | After PRs 1 **and** 2 merge | To do |
 | **Area chats** | §13, one per area | Opus 5.5 · high at least | After PR 1 (chapters) and PR 3 (videos in search); any number at once | JBS Praxis starts each |
 | **Later · tenant notes** | §11 | Opus 5.5 · high | After launch | Not planned |
@@ -802,3 +802,7 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   revisions, publish, unpublish, remove, the gate, ranged streams, tickets, the purge job), the console's
   **Help Videos** with its copy of the upload engine, and the player and library in the client. §7.1,
   §7.3, §7.4 and §9 corrected to what was built.
+- 07/12/2026 · JBS Praxis with the PR 2 chat · PR 2 merged after PR 1: PR 1's sibling mounting kept (the
+  loader change dropped), the library placed on `/help`, part 1's scene given **Trouver de l'aide /
+  Getting Help**. At JBS Praxis's request it merged once green, so filming both videos and committing
+  their manifests is a follow-up PR (TRAINING_VIDEOS §8).
