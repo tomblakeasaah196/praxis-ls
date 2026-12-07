@@ -8,7 +8,9 @@ const { asyncHandler } = require("../../utils/errors");
 module.exports = {
   search: asyncHandler(async (req, res) => {
     const { q, types, limit } = req.searchQuery;
-    const modules = registry.providers().map((p) => p.module);
+    // Self-gated providers (module: null) answer through their own gate in
+    // contextsFor; only module-gated ones are asked about here.
+    const modules = registry.providers().map((p) => p.module).filter(Boolean);
     // Grants are identity data — env-independent — so they resolve on the
     // identity schema; the rows come from the request's LIVE or TEST schema.
     const { allowed, contexts } = await req.identityDb(async (client) => {

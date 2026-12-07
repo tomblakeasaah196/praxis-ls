@@ -9,7 +9,10 @@
  * that neither declares a provider nor writes down why it has none.
  *
  * A provider file exports one provider or an array (client master answers for
- * clients AND their contacts). Two providers claiming one `type` is a load
+ * clients AND their contacts). A provider names the `module` whose `view` grant
+ * gates it, or is SELF-GATED: `module: null` and a `gate(identityClient, user)`
+ * that returns what this reader may receive (null for nothing). One of the two
+ * is required, and only one. Two providers claiming one `type` is a load
  * error, not a silent overwrite: the palette groups by type, and a duplicate
  * would merge two modules' results under one heading with one module's grant.
  */
@@ -31,6 +34,27 @@ function discoverProviderFiles(dir = MODULES_DIR, out = []) {
 
 let cached = null;
 
+/**
+ * Throws unless `p` is a provider: a type, a search, and who may see it
+ * declared one way or the other, never left out. Either a `module` whose `view`
+ * grant gates the whole group (every record provider), or `module: null` with a
+ * `gate` that answers per reader, for a provider that filters itself below any
+ * one module (the Help Center, whose sections are cut screen by screen and step
+ * by step; doc/HELP_CENTER.md §10).
+ */
+function checkProvider(p, where) {
+  if (!p || typeof p.search !== "function" || !p.type) {
+    throw new Error(`search provider in ${where} is malformed (needs type, search, and a module or a gate)`);
+  }
+  const gated = typeof p.gate === "function";
+  if (!p.module && !gated) {
+    throw new Error(`search provider "${p.type}" in ${where} declares neither a module nor a gate: nobody would decide who sees it`);
+  }
+  if (p.module && gated) {
+    throw new Error(`search provider "${p.type}" in ${where} declares both a module and a gate: one of them decides`);
+  }
+}
+
 /** Every provider, in a stable order (by file path, then declaration). */
 function providers() {
   if (cached) return cached;
@@ -39,15 +63,14 @@ function providers() {
   for (const file of discoverProviderFiles()) {
     // dynamic require: discovered under src/modules (trusted, local)
     const exported = require(file);
+    const where = path.relative(MODULES_DIR, file);
     for (const p of Array.isArray(exported) ? exported : [exported]) {
-      if (!p || typeof p.search !== "function" || !p.type || !p.module) {
-        throw new Error(`search provider in ${path.relative(MODULES_DIR, file)} is malformed (needs type, module, search)`);
-      }
+      checkProvider(p, where);
       if (seen.has(p.type)) {
-        throw new Error(`search type "${p.type}" is declared twice: ${seen.get(p.type)} and ${path.relative(MODULES_DIR, file)}`);
+        throw new Error(`search type "${p.type}" is declared twice: ${seen.get(p.type)} and ${where}`);
       }
-      seen.set(p.type, path.relative(MODULES_DIR, file));
-      all.push({ ...p, file: path.relative(MODULES_DIR, file).split(path.sep).join("/") });
+      seen.set(p.type, where);
+      all.push({ ...p, file: where.split(path.sep).join("/") });
     }
   }
   cached = all;
@@ -59,4 +82,4 @@ function reset() {
   cached = null;
 }
 
-module.exports = { providers, discoverProviderFiles, reset, MODULES_DIR };
+module.exports = { providers, checkProvider, discoverProviderFiles, reset, MODULES_DIR };

@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2047 |
-| Modules mounted | 144 |
+| Routes | 2075 |
+| Modules mounted | 145 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2047 mounted routes, grouped by path prefix.
+All 2075 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -327,7 +327,11 @@ All 2047 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/appraisals/cycles/:cycleId/reviews` | — |
 | POST | `/api/tenant/appraisals/cycles/:cycleId/score` | — |
 | POST | `/api/tenant/appraisals/cycles/:cycleId/status` | — |
+| GET | `/api/tenant/appraisals/cycles/:cycleId/targets` | — |
+| POST | `/api/tenant/appraisals/cycles/:cycleId/targets` | — |
+| GET | `/api/tenant/appraisals/departments` | — |
 | GET | `/api/tenant/appraisals/mine` | — |
+| POST | `/api/tenant/appraisals/mine/:appraisalId/self` | — |
 | GET | `/api/tenant/appraisals/reviews` | — |
 | GET | `/api/tenant/appraisals/reviews/:reviewId` | — |
 | POST | `/api/tenant/appraisals/reviews/:reviewId/lines/:appraisalId/rate` | — |
@@ -335,6 +339,12 @@ All 2047 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/appraisals/reviews/:reviewId/respond` | — |
 | POST | `/api/tenant/appraisals/reviews/:reviewId/submit` | — |
 | GET | `/api/tenant/appraisals/reviews/mine` | — |
+| DELETE | `/api/tenant/appraisals/targets/:targetId` | — |
+| PATCH | `/api/tenant/appraisals/targets/:targetId` | — |
+| GET | `/api/tenant/appraisals/templates` | — |
+| POST | `/api/tenant/appraisals/templates` | — |
+| DELETE | `/api/tenant/appraisals/templates/:templateId` | — |
+| PUT | `/api/tenant/appraisals/templates/:templateId` | — |
 
 ### `tenant/approvals`
 
@@ -493,6 +503,7 @@ All 2047 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/candidates/:id/timeline` | — |
 | POST | `/api/tenant/candidates/bulk-status` | — |
 | GET | `/api/tenant/candidates/people` | — |
+| GET | `/api/tenant/candidates/stage-counts` | — |
 | GET | `/api/tenant/candidates/templates` | — |
 | DELETE | `/api/tenant/candidates/templates/:key/:language` | — |
 | PUT | `/api/tenant/candidates/templates/:key/:language` | — |
@@ -840,7 +851,12 @@ All 2047 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/documents/` | — |
 | DELETE | `/api/tenant/documents/:id` | — |
 | GET | `/api/tenant/documents/:id` | — |
+| GET | `/api/tenant/documents/:id/activity` | — |
 | GET | `/api/tenant/documents/:id/download` | — |
+| GET | `/api/tenant/documents/:id/versions` | — |
+| GET | `/api/tenant/documents/activity` | — |
+| GET | `/api/tenant/documents/tiles` | — |
+| GET | `/api/tenant/documents/types` | — |
 
 ### `tenant/drivers`
 
@@ -880,6 +896,7 @@ All 2047 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/employees/:id/reports` | — |
 | POST | `/api/tenant/employees/:id/status` | — |
 | GET | `/api/tenant/employees/:id/team` | — |
+| GET | `/api/tenant/employees/departments` | — |
 | GET | `/api/tenant/employees/document-types` | — |
 | GET | `/api/tenant/employees/drivers` | — |
 | POST | `/api/tenant/employees/import/commit` | — |
@@ -889,6 +906,7 @@ All 2047 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/employees/mine` | — |
 | GET | `/api/tenant/employees/org-chart` | — |
 | GET | `/api/tenant/employees/org-chart/pdf` | — |
+| GET | `/api/tenant/employees/org-chart/presence` | — |
 | GET | `/api/tenant/employees/readiness-requirements` | — |
 | GET | `/api/tenant/employees/roster` | — |
 
@@ -1099,6 +1117,16 @@ All 2047 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/goods-received/:id` | — |
 | POST | `/api/tenant/goods-received/:id/send-to-warehouse` | — |
 
+### `tenant/help`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/help/` | — |
+| GET | `/api/tenant/help/chapters/:slug` | — |
+| GET | `/api/tenant/help/for-screen` | — |
+| GET | `/api/tenant/help/images/:chapter/:file` | — |
+| POST | `/api/tenant/help/search` | — |
+
 ### `tenant/hr`
 
 | Method | Path | Body validated |
@@ -1241,6 +1269,7 @@ All 2047 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/leave/ledger/:employeeId` | — |
 | GET | `/api/tenant/leave/mine` | — |
 | POST | `/api/tenant/leave/mine` | — |
+| POST | `/api/tenant/leave/mine/:id/cancel` | — |
 | GET | `/api/tenant/leave/mine/balances` | — |
 | GET | `/api/tenant/leave/types` | — |
 | POST | `/api/tenant/leave/types` | — |
@@ -1557,6 +1586,7 @@ All 2047 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/notifications/push/subscribe` | — |
 | POST | `/api/tenant/notifications/push/test` | — |
 | POST | `/api/tenant/notifications/read-all` | — |
+| GET | `/api/tenant/notifications/summary` | — |
 | GET | `/api/tenant/notifications/unread-count` | — |
 
 ### `tenant/numbering-schemes`
@@ -1682,6 +1712,7 @@ All 2047 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/payroll/advances/:advanceId/evidence` | — |
 | POST | `/api/tenant/payroll/advances/:advanceId/evidence` | — |
 | GET | `/api/tenant/payroll/advances/mine` | — |
+| GET | `/api/tenant/payroll/advances/summary` | — |
 | GET | `/api/tenant/payroll/config` | — |
 | POST | `/api/tenant/payroll/config` | — |
 | GET | `/api/tenant/payroll/config/effective` | — |
@@ -2412,6 +2443,7 @@ All 2047 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/sops/rules/:id` | — |
 | GET | `/api/tenant/sops/rules/:id` | — |
 | PATCH | `/api/tenant/sops/rules/:id` | — |
+| GET | `/api/tenant/sops/summary` | — |
 
 ### `tenant/statements`
 
@@ -2717,6 +2749,7 @@ All 2047 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/vacancies/:id/questions/generate` | — |
 | POST | `/api/tenant/vacancies/:id/score-all` | — |
 | POST | `/api/tenant/vacancies/:id/status` | — |
+| GET | `/api/tenant/vacancies/board-counts` | — |
 | GET | `/api/tenant/vacancies/careers-link` | — |
 | POST | `/api/tenant/vacancies/draft` | — |
 | GET | `/api/tenant/vacancies/hiring-entities` | — |

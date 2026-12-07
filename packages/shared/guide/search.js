@@ -26,6 +26,11 @@ const SYNONYM_WEIGHT = 0.7;
 const SLIP_WEIGHT = 0.6;
 const PREFIX_WEIGHT = 0.8;
 
+// Groups of the synonym list that say what a person WANTS, not what they want
+// it about: "how to" and "help" narrow ⌘K to the guide (search.service's type
+// hint); inside the guide they name nothing, so they expand to nothing.
+const INTENT = new Set(["help"]);
+
 // The words a "how do I" question is wrapped in, English and French. Not the
 // words of the product: "post", "open" and "new" stay searchable.
 const LITTLE = new Set([
@@ -134,7 +139,7 @@ function groupsOf(index, q, prefix) {
     if (!little) {
       put(t, 1);
       const c = synonyms.conceptOf(w);
-      if (c) for (const s of conceptTerms(c)) put(s, SYNONYM_WEIGHT);
+      if (c && !INTENT.has(c)) for (const s of conceptTerms(c)) put(s, SYNONYM_WEIGHT);
       if (t.length >= 4 && !index.postings.has(t)) for (const v of vocab) if (oneSlip(t, v)) put(v, SLIP_WEIGHT);
     }
     if (last && typing) {
@@ -150,7 +155,7 @@ function groupsOf(index, q, prefix) {
   for (let n = 2; n <= 3; n++) {
     for (let i = 0; i + n <= raw.length; i++) {
       const c = synonyms.conceptOf(raw.slice(i, i + n).join(" "));
-      if (!c) continue;
+      if (!c || INTENT.has(c)) continue;
       const alt = new Map(conceptTerms(c).map((s) => [s, SYNONYM_WEIGHT]));
       if (alt.size) groups.push(alt);
     }
