@@ -180,11 +180,14 @@ marks:
 |---|---|
 | `open` | The route to open (in TEST, on the filming copy) |
 | `as` | Who is signed in: a key of `scripts/video/cast.js` (`patrick` CEO, `nadege` Management and Operations, `brice` and `carine` Operations, `serge` Finance). A role the area needs and the cast lacks is added to the cast, never in the spec |
+| `ground` | Only for a signed-out picture (no `as`): `invite <who>` opens a fresh invitation of that person (`open` is `/reset-password`, the invitation's page); `authenticator <who>` turns the authenticator app on for them for the picture and off after; `person <who>` changes nothing. A `fill` value may then say `{email}`, `{password}` and, with `authenticator`, `{code}`, so no address or secret is written in a chapter |
+| `env` | `test` (default, where the sample data is) or `live` |
 | `device` | `both` (default), `desktop` or `phone` |
 | `do` | Steps before the picture: `click`, `fill: <target> = <text>`, `select: <target> = <option>`, `press: <key>`, `wait: <target or ms>`, `upload: <target> = <sample>` (a made-up file under `scripts/guide/samples/`, never a real document). A step starting `phone ` or `desktop ` runs on that device only |
 | `marks` | `n: <target> \| <what it is>`: a numbered marker on the target, and its legend under the picture. Targets are a role and a name (`button "Post"`, `label "Date"`, `row "DLA-IMP-2026-0142"`) or a CSS selector |
 | `crop` | `page` (default), `viewport`, `modal`, or a selector |
 | `sources` | Extra code paths the picture depends on (it goes stale when they change) |
+| `hide` | Extra selectors to hide before the picture, beyond what the script always hides |
 
 Every picture is taken on desktop (1440 × 900) and on a phone (390 × 844) unless `device` says otherwise.
 When the phone reaches a screen another way (the bottom bar's sheet, not the ribbon), write two sentences

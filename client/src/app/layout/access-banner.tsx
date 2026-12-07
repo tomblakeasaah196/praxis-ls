@@ -36,7 +36,7 @@ export function AccessBanner() {
   if (!grantNotice) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[65] w-[min(26rem,calc(100vw-2rem))]">
+    <div data-transient="" className="pointer-events-none fixed bottom-4 right-4 z-[65] w-[min(26rem,calc(100vw-2rem))]">
       <Callout
         tone="info"
         className="pointer-events-auto bg-card shadow-[var(--shadow-l)]"

@@ -38,3 +38,9 @@ client/dist/
 platform-console/dist/
 *.md
 !README.md
+# ...except the Help Center (doc/HELP_CENTER.md §5.1): its chapters, pictures and
+# video manifests are read at runtime by src/modules/help and ship with each
+# release. Last, so it wins over `doc/` and `*.md` above. CI's docker-build job
+# asserts the chapters are in the image and the rest of doc/ is not.
+!doc/manual/
+!doc/manual/**

@@ -165,7 +165,8 @@ const STAFF = { platform_user_id: "00000000-0000-4000-8000-000000000001", role: 
 function app({ caps = ["help.read", "help.write"] } = {}) {
   const a = express();
   a.use(express.json());
-  a.use("/api/tenant/help/videos", routes.router);
+  // help.routes.js signs the reader in, then mounts this router below /help.
+  a.use("/api/tenant/help", require("../../src/middleware/auth").authMiddleware, routes.router);
   a.use("/api/platform/help-videos", (req, _res, next) => {
     req.platformUser = STAFF;
     req.platformCaps = new Set(caps);

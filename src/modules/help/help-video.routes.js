@@ -2,8 +2,9 @@
 /**
  * The help video library's routes (doc/HELP_CENTER.md §7, §9). One file, three routers:
  *
- *   router          readers, mounted by the module loader at /api/tenant/help/videos (a PART of the
- *                   help module, mounted before help.routes.js; see module-loader.js);
+ *   router          readers, at /api/tenant/help/videos: help.routes.js mounts every sibling
+ *                   help-*.routes.js below its own routes, after it has authenticated the reader,
+ *                   so this router answers under /videos and does not authenticate again;
  *   platformRouter  Praxis staff, mounted by platform.routes.js at /api/platform/help-videos, after
  *                   platformAuth, every route behind help.read or help.write;
  *   mediaRouter     the bytes a <video>, <track> or <img> loads with a ticket, mounted at
@@ -11,20 +12,20 @@
  *                   preview is on the admin host and the reader's player on the tenant's.
  */
 const express = require("express");
-const { authMiddleware } = require("../../middleware/auth");
 const { requireCap } = require("../../middleware/platform-auth");
 const c = require("./help-video.controller");
 const v = require("./help-video.validator");
 const { PIECE_BYTES } = require("./help-video.files");
 
-/* ── readers ── */
+/* ── readers (signed in by help.routes.js) ── */
+const videos = express.Router();
+videos.get("/", c.library);
+videos.get("/:slug", v.slugParams, c.video);
+videos.get("/:slug/stream", v.slugParams, c.readerMedia("video"));
+videos.get("/:slug/captions/:lang", v.readerPartParams, c.readerMedia("captions"));
+videos.get("/:slug/poster", v.slugParams, c.readerMedia("poster"));
 const router = express.Router();
-router.use(authMiddleware);
-router.get("/", c.library);
-router.get("/:slug", v.slugParams, c.video);
-router.get("/:slug/stream", v.slugParams, c.readerMedia("video"));
-router.get("/:slug/captions/:lang", v.readerPartParams, c.readerMedia("captions"));
-router.get("/:slug/poster", v.slugParams, c.readerMedia("poster"));
+router.use("/videos", videos);
 
 /* ── Praxis staff ── */
 const platformRouter = express.Router();
@@ -46,4 +47,4 @@ platformRouter.delete("/:slug", write, v.slugParams, c.staffRemove);
 const mediaRouter = express.Router();
 mediaRouter.get("/:slug/:part", v.ticketParams, c.ticketMedia);
 
-module.exports = { basePath: "/help/videos", feature: null, idParam: "text", router, platformRouter, mediaRouter };
+module.exports = { router, platformRouter, mediaRouter };

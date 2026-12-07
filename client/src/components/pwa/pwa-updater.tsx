@@ -96,7 +96,7 @@ export function PwaUpdater() {
   if (!updateReady && !offlineReady) return null;
 
   return (
-    <div className="fixed inset-x-0 top-3 z-[70] flex justify-center px-3">
+    <div data-transient="" className="fixed inset-x-0 top-3 z-[70] flex justify-center px-3">
       <div className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border bg-popover p-3 pl-4 shadow-l">
         <div className="min-w-0 flex-1">
           {updateReady ? (

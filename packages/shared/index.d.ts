@@ -1888,3 +1888,123 @@ export declare namespace access {
   const roleCreate: z.ZodType<RoleCreateInput, unknown>;
   const roleUpdate: z.ZodType<RoleUpdateInput, unknown>;
 }
+
+/* ── Help Center (doc/HELP_CENTER.md §9) ─────────────────────────────────── */
+
+/** Text inside a block of the guide, already cut to the reader. */
+export type HelpInline =
+  | { t: "text" | "b" | "i" | "code"; v: string }
+  | { t: "link"; to: string; text: HelpInline[] }
+  | { t: "ref"; id: string; chapter: string; text: HelpInline[] }
+  | { t: "video"; slug: string; at: number; text: HelpInline[] }
+  | { t: "ext"; href: string; text: HelpInline[] };
+
+export type HelpDevice = "desktop" | "phone";
+
+export type HelpBlock =
+  | { kind: "para"; inlines: HelpInline[] }
+  | { kind: "heading"; title: string }
+  | { kind: "note"; label: "Tip" | "Important" | "Note" | null; paras: HelpInline[][] }
+  | { kind: "picture"; shot: string; alt: string; devices: HelpDevice[]; marks?: { n: number; legend: string }[] }
+  | { kind: "code"; text: string }
+  | { kind: "table"; head: HelpInline[][]; rows: { cells: HelpInline[][] }[] }
+  | { kind: "list"; items: { inlines: HelpInline[]; blocks: HelpBlock[] }[] }
+  | { kind: "steps"; items: { n: number; inlines: HelpInline[]; blocks: HelpBlock[] }[] }
+  | { kind: "task"; id: string; title: string; blocks: HelpBlock[] };
+
+export type HelpSection = { kind: "section"; id: string; title: string; screen: string | null; blocks: HelpBlock[] };
+
+export type HelpChapter = {
+  slug: string;
+  title: string;
+  summary: string;
+  area: string | null;
+  order: number | null;
+  intro: HelpBlock[];
+  sections: HelpSection[];
+};
+
+export type HelpContents = {
+  chapters: {
+    slug: string;
+    title: string;
+    summary: string;
+    area: string | null;
+    order: number | null;
+    sections: { id: string; title: string; screen: string | null; tasks: { id: string; title: string }[] }[];
+  }[];
+  videos: unknown[];
+  ask: boolean;
+  meaning: boolean;
+};
+
+export type HelpForScreen = {
+  route: string;
+  sections: {
+    chapter: string;
+    chapterTitle: string;
+    id: string;
+    title: string;
+    lead: HelpInline[] | null;
+    tasks: { id: string; title: string }[];
+    steps: { task: string | null; items: { n: number; inlines: HelpInline[] }[]; more: boolean } | null;
+  }[];
+  moments: unknown[];
+};
+
+export type HelpSearchResult = {
+  kind: "section" | "task";
+  id: string;
+  title: string;
+  chapter: string;
+  chapterTitle: string;
+  section: { id: string; title: string };
+  screen: string | null;
+  step: number | null;
+  text: string | null;
+  score: number;
+};
+
+export type HelpSearchResults = { results: HelpSearchResult[]; total: number; offset: number; limit: number };
+
+export type HelpSearchBody = { q: string; offset?: number; limit?: number; prefix?: boolean };
+
+export declare namespace help {
+  const SLUG_RE: RegExp;
+  const PICTURE_FILE_RE: RegExp;
+  const LIMITS: Readonly<{ q: number; route: number; page: number; offset: number }>;
+  const chapterParams: z.ZodType<{ slug: string }, unknown>;
+  const imageParams: z.ZodType<{ chapter: string; file: string }, unknown>;
+  const forScreenQuery: z.ZodType<{ route: string }, unknown>;
+  /** POST /help/search: the words travel in the body, never in an address. */
+  const searchBody: z.ZodType<HelpSearchBody, unknown>;
+  const inline: z.ZodType<HelpInline, unknown>;
+  const block: z.ZodType<HelpBlock, unknown>;
+  const chapter: z.ZodType<HelpChapter, unknown>;
+  const contents: z.ZodType<HelpContents, unknown>;
+  const forScreen: z.ZodType<HelpForScreen, unknown>;
+  const searchResult: z.ZodType<HelpSearchResult, unknown>;
+  const searchResults: z.ZodType<HelpSearchResults, unknown>;
+  /** `/help?id=<section or task>&step=<n>`: where a result opens. */
+  function helpHref(id: string, step?: number | null): string;
+}
+
+/** `GET /permissions/mine`'s answer, as much of it as the route rules read. */
+export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean };
+
+export declare namespace routeAccess {
+  /** The signed-in person's own account pages: a session is enough. */
+  const OWN_ACCOUNT: ReadonlyArray<string>;
+  /** Pages the server grants per record, beyond the module grant. */
+  const RECORD_GRANTED: ReadonlyArray<string>;
+  type RouteModel = unknown;
+  function buildRouteModel(input: {
+    registry: { screens: { route: string; module_key: string | null }[]; hubs?: { route: string }[] };
+    areas: unknown[] | string;
+  }): RouteModel;
+  function moduleForPath(model: RouteModel, pathname: string): string | null | undefined;
+  function gatingModulesForPath(model: RouteModel, pathname: string): string[];
+  function canOpenRoute(access: RouteAccessReader, pathname: string, model: RouteModel): boolean;
+  function canDo(access: RouteAccessReader, module: string, action: string): boolean;
+  function parseAreas(source: string): unknown[];
+}

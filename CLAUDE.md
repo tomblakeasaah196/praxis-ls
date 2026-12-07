@@ -350,8 +350,8 @@ that answers "how do I…" with the section AND the exact video moment. Each
 reader receives only what they may open, filtered on the server down to the
 step. Decisions of 07/12/2026 are in its §2 and are not re-opened in a build.
 
-Enforced by `npm run check:guide` from the repo ROOT (built in Help Center
-PR 1; until then by review). It fails a chapter whose route, section link,
+Enforced by `npm run check:guide` from the repo ROOT, in `npm run ci` and CI.
+A picture is retaken with `npm run guide:shots` on a local filming copy. It fails a chapter whose route, section link,
 grant, picture or video moment does not exist, a **bold** name not found in
 `client/src`, a stale picture, a tenant's name or an em dash in the text, and a
 PR that changes a covered screen without touching its chapter or retaking its

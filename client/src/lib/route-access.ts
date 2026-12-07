@@ -62,7 +62,7 @@ import * as React from "react";
 import { SCREENS, moduleForRoute } from "@/app/screen-registry";
 import { areaForPath, sectionRoute } from "@/app/layout/areas";
 import type { GrantAction, NavAccess } from "@/lib/nav-access";
-import { transitionActions } from "@praxis/shared";
+import { routeAccess, transitionActions } from "@praxis/shared";
 import { useShell } from "@/app/layout/shell-context";
 
 /**
@@ -120,12 +120,11 @@ export function moduleForPath(pathname: string): string | null | undefined {
  */
 // Both moved to My Workspace on 4 Dec 2026. The old addresses redirect there,
 // and stay listed so a link to one is never refused on the way.
-const OWN_ACCOUNT = [
-  "/workspace/my-security",
-  "/workspace/notifications",
-  "/security/my-security",
-  "/notifications",
-];
+//
+// The list itself lives in `@praxis/shared` (routeAccess) since the Help Center
+// (07/12/2026): the server cuts the guide to its reader with a twin of
+// canOpenRoute, and the two must agree on which pages need no grant.
+const { OWN_ACCOUNT, RECORD_GRANTED } = routeAccess;
 
 /**
  * Pages whose server grants access PER RECORD, beyond the module grant.
@@ -138,7 +137,7 @@ const OWN_ACCOUNT = [
  * served them. The server is the boundary: a person with neither the grant
  * nor a live view gets its 403, and the page says so.
  */
-const RECORD_GRANTED = ["/hr/candidates"];
+// RECORD_GRANTED: ["/hr/candidates"], from @praxis/shared with OWN_ACCOUNT above.
 
 /**
  * Every module that would open this path. EMPTY means "no grant is required" —

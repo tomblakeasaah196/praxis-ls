@@ -22,6 +22,8 @@
     "check:dashes": "node scripts/check-dashes.js",
     "check:dates": "node scripts/check-date-format.js",
     "check:search": "node scripts/check-search-registry.js",
+    "check:guide": "node scripts/check-guide.js",
+    "guide:shots": "node scripts/guide/shoot.js",
     "check:workbook": "node doc/workbook/check-workbook.mjs",
     "marketing:capture": "node scripts/marketing/capture-screens.mjs",
     "format": "prettier --write .",

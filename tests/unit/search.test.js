@@ -233,7 +233,8 @@ describe("the providers", () => {
     expect(text).not.toMatch(/pending:\/\/%'\s*OR/);
   });
 
-  it.each(registry.providers().map((p) => [p.type, p]))("%s: real columns, folded, limited, gated by a module", async (_t, p) => {
+  // Record providers: every one but the self-gated, which reads no table.
+  it.each(registry.providers().filter((p) => p.module).map((p) => [p.type, p]))("%s: real columns, folded, limited, gated by a module", async (_t, p) => {
     expect(p.module).toMatch(/^MOD-/);
     const c = fakeClient(() => [{ id: "x1", ref: "R-1", title: "T" }]);
     // A restricting provider is searched with what its reader may reach.
@@ -250,6 +251,70 @@ describe("the providers", () => {
 
   it("refuses a provider without a module key", () => {
     expect(() => recordProvider({ type: "x", label: { en: "X", fr: "X" }, route: "/x", from: "x", columns: ["x.a"], select: "1", url: () => "/" })).toThrow(/module/);
+  });
+});
+
+/**
+ * SELF-GATED PROVIDERS (Help Center PR 1, doc/HELP_CENTER.md §10). Help has no
+ * module whose `view` grant could gate it, and filters itself, reader by reader,
+ * below any one. So a provider may declare `module: null` and a `gate`; and the
+ * registry still refuses one that declares neither, which is the property the
+ * `module` requirement existed to keep: somebody always decides who sees it.
+ */
+describe("a self-gated provider", () => {
+  const search = async () => [{ id: "h1", type: "self", title: "A section", url: "/help?id=h1" }];
+
+  it("is refused when it declares neither a module nor a gate", () => {
+    expect(() => registry.checkProvider({ type: "x", module: null, search }, "x.search.js")).toThrow(/neither a module nor a gate/);
+    expect(() => registry.checkProvider({ type: "x", search }, "x.search.js")).toThrow(/neither a module nor a gate/);
+  });
+
+  it("is refused when it declares both", () => {
+    expect(() => registry.checkProvider({ type: "x", module: "MOD-03", gate: async () => ({}), search }, "x.search.js")).toThrow(/both/);
+  });
+
+  it("is accepted with module: null and a gate, and so is a record provider", () => {
+    expect(() => registry.checkProvider({ type: "x", module: null, gate: async () => ({}), search }, "x.search.js")).not.toThrow();
+    expect(() => registry.checkProvider({ type: "x", module: "MOD-03", search }, "x.search.js")).not.toThrow();
+  });
+
+  it("the Help Center's is one", () => {
+    const help = registry.providers().find((p) => p.type === "help");
+    expect(help).toMatchObject({ module: null, route: "/help" });
+    expect(typeof help.gate).toBe("function");
+  });
+
+  it("runs only with what its gate returned for this person: no answer is nothing", async () => {
+    const all = registry.providers();
+    const spy = jest.spyOn(registry, "providers").mockReturnValue([{ type: "self", module: null, gate: async () => null, label: { en: "S", fr: "S" }, route: "/help", search: jest.fn(search) }]);
+    try {
+      const without = await service.search(fakeClient(), { q: "section", allowed: new Set(), contexts: {} });
+      expect(without.groups).toEqual([]);
+      const p = registry.providers()[0];
+      expect(p.search).not.toHaveBeenCalled();
+      const withReader = await service.search(fakeClient(), { q: "section", allowed: new Set(), contexts: { self: { canOpen: () => true } } });
+      expect(withReader.groups.map((g) => g.type)).toEqual(["self"]);
+      expect(p.search.mock.calls[0][1].context).toEqual({ canOpen: expect.any(Function) });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(registry.providers()).toBe(all);
+  });
+
+  it("contextsFor asks a gate for the person, and a module-gated prepare only when allowed", async () => {
+    const gateFn = jest.fn(async () => ({ reader: true }));
+    const prepare = jest.fn(async () => ({ scoped: true }));
+    const spy = jest.spyOn(registry, "providers").mockReturnValue([
+      { type: "self", module: null, gate: gateFn, search },
+      { type: "doc", module: "MOD-70", prepare, search },
+    ]);
+    try {
+      expect(await service.contextsFor({}, { user_id: "u" }, new Set())).toEqual({ self: { reader: true } });
+      expect(prepare).not.toHaveBeenCalled();
+      expect(await service.contextsFor({}, { user_id: "u" }, new Set(["MOD-70"]))).toEqual({ self: { reader: true }, doc: { scoped: true } });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

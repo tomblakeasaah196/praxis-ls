@@ -1,0 +1,153 @@
+"use strict";
+/**
+ * The server's twin of canOpenRoute (packages/shared/guide/access.js), held to
+ * the client's own cases (`client/src/lib/route-access.test.ts`) over the REAL
+ * `screen-registry.json` and `areas.ts`, as the client's are. The client's
+ * `route-access-twin.test.ts` then runs both implementations over every
+ * registered route and fails on the first disagreement; this file keeps the
+ * server's reading honest on its own side, in the backend suite CI runs.
+ */
+
+const fs = require("fs");
+const path = require("path");
+const ra = require("../../packages/shared/guide/access");
+
+const ROOT = path.join(__dirname, "..", "..");
+const model = ra.buildRouteModel({
+  registry: JSON.parse(fs.readFileSync(path.join(ROOT, "client/src/app/screen-registry.json"), "utf8")),
+  areas: fs.readFileSync(path.join(ROOT, "client/src/app/layout/areas.ts"), "utf8"),
+});
+
+const user = (modules, isCeo = false) => ({ modules, isCeo });
+const moduleForPath = (p) => ra.moduleForPath(model, p);
+const gating = (p) => ra.gatingModulesForPath(model, p);
+const canOpen = (u, p) => ra.canOpenRoute(u, p, model);
+
+describe("moduleForPath (server twin)", () => {
+  it("resolves a registered screen, a detail path and the longest prefix", () => {
+    expect(moduleForPath("/finance/invoices")).toBe("MOD-51");
+    expect(moduleForPath("/finance/invoices/8f2c1d40-0000-4000-8000-000000000000")).toBe("MOD-51");
+    expect(moduleForPath("/finance/journals")).toBe("MOD-55");
+    expect(moduleForPath("/finance/journals/new")).toBe("MOD-55");
+  });
+
+  it("matches `/` exactly and never as a prefix", () => {
+    expect(moduleForPath("/")).toBe("MOD-00A");
+    expect(moduleForPath("/fleet")).not.toBe("MOD-00A");
+  });
+
+  it("ignores a query string, a hash and a trailing slash", () => {
+    expect(moduleForPath("/finance/invoices?tab=draft")).toBe("MOD-51");
+    expect(moduleForPath("/finance/invoices#row-3")).toBe("MOD-51");
+    expect(moduleForPath("/finance/invoices/")).toBe("MOD-51");
+  });
+
+  it("does not let a route prefix-match a sibling that starts the same way", () => {
+    expect(moduleForPath("/my-appearance")).toBeNull();
+  });
+
+  it("says undefined for an unregistered path and null for an ungated one", () => {
+    expect(moduleForPath("/nothing-here-at-all")).toBeUndefined();
+    expect(moduleForPath("/help")).toBeNull();
+  });
+});
+
+describe("a hub landing page is gated by its sections (server twin)", () => {
+  it("resolves an unregistered hub to its sections' modules, disjunctively", () => {
+    expect(moduleForPath("/finance")).toBeUndefined();
+    expect(gating("/finance").length).toBeGreaterThan(1);
+    expect(gating("/finance")).toContain("MOD-51");
+    expect(canOpen(user(["MOD-55"]), "/finance")).toBe(true);
+    expect(canOpen(user(["MOD-33", "MOD-35"]), "/finance")).toBe(false);
+    expect(canOpen(user(["MOD-55"]), "/finance/invoices")).toBe(false);
+    expect(canOpen(user(["MOD-55"]), "/finance/journals")).toBe(true);
+    expect(canOpen(user(["MOD-51"]), "/wms")).toBe(false);
+    expect(canOpen(user(["MOD-35"]), "/wms")).toBe(true);
+  });
+
+  it("leaves no area landing page ungated by accident", () => {
+    const wideOpen = model.areas.filter((a) => a.basePath && gating(a.basePath).length === 0).map((a) => a.basePath);
+    expect(wideOpen).toEqual([]);
+  });
+
+  it("reads every area of areas.ts", () => {
+    // Each area literal names its basePath as a string; the type and the
+    // helpers name it as `string` or a parameter. One parsed area per literal.
+    const { stripComments } = require("../../packages/shared/guide/areas");
+    const src = stripComments(fs.readFileSync(path.join(ROOT, "client/src/app/layout/areas.ts"), "utf8"));
+    const literals = (src.match(/basePath:\s*"/g) || []).length;
+    expect(model.areas).toHaveLength(literals);
+    expect(model.areas.find((a) => a.key === "finance").sections.length).toBeGreaterThan(5);
+  });
+});
+
+describe("own account and record-granted pages (server twin)", () => {
+  const finance = user(["MOD-51"]);
+
+  it("opens a person's own pages whatever their role", () => {
+    expect(canOpen(finance, "/workspace/my-security")).toBe(true);
+    expect(canOpen(finance, "/workspace/my-security?highlight=passkey")).toBe(true);
+    expect(canOpen(finance, "/security/my-security")).toBe(true);
+    expect(canOpen(finance, "/workspace/notifications")).toBe(true);
+    expect(canOpen(user([]), "/workspace/notifications")).toBe(true);
+    expect(canOpen(finance, "/notifications")).toBe(true);
+  });
+
+  it("still refuses Governance & Security", () => {
+    for (const p of ["/governance/users", "/governance/roles", "/governance", "/governance/workflows", "/governance/approvals"]) {
+      expect(canOpen(finance, p)).toBe(false);
+    }
+  });
+
+  it("opens a record-granted page's records, which the server decides", () => {
+    expect(gating("/hr/candidates/abc")).toEqual([]);
+  });
+});
+
+describe("canOpenRoute (server twin)", () => {
+  it.each([
+    ["/finance/journals", "MOD-55"],
+    ["/finance/receivables", "MOD-52"],
+    ["/finance/chart-of-accounts", "MOD-06"],
+    ["/finance/proformas", "MOD-50"],
+  ])("%s is gated by %s", (route, module) => {
+    expect(moduleForPath(route)).toBe(module);
+  });
+
+  it("allows a granted module and refuses another, detail pages too", () => {
+    expect(canOpen(user(["MOD-51"]), "/finance/invoices")).toBe(true);
+    expect(canOpen(user(["MOD-33"]), "/finance/invoices")).toBe(false);
+    expect(canOpen(user(["MOD-33"]), "/finance/invoices/8f2c")).toBe(false);
+    expect(canOpen(user(["MOD-55"]), "/finance/journals")).toBe(true);
+    expect(canOpen(user(["MOD-05"]), "/finance/journals")).toBe(false);
+  });
+
+  it("lets a CEO with no grant rows through, as rbac.js does", () => {
+    expect(canOpen(user([], true), "/finance/invoices")).toBe(true);
+  });
+
+  it("opens an ungated and an unregistered route to anyone", () => {
+    expect(canOpen(user([]), "/help")).toBe(true);
+    expect(canOpen(user([]), "/some/screen/nobody/registered")).toBe(true);
+  });
+
+  it("compares keys case-insensitively", () => {
+    expect(canOpen(user(["mod-51"]), "/finance/invoices")).toBe(true);
+  });
+});
+
+describe("canDo (server twin)", () => {
+  const serge = { modules: ["MOD-55"], actions: { "MOD-55": ["create"] } };
+
+  it("reads view from the modules and the rest from the action grants", () => {
+    expect(ra.canDo(serge, "MOD-55", "view")).toBe(true);
+    expect(ra.canDo(serge, "mod-55", "create")).toBe(true);
+    expect(ra.canDo(serge, "MOD-55", "approve")).toBe(false);
+    expect(ra.canDo(serge, "MOD-51", "view")).toBe(false);
+  });
+
+  it("lets the CEO do everything, and nobody anything without an answer", () => {
+    expect(ra.canDo({ modules: [], isCeo: true }, "MOD-99", "delete")).toBe(true);
+    expect(ra.canDo(null, "MOD-55", "view")).toBe(false);
+  });
+});

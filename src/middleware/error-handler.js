@@ -10,6 +10,8 @@ const { ZodError } = require("zod");
 const { logger } = require("../config/logger");
 const { AppError } = require("../utils/errors");
 const { report } = require("../shared/observability/error-reporter");
+// A typed search keeps its words out of every report, as out of the access log.
+const { loggableUrl } = require("./access-log");
 
 function notFoundHandler(req, res) {
   res.status(404).json({
@@ -69,12 +71,13 @@ function reportValidation(req, fields, code) {
     report(err, {
       origin: "server",
       severity: "notice",
-      route: `${req.method} ${req.originalUrl || req.path}`,
+      route: `${req.method} ${loggableUrl(req.originalUrl || req.path)}`,
       request_id: req.request_id,
       extra: { fields: Object.keys(fields || {}) },
     });
-  } catch {
-    /* reporting a validation failure must never break the 422 response */
+  } catch (reportErr) {
+    // Reporting a validation failure must never break the 422 response; the log keeps the trace.
+    logger.warn({ err: reportErr, request_id: req.request_id }, "validation report failed");
   }
 }
 
@@ -85,7 +88,7 @@ function errorHandler(err, req, res, _next) {
     const status = err.status || 500;
     if (status >= 500) {
       logger.error({ err, request_id }, err.message);
-      report(err, { origin: "server", route: `${req.method} ${req.originalUrl || req.path}`, request_id });
+      report(err, { origin: "server", route: `${req.method} ${loggableUrl(req.originalUrl || req.path)}`, request_id });
     }
     else {
       logger.warn({ request_id, code: err.code, status }, err.message);
@@ -145,7 +148,7 @@ function errorHandler(err, req, res, _next) {
     // programme is meant to end.
     if (status >= 500) {
       logger.error({ err, request_id, pg_code: err.code, constraint: err.constraint }, "pg schema error");
-      report(err, { origin: "server", route: `${req.method} ${req.originalUrl || req.path}`, request_id });
+      report(err, { origin: "server", route: `${req.method} ${loggableUrl(req.originalUrl || req.path)}`, request_id });
     } else {
       // `column`, `table` and `detail` alongside the code, because without them
       // this log line could not answer the only question anyone asks when a
@@ -222,7 +225,7 @@ function errorHandler(err, req, res, _next) {
   // is wiped on every deploy. Now it also reaches the error sink, with tenant,
   // user and request_id attached. Fire-and-forget: reporting must never turn a
   // handled 500 into an unhandled one.
-  report(err, { origin: "server", route: `${req.method} ${req.originalUrl || req.path}`, request_id });
+  report(err, { origin: "server", route: `${req.method} ${loggableUrl(req.originalUrl || req.path)}`, request_id });
   return res.status(500).json({
     error: { code: "INTERNAL_ERROR", message: "Something went wrong on our side — please try again.", reference: request_id },
     request_id,

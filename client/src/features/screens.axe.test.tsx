@@ -2263,13 +2263,41 @@ const AREAS: Area[] = [
         },
       },
       {
-        // Static content: zero network calls, so there is no loading or error
-        // state for this screen to be missing. Verified by reading it, not
-        // assumed — `grep -c "useList\|useResource\|tenant("` returns 0.
+        // The Help Center (doc/HELP_CENTER.md): its contents, already cut to
+        // the reader by the API. Getting Started stands first on its own, an
+        // area's chapter sits under Guides by Area.
         name: "Help",
         render: () => <HelpPage />,
-        routes: {},
-        states: ["populated"],
+        routes: {
+          "/help": {
+            chapters: [
+              {
+                slug: "getting-started",
+                title: "Getting Started",
+                summary: "Your first day: signing in, finding your way, and where to look when you are stuck.",
+                area: null,
+                order: 0,
+                sections: [
+                  { id: "gs-sign-in", title: "Sign In", screen: "/login", tasks: [{ id: "gs-sign-in-password", title: "Sign In With Your Password" }] },
+                  { id: "gs-search", title: "Search With ⌘K", screen: null, tasks: [] },
+                ],
+              },
+              {
+                slug: "finance",
+                title: "Finance",
+                summary: "Invoices, receipts and the ledger.",
+                area: "finance",
+                order: null,
+                sections: [{ id: "finance-invoices", title: "Invoices", screen: "/finance/invoices", tasks: [] }],
+              },
+            ],
+            videos: [],
+            ask: false,
+            meaning: false,
+          },
+        },
+        populatedProof: /Guides by Area/,
+        states: ["loading", "error", "populated"],
       },
       {
         name: "God Mode",

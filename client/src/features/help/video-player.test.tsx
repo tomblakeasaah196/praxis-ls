@@ -15,7 +15,7 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { VideoPlayerPage } from "./video-player";
-import { VideoLibraryPage } from "./video-library";
+import { VideoLibrary, VideoLibraryPage } from "./video-library";
 import { cueIndexAt, momentFromQuery, momentLink, seriesLine } from "./video-api";
 
 const VIDEO = {
@@ -145,5 +145,26 @@ describe("the library", () => {
   it("says so when there is nothing to watch", async () => {
     renderScreen(<VideoLibraryPage />, { routes: { "/help/videos": [] } });
     await waitFor(() => expect(screen.getByText("No videos for you yet")).toBeInTheDocument());
+  });
+
+  it("inside /help draws its heading only when there is something to watch", async () => {
+    const heading = <h2 id="help-videos">Videos Heading</h2>;
+    const { unmount } = renderScreen(<VideoLibrary empty="nothing" heading={heading} headingId="help-videos" />, {
+      routes: { "/help/videos": [] },
+    });
+    await waitFor(() => expect(screen.queryByText("Loading videos")).not.toBeInTheDocument());
+    expect(screen.queryByText("Videos Heading")).not.toBeInTheDocument();
+    expect(screen.queryByText("No videos for you yet")).not.toBeInTheDocument();
+    unmount();
+
+    renderScreen(<VideoLibrary empty="nothing" heading={heading} headingId="help-videos" />, {
+      routes: {
+        "/help/videos": [
+          { slug: "p1-first-steps", title: VIDEO.title, series: "Introduction", part: 1, parts: 2, duration: 134, chapters: VIDEO.chapters, poster: VIDEO.media.poster },
+        ],
+      },
+    });
+    expect(await screen.findByRole("region", { name: "Videos Heading" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /First Steps/ })).toBeInTheDocument();
   });
 });

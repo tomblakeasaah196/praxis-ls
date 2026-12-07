@@ -123,6 +123,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
+        // `data-transient`: comes and goes by itself, so a Help Center picture
+        // never catches it (scripts/guide/shoot.js hides every one).
+        data-transient=""
         className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2"
       >
         {toasts.map((t) => (

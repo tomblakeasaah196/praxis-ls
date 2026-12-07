@@ -75,6 +75,9 @@ const SYNONYMS = Object.freeze([
   { key: "message", words: ["message", "messages", "chat", "inbox", "boite de reception", "conversation", "conversations"] },
   { key: "warehouse", words: ["warehouse", "entrepot", "magasin", "stock", "inventory", "inventaire", "wms"] },
   { key: "leave", words: ["leave", "conge", "conges", "absence", "absences", "holiday", "vacation"] },
+  // The Help Center (doc/HELP_CENTER.md §3): "help" or "how to" typed first
+  // narrows ⌘K to the Help group, the way "facture 0042" narrows to invoices.
+  { key: "help", words: ["help", "aide", "how to", "how do i", "how can i", "comment faire", "guide", "manual", "manuel", "tutorial", "tutoriel", "mode d'emploi"] },
 ]);
 
 const FOLD_FROM = "àáâãäåāăąçćĉċčďđèéêëēĕėęěĝğġģĥħìíîïĩīĭįıĵķĺļľŀłñńņňòóôõöøōŏőœŕŗřśŝşšţťŧùúûüũūŭůűųŵýÿŷźżžæ";
