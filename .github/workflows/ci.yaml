@@ -570,6 +570,28 @@ jobs:
         # only; no database.
         run: node scripts/check-search-registry.js
 
+      - name: The guide follows the screens
+        # Help Center PR 1 (doc/HELP_CENTER.md §12.1, CLAUDE.md's eighth rule).
+        # Every chapter in doc/manual/ names screens, buttons, grants, pictures
+        # and video moments, and each can stop being true with no test going
+        # red. This fails on a route the registry lacks, a bold name client/src
+        # does not have, a stale or orphaned picture, a dash or a tenant's name,
+        # and (rule 9) a PR that changes a screen a chapter covers without
+        # touching the chapter, unless it says `Help-unchanged: <reason>`.
+        # Rule 9 compares with the base. On a pull request the checkout is
+        # GitHub's merge commit, one commit deep: its first parent IS the base
+        # and its second the PR's head, so the commit's own history is fetched
+        # and the PR's changes are HEAD^1 to HEAD. A push to main has no base
+        # and the gate says rule 9 was skipped.
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          if [ "$IS_PR" = "true" ]; then
+            git fetch --no-tags --quiet --depth=100 origin "$GITHUB_SHA"
+            export GUIDE_BASE=HEAD^1
+          fi
+          node scripts/check-guide.js
+
   # ---------------------------------------------------------------------------
   # TC-CI6 — migrations are never executed in CI; the first run is production.
   #
@@ -1673,6 +1695,23 @@ jobs:
             rev="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$img")"
             [ "$rev" = "$GITHUB_SHA" ] || { echo "::error::$img is labelled '$rev', not $GITHUB_SHA"; exit 1; }
           done
+
+      - name: The Help Center ships, and nothing else of doc/
+        # src/modules/help reads doc/manual/ at runtime, with the screen
+        # registry and areas.ts to cut each chapter to its reader (doc/
+        # HELP_CENTER.md §5.1). .dockerignore keeps doc/ out and lets the
+        # manual back in; this holds both halves, so a reordered ignore file
+        # cannot ship an empty Help Center or the legacy reference tree.
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint sh praxis-ls:ci -c '
+            set -e
+            for f in /app/doc/manual/getting-started.md /app/client/src/app/screen-registry.json /app/client/src/app/layout/areas.ts; do
+              [ -f "$f" ] || { echo "$f is not in the image"; exit 1; }
+            done
+            extra="$(find /app/doc -mindepth 1 -maxdepth 1 ! -name manual)"
+            [ -z "$extra" ] || { echo "doc/ beyond the manual is in the image: $extra"; exit 1; }
+            echo "the manual ships"'
 
       - name: The app runs as node and owns what it ships
         # The Dockerfile sets ownership with `COPY --chown` rather than a

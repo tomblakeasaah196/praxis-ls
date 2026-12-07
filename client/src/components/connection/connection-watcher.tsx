@@ -108,7 +108,7 @@ function RejectedChanges() {
   if (rejected.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 z-[59] w-full max-w-sm rounded-lg border border-bad/40 bg-card p-3 shadow-[var(--shadow-l)]">
+    <div data-transient="" className="fixed bottom-4 left-4 z-[59] w-full max-w-sm rounded-lg border border-bad/40 bg-card p-3 shadow-[var(--shadow-l)]">
       <p role="alert" className="text-sm font-medium text-bad">
         {rejected.length === 1
           ? "1 change wasn't saved"
