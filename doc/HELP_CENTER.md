@@ -52,9 +52,9 @@ Two products already do half of this each, and this design takes the best of bot
 
 Asked in the planning chat, answered by JBS Praxis. Numbered so a build chat can cite them.
 
-1. **Help everywhere.** One engine, several doors: a Help button in the desktop top bar and the
-   floating button's Help on a phone open the **Help panel** for the screen in view; `/help` is the
-   full Help Center; ⌘K has a Help group; Praxis AI answers how-to questions with sections and video
+1. **Help everywhere.** One engine, several doors: the Help the shell already has (the icon rail's
+   **Help** on desktop, the floating button's **Help** on a phone) opens the **Help panel** for the
+   screen in view; `/help` is the full Help Center; ⌘K has a Help group; Praxis AI answers how-to questions with sections and video
    moments (§3).
 2. **Repo files plus tenant notes.** The product guide is Markdown in `doc/manual/`, shipped with each
    release and checked by CI, the same for every tenant and filtered by each reader's grants. After
@@ -102,12 +102,21 @@ Decided in PR 0 by the planning chat, within those answers (re-open only with JB
 14. **The UI says "Help Center"**, matching the screen registry's existing "Help Center Settings". In
     French, later: "Centre d'aide".
 
+Asked again on 07/12/2026, after JBS Praxis pointed out the rail's existing Help:
+
+15. **The existing Help opens the Help panel.** No new Help button anywhere. The rail's **Help**
+    (desktop) and the floating button's **Help** (phone), one `help` quick action, open the panel for the
+    screen in view; `/help` is one press further, through **Open Help Center** (§3).
+16. **Two doors, one engine.** Praxis AI and Help stay two icons in the rail, each with one job. Help
+    reads, plays and searches the guide and the videos, and gives a short cited answer. Praxis AI is the
+    assistant for data and actions, and answers a how-to question from the same Help search with the same
+    section and video links (§10). Help works for every reader, AI on or off.
+
 ## 3 · Where help lives in the shell
 
 | Door | Desktop (md and up) | Phone (below md) | Opens |
 |---|---|---|---|
-| **Help button** | A question mark button in the top bar, just left of the bell (`app-shell.tsx`, beside `NotificationBell`), labelled **Help** for screen readers, with a `Tooltip` | Not in the top bar: the floating button's **Help** (`floating-actions.tsx`) | The Help panel, at the screen in view |
-| **Icon rail** | The rail's tail **Help** item (from `useQuickActions`, the same list the floating button uses) | (the floating button is the rail on a phone) | The Help panel |
+| **Help** (the one that exists) | The icon rail's **Help**, the question mark at the foot of the left rail (`icon-rail.tsx`, which renders `useQuickActions`) | The floating button's **Help** (`floating-actions.tsx`, the same `useQuickActions` list) | The Help panel, at the screen in view |
 | **Keyboard** | `?` when focus is not in a text field, as in most products; Escape closes | | The Help panel |
 | **Help panel** | A right-hand drawer built on the same Radix primitive as `praxis-drawer.tsx`; one drawer open at a time (opening Help closes Praxis AI and the other way round) | `Dialog` is already a bottom sheet at this width | See below |
 | **`/help`** | The full Help Center page | The same, one column | Search, Getting Started, chapters by area, the video library |
@@ -126,8 +135,18 @@ The Help panel, top to bottom:
 
 A screen with no section and no video shows the search box and Getting Started, never an empty panel.
 
+**No new Help button.** The shell already has one Help, in one place per device, and both come from the
+same `help` entry in `client/src/components/quick-actions.tsx`, which today only navigates to `/help`.
+PR 1 changes that entry's `onSelect` to open the panel, so the rail and the floating button change
+together and cannot drift. The top bar stays as it is: it is already full (search, clock, LIVE and TEST,
+language, theme, alerts, account), and a second Help there would be two chrome homes for one
+destination, the duplication the shell has already removed once (`app-shell.tsx`, the note above
+`NotificationBell`). `/help` stays reachable from the panel's **Open Help Center**, from ⌘K and by its
+address.
+
 The panel is opened by a window event, `praxis:open-help` (with `{ route }` optional), the same way
-the floating button opens the copilot with `praxis:open-copilot`, so nothing imports the panel.
+the Praxis AI entry of that list opens the copilot with `praxis:open-copilot`, so nothing imports the
+panel.
 
 ## 4 · The pieces
 
@@ -480,9 +499,9 @@ checks again before merging.
   Zod schemas in `packages/shared/schemas/help.js`; integration tests as three roles.
 - The client: the Help Center page (replacing `help-page.tsx`), `GuideBody` (renders the tree: steps,
   pictures that enlarge, notes, tables, screen links that record the way back), the Help panel (§3) on
-  desktop and phone, the Help button in the top bar, the rail and floating button's Help opening the
-  panel (`useQuickActions`), `?` to open it, the **Back to Help** chip, the ⌘K Help group (with the
-  self-gated provider change, §10).
+  desktop and phone, the existing `help` quick action (rail on desktop, floating button on a phone)
+  opening the panel instead of navigating, no new Help button, `?` to open it, the **Back to Help**
+  chip, the ⌘K Help group (with the self-gated provider change, §10).
 - `scripts/guide/shoot.js` and `npm run guide:shots` (§6), Smart LS brand, TEST, fixed clock, markers,
   `shots.json`.
 - **The gate**, `scripts/check-guide.js`, `npm run check:guide` from the root, in `scripts/ci-local.js`
@@ -644,6 +663,9 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 
 Recorded so the PR that owns each does not rediscover it:
 
+- The shell already has a Help on each device (the rail's and the floating button's, one `help` entry in
+  `quick-actions.tsx`). The first draft of §3 added a second one in the top bar; JBS Praxis caught it
+  and it was removed (change log, 07/12/2026). PR 1 reuses the existing entry.
 - `client/src/features/help/help-page.tsx` breaks rules five and six (printed supporting text, an em dash
   in a guide body, "Help center" in sentence case for a page title). PR 1 replaces the page.
 - The search registry refuses a provider with no `module` (§10). PR 1.
@@ -658,3 +680,6 @@ Recorded so the PR that owns each does not rediscover it:
 - 07/12/2026 · JBS Praxis with the planning chat · PR 0: the decisions (§2), the shell placement, the
   guide, picture, video, search and AI design, the build plan with a start prompt per PR, and the area
   chat workflow. `doc/manual/README.md` written; the eighth rule added to `CLAUDE.md`.
+- 07/12/2026 · JBS Praxis · Decisions 15 and 16, §3: no new Help button in the top bar. The rail's Help
+  (desktop) and the floating button's Help (phone), one existing `help` quick action, open the panel;
+  Praxis AI and Help stay two doors on one engine.
