@@ -58,6 +58,9 @@ module.exports = {
   async prepare({ log, out }) {
     await ground.applyBranding(log);
     await ground.ensureCast({ invite: ["nadege"], log });
+    // Part 1 shows a first day: nobody on camera has a passkey, a Quick PIN or two-step verification yet,
+    // whatever part 2 (filmed since, on the same copy) left behind.
+    await ground.resetSecurity([EMAIL, SERGE]);
     await ground.ensureSandboxData(log);
     await ground.invite("nadege", out, { reset: true });
     log("ground ready");
