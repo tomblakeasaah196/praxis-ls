@@ -78,7 +78,8 @@ export function VideoLibrary({
   /** Drawn above the grid, inside a section it names (by `headingId`), only when there are videos. */
   heading?: React.ReactNode;
   headingId?: string;
-  columns?: 2 | 3;
+  /** On a computer: 3 from lg, or 4 from xl (the Help Center's home, decision 30). Phones: 1, then 2. */
+  columns?: 2 | 3 | 4;
 }) {
   useLang();
   const lang = langOf();
@@ -94,7 +95,8 @@ export function VideoLibrary({
     <ul
       className={cn(
         "grid gap-4 sm:grid-cols-2",
-        columns === 3 && "lg:grid-cols-3",
+        columns >= 3 && "lg:grid-cols-3",
+        columns === 4 && "xl:grid-cols-4",
       )}
       aria-label={tr("Videos")}
     >

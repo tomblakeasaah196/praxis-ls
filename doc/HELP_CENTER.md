@@ -143,6 +143,15 @@ Asked in PR 3 (search, moments and Praxis AI), answered by JBS Praxis on 07/12/2
 27. **A moment shows the line that matched**: French words find the French line and show it, English
     the English. Where nothing was typed (For This Screen), the reader's own language.
 28. **Ask is on `/help` too**, with the same card as the panel.
+29. **A chapter on a computer is three columns**: every chapter on the left (the open one with its
+    sections), the text in the middle at a reading width, and on a wide screen **On This Page** on the
+    right, the place in view marked, with the chapter's video moments under it. Both rails stay in view
+    while the text scrolls. A phone is unchanged: one column, **In This Chapter** at the top.
+30. **The `/help` home uses the whole width on a computer**: the search and **Ask** run the full row,
+    the areas and the library fill three or four across, and typed results split into sections on the
+    left with the answer and the moments beside them. A phone is unchanged.
+31. **A picture stays above its step and grows on a computer**, up to its own pixels, and opens in a
+    dialog nearly the width of the screen. A phone is unchanged.
 
 ## 3 · Where help lives in the shell
 
@@ -491,7 +500,7 @@ The guide and the manifests are files: parsed once at boot, kept in memory with 
 | Method and path | Who | Does | PR |
 |---|---|---|---|
 | `GET /api/tenant/help` | signed in | Contents cut to the reader: chapters, sections, the video library, whether Ask and the meaning search are on | 1 (videos: 2) |
-| `GET /api/tenant/help/chapters/:slug` | signed in | One chapter, cut to the reader; 404 when nothing is theirs | 1 |
+| `GET /api/tenant/help/chapters/:slug?lang=` | signed in | One chapter, cut to the reader, with at most six moments spoken on its screens (line in `lang`); 404 when nothing is theirs | 1 (moments: 3) |
 | `GET /api/tenant/help/for-screen?route=&lang=` | signed in | The panel's For This Screen: sections and moments for a route, each moment's line in `lang` | 1 (moments: 3) |
 | `GET /api/tenant/help/images/:chapter/:file` | signed in | A picture, only if a kept part shows it on that device | 1 |
 | `POST /api/tenant/help/search` | signed in | Sections, tasks and moments, a page at a time, the words in the body | 1 (words), 3 (meaning, moments) |
@@ -861,3 +870,8 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   moments in ⌘K, and Praxis AI's `search_help` as the first read for a how-to question, self-gated. PR 2's
   `help-video.access.js` replaced by PR 1's route twin, so the guide and the videos have one gate.
   §7.4, §8, §9, §10 and §14 corrected to what was built.
+- 07/12/2026 · JBS Praxis with the PR 3 chat · Decisions 29 to 31: the Help Center built desktop first
+  (three-column chapter, full-width home, larger pictures), the phone unchanged. The chapter answer
+  carries its moments for the right rail. `gs-help` retaken to show **Ask** and **Video Moments**; the
+  moment in it comes from an invented video made on the local filming copy only, never committed or
+  uploaded, with the assistant on there, so the picture is close to the product without being real.

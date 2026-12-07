@@ -1922,6 +1922,7 @@ export type HelpChapter = {
   order: number | null;
   intro: HelpBlock[];
   sections: HelpSection[];
+  moments: HelpMoment[];
 };
 
 export type HelpContents = {
@@ -2003,6 +2004,7 @@ export declare namespace help {
   const chapterParams: z.ZodType<{ slug: string }, unknown>;
   const imageParams: z.ZodType<{ chapter: string; file: string }, unknown>;
   const forScreenQuery: z.ZodType<{ route: string; lang?: "en" | "fr" }, unknown>;
+  const chapterQuery: z.ZodType<{ lang?: "en" | "fr" }, unknown>;
   /** POST /help/answer: the question travels in the body, never in an address. */
   const answerBody: z.ZodType<{ q: string }, unknown>;
   const moment: z.ZodType<HelpMoment, unknown>;

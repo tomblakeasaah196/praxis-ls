@@ -7,6 +7,7 @@
  */
 import { Link } from "react-router-dom";
 import { LoadingRow } from "@/components/ui/states";
+import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
 import { helpHref, momentHref, type HelpMoment, type HelpSearchResult } from "./help-api";
 
@@ -16,21 +17,29 @@ export function HelpResults({
   loading,
   error,
   onPick,
+  split = false,
 }: {
   results: HelpSearchResult[] | null;
   moments?: HelpMoment[];
   loading: boolean;
   error: string | null;
   onPick?: () => void;
+  /**
+   * The Help Center page on a computer: the sections in the left column of the
+   * page's grid and the moments in its right one (decision 30). The page owns the
+   * grid; these place themselves in it. Below lg, and in the panel, one column.
+   */
+  split?: boolean;
 }) {
-  if (error) return <p className="text-sm text-bad">{tr("Help could not be searched. Try again in a moment.")}</p>;
-  if (!results) return loading ? <LoadingRow label={tr("Searching…")} /> : null;
+  const left = split ? "lg:col-start-1 lg:row-span-2 lg:row-start-1" : undefined;
+  if (error) return <p className={cn("text-sm text-bad", left)}>{tr("Help could not be searched. Try again in a moment.")}</p>;
+  if (!results) return loading ? <div className={left}><LoadingRow label={tr("Searching…")} /></div> : null;
   if (!results.length && !moments.length)
-    return <p className="py-2 text-sm text-muted-foreground">{tr("Nothing in Help matches these words.")}</p>;
+    return <p className={cn("py-2 text-sm text-muted-foreground", left)}>{tr("Nothing in Help matches these words.")}</p>;
   return (
-    <div className="space-y-4" aria-busy={loading || undefined}>
+    <div className={cn("space-y-4", split && "lg:contents")} aria-busy={loading || undefined}>
       {results.length ? (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className={cn("divide-y rounded-lg border bg-card", left)}>
           {results.map((r) => (
             <li key={r.id}>
               <Link
@@ -49,7 +58,14 @@ export function HelpResults({
           ))}
         </ul>
       ) : null}
-      {moments.length ? <MomentList moments={moments} onPick={onPick} headingId="help-results-moments" /> : null}
+      {moments.length ? (
+        <MomentList
+          moments={moments}
+          onPick={onPick}
+          headingId="help-results-moments"
+          className={split ? "lg:col-start-2 lg:row-start-2" : undefined}
+        />
+      ) : null}
     </div>
   );
 }
@@ -62,13 +78,15 @@ export function MomentList({
   moments,
   onPick,
   headingId,
+  className,
 }: {
   moments: HelpMoment[];
   onPick?: () => void;
   headingId: string;
+  className?: string;
 }) {
   return (
-    <section aria-labelledby={headingId} className="space-y-2">
+    <section aria-labelledby={headingId} className={cn("space-y-2", className)}>
       <h2 id={headingId} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {tr("Video Moments")}
       </h2>

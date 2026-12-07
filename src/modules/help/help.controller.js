@@ -41,7 +41,7 @@ module.exports = {
   chapter: asyncHandler(async (req, res) => {
     // Nothing of it is theirs and it does not exist are the same answer: a
     // reader learns nothing about a chapter they may not read.
-    const data = service.chapter(req.helpParams.slug, await readerOf(req));
+    const data = service.chapter(req.helpParams.slug, await readerOf(req), req.helpQuery && req.helpQuery.lang);
     if (!data) throw NOT_FOUND();
     res.json({ data });
   }),

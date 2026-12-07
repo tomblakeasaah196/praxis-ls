@@ -490,6 +490,31 @@ describe("GET /help/for-screen: the route's moments", () => {
   });
 });
 
+describe("GET /help/chapters/:slug: the chapter's moments, for the desktop's right rail", () => {
+  it("lists the moments spoken on the chapter's screens, once each, in the reader's language", async () => {
+    const { status, body } = await as("serge").get(`${API}/chapters/finance?lang=fr`);
+    expect(status).toBe(200);
+    expect(shared.chapter.safeParse(body.data).success).toBe(true);
+    expect(body.data.moments.map((m) => [m.slug, m.at, m.lang])).toEqual([
+      ["fin-1-journals", 5, "fr"],
+      ["fin-1-journals", 14, "fr"],
+    ]);
+  });
+
+  it("gives a chapter with no published video on its screens no moments, and refuses a language it does not speak", async () => {
+    mockState.published = new Set(["p1-intro"]);
+    videos.forgetPublished();
+    expect((await as("serge").get(`${API}/chapters/finance`)).body.data.moments).toEqual([]);
+    expect((await as("serge").get(`${API}/chapters/finance?lang=de`)).status).toBe(422);
+  });
+
+  it("gives brice no Finance chapter at all, so no Finance moment", async () => {
+    expect((await as("brice").get(`${API}/chapters/finance`)).status).toBe(404);
+    const ops = (await as("brice").get(`${API}/chapters/operations`)).body.data;
+    expect(ops.moments.filter(isFinanceMoment)).toEqual([]);
+  });
+});
+
 /* ── ⌘K ── */
 
 describe("⌘K's Help group", () => {

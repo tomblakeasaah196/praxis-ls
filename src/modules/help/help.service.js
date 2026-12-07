@@ -117,8 +117,30 @@ function contents(reader, ai = { ask: false, meaning: false }) {
   return { ...engine.contentsFor(load().guide, reader), videos: [], ask: Boolean(ai.ask), meaning: Boolean(ai.meaning) };
 }
 
-function chapter(slug, reader) {
-  return engine.chapterFor(load().guide, slug, reader);
+/** MOMENTS_PER_CHAPTER: the right rail's video moments, at most this many over all the chapter's screens. */
+const MOMENTS_PER_CHAPTER = 6;
+
+/**
+ * One chapter cut to its reader, with the video moments spoken on the screens
+ * of the sections they kept (each video's gate already applied), for the
+ * desktop's right rail. Null when nothing of it is theirs.
+ */
+function chapter(slug, reader, lang = "en") {
+  const { guide, library } = load();
+  const cut = engine.chapterFor(guide, slug, reader);
+  if (!cut) return cut;
+  const moments = [];
+  const seen = new Set();
+  for (const s of cut.sections) {
+    if (!s.screen) continue;
+    for (const m of engine.momentsForRoute(library, s.screen, reader, { lang, limit: 3 })) {
+      const key = `${m.slug}@${m.at}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      moments.push(m);
+    }
+  }
+  return { ...cut, moments: moments.slice(0, MOMENTS_PER_CHAPTER) };
 }
 
 function forScreen(route, reader, lang = "en") {

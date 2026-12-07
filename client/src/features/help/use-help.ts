@@ -58,12 +58,13 @@ export function useHelpContents(): Load<HelpContents> {
   return useLoad("contents", (signal) => getContents(signal));
 }
 
-export function useHelpChapter(slug: string | null): Load<HelpChapter> {
-  return useLoad(slug ? `chapter:${slug}` : null, (signal) => getChapter(slug as string, signal));
-}
-
 /** The reader's own language, for a moment's line where nothing was searched. */
 const readerLang = (): "en" | "fr" => (i18n.language?.startsWith("fr") ? "fr" : "en");
+
+export function useHelpChapter(slug: string | null): Load<HelpChapter> {
+  const lang = readerLang();
+  return useLoad(slug ? `chapter:${lang}:${slug}` : null, (signal) => getChapter(slug as string, lang, signal));
+}
 
 export function useForScreen(route: string | null): Load<HelpForScreen> {
   const lang = readerLang();

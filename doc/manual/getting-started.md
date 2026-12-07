@@ -408,6 +408,8 @@ crop: viewport
 sources: client/src/features/help, client/src/components/quick-actions.tsx
 marks:
   1: label "Search Help" | Search the whole guide
-  2: region "For This Screen" | The guide for the screen you are on
-  3: link "Open Help Center" | Every chapter
+  2: button "Ask" | A short answer, with its sources
+  3: region "For This Screen" | The guide for the screen you are on
+  4: region "Video Moments" | The videos filmed on this screen
+  5: link "Open Help Center" | Every chapter
 ```

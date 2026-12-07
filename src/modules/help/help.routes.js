@@ -52,7 +52,7 @@ const answerLimiter = makeLimiter({
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", controller.contents);
-router.get("/chapters/:slug", v.chapter, controller.chapter);
+router.get("/chapters/:slug", v.chapter, v.chapterQuery, controller.chapter);
 router.get("/for-screen", v.forScreen, controller.forScreen);
 router.get("/images/:chapter/:file", v.image, controller.image);
 router.post("/search", helpLimiter, v.search, controller.search);

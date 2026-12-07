@@ -5849,6 +5849,7 @@ export const en = {
     "Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.": "Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.",
     // Help Center PR 3: video moments, Ask and the Answer card.
     "Video Moments": "Video Moments",
+    "On This Page": "On This Page",
     "Ask": "Ask",
     "Writing the answer…": "Writing the answer…",
     "Source {{n}}": "Source {{n}}",
@@ -11739,6 +11740,7 @@ export const fr: Dict = {
     "Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.": "Des guides pas à pas pour les écrans que vous pouvez ouvrir. Appuyez sur ? sur n'importe quel écran pour ouvrir l'aide à côté.",
     // Help Center PR 3: video moments, Ask and the Answer card.
     "Video Moments": "Moments des vidéos",
+    "On This Page": "Sur cette page",
     "Ask": "Demander",
     "Writing the answer…": "Rédaction de la réponse…",
     "Source {{n}}": "Source {{n}}",

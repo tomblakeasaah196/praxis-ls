@@ -35,8 +35,9 @@ export const momentHref = help.momentHref;
 
 export const getContents = (signal?: AbortSignal) => tenant<HelpContents>("/help", { signal });
 
-export const getChapter = (slug: string, signal?: AbortSignal) =>
-  tenant<HelpChapter>(`/help/chapters/${encodeURIComponent(slug)}`, { signal });
+/** `lang`: the language the chapter's video moments are shown in, the reader's own. */
+export const getChapter = (slug: string, lang: "en" | "fr", signal?: AbortSignal) =>
+  tenant<HelpChapter>(`/help/chapters/${encodeURIComponent(slug)}?lang=${lang}`, { signal });
 
 /** `lang`: the language a moment's line is shown in on the panel, the reader's own. */
 export const getForScreen = (route: string, lang: "en" | "fr", signal?: AbortSignal) =>

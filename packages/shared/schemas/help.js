@@ -27,6 +27,9 @@ const slug = z.string().regex(SLUG_RE, "Not a help address.").max(80);
 
 const chapterParams = z.object({ slug }).strict();
 
+/** A chapter's own query: the language its video moments' lines are shown in, the reader's. */
+const chapterQuery = z.object({ lang: z.enum(["en", "fr"]).optional() }).strict();
+
 const imageParams = z
   .object({ chapter: slug, file: z.string().regex(PICTURE_FILE_RE, "Not a help picture.").max(120) })
   .strict();
@@ -115,6 +118,8 @@ const chapter = z.object({
   order: z.number().int().nullable(),
   intro: z.array(block),
   sections: z.array(section),
+  // The video moments spoken on the chapter's screens, for the desktop's right rail (§3).
+  moments: z.lazy(() => z.array(moment)),
 });
 
 const contents = z.object({
@@ -244,6 +249,7 @@ exports.SLUG_RE = SLUG_RE;
 exports.PICTURE_FILE_RE = PICTURE_FILE_RE;
 exports.LIMITS = LIMITS;
 exports.chapterParams = chapterParams;
+exports.chapterQuery = chapterQuery;
 exports.imageParams = imageParams;
 exports.forScreenQuery = forScreenQuery;
 exports.searchBody = searchBody;

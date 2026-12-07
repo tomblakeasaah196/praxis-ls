@@ -68,7 +68,7 @@ export function Dialog({
   footer?: React.ReactNode;
   /** Actions/status shown in the header, left of the close button. */
   headerRight?: React.ReactNode;
-  size?: "md" | "lg" | "xl" | "wide";
+  size?: "md" | "lg" | "xl" | "wide" | "screen";
   /** Right-edge slide-over, retaining the same focus and dismissal behavior. */
   placement?: "center" | "right";
   bodyClassName?: string;
@@ -95,8 +95,13 @@ export function Dialog({
   // both — the reader loses the row while the screen sits half empty. Forms do
   // not want it: `max-w-lg` exists because a single-column form at 1152px is
   // unreadable, and that is still true.
+  // `screen` is for something to LOOK AT, not read: a picture of a screen opened
+  // from the Help Center (doc/HELP_CENTER.md decision 31) is only legible at the
+  // size it was taken, which a 1152px dialog halves on a 1920 display.
   const width =
-    size === "wide"
+    size === "screen"
+      ? "max-w-[96vw]"
+      : size === "wide"
       ? "max-w-6xl"
       : size === "xl"
         ? "max-w-3xl"
@@ -111,7 +116,7 @@ export function Dialog({
    * and previously pinning `max-w-sm` regardless of `size` was a bug they
    * would have had to hack around. Additive: the old call owes nothing. */
   const drawerWidth =
-    size === "wide"
+    size === "wide" || size === "screen"
       ? "max-w-4xl"
       : size === "xl"
         ? "max-w-3xl"
