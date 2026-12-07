@@ -34,7 +34,9 @@ function registeredRoutes() {
  * the other signed-out pages are not screens of the product and read as null.
  */
 function routeFor(pathname, routes = registeredRoutes()) {
-  if (typeof pathname !== "string") return null;
+  // `about:blank`, where a scene draws a page of its own (the invitation email), has the pathname
+  // "blank": not a screen of the product.
+  if (typeof pathname !== "string" || !pathname.startsWith("/")) return null;
   const p = pathname.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   if (p === "/") return routes.includes("/") ? "/" : null;
   const hit = routes.find((r) => r !== "/" && (p === r || p.startsWith(r + "/")));

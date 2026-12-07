@@ -257,7 +257,11 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   /** The address on screen, kept when it changes (pathname only: a query is not a screen). */
   const sampleRoute = (t) => {
     let where;
-    try { where = new URL(page.url()).pathname; } catch { return; /* @silent:parse a page between addresses has none yet */ }
+    try {
+      const url = new URL(page.url());
+      // A page the scene drew itself (about:blank) is no screen of the product.
+      where = /^https?:$/.test(url.protocol) ? url.pathname : null;
+    } catch { return; /* @silent:parse a page between addresses has none yet */ }
     const last = take.routes[take.routes.length - 1];
     if (!last || last.path !== where) take.routes.push({ t, path: where });
   };
