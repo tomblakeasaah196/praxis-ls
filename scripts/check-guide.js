@@ -373,7 +373,9 @@ function check(o = {}) {
     for (const { shot, line } of shown) {
       const spec = chapter.shots[shot];
       if (!spec) { say(file, line, `shot:${shot} has no \`\`\`shot ${shot} spec in the chapter`); continue; }
-      if (spec.as && !cast.has(spec.as)) say(file, spec.line, `shot ${shot}: "${spec.as}" is not in scripts/video/cast.js (add people there, never in a spec)`);
+      for (const who of [spec.as, spec.ground && spec.ground.who].filter(Boolean)) {
+        if (!cast.has(who)) say(file, spec.line, `shot ${shot}: "${who}" is not in scripts/video/cast.js (add people there, never in a spec)`);
+      }
       checkRoute(file, spec.line, spec.open || "/", `shot ${shot} opens`);
       const why = src.staleness(c.slug, spec, shots, dir);
       if (why) say(file, spec.line, `shot ${shot} is stale: ${why}. Retake it: npm run guide:shots -- --shot ${shot}`);

@@ -1,0 +1,405 @@
+---
+title: Getting Started
+order: 0
+summary: Your first sign-in, finding your way, search, LIVE and TEST, notifications, and this Help Center.
+covers: client/src/features/auth, client/src/app/layout/app-shell.tsx, client/src/app/layout/areas.ts, client/src/app/layout/sign-out-dialog.tsx, client/src/components/command-palette.tsx, client/src/components/quick-actions.tsx, client/src/components/notification-bell.tsx
+---
+
+Praxis is where your company runs its work: operations files, finance, people, fleet and the rest. This
+chapter is your first day: how to get in, how to find your way, and where to look when you are stuck. It
+works the same on a computer and on a phone; where they differ, both are shown.
+
+## Your Invitation {#gs-invitation screen=/reset-password}
+
+You do not sign up for Praxis. Someone at your company invites you, and you choose your own password.
+
+![The page where you choose your password](shot:gs-invitation)
+
+### Accept Your Invitation {#gs-accept-invitation}
+
+1. Open the email inviting you to activate your account, and press its Set my password button. The link
+   works once, and only until a newer invitation is sent.
+2. Type a password in **New password**.
+3. Type it again in **Confirm password**. The list under the two boxes marks each rule as you meet it:
+   at least 8 characters, an uppercase and a lowercase letter, a number, a symbol, and the two boxes
+   matching.
+4. Press **Update password**. **Password updated** shows when it is saved.
+5. Press **Go to sign in**, and [sign in](#gs-sign-in) with your email and the password you chose.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| This reset link is invalid or has expired. Request a new one from the sign-in screen. | The link was used already, is too old, or a newer one was sent. | Ask the person who invited you to send it again, or use [Forgotten Password](#gs-forgotten-password). |
+| Passwords don't match. | The two boxes differ. | Type the same password in both. |
+| This password has appeared in a known data breach. Please choose a different one. | The password is on a public list of stolen passwords. | Choose another one. |
+| Password must not contain the name part of your email address. | The password includes your name as it appears in your email. | Choose one without it. |
+
+## Sign In {#gs-sign-in screen=/login}
+
+Open your company's Praxis address in your browser. On a phone you can add it to your home screen from
+the browser's menu, and it opens like an app.
+
+![The sign-in window](shot:gs-sign-in)
+
+### Sign In With Your Password {#gs-sign-in-password}
+
+1. Press **Enter workspace**.
+2. Type your **Email**.
+3. Type your **Password**. Press **Show password** (the eye) to check what you typed.
+4. Press **Sign in**. Praxis opens on your home screen.
+
+> **Tip:** Praxis remembers you on this device. Next time it may offer a quicker way in: see
+> [Quicker Ways In](#gs-quicker-ways).
+
+### Forgotten Password {#gs-forgotten-password}
+
+1. In the sign-in window, press **Forgot password?**.
+2. Type your **Email** and press **Send reset link**. ![Asking for a reset link](shot:gs-forgotten-password)
+3. **Check your inbox.** shows. If the email belongs to an account, a link is on its way. It expires in 30
+   minutes. Check your spam folder too.
+4. Open the email, press its button, and choose a new password as in
+   [Accept Your Invitation](#gs-accept-invitation). Every device you were signed in on is signed out.
+
+### Two-Step Verification {#gs-two-step}
+
+If two-step verification is on for your account, Praxis asks for a code after your password.
+
+1. Sign in with your email and password.
+2. **Two-step verification** opens. ![The code from your authenticator app](shot:gs-two-step)
+3. Open the authenticator app on your phone and type the six-digit code it shows for Praxis.
+4. Press **Verify**.
+
+> **Tip:** No phone with you? Press **Lost your phone?** and type one of the recovery codes you kept when
+> you turned two-step verification on, in **Recovery code**.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| That email or password doesn't match. Try again. | The email or the password is wrong. | Check both. If you have forgotten the password, press **Forgot password?**. |
+| That code isn't right. Check your authenticator and retry. | The code is wrong or has just changed. | Type the code the app shows now. |
+| This account is suspended. Contact your administrator. | Your company has paused your account. | Ask the person who manages accounts at your company. |
+| Too many attempts from this network. Wait a few minutes, then try again. | Several sign-ins failed in a row from where you are. | Wait a few minutes before trying again. |
+| Can't reach the server. Check your connection and try again. | Your device is not connected. | Check your connection and try again. |
+
+## Quicker Ways In {#gs-quicker-ways}
+
+Once you have signed in with your password, you can add quicker ways in from
+[My Workspace · My Security](/workspace/my-security), also under your name at the top right, **My
+security**:
+
+- **A passkey**: your fingerprint, your face or your device's screen lock, on that device only.
+- **A Quick PIN**: a short number that works on every device. In the sign-in window, press **Quick PIN**
+  to use it.
+
+Your password always works too.
+
+## Find Your Way {#gs-find-your-way screen=/}
+
+After you sign in, every screen sits inside the same frame. What you see in it depends on what your
+company gave you access to: an area you cannot open is not shown.
+
+![Your workspace on a computer](shot:gs-find-your-way)
+
+| Part | What it is for |
+|---|---|
+| The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact** |
+| The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Finance** |
+| The rail | On the left: back and forward, the areas you keep at hand, **Search**, **Feedback**, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
+| **Search** | Finds any page, record or action ([Search With ⌘K](#gs-search)) |
+| **Clock In** | Records the start of your working day, when your company uses it |
+| **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
+| **FR** | Shows Praxis in French. Press **EN** to come back to English |
+| **Notifications** | What happened that concerns you ([Notifications](#gs-notifications)) |
+| Your name | Your account: My security, locking the screen and signing out |
+
+### Open a Page {#gs-open-page}
+
+1. Press a workflow in the ribbon, such as **Transact**. Its first area opens, such as **Finance**.
+2. In the row below the ribbon, press the page you want, such as **Invoices**.
+3. To change area, press the area's name at the start of that row and choose another, such as
+   **Costing**.
+
+### On a Phone {#gs-find-your-way-phone}
+
+On a phone, the six workflows are at the bottom of the screen and **Search** is at the top.
+
+![Your workspace on a phone](shot:gs-find-your-way-phone)
+
+1. Press a workflow at the bottom, such as **Transact**. Its areas open over the screen.
+2. Press the area you want.
+3. Press **Quick actions**, the round button above the bar, for **Clock In**, **Messages** and **Help**.
+   Drag it if it covers something.
+
+## Search With ⌘K {#gs-search}
+
+Search finds pages, tabs, records such as clients, files and invoices, and actions such as **New
+invoice**. It shows only what you can open.
+
+![Searching for invoices](shot:gs-search)
+
+1. Press **Search** at the top, or press `⌘K` on a Mac (`Ctrl+K` on Windows).
+2. Type a few words: a page's name, a client's name, a file number. Results are grouped: **Pages**,
+   **Tabs**, records, **Help** and **Actions**.
+3. Press a result, or move with the arrow keys and press `Enter`. `Esc` closes search.
+
+> **Tip:** Type `how to` or `help` before your words to search this guide.
+
+## LIVE and TEST {#gs-live-test}
+
+**LIVE** is your company's real work. **TEST** is a practice copy of your workspace, with sample data:
+anything you do in TEST stays in TEST. Use it to learn, or to try something before doing it for real.
+
+![Switching from LIVE to TEST](shot:gs-live-test)
+
+### Switch Between LIVE and TEST {#gs-switch-live-test}
+
+1. At the top, press **TEST** to go to TEST, or **LIVE** to come back. On a phone, press the LIVE or
+   TEST badge at the top.
+2. A window asks you to confirm. Press the switch button, or **Stay in LIVE** to stay where you are.
+3. Praxis reloads in the other one, on the same page. You stay signed in.
+
+In TEST, a banner across the top says **TEST MODE**. Press **Switch to Live** in it to go back.
+
+> **Important:** Anything you have not saved is lost when you switch, because Praxis reloads. Save it
+> first.
+
+## Notifications {#gs-notifications screen=/workspace/notifications}
+
+Notifications tell you what happened that concerns you: something to approve, a file that moved, a
+sign-in on a new device.
+
+![Your latest notifications](shot:gs-notifications)
+
+1. Press **Notifications** (the bell) at the top. Your latest notifications open. **You're all caught
+   up.** shows when there is nothing new.
+2. Press a notification to open what it is about.
+3. Press **View all notifications** to see them all on
+   [My Workspace · Notifications](/workspace/notifications).
+
+## Lock and Sign Out {#gs-lock-sign-out}
+
+Lock the screen when you step away: everything stays as you left it. Sign out at the end of the day, or
+on a computer you share.
+
+![Your account menu](shot:gs-account-menu)
+
+### Lock the Screen {#gs-lock-screen}
+
+1. Press your name at the top right.
+2. Press **Lock screen**. **Session locked** shows, over the screen. Nothing behind it can be seen or used.
+   ![The locked screen](shot:gs-lock-screen)
+3. To come back, type your **Password** and press **Unlock**. You are back where you left off.
+
+If someone else needs the device, press **Not you?** to sign in as them.
+
+### Sign Out {#gs-sign-out}
+
+1. Press your name at the top right.
+2. Press **Sign out**.
+3. **Sign out?** asks you to confirm. Press **Sign out**.
+
+This device still recognises you after you sign out, and a passkey you added stays on it. To take a
+passkey off a device, remove it in [My Workspace · My Security](/workspace/my-security).
+
+## Help {#gs-help screen=/help}
+
+Help is this guide. It opens beside the screen you are on, at the part about that screen, so you can read
+a step and do it at the same time.
+
+![Help beside the screen](shot:gs-help)
+
+### Open Help Beside a Screen {#gs-open-help}
+
+1. Press **Help** in the rail on the left, or press `?` on any screen (not while typing in a box). On a
+   phone, press **Quick actions**, then **Help**.
+2. **For This Screen** shows the guide for the screen you are on.
+3. To look for something else, type in **Search Help**.
+4. Press a screen's name in a step to open that screen. A button at the bottom of the screen takes you
+   back to the step you were reading.
+5. Press **Open Help Center** for the whole guide.
+
+Help stays open while you work on a computer. Press `Esc` or **Close Help** to close it.
+
+### The Help Center {#gs-help-center}
+
+The [Help Center](/help) holds every chapter: this one first, then a guide for each area. Each one shows
+only the screens you can open, and its steps are numbered for you.
+
+1. Open [Help Center](/help), or press **Open Help Center** in Help.
+2. Type in **Search Help**, or press a chapter or one of its sections.
+
+```shot gs-invitation
+open: /reset-password
+ground: invite nadege
+do:
+  - fill: label "New password" = {password}
+  - fill: label "Confirm password" = {password}
+crop: .login-card
+marks:
+  1: label "New password" | Your new password
+  2: label "Confirm password" | The same password again
+  3: list | The rules, each ticked as you meet it
+  4: button "Update password" | Saves it
+```
+
+```shot gs-sign-in
+open: /login
+ground: person serge
+do:
+  - click: button "Enter workspace"
+  - fill: label "Email" = {email}
+  - fill: label "Password" = {password}
+crop: .login-card
+marks:
+  1: label "Email" | Your email
+  2: label "Password" | Your password
+  3: button "Sign in" | Signs you in
+  4: button "Forgot password?" | When you have forgotten it
+  5: button "Quick PIN" | Sign in with a Quick PIN instead
+```
+
+```shot gs-forgotten-password
+open: /login
+ground: person serge
+do:
+  - click: button "Enter workspace"
+  - click: button "Forgot password?"
+  - fill: label "Email" = {email}
+crop: .login-card
+marks:
+  1: label "Email" | The email you sign in with
+  2: button "Send reset link" | Sends you a link to choose a new password
+```
+
+```shot gs-two-step
+open: /login
+ground: authenticator carine
+do:
+  - click: button "Enter workspace"
+  - fill: label "Email" = {email}
+  - fill: label "Password" = {password}
+  - click: button "Sign in"
+  - wait: dialog "Two-step verification"
+crop: .login-card
+marks:
+  1: [role="group"][aria-label="One-time code"] | The six-digit code from your app
+  2: button "Verify" | Checks the code and signs you in
+  3: button "Lost your phone?" | Use a recovery code instead
+```
+
+```shot gs-find-your-way
+open: /
+as: serge
+device: desktop
+crop: viewport
+sources: client/src/app/layout/app-shell.tsx, client/src/app/layout/ribbon.tsx, client/src/app/layout/icon-rail.tsx, client/src/app/layout/env-switcher.tsx
+marks:
+  1: navigation "Workflow" | The ribbon: your work, by workflow
+  2: navigation "Monitor areas" | The areas of the workflow you picked
+  3: navigation "Shortcuts" | The rail
+  4: button "Search" | Search
+  5: group "Data environment" | LIVE and TEST
+  6: [aria-label^="Account:"] | Your account
+```
+
+```shot gs-find-your-way-phone
+open: /
+as: serge
+device: phone
+crop: viewport
+sources: client/src/app/layout/app-shell.tsx, client/src/app/layout/mobile-nav.tsx, client/src/components/quick-actions.tsx
+marks:
+  1: button "Search" | Search
+  2: nav[aria-label="Primary"] | The six workflows
+  3: button "Quick actions (drag to move)" | Quick actions
+```
+
+```shot gs-search
+open: /
+as: serge
+do:
+  - press: Control+k
+  - fill: textbox "Search pages, tabs, records and actions" = invoice
+  - wait: 1200
+crop: modal
+sources: client/src/components/command-palette.tsx
+marks:
+  1: textbox "Search pages, tabs, records and actions" | What you are looking for
+  2: group "Pages" | Results, grouped by kind
+  3: group "Help" | Sections of this guide
+```
+
+```shot gs-live-test
+open: /
+as: serge
+env: live
+do:
+  - desktop click: button "TEST"
+  - phone click: [aria-label^="Data environment:"]
+  - wait: dialog "Switch to TEST?"
+crop: modal
+sources: client/src/app/layout/env-switcher.tsx
+marks:
+  1: button "Switch to TEST" | Reloads Praxis in TEST
+  2: button "Stay in LIVE" | Stays where you are
+```
+
+```shot gs-notifications
+open: /
+as: serge
+do:
+  - click: button "Notifications"
+  - wait: dialog "Notifications"
+crop: viewport
+sources: client/src/components/notification-bell.tsx
+marks:
+  1: button "Notifications" | The bell
+  2: link "View all notifications" | Every notification
+```
+
+```shot gs-account-menu
+open: /
+as: serge
+do:
+  - click: [aria-label^="Account:"]
+crop: viewport
+sources: client/src/app/layout/app-shell.tsx
+marks:
+  1: menuitem "My security" | Your password, passkeys and Quick PIN
+  2: menuitem "Lock screen" | Locks the screen while you are away
+  3: menuitem "Sign out" | Ends your session on this device
+```
+
+```shot gs-lock-screen
+open: /
+as: serge
+do:
+  - click: [aria-label^="Account:"]
+  - click: menuitem "Lock screen"
+  - wait: button "Unlock"
+crop: viewport
+sources: client/src/features/auth
+marks:
+  1: label "Password" | Your password
+  2: button "Unlock" | Back to where you were
+  3: button "Not you? Switch account" | Someone else signs in
+```
+
+```shot gs-help
+open: /
+as: serge
+do:
+  - desktop press: ?
+  - phone click: button "Quick actions (drag to move)"
+  - phone click: button "Help"
+  - wait: dialog "Help"
+  - wait: 1200
+crop: viewport
+sources: client/src/features/help, client/src/components/quick-actions.tsx
+marks:
+  1: label "Search Help" | Search the whole guide
+  2: region "For This Screen" | The guide for the screen you are on
+  3: link "Open Help Center" | Every chapter
+```

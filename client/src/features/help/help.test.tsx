@@ -147,7 +147,10 @@ const FOR_INVOICES: HelpForScreen = {
       id: "invoices",
       title: "Invoices",
       lead: [{ t: "text", v: "Every invoice you raise." }],
-      tasks: [{ id: "send-invoice", title: "Send an invoice" }],
+      tasks: [
+        { id: "send-invoice", title: "Send an invoice" },
+        { id: "credit-invoice", title: "Credit an invoice" },
+      ],
       steps: { task: "send-invoice", items: [{ n: 1, inlines: [{ t: "text", v: "Press New Invoice." }] }], more: true },
     },
   ],
@@ -171,7 +174,11 @@ describe("the Help panel", () => {
     const panel = await screen.findByRole("dialog", { name: "Help" });
     expect(api.getForScreen).toHaveBeenCalledWith("/finance/invoices", expect.anything());
     expect(await screen.findByText("Every invoice you raise.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Send an invoice" })).toHaveAttribute("href", "/help?id=send-invoice");
+    // Steps borrowed from a task are headed by it, and that task is not listed a second time.
+    expect(screen.getByRole("heading", { level: 4, name: "Send an invoice" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Send an invoice" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Credit an invoice" })).toHaveAttribute("href", "/help?id=credit-invoice");
+    expect(screen.getByRole("link", { name: "Open in Help Center" })).toHaveAttribute("href", "/help?id=send-invoice");
     // Side by side: no modal, and a click on the screen lands and leaves Help open.
     expect(panel).not.toHaveAttribute("aria-modal", "true");
     await userEvent.click(screen.getByRole("button", { name: "New Invoice" }));

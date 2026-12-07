@@ -22,21 +22,48 @@ import { Input } from "@/components/ui/input";
 import { LoadingRow } from "@/components/ui/states";
 import { tr, tv } from "@/lib/i18n";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { helpHref, type HelpBlock, type HelpChapter, type HelpForScreen } from "./help-api";
-import { OPEN_HELP_EVENT, announceDrawer, onOtherDrawer, type OpenHelpDetail } from "./help-bus";
+import {
+  helpHref,
+  type HelpBlock,
+  type HelpChapter,
+  type HelpForScreen,
+} from "./help-api";
+import {
+  OPEN_HELP_EVENT,
+  announceDrawer,
+  onOtherDrawer,
+  type OpenHelpDetail,
+} from "./help-bus";
 import { GuideBody, GuideInlines } from "./guide-body";
 import { HelpResults } from "./help-results";
-import { useForScreen, useHelpChapter, useHelpContents, useHelpSearch } from "./use-help";
+import {
+  useForScreen,
+  useHelpChapter,
+  useHelpContents,
+  useHelpSearch,
+} from "./use-help";
 
 const CloseIcon = () => (
-  <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
+  <svg
+    viewBox="0 0 24 24"
+    width={16}
+    height={16}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.8}
+    strokeLinecap="round"
+    aria-hidden
+  >
     <path d="M6 6l12 12M18 6L6 18" />
   </svg>
 );
 
 export function HelpPanel() {
   const [open, setOpen] = React.useState(false);
-  const [focus, setFocus] = React.useState<{ id: string; step: number | null } | null>(null);
+  const [focus, setFocus] = React.useState<{
+    id: string;
+    step: number | null;
+  } | null>(null);
   const wide = useMediaQuery("(min-width: 768px)", true);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -80,7 +107,9 @@ export function HelpPanel() {
           }
         >
           <header className="flex items-center gap-3 border-b border-border px-4 py-3">
-            <RadixDialog.Title className="min-w-0 flex-1 text-sm font-semibold">{tr("Help")}</RadixDialog.Title>
+            <RadixDialog.Title className="min-w-0 flex-1 text-sm font-semibold">
+              {tr("Help")}
+            </RadixDialog.Title>
             <RadixDialog.Close asChild>
               <button
                 type="button"
@@ -92,7 +121,12 @@ export function HelpPanel() {
             </RadixDialog.Close>
           </header>
           {open ? (
-            <PanelBody focus={focus} clearFocus={() => setFocus(null)} inputRef={inputRef} onFollow={onFollow} />
+            <PanelBody
+              focus={focus}
+              clearFocus={() => setFocus(null)}
+              inputRef={inputRef}
+              onFollow={onFollow}
+            />
           ) : null}
         </RadixDialog.Content>
       </RadixDialog.Portal>
@@ -146,11 +180,20 @@ function PanelBody({
         ) : focus ? (
           <Focused focus={focus} onBack={clearFocus} onFollow={onFollow} />
         ) : (
-          <ForThisScreen screen={screen.data} loading={screen.loading} error={screen.error} onFollow={onFollow} />
+          <ForThisScreen
+            screen={screen.data}
+            loading={screen.loading}
+            error={screen.error}
+            onFollow={onFollow}
+          />
         )}
       </div>
       <footer className="border-t border-border px-4 py-3">
-        <Link to="/help" onClick={() => onFollow?.()} className="text-sm font-medium text-primary-ink hover:underline">
+        <Link
+          to="/help"
+          onClick={() => onFollow?.()}
+          className="text-sm font-medium text-primary-ink hover:underline"
+        >
           {tr("Open Help Center")}
         </Link>
       </footer>
@@ -169,47 +212,85 @@ function ForThisScreen({
   error: string | null;
   onFollow?: () => void;
 }) {
-  if (error) return <p className="text-sm text-bad">{tr("Help could not be loaded. Try again in a moment.")}</p>;
+  if (error)
+    return (
+      <p className="text-sm text-bad">
+        {tr("Help could not be loaded. Try again in a moment.")}
+      </p>
+    );
   if (!screen) return loading ? <LoadingRow /> : null;
   if (!screen.sections.length) return <GettingStarted onFollow={onFollow} />;
   return (
     <section aria-labelledby="help-for-screen" className="space-y-4">
-      <h2 id="help-for-screen" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <h2
+        id="help-for-screen"
+        className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+      >
         {tr("For This Screen")}
       </h2>
-      {screen.sections.map((s) => (
-        <article key={s.id} className="space-y-3 rounded-lg border p-3">
-          <h3 className="text-sm font-semibold">{s.title}</h3>
-          {s.lead ? (
-            <p className="text-sm leading-relaxed">
-              <GuideInlines nodes={s.lead} chapter={s.chapter} from="panel" holder={s.id} onFollow={onFollow} />
-            </p>
-          ) : null}
-          {s.steps ? (
-            <GuideBody
-              blocks={[{ kind: "steps", items: s.steps.items.map((it) => ({ ...it, blocks: [] })) } as HelpBlock]}
-              chapter={s.chapter}
-              from="panel"
-              holder={s.steps.task || s.id}
-              onFollow={onFollow}
-            />
-          ) : null}
-          {s.tasks.length ? (
-            <ul className="space-y-1">
-              {s.tasks.map((t) => (
-                <li key={t.id}>
-                  <Link to={helpHref(t.id)} onClick={() => onFollow?.()} className="text-sm text-primary-ink hover:underline">
-                    {t.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <Link to={helpHref(s.steps?.task || s.id)} onClick={() => onFollow?.()} className="inline-block text-sm font-medium text-primary-ink hover:underline">
-            {tr("Open in Help Center")}
-          </Link>
-        </article>
-      ))}
+      {screen.sections.map((s) => {
+        // Steps borrowed from one of the section's tasks are headed by that task, so the steps for
+        // a phone never read as the section's own on a computer.
+        const stepTask = s.steps?.task
+          ? s.tasks.find((t) => t.id === s.steps?.task)
+          : undefined;
+        const others = s.tasks.filter((t) => t.id !== stepTask?.id);
+        return (
+          <article key={s.id} className="space-y-3 rounded-lg border p-3">
+            <h3 className="text-sm font-semibold">{s.title}</h3>
+            {s.lead ? (
+              <p className="text-sm leading-relaxed">
+                <GuideInlines
+                  nodes={s.lead}
+                  chapter={s.chapter}
+                  from="panel"
+                  holder={s.id}
+                  onFollow={onFollow}
+                />
+              </p>
+            ) : null}
+            {stepTask ? (
+              <h4 className="text-sm font-medium">{stepTask.title}</h4>
+            ) : null}
+            {s.steps ? (
+              <GuideBody
+                blocks={[
+                  {
+                    kind: "steps",
+                    items: s.steps.items.map((it) => ({ ...it, blocks: [] })),
+                  } as HelpBlock,
+                ]}
+                chapter={s.chapter}
+                from="panel"
+                holder={s.steps.task || s.id}
+                onFollow={onFollow}
+              />
+            ) : null}
+            {others.length ? (
+              <ul className="space-y-1">
+                {others.map((t) => (
+                  <li key={t.id}>
+                    <Link
+                      to={helpHref(t.id)}
+                      onClick={() => onFollow?.()}
+                      className="text-sm text-primary-ink hover:underline"
+                    >
+                      {t.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <Link
+              to={helpHref(s.steps?.task || s.id)}
+              onClick={() => onFollow?.()}
+              className="inline-block text-sm font-medium text-primary-ink hover:underline"
+            >
+              {tr("Open in Help Center")}
+            </Link>
+          </article>
+        );
+      })}
     </section>
   );
 }
@@ -221,13 +302,20 @@ function GettingStarted({ onFollow }: { onFollow?: () => void }) {
   if (!first) return contents.loading ? <LoadingRow /> : null;
   return (
     <section aria-labelledby="help-getting-started" className="space-y-2">
-      <h2 id="help-getting-started" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <h2
+        id="help-getting-started"
+        className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+      >
         {first.title}
       </h2>
       <ul className="space-y-1">
         {first.sections.map((s) => (
           <li key={s.id}>
-            <Link to={helpHref(s.id)} onClick={() => onFollow?.()} className="text-sm text-primary-ink hover:underline">
+            <Link
+              to={helpHref(s.id)}
+              onClick={() => onFollow?.()}
+              className="text-sm text-primary-ink hover:underline"
+            >
               {s.title}
             </Link>
           </li>
@@ -249,36 +337,67 @@ function Focused({
 }) {
   const contents = useHelpContents();
   const slug =
-    contents.data?.chapters.find((c) => c.sections.some((s) => s.id === focus.id || s.tasks.some((t) => t.id === focus.id)))?.slug ||
-    null;
+    contents.data?.chapters.find((c) =>
+      c.sections.some(
+        (s) => s.id === focus.id || s.tasks.some((t) => t.id === focus.id),
+      ),
+    )?.slug || null;
   const chapter = useHelpChapter(slug);
   const part = chapter.data ? findPart(chapter.data, focus.id) : null;
 
   React.useEffect(() => {
     if (!part || !focus.step) return;
-    document.getElementById(`${focus.id}-step-${focus.step}`)?.scrollIntoView({ block: "center" });
+    document
+      .getElementById(`${focus.id}-step-${focus.step}`)
+      ?.scrollIntoView({ block: "center" });
   }, [part, focus.id, focus.step]);
 
-  if (contents.data && !slug) return <p className="text-sm text-muted-foreground">{tr("That part of Help is not available to you.")}</p>;
+  if (contents.data && !slug)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {tr("That part of Help is not available to you.")}
+      </p>
+    );
   if (!part || !chapter.data) return <LoadingRow />;
   return (
     <section aria-labelledby="help-focused" className="space-y-3">
-      <button type="button" onClick={onBack} className="text-sm font-medium text-primary-ink hover:underline">
+      <button
+        type="button"
+        onClick={onBack}
+        className="text-sm font-medium text-primary-ink hover:underline"
+      >
         {tr("For This Screen")}
       </button>
       <h2 id="help-focused" className="text-sm font-semibold">
         {part.title}
-        {focus.step ? <span className="font-normal text-muted-foreground"> · {tv("Step {{n}}", { n: focus.step })}</span> : null}
+        {focus.step ? (
+          <span className="font-normal text-muted-foreground">
+            {" "}
+            · {tv("Step {{n}}", { n: focus.step })}
+          </span>
+        ) : null}
       </h2>
-      <GuideBody blocks={part.blocks} chapter={chapter.data.slug} from="panel" holder={part.id} focus={focus} onFollow={onFollow} />
+      <GuideBody
+        blocks={part.blocks}
+        chapter={chapter.data.slug}
+        from="panel"
+        holder={part.id}
+        focus={focus}
+        onFollow={onFollow}
+      />
     </section>
   );
 }
 
-function findPart(chapter: HelpChapter, id: string): { id: string; title: string; blocks: HelpBlock[] } | null {
+function findPart(
+  chapter: HelpChapter,
+  id: string,
+): { id: string; title: string; blocks: HelpBlock[] } | null {
   for (const s of chapter.sections) {
     if (s.id === id) return { id: s.id, title: s.title, blocks: s.blocks };
-    for (const b of s.blocks) if (b.kind === "task" && b.id === id) return { id: b.id, title: b.title, blocks: b.blocks };
+    for (const b of s.blocks)
+      if (b.kind === "task" && b.id === id)
+        return { id: b.id, title: b.title, blocks: b.blocks };
   }
   return null;
 }

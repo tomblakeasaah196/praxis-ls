@@ -160,7 +160,7 @@ async function signIn(page, origin, email, password) {
 }
 
 /** One `do` step. */
-async function step(page, s, { phone }) {
+async function step(page, s, { phone, fillIn }) {
   const at = s.target ? locate(page, s.target) : null;
   const visible = async () => {
     await at.waitFor({ state: "visible", timeout: 15000 });
@@ -174,7 +174,7 @@ async function step(page, s, { phone }) {
       break;
     case "fill":
       await visible();
-      await at.fill(s.value);
+      await at.fill(await fillIn(s.value));
       break;
     case "select":
       await visible();
@@ -229,10 +229,35 @@ async function drawMarks(page, spec) {
   const boxes = [];
   for (const m of spec.marks) {
     const loc = locate(page, m.target);
-    await loc.waitFor({ state: "visible", timeout: 10000 }).catch(() => {
-      throw new Error(`shot ${spec.id}: mark ${m.n} (${describe(m.target)}) is not on screen`);
+    await loc.waitFor({ state: "visible", timeout: 10000 }).catch((err) => {
+      const why = /strict mode violation/.test(err.message) ? "matches more than one thing" : "is not on screen";
+      throw new Error(`shot ${spec.id}: mark ${m.n} (${describe(m.target)}) ${why}`);
     });
-    const box = await loc.boundingBox();
+    // What a person sees as the control: a text box's styled frame (the field with its icon), not
+    // the bare <input> inside it, which is narrower and makes the ring cut through the text.
+    const box = await loc.evaluate((el) => {
+      let shown = el;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) {
+        let p = el.parentElement;
+        for (let i = 0; i < 2 && p; i++, p = p.parentElement) {
+          const cs = window.getComputedStyle(p);
+          const framed = parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow !== "none";
+          // A field's frame, not a whole card: no taller than a generous single line.
+          const tall = p.getBoundingClientRect().height;
+          if (framed && tall < Math.max(64, el.getBoundingClientRect().height * 2.5)) { shown = p; break; }
+        }
+      }
+      // Only the part a person can see: a group in a scrolling list is cut where the list is.
+      const r = shown.getBoundingClientRect();
+      let [x1, y1, x2, y2] = [r.left, r.top, r.right, r.bottom];
+      for (let a = shown.parentElement; a && a !== document.body; a = a.parentElement) {
+        const cs = window.getComputedStyle(a);
+        if (!/(auto|scroll|hidden|clip)/.test(cs.overflowX + cs.overflowY)) continue;
+        const c = a.getBoundingClientRect();
+        [x1, y1, x2, y2] = [Math.max(x1, c.left), Math.max(y1, c.top), Math.min(x2, c.right), Math.min(y2, c.bottom)];
+      }
+      return x2 - x1 > 0 && y2 - y1 > 0 ? { x: x1, y: y1, width: x2 - x1, height: y2 - y1 } : null;
+    });
     if (!box) throw new Error(`shot ${spec.id}: mark ${m.n} (${describe(m.target)}) has no box`);
     boxes.push({ n: m.n, box });
   }
@@ -244,17 +269,22 @@ async function drawMarks(page, spec) {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       for (const { n, box } of marks) {
-        const pad = 3;
+        // The ring stays inside the screen: a bar along an edge is ringed, not drawn as one line.
+        const pad = 5;
+        const left = Math.max(box.x - pad, 4);
+        const top = Math.max(box.y - pad, 4);
+        const right = Math.min(box.x + box.width + pad, vw - 4);
+        const bottom = Math.min(box.y + box.height + pad, vh - 4);
         const ring = document.createElement("div");
         Object.assign(ring.style, {
-          position: "absolute", left: `${box.x - pad}px`, top: `${box.y - pad}px`,
-          width: `${box.width + pad * 2}px`, height: `${box.height + pad * 2}px`,
-          border: `2px solid ${colour}`, borderRadius: "8px", boxShadow: "0 0 0 2px #fff",
+          position: "absolute", left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px`,
+          border: `2px solid ${colour}`, borderRadius: "8px", boxShadow: "0 0 0 2px #fff", boxSizing: "border-box",
         });
         layer.appendChild(ring);
+        // The badge sits just outside the ring's top-left corner, so it never covers what it marks.
         const size = 24;
-        const cx = Math.min(Math.max(box.x - pad, size / 2 + 2), vw - size / 2 - 2);
-        const cy = Math.min(Math.max(box.y - pad, size / 2 + 2), vh - size / 2 - 2);
+        const cx = Math.min(Math.max(left - 8, size / 2 + 2), vw - size / 2 - 2);
+        const cy = Math.min(Math.max(top - 8, size / 2 + 2), vh - size / 2 - 2);
         const badge = document.createElement("div");
         badge.textContent = String(n);
         Object.assign(badge.style, {
@@ -279,7 +309,7 @@ async function clipFor(page, spec, viewport) {
     throw new Error(`shot ${spec.id}: crop ${spec.crop} is not on screen`);
   });
   const box = await loc.boundingBox();
-  const pad = 20;
+  const pad = 36;
   const x = Math.max(0, box.x - pad);
   const y = Math.max(0, box.y - pad);
   return {
@@ -289,8 +319,46 @@ async function clipFor(page, spec, viewport) {
   };
 }
 
+/**
+ * What a spec's `ground:` asks of the filming copy, before the picture (README §4.8). Returns the
+ * address to open instead of `open` (an invitation's own link), how a `fill` value's {email},
+ * {password} and {code} read, and what to put back afterwards.
+ */
+async function prepareGround(spec, ctx) {
+  const none = { open: null, fillIn: async (v) => v, undo: async () => {} };
+  if (!spec.ground) return none;
+  const { kind, who } = spec.ground;
+  const email = ctx.emailOf(who);
+  let secret = null;
+  const out = {
+    open: null,
+    fillIn: async (v) => {
+      let text = String(v).replace(/\{email\}/g, email).replace(/\{password\}/g, ctx.password);
+      if (text.includes("{code}")) text = text.replace(/\{code\}/g, await ctx.ground.freshCode(secret));
+      return text;
+    },
+    undo: async () => {},
+  };
+  if (kind === "invite") {
+    // A colleague invited afresh, as a new one meets the page; their password is put back after.
+    const mail = await ctx.ground.invite(who, null, { reset: true });
+    const link = new URL(mail.link);
+    if (link.pathname !== spec.open.split("?")[0]) throw new Error(`shot ${spec.id}: the invitation opens ${link.pathname}, so open is ${link.pathname}`);
+    out.open = `${link.pathname}${link.search}`;
+    out.undo = () => ctx.ground.ready([email]);
+  } else if (kind === "authenticator") {
+    await ctx.ground.ready([email]);
+    secret = await ctx.ground.enableAuthenticator(email);
+    out.undo = () => ctx.ground.resetSecurity([email], ["authenticator"]);
+  } else {
+    await ctx.ground.ready([email]);
+  }
+  return out;
+}
+
 async function takeOne(browser, ctx, item, spec, device) {
   const phone = device === "phone";
+  const prepared = await prepareGround(spec, ctx);
   const context = await browser.newContext({
     ...DEVICES[device],
     userAgent: UA[device],
@@ -317,13 +385,13 @@ async function takeOne(browser, ctx, item, spec, device) {
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
     if (spec.as) await signIn(page, ctx.origin, ctx.emailOf(spec.as), ctx.password);
-    await page.goto(ctx.origin + spec.open);
+    await page.goto(ctx.origin + (prepared.open || spec.open));
     await settle(page, 800);
     if (spec.as) await clearOffers(page);
     for (const s of spec.do) {
       if (s.device && s.device !== device) continue;
       try {
-        await step(page, s, { phone });
+        await step(page, s, { phone, fillIn: prepared.fillIn });
       } catch (err) {
         throw new Error(`shot ${spec.id} (${device}), line ${s.line}: ${s.verb} ${s.target ? describe(s.target) : s.value || ""}: ${err.message.split("\n")[0]}`);
       }
@@ -348,6 +416,7 @@ async function takeOne(browser, ctx, item, spec, device) {
     return out;
   } finally {
     await context.close();
+    await prepared.undo();
   }
 }
 
@@ -383,14 +452,14 @@ async function main() {
   const cast = require("../video/cast");
   const { config } = require("../../src/config/env");
   ground.guard();
-  const used = [...new Set(work.map((w) => w.spec.as).filter(Boolean))];
+  const used = [...new Set(work.flatMap((w) => [w.spec.as, w.spec.ground && w.spec.ground.who]).filter(Boolean))];
   for (const u of used) if (!cast.CAST[u]) throw new Error(`A picture is taken as "${u}" but scripts/video/cast.js has no such person (add them there, never in a spec).`);
   if (opts.prepare) {
     await ground.applyBranding(console.warn);
     await ground.ensureCast({ log: console.warn });
     await ground.ensureSandboxData(console.warn);
   }
-  await ground.ready(used.map((u) => cast.emailOf(u)));
+  await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 
   const { launch } = require("../video/browser");
   const host = new URL(ground.ORIGIN);
@@ -400,7 +469,7 @@ async function main() {
       `--unsafely-treat-insecure-origin-as-secure=${host.origin}`,
     ],
   });
-  const ctx = { origin: ground.ORIGIN, password: ground.PASSWORD, emailOf: cast.emailOf };
+  const ctx = { origin: ground.ORIGIN, password: ground.PASSWORD, emailOf: cast.emailOf, ground };
   let failed = 0;
   try {
     for (const { item, spec } of work) {

@@ -28,11 +28,22 @@ const SECTION_ATTRS = new Set(["screen", "needs"]);
 const TASK_ATTRS = new Set(["needs"]);
 const NOTE_LABELS = new Set(["Tip", "Important", "Note"]);
 
-const SHOT_KEYS = new Set(["open", "as", "device", "env", "do", "marks", "crop", "sources", "hide"]);
+const SHOT_KEYS = new Set(["open", "as", "ground", "device", "env", "do", "marks", "crop", "sources", "hide"]);
+/**
+ * `ground:` what a signed-out picture needs from the filming copy before it is taken (README §4.8):
+ *   invite <who>         <who> is invited afresh and the picture opens their invitation's link
+ *   authenticator <who>  <who> has the authenticator app on for the picture, off after it
+ *   person <who>         nothing changes; the steps type <who>'s {email} and {password}
+ * A `fill` value may say {email}, {password} (that person's) and {code} (the app's code now), so
+ * no address or secret is ever written in a chapter.
+ */
+const GROUND_KINDS = new Set(["invite", "authenticator", "person"]);
+const PLACEHOLDER = /\{(email|password|code)\}/g;
 const SHOT_VERBS = new Set(["click", "fill", "select", "press", "wait", "upload", "hover", "scroll"]);
 const TARGET_ROLES = new Set([
   "button", "link", "label", "row", "heading", "tab", "textbox", "dialog", "menuitem", "checkbox",
   "combobox", "region", "navigation", "option", "switch", "img", "cell", "text", "banner", "status", "searchbox",
+  "group", "menu", "list", "listitem", "alert", "main", "radio", "toolbar", "tabpanel",
 ]);
 
 /** `button "Post"`, `label "Date"`, `dialog`, or a CSS selector. */
@@ -65,7 +76,7 @@ const withNeeds = (block, n) => (n.needs ? { ...block, needs: n.needs, need: n.n
 
 /** The fenced ```shot <id>``` block: a tiny, fixed YAML (README §4.8). */
 function parseShot(id, body, line, problem) {
-  const spec = { id, line, open: null, as: null, device: "both", env: "test", do: [], marks: [], crop: "page", sources: [], hide: [] };
+  const spec = { id, line, open: null, as: null, ground: null, device: "both", env: "test", do: [], marks: [], crop: "page", sources: [], hide: [] };
   let key = null;
   const say = (msg, at) => problem(`shot ${id}: ${msg}`, at);
   body.forEach(({ text, n }) => {
@@ -120,6 +131,21 @@ function parseShot(id, body, line, problem) {
     say(`"${item}" belongs to no key`, n);
   });
   if (!spec.open || !spec.open.startsWith("/")) say("open is required, a route starting with /", line);
+  if (spec.ground !== null) {
+    const g = String(spec.ground).match(/^([a-z]+)\s+([a-z]+)$/);
+    if (!g || !GROUND_KINDS.has(g[1])) say(`ground is "invite <who>", "authenticator <who>" or "person <who>", not "${spec.ground}"`, line);
+    else {
+      spec.ground = { kind: g[1], who: g[2] };
+      if (spec.as) say(`ground ${g[1]} is for a signed-out picture: it takes no as`, line);
+    }
+  }
+  for (const st of spec.do) {
+    for (const [, name] of String(st.value || "").matchAll(PLACEHOLDER)) {
+      const kind = spec.ground && spec.ground.kind;
+      if (!kind) say(`{${name}} needs a ground person (ground: person <who>)`, st.line);
+      else if (name === "code" && kind !== "authenticator") say("{code} needs ground: authenticator <who>", st.line);
+    }
+  }
   if (!["both", "desktop", "phone"].includes(spec.device)) say(`device is both, desktop or phone, not "${spec.device}"`, line);
   if (!["test", "live"].includes(spec.env)) say(`env is test or live, not "${spec.env}"`, line);
   if (!["page", "viewport", "modal"].includes(spec.crop) && !/^[.#[a-z]/i.test(spec.crop)) say(`crop "${spec.crop}" is not page, viewport, modal or a selector`, line);

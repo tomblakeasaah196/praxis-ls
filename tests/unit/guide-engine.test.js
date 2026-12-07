@@ -129,6 +129,21 @@ describe("parseChapter", () => {
     expect(c.shots["finance-journals-post"].do.map((d) => d.verb)).toEqual(["click", "wait"]);
   });
 
+  it("reads a signed-out picture's ground, and holds its placeholders to it", () => {
+    const spec = (body) => parseChapter(
+      `---\ntitle: T\norder: 0\nsummary: S.\n---\n\n## S {#s}\n\n![x](shot:s1)\n\n\`\`\`shot s1\n${body}\n\`\`\`\n`,
+      { slug: "t" },
+    );
+    const ok = spec('open: /login\nground: authenticator carine\ndo:\n  - fill: label "Email" = {email}\n  - fill: label "Code" = {code}');
+    expect(ok.problems).toEqual([]);
+    expect(ok.chapter.shots.s1.ground).toEqual({ kind: "authenticator", who: "carine" });
+    const msgs = (r) => r.problems.map((p) => p.msg).join("\n");
+    expect(msgs(spec("open: /login\nground: befriend carine"))).toMatch(/ground is "invite <who>"/);
+    expect(msgs(spec("open: /login\nas: serge\nground: invite nadege"))).toMatch(/takes no as/);
+    expect(msgs(spec('open: /login\ndo:\n  - fill: label "Email" = {email}'))).toMatch(/\{email\} needs a ground person/);
+    expect(msgs(spec('open: /login\nground: person serge\ndo:\n  - fill: label "Code" = {code}'))).toMatch(/\{code\} needs ground: authenticator/);
+  });
+
   it("reads a table row's needs and a note's label", () => {
     const c = parsed();
     const table = c.sections[0].blocks.find((b) => b.kind === "table");
