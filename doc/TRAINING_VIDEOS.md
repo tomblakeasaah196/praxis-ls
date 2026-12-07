@@ -179,7 +179,7 @@ export PRAXIS_CHROMIUM=/opt/pw-browsers/chromium VIDEO_PYTHON=~/.video-venv/bin/
 node scripts/video/make.js <scene> script      # read it: French and English, with a word count
 node scripts/video/make.js <scene> narrate     # cached by text: only changed lines are spoken again
 node scripts/video/make.js <scene> film        # or --only=c03s01,c04s02 to refilm some shots
-node scripts/video/make.js <scene> assemble    # the MP4 and its two .srt files in VIDEO_OUT
+node scripts/video/make.js <scene> assemble    # the MP4, two .srt, two .vtt, the poster and the manifest
 ```
 
 Shots are named `cCCsSS` (chapter, shot). **Look at every shot before assembling**: a contact sheet of the
@@ -193,13 +193,27 @@ the link can view, named `Praxis-LS-<NN>-<Topic>-FR-EN.mp4`. A chat upload is ca
 connector a session holds takes files of 10 MB at most: a video of this length is about 40 MB, so it is
 sent as a file in the chat and uploaded by a person. Add the link to the table at the top of this file.
 
-**Into the Help Center** (`doc/HELP_CENTER.md` §7, once Help Center PR 2 has built it). `assemble` also
-writes `<file>.manifest.json` (every line in French and English, its time, its chapter and the route on
-screen), `<file>.en.vtt`, `<file>.fr.vtt` and a poster. The manifest is committed to
-`doc/manual/videos/<slug>.json` in the scene's PR, where `npm run check:guide` checks it; the MP4, the two
-VTT files and the poster are uploaded in the platform console's **Help Videos**, against that slug, and
-published there. That is what lets a person ask Praxis AI "how do I…" and be sent to the second that
-shows it. Uploading a slug again replaces the video in place: same link, new file.
+**Into the Help Center** (`doc/HELP_CENTER.md` §7, built by Help Center PR 2). `assemble` also writes
+`<file>.manifest.json` (every line in French and English, its time, its chapter and the route on screen),
+`<file>.en.vtt`, `<file>.fr.vtt` and a poster `<file>.jpg` (the opening card at 1280 wide), and copies the
+manifest to `doc/manual/videos/<scene id>.json`, which is committed in the scene's PR. The route of a line
+is the one `film.js` saw on screen for most of it (`take.routes`, sampled with every frame), named as the
+screen registry names it, so nobody types routes. A scene says how the Help Center lists it with a `help`
+block: `{ title: { fr, en }, series, part, parts, audience: "all" }` (`audience` only for a video every
+signed-in person may watch; without it, the screens it films decide). `assemble` refuses a manifest that
+fails its checks (`packages/shared/guide/manifest.js`): times in order, every line inside its chapter, no
+em dash, no partner name.
+
+The MP4, the two VTT files and the poster are then uploaded in the platform console's **Help Videos**
+(Root Admin and Support), against that slug: drop the four files together, each goes up in pieces with its
+percentage, and the server checks them (the MP4's length must match the manifest's within half a second).
+Publish it there. That is what lets a person ask Praxis AI "how do I…" and be sent to the second that shows
+it. Uploading a slug again replaces the video in place: same link, new files, and a published video stays
+published. The server's image carries the manifests because `.dockerignore` keeps `doc/manual/videos/*.json`.
+
+**No partner name in a scene.** A scene's lines become the manifest, which the Help Center searches and
+prints, and `doc/HELP_CENTER.md` §6.3 keeps the partner's name out of every word of it (the look is theirs,
+the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line that names it.
 
 ## 6 · Pitfalls already met
 
@@ -317,6 +331,12 @@ fictional data, the video says so, and a tenant that prefers invented company na
 
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
+- [x] 07/12/2026 · Help Center PR 2: the tooling writes the manifest, VTT captions and a poster; both
+  scenes carry a `help` block and no longer name the partner.
+- [ ] Re-film both parts once Help Center PR 1 has merged (`doc/HELP_CENTER.md` decision 17): screens have
+  moved since 15/11 (My Security is now under My Workspace), and part 1 gains **Trouver de l'aide / Getting
+  Help** before Wrapping Up (the rail's **Help** on desktop, the floating button's **Help** on a phone).
+  Commit both manifests and upload the files in **Help Videos**.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

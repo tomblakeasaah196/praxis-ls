@@ -112,6 +112,23 @@ Asked again on 07/12/2026, after JBS Praxis pointed out the rail's existing Help
     assistant for data and actions, and answers a how-to question from the same Help search with the same
     section and video links (§10). Help works for every reader, AI on or off.
 
+Asked in PR 2 (the video library), answered by JBS Praxis on 07/12/2026:
+
+17. **Both introduction videos are re-filmed in PR 2**, because screens have moved since they were
+    made, and part 1 gains a short chapter, **Trouver de l'aide / Getting Help**, before Wrapping Up:
+    the rail's **Help** on desktop and the floating button's **Help** on a phone, so a new user knows
+    the Help Center exists. They are filmed once PR 1 has merged, so the Help they show is the new one.
+18. **Two console capabilities, `help.read` and `help.write`,** granted to Root Admin and Support.
+    `help.read` sees the list and previews; `help.write` uploads, publishes, unpublishes and removes.
+19. **A narrow route gate now, the server twin later.** PR 2 gates a video by its routes with a small
+    reading of `screen-registry.json` in `help-video.access.js`; PR 3 swaps it for PR 1's server twin of
+    `canOpenRoute`, so there is one gate.
+20. **A page and a component.** `/help/videos` is the library as a page, and `VideoLibrary` is the same
+    grid as a component. Whichever of PR 1 and PR 2 merges second places `VideoLibrary` on `/help`.
+21. **100 MB a video.** The MP4 is refused above 100 MB; captions above 2 MB; the poster above 5 MB.
+22. **A replacement goes live once checked.** New files for a published video keep it published:
+    readers get them as soon as all four have passed their checks, with nothing to press.
+
 ## 3 · Where help lives in the shell
 
 | Door | Desktop (md and up) | Phone (below md) | Opens |
@@ -298,11 +315,14 @@ product looks like for them. Three rules keep the partnership unpublished (decis
    `video:` link in a chapter names a cue time inside the video.
 3. **Uploaded** by Praxis staff in the platform console, **Help Videos**: the screen lists every
    manifest the running release ships, each with its state (No File, Draft, Published, Needs New
-   File). Dropping the MP4, the two VTT files and the poster on a slug uploads them in pieces (5 MB, so
-   no proxy body limit is met), checks the MP4 by its `ftyp` box and its length against the manifest
-   (within half a second), the VTTs by `WEBVTT`, the poster by its magic bytes, and stores them as a
-   new **revision**. Publishing switches the slug to that revision in one transaction, then removes
-   the old files. Unfinished pieces are removed after a day.
+   File, and Not In This Release for files of a slug the release no longer ships). Dropping the MP4,
+   the two VTT files and the poster on a slug uploads them in pieces (5 MiB, so no proxy body limit is
+   met), checks the MP4 by its `ftyp` box and its length (`moov/mvhd`) against the manifest (within
+   half a second), the VTTs by `WEBVTT`, the poster by its magic bytes, and stores them as a new
+   **revision**. When all four have passed, the slug switches to that revision in one transaction, its
+   state kept (decision 22), then the old files are removed. Publish and Unpublish are a button each.
+   Unfinished pieces and revisions are removed after a day (the `help-video-purge` job, every six
+   hours).
 4. **Replaced in place**: a new upload of a slug keeps its link, its place in search and its published
    state. A release that changes a manifest's length marks the slug **Needs New File** and hides it from
    readers until the matching file is uploaded, so a cue never points at the wrong second.
@@ -343,10 +363,19 @@ product looks like for them. Three rules keep the partnership unpublished (decis
 ### 7.3 Storage
 
 Through `src/services/storage.service.js` (S3-compatible in production, `STORAGE_DRIVER`), under the
-key prefix `help-videos/<slug>/<revision>/`. **Private**: never `publicUrl()`, never the CDN base. Every
-byte goes through `GET /api/help/videos/:slug/stream`, which checks the reader first, answers HTTP Range
-requests (206 and 416) so the player can seek, and sets the type from the extension. The storage service
-has no ranged read today; PR 2 adds one (`getRange(key, start, end)`) to both drivers. The videos show
+key prefix `help-videos/<slug>/<revision>/`. **Private**: never `publicUrl()`, never the CDN base. PR 2
+added `stat`, a ranged read (`getRange(key, start, end)`) and a multipart upload
+(`multipart.create/putPart/complete/abort`) to both drivers; on R2 every piece but the last is the same
+size, which is why the console sends 5 MiB pieces in order.
+
+Every byte is checked before it leaves. With the reader's Bearer token,
+`GET /api/tenant/help/videos/:slug/stream` (and `/captions/:lang`, `/poster`) checks the reader and
+answers. A `<video>`, `<track>` or `<img>` cannot send a header, so the player loads the files from the
+addresses the player's own `GET /api/tenant/help/videos/:slug` hands it:
+`/api/help-media/:slug/:part?ticket=`, a signed ticket of six hours naming the slug, the revision and
+the reader. Every request through a ticket checks again that the revision is still current and the video
+still published, so an unpublished or replaced video stops at once. Both answer HTTP Range (206, and 416
+for a range outside the file), a slice at most 8 MiB long, `Cache-Control: private`. The videos show
 invented people on TEST data, but they are still the product's training material, and decision 4 keeps
 them inside the signed-in product.
 
@@ -356,7 +385,9 @@ A signed-in reader sees a published video when its `audience` is `"all"`, or whe
 one of its `routes`. The gate runs before anything leaves the server: the library, the search, the
 panel, ⌘K and Praxis AI never show a title, a line or a time of a video the reader may not see. A hidden
 video's player page is the same 404 as a missing one; its stream answers 403. Praxis staff preview any
-video, published or not, in the console.
+video, published or not, in the console. Until PR 3, "can open" is read by `help-video.access.js`, a
+narrow reading of the screen registry (a hub opens through any screen under it); PR 3 replaces it with
+PR 1's server twin of `canOpenRoute` (decision 19).
 
 ## 8 · Search and the answer
 
@@ -415,9 +446,9 @@ Built in PRs 1 to 3; names may be refined by those PRs, and this table is then c
 
 | Table (platform DB) | Holds | PR |
 |---|---|---|
-| `platform.help_video` | slug, state (`draft`, `published`), current revision, uploaded by, at | 2 |
-| `platform.help_video_revision` | slug, revision, storage keys, length, sizes, checked at | 2 |
-| `platform.help_upload` | an upload in pieces: slug, piece count, bytes, started at (purged after a day) | 2 |
+| `platform.help_video` | slug, state (`draft`, `published`), current revision, uploaded and published by, at | 2 (`0135`) |
+| `platform.help_video_revision` | slug, revision, four storage keys and sizes, poster type, length in ms, complete at | 2 (`0135`) |
+| `platform.help_upload` | one file of a revision in pieces: kind, storage key, multipart id, bytes, piece size and count, pieces received (purged after a day) | 2 (`0135`) |
 | `platform.help_passage` | `text_hash`, `model`, `embedding vector(1536)`, unique on both, HNSW cosine | 3 |
 
 The guide and the manifests are files: parsed once at boot, kept in memory with their words index.
@@ -430,9 +461,13 @@ The guide and the manifests are files: parsed once at boot, kept in memory with 
 | `GET /api/help/images/:chapter/:file` | signed in | A picture, only if a kept part shows it on that device | 1 |
 | `POST /api/help/search` | signed in | Sections, tasks and moments, a page at a time, the words in the body | 1 (words), 3 (meaning, moments) |
 | `POST /api/help/answer` | signed in, AI on | The cited answer (§8.4) | 3 |
-| `GET /api/help/videos/:slug` | signed in, gated | Manifest as the reader may see it (chapters, transcript) | 2 |
-| `GET /api/help/videos/:slug/stream` and `/captions/:lang`, `/poster` | signed in, gated | Ranged bytes | 2 |
-| `POST /api/platform/help-videos/:slug/uploads` and `…/pieces/:n`, `…/finish`, `PATCH …/:slug` (publish), `DELETE` | Praxis staff | Upload, publish, unpublish, remove | 2 |
+| `GET /api/tenant/help/videos` | signed in | The reader's library: published videos they may see, a poster address each | 2 |
+| `GET /api/tenant/help/videos/:slug` | signed in, gated (404) | Manifest as the reader may see it (chapters, transcript, a line's screen only if theirs) and the ticketed media addresses | 2 |
+| `GET /api/tenant/help/videos/:slug/stream`, `/captions/:lang`, `/poster` | signed in, gated (403) | Ranged bytes, with the Bearer token | 2 |
+| `GET /api/help-media/:slug/:part?ticket=` | a ticket | Ranged bytes for a `<video>`, `<track>` or `<img>`; `part` is `video`, `captions-en`, `captions-fr` or `poster` | 2 |
+| `GET /api/platform/help-videos`, `GET …/:slug/preview` | `help.read` | The shipped manifests with their state; a preview with staff tickets | 2 |
+| `POST …/:slug/revisions`, `POST …/:slug/revisions/:revisionId/uploads`, `PUT …/:slug/uploads/:uploadId/pieces/:n`, `POST …/:slug/uploads/:uploadId/finish`, `POST …/:slug/revisions/:revisionId/finish` | `help.write` | Open a revision, open one file, send a piece (octet-stream), check the file, make the revision current | 2 |
+| `PATCH /api/platform/help-videos/:slug` (`{ state }`), `DELETE …/:slug` | `help.write` | Publish, unpublish, remove every file | 2 |
 
 Request and response shapes are Zod schemas in `packages/shared/schemas/help.js`, used by both sides
 (`npm run check:schemas`). Errors are `AppError`s, so `node scripts/generate-api-docs.js` is run and its
@@ -473,7 +508,7 @@ working on this programme). It ticks its row here and adds to the change log (§
 |---|---|---|---|---|
 | **0** | This file, `doc/manual/README.md`, the eighth rule in `CLAUDE.md`, the pointer in `doc/TRAINING_VIDEOS.md` and the PR template. Docs only | Opus 5.5 · high | The planning chat | Done when merged |
 | **1 · Guide engine** | §12.1 | Opus 5.5 · xhigh | After PR 0, **in parallel with PR 2** | To do |
-| **2 · Video library** | §12.2 | Opus 5.5 · high | After PR 0, **in parallel with PR 1** | To do |
+| **2 · Video library** | §12.2 | Opus 5.5 · high | After PR 0, **in parallel with PR 1** | Built; the two videos are re-filmed once PR 1 merges (decision 17) |
 | **3 · Search, moments and Praxis AI** | §12.3 | Opus 5.5 · high | After PRs 1 **and** 2 merge | To do |
 | **Area chats** | §13, one per area | Opus 5.5 · high at least | After PR 1 (chapters) and PR 3 (videos in search); any number at once | JBS Praxis starts each |
 | **Later · tenant notes** | §11 | Opus 5.5 · high | After launch | Not planned |
@@ -673,6 +708,18 @@ Recorded so the PR that owns each does not rediscover it:
 - The platform console has no upload engine (§12.2). PR 2.
 - `scripts/video/film.js` does not record the route on screen per shot, which cues need (§7.2). PR 2.
 - The storage service has no ranged read (§7.3). PR 2.
+
+Found while building PR 2:
+
+- The module loader mounted one routes file per flat module, so `help-video.routes.js` beside PR 1's
+  `help.routes.js` would have been ignored. It now mounts `<module>-<part>.routes.js` files of a flat
+  module before its main one (`src/shared/http/module-loader.js`).
+- `.dockerignore` excluded all of `doc/`, so the manifests would not have reached the server's image. It
+  now keeps `doc/manual/videos/*.json`. PR 1 will want the same for `doc/manual/`.
+- Both existing scenes named the partner in a spoken line, which §6.3 forbids. The lines now say "your
+  company" and `video-tooling.test.js` refuses a scene that names it.
+- A `<video>` cannot send the Bearer token, so the tenant's stream route alone could not feed the player.
+  Ticketed addresses (`/api/help-media`, §7.3) carry a six-hour signed ticket instead.
 - `/settings/help-center` is registered as `Planned` and stays so until §11 is planned.
 
 ## 15 · Change log
@@ -683,3 +730,10 @@ Recorded so the PR that owns each does not rediscover it:
 - 07/12/2026 · JBS Praxis · Decisions 15 and 16, §3: no new Help button in the top bar. The rail's Help
   (desktop) and the floating button's Help (phone), one existing `help` quick action, open the panel;
   Praxis AI and Help stay two doors on one engine.
+- 07/12/2026 · JBS Praxis with the PR 2 chat · Decisions 17 to 22. PR 2 built: the manifest and its
+  checks (`packages/shared/guide/manifest.js`), `film.js` recording the route per shot and `assemble.js`
+  writing the manifest, two VTT files and a poster, platform migration `0135`, the storage service's
+  `stat`, ranged read and multipart upload on both drivers, `help-video.*` (upload in pieces, checks,
+  revisions, publish, unpublish, remove, the gate, ranged streams, tickets, the purge job), the console's
+  **Help Videos** with its copy of the upload engine, and the player and library in the client. §7.1,
+  §7.3, §7.4 and §9 corrected to what was built.

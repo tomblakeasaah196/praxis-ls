@@ -31,7 +31,7 @@ const WEAK_PIN = "1234";
 /** Open a person's own security page, ready to film: their ways in reset, the page fresh. */
 const mySecurity = async (s, email, what) => {
   await ground.resetSecurity([email], what);
-  await s.go("/security/my-security");
+  await s.go("/workspace/my-security");
   await s.clearOffers();
 };
 
@@ -174,7 +174,7 @@ module.exports = {
       name: "Le Quick PIN",
       en: "The Quick PIN",
       shots: [{
-        kind: "desktop", as: "nadege", start: "/security/my-security",
+        kind: "desktop", as: "nadege", start: "/workspace/my-security",
         async setup(s) {
           await mySecurity(s, NADEGE, ["pin"]);
           await s.scroll(900);
@@ -244,7 +244,7 @@ module.exports = {
       name: "L'écran verrouillé",
       en: "The lock screen",
       shots: [{
-        kind: "desktop", as: "nadege", start: "/security/my-security", authenticator: true,
+        kind: "desktop", as: "nadege", start: "/workspace/my-security", authenticator: true,
         // The lock screen offers the PIN beside the passkey only when the account has one when she signs in (the sign-in
         // carries the flag), so a retake of this chapter alone gives her one first.
         ground: async () => { await ground.resetSecurity([NADEGE], ["pin"]); await ground.setQuickPin(NADEGE, PIN); },
@@ -282,7 +282,7 @@ module.exports = {
       name: "La vérification en deux étapes",
       en: "Two-step verification",
       shots: [{
-        kind: "desktop", as: "serge", start: "/security/my-security",
+        kind: "desktop", as: "serge", start: "/workspace/my-security",
         // Serge may have two-step verification on from an earlier take: he could not be signed in off camera with it.
         ground: () => ground.resetSecurity([SERGE]),
         async setup(s) {
