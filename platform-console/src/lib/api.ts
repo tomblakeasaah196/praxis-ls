@@ -682,43 +682,122 @@ export function helpMediaUrl(path: string): string {
   return new URL(path, session.base).toString();
 }
 
+/** No byte of a piece moved for this long: the connection is gone, so the piece is sent again. */
+export const PIECE_STALL_MS = 60_000;
+/** The piece is all sent and the server has not answered for this long (nginx gives up at 120 s). */
+export const PIECE_ANSWER_MS = 150_000;
+/** Sends of one piece before the upload stops and asks for Retry. */
+export const PIECE_TRIES = 4;
+const PIECE_WAIT_MS = [1_000, 3_000, 9_000];
+
+class PieceLost extends Error {}
+
+/**
+ * One send of a piece, over XMLHttpRequest because fetch cannot report the
+ * bytes of an upload: a 5 MB piece on a slow line otherwise shows 0 % for
+ * minutes, which reads as frozen. A send whose bytes stop moving, or whose
+ * answer never comes, is abandoned rather than waited on forever.
+ */
+function sendPiece(url: string, piece: Blob, token: string, signal: AbortSignal | undefined, onBytes: (n: number) => void) {
+  return new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+    const finish = (then: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      then();
+    };
+    const arm = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        xhr.abort();
+        finish(() => reject(new PieceLost()));
+      }, ms);
+    };
+    function onAbort() {
+      xhr.abort();
+      finish(() => reject(new DOMException("The upload was cancelled.", "AbortError")));
+    }
+    if (signal?.aborted) return onAbort();
+    signal?.addEventListener("abort", onAbort);
+    xhr.open("PUT", url);
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.setRequestHeader("Authorization", "Bearer " + token);
+    xhr.upload.onprogress = (e) => {
+      onBytes(e.loaded);
+      arm(PIECE_STALL_MS);
+    };
+    xhr.upload.onload = () => {
+      onBytes(piece.size);
+      arm(PIECE_ANSWER_MS);
+    };
+    xhr.onload = () => finish(() => resolve({ status: xhr.status, text: xhr.responseText }));
+    xhr.onerror = () => finish(() => reject(new PieceLost()));
+    arm(PIECE_STALL_MS);
+    xhr.send(piece);
+  });
+}
+
+const pause = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(t);
+      reject(new DOMException("The upload was cancelled.", "AbortError"));
+    }, { once: true });
+  });
+
 /**
  * One piece of a file, as raw bytes, with the same auth and one-shot refresh as
  * api(). A <video> file is sent in pieces of 5 MiB so a 100 MB upload never
- * rides on one request, and so a failed piece is retried alone.
+ * rides on one request, and so a lost piece is sent again alone: R2 keeps the
+ * last copy of a part number, so a second send of the same piece is harmless.
  */
-async function apiPiece<T = unknown>(path: string, piece: Blob, signal?: AbortSignal, retried = false): Promise<T> {
-  syncFromStorage();
-  if (!session.token) throw endSession();
-  const sent = session.token;
-  let res: Response;
-  try {
-    res = await fetch(session.base + path, {
-      method: "PUT",
-      headers: { Accept: "application/json", "Content-Type": "application/octet-stream", Authorization: "Bearer " + sent },
-      body: piece,
-      signal,
-    });
-  } catch (e) {
-    if (signal?.aborted) throw e;
-    throw mainUnreachable();
+async function apiPiece<T = unknown>(path: string, piece: Blob, signal?: AbortSignal, onBytes: (n: number) => void = () => {}): Promise<T> {
+  let renewed = false;
+  for (let attempt = 1; ; attempt += 1) {
+    syncFromStorage();
+    if (!session.token) throw endSession();
+    const sent = session.token;
+    let res: { status: number; text: string } | null = null;
+    try {
+      res = await sendPiece(session.base + path, piece, sent, signal, onBytes);
+    } catch (e) {
+      if (signal?.aborted || !(e instanceof PieceLost)) throw e;
+    }
+    if (res && res.status === 401 && !renewed) {
+      renewed = true;
+      const r = await renew(sent);
+      if (r === "renewed") { attempt -= 1; continue; }
+      if (r === "unreachable") throw mainUnreachable();
+      if (r === "refused") throw endSession();
+    }
+    // Lost on the way, or the server or the proxy in front of it failed: send it again.
+    if (!res || res.status === 502 || res.status === 503 || res.status === 504) {
+      onBytes(0);
+      if (attempt >= PIECE_TRIES) {
+        const e = new ApiError(`A piece of this file did not get through after ${PIECE_TRIES} tries. Check the connection, then press Retry.`);
+        e.code = "PIECE_LOST";
+        e.status = res ? res.status : 0;
+        throw e;
+      }
+      await pause(PIECE_WAIT_MS[attempt - 1] ?? 9_000, signal);
+      continue;
+    }
+    const json = res.text ? safeParse<{ data?: T; error?: { code?: string; message?: string } }>(res.text) : null;
+    if (res.status < 200 || res.status >= 300) {
+      const err = (json && json.error) || {};
+      const e = new ApiError(err.message || `Upload failed (${res.status})`);
+      e.code = err.code;
+      e.status = res.status;
+      throw e;
+    }
+    return json ? (json.data as T) : (null as T);
   }
-  if (res.status === 401 && !retried) {
-    const r = await renew(sent);
-    if (r === "renewed") return apiPiece<T>(path, piece, signal, true);
-    if (r === "unreachable") throw mainUnreachable();
-    if (r === "refused") throw endSession();
-  }
-  const txt = await res.text();
-  const json = txt ? safeParse<{ data?: T; error?: { code?: string; message?: string } }>(txt) : null;
-  if (!res.ok) {
-    const err = (json && json.error) || {};
-    const e = new ApiError(err.message || `Upload failed (${res.status})`);
-    e.code = err.code;
-    e.status = res.status;
-    throw e;
-  }
-  return (json ? (json.data as T) : (null as T));
 }
 
 const hv = (slug: string) => `/help-videos/${encodeURIComponent(slug)}`;
@@ -734,8 +813,8 @@ export const helpVideos = {
 
   /**
    * One file of a revision, start to finish: open it, send its pieces in
-   * order, then ask the server to check it. Progress counts the bytes the
-   * server has taken; it reaches 100 only when the check has passed.
+   * order, then ask the server to check it. Progress counts the bytes as they
+   * are sent; the engine holds it under 100 until the check has passed.
    */
   async uploadFile(
     slug: string,
@@ -752,7 +831,10 @@ export const helpVideos = {
     for (let n = 1; n <= up.piece_count; n += 1) {
       const piece = file.slice((n - 1) * up.piece_bytes, Math.min(file.size, n * up.piece_bytes));
       // Pieces go one at a time: R2 wants every piece but the last the same size, and order keeps it simple.
-      await apiPiece(`${hv(slug)}/uploads/${up.upload_id}/pieces/${n}`, piece, ctx.signal);
+      // The bar follows the bytes as they leave, not only the pieces the server has taken.
+      await apiPiece(`${hv(slug)}/uploads/${up.upload_id}/pieces/${n}`, piece, ctx.signal, (bytes) =>
+        ctx.onProgress(((done + bytes) / file.size) * 100),
+      );
       done += piece.size;
       ctx.onProgress((done / file.size) * 100);
     }
