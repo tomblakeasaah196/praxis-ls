@@ -180,3 +180,27 @@ describe("the routes that carry a quote request's documents (meeting 6, PR 2)", 
     expect(parseLimit(group.limit)).toBeGreaterThanOrEqual(encodedSize(quoteRequest.PUBLIC_DOCUMENTS_TOTAL_BYTES));
   });
 });
+
+describe("the profile picture (7 Dec 2026: up to 5 MB)", () => {
+  it("takes a 5 MB picture on the avatar route", async () => {
+    const res = await request(appWithParsers())
+      .post("/api/tenant/auth/avatar")
+      .send({ data_url: bodyFor(5 * 1024 * 1024).data_url });
+    expect(res.status).toBe(200);
+  });
+
+  it("leaves the rest of /auth on the 2 MB global parser", async () => {
+    const res = await request(appWithParsers())
+      .post("/api/tenant/auth/login")
+      .send(bodyFor(4 * 1024 * 1024));
+    expect(res.status).toBe(413);
+  });
+
+  it("the validator takes the same 5 MB data URL the parser lets through", () => {
+    const validator = require("../../src/modules/security/app_user/app_user.validator");
+    const req = { body: { data_url: bodyFor(5 * 1024 * 1024).data_url } };
+    const next = jest.fn();
+    validator.avatar(req, {}, next);
+    expect(next).toHaveBeenCalledWith();
+  });
+});

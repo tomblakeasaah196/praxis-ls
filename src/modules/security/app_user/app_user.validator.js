@@ -92,7 +92,11 @@ const schemas = {
 // Self-service reset. Full strength policy (length/complexity + HIBP) is enforced
 // in the service so it can return rich messages and a fail-open breach check; the
 // validator only guards the request shape.
-const avatar = zValidate(z.object({ data_url: z.string().min(1).max(3_000_000) }));
+// A profile picture of up to 5 MB decoded (app_user.service MAX_AVATAR_BYTES),
+// as a base64 data URL: 4 characters per 3 bytes plus the `data:…;base64,`
+// prefix. Was 3_000_000, which with the 1 MB cap was never the binding limit.
+const AVATAR_DATA_URL_MAX = Math.ceil((5 * 1024 * 1024) / 3) * 4 + 100;
+const avatar = zValidate(z.object({ data_url: z.string().min(1).max(AVATAR_DATA_URL_MAX) }));
 const forgotPassword = zValidate(z.object({ email: z.string().trim().email() }));
 const resetPassword = zValidate(z.object({ token: z.string().min(16), new_password: z.string().min(1) }));
 // Signed-in change. `current_password` has no min beyond 1 on purpose: the shape

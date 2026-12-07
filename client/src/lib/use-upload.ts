@@ -261,7 +261,7 @@ export function useUpload<T = unknown>({
           state: tooBig ? "error" : "idle",
           percent: 0,
           error: tooBig
-            ? `That file is ${humanSize(file.size)} — the limit here is ${humanSize(maxBytes as number)}.`
+            ? `That file is ${humanSize(file.size)}. The limit here is ${humanSize(maxBytes as number)}.`
             : null,
           errorCause: null,
           result: null,

@@ -167,6 +167,19 @@ const RAISED = [
     advertises: 20 * 1024 * 1024,
     why: "A website message's attachments: up to ten files, 20 MB in all.",
   },
+  {
+    name: "profile-picture",
+    /* POST /api/tenant/auth/avatar (My Security, Profile Picture).
+
+       Raised to 5 MB on 7 Dec 2026 at the owner's ask. On the 2 MB default a
+       picture the browser sends untouched (a GIF, or one its compressor
+       refused) failed with a bare 413 past ~1.5 MB. The service re-checks the
+       DECODED bytes against MAX_AVATAR_BYTES. */
+    path: /^\/api\/(v\d+\/)?tenant\/auth\/avatar\/?$/,
+    limit: "8mb",
+    advertises: 5 * 1024 * 1024,
+    why: "A profile picture, base64'd in a JSON body, up to 5 MB.",
+  },
 ];
 
 module.exports = { RAISED, DEFAULT_LIMIT, encodedSize, parseLimit };
