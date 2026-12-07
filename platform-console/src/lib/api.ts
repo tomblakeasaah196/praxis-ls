@@ -637,3 +637,125 @@ export type PlatformSetting = {
   updated_at: string;
 };
 export type SettingTestResult = { ok: boolean; error?: string; status?: number } & Record<string, unknown>;
+
+/* ── Help videos (doc/HELP_CENTER.md §7, §9) ──────────────────────────────── */
+
+export type HelpVideoState = "none" | "draft" | "published" | "stale" | "orphan";
+export type HelpVideoFileKind = "video" | "captions_en" | "captions_fr" | "poster";
+export type HelpVideoRow = {
+  slug: string;
+  title: { fr: string; en: string } | null;
+  series: string | null;
+  part: number | null;
+  parts: number | null;
+  /** Seconds, as this release's manifest says. */
+  duration: number | null;
+  audience: string | null;
+  routes: string[];
+  chapters: number;
+  cues: number;
+  /** The file names this release expects, from its manifest. */
+  files: Record<HelpVideoFileKind, string> | null;
+  state: HelpVideoState;
+  uploading: boolean;
+  file: { revision_id: string; duration: number; video_bytes: number; uploaded_at: string } | null;
+  published_at: string | null;
+};
+export type HelpRevision = { revision_id: string; piece_bytes: number; limits: Record<HelpVideoFileKind, number>; files: Record<HelpVideoFileKind, string> };
+export type HelpUpload = { upload_id: string; kind: HelpVideoFileKind; piece_bytes: number; piece_count: number };
+export type HelpMedia = { video: string; captions: { en: string; fr: string }; poster: string; expires_in: number };
+export type HelpPreview = {
+  slug: string;
+  title: { fr: string; en: string };
+  duration: number;
+  chapters: { n: number; title: { fr: string; en: string }; start: number; end: number }[];
+  state: HelpVideoState;
+  media: HelpMedia;
+};
+
+/**
+ * The address a ticketed help file is loaded from. The media route is on the
+ * main server beside /api/platform, so it is resolved against the API's own
+ * origin: on the ops server the console's own origin has no API.
+ */
+export function helpMediaUrl(path: string): string {
+  return new URL(path, session.base).toString();
+}
+
+/**
+ * One piece of a file, as raw bytes, with the same auth and one-shot refresh as
+ * api(). A <video> file is sent in pieces of 5 MiB so a 100 MB upload never
+ * rides on one request, and so a failed piece is retried alone.
+ */
+async function apiPiece<T = unknown>(path: string, piece: Blob, signal?: AbortSignal, retried = false): Promise<T> {
+  syncFromStorage();
+  if (!session.token) throw endSession();
+  const sent = session.token;
+  let res: Response;
+  try {
+    res = await fetch(session.base + path, {
+      method: "PUT",
+      headers: { Accept: "application/json", "Content-Type": "application/octet-stream", Authorization: "Bearer " + sent },
+      body: piece,
+      signal,
+    });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw mainUnreachable();
+  }
+  if (res.status === 401 && !retried) {
+    const r = await renew(sent);
+    if (r === "renewed") return apiPiece<T>(path, piece, signal, true);
+    if (r === "unreachable") throw mainUnreachable();
+    if (r === "refused") throw endSession();
+  }
+  const txt = await res.text();
+  const json = txt ? safeParse<{ data?: T; error?: { code?: string; message?: string } }>(txt) : null;
+  if (!res.ok) {
+    const err = (json && json.error) || {};
+    const e = new ApiError(err.message || `Upload failed (${res.status})`);
+    e.code = err.code;
+    e.status = res.status;
+    throw e;
+  }
+  return (json ? (json.data as T) : (null as T));
+}
+
+const hv = (slug: string) => `/help-videos/${encodeURIComponent(slug)}`;
+
+export const helpVideos = {
+  list: () => api<HelpVideoRow[]>("/help-videos"),
+  preview: (slug: string) => api<HelpPreview>(`${hv(slug)}/preview`),
+  startRevision: (slug: string) => api<HelpRevision>(`${hv(slug)}/revisions`, { method: "POST" }),
+  finishRevision: (slug: string, revisionId: string) =>
+    api<HelpVideoRow>(`${hv(slug)}/revisions/${revisionId}/finish`, { method: "POST" }),
+  setState: (slug: string, state: "draft" | "published") => api<HelpVideoRow>(hv(slug), { method: "PATCH", body: { state } }),
+  remove: (slug: string) => api<{ slug: string; removed: true }>(hv(slug), { method: "DELETE" }),
+
+  /**
+   * One file of a revision, start to finish: open it, send its pieces in
+   * order, then ask the server to check it. Progress counts the bytes the
+   * server has taken; it reaches 100 only when the check has passed.
+   */
+  async uploadFile(
+    slug: string,
+    revisionId: string,
+    kind: HelpVideoFileKind,
+    file: File,
+    ctx: { onProgress: (percent: number) => void; signal: AbortSignal },
+  ) {
+    const up = await api<HelpUpload>(`${hv(slug)}/revisions/${revisionId}/uploads`, {
+      method: "POST",
+      body: { kind, bytes: file.size, name: file.name },
+    });
+    let done = 0;
+    for (let n = 1; n <= up.piece_count; n += 1) {
+      const piece = file.slice((n - 1) * up.piece_bytes, Math.min(file.size, n * up.piece_bytes));
+      // Pieces go one at a time: R2 wants every piece but the last the same size, and order keeps it simple.
+      await apiPiece(`${hv(slug)}/uploads/${up.upload_id}/pieces/${n}`, piece, ctx.signal);
+      done += piece.size;
+      ctx.onProgress((done / file.size) * 100);
+    }
+    return api<{ kind: HelpVideoFileKind; bytes: number; duration?: number }>(`${hv(slug)}/uploads/${up.upload_id}/finish`, { method: "POST" });
+  },
+};

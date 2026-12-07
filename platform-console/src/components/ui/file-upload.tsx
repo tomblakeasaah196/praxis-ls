@@ -15,6 +15,7 @@
  */
 import * as React from "react";
 import { Button } from "../ui";
+import { humanSize, type UploadItem } from "@/lib/use-upload";
 
 export type ConsoleUploadItem<T> = {
   key: string;
@@ -373,5 +374,170 @@ export function AvatarUpload<T>({
         tabIndex={-1}
       />
     </div>
+  );
+}
+
+/* ── The engine's picker and list (Help Videos) ──────────────────────────── */
+
+/**
+ * Shrink an image before it is sent, keeping its type when it is a JPEG and the
+ * original when shrinking would not make it smaller. For `useUpload`'s
+ * `prepare`: the console's copy of the engine has no image engine of its own.
+ */
+export async function compressImage(file: File, maxEdge = 1280, quality = 0.86): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) return file;
+  const blob = await compressPhoto(file, maxEdge, quality);
+  if (blob === file || blob.size >= file.size) return file;
+  return new File([blob], file.name.replace(/\.(png|webp)$/i, ".jpg"), { type: "image/jpeg" });
+}
+
+/**
+ * The dropzone and the file input behind it: the console's copy of the
+ * client's FilePicker (client/src/components/ui/image-upload.tsx). Files are
+ * picked or dropped; what happens next is `useUpload`'s.
+ */
+export function FilePicker({
+  onPick,
+  accept,
+  label,
+  hint,
+  multiple = false,
+  disabled = false,
+}: {
+  onPick: (files: FileList | File[] | null) => void;
+  accept?: string;
+  label: string;
+  /** Short: the formats and the limit. */
+  hint?: string;
+  multiple?: boolean;
+  disabled?: boolean;
+}) {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = React.useState(false);
+  const inputId = React.useId();
+  return (
+    <div
+      onDragOver={(e) => {
+        if (disabled) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        if (!disabled) onPick(e.dataTransfer.files);
+      }}
+      style={{
+        border: `1.5px dashed ${dragging ? "var(--accent)" : "var(--line)"}`,
+        background: dragging ? "var(--accent-tint)" : "var(--canvas)",
+        borderRadius: "var(--radius)",
+        padding: "18px 16px",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 6,
+        textAlign: "center",
+        opacity: disabled ? 0.6 : 1,
+      }}
+    >
+      <label htmlFor={inputId} style={{ cursor: disabled ? "default" : "pointer", fontWeight: 600 }}>
+        {label}
+      </label>
+      {hint && <span className="muted" style={{ fontSize: 12 }}>{hint}</span>}
+      <Button size="sm" disabled={disabled} onClick={() => inputRef.current?.click()}>
+        Choose Files
+      </Button>
+      {/* The raw input this file is allowed to own (no-raw-upload exempts it by path). */}
+      <input
+        id={inputId}
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        disabled={disabled}
+        style={{ display: "none" }}
+        onChange={(e) => {
+          onPick(e.target.files ? Array.from(e.target.files) : null);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
+const PHASE: Record<UploadItem["state"], string> = {
+  idle: "Ready",
+  preparing: "Preparing",
+  uploading: "Uploading",
+  success: "Upload complete",
+  error: "Not uploaded",
+};
+
+/**
+ * The picked files: a preview (or the file's kind), the size, 0 to 100% with
+ * the phase named and "Upload complete" only once the server has answered, and
+ * Remove or Retry. The console's copy of the client's UploadList.
+ */
+export function UploadList<T>({
+  items,
+  onRemove,
+  onRetry,
+  tag,
+}: {
+  items: UploadItem<T>[];
+  onRemove: (id: string) => void;
+  onRetry: (id: string) => void;
+  /** A short label per file, shown beside its name (what the file is for). */
+  tag?: (item: UploadItem<T>) => React.ReactNode;
+}) {
+  if (!items.length) return null;
+  return (
+    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+      {items.map((it) => {
+        const busy = it.state === "uploading" || it.state === "preparing";
+        const ext = (it.file.name.split(".").pop() || "").toUpperCase();
+        return (
+          <li key={it.id} className="row" style={{ gap: 12, alignItems: "flex-start", border: "1px solid var(--line)", borderRadius: 8, padding: 8 }}>
+            {it.previewUrl ? (
+              <img src={it.previewUrl} alt="" style={{ width: 64, height: 40, objectFit: "cover", borderRadius: 6, border: "1px solid var(--line)", flex: "none" }} />
+            ) : (
+              <span className="pill mute" style={{ width: 64, justifyContent: "center", flex: "none" }}>{ext || "FILE"}</span>
+            )}
+            <div className="stack" style={{ gap: 4, flex: 1 }}>
+              <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                <span className="row" style={{ gap: 8, minWidth: 0 }}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={it.file.name}>{it.file.name}</span>
+                  {tag?.(it)}
+                </span>
+                <span className="row" style={{ gap: 6, flex: "none" }}>
+                  {it.state === "error" && !!it.errorCause && (
+                    <Button size="sm" variant="ghost" onClick={() => onRetry(it.id)}>Retry</Button>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => onRemove(it.id)} aria-label={`${busy ? "Cancel" : "Remove"} ${it.file.name}`}>
+                    {busy ? "Cancel" : "Remove"}
+                  </Button>
+                </span>
+              </div>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {humanSize(it.bytes)}
+                {it.bytes < it.originalBytes ? `, ${Math.round((1 - it.bytes / it.originalBytes) * 100)}% smaller` : ""}
+              </span>
+              {(busy || it.state === "success") && (
+                <div role="progressbar" aria-label={`Uploading ${it.file.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={it.percent}>
+                  <div style={{ height: 4, background: "var(--line)", borderRadius: 4, overflow: "hidden" }}>
+                    <div style={{ height: "100%", width: `${it.percent}%`, background: it.state === "success" ? "var(--ok)" : "var(--accent)" }} />
+                  </div>
+                </div>
+              )}
+              <span role="status" className="muted" style={{ fontSize: 12 }}>
+                {it.state === "uploading" ? `${PHASE.uploading} ${it.percent}%` : it.state === "error" ? "" : PHASE[it.state]}
+              </span>
+              {it.error && <span role="alert" style={{ fontSize: 12, color: "var(--bad)" }}>{it.error}</span>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

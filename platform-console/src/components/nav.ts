@@ -20,6 +20,7 @@ import {
   Blocks,
   Building2,
   CalendarClock,
+  Clapperboard,
   ClipboardList,
   Cpu,
   Gauge,
@@ -98,7 +99,10 @@ export const AREAS: NavArea[] = [
     label: "Support",
     icon: LifeBuoy,
     bottom: true,
-    pages: [{ to: "/support", label: "Support", icon: LifeBuoy }],
+    pages: [
+      { to: "/support", label: "Support", icon: LifeBuoy },
+      { to: "/help-videos", label: "Help Videos", icon: Clapperboard, cap: "help.read" },
+    ],
   },
   {
     key: "platform",
