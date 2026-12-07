@@ -52,6 +52,8 @@ const companyProfile = require("./schemas/company-profile");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
 const hrDiscipline = require("./schemas/hr-discipline");
+const help = require("./schemas/help");
+const routeAccess = require("./guide/access");
 
 // Named `exports.x =` assignments, NOT `module.exports = { x }`.
 //
@@ -254,3 +256,12 @@ exports.hrDiscipline = hrDiscipline;
 // the sets disagree, and the visible failure is a family that says Work over
 // a grant the server reads differently.
 exports.access = access;
+// The Help Center (doc/HELP_CENTER.md §9): what the client may ask the help API
+// and the tree it receives, already cut to the reader. Shared because the
+// panel's search box must refuse exactly what POST /help/search refuses.
+exports.help = help;
+// "May this reader open that URL?": the two lists of the shell's route rules
+// that are data (own-account pages, record-granted pages) and the server's twin
+// of canOpenRoute, which cuts the guide to its reader. The client's
+// route-access.ts imports the lists, so the shell and the server cannot drift.
+exports.routeAccess = routeAccess;

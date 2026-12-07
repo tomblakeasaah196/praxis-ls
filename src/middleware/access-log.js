@@ -45,6 +45,23 @@ const requestStats = require("../shared/observability/request-stats");
 const QUIET = /^\/api\/health(\/|$)/;
 
 /**
+ * Paths whose query string is words a person typed. ⌘K sends its term as
+ * `GET /search?q=…`, and ⌘K is also how a person asks the Help Center "how do
+ * I…" (doc/HELP_CENTER.md §8.5: nothing a person types into Help is kept). The
+ * line keeps the path, so traffic, status and timing stay readable, and loses
+ * the words. The Help panel's own search is a POST, whose body is never logged.
+ */
+const WORDS_IN_QUERY = /^\/api\/tenant\/search\/?$/;
+
+/** The URL as a log line may hold it: a typed search loses its query string. */
+function loggableUrl(url) {
+  const u = String(url || "");
+  const q = u.indexOf("?");
+  if (q < 0) return u;
+  return WORDS_IN_QUERY.test(u.slice(0, q)) ? `${u.slice(0, q)}?[words not kept]` : u;
+}
+
+/**
  * Count + time one finished request. pino-http calls the message formatters
  * exactly once per response, which makes them the cheapest reliable hook — and
  * it keeps metrics on the same path as the access log, so the two cannot drift.
@@ -94,13 +111,15 @@ function buildAccessLog() {
       ignore: (req) => QUIET.test(req.url || "") && logger.level !== "debug",
     },
 
+    // The full address (`originalUrl`), so a search is recognised whatever
+    // router prefix `req.url` has lost by the time the response finishes.
     customSuccessMessage(req, res) {
       recordHttp(req, res);
-      return `${req.method} ${req.url} ${res.statusCode}`;
+      return `${req.method} ${loggableUrl(req.originalUrl || req.url)} ${res.statusCode}`;
     },
     customErrorMessage(req, res, err) {
       recordHttp(req, res);
-      return `${req.method} ${req.url} ${res.statusCode} ${err ? err.message : ""}`.trim();
+      return `${req.method} ${loggableUrl(req.originalUrl || req.url)} ${res.statusCode} ${err ? err.message : ""}`.trim();
     },
 
     /**
@@ -127,7 +146,7 @@ function buildAccessLog() {
       req(req) {
         return {
           method: req.method,
-          url: req.url,
+          url: loggableUrl(req.url),
           // req.ip is only trustworthy because server.js now sets a proxy hop
           // count rather than `trust proxy: true` (SEC-H5).
           ip: req.raw ? req.raw.ip : req.ip,
@@ -141,4 +160,4 @@ function buildAccessLog() {
   });
 }
 
-module.exports = { buildAccessLog, QUIET };
+module.exports = { buildAccessLog, QUIET, loggableUrl };
