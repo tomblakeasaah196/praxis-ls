@@ -584,9 +584,9 @@ rediscover it:
 - **Steps borrowed from a task** in the panel's For This Screen card are headed by that task's title, so a
   section whose first steps are a phone's does not read as if they were the computer's.
 
-**Video moments still to add.** PR 2 was not merged when PR 1 was green, so Getting Started went in
-without `video:` links (decision of 07/12/2026). Once PR 2 has merged and the two introduction videos are
-uploaded with their manifests, a `docs(help)` PR adds these, each at the time the manifest gives the line:
+**Video moments, added 07/12/2026.** PR 2 was not merged when PR 1 was green, so Getting Started went in
+without `video:` links (decision of 07/12/2026). The filming PR that followed PR 2 added these, each at the
+time the manifest gives the line:
 
 | Section or task | Video (scene file) | Its chapter and line |
 |---|---|---|
@@ -601,6 +601,7 @@ uploaded with their manifests, a `docs(help)` PR adds these, each at the time th
 | `#gs-switch-live-test` | `p1-first-steps` | LIVE and TEST · "Look at the top right" |
 | `#gs-lock-screen` | `p2-secure-sign-in` | The lock screen · "Stepping away from your desk?" |
 | `#gs-sign-out` | `p1-first-steps` | Signing out · "To end your day" |
+| `#gs-open-help` | `p1-first-steps` | Getting help · "A question about a screen?" |
 
 ### 12.2 PR 2 · The video library
 
@@ -719,7 +720,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 
 | Area (`areas.ts`) | Chapter | Pictures | Video | Chat |
 |---|---|---|---|---|
-| Getting Started | PR 1 | PR 1 | `p1-first-steps`, `p2-secure-sign-in` (PR 2) | |
+| Getting Started | PR 1 | PR 1 | `p1-first-steps`, `p2-secure-sign-in` (re-filmed 07/12/2026, moments added) | |
 | My Workspace | | | | |
 | Sales & CRM | | | | |
 | Commercial | | | | |
@@ -806,3 +807,7 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   loader change dropped), the library placed on `/help`, part 1's scene given **Trouver de l'aide /
   Getting Help**. At JBS Praxis's request it merged once green, so filming both videos and committing
   their manifests is a follow-up PR (TRAINING_VIDEOS §8).
+- 07/12/2026 · JBS Praxis with the PR 2 chat · Both introduction videos re-filmed (decision 17): part 1
+  gains **Trouver de l'aide / Getting Help** before Signing Out and says eight characters, part 2 shows
+  My Security as it is. Both manifests committed in `doc/manual/videos/` and Getting Started's `video:`
+  moments added (§12.1). The files go up in the console's **Help Videos**.
