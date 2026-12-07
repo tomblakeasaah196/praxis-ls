@@ -1,0 +1,875 @@
+{
+  "schema": 1,
+  "slug": "p1-first-steps",
+  "title": {
+    "fr": "Premiers pas",
+    "en": "First Steps"
+  },
+  "series": "Introduction",
+  "part": 1,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 553.02,
+  "file": "Praxis-LS-01-Premiers-Pas-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-01-Premiers-Pas-FR-EN.en.vtt",
+    "fr": "Praxis-LS-01-Premiers-Pas-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-01-Premiers-Pas-FR-EN.jpg",
+  "audience": "all",
+  "routes": [
+    "/reset-password",
+    "/login",
+    "/",
+    "/operations",
+    "/finance",
+    "/help"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 37.89
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Votre invitation",
+        "en": "Your invitation"
+      },
+      "start": 37.89,
+      "end": 85.23
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Se connecter",
+        "en": "Signing in"
+      },
+      "start": 85.23,
+      "end": 132.58
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Mot de passe oublié",
+        "en": "Forgotten password"
+      },
+      "start": 132.58,
+      "end": 168.59
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "LIVE et TEST",
+        "en": "LIVE and TEST"
+      },
+      "start": 168.59,
+      "end": 219.83
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "La Control Tower",
+        "en": "The Control Tower"
+      },
+      "start": 219.83,
+      "end": 278.07
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Votre espace sur ordinateur",
+        "en": "The desktop workspace"
+      },
+      "start": 278.07,
+      "end": 383.17
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On your phone"
+      },
+      "start": 383.17,
+      "end": 439.53
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Trouver de l'aide",
+        "en": "Getting help"
+      },
+      "start": 439.53,
+      "end": 495.49
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "Se déconnecter",
+        "en": "Signing out"
+      },
+      "start": 495.49,
+      "end": 526.53
+    },
+    {
+      "n": 11,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 526.53,
+      "end": 553.02
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 5.49,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue. Cette vidéo vous présente votre nouvel espace de travail, «Praxis LS».",
+      "en": "Welcome. This video introduces your new workspace, Praxis LS."
+    },
+    {
+      "start": 6.19,
+      "end": 13.04,
+      "chapter": 1,
+      "route": null,
+      "fr": "Vous allez voir comment recevoir votre invitation, vous connecter, puis vous repérer sur ordinateur et sur téléphone.",
+      "en": "You will see how to receive your invitation, sign in, then find your way around on a computer and a phone."
+    },
+    {
+      "start": 13.74,
+      "end": 18.53,
+      "chapter": 1,
+      "route": null,
+      "fr": "Un mot sur la langue. La vidéo est en français, mais l'application s'affiche en anglais.",
+      "en": "A word on language. The video is in French, but the application is shown in English."
+    },
+    {
+      "start": 19.23,
+      "end": 24.15,
+      "chapter": 1,
+      "route": null,
+      "fr": "Tous les noms de boutons et de menus sont donc dits en anglais, exactement comme à l'écran.",
+      "en": "So every button and menu name is spoken in English, exactly as on screen."
+    },
+    {
+      "start": 24.85,
+      "end": 27.41,
+      "chapter": 1,
+      "route": null,
+      "fr": "Les sous-titres en anglais vous aident à les retrouver.",
+      "en": "The English subtitles help you find them."
+    },
+    {
+      "start": 28.11,
+      "end": 33.56,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Nadège Tchouameni, la nouvelle Responsable des Opérations, pendant son premier jour.",
+      "en": "We follow Nadège Tchouameni, the new Operations Manager, through her first day."
+    },
+    {
+      "start": 34.26,
+      "end": 37.44,
+      "chapter": 1,
+      "route": null,
+      "fr": "Les personnes et les données que vous allez voir sont fictives.",
+      "en": "The people and data you will see are fictional."
+    },
+    {
+      "start": 38.24,
+      "end": 43.86,
+      "chapter": 2,
+      "route": null,
+      "fr": "Tout commence par un e-mail. Votre administrateur crée votre compte, et vous recevez une invitation.",
+      "en": "It all starts with an email. Your administrator creates your account and you receive an invitation."
+    },
+    {
+      "start": 44.56,
+      "end": 51.03,
+      "chapter": 2,
+      "route": null,
+      "fr": "Le message vous accueille par votre prénom. Le lien expire au bout de soixante-douze heures, et il ne sert qu'une fois.",
+      "en": "The message greets you by first name. The link expires after seventy-two hours and works only once."
+    },
+    {
+      "start": 51.73,
+      "end": 54.01,
+      "chapter": 2,
+      "route": "/reset-password",
+      "fr": "Appuyez sur «Set my password».",
+      "en": "Press “Set my password”."
+    },
+    {
+      "start": 54.71,
+      "end": 62.76,
+      "chapter": 2,
+      "route": "/reset-password",
+      "fr": "Vous choisissez maintenant votre mot de passe. Il faut au moins huit caractères, avec une majuscule, une minuscule, un chiffre et un symbole.",
+      "en": "Now you choose your password. It needs at least eight characters, with an upper and a lower case letter, a number and a symbol."
+    },
+    {
+      "start": 63.46,
+      "end": 68.72,
+      "chapter": 2,
+      "route": "/reset-password",
+      "fr": "Saisissez-le dans «New password». Chaque règle se coche au fur et à mesure que vous tapez.",
+      "en": "Type it in “New password”. Each rule ticks off as you type."
+    },
+    {
+      "start": 69.42,
+      "end": 75.7,
+      "chapter": 2,
+      "route": "/reset-password",
+      "fr": "Saisissez le même mot de passe dans «Confirm password». La dernière règle vérifie que les deux sont identiques.",
+      "en": "Type the same password in “Confirm password”. The last rule checks that the two match."
+    },
+    {
+      "start": 76.4,
+      "end": 80.15,
+      "chapter": 2,
+      "route": "/reset-password",
+      "fr": "Quand toutes les règles sont cochées, appuyez sur «Update Password».",
+      "en": "When every rule is ticked, press “Update Password”."
+    },
+    {
+      "start": 80.85,
+      "end": 84.78,
+      "chapter": 2,
+      "route": "/login",
+      "fr": "Votre mot de passe est enregistré. Appuyez sur «Go to sign in».",
+      "en": "Your password is saved. Press “Go to sign in”."
+    },
+    {
+      "start": 85.58,
+      "end": 92.66,
+      "chapter": 3,
+      "route": "/login",
+      "fr": "Voici la page d'accueil de votre espace, aux couleurs de votre entreprise. Votre administrateur vous donne son adresse.",
+      "en": "This is the home page of your workspace, in your company's colours. Your administrator gives you its address."
+    },
+    {
+      "start": 93.36,
+      "end": 95.68,
+      "chapter": 3,
+      "route": "/login",
+      "fr": "Appuyez sur «Enter Workspace».",
+      "en": "Press “Enter Workspace”."
+    },
+    {
+      "start": 96.38,
+      "end": 104.32,
+      "chapter": 3,
+      "route": "/login",
+      "fr": "La fenêtre de connexion propose deux onglets : «Password», et «Quick PIN» pour une connexion rapide, que nous verrons dans la deuxième vidéo.",
+      "en": "The sign-in window has two tabs: Password, and Quick PIN for a faster sign-in, which we cover in the second video."
+    },
+    {
+      "start": 105.02,
+      "end": 108.3,
+      "chapter": 3,
+      "route": "/login",
+      "fr": "Saisissez votre adresse professionnelle dans le champ «Email».",
+      "en": "Type your work address in the “Email” field."
+    },
+    {
+      "start": 109,
+      "end": 112.93,
+      "chapter": 3,
+      "route": "/login",
+      "fr": "Puis votre mot de passe dans «Password». Les points cachent ce que vous tapez.",
+      "en": "Then your password in “Password”. The dots hide what you type."
+    },
+    {
+      "start": 113.63,
+      "end": 115.37,
+      "chapter": 3,
+      "route": "/login",
+      "fr": "Appuyez sur «Sign In».",
+      "en": "Press “Sign In”."
+    },
+    {
+      "start": 116.99,
+      "end": 122.02,
+      "chapter": 3,
+      "route": "/",
+      "fr": "Vous voici dans votre espace de travail. Sa page d'accueil s'appelle la «Control Tower».",
+      "en": "You are in your workspace. Its home page is called the Control Tower."
+    },
+    {
+      "start": 122.72,
+      "end": 125.73,
+      "chapter": 3,
+      "route": "/",
+      "fr": "Votre nom apparaît en haut à droite, avec votre rôle.",
+      "en": "Your name appears at the top right, with your role."
+    },
+    {
+      "start": 126.43,
+      "end": 132.13,
+      "chapter": 3,
+      "route": "/",
+      "fr": "Si l'application propose de créer une clé d'accès, répondez «Not now» pour le moment. Nous y reviendrons.",
+      "en": "If the app offers to set up a passkey, answer “Not now” for the moment. We come back to it later."
+    },
+    {
+      "start": 132.93,
+      "end": 135.86,
+      "chapter": 4,
+      "route": "/login",
+      "fr": "Vous avez oublié votre mot de passe ? Rien de grave.",
+      "en": "Forgotten your password? No problem."
+    },
+    {
+      "start": 136.56,
+      "end": 140.89,
+      "chapter": 4,
+      "route": "/login",
+      "fr": "Ouvrez la fenêtre de connexion, puis appuyez sur «Forgot password?».",
+      "en": "Open the sign-in window, then press “Forgot password?”."
+    },
+    {
+      "start": 141.59,
+      "end": 145.45,
+      "chapter": 4,
+      "route": "/login",
+      "fr": "Saisissez votre e-mail, puis appuyez sur «Send Reset Link».",
+      "en": "Type your email, then press “Send Reset Link”."
+    },
+    {
+      "start": 146.15,
+      "end": 155.23,
+      "chapter": 4,
+      "route": "/login",
+      "fr": "Un lien arrive dans votre boîte mail. Il expire au bout de trente minutes et ne sert qu'une fois. Si rien n'arrive, regardez dans vos courriers indésirables.",
+      "en": "A link arrives in your inbox. It expires after thirty minutes and works only once. If nothing arrives, look in your spam folder."
+    },
+    {
+      "start": 155.93,
+      "end": 162.94,
+      "chapter": 4,
+      "route": "/login",
+      "fr": "L'application répond de la même façon, que l'adresse existe ou non. C'est voulu : cela protège les comptes de vos collègues.",
+      "en": "The app answers the same way whether or not the address exists. This is deliberate: it protects your colleagues' accounts."
+    },
+    {
+      "start": 163.64,
+      "end": 168.14,
+      "chapter": 4,
+      "route": "/login",
+      "fr": "Le lien vous ramène à la page «Choose a new password», que vous connaissez déjà.",
+      "en": "The link brings you back to the “Choose a new password” page you already know."
+    },
+    {
+      "start": 168.94,
+      "end": 172.7,
+      "chapter": 5,
+      "route": "/",
+      "fr": "Regardez en haut à droite : deux boutons, «LIVE» et «TEST».",
+      "en": "Look at the top right: two buttons, LIVE and TEST."
+    },
+    {
+      "start": 173.4,
+      "end": 179.45,
+      "chapter": 5,
+      "route": "/",
+      "fr": "«LIVE» est votre activité réelle. Les dossiers, les factures et les clients que vous y créez sont réels.",
+      "en": "LIVE is your real business. The files, invoices and clients you create there are real."
+    },
+    {
+      "start": 180.15,
+      "end": 185.69,
+      "chapter": 5,
+      "route": "/",
+      "fr": "«TEST» est une copie d'entraînement. Rien de ce que vous y faites n'atteint votre activité réelle.",
+      "en": "TEST is a practice copy. Nothing you do there reaches your real business."
+    },
+    {
+      "start": 186.39,
+      "end": 193.52,
+      "chapter": 5,
+      "route": "/",
+      "fr": "Praxis LS peut remettre «TEST» à zéro pour repartir d'une base propre. Ce que vous y créez peut donc disparaître.",
+      "en": "Praxis LS can reset TEST to start from a clean base. What you create there may therefore disappear."
+    },
+    {
+      "start": 194.22,
+      "end": 195.84,
+      "chapter": 5,
+      "route": "/",
+      "fr": "Appuyez sur «TEST».",
+      "en": "Press “TEST”."
+    },
+    {
+      "start": 196.54,
+      "end": 204.92,
+      "chapter": 5,
+      "route": "/",
+      "fr": "Une fenêtre demande de confirmer. Elle montre d'où vous partez et où vous allez. La page se recharge, pensez donc à sauvegarder votre travail.",
+      "en": "A window asks you to confirm. It shows where you are leaving and where you are going. The page reloads, so remember to save your work."
+    },
+    {
+      "start": 205.62,
+      "end": 207.81,
+      "chapter": 5,
+      "route": "/",
+      "fr": "Appuyez sur «Switch to TEST».",
+      "en": "Press “Switch to TEST”."
+    },
+    {
+      "start": 209.67,
+      "end": 213.66,
+      "chapter": 5,
+      "route": "/",
+      "fr": "Une bannière orange vous rappelle en permanence que vous êtes dans «TEST».",
+      "en": "An orange banner reminds you at all times that you are in TEST."
+    },
+    {
+      "start": 214.36,
+      "end": 219.38,
+      "chapter": 5,
+      "route": "/",
+      "fr": "Pour revenir à votre activité réelle, appuyez sur «Switch to live» dans cette bannière.",
+      "en": "To go back to your real business, press “Switch to live” in this banner."
+    },
+    {
+      "start": 220.18,
+      "end": 224.44,
+      "chapter": 6,
+      "route": "/",
+      "fr": "Retour à la «Control Tower». C'est le premier écran de votre journée.",
+      "en": "Back to the Control Tower. It is the first screen of your day."
+    },
+    {
+      "start": 225.14,
+      "end": 230.11,
+      "chapter": 6,
+      "route": "/",
+      "fr": "Le titre résume la situation. Ici, quatre dossiers d'exploitation sont en cours.",
+      "en": "The headline sums up the situation. Here, four operations files are in motion."
+    },
+    {
+      "start": 230.81,
+      "end": 237.97,
+      "chapter": 6,
+      "route": "/",
+      "fr": "À droite, deux raccourcis : «New operations file» et «New invoice». C'est ainsi que l'on ouvre un dossier ou une facture.",
+      "en": "On the right, two shortcuts: “New operations file” and “New invoice”. This is how you open a file or an invoice."
+    },
+    {
+      "start": 238.67,
+      "end": 246.17,
+      "chapter": 6,
+      "route": "/",
+      "fr": "Le bloc «Filter operations» permet de trier par mode de transport, par territoire, par type de service ou par date.",
+      "en": "The “Filter operations” block lets you filter by transport mode, territory, service type or date."
+    },
+    {
+      "start": 246.87,
+      "end": 252.19,
+      "chapter": 6,
+      "route": "/",
+      "fr": "Plus bas, la carte «Live shipment map» montre chaque trajet, par mer, par air et par route.",
+      "en": "Below, the “Live shipment map” shows each journey, by sea, air and road."
+    },
+    {
+      "start": 252.89,
+      "end": 258.47,
+      "chapter": 6,
+      "route": "/",
+      "fr": "À droite de la carte, «Live shipments» liste les expéditions actives, avec leur avancement.",
+      "en": "Beside the map, “Live shipments” lists the active shipments with their progress."
+    },
+    {
+      "start": 259.17,
+      "end": 265.41,
+      "chapter": 6,
+      "route": "/",
+      "fr": "La carte indique l'heure de sa dernière mise à jour. Chaque personne voit ce que son rôle lui permet de voir.",
+      "en": "The map shows the time of its last update. Each person sees what their role allows."
+    },
+    {
+      "start": 266.11,
+      "end": 270.26,
+      "chapter": 6,
+      "route": "/",
+      "fr": "«Not on the map» regroupe les dossiers dont le lieu n'est pas encore vérifié.",
+      "en": "“Not on the map” groups the files whose location is not yet verified."
+    },
+    {
+      "start": 270.96,
+      "end": 277.62,
+      "chapter": 6,
+      "route": "/",
+      "fr": "Tout en bas, «Applications» ouvre chaque module, et «Recent activity» montre ce qui vient de se passer.",
+      "en": "At the bottom, “Applications” opens every module, and “Recent activity” shows what just happened."
+    },
+    {
+      "start": 278.42,
+      "end": 282.28,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Faisons le tour de l'espace de travail, en commençant par la barre du haut.",
+      "en": "Let's tour the workspace, starting with the top bar."
+    },
+    {
+      "start": 282.98,
+      "end": 285.72,
+      "chapter": 7,
+      "route": "/",
+      "fr": "À gauche, le logo et le nom de votre entreprise.",
+      "en": "On the left, your company's logo and name."
+    },
+    {
+      "start": 286.42,
+      "end": 290.85,
+      "chapter": 7,
+      "route": "/",
+      "fr": "La recherche vous mène partout. Appuyez sur «Search», ou sur Contrôle et K.",
+      "en": "Search takes you anywhere. Press “Search”, or Control and K."
+    },
+    {
+      "start": 291.54,
+      "end": 296.35,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Tapez «invoice» : l'application propose des pages, des onglets et des actions.",
+      "en": "Type “invoice”: the app offers pages, tabs and actions."
+    },
+    {
+      "start": 297.05,
+      "end": 298.8,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Appuyez sur Échap pour fermer.",
+      "en": "Press Escape to close."
+    },
+    {
+      "start": 299.5,
+      "end": 303.19,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Le bouton «Clock In» enregistre votre pointage d'arrivée.",
+      "en": "The “Clock In” button records your arrival."
+    },
+    {
+      "start": 303.89,
+      "end": 309.64,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Le bouton «FR» passe l'interface en français. Pour cette formation, nous restons en anglais.",
+      "en": "The “FR” button switches the interface to French. For this training we stay in English."
+    },
+    {
+      "start": 310.34,
+      "end": 314.62,
+      "chapter": 7,
+      "route": "/",
+      "fr": "À côté, le soleil change le thème, et la cloche affiche vos notifications.",
+      "en": "Next to it, the sun changes the theme, and the bell shows your notifications."
+    },
+    {
+      "start": 315.32,
+      "end": 323.2,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Votre nom ouvre le menu du compte, avec «My HR», «My security», «My appearance», «Lock screen» et «Sign out».",
+      "en": "Your name opens the account menu, with “My HR”, “My security”, “My appearance”, “Lock screen” and “Sign out”."
+    },
+    {
+      "start": 323.9,
+      "end": 331.89,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Sous la barre, le ruban range les modules en six familles : «Monitor», «Configure», «Empower», «Engage», «Fulfil» et «Transact».",
+      "en": "Under the bar, the ribbon groups the modules into six families: Monitor, Configure, Empower, Engage, Fulfil and Transact."
+    },
+    {
+      "start": 332.59,
+      "end": 339.58,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Sous «Monitor», on trouve la «Control Tower», «My Workspace», «Praxis AI» et «Smart Comms».",
+      "en": "Under Monitor you find the Control Tower, My Workspace, Praxis AI and Smart Comms."
+    },
+    {
+      "start": 340.28,
+      "end": 349.45,
+      "chapter": 7,
+      "route": "/operations",
+      "fr": "Chaque famille s'ouvre sur ses propres onglets. «Fulfil» contient les opérations, avec «Files», «Milestones», «Transit Orders» et «Delivery Notes».",
+      "en": "Each family opens on its own tabs. Fulfil holds operations, with Files, Milestones, Transit Orders and Delivery Notes."
+    },
+    {
+      "start": 350.15,
+      "end": 356.38,
+      "chapter": 7,
+      "route": "/finance",
+      "fr": "«Transact» contient la finance, avec «Invoices», «Receivables», «Journals» et «Statements».",
+      "en": "Transact holds finance, with Invoices, Receivables, Journals and Statements."
+    },
+    {
+      "start": 357.08,
+      "end": 362.85,
+      "chapter": 7,
+      "route": "/finance",
+      "fr": "«Configure» range les données de base, «Empower» les équipes, et «Engage» les ventes.",
+      "en": "Configure holds the master data, Empower the people, and Engage the sales."
+    },
+    {
+      "start": 364.56,
+      "end": 370.39,
+      "chapter": 7,
+      "route": "/",
+      "fr": "La colonne de gauche garde vos raccourcis. Le bouton plus, «Edit shortcuts», permet de les choisir.",
+      "en": "The left column keeps your shortcuts. The plus button, “Edit shortcuts”, lets you choose them."
+    },
+    {
+      "start": 371.09,
+      "end": 378.3,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Les flèches «Back» et «Forward» fonctionnent comme dans un navigateur, et «Refresh data» recharge les chiffres.",
+      "en": "The “Back” and “Forward” arrows work like a browser's, and “Refresh data” reloads the figures."
+    },
+    {
+      "start": 378.99,
+      "end": 382.72,
+      "chapter": 7,
+      "route": "/",
+      "fr": "Tout en bas, «Help» ouvre l'aide. Nous y venons dans un instant.",
+      "en": "At the very bottom, “Help” opens help. We come to it in a moment."
+    },
+    {
+      "start": 383.52,
+      "end": 389.84,
+      "chapter": 8,
+      "route": "/login",
+      "fr": "Passons au téléphone. Serge Ndzana, le Responsable Financier, ouvre l'application dans son navigateur.",
+      "en": "Now the phone. Serge Ndzana, the Finance Manager, opens the app in his browser."
+    },
+    {
+      "start": 390.54,
+      "end": 396.74,
+      "chapter": 8,
+      "route": "/login",
+      "fr": "Praxis LS fonctionne dans le navigateur, sans rien installer. On peut aussi l'ajouter à l'écran d'accueil.",
+      "en": "Praxis LS runs in the browser, with nothing to install. It can also be added to the home screen."
+    },
+    {
+      "start": 397.44,
+      "end": 399.76,
+      "chapter": 8,
+      "route": "/login",
+      "fr": "Appuyez sur «Enter Workspace».",
+      "en": "Tap “Enter Workspace”."
+    },
+    {
+      "start": 400.46,
+      "end": 404.81,
+      "chapter": 8,
+      "route": "/login",
+      "fr": "Saisissez votre e-mail et votre mot de passe, puis appuyez sur «Sign In».",
+      "en": "Type your email and password, then tap “Sign In”."
+    },
+    {
+      "start": 406.45,
+      "end": 412.95,
+      "chapter": 8,
+      "route": "/",
+      "fr": "L'écran est pensé pour le pouce. En haut : le menu, la recherche, l'environnement, les notifications et votre compte.",
+      "en": "The screen is designed for the thumb. At the top: the menu, search, the environment, notifications and your account."
+    },
+    {
+      "start": 413.65,
+      "end": 422.09,
+      "chapter": 8,
+      "route": "/",
+      "fr": "En bas, les six familles du ruban deviennent la barre de navigation : «Monitor», «Configure», «Empower», «Engage», «Fulfil» et «Transact».",
+      "en": "At the bottom, the six ribbon families become the navigation bar: Monitor, Configure, Empower, Engage, Fulfil and Transact."
+    },
+    {
+      "start": 422.79,
+      "end": 429.38,
+      "chapter": 8,
+      "route": "/",
+      "fr": "Appuyez sur une famille, par exemple «Fulfil». Une feuille s'ouvre, avec les écrans des opérations et de la flotte.",
+      "en": "Tap a family, for example “Fulfil”. A sheet opens, with the operations and fleet screens."
+    },
+    {
+      "start": 430.89,
+      "end": 439.09,
+      "chapter": 8,
+      "route": "/",
+      "fr": "Le bouton «LIVE» en haut montre l'environnement. Appuyez dessus pour passer en «TEST», avec la même confirmation que sur ordinateur.",
+      "en": "The “LIVE” button at the top shows the environment. Tap it to switch to TEST, with the same confirmation as on a computer."
+    },
+    {
+      "start": 439.89,
+      "end": 444.27,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Une question sur un écran ? L'aide de Praxis LS est toujours à portée de main.",
+      "en": "A question about a screen? Praxis LS help is always within reach."
+    },
+    {
+      "start": 444.96,
+      "end": 450.85,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Appuyez sur «Help», en bas de la colonne de gauche. La touche point d'interrogation l'ouvre aussi.",
+      "en": "Press “Help” at the bottom of the left column. The question mark key opens it too."
+    },
+    {
+      "start": 451.56,
+      "end": 455.4,
+      "chapter": 9,
+      "route": "/",
+      "fr": "L'aide s'ouvre à côté de l'écran, pour lire une étape et la faire en même temps.",
+      "en": "Help opens beside the screen, so you can read a step and do it at the same time."
+    },
+    {
+      "start": 456.1,
+      "end": 459.29,
+      "chapter": 9,
+      "route": "/",
+      "fr": "«For This Screen» montre le guide de l'écran où vous êtes.",
+      "en": "“For This Screen” shows the guide for the screen you are on."
+    },
+    {
+      "start": 459.99,
+      "end": 464.48,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Pour chercher autre chose, tapez dans «Search Help». Par exemple, «password».",
+      "en": "To look for something else, type in “Search Help”. For example, “password”."
+    },
+    {
+      "start": 465.18,
+      "end": 468.93,
+      "chapter": 9,
+      "route": "/help",
+      "fr": "Appuyez sur «Open Help Center» pour voir tout le guide.",
+      "en": "Press “Open Help Center” to see the whole guide."
+    },
+    {
+      "start": 469.64,
+      "end": 475.53,
+      "chapter": 9,
+      "route": "/help",
+      "fr": "Le «Help Center» rassemble chaque chapitre. Chacun ne montre que les écrans que vous pouvez ouvrir.",
+      "en": "The Help Center holds every chapter. Each one shows only the screens you can open."
+    },
+    {
+      "start": 476.23,
+      "end": 484.04,
+      "chapter": 9,
+      "route": "/help",
+      "fr": "Plus bas, «Videos» rassemble les vidéos de formation. Un clic sur une ligne de leur transcription vous amène au moment exact.",
+      "en": "Further down, “Videos” holds the training videos. A click on a line of their transcript takes you to that exact moment."
+    },
+    {
+      "start": 484.84,
+      "end": 490.63,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Sur téléphone, l'aide est dans le bouton flottant. Appuyez sur «Quick actions», puis sur «Help».",
+      "en": "On a phone, help is in the floating button. Tap “Quick actions”, then “Help”."
+    },
+    {
+      "start": 491.34,
+      "end": 495.04,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Le même guide s'ouvre, à la partie qui parle de l'écran où vous êtes.",
+      "en": "The same guide opens, at the part about the screen you are on."
+    },
+    {
+      "start": 495.84,
+      "end": 499.5,
+      "chapter": 10,
+      "route": "/",
+      "fr": "Pour finir votre journée, ouvrez le menu du compte, en haut à droite.",
+      "en": "To end your day, open the account menu at the top right."
+    },
+    {
+      "start": 500.2,
+      "end": 506.14,
+      "chapter": 10,
+      "route": "/",
+      "fr": "«Lock screen» verrouille l'écran quand vous vous absentez un instant. Nous le verrons dans la deuxième vidéo.",
+      "en": "“Lock screen” locks the screen when you step away for a moment. We cover it in the second video."
+    },
+    {
+      "start": 506.84,
+      "end": 509.06,
+      "chapter": 10,
+      "route": "/",
+      "fr": "Pour quitter, appuyez sur «Sign out».",
+      "en": "To leave, press “Sign out”."
+    },
+    {
+      "start": 509.76,
+      "end": 513.96,
+      "chapter": 10,
+      "route": "/login",
+      "fr": "Une fenêtre demande confirmation. Appuyez de nouveau sur «Sign out».",
+      "en": "A window asks for confirmation. Press “Sign out” again."
+    },
+    {
+      "start": 514.65,
+      "end": 520.23,
+      "chapter": 10,
+      "route": "/login",
+      "fr": "Vous revenez à la fenêtre de connexion. Cet appareil vous reconnaît et vous salue par votre prénom.",
+      "en": "You return to the sign-in window. This device recognises you and greets you by first name."
+    },
+    {
+      "start": 520.93,
+      "end": 526.08,
+      "chapter": 10,
+      "route": "/login",
+      "fr": "Sur un ordinateur partagé, appuyez sur «Not you?» pour laisser la place à un collègue.",
+      "en": "On a shared computer, press “Not you?” to make room for a colleague."
+    },
+    {
+      "start": 526.88,
+      "end": 533.58,
+      "chapter": 11,
+      "route": null,
+      "fr": "Voilà pour la prise en main. Vous savez recevoir votre invitation, vous connecter, et retrouver un mot de passe oublié.",
+      "en": "That wraps up getting started. You can receive your invitation, sign in and recover a forgotten password."
+    },
+    {
+      "start": 534.28,
+      "end": 543.2,
+      "chapter": 11,
+      "route": null,
+      "fr": "Vous savez aussi distinguer «LIVE» et «TEST», lire la «Control Tower», vous repérer sur ordinateur comme sur téléphone, et ouvrir l'aide.",
+      "en": "You can also tell LIVE from TEST, read the Control Tower, find your way around on a computer and a phone, and open help."
+    },
+    {
+      "start": 543.9,
+      "end": 550.41,
+      "chapter": 11,
+      "route": null,
+      "fr": "Dans la prochaine vidéo, nous verrons des connexions plus sûres : «Quick PIN», clés d'accès et vérification en deux étapes.",
+      "en": "In the next video we cover safer sign-in: Quick PIN, passkeys and two-step verification."
+    },
+    {
+      "start": 551.11,
+      "end": 552.57,
+      "chapter": 11,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

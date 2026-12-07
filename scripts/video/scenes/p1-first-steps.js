@@ -383,10 +383,18 @@ module.exports = {
             before: (s) => heading(s, /^help center$/i).waitFor({ state: "visible", timeout: 15000 }) },
           { fr: "Plus bas, «Videos» rassemble les vidéos de formation. Un clic sur une ligne de leur transcription vous amène au moment exact.",
             en: "Further down, “Videos” holds the training videos. A click on a line of their transcript takes you to that exact moment.",
-            do: async (s) => { const h = heading(s, /^videos$/i); await h.scrollIntoViewIfNeeded().catch(() => null); await soft(s, h); } },
+            do: async (s) => {
+              const h = heading(s, /^videos$/i);
+              // The heading to the top of the view, so the cards under it are on screen too. The Help Center
+              // scrolls inside the shell, not the window, so scrollIntoView finds the right container.
+              await h.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "smooth" })).catch(() => null);
+              await s.wait(0.8);
+              await soft(s, h);
+            } },
         ],
       }, {
         kind: "phone", as: "serge", start: "/",
+        label: { eyebrow: "Sur téléphone · On the phone", title: "Serge Ndzana", subtitle: "L'aide, depuis le bouton flottant" },
         lines: [
           { fr: "Sur téléphone, l'aide est dans le bouton flottant. Appuyez sur «Quick actions», puis sur «Help».",
             en: "On a phone, help is in the floating button. Tap “Quick actions”, then “Help”.",
