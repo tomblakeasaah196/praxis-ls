@@ -22,8 +22,9 @@
  * profile photos are ever considered personal data under a tenant's policy.
  *
  * S3 (2026-08-02). This is no longer local-only. `/media` is mounted under BOTH
- * drivers and applies the same allow-list; under s3 a permitted key is answered
- * with a 302 to a short-TTL presigned URL instead of a static file. That means
+ * drivers and applies the same allow-list; under s3 a permitted key's bytes are
+ * read from the bucket and sent by the app (media-delivery.js; a 302 to a
+ * presigned URL until 7 Dec 2026, which the service worker could not follow). That means
  * **the bucket can be fully private** — nothing depends on public-read, and the
  * rule lives in code rather than in a bucket policy someone has to remember to
  * apply per environment. `storage.publicUrl` correspondingly never mints a direct

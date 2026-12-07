@@ -29,6 +29,7 @@ const { router: metricsRouter } = require("./routes/metrics");
 const mapTilesRouter = require("./routes/map-tiles");
 const { initRateLimitStore, apiLimiter } = require("./shared/http/rate-limit");
 const { isPublicMediaPath } = require("./shared/http/media-guard");
+const { sendStoredMedia } = require("./shared/http/media-delivery");
 const { visitorIp } = require("./shared/http/visitor-ip");
 const {
   parseDerivativeKey,
@@ -45,13 +46,6 @@ const { seoRoutes, INDEXNOW_KEY_PATH, SITE_ICON_PATHS } = require("./shared/http
 const inlineScriptHashes = require("./shared/http/inline-script-hashes");
 const { setSpaCacheHeaders } = require("./shared/http/spa-cache");
 
-/**
- * Lifetime of a presigned /media URL (s3 driver). Short on purpose: these are
- * public-by-policy assets (logo, login background, avatars), so the signature is
- * a delivery mechanism, not the access control — the allow-list is. Five minutes
- * is long enough for a page load and short enough that a copied URL is useless.
- */
-const MEDIA_SIGNED_TTL_SECONDS = 300;
 const { errorHandler, notFoundHandler } = require("./middleware/error-handler");
 
 /**
@@ -498,8 +492,9 @@ function buildApp() {
   // have to render before the user has a token.
   //
   // S3 (2026-08-02): mounted under BOTH drivers now. The allow-list is the same;
-  // only the delivery differs — a permitted key is answered with a 302 to a
-  // short-TTL presigned URL rather than a file off disk. So the bucket needs no
+  // only the delivery differs — a permitted key's bytes are read from the
+  // bucket and sent by the app rather than off disk (a 302 to a presigned URL
+  // until 7 Dec 2026, see shared/http/media-delivery.js). So the bucket needs no
   // public-read: the app is the only way in, under either driver, and the rule
   // lives in code instead of a bucket policy that has to be re-applied per
   // environment. Private artefacts continue to go through their module's gated
@@ -533,6 +528,8 @@ function buildApp() {
      * security control: without it this route would let an anonymous caller
      * name arbitrary encode dimensions and bill us the CPU for them.
      */
+    const serveStoredMedia = sendStoredMedia(storage, logger);
+
     const serveDerivative = async (req, res, next) => {
       const key = decodeURIComponent(req.path).replace(/^\/+/, "");
       if (!parseDerivativeKey(key)) return next();
@@ -575,22 +572,11 @@ function buildApp() {
       }
       if (mediaStatic) return mediaStatic(req, res, next);
 
-      // s3: hand back a presigned URL for the ALLOW-LISTED key only. Redirecting
-      // rather than proxying keeps image bytes off the Node process. The TTL is
-      // short because these are embedded in pages that reload often; the browser
-      // cache header is deliberately shorter than the signature's lifetime so a
-      // cached page never holds a URL that has already expired.
-      const key = decodeURIComponent(req.path).replace(/^\/+/, "");
-      return storage
-        .signedUrl(key, MEDIA_SIGNED_TTL_SECONDS)
-        .then((url) => {
-          res.set("Cache-Control", `private, max-age=${Math.floor(MEDIA_SIGNED_TTL_SECONDS / 2)}`);
-          res.redirect(302, url);
-        })
-        .catch((err) => {
-          logger.warn({ err, key }, "media presign failed");
-          res.status(404).json({ error: { code: "NOT_FOUND", message: "Not found" } });
-        });
+      // s3: the app sends the ALLOW-LISTED key's bytes itself. It used to
+      // answer with a 302 to a presigned bucket URL, which the service worker
+      // is not allowed to follow, so every image it had not cached before the
+      // R2 switch drew broken (a changed avatar first). See media-delivery.js.
+      return serveStoredMedia(req, res).catch(next);
     });
   }
 

@@ -102,8 +102,8 @@ async function resolveS3() {
  *
  * Now: **a private key never gets a direct object URL.** Everything resolves to
  * the app's own `/media/<key>`, which applies the allow-list (see
- * shared/http/media-guard.js) and, under s3, redirects a PERMITTED key to a
- * short-TTL presigned URL. Two consequences worth having:
+ * shared/http/media-guard.js) and, under s3, reads a PERMITTED key from the
+ * bucket and sends it (shared/http/media-delivery.js). Two consequences worth having:
  *   - the value is driver-independent, so a stored URL keeps working across a
  *     local→s3 migration (a bucket URL in the database would not), and
  *   - the bucket needs no public-read at all.
