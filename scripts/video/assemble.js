@@ -6,6 +6,11 @@
  * spoken. The MP4 carries the chapters, the title and "JBS Praxis" as its artist, and its audio is
  * tagged French; beside it go the two transcripts as .srt files (English and French), for a
  * platform that wants a subtitle track of its own.
+ *
+ * And, for the Help Center (doc/HELP_CENTER.md §7.1): `<file>.manifest.json` (every line in French and
+ * English with its time, its chapter and the screen it was spoken over), `<file>.en.vtt` and
+ * `<file>.fr.vtt` (the player's captions) and `<file>.jpg` (the poster, the opening card). The manifest
+ * is copied to `doc/manual/videos/<slug>.json`; the other four are uploaded in the console.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -13,6 +18,7 @@ const { execFileSync } = require("node:child_process");
 const style = require("./style");
 const cards = require("./cards");
 const { GAP, LEAD, TAIL } = require("./film");
+const { buildManifest, dominantRoute, vtt } = require("./manifest");
 
 const FPS = 30;
 const ffmpeg = (args) => execFileSync(process.env.FFMPEG_PATH || "ffmpeg", ["-v", "error", "-y", ...args], { stdio: ["ignore", "inherit", "inherit"] });
@@ -89,6 +95,8 @@ async function assemble(plan, out, { audioDir, python }) {
   const clips = [];
   const chapters = [];
   const subtitles = { en: [], fr: [] };
+  /** The manifest's lines, on the video's clock. */
+  const cues = [];
   let offset = 0;
   try {
     const opening = await shooter.shoot(style.card({ ...plan.opening }), path.join(work, "opening.png"), style.SIZE.picture);
@@ -108,7 +116,7 @@ async function assemble(plan, out, { audioDir, python }) {
       const take = takeOf(shot, out);
       const length = take.end - take.start;
       if (!chapters.length || chapters[chapters.length - 1].number !== shot.chapter)
-        chapters.push({ number: shot.chapter, title: `${shot.chapterName} / ${shot.chapterEn}`, start: offset });
+        chapters.push({ number: shot.chapter, title: `${shot.chapterName} / ${shot.chapterEn}`, name: shot.chapterName, en: shot.chapterEn, start: offset });
 
       // The caption bar: each line's English subtitle (or its halves, by length) from when it is spoken until the next.
       const bars = [];
@@ -124,6 +132,15 @@ async function assemble(plan, out, { audioDir, python }) {
           at += span;
         }
         subtitles.fr.push({ from: offset + (line.at - take.start), to: offset + (line.at - take.start) + spec.duration, text: spec.fr.replace(/\|/g, " ") });
+        cues.push({
+          start: offset + (line.at - take.start),
+          end: offset + (line.at - take.start) + spec.duration,
+          chapter: shot.chapter,
+          // A card has no screen; a filmed line is tied to the screen on camera for most of it.
+          route: shot.kind === "card" ? null : dominantRoute(take.routes, line.at, line.at + spec.duration),
+          fr: spec.fr,
+          en: spec.en,
+        });
         clips.push({ file: path.join(audioDir, `${line.id}.wav`), at: offset + (line.at - take.start) });
       }
       const barList = path.join(work, `bars-${shot.id}.txt`);
@@ -183,8 +200,14 @@ async function assemble(plan, out, { audioDir, python }) {
   for (const lang of ["en", "fr"]) {
     const rows = subtitles[lang].map((c, i) => `${i + 1}\n${stamp(c.from)} --> ${stamp(c.to)}\n${c.text}\n`);
     fs.writeFileSync(path.join(out, `${plan.file}.${lang}.srt`), rows.join("\n"));
+    fs.writeFileSync(path.join(out, `${plan.file}.${lang}.vtt`), vtt(subtitles[lang]));
   }
-  return { final, length: offset, chapters };
+
+  // The Help Center's files. The poster is the opening card, as a viewer first sees the video.
+  const manifest = buildManifest(plan, { cues, chapters, length: offset });
+  fs.writeFileSync(path.join(out, `${plan.file}.manifest.json`), JSON.stringify(manifest, null, 2) + "\n");
+  ffmpeg(["-i", path.join(work, "opening.png"), "-vf", "scale=1280:-2", "-q:v", "3", path.join(out, `${plan.file}.jpg`)]);
+  return { final, length: offset, chapters, manifest };
 }
 
 module.exports = { assemble, captionParts, cardTake, stamp };

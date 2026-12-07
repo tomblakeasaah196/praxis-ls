@@ -33,6 +33,12 @@ module.exports = {
   id: "p1-first-steps",
   file: "Praxis-LS-01-Premiers-Pas-FR-EN",
   meta: { title: "Praxis LS · Premiers pas / First steps (Part 1)", artist: "JBS Praxis" },
+  /**
+   * The Help Center's view of this video (doc/HELP_CENTER.md §7.2). An introduction is for everyone
+   * signed in, whatever their grants. The narration never names the tenant (§6.3): the picture wears
+   * its brand, the words say "your company".
+   */
+  help: { title: { fr: "Premiers pas", en: "First Steps" }, series: "Introduction", part: 1, parts: 2, audience: "all" },
   opening: {
     eyebrow: "Formation Praxis LS · Partie 1",
     title: "Premiers pas",
@@ -64,8 +70,8 @@ module.exports = {
       shots: [{
         kind: "card", card: "opening",
         lines: [
-          { fr: "Bienvenue chez «Smart LS». Cette vidéo vous présente votre nouvel espace de travail, «Praxis LS».",
-            en: "Welcome to Smart LS. This video introduces your new workspace, Praxis LS." },
+          { fr: "Bienvenue. Cette vidéo vous présente votre nouvel espace de travail, «Praxis LS».",
+            en: "Welcome. This video introduces your new workspace, Praxis LS." },
           { fr: "Vous allez voir comment recevoir votre invitation, vous connecter, puis vous repérer sur ordinateur et sur téléphone.",
             en: "You will see how to receive your invitation, sign in, then find your way around on a computer and a phone." },
           { fr: "Un mot sur la langue. La vidéo est en français, mais l'application s'affiche en anglais.",
@@ -127,8 +133,8 @@ module.exports = {
         kind: "desktop", start: "/login", still: true,
         async setup() { await ground.ready([EMAIL]); },
         lines: [
-          { fr: "Voici la page d'accueil de votre espace, aux couleurs de «Smart LS». Votre administrateur vous donne son adresse.",
-            en: "This is the home page of your workspace, in Smart LS colours. Your administrator gives you its address." },
+          { fr: "Voici la page d'accueil de votre espace, aux couleurs de votre entreprise. Votre administrateur vous donne son adresse.",
+            en: "This is the home page of your workspace, in your company's colours. Your administrator gives you its address." },
           { fr: "Appuyez sur «Enter Workspace».",
             en: "Press “Enter Workspace”.",
             do: (s) => s.click("Enter workspace") },

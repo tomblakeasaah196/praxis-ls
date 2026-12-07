@@ -52,6 +52,11 @@ router.use("/", require("./ops/ops.routes"));
 // the brief and a test alert. Its own router beside ops, under the same caps.
 router.use("/", require("./monitoring/monitoring.routes"));
 
+// The Help Center's video library (doc/HELP_CENTER.md §7): upload in pieces,
+// publish, unpublish, remove, preview. Its routes live with the help module,
+// each behind help.read or help.write (migration 0135).
+router.use("/help-videos", require("../help/help-video.routes").platformRouter);
+
 // Any signed-in platform user may ask who they are; it needs no capability.
 router.get("/me", c.me);
 

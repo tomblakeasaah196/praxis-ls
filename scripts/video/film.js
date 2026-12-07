@@ -7,7 +7,10 @@
  * both, so the picture and the voice stay together however long a screen takes.
  *
  * Writes <out>/shots/<shot>/NNNNN.jpg and <out>/shots/<shot>/take.json:
- *   { start, end, frames: [{ file, t }], lines: [{ id, at }] }   (times in seconds since the epoch)
+ *   { start, end, frames: [{ file, t }], lines: [{ id, at }], routes: [{ t, path }] }
+ * (times in seconds since the epoch). `routes` is the address on screen, sampled with every frame and
+ * kept when it changes: the Help Center's manifest ties each line to the screen it was spoken over
+ * (doc/HELP_CENTER.md §7.2), and this is where that comes from.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -250,7 +253,14 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
 
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  const take = { start: 0, end: 0, frames: [], lines: [] };
+  const take = { start: 0, end: 0, frames: [], lines: [], routes: [] };
+  /** The address on screen, kept when it changes (pathname only: a query is not a screen). */
+  const sampleRoute = (t) => {
+    let where;
+    try { where = new URL(page.url()).pathname; } catch { return; /* @silent:parse a page between addresses has none yet */ }
+    const last = take.routes[take.routes.length - 1];
+    if (!last || last.path !== where) take.routes.push({ t, path: where });
+  };
   // Full-resolution captures, one after another (about 20 a second): Chromium's screencast sends
   // frames at CSS size and ignores the device scale, which would leave the text soft.
   let cdp = await context.newCDPSession(page);
@@ -276,10 +286,13 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
       if (!img) { await sleep(0.03); continue; }
       const file = String(++n).padStart(5, "0") + ".jpg";
       fs.writeFileSync(path.join(dir, file), Buffer.from(img.data, "base64"));
-      take.frames.push({ file, t: (t0 + now()) / 2 });
+      const t = (t0 + now()) / 2;
+      take.frames.push({ file, t });
+      sampleRoute(t);
     }
   })();
   take.start = now();
+  sampleRoute(take.start);
   try {
     await sleep(LEAD);
     for (const [i, line] of shot.lines.entries()) {

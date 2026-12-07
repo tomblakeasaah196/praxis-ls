@@ -3,6 +3,7 @@
  *   /api/health              liveness  — no dependencies, cannot fail
  *   /api/health/ready        readiness — probes Postgres/Redis/modules, 503 when down
  *   /api/platform/*          company dashboard (Praxis-only) — tenant controls
+ *   /api/help-media/*        a help video's bytes, for whoever holds a ticket (any host)
  *   /api/tenant/*            tenant app (subdomain-resolved, live/sandbox bound)
  *                            all feature modules auto-mounted (module-loader)
  */
@@ -28,6 +29,12 @@ router.use(healthRouter);
 
 // Company dashboard (its own auth; not tenant-scoped).
 router.use("/platform", platformRoutes);
+
+// A help video's bytes (doc/HELP_CENTER.md §7.3). A <video> element cannot send
+// a header, so its address carries a ticket the reader's player (or the
+// console's preview) was given after the full check. On every host, because
+// the preview is on the admin host and the player on the tenant's.
+router.use("/help-media", require("../modules/help/help-video.routes").mediaRouter);
 
 // Tenant application surface — resolved by subdomain, bound to live/sandbox.
 const tenantRouter = express.Router();

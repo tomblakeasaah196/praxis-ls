@@ -5,7 +5,12 @@
  *   flat    : src/modules/<module>/<module>.routes.js   (standalone module)
  * A dir with module SUBFOLDERS is a group (its own <dir>.routes.js is ignored);
  * a dir with no module subfolders but a matching <dir>.routes.js is a standalone
- * module. Each routes file exports { basePath, feature, router }. A module whose
+ * module. A standalone module may also split its routes into PART files,
+ *   src/modules/<module>/<module>-<part>.routes.js
+ * each mounted like a module of its own and BEFORE <module>.routes.js, so a part
+ * answers its own paths even when the module's main router authenticates every
+ * request it sees (Help Center: help-video.routes.js streams to a <video>
+ * element, which cannot send a header, beside help.routes.js; HELP_CENTER §12). Each routes file exports { basePath, feature, router }. A module whose
  * require() throws is skipped with a warning so one bad module can't crash boot.
  */
 "use strict";
@@ -45,6 +50,14 @@ function discover() {
     }
     // standalone (flat) module: only when the dir has no nested modules
     if (!nested) {
+      const partRe = new RegExp(`^${top}-([a-z0-9]+(?:-[a-z0-9]+)*)\\.routes\\.js$`);
+      let parts = [];
+      try {
+        parts = fs.readdirSync(groupDir).filter((f) => partRe.test(f)).sort();
+      } catch {
+        /* @silent:parse an unreadable folder has no parts */
+      }
+      for (const f of parts) found.push({ group: "(standalone)", module: f.replace(/\.routes\.js$/, ""), routesFile: path.join(groupDir, f) });
       const rf = path.join(groupDir, `${top}.routes.js`);
       if (exists(rf)) found.push({ group: "(standalone)", module: top, routesFile: rf });
     }

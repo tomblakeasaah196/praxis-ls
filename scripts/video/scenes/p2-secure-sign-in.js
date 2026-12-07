@@ -49,6 +49,8 @@ module.exports = {
   id: "p2-secure-sign-in",
   file: "Praxis-LS-02-Connexion-Securisee-FR-EN",
   meta: { title: "Praxis LS · Se connecter en toute sécurité / Signing in safely (Part 2)", artist: "JBS Praxis" },
+  /** The Help Center's view of this video (doc/HELP_CENTER.md §7.2): an introduction, for everyone signed in. */
+  help: { title: { fr: "Se connecter en toute sécurité", en: "Signing In Safely" }, series: "Introduction", part: 2, parts: 2, audience: "all" },
   opening: {
     eyebrow: "Formation Praxis LS · Partie 2",
     title: "Se connecter en toute sécurité",

@@ -22,6 +22,12 @@
  *   delete(key)                         → void
  *   publicUrl(key)                      → string
  *   signedUrl(key, ttlSeconds)          → Promise<string>  (temporary access)
+ *   stat(key)                           → { size } | null
+ *   getRange(key, start, end)           → Readable of bytes start..end INCLUSIVE (an HTTP Range)
+ *   multipart.create(key, contentType)  → uploadId        a file sent in pieces (help videos):
+ *   multipart.putPart(key, id, n, buf)  → { etag }        every piece but the last the same size,
+ *   multipart.complete(key, id, parts)  → { size }        as R2 requires; nothing is readable at
+ *   multipart.abort(key, id)            → void            `key` until complete()
  */
 
 "use strict";
@@ -192,6 +198,19 @@ function toStorageBuffer(value) {
   return null;
 }
 
+/** A multipart upload id as the local driver makes them; anything else never reaches a path. */
+function assertUploadId(id) {
+  if (!/^[A-Za-z0-9._-]{8,200}$/.test(String(id || ""))) throw new AppError("BAD_STORAGE_KEY", "Invalid upload id", 400);
+  return String(id);
+}
+
+/** A piece number, 1 to 10000 (S3's range), as a sortable file name. */
+function partName(n) {
+  const k = Number(n);
+  if (!Number.isInteger(k) || k < 1 || k > 10000) throw new AppError("BAD_STORAGE_PART", "Invalid piece number", 400);
+  return String(k).padStart(5, "0");
+}
+
 const local = {
   async put(input, { key, contentType }) {
     // The buffer is network-supplied (uploads, PDF renders). The KEY is the
@@ -236,6 +255,65 @@ const local = {
     // No signing for the local driver — it is served by the /media route (public
     // assets) or gated by an authenticated download route (sensitive docs).
     return publicUrl(key);
+  },
+  async stat(key) {
+    try {
+      const st = await fs.stat(localPath(key));
+      return st.isFile() ? { size: st.size } : null;
+    } catch (err) {
+      if (err && err.code === "ENOENT") return null;
+      throw err;
+    }
+  },
+  async getRange(key, start, end) {
+    const fsSync = require("fs");
+    return fsSync.createReadStream(localPath(key), { start, end });
+  },
+  multipart: {
+    // Pieces wait under multipart/<id>/ (not a public prefix, so /media never
+    // serves one) and are joined into `key` by complete(). The id is ours, random
+    // hex, so the staging path is as safe as any key.
+    async create(key) {
+      assertSafeKey(key);
+      const id = crypto.randomBytes(16).toString("hex");
+      await fs.mkdir(localPath(`multipart/${id}`), { recursive: true });
+      return id;
+    },
+    async putPart(key, id, n, input) {
+      const buffer = toStorageBuffer(input);
+      if (!buffer) throw new AppError("BAD_STORAGE_BUFFER", "Only binary buffers can be stored", 400);
+      if (buffer.length > MAX_BYTES) throw new AppError("STORAGE_LIMIT", `A piece exceeds the ${MAX_BYTES} byte storage limit`, 413);
+      const file = localPath(`multipart/${assertUploadId(id)}/${partName(n)}`);
+      // codeql[js/http-to-file-access] — same boundary as put(): the path is proven inside the root.
+      await fs.writeFile(file, buffer);
+      return { etag: crypto.createHash("md5").update(buffer).digest("hex") };
+    },
+    async complete(key, id, parts) {
+      const target = localPath(key);
+      const dir = localPath(`multipart/${assertUploadId(id)}`);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      // Written beside the target and renamed, so a reader never meets half a file.
+      const tmp = `${target}.joining-${id}`;
+      const handle = await fs.open(tmp, "w");
+      try {
+        for (const p of [...parts].sort((a, b) => a.n - b.n)) {
+          // One piece at a time (5 MB), never the whole file in memory.
+          await handle.write(await fs.readFile(path.join(dir, partName(p.n))));
+        }
+        await handle.close();
+        await fs.rename(tmp, target);
+      } catch (err) {
+        await handle.close().catch(() => null);
+        await fs.rm(tmp, { force: true });
+        throw err;
+      }
+      await fs.rm(dir, { recursive: true, force: true });
+      const st = await fs.stat(target);
+      return { size: st.size };
+    },
+    async abort(key, id) {
+      await fs.rm(localPath(`multipart/${assertUploadId(id)}`), { recursive: true, force: true });
+    },
   },
 };
 
@@ -313,6 +391,59 @@ const s3 = {
     return getSignedUrl(client, new GetObjectCommand({ Bucket: cfg.bucket, Key: key }), {
       expiresIn: ttlSeconds,
     });
+  },
+  async stat(key) {
+    return bucket.head(key).then((h) => (h ? { size: h.size } : null));
+  },
+  async getRange(key, start, end) {
+    const { GetObjectCommand } = require("@aws-sdk/client-s3");
+    const cfg = await resolveS3();
+    const client = await s3Client();
+    const out = await client.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: assertSafeKey(key), Range: `bytes=${start}-${end}` }));
+    return out.Body;
+  },
+  multipart: {
+    async create(key, contentType) {
+      const { CreateMultipartUploadCommand } = require("@aws-sdk/client-s3");
+      const cfg = await resolveS3();
+      const client = await s3Client();
+      const out = await client.send(new CreateMultipartUploadCommand({ Bucket: cfg.bucket, Key: assertSafeKey(key), ContentType: contentType }));
+      return out.UploadId;
+    },
+    async putPart(key, id, n, input) {
+      const buffer = toStorageBuffer(input);
+      if (!buffer) throw new AppError("BAD_STORAGE_BUFFER", "Only binary buffers can be stored", 400);
+      partName(n);
+      const { UploadPartCommand } = require("@aws-sdk/client-s3");
+      const cfg = await resolveS3();
+      const client = await s3Client();
+      const out = await client.send(new UploadPartCommand({ Bucket: cfg.bucket, Key: assertSafeKey(key), UploadId: id, PartNumber: Number(n), Body: buffer }));
+      return { etag: String(out.ETag || "") };
+    },
+    async complete(key, id, parts) {
+      const { CompleteMultipartUploadCommand } = require("@aws-sdk/client-s3");
+      const cfg = await resolveS3();
+      const client = await s3Client();
+      await client.send(new CompleteMultipartUploadCommand({
+        Bucket: cfg.bucket,
+        Key: assertSafeKey(key),
+        UploadId: id,
+        MultipartUpload: { Parts: [...parts].sort((a, b) => a.n - b.n).map((p) => ({ PartNumber: p.n, ETag: p.etag })) },
+      }));
+      const head = await bucket.head(key);
+      return { size: head ? head.size : null };
+    },
+    async abort(key, id) {
+      const { AbortMultipartUploadCommand } = require("@aws-sdk/client-s3");
+      const cfg = await resolveS3();
+      const client = await s3Client();
+      try {
+        await client.send(new AbortMultipartUploadCommand({ Bucket: cfg.bucket, Key: assertSafeKey(key), UploadId: id }));
+      } catch (err) {
+        // Already completed, aborted or expired: nothing is left to remove.
+        if (!(err && (err.name === "NoSuchUpload" || (err.$metadata && err.$metadata.httpStatusCode === 404)))) throw err;
+      }
+    },
   },
 };
 
@@ -407,6 +538,9 @@ module.exports = {
   get: impl.get,
   delete: impl.delete,
   signedUrl: impl.signedUrl,
+  stat: impl.stat,
+  getRange: impl.getRange,
+  multipart: impl.multipart,
   publicUrl,
   driver: DRIVER,
   resetCache,
