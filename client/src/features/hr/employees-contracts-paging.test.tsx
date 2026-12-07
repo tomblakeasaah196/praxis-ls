@@ -29,7 +29,16 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 const getEmployee = vi.fn();
 vi.mock("@/lib/hr-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
-  return { ...actual, getEmployee: (...a: unknown[]) => getEmployee(...a) };
+  return {
+    ...actual,
+    getEmployee: (...a: unknown[]) => getEmployee(...a),
+    // Opening a person also reads their contract readiness. Left to the harness,
+    // an unknown path answers `[]`, which is truthy with no `missing`, so the
+    // readiness panel threw on `missing.filter` whenever that read settled before
+    // the test ended: a failure that came and went with timing. `null` is the
+    // component's own "nothing to show".
+    employeeReadiness: async () => null,
+  };
 });
 
 // The detail pane beside the list is its own screen with a dozen reads of its
