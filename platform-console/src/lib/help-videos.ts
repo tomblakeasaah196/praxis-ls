@@ -25,7 +25,7 @@ export const LIMIT: Record<HelpVideoFileKind, number> = { video: 100 * MB, capti
 
 export function clock(seconds: number | null | undefined): string {
   if (seconds == null || !isFinite(seconds)) return "";
-  const s = Math.round(seconds);
+  const s = Math.floor(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 

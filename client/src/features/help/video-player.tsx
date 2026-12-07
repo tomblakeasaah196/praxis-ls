@@ -194,7 +194,7 @@ function Player({ video }: { video: PlayerVideo }) {
                   aria-current={i === spoken ? "true" : undefined}
                   className={cn(
                     "flex w-full gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    i === spoken && "bg-primary/10 text-foreground",
+                    i === spoken && "bg-primary/15 font-medium text-foreground ring-1 ring-inset ring-primary/40",
                   )}
                 >
                   <span className="shrink-0 tabular-nums text-muted-foreground">{formatMoment(c.start)}</span>

@@ -28,7 +28,7 @@ describe("the Help Videos screen's helpers", () => {
 
   it("prints a length as minutes and seconds", () => {
     expect(clock(0)).toBe("0:00");
-    expect(clock(134.4)).toBe("2:14");
+    expect(clock(134.9)).toBe("2:14"); // floored, as the player prints a moment
     expect(clock(null)).toBe("");
   });
 });
