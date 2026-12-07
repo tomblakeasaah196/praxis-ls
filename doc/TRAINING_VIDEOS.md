@@ -193,6 +193,14 @@ the link can view, named `Praxis-LS-<NN>-<Topic>-FR-EN.mp4`. A chat upload is ca
 connector a session holds takes files of 10 MB at most: a video of this length is about 40 MB, so it is
 sent as a file in the chat and uploaded by a person. Add the link to the table at the top of this file.
 
+**Into the Help Center** (`doc/HELP_CENTER.md` §7, once Help Center PR 2 has built it). `assemble` also
+writes `<file>.manifest.json` (every line in French and English, its time, its chapter and the route on
+screen), `<file>.en.vtt`, `<file>.fr.vtt` and a poster. The manifest is committed to
+`doc/manual/videos/<slug>.json` in the scene's PR, where `npm run check:guide` checks it; the MP4, the two
+VTT files and the poster are uploaded in the platform console's **Help Videos**, against that slug, and
+published there. That is what lets a person ask Praxis AI "how do I…" and be sent to the second that
+shows it. Uploading a slug again replaces the video in place: same link, new file.
+
 ## 6 · Pitfalls already met
 
 1. **The server serves the app only if `client/dist` exists when it starts.** Started before the build, it

@@ -1,0 +1,660 @@
+# Help Center · Engineering Guide and Build Plan
+
+| | |
+|---|---|
+| Owner | JBS Praxis |
+| Status | Agreed (conventions, PR 0). Nothing below §12 is built yet |
+| Decided | 07/12/2026, with JBS Praxis, in the planning chat (§2) |
+| Launch | First tenant live 15/12/2026. The engine (PRs 1 to 3) is what must be ready; chapters follow area by area |
+| Reads with | `doc/manual/README.md` (how to write a chapter), `doc/TRAINING_VIDEOS.md` (how to film a video), `doc/AI_KNOWLEDGE.md` (the global corpus), `doc/FRONTEND_GUIDE.md` |
+| Screens | `/help` (Help Center), `/help/videos/:slug` (player), the Help panel (every screen), platform console · Help Videos, `/settings/help-center` (after launch) |
+
+**Read this whole file before you touch the Help Center, a chapter or a help video.** It is the
+convention every chat follows. Its decisions (§2) are not re-opened in a build chat; if a build finds
+one cannot hold, it stops and asks JBS Praxis, and the answer is written into §2 and the change log.
+
+---
+
+## 1 · What it is for
+
+A person using Praxis LS who does not know how to do something finds out **without leaving the
+screen they are on and without asking anyone**:
+
+- **Reading.** A guide written in plain words for every area of the product, with pictures of the
+  real screens (numbered markers matching the steps), every screen it names a link that opens it,
+  and a **Back to Help** chip that returns to the exact step.
+- **Watching.** Training videos, narrated in French with English subtitles, each cut into chapters,
+  each line of narration tied to the screen it was spoken over.
+- **Asking.** A question typed (or asked of Praxis AI) in the reader's own words, English or French,
+  answered with the sections that explain it **and the exact video moment that shows it**:
+  "Watch *Premiers pas* at 02:14". This is the part that matters most.
+
+Each reader receives only what they may open: a role that cannot open Finance never reads how to post
+a journal, never sees a Finance video in a list, and never gets a Finance moment from Praxis AI.
+
+It replaces `client/src/features/help/help-page.tsx`, a hard-coded example page (four guides, four
+FAQs) that predates every rule in `CLAUDE.md`.
+
+### 1.1 Where it comes from
+
+Two products already do half of this each, and this design takes the best of both:
+
+| | MyCity hub (Knowledge Hub · User Guide) | Bureau (Centre d'Aide) | Praxis LS (this) |
+|---|---|---|---|
+| Guide text | Markdown chapters in the repo, CI-gated against the screens | Database rows seeded by migrations, FR and EN | **Repo chapters, CI-gated** (MyCity) |
+| Pictures | Taken by a script, numbered markers, stale-checked | None | **Script, markers, stale-checked** (MyCity) |
+| Filtered by grants | On the server, down to the step | Per article | **On the server, down to the step** (MyCity) |
+| Videos | None | Uploaded with a manifest of cues, gated by the pages they film, Range-streamed | **Manifest of cues, gated, streamed** (Bureau) |
+| Video moments in search and AI | None | Transcript lines found by FULLTEXT, cited by the assistant | **Found by words and meaning, cited by Praxis AI** (Bureau, improved) |
+| Search | Words (BM25, stems, synonyms, slips) plus meaning (embeddings), fused | FULLTEXT plus embeddings | **Words plus meaning over passages AND cues** |
+
+## 2 · Decisions (JBS Praxis, 07/12/2026)
+
+Asked in the planning chat, answered by JBS Praxis. Numbered so a build chat can cite them.
+
+1. **Help everywhere.** One engine, several doors: a Help button in the desktop top bar and the
+   floating button's Help on a phone open the **Help panel** for the screen in view; `/help` is the
+   full Help Center; ⌘K has a Help group; Praxis AI answers how-to questions with sections and video
+   moments (§3).
+2. **Repo files plus tenant notes.** The product guide is Markdown in `doc/manual/`, shipped with each
+   release and checked by CI, the same for every tenant and filtered by each reader's grants. After
+   launch, Settings · Help Center lets a tenant add its own articles and hide product sections, stored
+   in the tenant database (§11).
+3. **English first.** The guide is written in English only until after launch. The translation across
+   the platform is not good enough yet, and French is worked on properly after launch. The format
+   reserves a French file per chapter (§5.4) so nothing is restructured then.
+4. **Smart LS's look, never its name.** Pictures and videos are taken in the Smart LS brand
+   (`scripts/video/brand/smartls/`), on TEST data with the invented cast, because it is real. Smart LS
+   is a silent partner: they agree to their branding in the product's own help, and they do not want
+   the partnership published. So **the guide's text never names Smart LS**, and no picture, video or
+   chapter is ever used on `public-web/`, a marketing page, a social post or anything outside the
+   signed-in product (§6.3).
+5. **A platform video library.** Praxis staff upload each video once, in the platform console. Files
+   go to private object storage; every tenant's readers stream the same file through the API, after a
+   check that they may open a screen the video films (Bureau's gate). Re-uploading a slug replaces it
+   in place: same link, new files (§7).
+6. **French voice, English subtitles.** Videos keep the pattern of `doc/TRAINING_VIDEOS.md`. A video's
+   manifest carries every line in both languages (spoken French, English subtitle), so a moment is
+   found whether the question is asked in English or in French (§7.2).
+7. **Free search, AI writes.** Finding sections and video moments costs no model call per question:
+   words, plus a meaning index embedded once when the content changes. With AI on, a short answer (up
+   to three sentences, each citing a section or a video moment) is written by Praxis AI's assistant.
+   With AI off, readers still get the sections and the "Watch at 02:14" links. **Nothing a person
+   types is logged** (§8).
+8. **The engine first, then area by area.** PRs 0 to 3 build the conventions and the engine. Every
+   area after that is JBS Praxis's to start, one chat per area, each beginning with an audit of the
+   area (§13).
+9. **Chapters on Opus 5.5 at high effort at least.** Every chapter chat, every time (§12).
+10. **Each area chat asks four to eight questions** after its audit and before it builds, using
+    AskUserQuestion with its recommendation first (§13).
+11. **As elaborate and as linked as the MyCity guide, or better.** Every screen, every button, every
+    field, every message a person can meet and what to do next; every screen named is a link; every
+    section about a screen offers its video moments.
+
+Decided in PR 0 by the planning chat, within those answers (re-open only with JBS Praxis):
+
+12. **Video manifests are committed, the binaries are not** (§7.1). A video's words (its chapters,
+    its cues and the screens it films) are product content: reviewed in a PR, gated like a chapter,
+    indexed for search from the release. The MP4, captions and poster are uploaded in the console
+    against a slug the release ships.
+13. **The guide and the video index live in the platform database**, once for every tenant (§9), since
+    their content is the same for every tenant. Tenant notes (decision 2) live in the tenant database.
+14. **The UI says "Help Center"**, matching the screen registry's existing "Help Center Settings". In
+    French, later: "Centre d'aide".
+
+## 3 · Where help lives in the shell
+
+| Door | Desktop (md and up) | Phone (below md) | Opens |
+|---|---|---|---|
+| **Help button** | A question mark button in the top bar, just left of the bell (`app-shell.tsx`, beside `NotificationBell`), labelled **Help** for screen readers, with a `Tooltip` | Not in the top bar: the floating button's **Help** (`floating-actions.tsx`) | The Help panel, at the screen in view |
+| **Icon rail** | The rail's tail **Help** item (from `useQuickActions`, the same list the floating button uses) | (the floating button is the rail on a phone) | The Help panel |
+| **Keyboard** | `?` when focus is not in a text field, as in most products; Escape closes | | The Help panel |
+| **Help panel** | A right-hand drawer built on the same Radix primitive as `praxis-drawer.tsx`; one drawer open at a time (opening Help closes Praxis AI and the other way round) | `Dialog` is already a bottom sheet at this width | See below |
+| **`/help`** | The full Help Center page | The same, one column | Search, Getting Started, chapters by area, the video library |
+| **`/help/videos/:slug?t=134`** | The player: chapters, transcript that seeks on click, the spoken line highlighted, **Copy Link at This Moment** | The same, transcript under the video | |
+| **⌘K** | A **Help** group: sections, tasks and video moments; typing `help` or `how to` first narrows to it | The same | The guide at the step, or the player at the second |
+| **Praxis AI** | A how-to question is answered from `search_help` (§10), citing sections and video moments | The same | |
+| **Back to Help** | A chip, bottom of the screen, after a step's link was followed: **Back to Help · Step 4** | Above the floating button | The step left |
+
+The Help panel, top to bottom:
+
+1. **For This Screen**: the guide's section(s) whose `screen` is the route in view, title and first
+   steps, **Open in Help Center**. Under it, the video moments spoken on this route, at most three,
+   each "*Video title* · 02:14 · the line" opening the player at that second.
+2. The search box (and, with AI on, **Ask**). Results replace (1) while words are in the box.
+3. **Open Help Center** at the bottom.
+
+A screen with no section and no video shows the search box and Getting Started, never an empty panel.
+
+The panel is opened by a window event, `praxis:open-help` (with `{ route }` optional), the same way
+the floating button opens the copilot with `praxis:open-copilot`, so nothing imports the panel.
+
+## 4 · The pieces
+
+```
+doc/manual/<chapter>.md ──┐                       ┌── Help panel / /help / ⌘K / Praxis AI
+doc/manual/img/<chapter>/ ─┤  packages/shared/     │
+doc/manual/videos/*.json ─┴─ guide (parse, filter,─┤── src/modules/help (API: contents, chapter,
+        (manifests)            passages, words)     │      image, search, answer, video, stream)
+                                                    │
+ platform console · Help Videos ── upload ── object storage (private) ── stream (Range, gated)
+                                                    │
+                 worker: help-index ── embeddings ── platform.help_passage (vectors only)
+```
+
+- **One parser, one filter, one words engine**: `packages/shared/guide/` (parse a chapter, parse a
+  manifest, filter for a reader, cut passages, rank by words). Used by the API, the gate and the
+  tests. The client never parses Markdown: it receives the chapter already cut to the reader, as a
+  tree, and renders it (`GuideBody`).
+- **Backend module**: `src/modules/help/` (`help.routes.js`, `help.controller.js`, `help.service.js`,
+  `help.search.js`, `help.ai.js`, `help-video.*`), mounted like every module (`doc/CONVENTIONS.md`).
+- **Frontend**: `client/src/features/help/` (the page, the panel, the player, the chip), and the
+  console screen in `platform-console/src/features/HelpVideos.tsx`.
+
+## 5 · The guide
+
+### 5.1 Files
+
+| Path | Holds |
+|---|---|
+| `doc/manual/README.md` | How to write a chapter (the format, the voice, the checklist). Read it before writing one |
+| `doc/manual/getting-started.md` | The first chapter: signing in, the shell, ⌘K, LIVE and TEST, notifications, the Help Center itself |
+| `doc/manual/<area>.md` | One chapter per shell area (`areas.ts` key: `operations.md`, `finance.md`, …) |
+| `doc/manual/img/<chapter>/<shot>.desktop.webp`, `.phone.webp` | The pictures (§6) |
+| `doc/manual/img/<chapter>/shots.json` | Per picture: the hash of its spec and of the source it depends on |
+| `doc/manual/videos/<slug>.json` | A video's manifest (§7.2), written by `scripts/video`, committed |
+
+Chapters ship with each release (the deploy ships `doc/manual/`; PR 1 checks the deploy script does).
+
+### 5.2 A chapter in short
+
+The full format is `doc/manual/README.md`. In short:
+
+```md
+---
+title: Finance
+area: finance
+summary: Journals, invoices, receipts and statements.
+---
+
+## Journals {#finance-journals screen=/finance/journals}
+
+### Post an entry {#finance-post-entry needs="MOD-55 create"}
+
+1. Open [Finance · Journals](/finance/journals).
+2. Press **Post entry**. ![The Post entry form](shot:finance-journals-post)
+3. {needs="MOD-55 approve"} To undo a validated entry, press **Reverse** on its row.
+
+[Watch: posting a journal](video:fin-1-journals@02:14)
+```
+
+(The example names the screen's real labels as they read today, sentence case included; an area chat
+that retitles a button to Title Case updates its chapter in the same PR.)
+
+- `screen=` is a route in `client/src/app/screen-registry.json` (with `?tab=` for a tab). A section
+  with a screen reaches only a reader who can open that route: the registry's `module_key`, read by the
+  server's twin of `canOpenRoute`.
+- `needs="MOD-xx action"` narrows a task, a step, a paragraph or a picture to a grant (`view`, and the
+  `GrantAction`s: `create`, `edit`, `delete`, `approve`, `export`, `validate`, `disburse`, `test`).
+- **Bold** is a name on screen exactly as it reads, and the gate looks every one up in the client's
+  source.
+- `video:<slug>@mm:ss` is a moment of a committed manifest.
+
+### 5.3 What a reader receives
+
+Filtered on the server, before anything is sent (MyCity §6.3, adapted):
+
+- A section with a `screen` is kept when the reader can open that route, and holds its `needs` too.
+- A task, step, paragraph, note, picture or table row with `needs` is kept only when every need is held.
+  Steps are renumbered after filtering, so "Step 4" is the reader's own step 4.
+- A link to a route the reader cannot open becomes plain text; so does a link to a section they cannot
+  read; so does a video moment of a video they cannot see (§7.4).
+- A chapter with nothing left is not listed, and asking for it is a 404.
+- A picture is served only when a part the reader keeps shows it, on that device.
+- Ungated routes (`module_key: null`, such as `/help` itself) are open to every signed-in reader.
+
+### 5.4 Language
+
+English only until after launch (decision 3). Every chapter is `<chapter>.md` and is English. When
+French starts, each chapter gains `<chapter>.fr.md` with the same slugs, steps and shot ids, and the
+gate will hold them in step; pictures will be retaken with the interface in French. Until then the
+API serves English to a French-reading user, and says so in nothing more than the chapter's language
+attribute. Video cues are in both languages from the start (decision 6).
+
+## 6 · Pictures
+
+### 6.1 How they are taken
+
+`npm run guide:shots` (`scripts/guide/shoot.js`, built in PR 1) signs in to a **local filming copy** as
+each shot's account, opens its route, runs its `do` steps, draws numbered markers over the targets,
+and saves a desktop picture (1440 × 900) and a phone picture (390 × 844). Flags:
+`-- --chapter finance`, `-- --shot <id>`, `-- --stale` (only those the gate calls stale).
+
+It stands on the training-video tooling and does not copy it:
+
+- `scripts/video/ground.js` decides where it may run: **a development database on this machine,
+  never a deployed site, never a real tenant**;
+- the scene's `prepare` pattern applies the Smart LS look through the product's own branding service,
+  creates the invented cast (`scripts/video/cast.js`) and loads the TEST sample data;
+- pictures are taken **in TEST**, where the sample data is;
+- a fixed clock, so a date in a picture is the same on every run: 01/12/2026 at 10:00, Douala
+  (Africa/Douala). Dates on screen read day-first, as the product prints them;
+- hidden before every picture: toasts, the new-version banner, the access banner, focus tooltips,
+  the floating button's open list, anything that comes and goes by itself.
+
+Captured as PNG at device scale 2 for legibility, stored as WebP (quality 90) through `sharp`, which
+the backend already depends on, so a chapter of thirty pictures stays a few megabytes.
+
+### 6.2 Staleness
+
+`shots.json` keeps, per picture, the hash of its spec and of the source it depends on (the feature
+folder of its route's screen, plus the spec's `sources`). A picture whose screen changed after it was
+taken is **stale** and fails the gate until retaken (`--stale`). A picture file with no spec is an
+orphan and fails too.
+
+### 6.3 Smart LS, silently
+
+The pictures and videos show Smart LS's logo, colours and name on screen, because that is what the
+product looks like for them. Three rules keep the partnership unpublished (decision 4):
+
+1. The guide's **text** never says "Smart LS": it says "your company", "your workspace", or names the
+   screen. The gate refuses the words `Smart LS`, `SmartLS` and `smartls` in `doc/manual/*.md` and in
+   manifests' cue text.
+2. Nothing under `doc/manual/` is ever used outside the signed-in product: not on `public-web/`, not in
+   marketing, not in a sales deck, not on social media. Pictures and streams are served only to a
+   signed-in reader (§9), never from a public URL or a CDN.
+3. When a second tenant goes live, JBS Praxis decides whether pictures stay in this look or are
+   retaken in a neutral demo brand. The shot script takes the brand as `GUIDE_BRAND` (default
+   `smartls`) so the retake is one command, not a rewrite.
+
+## 7 · Videos
+
+### 7.1 The life of a video
+
+1. **Filmed** with `scripts/video/` (`doc/TRAINING_VIDEOS.md`). From PR 2, `assemble` also writes
+   `<file>.manifest.json` and `<file>.en.vtt` and `<file>.fr.vtt` beside the MP4 and the two `.srt`
+   files, and a poster (the opening card).
+2. **Manifest committed**: copied to `doc/manual/videos/<slug>.json` in the same PR as the scene, and
+   checked by the gate (§12.1): routes exist, no em dash, no partner name, times in order, every
+   `video:` link in a chapter names a cue time inside the video.
+3. **Uploaded** by Praxis staff in the platform console, **Help Videos**: the screen lists every
+   manifest the running release ships, each with its state (No File, Draft, Published, Needs New
+   File). Dropping the MP4, the two VTT files and the poster on a slug uploads them in pieces (5 MB, so
+   no proxy body limit is met), checks the MP4 by its `ftyp` box and its length against the manifest
+   (within half a second), the VTTs by `WEBVTT`, the poster by its magic bytes, and stores them as a
+   new **revision**. Publishing switches the slug to that revision in one transaction, then removes
+   the old files. Unfinished pieces are removed after a day.
+4. **Replaced in place**: a new upload of a slug keeps its link, its place in search and its published
+   state. A release that changes a manifest's length marks the slug **Needs New File** and hides it from
+   readers until the matching file is uploaded, so a cue never points at the wrong second.
+
+### 7.2 The manifest (schema 1)
+
+```json
+{
+  "schema": 1,
+  "slug": "p1-first-steps",
+  "title": { "fr": "Premiers pas", "en": "First Steps" },
+  "series": "Introduction", "part": 1, "parts": 2,
+  "voice": "fr",
+  "duration": 499.2,
+  "file": "Praxis-LS-01-Premiers-Pas-FR-EN.mp4",
+  "captions": { "en": "Praxis-LS-01-Premiers-Pas-FR-EN.en.vtt", "fr": "Praxis-LS-01-Premiers-Pas-FR-EN.fr.vtt" },
+  "poster": "Praxis-LS-01-Premiers-Pas-FR-EN.jpg",
+  "audience": "all",
+  "routes": ["/", "/operations"],
+  "chapters": [
+    { "n": 1, "title": { "fr": "Bienvenue", "en": "Welcome" }, "start": 0.0, "end": 31.4 }
+  ],
+  "cues": [
+    { "start": 1.20, "end": 4.85, "chapter": 1, "route": "/",
+      "fr": "Bienvenue sur Praxis LS.", "en": "Welcome to Praxis LS." }
+  ]
+}
+```
+
+- Times are seconds (float) in the file, integer milliseconds in the database.
+- `slug`: lowercase letters, digits and dashes; the scene's id. Bare file names, beside the manifest.
+- `route` on a cue: the route on screen while the line is spoken, as the screen registry names it
+  (`null` on a title card). `routes` is every cue's route, plus any the scene names. `film.js` records
+  the route of each shot (PR 2), so nobody types them.
+- `audience`: `"all"` (every signed-in reader, for the introduction videos) or omitted, in which case
+  the routes decide (§7.4).
+
+### 7.3 Storage
+
+Through `src/services/storage.service.js` (S3-compatible in production, `STORAGE_DRIVER`), under the
+key prefix `help-videos/<slug>/<revision>/`. **Private**: never `publicUrl()`, never the CDN base. Every
+byte goes through `GET /api/help/videos/:slug/stream`, which checks the reader first, answers HTTP Range
+requests (206 and 416) so the player can seek, and sets the type from the extension. The storage service
+has no ranged read today; PR 2 adds one (`getRange(key, start, end)`) to both drivers. The videos show
+invented people on TEST data, but they are still the product's training material, and decision 4 keeps
+them inside the signed-in product.
+
+### 7.4 Who sees a video
+
+A signed-in reader sees a published video when its `audience` is `"all"`, or when they can open at least
+one of its `routes`. The gate runs before anything leaves the server: the library, the search, the
+panel, ⌘K and Praxis AI never show a title, a line or a time of a video the reader may not see. A hidden
+video's player page is the same 404 as a missing one; its stream answers 403. Praxis staff preview any
+video, published or not, in the console.
+
+## 8 · Search and the answer
+
+### 8.1 Passages and cues
+
+The searchable units:
+
+- **Passages** of the guide (MyCity's `passagesOf`): each section's and task's title, each paragraph,
+  note, bullet, table row, picture caption and marker, and each step; one more passage per section and
+  per task stands for the whole of it, for the meaning index only. Each passage carries what a reader
+  needs to receive it (the section's screen, every `needs` above it).
+- **Cues** of every published video: each line's English and French text, its chapter's titles and its
+  route. A cue carries the video's gate (§7.4).
+
+A result is a section or task (with the step that answers) or a **video moment** (video, chapter,
+`mm:ss`, the line). Moments are grouped: three lines in a row of one video are one moment at the first.
+
+### 8.2 Words
+
+`packages/shared/guide/search.js`, a port of MyCity's `guide-search.js` (no comment says where it came
+from): words folded (case, accents, apostrophes), stemmed, BM25 with a title worth more than a line;
+other words for the same thing from **the one synonym list, `packages/shared/schemas/search.js`**
+(rule four of `CLAUDE.md`: "devis", "cotation", "proforma" are one); a word one slip away; the last word
+as a prefix while typed; little words (how, do, my, comment, je) left out. French cue text is folded and
+stemmed with a French stemmer, so "facturer" finds "facture". Under two letters, nothing.
+
+### 8.3 Meaning
+
+Each passage and each cue is embedded **once**, by `src/services/ai/embeddings.service.js`
+(`embedBatch`, 1,536 dimensions), and kept in `platform.help_passage` by the hash of the text embedded and
+the model: no words, no slugs, nothing anyone typed. The worker's `help-index` schedule (every 15 minutes
+and at boot, under its lock) embeds what has no vector on the current model and drops vectors nothing says
+any more; a tick with nothing new costs nothing. A search of three words or more is embedded too (one
+small call, two seconds at most, no retry, kept nowhere), and the two rankings are fused by reciprocal rank,
+meaning counting fully from three words, less below. AI off, no embeddings vendor, or a timeout: the words
+answer alone, and nothing fails.
+
+### 8.4 The answer
+
+**Ask** (or Enter in the panel's box, with AI on) sends the best six results the reader may read, each
+with its lines, to Praxis AI's assistant model, with one instruction: answer in at most three sentences,
+each citing a result by its number, naming screens and buttons exactly as the results do, using only the
+results. A number outside the six is refused. The card shows the sentences, then the sources, each
+opening the guide at its step or the player at its second. AI off, a failed call or results that do not
+answer: no card, the results stand alone. Fifteen seconds at most.
+
+### 8.5 Privacy
+
+Nothing a person types into Help is kept: searches and questions travel in a POST body, never in an
+address the access log keeps; nothing logs a miss; the AI ledger records tokens, never words. (A question
+asked in the Praxis AI drawer is kept in that person's own thread, as every Praxis AI question is.)
+
+## 9 · Data and API
+
+Built in PRs 1 to 3; names may be refined by those PRs, and this table is then corrected in the same PR.
+
+| Table (platform DB) | Holds | PR |
+|---|---|---|
+| `platform.help_video` | slug, state (`draft`, `published`), current revision, uploaded by, at | 2 |
+| `platform.help_video_revision` | slug, revision, storage keys, length, sizes, checked at | 2 |
+| `platform.help_upload` | an upload in pieces: slug, piece count, bytes, started at (purged after a day) | 2 |
+| `platform.help_passage` | `text_hash`, `model`, `embedding vector(1536)`, unique on both, HNSW cosine | 3 |
+
+The guide and the manifests are files: parsed once at boot, kept in memory with their words index.
+
+| Method and path | Who | Does | PR |
+|---|---|---|---|
+| `GET /api/help` | signed in | Contents cut to the reader: chapters, sections, the video library, whether Ask and the meaning search are on | 1 (videos: 2) |
+| `GET /api/help/chapters/:slug` | signed in | One chapter, cut to the reader; 404 when nothing is theirs | 1 |
+| `GET /api/help/for-screen?route=` | signed in | The panel's For This Screen: sections and moments for a route | 1 (moments: 3) |
+| `GET /api/help/images/:chapter/:file` | signed in | A picture, only if a kept part shows it on that device | 1 |
+| `POST /api/help/search` | signed in | Sections, tasks and moments, a page at a time, the words in the body | 1 (words), 3 (meaning, moments) |
+| `POST /api/help/answer` | signed in, AI on | The cited answer (§8.4) | 3 |
+| `GET /api/help/videos/:slug` | signed in, gated | Manifest as the reader may see it (chapters, transcript) | 2 |
+| `GET /api/help/videos/:slug/stream` and `/captions/:lang`, `/poster` | signed in, gated | Ranged bytes | 2 |
+| `POST /api/platform/help-videos/:slug/uploads` and `…/pieces/:n`, `…/finish`, `PATCH …/:slug` (publish), `DELETE` | Praxis staff | Upload, publish, unpublish, remove | 2 |
+
+Request and response shapes are Zod schemas in `packages/shared/schemas/help.js`, used by both sides
+(`npm run check:schemas`). Errors are `AppError`s, so `node scripts/generate-api-docs.js` is run and its
+output committed in each PR.
+
+## 10 · Praxis AI
+
+- **`src/modules/help/help.ai.js`**, a read: `search_help`, "how to do something in Praxis LS, which
+  screen does it, or where a video shows it". It returns the reader's own results (§8): sections with their
+  steps and video moments with their times. The assistant cites a section as a link to
+  `/help?id=<section>&step=<n>` and a moment as a link to `/help/videos/<slug>?t=<seconds>`, written
+  "Watch *<title>* at 02:14". It is the first read for any how-to question.
+- Help is open to every signed-in reader (the registry's `/help` is `module_key: null`). A manifest read
+  declares `permission: { module, action }` today; PR 3 checks how the registrar treats an ungated read
+  (`quick-actions.tsx` notes Praxis AI for help is `feature: null` server side) and follows that, rather
+  than inventing a module key that every role must be given.
+- ⌘K: `src/modules/help/help.search.js`. A search provider today must name a `module` whose `view` grant
+  gates it (`src/services/search/registry.js` refuses one without), and help filters itself, reader by
+  reader, below that. PR 1 adds the smallest change that lets a provider declare itself self-gated
+  (for example `module: null` with a required `gate(reader)`), with a test that the registry still refuses
+  a provider that declares neither.
+
+## 11 · Tenant notes (after launch)
+
+`/settings/help-center` (registered, `Planned` today): a tenant writes its own articles (its procedures,
+its contacts, its rules) in the same chapter grammar, stored in the tenant database, searched with the
+product guide and cited by Praxis AI; and it can hide a product section it does not use. Not in PRs 1 to 3.
+Its plan is written here when JBS Praxis starts it.
+
+## 12 · Build plan
+
+Each PR is built in a **fresh chat** from its start prompt below, on the model given. A chat follows
+`CLAUDE.md` and `doc/BUILD_CONVENTIONS.md`, runs `npm run ci` before it pushes, opens the PR with a
+Conventional Commits title, drives CI to green and merges it once green (JBS Praxis's standing way of
+working on this programme). It ticks its row here and adds to the change log (§15) in the same PR.
+
+| PR | Scope | Model · effort | Runs | Status |
+|---|---|---|---|---|
+| **0** | This file, `doc/manual/README.md`, the eighth rule in `CLAUDE.md`, the pointer in `doc/TRAINING_VIDEOS.md` and the PR template. Docs only | Opus 5.5 · high | The planning chat | Done when merged |
+| **1 · Guide engine** | §12.1 | Opus 5.5 · xhigh | After PR 0, **in parallel with PR 2** | To do |
+| **2 · Video library** | §12.2 | Opus 5.5 · high | After PR 0, **in parallel with PR 1** | To do |
+| **3 · Search, moments and Praxis AI** | §12.3 | Opus 5.5 · high | After PRs 1 **and** 2 merge | To do |
+| **Area chats** | §13, one per area | Opus 5.5 · high at least | After PR 1 (chapters) and PR 3 (videos in search); any number at once | JBS Praxis starts each |
+| **Later · tenant notes** | §11 | Opus 5.5 · high | After launch | Not planned |
+
+**Why PRs 1 and 2 do not collide.** PR 1 owns `packages/shared/guide/`, `src/modules/help/` except
+`help-video.*`, `client/src/features/help/` except `video-*`, the shell's Help button and panel,
+`scripts/guide/`, and `doc/manual/getting-started.md`. PR 2 owns `src/modules/help/help-video.*`,
+`client/src/features/help/video-*`, `platform-console/`, `scripts/video/`, the storage service's ranged
+read and its migrations. Both add routes: PR 1 creates `help.routes.js`, and PR 2 mounts its routes from
+its own `help-video.routes.js`, so neither edits the other's file. Both register screens in
+`screen-registry.json`: if both touch it, the second to merge takes the first's version and re-adds its
+own entries. Migration numbers: PR 2 takes the next free platform number when it opens its PR, and
+checks again before merging.
+
+### 12.1 PR 1 · The guide engine
+
+- `packages/shared/guide/`: parse a chapter (front matter, sections, tasks, steps, pictures, shot specs,
+  `needs`, `video:` links), filter for a reader, renumber steps, cut passages, the words engine (§8.2,
+  passages only for now). Unit tests for each, including a step whose `needs` the reader lacks.
+- The server twin of `canOpenRoute`, reading `screen-registry.json` (`src/services/ai/answer-sources.js`
+  already reads it), shared with the gate, tested against the client's `route-access` tests' cases.
+- `src/modules/help/`: contents, chapter, for-screen, images, search (words), all cut to the reader;
+  Zod schemas in `packages/shared/schemas/help.js`; integration tests as three roles.
+- The client: the Help Center page (replacing `help-page.tsx`), `GuideBody` (renders the tree: steps,
+  pictures that enlarge, notes, tables, screen links that record the way back), the Help panel (§3) on
+  desktop and phone, the Help button in the top bar, the rail and floating button's Help opening the
+  panel (`useQuickActions`), `?` to open it, the **Back to Help** chip, the ⌘K Help group (with the
+  self-gated provider change, §10).
+- `scripts/guide/shoot.js` and `npm run guide:shots` (§6), Smart LS brand, TEST, fixed clock, markers,
+  `shots.json`.
+- **The gate**, `scripts/check-guide.js`, `npm run check:guide` from the root, in `scripts/ci-local.js`
+  and the CI workflow:
+  1. every chapter parses; slugs unique; attributes known;
+  2. every `screen=` and every link to a route is in the screen registry (with its tab, if `?tab=`);
+  3. every `#slug` link names a section or task;
+  4. every `needs` names a real `MOD-xx` and action;
+  5. every **bold** name is found in `client/src` (whitespace folded), so a renamed button fails its
+     chapter;
+  6. every `shot:` has its spec and its files, and is not stale; no orphan pictures;
+  7. every `video:` link names a committed manifest and a time inside it;
+  8. no em dash, no double dash, no `Smart LS` in a chapter or a manifest's text (§6.3);
+  9. **on a change**: a PR that changes a screen a chapter covers (its route's feature folder, its
+     `covers`, its pictures' `sources`) changes that chapter or retakes its pictures, or says
+     `Help-unchanged: <reason>` in the PR body or a commit message. Until an area has a chapter, its
+     screens are not held to this.
+- `doc/manual/getting-started.md`, written and pictured to the standard of §13, as the model chapter
+  every area copies.
+- `check:dashes` covers `doc/manual/`; the deploy ships `doc/manual/`; `search:none` or a provider for
+  the new module; `// ai:none` until PR 3 gives it `help.ai.js`.
+
+### 12.2 PR 2 · The video library
+
+- `scripts/video/`: `film.js` records the route of each shot; `assemble.js` writes the manifest (§7.2),
+  two VTT files and the poster; `tests/unit/video-tooling.test.js` pins the manifest. The two existing
+  videos (`p1-first-steps`, `p2-secure-sign-in`) are re-assembled (no re-filming needed if their shots
+  are on the filming machine; otherwise re-filmed) and their manifests committed.
+- The manifest's parser and checks in `packages/shared/guide/manifest.js` (shared with the gate).
+- Platform migrations (§9), the storage service's ranged read on both drivers, `help-video.*` in
+  `src/modules/help/`: upload in pieces, finish (content checks), publish, unpublish, remove, the reader
+  gate, the ranged stream, captions and poster. Tests for the gate (a role that cannot open a video's
+  routes gets 404 and 403), ranges (206, 416), replacing a slug in place, a release that changed the
+  length (**Needs New File**).
+- The platform console: **Help Videos** (`platform-console/src/features/HelpVideos.tsx`), listing the
+  shipped manifests and their state, the drop zone for the four files with a 0 to 100 % progress per
+  file ending in **Upload Complete**, Publish and Unpublish, preview. The console has no upload engine
+  today: bring `FilePicker`, `UploadList` and `useUpload` to it the way `public-web/` carries its own
+  copy (CLAUDE.md, third rule), and keep the copies in step. Which platform role may upload is decided
+  with JBS Praxis in the PR's questions.
+- The player, `/help/videos/:slug?t=`, and the library on `/help` (a grid of the reader's videos), in
+  `client/src/features/help/video-*`, registered in the screen registry (with `title_fr`).
+
+### 12.3 PR 3 · Search, moments and Praxis AI
+
+- Cues join the words search (English and French text, §8.2) as **video moments**, grouped (§8.1).
+- `platform.help_passage` and the `help-index` schedule (§8.3); the fused ranking; tests that AI off and a
+  failed embedding both fall back to words with nothing failing.
+- `POST /api/help/answer` (§8.4) on Praxis AI's assistant model; the Answer card with its sources.
+- The panel's For This Screen gains the route's moments; ⌘K's Help group gains moments.
+- `src/modules/help/help.ai.js` with `search_help` (§10), and Praxis AI's grounding cites sections and
+  moments as links; a test that a role without Finance never receives a Finance moment from the assistant.
+- Replace the module's `// ai:none`.
+
+### 12.4 Start prompts
+
+Paste one into a fresh chat in `tomblakeasaah196/praxis-ls`.
+
+**PR 1**
+
+> Build Help Center PR 1, the guide engine. Read `doc/HELP_CENTER.md` in full, then
+> `doc/manual/README.md`, `CLAUDE.md`, `doc/FRONTEND_GUIDE.md` and `doc/CONVENTIONS.md`. Your scope is
+> §12.1, and its decisions (§2) are settled. Start with a short audit of what exists (`help-page.tsx`, the
+> shell's Help entries, the search registry, the screen registry's server reader), then ask me between 4
+> and 8 questions with AskUserQuestion, recommendation first, about anything the audit turned up that the
+> guide does not settle. Then build it, write `doc/manual/getting-started.md` with its pictures as the
+> model chapter, run `npm run ci`, open the PR, drive it to green and merge. PR 2 (the video library) is
+> being built in parallel in another chat: stay inside the files §12 gives PR 1. Tick §12 and add to §15.
+> Opus 5.5, xhigh.
+
+**PR 2**
+
+> Build Help Center PR 2, the video library. Read `doc/HELP_CENTER.md` in full, then
+> `doc/TRAINING_VIDEOS.md`, `CLAUDE.md`, `doc/CONVENTIONS.md` and `doc/FRONTEND_GUIDE.md` §3.13 (uploads).
+> Your scope is §12.2, and its decisions (§2) are settled. Start with a short audit (`scripts/video/`, the
+> storage service, the platform console's screens and roles, the upload engine), then ask me between 4
+> and 8 questions with AskUserQuestion, recommendation first. Then build it, re-assemble the two existing
+> videos so their manifests are committed, run `npm run ci`, open the PR, drive it to green and merge.
+> PR 1 (the guide engine) is being built in parallel in another chat: stay inside the files §12 gives
+> PR 2. Tick §12 and add to §15. Opus 5.5, high.
+
+**PR 3**
+
+> Build Help Center PR 3: search over guide passages and video cues, the meaning index, the cited answer
+> and Praxis AI's `search_help`. PRs 1 and 2 are merged. Read `doc/HELP_CENTER.md` in full, then
+> `doc/AI_ARCHITECTURE.md` §2, `doc/AI_KNOWLEDGE.md` and `CLAUDE.md`. Your scope is §12.3. Audit what PRs
+> 1 and 2 left, ask me between 4 and 8 questions with AskUserQuestion, recommendation first, then build,
+> run `npm run ci`, open the PR, drive it to green and merge. Tick §12 and add to §15. Opus 5.5, high.
+
+**An area** (replace `<Area>`; see §13)
+
+> Help Center area chat: **<Area>**. Read `doc/HELP_CENTER.md` in full (§13 is your workflow),
+> `doc/manual/README.md`, `doc/manual/getting-started.md` as the model, `CLAUDE.md`, and the area's own
+> engineering guide in `doc/` if it has one. First audit the area's screens as a user would meet them,
+> and list every error you find. Then ask me between 4 and 8 questions with AskUserQuestion,
+> recommendation first. Once I answer, fix the errors, write the area's chapter with its pictures, and
+> fix any further bug you meet while writing. Run `npm run ci`, open the PR, drive it to green and merge.
+> Then, if I ask, film the area's video and commit its manifest. Opus 5.5, high.
+
+## 13 · An area chat, step by step
+
+JBS Praxis starts one chat per area when ready (decision 8). Every area chat works the same way.
+
+**1 · Audit (read only).** Open the area's routes in the screen registry and `areas.ts`, its feature
+folders, its routes files and its services. Use the product as each role that reaches it would, on a
+local copy in TEST (the same ground pictures use), on desktop and on a phone. List, with a file and a
+line each: anything that fails, refuses wrongly, offers what will be refused (rule seven), breaks a rule
+in `CLAUDE.md` (native dialogs, dates, uploads, prose, dashes, Title Case), reads wrongly, or that the guide
+would have to explain around ("press Save twice"). A bug found is fixed, not documented.
+
+**2 · Questions (four to eight).** One AskUserQuestion round (two calls if more than four), each question
+standing on its own, the recommended option first and marked. Ask about: what the audit found that has
+more than one right fix; which roles the chapter must serve first; anything in the area's flow the code
+does not settle (what a status means to the business, which path is the normal one); and whether a video
+is wanted for this area now. Never ask what the code or this file already answers.
+
+**3 · Fix.** Fix what the audit found, as the answers say, with tests. Bugs met later while writing or
+taking pictures are fixed in the same PR and listed in its body.
+
+**4 · Write the chapter** to `doc/manual/README.md`: every screen of the area, every button, field,
+column, filter, status and message a person can meet, what each means and what to do next; every task as
+numbered steps; every screen named as a link; grants on what needs them; the area's terms in the synonym
+list if people search with other words. As elaborate as MyCity's chapters and as linked (decision 11).
+
+**5 · Take the pictures** (`npm run guide:shots -- --chapter <area>`) and **look at every one** before
+committing: a contact sheet, at the size a reader sees it. A picture with a blank table, a spinner, a
+toast or an error is retaken.
+
+**6 · Video (when asked).** Film the area's video to `doc/TRAINING_VIDEOS.md`, commit its manifest in
+`doc/manual/videos/`, add `video:` links to the sections it shows, and hand the files to JBS Praxis to
+upload in the console (or upload them, if the chat has access). A video is a separate PR when the chapter
+is already merged.
+
+**7 · Finish.** `npm run ci` green, the PR open with a Conventional Commits title (`docs(help): …` for a
+chapter alone, `fix(<area>): …` when fixes lead), its body listing the bugs fixed and anything not
+verified, CI driven to green, merged. Add the chapter to the table below.
+
+| Area (`areas.ts`) | Chapter | Pictures | Video | Chat |
+|---|---|---|---|---|
+| Getting Started | PR 1 | PR 1 | `p1-first-steps`, `p2-secure-sign-in` (PR 2) | |
+| My Workspace | | | | |
+| Sales & CRM | | | | |
+| Commercial | | | | |
+| Procurement | | | | |
+| Operations | | | | |
+| Warehouse | | | | |
+| Fleet | | | | |
+| Finance | | | | |
+| Costing | | | | |
+| People & HR | | | | |
+| Master Data | | | | |
+| Vault & Compliance | | | | |
+| Governance & Security | | | | |
+| AI Control | | | | |
+| Settings & Admin | | | | |
+| Support & Feedback | | | | |
+
+## 14 · Found while writing PR 0
+
+Recorded so the PR that owns each does not rediscover it:
+
+- `client/src/features/help/help-page.tsx` breaks rules five and six (printed supporting text, an em dash
+  in a guide body, "Help center" in sentence case for a page title). PR 1 replaces the page.
+- The search registry refuses a provider with no `module` (§10). PR 1.
+- An ungated AI read may not fit the manifest's `permission` shape (§10). PR 3.
+- The platform console has no upload engine (§12.2). PR 2.
+- `scripts/video/film.js` does not record the route on screen per shot, which cues need (§7.2). PR 2.
+- The storage service has no ranged read (§7.3). PR 2.
+- `/settings/help-center` is registered as `Planned` and stays so until §11 is planned.
+
+## 15 · Change log
+
+- 07/12/2026 · JBS Praxis with the planning chat · PR 0: the decisions (§2), the shell placement, the
+  guide, picture, video, search and AI design, the build plan with a start prompt per PR, and the area
+  chat workflow. `doc/manual/README.md` written; the eighth rule added to `CLAUDE.md`.

@@ -40,3 +40,10 @@
 - [ ] Colour comes from tokens — no raw palette classes (`npm run check:palette`).
 - [ ] Light and dark both check out.
 - [ ] `npm run lint` and `npm test` pass in every frontend app the PR touches.
+
+## Help Center
+
+<!-- Delete this section if the PR changes no screen a person sees. -->
+
+- [ ] A screen a chapter in `doc/manual/` covers changed: its chapter and pictures changed with it
+      (`npm run check:guide`, doc/HELP_CENTER.md), or this body says `Help-unchanged: <reason>`.
