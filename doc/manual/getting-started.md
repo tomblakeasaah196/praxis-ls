@@ -35,6 +35,8 @@ You do not sign up for Praxis. Someone at your company invites you, and you choo
 | This password has appeared in a known data breach. Please choose a different one. | The password is on a public list of stolen passwords. | Choose another one. |
 | Password must not contain the name part of your email address. | The password includes your name as it appears in your email. | Choose one without it. |
 
+[Watch: accepting your invitation](video:p1-first-steps@00:38)
+
 ## Sign In {#gs-sign-in screen=/login}
 
 Open your company's Praxis address in your browser. On a phone you can add it to your home screen from
@@ -52,6 +54,8 @@ the browser's menu, and it opens like an app.
 > **Tip:** Praxis remembers you on this device. Next time it may offer a quicker way in: see
 > [Quicker Ways In](#gs-quicker-ways).
 
+[Watch: signing in](video:p1-first-steps@01:33)
+
 ### Forgotten Password {#gs-forgotten-password}
 
 1. In the sign-in window, press **Forgot password?**.
@@ -60,6 +64,8 @@ the browser's menu, and it opens like an app.
    expires in 30 minutes. Check your spam folder too.
 4. Open the email, press its button, and choose a new password as in
    [Accept Your Invitation](#gs-accept-invitation). Every device you were signed in on is signed out.
+
+[Watch: a forgotten password](video:p1-first-steps@02:12)
 
 ### Two-Step Verification {#gs-two-step}
 
@@ -83,6 +89,8 @@ If two-step verification is on for your account, Praxis asks for a code after yo
 | Too many attempts from this network. Wait a few minutes, then try again. | Several sign-ins failed in a row from where you are. | Wait a few minutes before trying again. |
 | Can't reach the server. Check your connection and try again. | Your device is not connected. | Check your connection and try again. |
 
+[Watch: two-step verification](video:p2-secure-sign-in@04:53)
+
 ## Quicker Ways In {#gs-quicker-ways}
 
 Once you have signed in with your password, you can add quicker ways in from
@@ -94,6 +102,8 @@ security**:
   to use it.
 
 Your password always works too.
+
+[Watch: the passkey, the Quick PIN and the lock screen](video:p2-secure-sign-in@00:08)
 
 ## Find Your Way {#gs-find-your-way screen=/}
 
@@ -114,6 +124,8 @@ company gave you access to: an area you cannot open is not shown.
 | **Notifications** | What happened that concerns you ([Notifications](#gs-notifications)) |
 | Your name | Your account: My security, locking the screen and signing out |
 
+[Watch: a tour of the workspace](video:p1-first-steps@04:38)
+
 ### Open a Page {#gs-open-page}
 
 1. Press a workflow in the ribbon, such as **Transact**. Its first area opens, such as **Finance**.
@@ -132,6 +144,8 @@ On a phone, the six workflows are at the bottom of the screen and **Search** is 
 3. Press **Quick actions**, the round button above the bar, for **Clock In**, **Messages** and **Help**.
    Drag it if it covers something.
 
+[Watch: the workspace on a phone](video:p1-first-steps@06:46)
+
 ## Search With ⌘K {#gs-search}
 
 Search finds pages, tabs, records such as clients, files and invoices, and actions such as **New
@@ -145,6 +159,8 @@ invoice**. It shows only what you can open.
 3. Press a result, or move with the arrow keys and press `Enter`. `Esc` closes search.
 
 > **Tip:** Type `how to` or `help` before your words to search this guide.
+
+[Watch: search](video:p1-first-steps@04:46)
 
 ## LIVE and TEST {#gs-live-test}
 
@@ -164,6 +180,8 @@ In TEST, a banner across the top says **TEST MODE**. Press **Switch to Live** in
 
 > **Important:** Anything you have not saved is lost when you switch, because Praxis reloads. Save it
 > first.
+
+[Watch: switching between LIVE and TEST](video:p1-first-steps@02:48)
 
 ## Notifications {#gs-notifications screen=/workspace/notifications}
 
@@ -194,6 +212,8 @@ on a computer you share.
 
 If someone else needs the device, press **Not you?** to sign in as them.
 
+[Watch: locking the screen](video:p2-secure-sign-in@03:09)
+
 ### Sign Out {#gs-sign-out}
 
 1. Press your name at the top right.
@@ -202,6 +222,8 @@ If someone else needs the device, press **Not you?** to sign in as them.
 
 This device still recognises you after you sign out, and a passkey you added stays on it. To take a
 passkey off a device, remove it in [My Workspace · My Security](/workspace/my-security).
+
+[Watch: signing out](video:p1-first-steps@08:15)
 
 ## Help {#gs-help screen=/help}
 
@@ -221,6 +243,8 @@ a step and do it at the same time.
 5. Press **Open Help Center** for the whole guide.
 
 Help stays open while you work on a computer. Press `Esc` or **Close Help** to close it.
+
+[Watch: opening Help](video:p1-first-steps@07:19)
 
 ### The Help Center {#gs-help-center}
 

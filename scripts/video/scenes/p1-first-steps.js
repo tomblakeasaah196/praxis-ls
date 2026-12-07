@@ -58,6 +58,9 @@ module.exports = {
   async prepare({ log, out }) {
     await ground.applyBranding(log);
     await ground.ensureCast({ invite: ["nadege"], log });
+    // Part 1 shows a first day: nobody on camera has a passkey, a Quick PIN or two-step verification yet,
+    // whatever part 2 (filmed since, on the same copy) left behind.
+    await ground.resetSecurity([EMAIL, SERGE]);
     await ground.ensureSandboxData(log);
     await ground.invite("nadege", out, { reset: true });
     log("ground ready");
@@ -107,8 +110,8 @@ module.exports = {
           { fr: "Appuyez sur «Set my password».",
             en: "Press “Set my password”.",
             do: (s) => s.click(s.page.getByRole("link", { name: /set my password/i }).first()) },
-          { fr: "Vous choisissez maintenant votre mot de passe. Il faut au moins douze caractères, avec majuscules, minuscules, un chiffre et un symbole.",
-            en: "Now you choose your password. It needs at least twelve characters, with upper and lower case, a number and a symbol." },
+          { fr: "Vous choisissez maintenant votre mot de passe. Il faut au moins huit caractères, avec une majuscule, une minuscule, un chiffre et un symbole.",
+            en: "Now you choose your password. It needs at least eight characters, with an upper and a lower case letter, a number and a symbol." },
           { fr: "Saisissez-le dans «New password». Chaque règle se coche au fur et à mesure que vous tapez.",
             en: "Type it in “New password”. Each rule ticks off as you type.",
             do: (s) => s.type("New password", s.password, { delay: 80 }) },
@@ -380,10 +383,18 @@ module.exports = {
             before: (s) => heading(s, /^help center$/i).waitFor({ state: "visible", timeout: 15000 }) },
           { fr: "Plus bas, «Videos» rassemble les vidéos de formation. Un clic sur une ligne de leur transcription vous amène au moment exact.",
             en: "Further down, “Videos” holds the training videos. A click on a line of their transcript takes you to that exact moment.",
-            do: async (s) => { const h = heading(s, /^videos$/i); await h.scrollIntoViewIfNeeded().catch(() => null); await soft(s, h); } },
+            do: async (s) => {
+              const h = heading(s, /^videos$/i);
+              // The heading to the top of the view, so the cards under it are on screen too. The Help Center
+              // scrolls inside the shell, not the window, so scrollIntoView finds the right container.
+              await h.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "smooth" })).catch(() => null);
+              await s.wait(0.8);
+              await soft(s, h);
+            } },
         ],
       }, {
         kind: "phone", as: "serge", start: "/",
+        label: { eyebrow: "Sur téléphone · On the phone", title: "Serge Ndzana", subtitle: "L'aide, depuis le bouton flottant" },
         lines: [
           { fr: "Sur téléphone, l'aide est dans le bouton flottant. Appuyez sur «Quick actions», puis sur «Help».",
             en: "On a phone, help is in the floating button. Tap “Quick actions”, then “Help”.",

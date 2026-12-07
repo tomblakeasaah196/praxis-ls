@@ -55,6 +55,11 @@ function planOf(scene) {
   scene.chapters.forEach((chapter, ci) => {
     chapter.shots.forEach((shot, si) => {
       const id = `c${String(ci + 1).padStart(2, "0")}s${String(si + 1).padStart(2, "0")}`;
+      // A phone stands on a ground that names who is holding it. Without one, assemble failed only
+      // after encoding every shot before it, eight minutes into part 1.
+      if (shot.kind === "phone" && !(shot.label && shot.label.eyebrow && shot.label.title)) {
+        throw new Error(`${id} is a phone shot: give it a label { eyebrow, title, subtitle } for the ground it stands on.`);
+      }
       shots.push({
         ...shot, id, chapter: ci + 1, chapterName: chapter.name, chapterEn: chapter.en,
         lines: shot.lines.map((line, li) => {

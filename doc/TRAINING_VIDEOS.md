@@ -12,8 +12,8 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 
 | Video | Scene | Status |
 | --- | --- | --- |
-| Introduction, part 1: Premiers pas (sign-in and the shell, desktop and phone) | `p1-first-steps.js` | Made 15/11/2026, 8:19, 10 chapters, sent to JBS Praxis; to upload (§5) |
-| Introduction, part 2: Se connecter en toute sécurité (passkey, Quick PIN, lock screen, two-step) | `p2-secure-sign-in.js` | Made 15/11/2026, 5:46, 9 chapters, sent to JBS Praxis; to upload (§5) |
+| Introduction, part 1: Premiers pas (sign-in and the shell, desktop and phone, Getting Help) | `p1-first-steps.js` | Re-filmed 07/12/2026, 9:13, 11 chapters; manifest in `doc/manual/videos/`, sent to JBS Praxis to upload in Help Videos (§5) |
+| Introduction, part 2: Se connecter en toute sécurité (passkey, Quick PIN, lock screen, two-step) | `p2-secure-sign-in.js` | Re-filmed 07/12/2026, 5:46, 9 chapters; manifest in `doc/manual/videos/`, sent to JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -40,6 +40,9 @@ The repository and **Node 20** (`npm ci` in the root and in `client/`), **ffmpeg
    uv pip install -r scripts/video/requirements.txt
    ```
    Point `VIDEO_PYTHON` at `~/.video-venv/bin/python`.
+   The requirements include spaCy's small English model, which the English voice reads through. Without
+   it, the first line with a button name fails with `No virtual environment found`: misaki tries to
+   install the model itself, with `uv pip install` outside the venv.
 4. **Network.** Kokoro downloads its model from `huggingface.co` the first time. A cloud environment on
    limited network access refuses it (`CONNECT tunnel failed, response 403`): allow `huggingface.co`
    and `cdn-lfs.huggingface.co`, or use full access while narrating.
@@ -271,6 +274,11 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
     one frame per line: `ffmpeg` tiles are in §4.3.
 20. **A card title is one line.** A long one ran off the picture ("Se connecter en toute sécur"); `style.titleSize`
     now shrinks it to fit.
+21. **Parts filmed on one copy share its people.** Part 2 leaves Serge with two-step verification and Nadège with a
+    passkey and a Quick PIN, and part 1 then could not sign Serge in off camera. Part 1's `prepare` calls
+    `resetSecurity` for both, so it shows a first day whichever part was filmed last.
+22. **Some screens scroll inside the shell, not the window.** `window.scrollBy` moved nothing on the Help Center; use
+    `el.scrollIntoView()`, which finds whichever container holds the element.
 
 ## 7 · Bugs found while filming
 
@@ -288,6 +296,9 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 15/11/2026 | The activity feed (Control Tower, My Workspace) | "You did registered on a passkey just now": the last segment of the action is not a verb the humaniser knows, so it fell to its generic sentence; the same for a Quick PIN being set, changed or turned off | Fixed the same day: sentences for the passkey and Quick PIN events (`audit-humanize.ts`, marked sensitive); `audit-humanize.test.ts` |
 | 15/11/2026 | My Security, after setting a passkey | "Done. your fingerprint now signs you in on this device." began in lower case when the device is named by what it reads ("your fingerprint", "your passkey") | Fixed the same day: the first letter is capitalised |
 | 15/11/2026 | The passkey offer, the lock screen, the weak-PIN messages | Em dashes in what a tenant reads: "one touch — no password, no PIN", "Your work is safe behind the lock — nothing ...", "A PIN can't be a straight run ... — pick something less guessable", and two passkey messages | Fixed the same day: full stops, commas and a colon (`sign-in-panel.tsx`, `lock-screen.tsx`, `packages/shared/rules/quick-pin.js`) |
+| 07/12/2026 | `scripts/video/make.js` (assembly) | A phone shot without a `label` (the ground's eyebrow and name) failed only at the end of `assemble`, after every shot before it had been encoded | Fixed the same day: `planOf` refuses it before anything is narrated or filmed; `video-tooling.test.js` |
+| 07/12/2026 | `scripts/video/film.js`, `manifest.js` | The invitation email, drawn on `about:blank`, was recorded as the route "blank", and the manifest check refused the whole of part 1 | Fixed the same day: a page that is not http(s) records no route, and `routeFor` reads any path not starting with `/` as no screen; `video-tooling.test.js` |
+| 07/12/2026 | `scripts/video/requirements.txt` | The English voice stopped with "No virtual environment found": misaki downloads spaCy's English model on first use with `uv pip install` outside the venv | Fixed the same day: the model is pinned in the requirements |
 
 ## 8 · Where the work stands
 
@@ -325,6 +336,13 @@ shots and two cards, 8 minutes 19 seconds, 1920 × 1080, -16.3 LUFS, 10 chapters
 about 5 minutes on a CPU, filming about 10, assembly about 4. Four bugs fixed on the branch (§7). The
 tooling learnt §6.1 to §6.12.
 
+**07/12/2026 · Both parts re-filmed** on a fresh local copy, part 2 first, after Help Center PRs 1 and 2 merged.
+Part 1: 93 lines (1,329 French words), 10 filmed shots and two cards, 9 minutes 13 seconds, 11 chapters, 24 MB; its
+new chapter 9, Getting Help, is two shots (Nadège on a computer, Serge on his phone). Part 2: 53 lines (873 words),
+5 minutes 46 seconds, 9 chapters, 14 MB. Both -16 LUFS, 1920 × 1080, each with its manifest, two VTT files and a
+poster; both uploaded and published on the filming copy to prove the server accepts them. No defect in the product
+was met this time; three in the tooling are in §7, and §6.21 and §6.22 are new.
+
 Sample data on screen. The Control Tower and Fulfil screens show the sandbox seed's clients and files
 (`scripts/tenant/seed-sandbox.sql`), whose names are those of well-known companies in Cameroon. The seed is
 fictional data, the video says so, and a tenant that prefers invented company names changes the seed once.
@@ -333,10 +351,17 @@ fictional data, the video says so, and a tenant that prefers invented company na
 - [x] Part 2 (safer sign-in), the same day.
 - [x] 07/12/2026 · Help Center PR 2: the tooling writes the manifest, VTT captions and a poster; both
   scenes carry a `help` block and no longer name the partner.
-- [ ] Re-film both parts once Help Center PR 1 has merged (`doc/HELP_CENTER.md` decision 17): screens have
-  moved since 15/11 (My Security is now under My Workspace), and part 1 gains **Trouver de l'aide / Getting
-  Help** before Wrapping Up (the rail's **Help** on desktop, the floating button's **Help** on a phone).
-  Commit both manifests and upload the files in **Help Videos**.
+- [x] 07/12/2026 · Re-film both parts once Help Center PR 1 has merged (`doc/HELP_CENTER.md` decision 17): screens
+  had moved since 15/11 (My Security is now under My Workspace), and part 1 gained **Trouver de l'aide / Getting
+  Help** before Signing Out (the rail's **Help**, **For This Screen**, **Search Help**, **Open Help Center** and its
+  **Videos** on desktop; **Quick actions** then **Help** on a phone). Part 1 now says eight characters, as the
+  policy does (`client/src/lib/password-policy.ts`); part 2's My Security lines describe the page as it is. Both
+  manifests committed, Getting Started's `video:` moments added. The files are JBS Praxis's to upload in
+  **Help Videos**.
+- [ ] The account menu mixes cases: **My security**, **My appearance**, **Install app**, **Share the app**,
+  **Lock screen** and **Sign out** beside **Send Feedback** and **Reload App** (`client/src/lib/i18n-dict.ts`,
+  `app-shell.tsx`). Seen while filming, left for its own PR: both videos and Getting Started say these names,
+  so the rename re-films the shots that show the menu and moves the chapter with it.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

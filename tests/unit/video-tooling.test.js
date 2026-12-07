@@ -44,6 +44,14 @@ describe("the plan of a scene", () => {
     const bad = { ...scene, chapters: [{ ...scene.chapters[0], shots: [{ kind: "card", card: "opening", lines: [{ fr: "Bonjour." }] }] }] };
     expect(() => planOf(bad)).toThrow(/both fr/);
   });
+
+  it("refuses a phone shot without the label its ground carries, before anything is filmed", () => {
+    const line = { fr: "Bonjour.", en: "Hello." };
+    const bad = { ...scene, chapters: [{ ...scene.chapters[0], shots: [{ kind: "phone", start: "/", lines: [line] }] }] };
+    expect(() => planOf(bad)).toThrow(/c01s01 is a phone shot/);
+    const good = { ...scene, chapters: [{ ...scene.chapters[0], shots: [{ kind: "phone", start: "/", label: { eyebrow: "Sur téléphone", title: "Serge" }, lines: [line] }] }] };
+    expect(planOf(good).shots[0].kind).toBe("phone");
+  });
 });
 
 describe("the title on a card", () => {
@@ -180,6 +188,9 @@ describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
     // A hub landing page is not registered: kept as it is.
     expect(routeFor("/finance", ROUTES)).toBe("/finance");
     expect(routeFor("/reset-password", ROUTES)).toBeNull();
+    // The invitation email is drawn on about:blank, whose pathname is "blank": no screen, not a route.
+    expect(routeFor("blank", ROUTES)).toBeNull();
+    expect(routeFor(null, ROUTES)).toBeNull();
   });
 
   it("ties a line to the screen on camera for most of it, not the one it ends on", () => {
