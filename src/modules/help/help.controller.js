@@ -1,26 +1,41 @@
-// ai:none until Help Center PR 3, which adds help.ai.js (search_help) once the meaning search and the cited answer exist (doc/HELP_CENTER.md §10).
 /**
  * The Help Center's API (doc/HELP_CENTER.md §9). Every answer is cut to the
  * reader before it is sent: the reader is `navAccess()`, the answer the shell's
  * ribbon is built from, so the guide describes exactly the screens and buttons
- * this person is offered.
+ * this person is offered, and the moments come only from videos they may see.
  */
 "use strict";
 const service = require("./help.service");
+const answers = require("./help-answer");
 const permission = require("../security/permission/permission.service");
 const { asyncHandler, AppError } = require("../../utils/errors");
 
 /** The reader of this request. Grants are identity data, so the identity connection. */
 async function readerOf(req) {
-  const access = await req.identityDb((c) => permission.navAccess(c, req.user));
-  return service.readerFor(access);
+  if (!req._helpReader) {
+    const access = await req.identityDb((c) => permission.navAccess(c, req.user));
+    req._helpReader = await service.readerOf(access);
+  }
+  return req._helpReader;
+}
+
+/** The tenant and environment, so what AI adds is read once per tenant every half minute. */
+const tenantKey = (req) => `${(req.tenant && (req.tenant.tenant_id || req.tenant.slug)) || "?"}:${req.env || "live"}`;
+
+/**
+ * What AI adds for this tenant now ({ ask, meaning }). Without a tenant
+ * connection (a test mounting the router bare) it is off, never an error.
+ */
+async function aiOf(req) {
+  if (typeof req.tenantDb !== "function") return { ask: false, meaning: false };
+  return req.tenantDb((c) => answers.aiFor(c, tenantKey(req)));
 }
 
 const NOT_FOUND = () => new AppError("NOT_FOUND", "Help page not found", 404);
 
 module.exports = {
   contents: asyncHandler(async (req, res) => {
-    res.json({ data: service.contents(await readerOf(req)) });
+    res.json({ data: service.contents(await readerOf(req), await aiOf(req)) });
   }),
 
   chapter: asyncHandler(async (req, res) => {
@@ -32,13 +47,24 @@ module.exports = {
   }),
 
   forScreen: asyncHandler(async (req, res) => {
-    res.json({ data: service.forScreen(req.helpQuery.route, await readerOf(req)) });
+    res.json({ data: service.forScreen(req.helpQuery.route, await readerOf(req), req.helpQuery.lang) });
   }),
 
   search: asyncHandler(async (req, res) => {
     // The words came in the body and go nowhere else: not a log line, not a
-    // table (§8.5).
-    res.json({ data: service.search(req.helpSearch, await readerOf(req)) });
+    // table (§8.5). The meaning takes part only with AI on for the tenant.
+    const ai = await aiOf(req);
+    res.json({ data: await service.search(req.helpSearch, await readerOf(req), { meaning: ai.meaning }) });
+  }),
+
+  answer: asyncHandler(async (req, res) => {
+    // The question too: in the body, to the model, and nowhere else (§8.5).
+    const reader = await readerOf(req);
+    const data =
+      typeof req.tenantDb === "function"
+        ? await req.tenantDb((c) => answers.answer(req.helpAnswer.q, reader, { client: c, user: req.user, key: tenantKey(req) }))
+        : { answer: null };
+    res.json({ data });
   }),
 
   image: asyncHandler(async (req, res, next) => {

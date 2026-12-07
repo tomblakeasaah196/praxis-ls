@@ -8,6 +8,7 @@
  *   GET  /api/tenant/help/for-screen?route=       the panel's For This Screen
  *   GET  /api/tenant/help/images/:chapter/:file   a picture a kept part shows
  *   POST /api/tenant/help/search                  the words, in the BODY
+ *   POST /api/tenant/help/answer                  the cited answer, the question in the BODY
  *
  * The search travels in a POST body so the words never reach an address the
  * access log keeps (§8.5): nothing a person types into Help is kept.
@@ -37,6 +38,8 @@ const forScreenQuery = z
       .trim()
       .max(LIMITS.route)
       .regex(/^\/[^\s]*$/, "A route starts with /."),
+    // The language a moment's line is shown in: nothing was searched, so it is the reader's own.
+    lang: z.enum(["en", "fr"]).optional(),
   })
   .strict();
 
@@ -47,6 +50,13 @@ const searchBody = z
     limit: z.number().int().min(1).max(LIMITS.page).optional(),
     // The panel searches as the person types: the last word is a prefix.
     prefix: z.boolean().optional(),
+  })
+  .strict();
+
+/** Ask (§8.4): the question travels in the body, like the search, and is kept nowhere. */
+const answerBody = z
+  .object({
+    q: z.string().trim().min(2, "Type at least two letters.").max(LIMITS.q, "Shorten the question to 120 characters."),
   })
   .strict();
 
@@ -132,6 +142,23 @@ const contents = z.object({
   meaning: z.boolean(),
 });
 
+/**
+ * A video moment as a reader receives it (§8.1): the video, the chapter, the
+ * second, the line (in the language it was found in, or the reader's own on the
+ * panel), and the screen it was spoken over only when the reader can open it.
+ */
+const moment = z.object({
+  slug,
+  title: z.string(),
+  at: z.number().min(0),
+  time: z.string(),
+  chapter: z.object({ n: z.number().int().min(1), title: z.string() }),
+  line: z.string(),
+  lang: z.enum(["en", "fr"]),
+  route: z.string().nullable(),
+  score: z.number(),
+});
+
 const forScreen = z.object({
   route: z.string(),
   sections: z.array(
@@ -151,7 +178,7 @@ const forScreen = z.object({
         .nullable(),
     }),
   ),
-  moments: z.array(z.unknown()),
+  moments: z.array(moment),
 });
 
 const searchResult = z.object({
@@ -172,6 +199,33 @@ const searchResults = z.object({
   total: z.number().int(),
   offset: z.number().int(),
   limit: z.number().int(),
+  // On the first page only: at most three moments, a group of their own (JBS Praxis, 07/12/2026).
+  moments: z.array(moment),
+  // Whether the meaning index took part in this ranking (§8.3); false is the words alone.
+  meaning: z.boolean(),
+});
+
+/**
+ * The cited answer (§8.4): at most three sentences, each citing the sources it
+ * stands on by their number; the sources, each opening the guide at its step or
+ * the player at its second. `answer` is null when there is none to give (AI off,
+ * the budget used up, a failed call, or results that do not answer), and the
+ * results then stand alone: that is not an error.
+ */
+const answerSource = z.object({
+  n: z.number().int().min(1).max(6),
+  kind: z.enum(["section", "task", "moment"]),
+  title: z.string(),
+  detail: z.string().nullable(),
+  href: z.string(),
+});
+const answer = z.object({
+  answer: z
+    .object({
+      sentences: z.array(z.object({ text: z.string(), cites: z.array(z.number().int().min(1).max(6)) })).min(1).max(3),
+      sources: z.array(answerSource),
+    })
+    .nullable(),
 });
 
 /** Where a result, a ref or a task opens in the Help Center page (§10). */
@@ -181,6 +235,11 @@ function helpHref(id, step) {
   return `/help?${q.toString()}`;
 }
 
+/** Where a video moment opens: the player at that second (§3). */
+function momentHref(slugOf, at) {
+  return `/help/videos/${encodeURIComponent(String(slugOf))}?t=${Math.max(0, Math.floor(Number(at) || 0))}`;
+}
+
 exports.SLUG_RE = SLUG_RE;
 exports.PICTURE_FILE_RE = PICTURE_FILE_RE;
 exports.LIMITS = LIMITS;
@@ -188,6 +247,10 @@ exports.chapterParams = chapterParams;
 exports.imageParams = imageParams;
 exports.forScreenQuery = forScreenQuery;
 exports.searchBody = searchBody;
+exports.answerBody = answerBody;
+exports.moment = moment;
+exports.answer = answer;
+exports.answerSource = answerSource;
 exports.inline = inline;
 exports.block = block;
 exports.chapter = chapter;
@@ -196,3 +259,4 @@ exports.forScreen = forScreen;
 exports.searchResult = searchResult;
 exports.searchResults = searchResults;
 exports.helpHref = helpHref;
+exports.momentHref = momentHref;

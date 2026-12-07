@@ -1,12 +1,15 @@
 /**
- * The Help Center's guide, served to its reader (doc/HELP_CENTER.md §5, §9).
+ * The Help Center's guide and video moments, served to their reader
+ * (doc/HELP_CENTER.md §5, §8, §9).
  *
  * The chapters are FILES, not rows: `doc/manual/<chapter>.md` and their pictures
  * under `doc/manual/img/<chapter>/`, shipped with each release (the Dockerfile
- * copies `doc/manual/`, and CI's docker-build job checks it did). They are read
- * once, at first use, with the screen registry and `areas.ts` the server twin
- * of canOpenRoute reads, and kept in memory with their words index. A release
- * is a restart, so a chapter can never be newer than the screens it describes.
+ * copies `doc/manual/`, and CI's docker-build job checks it did). So are the
+ * videos' words: `doc/manual/videos/<slug>.json`, read by help-video.manifests.
+ * Both are read once, at first use, with the screen registry and `areas.ts` the
+ * server twin of canOpenRoute reads (help-access.js), and kept in memory with
+ * their words indexes. A release is a restart, so a chapter can never be newer
+ * than the screens it describes.
  *
  * EVERYTHING IS CUT TO THE READER HERE, before it leaves the server (§5.3). The
  * reader is three questions answered from `navAccess()`, the same answer the
@@ -14,7 +17,12 @@
  *
  *   canOpen(route)          the twin of the client's canOpenRoute
  *   canDo(module, action)   rbac.js's answer, from the same grants
- *   canSeeVideo(slug)       PR 2's video gate (§7.4); until then, no video
+ *   canSeeVideo(slug)       published, of this release's length, and its
+ *                           audience or one of its routes opens for them (§7.4)
+ *
+ * One reader serves the panel, `/help`, ⌘K (help.search.js) and Praxis AI
+ * (help.ai.js), so a role without Finance never receives a Finance section or a
+ * Finance moment from any of them.
  *
  * A chapter with a problem is not served at all (the gate, `npm run
  * check:guide`, names it); a reader never receives half a chapter.
@@ -24,13 +32,14 @@
 const fs = require("fs");
 const path = require("path");
 const engine = require("@praxis/shared/guide");
-const { routeAccess } = require("@praxis/shared");
 const { logger } = require("../../config/logger");
+const access = require("./help-access");
+const manifests = require("./help-video.manifests");
+const videos = require("./help-video.service");
+const meaning = require("./help-meaning");
 
 const ROOT = path.resolve(__dirname, "../../..");
 const DEFAULT_DIR = path.join(ROOT, "doc", "manual");
-const REGISTRY = path.join(ROOT, "client", "src", "app", "screen-registry.json");
-const AREAS = path.join(ROOT, "client", "src", "app", "layout", "areas.ts");
 
 /** `doc/manual/<slug>.md`, English: README.md is how to write one, not a chapter. */
 const CHAPTER_FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
@@ -54,50 +63,87 @@ function readChapters(from) {
     .map((n) => ({ slug: n.replace(/\.md$/, ""), source: fs.readFileSync(path.join(from, n), "utf8") }));
 }
 
-/** The guide and the route model, built once. */
+/** The guide, the videos' words and the route model, built once. */
 function load() {
   if (state) return state;
-  const model = routeAccess.buildRouteModel({
-    registry: JSON.parse(fs.readFileSync(REGISTRY, "utf8")),
-    areas: fs.readFileSync(AREAS, "utf8"),
-  });
+  const model = access.routeModel();
   const guide = engine.buildGuide(readChapters(dir), { areaOrder: model.areas.map((a) => a.key) });
   if (guide.problems.length) {
     const chapters = [...new Set(guide.problems.map((p) => p.chapter))];
     logger.error({ chapters, problems: guide.problems.length }, "[help] chapters with problems are not served (npm run check:guide)");
   }
-  state = { guide, model };
+  const library = engine.buildLibrary([...manifests.all().values()]);
+  let byHash = null;
+  state = {
+    guide,
+    model,
+    library,
+    // Every piece of Help text the meaning index holds a vector for (§8.3).
+    units: () => [...engine.meaningUnits(guide), ...engine.momentUnits(library)],
+    byHash: () => byHash || (byHash = meaning.keysByHash(state.units())),
+  };
   return state;
 }
 
 /**
  * The reader as the guide asks about them.
- * @param {{modules: string[], actions?: object, isCeo?: boolean}} access  navAccess()
+ *
+ * @param {{modules: string[], actions?: object, isCeo?: boolean}} navAccess  navAccess()
+ * @param {Set<string>} [published]  the slugs readers may be offered (help-video.service);
+ *        none when left out, so a caller that did not ask is never shown a video.
  */
-function readerFor(access) {
-  const { model } = load();
+function readerFor(navAccess, published = new Set()) {
+  load();
   return {
-    canOpen: (route) => routeAccess.canOpenRoute(access, route, model),
-    canDo: (module, action) => routeAccess.canDo(access, module, action),
-    // The video library arrives with PR 2; until it does, no moment is sent.
-    canSeeVideo: () => false,
+    canOpen: (route) => access.canOpen(navAccess, route),
+    canDo: (module, action) => access.canDo(navAccess, module, action),
+    canSeeVideo: (slug) => {
+      if (!published.has(slug)) return false;
+      const m = manifests.get(slug);
+      return Boolean(m && videos.visible(m, navAccess));
+    },
   };
 }
 
-function contents(reader) {
-  return { ...engine.contentsFor(load().guide, reader), videos: [], ask: false, meaning: false };
+/** The reader, with the published videos read (briefly cached; none when the table is away). */
+async function readerOf(navAccess) {
+  return readerFor(navAccess, await videos.publishedSlugs());
+}
+
+/**
+ * @param {{ask: boolean, meaning: boolean}} ai  what AI adds for this tenant now (help.ai-gate)
+ */
+function contents(reader, ai = { ask: false, meaning: false }) {
+  return { ...engine.contentsFor(load().guide, reader), videos: [], ask: Boolean(ai.ask), meaning: Boolean(ai.meaning) };
 }
 
 function chapter(slug, reader) {
   return engine.chapterFor(load().guide, slug, reader);
 }
 
-function forScreen(route, reader) {
-  return { route, ...engine.forScreen(load().guide, route, reader), moments: [] };
+function forScreen(route, reader, lang = "en") {
+  const { guide, library } = load();
+  return { route, ...engine.forScreen(guide, route, reader, { library, lang }) };
 }
 
-function search({ q, offset, limit, prefix }, reader) {
-  return engine.searchFor(load().guide, q, reader, { offset, limit, prefix });
+/**
+ * Sections, tasks and moments that answer the words. With `opts.meaning` on
+ * (AI on for the tenant), a question of three words or more is also embedded
+ * and the two rankings fused; whatever goes wrong there, the words answer.
+ *
+ * @param {{q: string, offset?: number, limit?: number, prefix?: boolean}} body
+ * @param {{meaning?: boolean, moments?: number}} [opts]
+ */
+async function search({ q, offset, limit, prefix }, reader, opts = {}) {
+  const st = load();
+  const ranked = opts.meaning ? await meaning.rank(q, st, { on: true }) : null;
+  return engine.searchFor(st.guide, q, reader, { offset, limit, prefix, library: st.library, meaning: ranked, moments: opts.moments });
+}
+
+/** The words engine alone, for callers that must not wait on a vendor (⌘K). */
+function searchWords({ q, offset, limit, prefix }, reader, opts = {}) {
+  const { guide, library } = load();
+  return engine.searchFor(guide, q, reader, { offset, limit, prefix, library, moments: opts.moments });
 }
 
 /** The file of a picture the reader may see, or null (missing and refused look alike). */
@@ -110,10 +156,30 @@ function picture(chapterSlug, file, reader) {
   return fs.existsSync(full) ? full : null;
 }
 
-/** Test seam: read the manual from another folder, or again. */
+/** Every piece of Help text, for the worker's meaning index (help-index). */
+function units() {
+  return load().units();
+}
+
+/** Test seam: read the manual from another folder, or again (and the manifests with it). */
 function reset(opts = {}) {
   state = null;
   dir = opts.dir || DEFAULT_DIR;
+  manifests.reset();
+  videos.forgetPublished();
 }
 
-module.exports = { load, readerFor, contents, chapter, forScreen, search, picture, reset, DEFAULT_DIR };
+module.exports = {
+  load,
+  readerFor,
+  readerOf,
+  contents,
+  chapter,
+  forScreen,
+  search,
+  searchWords,
+  picture,
+  units,
+  reset,
+  DEFAULT_DIR,
+};

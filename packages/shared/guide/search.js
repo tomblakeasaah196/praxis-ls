@@ -16,7 +16,7 @@
  * after ranking (guide/index.js), so one index serves every reader.
  */
 
-const { stem } = require("./stem");
+const { stem: stemEn } = require("./stem");
 const synonyms = require("../schemas/search");
 
 const K1 = 1.2;
@@ -53,8 +53,8 @@ function words(text) {
     .filter(Boolean);
 }
 
-/** The indexed terms of a text: folded, little words out, stemmed. */
-function terms(text) {
+/** The indexed terms of a text: folded, little words out, stemmed (English unless told). */
+function terms(text, stem = stemEn) {
   return words(text).filter((w) => w.length >= 2 && !LITTLE.has(w)).map(stem);
 }
 
@@ -84,12 +84,17 @@ function oneSlip(a, b) {
 
 /**
  * @param {{text: string, title?: boolean}[]} docs
+ * @param {{stem?: (word: string) => string}} [opts]  the language's stemmer:
+ *        English for the guide and the cues' subtitles, French (stemFr) for the
+ *        cues' spoken lines. A query is stemmed by the stemmer of the index it
+ *        is asked of, so one question searches both languages fairly.
  */
-function createIndex(docs) {
+function createIndex(docs, opts = {}) {
+  const stem = opts.stem || stemEn;
   const postings = new Map();
   const lens = [];
   docs.forEach((d, i) => {
-    const ts = terms(d.text);
+    const ts = terms(d.text, stem);
     lens.push(ts.length);
     for (const t of ts) {
       let p = postings.get(t);
@@ -100,6 +105,7 @@ function createIndex(docs) {
   const total = lens.reduce((a, b) => a + b, 0);
   return {
     docs,
+    stem,
     postings,
     lens,
     avg: docs.length ? total / docs.length : 0,
@@ -108,7 +114,7 @@ function createIndex(docs) {
 }
 
 /** The single-word synonyms of a concept, as terms. */
-function conceptTerms(key) {
+function conceptTerms(key, stem = stemEn) {
   const g = synonyms.SYNONYMS.find((x) => x.key === key);
   if (!g) return [];
   const out = new Set();
@@ -129,6 +135,7 @@ function groupsOf(index, q, prefix) {
   const typing = prefix && !/\s$/.test(String(q));
   const groups = [];
   const vocab = index.vocab;
+  const stem = index.stem || stemEn;
   raw.forEach((w, k) => {
     const last = k === raw.length - 1;
     const little = LITTLE.has(w) || w.length < 2;
@@ -139,7 +146,7 @@ function groupsOf(index, q, prefix) {
     if (!little) {
       put(t, 1);
       const c = synonyms.conceptOf(w);
-      if (c && !INTENT.has(c)) for (const s of conceptTerms(c)) put(s, SYNONYM_WEIGHT);
+      if (c && !INTENT.has(c)) for (const s of conceptTerms(c, stem)) put(s, SYNONYM_WEIGHT);
       if (t.length >= 4 && !index.postings.has(t)) for (const v of vocab) if (oneSlip(t, v)) put(v, SLIP_WEIGHT);
     }
     if (last && typing) {
@@ -156,7 +163,7 @@ function groupsOf(index, q, prefix) {
     for (let i = 0; i + n <= raw.length; i++) {
       const c = synonyms.conceptOf(raw.slice(i, i + n).join(" "));
       if (!c || INTENT.has(c)) continue;
-      const alt = new Map(conceptTerms(c).map((s) => [s, SYNONYM_WEIGHT]));
+      const alt = new Map(conceptTerms(c, stem).map((s) => [s, SYNONYM_WEIGHT]));
       if (alt.size) groups.push(alt);
     }
   }

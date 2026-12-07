@@ -5847,6 +5847,13 @@ export const en = {
     "Nothing in Help matches these words.": "Nothing in Help matches these words.",
     "That part of Help is not available to you.": "That part of Help is not available to you.",
     "Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.": "Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.",
+    // Help Center PR 3: video moments, Ask and the Answer card.
+    "Video Moments": "Video Moments",
+    "Ask": "Ask",
+    "Writing the answer…": "Writing the answer…",
+    "Source {{n}}": "Source {{n}}",
+    "The answer could not be written. The results below still answer.": "The answer could not be written. The results below still answer.",
+    "Help has no short answer to that. The results below are what it found.": "Help has no short answer to that. The results below are what it found.",
   },
   dataRoom: {
     staffDesc: "Document requests from external auditors — share vault documents in answer.",
@@ -11730,6 +11737,13 @@ export const fr: Dict = {
     "Nothing in Help matches these words.": "Rien dans l'aide ne correspond à ces mots.",
     "That part of Help is not available to you.": "Cette partie de l'aide ne vous est pas accessible.",
     "Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.": "Des guides pas à pas pour les écrans que vous pouvez ouvrir. Appuyez sur ? sur n'importe quel écran pour ouvrir l'aide à côté.",
+    // Help Center PR 3: video moments, Ask and the Answer card.
+    "Video Moments": "Moments des vidéos",
+    "Ask": "Demander",
+    "Writing the answer…": "Rédaction de la réponse…",
+    "Source {{n}}": "Source {{n}}",
+    "The answer could not be written. The results below still answer.": "La réponse n'a pas pu être rédigée. Les résultats ci-dessous répondent toujours.",
+    "Help has no short answer to that. The results below are what it found.": "L'aide n'a pas de réponse courte à cela. Voici ce qu'elle a trouvé.",
   },
   dataRoom: {
     staffDesc: "Demandes de documents des auditeurs externes — partagez les documents du coffre en réponse.",

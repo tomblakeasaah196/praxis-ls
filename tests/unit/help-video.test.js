@@ -115,7 +115,8 @@ jest.mock("../../src/modules/security/permission/permission.service", () => ({
 const repo = require("../../src/modules/help/help-video.repo");
 const storage = require("../../src/services/storage.service");
 const files = require("../../src/modules/help/help-video.files");
-const gate = require("../../src/modules/help/help-video.access");
+const gate = require("../../src/modules/help/help-access");
+const { routeAccess } = require("@praxis/shared");
 const manifests = require("../../src/modules/help/help-video.manifests");
 const service = require("../../src/modules/help/help-video.service");
 const { rangeOf } = require("../../src/modules/help/help-video.controller");
@@ -277,19 +278,29 @@ describe("what the four files must contain", () => {
 
 /* ── the reader gate ── */
 
-describe("who may open a video's routes (the narrow gate, until PR 1's twin)", () => {
-  it("needs the module of a registered route, opens an ungated one, and opens a hub through any screen under it", () => {
-    expect(gate.gatingModules("/help")).toEqual([]);
-    expect(gate.gatingModules("/finance/invoices/8f2c")).toEqual(gate.gatingModules("/finance/invoices"));
-    const fin = gate.gatingModules("/finance/invoices");
+describe("who may open a video's routes (the Help Center's one gate, PR 1's twin)", () => {
+  it("needs the module of a registered route, opens an ungated one, and opens a hub through its sections", () => {
+    const model = gate.routeModel();
+    const modules = (route) => routeAccess.gatingModulesForPath(model, route);
+    expect(modules("/help")).toEqual([]);
+    expect(modules("/finance/invoices/8f2c")).toEqual(modules("/finance/invoices"));
+    const fin = modules("/finance/invoices");
     expect(fin.length).toBe(1);
     expect(gate.canOpen({ modules: fin, isCeo: false }, "/finance/invoices")).toBe(true);
     expect(gate.canOpen({ modules: [], isCeo: false }, "/finance/invoices")).toBe(false);
     expect(gate.canOpen({ modules: [], isCeo: true }, "/finance/invoices")).toBe(true);
-    // The Finance hub is not registered; a reader with any Finance screen opens it.
+    // The Finance hub opens through any of its sections, as the ribbon's does.
     expect(gate.canOpen({ modules: fin, isCeo: false }, "/finance")).toBe(true);
-    // Unregistered and nothing under it: open, as the client decides.
+    // Unregistered and in no area: open, as the client decides.
     expect(gate.canOpen({ modules: [], isCeo: false }, "/no-such-place")).toBe(true);
+  });
+
+  it("answers a video's routes exactly as the route twin does, so the guide and the videos have one gate", () => {
+    const m = { audience: undefined, routes: ["/finance/invoices"] };
+    const reader = { modules: routeAccess.gatingModulesForPath(gate.routeModel(), "/finance/invoices"), isCeo: false };
+    expect(gate.mayWatch(reader, m)).toBe(routeAccess.canOpenRoute(reader, "/finance/invoices", gate.routeModel()));
+    expect(gate.mayWatch({ modules: [], isCeo: false }, m)).toBe(false);
+    expect(gate.mayWatch({ modules: [], isCeo: false }, { ...m, audience: "all" })).toBe(true);
   });
 });
 
@@ -311,7 +322,7 @@ describe("ranges", () => {
 /* ── a video's life, through the routes ── */
 
 describe("a help video's life", () => {
-  const FIN = gate.gatingModules("/finance/invoices")[0];
+  const FIN = routeAccess.gatingModulesForPath(gate.routeModel(), "/finance/invoices")[0];
   void GRANTS;
 
   it("is uploaded in pieces, checked, made current, published, and streamed to a reader with ranges", async () => {

@@ -21,7 +21,8 @@ import { tr } from "@/lib/i18n";
 import { helpHref, type HelpContents } from "./help-api";
 import { GuideBody } from "./guide-body";
 import { HelpResults } from "./help-results";
-import { useHelpChapter, useHelpContents, useHelpSearch } from "./use-help";
+import { useHelpAnswer, useHelpChapter, useHelpContents, useHelpSearch } from "./use-help";
+import { AnswerCard, AskButton } from "./help-answer";
 import { VideoLibrary } from "./video-library";
 
 /** The chapter that holds a section or task, from the reader's own contents. */
@@ -83,6 +84,7 @@ function HomeView({
 }) {
   const [q, setQ] = React.useState("");
   const search = useHelpSearch(q, { limit: 20 });
+  const answer = useHelpAnswer(q);
   const typed = q.trim().length > 0;
   const first = contents.chapters.filter((c) => c.order !== null);
   const byArea = contents.chapters.filter((c) => c.order === null);
@@ -96,7 +98,15 @@ function HomeView({
         )}
       />
 
-      <div className="mb-6">
+      <form
+        role="search"
+        className="mb-6 flex gap-2"
+        onSubmit={(e) => {
+          // Enter asks, with AI on (§8.4), as in the panel.
+          e.preventDefault();
+          if (contents.ask && typed) answer.ask();
+        }}
+      >
         <label htmlFor="help-search" className="sr-only">
           {tr("Search Help")}
         </label>
@@ -108,15 +118,21 @@ function HomeView({
           placeholder={tr("Search Help")}
           autoComplete="off"
           maxLength={120}
+          className="min-w-0 flex-1"
         />
-      </div>
+        {contents.ask ? <AskButton onAsk={answer.ask} busy={answer.loading} disabled={q.trim().length < 2} /> : null}
+      </form>
 
       {typed ? (
-        <HelpResults
-          results={search.data ? search.data.results : null}
-          loading={search.loading}
-          error={search.error}
-        />
+        <div className="space-y-4">
+          <AnswerCard {...answer} />
+          <HelpResults
+            results={search.data ? search.data.results : null}
+            moments={search.data ? search.data.moments : []}
+            loading={search.loading}
+            error={search.error}
+          />
+        </div>
       ) : (
         <div className="space-y-8">
           {missing ? (

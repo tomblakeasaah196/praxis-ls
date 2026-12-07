@@ -166,6 +166,8 @@ const PROCESSORS = [
   { name: "media-reconcile-scheduler", concurrency: 1, handler: require("./handlers/media-reconcile-scheduler") },
   // Help Center videos (doc/HELP_CENTER.md §7.1): pieces of an upload nobody finished, removed after a day.
   { name: "help-video-purge", concurrency: 1, handler: require("./handlers/help-video-purge") },
+  // Help Center search (doc/HELP_CENTER.md §8.3): the meaning index, embedded once per piece of Help text.
+  { name: "help-index", concurrency: 1, handler: require("./handlers/help-index") },
   { name: "mail-webhook-renew", concurrency: 2, handler: require("./handlers/mail-webhook-renew") },
   { name: "mail-webhook-renew-scheduler", concurrency: 1, handler: require("./handlers/mail-webhook-renew-scheduler") },
   // PR-4 §8.6. One attachment per job, so the unit of retry is the unit of
@@ -555,6 +557,12 @@ async function scheduleRecurring() {
   // Help videos: an upload left unfinished for a day is aborted and its pieces removed. Every six
   // hours is plenty for a promise measured in days, and a tick with nothing to do is two queries.
   await enqueue("help-video-purge", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
+
+  // Help Center's meaning index: at boot (a release ships new chapters and manifests) and every
+  // fifteen minutes (a vendor that was away, or a new embeddings model). A tick with nothing new
+  // costs two queries; the job takes its own lock, so two workers booting together embed once.
+  await enqueue("help-index", "boot", {}, { removeOnComplete: true, removeOnFail: 50 });
+  await enqueue("help-index", "tick", {}, { repeat: { every: 15 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
 
   // Link previews: the backstop sweep. The queue is the fast path (a link posted
   // is a fetch enqueued); this is the one that catches what the fast path missed,

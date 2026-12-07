@@ -169,12 +169,17 @@ function humanRef(row) {
 function buildSources(reads) {
   /** @type {Map<string, {screen: object, rows: number|null, names: Set<string>}>} */
   const byRoute = new Map();
+  const help = [];
 
   for (const r of reads) {
     // A read that threw or was refused grounds nothing. It still belongs in the
     // TRACE (a user who is told "no overdue invoices" deserves to know the read
     // was denied rather than empty) — it just must not become a citation.
     if (r.failed) continue;
+    if (r.actionKey === "search_help") {
+      help.push(...helpSources(r.result));
+      continue;
+    }
     const screen = screenFor(r.actionKey);
     if (!screen) continue;
 
@@ -203,6 +208,28 @@ function buildSources(reads) {
       // `receivables_ageing` (buckets). `rows === null` is the computed case.
       kind: rows === null ? "report" : "record",
     });
+  }
+  // The Help Center's sections and moments: each its own chip, opening the guide
+  // at its step or the player at its second. Already cut to this person by the
+  // read itself (help.ai.js), so nothing here can cite what they may not open.
+  const seen = new Set(out.map((x) => x.href));
+  for (const h of help) {
+    if (seen.has(h.href)) continue;
+    seen.add(h.href);
+    out.push(h);
+  }
+  return out;
+}
+
+/** search_help's result as chips: at most three sections and two moments, the best first. */
+function helpSources(result) {
+  if (!result || typeof result !== "object") return [];
+  const out = [];
+  for (const s of (Array.isArray(result.sections) ? result.sections : []).slice(0, 3)) {
+    if (s && typeof s.link === "string" && s.link.startsWith("/help")) out.push({ label: String(s.title || "Help"), href: s.link, kind: "record" });
+  }
+  for (const m of (Array.isArray(result.moments) ? result.moments : []).slice(0, 2)) {
+    if (m && typeof m.link === "string" && m.link.startsWith("/help/videos/")) out.push({ label: `${m.video} · ${m.time}`, href: m.link, kind: "record" });
   }
   return out;
 }

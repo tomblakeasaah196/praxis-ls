@@ -1949,7 +1949,20 @@ export type HelpForScreen = {
     tasks: { id: string; title: string }[];
     steps: { task: string | null; items: { n: number; inlines: HelpInline[] }[]; more: boolean } | null;
   }[];
-  moments: unknown[];
+  moments: HelpMoment[];
+};
+
+/** A video moment as a reader receives it (doc/HELP_CENTER.md §8.1). */
+export type HelpMoment = {
+  slug: string;
+  title: string;
+  at: number;
+  time: string;
+  chapter: { n: number; title: string };
+  line: string;
+  lang: "en" | "fr";
+  route: string | null;
+  score: number;
 };
 
 export type HelpSearchResult = {
@@ -1965,7 +1978,21 @@ export type HelpSearchResult = {
   score: number;
 };
 
-export type HelpSearchResults = { results: HelpSearchResult[]; total: number; offset: number; limit: number };
+export type HelpSearchResults = {
+  results: HelpSearchResult[];
+  total: number;
+  offset: number;
+  limit: number;
+  moments: HelpMoment[];
+  meaning: boolean;
+};
+
+export type HelpAnswerSource = { n: number; kind: "section" | "task" | "moment"; title: string; detail: string | null; href: string };
+
+/** POST /help/answer: the cited answer, or null when there is none to give (§8.4). */
+export type HelpAnswer = {
+  answer: { sentences: { text: string; cites: number[] }[]; sources: HelpAnswerSource[] } | null;
+};
 
 export type HelpSearchBody = { q: string; offset?: number; limit?: number; prefix?: boolean };
 
@@ -1975,7 +2002,12 @@ export declare namespace help {
   const LIMITS: Readonly<{ q: number; route: number; page: number; offset: number }>;
   const chapterParams: z.ZodType<{ slug: string }, unknown>;
   const imageParams: z.ZodType<{ chapter: string; file: string }, unknown>;
-  const forScreenQuery: z.ZodType<{ route: string }, unknown>;
+  const forScreenQuery: z.ZodType<{ route: string; lang?: "en" | "fr" }, unknown>;
+  /** POST /help/answer: the question travels in the body, never in an address. */
+  const answerBody: z.ZodType<{ q: string }, unknown>;
+  const moment: z.ZodType<HelpMoment, unknown>;
+  const answer: z.ZodType<HelpAnswer, unknown>;
+  const answerSource: z.ZodType<HelpAnswerSource, unknown>;
   /** POST /help/search: the words travel in the body, never in an address. */
   const searchBody: z.ZodType<HelpSearchBody, unknown>;
   const inline: z.ZodType<HelpInline, unknown>;
@@ -1987,6 +2019,8 @@ export declare namespace help {
   const searchResults: z.ZodType<HelpSearchResults, unknown>;
   /** `/help?id=<section or task>&step=<n>`: where a result opens. */
   function helpHref(id: string, step?: number | null): string;
+  /** `/help/videos/<slug>?t=<seconds>`: where a video moment opens. */
+  function momentHref(slug: string, at: number): string;
 }
 
 /** `GET /permissions/mine`'s answer, as much of it as the route rules read. */

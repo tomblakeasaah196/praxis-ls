@@ -19,4 +19,5 @@ module.exports = {
   image: check(shared.imageParams, "params", "helpParams", "Invalid help picture"),
   forScreen: check(shared.forScreenQuery, "query", "helpQuery", "Invalid screen"),
   search: check(shared.searchBody, "body", "helpSearch", "Invalid help search"),
+  answer: check(shared.answerBody, "body", "helpAnswer", "Invalid help question"),
 };

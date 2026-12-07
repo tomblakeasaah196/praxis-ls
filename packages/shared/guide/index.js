@@ -9,8 +9,16 @@
  *   contentsFor(guide, reader)          the chapters and sections a reader may read
  *   chapterFor(guide, slug, reader)     one chapter cut to them, or null (a 404)
  *   forScreen(guide, route, reader)     the Help panel's For This Screen
- *   searchFor(guide, q, reader, opts)   ranked sections and tasks, a page at a time
+ *   searchFor(guide, q, reader, opts)   ranked sections and tasks, a page at a time,
+ *                                       and the video moments that answer (PR 3)
  *   pictureAllowed(guide, slug, file, reader)
+ *   meaningUnits(guide)                 what the meaning index embeds (PR 3)
+ *
+ * The videos are a second corpus beside the guide (moments.js): `buildLibrary`
+ * over the shipped manifests, handed to searchFor and forScreen as
+ * `opts.library`. The meaning ranking, when there is one, is handed in as
+ * `opts.meaning` ({ keys, weight }): the server embeds the question and looks
+ * the nearest units up in the platform database; this file only fuses ranks.
  *
  * A reader is { canOpen(route), canDo(module, action), canSeeVideo(slug) }
  * (filter.js); the server builds one from navAccess() and the route twin.
@@ -23,6 +31,7 @@ const words = require("./search");
 const { plain, formatTime, parseTime } = require("./inline");
 const { parseNeeds, holds } = require("./needs");
 const access = require("./access");
+const moments = require("./moments");
 
 /**
  * @param {{slug: string, source: string}[]} files
@@ -55,7 +64,17 @@ function buildGuide(files, opts = {}) {
   }
   const passages = chapters.flatMap(passagesOf);
   const index = words.createIndex(passages.filter((p) => !p.whole));
-  return { chapters, bySlug, byId, passages, index, problems };
+  const byKey = new Map(passages.map((p) => [p.key, p]));
+  return { chapters, bySlug, byId, passages, byKey, index, problems };
+}
+
+/**
+ * Everything of the guide the meaning index embeds: every passage, including
+ * the `whole` ones that stand for a section or a task and are never searched by
+ * words. Keyed as the passages are, so a meaning hit maps back to its passage.
+ */
+function meaningUnits(guide) {
+  return guide.passages.map((p) => ({ key: p.key, text: p.text }));
 }
 
 /** May the reader receive this passage: its screen, its needs, its video. */
@@ -108,7 +127,13 @@ function splitRoute(route) {
  * the section names one), or failing that the longest screen the path sits
  * under, so a record's own page finds its list's section.
  */
-function forScreen(guide, route, reader) {
+function forScreen(guide, route, reader, opts = {}) {
+  const found = sectionsForScreen(guide, route, reader);
+  // The video moments spoken on this route, at most three (§3), in the reader's language.
+  return { ...found, moments: moments.momentsForRoute(opts.library, route, reader, { lang: opts.lang, limit: 3 }) };
+}
+
+function sectionsForScreen(guide, route, reader) {
   const here = splitRoute(route);
   const ids = filter.readableIds(guide.chapters, reader);
   const candidates = [];
@@ -164,15 +189,29 @@ const snippet = (s) => (s.length > SNIPPET ? `${s.slice(0, SNIPPET - 1).replace(
 
 /**
  * Sections and tasks that answer the words, best first, each once, with the
- * step that answers. Only what the reader may receive is counted or returned.
+ * step that answers; and, on the first page, the video moments that answer
+ * (at most `opts.moments`, three by default). Only what the reader may receive
+ * is counted or returned.
  *
- * @param {{offset?: number, limit?: number, prefix?: boolean}} [opts]
- * @returns {{results: object[], total: number, offset: number, limit: number}}
+ * With a meaning ranking (`opts.meaning`), the words and the meaning are fused
+ * by reciprocal rank (§8.3); without one, the words answer alone, exactly as
+ * they did before the meaning index existed.
+ *
+ * @param {{offset?: number, limit?: number, prefix?: boolean, moments?: number,
+ *          library?: object, meaning?: {keys: string[], weight: number}|null}} [opts]
+ * @returns {{results: object[], total: number, offset: number, limit: number, moments: object[], meaning: boolean}}
  */
 function searchFor(guide, q, reader, opts = {}) {
   const offset = Math.max(0, Number(opts.offset) || 0);
   const limit = Math.min(50, Math.max(1, Number(opts.limit) || 10));
-  const hits = words.query(guide.index, q, { prefix: Boolean(opts.prefix) });
+  const wordHits = words.query(guide.index, q, { prefix: Boolean(opts.prefix) });
+  const meaningKeys = opts.meaning && Array.isArray(opts.meaning.keys) ? opts.meaning.keys.filter((k) => guide.byKey.has(k)) : [];
+  const fused = Boolean(opts.meaning) && meaningKeys.length > 0;
+  const hits = fused
+    ? [...moments.fuse(wordHits.map((h) => h.doc.key), meaningKeys, opts.meaning.weight)]
+        .map(([key, score]) => ({ doc: guide.byKey.get(key), score }))
+        .sort((a, b) => b.score - a.score)
+    : wordHits;
   const seen = new Set();
   const all = [];
   for (const h of hits) {
@@ -191,11 +230,15 @@ function searchFor(guide, q, reader, opts = {}) {
       section: { id: p.section, title: p.sectionTitle },
       screen: p.screen,
       step: p.step ? filter.stepNumber(p.step.before, reader) : null,
-      text: p.title ? null : snippet(p.text),
+      text: p.title || p.whole ? null : snippet(p.text),
       score: Math.round(h.score * 1000) / 1000,
     });
   }
-  return { results: all.slice(offset, offset + limit), total: all.length, offset, limit };
+  const momentLimit = opts.moments === undefined ? 3 : Math.max(0, Number(opts.moments) || 0);
+  const found = offset === 0 && momentLimit
+    ? moments.searchMoments(opts.library, q, reader, { prefix: opts.prefix, meaning: opts.meaning || null, limit: momentLimit })
+    : [];
+  return { results: all.slice(offset, offset + limit), total: all.length, offset, limit, moments: found, meaning: fused };
 }
 
 module.exports = {
@@ -206,6 +249,12 @@ module.exports = {
   searchFor,
   pictureAllowed,
   passageOpen,
+  meaningUnits,
+  buildLibrary: moments.buildLibrary,
+  searchMoments: moments.searchMoments,
+  momentsForRoute: moments.momentsForRoute,
+  momentUnits: moments.momentUnits,
+  fuse: moments.fuse,
   splitRoute,
   // The pieces, for the gate and the tests.
   parseChapter,
