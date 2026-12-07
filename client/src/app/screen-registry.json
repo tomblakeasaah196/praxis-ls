@@ -2048,8 +2048,10 @@
       "route": "/help",
       "area": "support",
       "module_key": null,
-      "purpose": "The product's own guide: chapters with pictures of the real screens, searched by its words, each cut on the server to the screens and grants of the person reading (doc/HELP_CENTER.md). Ungated: every signed-in user reaches it.",
-      "actions": [],
+      "purpose": "The product's own guide: chapters with pictures of the real screens and training videos whose every line is a moment, searched by words and meaning, each cut on the server to the screens and grants of the person reading (doc/HELP_CENTER.md). Ungated: every signed-in user reaches it.",
+      "actions": [
+        "search_help"
+      ],
       "title_fr": "Centre d'aide",
       "synonyms": [
         "guide",

@@ -587,6 +587,8 @@ const TOOL_LIMIT = 64;
 // the right area even when the user never names the module. All keys verified
 // present in the manifests.
 const CORE_TOOLS = new Set([
+  // The Help Center's search: the first read for any how-to question (doc/HELP_CENTER.md §10).
+  "search_help",
   "create_client", "open_dossier", "list_dossiers", "list_clients", "list_leads",
   "list_quote_requests", "list_quotations", "list_final_invoices", "receivables_ageing", "get_trial_balance",
   "list_suppliers", "list_purchase_orders", "list_employees", "list_vehicles", "list_inventory", "list_costings",
@@ -1033,8 +1035,15 @@ const SYSTEM_RULES =
   "• The server draws every figure, point and row from the data: never type a number into a tool. " +
   "• Your written answer then leads with the finding in one or two sentences and adds at most three " +
   "  short points. Never repeat the table's rows or the chart's values in prose. " +
-  "• 'Where do I...', 'how do I...', 'take me to...': call find_screen, answer in two or three short " +
-  "  steps naming the screen as the app shows it, and call show_links with the screens found. " +
+  // HOW-TO QUESTIONS (doc/HELP_CENTER.md §10): the product's own guide and its
+  // training videos answer them, cut to this person by search_help, so it is the
+  // first read; find_screen stays for 'take me to' and for a screen the guide
+  // does not cover yet.
+  "• 'How do I...', 'where do I...', 'what does ... mean': call search_help FIRST and answer from its " +
+  "  sections and video moments in two or three short steps, naming screens and buttons exactly as " +
+  "  they read. Link a section as [its title](its link) and a moment as \"Watch *its video* at its " +
+  "  time\" linked to its link. Never invent a step, a screen or a time it did not return. When it " +
+  "  returns nothing, or for 'take me to...', call find_screen and call show_links with the screens found. " +
   "• When suggest_follow_ups is offered, call it with 2 or 3 short follow-up questions, in the " +
   "  language of the question. " +
   "WRITING — the house style, and it applies to every answer: " +
@@ -1470,10 +1479,13 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
   // revoked in between. That is the same reason the governance gate above is
   // re-checked at confirm time.
   const { rows: defRows } = await client.query(
-    "SELECT action_key, required_permission FROM ai_action_catalogue WHERE action_key=$1",
+    "SELECT action_key, required_permission, is_write FROM ai_action_catalogue WHERE action_key=$1",
     [run.action_key],
   );
-  await actionAuthz.assertAllowed(client, user, defRows[0] || { action_key: run.action_key, required_permission: null });
+  // Confirming is only ever a write, so the definition is read as one whatever
+  // its row says: a write is never open to everyone signed in (action-authz).
+  const def = defRows[0] ? { ...defRows[0], is_write: true } : { action_key: run.action_key, required_permission: null };
+  await actionAuthz.assertAllowed(client, user, def);
 
   const result = await fn({ client, user, payload });
   await client.query(
@@ -2322,4 +2334,8 @@ module.exports = {
   // This is the gate that decides whether a bad value is reported next to the
   // field NOW or surfaces as an opaque failure after the user has confirmed.
   validatePayload,
+  // The ONE place a model call is metered (see its header). The Help Center's
+  // cited answer (src/modules/help/help-answer.js) meters through it too, so its
+  // spend counts against the same budget and its health lands in the same rows.
+  recordUsage,
 };

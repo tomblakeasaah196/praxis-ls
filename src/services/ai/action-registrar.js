@@ -14,6 +14,7 @@
 const fs = require("fs");
 const path = require("path");
 const { registry } = require("./action-registry");
+const actionAuthz = require("./action-authz");
 
 const MODULES_DIR = path.resolve(__dirname, "../../modules");
 
@@ -34,7 +35,7 @@ function loadManifests(files = discoverManifestFiles()) {
       // dynamic require: manifest path discovered at runtime (trusted, local)
       manifests.push({ file: f, manifest: require(f) });
     } catch {
-      // a broken manifest must not break the registrar; skip it.
+      /* @silent:parse — a broken manifest must not break the registrar; it is skipped here and `sync-actions.js --check` fails the build on it. */
     }
   }
   return manifests;
@@ -236,7 +237,22 @@ function zodToJsonSchema(input) {
   return required.length ? { type: "object", properties, required } : { type: "object", properties };
 }
 
-const permString = (p) => (p && p.module ? `${p.module}:${p.action}` : null);
+/**
+ * A manifest's `permission` as the catalogue stores it.
+ *
+ *   { module, action }    "MOD-12:create", checked against the caller's grants
+ *   { selfGated: true }   "signed-in", for a READ open to every signed-in person
+ *                         that cuts its own answer to the caller (Help Center's
+ *                         search_help: decided with JBS Praxis, 07/12/2026). The
+ *                         same shape as a self-gated ⌘K provider (`module: null`
+ *                         with a `gate`). Never for a write: a write declaring it
+ *                         stores null, which action-authz refuses (fail closed).
+ *   anything else         null, refused.
+ */
+const permString = (p, isWrite = false) => {
+  if (p && p.selfGated === true) return isWrite ? null : actionAuthz.SIGNED_IN;
+  return p && p.module ? `${p.module}:${p.action}` : null;
+};
 
 /** Build the catalogue rows (pure — no DB) from the discovered manifests. */
 function buildCatalogue(manifests = loadManifests()) {
@@ -260,7 +276,7 @@ function buildCatalogue(manifests = loadManifests()) {
         module_key: mod,
         is_write: isWrite,
         payload_schema: a.schema ? zodToJsonSchema(a.schema) : { type: "object", properties: {} },
-        required_permission: permString(a.permission),
+        required_permission: permString(a.permission, isWrite),
         requires_confirmation: isWrite ? a.confirm !== false : false,
         ai_enabled: executable,
       });
@@ -304,7 +320,13 @@ function readAdapter(action, service) {
         arg = idKey ? payload[idKey] : payload;
       }
     }
-    const data = await service(client, arg, { user_id: user && user.user_id });
+    // The caller's id, and the two things a self-gated read needs to cut its
+    // answer to them (search_help builds the shell's navAccess from them).
+    const data = await service(client, arg, {
+      user_id: user && user.user_id,
+      role_ids: (user && user.role_ids) || [],
+      is_ceo: Boolean(user && user.is_ceo),
+    });
     return { data };
   };
 }
@@ -381,4 +403,4 @@ async function syncCatalogue(client, { manifests, enableWritesInRegistryOnly = t
   return { upserts, total: rows.length };
 }
 
-module.exports = { discoverManifestFiles, loadManifests, buildCatalogue, buildExecutorMap, syncCatalogue, zodToJsonSchema };
+module.exports = { discoverManifestFiles, loadManifests, buildCatalogue, buildExecutorMap, syncCatalogue, zodToJsonSchema, permString };

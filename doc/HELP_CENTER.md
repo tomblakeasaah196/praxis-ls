@@ -120,14 +120,38 @@ Asked in PR 2 (the video library), answered by JBS Praxis on 07/12/2026:
     the Help Center exists. They are filmed once PR 1 has merged, so the Help they show is the new one.
 18. **Two console capabilities, `help.read` and `help.write`,** granted to Root Admin and Support.
     `help.read` sees the list and previews; `help.write` uploads, publishes, unpublishes and removes.
-19. **A narrow route gate now, the server twin later.** PR 2 gates a video by its routes with a small
-    reading of `screen-registry.json` in `help-video.access.js`; PR 3 swaps it for PR 1's server twin of
-    `canOpenRoute`, so there is one gate.
+19. **A narrow route gate now, the server twin later.** PR 2 gated a video by its routes with a small
+    reading of `screen-registry.json` in `help-video.access.js`; PR 3 swapped it for PR 1's server twin
+    of `canOpenRoute` (`src/modules/help/help-access.js`), so there is one gate.
 20. **A page and a component.** `/help/videos` is the library as a page, and `VideoLibrary` is the same
     grid as a component. Whichever of PR 1 and PR 2 merges second places `VideoLibrary` on `/help`.
 21. **100 MB a video.** The MP4 is refused above 100 MB; captions above 2 MB; the poster above 5 MB.
 22. **A replacement goes live once checked.** New files for a published video keep it published:
     readers get them as soon as all four have passed their checks, with nothing to press.
+
+Asked in PR 3 (search, moments and Praxis AI), answered by JBS Praxis on 07/12/2026:
+
+23. **Ask is for every signed-in reader, unless the organisation is out of budget.** A role need not
+    hold Praxis AI (MOD-78) to Ask: Ask helps them use the product, and it answers only from what they
+    may read. It is offered when the organisation has the assistant on and its AI budget is not spent.
+24. **One switch for Ask and the meaning search: the organisation's assistant switch.** With it off,
+    Help is the words search alone, and nothing says AI is missing.
+25. **An ungated AI read is marked, not given a module.** `search_help` declares
+    `permission: { selfGated: true }`: the catalogue stores `signed-in`, which any signed-in user passes
+    for a read and nobody passes for a write. No module key is invented for every role to hold.
+26. **Sections and moments are two groups**, sections first, in the panel, on `/help` and in ⌘K.
+27. **A moment shows the line that matched**: French words find the French line and show it, English
+    the English. Where nothing was typed (For This Screen), the reader's own language.
+28. **Ask is on `/help` too**, with the same card as the panel.
+29. **A chapter on a computer is three columns**: every chapter on the left (the open one with its
+    sections), the text in the middle at a reading width, and on a wide screen **On This Page** on the
+    right, the place in view marked, with the chapter's video moments under it. Both rails stay in view
+    while the text scrolls. A phone is unchanged: one column, **In This Chapter** at the top.
+30. **The `/help` home uses the whole width on a computer**: the search and **Ask** run the full row,
+    the areas and the library fill three or four across, and typed results split into sections on the
+    left with the answer and the moments beside them. A phone is unchanged.
+31. **A picture stays above its step and grows on a computer**, up to its own pixels, and opens in a
+    dialog nearly the width of the screen. A phone is unchanged.
 
 ## 3 · Where help lives in the shell
 
@@ -385,9 +409,12 @@ A signed-in reader sees a published video when its `audience` is `"all"`, or whe
 one of its `routes`. The gate runs before anything leaves the server: the library, the search, the
 panel, ⌘K and Praxis AI never show a title, a line or a time of a video the reader may not see. A hidden
 video's player page is the same 404 as a missing one; its stream answers 403. Praxis staff preview any
-video, published or not, in the console. Until PR 3, "can open" is read by `help-video.access.js`, a
-narrow reading of the screen registry (a hub opens through any screen under it); PR 3 replaces it with
-PR 1's server twin of `canOpenRoute` (decision 19).
+video, published or not, in the console. "Can open" is PR 1's server twin of `canOpenRoute`, the
+same reading of the screen registry and `areas.ts` the guide is cut with, in
+`src/modules/help/help-access.js` (decision 19; PR 2's narrower `help-video.access.js` is gone). The
+search, the panel, ⌘K and Praxis AI also ask whether the video is published (a set cached 15 seconds,
+dropped at once when the console publishes, unpublishes or removes one); a platform database that does
+not answer means no moments, never an error.
 
 ## 8 · Search and the answer
 
@@ -403,7 +430,10 @@ The searchable units:
   route. A cue carries the video's gate (§7.4).
 
 A result is a section or task (with the step that answers) or a **video moment** (video, chapter,
-`mm:ss`, the line). Moments are grouped: three lines in a row of one video are one moment at the first.
+`mm:ss`, the line). Moments are grouped: lines in a row of one video that match are one moment at the
+first. Sections and moments are two lists, sections first (decision 26); a moment shows the line in the
+language that matched (decision 27). Each video's title and each chapter's title are searchable too, and
+lead to the video's first matching moment. The engine is `packages/shared/guide/moments.js`.
 
 ### 8.2 Words
 
@@ -422,8 +452,13 @@ the model: no words, no slugs, nothing anyone typed. The worker's `help-index` s
 and at boot, under its lock) embeds what has no vector on the current model and drops vectors nothing says
 any more; a tick with nothing new costs nothing. A search of three words or more is embedded too (one
 small call, two seconds at most, no retry, kept nowhere), and the two rankings are fused by reciprocal rank,
-meaning counting fully from three words, less below. AI off, no embeddings vendor, or a timeout: the words
-answer alone, and nothing fails.
+meaning counting fully from three words of substance, half below. AI off (decision 24), no embeddings
+vendor, a vendor that throws or hangs, or a platform database that does not answer: the words answer
+alone, and nothing fails. As built (`src/modules/help/help-meaning.js`): the 80 nearest vectors, kept
+above a cosine similarity of 0.3, mapped back to the passages and cues whose text has that hash; the reader
+filter runs after the fusion, so a passage found by meaning is still cut to its reader. ⌘K stays words
+only, so the palette never waits on a vendor. Each search reports `meaning: true` when the meaning took
+part.
 
 ### 8.4 The answer
 
@@ -433,6 +468,15 @@ each citing a result by its number, naming screens and buttons exactly as the re
 results. A number outside the six is refused. The card shows the sentences, then the sources, each
 opening the guide at its step or the player at its second. AI off, a failed call or results that do not
 answer: no card, the results stand alone. Fifteen seconds at most.
+
+As built (`src/modules/help/help-answer.js`): the six are sections and tasks first, then at most two
+moments (more when fewer sections answer); a task's text is its own steps as the reader receives them. A
+sentence that cites nothing, a number outside the sources, or the reply NONE means no card; a dash in a
+sentence is turned into a comma; at most three sentences are kept. Gated by the organisation's AI
+switch and budget (`canUseFeature`, feature `help`, decision 23), not by MOD-78; metered on the AI ledger
+as feature `help`, call `help_answer`, with tokens and no words; one vendor, no fallback chain, so a
+failure costs one timeout. Twenty asks a minute per person. The card's sources keep only those a sentence
+cites.
 
 ### 8.5 Privacy
 
@@ -449,18 +493,18 @@ Built in PRs 1 to 3; names may be refined by those PRs, and this table is then c
 | `platform.help_video` | slug, state (`draft`, `published`), current revision, uploaded and published by, at | 2 (`0135`) |
 | `platform.help_video_revision` | slug, revision, four storage keys and sizes, poster type, length in ms, complete at | 2 (`0135`) |
 | `platform.help_upload` | one file of a revision in pieces: kind, storage key, multipart id, bytes, piece size and count, pieces received (purged after a day) | 2 (`0135`) |
-| `platform.help_passage` | `text_hash`, `model`, `embedding vector(1536)`, unique on both, HNSW cosine | 3 |
+| `platform.help_passage` | `text_hash`, `model`, `embedding vector(1536)`, unique on both, HNSW cosine | 3 (`0136`) |
 
 The guide and the manifests are files: parsed once at boot, kept in memory with their words index.
 
 | Method and path | Who | Does | PR |
 |---|---|---|---|
 | `GET /api/tenant/help` | signed in | Contents cut to the reader: chapters, sections, the video library, whether Ask and the meaning search are on | 1 (videos: 2) |
-| `GET /api/tenant/help/chapters/:slug` | signed in | One chapter, cut to the reader; 404 when nothing is theirs | 1 |
-| `GET /api/tenant/help/for-screen?route=` | signed in | The panel's For This Screen: sections and moments for a route | 1 (moments: 3) |
+| `GET /api/tenant/help/chapters/:slug?lang=` | signed in | One chapter, cut to the reader, with at most six moments spoken on its screens (line in `lang`); 404 when nothing is theirs | 1 (moments: 3) |
+| `GET /api/tenant/help/for-screen?route=&lang=` | signed in | The panel's For This Screen: sections and moments for a route, each moment's line in `lang` | 1 (moments: 3) |
 | `GET /api/tenant/help/images/:chapter/:file` | signed in | A picture, only if a kept part shows it on that device | 1 |
 | `POST /api/tenant/help/search` | signed in | Sections, tasks and moments, a page at a time, the words in the body | 1 (words), 3 (meaning, moments) |
-| `POST /api/help/answer` | signed in, AI on | The cited answer (§8.4) | 3 |
+| `POST /api/tenant/help/answer` | signed in, AI on and in budget | The cited answer (§8.4), `{ answer: null }` when there is none | 3 |
 | `GET /api/tenant/help/videos` | signed in | The reader's library: published videos they may see, a poster address each | 2 |
 | `GET /api/tenant/help/videos/:slug` | signed in, gated (404) | Manifest as the reader may see it (chapters, transcript, a line's screen only if theirs) and the ticketed media addresses | 2 |
 | `GET /api/tenant/help/videos/:slug/stream`, `/captions/:lang`, `/poster` | signed in, gated (403) | Ranged bytes, with the Bearer token | 2 |
@@ -483,10 +527,16 @@ output committed in each PR.
   steps and video moments with their times. The assistant cites a section as a link to
   `/help?id=<section>&step=<n>` and a moment as a link to `/help/videos/<slug>?t=<seconds>`, written
   "Watch *<title>* at 02:14". It is the first read for any how-to question.
-- Help is open to every signed-in reader (the registry's `/help` is `module_key: null`). A manifest read
-  declares `permission: { module, action }` today; PR 3 checks how the registrar treats an ungated read
-  (`quick-actions.tsx` notes Praxis AI for help is `feature: null` server side) and follows that, rather
-  than inventing a module key that every role must be given.
+- Help is open to every signed-in reader (the registry's `/help` is `module_key: null`). `search_help`
+  declares `permission: { selfGated: true }` (decision 25): the registrar stores `required_permission`
+  `signed-in`, `action-authz` passes any signed-in user for a read with it and refuses it on a write,
+  and a write declaring it is stored with no permission at all, which is refused. The read itself builds
+  the reader's gate from their grants on LIVE, as the panel does. `ai-readiness.test.js` accepts exactly
+  `{ selfGated: true }` on a read and never on a write.
+- As built: `search_help` is a core tool, and the system rules send every how-to question to it first,
+  with `find_screen` and `show_links` as the fallback. It returns `{ sections, moments }` with their links
+  (not rows, so the model sees the links themselves), and the grounding footer cites up to three sections
+  and two moments. It uses the meaning when the organisation has an embeddings vendor.
 - ⌘K: `src/modules/help/help.search.js`. A search provider today must name a `module` whose `view` grant
   gates it (`src/services/search/registry.js` refuses one without), and help filters itself, reader by
   reader, below that. PR 1 adds the smallest change that lets a provider declare itself self-gated
@@ -512,7 +562,7 @@ working on this programme). It ticks its row here and adds to the change log (§
 | **0** | This file, `doc/manual/README.md`, the eighth rule in `CLAUDE.md`, the pointer in `doc/TRAINING_VIDEOS.md` and the PR template. Docs only | Opus 5.5 · high | The planning chat | Done when merged |
 | **1 · Guide engine** | §12.1 | Opus 5.5 · xhigh | After PR 0, **in parallel with PR 2** | Done 07/12/2026 |
 | **2 · Video library** | §12.2 | Opus 5.5 · high | After PR 0, **in parallel with PR 1** | Done 07/12/2026; the two videos are filmed in a follow-up PR (decision 17) |
-| **3 · Search, moments and Praxis AI** | §12.3 | Opus 5.5 · high | After PRs 1 **and** 2 merge | To do |
+| **3 · Search, moments and Praxis AI** | §12.3 | Opus 5.5 · high | After PRs 1 **and** 2 merge | Done 07/12/2026 |
 | **Area chats** | §13, one per area | Opus 5.5 · high at least | After PR 1 (chapters) and PR 3 (videos in search); any number at once | JBS Praxis starts each |
 | **Later · tenant notes** | §11 | Opus 5.5 · high | After launch | Not planned |
 
@@ -635,6 +685,12 @@ time the manifest gives the line:
   moments as links; a test that a role without Finance never receives a Finance moment from the assistant.
 - Replace the module's `// ai:none`.
 
+**As built (07/12/2026).** Decisions 23 to 28. The moments engine is `packages/shared/guide/moments.js`
+(with a French stemmer, `stemFr`, in `stem.js`); the meaning is `help-meaning.js`, the answer
+`help-answer.js`, the one gate `help-access.js`, the schedule `src/jobs/handlers/help-index.js`, and the
+migration platform `0136`. Moments are tested with fixture manifests in `tests/unit/help-search.test.js`,
+never `doc/manual/videos/`, which the re-filming follow-up owns.
+
 ### 12.4 Start prompts
 
 Paste one into a fresh chat in `tomblakeasaah196/praxis-ls`.
@@ -748,7 +804,7 @@ Recorded so the PR that owns each does not rediscover it:
 - `client/src/features/help/help-page.tsx` breaks rules five and six (printed supporting text, an em dash
   in a guide body, "Help center" in sentence case for a page title). PR 1 replaces the page.
 - The search registry refuses a provider with no `module` (§10). PR 1.
-- An ungated AI read may not fit the manifest's `permission` shape (§10). PR 3.
+- An ungated AI read may not fit the manifest's `permission` shape (§10). PR 3: settled by decision 25.
 - The platform console has no upload engine (§12.2). PR 2.
 - `scripts/video/film.js` does not record the route on screen per shot, which cues need (§7.2). PR 2.
 - The storage service has no ranged read (§7.3). PR 2.
@@ -811,3 +867,16 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   gains **Trouver de l'aide / Getting Help** before Signing Out and says eight characters, part 2 shows
   My Security as it is. Both manifests committed in `doc/manual/videos/` and Getting Started's `video:`
   moments added (§12.1). The files go up in the console's **Help Videos**.
+- 07/12/2026 · JBS Praxis with the PR 3 chat · Decisions 23 to 28. PR 3 built: video moments in the
+  words search (English and French cues, a French stemmer, lines in a row grouped, the matched line
+  shown), the meaning index (platform migration `0136`, the `help-index` schedule, reciprocal rank
+  fusion, words alone when AI is off or the embedding fails), Ask and the cited answer
+  (`POST /api/tenant/help/answer`) in the panel and on `/help`, the route's moments in For This Screen,
+  moments in ⌘K, and Praxis AI's `search_help` as the first read for a how-to question, self-gated. PR 2's
+  `help-video.access.js` replaced by PR 1's route twin, so the guide and the videos have one gate.
+  §7.4, §8, §9, §10 and §14 corrected to what was built.
+- 07/12/2026 · JBS Praxis with the PR 3 chat · Decisions 29 to 31: the Help Center built desktop first
+  (three-column chapter, full-width home, larger pictures), the phone unchanged. The chapter answer
+  carries its moments for the right rail. `gs-help` retaken to show **Ask** and **Video Moments**; the
+  moment in it comes from an invented video made on the local filming copy only, never committed or
+  uploaded, with the assistant on there, so the picture is close to the product without being real.

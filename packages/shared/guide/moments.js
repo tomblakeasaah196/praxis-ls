@@ -1,0 +1,208 @@
+"use strict";
+/**
+ * Video moments (doc/HELP_CENTER.md §8.1, Help Center PR 3): the lines of every
+ * shipped video's manifest, searchable in both languages, and the moments a
+ * reader receives.
+ *
+ *   const library = buildLibrary(manifests)
+ *   searchMoments(library, q, reader, { prefix, meaning, limit })
+ *   momentsForRoute(library, route, reader, { lang, limit })
+ *   momentUnits(library)            what the meaning index embeds
+ *
+ * WHAT IS SEARCHED. Each cue twice: its spoken French line in a French index
+ * (stemFr, so "facturer" finds "facture") and its English subtitle in an English
+ * one. Each chapter title and each video title once per language, standing for
+ * the chapter's (or the video's) first line, worth more than a line. The words
+ * of a question are asked of both indexes, so it does not matter which language
+ * it was typed in.
+ *
+ * WHAT A READER RECEIVES. A moment of a video the reader may see
+ * (`reader.canSeeVideo(slug)`: published, of this release's length, and
+ * `audience: "all"` or one of its routes opens for them, §7.4), and nothing of
+ * any other: no title, no line, no time. Lines in a row of one video that all
+ * answer are ONE moment, at the first of them. The line shown is in the
+ * language the words were found in (JBS Praxis, 07/12/2026), and the screen it
+ * was spoken over only when the reader can open it.
+ *
+ * It ranks over every video and gates afterwards, so one index serves every
+ * reader, exactly as the guide's passages do.
+ */
+
+const words = require("./search");
+const { stem, stemFr } = require("./stem");
+const { formatTime } = require("./inline");
+
+const LANGS = ["en", "fr"];
+
+/**
+ * @param {object[]} manifests  parsed, checked manifests (manifest.js)
+ */
+function buildLibrary(manifests) {
+  const videos = new Map();
+  const docs = { en: [], fr: [] };
+  for (const m of manifests || []) {
+    if (!m || !m.slug || videos.has(m.slug)) continue;
+    videos.set(m.slug, m);
+    const firstOf = new Map();
+    m.cues.forEach((c, i) => {
+      if (!firstOf.has(c.chapter)) firstOf.set(c.chapter, i);
+    });
+    for (const lang of LANGS) {
+      docs[lang].push({ key: `${m.slug}@title:${lang}`, slug: m.slug, i: 0, lang, kind: "title", title: true, text: m.title[lang] });
+      for (const ch of m.chapters) {
+        if (!firstOf.has(ch.n)) continue;
+        docs[lang].push({ key: `${m.slug}@c${ch.n}:${lang}`, slug: m.slug, i: firstOf.get(ch.n), lang, kind: "chapter", title: true, text: ch.title[lang] });
+      }
+      m.cues.forEach((c, i) => {
+        docs[lang].push({ key: `${m.slug}@${i}:${lang}`, slug: m.slug, i, lang, kind: "cue", text: c[lang] });
+      });
+    }
+  }
+  return {
+    videos,
+    en: words.createIndex(docs.en, { stem }),
+    fr: words.createIndex(docs.fr, { stem: stemFr }),
+    byKey: new Map([...docs.en, ...docs.fr].map((d) => [d.key, d])),
+  };
+}
+
+/** What the meaning index embeds for the videos: every line, chapter and title, per language. */
+function momentUnits(library) {
+  return [...library.byKey.values()].map((d) => ({ key: d.key, text: d.text }));
+}
+
+/**
+ * Reciprocal rank fusion (§8.3): each ranking adds 1 / (K + rank). The words
+ * count fully; the meaning counts by `weight` (fully from three words of
+ * substance, half below). A ranking is a list of keys, best first.
+ */
+const RRF_K = 60;
+function fuse(wordKeys, meaningKeys, weight = 1) {
+  const out = new Map();
+  wordKeys.forEach((k, r) => out.set(k, (out.get(k) || 0) + 1 / (RRF_K + r + 1)));
+  (meaningKeys || []).forEach((k, r) => out.set(k, (out.get(k) || 0) + weight / (RRF_K + r + 1)));
+  return out;
+}
+
+/** One moment as a reader receives it. */
+function momentOf(m, i, lang, reader, score) {
+  const cue = m.cues[i];
+  const chapter = m.chapters[cue.chapter - 1];
+  const canOpen = reader.canOpen || (() => false);
+  return {
+    slug: m.slug,
+    title: m.title[lang],
+    at: cue.start,
+    time: formatTime(cue.start),
+    chapter: { n: chapter.n, title: chapter.title[lang] },
+    line: cue[lang],
+    lang,
+    route: cue.route && canOpen(cue.route) ? cue.route : null,
+    score: Math.round(score * 1000) / 1000,
+  };
+}
+
+/**
+ * The moments that answer the words, best first, at most `limit`.
+ *
+ * @param {{prefix?: boolean, meaning?: {keys: string[], weight: number}|null, limit?: number}} [opts]
+ */
+function searchMoments(library, q, reader, opts = {}) {
+  if (!library || !library.videos.size) return [];
+  const limit = Math.max(0, opts.limit === undefined ? 3 : Number(opts.limit) || 0);
+  if (!limit) return [];
+  const see = reader.canSeeVideo || (() => false);
+  const hits = [
+    ...words.query(library.en, q, { prefix: Boolean(opts.prefix) }),
+    ...words.query(library.fr, q, { prefix: Boolean(opts.prefix) }),
+  ].sort((a, b) => b.score - a.score);
+  const meaning = opts.meaning && opts.meaning.keys ? opts.meaning.keys.filter((k) => library.byKey.has(k)) : null;
+  let ranked;
+  if (meaning && meaning.length) {
+    const fused = fuse(hits.map((h) => h.doc.key), meaning, opts.meaning.weight);
+    ranked = [...fused].map(([key, score]) => ({ doc: library.byKey.get(key), score })).sort((a, b) => b.score - a.score);
+  } else {
+    ranked = hits.map((h) => ({ doc: h.doc, score: h.score }));
+  }
+
+  // The lines that answer, per video, each with its best score and the language it was found in.
+  const lines = new Map();
+  for (const { doc, score } of ranked) {
+    if (!see(doc.slug)) continue;
+    let per = lines.get(doc.slug);
+    if (!per) lines.set(doc.slug, (per = new Map()));
+    const was = per.get(doc.i);
+    if (!was || was.score < score) per.set(doc.i, { score, lang: doc.lang });
+  }
+
+  // Lines in a row are one moment, at the first; it scores as its best line, in that line's language.
+  const moments = [];
+  for (const [slug, per] of lines) {
+    const m = library.videos.get(slug);
+    const order = [...per.keys()].sort((a, b) => a - b);
+    let run = null;
+    const close = () => {
+      if (run) moments.push(momentOf(m, run.first, run.lang, reader, run.score));
+    };
+    for (const i of order) {
+      const hit = per.get(i);
+      if (run && i === run.last + 1) {
+        run.last = i;
+        if (hit.score > run.score) Object.assign(run, { score: hit.score, lang: hit.lang });
+      } else {
+        close();
+        run = { first: i, last: i, score: hit.score, lang: hit.lang };
+      }
+    }
+    close();
+  }
+  moments.sort((a, b) => b.score - a.score || a.slug.localeCompare(b.slug) || a.at - b.at);
+  return moments.slice(0, limit);
+}
+
+const cleanPath = (route) => String(route || "").split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+
+/**
+ * The Help panel's moments for the screen in view (§3): lines spoken over this
+ * route (or, failing that, over the longest route it sits under), in the order
+ * of their videos, lines in a row as one moment. The line is in the reader's
+ * own language, since nothing was searched.
+ *
+ * @param {{lang?: "en"|"fr", limit?: number}} [opts]
+ */
+function momentsForRoute(library, route, reader, opts = {}) {
+  if (!library || !library.videos.size) return [];
+  const lang = opts.lang === "fr" ? "fr" : "en";
+  const limit = opts.limit === undefined ? 3 : opts.limit;
+  const here = cleanPath(route).toLowerCase();
+  const see = reader.canSeeVideo || (() => false);
+  const videos = [...library.videos.values()].filter((m) => see(m.slug));
+  // The best depth: the route itself, else the longest cue route it sits under.
+  let best = null;
+  for (const m of videos) {
+    for (const c of m.cues) {
+      if (!c.route) continue;
+      const there = cleanPath(c.route).toLowerCase();
+      const len = here === there ? Infinity : there !== "/" && here.startsWith(`${there}/`) ? there.length : -1;
+      if (len >= 0 && (best === null || len > best)) best = len;
+    }
+  }
+  if (best === null) return [];
+  const matches = (c) => {
+    if (!c.route) return false;
+    const there = cleanPath(c.route).toLowerCase();
+    return best === Infinity ? there === here : there.length === best && here.startsWith(`${there}/`);
+  };
+  const out = [];
+  for (const m of videos) {
+    let prev = -2;
+    m.cues.forEach((c, i) => {
+      if (!matches(c)) return;
+      if (i !== prev + 1) out.push(momentOf(m, i, lang, reader, 0));
+      prev = i;
+    });
+  }
+  return out.slice(0, limit);
+}
+
+module.exports = { buildLibrary, searchMoments, momentsForRoute, momentUnits, fuse, RRF_K };

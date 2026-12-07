@@ -8,10 +8,12 @@
  * Escape or ✕ closes it. On a phone it is a bottom sheet over the screen; a
  * link followed from it closes the sheet and leaves Back to Help · Step N.
  *
- * Top to bottom: For This Screen (the guide's sections whose screen is the
- * route in view, cut to the reader), the search box (whose results replace it
- * while there are words in it), and Open Help Center. A screen with no section
- * shows the search and Getting Started, never an empty panel.
+ * Top to bottom: the search box (with Ask when the organisation has AI on), For
+ * This Screen (the guide's sections whose screen is the route in view, cut to
+ * the reader, then the video moments spoken on it, at most three), replaced by
+ * the results (and the Answer card) while there are words in the box, and Open
+ * Help Center. A screen with no section and no moment shows the search and
+ * Getting Started, never an empty panel.
  *
  * One drawer at a time: opening Help closes Praxis AI and the other way round.
  */
@@ -35,9 +37,11 @@ import {
   type OpenHelpDetail,
 } from "./help-bus";
 import { GuideBody, GuideInlines } from "./guide-body";
-import { HelpResults } from "./help-results";
+import { AnswerCard, AskButton } from "./help-answer";
+import { HelpResults, MomentList } from "./help-results";
 import {
   useForScreen,
+  useHelpAnswer,
   useHelpChapter,
   useHelpContents,
   useHelpSearch,
@@ -150,12 +154,23 @@ function PanelBody({
   const route = `${location.pathname}${location.search}`;
   const screen = useForScreen(focus ? null : route);
   const search = useHelpSearch(q, { limit: 8 });
+  const contents = useHelpContents();
+  const canAsk = Boolean(contents.data?.ask);
+  const answer = useHelpAnswer(q);
   const typed = q.trim().length > 0;
 
   return (
     <>
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
-        <div>
+        <form
+          role="search"
+          className="flex gap-2"
+          onSubmit={(e) => {
+            // Enter asks, with AI on (§8.4); without it, the results as typed are the whole answer.
+            e.preventDefault();
+            if (canAsk && typed) answer.ask();
+          }}
+        >
           <label htmlFor="help-panel-search" className="sr-only">
             {tr("Search Help")}
           </label>
@@ -168,15 +183,21 @@ function PanelBody({
             placeholder={tr("Search Help")}
             autoComplete="off"
             maxLength={120}
+            className="min-w-0 flex-1"
           />
-        </div>
+          {canAsk ? <AskButton onAsk={answer.ask} busy={answer.loading} disabled={q.trim().length < 2} /> : null}
+        </form>
         {typed ? (
-          <HelpResults
-            results={search.data ? search.data.results : null}
-            loading={search.loading}
-            error={search.error}
-            onPick={onFollow}
-          />
+          <>
+            <AnswerCard {...answer} onPick={onFollow} />
+            <HelpResults
+              results={search.data ? search.data.results : null}
+              moments={search.data ? search.data.moments : []}
+              loading={search.loading}
+              error={search.error}
+              onPick={onFollow}
+            />
+          </>
         ) : focus ? (
           <Focused focus={focus} onBack={clearFocus} onFollow={onFollow} />
         ) : (
@@ -219,7 +240,7 @@ function ForThisScreen({
       </p>
     );
   if (!screen) return loading ? <LoadingRow /> : null;
-  if (!screen.sections.length) return <GettingStarted onFollow={onFollow} />;
+  if (!screen.sections.length && !screen.moments.length) return <GettingStarted onFollow={onFollow} />;
   return (
     <section aria-labelledby="help-for-screen" className="space-y-4">
       <h2
@@ -291,6 +312,9 @@ function ForThisScreen({
           </article>
         );
       })}
+      {screen.moments.length ? (
+        <MomentList moments={screen.moments} onPick={onFollow} headingId="help-for-screen-moments" />
+      ) : null}
     </section>
   );
 }

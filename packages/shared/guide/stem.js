@@ -2,8 +2,14 @@
 /**
  * English stemming for the words engine (doc/HELP_CENTER.md §8.2): the Porter
  * algorithm (M.F. Porter, 1980), so "posting", "posted" and "posts" are one word.
- * It runs on folded words (lower case, no accents). PR 3 adds the French stemmer
- * for cue text beside it.
+ * It runs on folded words (lower case, no accents).
+ *
+ * `stemFr` is the French one, for the French lines of a video's cues (Help
+ * Center PR 3): a light stemmer in the manner of J. Savoy's, which strips the
+ * plural and the common noun and verb endings and nothing cleverer, so
+ * "facturer", "facture", "factures", "facturation" and "facturez" are one word.
+ * Light on purpose: a cue is one spoken sentence, and an aggressive stemmer
+ * joins words a person would never confuse ("client" and "cliquer").
  */
 
 const isConsonant = (w, i) => {
@@ -124,4 +130,34 @@ function stem(word) {
   return w;
 }
 
+/**
+ * French endings, longest first, each with the shortest stem it may leave. An
+ * ending is stripped once; the first that fits wins.
+ */
+const FR_ENDINGS = [
+  ["issements", 3], ["issement", 3], ["atrices", 3], ["ateurs", 3], ["ations", 3], ["ements", 4],
+  ["erions", 4], ["eraient", 4], ["atrice", 3], ["ateur", 3], ["ation", 3], ["ement", 4], ["erons", 4],
+  ["eront", 4], ["erais", 4], ["erait", 4], ["eriez", 4], ["aient", 4], ["erez", 4], ["erai", 4],
+  ["eras", 4], ["ions", 4], ["era", 4], ["iez", 4], ["ons", 4], ["ant", 4], ["ees", 3], ["ee", 3],
+  ["er", 3], ["ez", 3], ["ir", 4], ["e", 3],
+];
+
+/** @param {string} word  folded (lower case, no accents), letters only */
+function stemFr(word) {
+  let w = String(word || "");
+  if (w.length < 4 || !/^[a-z]+$/.test(w)) return w;
+  // The plural: bureaux (bureau), journaux (journal); then a plain s.
+  if (w.endsWith("eaux")) w = w.slice(0, -1);
+  else if (w.endsWith("aux") && w.length > 5) w = `${w.slice(0, -3)}al`;
+  else if (w.endsWith("s") && !w.endsWith("ss")) w = w.slice(0, -1);
+  for (const [end, min] of FR_ENDINGS) {
+    if (w.endsWith(end) && w.length - end.length >= min) {
+      w = w.slice(0, -end.length);
+      break;
+    }
+  }
+  return w;
+}
+
 exports.stem = stem;
+exports.stemFr = stemFr;

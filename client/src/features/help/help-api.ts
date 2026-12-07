@@ -3,11 +3,13 @@
  * cut to the reader: the client never parses Markdown and never decides who
  * may read what, it renders the tree it is given.
  *
- * The search is a POST, so the words never travel in an address a log keeps
- * (§8.5); the box refuses exactly what the API refuses (`help.searchBody`).
+ * The search and Ask are POSTs, so the words never travel in an address a log
+ * keeps (§8.5); the box refuses exactly what the API refuses (`help.searchBody`,
+ * `help.answerBody`).
  */
 import {
   help,
+  type HelpAnswer,
   type HelpChapter,
   type HelpContents,
   type HelpForScreen,
@@ -16,29 +18,35 @@ import {
 import { fetchObjectUrl, tenant } from "@/lib/api-client";
 
 export type {
+  HelpAnswer,
+  HelpAnswerSource,
   HelpBlock,
   HelpChapter,
   HelpContents,
   HelpForScreen,
   HelpInline,
+  HelpMoment,
   HelpSearchResult,
   HelpSearchResults,
 } from "@praxis/shared";
 
 export const helpHref = help.helpHref;
+export const momentHref = help.momentHref;
 
 export const getContents = (signal?: AbortSignal) => tenant<HelpContents>("/help", { signal });
 
-export const getChapter = (slug: string, signal?: AbortSignal) =>
-  tenant<HelpChapter>(`/help/chapters/${encodeURIComponent(slug)}`, { signal });
+/** `lang`: the language the chapter's video moments are shown in, the reader's own. */
+export const getChapter = (slug: string, lang: "en" | "fr", signal?: AbortSignal) =>
+  tenant<HelpChapter>(`/help/chapters/${encodeURIComponent(slug)}?lang=${lang}`, { signal });
 
-export const getForScreen = (route: string, signal?: AbortSignal) =>
-  tenant<HelpForScreen>(`/help/for-screen?route=${encodeURIComponent(route)}`, { signal });
+/** `lang`: the language a moment's line is shown in on the panel, the reader's own. */
+export const getForScreen = (route: string, lang: "en" | "fr", signal?: AbortSignal) =>
+  tenant<HelpForScreen>(`/help/for-screen?route=${encodeURIComponent(route)}&lang=${lang}`, { signal });
 
 /** True when the words are ones the API would search. */
 export const searchableHelp = (q: string) => help.searchBody.safeParse({ q }).success;
 
-const NONE: HelpSearchResults = { results: [], total: 0, offset: 0, limit: 0 };
+const NONE: HelpSearchResults = { results: [], total: 0, offset: 0, limit: 0, moments: [], meaning: false };
 
 export async function searchHelp(
   q: string,
@@ -52,6 +60,17 @@ export async function searchHelp(
   });
   if (!body.success) return NONE;
   return tenant<HelpSearchResults>("/help/search", { method: "POST", body: body.data, signal: opts.signal });
+}
+
+/**
+ * Ask (§8.4): the short cited answer, or `answer: null` when there is none to
+ * give (AI off, the budget used up, a failed call, results that do not answer).
+ * Null is not an error: the results stand alone.
+ */
+export async function askHelp(q: string, signal?: AbortSignal): Promise<HelpAnswer> {
+  const body = help.answerBody.safeParse({ q });
+  if (!body.success) return { answer: null };
+  return tenant<HelpAnswer>("/help/answer", { method: "POST", body: body.data, signal });
 }
 
 /**

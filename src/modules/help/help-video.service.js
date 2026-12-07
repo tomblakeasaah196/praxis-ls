@@ -25,7 +25,7 @@ const { lengthMatches, formatMoment } = require("@praxis/shared/guide/manifest")
 const repo = require("./help-video.repo");
 const manifests = require("./help-video.manifests");
 const files = require("./help-video.files");
-const access = require("./help-video.access");
+const access = require("./help-access");
 const tickets = require("./help-video.tickets");
 
 const KIND_NAMES = Object.keys(files.KINDS);
@@ -231,6 +231,7 @@ async function finishRevision(slug, revisionId, actor) {
     await repo.deleteRevisions(others.map((r) => r.revision_id), db);
     return others;
   });
+  forgetPublished();
   for (const r of old) await removeFiles(r);
   const row = await repo.getVideo(slug);
   await repo.audit(actor.platform_user_id, "help_video.upload", slug, { revision_id: revisionId, duration_ms: rev.duration_ms, replaced: old.length, state: row.state });
@@ -248,6 +249,7 @@ async function setState(slug, state, actor) {
   }
   if (!row) throw notFound();
   await repo.setState(slug, state, actor.platform_user_id);
+  forgetPublished();
   await repo.audit(actor.platform_user_id, state === "published" ? "help_video.publish" : "help_video.unpublish", slug, {});
   return summary(m, await repo.getVideo(slug));
 }
@@ -259,6 +261,7 @@ async function remove(slug, actor) {
   const revs = await repo.otherRevisions(slug, null);
   for (const r of revs) await removeFiles(r);
   await repo.deleteVideo(slug);
+  forgetPublished();
   await repo.audit(actor.platform_user_id, "help_video.remove", slug, { revisions: revs.length });
   return { slug, removed: true };
 }
@@ -289,8 +292,41 @@ async function purge() {
 
 /* ── readers (every tenant) ───────────────────────────────────────────── */
 
-/** May this reader see this manifest's video? */
-const visible = (m, readerAccess) => m.audience === "all" || m.routes.some((r) => access.canOpen(readerAccess, r));
+/** May this reader see this manifest's video, on its routes? The Help Center's one gate (help-access.js). */
+const visible = (m, readerAccess) => access.mayWatch(readerAccess, m);
+
+/**
+ * The slugs readers may be offered at all: published, and of this release's
+ * length. Search asks on every keystroke (the panel, ⌘K, Praxis AI), so the
+ * answer is kept for a few seconds; a publish, unpublish, upload or removal
+ * made through this process forgets it at once, and another process's within
+ * PUBLISHED_TTL_MS.
+ *
+ * A database that does not answer is NO videos, never an error: Help's search
+ * is words over files and must not fail because the video table is away.
+ */
+const PUBLISHED_TTL_MS = 15 * 1000;
+let published = { at: 0, slugs: null };
+
+async function publishedSlugs() {
+  if (published.slugs && Date.now() - published.at < PUBLISHED_TTL_MS) return published.slugs;
+  let rows;
+  try {
+    rows = new Map((await repo.listVideos()).map((r) => [r.slug, r]));
+  } catch (err) {
+    // taxonomy: degraded-optional: no video table, no moments; the guide still answers.
+    logger.warn({ err }, "[help-video] published videos unreadable: no moments this time");
+    return new Set();
+  }
+  const slugs = new Set();
+  for (const m of manifests.all().values()) if (stateOf(m, rows.get(m.slug)) === "published") slugs.add(m.slug);
+  published = { at: Date.now(), slugs };
+  return slugs;
+}
+
+function forgetPublished() {
+  published = { at: 0, slugs: null };
+}
 
 /**
  * The manifest as a reader receives it: every chapter and line (the transcript), but a line's screen
@@ -395,4 +431,7 @@ module.exports = {
   readerPart,
   ticketPart,
   readerView,
+  publishedSlugs,
+  forgetPublished,
+  visible,
 };

@@ -158,6 +158,13 @@ describe("every <module>.ai.js manifest is well-formed", () => {
       // app was unreachable by the assistant and the denial looked like a
       // permissions problem rather than a missing declaration.
       expect(r.permission).toBeDefined();
+      // The one other shape: a read that filters its own results reader by
+      // reader, open to anyone signed in (doc/AI_ARCHITECTURE.md §2, `search_help`).
+      // Exactly `{ selfGated: true }`, so it cannot also half-name a module.
+      if (r.permission.selfGated !== undefined) {
+        expect(r.permission).toEqual({ selfGated: true });
+        continue;
+      }
       expect(typeof r.permission.module).toBe("string");
       expect(typeof r.permission.action).toBe("string");
       assertResolves(r, "read");
@@ -166,6 +173,8 @@ describe("every <module>.ai.js manifest is well-formed", () => {
       expect(typeof w.key).toBe("string");
       expect(typeof w.service).toBe("function");
       expect(w.schema).toBeDefined();
+      // Never self-gated: a write opened to every signed-in user is refused.
+      expect(w.permission.selfGated).toBeUndefined();
       expect(typeof w.permission.module).toBe("string");
       expect(typeof w.permission.action).toBe("string");
       assertResolves(w, "write");

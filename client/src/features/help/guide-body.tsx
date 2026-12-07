@@ -290,14 +290,16 @@ function Picture({
   const { url, error } = useHelpPicture(chapter, shot, device);
   const [open, setOpen] = React.useState(false);
   const legendId = React.useId();
-  // Never larger than life: pictures are taken at twice their size on screen (scripts/guide/shoot.js),
-  // and a cropped window stretched to the text's width reads as a different screen.
-  const [lifeSize, setLifeSize] = React.useState<number | null>(null);
+  // Pictures are taken at twice their size on screen (scripts/guide/shoot.js). Below lg they are never
+  // larger than life: a cropped window stretched to a phone's width reads as a different screen. On a
+  // computer they fill the reading column (decision 31), up to their own pixels, so never blurred.
+  const [pixels, setPixels] = React.useState<number | null>(null);
+  const lifeSize = pixels ? Math.round(pixels / 2) : null;
   React.useEffect(() => {
     if (!url) return undefined;
     let alive = true;
     const probe = new Image();
-    probe.onload = () => alive && setLifeSize(Math.round(probe.naturalWidth / 2));
+    probe.onload = () => alive && setPixels(probe.naturalWidth);
     probe.src = url;
     return () => {
       alive = false;
@@ -318,8 +320,13 @@ function Picture({
           className={cn(
             "block overflow-hidden rounded-lg border bg-muted shadow-[var(--shadow-s)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             device === "phone" ? "mx-auto max-w-[260px]" : "w-full",
+            device !== "phone" && lifeSize && "max-w-[var(--life)] lg:max-w-[var(--pixels)]",
           )}
-          style={device === "phone" || !lifeSize ? undefined : { maxWidth: lifeSize }}
+          style={
+            device === "phone" || !lifeSize
+              ? undefined
+              : ({ "--life": `${lifeSize}px`, "--pixels": `${pixels}px` } as React.CSSProperties)
+          }
         >
           {url ? (
             <img src={url} alt={alt} className="block h-auto w-full" aria-describedby={marks?.length ? legendId : undefined} />
@@ -330,7 +337,7 @@ function Picture({
       )}
       <figcaption className="text-xs text-muted-foreground">{alt}</figcaption>
       {marks?.length ? <Legend id={legendId} marks={marks} /> : null}
-      <Dialog open={open} onClose={() => setOpen(false)} title={alt} size="wide">
+      <Dialog open={open} onClose={() => setOpen(false)} title={alt} size="screen">
         {url ? <img src={url} alt={alt} className="mx-auto block h-auto max-w-full rounded-md border" /> : null}
         {marks?.length ? <Legend marks={marks} className="mt-3" /> : null}
       </Dialog>

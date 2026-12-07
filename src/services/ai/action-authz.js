@@ -73,6 +73,16 @@ const COLUMN = {
 };
 
 /**
+ * A READ open to every signed-in person that cuts its own answer to them: the
+ * Help Center's `search_help`, which returns only the sections and video moments
+ * this person's grants reach (doc/HELP_CENTER.md §10). Declared in a manifest as
+ * `permission: { selfGated: true }`, explicitly, so it is never the accident a
+ * missing requirement would be: null is still refused below, and the registrar
+ * never stores this for a write.
+ */
+const SIGNED_IN = "signed-in";
+
+/**
  * `required_permission` is stored as "MOD-12:create".
  *
  * Returns null when it cannot be parsed, which the caller treats as a denial.
@@ -140,6 +150,14 @@ async function assertAllowed(client, user, def) {
   // CEO bypass, matching rbac.js. PRD §3: the CEO sees everything by design.
   if (user.is_ceo) return true;
 
+  if (def && def.required_permission === SIGNED_IN) {
+    // A write can never be open to everyone signed in: the registrar does not
+    // store it, and a row edited by hand to say so is refused here.
+    if (def.is_write === true) throw deny(actionKey, "a change cannot be open to everyone", SIGNED_IN);
+    if (!user.user_id) throw deny(actionKey, "not authenticated", SIGNED_IN);
+    return true;
+  }
+
   const req = parseRequirement(def && def.required_permission);
   if (!req) {
     throw deny(
@@ -197,4 +215,4 @@ async function filterAllowed(client, user, defs) {
   return out;
 }
 
-module.exports = { assertAllowed, filterAllowed, parseRequirement, COLUMN };
+module.exports = { assertAllowed, filterAllowed, parseRequirement, COLUMN, SIGNED_IN };

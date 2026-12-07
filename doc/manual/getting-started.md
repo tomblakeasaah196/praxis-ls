@@ -158,7 +158,8 @@ invoice**. It shows only what you can open.
    **Tabs**, records, **Help** and **Actions**.
 3. Press a result, or move with the arrow keys and press `Enter`. `Esc` closes search.
 
-> **Tip:** Type `how to` or `help` before your words to search this guide.
+> **Tip:** Type `how to` or `help` before your words to search this guide. **Help** also lists the
+> moments of the training videos that show it: press one to play the video from that second.
 
 [Watch: search](video:p1-first-steps@04:46)
 
@@ -236,11 +237,18 @@ a step and do it at the same time.
 
 1. Press **Help** in the rail on the left, or press `?` on any screen (not while typing in a box). On a
    phone, press **Quick actions**, then **Help**.
-2. **For This Screen** shows the guide for the screen you are on.
-3. To look for something else, type in **Search Help**.
+2. **For This Screen** shows the guide for the screen you are on and, under **Video Moments**, the moments
+   of the training videos filmed on it. Press a moment to play the video from that second.
+3. To look for something else, type in **Search Help**. The guide's sections come first, then
+   **Video Moments**. A question in your own words finds what it means, not only the same words.
 4. Press a screen's name in a step to open that screen. A button at the bottom of the screen takes you
    back to the step you were reading.
 5. Press **Open Help Center** for the whole guide.
+
+When your company has Praxis AI on, **Ask** sits beside **Search Help**. Type a question and press
+**Ask**, or `Enter`: the **Answer** is a few sentences written from the guide and the videos you can
+open, each sentence numbered with the sources it stands on, listed under it. Press a source to open
+the step or the video moment. When Help has no short answer, the results below it still answer.
 
 Help stays open while you work on a computer. Press `Esc` or **Close Help** to close it.
 
@@ -252,7 +260,7 @@ The [Help Center](/help) holds every chapter: this one first, then a guide for e
 only the screens you can open, and its steps are numbered for you.
 
 1. Open [Help Center](/help), or press **Open Help Center** in Help.
-2. Type in **Search Help**, or press a chapter or one of its sections.
+2. Type in **Search Help**, or press a chapter or one of its sections. **Ask** works here too.
 
 ```shot gs-invitation
 open: /reset-password
@@ -424,6 +432,8 @@ crop: viewport
 sources: client/src/features/help, client/src/components/quick-actions.tsx
 marks:
   1: label "Search Help" | Search the whole guide
-  2: region "For This Screen" | The guide for the screen you are on
-  3: link "Open Help Center" | Every chapter
+  2: button "Ask" | A short answer, with its sources
+  3: region "For This Screen" | The guide for the screen you are on
+  4: region "Video Moments" | The videos filmed on this screen
+  5: link "Open Help Center" | Every chapter
 ```

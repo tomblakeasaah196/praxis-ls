@@ -74,7 +74,20 @@ A **bare service reference cannot conform**: its second parameter is
 slot and the actor is silently dropped — the audit filed these as C1–C3
 (`create_supplier` threw, `create_lead`/`create_opportunity` lost attribution).
 Reads are unaffected (they take `(client, payload)` and a read that depends on
-the caller receives `{ user_id }` as a third argument).
+the caller receives `{ user_id, role_ids, is_ceo }` as a third argument).
+
+**A self-gated read.** A read whose every result is already cut to its reader,
+and which every signed-in user may therefore call, declares
+`permission: { selfGated: true }` instead of a module and an action. The one
+today is `search_help` (`src/modules/help/help.ai.js`, `doc/HELP_CENTER.md` §10):
+the Help Center is open to everyone signed in, and it filters each section and
+video moment by the caller's own grants. The registrar stores
+`required_permission = "signed-in"` (`action-authz.SIGNED_IN`), which
+`assertAllowed` passes for any caller with a `user_id` on a read and refuses on
+a write; a WRITE that declares `selfGated` is stored with no permission at all,
+which fails closed. `ai-readiness.test.js` accepts exactly `{ selfGated: true }`
+on a read and never on a write. Use it only for a read that does its own
+filtering, never to make a module's data reachable without its grant.
 
 This is enforced by `tests/unit/ai-write-contract.test.js` via
 `services/ai/write-contract.js`: it proves the named create actions run with the

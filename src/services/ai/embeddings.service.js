@@ -38,16 +38,29 @@ async function resolveVendor(_client) {
   return null;
 }
 
-async function embedBatch(client, texts) {
+/**
+ * `opts.timeoutMs` bounds one call: the Help Center's question is embedded with
+ * two seconds at most, no retry (doc/HELP_CENTER.md §8.3), where the corpus
+ * keeps the minute it always had. A failure of either is an empty answer, never
+ * a throw, so a caller falls back to words.
+ */
+async function embedBatch(client, texts, opts = {}) {
   if (!texts || texts.length === 0) return [];
-  const vendor = await resolveVendor(client);
+  let vendor = null;
+  try {
+    vendor = await resolveVendor(client);
+  } catch (err) {
+    // taxonomy: degraded-optional: the platform DB did not answer for the vendor row, so no vectors this time.
+    logger.warn({ err }, "embeddings vendor unresolved -> skipping vectors");
+    return [];
+  }
   if (!vendor) return [];
   try {
     const base = String(vendor.endpoint_url).replace(/\/$/, "");
     const { data } = await axios.post(
       `${base}/embeddings`,
       { model: vendor.model || config.EMBEDDINGS_MODEL, input: texts.map(redactExternal) },
-      { headers: { Authorization: `Bearer ${vendor.api_key}`, "Content-Type": "application/json" }, timeout: 60000 },
+      { headers: { Authorization: `Bearer ${vendor.api_key}`, "Content-Type": "application/json" }, timeout: opts.timeoutMs || 60000 },
     );
     return (data.data || []).map((d) => d.embedding);
   } catch (err) {
@@ -56,7 +69,22 @@ async function embedBatch(client, texts) {
   }
 }
 
-const embedOne = async (client, text) => (await embedBatch(client, [text]))[0];
+const embedOne = async (client, text, opts) => (await embedBatch(client, [text], opts))[0];
+
+/**
+ * The model the vendor embeds with now, or null when there is no vendor. A
+ * stored vector is only comparable with one of the same model, so the Help
+ * Center's index keys every vector by it.
+ */
+async function currentModel(client) {
+  try {
+    const vendor = await resolveVendor(client);
+    return vendor ? vendor.model || config.EMBEDDINGS_MODEL || null : null;
+  } catch {
+    // taxonomy: degraded-optional: no vendor row readable means no meaning search; the words answer alone.
+    return null;
+  }
+}
 
 /**
  * Resolution-only health of the embeddings vendor (audit E4). `retrieve()`
@@ -85,4 +113,4 @@ async function checkEmbeddingsHealth(client) {
   };
 }
 
-module.exports = { embedBatch, embedOne, checkEmbeddingsHealth, dim: config.EMBEDDINGS_DIM };
+module.exports = { embedBatch, embedOne, currentModel, checkEmbeddingsHealth, dim: config.EMBEDDINGS_DIM };
