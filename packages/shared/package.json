@@ -16,6 +16,7 @@
     "rules",
     "text",
     "data",
+    "guide",
     "pwa-design.js"
   ],
   "peerDependencies": {

@@ -96,6 +96,11 @@ const GATES = [
   // client's router, hubs and 360 tabs AND the backend's modules, so it sits in
   // the backend group with the other cross-cutting gates. Reads files only.
   { group: "backend", name: "Search finds everything", cmd: node("scripts/check-search-registry.js") },
+  // Help Center PR 1: the guide follows the screens (doc/HELP_CENTER.md §12.1).
+  // Every chapter's routes, grants, bold names, pictures and video moments, and
+  // rule 9: a branch that changes a covered screen changes its chapter too.
+  // Locally it compares with origin/main; files and git only.
+  { group: "backend", name: "The guide follows the screens", cmd: node("scripts/check-guide.js") },
 
   // ── Frontend job ────────────────────────────────────────────────────────
   { group: "frontend", name: "Lint (client)", cmd: npm("run", "lint", "--prefix", "client") },

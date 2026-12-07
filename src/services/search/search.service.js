@@ -108,7 +108,11 @@ async function search(c, { q, types = null, limit = DEFAULT_LIMIT, allowed, cont
   const out = { q: term, hint: hint ? hint.type : null, groups: [] };
   if (term.length < 2) return out;
 
-  const run = all.filter((p) => allowed.has(p.module) && (!wanted || wanted.has(p.type)));
+  // A self-gated provider (module: null) runs only with what its gate
+  // returned for this person; no answer is nothing, never everything.
+  const run = all.filter(
+    (p) => (p.module ? allowed.has(p.module) : Boolean(contexts[p.type])) && (!wanted || wanted.has(p.type)),
+  );
   if (!run.length) return out;
 
   const folded = shared.fold(term);
@@ -143,12 +147,14 @@ async function search(c, { q, types = null, limit = DEFAULT_LIMIT, allowed, cont
 /**
  * What each restricting provider this person may search lets them reach, on
  * the identity connection (grants are identity data). Providers without
- * `prepare` need nothing: their module's `view` grant is the whole rule.
+ * `prepare` need nothing: their module's `view` grant is the whole rule. A
+ * self-gated provider's `gate` is its whole rule, and is asked here too.
  */
 async function contextsFor(identityClient, user, allowed) {
   const out = {};
   for (const p of registry.providers()) {
-    if (p.prepare && allowed.has(p.module)) out[p.type] = await p.prepare(identityClient, user);
+    if (p.gate) out[p.type] = user ? await p.gate(identityClient, user) : null;
+    else if (p.prepare && allowed.has(p.module)) out[p.type] = await p.prepare(identityClient, user);
   }
   return out;
 }

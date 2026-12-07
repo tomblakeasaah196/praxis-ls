@@ -10,10 +10,6 @@
       "line": 133
     },
     {
-      "file": "src/middleware/error-handler.js",
-      "line": 76
-    },
-    {
       "file": "src/modules/ai/assistant/assistant.controller.js",
       "line": 79
     },

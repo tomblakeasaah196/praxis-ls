@@ -81,6 +81,10 @@ import { NotificationBell } from "@/components/notification-bell";
 import { SigningWindowBadge } from "@/components/signing/signing-window-badge";
 import { CommandPalette } from "@/components/command-palette";
 import { PraxisDrawer } from "@/components/praxis-drawer";
+import { HelpPanel } from "@/features/help/help-panel";
+import { BackToHelp } from "@/features/help/back-to-help";
+import { openHelp } from "@/features/help/help-bus";
+import { isEditing } from "@/lib/is-editing";
 import { FloatingActions } from "@/components/floating-actions";
 import { GlobalRaiseTicket } from "@/features/support/global-raise-ticket";
 import { SignOutDialog } from "@/app/layout/sign-out-dialog";
@@ -876,12 +880,19 @@ export function AppShell() {
     applyTabBadge(unread.notifications);
   }, [unread.notifications]);
 
-  // ⌘K / Ctrl-K toggles the command palette; Escape closes what is open.
+  // ⌘K / Ctrl-K toggles the command palette; `?` opens Help at the screen in
+  // view (doc/HELP_CENTER.md §3), never while the person is typing, where `?`
+  // is a character; Escape closes what is open.
   React.useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         setPaletteOpen((o) => !o);
+        return;
+      }
+      if (e.key === "?" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented && !isEditing(e.target)) {
+        e.preventDefault();
+        openHelp();
         return;
       }
       if (e.key === "Escape") {
@@ -1341,6 +1352,11 @@ export function AppShell() {
             onClose={() => setPaletteOpen(false)}
           />
           <PraxisDrawer />
+          {/* Help, beside the screen (§3): the rail's Help, the floating
+              button's Help and `?` open it through `praxis:open-help`; the chip
+              is the way back to the step a followed link left. */}
+          <HelpPanel />
+          <BackToHelp />
           {/* The one raise-a-ticket modal: the rail, the touch cluster and the
               Support page all open it through the same event, so it lives
               here with the other shell-level surfaces, not on the page. */}

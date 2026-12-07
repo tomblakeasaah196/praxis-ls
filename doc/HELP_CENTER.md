@@ -424,15 +424,18 @@ The guide and the manifests are files: parsed once at boot, kept in memory with 
 
 | Method and path | Who | Does | PR |
 |---|---|---|---|
-| `GET /api/help` | signed in | Contents cut to the reader: chapters, sections, the video library, whether Ask and the meaning search are on | 1 (videos: 2) |
-| `GET /api/help/chapters/:slug` | signed in | One chapter, cut to the reader; 404 when nothing is theirs | 1 |
-| `GET /api/help/for-screen?route=` | signed in | The panel's For This Screen: sections and moments for a route | 1 (moments: 3) |
-| `GET /api/help/images/:chapter/:file` | signed in | A picture, only if a kept part shows it on that device | 1 |
-| `POST /api/help/search` | signed in | Sections, tasks and moments, a page at a time, the words in the body | 1 (words), 3 (meaning, moments) |
+| `GET /api/tenant/help` | signed in | Contents cut to the reader: chapters, sections, the video library, whether Ask and the meaning search are on | 1 (videos: 2) |
+| `GET /api/tenant/help/chapters/:slug` | signed in | One chapter, cut to the reader; 404 when nothing is theirs | 1 |
+| `GET /api/tenant/help/for-screen?route=` | signed in | The panel's For This Screen: sections and moments for a route | 1 (moments: 3) |
+| `GET /api/tenant/help/images/:chapter/:file` | signed in | A picture, only if a kept part shows it on that device | 1 |
+| `POST /api/tenant/help/search` | signed in | Sections, tasks and moments, a page at a time, the words in the body | 1 (words), 3 (meaning, moments) |
 | `POST /api/help/answer` | signed in, AI on | The cited answer (§8.4) | 3 |
 | `GET /api/help/videos/:slug` | signed in, gated | Manifest as the reader may see it (chapters, transcript) | 2 |
 | `GET /api/help/videos/:slug/stream` and `/captions/:lang`, `/poster` | signed in, gated | Ranged bytes | 2 |
 | `POST /api/platform/help-videos/:slug/uploads` and `…/pieces/:n`, `…/finish`, `PATCH …/:slug` (publish), `DELETE` | Praxis staff | Upload, publish, unpublish, remove | 2 |
+
+A tenant module's routes are mounted under `/api/tenant/<module>`, so the help module's paths (PR 1) are
+`/api/tenant/help…`, and the reader's video paths of PR 2 and the answer of PR 3 follow the same prefix.
 
 Request and response shapes are Zod schemas in `packages/shared/schemas/help.js`, used by both sides
 (`npm run check:schemas`). Errors are `AppError`s, so `node scripts/generate-api-docs.js` is run and its
@@ -472,7 +475,7 @@ working on this programme). It ticks its row here and adds to the change log (§
 | PR | Scope | Model · effort | Runs | Status |
 |---|---|---|---|---|
 | **0** | This file, `doc/manual/README.md`, the eighth rule in `CLAUDE.md`, the pointer in `doc/TRAINING_VIDEOS.md` and the PR template. Docs only | Opus 5.5 · high | The planning chat | Done when merged |
-| **1 · Guide engine** | §12.1 | Opus 5.5 · xhigh | After PR 0, **in parallel with PR 2** | To do |
+| **1 · Guide engine** | §12.1 | Opus 5.5 · xhigh | After PR 0, **in parallel with PR 2** | Done 07/12/2026 |
 | **2 · Video library** | §12.2 | Opus 5.5 · high | After PR 0, **in parallel with PR 1** | To do |
 | **3 · Search, moments and Praxis AI** | §12.3 | Opus 5.5 · high | After PRs 1 **and** 2 merge | To do |
 | **Area chats** | §13, one per area | Opus 5.5 · high at least | After PR 1 (chapters) and PR 3 (videos in search); any number at once | JBS Praxis starts each |
@@ -523,6 +526,46 @@ checks again before merging.
   every area copies.
 - `check:dashes` covers `doc/manual/`; the deploy ships `doc/manual/`; `search:none` or a provider for
   the new module; `// ai:none` until PR 3 gives it `help.ai.js`.
+
+**As built (07/12/2026).** Where PR 1 settled what the list above left open, so an area chat does not
+rediscover it:
+
+- **The route twin** is `packages/shared/guide/access.js`, exported as `routeAccess` from
+  `@praxis/shared`; `client/src/lib/route-access-twin.test.ts` holds it to the client's `route-access.ts`
+  over every registered route and seven roles. One difference is deliberate and pinned there: with no
+  action list, the client OFFERS a write button (access unknown, §3.19 of the frontend guide) and the
+  server WITHHOLDS a step (a step is never sent on a guess).
+- **Pictures go stale** on their spec, on their screen's feature folder (read from `app.tsx`), and on
+  their `sources:`. A picture of the shell (`open: /` with the ribbon, the palette, a menu) names the
+  shell files it shows in `sources:`, or a change to them would not reach it. There is no way to accept
+  a stale picture: it is retaken (decision of 07/12/2026, PR 1's questions).
+- **`ground:`** lets a signed-out picture stand on a real state of the filming copy: `invite <who>` (a
+  fresh invitation link), `authenticator <who>` (an account with two-step on, turned off after), `person
+  <who>` (types that person's `{email}` and `{password}`). `doc/manual/README.md` §4.8.
+- **The Help panel** sits beside the screen on a computer (no dimming, the screen stays usable, it stays
+  open at its step; `Esc` or ✕ closes it) and is a bottom sheet on a phone. Help and Praxis AI close each
+  other. The panel and the Help Center page share `GuideBody`.
+- **⌘K's Help group** never writes the words searched in the access log (§8.5): the search is a POST.
+- **Steps borrowed from a task** in the panel's For This Screen card are headed by that task's title, so a
+  section whose first steps are a phone's does not read as if they were the computer's.
+
+**Video moments still to add.** PR 2 was not merged when PR 1 was green, so Getting Started went in
+without `video:` links (decision of 07/12/2026). Once PR 2 has merged and the two introduction videos are
+uploaded with their manifests, a `docs(help)` PR adds these, each at the time the manifest gives the line:
+
+| Section or task | Video (scene file) | Its chapter and line |
+|---|---|---|
+| `#gs-accept-invitation` | `p1-first-steps` | Your invitation · "It all starts with an email" |
+| `#gs-sign-in-password` | `p1-first-steps` | Signing in · "Press Enter Workspace" |
+| `#gs-forgotten-password` | `p1-first-steps` | Forgotten password · "Forgotten your password?" |
+| `#gs-two-step` | `p2-secure-sign-in` | Two-step verification · "The password is verified, but access is not open yet" |
+| `#gs-quicker-ways` | `p2-secure-sign-in` | Welcome · "Your password remains the base" |
+| `#gs-find-your-way` | `p1-first-steps` | The desktop workspace · "Let's tour the workspace" |
+| `#gs-find-your-way-phone` | `p1-first-steps` | On your phone · "The screen is designed for the thumb" |
+| `#gs-search` | `p1-first-steps` | The desktop workspace · "Search takes you anywhere" |
+| `#gs-switch-live-test` | `p1-first-steps` | LIVE and TEST · "Look at the top right" |
+| `#gs-lock-screen` | `p2-secure-sign-in` | The lock screen · "Stepping away from your desk?" |
+| `#gs-sign-out` | `p1-first-steps` | Signing out · "To end your day" |
 
 ### 12.2 PR 2 · The video library
 
@@ -675,6 +718,18 @@ Recorded so the PR that owns each does not rediscover it:
 - The storage service has no ranged read (§7.3). PR 2.
 - `/settings/help-center` is registered as `Planned` and stays so until §11 is planned.
 
+And while building PR 1, found and not fixed there (each belongs to another PR or an area chat):
+
+- The invitation email's button says "Set my password", and the page it opens says **Choose a new
+  password** and **Update password**, the words of a reset. A new person has no old password. Getting
+  Started describes the page as it is; the wording is the Security area's chat to change, with its
+  chapter.
+- The first introduction video says a password needs "at least twelve characters"; the policy the screen
+  checks (`client/src/lib/password-policy.ts`) says eight. PR 2 owns `scripts/video/`.
+- The filming copy has no notifications for the cast, so Getting Started's Notifications picture shows
+  "You're all caught up." An area chat that needs a full bell seeds it in `scripts/video/ground.js` (PR 2's
+  file), never by hand.
+
 ## 15 · Change log
 
 - 07/12/2026 · JBS Praxis with the planning chat · PR 0: the decisions (§2), the shell placement, the
@@ -683,3 +738,11 @@ Recorded so the PR that owns each does not rediscover it:
 - 07/12/2026 · JBS Praxis · Decisions 15 and 16, §3: no new Help button in the top bar. The rail's Help
   (desktop) and the floating button's Help (phone), one existing `help` quick action, open the panel;
   Praxis AI and Help stay two doors on one engine.
+- 07/12/2026 · JBS Praxis with the PR 1 chat · PR 1, the guide engine: `packages/shared/guide/` (parse,
+  filter, passages, words, the route twin), the help module cut to its reader, the Help Center page, the
+  panel beside the screen, **Back to Help**, `?`, ⌘K's Help group, `npm run guide:shots`, `npm run
+  check:guide` (rules 1 to 9, in `npm run ci` and CI), and Getting Started with its pictures. Decided in
+  its questions: a stale picture is always retaken, never accepted; the panel sits side by side on a
+  computer; the words searched stay out of the access log; Getting Started merges without video moments
+  if PR 2 is not in (the list is in §12.1); its sign-in covers the everyday ways in and names the quicker
+  ones in one section. §9's paths corrected to `/api/tenant/help`.

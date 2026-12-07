@@ -1,0 +1,228 @@
+"use strict";
+/**
+ * The guide engine (doc/HELP_CENTER.md §4): one parser, one filter, one words
+ * engine, used by the API (src/modules/help), the gate (scripts/check-guide.js)
+ * and the tests. It reads no files: the caller hands it each chapter's source,
+ * so the same code runs at boot, in the gate and in a unit test.
+ *
+ *   const guide = buildGuide([{ slug, source }], { areaOrder })
+ *   contentsFor(guide, reader)          the chapters and sections a reader may read
+ *   chapterFor(guide, slug, reader)     one chapter cut to them, or null (a 404)
+ *   forScreen(guide, route, reader)     the Help panel's For This Screen
+ *   searchFor(guide, q, reader, opts)   ranked sections and tasks, a page at a time
+ *   pictureAllowed(guide, slug, file, reader)
+ *
+ * A reader is { canOpen(route), canDo(module, action), canSeeVideo(slug) }
+ * (filter.js); the server builds one from navAccess() and the route twin.
+ */
+
+const { parseChapter, walk } = require("./parse");
+const filter = require("./filter");
+const { passagesOf } = require("./passages");
+const words = require("./search");
+const { plain, formatTime, parseTime } = require("./inline");
+const { parseNeeds, holds } = require("./needs");
+const access = require("./access");
+
+/**
+ * @param {{slug: string, source: string}[]} files
+ * @param {{areaOrder?: string[]}} [opts]  areas.ts keys in rail order
+ */
+function buildGuide(files, opts = {}) {
+  const chapters = [];
+  const problems = [];
+  for (const f of files) {
+    const r = parseChapter(f.source, { slug: f.slug });
+    for (const p of r.problems) problems.push({ chapter: f.slug, ...p });
+    // A chapter with a problem is not served: the gate names it, and a reader
+    // never receives half a chapter.
+    if (!r.problems.length) chapters.push(r.chapter);
+  }
+  const areaRank = new Map((opts.areaOrder || []).map((k, i) => [k, i]));
+  const rank = (c) => (c.order !== null ? [0, c.order] : [1, areaRank.has(c.area) ? areaRank.get(c.area) : 999]);
+  chapters.sort((a, b) => {
+    const [x1, x2] = rank(a);
+    const [y1, y2] = rank(b);
+    return x1 - y1 || x2 - y2 || a.title.localeCompare(b.title);
+  });
+  const bySlug = new Map(chapters.map((c) => [c.slug, c]));
+  const byId = new Map();
+  for (const c of chapters) {
+    for (const s of c.sections) {
+      byId.set(s.id, { chapter: c, section: s, task: null });
+      for (const b of s.blocks) if (b.kind === "task") byId.set(b.id, { chapter: c, section: s, task: b });
+    }
+  }
+  const passages = chapters.flatMap(passagesOf);
+  const index = words.createIndex(passages.filter((p) => !p.whole));
+  return { chapters, bySlug, byId, passages, index, problems };
+}
+
+/** May the reader receive this passage: its screen, its needs, its video. */
+function passageOpen(p, reader) {
+  if (p.screen && !(reader.canOpen || (() => false))(filter.pathOf(p.screen))) return false;
+  const canDo = reader.canDo || (() => false);
+  if (!p.needs.every((need) => holds(need, canDo))) return false;
+  if (p.video && !(reader.canSeeVideo || (() => false))(p.video)) return false;
+  return true;
+}
+
+function contentsFor(guide, reader) {
+  const chapters = [];
+  for (const c of guide.chapters) {
+    const o = filter.outline(c, reader);
+    if (o) chapters.push(o);
+  }
+  return { chapters };
+}
+
+function chapterFor(guide, slug, reader) {
+  const c = guide.bySlug.get(slug);
+  if (!c) return null;
+  const ids = filter.readableIds(guide.chapters, reader);
+  const cut = filter.cutChapter(c, reader, { ids });
+  if (!cut) return null;
+  const { shots, ...out } = cut;
+  return out;
+}
+
+/** May the reader fetch `<shot>.<device>.webp` of a chapter: a part they keep shows it. */
+function pictureAllowed(guide, slug, file, reader) {
+  const m = String(file || "").match(/^([a-z0-9]+(?:-[a-z0-9]+)*)\.(desktop|phone)\.webp$/);
+  if (!m) return false;
+  const c = guide.bySlug.get(slug);
+  if (!c) return false;
+  const cut = filter.cutChapter(c, reader, { ids: new Map() });
+  return Boolean(cut && cut.shots.includes(`${m[1]}.${m[2]}`));
+}
+
+/** `/finance/journals?tab=x` → { path, tab } */
+function splitRoute(route) {
+  const [path, query = ""] = String(route || "").split("?");
+  const tab = new URLSearchParams(query).get("tab");
+  return { path: path.replace(/\/+$/, "") || "/", tab: tab || null };
+}
+
+/**
+ * The sections whose screen is the route in view: the same path (and tab, when
+ * the section names one), or failing that the longest screen the path sits
+ * under, so a record's own page finds its list's section.
+ */
+function forScreen(guide, route, reader) {
+  const here = splitRoute(route);
+  const ids = filter.readableIds(guide.chapters, reader);
+  const candidates = [];
+  for (const c of guide.chapters) {
+    for (const s of c.sections) {
+      if (!s.screen) continue;
+      const there = splitRoute(s.screen);
+      const lowerHere = here.path.toLowerCase();
+      const lowerThere = there.path.toLowerCase();
+      let depth = -1;
+      if (lowerHere === lowerThere) depth = there.tab ? (there.tab === here.tab ? 3 : -1) : 2;
+      else if (lowerHere.startsWith(`${lowerThere}/`)) depth = 1;
+      if (depth < 0) continue;
+      candidates.push({ c, s, depth, len: lowerThere.length });
+    }
+  }
+  if (!candidates.length) return { sections: [] };
+  const best = Math.max(...candidates.map((x) => x.depth * 10000 + x.len));
+  const sections = [];
+  for (const { c, s, depth, len } of candidates) {
+    if (depth * 10000 + len !== best) continue;
+    const cut = filter.cutChapter({ ...c, sections: [s] }, reader, { ids });
+    if (!cut) continue;
+    const sec = cut.sections[0];
+    const lead = sec.blocks.find((b) => b.kind === "para");
+    const tasks = sec.blocks.filter((b) => b.kind === "task");
+    // The first steps the reader would follow: the section's own, or its first task's.
+    let steps = null;
+    const own = sec.blocks.find((b) => b.kind === "steps");
+    const holder = own ? { task: null, list: own } : tasks.map((t) => ({ task: t, list: t.blocks.find((b) => b.kind === "steps") })).find((x) => x.list);
+    if (holder) {
+      steps = {
+        task: holder.task ? holder.task.id : null,
+        items: holder.list.items.slice(0, 3).map((it) => ({ n: it.n, inlines: it.inlines })),
+        more: holder.list.items.length > 3,
+      };
+    }
+    sections.push({
+      chapter: c.slug,
+      chapterTitle: c.title,
+      id: sec.id,
+      title: sec.title,
+      lead: lead ? lead.inlines : null,
+      tasks: tasks.map((t) => ({ id: t.id, title: t.title })),
+      steps,
+    });
+  }
+  return { sections };
+}
+
+const SNIPPET = 180;
+const snippet = (s) => (s.length > SNIPPET ? `${s.slice(0, SNIPPET - 1).replace(/\s+\S*$/, "")}…` : s);
+
+/**
+ * Sections and tasks that answer the words, best first, each once, with the
+ * step that answers. Only what the reader may receive is counted or returned.
+ *
+ * @param {{offset?: number, limit?: number, prefix?: boolean}} [opts]
+ * @returns {{results: object[], total: number, offset: number, limit: number}}
+ */
+function searchFor(guide, q, reader, opts = {}) {
+  const offset = Math.max(0, Number(opts.offset) || 0);
+  const limit = Math.min(50, Math.max(1, Number(opts.limit) || 10));
+  const hits = words.query(guide.index, q, { prefix: Boolean(opts.prefix) });
+  const seen = new Set();
+  const all = [];
+  for (const h of hits) {
+    const p = h.doc;
+    if (!passageOpen(p, reader)) continue;
+    const id = p.task || p.section;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const c = guide.bySlug.get(p.chapter);
+    all.push({
+      kind: p.task ? "task" : "section",
+      id,
+      title: p.task ? p.taskTitle : p.sectionTitle,
+      chapter: p.chapter,
+      chapterTitle: c ? c.title : p.chapter,
+      section: { id: p.section, title: p.sectionTitle },
+      screen: p.screen,
+      step: p.step ? filter.stepNumber(p.step.before, reader) : null,
+      text: p.title ? null : snippet(p.text),
+      score: Math.round(h.score * 1000) / 1000,
+    });
+  }
+  return { results: all.slice(offset, offset + limit), total: all.length, offset, limit };
+}
+
+module.exports = {
+  buildGuide,
+  contentsFor,
+  chapterFor,
+  forScreen,
+  searchFor,
+  pictureAllowed,
+  passageOpen,
+  splitRoute,
+  // The pieces, for the gate and the tests.
+  parseChapter,
+  walk,
+  cutChapter: filter.cutChapter,
+  outline: filter.outline,
+  readableIds: filter.readableIds,
+  stepNumber: filter.stepNumber,
+  passagesOf,
+  createIndex: words.createIndex,
+  query: words.query,
+  terms: words.terms,
+  words: words.words,
+  plain,
+  formatTime,
+  parseTime,
+  parseNeeds,
+  holds,
+  routeAccess: access,
+};

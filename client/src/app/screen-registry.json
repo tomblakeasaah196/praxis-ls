@@ -2044,13 +2044,21 @@
     },
     {
       "id": "help",
-      "title": "Help",
+      "title": "Help Center",
       "route": "/help",
       "area": "support",
       "module_key": null,
-      "purpose": "Product guides and FAQs. Ungated — every signed-in user reaches it.",
+      "purpose": "The product's own guide: chapters with pictures of the real screens, searched by its words, each cut on the server to the screens and grants of the person reading (doc/HELP_CENTER.md). Ungated: every signed-in user reaches it.",
       "actions": [],
-      "title_fr": "Aide"
+      "title_fr": "Centre d'aide",
+      "synonyms": [
+        "guide",
+        "manual",
+        "how to",
+        "user guide",
+        "manuel",
+        "mode d'emploi"
+      ]
     },
     {
       "id": "governance",

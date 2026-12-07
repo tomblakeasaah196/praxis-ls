@@ -22,6 +22,9 @@
  *     src/services/documents/templates        invoices, waybills, PDFs
  *     src/services/spreadsheet                xlsx and CSV exports
  *     src/**\/*.copy.js, site copy            marketing and portal text
+ *     doc/manual/*.md, doc/manual/**\/*.json  the Help Center's chapters and
+ *                                            its videos' manifests (the
+ *                                            writers' README is doc/, and out)
  *
  * WHAT IS NOT A DASH VIOLATION, mechanically exempted because a literal ban on
  * "--" would not survive first contact with this repo:
@@ -75,7 +78,15 @@ const GLOBS = [
   "public-web/**/*.ts",
   "src/services/documents/templates/**/*.js",
   "src/services/spreadsheet/**/*.js",
+  // The Help Center (doc/HELP_CENTER.md): what a tenant reads in Help is the
+  // guide's chapters and the words of its videos.
+  "doc/manual/*.md",
+  "doc/manual/**/*.json",
 ];
+
+/** A Help Center chapter is prose, not code: every line outside a fence is copy. */
+const CHAPTER = /^doc\/manual\/[^/]+\.md$/;
+const MANUAL_README = "doc/manual/README.md";
 
 /* The `$` binds to the LAST alternative only, which is what is wanted: a
    declaration file ends in .d.ts, while the other four are substrings that
@@ -150,7 +161,7 @@ function files() {
   });
   /* An unmerged path is printed once per stage, so a conflicted merge
      counts every dash in it three times. Dedupe. */
-  return [...new Set(out.split("\n").filter(Boolean))].filter((f) => !SKIP.test(f));
+  return [...new Set(out.split("\n").filter(Boolean))].filter((f) => !SKIP.test(f) && f !== MANUAL_README);
 }
 
 /**
@@ -182,6 +193,15 @@ for (const f of files()) {
   const src = readIfPresent(join(repoRoot, f));
   if (src === null) continue;
   const lines = src.split("\n");
+  if (CHAPTER.test(f)) {
+    let fence = false;
+    lines.forEach((line, i) => {
+      if (/^\s*```/.test(line)) fence = !fence;
+      if (fence || exempt(lines, i) || /^\s*---+\s*$/.test(line)) return;
+      if (EM.test(line) || DOUBLE.test(line)) (hits[f] ||= []).push({ line: i + 1, text: line.trim().slice(0, 90) });
+    });
+    continue;
+  }
   /* Whether this line is inside a /* ... *\/ block.
    *
    * Comments are out of scope by decision, and the old test for one was

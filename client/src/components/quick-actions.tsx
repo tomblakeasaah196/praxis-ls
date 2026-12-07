@@ -37,6 +37,7 @@ import { useNavigate } from "react-router-dom";
 import { useAiEnabled } from "@/components/ai-actions";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
+import { openHelp } from "@/features/help/help-bus";
 
 type IP = React.SVGProps<SVGSVGElement>;
 const s = (p: IP) => ({
@@ -148,12 +149,16 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
         },
       });
     }
+    // Help opens the panel beside the screen in view (doc/HELP_CENTER.md §3),
+    // through the same kind of window event as Praxis AI: the rail and the
+    // floating button both render this entry, so they change together. The
+    // full Help Center is one press further, from the panel's Open Help Center.
     list.push({
       key: "help",
       label: "Help",
       Icon: HelpIcon,
       onSelect: () => {
-        navigate("/help");
+        openHelp();
         done();
       },
     });
