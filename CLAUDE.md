@@ -337,6 +337,40 @@ everything is offered: a link that vanishes and returns is worse than one frame
 of over-offering. A deliberate exception takes `// @access:open <reason>`.
 Full detail, and what the gate cannot see, in **`doc/FRONTEND_GUIDE.md` §3.19**.
 
+## The eighth rule: the Help Center follows the screens
+
+**A screen a Help Center chapter covers does not change without its chapter.
+Read `doc/HELP_CENTER.md` before touching the Help Center, a chapter in
+`doc/manual/` or a help video.**
+
+The Help Center is the product's own guide: chapters in `doc/manual/` with
+pictures of the real screens, training videos whose every line is tied to the
+screen it was spoken over, and a search (the Help panel, `/help`, ⌘K, Praxis AI)
+that answers "how do I…" with the section AND the exact video moment. Each
+reader receives only what they may open, filtered on the server down to the
+step. Decisions of 07/12/2026 are in its §2 and are not re-opened in a build.
+
+Enforced by `npm run check:guide` from the repo ROOT (built in Help Center
+PR 1; until then by review). It fails a chapter whose route, section link,
+grant, picture or video moment does not exist, a **bold** name not found in
+`client/src`, a stale picture, a tenant's name or an em dash in the text, and a
+PR that changes a covered screen without touching its chapter or retaking its
+pictures. The one escape is `Help-unchanged: <reason>` in the PR body or a
+commit message, for a change nothing a person sees moved.
+
+- **Renaming a button renames it in the chapter.** The guide names every
+  control exactly as the screen does, so a retitle (rule six) and its chapter
+  move in the same PR.
+- **The text never names a tenant.** Pictures and videos are taken in the
+  Smart LS look on TEST data with the invented cast; the words say "your
+  company". Nothing in `doc/manual/` is used outside the signed-in product.
+- **English first.** Chapters are English until after launch; video manifests
+  already carry French and English for every line.
+- **An area's chapter is written in its own chat**, which audits the area,
+  asks JBS Praxis four to eight questions, fixes what it found, then writes
+  (`doc/HELP_CENTER.md` §13, start prompts in §12.4). `doc/manual/README.md`
+  is how to write one.
+
 ## Before you write frontend code
 
 `doc/FRONTEND_GUIDE.md` is **the** frontend document — CI fails if it names a
@@ -409,6 +443,9 @@ pitfalls met and where the work stands. The short version:
   has not gone live is empty.
 - **Bugs found while filming are fixed in the same PR** and listed in §7 of that file, with a test.
 - No em dash anywhere in a scene (`tests/unit/video-tooling.test.js` pins it), as everywhere a tenant reads.
+- **A video is also help.** Its manifest (every line, its time, the screen on screen) is committed in
+  `doc/manual/videos/` and the files are uploaded in the platform console's Help Videos, so the Help
+  Center and Praxis AI can send a person to the exact second (`doc/HELP_CENTER.md` §7).
 
 ## Before you push: `npm run ci`
 
