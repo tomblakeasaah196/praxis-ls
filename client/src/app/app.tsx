@@ -149,6 +149,14 @@ const HelpPage = lazyNamed(
   () => import("@/features/help/help-page"),
   "HelpPage",
 );
+const VideoLibraryPage = lazyNamed(
+  () => import("@/features/help/video-library"),
+  "VideoLibraryPage",
+);
+const VideoPlayerPage = lazyNamed(
+  () => import("@/features/help/video-player"),
+  "VideoPlayerPage",
+);
 const SupportPage = lazyNamed(
   () => import("@/features/support/support-page"),
   "SupportPage",
@@ -770,6 +778,8 @@ export function App() {
               called "new". */}
               <Route path="workspace/tasks/new" element={<TaskNewPage />} />
               <Route path="help" element={<HelpPage />} />
+              <Route path="help/videos" element={<VideoLibraryPage />} />
+              <Route path="help/videos/:slug" element={<VideoPlayerPage />} />
               <Route path="support" element={<SupportPage />} />
               <Route path="support/tickets/new" element={<TicketNewPage />} />
               <Route path="godmode" element={<GodModePage />} />

@@ -460,6 +460,21 @@ export const en = {
     stockValueHint: "Own stock at cost — awaiting a valuation source",
   },
   strings: {
+    // Help Center videos (doc/HELP_CENTER.md §7.4)
+    "Help": "Help",
+    "Videos": "Videos",
+    "Chapter": "Chapter",
+    "Chapters": "Chapters",
+    "Loading videos": "Loading videos",
+    "No videos for you yet": "No videos for you yet",
+    "Loading the video": "Loading the video",
+    "This video is not available": "This video is not available",
+    "See All Videos": "See All Videos",
+    "Could not load the video.": "Could not load the video.",
+    "Could not copy the link.": "Could not copy the link.",
+    "Copy Link at This Moment": "Copy Link at This Moment",
+    "Open This Screen": "Open This Screen",
+    "Short videos of the screens you use, narrated in French with English subtitles. Click a line of the transcript to jump to it.": "Short videos of the screens you use, narrated in French with English subtitles. Click a line of the transcript to jump to it.",
     // Attendance, 4 Dec 2026: exact times, the street map, day corrections.
     "Loading map…": "Loading map…",
     "clock-ins here": "clock-ins here",
@@ -6318,6 +6333,21 @@ export const fr: Dict = {
     stockValueHint: "Stock propre au coût — en attente d'une source de valorisation",
   },
   strings: {
+    // Help Center videos (doc/HELP_CENTER.md §7.4)
+    "Help": "Aide",
+    "Videos": "Vidéos",
+    "Chapter": "Chapitre",
+    "Chapters": "Chapitres",
+    "Loading videos": "Chargement des vidéos",
+    "No videos for you yet": "Aucune vidéo pour vous pour l'instant",
+    "Loading the video": "Chargement de la vidéo",
+    "This video is not available": "Cette vidéo n'est pas disponible",
+    "See All Videos": "Voir toutes les vidéos",
+    "Could not load the video.": "Impossible de charger la vidéo.",
+    "Could not copy the link.": "Impossible de copier le lien.",
+    "Copy Link at This Moment": "Copier le lien à ce moment",
+    "Open This Screen": "Ouvrir cet écran",
+    "Short videos of the screens you use, narrated in French with English subtitles. Click a line of the transcript to jump to it.": "De courtes vidéos des écrans que vous utilisez, commentées en français avec des sous-titres en anglais. Cliquez sur une ligne de la transcription pour y aller.",
     // Attendance, 4 Dec 2026: exact times, the street map, day corrections.
     "Loading map…": "Chargement de la carte…",
     "clock-ins here": "pointages ici",
