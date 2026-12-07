@@ -162,6 +162,14 @@ for (const f of clientFiles)
  * of the two a file is, and what would earn its removal.
  */
 const ALLOW_LOCAL_SCHEMA = {
+  // Help Center PR 2. The only shared rule here is the manifest's slug
+  // (`@praxis/shared/guide/manifest`'s SLUG_RE), imported so a slug in a URL is
+  // judged exactly as a committed manifest is. The bodies are the platform
+  // console's upload protocol (a kind and a byte count, a state), which no
+  // tenant form posts, so there is nothing for a client to share.
+  "src/modules/help/help-video.validator.js":
+    "Help Center PR 2: imports the manifest's SLUG_RE from @praxis/shared; its "
+    + "bodies are the console's upload protocol, which no client form shares.",
   // Partly migrated (PR-2): the call-summary contract (§4.10) IS
   // `@praxis/shared`'s callSummary — its limits are what bound the caller's
   // edit here — while the other ~25 shapes in this file (channels, messages,
