@@ -83,6 +83,8 @@ If two-step verification is on for your account, Praxis asks for a code after yo
 | Too many attempts from this network. Wait a few minutes, then try again. | Several sign-ins failed in a row from where you are. | Wait a few minutes before trying again. |
 | Can't reach the server. Check your connection and try again. | Your device is not connected. | Check your connection and try again. |
 
+[Watch: two-step verification](video:p2-secure-sign-in@04:53)
+
 ## Quicker Ways In {#gs-quicker-ways}
 
 Once you have signed in with your password, you can add quicker ways in from
@@ -94,6 +96,8 @@ security**:
   to use it.
 
 Your password always works too.
+
+[Watch: the passkey, the Quick PIN and the lock screen](video:p2-secure-sign-in@00:08)
 
 ## Find Your Way {#gs-find-your-way screen=/}
 
@@ -193,6 +197,8 @@ on a computer you share.
 3. To come back, type your **Password** and press **Unlock**. You are back where you left off.
 
 If someone else needs the device, press **Not you?** to sign in as them.
+
+[Watch: locking the screen](video:p2-secure-sign-in@03:09)
 
 ### Sign Out {#gs-sign-out}
 
