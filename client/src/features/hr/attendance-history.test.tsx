@@ -13,7 +13,7 @@
  *     punches, so approved leave and skipping work looked identical: absent.
  *   - A rate over nothing renders "—", not 0%.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -187,17 +187,32 @@ describe("scope", () => {
 /* ── Period chips ──────────────────────────────────────────────────────── */
 
 describe("period chips", () => {
+  /**
+   * THE CLOCK IS PINNED, because the chips are windows that END TODAY. On the 7th
+   * of any month "This Month" (the 1st to the 7th) and "7 Days" are the same seven
+   * days, so clicking 7 Days correctly asks for nothing new and the "a second
+   * request went out" assertion below failed on exactly that date (7 Dec 2026,
+   * red on main as well as on every open PR). Only `Date` is faked, so the
+   * timers `waitFor` and `userEvent` rely on keep running.
+   */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-19T10:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
   it("change the window that is actually REQUESTED, not just the highlight", async () => {
     const user = userEvent.setup();
     renderScreen(<AttendanceHistory scope="self" />);
     await waitFor(() => expect(myAttendanceAnalytics).toHaveBeenCalled());
     const first = myAttendanceAnalytics.mock.calls[0][0];
     // Opens on the month to date.
-    expect(first.from.slice(-2)).toBe("01");
+    expect(first).toMatchObject({ from: "2026-08-01", to: "2026-08-19" });
 
     await user.click(screen.getByRole("button", { name: "7 Days" }));
     await waitFor(() => expect(myAttendanceAnalytics.mock.calls.length).toBeGreaterThan(1));
     const next = myAttendanceAnalytics.mock.calls.at(-1)![0];
+    expect(next).toMatchObject({ from: "2026-08-13", to: "2026-08-19" });
     expect((Date.parse(next.to) - Date.parse(next.from)) / 86400000).toBe(6);
   });
 

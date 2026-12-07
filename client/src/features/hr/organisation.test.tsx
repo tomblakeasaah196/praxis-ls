@@ -145,6 +145,17 @@ describe("OrganisationPage", () => {
     expect(screen.queryByRole("button", { name: /Add a department under/ })).not.toBeInTheDocument();
   });
 
+  it("rings a department head in orange and the rest of the team in blue", async () => {
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    const ring = async (name: RegExp) =>
+      (await screen.findByRole("button", { name })).firstElementChild as HTMLElement;
+    // Amina heads Head Office; Brice sits in Operations, which has no head.
+    expect(await ring(/^Amina Ndongo,/)).toHaveClass("ring-primary");
+    const brice = await ring(/^Brice Tchana,/);
+    expect(brice).toHaveClass("ring-brand-blue");
+    expect(brice).not.toHaveClass("ring-primary");
+  });
+
   it("an avatar's card shows the person and offers Manage", async () => {
     const user = userEvent.setup();
     renderScreen(<OrganisationPage />, { path: "/hr/organisation" });

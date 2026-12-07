@@ -13,6 +13,13 @@
  * accessible name is the person and their post, so a screen reader reads a row of
  * avatars as a list of people, not "button, button, button".
  *
+ * THE RING. Every avatar wears one, so a box reads as a row of people at a
+ * glance: the head's is the house colour (`ring-primary`, the tenant's own, so it
+ * follows the white label) and everyone else's is blue (`ring-brand-blue`, a
+ * fixed token the loader never retints). The head is also a size larger, so the
+ * distinction is not carried by colour alone, and the tooltip and the card both
+ * say "Head".
+ *
  * THE CARD. Name, post, whether they are online or when they were last here,
  * their department and manager, matricule, login, and the WORK email and phone.
  * "Message" opens a direct conversation in Smart Comms (offered only to a role
@@ -129,7 +136,10 @@ export function OrgAvatar({
               <Avatar
                 name={person.full_name}
                 src={person.avatar_ref}
-                className={cn(isHead ? "h-10 w-10 ring-2 ring-primary ring-offset-2 ring-offset-card" : "h-9 w-9")}
+                className={cn(
+                  "ring-2 ring-offset-2 ring-offset-card",
+                  isHead ? "h-10 w-10 ring-primary" : "h-9 w-9 ring-brand-blue",
+                )}
               />
               {person.has_account && (
                 <span

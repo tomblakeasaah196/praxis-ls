@@ -93,3 +93,26 @@ describe("OrgAvatar tooltip and card", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 });
+
+describe("OrgAvatar ring", () => {
+  /** The disc or photo inside the avatar's button: the element that wears the ring. */
+  const disc = () => avatar().firstElementChild as HTMLElement;
+
+  it("rings a department head in the tenant's own colour, and a larger disc", () => {
+    renderScreen(<OrgAvatar person={PERSON} isHead />);
+    expect(disc()).toHaveClass("ring-2", "ring-primary", "h-10", "w-10");
+    expect(disc()).not.toHaveClass("ring-brand-blue");
+  });
+
+  it("rings everyone else in blue", () => {
+    renderScreen(<OrgAvatar person={PERSON} />);
+    expect(disc()).toHaveClass("ring-2", "ring-brand-blue", "h-9", "w-9");
+    expect(disc()).not.toHaveClass("ring-primary");
+  });
+
+  it("rings a photo the same way as initials", () => {
+    renderScreen(<OrgAvatar person={{ ...PERSON, avatar_ref: "/media/amina.jpg" }} />);
+    expect(disc().tagName).toBe("IMG");
+    expect(disc()).toHaveClass("ring-2", "ring-brand-blue");
+  });
+});
