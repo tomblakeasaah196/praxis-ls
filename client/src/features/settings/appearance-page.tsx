@@ -9,7 +9,7 @@ import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { useBranding } from "@/app/branding/branding-context";
 import { saveBranding, type Branding } from "@/lib/branding";
 import { ApiError } from "@/lib/api-client";
@@ -297,12 +297,12 @@ export function AppearancePage() {
           <p className="mt-3 text-[11px] text-muted-foreground">
             Installing the app on a phone or desktop uses a separate square icon
             —{" "}
-            <Link
+            <AccessLink
               to="/settings/pwa"
               className="font-medium text-primary-ink hover:underline"
             >
               App &amp; PWA
-            </Link>
+            </AccessLink>
             . Leave it unset and it falls back to the logo above.
           </p>
         </SettingsCard>

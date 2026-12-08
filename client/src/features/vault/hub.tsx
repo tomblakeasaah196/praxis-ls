@@ -30,9 +30,12 @@ import { DocumentsPage } from "./documents";
 import { SignaturesPage } from "./signatures";
 import { ReconciliationPage } from "./reconciliation";
 import * as React from "react";
-import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import {
+  VaultPreviewDialog,
+  type VaultPreviewDocument,
+} from "@/components/vault-preview-dialog";
 import { VerificationPortalCard } from "./verification-portal-card";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
 const shell = pageShell.wide;
 
@@ -75,10 +78,18 @@ function staleCount(stats: Row | null | undefined): number {
 
 function Overview() {
   const can = useCan("MOD-64");
+  const canOpen = useCanOpenRoute();
+  // Compliance flags are their own module (MOD-65), not the Vault's
+  // documents (MOD-64). The flag tiles, the flags panel and its Review button
+  // are drawn only for someone who can open them (owner decision 08/12/2026),
+  // and the flags are not fetched for anyone else.
+  const showFlags = canOpen("/vault/compliance-flags");
   const navigate = useNavigate();
-  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
+  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(
+    null,
+  );
   const docs = useList<Doc>("/documents");
-  const flags = useList<Flag>("/compliance");
+  const flags = useList<Flag>(showFlags ? "/compliance" : null);
   /*
    * §5.6 — signature telemetry, thin and on purpose. It exists so a broken OTP
    * path or a portal nobody can reach shows up as a metric before it shows up
@@ -106,7 +117,8 @@ function Overview() {
 
   // Only surface an error if BOTH reads failed — a single gated module shouldn't
   // make the whole overview look broken.
-  const bothFailed = !!docs.error && !!flags.error;
+  // Without the flags grant there is only the one read, so it alone decides.
+  const bothFailed = !!docs.error && (!showFlags || !!flags.error);
 
   return (
     <section className={shell}>
@@ -142,15 +154,19 @@ function Overview() {
           label="Awaiting Verification"
           value={docs.error ? "—" : num(pending)}
         />
-        <KpiTile
-          label="Open Flags"
-          value={flags.error ? "—" : num(open.length)}
-          hint={flags.error ? "No access" : `${red} red · ${warn} warn`}
-        />
-        <KpiTile
-          label="Resolved Flags"
-          value={flags.error ? "—" : num(allFlags.length - open.length)}
-        />
+        {showFlags && (
+          <KpiTile
+            label="Open Flags"
+            value={flags.error ? "—" : num(open.length)}
+            hint={flags.error ? "No access" : `${red} red · ${warn} warn`}
+          />
+        )}
+        {showFlags && (
+          <KpiTile
+            label="Resolved Flags"
+            value={flags.error ? "—" : num(allFlags.length - open.length)}
+          />
+        )}
       </KpiRow>
 
       {/* Signatures, one row. Rendered even when the read fails (a tenant
@@ -169,7 +185,9 @@ function Overview() {
         />
         <KpiTile
           label="Revoked"
-          value={sigStats.error ? "—" : num(Number(sigStats.data?.revoked ?? 0))}
+          value={
+            sigStats.error ? "—" : num(Number(sigStats.data?.revoked ?? 0))
+          }
         />
         <KpiTile
           label="No Longer Covering"
@@ -178,7 +196,9 @@ function Overview() {
         />
         <KpiTile
           label="Verifications"
-          value={sigStats.error ? "—" : num(Number(sigStats.data?.scans_30d ?? 0))}
+          value={
+            sigStats.error ? "—" : num(Number(sigStats.data?.scans_30d ?? 0))
+          }
           hint={
             sigStats.error
               ? "No access"
@@ -189,97 +209,99 @@ function Overview() {
 
       {/* Keep grid items shrinkable on phones so long messages and references
           truncate inside their cards instead of widening the implicit column. */}
-      <div className="mb-6 grid gap-4 md:grid-cols-2">
-        <Panel
-          className="min-w-0"
-          title="Open Compliance Flags"
-          subtitle="Highest severity first"
-          action={
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => navigate("/vault/compliance-flags")}
-            >
-              Review
-            </Button>
-          }
-        >
-          {flags.error ? (
-            /* @prose:keep the panel's refused state, and all it then shows. */
-            <span className="micro">
-              Compliance flags aren't readable with your current grants.
-            </span>
-          ) : open.length === 0 ? (
-            /* @prose:keep the panel's empty state, and all it then shows. */
-            <span className="micro">
-              Nothing open. Every rule that ran came back clean.
-            </span>
-          ) : (
-            <>
-              <div className="mb-4 flex h-2.5 overflow-hidden rounded-full bg-[rgb(var(--ink-3)/0.15)]">
-                <span
-                  style={{
-                    width: `${(red / open.length) * 100}%`,
-                    background: "rgb(var(--bad))",
-                  }}
-                />
-                <span
-                  style={{
-                    width: `${(warn / open.length) * 100}%`,
-                    background: "rgb(var(--warn))",
-                  }}
-                />
-                {/* --info is a raw hex with no consumer (lib/theme.ts), not an "R G B"
+      <div className={`mb-6 grid gap-4 ${showFlags ? "md:grid-cols-2" : ""}`}>
+        {showFlags && (
+          <Panel
+            className="min-w-0"
+            title="Open Compliance Flags"
+            subtitle="Highest severity first"
+            action={
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => navigate("/vault/compliance-flags")}
+              >
+                Review
+              </Button>
+            }
+          >
+            {flags.error ? (
+              /* @prose:keep the panel's refused state, and all it then shows. */
+              <span className="micro">
+                Compliance flags aren't readable with your current grants.
+              </span>
+            ) : open.length === 0 ? (
+              /* @prose:keep the panel's empty state, and all it then shows. */
+              <span className="micro">
+                Nothing open. Every rule that ran came back clean.
+              </span>
+            ) : (
+              <>
+                <div className="mb-4 flex h-2.5 overflow-hidden rounded-full bg-[rgb(var(--ink-3)/0.15)]">
+                  <span
+                    style={{
+                      width: `${(red / open.length) * 100}%`,
+                      background: "rgb(var(--bad))",
+                    }}
+                  />
+                  <span
+                    style={{
+                      width: `${(warn / open.length) * 100}%`,
+                      background: "rgb(var(--warn))",
+                    }}
+                  />
+                  {/* --info is a raw hex with no consumer (lib/theme.ts), not an "R G B"
                     triplet, so it can't go through rgb(var(…)). --ink-3 is the muted
                     triplet index.css actually defines. */}
-                <span
-                  style={{
-                    width: `${(info / open.length) * 100}%`,
-                    background: "rgb(var(--ink-3))",
-                  }}
-                />
-              </div>
-              <ul className="space-y-2 text-sm">
-                {[...open]
-                  .sort((a, b) => {
-                    const rank = (s?: string | null) =>
-                      String(s).toUpperCase() === "RED"
-                        ? 0
-                        : String(s).toUpperCase() === "WARN"
-                          ? 1
-                          : 2;
-                    return rank(a.severity) - rank(b.severity);
-                  })
-                  .slice(0, 5)
-                  .map((f) => (
-                    <li
-                      key={f.flag_id}
-                      className="flex items-start justify-between gap-3 border-b border-border pb-2 last:border-0"
-                    >
-                      <span className="flex min-w-0 items-start gap-2">
-                        <Pill tone={sevTone(f.severity)}>
-                          {f.severity || "INFO"}
-                        </Pill>
-                        <span className="min-w-0">
-                          <span className="num block truncate text-foreground">
-                            {f.rule_key}
-                          </span>
-                          {f.message && (
-                            <span className="micro block truncate">
-                              {f.message}
+                  <span
+                    style={{
+                      width: `${(info / open.length) * 100}%`,
+                      background: "rgb(var(--ink-3))",
+                    }}
+                  />
+                </div>
+                <ul className="space-y-2 text-sm">
+                  {[...open]
+                    .sort((a, b) => {
+                      const rank = (s?: string | null) =>
+                        String(s).toUpperCase() === "RED"
+                          ? 0
+                          : String(s).toUpperCase() === "WARN"
+                            ? 1
+                            : 2;
+                      return rank(a.severity) - rank(b.severity);
+                    })
+                    .slice(0, 5)
+                    .map((f) => (
+                      <li
+                        key={f.flag_id}
+                        className="flex items-start justify-between gap-3 border-b border-border pb-2 last:border-0"
+                      >
+                        <span className="flex min-w-0 items-start gap-2">
+                          <Pill tone={sevTone(f.severity)}>
+                            {f.severity || "INFO"}
+                          </Pill>
+                          <span className="min-w-0">
+                            <span className="num block truncate text-foreground">
+                              {f.rule_key}
                             </span>
-                          )}
+                            {f.message && (
+                              <span className="micro block truncate">
+                                {f.message}
+                              </span>
+                            )}
+                          </span>
                         </span>
-                      </span>
-                      <span className="num shrink-0 text-muted-foreground">
-                        {dateFmt(f.created_at)}
-                      </span>
-                    </li>
-                  ))}
-              </ul>
-            </>
-          )}
-        </Panel>
+                        <span className="num shrink-0 text-muted-foreground">
+                          {dateFmt(f.created_at)}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </>
+            )}
+          </Panel>
+        )}
 
         <Panel
           className="min-w-0"

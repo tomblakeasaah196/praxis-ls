@@ -27,7 +27,8 @@
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { InfoHint } from "@/components/ui/info-hint";
-import { useNavigate, useParams, Link } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { useUrlTab, useFieldHighlight, useDeepLinkEdit } from "@/lib/use-url-tab";
 import { LetterheadStudio } from "./letterhead-studio";
 import { BrandColourField } from "./brand-colour-field";
@@ -2944,13 +2945,13 @@ export function EntityDossier({
             <dl className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
               <Detail label="Parent">
                 {structure.ancestors.length ? (
-                  <Link
+                  <AccessLink whenDenied="text"
                     className="underline"
                     to={`/master/corporate-entities/${structure.ancestors[0].entity_id}`}
                   >
                     {structure.ancestors[0].code} —{" "}
                     {structure.ancestors[0].legal_name}
-                  </Link>
+                  </AccessLink>
                 ) : null}
               </Detail>
               <Detail label="Relationship">
@@ -2997,12 +2998,12 @@ export function EntityDossier({
               {structure.children.map((c) => (
                 <tr key={c.entity_id}>
                   <Td>
-                    <Link
+                    <AccessLink whenDenied="text"
                       className="num font-medium underline"
                       to={`/master/corporate-entities/${c.entity_id}`}
                     >
                       {c.code}
-                    </Link>
+                    </AccessLink>
                   </Td>
                   <Td>{c.legal_name}</Td>
                   <Td>{c.country_code || "—"}</Td>
@@ -3350,12 +3351,12 @@ export function EntityDossierPage() {
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
-        <Link
+        <AccessLink
           to="/master/corporate-entities"
           className="text-muted-foreground hover:text-foreground"
         >
           ← Corporate entities
-        </Link>
+        </AccessLink>
       </div>
       {/* No PageHeader here — the entity's own name is this page's h1. */}
       <EntityDossier

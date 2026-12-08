@@ -31,7 +31,9 @@ function grant(byGroup: Record<string, string[]>): NavAccess {
 }
 
 const ALL = grant({
-  monitor: ["MOD-00A", "MOD-64", "MOD-74", "MOD-78"],
+  // Smart Comms is one switch per tab since 08/12/2026 (Chat, Calls, Email
+  // Setup, Mail, Client Inbox); MOD-64 is the Vault's and sits in configure.
+  monitor: ["MOD-00A", "MOD-64T", "MOD-64V", "MOD-64S", "MOD-64C", "MOD-72", "MOD-74", "MOD-78"],
   engage: [
     "MOD-20",
     "MOD-21",
@@ -92,6 +94,7 @@ const ALL = grant({
     "MOD-71",
   ],
   configure: [
+    "MOD-64",
     "MOD-01",
     "MOD-03",
     "MOD-04",
@@ -126,7 +129,7 @@ describe("Praxis AI is a role permission (MOD-78, 3 Dec 2026)", () => {
     );
 
   it("is not offered to a role without the Praxis AI line", () => {
-    expect(monitorAreas({ monitor: ["MOD-00A", "MOD-64", "MOD-74"] })).not.toContain("ai");
+    expect(monitorAreas({ monitor: ["MOD-00A", "MOD-64T", "MOD-74"] })).not.toContain("ai");
   });
 
   it("is offered, under Overview, to a role that holds it", () => {
@@ -167,7 +170,8 @@ describe("an area lands under exactly one verb", () => {
   /**
    * THE CASE THAT DECIDED THE AGGREGATION UNIT. The Vault's overview, documents
    * and signatures are all gated on MOD-64 — one module, three screens — which
-   * the catalogue files under `monitor` as Smart Comms. Verification, compliance
+   * the catalogue filed under `monitor` as Smart Comms until 08/12/2026 (it is
+   * `configure` now, and the rule still has to hold). Verification, compliance
    * flags and reports are MOD-66/65/63, all `configure`. Counting SCREENS makes
    * that 3–3 and the tie hands the whole Vault to Monitor. Counting MODULES
    * makes it 1–3 and the Vault stays where a document vault belongs.

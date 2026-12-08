@@ -50,6 +50,7 @@ import { ThreadFilter } from "./thread-filter";
 import { ThreadView } from "./thread-view";
 import { DraftList, OutboxList } from "./pending";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useCanOpenRoute } from "@/lib/route-access";
 
 const PAGE = 50;
 
@@ -76,6 +77,8 @@ const PENDING_OUT = new Set<string>(["HELD", "QUEUED", "SENDING", "FAILED"]);
 
 export function InboxPage() {
   const mailboxes = useResource(() => api.myMailboxes(), []);
+  // Setting a mailbox up is Email Setup's (MOD-64S), its own switch.
+  const canOpen = useCanOpenRoute();
   const [sel, setSel] = React.useState<RailSelection>({ folder: "INBOX", stream: "HUMAN" });
   const [query, setQuery] = React.useState("");
   const [applied, setApplied] = React.useState("");
@@ -395,9 +398,11 @@ export function InboxPage() {
         <ErrorState
           message={tr("No mailbox is connected to your account yet.")}
           action={
-            <Button size="sm" onClick={() => { window.location.href = "/comms/setup"; }}>
-              {tr("Set up my mailbox")}
-            </Button>
+            canOpen("/comms/setup") && (
+              <Button size="sm" onClick={() => { window.location.href = "/comms/setup"; }}>
+                {tr("Set up my mailbox")}
+              </Button>
+            )
           }
         />
       </div>

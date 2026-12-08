@@ -39,7 +39,7 @@ vi.mock("@/lib/api-client", async () => {
 });
 vi.mock("@/lib/route-access", async () => {
   const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
-  return { ...actual, useCanUseModule: (key: string) => (key === "MOD-64" ? access.smartComms : true) };
+  return { ...actual, useCanUseModule: (key: string) => (key === "MOD-64T" ? access.smartComms : true) };
 });
 vi.mock("@/features/comms/chat/voice-recorder", () => ({
   VoiceRecorder: ({ onRecorded, disabled }: { onRecorded: (r: unknown) => void; disabled?: boolean }) => (

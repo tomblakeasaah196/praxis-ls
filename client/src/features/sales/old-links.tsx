@@ -48,6 +48,7 @@ function Resolving({ kind, id }: { kind: "request" | "opportunity"; id: string }
   }
   if (res.loading) return <LoadingRow label={tr("Opening…")} />;
   const row = res.data;
+  // @access:open a redirect for an old bookmark, not an offer: nothing is drawn, and the shell sends a reader without leads home.
   if (!row || !row.quote_request_id) return <Navigate to="/sales/leads" replace />;
   const keep = new URLSearchParams(params);
   keep.delete("focus");

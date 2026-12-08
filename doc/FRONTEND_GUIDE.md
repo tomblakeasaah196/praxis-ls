@@ -1558,9 +1558,25 @@ return is not.
 **A deliberate exception** takes `// @access:open <reason>` on the line or the
 one above, and the reason is required.
 
+**Inside an area too (08/12/2026).** An area is not one permission: Smart
+Comms is five switches (Chat MOD-64T, Mail MOD-72, Client Inbox MOD-64C, Calls
+MOD-64V, Email Setup MOD-64S), Costing is costings, cash requests and
+reconciliation. So a link INSIDE its own area is held as well when it points at
+a module the file never names: a file that writes `useCan("MOD-29")` is working
+in MOD-29 and is trusted with its links there; any other asks. The gate also
+reads a destination the formatter wrapped onto the next line (`navigate(` at a
+line's end) and `window.location.href = "/x"`, `.assign("/x")`, `.replace("/x")`.
+
+The rest of "hide everywhere" is held by tests rather than this gate: ⌘K's tab
+rows carry the record tab's own `module_key` (screen-registry `tabs[]`), the
+bell and its counts are cut on the server by the same route rule
+(`src/modules/notification/notification.access.js`), a live pop-up about a
+screen the reader cannot open is dropped (`use-notification-popups.ts`), and a
+revoked grant takes the reader off the screen within a minute with no
+sign-out (`shell-providers.tsx`, polled every 45 seconds).
+
 **What the gate cannot see.** It reads literal paths, so a destination built
-entirely at run time is invisible to it. It compares AREAS, so a link between
-two modules of the same area is not flagged. And it checks that the file asks
+entirely at run time is invisible to it. And it checks that the file asks
 about the right path, not that the answer is wired to the right element. It is
 a floor. The page that says "not part of your access" is still there behind it,
 for an address somebody typed or a link somebody sent them.

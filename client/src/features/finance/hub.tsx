@@ -35,7 +35,7 @@ import { OfficeExpensesPage } from "./office-expenses";
 import { ChartOfAccountsPage } from "./chart-of-accounts";
 import { hubTabs } from "@/app/layout/areas";
 import { useRibbonCommands } from "@/app/layout/ribbon-commands";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
 const shell = pageShell.wide;
 const statusTone = (s?: string | null): Tone => {
@@ -91,6 +91,17 @@ const MORE = SECTIONS.filter(
   (s) => !["invoices", "proformas", "receivables", "journals"].includes(s.key),
 ).map((s) => ({ slug: s.key, label: s.label }));
 
+/*
+ * The command center's own figures, each gated on the screen that owns its
+ * data (owner decision 08/12/2026: no panel, count or figure from a module the
+ * reader cannot open). The trial balance is Statements (MOD-59), the ageing is
+ * Receivables (MOD-52), and the cash donut reads the trial balance per
+ * treasury account (MOD-09), so it needs both.
+ */
+const TRIAL_BALANCE_ROUTE = "/finance/statements";
+const AGEING_ROUTE = "/finance/receivables";
+const TREASURY_ROUTE = "/master/treasury-accounts";
+
 type ChipKey = "invoices" | "proformas" | "receipts" | "journals";
 /* per-chip: table-switch label + top-right create button noun + create route */
 const CHIP_META: Record<
@@ -142,7 +153,10 @@ function AgeingPanel({ a }: { a: api.Ageing | null }) {
   ];
   const max = Math.max(1, ...rows.map((r) => Number(r.v || 0)));
   return (
-    <Panel title="Receivables Ageing" subtitle={`Smart receivables ledger · ${ccy}`}>
+    <Panel
+      title="Receivables Ageing"
+      subtitle={`Smart receivables ledger · ${ccy}`}
+    >
       <div className="space-y-3">
         {rows.map((r) => (
           <div key={r.label} className="flex items-center gap-3 text-sm">
@@ -250,7 +264,17 @@ function CashPanel({
 
 function CommandCenter() {
   const can = useCan("MOD-51");
+  const canOpen = useCanOpenRoute();
   const navigate = useNavigate();
+  const showTrialBalance = canOpen(TRIAL_BALANCE_ROUTE);
+  const showAgeing = canOpen(AGEING_ROUTE);
+  const showCash = showTrialBalance && canOpen(TREASURY_ROUTE);
+  // A chip, its count and its table only for a role that can open the screen
+  // the chip stands for; the deeper links the same.
+  const chips = (Object.keys(CHIP_META) as ChipKey[]).filter((k) =>
+    canOpen(CHIP_META[k].route),
+  );
+  const more = MORE.filter((m) => canOpen(`/finance/${m.slug}`));
   const { rows: clients } = useList<Client>("/clients");
   const clientName = nameMap(clients);
   // dossier_id → ref, so the invoice table shows "SBX-2026-0002", not "…af31" (§5)
@@ -265,10 +289,23 @@ function CommandCenter() {
     });
     return m;
   }, [dossiers]);
-  const tb = useResource(() => api.getTrialBalance(), []);
-  const ageing = useResource(() => api.getAgeing(), []);
-  const treasury = useList<api.TreasuryAccount>("/treasury-accounts");
-  const [chip, setChip] = React.useState<ChipKey>("invoices");
+  // Not fetched at all for a role that is not shown them.
+  const tb = useResource(
+    () => (showTrialBalance ? api.getTrialBalance() : Promise.resolve(null)),
+    [showTrialBalance],
+  );
+  const ageing = useResource(
+    () => (showAgeing ? api.getAgeing() : Promise.resolve(null)),
+    [showAgeing],
+  );
+  const treasury = useList<api.TreasuryAccount>(
+    showCash ? "/treasury-accounts" : null,
+  );
+  const [picked, setChip] = React.useState<ChipKey>("invoices");
+  // The picked chip, unless this role cannot see it: then the first it can.
+  const chip: ChipKey | null = chips.includes(picked)
+    ? picked
+    : (chips[0] ?? null);
   const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(0);
   // Search hits the API now, so it is debounced — see useDebounced.
@@ -298,17 +335,22 @@ function CommandCenter() {
     pageSize,
     q: search,
   });
+  // A chip this role is not shown is not fetched either.
+  const when = (k: ChipKey, path: string) => (chips.includes(k) ? path : null);
   const invoices = useListPaged<api.InvoiceRow>(
-    "/final-invoices",
+    when("invoices", "/final-invoices"),
     at("invoices"),
   );
   const proformas = useListPaged<api.ProformaRow>(
-    "/proformas/advances",
+    when("proformas", "/proformas/advances"),
     at("proformas"),
   );
-  const receipts = useListPaged<api.Receipt>("/receivables", at("receipts"));
+  const receipts = useListPaged<api.Receipt>(
+    when("receipts", "/receivables"),
+    at("receipts"),
+  );
   const journals = useListPaged<api.JournalRow>(
-    "/journal-entries",
+    when("journals", "/journal-entries"),
     at("journals"),
   );
 
@@ -321,9 +363,11 @@ function CommandCenter() {
     receipts: receipts.total,
     journals: journals.total,
   };
-  const activeList = { invoices, proformas, receipts, journals }[chip];
+  const activeList = chip
+    ? { invoices, proformas, receipts, journals }[chip]
+    : null;
   const clientOf = (id?: string | null) => (id ? clientName[id] || "—" : "—");
-  const active = CHIP_META[chip];
+  const active = chip ? CHIP_META[chip] : null;
 
   /*
    * The create button lives in the ribbon, not in this header.
@@ -338,7 +382,9 @@ function CommandCenter() {
    */
   // Offered only to a role that may create what the active chip lists: the
   // screen it opens hides its own "New" button from anyone else.
-  const mayCreate = can("create", active.module);
+  const mayCreate = !!active && can("create", active.module);
+  const activeNoun = active?.noun ?? "";
+  const activeRoute = active?.route ?? "";
   useRibbonCommands(
     React.useMemo(
       () =>
@@ -346,13 +392,13 @@ function CommandCenter() {
           ? [
               {
                 key: "create",
-                label: active.noun,
+                label: activeNoun,
                 primary: true,
-                onSelect: () => navigate(active.route),
+                onSelect: () => navigate(activeRoute),
               },
             ]
           : [],
-      [active.noun, active.route, navigate, mayCreate],
+      [activeNoun, activeRoute, navigate, mayCreate],
     ),
   );
 
@@ -499,7 +545,7 @@ function CommandCenter() {
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="chips">
-            {MORE.map((m) => (
+            {more.map((m) => (
               <button
                 key={m.slug}
                 onClick={() => navigate(`/finance/${m.slug}`)}
@@ -511,78 +557,87 @@ function CommandCenter() {
           </div>
           {/* The ribbon carries this on desktop — see useRibbonCommands above. */}
           {mayCreate && (
-            <Button className="md:hidden" onClick={() => navigate(active.route)}>
-              {active.noun}
+            <Button className="md:hidden" onClick={() => navigate(activeRoute)}>
+              {activeNoun}
             </Button>
           )}
         </div>
       </header>
 
       {/* trial-balance banner */}
-      <div
-        className={`mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 shadow-sm ${t?.balanced ? "border-[rgb(var(--ok))]/30 bg-[rgb(var(--ok)/0.07)]" : "border-[rgb(var(--warn))]/30 bg-[rgb(var(--warn)/0.07)]"}`}
-      >
-        <div className="flex items-center gap-3">
-          <span
-            className={`grid h-9 w-9 place-items-center rounded-lg ${t?.balanced ? "bg-[rgb(var(--ok)/0.18)] text-[rgb(var(--ok))]" : "bg-[rgb(var(--warn)/0.18)] text-[rgb(var(--warn))]"}`}
-          >
-            {t?.balanced ? "✓" : "!"}
-          </span>
-          <div>
-            <div className="text-sm font-semibold">
-              Trial balance{" "}
-              {tb.loading
-                ? "…"
-                : t?.balanced
-                  ? "is in balance"
-                  : "needs attention"}
+      {showTrialBalance && (
+        <div
+          className={`mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 shadow-sm ${t?.balanced ? "border-[rgb(var(--ok))]/30 bg-[rgb(var(--ok)/0.07)]" : "border-[rgb(var(--warn))]/30 bg-[rgb(var(--warn)/0.07)]"}`}
+        >
+          <div className="flex items-center gap-3">
+            <span
+              className={`grid h-9 w-9 place-items-center rounded-lg ${t?.balanced ? "bg-[rgb(var(--ok)/0.18)] text-[rgb(var(--ok))]" : "bg-[rgb(var(--warn)/0.18)] text-[rgb(var(--warn))]"}`}
+            >
+              {t?.balanced ? "✓" : "!"}
+            </span>
+            <div>
+              <div className="text-sm font-semibold">
+                Trial balance{" "}
+                {tb.loading
+                  ? "…"
+                  : t?.balanced
+                    ? "is in balance"
+                    : "needs attention"}
+              </div>
+              <div className="micro">
+                Σ Débit = Σ Crédit · posted from validated journals
+              </div>
             </div>
-            <div className="micro">
-              Σ Débit = Σ Crédit · posted from validated journals
+          </div>
+          <div className="flex items-center gap-8">
+            <div className="text-right">
+              <div className="micro uppercase tracking-wide">Total débit</div>
+              <div className="num font-display text-lg">{money(t?.debit)}</div>
+            </div>
+            <div className="text-right">
+              <div className="micro uppercase tracking-wide">Total crédit</div>
+              <div className="num font-display text-lg">{money(t?.credit)}</div>
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-8">
-          <div className="text-right">
-            <div className="micro uppercase tracking-wide">Total débit</div>
-            <div className="num font-display text-lg">{money(t?.debit)}</div>
-          </div>
-          <div className="text-right">
-            <div className="micro uppercase tracking-wide">Total crédit</div>
-            <div className="num font-display text-lg">{money(t?.credit)}</div>
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* ageing + cash */}
-      <div className="mb-6 grid gap-4 md:grid-cols-2">
-        <AgeingPanel a={ageing.data} />
-        <CashPanel tb={tb.data} accts={treasury.rows} />
-      </div>
+      {(showAgeing || showCash) && (
+        <div
+          className={`mb-6 grid gap-4 ${showAgeing && showCash ? "md:grid-cols-2" : ""}`}
+        >
+          {showAgeing && <AgeingPanel a={ageing.data} />}
+          {showCash && <CashPanel tb={tb.data} accts={treasury.rows} />}
+        </div>
+      )}
 
       {/* chips + search */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="chips">
-          {(Object.keys(CHIP_META) as ChipKey[]).map((k) => {
-            const on = chip === k;
-            return (
-              <button
-                key={k}
-                onClick={() => setChip(k)}
-                className={`chip ${on ? "on" : ""}`}
-              >
-                {CHIP_META[k].label} <span className="ct num">{counts[k]}</span>
-              </button>
-            );
-          })}
+      {chip && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="chips">
+            {chips.map((k) => {
+              const on = chip === k;
+              return (
+                <button
+                  key={k}
+                  onClick={() => setChip(k)}
+                  className={`chip ${on ? "on" : ""}`}
+                >
+                  {CHIP_META[k].label}{" "}
+                  <span className="ct num">{counts[k]}</span>
+                </button>
+              );
+            })}
+          </div>
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search invoice, client, file…"
+            className="w-full max-w-xs"
+          />
         </div>
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search invoice, client, file…"
-          className="w-full max-w-xs"
-        />
-      </div>
+      )}
 
       {/* No `.filter(...)` on any of these: the server has already applied the
           search across the WHOLE table, so what arrives is the answer rather
@@ -670,12 +725,14 @@ function CommandCenter() {
         />
       )}
 
-      <Pagination
-        page={activeList.page}
-        pageSize={activeList.pageSize}
-        total={activeList.total}
-        onPageChange={setPage}
-      />
+      {activeList && (
+        <Pagination
+          page={activeList.page}
+          pageSize={activeList.pageSize}
+          total={activeList.total}
+          onPageChange={setPage}
+        />
+      )}
     </section>
   );
 }

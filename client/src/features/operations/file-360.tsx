@@ -473,6 +473,7 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
           }
         />
       </div>
+      )}
     </div>
   );
 }
@@ -556,14 +557,17 @@ function PeopleTab({
 function DocumentsTab({ d }: { d: api.DossierOverview }) {
   const docs = d.document_rows;
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
+  const held = useFileMoneyAccess();
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={tr("Invoices")} value={num(d.invoicing.count)} />
-        <Stat
-          label={tr("Purchase orders")}
-          value={`${num(d.procurement.po_count)} · ${money(d.procurement.po_total)}`}
-        />
+        {held.invoices && <Stat label={tr("Invoices")} value={num(d.invoicing.count)} />}
+        {held.purchases && (
+          <Stat
+            label={tr("Purchase orders")}
+            value={`${num(d.procurement.po_count)} · ${money(d.procurement.po_total)}`}
+          />
+        )}
         <Stat
           label={tr("Transit orders")}
           value={num(d.documents.transit_orders)}
@@ -572,16 +576,21 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
           label={tr("Delivery notes")}
           value={num(d.documents.delivery_notes)}
         />
-        <Stat
-          label={tr("Planned services")}
-          value={money(d.money?.planned_service_cost)}
-        />
-        <Stat
-          label={tr("Planned disbursements")}
-          value={money(d.money?.planned_disbursement)}
-        />
+        {held.costing && (
+          <>
+            <Stat
+              label={tr("Planned services")}
+              value={money(d.money?.planned_service_cost)}
+            />
+            <Stat
+              label={tr("Planned disbursements")}
+              value={money(d.money?.planned_disbursement)}
+            />
+          </>
+        )}
       </div>
 
+      {held.costing && (
       <DocGroup
         title={tr("Costings")}
         rows={docs?.costings || []}
@@ -601,6 +610,8 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
           </DocRow>
         )}
       />
+      )}
+      {held.cash && (
       <DocGroup
         title={tr("Cash requests")}
         rows={docs?.cashRequests || []}
@@ -622,7 +633,9 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
           </DocRow>
         )}
       />
+      )}
 
+      {held.invoices && (
       <DocGroup
         title={tr("Invoices")}
         rows={docs?.invoices || []}
@@ -649,6 +662,7 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
           </DocRow>
         )}
       />
+      )}
       <DocGroup
         title="Vault documents"
         rows={docs?.vault || []}

@@ -1684,6 +1684,9 @@ export function PartyDossier({
   // module gets neither the tab nor its count (owner decision 08/12/2026).
   const canOpen = useCanOpenRoute();
   const canOperations = canOpen(MODULE_ROUTE.dossier);
+  // The conversion bridge opens the OTHER register (§6).
+  const canOpenSuppliers = canOpen("/master/suppliers");
+  const canOpenClients = canOpen("/master/clients");
   const canFinancial = canOpen(
     kind === "client" ? MODULE_ROUTE.invoice : MODULE_ROUTE.supplier_invoice,
   );
@@ -2046,6 +2049,9 @@ export function PartyDossier({
             )}
             {/* Conversion bridge (§6): once linked, View the counterpart instead of re-converting. */}
             {linkedId ? (
+              // The counterpart is the OTHER register: offered only to someone
+              // who can open it.
+              (isClient ? canOpenSuppliers : canOpenClients) && (
               <Button
                 size="sm"
                 variant="ghost"
@@ -2055,6 +2061,7 @@ export function PartyDossier({
               >
                 {isClient ? "View supplier" : "View client"}
               </Button>
+              )
             ) : (
               <Button
                 size="sm"

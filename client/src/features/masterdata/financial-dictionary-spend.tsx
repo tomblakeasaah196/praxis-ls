@@ -46,6 +46,7 @@ import {
   COSTING_ROUTE,
   PURCHASE_ORDER_ROUTE,
 } from "./financial-dictionary-usage";
+import { useCanOpenRoute } from "@/lib/route-access";
 
 /* ── Period picker ────────────────────────────────────────────────────────── */
 
@@ -954,6 +955,9 @@ export function CostEvolutionTab({ id }: { id: string }) {
 /** Exported for the dossier's action bar — a deep link rather than a form here,
  *  because expense rates are MOD-10's to own and this tab is the read. */
 export function ManageRatesLink() {
+  // Expense rates are their own module (MOD-10): not offered without it.
+  const canOpen = useCanOpenRoute();
+  if (!canOpen("/master/expense-rates")) return null;
   return (
     <Button
       size="sm"

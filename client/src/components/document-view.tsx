@@ -16,6 +16,7 @@ import { pageShell } from "@/lib/layout";
 import { tr, currentLocale } from "@/lib/i18n";
 import * as React from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useCan } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
@@ -713,7 +714,10 @@ export function DocumentPage() {
   const navigate = useNavigate();
   const [sp] = useSearchParams();
   const paramTitle = sp.get("title");
-  const sendable = SENDABLE.has(docType);
+  // Send opens the mail composer and goes out through Mail (MOD-72 `create`,
+  // what /mail/send asks): someone without Mail is not offered it.
+  const mail = useCan("MOD-72");
+  const sendable = SENDABLE.has(docType) && mail("create");
 
   const [pv, setPv] = React.useState<Preview | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);

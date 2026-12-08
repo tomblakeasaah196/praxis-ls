@@ -65,16 +65,16 @@ describe("the Mailbox tab", () => {
     await screen.findByLabelText("Search mail");
     expect(screen.queryByText("Message log")).not.toBeInTheDocument();
     // The old switcher's three buttons were Inbox / Message log / Mailboxes.
-    // The hub's own nav (Chat / Mailbox / Setup) remains — that is the hub,
+    // The hub's own nav (Chat / Mail / Email Setup) remains — that is the hub,
     // not the removed in-page mode strip.
     expect(screen.queryByRole("button", { name: "Mailboxes" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Mailbox" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Mail" })).toBeInTheDocument();
   });
 
   it("keeps the hub's three sections reachable", async () => {
     renderMailTab();
     await screen.findByLabelText("Search mail");
     expect(screen.getByRole("link", { name: "Chat" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Setup" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Email Setup" })).toBeInTheDocument();
   });
 });
