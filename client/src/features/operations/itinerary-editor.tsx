@@ -39,6 +39,7 @@ import { Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Pill } from "@/components/ui/pill";
+import { useOptionalToast } from "@/components/ui/toast";
 import { PlacePicker } from "@/components/operations/place-picker";
 import { SearchSelect } from "@/components/ui/search-select";
 import { useCanUseModule } from "@/lib/route-access";
@@ -122,6 +123,7 @@ const sameLegs = (a: DraftLeg[], b: DraftLeg[]) =>
 export function ItineraryEditor({ dossierId }: { dossierId: string }) {
   const data = useResource(() => api.getItinerary(dossierId), [dossierId]);
   const canCreatePlace = useCanUseModule("MOD-29");
+  const toast = useOptionalToast();
 
   const [legs, setLegs] = React.useState<DraftLeg[]>([]);
   /** What the server last confirmed, for the dirty check and for Revert. */
@@ -202,6 +204,11 @@ export function ItineraryEditor({ dossierId }: { dossierId: string }) {
       setLegs(fresh);
       setSaved(fresh);
       setJustSaved(true);
+      // Said where the operator is looking. The only sign of a save used to be
+      // a pill at the top of the card, scrolled out of view on any file with a
+      // leg or two, so a successful save read as a button that went grey and
+      // did nothing (support ticket 08/12).
+      toast?.success(tr("Itinerary saved"));
     } catch (e) {
       // `fields` first, `details` as the deprecated alias — reading only the
       // alias is the API F-2 defect: it was populated by exactly one route, so
@@ -245,7 +252,6 @@ export function ItineraryEditor({ dossierId }: { dossierId: string }) {
         </div>
         <div className="flex items-center gap-2">
           {dirty && <Pill tone="orange">Unsaved changes</Pill>}
-          {justSaved && !dirty && <Pill tone="ok">{tr("Saved")}</Pill>}
           <Button size="sm" variant="outline" onClick={add} disabled={busy}>
             Add leg
           </Button>
@@ -521,6 +527,16 @@ export function ItineraryEditor({ dossierId }: { dossierId: string }) {
           <Button size="sm" variant="ghost" onClick={revert} disabled={busy}>
             Revert
           </Button>
+        )}
+        {/* Why the button is grey, beside it: there is nothing new to save. */}
+        {!dirty && !busy && legs.length > 0 && (
+          <span role="status" className="text-sm text-muted-foreground">
+            {justSaved ? (
+              <Pill tone="ok">{tr("Saved")}</Pill>
+            ) : (
+              tr("All changes saved")
+            )}
+          </span>
         )}
       </div>
     </div>
