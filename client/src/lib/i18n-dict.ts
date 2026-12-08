@@ -460,6 +460,10 @@ export const en = {
     stockValueHint: "Own stock at cost — awaiting a valuation source",
   },
   strings: {
+    // A pick-list that could not be read (08/12/2026, src/middleware/pick-list.js).
+    "Couldn't load the choices.": "Couldn't load the choices.",
+    "Couldn't load the dictionary.": "Couldn't load the dictionary.",
+    "Couldn't load currencies": "Couldn't load currencies",
     // Help Center videos (doc/HELP_CENTER.md §7.4)
     "Chat": "Chat",
     "Client Inbox": "Client Inbox",
@@ -6412,6 +6416,10 @@ export const fr: Dict = {
     stockValueHint: "Stock propre au coût — en attente d'une source de valorisation",
   },
   strings: {
+    // A pick-list that could not be read (08/12/2026, src/middleware/pick-list.js).
+    "Couldn't load the choices.": "Impossible de charger les choix.",
+    "Couldn't load the dictionary.": "Impossible de charger le dictionnaire.",
+    "Couldn't load currencies": "Impossible de charger les devises",
     // Help Center videos (doc/HELP_CENTER.md §7.4)
     "Chat": "Discussions",
     "Client Inbox": "Boîte de réception clients",

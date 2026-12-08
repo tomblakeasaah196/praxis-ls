@@ -12,6 +12,7 @@ const express = require("express");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
+const { pickList } = require("../../../middleware/pick-list");
 const controller = require("./service_type.controller");
 const service = require("./service_type.service");
 const validator = require("./service_type.validator");
@@ -43,7 +44,10 @@ const details = require("../shipment_details/shipment_details.service");
 const router = express.Router();
 router.use(authMiddleware);
 
-router.get("/", requirePermission(MODULE, "view"), controller.list);
+// The dictionary form, the Control Tower filter and the file forms pick a
+// service from this list; see middleware/pick-list.js. The 360 and the
+// template, field and pricing reads below stay MOD-29.
+router.get("/", pickList("service-types"), controller.list);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 // The 360° rollup: dossiers/templates/dictionary/margin sims/money — money keys

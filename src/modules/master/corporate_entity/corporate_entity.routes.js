@@ -3,6 +3,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
+const { pickList } = require("../../../middleware/pick-list");
 const { mountEntityNested } = require("../_shared/nested");
 const controller = require("./corporate_entity.controller");
 const validator = require("./corporate_entity.validator");
@@ -11,8 +12,11 @@ const MODULE = "MOD-01";
 const router = express.Router();
 router.use(authMiddleware);
 
-router.get("/", requirePermission(MODULE, "view"), controller.list);
-router.get("/:id", requirePermission(MODULE, "view"), controller.get);
+// Most forms ask "which of our companies?". The list and the one-row read the
+// picker labels its value with answer anyone signed in with the picker fields;
+// see middleware/pick-list.js. The 360 and everything below stay MOD-01.
+router.get("/", pickList("entities"), controller.list);
+router.get("/:id", pickList("entities"), controller.get);
 // The dossier the entity page renders. Governance data inside it is redacted per
 // caller (entity-360.service.canSeeGovernance), so the route itself stays "view".
 router.get("/:id/360", requirePermission(MODULE, "view"), controller.dossier);

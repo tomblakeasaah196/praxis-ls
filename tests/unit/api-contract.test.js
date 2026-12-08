@@ -109,6 +109,26 @@ describe("API contract snapshot (F-30)", () => {
       expect(d.added).toEqual(["GET /api/tenant/leads"]);
     });
 
+    it("FAILS when a list read moves from requirePermission onto a pick-list", () => {
+      // middleware/pick-list.js answers anyone signed in with the picker fields.
+      // That is a deliberate loosening and must be acknowledged with --update.
+      const before = { "GET /api/tenant/currencies": route() };
+      const after = { "GET /api/tenant/currencies": route({ rbac: false, pick_list: true, tier: "pick-list" }) };
+      expect(diffSurface(before, after).weakened).toEqual(["GET /api/tenant/currencies  lost rbac"]);
+    });
+
+    it("FAILS when a pick-list loses its gate and answers everyone whole", () => {
+      const before = { "GET /api/tenant/currencies": route({ rbac: false, pick_list: true, tier: "pick-list" }) };
+      const after = { "GET /api/tenant/currencies": route({ rbac: false, tier: "self-scoped" }) };
+      expect(diffSurface(before, after).weakened).toEqual(["GET /api/tenant/currencies  lost pick-list"]);
+    });
+
+    it("does NOT fail when a pick-list goes back under requirePermission", () => {
+      const before = { "GET /api/tenant/currencies": route({ rbac: false, pick_list: true, tier: "pick-list" }) };
+      const after = { "GET /api/tenant/currencies": route() };
+      expect(diffSurface(before, after).breaking).toBe(0);
+    });
+
     it("does NOT fail when a gate is ADDED to an existing route", () => {
       const before = { "GET /api/tenant/clients": route({ rbac: false }) };
       const after = { "GET /api/tenant/clients": route({ rbac: true }) };

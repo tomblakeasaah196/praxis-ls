@@ -77,6 +77,12 @@ const IS_AUTH = (n) => /^authMiddleware$|^platformAuth$|^portalAuthCheck$/.test(
 // them — a false security regression.
 const IS_RBAC = (n) => /rbacCheck|anyPermissionCheck|mediaSlotCheck|capabilityCheck|ceoCheck|requireCap|transitionRbac|portalAuthCheck|platformRoleCheck|platformCapCheck/i.test(n);
 const IS_VALID = (n) => /^mw$|validat|^zValidate$|deprecationHeaders/i.test(n);
+// `pickListCheck` is middleware/pick-list.js: the list read a form picks from.
+// A holder of the managing module gets the rows whole; anyone else signed in
+// gets the picker fields only. It is deliberately NOT counted as `rbac`, so
+// moving a route onto it shows up as "lost rbac" and has to be acknowledged
+// with --update; it is its own tier below instead.
+const IS_PICK = (n) => /^pickListCheck$/.test(n);
 
 /**
  * API-F23 / SEC-L5 — the walk now carries ROUTER-LEVEL middleware down to the
@@ -113,6 +119,7 @@ function walk(router, prefix, out, inherited = []) {
           auth: names.some(IS_AUTH),
           rbac: names.some(IS_RBAC),
           validated: names.some(IS_VALID),
+          pickList: names.some(IS_PICK),
         });
       }
     } else if (layer.handle && layer.handle.stack) {
@@ -139,6 +146,9 @@ function walk(router, prefix, out, inherited = []) {
  *                why "no requirePermission on the route" cannot be read as a
  *                finding on its own.
  *   gated        authenticated and permission-checked
+ *   pick-list    authenticated; the managing module's holders get the rows
+ *                whole and everyone else the allow-listed picker fields
+ *                (middleware/pick-list.js, whose registry names every one)
  *
  * Making the tier explicit is the whole point: today the only thing separating
  * "self-scoped by design" from "someone forgot the permission check" is a prose
@@ -146,7 +156,8 @@ function walk(router, prefix, out, inherited = []) {
  */
 function tierOf(route) {
   if (!route.auth) return "public";
-  return route.rbac ? "gated" : "self-scoped";
+  if (route.rbac) return "gated";
+  return route.pickList ? "pick-list" : "self-scoped";
 }
 
 function buildSurface() {
@@ -164,10 +175,12 @@ function buildSurface() {
   const byKey = {};
   for (const r of routes) {
     byKey[r.key] = { auth: r.auth, rbac: r.rbac, validated: r.validated, tier: tierOf(r) };
+    // Only where it is true, so the snapshot does not grow a key on 2,000 routes.
+    if (r.pickList) byKey[r.key].pick_list = true;
   }
 
   const report = mountReport();
-  const tiers = { public: 0, "self-scoped": 0, gated: 0 };
+  const tiers = { public: 0, "self-scoped": 0, "pick-list": 0, gated: 0 };
   for (const v of Object.values(byKey)) tiers[v.tier] += 1;
 
   return {
@@ -198,6 +211,11 @@ function diffSurface(before = {}, after = {}) {
     if (!(k in after)) continue;
     for (const gate of ["auth", "rbac", "validated"]) {
       if (before[k][gate] === true && after[k][gate] !== true) weakened.push(`${k}  lost ${gate}`);
+    }
+    // A pick-list that becomes a plain authenticated route would hand the
+    // whole rows to everyone. Moving it back under requirePermission is not.
+    if (before[k].pick_list === true && after[k].pick_list !== true && after[k].rbac !== true) {
+      weakened.push(`${k}  lost pick-list`);
     }
   }
   return { removed, added, weakened, breaking: removed.length + weakened.length };

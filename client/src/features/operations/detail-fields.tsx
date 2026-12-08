@@ -14,6 +14,7 @@
  * disagree eventually; the server is the one that decides.
  */
 import * as React from "react";
+import { tr } from "@/lib/i18n";
 import { Field, Select } from "@/components/ui/modal";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Input } from "@/components/ui/input";
@@ -142,14 +143,20 @@ function CurrencyControl({
   onChange: (v: unknown) => void;
 } & React.AriaAttributes & { id?: string }) {
   const currencies = useResource(() => listCurrencies(), []);
+  // A refusal must not read as "this company has no currencies": it says so on
+  // the control, with the server's reason on hover, and a saved value survives.
+  const failed = !!currencies.error;
   return (
     <Select
       value={asString(value)}
       onChange={(e) => onChange(e.target.value || null)}
       aria-label={field.label}
       {...aria}
+      aria-invalid={failed || aria["aria-invalid"] || undefined}
+      title={failed ? String(currencies.error) : undefined}
     >
-      <option value="">—</option>
+      <option value="">{failed ? tr("Couldn't load currencies") : "—"}</option>
+      {failed && asString(value) && <option value={asString(value)}>{asString(value)}</option>}
       {(currencies.data || [])
         .filter((c) => c.is_active !== false)
         .map((c) => (
