@@ -459,3 +459,26 @@ describe("the picture and the statement (PR 3)", () => {
     postSpy.mockRestore();
   });
 });
+
+/* Today's "Cash to Account For" sends a person to the line that owes a
+   receipt. It used to link /costing/reconciliation/<dossier>, a route that
+   does not exist, so "Upload" landed on the Control Tower. */
+describe("the deep link from Today", () => {
+  it("opens the named file with the named line's modal open", async () => {
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet()),
+      path: `/costing/reconciliation?dossier=${DOSSIER}&line=cl-1`,
+    });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Port Charges")).toBeInTheDocument();
+  });
+
+  it("opens the file alone when the line is not on its sheet", async () => {
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet()),
+      path: `/costing/reconciliation?dossier=${DOSSIER}&line=gone`,
+    });
+    expect(await screen.findByText("Port Charges")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

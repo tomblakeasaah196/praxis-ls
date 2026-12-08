@@ -321,6 +321,13 @@ const taskListQuery = strictQuery({
   // Analytics rollup count the same population rather than two that agree.
   dossier_id: filters.uuid,
   milestone_instance_id: filters.uuid,
+  // What an Analytics figure counted, so its drill-down opens exactly those
+  // rows: open, overdue, blocked, or completed inside the figure's period.
+  state: filters.enum(["open", "overdue", "blocked", "completed"]),
+  completed_from: dt(DATETIME_MSG).optional(),
+  completed_to: dt(DATETIME_MSG).optional(),
+  // Linked to any operations file: the Work by Operations File panel's rows.
+  has_file: filters.bool,
   // An allow-list, not free text — it lands in an ORDER BY (tasks.repo.js).
   sort: z.enum(["due_asc", "due_desc", "created_desc", "priority_desc"]).optional(),
 });

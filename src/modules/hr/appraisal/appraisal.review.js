@@ -326,7 +326,7 @@ async function respond(client, { id, agree, comment = null, employeeId, actor = 
   }
   if (!agree && !String(comment || "").trim()) {
     throw new AppError("VALIDATION_ERROR", "Say why you disagree", 422, {
-      comment: ["A dispute needs a reason — it is the part that gets read later."],
+      comment: ["A dispute needs a reason: it is the part that gets read later."],
     });
   }
   const { rows } = await client.query(

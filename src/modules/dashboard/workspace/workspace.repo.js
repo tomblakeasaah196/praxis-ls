@@ -10,6 +10,25 @@ const queryRows = async (client, sql, params) => {
 };
 
 /**
+ * The decoration the approvals queue reads (workflow.repo.listApprovals), so a
+ * row on Today names what is waiting with the same words as the queue does: the
+ * workflow, and for a leave request the person and the kind of leave. Without it
+ * Today printed "Invoice 3fa85f64", a type and the first eight characters of a
+ * UUID, which names nothing a person could recognise.
+ */
+const APPROVAL_SELECT = `
+  SELECT at.*,
+         w.name        AS workflow_name,
+         lr.kind       AS leave_kind,
+         lr.starts_on  AS leave_starts,
+         lr.ends_on    AS leave_ends,
+         e.full_name   AS leave_employee
+    FROM approval_task at
+    LEFT JOIN workflow      w  ON w.workflow_id = at.workflow_id
+    LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
+    LEFT JOIN employee      e  ON e.employee_id = lr.employee_id`;
+
+/**
  * Approvals awaiting THIS user.
  *
  * Mirrors the eligibility the approval decision route enforces:
@@ -21,19 +40,70 @@ const queryRows = async (client, sql, params) => {
  */
 const approvals = (c, { userId = null, roleIds = [], moduleKeys = [], isCeo = false } = {}) => {
   if (isCeo) {
-    return queryRows(c, "SELECT * FROM approval_task WHERE status='PENDING' ORDER BY created_at DESC LIMIT 50");
+    return queryRows(c, `${APPROVAL_SELECT} WHERE at.status='PENDING' ORDER BY at.created_at DESC LIMIT 50`);
   }
   return queryRows(
     c,
-    `SELECT * FROM approval_task
-      WHERE status='PENDING'
-        AND (assigned_role_id IS NULL OR assigned_role_id = ANY($1::uuid[]))
-        AND (assigned_user_id IS NULL OR assigned_user_id = $2)
-        AND (module_key IS NULL OR module_key = ANY($3::citext[]))
-      ORDER BY created_at DESC LIMIT 50`,
+    `${APPROVAL_SELECT}
+      WHERE at.status='PENDING'
+        AND (at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($1::uuid[]))
+        AND (at.assigned_user_id IS NULL OR at.assigned_user_id = $2)
+        AND (at.module_key IS NULL OR at.module_key = ANY($3::citext[]))
+      ORDER BY at.created_at DESC LIMIT 50`,
     [roleIds, userId, moduleKeys],
   );
 };
+
+/**
+ * The record's own number, for the reference prefixes that have one. Table,
+ * key and column are constants here, never caller input; the ids stay bound.
+ */
+const REF_NUMBER = Object.freeze({
+  invoice: { table: "invoice", pk: "invoice_id", col: "doc_number" },
+  final_invoice: { table: "invoice", pk: "invoice_id", col: "doc_number" },
+  credit_note: { table: "invoice", pk: "invoice_id", col: "doc_number" },
+  quotation: { table: "quotation", pk: "quotation_id", col: "doc_number" },
+  purchase_order: { table: "purchase_order", pk: "po_id", col: "doc_number" },
+  po: { table: "purchase_order", pk: "po_id", col: "doc_number" },
+  purchase_request: { table: "purchase_request", pk: "pr_id", col: "doc_number" },
+  supplier_invoice: { table: "supplier_invoice", pk: "supplier_invoice_id", col: "doc_number" },
+  cash_request: { table: "cash_request", pk: "cash_request_id", col: "doc_number" },
+  costing: { table: "costing", pk: "costing_id", col: "doc_number" },
+  dossier: { table: "dossier", pk: "dossier_id", col: "ref" },
+});
+
+/**
+ * `{ [entity_ref]: number }` for the refs given. One statement per kind
+ * present. A kind that cannot be read is simply absent: the row keeps the
+ * humanised ref it already had rather than failing the panel.
+ */
+async function refNumbers(c, refs) {
+  const byKind = new Map();
+  for (const ref of new Set((refs || []).filter(Boolean))) {
+    const m = String(ref).match(/^([a-z_]+):([A-Za-z0-9-]+)$/);
+    if (!m || !REF_NUMBER[m[1]]) continue;
+    if (!byKind.has(m[1])) byKind.set(m[1], new Map());
+    byKind.get(m[1]).set(m[2], ref);
+  }
+  const out = {};
+  for (const [kind, ids] of byKind) {
+    const spec = REF_NUMBER[kind];
+    try {
+      const { rows } = await c.query(
+        `SELECT ${spec.pk}::text AS id, ${spec.col} AS label FROM ${spec.table} WHERE ${spec.pk}::text = ANY($1)`,
+        [[...ids.keys()]],
+      );
+      for (const row of rows) {
+        const ref = ids.get(String(row.id));
+        if (ref && row.label) out[ref] = String(row.label);
+      }
+    } catch {
+      /* @silent:storage a number that cannot be read is absent; the row keeps
+         its humanised ref rather than blanking the approvals panel */
+    }
+  }
+  return out;
+}
 
 const unread = (c, userId) =>
   queryRows(
@@ -42,4 +112,4 @@ const unread = (c, userId) =>
     [userId],
   );
 
-module.exports = { approvals, unread };
+module.exports = { approvals, unread, refNumbers, REF_NUMBER };

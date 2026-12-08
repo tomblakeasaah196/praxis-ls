@@ -77,10 +77,14 @@ export function useUnreadAlerts() {
 }
 
 /** The merged day. `window` narrows it; omit it for today on the tenant clock. */
-export function useDay(params: { from?: string; to?: string; audience?: Audience } = {}) {
+export function useDay(
+  params: { from?: string; to?: string; audience?: Audience } = {},
+  opts: { enabled?: boolean } = {},
+) {
   return useQuery<DayTimeline>({
     queryKey: [ROOT, "day", params],
     queryFn: () => api.getDay(params),
+    enabled: opts.enabled ?? true,
     // A day is a live thing: other people assign tasks and the clock moves.
     // 30s is frequent enough to feel current without a request per keystroke.
     staleTime: 30_000,
@@ -221,8 +225,9 @@ function useWorkspaceMutation<T, V>(fn: (vars: V) => Promise<T>) {
 
 export const useCreateTask = () => useWorkspaceMutation((input: TaskInput) => api.createTask(input));
 export const useUpdateTask = () =>
-  useWorkspaceMutation(({ id, input }: { id: string; input: Partial<TaskInput> }) =>
-    api.updateTask(id, input),
+  useWorkspaceMutation(
+    ({ id, input, audience }: { id: string; input: Partial<TaskInput>; audience?: Audience }) =>
+      api.updateTask(id, input, audience),
   );
 /**
  * Move a task to another column — optimistically, at a stated reach.
@@ -317,26 +322,66 @@ function optimisticBoard(board: TaskBoard, id: string, status: TaskStatus): Task
     [from]: board[from].filter((t) => t.task_id !== id),
     [target]: [...board[target], { ...found, status: target }],
   };
-}export const useDeleteTask = () => useWorkspaceMutation((id: string) => api.deleteTask(id));
+}
+
+/*
+ * Every per-task write below carries the audience the task was read at, as
+ * children, dependencies and pings already did (B-03): without it the server
+ * resolves the task at "mine", and a Team or Everyone task the reader could
+ * open answered "Task not found" to the write.
+ */
+export const useDeleteTask = () =>
+  useWorkspaceMutation(
+    (arg: string | { id: string; audience?: Audience }) =>
+      typeof arg === "string" ? api.deleteTask(arg) : api.deleteTask(arg.id, arg.audience),
+  );
 
 export const useAddSubtask = () =>
   useWorkspaceMutation(
-    ({ taskId, title, dueAt }: { taskId: string; title: string; dueAt?: string | null }) =>
-      api.addSubtask(taskId, title, dueAt),
+    ({
+      taskId,
+      title,
+      dueAt,
+      audience,
+    }: {
+      taskId: string;
+      title: string;
+      dueAt?: string | null;
+      audience?: Audience;
+    }) => api.addSubtask(taskId, title, dueAt, audience),
   );
 export const useToggleSubtask = () =>
   useWorkspaceMutation(
-    ({ taskId, subtaskId, isDone }: { taskId: string; subtaskId: string; isDone: boolean }) =>
-      api.toggleSubtask(taskId, subtaskId, isDone),
+    ({
+      taskId,
+      subtaskId,
+      isDone,
+      audience,
+    }: {
+      taskId: string;
+      subtaskId: string;
+      isDone: boolean;
+      audience?: Audience;
+    }) => api.toggleSubtask(taskId, subtaskId, isDone, audience),
   );
 export const useSetSubtaskDeadline = () =>
   useWorkspaceMutation(
-    ({ taskId, subtaskId, dueAt }: { taskId: string; subtaskId: string; dueAt: string | null }) =>
-      api.patchSubtask(taskId, subtaskId, { due_at: dueAt }),
+    ({
+      taskId,
+      subtaskId,
+      dueAt,
+      audience,
+    }: {
+      taskId: string;
+      subtaskId: string;
+      dueAt: string | null;
+      audience?: Audience;
+    }) => api.patchSubtask(taskId, subtaskId, { due_at: dueAt }, audience),
   );
 export const useDeleteSubtask = () =>
-  useWorkspaceMutation(({ taskId, subtaskId }: { taskId: string; subtaskId: string }) =>
-    api.deleteSubtask(taskId, subtaskId),
+  useWorkspaceMutation(
+    ({ taskId, subtaskId, audience }: { taskId: string; subtaskId: string; audience?: Audience }) =>
+      api.deleteSubtask(taskId, subtaskId, audience),
   );
 
 /* ── hierarchy, dependencies and collaboration (PR 2) ─────────────────────── */
@@ -392,8 +437,9 @@ export const usePingTask = () =>
   );
 
 export const useAddWatcher = () =>
-  useWorkspaceMutation(({ taskId, userId }: { taskId: string; userId: string }) =>
-    api.addWatcher(taskId, userId),
+  useWorkspaceMutation(
+    ({ taskId, userId, audience }: { taskId: string; userId: string; audience?: Audience }) =>
+      api.addWatcher(taskId, userId, audience),
   );
 
 /**
@@ -447,8 +493,9 @@ export const useResolveBlockage = () =>
   );
 
 export const useRemoveWatcher = () =>
-  useWorkspaceMutation(({ taskId, userId }: { taskId: string; userId: string }) =>
-    api.removeWatcher(taskId, userId),
+  useWorkspaceMutation(
+    ({ taskId, userId, audience }: { taskId: string; userId: string; audience?: Audience }) =>
+      api.removeWatcher(taskId, userId, audience),
   );
 
 export const useCreateEvent = () => useWorkspaceMutation((input: EventInput) => api.createEvent(input));

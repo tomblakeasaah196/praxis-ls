@@ -19,7 +19,7 @@
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -487,7 +487,16 @@ function LineRow({
 /* ═══════════════════════════════ The page ════════════════════════════════ */
 
 export function ReconciliationPage() {
-  const [dossierId, setDossierId] = React.useState("");
+  /*
+   * `?dossier=<id>&line=<costing line id>` opens the sheet on that file with
+   * that line's modal open. It is how Today's "Cash to Account For" sends a
+   * person straight to the line that owes a receipt. `dossier` seeds the pick;
+   * `line` is consumed once the sheet has the line, so closing the modal does
+   * not reopen it and a later pick does not inherit it.
+   */
+  const [params, setParams] = useSearchParams();
+  const [dossierId, setDossierId] = React.useState(() => params.get("dossier") || "");
+  const wantedLine = params.get("line");
   /*
    * The file's reference, for the export filename and the conversation label.
    * Resolved from the id rather than remembered from the pick (13930): the
@@ -618,6 +627,33 @@ export function ReconciliationPage() {
     }
   }
 
+  React.useEffect(() => {
+    if (!wantedLine || !lines.length) return;
+    if (lines.some((l) => l.costing_line_id === wantedLine)) setOpenLine(wantedLine);
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete("line");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [wantedLine, lines, setParams]);
+
+  /** A pick replaces the deep link: the URL stops naming a file it no longer shows. */
+  const forgetDeepLink = () => {
+    if (!params.has("dossier") && !params.has("line")) return;
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete("dossier");
+        next.delete("line");
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
   const current = lines.find((l) => l.costing_line_id === openLine) || null;
   const reasonSeed = lines.find((l) => l.costing_line_id === reasonLine) || null;
 
@@ -639,10 +675,12 @@ export function ReconciliationPage() {
             value={dossierId || null}
             onSelect={(file) => {
               setDrafts({});
+              forgetDeepLink();
               setDossierId(file.dossier_id);
             }}
             onClear={() => {
               setDrafts({});
+              forgetDeepLink();
               setDossierId("");
             }}
           />

@@ -43,6 +43,7 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import { PageHeader } from "@/components/data-list";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
@@ -64,7 +65,9 @@ import { TASK_PRIORITIES, TASK_STATUSES } from "../api";
 import type { Audience, AnalyticsResponse, TaskPriority, TaskStatus } from "../api";
 import { useWorkspaceAnalytics, useWorkspaceContext } from "../hooks";
 import { AUDIENCE_LABEL, PRIORITY_LABEL, STATUS_LABEL } from "../labels";
-import { tenantDateTimeFmt, tenantToday, addTenantDays } from "../time";
+import { tenantDateTimeFmt, tenantToday, tenantDay, addTenantDays } from "../time";
+import { dateDmy, zoneCity } from "@/lib/format";
+import { useCan } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
 import { tr, trc, tv } from "@/lib/i18n";
 import { useIsDesktop, useMediaQuery } from "@/lib/use-media-query";
@@ -516,9 +519,11 @@ export function AnalyticsPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
+        eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("Analytics")}
         description={tr("How operational work is moving: what is open, what is late, how long things take, and what is waiting on something else. Every figure is the same tasks the Tasks list shows, counted, and each one opens that list filtered the way it was counted. It is a report on work moving through a process. It is not an appraisal, a rating or a pay decision: those live in Empower HR, behind their own grants.")}
       />
+      <HubTabs />
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field label={tr("Period")} htmlFor="analytics-range">

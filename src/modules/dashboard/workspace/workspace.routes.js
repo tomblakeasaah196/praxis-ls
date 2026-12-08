@@ -47,7 +47,11 @@ tasks.patch("/:id", can("edit"), v.taskUpdate, t.updateTask);
 // consequences (completed_at, an event, the assignee's notification) that a
 // generic update should not have to reason about.
 tasks.post("/:id/status", can("edit"), v.statusChange, t.changeStatus);
-tasks.delete("/:id", can("delete"), t.deleteTask);
+// `edit`, not `delete` (D1, 08/12/2026): the creator of a task may delete it
+// without the delete grant, and anyone else needs it. The route cannot know
+// who wrote the task, so the controller reads the real `delete` grant and the
+// service decides with the row in hand (assertCanDeleteTask).
+tasks.delete("/:id", can("edit"), t.deleteTask);
 
 tasks.post("/:id/subtasks", can("edit"), v.subtaskAdd, t.addSubtask);
 // One PATCH for both a step's edits — tick it done and/or move its deadline.
@@ -90,7 +94,9 @@ events.get("/", can("view"), v.eventListQuery, t.listEvents);
 events.get("/:id", can("view"), t.getEvent);
 events.post("/", can("create"), v.eventCreate, t.createEvent);
 events.patch("/:id", can("edit"), v.eventUpdate, t.updateEvent);
-events.delete("/:id", can("delete"), t.deleteEvent);
+// `edit`, not `delete` (D1): the organiser may delete their own event
+// whatever their role. The service asks anyone else for MOD-00A delete.
+events.delete("/:id", can("edit"), t.deleteEvent);
 
 events.post("/:id/participants", can("edit"), v.participantAdd, t.addParticipant);
 events.patch("/:id/participants/:participantId/response", can("edit"), v.participantRespond, t.respondParticipant);

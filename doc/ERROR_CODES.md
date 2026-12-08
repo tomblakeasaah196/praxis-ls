@@ -176,7 +176,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATEGORY_LOCKED` | 422 | 2× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
 | `CERTIFIED_NOT_AVAILABLE` | — | 2× | — |
-| `CLASH_DETECTED` | 409 | 2× | — |
+| `CLASH_DETECTED` | 409 | 1× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
 | `CLIENT_HAS_HISTORY` | — | 1× | — |
 | `CLIENT_NOT_DRAFT` | 409 | 2× | — |
@@ -260,7 +260,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ENTRY_NOT_ON_ACCOUNT` | 400 | 1× | — |
 | `ENVELOPE_IN_FLIGHT` | 409 | 1× | — |
 | `ESIGN_UNAVAILABLE` | 409 | 2× | — |
-| `EVENT_FORBIDDEN` | 403 | 1× | — |
+| `EVENT_FORBIDDEN` | 403 | 2× | — |
 | `EVERY_LINE_NEEDS_BUDGET` | — | 1× | — |
 | `EXISTS` | 409 | 3× | — |
 | `FEATURE_DISABLED` | 403 | 4× | — |
@@ -442,7 +442,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 854× | — |
+| `NOT_FOUND` | 404, 422 | 856× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -585,7 +585,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAYSLIP_NOT_ISSUED` | 422 | 1× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
-| `PERMISSION_DENIED` | 403 | 14× | — |
+| `PERMISSION_DENIED` | 403 | 15× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 4× | — |
 | `PIN_EXPIRED` | 422 | 1× | — |
