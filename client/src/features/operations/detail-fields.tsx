@@ -245,6 +245,7 @@ function GeneratedControl({
           </span>
         )}
       </span>
+      {/* @access:open unlocks a generated field of the form it sits in; nothing is written until that form is saved */}
       <button
         type="button"
         onClick={() => setUnlocked(true)}

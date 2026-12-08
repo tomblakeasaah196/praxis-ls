@@ -103,7 +103,7 @@ function WorkOrderDetail({
   const rows = parts.data || [];
   // Advancing is `edit`, ending the record is `approve`: the same map the
   // route mounts, so only the moves this role may make are offered.
-  const transitions: Transition[] = (TRANSITIONS[order.status] || [])
+  const mayTransitions: Transition[] = (TRANSITIONS[order.status] || [])
     .filter((s) => can(transitionActions.actionFor(transitionActions.workOrderStatus, s)))
     .map((s) => ({
       to: s,
@@ -127,7 +127,7 @@ function WorkOrderDetail({
         <StatusActionBar
           status={order.status}
           tone={STATUS_TONE[order.status]}
-          transitions={transitions}
+          transitions={mayTransitions}
           onTransition={toState}
           busyKey={busy}
         >

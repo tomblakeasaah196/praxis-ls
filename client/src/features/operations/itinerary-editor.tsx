@@ -42,7 +42,7 @@ import { Pill } from "@/components/ui/pill";
 import { useOptionalToast } from "@/components/ui/toast";
 import { PlacePicker } from "@/components/operations/place-picker";
 import { SearchSelect } from "@/components/ui/search-select";
-import { useCanUseModule } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/operations-api";
@@ -121,6 +121,8 @@ const sameLegs = (a: DraftLeg[], b: DraftLeg[]) =>
   JSON.stringify(a.map(toWireLeg)) === JSON.stringify(b.map(toWireLeg));
 
 export function ItineraryEditor({ dossierId }: { dossierId: string }) {
+  // The legs are saved with PUT /operations/:id/itinerary, MOD-29 `edit`.
+  const can = useCan("MOD-29");
   const data = useResource(() => api.getItinerary(dossierId), [dossierId]);
   const canCreatePlace = useCanUseModule("MOD-29");
   const toast = useOptionalToast();
@@ -252,9 +254,11 @@ export function ItineraryEditor({ dossierId }: { dossierId: string }) {
         </div>
         <div className="flex items-center gap-2">
           {dirty && <Pill tone="orange">Unsaved changes</Pill>}
-          <Button size="sm" variant="outline" onClick={add} disabled={busy}>
-            Add leg
-          </Button>
+          {can("edit") && (
+            <Button size="sm" variant="outline" onClick={add} disabled={busy}>
+              Add leg
+            </Button>
+          )}
         </div>
       </div>
 
@@ -303,35 +307,37 @@ export function ItineraryEditor({ dossierId }: { dossierId: string }) {
                 {fromTemplate && <Pill tone="mute">From the service type</Pill>}
                 {leg.is_optional && <Pill tone="mute">{tr("Optional")}</Pill>}
               </span>
-              <span className="flex items-center gap-1">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Move ${LEG_LABEL[leg.leg_type]} earlier`}
-                  disabled={i === 0 || busy}
-                  onClick={() => move(i, -1)}
-                >
-                  ↑
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Move ${LEG_LABEL[leg.leg_type]} later`}
-                  disabled={i === legs.length - 1 || busy}
-                  onClick={() => move(i, 1)}
-                >
-                  ↓
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Remove ${LEG_LABEL[leg.leg_type]}`}
-                  disabled={busy}
-                  onClick={() => remove(i)}
-                >
-                  Remove
-                </Button>
-              </span>
+              {can("edit") && (
+                <span className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Move ${LEG_LABEL[leg.leg_type]} earlier`}
+                    disabled={i === 0 || busy}
+                    onClick={() => move(i, -1)}
+                  >
+                    ↑
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Move ${LEG_LABEL[leg.leg_type]} later`}
+                    disabled={i === legs.length - 1 || busy}
+                    onClick={() => move(i, 1)}
+                  >
+                    ↓
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Remove ${LEG_LABEL[leg.leg_type]}`}
+                    disabled={busy}
+                    onClick={() => remove(i)}
+                  >
+                    Remove
+                  </Button>
+                </span>
+              )}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -519,26 +525,28 @@ export function ItineraryEditor({ dossierId }: { dossierId: string }) {
 
       {error && <ErrorState message={error} />}
 
-      <div className="flex items-center gap-2">
-        <Button size="sm" onClick={save} loading={busy} disabled={!dirty}>
-          Save itinerary
-        </Button>
-        {dirty && (
-          <Button size="sm" variant="ghost" onClick={revert} disabled={busy}>
-            Revert
+      {can("edit") && (
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={save} loading={busy} disabled={!dirty}>
+            Save itinerary
           </Button>
-        )}
-        {/* Why the button is grey, beside it: there is nothing new to save. */}
-        {!dirty && !busy && legs.length > 0 && (
-          <span role="status" className="text-sm text-muted-foreground">
-            {justSaved ? (
-              <Pill tone="ok">{tr("Saved")}</Pill>
-            ) : (
-              tr("All changes saved")
-            )}
-          </span>
-        )}
-      </div>
+          {dirty && (
+            <Button size="sm" variant="ghost" onClick={revert} disabled={busy}>
+              Revert
+            </Button>
+          )}
+          {/* Why the button is grey, beside it: there is nothing new to save. */}
+          {!dirty && !busy && legs.length > 0 && (
+            <span role="status" className="text-sm text-muted-foreground">
+              {justSaved ? (
+                <Pill tone="ok">{tr("Saved")}</Pill>
+              ) : (
+                tr("All changes saved")
+              )}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

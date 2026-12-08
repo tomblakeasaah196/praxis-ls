@@ -474,19 +474,19 @@ export function ReceivablesPage() {
     {
       key: "_a",
       label: "",
-      render: (r) => (
-        // <RowActions> rather than the hand-rolled click shield these five
-        // screens carried: it is the same six lines, and it is also where the
-        // row-action button height is bounded so the row honours the density
-        // preference (Phase 5).
-        <RowActions>
-          {r.status === "DRAFT" && (
+      // POST /receivables/:id/post is MOD-52 `approve`.
+      render: (r) =>
+        r.status === "DRAFT" && can("approve") ? (
+          // <RowActions> rather than the hand-rolled click shield these five
+          // screens carried: it is the same six lines, and it is also where the
+          // row-action button height is bounded so the row honours the density
+          // preference (Phase 5).
+          <RowActions>
             <Button size="sm" variant="outline" onClick={() => setPosting(r)}>
               Post
             </Button>
-          )}
-        </RowActions>
-      ),
+          </RowActions>
+        ) : null,
     },
   ];
 

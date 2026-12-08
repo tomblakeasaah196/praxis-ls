@@ -41,6 +41,7 @@ import { MilestoneChain } from "./milestone-chain";
 import { MilestoneAttribution } from "./milestone-attribution";
 import { QTickets } from "./q-tickets";
 import { TemplateForm } from "@/features/masterdata/service-type-template-form";
+import { useCan } from "@/lib/route-access";
 
 /** The two views of this screen. Content is rendered by <TabsContent> below
  *  rather than carried here, so the strip can sit in a row of its own. */
@@ -151,6 +152,9 @@ function TemplateStagesBody({
   onActivate: (tpl: api.MilestoneTemplate) => void;
   activating: string | null;
 }) {
+  // Editing publishes a new version, POST /milestones/templates (MOD-31
+  // `create`); activating one is /templates/:id/activate (`approve`).
+  const can = useCan("MOD-31");
   const stages = tpl.stages || [];
   // The header counts: what a reader wants before scanning 20 rows. Derived
   // rather than stored — `stage_count` is the register's number and these are
@@ -203,11 +207,14 @@ function TemplateStagesBody({
 
       <StageLegend />
 
+      {(can("create") || (!tpl.is_active && can("approve"))) && (
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => onEdit(tpl)}>
-          {tpl.is_active ? "Edit chain" : "Edit & publish as new version"}
-        </Button>
-        {!tpl.is_active && (
+        {can("create") && (
+          <Button size="sm" variant="outline" onClick={() => onEdit(tpl)}>
+            {tpl.is_active ? "Edit chain" : "Edit & publish as new version"}
+          </Button>
+        )}
+        {!tpl.is_active && can("approve") && (
           <Button
             size="sm"
             variant="outline"
@@ -219,6 +226,7 @@ function TemplateStagesBody({
           </Button>
         )}
       </div>
+      )}
     </div>
   );
 }
@@ -295,6 +303,9 @@ function NewTemplatePicker({
 }
 
 function TemplatesPanel() {
+  // A template is published with POST /milestones/templates (MOD-31 `create`)
+  // and a superseded version re-activated with /:id/activate (`approve`).
+  const can = useCan("MOD-31");
   const templates = useList<api.MilestoneTemplate>("/milestones/templates");
   // Which template is being READ. On desktop this opens a wide modal; below
   // 1024px the panel hands the whole surface over to the reader instead (see
@@ -366,7 +377,7 @@ function TemplatesPanel() {
           >
             Read stages
           </Button>
-          {!r.is_active && (
+          {!r.is_active && can("approve") && (
             // The rollback publishing could never express: re-activate this
             // exact version instead of minting a byte-identical "v4".
             <Button
@@ -511,7 +522,7 @@ function TemplatesPanel() {
               }`
             : ""}
         </p>
-        <Button onClick={() => setPicking(true)}>New template</Button>
+        {can("create") && <Button onClick={() => setPicking(true)}>New template</Button>}
       </div>
 
       {error && <ErrorState message={error} />}
@@ -525,7 +536,7 @@ function TemplatesPanel() {
         empty={{
           title: "No templates",
           hint: "Publish one. It is the chain every new file of that service type opens with.",
-          action: <Button onClick={() => setPicking(true)}>New template</Button>,
+          action: can("create") && <Button onClick={() => setPicking(true)}>New template</Button>,
         }}
       />
 

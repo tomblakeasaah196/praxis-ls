@@ -23,6 +23,7 @@ import {
   blankInvLine,
 } from "./shared";
 import { DictLineCell } from "./line-picker";
+import { useCan } from "@/lib/route-access";
 
 export function InvoiceDraftForm({
   open,
@@ -33,6 +34,7 @@ export function InvoiceDraftForm({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  const can = useCan("MOD-51");
   const { opts: entities } = useOptions(fin.loadEntities, open);
   const { opts: clients } = useOptions(fin.loadClients, open);
   const [entityId, setEntityId] = React.useState("");
@@ -88,6 +90,8 @@ export function InvoiceDraftForm({
       setBusy(false);
     }
   }
+
+  if (!can("create")) return null;
 
   return (
     <Modal
@@ -237,6 +241,7 @@ export function InvoiceSubmitForm({
   onClose: () => void;
   onSubmitted: () => void;
 }) {
+  const can = useCan("MOD-51");
   const [entryDate, setEntryDate] = React.useState(fin.today());
   const [sourceRef, setSourceRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -291,6 +296,8 @@ export function InvoiceSubmitForm({
       setBusy(false);
     }
   }
+
+  if (!can("edit")) return null;
 
   return (
     <Modal

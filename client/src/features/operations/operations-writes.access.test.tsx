@@ -1,0 +1,141 @@
+/**
+ * AN OPERATIONS FILE OFFERS ONLY THE CHANGES THE ROLE MAY MAKE.
+ *
+ * Two real surfaces of the file 360, end to end:
+ *
+ *   The milestone chain. Start, Complete, Reopen, Re-forecast, Public details
+ *   and inserting a stage are all MOD-31 `edit` on /milestones. A role that
+ *   could read the chain was offered every one of them until 08/12/2026.
+ *
+ *   Client queries. "Log a query" is `POST /q-tickets`, MOD-31 `create`.
+ *
+ * The rest of the operations sweep (containers, itinerary, signatures, the new
+ * file wizard, documents, templates) uses the same `useCan` predicate.
+ */
+import type { ReactElement } from "react";
+import { describe, it, expect, vi } from "vitest";
+import { screen } from "@testing-library/react";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import type { NavAccess } from "@/lib/nav-access";
+
+// Hoisted above every import below, which is why the screens are imported after.
+vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+import { MilestoneChain } from "./milestone-chain";
+import { QTickets } from "./q-tickets";
+
+const CHAIN = [
+  {
+    milestone_instance_id: "m-1",
+    code: "ARRIVAL",
+    label: "Vessel arrival",
+    status: "DONE",
+    is_client_visible: true,
+  },
+  {
+    milestone_instance_id: "m-2",
+    code: "CUSTOMS",
+    label: "Customs release",
+    status: "IN_PROGRESS",
+    is_client_visible: true,
+  },
+];
+
+const TICKETS = [
+  {
+    q_ticket_id: "q-1",
+    subject: "When does the container leave the port?",
+    status: "OPEN",
+    created_at: "2026-12-01T09:00:00Z",
+  },
+];
+
+function shell(access: Partial<NavAccess>, ui: ReactElement) {
+  return renderScreen(
+    <ShellContext.Provider
+      value={{
+        access: {
+          modules: ["MOD-29", "MOD-31"],
+          groups: [],
+          byGroup: {},
+          isCeo: false,
+          version: "v",
+          ...access,
+        },
+        ready: true,
+        resolved: true,
+        prefs: EMPTY_SHELL_PREFS,
+        setPrefs: () => {},
+        grantNotice: null,
+        dismissGrantNotice: () => {},
+      }}
+    >
+      {ui}
+    </ShellContext.Provider>,
+    {
+      path: "/operations/files/d-1",
+      routes: { "/milestones/dossier/d-1": CHAIN, "/q-tickets": TICKETS },
+    },
+  );
+}
+
+const btn = (name: string) => screen.queryAllByRole("button", { name })[0] ?? null;
+
+describe("Milestone chain: every change follows the edit grant", () => {
+  const chain = () => screen.findAllByText("Vessel arrival");
+
+  it("draws no change for a role that can only read the chain", async () => {
+    shell({ actions: {} }, <MilestoneChain dossierId="d-1" />);
+    await chain();
+    expect(btn("Re-forecast")).not.toBeInTheDocument();
+    expect(btn("Reopen")).not.toBeInTheDocument();
+    expect(btn("Complete")).not.toBeInTheDocument();
+    expect(btn("Public details")).not.toBeInTheDocument();
+  });
+
+  it("draws them for a role that may edit milestones", async () => {
+    shell({ actions: { "MOD-31": ["edit"] } }, <MilestoneChain dossierId="d-1" />);
+    await chain();
+    expect(btn("Re-forecast")).toBeInTheDocument();
+    expect(btn("Reopen")).toBeInTheDocument();
+    expect(btn("Complete")).toBeInTheDocument();
+  });
+
+  it("is not satisfied by `edit` on the operations file itself", async () => {
+    // MOD-29 edits the file; the chain is MOD-31 and asks for its own grant.
+    shell({ actions: { "MOD-29": ["edit"] } }, <MilestoneChain dossierId="d-1" />);
+    await chain();
+    expect(btn("Reopen")).not.toBeInTheDocument();
+  });
+
+  it("draws them for the CEO, who holds everything", async () => {
+    shell({ isCeo: true, actions: {} }, <MilestoneChain dossierId="d-1" />);
+    await chain();
+    expect(btn("Reopen")).toBeInTheDocument();
+  });
+});
+
+describe("Client queries: Log a query follows the create grant", () => {
+  const list = () => screen.findAllByText("When does the container leave the port?");
+
+  it("is not drawn for a role that can only read the queries", async () => {
+    shell({ actions: {} }, <QTickets dossierId="d-1" />);
+    await list();
+    expect(btn("Log a query")).not.toBeInTheDocument();
+  });
+
+  it("is not satisfied by `edit`, which answers a query and raises none", async () => {
+    shell({ actions: { "MOD-31": ["edit"] } }, <QTickets dossierId="d-1" />);
+    await list();
+    expect(btn("Log a query")).not.toBeInTheDocument();
+  });
+
+  it("is drawn for a role that may create", async () => {
+    shell({ actions: { "MOD-31": ["create"] } }, <QTickets dossierId="d-1" />);
+    await list();
+    expect(btn("Log a query")).toBeInTheDocument();
+  });
+});

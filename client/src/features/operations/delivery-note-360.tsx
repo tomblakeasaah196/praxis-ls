@@ -548,24 +548,30 @@ export function DeliveryNote360({
           Confirm delivery
         </Button>
       )}
+      {/* The signatures engine is the vault's (MOD-64): countersigning is POST
+          /signatures/internal (`approve`), sending is POST /signature-requests (`create`). */}
       {data.status !== "DRAFT" && data.status !== "CANCELLED" && (
         <>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => setSignOpen(true)}
-          >
-            Sign electronically
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => setSendOpen(true)}
-          >
-            Send for signature
-          </Button>
+          {mayWrite("approve", "MOD-64") && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setSignOpen(true)}
+            >
+              Sign electronically
+            </Button>
+          )}
+          {mayWrite("create", "MOD-64") && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setSendOpen(true)}
+            >
+              Send for signature
+            </Button>
+          )}
         </>
       )}
       {can("CANCELLED") && (

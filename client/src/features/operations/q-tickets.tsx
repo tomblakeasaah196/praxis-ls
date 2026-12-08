@@ -27,6 +27,7 @@ import { errMsg, useResource } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
 import { stageLabel } from "@/lib/stage-name";
 import { tenant } from "@/lib/api-client";
+import { useCan } from "@/lib/route-access";
 
 export type QTicket = {
   q_ticket_id: string;
@@ -82,6 +83,8 @@ function TicketThread({
   onChanged: () => void;
   onClose: () => void;
 }) {
+  // Replying and resolving are MOD-31 `edit` (/q-tickets/:id/replies, /resolve).
+  const can = useCan("MOD-31");
   const data = useResource(() => getTicket(ticketId), [ticketId]);
   const [body, setBody] = React.useState("");
   const [internal, setInternal] = React.useState(false);
@@ -138,16 +141,18 @@ function TicketThread({
         ) : null
       }
       footer={
-        <>
-          {t && t.status !== "RESOLVED" && (
-            <Button variant="outline" onClick={close} loading={busy}>
-              Mark resolved
+        can("edit") ? (
+          <>
+            {t && t.status !== "RESOLVED" && (
+              <Button variant="outline" onClick={close} loading={busy}>
+                Mark resolved
+              </Button>
+            )}
+            <Button onClick={send} loading={busy} disabled={busy || !body.trim()}>
+              Reply
             </Button>
-          )}
-          <Button onClick={send} loading={busy} disabled={busy || !body.trim()}>
-            Reply
-          </Button>
-        </>
+          </>
+        ) : undefined
       }
     >
       {data.error ? (
@@ -277,6 +282,8 @@ function RaiseDialog({
 }
 
 export function QTickets({ dossierId }: { dossierId?: string }) {
+  // Raising a query is POST /q-tickets, MOD-31 `create`.
+  const can = useCan("MOD-31");
   const list = useResource(() => listTickets(dossierId), [dossierId]);
   const [open, setOpen] = React.useState<string | null>(null);
   const [raising, setRaising] = React.useState(false);
@@ -293,7 +300,7 @@ export function QTickets({ dossierId }: { dossierId?: string }) {
           Client queries raised against a milestone. Answering here keeps the
           question, the answer and the file in one place.
         </p>
-        {dossierId && (
+        {dossierId && can("create") && (
           <Button size="sm" variant="outline" onClick={() => setRaising(true)}>
             Log a query
           </Button>

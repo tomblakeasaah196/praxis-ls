@@ -362,18 +362,27 @@ export function OfficeExpensesPage() {
     {
       key: "_a",
       label: "",
+      // PATCH /office-expenses/:id is MOD-77 `edit`, /:id/post is `approve`,
+      // DELETE is `delete`.
       render: (r) =>
-        r.status === "DRAFT" ? (
+        r.status === "DRAFT" &&
+        (can("edit") || can("approve") || can("delete")) ? (
           <RowActions>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
-              Edit
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setPosting(r)}>
-              Post
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => removeDraft(r)}>
-              Delete
-            </Button>
+            {can("edit") && (
+              <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
+                Edit
+              </Button>
+            )}
+            {can("approve") && (
+              <Button size="sm" variant="outline" onClick={() => setPosting(r)}>
+                Post
+              </Button>
+            )}
+            {can("delete") && (
+              <Button size="sm" variant="ghost" onClick={() => removeDraft(r)}>
+                Delete
+              </Button>
+            )}
           </RowActions>
         ) : null,
     },

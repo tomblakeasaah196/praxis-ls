@@ -110,6 +110,9 @@ function VehicleDetail({
   vehicle: api.Vehicle;
   onChanged: () => void;
 }) {
+  // A vehicle's status moves on PATCH /vehicles/:id, which is MOD-39 `edit`
+  // whatever the target, so every move asks for the same action.
+  const can = useCan("MOD-39");
   const [vehicle, setVehicle] = React.useState(initial);
   React.useEffect(() => setVehicle(initial), [initial]);
   const [tab, setTab] = React.useState<Tab>("Work orders");
@@ -174,19 +177,21 @@ function VehicleDetail({
             </p>
           </div>
           <TransitionButtons
-            items={(LADDER[vehicle.status || ""] || []).map(
-              (s): Transition => ({
-                to: s,
-                label:
-                  s === "ACTIVE"
-                    ? "Reactivate"
-                    : s === "INACTIVE"
-                      ? "Deactivate"
-                      : "Dispose",
-                variant: s === "DISPOSED" ? "outline" : "default",
-                loading: busy === s,
-              }),
-            )}
+            items={(LADDER[vehicle.status || ""] || [])
+              .filter(() => can("edit"))
+              .map(
+                (s): Transition => ({
+                  to: s,
+                  label:
+                    s === "ACTIVE"
+                      ? "Reactivate"
+                      : s === "INACTIVE"
+                        ? "Deactivate"
+                        : "Dispose",
+                  variant: s === "DISPOSED" ? "outline" : "default",
+                  loading: busy === s,
+                }),
+              )}
             onTransition={toStatus}
           />
         </div>
