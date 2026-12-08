@@ -698,7 +698,7 @@ function LangPick({
           className={cn(
             "px-2.5 py-1 text-xs font-semibold uppercase tracking-wide transition-colors",
             value === l
-              ? "bg-[rgb(var(--accent))] text-white"
+              ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-[rgb(var(--ink)/0.06)]",
           )}
         >

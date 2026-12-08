@@ -1266,7 +1266,7 @@ export function AppShell() {
                 tabIndex={-1}
                 key={env}
                 className={cn(
-                  "relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain overflow-x-hidden p-4 pb-24 focus:outline-none md:p-6 md:pb-6 2xl:px-8",
+                  "relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain overflow-x-hidden p-4 pb-[10.5rem] focus:outline-none md:p-6 md:pb-6 2xl:px-8",
                   (chatWorkstation || immersive) && "overflow-hidden",
                   // Edge to edge: no gutter, and no clearance for a bottom nav
                   // that is not drawn.
@@ -1306,7 +1306,16 @@ export function AppShell() {
                   </ErrorBoundary>
                   {/*
                     THE END OF THE PAGE, restored. Its height mirrors <main>'s
-                    padding-bottom (`pb-24 md:pb-6`), and it has to change with it.
+                    padding-bottom (`pb-[10.5rem] md:pb-6`), and it has to change with it.
+
+                    10.5rem is the Quick actions button's clearance, not the bottom
+                    nav's: the button floats 6rem up (floating-actions.tsx) and is
+                    3.5rem tall, plus 1rem of air. At 6rem (the nav alone) the last
+                    56px of every long page could not be scrolled clear of the
+                    button, which sat on the right-hand end of whatever was there:
+                    Analytics' "Next" on a phone was half under it with the scroll
+                    at its end (seen filming, 08/12/2026). layout-clearance.test.ts
+                    holds the two numbers together.
 
                     The wrapper above is `h-full` so full-height screens (the comms
                     chat, the AI workspace) keep their height chain — but a LONG
@@ -1329,7 +1338,7 @@ export function AppShell() {
                   */}
                   <div
                     aria-hidden
-                    className={cn("pointer-events-none h-24 md:h-6", immersive && "max-md:hidden")}
+                    className={cn("pointer-events-none h-[10.5rem] md:h-6", immersive && "max-md:hidden")}
                   />
                 </PullToRefresh>
               </main>

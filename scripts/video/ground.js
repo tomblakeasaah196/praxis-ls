@@ -307,13 +307,41 @@ async function freshCode(secret, margin = 14) {
   return codeFor(secret);
 }
 
+/** The day the pictures are taken on (scripts/guide/shoot.js CLOCK), and the default "today" of the workspace week. */
+const WORKSPACE_DAY = "2026-12-01";
+
+/**
+ * `iso` (YYYY-MM-DD, or with THH:mm) moved by the days between `from` and `to`, wall-clock time kept: the
+ * workspace week built around another "today" (ensureWorkspaceData).
+ */
+function shiftDay(iso, from, to) {
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+  const [date, time] = iso.split("T");
+  const moved = new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+  return time ? `${moved}T${time}` : moved;
+}
+
+/** The RRULE weekday of a YYYY-MM-DD(THH:mm) date. */
+const byDay = (iso) => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][new Date(`${iso.slice(0, 10)}T00:00:00Z`).getUTCDay()];
+
+/** The month `n` months before `day`'s, as YYYY-MM (a payroll period). */
+function monthBefore(day, n) {
+  const d = new Date(`${day.slice(0, 7)}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - n);
+  return d.toISOString().slice(0, 7);
+}
+
 /**
  * A working week in TEST for the cast, so My Workspace is not a page of empty states
  * (doc/manual/my-workspace.md). Brice Mbarga is the person the pictures follow: his board has work in
  * every column, a task that waits on another, a blocked one, steps with deadlines, a child task for
  * Carine and a weekly one; his calendar has a meeting Nadège organised, a call of his own and a
  * delivery; his bell has what those actions sent; My HR has leave, two payslips and November's
- * attendance. Dates sit around 01/12/2026, the day every picture is taken on (scripts/guide/shoot.js).
+ * attendance.
+ *
+ * `day` is the "today" the week is built around (YYYY-MM-DD). The pictures are taken on a clock pinned to
+ * 01/12/2026 (scripts/guide/shoot.js), which is the default; a video is filmed on the real date, so its scene
+ * passes today and every date moves by the same number of days (`shiftDay`), weekly rules included.
  *
  * The tasks and events go through the product's own service, so the notifications and the audit trail
  * are the ones a person's actions would leave. The HR rows are written as the TEST sample data writes
@@ -321,7 +349,8 @@ async function freshCode(secret, margin = 14) {
  * script can call without running the month. Loaded once: a TEST that has any of Brice's tasks is left
  * alone, so a picture retaken tomorrow meets the same week. Nothing is mailed.
  */
-async function ensureWorkspaceData(log = console.warn) {
+async function ensureWorkspaceData(log = console.warn, { day = WORKSPACE_DAY } = {}) {
+  const at = (iso) => shiftDay(iso, WORKSPACE_DAY, day);
   const service = require("../../src/modules/dashboard/workspace/tasks.service");
   const emailService = require("../../src/services/email.service");
   const client = await tenantClient(SLUG, "sandbox");
@@ -353,12 +382,12 @@ async function ensureWorkspaceData(log = console.warn) {
     // His board: one task in each column, one late, one waiting on another, one blocked.
     const bl = await task(brice, {
       title: "Chase the BL for the Kribi container", priority: "HIGH", status: "TO_DO",
-      due_at: "2026-12-01T11:30", assigned_to: brice.user_id,
+      due_at: at("2026-12-01T11:30"), assigned_to: brice.user_id,
       description: "The shipping line promised the original bill of lading by Tuesday.",
       ...(file ? { dossier_id: file.dossier_id } : {}),
       subtasks: [
-        { title: "Call the shipping line", due_at: "2026-12-01T09:30" },
-        { title: "Send the telex release request", due_at: "2026-12-01T15:00" },
+        { title: "Call the shipping line", due_at: at("2026-12-01T09:30") },
+        { title: "Send the telex release request", due_at: at("2026-12-01T15:00") },
         { title: "File the BL in the vault" },
       ],
       reminders: [{ reminder_minutes: 60 }],
@@ -367,33 +396,33 @@ async function ensureWorkspaceData(log = console.warn) {
     if (steps[0]) await service.patchSubtask(client, ctx(brice), bl.task_id, steps[0].task_subtask_id, { is_done: true });
     const inspection = await task(nadege, {
       title: "Book the customs inspection", priority: "URGENT", status: "IN_PROGRESS",
-      due_at: "2026-12-01T16:00", assigned_to: brice.user_id,
+      due_at: at("2026-12-01T16:00"), assigned_to: brice.user_id,
       ...(file ? { dossier_id: file.dossier_id } : {}),
     });
     const notice = await task(brice, {
       title: "Send the arrival notice to the client", priority: "NORMAL", status: "IN_REVIEW",
-      due_at: "2026-12-02T10:00", assigned_to: brice.user_id,
+      due_at: at("2026-12-02T10:00"), assigned_to: brice.user_id,
     });
     await service.addDependency(client, ctx(brice), notice.task_id, { depends_on_task_id: inspection.task_id }, "all");
-    await task(brice, { title: "Collect the delivery order", priority: "HIGH", due_at: "2026-11-28T17:00", assigned_to: brice.user_id });
-    const charges = await task(brice, { title: "Reconcile the port charges", priority: "NORMAL", due_at: "2026-11-30T17:00", assigned_to: brice.user_id });
+    await task(brice, { title: "Collect the delivery order", priority: "HIGH", due_at: at("2026-11-28T17:00"), assigned_to: brice.user_id });
+    const charges = await task(brice, { title: "Reconcile the port charges", priority: "NORMAL", due_at: at("2026-11-30T17:00"), assigned_to: brice.user_id });
     await service.changeStatus(client, ctx(brice), charges.task_id, "DONE", "all");
-    const permit = await task(brice, { title: "Renew the port access badge", priority: "LOW", due_at: "2026-12-04T12:00", assigned_to: brice.user_id });
+    const permit = await task(brice, { title: "Renew the port access badge", priority: "LOW", due_at: at("2026-12-04T12:00"), assigned_to: brice.user_id });
     await service.raiseBlockage(client, ctx(brice), permit.task_id, {
       note: "Waiting for the port authority to reopen the badge office.",
-      estimated_resolve_at: "2026-12-03T09:00",
+      estimated_resolve_at: at("2026-12-03T09:00"),
     }, "all");
     await task(brice, {
-      title: "Send the weekly port status report", priority: "NORMAL", due_at: "2026-12-07T09:00",
-      assigned_to: brice.user_id, recurrence_rule: "FREQ=WEEKLY;BYDAY=MO",
+      title: "Send the weekly port status report", priority: "NORMAL", due_at: at("2026-12-07T09:00"),
+      assigned_to: brice.user_id, recurrence_rule: `FREQ=WEEKLY;BYDAY=${byDay(at("2026-12-07"))}`,
     });
-    // A file's work split between two people: Carine takes the export side.
+    // A file's work split between two people: Nadège gives it to Brice, who hands the export side to Carine.
     const clear = await task(nadege, {
-      title: "Clear the December reefer shipment", priority: "HIGH", due_at: "2026-12-05T17:00", assigned_to: brice.user_id,
+      title: "Clear the December reefer shipment", priority: "HIGH", due_at: at("2026-12-05T17:00"), assigned_to: brice.user_id,
       ...(files[1] ? { dossier_id: files[1].dossier_id } : {}),
     });
-    await service.addChildTask(client, ctx(nadege), clear.task_id, {
-      title: "Prepare the export declaration", priority: "NORMAL", due_at: "2026-12-03T17:00", assigned_to: carine.user_id,
+    await service.addChildTask(client, ctx(brice), clear.task_id, {
+      title: "Prepare the export declaration", priority: "NORMAL", due_at: at("2026-12-03T17:00"), assigned_to: carine.user_id,
     }, "all");
     await service.addWatcher(client, ctx(brice), bl.task_id, nadege.user_id, "all");
     await service.pingTask(client, ctx(nadege), inspection.task_id, { user_ids: [brice.user_id], message: "The inspector can come at 14:00." }, "all");
@@ -401,7 +430,7 @@ async function ensureWorkspaceData(log = console.warn) {
     // His calendar: a meeting Nadège organised, a call of his own, a delivery later in the week.
     const meeting = await service.createEvent(client, ctx(nadege), {
       title: "Weekly operations meeting", event_type: "meeting", location: "Douala office, meeting room",
-      start_at: "2026-12-01T14:00", end_at: "2026-12-01T15:00",
+      start_at: at("2026-12-01T14:00"), end_at: at("2026-12-01T15:00"),
       participants: [{ user_id: brice.user_id }, { user_id: carine.user_id }, { user_id: patrick.user_id }],
       reminders: [{ reminder_minutes: 15 }],
     });
@@ -409,22 +438,95 @@ async function ensureWorkspaceData(log = console.warn) {
     if (mine) await service.respondParticipant(client, ctx(brice), meeting.calendar_event_id, mine.calendar_participant_id || mine.participant_id, "ACCEPTED");
     await service.createEvent(client, ctx(brice), {
       title: "Call with the shipping line", event_type: "call",
-      start_at: "2026-12-01T11:00", end_at: "2026-12-01T11:30",
+      start_at: at("2026-12-01T11:00"), end_at: at("2026-12-01T11:30"),
     });
     await service.createEvent(client, ctx(brice), {
       title: "Container delivery to the client", event_type: "delivery", location: "Bonabéri warehouse",
-      start_at: "2026-12-03T08:00", end_at: "2026-12-03T12:00",
+      start_at: at("2026-12-03T08:00"), end_at: at("2026-12-03T12:00"),
     });
     await service.createEvent(client, ctx(brice), {
       title: "Port authority audit", event_type: "visit", all_day: true,
-      start_at: "2026-12-10", end_at: "2026-12-10",
+      start_at: at("2026-12-10"), end_at: at("2026-12-10"),
     });
+
+    // A month behind the week, so Analytics has something to count: work the team finished over the last four
+    // weeks (Throughput, Cycle Time, Burn-down), a few open tasks on Carine's and Nadège's desks (Workload), and
+    // the open work above written over the past days rather than all this morning. Each person's own tasks,
+    // assigned to themselves; Brice's were given to him by Nadège and closed by her, so his Recent Activity is
+    // this week's work and not a month of it. What that history sent him is read and dated in the past, so his
+    // bell is the week's. [title, created days ago, finished days ago]
+    const history = {
+      brice: [["Collect the delivery order for the November reefers", 27, 25], ["File the November customs declarations", 21, 15],
+        ["Chase the inspection report", 16, 14], ["Book the trucks for the Bonabéri delivery", 10, 9], ["Update the import tracker", 6, 5.6]],
+      carine: [["Prepare the cocoa export documents", 28, 21], ["Request the phytosanitary certificate", 19, 18],
+        ["Confirm the vessel booking for the reefers", 13, 9], ["Check the export declaration draft", 4, 3]],
+      nadege: [["Review the November operations report", 23, 19], ["Approve the November overtime rota", 12, 11.7],
+        ["Plan the December staffing", 8, 2], ["Check the port charges invoice", 3, 1]],
+    };
+    const ago = (n) => `($1::date + time '09:00') AT TIME ZONE 'Africa/Douala' - interval '${Number(n) * 24} hours'`;
+    const since = (await client.query("SELECT clock_timestamp() AS t")).rows[0].t;
+    for (const [key, rows] of Object.entries(history)) {
+      const by = key === "brice" ? nadege : people[key];
+      for (const [title, made, done] of rows) {
+        const t = await task(by, { title, priority: "NORMAL", assigned_to: people[key].user_id });
+        await service.changeStatus(client, ctx(by), t.task_id, "DONE", "all");
+        await client.query(
+          `UPDATE task SET created_at = ${ago(made)}, completed_at = ${ago(done)} + interval '6 hours', updated_at = ${ago(done)} + interval '6 hours'
+            WHERE task_id = $2`,
+          [day, t.task_id],
+        );
+      }
+    }
+    await client.query(
+      `UPDATE notification SET created_at = ($1::date + time '10:00') AT TIME ZONE 'Africa/Douala' - (2 + random() * 24) * interval '1 day'
+        WHERE created_at >= $2`,
+      [day, since],
+    );
+    await client.query("UPDATE notification SET read_at = created_at + interval '2 hours' WHERE read_at IS NULL AND created_at < $1::date - 1", [day]);
+    await task(carine, { title: "Book the reefer plug at the terminal", priority: "HIGH", due_at: at("2026-12-02T12:00"), assigned_to: carine.user_id });
+    await task(carine, { title: "Send the packing list to the client", priority: "NORMAL", due_at: at("2026-11-30T17:00"), assigned_to: carine.user_id });
+    await task(nadege, { title: "Approve the December overtime rota", priority: "NORMAL", due_at: at("2026-12-03T17:00"), assigned_to: nadege.user_id });
+    await client.query(
+      `UPDATE task SET created_at = least(${ago(1)} - random() * interval '8 days', coalesce(due_at - interval '2 days', 'infinity'))
+        WHERE completed_at IS NULL AND created_at > now() - interval '1 hour'`,
+      [day],
+    );
+    await client.query(`UPDATE task SET created_at = ${ago(6)}, completed_at = ${ago(1)} + interval '8 hours' WHERE task_id = $2`, [day, charges.task_id]);
 
     // What those actions sent arrived that morning, before the pictures' 10:00.
     await client.query(
-      `UPDATE notification SET created_at = timestamptz '2026-12-01 08:05:00+01' + (random() * interval '100 minutes')
+      `UPDATE notification SET created_at = ($1::date + time '08:05') AT TIME ZONE 'Africa/Douala' + (random() * interval '100 minutes')
         WHERE created_at > now() - interval '1 hour'`,
+      [day],
     );
+
+    // Cash he took for a file and still owes a receipt for (Today's "Cash to Account For"): a disbursed request on
+    // the sample costing's THC line, received by him the day before. Written as the sample data writes a costing:
+    // a cash request is a workflow of approvals and a treasury payment, which no script can run in one call.
+    const costing = (await client.query(
+      `SELECT c.costing_id, c.dossier_id, cl.costing_line_id, cl.label FROM costing c
+         JOIN costing_line cl ON cl.costing_id = c.costing_id
+        WHERE c.status = 'APPROVED_LOCKED' ORDER BY cl.label = 'THC' DESC, cl.line_no LIMIT 1`,
+    )).rows[0];
+    if (costing) {
+      const amount = 720000;
+      const cr = await client.query(
+        `INSERT INTO cash_request (dossier_id, costing_id, requested_by, amount, status, category, currency, exchange_rate_to_xaf,
+                                   amount_xaf, disbursed_amount, disbursement_method, beneficiary, approved_at)
+         VALUES ($1, $2, $3, $4::numeric, 'DISBURSED', 'OPS', 'XAF', 1, $4::numeric, $4::numeric, 'CASH', $5, now()) RETURNING cash_request_id`,
+        [costing.dossier_id, costing.costing_id, brice.user_id, amount, brice.full_name],
+      );
+      await client.query(
+        `INSERT INTO cash_request_line (cash_request_id, label, budget_amount, justification_required, costing_line_id, qty, unit_cost, line_no, source)
+         VALUES ($1, $2, $3::numeric, true, $4, 4, $3::numeric / 4, 1, 'IMPORTED')`,
+        [cr.rows[0].cash_request_id, costing.label, amount, costing.costing_line_id],
+      );
+      await client.query(
+        `INSERT INTO cash_request_payment (cash_request_id, amount, paid_on, memo, received_by, received_at, received_ack_kind)
+         VALUES ($1, $2, $3::date - 1, 'Terminal handling, four containers', $4, ($3::date - 1 + time '15:20') AT TIME ZONE 'Africa/Douala', 'IN_APP')`,
+        [cr.rows[0].cash_request_id, amount, day, brice.user_id],
+      );
+    }
 
     // My HR: the year's leave, two payslips, November's attendance.
     if (brice.employee_id) {
@@ -445,7 +547,7 @@ async function ensureWorkspaceData(log = console.warn) {
           [brice.employee_id, annual.leave_type_id],
         );
       }
-      for (const period of ["2026-10", "2026-11"]) {
+      for (const period of [monthBefore(day, 2), monthBefore(day, 1)]) {
         const run = await client.query(
           "INSERT INTO payroll_run (entity_id, period_code, status) VALUES ($1, $2, 'DISBURSED') RETURNING payroll_run_id",
           [emp.entity_id, period],
@@ -464,10 +566,10 @@ async function ensureWorkspaceData(log = console.warn) {
                 (d::date + time '07:52' + CASE WHEN extract(day FROM d) IN (6, 19) THEN interval '34 minutes' ELSE interval '0' END) AT TIME ZONE 'Africa/Douala',
                 (d::date + time '17:10') AT TIME ZONE 'Africa/Douala',
                 CASE WHEN extract(day FROM d) IN (6, 19) THEN 26 ELSE 0 END
-           FROM generate_series(date '2026-11-02', date '2026-11-30', interval '1 day') d
+           FROM generate_series(date_trunc('month', $2::date) - interval '1 month', date_trunc('month', $2::date) - interval '1 day', interval '1 day') d
           WHERE extract(isodow FROM d) < 6
          ON CONFLICT DO NOTHING`,
-        [brice.employee_id],
+        [brice.employee_id, day],
       );
     }
   } finally {
@@ -476,4 +578,4 @@ async function ensureWorkspaceData(log = console.warn) {
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

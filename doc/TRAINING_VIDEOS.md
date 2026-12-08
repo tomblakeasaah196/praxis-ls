@@ -14,6 +14,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | --- | --- | --- |
 | Introduction, part 1: Premiers pas (sign-in and the shell, desktop and phone, Getting Help) | `p1-first-steps.js` | Re-filmed 07/12/2026, 9:13, 11 chapters; manifest in `doc/manual/videos/`, sent to JBS Praxis to upload in Help Videos (§5) |
 | Introduction, part 2: Se connecter en toute sécurité (passkey, Quick PIN, lock screen, two-step) | `p2-secure-sign-in.js` | Re-filmed 07/12/2026, 5:46, 9 chapters; manifest in `doc/manual/videos/`, sent to JBS Praxis to upload in Help Videos (§5) |
+| My Workspace, part 1: Votre journée et votre travail (Today, Tasks, Calendar, Analytics) | `ws1-your-day.js` | Filmed 08/12/2026, 9:14, 9 chapters; manifest in `doc/manual/videos/`, 30 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -72,7 +73,9 @@ line under it and a rule, "Conçu par **JBS Praxis**" at the foot. The closing c
 drawn arrow glides to what is pressed. Real records, real clicks, nothing faked.
 
 **Phone.** The app at 390 × 860 inside a dark phone body (outer 430 × 905, screen 394 × 869), on a
-plain ground, with a label on the left: an eyebrow, a title (the person), a subtitle. No pointer: taps.
+plain ground, with a label on the left: an eyebrow, a title (the person), a subtitle. No pointer: taps. **Every video has a short
+phone segment** (about 40 seconds), showing what its chapter pictures on a phone; part 1 has Serge Ndzana's sign-in and
+bottom bar, part 2 his sign-in with a code.
 
 **The voice.** The narrator is French: Kokoro's `ff_siwis`, the only French voice Kokoro has (a
 woman), at speed 0.95 (about 155 words a minute). **The application stays in English on purpose**, so
@@ -88,6 +91,9 @@ them: the screen sets many labels in capitals (SIGN IN) while the page holds the
 the hands match names in any case. It never explains how the system is built. Chapter 1 is Welcome: what
 the video covers, the language rule, the cast. The last is Wrapping Up and says what the next video is.
 **No em dash anywhere** (the owner's rule for everything a tenant reads, and a test pins it in scenes).
+The models for Welcome and Wrapping Up are `scenes/p1-first-steps.js` and `scenes/p2-secure-sign-in.js`: copy their
+shape and their tone (what the video covers, the language rule, who appears, that the people and data are fictional;
+then what was seen and what the next video is).
 
 ## 3 · The cast
 
@@ -279,6 +285,24 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
     `resetSecurity` for both, so it shows a first day whichever part was filmed last.
 22. **Some screens scroll inside the shell, not the window.** `window.scrollBy` moved nothing on the Help Center; use
     `el.scrollIntoView()`, which finds whichever container holds the element.
+23. **A smooth `scrollIntoView` can stop short, and the nearest container is not always enough.** On Today the
+    "Cash to Account For" card stayed below the picture, and a task panel that scrolls inside the shell left its
+    "Ping everyone on this task" button centred in the panel but under the window's edge, so the click landed off
+    screen. `helpers.bring(s, loc, block)` glides every scrolling container from the innermost outward until the
+    element is inside the window, and always lands.
+24. **Never take a `page.screenshot()` while the camera runs.** A rehearsal that screenshot after each line raced the
+    camera's capture and flipped the window between 1536 and 1920 wide, which moved the scroll and made shots look
+    broken that were not. Read the camera's own latest frame (`<out>/shots/<shot>/NNNNN.jpg`) instead.
+25. **Seed relative to the filming day.** My Workspace's week was written for 01/12/2026 and a week later every task
+    was overdue and the Day was empty. `ensureWorkspaceData(log, { day })` moves every date (`shiftDay`), and the scene
+    passes today. A month of finished work is what makes Analytics look like a working desk; Brice's was given to him by
+    Nadège and what it notified is read and dated in the past, so his Recent Activity and his bell are this week's.
+26. **A name matches by substring.** `getByRole("combobox", { name: "On" })` also found "Operations File", and
+    "New step" found "New step deadline": pass `exact: true` for any short name. A popover drawn over the page can
+    hold the same link as the page under it (the bell over Today's Unread Alerts): `.last()` is the popover's.
+27. **On a phone, move between screens as a person does.** `s.go()` reloads the page, which stalls the phone's camera
+    for seconds; the route it records arrives late, and the Help Center then ties the line to the screen before.
+    Tap the section tab, a link or a button instead.
 
 ## 7 · Bugs found while filming
 
@@ -298,6 +322,11 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 15/11/2026 | The passkey offer, the lock screen, the weak-PIN messages | Em dashes in what a tenant reads: "one touch — no password, no PIN", "Your work is safe behind the lock — nothing ...", "A PIN can't be a straight run ... — pick something less guessable", and two passkey messages | Fixed the same day: full stops, commas and a colon (`sign-in-panel.tsx`, `lock-screen.tsx`, `packages/shared/rules/quick-pin.js`) |
 | 07/12/2026 | `scripts/video/make.js` (assembly) | A phone shot without a `label` (the ground's eyebrow and name) failed only at the end of `assemble`, after every shot before it had been encoded | Fixed the same day: `planOf` refuses it before anything is narrated or filmed; `video-tooling.test.js` |
 | 07/12/2026 | `scripts/video/film.js`, `manifest.js` | The invitation email, drawn on `about:blank`, was recorded as the route "blank", and the manifest check refused the whole of part 1 | Fixed the same day: a page that is not http(s) records no route, and `routeFor` reads any path not starting with `/` as no screen; `video-tooling.test.js` |
+| 08/12/2026 | Every bar chart, the notification bell, a printed document's language buttons, the organigramme, My HR, Discipline, Currencies, Financial Dictionary spend | Hovering a bar painted a solid black block over the chart, the grid lines were never drawn, a Normal notification's unread dot was missing, and the selected language of a document was white text on nothing: `rgb(var(--primary))` and its kind wrap a token that is already a complete colour, which is not a colour, so the browser drops it (an SVG fill then paints black) | Fixed the same day: `var(--x)`, or `color-mix()` for an alpha, at all 16 sites (`chart.tsx` and the others); `src/test/colour-tokens.test.ts` fails any `rgb(var(--x))` whose token is a complete colour |
+| 08/12/2026 | My Workspace, a task's Child Tasks | A task whose only child the reader may not open said "No child tasks yet." under a count of one, then "1 more, counted above but not yours to view" | Fixed the same day: no empty state when children are hidden, and the line reads "1 child task, counted above but not yours to view." (`task-panel.tsx`); `task-panel.test.tsx` |
+| 08/12/2026 | Every long page on a phone | The **Quick actions** button floats 6rem above the bottom and the end of a page cleared only the bottom nav, so the last 56px of a page could not be scrolled out from under the button: Analytics' **Next** was half covered with the scroll at its end | Fixed the same day: the end of the page clears the button (`pb-[10.5rem]` and its spacer, `app-shell.tsx`); `src/test/layout-clearance.test.ts` ties the clearance to the button's position and size |
+| 08/12/2026 | `scripts/video/ground.js` | My Workspace's TEST week was dated around 01/12/2026: filmed a week later, every task was overdue, the Day was empty and Analytics had nothing finished | Fixed the same day: `ensureWorkspaceData(log, { day })` moves every date, and seeds a month of finished work whose notifications are read and dated in the past; `video-tooling.test.js` |
+| 08/12/2026 | `scripts/video/scenes` (scrolling) | A smooth `scrollIntoView` left its target below the picture, or centred in a panel that itself ran past the window | Fixed the same day: `helpers.bring` (§6.23) |
 | 07/12/2026 | `scripts/video/requirements.txt` | The English voice stopped with "No virtual environment found": misaki downloads spaCy's English model on first use with `uv pip install` outside the venv | Fixed the same day: the model is pinned in the requirements |
 
 ## 8 · Where the work stands
@@ -347,6 +376,30 @@ Sample data on screen. The Control Tower and Fulfil screens show the sandbox see
 (`scripts/tenant/seed-sandbox.sql`), whose names are those of well-known companies in Cameroon. The seed is
 fictional data, the video says so, and a tenant that prefers invented company names changes the seed once.
 
+**08/12/2026 · My Workspace, part 1** (`ws1-your-day.js`), on a fresh local copy filmed on the day's own date
+(the browser clock is not pinned, so `ensureWorkspaceData` is seeded around today, §6.25). Decided by JBS Praxis
+(four questions asked first): one video of about twelve minutes (the script came to nine); **Votre journée et votre travail**, series My
+Workspace, part 1 of 2; Brice Mbarga throughout, Patrick Etoundi for Analytics' **Everyone** and for changing an
+event he did not organise, Nadège Tchouameni receiving the ping. Welcome and Wrapping Up copy parts 1 and 2 of the
+introduction, and every video has a short phone segment (§2, both written down so the next video need not ask).
+
+Today (**The Day**, **Unread Alerts**, an alert opening its task, **Recent Activity**, **Cash to Account For**,
+**New Task** and **New Event**); the task board (**Move**, **Done**, **List**, the filters, **My work** and
+**Everyone**); a new task with a due time, a reminder by email, a weekly repeat and steps; moving work forward (a
+blockage told to Nadège, a dependency, a child task for Carine, **Ping everyone on this task**, and Nadège opening
+it from her bell); the calendar (month, agenda, a day, the week, a new event, the clash and **Book it anyway**,
+**Edit Event** as organiser, and Patrick moving Nadège's meeting); Analytics (**Period**, the headline figures, the
+charts, Patrick's **Everyone**, **Blocked Work** to **Open Task**); on the phone, the calendar's dots and a day,
+then the charts one at a time with **Next**, **Previous** and a dot; Wrapping Up, pointing at part 2 (My HR, My
+Signature, Notifications).
+
+103 lines of narration (1,424 French words), 10 filmed shots and two cards, 9 minutes 14 seconds, 1920 × 1080,
+-16.2 LUFS, 9 chapters, 26 MB, with its manifest, two VTT files and a poster. Filming took about 12 minutes,
+assembly about 4. Three defects in the product were fixed on the branch (§7: the colour tokens wrapped in `rgb()`,
+the child-task contradiction, the end of a phone page under **Quick actions**), each with a test, and two in the
+tooling; §6.23 to §6.27 are new. The task-panel fix touched every My Workspace picture's sources, so all 44 were
+retaken.
+
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
 - [x] 07/12/2026 · Help Center PR 2: the tooling writes the manifest, VTT captions and a poster; both
@@ -362,6 +415,8 @@ fictional data, the video says so, and a tenant that prefers invented company na
   **Lock screen** and **Sign out** beside **Send Feedback** and **Reload App** (`client/src/lib/i18n-dict.ts`,
   `app-shell.tsx`). Seen while filming, left for its own PR: both videos and Getting Started say these names,
   so the rename re-films the shots that show the menu and moves the chapter with it.
+- [x] 08/12/2026 · My Workspace, part 1 (`ws1-your-day.js`), with its manifest and the chapter's `video:` moments.
+- [ ] My Workspace, part 2: My HR, My Signature and Notifications, as part 1's closing card promises.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

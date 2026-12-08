@@ -673,7 +673,7 @@ function CaseDialog({
           {q && (
             <Block title={tr("Employee's Answer")}>
               {q.response ? (
-                <div className="rounded-md border-l-2 border-[rgb(var(--primary))] bg-muted/40 px-3 py-2 text-sm">
+                <div className="rounded-md border-l-2 border-primary bg-muted/40 px-3 py-2 text-sm">
                   <p className="whitespace-pre-line">{q.response}</p>
                   {q.responded_at && (
                     <p className="num mt-1 text-xs text-muted-foreground">{dateTimeFmt(q.responded_at)}</p>

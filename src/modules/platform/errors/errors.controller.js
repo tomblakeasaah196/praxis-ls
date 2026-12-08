@@ -54,6 +54,20 @@ const resolve = asyncHandler(async (req, res) => {
   res.json({ data: result });
 });
 
+/** Tell the Tenant: the ready-written email and who could receive it. */
+const tellDraft = asyncHandler(async (req, res) =>
+  res.json({ data: await require("../../../services/platform/tell-tenant.service").draft(req.params.id) }));
+
+/** Tell the Tenant: send the owner's words to the people he ticked. */
+const tellSend = asyncHandler(async (req, res) =>
+  res.json({
+    data: await require("../../../services/platform/tell-tenant.service").send(
+      req.params.id,
+      { userIds: req.body.user_ids, subject: req.body.subject, body: req.body.body },
+      actor(req),
+    ),
+  }));
+
 const reopen = asyncHandler(async (req, res) => res.json({ data: await errors.reopen(req.params.id, actor(req)) }));
 
 const explain = asyncHandler(async (req, res) =>
@@ -248,7 +262,7 @@ const healthSummary = asyncHandler(async (req, res) => {
 module.exports = {
   brief,
   list, recent, stats, trends, modules, get, resolve, reopen,
-  explain, shareTargets, exportErrors,
+  explain, shareTargets, exportErrors, tellDraft, tellSend,
   rulesList, ruleCreate, ruleUpdate, ruleDelete, ruleLog, rulePreview,
   notificationSend, notificationList, notificationUnread, notificationRead, notificationReadAll,
   pushKey, pushSubscribe, pushUnsubscribe,
