@@ -287,6 +287,7 @@ function ContainerPicker({
               placeholder="TCLU1234567"
             />
           </Field>
+          {/* @access:open adds a container to this form's selection; nothing is written until the delivery note form is saved */}
           <Button type="button" variant="outline" onClick={addManual}>
             Add
           </Button>
@@ -301,6 +302,7 @@ function ContainerPicker({
               className="flex items-center justify-between rounded border border-line px-2 py-1 text-sm"
             >
               <span className="num">{c.container_no}</span>
+              {/* @access:open takes a container off this form's selection; nothing is written until the delivery note form is saved */}
               {!disabled && (
                 <button
                   type="button"

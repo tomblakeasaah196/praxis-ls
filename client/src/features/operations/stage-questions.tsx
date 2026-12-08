@@ -28,6 +28,7 @@ import { useRefreshEvent } from "@/lib/open-in-app";
 import { Bubble, type Message } from "@/features/portal/client-chat-panel";
 import { SendByEmailDialog } from "@/features/portal/client-message-email";
 import type { StageCount } from "./stage-questions-data";
+import { useCan } from "@/lib/route-access";
 
 export type { StageCount } from "./stage-questions-data";
 
@@ -66,6 +67,8 @@ export function StageQuestionsThread({
   stageLabel: string;
   onChanged?: () => void;
 }) {
+  // An answer is POST /portal/chat/messages, the Client Inbox's MOD-64C `edit`.
+  const can = useCan("MOD-64C");
   const toast = useToast();
   const [page, setPage] = React.useState<Page | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -131,28 +134,32 @@ export function StageQuestionsThread({
           ))}
         </ul>
       ) : null}
-      <div className="flex items-end gap-2">
-        <Textarea
-          rows={1}
-          className="min-h-[40px] flex-1 resize-none"
-          value={draft}
-          maxLength={4000}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void reply();
-            }
-          }}
-          placeholder={tv("Answer about {{stage}}…", { stage: stageLabel })}
-          aria-label={tv("Answer about {{stage}}", { stage: stageLabel })}
-          readOnly={busy}
-        />
-        <Button size="sm" loading={busy} disabled={!draft.trim()} onClick={() => void reply()}>
-          {tr("Send")}
-        </Button>
-      </div>
-      <p className="px-1 text-[11px] text-muted-foreground">{tr("The client reads your answer in this shipment's conversation in their portal.")}</p>
+      {can("edit") && (
+        <>
+          <div className="flex items-end gap-2">
+            <Textarea
+              rows={1}
+              className="min-h-[40px] flex-1 resize-none"
+              value={draft}
+              maxLength={4000}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void reply();
+                }
+              }}
+              placeholder={tv("Answer about {{stage}}…", { stage: stageLabel })}
+              aria-label={tv("Answer about {{stage}}", { stage: stageLabel })}
+              readOnly={busy}
+            />
+            <Button size="sm" loading={busy} disabled={!draft.trim()} onClick={() => void reply()}>
+              {tr("Send")}
+            </Button>
+          </div>
+          <p className="px-1 text-[11px] text-muted-foreground">{tr("The client reads your answer in this shipment's conversation in their portal.")}</p>
+        </>
+      )}
       <SendByEmailDialog message={emailing} onClose={() => setEmailing(null)} onSent={() => void load()} />
     </div>
   );

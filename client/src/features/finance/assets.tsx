@@ -123,6 +123,7 @@ export function AssetsPage() {
         // row-action button height is bounded so the row honours the density
         // preference (Phase 5).
         <RowActions>
+          {/* @access:open the Schedule button opens the read-only depreciation schedule; its Post buttons ask for edit inside */}
           <Button
             size="sm"
             variant="ghost"
@@ -132,20 +133,24 @@ export function AssetsPage() {
           </Button>
           {String(r.status).toUpperCase() === "ACTIVE" && (
             <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setDeprTarget(r)}
-              >
-                Depreciate
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setDisposeTarget(r)}
-              >
-                Dispose
-              </Button>
+              {can("edit") && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setDeprTarget(r)}
+                >
+                  Depreciate
+                </Button>
+              )}
+              {can("approve") && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setDisposeTarget(r)}
+                >
+                  Dispose
+                </Button>
+              )}
             </>
           )}
         </RowActions>

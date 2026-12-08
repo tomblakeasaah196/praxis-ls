@@ -35,6 +35,7 @@ function AdvancePaymentForm({
   onClose: () => void;
   onPaid: () => void;
 }) {
+  const can = useCan("MOD-50");
   const { opts: entities } = useOptions(fin.loadEntities, open);
   const { opts: clients } = useOptions(fin.loadClients, open);
   const { opts: accounts } = useOptions(fin.loadPostableAccounts, open);
@@ -86,6 +87,8 @@ function AdvancePaymentForm({
       setBusy(false);
     }
   }
+
+  if (!can("create")) return null;
 
   return (
     <Modal

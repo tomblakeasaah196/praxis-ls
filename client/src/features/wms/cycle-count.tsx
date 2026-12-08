@@ -31,6 +31,7 @@ function CountSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const can = useCan("MOD-38");
   const inv = useResource(() => api.listInventory(), []);
   const [locationId, setLocationId] = React.useState("");
   const [counts, setCounts] = React.useState<Record<string, string>>({});
@@ -72,6 +73,8 @@ function CountSheet({
       setBusy(false);
     }
   }
+
+  if (!can("create")) return null;
 
   return (
     <Modal

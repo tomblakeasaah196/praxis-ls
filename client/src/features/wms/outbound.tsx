@@ -152,7 +152,7 @@ function OrderDetail({
   }
 
   const rows = lines.data || [];
-  const transitions: Transition[] = (TRANSITIONS[order.status] || [])
+  const mayTransitions: Transition[] = (TRANSITIONS[order.status] || [])
     .filter(mayMove)
     .map((s) => ({
       to: s,
@@ -181,7 +181,7 @@ function OrderDetail({
         <StatusActionBar
           status={order.status}
           tone={STATUS_TONE[order.status]}
-          transitions={transitions}
+          transitions={mayTransitions}
           onTransition={toState}
           busyKey={busy}
         />

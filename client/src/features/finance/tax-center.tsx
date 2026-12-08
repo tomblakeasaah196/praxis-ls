@@ -20,6 +20,7 @@ import * as fin from "@/lib/finance-api";
 import type { TaxKind, TaxDeclaration } from "@/lib/finance-api";
 import { useOptions, optionLabel } from "./shared";
 import { ReportTabs } from "./report-view";
+import { useCan } from "@/lib/route-access";
 
 function DeclStatusPill({ status }: { status: string }) {
   const s = status.toUpperCase();
@@ -47,6 +48,7 @@ function FileDeclarationForm({
   onClose: () => void;
   onFiled: () => void;
 }) {
+  const can = useCan("MOD-07");
   const { opts: entities } = useOptions(fin.loadEntities, open);
   const [entityId, setEntityId] = React.useState("");
   const [kind, setKind] = React.useState<TaxKind>("TVA");
@@ -91,6 +93,8 @@ function FileDeclarationForm({
       setBusy(false);
     }
   }
+
+  if (!can("create")) return null;
 
   return (
     <Modal
@@ -183,6 +187,7 @@ function SubmitDeclarationForm({
   onClose: () => void;
   onSubmitted: () => void;
 }) {
+  const can = useCan("MOD-07");
   const [filedRef, setFiledRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -209,6 +214,8 @@ function SubmitDeclarationForm({
       setBusy(false);
     }
   }
+
+  if (!can("edit")) return null;
 
   return (
     <Modal
@@ -243,6 +250,9 @@ function SubmitDeclarationForm({
 }
 
 function DeclarationsPanel() {
+  // POST /tax/declarations is MOD-07 `create`, /:id/approve is `approve`,
+  // /:id/submit is `edit`.
+  const can = useCan("MOD-07");
   const [rows, setRows] = React.useState<TaxDeclaration[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [nonce, setNonce] = React.useState(0);
@@ -290,9 +300,11 @@ function DeclarationsPanel() {
 
   return (
     <div>
-      <div className="mb-4 flex justify-end">
-        <Button onClick={() => setFileOpen(true)}>File a return</Button>
-      </div>
+      {can("create") && (
+        <div className="mb-4 flex justify-end">
+          <Button onClick={() => setFileOpen(true)}>File a return</Button>
+        </div>
+      )}
 
       {rowError && (
         <div className="mb-3">
@@ -342,7 +354,7 @@ function DeclarationsPanel() {
                   </TD>
                   <TD>
                     <div className="flex gap-2">
-                      {(s === "COMPUTED" || s === "DRAFT") && (
+                      {(s === "COMPUTED" || s === "DRAFT") && can("approve") && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -352,7 +364,7 @@ function DeclarationsPanel() {
                           Approve
                         </Button>
                       )}
-                      {s === "APPROVED" && (
+                      {s === "APPROVED" && can("edit") && (
                         <Button size="sm" onClick={() => setSubmitTarget(r)}>
                           Submit
                         </Button>

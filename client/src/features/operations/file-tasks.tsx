@@ -38,8 +38,11 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { TaskList } from "@/features/workspace/tasks/task-list";
 import { TaskDialog } from "@/features/workspace/tasks/task-dialog";
+import { useCan } from "@/lib/route-access";
 
 export function FileTasksTab({ fileId }: { fileId: string }) {
+  // A task is POST /workspace/tasks, which is the Workspace's MOD-00A `create`.
+  const can = useCan("MOD-00A");
   const navigate = useNavigate();
   const [createOpen, setCreateOpen] = React.useState(false);
 
@@ -81,9 +84,11 @@ export function FileTasksTab({ fileId }: { fileId: string }) {
           Work people have undertaken on this file. Completing a task never moves a
           milestone: the chain is what was promised a client.
         </p>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          New task on this file
-        </Button>
+        {can("create") && (
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            New task on this file
+          </Button>
+        )}
       </div>
 
       <TaskList

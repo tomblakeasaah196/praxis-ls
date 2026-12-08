@@ -39,6 +39,7 @@ import { errMsg, useResource } from "@/lib/use-resource";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import { groupTypes, teuOf, typeLabel } from "@/lib/container-types";
 import * as api from "@/lib/operations-api";
+import { useCan } from "@/lib/route-access";
 
 /**
  * One box. `container_no` and `seal_no` are what a delivery note is signed
@@ -128,6 +129,8 @@ export function ContainerEditor({
   onClose: () => void;
   onSaved?: () => void;
 }) {
+  // Saving is PUT /operations/:id/containers, MOD-29 `edit`.
+  const can = useCan("MOD-29");
   const types = useResource<DictRef[]>(
     () => listDictRefs("CONTAINER_TYPE"),
     [],
@@ -166,6 +169,7 @@ export function ContainerEditor({
     );
   }, [loaded.data]);
 
+  if (!can("edit")) return null;
   if (loaded.error) return <ErrorState message={loaded.error} />;
 
   const set = (i: number, patch: Partial<Draft>) =>

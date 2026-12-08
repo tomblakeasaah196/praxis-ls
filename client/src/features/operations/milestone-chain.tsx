@@ -35,6 +35,7 @@ import { errMsg, useResource } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
+import { useCan } from "@/lib/route-access";
 
 /** Whole days between two ISO dates — how a user reads a slip. */
 function dayGap(a?: string | null, b?: string | null) {
@@ -301,6 +302,9 @@ export function MilestoneChain({
   clientId?: string | null;
   compact?: boolean;
 }) {
+  // Every change to a file's chain (advance, reopen, re-forecast, public
+  // details, a stage inserted) is MOD-31 `edit` on /milestones.
+  const can = useCan("MOD-31");
   const chain = useResource(
     () => api.milestonesByDossier(dossierId),
     [dossierId],
@@ -386,7 +390,7 @@ export function MilestoneChain({
         <span className="micro">
           {done} of {rows.length} complete
         </span>
-        {!compact && (
+        {!compact && can("edit") && (
           <Button
             size="sm"
             variant="outline"
@@ -463,7 +467,7 @@ export function MilestoneChain({
                     {api.MILESTONE_HEALTH_LABEL[String(m.health || m.status)] ||
                       m.status}
                   </Pill>
-                  {!compact && (
+                  {!compact && can("edit") && (
                     <div className="flex items-center gap-1">
                       {next && (
                         <Button

@@ -369,6 +369,7 @@ function JournalReverseForm({
   onClose: () => void;
   onReversed: () => void;
 }) {
+  const can = useCan("MOD-55");
   const [reason, setReason] = React.useState("");
   const [entryDate, setEntryDate] = React.useState(fin.today());
   const [busy, setBusy] = React.useState(false);
@@ -403,6 +404,8 @@ function JournalReverseForm({
   const label = entry
     ? String(entry.description ?? entry.source_doc_ref ?? id)
     : "";
+
+  if (!can("approve")) return null;
 
   return (
     <Modal

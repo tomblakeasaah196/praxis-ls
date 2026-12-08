@@ -19,6 +19,7 @@ import * as api from "@/lib/operations-api";
 import { ContainerEditor } from "./container-editor";
 import { ContainerUnitRow } from "./shipment-details";
 import { containerHeadline } from "./container-headline";
+import { useCan } from "@/lib/route-access";
 
 export function WizardEquipment({
   dossierId,
@@ -27,6 +28,8 @@ export function WizardEquipment({
   dossierId: string;
   mode: "GROUPED" | "PER_BOX";
 }) {
+  // The containers are saved with PUT /operations/:id/containers, MOD-29 `edit`.
+  const can = useCan("MOD-29");
   const [open, setOpen] = React.useState(false);
   const saved = useResource(
     () => api.getDossierContainers(dossierId),
@@ -54,14 +57,16 @@ export function WizardEquipment({
           ) : null}
         </div>
       ) : null}
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => setOpen(true)}
-      >
-        {headline ? "Edit Containers" : "Add Containers"}
-      </Button>
+      {can("edit") && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setOpen(true)}
+        >
+          {headline ? "Edit Containers" : "Add Containers"}
+        </Button>
+      )}
       {open && (
         <ContainerEditor
           dossierId={dossierId}

@@ -20,6 +20,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import * as fin from "@/lib/finance-api";
 import { useBaseCurrency } from "@/lib/use-base-currency";
 import type { Asset, AssetDetail, AssetScheduleRow } from "@/lib/finance-api";
+import { useCan } from "@/lib/route-access";
 
 export function AssetCreateForm({
   open,
@@ -30,6 +31,9 @@ export function AssetCreateForm({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  // POST /assets is MOD-54 `create`; PATCH and /depreciate are `edit`;
+  // /dispose is `approve`. A form the role cannot save is not drawn.
+  const can = useCan("MOD-54");
   const ccy = useBaseCurrency();
   const [entityId, setEntityId] = React.useState("");
   const [entityLabel, setEntityLabel] = React.useState<string | null>(null);
@@ -86,6 +90,8 @@ export function AssetCreateForm({
       setBusy(false);
     }
   }
+
+  if (!can("create")) return null;
 
   return (
     <Modal
@@ -204,6 +210,7 @@ export function AssetDepreciateForm({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const can = useCan("MOD-54");
   const open = !!asset;
   const [period, setPeriod] = React.useState("");
   const [nextDue, setNextDue] = React.useState<string | null>(null);
@@ -259,6 +266,8 @@ export function AssetDepreciateForm({
   }
 
   const allPosted = !loading && nextDue === null && !error;
+
+  if (!can("edit")) return null;
 
   return (
     <Modal
@@ -326,6 +335,7 @@ export function AssetDisposeForm({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const can = useCan("MOD-54");
   const ccy = useBaseCurrency();
   const open = !!asset;
   const [disposedOn, setDisposedOn] = React.useState(fin.today());
@@ -362,6 +372,8 @@ export function AssetDisposeForm({
       setBusy(false);
     }
   }
+
+  if (!can("approve")) return null;
 
   return (
     <Modal
@@ -435,6 +447,7 @@ export function AssetDetailModal({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const can = useCan("MOD-54");
   const open = !!assetId;
   const [detail, setDetail] = React.useState<AssetDetail | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -533,7 +546,7 @@ export function AssetDetailModal({
                         )}
                       </TD>
                       <TD className="text-right">
-                        {!row.posted && isActive && (
+                        {!row.posted && isActive && can("edit") && (
                           <Button
                             size="sm"
                             variant="outline"

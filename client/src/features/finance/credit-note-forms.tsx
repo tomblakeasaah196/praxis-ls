@@ -23,6 +23,7 @@ import {
   blankInvLine,
 } from "./shared";
 import { DictLineCell } from "./line-picker";
+import { useCan } from "@/lib/route-access";
 
 function cnPayloadLines(lines: InvLine[]): CreditNoteLineInput[] {
   return lines
@@ -134,6 +135,7 @@ export function CreditNoteCreateForm({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  const can = useCan("MOD-51");
   const { opts: entities } = useOptions(fin.loadEntities, open);
   const { opts: clients } = useOptions(fin.loadClients, open);
   const { opts: invoices } = useOptions(fin.loadFinalInvoices, open);
@@ -188,6 +190,8 @@ export function CreditNoteCreateForm({
     const o = invoices.find((x) => x.id === reversesInvoiceId);
     return o ? optionLabel(o) : null;
   })();
+
+  if (!can("create")) return null;
 
   return (
     <Modal
@@ -286,6 +290,7 @@ export function CreditNoteEditForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const can = useCan("MOD-51");
   const open = !!creditNoteId;
   const { opts: clients } = useOptions(fin.loadClients, open);
   const { opts: invoices } = useOptions(fin.loadFinalInvoices, open);
@@ -370,6 +375,8 @@ export function CreditNoteEditForm({
     const o = invoices.find((x) => x.id === reversesInvoiceId);
     return o ? optionLabel(o) : null;
   })();
+
+  if (!can("edit")) return null;
 
   return (
     <Modal
@@ -458,6 +465,7 @@ export function CreditNotePostForm({
   onClose: () => void;
   onPosted: () => void;
 }) {
+  const can = useCan("MOD-51");
   const [entryDate, setEntryDate] = React.useState(fin.today());
   const [sourceRef, setSourceRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -487,6 +495,8 @@ export function CreditNotePostForm({
       setBusy(false);
     }
   }
+
+  if (!can("approve")) return null;
 
   return (
     <Modal
