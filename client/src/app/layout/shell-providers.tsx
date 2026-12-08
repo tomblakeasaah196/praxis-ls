@@ -30,6 +30,7 @@ import {
   type ShellPrefs,
 } from "@/lib/preferences";
 import { queryClient } from "@/lib/query-client";
+import { canOpenRoute } from "@/lib/route-access";
 import { ShellContext, type GrantNotice } from "./shell-context";
 import { RibbonCommandsContext, type RibbonCommand } from "./ribbon-commands";
 
@@ -45,6 +46,19 @@ import { RibbonCommandsContext, type RibbonCommand } from "./ribbon-commands";
  * events into one request.
  */
 const MIN_REVALIDATE_MS = 15_000;
+
+/**
+ * How often an open, visible tab asks again on its own (owner, 08/12/2026):
+ * "removing access takes effect within a minute, with no sign-out". Before
+ * this the answer was only re-read on a navigation or on returning to the
+ * window, so a person who sat on one screen kept it for as long as they sat
+ * there. 45 seconds leaves room inside the minute for the request itself; the
+ * server's own grant cache is retired at the moment of the change
+ * (identity-cache.js, "A REVOKED PERMISSION"), so the read sees it at once.
+ * A hidden tab does not poll: it reads on becoming visible (below), which is
+ * the first moment it could show anything.
+ */
+const ACCESS_POLL_MS = 45_000;
 
 /**
  * FAILURE IS "NOTHING", NOT "EVERYTHING". A failed permissions read leaves the
@@ -145,7 +159,13 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
           // clearing it explicitly means the moments between here and the
           // navigation cannot serve a component a row from a revoked module.
           queryClient.clear();
-          window.location.reload();
+          // A person whose CURRENT screen was taken away lands on their home
+          // page (owner, 08/12/2026), not on "… is not part of your access"
+          // for a screen they were using a moment ago. Anyone else reloads
+          // where they are, with the module gone from every menu.
+          const here = window.location.pathname;
+          if (here === "/" || canOpenRoute(fresh, here)) window.location.reload();
+          else window.location.replace("/");
           return;
         }
 
@@ -184,6 +204,13 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
     void revalidate(!started.current);
     started.current = true;
   }, [pathname, revalidate]);
+
+  React.useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") void revalidate(false);
+    }, ACCESS_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [revalidate]);
 
   React.useEffect(() => {
     const onFocus = () => void revalidate(false);

@@ -9,15 +9,50 @@
  *
  * Every item's state comes from the tenant's own data — nothing is ticked by
  * hand — and every item opens the screen that does it.
+ *
+ * A step is drawn only for someone who can open its screen (owner decision
+ * 08/12/2026), and the done count is over the steps drawn: a finance officer
+ * is not shown "Connect the mailbox" as a door that refuses them.
  */
-import { Link } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { ArrowRightIcon, CheckIcon } from "@/components/ui/icons";
 import type { GettingStarted } from "../use-getting-started";
+import registry from "@/app/screen-registry.json";
+
+/**
+ * Where an old address the server may still send now lives, from the
+ * registry's `redirects[]`. The team step names `/security/users`, which
+ * moved to Governance on 4 Dec 2026: asked about the old address, the access
+ * check finds no registered screen and offers it to everyone, so the step is
+ * checked (and linked) at the address it redirects to.
+ */
+const REDIRECTS = registry.redirects as { route: string; to: string }[];
+
+/** Segment by segment, a `:param` matching any one segment. */
+function matches(pattern: string, path: string): boolean {
+  const want = pattern.split("/");
+  const have = path.split("/");
+  return (
+    want.length === have.length &&
+    want.every((seg, i) => seg.startsWith(":") || seg === have[i])
+  );
+}
+
+function currentAddress(to: string): string {
+  const path = to.split("?")[0].replace(/\/+$/, "");
+  return REDIRECTS.find((r) => matches(r.route, path))?.to ?? to;
+}
 
 export function GettingStartedPanel({ data }: { data: GettingStarted }) {
-  const done = data.items.filter((i) => i.done).length;
+  const canOpen = useCanOpenRoute();
+  const items = data.items
+    .map((i) => ({ ...i, to: currentAddress(i.to) }))
+    .filter((i) => canOpen(i.to));
+  const done = items.filter((i) => i.done).length;
+  if (items.length === 0) return null;
   return (
     <section
       aria-labelledby="getting-started-title"
@@ -31,7 +66,7 @@ export function GettingStartedPanel({ data }: { data: GettingStarted }) {
           {tr("Getting started")}
         </h2>
         <p className="micro">
-          {done}/{data.items.length} {tr("done")}
+          {done}/{items.length} {tr("done")}
         </p>
       </div>
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">
@@ -40,9 +75,9 @@ export function GettingStartedPanel({ data }: { data: GettingStarted }) {
         )}
       </p>
       <ol className="mt-4 divide-y divide-border rounded-lg border">
-        {data.items.map((i) => (
+        {items.map((i) => (
           <li key={i.key}>
-            <Link
+            <AccessLink
               to={i.to}
               className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -77,7 +112,7 @@ export function GettingStartedPanel({ data }: { data: GettingStarted }) {
                 height={14}
                 className="text-muted-foreground"
               />
-            </Link>
+            </AccessLink>
           </li>
         ))}
       </ol>

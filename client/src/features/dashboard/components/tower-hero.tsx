@@ -38,9 +38,18 @@ export function TowerHero({
     [firstName],
   );
 
-  const subline =
-    `${activeFiles} operations file${activeFiles === 1 ? "" : "s"} in motion` +
-    (approvals ? ` — ${approvals} awaiting your approval.` : ".");
+  // Each figure only for someone who can open the screen it counts (owner
+  // decision 08/12/2026): the file count is Operations, the approvals count
+  // is the approvals queue.
+  const showFiles = canOpen("/operations/files");
+  const showApprovals = !!approvals && canOpen("/governance/approvals");
+  const subline = [
+    showFiles &&
+      `${activeFiles} operations file${activeFiles === 1 ? "" : "s"} in motion.`,
+    showApprovals && `${approvals} awaiting your approval.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
@@ -64,9 +73,11 @@ export function TowerHero({
           </span>
           .
         </h1>
-        <p className="mt-2 max-w-[52ch] text-base text-muted-foreground">
-          {subline}
-        </p>
+        {subline && (
+          <p className="mt-2 max-w-[52ch] text-base text-muted-foreground">
+            {subline}
+          </p>
+        )}
       </div>
 
       {/* Each button only for someone who can open where it goes. Both were

@@ -5,7 +5,7 @@
  * drives the `is_active` lifecycle the rest of the system checks (payroll,
  * contracts, dispatch).
  */
-import { useCanOpenRoute, useCan } from "@/lib/route-access";
+import { useCanOpenRoute, useCan, useCanUseModule } from "@/lib/route-access";
 import { pageShell } from "@/lib/layout";
 import { SplitPane } from "@/components/ui/split-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
@@ -1669,7 +1669,25 @@ function EmployeeDetail({
   // means rather than to the top of the dossier. Same hook as entity-360.
   // Profile is the fallback: an existing `?tab=Contracts` link still lands on
   // contracts, but arriving at the dossier cold shows the record first.
-  const [tab, setTab] = useUrlTab<Tab>(TABS, "Profile");
+  //
+  // The history tabs are other HR modules, each read through its own route's
+  // grant. A reader without one gets neither the tab nor its count, and its
+  // list is not fetched (owner decision 08/12/2026). Profile, Documents and
+  // Pay are the employee record's own (MOD-02).
+  const held: Record<Tab, boolean> = {
+    Profile: true,
+    Documents: true,
+    Pay: true,
+    Contracts: useCanUseModule("MOD-12"),
+    Payroll: useCanUseModule("MOD-17"),
+    Advances: useCanUseModule("MOD-17"),
+    Leave: useCanUseModule("MOD-15"),
+    Attendance: useCanUseModule("MOD-14"),
+    Sanctions: useCanUseModule("MOD-71"),
+    Appraisals: useCanUseModule("MOD-13"),
+  };
+  const tabs = TABS.filter((t) => held[t]);
+  const [tab, setTab] = useUrlTab<Tab>(tabs, "Profile");
   // Latched off the ACTIVE tab rather than off the click, so a link that lands
   // on `?tab=Documents` loads that panel too — a deep link that opens an empty
   // tab is worse than no deep link.
@@ -1702,6 +1720,9 @@ function EmployeeDetail({
 
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
+  // Compose is a send on Mail: POST /mail/send asks MOD-72 `create`.
+  const mayMail = useCan("MOD-72");
+  const canMail = useCanUseModule("MOD-72") && mayMail("create");
   /*
    * ── WHAT LOADS EAGERLY, AND WHAT WAITS ─────────────────────────────────
    *
@@ -1732,30 +1753,37 @@ function EmployeeDetail({
     [eid, opened.Pay],
   );
 
+  // A tab the reader does not hold is not fetched: its route would refuse.
   const contracts = useResource(
-    () => api.listContracts({ employee_id: eid }),
-    [eid],
+    () => (held.Contracts ? api.listContracts({ employee_id: eid }) : Promise.resolve(null)),
+    [eid, held.Contracts],
   );
-  const payroll = useResource(() => api.employeePayslips(eid), [eid]);
+  const payroll = useResource(
+    () => (held.Payroll ? api.employeePayslips(eid) : Promise.resolve(null)),
+    [eid, held.Payroll],
+  );
   const advances = useResource(
-    () => api.listAdvances({ employee_id: eid }),
-    [eid],
+    () => (held.Advances ? api.listAdvances({ employee_id: eid }) : Promise.resolve(null)),
+    [eid, held.Advances],
   );
-  const leave = useResource(() => api.listLeave({ employee_id: eid }), [eid]);
+  const leave = useResource(
+    () => (held.Leave ? api.listLeave({ employee_id: eid }) : Promise.resolve(null)),
+    [eid, held.Leave],
+  );
   // Kept for the tab's count badge only: the Attendance tab itself now mounts
   // the shared history widget, which fetches its own window. This is "is there
   // anything in here", not the tab's data.
   const attendance = useResource(
-    () => api.listAttendance({ employee_id: eid }),
-    [eid],
+    () => (held.Attendance ? api.listAttendance({ employee_id: eid }) : Promise.resolve(null)),
+    [eid, held.Attendance],
   );
   const sanctions = useResource(
-    () => api.listSanctions({ employee_id: eid }),
-    [eid],
+    () => (held.Sanctions ? api.listSanctions({ employee_id: eid }) : Promise.resolve(null)),
+    [eid, held.Sanctions],
   );
   const appraisals = useResource(
-    () => api.listAppraisals({ employee_id: eid }),
-    [eid],
+    () => (held.Appraisals ? api.listAppraisals({ employee_id: eid }) : Promise.resolve(null)),
+    [eid, held.Appraisals],
   );
   // What one contract row is being renewed, so the button can say so.
   const [renewing, setRenewing] = React.useState<string | null>(null);
@@ -1872,10 +1900,12 @@ function EmployeeDetail({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <MailIconButton
-              to={employee.email || undefined}
-              className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            />
+            {canMail && (
+              <MailIconButton
+                to={employee.email || undefined}
+                className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              />
+            )}
             <Button
               size="sm"
               variant="outline"
@@ -1969,7 +1999,7 @@ function EmployeeDetail({
         onChange={setTab}
         sticky
         className="mb-3"
-        tabs={TABS.map((t) => ({ value: t, label: t, count: counts[t] ?? undefined }))}
+        tabs={tabs.map((t) => ({ value: t, label: t, count: counts[t] ?? undefined }))}
       />
 
       {tab === "Profile" && (

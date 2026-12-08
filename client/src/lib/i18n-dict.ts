@@ -461,6 +461,9 @@ export const en = {
   },
   strings: {
     // Help Center videos (doc/HELP_CENTER.md §7.4)
+    "Chat": "Chat",
+    "Client Inbox": "Client Inbox",
+    "Email Setup": "Email Setup",
     "Videos": "Videos",
     "Chapter": "Chapter",
     "Chapters": "Chapters",
@@ -3834,7 +3837,7 @@ export const en = {
     "No conversations match.": "No conversations match.",
     "No conversations yet": "No conversations yet",
     "This is in-house chat.": "This is in-house chat.",
-    "Your email is in Mailbox.": "Your email is in Mailbox.",
+    "Your email is in Mail.": "Your email is in Mail.",
     "Pick a conversation to start.": "Pick a conversation to start.",
     "Continue this draft": "Continue this draft",
     "Connect your mailbox under Comms → Setup, then send from here.": "Connect your mailbox under Comms → Setup, then send from here.",
@@ -6393,6 +6396,9 @@ export const fr: Dict = {
   },
   strings: {
     // Help Center videos (doc/HELP_CENTER.md §7.4)
+    "Chat": "Discussions",
+    "Client Inbox": "Boîte de réception clients",
+    "Email Setup": "Configuration e-mail",
     "Videos": "Vidéos",
     "Chapter": "Chapitre",
     "Chapters": "Chapitres",
@@ -9758,7 +9764,7 @@ export const fr: Dict = {
     "No conversations match.": "Aucune conversation ne correspond.",
     "No conversations yet": "Aucune conversation pour l'instant",
     "This is in-house chat.": "Ceci est la messagerie interne.",
-    "Your email is in Mailbox.": "Votre e-mail se trouve dans Boîte mail.",
+    "Your email is in Mail.": "Votre e-mail se trouve dans Messagerie.",
     "Pick a conversation to start.": "Choisissez une conversation pour commencer.",
     "Continue this draft": "Continuer ce brouillon",
     "Connect your mailbox under Comms → Setup, then send from here.": "Connectez votre boîte mail dans Comms → Configuration, puis envoyez d'ici.",

@@ -45,6 +45,7 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Link, useSearchParams } from "react-router-dom";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
@@ -498,6 +499,9 @@ export function TeamChatPage() {
      Appearance control; that control left with the clean-up, so the chat wears
      the tenant's brand and nothing else. */
   const { branding } = useBranding();
+  // The "where is my email?" pointer is offered only to someone who has Mail.
+  const canOpen = useCanOpenRoute();
+  const canOpenMail = canOpen("/comms/mail");
   const wallpaper = branding?.hero?.imageUrl || null;
   const { user } = useAuth();
   const meId =
@@ -689,11 +693,11 @@ export function TeamChatPage() {
                 {/* The question this answers is "where is my email?", and it is
                     asked here because the header says Inbox. One sentence and a
                     link beats the chip that used to sit above and go nowhere. */}
-                {!q && (
+                {!q && canOpenMail && (
                   <p>
                     {tr("This is in-house chat.")}{" "}
                     <Link to="/comms/mail" className="font-medium text-foreground underline underline-offset-2">
-                      {tr("Your email is in Mailbox.")}
+                      {tr("Your email is in Mail.")}
                     </Link>
                   </p>
                 )}

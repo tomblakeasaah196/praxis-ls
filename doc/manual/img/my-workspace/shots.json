@@ -79,7 +79,7 @@
   },
   "ws-draw-signature": {
     "spec": "9513d8b7c565c448",
-    "source": "ec5df6b683bc0a85",
+    "source": "c26d16debe901f7c",
     "devices": [
       "desktop",
       "phone"
@@ -87,14 +87,14 @@
   },
   "ws-monitor": {
     "spec": "9e378a083f28a8a2",
-    "source": "7618fd5195bece5f",
+    "source": "1c6d3143d246e9ba",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr": {
     "spec": "4ac3513feb07f703",
-    "source": "37f542331b4cba8e",
+    "source": "5231ee757e59bfdc",
     "devices": [
       "desktop",
       "phone"
@@ -102,14 +102,14 @@
   },
   "ws-my-hr-attendance": {
     "spec": "cdd9ac05894db188",
-    "source": "0c75ea836f56db07",
+    "source": "304a39dcd1c5ab66",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-leave": {
     "spec": "9ea261330875db8e",
-    "source": "8b69c5f620020949",
+    "source": "139af7096b593611",
     "devices": [
       "desktop",
       "phone"
@@ -117,7 +117,7 @@
   },
   "ws-my-hr-leave-requests": {
     "spec": "9171c4b6cb6f422e",
-    "source": "8b69c5f620020949",
+    "source": "139af7096b593611",
     "devices": [
       "desktop",
       "phone"
@@ -125,7 +125,7 @@
   },
   "ws-my-hr-pay": {
     "spec": "f56bd8da229653d7",
-    "source": "4ef5092da25fbd3d",
+    "source": "6f3583e4ec2c587c",
     "devices": [
       "desktop",
       "phone"
@@ -133,7 +133,7 @@
   },
   "ws-my-security": {
     "spec": "fd054c68477884fb",
-    "source": "298f88c215cda353",
+    "source": "07377a09c503a3d8",
     "devices": [
       "desktop",
       "phone"
@@ -141,7 +141,7 @@
   },
   "ws-my-signature": {
     "spec": "781422f1785bf4f2",
-    "source": "0829fbb92a529a9b",
+    "source": "1642542f7d3dd718",
     "devices": [
       "desktop",
       "phone"
@@ -170,7 +170,7 @@
   },
   "ws-request-advance": {
     "spec": "cc89a832928b445e",
-    "source": "4fa5aa33caf4f493",
+    "source": "e45eb67ea0c8f9c7",
     "devices": [
       "desktop",
       "phone"
@@ -178,7 +178,7 @@
   },
   "ws-request-leave": {
     "spec": "b1ae47d3737d0875",
-    "source": "1bdb8ef3027f8d7b",
+    "source": "8ef65cfa7dee3f83",
     "devices": [
       "desktop",
       "phone"
@@ -186,15 +186,15 @@
   },
   "ws-security-authenticator": {
     "spec": "043e783fb468384b",
-    "source": "01e4b710217c814d",
+    "source": "1ed9a3ac2c9f9839",
     "devices": [
       "desktop",
       "phone"
     ]
   },
   "ws-security-password": {
-    "spec": "01fb3e8fa4afb411",
-    "source": "d13fc9acb2c34eca",
+    "spec": "3222beb0980a3604",
+    "source": "ebb384212b98949a",
     "devices": [
       "desktop",
       "phone"
@@ -202,7 +202,7 @@
   },
   "ws-security-quick-pin": {
     "spec": "29ac93d0badf759d",
-    "source": "6b5d75b39e4c60c4",
+    "source": "24db2857de35360d",
     "devices": [
       "desktop",
       "phone"
@@ -210,7 +210,7 @@
   },
   "ws-security-sessions": {
     "spec": "3b8d7edb6d6876ce",
-    "source": "876b68e84c011c45",
+    "source": "b2fc56252a477688",
     "devices": [
       "desktop",
       "phone"
@@ -266,7 +266,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "36f7880b029c97b6",
+    "source": "409e4c91201e2fd9",
     "devices": [
       "desktop",
       "phone"

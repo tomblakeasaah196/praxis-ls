@@ -21,6 +21,7 @@ const callSummary = require("./schemas/call-summary");
 const dictionaryPosting = require("./schemas/dictionary-posting");
 const expenseRate = require("./schemas/expense-rate");
 const access = require("./schemas/access");
+const moduleNames = require("./data/modules");
 const clientPortal = require("./schemas/client-portal");
 const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
@@ -256,6 +257,10 @@ exports.hrDiscipline = hrDiscipline;
 // the sets disagree, and the visible failure is a family that says Work over
 // a grant the server reads differently.
 exports.access = access;
+// What every permission is called and what it opens (08/12/2026): the screen
+// names, in English and French, that the access editor shows and the server
+// lays over platform.module_catalogue. One copy, so the two cannot drift.
+exports.moduleNames = moduleNames;
 // The Help Center (doc/HELP_CENTER.md §9): what the client may ask the help API
 // and the tree it receives, already cut to the reader. Shared because the
 // panel's search box must refuse exactly what POST /help/search refuses.

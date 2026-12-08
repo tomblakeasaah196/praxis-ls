@@ -20,6 +20,7 @@
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
+import { useCanOpenRoute } from "@/lib/route-access";
 
 const ITEMS = [
   { to: "/settings/website", label: () => tr("Pages"), end: true },
@@ -38,6 +39,9 @@ const ITEMS = [
 ];
 
 export function WebsiteNav() {
+  // Each section is its own registered screen: one the reader cannot open is
+  // not drawn (CLAUDE.md rule seven).
+  const canOpen = useCanOpenRoute();
   return (
     /* `ListPage` renders this slot immediately after `PageHeader` with no gap of
        its own, so the strip has to carry its own breathing room — without it the
@@ -49,7 +53,7 @@ export function WebsiteNav() {
       className="mb-5 mt-6 border-b border-[var(--border)]"
     >
       <ul className="flex flex-wrap items-center gap-1">
-        {ITEMS.map((i) => (
+        {ITEMS.filter((i) => canOpen(i.to)).map((i) => (
           <li key={i.to}>
             <NavLink
               to={i.to}

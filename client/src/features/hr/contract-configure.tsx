@@ -17,7 +17,7 @@
  * invented person so every field shows a value.
  */
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -449,9 +449,9 @@ export function ContractConfigurePage() {
   return (
     <section className={cn(pageShell.wide, "space-y-4")}>
       <div className="micro">
-        <Link to="/hr/employees?view=contracts" className="text-muted-foreground hover:text-foreground">
+        <AccessLink to="/hr/employees?view=contracts" className="text-muted-foreground hover:text-foreground">
           ← {tr("Contracts")}
-        </Link>
+        </AccessLink>
       </div>
       <h1 className="text-xl font-semibold">{tr("Configure Contracts")}</h1>
       {!mayChange && (

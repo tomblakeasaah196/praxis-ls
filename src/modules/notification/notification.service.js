@@ -37,7 +37,7 @@ function dayStart(value, tz, field) {
  * a half-open window of instants on the WORKPLACE clock, so "today" means the
  * tenant's today, not UTC's (a Lagos 00:30 notification is still today there).
  */
-async function mine(client, actor, q = {}) {
+async function mine(client, actor, q = {}, gate = null) {
   const query = { ...q };
   if (q.from || q.to) {
     const tz = await timezoneOf(client);
@@ -50,9 +50,10 @@ async function mine(client, actor, q = {}) {
         { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() }, tz);
     }
   }
-  return repo.mine(client, actor.user_id, query);
+  return repo.mine(client, actor.user_id, query, gate);
 }
-const summary = (client, actor) => repo.summary(client, actor.user_id);
+// `gate`: what this reader may not see (notification.access.js), or null.
+const summary = (client, actor, gate = null) => repo.summary(client, actor.user_id, gate);
 
 /**
  * Minimal branded HTML for a notification email.
@@ -783,7 +784,7 @@ async function notify(client, {
 
 /** The category catalog for the Preferences UI (label + which are locked-on). */
 const listCategories = () => CATEGORIES;
-const unreadCount = async (client, actor) => ({ unread: await repo.unreadCount(client, actor.user_id) });
+const unreadCount = async (client, actor, gate = null) => ({ unread: await repo.unreadCount(client, actor.user_id, gate) });
 async function markRead(client, { id, actor }) {
   const r = await repo.markRead(client, id, actor.user_id);
   if (!r) throw new AppError("NOT_FOUND", "Notification not found or not yours", 404);

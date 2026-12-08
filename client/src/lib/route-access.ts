@@ -286,3 +286,18 @@ export function useCanUseModule(moduleKey: string): boolean {
     (k) => String(k).toUpperCase() === moduleKey.toUpperCase(),
   );
 }
+
+/**
+ * The same question as a predicate, for a LIST of things each gated on its own
+ * module (the ⌘K palette's tab rows). Unresolved answers true, as above.
+ */
+export function useHoldsModule(): (moduleKey: string) => boolean {
+  const { access, resolved } = useShell();
+  return React.useCallback(
+    (moduleKey: string) =>
+      !resolved ||
+      access.isCeo ||
+      access.modules.some((k) => String(k).toUpperCase() === moduleKey.toUpperCase()),
+    [access, resolved],
+  );
+}

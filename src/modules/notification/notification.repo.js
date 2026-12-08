@@ -2,6 +2,7 @@
  *  user only ever reads/marks their OWN notifications. All SQL lives here. */
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../shared/db/query-helpers");
+const { predicate } = require("./notification.access");
 
 /** Escape LIKE metacharacters so a search for "100%" or "a_b" matches literally. */
 const likeEscape = (v) => String(v).replace(/[\\%_]/g, (c) => "\\" + c);
@@ -19,10 +20,13 @@ const likeEscape = (v) => String(v).replace(/[\\%_]/g, (c) => "\\" + c);
  * clamps every list to 50 rows, and a screen that counts what it was handed is
  * counting a prefix.
  */
-async function mine(client, userId, q = {}) {
+async function mine(client, userId, q = {}, gate = null) {
   const { limit, offset } = page(q);
   const params = [userId, limit, offset];
   const wh = ["user_id = $1"];
+  // Rows about a module the reader can no longer open (notification.access.js).
+  const visible = predicate(gate, params);
+  if (visible) wh.push(visible);
   const add = (sql, value) => { params.push(value); wh.push(sql.replace("?", "$" + params.length)); };
   if (q.unread === "true" || q.unread === true) wh.push("read_at IS NULL");
   if (q.channel) add("channel = ?", q.channel);
@@ -51,13 +55,15 @@ async function mine(client, userId, q = {}) {
 }
 
 /** The three figures above the inbox, in one pass: whole inbox, never the filter. */
-async function summary(client, userId) {
+async function summary(client, userId, gate = null) {
+  const params = [userId];
+  const visible = predicate(gate, params);
   const { rows } = await client.query(
     `SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE read_at IS NULL)::int AS unread,
             COUNT(*) FILTER (WHERE priority = 'HIGH')::int AS high
-       FROM notification WHERE user_id = $1`,
-    [userId],
+       FROM notification WHERE user_id = $1${visible ? ` AND ${visible}` : ""}`,
+    params,
   );
   return rows[0];
 }
@@ -79,8 +85,13 @@ async function insertForUser(client, { userId, eventTypeKey = null, title, body 
   return rows[0];
 }
 
-async function unreadCount(client, userId) {
-  const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM notification WHERE user_id = $1 AND read_at IS NULL", [userId]);
+async function unreadCount(client, userId, gate = null) {
+  const params = [userId];
+  const visible = predicate(gate, params);
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS n FROM notification WHERE user_id = $1 AND read_at IS NULL${visible ? ` AND ${visible}` : ""}`,
+    params,
+  );
   return rows[0].n;
 }
 async function markRead(client, id, userId) {

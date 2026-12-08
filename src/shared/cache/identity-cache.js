@@ -15,6 +15,7 @@
 "use strict";
 
 const { getClient } = require("../../config/redis");
+const { logger } = require("../../config/logger");
 
 const AUTH_TTL_S = 30;
 const GRANTS_TTL_S = 30;
@@ -45,13 +46,103 @@ function tenantNs() {
 }
 
 const authKey = (userId) => `identity:${tenantNs()}:auth:${userId}`;
-// `grants2` — the SHAPE version, not a tenant namespace. 12771 added three
+// `grants3` — the SHAPE version, not a tenant namespace. 12771 added three
 // columns to the row cached below; an entry written by the previous release
 // would come back without them and every export/validate/disburse check would
 // read undefined and deny for the length of the TTL. Bump this segment whenever
-// the selected column list changes.
-const grantsKey = (roleIds, moduleKey) =>
-  `identity:${tenantNs()}:grants2:${[...new Set(roleIds)].sort().join(",")}:${moduleKey}`;
+// the selected column list changes. (3: the GENERATION joined the key, below.)
+//
+// `gen` is the grants generation, read once per lookup (grantsGeneration).
+const grantsKey = (gen, roleIds, moduleKey) =>
+  `identity:${tenantNs()}:grants3:${gen}:${[...new Set(roleIds)].sort().join(",")}:${moduleKey}`;
+
+/**
+ * ── A REVOKED PERMISSION MUST STOP WORKING, EVEN WHEN REDIS MISBEHAVES ─────
+ *
+ * Owner decision of 08/12/2026: taking a permission away takes effect within a
+ * minute, with no sign-out. The fault audit of that day found the hole: every
+ * invalidation below ended in `.catch(() => {})`. When the DEL or the SCAN
+ * failed and the GET beside it did not (a timeout, a failover, a full output
+ * buffer), the revoked grant went on being served from cache until its TTL,
+ * and nothing anywhere said so.
+ *
+ * Three things close it:
+ *
+ *   1. A GENERATION IN THE KEY. Every grants entry is keyed under the tenant's
+ *      generation (and a platform-wide one, for catalogue changes). Revoking
+ *      is ONE `INCR`: every older entry becomes unreachable at once, instead
+ *      of a SCAN that is approximate under concurrent writes. It also closes
+ *      the race where a request that read the OLD grant before the commit
+ *      writes it back after the flush: it writes it under the old generation,
+ *      which nobody reads any more.
+ *
+ *   2. A GENERATION WE CANNOT READ IS A MISS. If the MGET fails the lookup goes
+ *      to Postgres and caches nothing, rather than guessing a key.
+ *
+ *   3. A FAILED INVALIDATION IS RETRIED, THEN SAID, THEN WORKED AROUND. Three
+ *      attempts; after that it is logged at `error` (so it reaches Faults) and
+ *      this process stops trusting the cache for that tenant, or that user,
+ *      for one TTL. Other processes still hold entries that expire within
+ *      GRANTS_TTL_S, which is how "within a minute" holds even in the worst
+ *      case.
+ */
+const GLOBAL_GEN_KEY = "identity:_all:grants:gen";
+const genKey = () => `identity:${tenantNs()}:grants:gen`;
+
+/** Namespaces (a tenant, `*` for all of them, or `user:<ns>:<id>`) whose cache
+ *  this process must not trust until the time stored, because invalidating it
+ *  failed. */
+const distrusted = new Map();
+
+function trusts(scope) {
+  for (const key of [scope, "*"]) {
+    const until = distrusted.get(key);
+    if (!until) continue;
+    if (Date.now() < until) return false;
+    distrusted.delete(key);
+  }
+  return true;
+}
+
+function distrust(scope) {
+  distrusted.set(scope, Date.now() + GRANTS_TTL_S * 1000);
+}
+
+const userScope = (userId) => `user:${tenantNs()}:${userId}`;
+
+/**
+ * "g<platform>.<tenant>", or null when it cannot be read (then: a miss, and
+ * nothing cached). One round trip for both counters.
+ */
+async function grantsGeneration(redis) {
+  try {
+    const [all, mine] = await redis.mget(GLOBAL_GEN_KEY, genKey());
+    return `g${all || 0}.${mine || 0}`;
+  } catch (err) {
+    logger.warn({ err }, "[identity-cache] grants generation unreadable; reading grants from the database");
+    return null;
+  }
+}
+
+/** Run one Redis write up to three times. True when one attempt succeeded. */
+async function withRetry(op) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      await op();
+      return true;
+    } catch (err) {
+      if (attempt === 3) {
+        logger.error(
+          { err, code: "IDENTITY_CACHE_INVALIDATION_FAILED" },
+          "[identity-cache] a permission change could not clear the cache: revoked access may still work for up to 30 seconds on other servers",
+        );
+        return false;
+      }
+      await new Promise((r) => setTimeout(r, 25 * attempt));
+    }
+  }
+  return false;
+}
 const scopeKey = (userId) => `identity:${tenantNs()}:scope:${userId}`;
 const capsKey = (userId) => `identity:${tenantNs()}:caps:${userId}`;
 
@@ -71,7 +162,7 @@ function safeRedis() {
  */
 async function getAuthUser(client, userId) {
   if (!userId) return null;
-  const redis = safeRedis();
+  const redis = trusts(userScope(userId)) ? safeRedis() : null;
   const key = authKey(userId);
 
   if (redis) {
@@ -114,10 +205,11 @@ async function getAuthUser(client, userId) {
  */
 async function getGrants(client, { role_ids, module }) {
   if (!role_ids || role_ids.length === 0) return [];
-  const redis = safeRedis();
-  const key = grantsKey(role_ids, module);
+  const redis = trusts(tenantNs()) ? safeRedis() : null;
+  const gen = redis ? await grantsGeneration(redis) : null;
+  const key = gen ? grantsKey(gen, role_ids, module) : null;
 
-  if (redis) {
+  if (key) {
     const cached = await redis.get(key).catch(() => null);
     if (cached) return JSON.parse(cached);
   }
@@ -130,7 +222,7 @@ async function getGrants(client, { role_ids, module }) {
     [role_ids, module],
   );
 
-  if (redis) {
+  if (key) {
     await redis.set(key, JSON.stringify(rows), "EX", GRANTS_TTL_S).catch(() => {});
   }
   return rows;
@@ -147,7 +239,7 @@ async function getGrants(client, { role_ids, module }) {
  * have scope rows get actually confined to them. See doc/WORK_DONE.md.
  */
 async function getUserScopeIds(client, userId) {
-  const redis = safeRedis();
+  const redis = trusts(userScope(userId)) ? safeRedis() : null;
   const key = scopeKey(userId);
 
   if (redis) {
@@ -310,7 +402,7 @@ async function getUserScopeClosure(client, userId) {
  */
 async function getUserCapabilities(client, userId) {
   if (!userId) return { capabilities: [], is_line_manager: false };
-  const redis = safeRedis();
+  const redis = trusts(userScope(userId)) ? safeRedis() : null;
   const key = capsKey(userId);
 
   if (redis) {
@@ -357,9 +449,10 @@ async function getUserCapabilities(client, userId) {
  */
 async function getMaskedFieldKeys(client, userId) {
   if (!userId) return [];
-  const redis = safeRedis();
-  const key = `identity:${tenantNs()}:grants:fields:${userId}`;
-  if (redis) {
+  const redis = trusts(tenantNs()) ? safeRedis() : null;
+  const gen = redis ? await grantsGeneration(redis) : null;
+  const key = gen ? `identity:${tenantNs()}:grants3:fields:${gen}:${userId}` : null;
+  if (key) {
     const cached = await redis.get(key).catch(() => null);
     if (cached) return JSON.parse(cached);
   }
@@ -371,14 +464,16 @@ async function getMaskedFieldKeys(client, userId) {
     [userId],
   );
   const keys = rows.map((r) => r.field_key);
-  if (redis) await redis.set(key, JSON.stringify(keys), "EX", GRANTS_TTL_S).catch(() => {});
+  if (key) await redis.set(key, JSON.stringify(keys), "EX", GRANTS_TTL_S).catch(() => {});
   return keys;
 }
 
 /** Call after a user is deactivated, role-reassigned, or session-revoked. */
 async function invalidateUser(userId) {
   const redis = safeRedis();
-  if (redis) await redis.del(authKey(userId), scopeKey(userId), capsKey(userId)).catch(() => {});
+  if (!redis) return;
+  const ok = await withRetry(() => redis.del(authKey(userId), scopeKey(userId), capsKey(userId)));
+  if (!ok) distrust(userScope(userId));
 }
 
 /**
@@ -412,12 +507,13 @@ async function scanDelete(redis, pattern) {
     if (!res) return removed;
     const [next, keys] = res;
     cursor = next;
-    if (keys && keys.length) {
-      for (let i = 0; i < keys.length; i += 200) {
+    const doomed = (keys || []).filter((k) => !k.endsWith(":grants:gen"));
+    if (doomed.length) {
+      for (let i = 0; i < doomed.length; i += 200) {
          
-        await redis.del(...keys.slice(i, i + 200)).catch(() => {});
+        await redis.del(...doomed.slice(i, i + 200)).catch(() => {});
       }
-      removed += keys.length;
+      removed += doomed.length;
     }
   } while (cursor !== "0");
   return removed;
@@ -433,11 +529,14 @@ async function scanDelete(redis, pattern) {
 async function invalidateGrants({ allTenants = false } = {}) {
   const redis = safeRedis();
   if (!redis) return;
-  // `grants*`, not `grants:*` — the key carries a SHAPE VERSION (`grants2:`,
-  // see grantsKey) and a pattern pinned to one version would silently stop
-  // invalidating the moment that version moved. `grants:fields:` is matched by
-  // this too, which is correct: a field_visibility write invalidates through
-  // here as well.
+  // THE GENERATION IS THE INVALIDATION: one INCR retires every entry written
+  // before it. A revocation depends on it, so it is retried and, if it still
+  // fails, logged and worked around (see "A REVOKED PERMISSION" above).
+  const ok = await withRetry(() => redis.incr(allTenants ? GLOBAL_GEN_KEY : genKey()));
+  if (!ok) distrust(allTenants ? "*" : tenantNs());
+  // Housekeeping only: the retired entries expire within the TTL anyway.
+  // `grants*`, not `grants:*`, so every shape version is swept. The
+  // generation counters match the pattern too and scanDelete leaves them be.
   const pattern = allTenants ? "identity:*:grants*" : `identity:${tenantNs()}:grants*`;
   await scanDelete(redis, pattern);
 }

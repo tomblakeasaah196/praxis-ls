@@ -7,10 +7,15 @@
  * The To is prefilled and stays EDITABLE: the operator may add colleagues to
  * the mail. The old legacy wrapper locked the field; that behaviour was
  * dropped by design and must not come back.
+ *
+ * It draws nothing for someone who cannot send mail (MOD-72 `create`, what
+ * POST /mail/send asks): a button that only ever ends on a refusal is not
+ * offered (CLAUDE.md rule seven; owner, 08/12/2026).
  */
 import * as React from "react";
 import { NewMessageDialog } from "./new-message";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 
 export function ComposeIconButton({
   to,
@@ -22,6 +27,8 @@ export function ComposeIconButton({
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const can = useCan("MOD-72");
+  if (!can("create")) return null;
   return (
     <>
       <button

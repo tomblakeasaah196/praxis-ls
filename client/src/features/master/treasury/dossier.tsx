@@ -14,7 +14,8 @@
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SectionTabs } from "@/components/ui/section-tabs";
@@ -925,12 +926,12 @@ export function TreasuryDossierPage() {
   return (
     <div className="space-y-4">
       <div>
-        <Link
+        <AccessLink
           to="/master/treasury-accounts"
           className="micro text-muted-foreground hover:text-foreground"
         >
           ← Back to Treasury
-        </Link>
+        </AccessLink>
       </div>
       <TreasuryDossier id={id} />
     </div>

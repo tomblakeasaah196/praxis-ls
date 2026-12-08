@@ -27,7 +27,8 @@
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { InfoHint } from "@/components/ui/info-hint";
-import { useNavigate, useParams, Link } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { useUrlTab, useFieldHighlight, useDeepLinkEdit } from "@/lib/use-url-tab";
 import { LetterheadStudio } from "./letterhead-studio";
 import { BrandColourField } from "./brand-colour-field";
@@ -58,6 +59,7 @@ import {
 } from "@/lib/vault-file";
 import { buildZip, saveZip, uniqueName, zipSafeName } from "@/lib/zip";
 import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
+import { useCan, useCanOpenRoute, useCanUseModule } from "@/lib/route-access";
 import { WorkingCalendarTab } from "./working-calendar-tab";
 import { EntityPublicStoryTab } from "./entity-public-story-tab";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
@@ -1377,7 +1379,18 @@ export function EntityDossier({
   // `?tab=` / `?field=`. The route was always deep-linkable (see the comment on
   // it in app.tsx); the TAB was not, so a link that meant "the P.O. Box is
   // missing" landed on Overview with eleven tabs to guess from.
-  const [tab, setTab] = useUrlTab<Tab>(TABS, "Overview");
+  // Two tabs belong to other modules: Banking & treasury is Treasury's rows
+  // (MOD-09) and Public story the website's (MOD-29). A reader without the
+  // module does not get the tab; a link to it lands on Overview.
+  const canOpen = useCanOpenRoute();
+  const canTreasury = canOpen("/master/treasury-accounts");
+  const canWebsite = useCanUseModule("MOD-29");
+  const tabs = TABS.filter(
+    (t) =>
+      (t !== "Banking & treasury" || canTreasury) &&
+      (t !== "Public story" || canWebsite),
+  );
+  const [tab, setTab] = useUrlTab<Tab>(tabs, "Overview");
   // Which renewal tile's items are open, if any (RenewalsDrill).
   const [renewalDrill, setRenewalDrill] = React.useState<
     api.RenewalItem["state"] | null
@@ -1706,7 +1719,7 @@ export function EntityDossier({
         onChange={setTab}
         sticky
         className="mb-4"
-        tabs={TABS.map((t) => ({ value: t, label: TAB_LABEL[t] ?? t, shortLabel: SHORT_LABEL[t] }))}
+        tabs={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] ?? t, shortLabel: SHORT_LABEL[t] }))}
       />
 
       {tab === "Overview" && (
@@ -2028,13 +2041,15 @@ export function EntityDossier({
             description="One row per jurisdiction this entity is registered in. Rate cards stay in the Tax module and are shared across entities: what lives here is this entity's own number, regime and filing rhythm."
             action={
               <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => navigate("/master/tax-jurisdictions")}
-                >
-                  Open Tax module →
-                </Button>
+                {canOpen("/master/tax-jurisdictions") && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate("/master/tax-jurisdictions")}
+                  >
+                    Open Tax module →
+                  </Button>
+                )}
                 {caps.edit && (
                   <Button
                     size="sm"
@@ -2930,13 +2945,13 @@ export function EntityDossier({
             <dl className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
               <Detail label="Parent">
                 {structure.ancestors.length ? (
-                  <Link
+                  <AccessLink whenDenied="text"
                     className="underline"
                     to={`/master/corporate-entities/${structure.ancestors[0].entity_id}`}
                   >
                     {structure.ancestors[0].code} —{" "}
                     {structure.ancestors[0].legal_name}
-                  </Link>
+                  </AccessLink>
                 ) : null}
               </Detail>
               <Detail label="Relationship">
@@ -2983,12 +2998,12 @@ export function EntityDossier({
               {structure.children.map((c) => (
                 <tr key={c.entity_id}>
                   <Td>
-                    <Link
+                    <AccessLink whenDenied="text"
                       className="num font-medium underline"
                       to={`/master/corporate-entities/${c.entity_id}`}
                     >
                       {c.code}
-                    </Link>
+                    </AccessLink>
                   </Td>
                   <Td>{c.legal_name}</Td>
                   <Td>{c.country_code || "—"}</Td>
@@ -3336,12 +3351,12 @@ export function EntityDossierPage() {
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
-        <Link
+        <AccessLink
           to="/master/corporate-entities"
           className="text-muted-foreground hover:text-foreground"
         >
           ← Corporate entities
-        </Link>
+        </AccessLink>
       </div>
       {/* No PageHeader here — the entity's own name is this page's h1. */}
       <EntityDossier
@@ -3560,8 +3575,9 @@ function ShareDocumentsDialog({
   documents: api.EntityDocument[];
   entityCode?: string | null;
   onClose: () => void;
-  /** Hand the selection to the composer; the caller swaps the dialogs. */
-  onEmail: () => void;
+  /** Hand the selection to the composer; the caller swaps the dialogs.
+   *  Absent for a reader who cannot send mail (MOD-72 create): no button. */
+  onEmail?: () => void;
 }) {
   const toast = useToast();
   const [zipping, setZipping] = React.useState(false);
@@ -3648,9 +3664,11 @@ function ShareDocumentsDialog({
           >
             Download ZIP
           </Button>
-          <Button disabled={shareable.length === 0} onClick={onEmail}>
-            Send by email
-          </Button>
+          {onEmail && (
+            <Button disabled={shareable.length === 0} onClick={onEmail}>
+              Send by email
+            </Button>
+          )}
         </div>
       </div>
     </Modal>
@@ -3692,6 +3710,9 @@ function DocumentsTab({
    */
   const [selected, setSelected] = React.useState<string[]>([]);
   const [sharing, setSharing] = React.useState<null | "options" | "mail">(null);
+  // Sending is Mail's (POST /mail/send, MOD-72 create); a ZIP needs only this tab.
+  const mayMail = useCan("MOD-72");
+  const canMail = useCanUseModule("MOD-72") && mayMail("create");
   const [attachError, setAttachError] = React.useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(
     null,
@@ -4118,7 +4139,7 @@ function DocumentsTab({
           documents={selectedDocs}
           entityCode={entityCode}
           onClose={() => setSharing(null)}
-          onEmail={() => setSharing("mail")}
+          onEmail={canMail ? () => setSharing("mail") : undefined}
         />
       )}
 
@@ -4181,6 +4202,8 @@ function LetterheadTab({
   const toast = useToast();
   // `fresh`: the letterhead is composed from the addresses, registrations and
   // treasury accounts other tabs edit — a cached copy is the old PO box.
+  // The way into Treasury (MOD-09) is offered only to someone who can open it.
+  const canTreasury = useCanOpenRoute()("/master/treasury-accounts");
   const lh = useResource<api.LetterheadBundle>(
     () => api.entityLetterhead(entityId),
     [entityId],
@@ -4466,14 +4489,18 @@ function LetterheadTab({
             <Callout tone="warn" title="No primary account selected">
               No payment block prints until Treasury has one primary account
               for this entity{remittance ? ": the selected remittance account is inactive or ambiguous" : ""}.
-              {" "}
-              <button
-                type="button"
-                className="underline"
-                onClick={() => window.location.assign("/master/treasury-accounts")}
-              >
-                Open Treasury →
-              </button>
+              {canTreasury && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => window.location.assign("/master/treasury-accounts")}
+                  >
+                    Open Treasury →
+                  </button>
+                </>
+              )}
             </Callout>
           )}
           <Select
@@ -4492,13 +4519,15 @@ function LetterheadTab({
               </option>
             ))}
           </Select>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => window.location.assign("/master/treasury-accounts")}
-          >
-            Manage accounts in Treasury →
-          </Button>
+          {canTreasury && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => window.location.assign("/master/treasury-accounts")}
+            >
+              Manage accounts in Treasury →
+            </Button>
+          )}
         </Section>
       </div>
 

@@ -162,7 +162,9 @@ test.describe("Smart Mail as a workstation", () => {
     // six links the hub's own bar already carries, which is what TabbedHub
     // documents the strip as being a fallback for — and `areas.ts` defines no
     // sections for Comms, so here it was never a fallback for anything.
-    await expect(page.getByRole("link", { name: "Mailbox" })).toHaveCount(1);
+    // The hub's tab is "Mail" since 08/12/2026: each Smart Comms tab carries the
+    // name its permission row has (packages/shared/data/modules.js).
+    await expect(page.getByRole("link", { name: "Mail", exact: true })).toHaveCount(1);
   });
 
   test("REPLY AND ARCHIVE ARE AT THE TOP OF THE READING PANE", async ({ page }) => {

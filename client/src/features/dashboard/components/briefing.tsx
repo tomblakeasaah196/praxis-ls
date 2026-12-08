@@ -12,6 +12,7 @@
  * awaiting approval": a briefing lists what needs doing, not what does not.
  */
 import { AccessLink } from "@/components/ui/access-link";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
 
@@ -31,6 +32,7 @@ export function Briefing({
   isTest: boolean;
 }) {
   const { t } = useTranslation();
+  const canOpen = useCanOpenRoute();
   const facts: Fact[] = [
     {
       n: activeFiles,
@@ -56,7 +58,9 @@ export function Briefing({
       many: "unposted journals",
       to: "/finance/journals",
     },
-  ].filter((f) => f.n > 0);
+    // A count from a module the reader cannot open is not shown at all (owner
+    // decision 08/12/2026): not as a link, and not as text either.
+  ].filter((f) => f.n > 0 && canOpen(f.to));
 
   return (
     <Card className="mb-5 flex items-start gap-4 bg-[linear-gradient(120deg,color-mix(in_srgb,rgb(var(--brand-blue-bright))_9%,var(--card)),var(--card))] p-4">
@@ -85,11 +89,8 @@ export function Briefing({
           <ul className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1.5">
             {facts.map((f) => (
               <li key={f.to}>
-                {/* The count is a fact about the day and is always shown. It
-                    is a link only for someone who can open where it leads. */}
                 <AccessLink
                   to={f.to}
-                  whenDenied="text"
                   className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 >
                   <span className="num font-semibold text-foreground">

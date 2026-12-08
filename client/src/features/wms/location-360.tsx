@@ -30,7 +30,7 @@ import {
   KPI_PAGE_SIZE,
   type KpiDetailRow,
 } from "@/components/kpi-details-modal";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
 const shell = pageShell.wide;
 const STATE_TONE: Record<string, Tone> = {
@@ -327,7 +327,8 @@ function MoreNote({
   href: string;
   module: string;
 }) {
-  if (total <= shown) return null;
+  const canOpen = useCanOpenRoute();
+  if (total <= shown || !canOpen(href)) return null;
   return (
     <p className="mt-2 micro">
       Showing {num(shown)} of {num(total)} —{" "}
@@ -353,7 +354,18 @@ function MoreNote({
  * as before; the counts are the location's own facts (MOD-34), like occupancy.
  */
 function LocationDetail({ location }: { location: api.WarehouseLocation }) {
-  const [tab, setTab] = React.useState<Tab>("Inventory");
+  // Each tab is another module (Inventory MOD-35, Equipment MOD-37, Cycle
+  // counts MOD-38). A reader without one gets neither its tab, its count nor
+  // the drill-in behind its tile (owner decision 08/12/2026).
+  const canOpen = useCanOpenRoute();
+  const held: Record<Tab, boolean> = {
+    Inventory: canOpen("/wms/inventory"),
+    Equipment: canOpen("/wms/equipment"),
+    "Cycle counts": canOpen("/wms/cycle-counts"),
+  };
+  const tabs = TABS.filter((t) => held[t]);
+  const [picked, setTab] = React.useState<Tab>("Inventory");
+  const tab: Tab | undefined = held[picked] ? picked : tabs[0];
   const [drill, setDrill] = React.useState<LocationDrill | null>(null);
   const lid = location.location_id;
   const detail = useResource(() => api.getLocation(lid), [lid]);
@@ -404,17 +416,17 @@ function LocationDetail({ location }: { location: api.WarehouseLocation }) {
         <KpiTile
           label="Items stored"
           value={figure(stats?.items)}
-          onClick={() => setDrill("items")}
+          onClick={held.Inventory ? () => setDrill("items") : undefined}
         />
         <KpiTile
           label={tr("On hand")}
           value={figure(stats?.on_hand)}
-          onClick={() => setDrill("on_hand")}
+          onClick={held.Inventory ? () => setDrill("on_hand") : undefined}
         />
         <KpiTile
           label={tr("Equipment")}
           value={figure(stats?.equipment)}
-          onClick={() => setDrill("equipment")}
+          onClick={held.Equipment ? () => setDrill("equipment") : undefined}
         />
         <KpiTile
           label={tr("Capacity used")}
@@ -431,14 +443,16 @@ function LocationDetail({ location }: { location: api.WarehouseLocation }) {
       )}
 
       {/* One row on a phone — see `section-tabs.tsx`. */}
-      <SectionTabs
-        label="Location sections"
-        value={tab}
-        onChange={setTab}
-        sticky
-        className="mb-4"
-        tabs={TABS.map((t) => ({ value: t, label: t, count: tabCounts[t] }))}
-      />
+      {tab && (
+        <SectionTabs
+          label="Location sections"
+          value={tab}
+          onChange={setTab}
+          sticky
+          className="mb-4"
+          tabs={tabs.map((t) => ({ value: t, label: t, count: tabCounts[t] }))}
+        />
+      )}
 
       {tab === "Inventory" &&
         (items.error ? (

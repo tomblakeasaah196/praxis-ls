@@ -283,7 +283,7 @@ const GETTING_STARTED = [
   { key: "treasury", label: "Set the treasury accounts", to: "/master/treasury-accounts", done: (n) => n.treasury_accounts > 0, count: (n) => n.treasury_accounts },
   { key: "mailbox", label: "Connect the mailbox", to: "/comms/setup", done: (n) => n.mailboxes > 0, count: (n) => n.mailboxes },
   // The first account is the one doing this; the team is everyone after it.
-  { key: "team", label: "Invite the team", to: "/security/users", done: (n) => n.active_users > 1, count: (n) => Math.max(0, n.active_users - 1) },
+  { key: "team", label: "Invite the team", to: "/governance/users", done: (n) => n.active_users > 1, count: (n) => Math.max(0, n.active_users - 1) },
 ];
 
 async function gettingStarted(client) {

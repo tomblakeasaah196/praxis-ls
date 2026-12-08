@@ -64,6 +64,15 @@ import { LANE_STROKE, ShipmentMap } from "./map/shipment-map";
 import type { Selection } from "./map/selection";
 import { firstNameOf } from "./model";
 import { useControlTower } from "./use-control-tower";
+import { useCanOpenRoute } from "@/lib/route-access";
+
+/**
+ * The screen the tower's operations picture belongs to. The map, the file
+ * list, the activity panel, the filters and meeting view all show operations
+ * files, so they are drawn only for someone who can open Operations (owner
+ * decision 08/12/2026), however much else of the tower they hold.
+ */
+const OPERATIONS_ROUTE = "/operations/files";
 
 /** The filters in force, in words. Meeting mode shows it so the room knows what
  *  it is looking at rather than assuming "everything". */
@@ -81,7 +90,7 @@ function summariseFilters(f: ControlTowerFilters): string {
     f.include_completed && "including completed",
   ].filter(Boolean) as string[];
   return parts.length
-    ? `Open operations files — ${parts.join(", ")}`
+    ? `Open operations files: ${parts.join(", ")}`
     : "All open operations files";
 }
 
@@ -89,6 +98,8 @@ export function DashboardPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const palette = useCommandPalette();
+  const canOpen = useCanOpenRoute();
+  const showOperations = canOpen(OPERATIONS_ROUTE);
   const [filters, setFilters] = React.useState<ControlTowerFilters>({});
   const { data, error, loading, refresh } = useControlTower(filters);
   const [openKpi, setOpenKpi] = React.useState<KpiId | null>(null);
@@ -145,11 +156,16 @@ export function DashboardPage() {
       value: String(data.needsLocation),
       tone: data.needsLocation > 0 ? "warn" : "ok",
     },
-    {
-      label: t("dash.approvalsWaiting"),
-      value: String(data.approvals),
-      tone: data.approvals > 0 ? "warn" : "ok",
-    },
+    // The approvals count only for someone who can open the approvals queue.
+    ...(canOpen("/governance/approvals")
+      ? [
+          {
+            label: t("dash.approvalsWaiting"),
+            value: String(data.approvals),
+            tone: data.approvals > 0 ? ("warn" as const) : ("ok" as const),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -177,7 +193,7 @@ export function DashboardPage() {
 
       {/* An empty LIVE shows the checklist above INSTEAD of the map, the
           file list and a band of zeros (meeting 6, 3.9). */}
-      {!gettingStarted && (
+      {!gettingStarted && showOperations && (
         <>
           {/*
           The tower grid. One column up to lg, then the mock's 1.62fr / 1fr split
@@ -237,7 +253,11 @@ export function DashboardPage() {
               />
             </div>
           )}
+        </>
+      )}
 
+      {!gettingStarted && (
+        <>
           <KpiStrip
             // A server that predates the band payload still answers the legacy
             // flat keys; `legacyBand` keeps the tower painted through a split
@@ -285,34 +305,36 @@ export function DashboardPage() {
         onClose={() => setOpenKpi(null)}
       />
 
-      <MeetingMode
-        open={meeting}
-        onClose={() => setMeeting(false)}
-        onRefresh={refresh}
-        stats={meetingStats}
-        counts={{
-          sea: data.lanes.filter((l) => l.mode === "sea").length,
-          air: data.lanes.filter((l) => l.mode === "air").length,
-          road: data.lanes.filter((l) => l.mode === "road").length,
-          rail: data.lanes.filter((l) => l.mode === "rail").length,
-          other: data.lanes.filter((l) => l.mode === "other").length,
-        }}
-        stroke={LANE_STROKE}
-        activityCount={data.activityFiles}
-        unresolvedCount={data.needsLocation}
-        filterSummary={summariseFilters(filters)}
-      >
-        <div className="grid h-full min-h-0 gap-3 xl:grid-cols-[2fr_1fr]">
-          {map}
-          {selectedShipment && (
-            <ItineraryPanel
-              shipment={selectedShipment}
-              legs={selectedLegs}
-              onClose={() => setSelected(null)}
-            />
-          )}
-        </div>
-      </MeetingMode>
+      {showOperations && (
+        <MeetingMode
+          open={meeting}
+          onClose={() => setMeeting(false)}
+          onRefresh={refresh}
+          stats={meetingStats}
+          counts={{
+            sea: data.lanes.filter((l) => l.mode === "sea").length,
+            air: data.lanes.filter((l) => l.mode === "air").length,
+            road: data.lanes.filter((l) => l.mode === "road").length,
+            rail: data.lanes.filter((l) => l.mode === "rail").length,
+            other: data.lanes.filter((l) => l.mode === "other").length,
+          }}
+          stroke={LANE_STROKE}
+          activityCount={data.activityFiles}
+          unresolvedCount={data.needsLocation}
+          filterSummary={summariseFilters(filters)}
+        >
+          <div className="grid h-full min-h-0 gap-3 xl:grid-cols-[2fr_1fr]">
+            {map}
+            {selectedShipment && (
+              <ItineraryPanel
+                shipment={selectedShipment}
+                legs={selectedLegs}
+                onClose={() => setSelected(null)}
+              />
+            )}
+          </div>
+        </MeetingMode>
+      )}
     </PageContainer>
   );
 }

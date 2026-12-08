@@ -7,7 +7,7 @@
  * (`?summary=<call id>`). Only the caller has drafts to pin; the callee sees
  * the summary once it is sent, as a message.
  */
-import { Link } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
 import { dateTimeFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -63,9 +63,9 @@ export function PinnedCallSummary({
           )}
         </div>
         {others > 0 && (
-          <Link to="/comms/calls" className="shrink-0 text-micro text-primary-ink hover:underline">
+          <AccessLink to="/comms/calls" className="shrink-0 text-micro text-primary-ink hover:underline">
             {tr("All calls")}
-          </Link>
+          </AccessLink>
         )}
         <Button
           size="sm"
@@ -85,9 +85,9 @@ export function PinnedCallSummary({
         >
           <CallSummaryEditor callId={draft.call_id} onChanged={onChanged} refreshKey={refreshKey} />
           <p className="mt-3 text-micro">
-            <Link to={`/comms/calls/${draft.call_id}`} className="text-primary-ink hover:underline">
+            <AccessLink to={`/comms/calls/${draft.call_id}`} className="text-primary-ink hover:underline">
               {tr("Open the call record")}
-            </Link>
+            </AccessLink>
           </p>
         </div>
       )}

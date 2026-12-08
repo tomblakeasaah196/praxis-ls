@@ -45,6 +45,7 @@ import { pageShell } from "@/lib/layout";
 import { cn } from "@/lib/cn";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { recordSheetPath } from "@/lib/record-360";
+import { useCanOpenRoute } from "@/lib/route-access";
 
 /**
  * The page shell: the back link, the width, and the hand-off to the sheet.
@@ -162,6 +163,10 @@ export function Record360Header({
  * has to find the row is worse than one that stays put: the reader is moved and
  * still has to search. Where a destination takes no deep-link parameter, jump
  * to the tab holding the rows instead, or render the fact without a target.
+ *
+ * A card whose `to` the reader cannot open is not drawn at all, figure
+ * included: it is a fact about another module, and someone without that
+ * module does not see it (owner, 08/12/2026; CLAUDE.md rule seven).
  */
 export function Record360Card({
   label,
@@ -176,6 +181,8 @@ export function Record360Card({
   to?: string;
   onClick?: () => void;
 }) {
+  const canOpen = useCanOpenRoute();
+  if (to && !canOpen(to)) return null;
   const body = (
     <>
       <span className="micro uppercase tracking-wide">{label}</span>
