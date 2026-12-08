@@ -45,8 +45,13 @@ export const TIMEOUT = "TIMEOUT";
 /**
  * A service we pay for (Claude credit, storage, email, SMS) is down and the
  * server has paused the feature that needs it (owner's decision 4). The server
- * raised the fault and re-tests by itself; the screen shows a calm sentence on
- * that feature only and reports nothing.
+ * raised the fault and re-tests by itself every 15 minutes; the screen shows a
+ * calm sentence on that feature only, offers no retry, and reports nothing.
+ *
+ * The contract agreed with the server chat (08/12/2026): HTTP 424 with
+ * `Retry-After: 900`, body `{ error: { code: "SERVICE_PAUSED", message,
+ * details: { service: "ai"|"storage"|"email"|"sms"|"transcription"|"ocr"|"push",
+ * retryable: true, retry_after_s: 900, since? } } }`. Branch on the CODE.
  */
 export const SERVICE_PAUSED = "SERVICE_PAUSED";
 export const SERVICE_PAUSED_MESSAGE = "Temporarily unavailable, we're on it.";

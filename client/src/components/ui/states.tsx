@@ -134,6 +134,8 @@ export const ErrorState = ({
   // A paid service the server has paused (owner's decision 4, 08/12/2026):
   // calm and on this feature only, not a red failure. errMsg() returns exactly
   // this sentence for SERVICE_PAUSED, so every screen gets it without edits.
+  // No retry button: the server re-tests every 15 minutes and finishes the
+  // safe work by itself, so pressing retry could only fail again.
   if (message === SERVICE_PAUSED_MESSAGE)
     return (
       <div
@@ -141,7 +143,6 @@ export const ErrorState = ({
         className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-foreground"
       >
         <p>{tr(SERVICE_PAUSED_MESSAGE)}</p>
-        {action && <div className="mt-3">{action}</div>}
       </div>
     );
   return (

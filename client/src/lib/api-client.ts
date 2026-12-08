@@ -347,17 +347,6 @@ function parseBody(text: string, status: number, method: string, path: string, r
   }
 }
 
-/** True when this response is the server telling us a paid service is paused. */
-async function isPausedAnswer(res: Response): Promise<boolean> {
-  if (!(res.headers.get("content-type") || "").includes("json")) return false;
-  try {
-    const j = await res.clone().json();
-    return j?.error?.code === SERVICE_PAUSED;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * True when the failure was the connection, not a decision the server made.
  *
@@ -371,8 +360,9 @@ async function isPausedAnswer(res: Response): Promise<boolean> {
 export function isNetworkError(e: unknown): boolean {
   return (
     e instanceof ApiError &&
-    // A paused paid service answers 503 too, but the app is up and the rest of
-    // it works: never the connection screen, never queued for replay.
+    // A paused paid service (424, Retry-After 900) is the app up and answering:
+    // never the connection screen, never queued for replay. Its status keeps it
+    // out of GATEWAY_DOWN; the code check says so in words, whatever the status.
     e.code !== SERVICE_PAUSED &&
     (e.code === NETWORK_DOWN || GATEWAY_DOWN.has(e.status))
   );
@@ -406,7 +396,7 @@ async function send(url: string, init: RequestInit): Promise<Response> {
       0,
     );
   }
-  if (GATEWAY_DOWN.has(res.status) && !(await isPausedAnswer(res))) {
+  if (GATEWAY_DOWN.has(res.status)) {
     // A 502/503/504 comes from the proxy in front of the app, which means the
     // browser's connection is fine but ours is not. Same user experience, same
     // recovery, so it takes the same path — but the real status is preserved on

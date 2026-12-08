@@ -94,10 +94,11 @@ describe("a call that failed on the device", () => {
 });
 
 describe("a paid service the server paused", () => {
-  it("is drawn calm, as a status, not a red alert", () => {
-    render(<ErrorState message={SERVICE_PAUSED_MESSAGE} />);
+  it("is drawn calm, as a status, not a red alert, and offers no retry", () => {
+    render(<ErrorState message={SERVICE_PAUSED_MESSAGE} action={<button type="button">Retry</button>} />);
     expect(screen.getByRole("status")).toHaveTextContent(SERVICE_PAUSED_MESSAGE);
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 });
 

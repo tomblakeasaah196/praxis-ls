@@ -108,7 +108,10 @@ describe("whose fault is it", () => {
     }
     expect(faultSeverity(new ApiError("NETWORK_DOWN", "offline", 0))).toBeNull();
     expect(faultSeverity(new ApiError("UPLOAD_ABORTED", "cancelled", 0))).toBeNull();
+    expect(faultSeverity(new ApiError(SERVICE_PAUSED, "paused", 424))).toBeNull();
+    // Even if a proxy ever rewrote its status, the code keeps it calm.
     expect(faultSeverity(new ApiError(SERVICE_PAUSED, "paused", 503))).toBeNull();
+    expect(isNetworkError(new ApiError(SERVICE_PAUSED, "paused", 503))).toBe(false);
     expect(faultSeverity(new DOMException("aborted", "AbortError"))).toBeNull();
     // A gateway status belongs to the unreachable spell's one report.
     expect(faultSeverity(new ApiError("ERROR", "bad gateway", 502))).toBeNull();
@@ -182,7 +185,18 @@ describe("a 5xx the server answered", () => {
 
 describe("a paid service the server paused", () => {
   const paused = () =>
-    response(503, JSON.stringify({ error: { code: SERVICE_PAUSED, message: "Temporarily unavailable", details: { service: "anthropic" } } }));
+    response(
+      424,
+      JSON.stringify({
+        error: {
+          code: SERVICE_PAUSED,
+          message: "Temporarily unavailable, we're on it.",
+          details: { service: "ai", retryable: true, retry_after_s: 900 },
+        },
+      }),
+      "application/json",
+      { "Retry-After": "900" },
+    );
 
   it("is not the connection screen, not queued, not reported, and reads calm", async () => {
     fetchMock.mockResolvedValue(paused());
