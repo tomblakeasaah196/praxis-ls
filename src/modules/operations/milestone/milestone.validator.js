@@ -120,7 +120,7 @@ const saveAssumptions = z.object({ assumptions: z.array(assumption).max(40) });
 const recalculate = z.object({ trigger: z.enum(["MANUAL", "TARGET_CHANGED"]).optional() });
 
 /**
- * Moving the delivery promise (15060). The reason is required and trimmed: a
+ * Moving the delivery promise (15070). The reason is required and trimmed: a
  * promise made to a client does not move without somebody saying why, and
  * "  " must not count. 500 matches `reopen` and the cause note beside it.
  * `.strict()` so a stray field (a client email, say) is refused, not ignored.
