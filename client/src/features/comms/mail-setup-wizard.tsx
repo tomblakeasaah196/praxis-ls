@@ -579,9 +579,9 @@ function AddSenderInline({ onAdded }: { onAdded: () => void }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
   const [open, setOpen] = React.useState(false);
-  // POST /mail/senders is `create` on Mail (MOD-72).
+  // POST /mail/senders is company mail administration: `approve` on Mail (MOD-72).
   const can = useCan("MOD-72");
-  if (!can("create")) return null;
+  if (!can("approve")) return null;
 
   async function add() {
     setBusy(true);

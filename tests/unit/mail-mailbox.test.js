@@ -459,3 +459,42 @@ describe("catalogue", () => {
     expect(rows.map((r) => r.configured)).toEqual([true, false]);
   });
 });
+
+/**
+ * GET /mail/mailboxes is the administration inventory. Only a company mail
+ * administrator (MOD-72 Approve) gets every mailbox; anyone else is narrowed to
+ * the mailboxes they own or hold a grant on, so the list can never disclose a
+ * company address they could not otherwise open. It fails closed.
+ */
+describe("listAll scoping (8 Dec 2026)", () => {
+  const rows = [
+    { email_connection_id: "mine", email_address: "me@t.cm", kind: "PERSONAL", status: "CONNECTED" },
+    { email_connection_id: "granted", email_address: "billing@t.cm", kind: "SHARED", status: "CONNECTED" },
+    { email_connection_id: "theirs", email_address: "joel@t.cm", kind: "PERSONAL", status: "CONNECTED" },
+    { email_connection_id: "other-team", email_address: "hr@t.cm", kind: "SHARED", status: "CONNECTED" },
+  ];
+  beforeEach(() => {
+    repo.listAll.mockResolvedValue(rows);
+    repo.listForUser.mockResolvedValue([{ email_connection_id: "mine" }, { email_connection_id: "granted" }]);
+  });
+
+  test("an administrator sees every mailbox", async () => {
+    const out = await mailbox.listAll(C, {}, { administrator: true, userId: "admin" });
+    expect(out.map((r) => r.email_connection_id)).toEqual(["mine", "granted", "theirs", "other-team"]);
+    expect(repo.listForUser).not.toHaveBeenCalled();
+  });
+
+  test("anyone else sees only what they own or were granted", async () => {
+    const out = await mailbox.listAll(C, {}, { administrator: false, userId: "ada" });
+    expect(out.map((r) => r.email_connection_id)).toEqual(["mine", "granted"]);
+    expect(repo.listForUser).toHaveBeenCalledWith(C, "ada");
+  });
+
+  test("with no options at all it fails closed and shows nothing", async () => {
+    expect(await mailbox.listAll(C, {})).toEqual([]);
+  });
+
+  test("a caller with no user id sees nothing", async () => {
+    expect(await mailbox.listAll(C, {}, { administrator: false, userId: null })).toEqual([]);
+  });
+});

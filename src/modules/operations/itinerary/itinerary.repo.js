@@ -124,8 +124,9 @@ async function replace(client, dossierId, legs) {
       await client.query(
         "INSERT INTO dossier_itinerary_leg (dossier_id,seq,leg_type,mode,origin,destination," +
           "origin_place_id,destination_place_id,planned_departure,planned_arrival," +
-          "actual_departure,actual_arrival,status,provider_id,notes,is_optional,source,milestone_instance_id) " +
-          "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)",
+          "actual_departure,actual_arrival,status,provider_id,notes,is_optional,source,milestone_instance_id," +
+          "itinerary_leg_id) " +
+          "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,COALESCE($19::uuid, gen_random_uuid()))",
         [
           dossierId, l.seq, l.leg_type, l.mode, l.origin || null, l.destination || null,
           l.origin_place_id || null, l.destination_place_id || null,
@@ -133,6 +134,10 @@ async function replace(client, dossierId, legs) {
           l.actual_departure || null, l.actual_arrival || null,
           l.status, l.provider_id || null, l.notes || null, !!l.is_optional, l.source,
           l.milestone_instance_id || null,
+          // A leg keeps its id across a save, so the row an operator opened is
+          // still the row they are editing after somebody else adds a leg. The
+          // service only passes ids that were this file's.
+          l.itinerary_leg_id || null,
         ],
       );
     }
@@ -144,9 +149,28 @@ async function replace(client, dossierId, legs) {
   return list(client, dossierId);
 }
 
+/**
+ * What each file says about its own route: the four place columns every service
+ * type writes to (0660/0678), the two that carry a catalogue reference (0479),
+ * and the service type's template. The itinerary's base is derived from exactly
+ * this and nothing else.
+ */
+async function baseContexts(client, dossierIds) {
+  if (!Array.isArray(dossierIds) || !dossierIds.length) return [];
+  const { rows } = await client.query(
+    "SELECT d.dossier_id, d.place_receipt, d.pol, d.pod, d.place_delivery, d.pol_place_id, d.pod_place_id, " +
+      "st.itinerary_template FROM dossier d " +
+      "LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
+      "WHERE d.dossier_id = ANY($1::uuid[])",
+    [dossierIds],
+  );
+  return rows;
+}
+
 module.exports = {
   list,
   listForDossiers,
+  baseContexts,
   replace,
   LEG_TYPES: [...LEG_TYPES],
   MODES: [...MODES],

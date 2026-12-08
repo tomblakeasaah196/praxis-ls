@@ -24,6 +24,9 @@ module.exports = {
   overview: asyncHandler(async (req, res) => res.json({ data: await maskForUserVia(req.identityDb, req.user, await req.tenantDb((c) => service.overview(c, req.params.id))) })),
   itinerary: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => itinerary.list(c, req.params.id)) })),
   replaceItinerary: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => itinerary.replace(c, req.params.id, req.body.legs)) })),
+  addItineraryLeg: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => itinerary.addLeg(c, req.params.id, req.body)) })),
+  updateItineraryLeg: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => itinerary.updateLeg(c, req.params.id, req.params.legId, req.body)) })),
+  removeItineraryLeg: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => itinerary.removeLeg(c, req.params.id, req.params.legId)) })),
   /**
    * The SSDC projection. `?lang=fr` picks the label language — the field
    * definitions carry both, so a French document and an English one read the

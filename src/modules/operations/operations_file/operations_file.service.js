@@ -42,32 +42,23 @@ const { atomically } = require("../../../shared/db/tx");
  * its milestones couldn't be seeded is not. Never let the tail wag the dog.
  */
 /**
- * Instantiate the service type's default itinerary on a newly opened file.
+ * Write the file's base route on a newly opened file.
  *
  * BEST-EFFORT, like the milestone chain beside it: a file must open even if its
- * service type has no template, or the template is malformed, or 0673's column is
- * missing on this tenant. The itinerary is editable afterwards from the file, so
- * a failure here costs a default, not the work.
+ * service type has no template or 0673's column is missing on this tenant.
  *
- * The legs go through `itinerary.replace`, which validates them — so a template
- * naming a place that is not in the catalogue is refused rather than seeding a
- * route nobody can plot. `legsFromTemplate` only ever puts the file's own
- * (already verified) POL/POD on the main carriage, so the normal path is clean.
+ * The base is derived from the file's own places on every read anyway (see
+ * `itinerary.reconcile`), so a failure here no longer leaves a file routeless.
+ * Writing it down is for the SQL that reads stored legs directly: the tower's
+ * mode filter and the public corridors.
  */
 async function seedItinerary(client, dossier) {
   if (!dossier || !dossier.service_type_id) return;
-  try {
-    const { rows } = await client.query(
-      "SELECT st.itinerary_template FROM dossier d " +
-        "JOIN service_type st ON st.service_type_id = d.service_type_id WHERE d.dossier_id = $1",
-      [dossier.dossier_id],
-    );
-    const legs = itinerary.legsFromTemplate(rows[0] && rows[0].itinerary_template, dossier);
-    if (legs.length) await itinerary.replace(client, dossier.dossier_id, legs);
-  } catch (err) {
-    logger.warn({ err, dossier: dossier.ref }, "[operations] itinerary defaults not seeded");
-  }
+  await itinerary.sync(client, dossier.dossier_id);
 }
+
+/** The columns the itinerary's base route is derived from. */
+const ROUTE_COLUMNS = ["place_receipt", "pol", "pod", "place_delivery", "pol_place_id", "pod_place_id", "service_type_id"];
 
 async function seedMilestones(client, dossier, actor) {
   if (!dossier || !dossier.service_type_id) return;
@@ -499,7 +490,13 @@ async function update(client, { id, patch, actor = {} }) {
   // Edits change ports too — retyping POL clears its id client-side, so this is
   // what re-links it. Safe to call unconditionally: it no-ops when both ids are
   // already set, which is the common case.
-  return await resolvePlaces(client, row);
+  const resolved = await resolvePlaces(client, row);
+  // The base route follows the file. Only when a place moved, so an unrelated
+  // save does not rewrite the itinerary; best-effort inside `sync`.
+  if (ROUTE_COLUMNS.some((k) => String(before[k] ?? "") !== String((resolved || row)[k] ?? ""))) {
+    await itinerary.sync(client, id);
+  }
+  return resolved;
 }
 
 async function transition(client, { id, to, actor = {} }) {

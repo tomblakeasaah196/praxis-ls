@@ -12,7 +12,11 @@ const validator = require("./operations_file.validator");
 // `validateX` naming so scripts/check-write-route-validators.js can see it —
 // see the note in service_type.routes.js.
 const { replace: validateContainerLines } = require("../dossier_container/dossier_container.validator");
-const { replace: validateItinerary } = require("../itinerary/itinerary.validator");
+const {
+  replace: validateItinerary,
+  addLeg: validateItineraryLeg,
+  updateLeg: validateItineraryLegUpdate,
+} = require("../itinerary/itinerary.validator");
 const MODULE = "MOD-29";
 /**
  * API F-21. This lifecycle was gated by ONE flat permission for every target
@@ -31,6 +35,11 @@ router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/360", requirePermission(MODULE, "view"), controller.overview);
 router.get("/:id/itinerary", requirePermission(MODULE, "view"), controller.itinerary);
 router.put("/:id/itinerary", requirePermission(MODULE, "edit"), validateItinerary, controller.replaceItinerary);
+/** One leg at a time, before or after the file's base route. The base itself is
+ *  derived from the file's places and is not writable here; see itinerary.service. */
+router.post("/:id/itinerary/legs", requirePermission(MODULE, "edit"), validateItineraryLeg, controller.addItineraryLeg);
+router.patch("/:id/itinerary/legs/:legId", requirePermission(MODULE, "edit"), validateItineraryLegUpdate, controller.updateItineraryLeg);
+router.delete("/:id/itinerary/legs/:legId", requirePermission(MODULE, "edit"), controller.removeItineraryLeg);
 /**
  * The Shared Shipment/Service Detail Component's data — the canonical
  * projection every costing, quotation, proforma, invoice, transit order,

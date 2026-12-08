@@ -10,14 +10,37 @@
  *
  * THE SERVICE TYPE PROPOSES, THE FILE DECIDES. `service_type.itinerary_template`
  * (0673) says what a Sea Import usually looks like; the instance is editable,
- * because the exceptions are the job. What the template DOES bind is which legs
- * are structural: a Sea Import without a main carriage is not a Sea Import, and
- * `assertTemplateLegsPresent` is where that is enforced.
+ * because the exceptions are the job. What the template DOES bind is the base
+ * route: a Sea Import without a main carriage is not a Sea Import, so the legs it
+ * produces from the file's places are recomputed on every read and write rather
+ * than trusted to survive an edit (see below).
+ *
+ * ── THE BASE ROUTE IS THE FILE'S, AND IT CANNOT BE SAVED AWAY (08/12/2026) ──
+ *
+ * Two files lost their main carriage the day an operator added a delivery leg.
+ * Neither had any stored legs (the seeding at open is best-effort, and it passed
+ * place NAMES only, so a name that did not match the catalogue key exactly
+ * failed it silently), so the Control Tower drew the file's POL→POD as a
+ * fallback and the route LOOKED present. The editor showed one blank row,
+ * "Add leg" appended to it, and Save replaced the whole itinerary with that one
+ * leg: Nhava Sheva → Douala vanished, and only Douala → Garoua-Boulaï was drawn.
+ *
+ * So the itinerary is now two things with two owners:
+ *
+ *   BASE    legs built from the file's own places through its service type's
+ *           template (`legsFromTemplate`). Recomputed on every read and every
+ *           write, so it is always there, follows the file when a port changes,
+ *           and no request body can remove it. Marked source TEMPLATE.
+ *   ADDED   legs an operator put before or after it (source MANUAL). These are
+ *           the only legs the Itinerary tab edits.
+ *
+ * `reconcile` is where the two meet, and every read and write goes through it.
  */
 "use strict";
 
 const repo = require("./itinerary.repo");
 const geoPlace = require("../geo_place/geo_place.service");
+const geoRepo = require("../geo_place/geo_place.repo");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
@@ -113,22 +136,6 @@ function projectLeg(leg) {
   };
 }
 
-async function list(client, dossierId) {
-  return (await repo.list(client, dossierId)).map(projectLeg);
-}
-
-/** Legs for many dossiers, grouped by dossier id — the Control Tower's shape. */
-async function forDossiers(client, dossierIds) {
-  const rows = await repo.listForDossiers(client, dossierIds);
-  const byDossier = new Map();
-  for (const row of rows) {
-    const leg = projectLeg(row);
-    if (!byDossier.has(leg.dossier_id)) byDossier.set(leg.dossier_id, []);
-    byDossier.get(leg.dossier_id).push(leg);
-  }
-  return byDossier;
-}
-
 /* ── write side ───────────────────────────────────────────────────────────── */
 
 /** Leg types that describe an ACTIVITY at a place rather than a movement between
@@ -150,53 +157,6 @@ const LEG_LABEL = {
 const legLabel = (type) => LEG_LABEL[type] || type;
 
 /**
- * The service type's structural legs must survive an edit.
- *
- * WHY. The template is a proposal, and the editor is free to add, remove and
- * reorder — that is the whole point of having an instance. But a Sea Import with
- * its main carriage deleted is not an edited Sea Import, it is a file whose
- * service type no longer describes it, and everything downstream (the milestone
- * chain, the documents, the costing) still assumes it does. So the legs the
- * template did NOT mark optional are required, and removing one is refused with
- * the leg named.
- *
- * A service type with no template constrains nothing, which is correct: Project
- * Cargo is configurable by design and Business Representation has no route at
- * all.
- */
-async function assertTemplateLegsPresent(client, dossierId, legs) {
-  let template = [];
-  try {
-    const { rows } = await client.query(
-      "SELECT st.itinerary_template FROM dossier d " +
-        "JOIN service_type st ON st.service_type_id = d.service_type_id WHERE d.dossier_id = $1",
-      [dossierId],
-    );
-    template = Array.isArray(rows[0] && rows[0].itinerary_template) ? rows[0].itinerary_template : [];
-  } catch (err) {
-    // A file with no service type, or a tenant whose 0673 column is absent. The
-    // edit is allowed: this rule exists to protect a declared shape, and there
-    // is no declared shape to protect.
-    logger.warn({ err, dossierId }, "[itinerary] template not readable; structural legs not enforced");
-    return;
-  }
-  const required = template.filter((t) => t && t.is_optional !== true).map((t) => t.leg_type);
-  if (!required.length) return;
-
-  const present = new Set((legs || []).map((l) => l.leg_type));
-  const missing = [...new Set(required)].filter((type) => !present.has(type));
-  if (!missing.length) return;
-
-  throw new AppError(
-    "ITINERARY_LEG_REQUIRED",
-    `This service type requires ${missing.map(legLabel).join(" and ")}. ` +
-      "Add the leg back, or change the file's service type if the shape is genuinely different.",
-    422,
-    { legs: missing.map((type) => `${legLabel(type)} is required by this service type`) },
-  );
-}
-
-/**
  * Every place a leg names must be a place we know, and each leg must make sense
  * as a movement.
  *
@@ -209,9 +169,15 @@ async function assertTemplateLegsPresent(client, dossierId, legs) {
  * Errors are keyed by leg INDEX (`legs.0.origin`), which is what lets the editor
  * mark the offending row rather than showing one message above the whole form.
  */
-async function assertLegsResolvable(client, legs) {
+async function assertLegsResolvable(client, legs, { only = null } = {}) {
+  // `only` narrows the check to the legs a write actually touched. Adding a leg
+  // must not fail because an OLDER leg carries legacy free text from before the
+  // picker existed: that leg is not what the operator just did, and refusing the
+  // new one for it would make the file uneditable until somebody found it.
+  const checked = (i) => !only || only.has(i);
   const wanted = [];
-  (legs || []).forEach((l) => {
+  (legs || []).forEach((l, i) => {
+    if (!checked(i) || l.source === "TEMPLATE") return;
     if (l.origin) wanted.push(l.origin);
     if (l.destination) wanted.push(l.destination);
   });
@@ -219,7 +185,13 @@ async function assertLegsResolvable(client, legs) {
 
   const fields = {};
   (legs || []).forEach((l, i) => {
+    if (!checked(i)) return;
+    // A base leg's places are the FILE's places, verified by shipment_details
+    // when the file was saved. They are not the itinerary's to refuse, and an
+    // old file with a legacy POL must still be able to take an added leg.
+    const base = l.source === "TEMPLATE";
     const check = (side) => {
+      if (base) return;
       const value = l[side];
       if (!value) return;
       // An explicit place reference is proof in itself — the editor sends both
@@ -235,7 +207,7 @@ async function assertLegsResolvable(client, legs) {
 
     // A movement leg with an origin and no destination (or the reverse) cannot be
     // drawn and cannot be planned against. Activity legs are exempt by nature.
-    if (!SINGLE_POINT_LEGS.has(l.leg_type)) {
+    if (!base && !SINGLE_POINT_LEGS.has(l.leg_type)) {
       const hasOrigin = !!(l.origin || l.origin_place_id);
       const hasDestination = !!(l.destination || l.destination_place_id);
       if (hasOrigin !== hasDestination) {
@@ -266,21 +238,284 @@ async function assertLegsResolvable(client, legs) {
   }
 }
 
-/**
- * Save an itinerary.
- *
- * PLACE REFERENCES ARE FILLED FROM THE CATALOGUE, not geocoded. The previous
- * version called `geoPlace.resolveMany`, which reaches Geoapify on a miss — so
- * saving an itinerary could silently invent a coordinate for a mistyped place,
- * the exact failure the dossier's own save path was fixed to stop doing. Now the
- * value must already BE a catalogue place (validated above) and the id is looked
- * up locally.
- */
-async function replace(client, dossierId, legs) {
-  await assertLegsResolvable(client, legs);
-  await assertTemplateLegsPresent(client, dossierId, legs);
+/* ── the base route and the legs added to it ──────────────────────────────── */
 
-  const wanted = (legs || []).flatMap((l) => [l.origin, l.destination]).filter(Boolean);
+/** What a stored leg carries that the FILE does not decide: how the leg is going,
+ *  not where it goes. Kept across a recompute so a main carriage marked In
+ *  progress with an actual departure does not reset when the POD is corrected. */
+const EXEC_FIELDS = [
+  "itinerary_leg_id", "dossier_id", "status", "planned_departure", "planned_arrival",
+  "actual_departure", "actual_arrival", "provider_id", "provider_name", "notes",
+  "milestone_instance_id",
+];
+
+const pick = (row, keys) => {
+  const out = {};
+  if (row) keys.forEach((k) => { if (row[k] !== undefined) out[k] = row[k]; });
+  return out;
+};
+
+const isBase = (l) => l && l.source === "TEMPLATE";
+const hasPlace = (l) => !!(l && (l.origin || l.origin_place_id || l.destination || l.destination_place_id));
+const fold = (v) => String(v || "").trim().toLowerCase();
+
+/** Same place? By reference when both sides carry one, by name otherwise: a
+ *  legacy leg has text and no id, and it is still the same Douala. */
+function samePlace(a, b) {
+  if (!a || !b) return false;
+  if (a.id && b.id) return a.id === b.id;
+  return !!fold(a.name) && fold(a.name) === fold(b.name);
+}
+
+/** Where a list of legs starts and ends, counting MOVEMENTS only: a customs stop
+ *  happens at the port and is not where the route ends. */
+function routeEnds(legs) {
+  const moves = (legs || []).filter(
+    (l) => !SINGLE_POINT_LEGS.has(l.leg_type) && (l.destination || l.destination_place_id),
+  );
+  if (!moves.length) return { start: null, end: null };
+  const first = moves[0];
+  const last = moves[moves.length - 1];
+  return {
+    start: { name: first.origin || null, id: first.origin_place_id || null },
+    end: { name: last.destination || null, id: last.destination_place_id || null },
+  };
+}
+
+/**
+ * Merge what is stored (or what a client sent) with the base the file implies.
+ *
+ * Pure, so every rule below is pinned by a unit test rather than by a database.
+ *
+ *   1. BASE COMES FROM THE FILE. Each leg the template walk produces with a place
+ *      becomes a base leg. A stored TEMPLATE leg of the same type (nth of its
+ *      type, in order) lends it its status, dates, carrier and id; its PLACES
+ *      are the file's. A blank template leg (the file names nothing for it) is
+ *      not drawn at all.
+ *   2. NOTHING AN OPERATOR WROTE IS DROPPED. A stored TEMPLATE leg with places
+ *      and no base counterpart (hand-filled in the old editor, or the template
+ *      changed) is kept as an added leg, which the operator can remove.
+ *   3. ADDED LEGS KEEP THEIR SIDE. Before the base if they were stored before
+ *      it, after otherwise. A file that never had a stored base (the two that
+ *      lost their route) has nothing to measure against, so a Pickup goes before
+ *      and everything else after. With no base at all, the order is untouched.
+ *   4. THE ROUTE STAYS JOINED. When the base's end moves (the POD corrected from
+ *      Douala to Kribi), an added leg that started at the OLD end now starts at
+ *      the new one; the same for a leg that ran INTO the old start. A leg pointed
+ *      anywhere else is left exactly where the operator put it.
+ */
+function reconcile(current, computed) {
+  const legs = Array.isArray(current) ? current : [];
+  const plan = Array.isArray(computed) ? computed : [];
+
+  const storedBase = legs.map((l, i) => ({ l, i })).filter(({ l }) => isBase(l));
+  const used = new Set();
+  const anchors = [];
+  const orphans = [];
+  const base = [];
+  const seen = {};
+
+  plan.forEach((c) => {
+    const n = (seen[c.leg_type] = (seen[c.leg_type] || 0) + 1);
+    const match = storedBase.filter(({ l }) => l.leg_type === c.leg_type)[n - 1] || null;
+    if (match) used.add(match.i);
+    if (!hasPlace(c)) {
+      if (match && hasPlace(match.l)) orphans.push({ l: { ...match.l, source: "MANUAL" }, i: match.i });
+      return;
+    }
+    const s = match ? match.l : null;
+    // A place the file names by text only (the delivery place has no id column)
+    // keeps the id the stored leg already resolved for that same name.
+    const idFor = (side) =>
+      c[`${side}_place_id`] ||
+      (s && c[side] && fold(c[side]) === fold(s[side]) ? s[`${side}_place_id`] || null : null);
+    base.push({
+      ...pick(s, EXEC_FIELDS),
+      leg_type: c.leg_type,
+      // The operator's mode survives: a project-cargo main carriage templated as
+      // LAND that is really a chartered vessel is SEA, and the tower filters on it.
+      mode: (s && s.mode) || c.mode || "OTHER",
+      status: (s && s.status) || "PLANNED",
+      is_optional: c.is_optional === true,
+      source: "TEMPLATE",
+      origin: c.origin || null,
+      destination: c.destination || null,
+      origin_place_id: idFor("origin"),
+      destination_place_id: idFor("destination"),
+    });
+    if (match) anchors.push(match);
+  });
+  storedBase.forEach(({ l, i }) => {
+    if (!used.has(i) && hasPlace(l)) orphans.push({ l: { ...l, source: "MANUAL" }, i });
+  });
+
+  const added = legs
+    .map((l, i) => ({ l, i }))
+    .filter(({ l }) => !isBase(l))
+    .concat(orphans)
+    .sort((a, b) => a.i - b.i);
+
+  const before = [];
+  const after = [];
+  if (anchors.length) {
+    const at = Math.min(...anchors.map((a) => a.i));
+    added.forEach(({ l, i }) => (i < at ? before : after).push({ ...l }));
+  } else if (base.length) {
+    added.forEach(({ l }) => (l.leg_type === "PICKUP" ? before : after).push({ ...l }));
+  } else {
+    added.forEach(({ l }) => after.push({ ...l }));
+  }
+
+  const was = routeEnds(anchors.map((a) => a.l));
+  const now = routeEnds(base);
+  if (was.end && now.end && !samePlace(was.end, now.end)) {
+    after.forEach((l) => {
+      if (samePlace({ name: l.origin, id: l.origin_place_id }, was.end)) {
+        l.origin = now.end.name;
+        l.origin_place_id = now.end.id;
+      }
+    });
+  }
+  if (was.start && now.start && !samePlace(was.start, now.start)) {
+    before.forEach((l) => {
+      if (samePlace({ name: l.destination, id: l.destination_place_id }, was.start)) {
+        l.destination = now.start.name;
+        l.destination_place_id = now.start.id;
+      }
+    });
+  }
+
+  return [...before, ...base, ...after];
+}
+
+/** Each file's base route, keyed by dossier id. Best-effort: a tenant missing a
+ *  column still shows its stored legs, it just gets no base on top. */
+async function basesFor(client, dossierIds) {
+  const out = new Map();
+  let rows = [];
+  try {
+    rows = await repo.baseContexts(client, dossierIds);
+  } catch (err) {
+    logger.warn({ err }, "[itinerary] file places not readable; base route not derived");
+    return out;
+  }
+  rows.forEach((r) => {
+    if (r && r.dossier_id) out.set(r.dossier_id, legsFromTemplate(r.itinerary_template, r));
+  });
+  return out;
+}
+
+const GEO_FIELDS = ["place_name", "latitude", "longitude", "kind", "unlocode", "verified_at", "is_reference_point"];
+
+/**
+ * Attach each endpoint's catalogue row, so `projectLeg` can say whether it is
+ * plottable. A base leg is built in memory and never went through the repo's
+ * join, and an added leg that followed a moved POD points at a new place, so the
+ * join columns are rebuilt here for every leg: one lookup for the whole page.
+ *
+ * A base leg's text with no id (the delivery place has no id column) is matched
+ * against the catalogue LOCALLY. It never geocodes, for the same reason the write
+ * path does not: a lookup that reaches a provider on a miss invents coordinates.
+ */
+async function hydrate(client, legs) {
+  const names = [];
+  legs.forEach((l) => {
+    if (!isBase(l)) return;
+    ["origin", "destination"].forEach((side) => {
+      if (l[side] && !l[`${side}_place_id`]) names.push(l[side]);
+    });
+  });
+  if (names.length) {
+    try {
+      const found = await geoPlace.resolveVerified(client, names);
+      legs.forEach((l) => {
+        if (!isBase(l)) return;
+        ["origin", "destination"].forEach((side) => {
+          const hit = l[side] && !l[`${side}_place_id`] ? found.get(String(l[side]).trim()) : null;
+          if (hit && hit.geo_place_id) l[`${side}_place_id`] = hit.geo_place_id;
+        });
+      });
+    } catch (err) {
+      logger.warn({ err }, "[itinerary] catalogue lookup for base legs failed");
+    }
+  }
+
+  const ids = [...new Set(legs.flatMap((l) => [l.origin_place_id, l.destination_place_id]).filter(Boolean))];
+  if (!ids.length) return legs;
+  let byId;
+  try {
+    byId = new Map((await geoRepo.findByIds(client, ids)).map((r) => [r.geo_place_id, r]));
+  } catch (err) {
+    // The repo's own join is still on every stored leg, so a stored route draws.
+    logger.warn({ err }, "[itinerary] place lookup failed; using stored join");
+    return legs;
+  }
+  return legs.map((l) => {
+    const out = { ...l };
+    ["origin", "destination"].forEach((side) => {
+      const p = byId.get(l[`${side}_place_id`]);
+      GEO_FIELDS.forEach((f) => {
+        const col = f === "place_name" ? "name" : f;
+        out[`${side}_${f}`] = p ? p[col] : null;
+      });
+    });
+    return out;
+  });
+}
+
+/** The legs as stored, merged with each file's base. The wire shape, unprojected. */
+async function currentFor(client, dossierIds) {
+  const rows = await repo.listForDossiers(client, dossierIds);
+  const bases = await basesFor(client, dossierIds);
+  const stored = new Map();
+  rows.forEach((r) => {
+    if (!stored.has(r.dossier_id)) stored.set(r.dossier_id, []);
+    stored.get(r.dossier_id).push(r);
+  });
+  const out = new Map();
+  dossierIds.forEach((id) => {
+    const legs = reconcile(stored.get(id) || [], bases.get(id) || []).map((l) => ({ ...l, dossier_id: id }));
+    if (legs.length) out.set(id, legs);
+  });
+  return { merged: out, stored };
+}
+
+/** Legs for many dossiers, grouped by dossier id: the Control Tower's shape. */
+async function forDossiers(client, dossierIds) {
+  const ids = [...new Set((dossierIds || []).filter(Boolean))];
+  const byDossier = new Map();
+  if (!ids.length) return byDossier;
+  const { merged } = await currentFor(client, ids);
+  const all = [...merged.values()].flat();
+  const hydrated = await hydrate(client, all);
+  hydrated.forEach((l) => {
+    const leg = projectLeg(l);
+    if (!byDossier.has(leg.dossier_id)) byDossier.set(leg.dossier_id, []);
+    byDossier.get(leg.dossier_id).push(leg);
+  });
+  return byDossier;
+}
+
+async function list(client, dossierId) {
+  return (await forDossiers(client, [dossierId])).get(dossierId) || [];
+}
+
+/**
+ * Persist a merged itinerary.
+ *
+ * PLACE REFERENCES ARE FILLED FROM THE CATALOGUE, not geocoded. The value must
+ * already BE a catalogue place (validated above) and the id is looked up locally.
+ *
+ * Ids are kept only when they were this file's: `repo.replace` re-inserts with
+ * the id it is given so a leg keeps its identity across a save, and an id from
+ * another file would collide on the primary key.
+ */
+async function write(client, dossierId, legs, { only = null, storedIds = new Set() } = {}) {
+  await assertLegsResolvable(client, legs, { only });
+
+  const wanted = (legs || [])
+    .flatMap((l) => [!l.origin_place_id && l.origin, !l.destination_place_id && l.destination])
+    .filter(Boolean);
   const found = wanted.length ? await geoPlace.resolveVerified(client, wanted) : new Map();
   const resolved = (legs || []).map((l) => {
     const idOf = (side) => {
@@ -288,10 +523,170 @@ async function replace(client, dossierId, legs) {
       const hit = l[side] ? found.get(String(l[side]).trim()) : null;
       return (hit && hit.geo_place_id) || null;
     };
-    return { ...l, origin_place_id: idOf("origin"), destination_place_id: idOf("destination") };
+    const keepId = l.itinerary_leg_id && storedIds.has(l.itinerary_leg_id);
+    return {
+      ...l,
+      itinerary_leg_id: keepId ? l.itinerary_leg_id : undefined,
+      origin_place_id: idOf("origin"),
+      destination_place_id: idOf("destination"),
+    };
   });
 
-  return (await repo.replace(client, dossierId, resolved)).map(projectLeg);
+  await repo.replace(client, dossierId, resolved);
+  return list(client, dossierId);
+}
+
+async function loadOne(client, dossierId) {
+  const { merged, stored } = await currentFor(client, [dossierId]);
+  const rows = stored.get(dossierId) || [];
+  return {
+    legs: merged.get(dossierId) || [],
+    rows,
+    storedIds: new Set(rows.map((r) => r.itinerary_leg_id).filter(Boolean)),
+  };
+}
+
+/**
+ * Save a whole itinerary (PUT). Whatever the body holds, the base is recomputed
+ * from the file on top of it, so a client that sends only the leg it added (an
+ * older cached editor does exactly that) adds a leg instead of erasing the route.
+ */
+async function replace(client, dossierId, legs) {
+  const incoming = (legs || []).map((l) => ({ ...l, source: l.source === "TEMPLATE" ? "TEMPLATE" : "MANUAL" }));
+  const bases = await basesFor(client, [dossierId]);
+  const merged = reconcile(incoming, bases.get(dossierId) || []);
+  const { storedIds } = await loadOne(client, dossierId);
+  // Every leg the client sent is validated, in its merged position.
+  return write(client, dossierId, merged, { storedIds });
+}
+
+/** Leg type an added leg is stored as, by which side of the base it sits on. */
+const ADDED_TYPE = { before: "PICKUP", after: "FINAL_DELIVERY" };
+
+const invalid = (fields) =>
+  new AppError(
+    "ITINERARY_INVALID",
+    Object.keys(fields).length === 1
+      ? "One field needs attention before this leg can be saved."
+      : `${Object.keys(fields).length} fields need attention before this leg can be saved.`,
+    422,
+    fields,
+  );
+
+/**
+ * Add one leg, before or after the route. Append-only: nothing already on the
+ * file is rewritten except by `reconcile`'s own rules, so adding a leg can no
+ * longer cost the route it is being added to.
+ */
+async function addLeg(client, dossierId, input = {}) {
+  const position = input.position === "before" ? "before" : "after";
+  const leg = {
+    leg_type: ADDED_TYPE[position],
+    mode: input.mode || "LAND",
+    status: "PLANNED",
+    source: "MANUAL",
+    is_optional: false,
+    origin: input.origin || null,
+    origin_place_id: input.origin_place_id || null,
+    destination: input.destination || null,
+    destination_place_id: input.destination_place_id || null,
+    planned_departure: input.planned_departure || null,
+    planned_arrival: input.planned_arrival || null,
+    provider_id: input.provider_id || null,
+    notes: input.notes || null,
+  };
+
+  const fields = {};
+  if (!leg.origin && !leg.origin_place_id) fields.origin = ["Pick where this leg starts."];
+  if (!leg.destination && !leg.destination_place_id) fields.destination = ["Pick where this leg ends."];
+  if (!Object.keys(fields).length && samePlace(
+    { name: leg.origin, id: leg.origin_place_id },
+    { name: leg.destination, id: leg.destination_place_id },
+  )) {
+    fields.destination = ["A leg goes somewhere: pick a different place from where it starts."];
+  }
+  if (Object.keys(fields).length) throw invalid(fields);
+
+  const { legs, storedIds } = await loadOne(client, dossierId);
+  const next = position === "before" ? [leg, ...legs] : [...legs, leg];
+  const at = position === "before" ? 0 : next.length - 1;
+  return forTheForm(at, () => write(client, dossierId, next, { only: new Set([at]), storedIds }));
+}
+
+/**
+ * A one-leg form shows `origin`, not `legs.3.origin`. The write validates the
+ * merged list, so its errors are keyed by position in it; this strips the prefix
+ * for the one leg the request was about.
+ */
+async function forTheForm(at, run) {
+  try {
+    return await run();
+  } catch (err) {
+    if (err && err.code === "ITINERARY_INVALID" && err.details) {
+      const prefix = `legs.${at}.`;
+      const rekeyed = {};
+      Object.entries(err.details).forEach(([k, v]) => {
+        rekeyed[k.startsWith(prefix) ? k.slice(prefix.length) : k] = v;
+      });
+      throw invalid(rekeyed);
+    }
+    throw err;
+  }
+}
+
+/** What an added leg's row may change. Its places are not here on purpose: a
+ *  wrong place is Remove and add again, which is two clicks and cannot leave a
+ *  half-moved leg on the map. */
+const EDITABLE = [
+  "status", "planned_departure", "planned_arrival", "actual_departure", "actual_arrival",
+  "provider_id", "notes", "mode",
+];
+
+async function findAdded(client, dossierId, legId) {
+  const loaded = await loadOne(client, dossierId);
+  const index = loaded.legs.findIndex((l) => l.itinerary_leg_id === legId);
+  if (index < 0) throw new AppError("ITINERARY_LEG_NOT_FOUND", "That leg is no longer on this file. Refresh to see its route.", 404);
+  if (isBase(loaded.legs[index])) {
+    throw new AppError(
+      "ITINERARY_LEG_LOCKED",
+      "This leg follows the file. Change the file's places in Details and it moves with them.",
+      422,
+    );
+  }
+  return { ...loaded, index };
+}
+
+async function updateLeg(client, dossierId, legId, patch = {}) {
+  const { legs, index, storedIds } = await findAdded(client, dossierId, legId);
+  const changes = pick(patch, EDITABLE);
+  const next = legs.map((l, i) => (i === index ? { ...l, ...changes } : l));
+  return forTheForm(index, () => write(client, dossierId, next, { only: new Set([index]), storedIds }));
+}
+
+async function removeLeg(client, dossierId, legId) {
+  const { legs, index, storedIds } = await findAdded(client, dossierId, legId);
+  return write(client, dossierId, legs.filter((_, i) => i !== index), { only: new Set(), storedIds });
+}
+
+/**
+ * Bring the stored legs in line with the file. Called when a file opens and
+ * whenever its places change, so the SQL that reads stored legs directly (the
+ * tower's mode, the public corridors) agrees with what the screens show.
+ * Best-effort, like the seeding it replaces: a file must save even when its
+ * itinerary cannot be rewritten.
+ */
+async function sync(client, dossierId) {
+  try {
+    const { legs, rows, storedIds } = await loadOne(client, dossierId);
+    const wire = (some) => JSON.stringify(some.map((l) => [
+      l.leg_type, l.mode, l.source, l.origin || null, l.destination || null,
+      l.origin_place_id || null, l.destination_place_id || null,
+    ]));
+    if (wire(legs) === wire(rows)) return;
+    await write(client, dossierId, legs, { only: new Set(), storedIds });
+  } catch (err) {
+    logger.warn({ err, dossierId }, "[itinerary] base route not synced to the file");
+  }
 }
 
 /**
@@ -366,6 +761,17 @@ function legsFromTemplate(template, dossier) {
     const text = value === null || value === undefined ? "" : String(value).trim();
     return text || null;
   };
+  // The file's own place REFERENCES ride with the names. Seeding used to pass
+  // names only, so a POL whose text differed from its catalogue key by a comma
+  // failed the whole itinerary, silently, and the file opened with no route.
+  const ID_COLUMN = { pol: "pol_place_id", pod: "pod_place_id" };
+  const idOf = (name) => {
+    if (!name || !dossier) return null;
+    for (const [col, idCol] of Object.entries(ID_COLUMN)) {
+      if (place(col) === name && dossier[idCol]) return dossier[idCol];
+    }
+    return null;
+  };
   // Where the cargo starts: the shipper's door when the file names one, else the
   // load port. A file that names neither has no geography yet and every leg comes
   // out blank, which is the correct answer rather than a guess.
@@ -380,12 +786,15 @@ function legsFromTemplate(template, dossier) {
       source: "TEMPLATE",
       origin: null,
       destination: null,
+      origin_place_id: null,
+      destination_place_id: null,
     };
 
     if (SINGLE_POINT_LEGS.has(t.leg_type)) {
       // Pinned to where the cargo is, and no further: the cursor does not move,
       // because clearing customs is not a movement.
       leg.origin = cursor;
+      leg.origin_place_id = idOf(cursor);
       return leg;
     }
 
@@ -403,6 +812,8 @@ function legsFromTemplate(template, dossier) {
 
     leg.origin = from;
     leg.destination = to;
+    leg.origin_place_id = idOf(from);
+    leg.destination_place_id = idOf(to);
     cursor = to;
     return leg;
   });
@@ -412,6 +823,11 @@ module.exports = {
   list,
   forDossiers,
   replace,
+  addLeg,
+  updateLeg,
+  removeLeg,
+  sync,
+  reconcile,
   legsFromTemplate,
   projectLeg,
   LEG_TYPES: repo.LEG_TYPES,

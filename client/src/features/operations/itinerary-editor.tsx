@@ -1,60 +1,53 @@
 /**
- * The itinerary editor — where a file's actual route gets written down.
+ * The itinerary: the file's route, and the legs added to it.
  *
- * WHAT IT REPLACES. Thirty-seven lines: a leg type, a mode, and two free-text
- * boxes. So the one screen whose job is to record where cargo goes could not
- * record a verified place, a date, a carrier, or the order the legs happen in —
- * `seq` was assigned by array position and there was no way to change it. Saving
- * geocoded whatever had been typed, which is the silent-guess path the dossier's
- * own save was fixed to stop taking.
+ * WHAT CHANGED, AND THE DEFECT BEHIND IT (08/12/2026). This screen used to be a
+ * full editor over the whole list: twelve controls per leg, reorder arrows, and
+ * one Save that REPLACED the itinerary with whatever the draft held. Two files
+ * had no stored legs (the Control Tower was drawing their POL→POD as a fallback,
+ * so the route looked present), an operator added a delivery leg, saved, and the
+ * main carriage was gone from the map.
  *
- * WHAT IT IS NOW, and each of these is a thing an operator was previously doing
- * in a notes field:
+ * So the screen now has two parts with two owners:
  *
- *   · verified places on both ends, through the same picker the file uses;
- *   · planned AND actual dates, because "due Tuesday" and "left Tuesday" are
- *     different facts and only one of them was storable;
- *   · reorder, because a customs leg moving before the inland leg is an ordinary
- *     Tuesday and `seq` is UNIQUE per file, so the swap has to be atomic;
- *   · a carrier per leg, since the trucker is rarely the shipping line;
- *   · optional legs, so a template's "maybe inland" can be dropped without
- *     arguing with the service type.
+ *   · THE ROUTE comes from the file's own places through its service type
+ *     (POL→POD for sea, air and rail; POD→delivery place for hinterland; door to
+ *     door for end-to-end). It is read-only here and follows the file: change a
+ *     port in Details and the route moves. The server recomputes it on every
+ *     read and write, so no save can remove it.
+ *   · ADDED LEGS go before or after it, one at a time. The form asks for From,
+ *     To, mode and a date, and pre-fills the end that joins the route: a leg
+ *     after it starts where the route currently ends, so Douala → Bertoua then
+ *     Bertoua → Garoua-Boulaï is two clicks each, and a split delivery is the
+ *     same form with From changed back to Douala. Each added leg opens to change
+ *     its status, dates and carrier, or to be removed.
  *
- * UNSAVED CHANGES ARE VISIBLE AND REVERSIBLE. The editor holds a draft and says
- * so; nothing reaches the server until Save. A dirty form that looks identical to
- * a saved one is how an operator loses fifteen minutes of work to a navigation.
- *
- * THE SERVER STILL DECIDES. Every rule here is also enforced by
- * `itinerary.service` — verified places, structural legs, date order — because
- * two validators will disagree eventually and the one holding the database has to
- * win. What the browser adds is telling you before you press the button.
+ * Every write is one leg and returns the whole itinerary, which replaces what
+ * the screen holds. There is no draft and nothing to forget to save.
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Callout } from "@/components/ui/callout";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState } from "@/components/ui/states";
 import { Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Pill } from "@/components/ui/pill";
+import { Segmented } from "@/components/ui/segmented";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { useOptionalToast } from "@/components/ui/toast";
 import { PlacePicker } from "@/components/operations/place-picker";
 import { SearchSelect } from "@/components/ui/search-select";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/operations-api";
 
 /** Kept in step with `SINGLE_POINT_LEGS` in `itinerary.service.js`: a customs
- *  clearance and a warehouse custody period happen AT one place, so the editor
- *  stops asking for a second and the server stops requiring one. */
-const SINGLE_POINT_LEGS = new Set<api.LegType>([
-  "CUSTOMS",
-  "WAREHOUSE",
-  "OTHER",
-]);
+ *  clearance happens AT one place, so it reads as a stop, not a movement. */
+const SINGLE_POINT_LEGS = new Set<api.LegType>(["CUSTOMS", "WAREHOUSE", "OTHER"]);
 
 const LEG_LABEL: Record<api.LegType, string> = {
   PICKUP: "Pickup",
@@ -82,471 +75,456 @@ const STATUS_LABEL: Record<api.LegStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-/** A leg the editor is holding, with a key that survives reordering. */
-type DraftLeg = api.ItineraryLeg & { _key: string };
+const STATUS_TONE: Record<api.LegStatus, "mute" | "blue" | "ok" | "bad" | "warn"> = {
+  PLANNED: "mute",
+  IN_PROGRESS: "blue",
+  COMPLETED: "ok",
+  BLOCKED: "bad",
+  CANCELLED: "warn",
+};
 
-let keySeq = 0;
-const withKey = (leg: api.ItineraryLeg): DraftLeg => ({
-  ...leg,
-  // The server id when there is one, so React keeps the row's DOM across a
-  // save; a counter for a leg that does not exist yet. Array index would remount
-  // every row below an insertion and drop focus mid-typing.
-  _key: leg.itinerary_leg_id || `new-${(keySeq += 1)}`,
-});
+type Position = "after" | "before";
+type End = { name: string; id: string | null } | null;
 
-/** Only the fields the API accepts. A leg read from the server carries the
- *  projection's extra keys, and the validator rejects unknown ones. */
-function toWireLeg(leg: DraftLeg, index: number): api.ItineraryLeg {
+const POSITION_OPTIONS: { value: Position; label: string }[] = [
+  { value: "after", label: "After the Route" },
+  { value: "before", label: "Before the Route" },
+];
+
+/** Where the route starts and ends right now, counting movements only. The
+ *  add form pre-fills from this, so the next leg joins the route. */
+function routeEnds(legs: api.ItineraryLeg[]): { start: End; end: End } {
+  const moves = legs.filter(
+    (l) => !SINGLE_POINT_LEGS.has(l.leg_type) && l.destination,
+  );
+  if (!moves.length) return { start: null, end: null };
+  const first = moves[0];
+  const last = moves[moves.length - 1];
   return {
-    seq: index + 1,
-    leg_type: leg.leg_type,
-    mode: leg.mode,
-    origin: leg.origin || null,
-    destination: leg.destination || null,
-    origin_place_id: leg.origin_place_id || null,
-    destination_place_id: leg.destination_place_id || null,
+    start: first.origin
+      ? { name: first.origin, id: first.origin_place_id || null }
+      : null,
+    end: { name: last.destination as string, id: last.destination_place_id || null },
+  };
+}
+
+const place = (l: api.ItineraryLeg) =>
+  SINGLE_POINT_LEGS.has(l.leg_type) || !l.destination
+    ? l.origin || "-"
+    : `${l.origin || "-"} → ${l.destination}`;
+
+export function ItineraryEditor({ dossierId }: { dossierId: string }) {
+  const data = useResource(() => api.getItinerary(dossierId), [dossierId]);
+  const can = useCan("MOD-29");
+  const canEdit = can("edit");
+  const [legs, setLegs] = React.useState<api.ItineraryLeg[]>([]);
+  const [adding, setAdding] = React.useState(false);
+  const [open, setOpen] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (data.data) setLegs(data.data);
+  }, [data.data]);
+
+  if (data.loading) return <div className="micro">{tr("Loading itinerary…")}</div>;
+  if (data.error) return <ErrorState message={data.error} />;
+
+  const hasRoute = legs.some((l) => l.source === "TEMPLATE");
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <h3 className="font-semibold">{tr("Itinerary")}</h3>
+          <InfoHint label={tr("About the itinerary")}>
+            {tr(
+              "The route comes from the file's places and moves when they change in Details. Add legs before or after it; the Control Tower draws one line per leg.",
+            )}
+          </InfoHint>
+        </div>
+        {canEdit && !adding && (
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            {tr("Add Leg")}
+          </Button>
+        )}
+      </div>
+
+      {legs.length === 0 && !adding && (
+        <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+          {tr("This file names no places yet, so it has no route. Add a leg, or fill in its places in Details.")}
+        </div>
+      )}
+
+      {legs.length > 0 && (
+        <ol className="divide-y rounded-lg border" aria-label={tr("Legs")}>
+          {legs.map((leg, i) => (
+            <LegRow
+              key={leg.itinerary_leg_id || `base-${i}`}
+              index={i}
+              leg={leg}
+              dossierId={dossierId}
+              canEdit={canEdit}
+              open={!!leg.itinerary_leg_id && open === leg.itinerary_leg_id}
+              onToggle={() =>
+                setOpen((o) =>
+                  o === leg.itinerary_leg_id ? null : leg.itinerary_leg_id || null,
+                )
+              }
+              onSaved={(rows) => setLegs(rows)}
+            />
+          ))}
+        </ol>
+      )}
+
+      {adding && (
+        <AddLeg
+          dossierId={dossierId}
+          legs={legs}
+          hasRoute={hasRoute}
+          onCancel={() => setAdding(false)}
+          onAdded={(rows) => {
+            setLegs(rows);
+            setAdding(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function LegRow({
+  index,
+  leg,
+  dossierId,
+  canEdit,
+  open,
+  onToggle,
+  onSaved,
+}: {
+  index: number;
+  leg: api.ItineraryLeg;
+  dossierId: string;
+  canEdit: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onSaved: (rows: api.ItineraryLeg[]) => void;
+}) {
+  const base = leg.source === "TEMPLATE";
+  const editable = !base && canEdit && !!leg.itinerary_leg_id;
+  const status = leg.status || "PLANNED";
+  const date = leg.actual_departure || leg.planned_departure;
+  const summary = `${tr(LEG_LABEL[leg.leg_type])}: ${place(leg)}`;
+
+  return (
+    <li className="px-3 py-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="num w-4 text-micro font-semibold text-muted-foreground">
+          {index + 1}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{place(leg)}</span>
+          <span className="micro text-muted-foreground">
+            {tr(LEG_LABEL[leg.leg_type])} · {tr(MODE_LABEL[leg.mode])}
+            {date ? ` · ${dateFmt(date)}` : ""}
+          </span>
+        </span>
+        {status !== "PLANNED" && (
+          <Pill tone={STATUS_TONE[status]}>{tr(STATUS_LABEL[status])}</Pill>
+        )}
+        {base ? (
+          <Pill tone="mute">{tr("From the File")}</Pill>
+        ) : (
+          editable && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-expanded={open}
+              aria-label={`${open ? tr("Close") : tr("Edit")} ${summary}`}
+              onClick={onToggle}
+            >
+              {open ? tr("Close") : tr("Edit")}
+            </Button>
+          )
+        )}
+      </div>
+      {open && editable && (
+        <EditLeg
+          dossierId={dossierId}
+          leg={leg}
+          summary={summary}
+          onSaved={onSaved}
+        />
+      )}
+    </li>
+  );
+}
+
+function EditLeg({
+  dossierId,
+  leg,
+  summary,
+  onSaved,
+}: {
+  dossierId: string;
+  leg: api.ItineraryLeg;
+  summary: string;
+  onSaved: (rows: api.ItineraryLeg[]) => void;
+}) {
+  const toast = useOptionalToast();
+  const [confirm, confirmDialog] = useConfirm();
+  const [draft, setDraft] = React.useState<api.ItineraryLegPatch & { provider_name?: string | null }>({
+    status: leg.status || "PLANNED",
     planned_departure: leg.planned_departure || null,
     planned_arrival: leg.planned_arrival || null,
     actual_departure: leg.actual_departure || null,
     actual_arrival: leg.actual_arrival || null,
-    status: leg.status || "PLANNED",
     provider_id: leg.provider_id || null,
+    provider_name: leg.provider_name || null,
     notes: leg.notes || null,
-    is_optional: leg.is_optional === true,
-    source: leg.source === "TEMPLATE" ? "TEMPLATE" : "MANUAL",
-  };
-}
-
-const sameLegs = (a: DraftLeg[], b: DraftLeg[]) =>
-  JSON.stringify(a.map(toWireLeg)) === JSON.stringify(b.map(toWireLeg));
-
-export function ItineraryEditor({ dossierId }: { dossierId: string }) {
-  // The legs are saved with PUT /operations/:id/itinerary, MOD-29 `edit`.
-  const can = useCan("MOD-29");
-  const data = useResource(() => api.getItinerary(dossierId), [dossierId]);
-  const canCreatePlace = useCanUseModule("MOD-29");
-  const toast = useOptionalToast();
-
-  const [legs, setLegs] = React.useState<DraftLeg[]>([]);
-  /** What the server last confirmed, for the dirty check and for Revert. */
-  const [saved, setSaved] = React.useState<DraftLeg[]>([]);
+  });
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = React.useState<Record<
-    string,
-    string[]
-  > | null>(null);
-  const [justSaved, setJustSaved] = React.useState(false);
+  const [fields, setFields] = React.useState<Record<string, string[]> | null>(null);
+  const set = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const id = leg.itinerary_leg_id as string;
 
-  React.useEffect(() => {
-    if (!data.data) return;
-    const loaded = data.data.map(withKey);
-    setLegs(loaded);
-    setSaved(loaded);
-  }, [data.data]);
-
-  const dirty = !sameLegs(legs, saved);
-
-  function update(index: number, patch: Partial<api.ItineraryLeg>) {
-    setJustSaved(false);
-    setLegs((current) =>
-      current.map((l, i) => (i === index ? { ...l, ...patch } : l)),
-    );
-    // Clear the row's errors as soon as it is touched: an error message that
-    // outlives the thing it described teaches people to ignore error messages.
-    setFieldErrors((errs) => {
-      if (!errs) return errs;
-      const next = { ...errs };
-      Object.keys(next).forEach((k) => {
-        if (k.startsWith(`legs.${index}.`)) delete next[k];
-      });
-      return Object.keys(next).length ? next : null;
-    });
-  }
-
-  function add() {
-    setJustSaved(false);
-    setLegs((current) => [
-      ...current,
-      withKey({
-        leg_type: "FINAL_DELIVERY",
-        mode: "LAND",
-        status: "PLANNED",
-        is_optional: true,
-        source: "MANUAL",
-      }),
-    ]);
-  }
-
-  function remove(index: number) {
-    setJustSaved(false);
-    setLegs((current) => current.filter((_, i) => i !== index));
-  }
-
-  /** Swap with the neighbour. A single move, because `seq` is UNIQUE per file and
-   *  the whole list is rewritten on save anyway — so ordering is array order. */
-  function move(index: number, delta: number) {
-    setJustSaved(false);
-    setLegs((current) => {
-      const to = index + delta;
-      if (to < 0 || to >= current.length) return current;
-      const next = [...current];
-      [next[index], next[to]] = [next[to], next[index]];
-      return next;
-    });
-  }
-
-  async function save() {
+  async function run(action: () => Promise<api.ItineraryLeg[]>, done: string) {
     setBusy(true);
     setError(null);
-    setFieldErrors(null);
+    setFields(null);
     try {
-      const rows = await api.replaceItinerary(dossierId, legs.map(toWireLeg));
-      const fresh = rows.map(withKey);
-      setLegs(fresh);
-      setSaved(fresh);
-      setJustSaved(true);
-      // Said where the operator is looking. The only sign of a save used to be
-      // a pill at the top of the card, scrolled out of view on any file with a
-      // leg or two, so a successful save read as a button that went grey and
-      // did nothing (support ticket 08/12).
-      toast?.success(tr("Itinerary saved"));
+      onSaved(await action());
+      toast?.success(tr(done));
     } catch (e) {
-      // `fields` first, `details` as the deprecated alias — reading only the
-      // alias is the API F-2 defect: it was populated by exactly one route, so
-      // field-level messages silently never arrived from any of the other ~700.
-      const err = e as {
-        fields?: Record<string, string[]>;
-        details?: Record<string, string[]>;
-      };
-      const detail = err?.fields ?? err?.details;
-      if (detail && typeof detail === "object") setFieldErrors(detail);
+      const err = e as { fields?: Record<string, string[]>; details?: Record<string, string[]> };
+      setFields(err?.fields ?? err?.details ?? null);
       setError(errMsg(e));
     } finally {
       setBusy(false);
     }
   }
 
-  function revert() {
-    setLegs(saved);
-    setError(null);
-    setFieldErrors(null);
-    setJustSaved(false);
+  async function remove() {
+    const ok = await confirm({
+      title: tr("Remove this leg?"),
+      body: `${summary}. ${tr("The route from the file stays as it is.")}`,
+      confirmLabel: tr("Remove Leg"),
+      cancelLabel: tr("Keep It"),
+      destructive: true,
+    });
+    if (ok) await run(() => api.removeItineraryLeg(dossierId, id), "Leg removed");
   }
 
-  const errorFor = (index: number, field: string) =>
-    fieldErrors?.[`legs.${index}.${field}`]?.[0];
-  /** Errors the server reported against the whole list rather than a row. */
-  const listErrors = fieldErrors?.legs;
-
-  if (data.loading) return <div className="micro">Loading itinerary…</div>;
-  if (data.error) return <ErrorState message={data.error} />;
+  const fieldError = (k: string) => fields?.[k]?.[0];
+  const patch: api.ItineraryLegPatch = {
+    status: draft.status,
+    planned_departure: draft.planned_departure,
+    planned_arrival: draft.planned_arrival,
+    actual_departure: draft.actual_departure,
+    actual_arrival: draft.actual_arrival,
+    provider_id: draft.provider_id,
+    notes: draft.notes,
+  };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="font-semibold">Itinerary</h3>
-          <p className="micro text-muted-foreground">
-            Every movement on this file, in order. Legs from the service type
-            are marked; you can add, reorder and remove your own.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {dirty && <Pill tone="orange">Unsaved changes</Pill>}
-          {can("edit") && (
-            <Button size="sm" variant="outline" onClick={add} disabled={busy}>
-              Add leg
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {listErrors && (
-        <Callout tone="warn" title="This service type needs a leg you removed">
-          {listErrors.join(" ")}
-        </Callout>
-      )}
-
-      {legs.length === 0 && (
-        <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-          No structured itinerary yet. Add a leg to record where this
-          file&apos;s cargo actually goes. The Control Tower map draws one
-          segment per leg.
-        </div>
-      )}
-
-      {legs.map((leg, i) => {
-        const singlePoint = SINGLE_POINT_LEGS.has(leg.leg_type);
-        const fromTemplate = leg.source === "TEMPLATE";
-        return (
-          <div
-            key={leg._key}
-            /*
-             * A GROUP, named by its position and type. A leg is eight controls
-             * that only make sense together, and without this a screen-reader user
-             * moving through the form hears "Leg type, Mode, Status, Carrier,
-             * Origin…" five times over with nothing saying which leg they are in.
-             */
-            role="group"
-            aria-label={`Leg ${i + 1}: ${LEG_LABEL[leg.leg_type]}`}
-            className={cn(
-              "space-y-3 rounded-lg border p-3",
-              (errorFor(i, "origin") || errorFor(i, "destination")) &&
-                "border-destructive/50",
-            )}
+    <div className="mt-3 space-y-3 border-t pt-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label={tr("Status")}>
+          <Select
+            value={draft.status}
+            onChange={(e) => set({ status: e.target.value as api.LegStatus })}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-2">
-                <span className="num text-micro font-semibold text-muted-foreground">
-                  {i + 1}
-                </span>
-                <span className="text-sm font-medium">
-                  {LEG_LABEL[leg.leg_type]}
-                </span>
-                {fromTemplate && <Pill tone="mute">From the service type</Pill>}
-                {leg.is_optional && <Pill tone="mute">{tr("Optional")}</Pill>}
-              </span>
-              {can("edit") && (
-                <span className="flex items-center gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Move ${LEG_LABEL[leg.leg_type]} earlier`}
-                    disabled={i === 0 || busy}
-                    onClick={() => move(i, -1)}
-                  >
-                    ↑
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Move ${LEG_LABEL[leg.leg_type]} later`}
-                    disabled={i === legs.length - 1 || busy}
-                    onClick={() => move(i, 1)}
-                  >
-                    ↓
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Remove ${LEG_LABEL[leg.leg_type]}`}
-                    disabled={busy}
-                    onClick={() => remove(i)}
-                  >
-                    Remove
-                  </Button>
-                </span>
-              )}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Leg Type">
-                <Select
-                  value={leg.leg_type}
-                  onChange={(e) =>
-                    update(i, { leg_type: e.target.value as api.LegType })
-                  }
-                >
-                  {api.LEG_TYPES.map((v) => (
-                    <option key={v} value={v}>
-                      {LEG_LABEL[v]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field label="Mode">
-                <Select
-                  value={leg.mode}
-                  onChange={(e) =>
-                    update(i, { mode: e.target.value as api.LegMode })
-                  }
-                >
-                  {api.LEG_MODES.map((v) => (
-                    <option key={v} value={v}>
-                      {MODE_LABEL[v]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field label={tr("Status")}>
-                <Select
-                  value={leg.status || "PLANNED"}
-                  onChange={(e) =>
-                    update(i, { status: e.target.value as api.LegStatus })
-                  }
-                >
-                  {api.LEG_STATUSES.map((v) => (
-                    <option key={v} value={v}>
-                      {STATUS_LABEL[v]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field
-                label={tr("Carrier")}
-                hint="The provider moving this leg: often not the one on the file."
-              >
-                <SearchSelect
-                  path="/rate-providers?active=true"
-                  label={tr("Carrier")}
-                  value={leg.provider_name || null}
-                  placeholder="Search a carrier…"
-                  getKey={(r) => String(r.rate_provider_id)}
-                  getLabel={(r) =>
-                    [r.name, r.carrier_code].filter(Boolean).join(" · ")
-                  }
-                  onSelect={(r) =>
-                    update(i, {
-                      provider_id: String(r.rate_provider_id),
-                      provider_name: String(r.name),
-                    })
-                  }
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field
-                label={singlePoint ? "Location" : "Origin"}
-                error={errorFor(i, "origin")}
-              >
-                <PlacePicker
-                  value={leg.origin || null}
-                  label={singlePoint ? "Location" : "Origin"}
-                  canCreate={canCreatePlace}
-                  onSelect={({ name, place }) =>
-                    update(i, {
-                      origin: name,
-                      origin_place_id: place.geo_place_id,
-                    })
-                  }
-                />
-              </Field>
-              {/*
-                A single-point leg has no destination, and asking for one is asking
-                the operator to invent data — a customs clearance happens at one
-                place. The server agrees (SINGLE_POINT_LEGS), so a leg switched to
-                CUSTOMS does not suddenly fail validation for a field the form no
-                longer shows.
-              */}
-              {!singlePoint && (
-                <Field label={tr("Destination")} error={errorFor(i, "destination")}>
-                  <PlacePicker
-                    value={leg.destination || null}
-                    label={tr("Destination")}
-                    canCreate={canCreatePlace}
-                    onSelect={({ name, place }) =>
-                      update(i, {
-                        destination: name,
-                        destination_place_id: place.geo_place_id,
-                      })
-                    }
-                  />
-                </Field>
-              )}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field
-                label="Planned Departure"
-                error={errorFor(i, "planned_departure")}
-              >
-                <DateField
-                  value={(leg.planned_departure || "").slice(0, 10)}
-                  onChange={(iso) =>
-                    update(i, { planned_departure: iso || null })
-                  }
-                />
-              </Field>
-              <Field
-                label="Planned Arrival"
-                error={errorFor(i, "planned_arrival")}
-              >
-                <DateField
-                  value={(leg.planned_arrival || "").slice(0, 10)}
-                  onChange={(iso) =>
-                    update(i, { planned_arrival: iso || null })
-                  }
-                />
-              </Field>
-              {/*
-                The actual dates are what turn a plan into tracking. A leg that
-                departed three days late and arrived on time and a leg that has not
-                moved at all were indistinguishable before 0677, because only the
-                plan was stored.
-              */}
-              <Field
-                label="Actual Departure"
-                error={errorFor(i, "actual_departure")}
-              >
-                <DateField
-                  value={(leg.actual_departure || "").slice(0, 10)}
-                  onChange={(iso) =>
-                    update(i, { actual_departure: iso || null })
-                  }
-                />
-              </Field>
-              <Field
-                label="Actual Arrival"
-                error={errorFor(i, "actual_arrival")}
-              >
-                <DateField
-                  value={(leg.actual_arrival || "").slice(0, 10)}
-                  onChange={(iso) => update(i, { actual_arrival: iso || null })}
-                />
-              </Field>
-            </div>
-
-            <Field
-              label={tr("Notes")}
-              hint="Driver instructions, gate references, anything the next person needs."
-            >
-              <Input
-                value={leg.notes || ""}
-                maxLength={2000}
-                onChange={(e) => update(i, { notes: e.target.value || null })}
-              />
-            </Field>
-
-            <Checkbox
-              checked={leg.is_optional === true}
-              onCheckedChange={(c: boolean) =>
-                update(i, { is_optional: c === true })
-              }
-              label="Optional leg"
+            {api.LEG_STATUSES.map((v) => (
+              <option key={v} value={v}>
+                {tr(STATUS_LABEL[v])}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={tr("Carrier")}>
+          <SearchSelect
+            path="/rate-providers?active=true"
+            label={tr("Carrier")}
+            value={draft.provider_name || null}
+            placeholder={tr("Search a carrier…")}
+            getKey={(r) => String(r.rate_provider_id)}
+            getLabel={(r) => [r.name, r.carrier_code].filter(Boolean).join(" · ")}
+            onSelect={(r) =>
+              set({ provider_id: String(r.rate_provider_id), provider_name: String(r.name) })
+            }
+          />
+        </Field>
+        <Field label={tr("Notes")} className="lg:col-span-2">
+          <Input
+            value={draft.notes || ""}
+            maxLength={2000}
+            onChange={(e) => set({ notes: e.target.value || null })}
+          />
+        </Field>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {(
+          [
+            ["planned_departure", "Planned Departure"],
+            ["planned_arrival", "Planned Arrival"],
+            ["actual_departure", "Actual Departure"],
+            ["actual_arrival", "Actual Arrival"],
+          ] as const
+        ).map(([key, label]) => (
+          <Field key={key} label={tr(label)} error={fieldError(key)}>
+            <DateField
+              value={(draft[key] || "").slice(0, 10)}
+              onChange={(iso) => set({ [key]: iso || null })}
             />
-          </div>
-        );
-      })}
-
+          </Field>
+        ))}
+      </div>
       {error && <ErrorState message={error} />}
-
-      {can("edit") && (
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={save} loading={busy} disabled={!dirty}>
-            Save itinerary
-          </Button>
-          {dirty && (
-            <Button size="sm" variant="ghost" onClick={revert} disabled={busy}>
-              Revert
-            </Button>
-          )}
-          {/* Why the button is grey, beside it: there is nothing new to save. */}
-          {!dirty && !busy && legs.length > 0 && (
-            <span role="status" className="text-sm text-muted-foreground">
-              {justSaved ? (
-                <Pill tone="ok">{tr("Saved")}</Pill>
-              ) : (
-                tr("All changes saved")
-              )}
-            </span>
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          loading={busy}
+          onClick={() => run(() => api.updateItineraryLeg(dossierId, id, patch), "Leg saved")}
+        >
+          {tr("Save Leg")}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={remove}>
+          {tr("Remove Leg")}
+        </Button>
+      </div>
+      {confirmDialog}
     </div>
+  );
+}
+
+function AddLeg({
+  dossierId,
+  legs,
+  hasRoute,
+  onCancel,
+  onAdded,
+}: {
+  dossierId: string;
+  legs: api.ItineraryLeg[];
+  hasRoute: boolean;
+  onCancel: () => void;
+  onAdded: (rows: api.ItineraryLeg[]) => void;
+}) {
+  const toast = useOptionalToast();
+  const canCreatePlace = useCanUseModule("MOD-29");
+  const ends = React.useMemo(() => routeEnds(legs), [legs]);
+  const [position, setPosition] = React.useState<Position>("after");
+  // The end that joins the route is filled in; the operator can change it.
+  const [from, setFrom] = React.useState<End>(ends.end);
+  const [to, setTo] = React.useState<End>(null);
+  const [mode, setMode] = React.useState<api.LegMode>("LAND");
+  const [date, setDate] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [fields, setFields] = React.useState<Record<string, string[]> | null>(null);
+
+  function switchTo(next: Position) {
+    setPosition(next);
+    setFields(null);
+    if (next === "before") {
+      setFrom(null);
+      setTo(ends.start);
+    } else {
+      setFrom(ends.end);
+      setTo(null);
+    }
+  }
+
+  async function add() {
+    const missing: Record<string, string[]> = {};
+    if (!from) missing.origin = [tr("Pick where this leg starts.")];
+    if (!to) missing.destination = [tr("Pick where this leg ends.")];
+    if (!from || !to) {
+      setFields(missing);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setFields(null);
+    try {
+      const rows = await api.addItineraryLeg(dossierId, {
+        position,
+        origin: from.name,
+        origin_place_id: from.id,
+        destination: to.name,
+        destination_place_id: to.id,
+        mode,
+        planned_departure: date,
+      });
+      onAdded(rows);
+      toast?.success(tr("Leg added"));
+    } catch (e) {
+      const err = e as { fields?: Record<string, string[]>; details?: Record<string, string[]> };
+      setFields(err?.fields ?? err?.details ?? null);
+      setError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fieldError = (k: string) => fields?.[k]?.[0];
+
+  return (
+    <section
+      aria-label={tr("New Leg")}
+      className={cn("space-y-3 rounded-lg border p-3", fields && "border-destructive/50")}
+    >
+      {hasRoute && (
+        <Segmented
+          label={tr("Where the leg goes")}
+          value={position}
+          options={POSITION_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))}
+          onChange={switchTo}
+        />
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label={tr("From")} error={fieldError("origin")}>
+          <PlacePicker
+            key={`from-${position}`}
+            value={from?.name || null}
+            label={tr("From")}
+            canCreate={canCreatePlace}
+            onSelect={({ name, place }) => setFrom({ name, id: place.geo_place_id })}
+          />
+        </Field>
+        <Field label={tr("To")} error={fieldError("destination")}>
+          <PlacePicker
+            key={`to-${position}`}
+            value={to?.name || null}
+            label={tr("To")}
+            canCreate={canCreatePlace}
+            onSelect={({ name, place }) => setTo({ name, id: place.geo_place_id })}
+          />
+        </Field>
+        <Field label={tr("Mode")}>
+          <Select value={mode} onChange={(e) => setMode(e.target.value as api.LegMode)}>
+            {api.LEG_MODES.filter((m) => m !== "OTHER").map((v) => (
+              <option key={v} value={v}>
+                {tr(MODE_LABEL[v])}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={tr("Planned Departure")} error={fieldError("planned_departure")}>
+          <DateField
+            value={date || ""}
+            onChange={(iso) => setDate(iso || null)}
+          />
+        </Field>
+      </div>
+      {error && <ErrorState message={error} />}
+      <div className="flex items-center gap-2">
+        <Button size="sm" loading={busy} onClick={add}>
+          {tr("Add Leg")}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+          {tr("Cancel")}
+        </Button>
+      </div>
+    </section>
   );
 }

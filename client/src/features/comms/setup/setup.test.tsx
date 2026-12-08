@@ -11,6 +11,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import * as React from "react";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import type { NavAccess } from "@/lib/nav-access";
 
 const caps = vi.fn();
 const mine = vi.fn(async () => []);
@@ -76,6 +79,51 @@ describe("tab gating", () => {
     // One section is not a choice, so nothing is drawn to choose with.
     expect(screen.queryByRole("navigation", { name: /email setup sections/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Company Mail")).not.toBeInTheDocument();
+  });
+
+  test("WORK IS NOT ADMINISTRATION: view, create and edit still see no Company Mail", async () => {
+    // Every role holding Mail at Work used to see this tab (8 Dec 2026: the
+    // owner moved company mail administration to Approve, and the server now
+    // answers can_administer from can_approve alone).
+    caps.mockResolvedValue({ can_view: true, can_create: true, can_edit: true, can_administer: false, is_ceo: false });
+    render(<CommsSetupPage />);
+    await waitFor(() => expect(caps).toHaveBeenCalled());
+    await screen.findByText("My mailbox");
+    expect(screen.queryByRole("navigation", { name: /email setup sections/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Company Mail")).not.toBeInTheDocument();
+  });
+
+  /** The shell's own grants, for the second lock. */
+  function withShell(actions: NavAccess["actions"], ui: React.ReactElement) {
+    return (
+      <ShellContext.Provider
+        value={{
+          access: { modules: ["MOD-72"], groups: [], byGroup: {}, isCeo: false, version: "v", actions },
+          ready: true,
+          resolved: true,
+          prefs: EMPTY_SHELL_PREFS,
+          setPrefs: () => {},
+          grantNotice: null,
+          dismissGrantNotice: () => {},
+        }}
+      >
+        {ui}
+      </ShellContext.Provider>
+    );
+  }
+
+  test("the shell's own grant is asked too: an answer of administrator does not open the tab to Work", async () => {
+    caps.mockResolvedValue({ can_view: true, can_create: true, can_edit: true, can_administer: true, is_ceo: false });
+    render(withShell({ "MOD-72": ["view", "create", "edit"] }, <CommsSetupPage />));
+    await waitFor(() => expect(caps).toHaveBeenCalled());
+    await screen.findByText("My mailbox");
+    expect(screen.queryByText("Company Mail")).not.toBeInTheDocument();
+  });
+
+  test("a role holding Approve is offered Company Mail", async () => {
+    caps.mockResolvedValue({ can_view: true, can_create: true, can_edit: true, can_administer: true, is_ceo: false });
+    render(withShell({ "MOD-72": ["view", "create", "edit", "approve"] }, <CommsSetupPage />));
+    expect(await screen.findByText("Company Mail")).toBeInTheDocument();
   });
 
   test("AN ADMINISTRATOR GETS EXACTLY TWO TABS", async () => {

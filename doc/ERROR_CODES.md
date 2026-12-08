@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (815)
+## All codes (816)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -354,8 +354,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVOICE_POSTED` | 422 | 1× | — |
 | `IN_USE` | 409 | 2× | — |
 | `ISSUER_NOT_SIGNED` | 409 | 1× | — |
-| `ITINERARY_INVALID` | 422 | 1× | — |
-| `ITINERARY_LEG_REQUIRED` | — | 1× | — |
+| `ITINERARY_INVALID` | 422 | 2× | — |
+| `ITINERARY_LEG_LOCKED` | 422 | 1× | — |
+| `ITINERARY_LEG_NOT_FOUND` | 404 | 1× | — |
 | `JOIN_LINK_REQUIRED` | — | 1× | — |
 | `JOURNAL_NOT_VALIDATED` | 422 | 1× | — |
 | `KEY_IMMUTABLE` | 422 | 1× | — |
@@ -386,7 +387,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MAILBOX_ADDRESS_IN_USE` | — | 1× | — |
 | `MAILBOX_ARCHIVED` | 422 | 3× | — |
 | `MAILBOX_AUTH_FAILED` | — | 1× | — |
-| `MAILBOX_FORBIDDEN` | 403 | 2× | — |
+| `MAILBOX_FORBIDDEN` | 403 | 3× | — |
 | `MAILBOX_OAUTH_REQUIRED` | — | 1× | — |
 | `MAIL_FROM_MISSING` | 422 | 2× | — |
 | `MAIL_ROUTE_TRAPPED` | 422 | 1× | — |
@@ -825,7 +826,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 357× | — |
+| `VALIDATION_ERROR` | 400, 422 | 358× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

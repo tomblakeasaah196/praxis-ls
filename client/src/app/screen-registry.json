@@ -1407,6 +1407,8 @@
         "open_dossier",
         "update_dossier",
         "transition_dossier",
+        "get_dossier_itinerary",
+        "add_itinerary_leg",
         "list_geo_places",
         "search_geo_places",
         "create_geo_place",

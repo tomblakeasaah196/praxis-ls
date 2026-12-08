@@ -4,10 +4,11 @@
  * Email Setup's Company Mail tab drew "New Shared Mailbox" for a role that
  * could read the mailboxes and not create one, and the row menu offered Test,
  * Sync Now, Limits and Retire to a role that could not change any of them
- * (access audit, 08/12/2026). `POST /mail/mailboxes/shared` is MOD-72
- * `create`; every row action is MOD-72 `edit`. The server's `/mail/me` answer
- * still decides `canCreate`; the shell's grant is asked as well, so neither
- * answer alone draws a write.
+ * (access audit, 08/12/2026). Since the owner's decision of 8 Dec 2026, company
+ * mail administration is MOD-72 `approve`: `POST /mail/mailboxes/shared` and
+ * every row action need it, and Work (view, create, edit) holds none of them.
+ * The server's `/mail/me` answer still decides `canCreate`; the shell's grant is
+ * asked as well, so neither answer alone draws a write.
  *
  * Chat's quick phrases are the second screen here: adding, changing and
  * deleting your own phrases are `POST/PATCH/DELETE /smartcomm/quick-replies`,
@@ -92,9 +93,9 @@ async function rowMenu() {
   return screen.queryAllByRole("menuitem").map((m) => m.textContent?.trim() || "");
 }
 
-describe("Email Setup: New Shared Mailbox follows MOD-72 create", () => {
-  it("draws it for a role that may create", async () => {
-    await openMailboxes({ actions: { "MOD-72": ["create", "edit"] } });
+describe("Email Setup: New Shared Mailbox follows MOD-72 approve", () => {
+  it("draws it for a role that may approve", async () => {
+    await openMailboxes({ actions: { "MOD-72": ["view", "create", "edit", "approve"] } });
     expect(screen.getAllByText(NEW).length).toBeGreaterThan(0);
     expect(screen.getByText(/not set up yet/i)).toBeInTheDocument();
   });
@@ -106,9 +107,10 @@ describe("Email Setup: New Shared Mailbox follows MOD-72 create", () => {
     expect(screen.queryByText(/not set up yet/i)).not.toBeInTheDocument();
   });
 
-  it("is not satisfied by `edit` alone", async () => {
-    await openMailboxes({ actions: { "MOD-72": ["edit"] } });
+  it("is not satisfied by Work (view, create and edit): that is why the tab is closed to it", async () => {
+    await openMailboxes({ actions: { "MOD-72": ["view", "create", "edit"] } });
     expect(screen.queryByText(NEW)).not.toBeInTheDocument();
+    expect(screen.queryByText(/not set up yet/i)).not.toBeInTheDocument();
   });
 
   it("is not satisfied by `create` on another Smart Comms switch", async () => {
@@ -127,15 +129,21 @@ describe("Email Setup: New Shared Mailbox follows MOD-72 create", () => {
   });
 });
 
-describe("Email Setup: the mailbox row menu follows MOD-72 edit", () => {
-  it("offers the row actions to a role that may edit", async () => {
-    await openMailboxes({ actions: { "MOD-72": ["edit"] } });
+describe("Email Setup: the mailbox row menu follows MOD-72 approve", () => {
+  it("offers the row actions to a role that may approve", async () => {
+    await openMailboxes({ actions: { "MOD-72": ["view", "edit", "approve"] } });
     const items = await rowMenu();
     expect(items).toEqual(expect.arrayContaining(["People", "Test", "Sync Now", "Limits", "Retire"]));
   });
 
   it("offers a View role only who has access, and no write", async () => {
     await openMailboxes({ actions: {} });
+    const items = await rowMenu();
+    expect(items).toEqual(["People"]);
+  });
+
+  it("offers Work no write either: edit alone is not company administration", async () => {
+    await openMailboxes({ actions: { "MOD-72": ["view", "create", "edit"] } });
     const items = await rowMenu();
     expect(items).toEqual(["People"]);
   });

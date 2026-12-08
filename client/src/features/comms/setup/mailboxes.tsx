@@ -207,8 +207,8 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
   const [role, setRole] = React.useState<api.MemberRole>("AGENT");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
-  // Granting and revoking a seat are both `edit` on MOD-72. Who has access is
-  // readable with `view`, so the list stays.
+  // Who may work a mailbox, and changing it, are company mail administration:
+  // MOD-72 `approve` (the list is administration too, so it is not offered below it).
   const can = useCan("MOD-72");
 
   const chosen = new Set((members.data || []).map((m) => m.user_id));
@@ -240,7 +240,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
       description={tr("Reading a team's mail and sending as it are different rights.")}
     >
       <div className="space-y-4">
-        {can("edit") && (
+        {can("approve") && (
           <>
             <Field label={tr("Access Level for the Next Person You Add")}>
               <Select value={role} onChange={(e) => setRole(e.target.value as api.MemberRole)}>
@@ -280,7 +280,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
                 </div>
                 <div className="flex items-center gap-2">
                   <Pill tone={m.member_role === "VIEWER" ? "mute" : "blue"}>{tr(ROLE_LABEL[m.member_role])}</Pill>
-                  {can("edit") && (
+                  {can("approve") && (
                     <Button type="button" variant="outline" onClick={() => remove(m.user_id)} disabled={busy}>
                       {tr("Remove")}
                     </Button>
@@ -415,15 +415,13 @@ function HandoverModal({
 /* ── The page ────────────────────────────────────────────────────────────── */
 
 /**
- * `canCreate` is MOD-72 **create**, not `can_administer`.
+ * The tab, `canCreate` and every write below are one right: MOD-72 **approve**.
  *
- * The tab itself is offered on `can_administer`, which the server answers with
- * `can_update` — but `POST /mail/mailboxes/shared` is gated on `can_create`
- * (mail.routes.js), because standing up a team address mints an identity the
- * company sends from. Those are two different rights, and a role holding edit
- * without create saw a "New shared mailbox" button that could only 403. None of
- * the seeded roles are shaped that way, but the permission matrix is data a
- * tenant edits, so the button follows the right that actually gates the call.
+ * Company mail administration used to hang off `can_update` (Work), so every role
+ * holding Mail at Work saw this tab and could hand over, retire or re-limit any
+ * mailbox. The owner's decision of 8 Dec 2026 moved it to Approve, and the server
+ * (`mail.routes.js`, `ADMIN`) refuses anything less. The buttons follow the call
+ * they make, so a role never sees one that can only answer 403.
  */
 export function MailboxesTab({
   canCreate = true,
@@ -462,12 +460,11 @@ export function MailboxesTab({
   const ops = useMailboxOps(reload);
   /* The tab is offered on the server's `/mail/me` answer and `canCreate`
    * comes from there too. The shell's own grant is asked as well, so neither
-   * answer alone draws a write: POST /mail/mailboxes/shared is MOD-72
-   * `create`, and every row action (test, sync, settings, limits, hand over,
-   * retire) is MOD-72 `edit`. */
+   * answer alone draws a write: standing up a team address and every row action
+   * (test, sync, settings, limits, hand over, retire) is MOD-72 `approve`. */
   const can = useCan("MOD-72");
-  const mayCreate = canCreate && can("create");
-  const mayEdit = can("edit");
+  const mayCreate = canCreate && can("approve");
+  const mayEdit = can("approve");
 
   /* Retiring ends the sync and takes the mailbox out of everybody's rail. It
    * used to fire on one click of a button sitting beside three harmless ones. */
