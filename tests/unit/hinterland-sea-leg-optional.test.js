@@ -29,12 +29,12 @@ describe("Hinterland Transit's sea leg is optional", () => {
     expect(off.carrier_required).toBe(false);
     const on = await service.formFor(clientWith({ captures_containers: true, carrier_required_at_create: true }), "st-s");
     expect(on.carrier_required).toBe(true);
-    // A database that has not run 15040 yet reads as required: the agreed rule holds.
+    // A database that has not run 15060 yet reads as required: the agreed rule holds.
     const before = await service.formFor(clientWith({ captures_containers: true }), "st-x");
     expect(before.carrier_required).toBe(true);
   });
 
-  it("15040 turns the rule off for Hinterland Transit only, and relaxes its two ports", () => {
+  it("15060 turns the rule off for Hinterland Transit only, and relaxes its two ports", () => {
     const dir = path.join(ROOT, "migrations/tenant");
     const file = fs.readdirSync(dir).find((f) => /_hinterland_sea_leg_optional\.sql$/.test(f));
     expect(file).toBeTruthy();

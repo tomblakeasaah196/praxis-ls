@@ -585,7 +585,7 @@ async function formFor(client, serviceTypeId, { lang = "en" } = {}) {
       enabled: st.captures_containers === true,
       mode: st.container_detail_mode || "GROUPED",
     },
-    // Whether the wizard demands the carrier before a file can open (15040).
+    // Whether the wizard demands the carrier before a file can open (15060).
     // Only false turns it off: a row from before the column reads as required.
     carrier_required: st.carrier_required_at_create !== false,
   };

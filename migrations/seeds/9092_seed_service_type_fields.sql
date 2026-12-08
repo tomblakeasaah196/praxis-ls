@@ -238,7 +238,7 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
 -- cargo's destination is N'Djamena or Bangui, and every document that prints a
 -- route must say so.
 --
--- THE SEA LEG IS OPTIONAL (15040, live QA 08/12/2026). A road-only transit (an
+-- THE SEA LEG IS OPTIONAL (15060, live QA 08/12/2026). A road-only transit (an
 -- excavator trucked from Cameroon to Mongoumba) has no shipping line and no
 -- ports, so neither port is required and the service type opens a file without
 -- its carrier. They stay on the form, filled in when there is a sea leg.
