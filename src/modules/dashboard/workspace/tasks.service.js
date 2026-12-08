@@ -31,6 +31,7 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { entityRoute } = require("@praxis/shared");
 const { atomically } = require("../../../shared/db/tx");
 const repo = require("./tasks.repo");
+const { isSandboxClient } = require("../../smartcomm/smartcomm.env");
 const events = require("./workspace.events");
 const { timezoneOf, toInstant } = require("./workspace.time");
 const recurrence = require("./recurrence");
@@ -1794,6 +1795,11 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
     `Blockage on "${task.title}": ${body.note}` +
     (etaDay ? ` (expected to clear by ${etaDay})` : "");
 
+  // Chat is real in both modes and TEST is practice: a blockage raised on a
+  // TEST task tells people through its TEST notification only, and posts no
+  // DM or channel message into the real chat (smartcomm/smartcomm.env.js).
+  const chatInTest = isSandboxClient(client);
+
   if (targets.length) {
     await notifyEach(client, targets, (userId) => ({
       eventTypeKey: events.TASK_BLOCKAGE_RAISED,
@@ -1812,7 +1818,7 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
     // notifyMembers OFF: these people already got the forced notification,
     // and a second, preference-honouring bell for the same sentence is noise.
     const comms = require("../../smartcomm/smartcomm.service");
-    for (const userId of targets) {
+    for (const userId of chatInTest ? [] : targets) {
       try {
         const dm = await comms.createChannel(client, {
           data: { kind: "DIRECT", member_ids: [userId] },
@@ -1835,7 +1841,7 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
   // the channel's normal contract, and they did not get a forced bell.
   const commsForGroups = require("../../smartcomm/smartcomm.service");
   const postedChannels = [];
-  for (const groupId of body.channel_ids || []) {
+  for (const groupId of chatInTest ? [] : body.channel_ids || []) {
     try {
       await commsForGroups.postMessage(client, { groupId, body: message, actor: ctx.user, notifyMembers: true });
       postedChannels.push(groupId);
@@ -1848,6 +1854,7 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
     blockage: shapeBlockage({ ...row, raised_by_name: ctx.user.display_name || ctx.user.email || null }),
     notified: targets.length,
     channels_posted: postedChannels,
+    chat_posted: !chatInTest,
   };
 }
 

@@ -168,6 +168,10 @@ invoice**. It shows only what you can open.
 **LIVE** is your company's real work. **TEST** is a practice copy of your workspace, with sample data:
 anything you do in TEST stays in TEST. Use it to learn, or to try something before doing it for real.
 
+Chat, calls and mail are the one exception: they are your real ones in LIVE and in TEST alike, because
+the people on them are real. A message you send from TEST reaches your colleague, and in TEST the bell
+still rings for a new message or call. Practice work done in TEST is never posted into chat.
+
 ![Switching from LIVE to TEST](shot:gs-live-test)
 
 ### Switch Between LIVE and TEST {#gs-switch-live-test}

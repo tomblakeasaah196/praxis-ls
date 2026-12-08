@@ -33,6 +33,7 @@ const templateSvc = require("../../documents/template/template.service");
 const pdf = require("../../../services/pdf.service");
 const spreadsheet = require("../../../services/spreadsheet");
 const smartcomm = require("../../smartcomm/smartcomm.service");
+const { isSandboxClient } = require("../../smartcomm/smartcomm.env");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const k = require("../../../services/documents/templates/kit");
@@ -336,6 +337,13 @@ async function statementForSettlement(client, { dossierId, actor = {} }) {
  * exactly one destination and says which it used.
  */
 async function sendStatement(client, { dossierId, actor, ip, note, target = "channel", userId = null }) {
+  // Chat is real in both modes (smartcomm/smartcomm.env.js), and a TEST
+  // statement is a TEST document: real colleagues must not receive practice
+  // paperwork, and the real chat cannot point at a file in the TEST vault.
+  // Said before anything is rendered, so a refused send leaves nothing behind.
+  if (isSandboxClient(client)) {
+    throw new AppError("COMMS_LIVE_ONLY", "In TEST, a statement is not sent to chat. Chat is real in both modes", 409);
+  }
   const header = await repo.forDossier(client, dossierId);
   if (!header) throw new AppError("NOT_FOUND", "No reconciliation exists for this file yet — open the sheet to create one", 404);
   const dossierHead = await repo.dossierHeader(client, dossierId);

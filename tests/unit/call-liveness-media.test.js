@@ -26,7 +26,7 @@ jest.mock("../../src/config/redis", () => {
   return { getClient: () => fake, __fake: fake };
 });
 jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async () => null) }));
-jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(), publish: jest.fn() }));
+jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(), publishToCommsUser: jest.fn(), publish: jest.fn() }));
 // The event and audit writes are another suite's subject; here they would only
 // pull a real database in behind the one decision under test.
 jest.mock("../../src/shared/events/emit", () => ({

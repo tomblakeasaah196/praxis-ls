@@ -10,8 +10,10 @@
  *
  * Rooms are namespaced per tenant, environment and channel:
  * `t:<slug>:<env>:c:<groupId>`, so there is no cross-tenant bleed even if two
- * tenants ever shared a channel UUID, and a sandbox schema that shares group
- * ids with live cannot reach live sockets (calls audit N1).
+ * tenants ever shared a channel UUID. Since 08/12/2026 the env of a channel
+ * room is always `live`: Chat and Calls are real in both modes, and a socket
+ * opened in TEST joins the live room after a live membership check (calls
+ * audit N1's sandbox channel no longer exists to bleed).
  *
  * Services publish through `publish(tenantSlug, env, groupId, event, payload)` after
  * a committed DB write (see smartcomm.service). Delivery is best-effort: if the
@@ -43,13 +45,30 @@ const mailRoom = (slug, env) => `t:${slug}:${env}:mail`;
  */
 const ENVS = new Set(["live", "sandbox"]);
 const userRoom = (slug, env, uid) => `t:${slug}:${env}:u:${uid}`;
+/**
+ * One room per USER for Smart Comms, with NO environment in its name: calls,
+ * call signalling, presence and chat notifications. Chat and Calls are live in
+ * both modes (owner decision 08/12/2026, smartcomm.env.js), so a socket opened
+ * in TEST must hear a colleague's call exactly as a LIVE one does. The env-named
+ * `userRoom` above stays for what IS per environment: business notifications.
+ */
+const commsUserRoom = (slug, uid) => `t:${slug}:comms:u:${uid}`;
+/** Chat and Calls live here, whatever the socket's own env (see above). */
+const COMMS_ENV = "live";
 
 /** The rooms every authenticated socket joins on connect. */
 function joinPersonalRooms(socket) {
   const { tenantSlug, env, userId } = socket.data;
   if (!ENVS.has(env)) return;
   socket.join(mailRoom(tenantSlug, env));
-  if (userId) socket.join(userRoom(tenantSlug, env, userId));
+  // Mail is live-only (mail.controller.js) and its bus publishes to the live
+  // mail room, so a TEST socket joins that one too, or new mail would not
+  // arrive while somebody is in TEST.
+  if (env !== "live") socket.join(mailRoom(tenantSlug, "live"));
+  if (userId) {
+    socket.join(userRoom(tenantSlug, env, userId));
+    socket.join(commsUserRoom(tenantSlug, userId));
+  }
 }
 
 /** Same origin policy as the HTTP CORS: base domain + its subdomains, explicit
@@ -189,7 +208,7 @@ function initSocket(httpServer) {
   io.use(authenticate);
 
   io.on("connection", (socket) => {
-    const { tenantSlug, env, userId, tenant } = socket.data;
+    const { tenantSlug, userId, tenant } = socket.data;
 
     // The tenant mail room (inbound-mail events) and the user's own room for
     // their env. Joined here, not on request, so there is no client-supplied
@@ -200,9 +219,12 @@ function initSocket(httpServer) {
       try {
          
         const repo = require("../modules/smartcomm/smartcomm.repo");
-        const member = await registry.withTenantConnection(tenant, env, (c) => repo.findMember(c, groupId, userId));
+        // Channels are live in both modes: membership is checked there and the
+        // room is the live one, so a socket opened in TEST is in the same room
+        // as its colleagues in LIVE.
+        const member = await registry.withTenantConnection(tenant, COMMS_ENV, (c) => repo.findMember(c, groupId, userId));
         if (!member) return typeof ack === "function" && ack({ ok: false, error: "NOT_A_MEMBER" });
-        socket.join(room(tenantSlug, env, groupId));
+        socket.join(room(tenantSlug, COMMS_ENV, groupId));
         return typeof ack === "function" && ack({ ok: true });
       } catch (err) {
         // Audit 08/12: not even logged. The chat then never receives live
@@ -213,11 +235,11 @@ function initSocket(httpServer) {
       }
     });
 
-    socket.on("channel:leave", (groupId) => socket.leave(room(tenantSlug, env, groupId)));
+    socket.on("channel:leave", (groupId) => socket.leave(room(tenantSlug, COMMS_ENV, groupId)));
 
     // Ephemeral typing indicator — broadcast to others in the room, not persisted.
     socket.on("channel:typing", (groupId) =>
-      socket.to(room(tenantSlug, env, groupId)).emit("channel:typing", { group_id: groupId, user_id: userId }),
+      socket.to(room(tenantSlug, COMMS_ENV, groupId)).emit("channel:typing", { group_id: groupId, user_id: userId }),
     );
 
     attachCallSignals(socket);
@@ -308,7 +330,9 @@ function tokenBucket({ burst, refillPerSecond }, now = () => Date.now()) {
 const asObject = (p) => (p && typeof p === "object" && !Array.isArray(p) ? p : {});
 
 function attachCallSignals(socket) {
-  const { tenant, env, tenantSlug, userId } = socket.data;
+  // Calls are live in both modes: the socket's own env plays no part here.
+  const { tenant, tenantSlug, userId } = socket.data;
+  const env = COMMS_ENV;
   const allow = tokenBucket(SIGNAL_LIMITS);
   const counterparts = new Map(); // callId → { userId, at }
 
@@ -336,7 +360,7 @@ function attachCallSignals(socket) {
     if (typeof callId !== "string" || !UUID.test(callId) || !allow()) return;
     counterpartFor(callId)
       .then((other) => {
-        if (other) publishToUser(tenantSlug, env, other, event, { call_id: callId, ...extra });
+        if (other) publishToCommsUser(tenantSlug, other, event, { call_id: callId, ...extra });
       })
       .catch((err) => logger.warn({ err, callId }, `${event} relay failed`));
   }
@@ -415,8 +439,11 @@ function attachCallSignals(socket) {
 const PRESENCE_SEEN_MIN_MS = 30_000;
 
 function attachPresence(socket) {
-  const { tenant, env, tenantSlug, userId } = socket.data;
-  if (!userId || !ENVS.has(env)) return;
+  const { tenant, tenantSlug, userId } = socket.data;
+  if (!userId || !ENVS.has(socket.data.env)) return;
+  // One presence per person, not one per mode: a colleague in TEST is online
+  // for the people they chat with, who are the same people in LIVE.
+  const env = COMMS_ENV;
   const presence = require("../modules/smartcomm/smartcomm.presence");
   const callRepo = require("../modules/smartcomm/smartcomm.call.repo");
   const redis = () => require("../config/redis").getClient();
@@ -431,7 +458,7 @@ function attachPresence(socket) {
   const announce = async (online) => {
     const list = await contacts();
     if (!list.length || !io) return;
-    io.to(list.map((uid) => userRoom(tenantSlug, env, uid))).emit("comms:presence", { user_id: userId, online });
+    io.to(list.map((uid) => commsUserRoom(tenantSlug, uid))).emit("comms:presence", { user_id: userId, online });
   };
 
   const flushLastSeen = async () => {
@@ -577,15 +604,33 @@ function publishToUser(tenantSlug, env, userId, event, payload) {
   }
 }
 
+/**
+ * Emit to ONE user's comms room (calls, presence, chat notifications), on
+ * every app instance. Every socket of theirs is in it, LIVE or TEST: see
+ * `commsUserRoom`. Best-effort, like `publishToUser`.
+ */
+function publishToCommsUser(tenantSlug, userId, event, payload) {
+  if (!tenantSlug || !userId) return;
+  const target = commsUserRoom(tenantSlug, userId);
+  try {
+    if (io) io.to(target).emit(event, payload);
+    else getEmitter().to(target).emit(event, payload);
+  } catch (err) {
+    logger.warn({ err, event }, "realtime: publish to comms user failed");
+  }
+}
+
 module.exports = {
   initSocket,
   publish,
   publishToUser,
+  publishToCommsUser,
+  COMMS_ENV,
   joinPersonalRooms,
   attachCallSignals,
   attachPresence,
   attachMailBridge,
-  rooms: { room, mailRoom, userRoom },
+  rooms: { room, mailRoom, userRoom, commsUserRoom },
   setIoForTests: (server) => { io = server; },
   SIGNAL_LIMITS,
   isReady: () => io !== null,

@@ -91,7 +91,7 @@ describe("presence goes to contacts only, once per user (D6)", () => {
     realtime.attachPresence(fakeSocket(A, "s1"));
     await flush();
     const online = emitted.filter((e) => e.event === "comms:presence");
-    expect(online).toEqual([{ rooms: [`t:acme:live:u:${B}`], event: "comms:presence", payload: { user_id: A, online: true }, local: false }]);
+    expect(online).toEqual([{ rooms: [`t:acme:comms:u:${B}`], event: "comms:presence", payload: { user_id: A, online: true }, local: false }]);
   });
 
   test("a second tab (another replica) is not announced, and closing one tab does not take A offline", async () => {
@@ -217,7 +217,8 @@ describe("every room carries the env (N1)", () => {
   test("a sandbox socket joins the sandbox mail room and its sandbox user room", () => {
     const joined = [];
     realtime.joinPersonalRooms({ data: { tenantSlug: "acme", env: "sandbox", userId: A }, join: (r) => joined.push(r) });
-    expect(joined).toEqual(["t:acme:sandbox:mail", `t:acme:sandbox:u:${A}`]);
+    expect(joined).toContain("t:acme:sandbox:mail");
+    expect(joined).toContain(`t:acme:sandbox:u:${A}`);
   });
 
   test("a channel publish goes to the env's channel room only", () => {
@@ -226,10 +227,12 @@ describe("every room carries the env (N1)", () => {
     expect(emitted).toEqual([{ rooms: ["t:acme:sandbox:c:g1"], event: "message:new", payload: { x: 1 }, local: false }]);
   });
 
-  test("presence in sandbox is announced to sandbox rooms", async () => {
+  // Superseded 08/12/2026: Smart Comms is live in both modes, so a person is
+  // online ONCE, whichever mode they or their contact have on screen.
+  test("presence from a TEST socket is announced to the contacts' comms rooms", async () => {
     realtime.attachPresence(fakeSocket(A, "s1", "sandbox"));
     await flush();
-    expect(emitted.find((e) => e.event === "comms:presence").rooms).toEqual([`t:acme:sandbox:u:${B}`]);
+    expect(emitted.find((e) => e.event === "comms:presence").rooms).toEqual([`t:acme:comms:u:${B}`]);
   });
 });
 
