@@ -57,6 +57,7 @@ const reconcile = require("../../modules/hr/attendance/attendance.reconcile");
 const weekly = require("../../modules/hr/attendance/attendance.weekly");
 const rules = require("../../modules/hr/attendance/attendance.rules");
 const { logger } = require("../../config/logger");
+const { captureIfOurs } = require("../../shared/observability/capture");
 
 /**
  * The weekly step itself, given a connection. Deliberately does NOT catch: the
@@ -88,6 +89,7 @@ async function runWeeklyStep(tenantMeta, env) {
       { tenant: tenantMeta.slug, env, err: err && err.message },
       "[attendance] weekly lateness summary failed — the day is still reconciled",
     );
+    captureIfOurs(err, { origin: "worker", route: "job/attendance-reconcile/weekly", tenant: tenantMeta.slug });
     return null;
   }
 }
@@ -110,6 +112,7 @@ async function catchUp(tenantMeta, env) {
     });
   } catch (err) {
     logger.error({ tenant: tenantMeta.slug, env, err: err && err.message }, "[attendance] catch-up could not list missed days");
+    captureIfOurs(err, { origin: "worker", route: "job/attendance-reconcile/catch-up", tenant: tenantMeta.slug });
     return [];
   }
   const done = [];
@@ -119,6 +122,7 @@ async function catchUp(tenantMeta, env) {
       done.push(day);
     } catch (err) {
       logger.error({ tenant: tenantMeta.slug, env, day, err: err && err.message }, "[attendance] catch-up of a missed day failed");
+      captureIfOurs(err, { origin: "worker", route: "job/attendance-reconcile/day", tenant: tenantMeta.slug });
     }
   }
   if (done.length) logger.info({ tenant: tenantMeta.slug, env, days: done }, "[attendance] missed days reconciled");

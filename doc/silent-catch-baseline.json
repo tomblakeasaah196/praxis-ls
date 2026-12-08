@@ -78,10 +78,6 @@
       "line": 177
     },
     {
-      "file": "src/services/platform/db.js",
-      "line": 54
-    },
-    {
       "file": "src/services/platform/health.service.js",
       "line": 110
     },

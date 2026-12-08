@@ -204,7 +204,11 @@ function initSocket(httpServer) {
         if (!member) return typeof ack === "function" && ack({ ok: false, error: "NOT_A_MEMBER" });
         socket.join(room(tenantSlug, env, groupId));
         return typeof ack === "function" && ack({ ok: true });
-      } catch {
+      } catch (err) {
+        // Audit 08/12: not even logged. The chat then never receives live
+        // messages for that channel and quietly falls back to polling.
+        logger.warn({ err, groupId }, "socket channel join failed");
+        require("../shared/observability/capture").captureIfOurs(err, { route: "socket/channel:join" });
         return typeof ack === "function" && ack({ ok: false, error: "JOIN_FAILED" });
       }
     });

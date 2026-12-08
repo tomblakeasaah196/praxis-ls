@@ -25,6 +25,7 @@ const letterheadBlocks = require("../../../services/documents/templates/letterhe
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { capture } = require("../../../shared/observability/capture");
 
 // Own section — NOT "document_template", which carries a legacy name/status/
 // body_html validator (setting.rules.js) for the old raw template editor.
@@ -2166,10 +2167,14 @@ async function send(client, { docType, entityId, recordId, to, subject, actor = 
   try {
     const buffer = await pdf.renderHtml(html);
     if (buffer && buffer.length) attachments = [{ filename: `${docType.toLowerCase()}.pdf`, content: buffer, contentType: "application/pdf" }];
-  } catch { /* @silent:storage — the PDF render needs headless Chrome, which is the
+  } catch (err) { /* @silent:storage — the PDF render needs headless Chrome, which is the
     one dependency that is routinely absent on a fresh deploy (see
     doc/PDF_RENDERING_SETUP.md). The email still goes, with the document inline;
-    losing the attachment is strictly better than not sending it. */ }
+    losing the attachment is strictly better than not sending it. But it is a
+    fault (audit 08/12): the recipient got no PDF and nothing was logged. */
+    logger.warn({ err, docType }, "document emailed without its PDF: the render failed");
+    capture(err, { route: `documents/send/pdf-render`, extra: { doc_type: docType } });
+  }
 
   await emailSvc.send(client, {
     to: recipient, subject: subject || title, html, attachments, purpose: "NOTIFICATIONS", moduleKey: "MOD-70",

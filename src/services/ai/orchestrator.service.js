@@ -23,6 +23,7 @@ const { DATA_TOOLS, DATA_TOOL_NAMES, runDataTool } = require("./data-tools");
 const { AnswerVisuals, visualTools, onlyPresentation, PRESENTATION, LOOKUP } = require("./answer-visuals");
 const identityCache = require("../../shared/cache/identity-cache");
 const { runRead, maskedKeysFor, hiddenPropsFor } = require("./read-runner");
+const { captureIfOurs } = require("../../shared/observability/capture");
 
 /**
  * How many past turns are replayed to the model. Stored history is unbounded —
@@ -1881,6 +1882,10 @@ async function executeRound(ctx, current) {
       step.failed = true;
       step.error = err.message;
       content = JSON.stringify({ error: err.message });
+      // Audit 08/12: a read that threw was handed to the model as {error} and
+      // nothing else, so a broken read tool was invisible. A refusal (no grant,
+      // not found) is the model's to explain; our code failing is a fault.
+      captureIfOurs(err, { route: `ai/read/${def.action_key}`, extra: { action: def.action_key } });
     }
     readTrace.push(step);
     // REASONING-class redaction (audit A1): payment instruments and government

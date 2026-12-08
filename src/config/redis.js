@@ -54,9 +54,25 @@ function buildOptions() {
  */
 const extras = new Set();
 
+/**
+ * A Redis connection error. Logged, and counted on Faults at notice (audit
+ * 08/12: it was a log line only). ioredis reconnects by itself and emits on
+ * every attempt, so this can fire many times a minute: the reporter folds the
+ * repeats into one fault with a count, and notice never emails. Boot without
+ * Redis is already reported as fatal by server.js.
+ */
+function redisError(err, conn) {
+  logger.error({ err, conn }, "redis error");
+  try {
+    require("../shared/observability/capture").capture(err, { severity: "notice", route: `redis/${conn}` });
+  } catch {
+    /* @silent:teardown — counting the error must not turn it into a crash */
+  }
+}
+
 function createConnection(label) {
   const c = new IORedis(config.REDIS_URL, buildOptions());
-  c.on("error", (err) => logger.error({ err, conn: label }, "redis error"));
+  c.on("error", (err) => redisError(err, label));
   c.on("connect", () => logger.debug({ conn: label }, "redis connected"));
   extras.add(c);
   return c;
@@ -72,7 +88,7 @@ async function initRedis() {
     ["publisher", publisher],
     ["subscriber", subscriber],
   ]) {
-    c.on("error", (err) => logger.error({ err, conn: name }, "redis error"));
+    c.on("error", (err) => redisError(err, name));
     c.on("connect", () => logger.debug({ conn: name }, "redis connected"));
   }
 

@@ -41,13 +41,12 @@ const { checkHttp, checkTcp } = require("../../ops/monitoring/watcher/watcher");
 function targets(env = process.env) {
   const list = [
     { key: "app", name: "App", shown: "praxisls.com", kind: "http", url: "https://praxisls.com/api/health/ready" },
-    // A 404 is this release not deployed yet, not an outage.
-    { key: "monitor", name: "Monitoring", shown: "praxisls.com monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
+    // A 404 is a failure: it was accepted only until the route shipped (03/12/2026).
+    { key: "monitor", name: "Monitoring", shown: "praxisls.com monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor" },
     // Every organisation can reach its own database (incident 2026-12-07: one
     // could not for 20 minutes while the app answered ready). The answer is a
-    // count, never a name, so nothing private reaches the public issue. A 404
-    // is this release not deployed yet.
-    { key: "tenants", name: "Organisation Databases", shown: "praxisls.com organisations", kind: "http", url: "https://praxisls.com/api/health/tenants", alsoOk: [404] },
+    // count, never a name, so nothing private reaches the public issue.
+    { key: "tenants", name: "Organisation Databases", shown: "praxisls.com organisations", kind: "http", url: "https://praxisls.com/api/health/tenants" },
     { key: "admin", name: "Admin Console", shown: "admin.praxisls.com", kind: "http", url: "https://admin.praxisls.com/" },
     // The machine itself, by a name that always points straight at it. Since
     // the cutover of 4 Dec 2026, praxisls.com and *.praxisls.com go through

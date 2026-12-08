@@ -19,6 +19,7 @@
 
 const registry = require("../../services/tenant/registry.service");
 const { logger } = require("../../config/logger");
+const { captureIfOurs } = require("../../shared/observability/capture");
 
 module.exports = async function signatureReminder(job) {
   const { tenantMeta, env = "live" } = job.data || {};
@@ -88,6 +89,7 @@ module.exports = async function signatureReminder(job) {
           { err: err && err.message, party_id: row.party_id },
           "[signatures] reminder could not be sent",
         );
+        captureIfOurs(err, { origin: "worker", route: "job/signature-reminder" });
       }
     }
 

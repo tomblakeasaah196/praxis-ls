@@ -199,9 +199,12 @@ bug is). The routes it hit are counted per declared route in
 `platform.error_route`, shown in the fault drawer and the Fix Brief.
 
 **Reporting from a catch.** A catch that turns a failure of our code into a
-log line, a FAILED row or an `{error}` handed to someone else must also call
-`report(err, { origin, severity, route })` from
-`src/shared/observability/error-reporter.js`. A failure caused by a service
+log line, a FAILED row or an `{error}` handed to someone else must also report it, through `src/shared/observability/capture.js`:
+`capture(err, { route })` when the catch knows it is a fault, or
+`captureIfOurs(err, { route })` when the same catch also sees the outside
+world's refusals (a mail server, a remote host): it reports a JavaScript
+runtime error, a SQL error about our statement or a 5xx `AppError`, and
+nothing else. Both are fire-and-forget and load the reporter lazily. A failure caused by a service
 we pay for or by a tenant's own settings follows the owner's decision 4 (one
 fault, an alert that says what to do), never one fault per attempt.
 

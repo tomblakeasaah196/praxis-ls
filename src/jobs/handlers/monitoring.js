@@ -14,6 +14,7 @@
 "use strict";
 
 const { logger } = require("../../config/logger");
+const { capture } = require("../../shared/observability/capture");
 
 module.exports = async function monitoring(job) {
   const kind = job.name || "sample";
@@ -26,12 +27,17 @@ module.exports = async function monitoring(job) {
       result = await performance.sample();
     } catch (err) {
       logger.error({ err: err.message }, "[monitoring] sample failed");
+      // Audit 08/12: swallowed, so the job read as successful while nothing
+      // was sampled. Recorded as a fault.
+      capture(err, { origin: "worker", route: "job/monitoring/sample" });
     }
     try {
       const sent = await alerts.evaluate({ sample: result });
       return { ...(result || {}), alerts: sent.length };
     } catch (err) {
       logger.error({ err: err.message }, "[monitoring] alerts not evaluated");
+      // Broken alerting must not be invisible (audit 08/12).
+      capture(err, { origin: "worker", route: "job/monitoring/alerts" });
       return result;
     }
   }

@@ -19,6 +19,7 @@ const { emitEvent } = require("../../../shared/events/emit");
 const mailNotify = require("./mail-notify.service");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { captureIfOurs } = require("../../../shared/observability/capture");
 // Shared SMTP-error classifier — the connection-test path and the system-email
 // paths (email.service, platform probes) share one map so the UI's fix guides
 // key off the same codes everywhere. See smtp-error.map.js.
@@ -1312,6 +1313,10 @@ async function syncConnection(client, id, ctx = {}) {
       // discipline the engine already had, one level down.
       const reason = failureText(conn, err);
       lastError = reason;
+      // Audit 08/12: a bug in OUR ingest code became a folder error and the
+      // mailbox still looked healthy. A mail server's refusal or a dropped
+      // line stays a folder error; our code failing is also a fault.
+      captureIfOurs(err, { route: "mail/sync/folder", extra: { connection_id: conn.email_connection_id } });
       await threadRepo.setFolderError(client, folder.email_folder_id, reason);
       perFolder.push({ folder: folder.canonical || folder.provider_path, error: reason });
     }
@@ -1322,6 +1327,7 @@ async function syncConnection(client, id, ctx = {}) {
       await followRemovals(client, conn, adapter, removed);
     } catch (err) {
       logger.warn({ err, connection: conn.email_connection_id }, "[mail] following moved messages failed");
+      captureIfOurs(err, { route: "mail/sync/follow-removals", extra: { connection_id: conn.email_connection_id } });
     }
   }
 
@@ -1401,8 +1407,11 @@ async function persistAttachments(client, inboundId, list, ctx = {}) {
       });
       hashes.push(checksum);
       saved += 1;
-    } catch {
-      /* @silent:storage skip this attachment; bytes may exceed the vault limit or storage failed */
+    } catch (err) {
+      /* @silent:storage skip this attachment; bytes may exceed the vault limit or storage failed.
+         Our code failing is a fault (audit 08/12); a storage outage is the
+         paid-service check's to report. */
+      captureIfOurs(err, { route: "mail/sync/attachment" });
     }
   }
   return { saved, hashes };
