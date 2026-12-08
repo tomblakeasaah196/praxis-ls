@@ -31,6 +31,15 @@ const WEEKDAY = [
   "Saturday",
 ];
 
+/** "Monday 14 September 2026": day first, never the runtime's month-first
+ *  `toDateString()` (audit item 39). */
+const DAY_VOICE = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
 /** A step names its parent so a row reads "Bank file · Documents to bank". */
 const dueTitle = (d: Deadline) =>
   d.task_title ? `${d.task_title} · ${d.title}` : d.title;
@@ -45,7 +54,7 @@ export function WeekView({
   onSelectEvent,
   onSelectDeadline,
 }: {
-  /** Any day in the week to show; the view snaps to its Sunday–Saturday. */
+  /** Any day in the week to show; the view snaps to its Monday to Sunday. */
   anchor: Date;
   events: CalendarEvent[];
   deadlines?: Deadline[];
@@ -83,7 +92,7 @@ export function WeekView({
               type="button"
               onClick={() => onSelectDay(iso)}
               className="flex shrink-0 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-40"
-              aria-label={`Open the agenda for ${day.toDateString()}`}
+              aria-label={`Open the agenda for ${DAY_VOICE.format(day)}`}
             >
               <span
                 className={cn(
@@ -107,7 +116,7 @@ export function WeekView({
                   onClick={() => onSelectDay(iso)}
                   className="micro text-muted-foreground hover:text-primary-ink"
                 >
-                  Nothing — open the day
+                  Nothing yet: open the day
                 </button>
               ) : (
                 <>

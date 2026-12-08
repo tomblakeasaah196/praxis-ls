@@ -59,6 +59,7 @@ export function DayAgenda({
   onOpenEvent,
   onOpenDeadline,
   onNewEvent,
+  canCreate = true,
 }: {
   /** The tenant-local `YYYY-MM-DD` the sheet is for, or null when closed. */
   day: string | null;
@@ -69,6 +70,8 @@ export function DayAgenda({
   onOpenEvent: (event: CalendarEvent) => void;
   onOpenDeadline: (deadline: Deadline) => void;
   onNewEvent: (day: string) => void;
+  /** MOD-00A create: without it the sheet only reads the day (audit item 37). */
+  canCreate?: boolean;
 }) {
   const toast = useToast();
   const create = useCreateEvent();
@@ -121,12 +124,15 @@ export function DayAgenda({
       title={dayLabel()}
       size="md"
       footer={
-        <Button onClick={() => day && onNewEvent(day)} disabled={create.isPending}>
-          New event on this day
-        </Button>
+        canCreate ? (
+          <Button onClick={() => day && onNewEvent(day)} disabled={create.isPending}>
+            New Event on This Day
+          </Button>
+        ) : undefined
       }
     >
       <div className="space-y-4">
+        {canCreate && (
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -145,12 +151,10 @@ export function DayAgenda({
             Add
           </Button>
         </form>
+        )}
 
         {dayEvents.length === 0 && dayDue.length === 0 ? (
-          <EmptyState
-            title="Nothing on this day yet"
-            hint="Quick add above for the one-liner, or New event for the full form."
-          />
+          <EmptyState title="Nothing on this day yet" />
         ) : (
           <ul className="divide-y divide-border/60">
             {dayEvents.map((e) => (

@@ -58,7 +58,7 @@ import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
 import { dateDmy, dateFmt } from "@/lib/format";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { BOARD_COLUMNS, TASK_PRIORITIES, TASK_STATUSES } from "../api";
 import type { Audience, Task, TaskListState, TaskPriority, TaskSort, TaskStatus } from "../api";
 import { useMoveTask, useTaskListPaged, useWorkspaceContext } from "../hooks";
@@ -189,6 +189,7 @@ export function TaskList({
   // The file filter searches the operations register (MOD-29): offered only
   // to a role that may open it (audit item 24).
   const canOpenRoute = useCanOpenRoute();
+  const can = useCan("MOD-00A");
   const move = useMoveTask();
   const navigate = useNavigate();
   const ownSearch = search === undefined;
@@ -435,7 +436,11 @@ export function TaskList({
                 ? "Nothing matches those filters"
                 : fileFixed
                   ? "No tasks on this file yet"
-                  : "Nothing on your list"
+                  : audience === "mine"
+                    ? "Nothing on your list"
+                    : audience === "team"
+                      ? "Nothing on your team's list"
+                      : "No tasks yet"
           }
           hint={
             q
@@ -447,10 +452,10 @@ export function TaskList({
                   : undefined
           }
           action={
-            !filtered ? (
-              <button type="button" className="btn-primary" onClick={onCreate}>
-                Add the first task
-              </button>
+            !filtered && can("create") ? (
+              <Button type="button" onClick={onCreate}>
+                Add the First Task
+              </Button>
             ) : undefined
           }
         />
@@ -469,6 +474,9 @@ export function TaskList({
         </ul>
       )}
 
+      {/* No pager under an error, a spinner or an empty list: "0–0 of 0"
+          beneath "could not load" reads as a second, contradicting answer. */}
+      {!query.isLoading && !query.error && rows.length > 0 && (
       <div className="flex items-center justify-between gap-3">
         <span className="micro num text-muted-foreground">
           {from}–{to} of {total}
@@ -492,6 +500,7 @@ export function TaskList({
           </Button>
         </div>
       </div>
+      )}
     </div>
   );
 }

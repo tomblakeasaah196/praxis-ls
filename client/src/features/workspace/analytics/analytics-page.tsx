@@ -67,7 +67,7 @@ import { useWorkspaceAnalytics, useWorkspaceContext } from "../hooks";
 import { AUDIENCE_LABEL, PRIORITY_LABEL, STATUS_LABEL } from "../labels";
 import { tenantDateTimeFmt, tenantToday, tenantDay, addTenantDays } from "../time";
 import { dateDmy, zoneCity } from "@/lib/format";
-import { useCan } from "@/lib/route-access";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
 import { tr, trc, tv } from "@/lib/i18n";
 import { useIsDesktop, useMediaQuery } from "@/lib/use-media-query";
@@ -481,9 +481,10 @@ export function AnalyticsPage() {
    * searches; without that grant the search answered 403 under the box, so
    * they choose instead from the people this read already counted.
    */
-  const can = useCan("MOD-02");
+  // MOD-02 read is the Employees screen's grant, and the search's route's.
+  const canOpen = useCanOpenRoute();
   const mayPickEmployee = offered.length > 1;
-  const canSearchStaff = can("view");
+  const canSearchStaff = canOpen("/hr/employees");
   const countedPeople = React.useMemo(
     () =>
       (data?.workload ?? [])

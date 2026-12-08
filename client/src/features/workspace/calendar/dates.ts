@@ -23,15 +23,21 @@ export function isoDay(d: Date): string {
 
 /** How many cells a month grid draws: six weeks, always.
  *
- *  A 31-day month starting on a Saturday needs six, and drawing five in the
+ *  A 31-day month starting on a Sunday needs six, and drawing five in the
  *  months that fit would make the page change height every time the user
  *  pressed "next". */
 const CELLS = 42;
 
-/** The 42 days a month view shows, starting on the Sunday on or before the 1st. */
+/** Days since Monday: 0 for a Monday, 6 for a Sunday. Weeks start on Monday
+ *  across the calendar (D3), as they do in the corridor it serves. */
+export function mondayOffset(d: Date): number {
+  return (d.getDay() + 6) % 7;
+}
+
+/** The 42 days a month view shows, starting on the Monday on or before the 1st. */
 export function monthCells(year: number, month: number): Date[] {
   const first = new Date(year, month, 1);
-  const start = new Date(year, month, 1 - first.getDay());
+  const start = new Date(year, month, 1 - mondayOffset(first));
   return Array.from(
     { length: CELLS },
     (_, i) =>
@@ -39,14 +45,15 @@ export function monthCells(year: number, month: number): Date[] {
   );
 }
 
-export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** Column heads, Monday first. A phone shows the first letter of each. */
+export const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** The seven days of the week `date` falls in, Sunday first. */
+/** The seven days of the week `date` falls in, Monday first. */
 export function weekCells(date: Date): Date[] {
   const start = new Date(
     date.getFullYear(),
     date.getMonth(),
-    date.getDate() - date.getDay(),
+    date.getDate() - mondayOffset(date),
   );
   return Array.from(
     { length: 7 },
