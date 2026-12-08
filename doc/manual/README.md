@@ -186,7 +186,7 @@ marks:
 | `do` | Steps before the picture: `click`, `fill: <target> = <text>`, `select: <target> = <option>`, `press: <key>`, `wait: <target or ms>`, `upload: <target> = <sample>` (a made-up file under `scripts/guide/samples/`, never a real document). A step starting `phone ` or `desktop ` runs on that device only |
 | `marks` | `n: <target> \| <what it is>`: a numbered marker on the target, and its legend under the picture. Targets are a role and a name (`button "Post"`, `label "Date"`, `row "DLA-IMP-2026-0142"`) or a CSS selector |
 | `crop` | `page` (default), `viewport`, `modal`, or a selector |
-| `sources` | Extra code paths the picture depends on (it goes stale when they change) |
+| `sources` | Extra code paths the picture depends on (it goes stale when they change). The code that draws the screen `open` names is counted for you (`doc/HELP_CENTER.md` §6.2), so name only what draws over it from elsewhere: the shell, a shared control, a panel of another feature |
 | `hide` | Extra selectors to hide before the picture, beyond what the script always hides |
 
 Every picture is taken on desktop (1440 × 900) and on a phone (390 × 844) unless `device` says otherwise.
@@ -200,6 +200,8 @@ Rules that save a retake:
 - Nothing that comes and goes (toasts, banners, tooltips) is in a picture; the script hides them.
 - A picture with an empty table, a spinner or an error is wrong. Fix the ground (the TEST sample data,
   `scripts/tenant/seed-sandbox.js`) or the `do` steps, never the caption.
+- The `do` steps stay on the screen `open` names. A picture that ends on another one is refused, because
+  the gate counts the opened screen's code: open the screen the picture shows.
 - **Look at every picture** before committing.
 
 ### 4.9 Video moments

@@ -132,11 +132,44 @@ describe("check:guide", () => {
     const shots = src.readShots("operations", dir);
     shots["ops-files"].source = "0000000000000000";
     src.writeShots("operations", shots, dir);
-    expect(msgs(run())).toMatch(/stale: its screen changed \(client\/src\/features\/operations\)/);
+    expect(msgs(run())).toMatch(/stale: its screen changed \(.*client\/src\/features\/operations \(\d+ files\)/);
     fs.rmSync(src.pictureFile("operations", "ops-files", "phone", dir));
     shoot("operations", GOOD);
     fs.rmSync(src.pictureFile("operations", "ops-files", "phone", dir));
     expect(msgs(run())).toMatch(/stale: no phone picture/);
+  });
+
+  it("6: a change stales the pictures whose screen draws it, and no others (the Blockages fix, 08/12/2026)", () => {
+    const specs = [
+      { id: "t", open: "/workspace/tasks", device: "desktop" },
+      { id: "c", open: "/workspace/calendar", device: "desktop" },
+      { id: "h", open: "/workspace/my-hr", device: "desktop" },
+    ];
+    const shots = {};
+    for (const spec of specs) {
+      fs.mkdirSync(src.imgDir("ws", dir), { recursive: true });
+      fs.writeFileSync(src.pictureFile("ws", spec.id, "desktop", dir), "webp");
+      shots[spec.id] = { spec: src.hashSpec(spec), source: src.hashSources(src.pictureSources(spec)), devices: ["desktop"] };
+    }
+    const stale = (file) => {
+      const target = path.join(src.ROOT, file);
+      const real = fs.readFileSync;
+      const spy = jest.spyOn(fs, "readFileSync").mockImplementation((p, ...rest) => {
+        const out = real(p, ...rest);
+        if (path.resolve(String(p)) !== target) return out;
+        return typeof out === "string" ? `${out}\n// a fix\n` : Buffer.concat([out, Buffer.from("\n// a fix\n")]);
+      });
+      try {
+        return specs.filter((s) => src.staleness("ws", s, shots, dir)).map((s) => s.id);
+      } finally {
+        spy.mockRestore();
+      }
+    };
+    expect(stale("client/src/features/workspace/tasks/task-blockage.tsx")).toEqual(["t"]);
+    expect(stale("client/src/features/workspace/calendar/calendar-page.tsx")).toEqual(["c"]);
+    expect(stale("client/src/features/workspace/hub.tsx")).toEqual(["t", "c", "h"]);
+    expect(stale("client/src/features/hr/my-hr.tsx")).toEqual(["h"]);
+    expect(stale("client/src/features/workspace/tasks/task-blockage.test.tsx")).toEqual([]);
   });
 
   it("7: a video moment with no manifest, or past its end", () => {

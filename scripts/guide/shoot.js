@@ -16,7 +16,8 @@
  * `open`, run the `do` steps, hide what comes and goes, draw the numbered markers, and save
  * `doc/manual/img/<chapter>/<shot>.<device>.webp` (PNG at device scale 2, then WebP quality 90).
  * `shots.json` beside them records the hashes of each spec and of the code it shows
- * (scripts/guide/sources.js), which is how the gate knows a picture is stale.
+ * (scripts/guide/sources.js), which is how the gate knows a picture is stale. A picture whose
+ * steps end on another screen than the one it opens is refused, because that code is not counted.
  *
  * WHERE IT RUNS. It stands on the training-video tooling and does not copy it: scripts/video/ground.js
  * refuses anything but a development database on this machine, applies the tenant's look through the
@@ -418,6 +419,11 @@ async function takeOne(browser, ctx, item, spec, device) {
       }
     }
     await settle(page, 600);
+    // The gate counts the code of the screen a spec OPENS. A picture that ends on another one (a
+    // link, another section's tab, a redirect) would be checked against the wrong code.
+    const ends = new URL(page.url());
+    const elsewhere = src.endsElsewhere(spec, `${ends.pathname}${ends.search}`);
+    if (elsewhere) throw new Error(`shot ${spec.id} (${device}): ${elsewhere}`);
     await hideTransient(page, spec);
     const viewport = DEVICES[device].viewport;
     const clip = await clipFor(page, spec, viewport);
