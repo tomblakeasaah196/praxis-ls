@@ -340,8 +340,9 @@ export function InboundPage() {
               title={`GRN ${g.grn_inbound_id.slice(0, 8)}`}
               label={tr("View")}
             />
+            {/* POST /inbound/:id/qa is MOD-33 `edit`, for a pass and a reject alike. */}
             <TransitionButtons
-              items={items}
+              items={can("edit") ? items : []}
               onTransition={(to) =>
                 to === "REJECTED" ? reject(g) : setPassing(g)
               }

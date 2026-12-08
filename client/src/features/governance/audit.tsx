@@ -516,9 +516,15 @@ export function AuditPage() {
     {
       key: "_a",
       label: "",
-      render: (r) => (
+      render: (r) => {
+        // Requesting a restore is `edit` on MOD-69; restoring is the checker's
+        // `approve` (audit_ledger.routes.js). Neither: no cell at all.
+        const mayRequest = !r.restore_requested_by && can("edit");
+        const mayRestore = can("approve");
+        if (!mayRequest && !mayRestore) return null;
+        return (
         <RowActions>
-          {!r.restore_requested_by && (
+          {mayRequest && (
             <Button
               size="sm"
               variant="outline"
@@ -530,16 +536,19 @@ export function AuditPage() {
               Request restore
             </Button>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy === r.soft_delete_id}
-            onClick={() => softDeleteAction(r.soft_delete_id, "restore")}
-          >
-            Restore
-          </Button>
+          {mayRestore && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy === r.soft_delete_id}
+              onClick={() => softDeleteAction(r.soft_delete_id, "restore")}
+            >
+              Restore
+            </Button>
+          )}
         </RowActions>
-      ),
+        );
+      },
     },
   ];
 

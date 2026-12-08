@@ -120,6 +120,7 @@ export function VerificationPortalCard() {
           <Button size="sm" variant="outline" disabled={!url} onClick={() => void copy()}>
             {tr("Copy link")}
           </Button>
+          {/* @access:open shares the public portal address through the reader's own WhatsApp; nothing is written to Praxis */}
           <Button
             size="sm"
             variant="outline"
@@ -128,6 +129,7 @@ export function VerificationPortalCard() {
           >
             {tr("Send on WhatsApp")}
           </Button>
+          {/* @access:open opens the reader's own mail app with the public portal address; nothing is written to Praxis */}
           <Button
             size="sm"
             variant="outline"

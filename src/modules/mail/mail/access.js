@@ -103,16 +103,28 @@ const assertCanManage = (client, connectionId, userId) =>
  * shared mailbox would lock a second administrator out of a mailbox the first
  * one created, which is a regression to a working surface rather than a fix.
  *
- * So: a personal mailbox belongs to its owner; a shared mailbox stays with the
- * MOD-72 administrator gate the route already applies. A CEO passes either way,
- * as they do everywhere else (`middleware/rbac`).
+ * So: a personal mailbox belongs to its owner; a shared mailbox belongs to a
+ * company mail ADMINISTRATOR (MOD-72 at Approve, decided 8 Dec 2026). The route
+ * gate for `test`, `sync` and `disconnect` is still `edit` because the same
+ * routes serve a person's own mailbox, so the caller says whether they hold
+ * Approve through `options.administrator`. Before 8 Dec 2026 a shared mailbox
+ * passed here for ANY `edit` holder, so a Work-level user could disconnect
+ * billing@ (archive it and wipe its stored credential) by id. A CEO passes
+ * either way, as they do everywhere else (`middleware/rbac`).
  */
-async function assertCanOperate(client, connectionId, actor = {}) {
+async function assertCanOperate(client, connectionId, actor = {}, { administrator = false } = {}) {
   const userId = actor && actor.user_id;
   const conn = await repo.getConnection(client, connectionId);
   if (!conn) throw new AppError("NOT_FOUND", "mailbox not found", 404);
   if (actor && actor.is_ceo === true) return conn;
-  if (conn.kind !== "PERSONAL") return conn;
+  if (conn.kind !== "PERSONAL") {
+    if (administrator === true) return conn;
+    throw new AppError(
+      "MAILBOX_FORBIDDEN",
+      "That is a company mailbox. Only a company mail administrator can test, sync, retire or disconnect it.",
+      403,
+    );
+  }
   if (userId && conn.owner_user_id === userId) return conn;
   throw new AppError(
     "MAILBOX_FORBIDDEN",

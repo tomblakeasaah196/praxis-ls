@@ -2,12 +2,11 @@
  * The right that actually gates a shared mailbox.
  *
  * The Company Mail tab is offered on `can_administer`, which the server
- * answers with MOD-72 `can_update`. Creating a shared mailbox is `can_create`.
- * Those are two rights, and the create affordances were once gated on the
- * wrong one: a role with edit-but-not-create got a button that could only 403.
- * The seeded roles do not currently produce that combination; the permission
- * matrix is data a tenant edits, which is precisely why the button must follow
- * the right that gates the call rather than the one that gates the tab.
+ * answers with MOD-72 `can_approve` (owner's decision of 8 Dec 2026; it used to
+ * be `can_update`, so every Work role saw the tab). Creating a shared mailbox
+ * is the same right now, so the tab and the button agree. The button still
+ * follows the `canCreate` it is handed, because the page derives that from the
+ * server's answer and a role the answer excludes must never be drawn a write.
  *
  * This file used to hold a second half, about the Connections tab refusing a
  * second personal mailbox and handing what was typed across to this form. The
@@ -75,13 +74,12 @@ describe("who is offered the shared-mailbox form", () => {
     expect(screen.queryByText(/not set up yet/i)).not.toBeInTheDocument();
   });
 
-  /* End to end through the hub: `can_administer` opens the tab, `can_create`
-   * decides the button. An administrator without create sees the inventory and
-   * is not offered a control that cannot work. */
-  it("the hub gates the tab and the button on different rights", async () => {
+  /* End to end through the hub: `can_administer` (Approve) opens the tab AND
+   * draws the button. Work holds view, create and edit and none of that. */
+  it("the hub draws the tab and the button for an administrator", async () => {
     renderScreen(<CommsSetupPage />, {
       routes: {
-        "/mail/me": { can_view: true, can_create: false, can_edit: true, can_administer: true, is_ceo: false },
+        "/mail/me": { can_view: true, can_create: true, can_edit: true, can_administer: true, is_ceo: false },
         "/mail/mailboxes": [],
         "/mail/catalogue": [],
         "/mail/mailboxes/mine": [],
@@ -89,6 +87,21 @@ describe("who is offered the shared-mailbox form", () => {
     });
     await userEvent.click(await screen.findByRole("button", { name: "Company Mail" }));
     await screen.findByText(/no mailboxes yet/i);
+    expect((await screen.findAllByText(CREATE)).length).toBeGreaterThan(0);
+  });
+
+  it("the hub offers Work no Company Mail tab, no tab strip and no button", async () => {
+    renderScreen(<CommsSetupPage />, {
+      routes: {
+        "/mail/me": { can_view: true, can_create: true, can_edit: true, can_administer: false, is_ceo: false },
+        "/mail/mailboxes": [],
+        "/mail/catalogue": [],
+        "/mail/mailboxes/mine": [],
+      },
+    });
+    await screen.findByRole("heading", { name: "My Mailbox" });
+    expect(screen.queryByRole("button", { name: "Company Mail" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: /email setup sections/i })).not.toBeInTheDocument();
     expect(screen.queryByText(CREATE)).not.toBeInTheDocument();
   });
 });

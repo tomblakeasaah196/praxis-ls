@@ -37,6 +37,7 @@ import {
   uploadVaultFile,
   type DictRef,
 } from "@/lib/masterdata-api";
+import { useCan } from "@/lib/route-access";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ACCEPT = ".pdf,.png,.jpg,.jpeg";
@@ -61,6 +62,9 @@ export function DossierDocuments({
   attached: AttachedDoc[];
   onAttached: (doc: AttachedDoc) => void;
 }) {
+  // Attaching is a vault upload, POST /tenant/documents, MOD-64 `create`.
+  // A new document type is POST /financial-dictionary/refs, MOD-05 `create`.
+  const can = useCan("MOD-64");
   const toast = useToast();
   const types = useResource<DictRef[]>(() => listDictRefs("DOCUMENT_TYPE"), []);
   const [typeId, setTypeId] = React.useState("");
@@ -164,6 +168,8 @@ export function DossierDocuments({
 
   return (
     <div className="space-y-3">
+      {can("create") && (
+      <>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           label={tr("Document Type")}
@@ -182,14 +188,16 @@ export function DossierDocuments({
                 </option>
               ))}
             </Select>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setNewType({ code: "", name: "" })}
-            >
-              + New
-            </Button>
+            {can("create", "MOD-05") && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setNewType({ code: "", name: "" })}
+              >
+                + New
+              </Button>
+            )}
           </div>
         </Field>
         <FileDrop
@@ -204,7 +212,7 @@ export function DossierDocuments({
         />
       </div>
 
-      {newType && (
+      {newType && can("create", "MOD-05") && (
         <div className="rounded-lg border bg-card p-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <Input
@@ -254,6 +262,8 @@ export function DossierDocuments({
           Attach
         </Button>
       </div>
+      </>
+      )}
 
       {error && <ErrorState message={error} />}
 

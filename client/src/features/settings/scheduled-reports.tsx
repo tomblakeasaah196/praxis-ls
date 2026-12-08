@@ -273,7 +273,7 @@ export function ScheduledReportsPage() {
               <TH>Formats</TH>
               <TH>Next run</TH>
               <TH>{tr("Status")}</TH>
-              <TH>{tr("Actions")}</TH>
+              {(can("edit") || can("delete")) && <TH>{tr("Actions")}</TH>}
             </TR>
           </THead>
           <TBody>
@@ -293,27 +293,35 @@ export function ScheduledReportsPage() {
                       {active ? "Active" : "Paused"}
                     </Pill>
                   </TD>
-                  <TD>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant={active ? "outline" : "default"}
-                        loading={rowBusy === id}
-                        onClick={() => toggle(id, !active)}
-                      >
-                        {active ? "Pause" : "Resume"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive"
-                        loading={rowBusy === id}
-                        onClick={() => remove(id, String(r.name))}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </TD>
+                  {/* Pause/Resume is `edit` on MOD-63, Delete is `delete`
+                      (report.routes.js). */}
+                  {(can("edit") || can("delete")) && (
+                    <TD>
+                      <div className="flex gap-2">
+                        {can("edit") && (
+                          <Button
+                            size="sm"
+                            variant={active ? "outline" : "default"}
+                            loading={rowBusy === id}
+                            onClick={() => toggle(id, !active)}
+                          >
+                            {active ? "Pause" : "Resume"}
+                          </Button>
+                        )}
+                        {can("delete") && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-destructive"
+                            loading={rowBusy === id}
+                            onClick={() => remove(id, String(r.name))}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    </TD>
+                  )}
                 </TR>
               );
             })}
@@ -321,12 +329,14 @@ export function ScheduledReportsPage() {
         </Table>
       )}
 
-      <ScheduleForm
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreated={reload}
-        catalogue={catalogue || []}
-      />
+      {can("create") && (
+        <ScheduleForm
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          onCreated={reload}
+          catalogue={catalogue || []}
+        />
+      )}
     </section>
   );
 }

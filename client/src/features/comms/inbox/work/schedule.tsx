@@ -33,6 +33,7 @@ import { dateTimeFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 // The choice type and the payload function live in `schedule-payload.ts` — a
 // module exporting both a component and a plain function loses fast refresh for
 // the component. See that file's header.
@@ -67,6 +68,10 @@ export function SchedulePicker({
   const open = controlled ? openProp : openState;
   const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
   const [at, setAt] = React.useState("");
+  // When a message goes is part of sending it: POST /mail/send, `create` on
+  // MOD-72. A role that cannot send is not asked when.
+  const can = useCan("MOD-72");
+  if (!can("create")) return null;
 
   if (!open) {
     if (controlled && value.kind === "NOW") return null;

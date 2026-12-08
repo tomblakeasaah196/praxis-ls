@@ -10,8 +10,13 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { StatusPill } from "@/components/ui/pill";
 import { errMsg, type Row } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
+import { useCan } from "@/lib/route-access";
 
 function ReconciliationPage() {
+  // On MOD-64: Decode is `create` (POST /signatures/ingest/:id/decode); Bind and
+  // Reject are `approve` (…/bind, …/reject).
+  const can = useCan("MOD-64");
+  const canAct = can("create") || can("approve");
   const [rows, setRows] = React.useState<Row[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -75,7 +80,7 @@ function ReconciliationPage() {
               <TH>{tr("Match")}</TH>
               <TH>{tr("Notes")}</TH>
               <TH>{tr("Candidate")}</TH>
-              <TH>{tr("Actions")}</TH>
+              {canAct && <TH>{tr("Actions")}</TH>}
             </TR>
           </THead>
           <TBody>
@@ -87,19 +92,27 @@ function ReconciliationPage() {
                 <TD><StatusPill status={String(r.match_status ?? "PENDING")} /></TD>
                 <TD>{String(r.match_notes ?? "—")}</TD>
                 <TD>{String(r.entity_ref ?? r.print_code ?? "—")}</TD>
-                <TD>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => decode(String(r.ingest_id))}>
-                      {tr("Decode")}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => { setBindRow(r); setPrintJobId(String(r.print_job_id ?? "")); }}>
-                      {tr("Bind")}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => reject(String(r.ingest_id))}>
-                      {tr("Reject")}
-                    </Button>
-                  </div>
-                </TD>
+                {canAct && (
+                  <TD>
+                    <div className="flex flex-wrap gap-2">
+                      {can("create") && (
+                        <Button size="sm" variant="outline" onClick={() => decode(String(r.ingest_id))}>
+                          {tr("Decode")}
+                        </Button>
+                      )}
+                      {can("approve") && (
+                        <>
+                          <Button size="sm" variant="outline" onClick={() => { setBindRow(r); setPrintJobId(String(r.print_job_id ?? "")); }}>
+                            {tr("Bind")}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => reject(String(r.ingest_id))}>
+                            {tr("Reject")}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </TD>
+                )}
               </TR>
             ))}
           </TBody>

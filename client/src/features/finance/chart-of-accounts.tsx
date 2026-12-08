@@ -281,17 +281,19 @@ export function ChartOfAccountsPage() {
     {
       key: "_a",
       label: "",
-      render: (a) => (
-        // <RowActions> rather than the hand-rolled click shield these five
-        // screens carried: it is the same six lines, and it is also where the
-        // row-action button height is bounded so the row honours the density
-        // preference (Phase 5).
-        <RowActions>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>
-            Edit
-          </Button>
-        </RowActions>
-      ),
+      // PATCH /chart-of-accounts/:code is MOD-06 `edit`.
+      render: (a) =>
+        can("edit") ? (
+          // <RowActions> rather than the hand-rolled click shield these five
+          // screens carried: it is the same six lines, and it is also where the
+          // row-action button height is bounded so the row honours the density
+          // preference (Phase 5).
+          <RowActions>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>
+              Edit
+            </Button>
+          </RowActions>
+        ) : null,
     },
   ];
 

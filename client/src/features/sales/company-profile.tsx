@@ -38,6 +38,7 @@ import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/company-profile-api";
 import { SectionEditor, type SavePatch } from "./company-profile-sections";
 import { ShareDialog } from "./company-profile-share";
+import { useCan } from "@/lib/route-access";
 
 const TITLES: Record<api.SectionKey, string> = {
   cover: "Cover",
@@ -86,6 +87,8 @@ function shortValue(v: unknown): string {
 /* ── the page ─────────────────────────────────────────────────────────────── */
 
 export function CompanyProfilePage() {
+  // POST /company-profile/publish is MOD-26 `approve`.
+  const can = useCan("MOD-26");
   const toast = useToast();
   const isDesktop = useIsDesktop();
   const [editor, setEditor] = React.useState<api.Editor | null>(null);
@@ -220,7 +223,9 @@ export function CompanyProfilePage() {
                 <DropdownItem onSelect={() => setDialog("share")}>{tr("Share")}</DropdownItem>
               </MoreMenu>
             )}
-            <Button size="sm" disabled={!editor.draft} onClick={() => setDialog("publish")}>{tr("Publish")}</Button>
+            {can("approve") && (
+              <Button size="sm" disabled={!editor.draft} onClick={() => setDialog("publish")}>{tr("Publish")}</Button>
+            )}
           </div>
         }
       />

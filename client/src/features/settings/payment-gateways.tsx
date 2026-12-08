@@ -234,7 +234,7 @@ export function PaymentGatewaysPage() {
               <TH>{tr("Credentials")}</TH>
               <TH>{tr("Status")}</TH>
               <TH>{tr("Updated")}</TH>
-              <TH>{tr("Actions")}</TH>
+              {(can("edit") || can("delete")) && <TH>{tr("Actions")}</TH>}
             </TR>
           </THead>
           <TBody>
@@ -254,34 +254,44 @@ export function PaymentGatewaysPage() {
                     </Pill>
                   </TD>
                   <TD className="text-sm">{dateFmt(r.updated_at)}</TD>
-                  <TD>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openEdit(r)}
-                      >
-                        Configure
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={active ? "outline" : "default"}
-                        loading={rowBusy === provider}
-                        onClick={() => setActive(provider, !active)}
-                      >
-                        {active ? "Disable" : "Enable"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive"
-                        loading={rowBusy === provider}
-                        onClick={() => remove(provider)}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </TD>
+                  {/* Configure and Enable/Disable are `edit` on MOD-09, Delete is
+                      `delete` (treasury_account.routes.js, gatewayRouter). */}
+                  {(can("edit") || can("delete")) && (
+                    <TD>
+                      <div className="flex gap-2">
+                        {can("edit") && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => openEdit(r)}
+                            >
+                              Configure
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant={active ? "outline" : "default"}
+                              loading={rowBusy === provider}
+                              onClick={() => setActive(provider, !active)}
+                            >
+                              {active ? "Disable" : "Enable"}
+                            </Button>
+                          </>
+                        )}
+                        {can("delete") && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-destructive"
+                            loading={rowBusy === provider}
+                            onClick={() => remove(provider)}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    </TD>
+                  )}
                 </TR>
               );
             })}

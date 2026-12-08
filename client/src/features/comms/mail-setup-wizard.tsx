@@ -28,6 +28,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/mail-api";
 import * as scapi from "@/lib/smartcomm-api";
+import { useCan } from "@/lib/route-access";
 
 const domainOf = (addr: string) => addr.split("@")[1] || "";
 
@@ -153,6 +154,11 @@ export function MailSetupWizard({
   onDone?: () => void;
 }) {
   const senders = useResource(() => api.listSenders(), []);
+  // Testing the SMTP login and sending a test email are `create` on Email
+  // Setup (MOD-64S, `POST /smartcomm/config/email/test` and `…/test-send`).
+  // The DNS check is a read and stays for everyone.
+  const can = useCan("MOD-64S");
+  const mayTest = can("create");
   const active = React.useMemo(
     () => (senders.data || []).filter((s) => s.is_active),
     [senders.data],
@@ -247,8 +253,8 @@ export function MailSetupWizard({
     if (open && step === 1 && domain && !dns && !dnsBusy) void checkDns();
   }, [open, step, domain, dns, dnsBusy, checkDns]);
   React.useEffect(() => {
-    if (open && step === 2 && !smtp && !smtpBusy) void runSmtp();
-  }, [open, step, smtp, smtpBusy, runSmtp]);
+    if (open && step === 2 && !smtp && !smtpBusy && mayTest) void runSmtp();
+  }, [open, step, smtp, smtpBusy, runSmtp, mayTest]);
 
   // On open, resume at the first step that hasn't passed yet.
   React.useEffect(() => {
@@ -476,17 +482,19 @@ export function MailSetupWizard({
               <SmtpErrorGuide code={smtp.code} message={smtp.error} />
             </div>
           )}
-          <div className="flex items-center justify-end">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={runSmtp}
-              loading={smtpBusy}
-              disabled={smtpBusy}
-            >
-              Run test again
-            </Button>
-          </div>
+          {mayTest && (
+            <div className="flex items-center justify-end">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={runSmtp}
+                loading={smtpBusy}
+                disabled={smtpBusy}
+              >
+                Run test again
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -496,6 +504,7 @@ export function MailSetupWizard({
           <p className="micro">
             Send it to an inbox you can check.
           </p>
+          {mayTest && (
           <div className="flex items-end gap-2">
             <div className="flex-1">
               <Field label="Send the Test To" required>
@@ -516,6 +525,7 @@ export function MailSetupWizard({
               Send test email
             </Button>
           </div>
+          )}
           {send && send.ok && (
             <div className="rounded-xl border border-border bg-card p-3 text-sm">
               <div className="text-[rgb(var(--ok))]">
@@ -569,6 +579,9 @@ function AddSenderInline({ onAdded }: { onAdded: () => void }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
   const [open, setOpen] = React.useState(false);
+  // POST /mail/senders is company mail administration: `approve` on Mail (MOD-72).
+  const can = useCan("MOD-72");
+  if (!can("approve")) return null;
 
   async function add() {
     setBusy(true);

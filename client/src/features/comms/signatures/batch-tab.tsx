@@ -25,6 +25,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
@@ -44,6 +45,9 @@ export function BatchTab() {
   const [busy, setBusy] = React.useState(false);
   /** The row a Copy or Send is running on, so only that row's buttons wait. */
   const [rowBusy, setRowBusy] = React.useState<string | null>(null);
+  // Sending a colleague their signature and generating the ZIP are company
+  // settings: `edit` on MOD-70 (`/mail/signature/staff/:id/send`, `/batch`).
+  const can = useCan("MOD-70");
 
   /** One colleague's whole signature (card and notices), onto the clipboard. */
   async function copyFor(s: api.SignatureStaff) {
@@ -164,14 +168,16 @@ export function BatchTab() {
               {tr("Clear")}
             </Button>
           )}
-          <Button
-            className="ml-auto"
-            size="sm"
-            disabled={busy || selected.size === 0 || selected.size > MAX}
-            onClick={exportZip}
-          >
-            {busy ? tr("Generating…") : tr("Export selected as ZIP")}
-          </Button>
+          {can("edit") && (
+            <Button
+              className="ml-auto"
+              size="sm"
+              disabled={busy || selected.size === 0 || selected.size > MAX}
+              onClick={exportZip}
+            >
+              {busy ? tr("Generating…") : tr("Export selected as ZIP")}
+            </Button>
+          )}
         </div>
 
         {selected.size > MAX && (
@@ -238,15 +244,17 @@ export function BatchTab() {
                       >
                         {tr("Copy")}
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={rowBusy !== null || !s.email}
-                        aria-label={tr("Send {name} their signature").replace("{name}", s.full_name)}
-                        onClick={() => void sendTo(s)}
-                      >
-                        {tr("Send to Them")}
-                      </Button>
+                      {can("edit") && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={rowBusy !== null || !s.email}
+                          aria-label={tr("Send {name} their signature").replace("{name}", s.full_name)}
+                          onClick={() => void sendTo(s)}
+                        >
+                          {tr("Send to Them")}
+                        </Button>
+                      )}
                     </span>
                   </td>
                 </tr>

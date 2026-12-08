@@ -42,6 +42,7 @@ import { ClockIcon, MicIcon, SendIcon, SparklesIcon, XIcon } from "@/components/
 import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/mail-api";
 import { useComposerEditor, type JSONContent } from "./use-editor";
@@ -179,6 +180,9 @@ export function Composer({
   onClose,
   slots = {},
 }: ComposerProps) {
+  // Sending, now or later, is POST /mail/send: `create` on MOD-72. Every way
+  // in (Compose, Reply) asks already; this asks again where Send is drawn.
+  const can = useCan("MOD-72");
   /* Seeded from the caller's decision and then owned here — but re-seeded when
    * the CALLER decides differently, which is the whole of `use-from-mailbox`.
    * A reopened draft's own mailbox wins: a draft written from billing@ must not
@@ -1111,6 +1115,7 @@ export function Composer({
           so was one nobody read twice. */}
       <footer className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2">
         <AttachButton onFiles={attach} disabled={busy} />
+        {can("create") && (
         <SplitButton
           label={schedule.kind === "NOW" ? tr("Send") : tr("Schedule")}
           icon={<SendIcon width={16} height={16} />}
@@ -1132,6 +1137,7 @@ export function Composer({
             </DropdownItem>
           )}
         </SplitButton>
+        )}
         {attaching && attachPercent !== null && (
           <span className="flex min-w-0 items-center gap-2">
             <span className="micro max-w-[12rem] truncate text-muted-foreground">

@@ -70,6 +70,7 @@ import {
   type SiteLang,
 } from "@/lib/site-languages";
 import { WebsiteNav } from "./website-nav";
+import { useCan } from "@/lib/route-access";
 
 /** One row's edit state. Both halves are plain strings; empty means "not
  *  overridden", which is what makes clearing a field the reset gesture. */
@@ -100,6 +101,9 @@ export function WebsiteCopyPage() {
   const [query, setQuery] = React.useState("");
   const [open, setOpen] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
+  // Saving and publishing the wording are `edit` on MOD-29
+  // (site_content.routes.js).
+  const can = useCan("MOD-29");
   const required: SiteLang = useRequiredSiteLanguage();
   const optional: SiteLang = required === "fr" ? "en" : "fr";
 
@@ -336,7 +340,7 @@ export function WebsiteCopyPage() {
                   {`${entries.length} ${tr("available")}`}
                 </span>
               </div>
-              {page ? (
+              {page && can("edit") ? (
                 <Button variant="outline" onClick={() => publish(!live)} disabled={busy}>
                   {live ? tr("Unpublish wording") : tr("Publish wording")}
                 </Button>
@@ -491,14 +495,16 @@ export function WebsiteCopyPage() {
             </Callout>
           ) : null}
 
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={load} disabled={busy}>
-              {tr("Discard changes")}
-            </Button>
-            <Button onClick={save} disabled={busy || incomplete.length > 0}>
-              {busy ? tr("Saving…") : tr("Save wording")}
-            </Button>
-          </div>
+          {can("edit") && (
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={load} disabled={busy}>
+                {tr("Discard changes")}
+              </Button>
+              <Button onClick={save} disabled={busy || incomplete.length > 0}>
+                {busy ? tr("Saving…") : tr("Save wording")}
+              </Button>
+            </div>
+          )}
         </>
       )}
       {confirmDialog}

@@ -30,6 +30,7 @@ import * as api from "@/lib/hr-api";
 import { reportActionError } from "@/lib/action-error";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { useCan } from "@/lib/route-access";
 
 const shell = pageShell.wide;
 /* The LOCAL day: `toISOString()` is the UTC one, which in Douala between
@@ -75,6 +76,8 @@ const REVIEW_REASON_LABEL: Record<api.ReviewReason, string> = {
  */
 export function HeldPunches() {
   const queue = useResource(() => api.reviewQueue(), []);
+  // Approving or rejecting a held punch is `approve` on attendance (MOD-14).
+  const can = useCan("MOD-14");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
 
@@ -143,25 +146,29 @@ export function HeldPunches() {
         </span>
       ),
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex justify-end gap-1">
-          <Button size="sm" loading={busy === r.attendance_id} onClick={() => decide(r, "APPROVED")}>
-            Approve
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy === r.attendance_id}
-            onClick={() => decide(r, "REJECTED")}
-          >
-            Reject
-          </Button>
-        </div>
-      ),
-    },
+    ...(can("approve")
+      ? [
+          {
+            key: "_a",
+            label: "",
+            render: (r: api.AttendanceRow) => (
+              <div className="flex justify-end gap-1">
+                <Button size="sm" loading={busy === r.attendance_id} onClick={() => decide(r, "APPROVED")}>
+                  Approve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy === r.attendance_id}
+                  onClick={() => decide(r, "REJECTED")}
+                >
+                  Reject
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -196,6 +203,8 @@ function AttendanceLog({ date }: { date: string }) {
   React.useEffect(() => setPage(0), [date, q]);
   const log = useListPaged<api.AttendanceRow>("/attendance", { page, pageSize: PAGE_SIZE, date, q });
   const [confirm, confirmDialog] = useConfirm();
+  // Reopening a closed shift is `edit` on attendance (MOD-14).
+  const can = useCan("MOD-14");
   const [reopening, setReopening] = React.useState<string | null>(null);
 
   /*
@@ -308,23 +317,27 @@ function AttendanceLog({ date }: { date: string }) {
         </span>
       ),
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) =>
-        r.clock_out_at ? (
-          <div className="flex justify-end">
-            <Button
-              size="sm"
-              variant="outline"
-              loading={reopening === r.attendance_id}
-              onClick={() => reopen(r)}
-            >
-              Reopen
-            </Button>
-          </div>
-        ) : null,
-    },
+    ...(can("edit")
+      ? [
+          {
+            key: "_a",
+            label: "",
+            render: (r: api.AttendanceRow) =>
+              r.clock_out_at ? (
+                <div className="flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={reopening === r.attendance_id}
+                    onClick={() => reopen(r)}
+                  >
+                    Reopen
+                  </Button>
+                </div>
+              ) : null,
+          },
+        ]
+      : []),
   ];
   return (
     <div>
@@ -654,6 +667,8 @@ function SiteForm({
 
 function Worksites() {
   const sites = useResource(() => api.listSites(), []);
+  // Adding a worksite and switching one on or off are `edit` on attendance (MOD-14).
+  const can = useCan("MOD-14");
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   async function toggle(s: api.WorkSite) {
@@ -698,22 +713,26 @@ function Worksites() {
         </Pill>
       ),
     },
-    {
-      key: "_a",
-      label: "",
-      render: (s) => (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            loading={busy === s.work_site_id}
-            onClick={() => toggle(s)}
-          >
-            {s.is_active ? "Disable" : "Enable"}
-          </Button>
-        </div>
-      ),
-    },
+    ...(can("edit")
+      ? [
+          {
+            key: "_a",
+            label: "",
+            render: (s: api.WorkSite) => (
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={busy === s.work_site_id}
+                  onClick={() => toggle(s)}
+                >
+                  {s.is_active ? "Disable" : "Enable"}
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
   return (
     <div>
@@ -721,9 +740,11 @@ function Worksites() {
         <h2 className="text-sm font-semibold text-muted-foreground">
           Worksites (geofences)
         </h2>
-        <Button size="sm" onClick={() => setOpen(true)}>
-          New worksite
-        </Button>
+        {can("edit") && (
+          <Button size="sm" onClick={() => setOpen(true)}>
+            New worksite
+          </Button>
+        )}
       </div>
       <DataList
         columns={cols}
@@ -769,9 +790,12 @@ const DEVICE_LABEL = {
 function EditableLabel({
   device,
   onSaved,
+  canEdit,
 }: {
   device: api.HrDevice;
   onSaved: () => void;
+  /** The manager's rename is `edit` on attendance (MOD-14); without it the name is text. */
+  canEdit: boolean;
 }) {
   const [editing, setEditing] = React.useState(false);
   const [value, setValue] = React.useState(device.label);
@@ -796,6 +820,7 @@ function EditableLabel({
     }
   }
 
+  if (!canEdit) return <span className="block max-w-full truncate text-foreground">{value}</span>;
   if (!editing) {
     return (
       <button
@@ -836,6 +861,8 @@ function EditableLabel({
 
 function Devices() {
   const devices = useResource(() => api.listDevices(), []);
+  // Approving, blocking and renaming a device are `edit` on attendance (MOD-14).
+  const can = useCan("MOD-14");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
 
@@ -894,6 +921,7 @@ function Devices() {
           <EditableLabel
             device={d}
             onSaved={devices.reload}
+            canEdit={can("edit")}
           />
           {d.platform && (
             <span className="block micro normal-case text-muted-foreground">
@@ -958,33 +986,37 @@ function Devices() {
         </Pill>
       ),
     },
-    {
-      key: "_a",
-      label: "",
-      render: (d) => (
-        <div className="flex justify-end gap-1">
-          {d.status !== "TRUSTED" && d.status !== "REVOKED" && (
-            <Button
-              size="sm"
-              loading={busy === d.hr_device_id}
-              onClick={() => decide(d, "TRUSTED")}
-            >
-              Approve
-            </Button>
-          )}
-          {d.status !== "REVOKED" && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy === d.hr_device_id}
-              onClick={() => decide(d, "REVOKED")}
-            >
-              Block
-            </Button>
-          )}
-        </div>
-      ),
-    },
+    ...(can("edit")
+      ? [
+          {
+            key: "_a",
+            label: "",
+            render: (d: api.HrDevice) => (
+              <div className="flex justify-end gap-1">
+                {d.status !== "TRUSTED" && d.status !== "REVOKED" && (
+                  <Button
+                    size="sm"
+                    loading={busy === d.hr_device_id}
+                    onClick={() => decide(d, "TRUSTED")}
+                  >
+                    Approve
+                  </Button>
+                )}
+                {d.status !== "REVOKED" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy === d.hr_device_id}
+                    onClick={() => decide(d, "REVOKED")}
+                  >
+                    Block
+                  </Button>
+                )}
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (

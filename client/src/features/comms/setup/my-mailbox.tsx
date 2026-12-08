@@ -74,6 +74,7 @@ import { cn } from "@/lib/cn";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { PageHeader } from "@/components/data-list";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useCan } from "@/lib/route-access";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
@@ -333,6 +334,11 @@ function PersonalMailboxCard({
     () => api.sendAllowance(mailbox.email_connection_id),
     [mailbox.email_connection_id],
   );
+  // Test, sync, settings, default and disconnect are all MOD-72 `edit`, even
+  // on the caller's own mailbox (`/mail/connections/:id/…`).
+  const can = useCan("MOD-72");
+  const mayEdit = can("edit");
+  const paused = allowance.data?.allowed === false;
   return (
     <div className="rounded-xl border border-border p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -368,7 +374,9 @@ function PersonalMailboxCard({
             </p>
           )}
         </div>
+        {(mayEdit || paused) && (
         <div className="flex flex-col items-end gap-2 text-right">
+          {mayEdit && (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               size="sm"
@@ -401,14 +409,16 @@ function PersonalMailboxCard({
               </DropdownItem>
             </MoreMenu>
           </div>
+          )}
           {/* Only when sending is actually paused. `=== false`, not a
               falsy check: an answer with no verdict in it is not a pause. */}
-          {allowance.data?.allowed === false && (
+          {paused && (
             <p className="micro text-muted-foreground">
-              {`${tr("Sending paused until")} ${dateFmt(allowance.data.retryAt || undefined)}`}
+              {`${tr("Sending paused until")} ${dateFmt(allowance.data?.retryAt || undefined)}`}
             </p>
           )}
         </div>
+        )}
       </div>
       <MailboxOpsNote ops={ops} id={mailbox.email_connection_id} />
     </div>
@@ -435,6 +445,8 @@ function TrustedSenders() {
   // full phone screen down (tenant, 1 Dec 2026). The count says what is inside.
   const [open, setOpen] = React.useState(false);
   const rows = list.data || [];
+  // DELETE /mail/image-trust/:id is MOD-72 `edit`.
+  const can = useCan("MOD-72");
 
   async function remove(id: string) {
     setBusy(id);
@@ -496,15 +508,17 @@ function TrustedSenders() {
               <span className="num hidden shrink-0 text-xs text-muted-foreground sm:inline">
                 {dateFmt(r.created_at)}
               </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="shrink-0"
-                disabled={busy === r.email_image_trust_id}
-                onClick={() => void remove(r.email_image_trust_id)}
-              >
-                {tr("Remove")}
-              </Button>
+              {can("edit") && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="shrink-0"
+                  disabled={busy === r.email_image_trust_id}
+                  onClick={() => void remove(r.email_image_trust_id)}
+                >
+                  {tr("Remove")}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -527,6 +541,15 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
   const ops = useMailboxOps(() => mine.reload());
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /* MOD-72. Connecting your own address is `create` (IMAP, Zoho) or `edit`
+   * (the Microsoft and Google sign-in), so either is enough to offer it.
+   * Choosing a default and managing a team mailbox's people are `edit`. */
+  const can = useCan("MOD-72");
+  const mayConnect = can("create") || can("edit");
+  const mayEdit = can("edit");
+  /* Managing a team mailbox's people is company mail administration (MOD-72
+   * `approve`), not something Work does, even for a mailbox it can work. */
+  const mayAdminister = can("approve");
 
   /**
    * The sentence is the feature (see the header) — which is why it is no longer
@@ -604,7 +627,9 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
           <p className="micro mx-auto mt-1 max-w-md text-muted-foreground">
             {tr("Connect your work address and you can read and answer it here, with every message attached to the client or shipment it belongs to.")}
           </p>
-          <Button className="mt-4" onClick={() => setChooser(true)}>{tr("Connect my mailbox")}</Button>
+          {mayConnect && (
+            <Button className="mt-4" onClick={() => setChooser(true)}>{tr("Connect my mailbox")}</Button>
+          )}
         </div>
       )}
 
@@ -621,7 +646,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
         />
       ))}
 
-      {personals.length > 0 && (
+      {personals.length > 0 && mayConnect && (
         <div>
           <Button variant="outline" onClick={() => setChooser(true)}>{tr("Add Mailbox")}</Button>
         </div>
@@ -640,8 +665,9 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
                 </Pill>
                 <HealthPill health={m.health} showReason />
                 {m.is_default && <Pill tone="mute">{tr("Default")}</Pill>}
+                {mayEdit && (
                 <span className="ml-auto flex items-center gap-2">
-                  {m.access_role === "MANAGER" && (
+                  {m.access_role === "MANAGER" && mayAdminister && (
                     <Button size="sm" variant="outline" onClick={() => setManagedMailbox(m)}>
                       {tr("Manage members")}
                     </Button>
@@ -652,6 +678,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
                     </Button>
                   )}
                 </span>
+                )}
               </li>
             ))}
           </ul>

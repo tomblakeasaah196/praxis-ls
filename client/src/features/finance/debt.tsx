@@ -284,6 +284,7 @@ function DebtDrawer({
   onClose: () => void;
   onRepay: () => void;
 }) {
+  const can = useCan("MOD-53");
   const d = useResource(
     () => api.getDebt(debt.debt_engagement_id),
     [debt.debt_engagement_id],
@@ -323,13 +324,14 @@ function DebtDrawer({
               </div>
             </div>
           </div>
-          <div className="flex justify-end">
-            {x.status === "ACTIVE" && (
+          {/* POST /debt/:id/repay is MOD-53 `approve`. */}
+          {x.status === "ACTIVE" && can("approve") && (
+            <div className="flex justify-end">
               <Button size="sm" onClick={onRepay}>
                 Record repayment
               </Button>
-            )}
-          </div>
+            </div>
+          )}
           <div>
             <div className="micro mb-2">Repayment history</div>
             {(x.repayments || []).length ? (
@@ -413,22 +415,30 @@ export function DebtPage() {
     {
       key: "_a",
       label: "",
-      render: (r) => (
-        // <RowActions> rather than the hand-rolled click shield these five
-        // screens carried: it is the same six lines, and it is also where the
-        // row-action button height is bounded so the row honours the density
-        // preference (Phase 5).
-        <RowActions>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
-            Edit
-          </Button>
-          {r.status === "ACTIVE" && (
-            <Button size="sm" variant="outline" onClick={() => setRepay(r)}>
-              Repay
-            </Button>
-          )}
-        </RowActions>
-      ),
+      // PATCH /debt/:id is MOD-53 `edit`; /:id/repay is `approve`.
+      render: (r) => {
+        const mayEdit = can("edit");
+        const mayRepay = r.status === "ACTIVE" && can("approve");
+        if (!mayEdit && !mayRepay) return null;
+        return (
+          // <RowActions> rather than the hand-rolled click shield these five
+          // screens carried: it is the same six lines, and it is also where the
+          // row-action button height is bounded so the row honours the density
+          // preference (Phase 5).
+          <RowActions>
+            {mayEdit && (
+              <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
+                Edit
+              </Button>
+            )}
+            {mayRepay && (
+              <Button size="sm" variant="outline" onClick={() => setRepay(r)}>
+                Repay
+              </Button>
+            )}
+          </RowActions>
+        );
+      },
     },
   ];
 

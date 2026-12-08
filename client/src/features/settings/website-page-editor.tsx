@@ -50,6 +50,7 @@ import { Callout } from "@/components/ui/callout";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/site-content-api";
+import { useCan } from "@/lib/route-access";
 import {
   languageName,
   requiredMessage,
@@ -319,6 +320,10 @@ function IdentityCard({
   page: api.SitePage;
   onSaved: () => void;
 }) {
+  // Every write on this screen (the page, a block, its order) is `edit` on
+  // MOD-29 (site_content.routes.js). A reader sees the content, not the
+  // controls that change it.
+  const can = useCan("MOD-29");
   const [form, setForm] = React.useState({
     key: page.key,
     title_fr: page.title_fr ?? "",
@@ -479,9 +484,11 @@ function IdentityCard({
         {err && <ErrorState message={err} />}
         <div className="flex items-center justify-end gap-3">
           {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
-          <Button onClick={save} disabled={!canSave}>
-            {busy ? tr("Saving…") : tr("Save page")}
-          </Button>
+          {can("edit") && (
+            <Button onClick={save} disabled={!canSave}>
+              {busy ? tr("Saving…") : tr("Save page")}
+            </Button>
+          )}
         </div>
       </div>
     </SettingsCard>
@@ -501,6 +508,7 @@ function BlocksCard({
   metrics: { key: string; unit: string | null }[];
   onChanged: () => void;
 }) {
+  const can = useCan("MOD-29");
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState<api.SiteBlock | null>(null);
@@ -570,18 +578,20 @@ function BlocksCard({
           </ul>
         )}
 
-        <div className="flex flex-wrap gap-2 border-t pt-4">
-          {api.EDITABLE_BLOCK_TYPES.map((type) => (
-            <Button
-              key={type}
-              variant="outline"
-              disabled={busy}
-              onClick={() => void add(type)}
-            >
-              {tr("Add")} {BLOCK_LABEL[type]}
-            </Button>
-          ))}
-        </div>
+        {can("edit") && (
+          <div className="flex flex-wrap gap-2 border-t pt-4">
+            {api.EDITABLE_BLOCK_TYPES.map((type) => (
+              <Button
+                key={type}
+                variant="outline"
+                disabled={busy}
+                onClick={() => void add(type)}
+              >
+                {tr("Add")} {BLOCK_LABEL[type]}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
 
       <ConfirmDialog
@@ -624,6 +634,7 @@ function BlockCard({
   onChanged: () => void;
 }) {
   const editable = isEditable(block.type);
+  const can = useCan("MOD-29");
   const [visible, setVisible] = React.useState(block.is_visible);
   const [err, setErr] = React.useState<string | null>(null);
   /**
@@ -691,6 +702,7 @@ function BlockCard({
           )}
           {!visible && <Pill tone="warn">{tr("Hidden")}</Pill>}
         </button>
+        {can("edit") && (
         <div className="flex items-center gap-1.5">
           <Button
             size="sm"
@@ -714,6 +726,7 @@ function BlockCard({
             {tr("Delete")}
           </Button>
         </div>
+        )}
       </div>
 
       {/* Errors stay outside the fold: a failed save on a card somebody has
@@ -725,14 +738,16 @@ function BlockCard({
       )}
 
       <div id={bodyId} hidden={!open} className="border-t px-4 py-4">
-        <div className="mb-4">
-          <Toggle
-            checked={visible}
-            onChange={(v) => void setHidden(v)}
-            label={tr("Shown on the page")}
-            hint={tr("Hidden keeps the content and takes it off the site.")}
-          />
-        </div>
+        {can("edit") && (
+          <div className="mb-4">
+            <Toggle
+              checked={visible}
+              onChange={(v) => void setHidden(v)}
+              label={tr("Shown on the page")}
+              hint={tr("Hidden keeps the content and takes it off the site.")}
+            />
+          </div>
+        )}
 
       {block.type === "stat_counters" ? (
         <CounterItems block={block} metrics={metrics} onSaved={onChanged} />
@@ -780,6 +795,7 @@ function ItemFrame({
   badge?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const can = useCan("MOD-29");
   return (
     <div className="rounded-lg border bg-muted/30 p-3">
       <div className="mb-2 flex items-center justify-between">
@@ -787,6 +803,7 @@ function ItemFrame({
           {String(index + 1).padStart(2, "0")}
           {badge}
         </span>
+        {can("edit") && (
         <div className="flex gap-1">
           <Button
             size="sm"
@@ -810,6 +827,7 @@ function ItemFrame({
             {tr("Remove")}
           </Button>
         </div>
+        )}
       </div>
       <div className="flex flex-col gap-3">{children}</div>
     </div>
@@ -830,6 +848,8 @@ function SaveRow({
   error: string | null;
   onSave: () => void;
 }) {
+  const can = useCan("MOD-29");
+  if (!can("edit")) return null;
   return (
     <>
       {error && <ErrorState message={error} />}
@@ -861,6 +881,7 @@ function CounterItems({
   metrics: { key: string; unit: string | null }[];
   onSaved: () => void;
 }) {
+  const can = useCan("MOD-29");
   type Item = {
     label: api.Bilingual;
     sublabel: api.Bilingual;
@@ -1031,26 +1052,28 @@ function CounterItems({
         </ItemFrame>
       ))}
 
-      <div>
-        <Button
-          variant="outline"
-          onClick={() => {
-            setSaved(false);
-            setItems((s) => [
-              ...s,
-              {
-                label: blank(),
-                sublabel: blank(),
-                unit: "",
-                value: "0",
-                metric_key: "",
-              },
-            ]);
-          }}
-        >
-          {tr("Add a figure")}
-        </Button>
-      </div>
+      {can("edit") && (
+        <div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSaved(false);
+              setItems((s) => [
+                ...s,
+                {
+                  label: blank(),
+                  sublabel: blank(),
+                  unit: "",
+                  value: "0",
+                  metric_key: "",
+                },
+              ]);
+            }}
+          >
+            {tr("Add a figure")}
+          </Button>
+        </div>
+      )}
 
       <SaveRow
         busy={busy}
@@ -1070,6 +1093,7 @@ function ChipItems({
   block: api.SiteBlock;
   onSaved: () => void;
 }) {
+  const can = useCan("MOD-29");
   type Item = { label: api.Bilingual; value: api.Bilingual };
 
   const [items, setItems] = useItems<Item>(block, (raw) => {
@@ -1148,17 +1172,19 @@ function ChipItems({
         </ItemFrame>
       ))}
 
-      <div>
-        <Button
-          variant="outline"
-          onClick={() => {
-            setSaved(false);
-            setItems((s) => [...s, { label: blank(), value: blank() }]);
-          }}
-        >
-          {tr("Add a credential")}
-        </Button>
-      </div>
+      {can("edit") && (
+        <div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSaved(false);
+              setItems((s) => [...s, { label: blank(), value: blank() }]);
+            }}
+          >
+            {tr("Add a credential")}
+          </Button>
+        </div>
+      )}
 
       <SaveRow
         busy={busy}
@@ -1325,6 +1351,7 @@ function FeatureItems({
   block: api.SiteBlock;
   onSaved: () => void;
 }) {
+  const can = useCan("MOD-29");
   type Item = { title: api.Bilingual; text: api.Bilingual };
   const c = (block.content ?? {}) as Partial<api.FeatureListContent>;
   const [heading, setHeading] = React.useState<api.Bilingual>({ fr: c.title?.fr ?? "", en: c.title?.en ?? "" });
@@ -1371,14 +1398,16 @@ function FeatureItems({
             onChange={(v) => patch(i, { text: v })} />
         </ItemFrame>
       ))}
-      <div>
-        <Button
-          variant="outline"
-          onClick={() => { setSaved(false); setItems((s) => [...s, { title: blank(), text: blank() }]); }}
-        >
-          {tr("Add a step")}
-        </Button>
-      </div>
+      {can("edit") && (
+        <div>
+          <Button
+            variant="outline"
+            onClick={() => { setSaved(false); setItems((s) => [...s, { title: blank(), text: blank() }]); }}
+          >
+            {tr("Add a step")}
+          </Button>
+        </div>
+      )}
       <SaveRow
         busy={busy}
         disabled={items.some((i) => !i.title.fr.trim())}

@@ -50,6 +50,7 @@ import { WebsiteNav } from "./website-nav";
 import { AssetSlotField } from "./website-assets";
 import { AboutSectionsEditor } from "./website-about-sections";
 import { listEntities } from "@/lib/masterdata-api";
+import { useCan } from "@/lib/route-access";
 
 /** A bilingual pair. FR is the fallback everywhere in this product, so the
  *  French field leads — a half-translated page falls back to it rather than to
@@ -97,6 +98,11 @@ const PILLAR_LABEL: Record<(typeof PILLARS)[number], string> = {
 };
 
 export function WebsiteAboutPage() {
+  // Every write here (the story, a leader) is `edit` on MOD-29
+  // (site_settings.routes.js). A role that can only read sees the page and
+  // nothing that changes it.
+  const can = useCan("MOD-29");
+  const editable = can("edit");
   const [about, setAbout] = React.useState<api.SiteAbout | null>(null);
   const [leaders, setLeaders] = React.useState<api.Leader[] | null>(null);
   const [entities, setEntities] = React.useState<
@@ -138,6 +144,9 @@ export function WebsiteAboutPage() {
   };
 
   async function run(fn: () => Promise<unknown>) {
+    // The leader fields save on blur; a reader tabbing through them must not
+    // fire a write the server refuses.
+    if (!editable) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -259,18 +268,20 @@ export function WebsiteAboutPage() {
                       }
                     />
                   </div>
-                  <div className="mt-2 flex justify-end">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => set("principles", about.principles.filter((_, j) => j !== i))}
-                    >
-                      {tr("Remove")}
-                    </Button>
-                  </div>
+                  {editable && (
+                    <div className="mt-2 flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => set("principles", about.principles.filter((_, j) => j !== i))}
+                      >
+                        {tr("Remove")}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
-              {(about.principles ?? []).length < 12 ? (
+              {editable && (about.principles ?? []).length < 12 ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -352,14 +363,16 @@ export function WebsiteAboutPage() {
             </Callout>
           )}
 
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={load} disabled={busy}>
-              {tr("Discard changes")}
-            </Button>
-            <Button onClick={saveAbout} disabled={busy}>
-              {busy ? tr("Saving…") : tr("Save story")}
-            </Button>
-          </div>
+          {editable && (
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={load} disabled={busy}>
+                {tr("Discard changes")}
+              </Button>
+              <Button onClick={saveAbout} disabled={busy}>
+                {busy ? tr("Saving…") : tr("Save story")}
+              </Button>
+            </div>
+          )}
         </>
       )}
 
@@ -367,16 +380,18 @@ export function WebsiteAboutPage() {
         title={tr("Group leadership")}
         desc={tr("The people who lead the group. A company's own team is edited in its dossier.")}
       >
-        <div className="mb-4">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => run(() => api.createLeader({ full_name: tr("New person") }))}
-          >
-            {tr("Add person")}
-          </Button>
-        </div>
+        {editable && (
+          <div className="mb-4">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => run(() => api.createLeader({ full_name: tr("New person") }))}
+            >
+              {tr("Add person")}
+            </Button>
+          </div>
+        )}
         {!leaders?.length ? (
           <p className="text-sm text-muted-foreground">{tr("None yet.")}</p>
         ) : (
@@ -387,6 +402,7 @@ export function WebsiteAboutPage() {
                   <Field label={tr("Name")}>
                     <Input
                       defaultValue={l.full_name}
+                      readOnly={!editable}
                       onBlur={(e) =>
                         e.target.value !== l.full_name &&
                         run(() => api.updateLeader(l.leader_id, { full_name: e.target.value }))
@@ -396,6 +412,7 @@ export function WebsiteAboutPage() {
                   <Field label={tr("Role (EN)")}>
                     <Input
                       defaultValue={l.role_en ?? ""}
+                      readOnly={!editable}
                       onBlur={(e) =>
                         run(() => api.updateLeader(l.leader_id, { role_en: e.target.value }))
                       }
@@ -404,6 +421,7 @@ export function WebsiteAboutPage() {
                   <Field label={tr("Role (FR)")}>
                     <Input
                       defaultValue={l.role_fr ?? ""}
+                      readOnly={!editable}
                       onBlur={(e) =>
                         run(() => api.updateLeader(l.leader_id, { role_fr: e.target.value }))
                       }
@@ -412,6 +430,7 @@ export function WebsiteAboutPage() {
                   <Field label={tr("LinkedIn")}>
                     <Input
                       defaultValue={l.linkedin_url ?? ""}
+                      readOnly={!editable}
                       placeholder="https://www.linkedin.com/in/…"
                       onBlur={(e) =>
                         run(() =>
@@ -430,7 +449,7 @@ export function WebsiteAboutPage() {
                       <input
                         type="checkbox"
                         checked={Boolean(l.partner_desk)}
-                        disabled={busy}
+                        disabled={busy || !editable}
                         onChange={(e) =>
                           run(() => api.updateLeader(l.leader_id, { partner_desk: e.target.checked }))
                         }
@@ -442,6 +461,7 @@ export function WebsiteAboutPage() {
                     <Input
                       type="email"
                       defaultValue={l.email ?? ""}
+                      readOnly={!editable}
                       onBlur={(e) =>
                         (e.target.value || null) !== (l.email ?? null) &&
                         run(() => api.updateLeader(l.leader_id, { email: e.target.value || null }))
@@ -452,6 +472,7 @@ export function WebsiteAboutPage() {
                     <Input
                       type="tel"
                       defaultValue={l.phone ?? ""}
+                      readOnly={!editable}
                       onBlur={(e) =>
                         (e.target.value || null) !== (l.phone ?? null) &&
                         run(() => api.updateLeader(l.leader_id, { phone: e.target.value || null }))
@@ -469,16 +490,18 @@ export function WebsiteAboutPage() {
                   />
                 </div>
 
-                <div className="mt-3 flex justify-end">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => run(() => api.deleteLeader(l.leader_id))}
-                  >
-                    {tr("Remove")}
-                  </Button>
-                </div>
+                {editable && (
+                  <div className="mt-3 flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => run(() => api.deleteLeader(l.leader_id))}
+                    >
+                      {tr("Remove")}
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

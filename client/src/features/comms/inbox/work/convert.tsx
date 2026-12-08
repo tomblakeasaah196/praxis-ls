@@ -37,6 +37,7 @@ import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { reportActionError } from "@/lib/action-error";
 import { fieldLabel, smartCell } from "@/lib/format";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 
 const TARGETS: { value: api.ConvertTarget; label: string }[] = [
@@ -78,6 +79,10 @@ export function ConvertDialog({
   const [preview, setPreview] = React.useState<api.ConvertPreview | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Attaching records what the thread became: POST /mail/threads/:id/converted,
+  // MOD-72 `edit`. A new record is created in the module the preview names,
+  // under that module's `create`.
+  const can = useCan("MOD-72");
 
   React.useEffect(() => {
     let live = true;
@@ -110,7 +115,7 @@ export function ConvertDialog({
   // The thread learns what it became when the target module reports back.
   // Recording it optimistically here would leave a thread claiming a lead that
   // the operator abandoned on the next screen.
-  const createButton = preview ? (
+  const createButton = preview && can("create", preview.target_module) ? (
     <Link to={createHref(threadId, preview)} onClick={onClose}>
       <Button size="sm" variant={attachFirst ? "outline" : "default"}>
         {tr("Create a new one")}
@@ -167,13 +172,15 @@ export function ConvertDialog({
                         <Pill tone={d.score >= 85 ? "ok" : "warn"}>{`${Math.round(d.score)}% ${tr("match")}`}</Pill>
                       )}
                     </span>
-                    <Button
-                      size="sm"
-                      variant={attachFirst ? "default" : "outline"}
-                      onClick={() => attach(d.id)}
-                    >
-                      {tr("Attach to this")}
-                    </Button>
+                    {can("edit") && (
+                      <Button
+                        size="sm"
+                        variant={attachFirst ? "default" : "outline"}
+                        onClick={() => attach(d.id)}
+                      >
+                        {tr("Attach to this")}
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>

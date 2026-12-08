@@ -38,6 +38,7 @@ import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { fmtRelative } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
+import { useCan } from "@/lib/route-access";
 import type { BulkOp, MailFolder, Thread } from "@/lib/mail-api";
 
 /** How long a press has to be held before it selects rather than opens. */
@@ -169,7 +170,9 @@ export function ThreadRow({
   focused: boolean;
   onOpen: () => void;
   onSelect: (on: boolean) => void;
-  onStar: (on: boolean) => void;
+  /** Absent for a role without MOD-72 `edit`: starring is POST
+   *  /mail/threads/:id/star, which asks for it, so no star is drawn. */
+  onStar?: (on: boolean) => void;
   /** The row took focus by itself (a click, or Tab into the list). */
   onFocus: () => void;
   /** The phone's model: the checkbox is hidden and a long press selects. */
@@ -284,11 +287,13 @@ export function ThreadRow({
             }
           />
         </span>
-        <Star
-          on={thread.is_starred}
-          onToggle={() => onStar(!thread.is_starred)}
-          subject={subject}
-        />
+        {onStar && (
+          <Star
+            on={thread.is_starred}
+            onToggle={() => onStar(!thread.is_starred)}
+            subject={subject}
+          />
+        )}
         <button
           ref={ref}
           type="button"
@@ -424,6 +429,11 @@ export function ThreadList({
   filter?: React.ReactNode;
 }) {
   const touchSelect = !useIsDesktop();
+  /* Every bulk verb goes to POST /mail/threads/bulk, which is MOD-72 `edit`.
+   * Delete for ever asks for `delete` as well: the single-thread route asks
+   * for it, and offering the same deletion in bulk to a role that may not
+   * delete one conversation would be the same door left open. */
+  const can = useCan("MOD-72");
   const allSelected = threads.length > 0 && selected.size === threads.length;
   const toggleAll = (on: boolean) =>
     onSelectedChange(
@@ -500,7 +510,7 @@ export function ThreadList({
       case "s":
         if (!row) return;
         e.preventDefault();
-        return onStar(row, !row.is_starred);
+        return can("edit") ? onStar(row, !row.is_starred) : undefined;
       default:
         return;
     }
@@ -527,7 +537,7 @@ export function ThreadList({
             <span className="num text-xs text-muted-foreground">
               {selected.size} {tr("selected")}
             </span>
-            {BULK
+            {can("edit") && BULK
               // "Move to Trash" while reading Trash is a no-op dressed as an
               // action; the same for Spam.
               .filter((b) => !(b.op === "move" && b.folder === folder))
@@ -542,7 +552,7 @@ export function ThreadList({
                   {tr(b.label)}
                 </Button>
               ))}
-            {folder && DELETABLE.has(folder) && (
+            {folder && DELETABLE.has(folder) && can("edit") && can("delete") && (
               <Button
                 size="sm"
                 variant="outline"
@@ -612,7 +622,7 @@ export function ThreadList({
             onFocus={() => setCursor(i)}
             onOpen={() => onOpen(t)}
             onSelect={(on) => toggleOne(t.email_thread_id, on)}
-            onStar={(on) => onStar(t, on)}
+            onStar={can("edit") ? (on) => onStar(t, on) : undefined}
             touchSelect={touchSelect}
             selecting={selected.size > 0}
           />

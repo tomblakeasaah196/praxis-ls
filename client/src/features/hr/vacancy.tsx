@@ -683,6 +683,8 @@ function Pipeline({
   }, [applicants.data]);
 
   function cardActions(a: api.Applicant) {
+    // Moving an applicant is PATCH /vacancies/:id/applicants/:applicantId, `edit` on MOD-11.
+    if (!can("edit")) return null;
     const i = ORDER.indexOf(a.status);
     if (i === -1)
       return (
@@ -748,13 +750,20 @@ function Pipeline({
           {/* On a DRAFT this is the job: a model wrote an advert and nobody has
               read it yet, so it leads rather than sitting among the outline
               buttons. */}
-          <Button
-            size="sm"
-            variant={vacancy.status === "DRAFT" ? "default" : "outline"}
-            onClick={onEdit}
-          >
-            {vacancy.status === "DRAFT" ? "Review the draft" : "Edit advert"}
-          </Button>
+          {can("edit") ? (
+            <Button
+              size="sm"
+              variant={vacancy.status === "DRAFT" ? "default" : "outline"}
+              onClick={onEdit}
+            >
+              {vacancy.status === "DRAFT" ? "Review the draft" : "Edit advert"}
+            </Button>
+          ) : (
+            /* A reader still reads the advert: the same editor, read-only. */
+            <Button size="sm" variant="outline" onClick={onEdit}>
+              View Advert
+            </Button>
+          )}
           {(VAC_TRANSITIONS[vacancy.status] || []).filter(mayMove).map((s) => (
             <Button
               key={s}
@@ -769,7 +778,8 @@ function Pipeline({
           {/* Publishing is only offered on an OPEN role — the server refuses
               otherwise, and an enabled button that always fails is worse than
               no button. */}
-          {vacancy.status === "OPEN" && (
+          {/* POST /vacancies/:id/publish is `approve` on MOD-11. */}
+          {vacancy.status === "OPEN" && can("approve") && (
             <Button
               size="sm"
               variant="outline"
@@ -787,15 +797,17 @@ function Pipeline({
               were taken against a different version of the role. This is the
               only way to make them comparable again without opening every
               candidate. */}
-          <Button
-            size="sm"
-            variant="outline"
-            loading={busy === "score-all"}
-            disabled={Boolean(busy)}
-            onClick={rescoreAll}
-          >
-            Re-score all with AI
-          </Button>
+          {can("edit") && (
+            <Button
+              size="sm"
+              variant="outline"
+              loading={busy === "score-all"}
+              disabled={Boolean(busy)}
+              onClick={rescoreAll}
+            >
+              Re-score all with AI
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -803,9 +815,11 @@ function Pipeline({
           >
             Scoring criteria
           </Button>
-          <Button size="sm" onClick={() => setAdding(true)}>
-            Add applicant
-          </Button>
+          {can("edit") && (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              Add applicant
+            </Button>
+          )}
           {can("delete") && deletable && (
             <Button
               size="sm"
@@ -910,7 +924,7 @@ function Pipeline({
                       )}
                       {a.cv_vault_id && <span className="micro">CV</span>}
                     </div>
-                    <div className="mt-2">{cardActions(a)}</div>
+                    {can("edit") && <div className="mt-2">{cardActions(a)}</div>}
                   </div>
                 ))
               )}
@@ -1192,6 +1206,7 @@ export function VacanciesPage() {
       {editing && (
         <VacancyEditor
           vacancy={editing}
+          readOnly={!can("edit")}
           onClose={() => setEditing(null)}
           onSaved={() => refresh()}
         />

@@ -41,6 +41,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { AccessLink } from "@/components/ui/access-link";
 import { getApplyOptions, type ApplyOptions } from "@/lib/my-signature-api";
+import { useCan } from "@/lib/route-access";
 
 /**
  * Sign as the current user.
@@ -78,6 +79,8 @@ export function SignDocumentModal({
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [confirmSign, signUi] = useSigningProof();
+  // POST /signatures/internal is `approve` on the vault (MOD-64).
+  const can = useCan("MOD-64");
 
   React.useEffect(() => {
     if (!open || !docType) return;
@@ -240,15 +243,17 @@ export function SignDocumentModal({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button
-            variant={mine?.has_signature ? "outline" : undefined}
-            onClick={() => void submit(false)}
-            loading={busy}
-            disabled={!preset || busy || sealMissing}
-          >
-            {tr("Sign")}
-          </Button>
-          {mine?.has_signature && (
+          {can("approve") && (
+            <Button
+              variant={mine?.has_signature ? "outline" : undefined}
+              onClick={() => void submit(false)}
+              loading={busy}
+              disabled={!preset || busy || sealMissing}
+            >
+              {tr("Sign")}
+            </Button>
+          )}
+          {mine?.has_signature && can("approve") && (
             <Button onClick={() => void submit(true)} loading={busy} disabled={busy || sealMissing}>
               {tr("Apply My Signature")}
             </Button>
@@ -430,6 +435,9 @@ export function SendForSignatureModal({
   const [loading, setLoading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Send creates the request and dispatches it: POST /signature-requests and
+  // …/:id/dispatch, both `create` on the vault (MOD-64).
+  const can = useCan("MOD-64");
 
   React.useEffect(() => {
     if (!open || !entityRef || !docType) return;
@@ -701,6 +709,7 @@ export function SendForSignatureModal({
                   />
                 </Field>
                 <div className="flex gap-2">
+                  {/* @access:open adds a signer to this dialog's unsaved list; nothing is written until Send, which asks MOD-64 create */}
                   <Button
                     size="sm"
                     disabled={!manualReady}
@@ -843,13 +852,15 @@ export function SendForSignatureModal({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button
-            onClick={submit}
-            loading={busy}
-            disabled={!parties.length || busy}
-          >
-            {tr("Send")}
-          </Button>
+          {can("create") && (
+            <Button
+              onClick={submit}
+              loading={busy}
+              disabled={!parties.length || busy}
+            >
+              {tr("Send")}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>
@@ -908,6 +919,9 @@ export function SignatureChainOnRecord({
   );
   const [busy, setBusy] = React.useState<string | null>(null);
   const [failed, setFailed] = React.useState<string | null>(null);
+  // On MOD-64: sending the next link is `create` (…/dispatch), voiding is
+  // `delete` (…/void). The certificate is a read.
+  const can = useCan("MOD-64");
 
   React.useEffect(() => {
     if (refreshKey) reload();
@@ -962,7 +976,7 @@ export function SignatureChainOnRecord({
                 </span>
               ) : null}
               <span className="ml-auto flex gap-1">
-                {open ? (
+                {open && can("create") ? (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -982,7 +996,7 @@ export function SignatureChainOnRecord({
                     {tr("Certificate")}
                   </Button>
                 ) : null}
-                {open ? (
+                {open && can("delete") ? (
                   <Button
                     size="sm"
                     variant="ghost"

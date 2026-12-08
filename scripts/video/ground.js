@@ -705,14 +705,9 @@ async function ensureMyHrData(log = console.warn, { day = WORKSPACE_DAY } = {}) 
       [brice.employee_id],
     );
 
-    const seeded = await client.query("SELECT 1 FROM hr_query WHERE employee_id = $1 LIMIT 1", [brice.employee_id]);
-    if (seeded.rows[0]) return { lateDay: late };
-    log("TEST data: Brice's HR record (a query, a review, contracts, an advance)");
-    const since = (await client.query("SELECT clock_timestamp() AS t")).rows[0].t;
-    const hr = { user_id: patrick.user_id, email: patrick.email };
-    const year = Number(day.slice(0, 4));
-
-    // August's leave, taken, in the ledger the balance is read from.
+    // August's leave, taken, in the ledger the balance is read from. Before the early return below,
+    // and idempotent: a copy grounded before this row existed has Brice's HR record already, and
+    // stopping there left its balance reading "0 taken" beside a 5-day leave marked TAKEN.
     const annual = (await client.query("SELECT leave_type_id FROM leave_type WHERE code = 'ANNUAL'")).rows[0];
     if (annual) {
       await client.query(
@@ -722,6 +717,13 @@ async function ensureMyHrData(log = console.warn, { day = WORKSPACE_DAY } = {}) 
         [brice.employee_id, annual.leave_type_id],
       );
     }
+
+    const seeded = await client.query("SELECT 1 FROM hr_query WHERE employee_id = $1 LIMIT 1", [brice.employee_id]);
+    if (seeded.rows[0]) return { lateDay: late };
+    log("TEST data: Brice's HR record (a query, a review, contracts, an advance)");
+    const since = (await client.query("SELECT clock_timestamp() AS t")).rows[0].t;
+    const hr = { user_id: patrick.user_id, email: patrick.email };
+    const year = Number(day.slice(0, 4));
 
     // The query: the late arrival, answer within two days.
     await require("../../src/modules/hr/hr_query/hr_query.service").create(client, {

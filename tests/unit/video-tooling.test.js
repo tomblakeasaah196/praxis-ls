@@ -272,3 +272,18 @@ describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
     expect(text).not.toMatch(/a --> b/);
   });
 });
+
+describe("the ground on a copy grounded before", () => {
+  // ensureMyHrData stops early once Brice has HR records. A row added to the seed after that stop
+  // never reaches a copy grounded by an earlier version: "27.5 earned, 0 taken" beside a 5-day leave.
+  it("books August's taken leave before it stops early", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = src.slice(src.indexOf("async function ensureMyHrData"));
+    const taken = body.indexOf("INSERT INTO leave_ledger");
+    const stop = body.indexOf("if (seeded.rows[0]) return");
+    expect(taken).toBeGreaterThan(0);
+    expect(stop).toBeGreaterThan(0);
+    expect(taken).toBeLessThan(stop);
+    expect(body.slice(taken, stop)).toMatch(/WHERE NOT EXISTS/);
+  });
+});

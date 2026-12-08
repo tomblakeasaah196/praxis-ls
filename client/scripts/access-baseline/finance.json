@@ -1,0 +1,14 @@
+{
+  "src/features/finance/asset-forms.tsx": 4,
+  "src/features/finance/assets.tsx": 2,
+  "src/features/finance/chart-of-accounts.tsx": 1,
+  "src/features/finance/credit-note-forms.tsx": 2,
+  "src/features/finance/credit-notes.tsx": 2,
+  "src/features/finance/debt.tsx": 2,
+  "src/features/finance/invoice-forms.tsx": 2,
+  "src/features/finance/journals.tsx": 1,
+  "src/features/finance/office-expenses.tsx": 3,
+  "src/features/finance/proformas.tsx": 1,
+  "src/features/finance/receivables.tsx": 1,
+  "src/features/finance/tax-center.tsx": 3
+}

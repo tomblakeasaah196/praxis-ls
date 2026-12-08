@@ -23,6 +23,7 @@ import { useToast } from "@/components/ui/toast";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/company-profile-api";
+import { useCan } from "@/lib/route-access";
 
 const PAGE = 25;
 
@@ -49,6 +50,8 @@ export function ShareDialog({
   onClose: () => void;
   published: api.VersionSummary | null;
 }) {
+  // POST /company-profile/shares is MOD-26 `create`; /shares/:id/revoke is `edit`.
+  const can = useCan("MOD-26");
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const [leadId, setLeadId] = React.useState<string | null>(null);
@@ -191,51 +194,55 @@ export function ShareDialog({
             </div>
           ) : null}
 
-          <div className="grid gap-3 md:grid-cols-2">
-            <Field label={tr("Lead")} about={tr("Optional. A link raised for a lead is listed against it.")}>
-              <SearchSelect
-                path="/leads"
-                label={tr("Lead")}
-                value={leadName}
-                placeholder={tr("Search leads…")}
-                getLabel={(r) => String(r.company_name ?? "")}
-                getKey={(r) => String(r.lead_id)}
-                onSelect={(r) => {
-                  setLeadId(String(r.lead_id));
-                  setLeadName(String(r.company_name ?? ""));
-                }}
-              />
-            </Field>
-            <Field label={tr("Recipient Name")} error={errors.recipient_name}>
-              <Input value={name} maxLength={160} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Field label={tr("Recipient Email")} error={errors.recipient_email}>
-              <Input type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
-            </Field>
-            <Field label={tr("Last Day")} error={errors.expires_on}>
-              <DateField value={lastDay} min={isoIn(0)} max={isoIn(companyProfile.LIMITS.share_days)} onChange={setLastDay} required />
-            </Field>
-            <Field label={tr("Language")}>
-              <Segmented
-                label={tr("Language")}
-                value={language}
-                options={[{ value: "EN", label: "EN" }, { value: "FR", label: "FR" }]}
-                onChange={setLanguage}
-              />
-            </Field>
-            <div className="flex items-end">
-              <Checkbox
-                checked={pin}
-                label={tv("Keep v{{n}}", { n: published.number })}
-                about={tr("Ticked, the link keeps showing this version after the next publish. Unticked, it shows whatever is published.")}
-                onCheckedChange={setPin}
-              />
-            </div>
-          </div>
-          {errors.form ? <ErrorState message={errors.form} /> : null}
-          <div className="flex justify-end">
-            <Button onClick={create}>{tr("Create Link")}</Button>
-          </div>
+          {can("create") ? (
+            <>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label={tr("Lead")} about={tr("Optional. A link raised for a lead is listed against it.")}>
+                  <SearchSelect
+                    path="/leads"
+                    label={tr("Lead")}
+                    value={leadName}
+                    placeholder={tr("Search leads…")}
+                    getLabel={(r) => String(r.company_name ?? "")}
+                    getKey={(r) => String(r.lead_id)}
+                    onSelect={(r) => {
+                      setLeadId(String(r.lead_id));
+                      setLeadName(String(r.company_name ?? ""));
+                    }}
+                  />
+                </Field>
+                <Field label={tr("Recipient Name")} error={errors.recipient_name}>
+                  <Input value={name} maxLength={160} onChange={(e) => setName(e.target.value)} />
+                </Field>
+                <Field label={tr("Recipient Email")} error={errors.recipient_email}>
+                  <Input type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
+                </Field>
+                <Field label={tr("Last Day")} error={errors.expires_on}>
+                  <DateField value={lastDay} min={isoIn(0)} max={isoIn(companyProfile.LIMITS.share_days)} onChange={setLastDay} required />
+                </Field>
+                <Field label={tr("Language")}>
+                  <Segmented
+                    label={tr("Language")}
+                    value={language}
+                    options={[{ value: "EN", label: "EN" }, { value: "FR", label: "FR" }]}
+                    onChange={setLanguage}
+                  />
+                </Field>
+                <div className="flex items-end">
+                  <Checkbox
+                    checked={pin}
+                    label={tv("Keep v{{n}}", { n: published.number })}
+                    about={tr("Ticked, the link keeps showing this version after the next publish. Unticked, it shows whatever is published.")}
+                    onCheckedChange={setPin}
+                  />
+                </div>
+              </div>
+              {errors.form ? <ErrorState message={errors.form} /> : null}
+              <div className="flex justify-end">
+                <Button onClick={create}>{tr("Create Link")}</Button>
+              </div>
+            </>
+          ) : null}
 
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">{tr("Links")}</h3>
@@ -271,7 +278,7 @@ export function ShareDialog({
                             {openRow === r.share_id ? tr("Hide Opens") : tr("Show Opens")}
                           </Button>
                         ) : null}
-                        {r.state === "ACTIVE" ? (
+                        {r.state === "ACTIVE" && can("edit") ? (
                           <Button size="sm" variant="ghost" onClick={() => revoke(r)}>
                             {tr("Revoke")}
                           </Button>

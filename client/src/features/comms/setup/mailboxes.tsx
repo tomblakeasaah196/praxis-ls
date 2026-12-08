@@ -46,6 +46,7 @@ import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { EmployeePicker } from "@/components/employee-picker";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useCan } from "@/lib/route-access";
 import { tr } from "@/lib/i18n";
 import { reportActionError } from "@/lib/action-error";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
@@ -206,6 +207,9 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
   const [role, setRole] = React.useState<api.MemberRole>("AGENT");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
+  // Who may work a mailbox, and changing it, are company mail administration:
+  // MOD-72 `approve` (the list is administration too, so it is not offered below it).
+  const can = useCan("MOD-72");
 
   const chosen = new Set((members.data || []).map((m) => m.user_id));
 
@@ -236,22 +240,26 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
       description={tr("Reading a team's mail and sending as it are different rights.")}
     >
       <div className="space-y-4">
-        <Field label={tr("Access Level for the Next Person You Add")}>
-          <Select value={role} onChange={(e) => setRole(e.target.value as api.MemberRole)}>
-            {(Object.keys(ROLE_LABEL) as api.MemberRole[]).map((r) => (
-              <option key={r} value={r}>{tr(ROLE_LABEL[r])}: {tr(ROLE_HINT[r])}</option>
-            ))}
-          </Select>
-        </Field>
+        {can("approve") && (
+          <>
+            <Field label={tr("Access Level for the Next Person You Add")}>
+              <Select value={role} onChange={(e) => setRole(e.target.value as api.MemberRole)}>
+                {(Object.keys(ROLE_LABEL) as api.MemberRole[]).map((r) => (
+                  <option key={r} value={r}>{tr(ROLE_LABEL[r])}: {tr(ROLE_HINT[r])}</option>
+                ))}
+              </Select>
+            </Field>
 
-        <EmployeePicker
-          label={tr("Add someone")}
-          placeholder={tr("Search by name or job title…")}
-          exclude={chosen}
-          requireAccount
-          disabled={busy}
-          onPick={(e) => e.account_user_id && add(e.account_user_id)}
-        />
+            <EmployeePicker
+              label={tr("Add someone")}
+              placeholder={tr("Search by name or job title…")}
+              exclude={chosen}
+              requireAccount
+              disabled={busy}
+              onPick={(e) => e.account_user_id && add(e.account_user_id)}
+            />
+          </>
+        )}
 
         {error != null && <ErrorState message={errMsg(error)} />}
         {members.error && <ErrorState message={members.error} />}
@@ -272,9 +280,11 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
                 </div>
                 <div className="flex items-center gap-2">
                   <Pill tone={m.member_role === "VIEWER" ? "mute" : "blue"}>{tr(ROLE_LABEL[m.member_role])}</Pill>
-                  <Button type="button" variant="outline" onClick={() => remove(m.user_id)} disabled={busy}>
-                    {tr("Remove")}
-                  </Button>
+                  {can("approve") && (
+                    <Button type="button" variant="outline" onClick={() => remove(m.user_id)} disabled={busy}>
+                      {tr("Remove")}
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}
@@ -405,15 +415,13 @@ function HandoverModal({
 /* ── The page ────────────────────────────────────────────────────────────── */
 
 /**
- * `canCreate` is MOD-72 **create**, not `can_administer`.
+ * The tab, `canCreate` and every write below are one right: MOD-72 **approve**.
  *
- * The tab itself is offered on `can_administer`, which the server answers with
- * `can_update` — but `POST /mail/mailboxes/shared` is gated on `can_create`
- * (mail.routes.js), because standing up a team address mints an identity the
- * company sends from. Those are two different rights, and a role holding edit
- * without create saw a "New shared mailbox" button that could only 403. None of
- * the seeded roles are shaped that way, but the permission matrix is data a
- * tenant edits, so the button follows the right that actually gates the call.
+ * Company mail administration used to hang off `can_update` (Work), so every role
+ * holding Mail at Work saw this tab and could hand over, retire or re-limit any
+ * mailbox. The owner's decision of 8 Dec 2026 moved it to Approve, and the server
+ * (`mail.routes.js`, `ADMIN`) refuses anything less. The buttons follow the call
+ * they make, so a role never sees one that can only answer 403.
  */
 export function MailboxesTab({
   canCreate = true,
@@ -450,6 +458,13 @@ export function MailboxesTab({
 
   const reload = () => { boxes.reload(); catalogue.reload(); owned.reload(); };
   const ops = useMailboxOps(reload);
+  /* The tab is offered on the server's `/mail/me` answer and `canCreate`
+   * comes from there too. The shell's own grant is asked as well, so neither
+   * answer alone draws a write: standing up a team address and every row action
+   * (test, sync, settings, limits, hand over, retire) is MOD-72 `approve`. */
+  const can = useCan("MOD-72");
+  const mayCreate = canCreate && can("approve");
+  const mayEdit = can("approve");
 
   /* Retiring ends the sync and takes the mailbox out of everybody's rail. It
    * used to fire on one click of a button sitting beside three harmless ones. */
@@ -468,6 +483,7 @@ export function MailboxesTab({
   }
 
   const canEdit = (m: api.Mailbox) =>
+    mayEdit &&
     m.provider === "imap_smtp" &&
     (owned.data || []).some((c) => c.email_connection_id === m.email_connection_id);
 
@@ -500,7 +516,7 @@ export function MailboxesTab({
     },
     {
       key: "_a", label: "",
-      render: (m) => (
+      render: (m) => (m.kind === "PERSONAL" && !mayEdit ? null : (
         <div className="flex justify-end">
           <MoreMenu label={tr("Mailbox actions")} disabled={ops.busyId === m.email_connection_id}>
             {m.kind !== "PERSONAL" && (
@@ -508,7 +524,7 @@ export function MailboxesTab({
             )}
             {/* A personal mailbox is its owner's to test and sync; the server
                 refuses anybody else, so it is not offered to anybody else. */}
-            {m.kind !== "PERSONAL" && (
+            {m.kind !== "PERSONAL" && mayEdit && (
               <>
                 <DropdownItem onSelect={() => void ops.test(m.email_connection_id)}>{tr("Test")}</DropdownItem>
                 <DropdownItem onSelect={() => void ops.sync(m.email_connection_id)}>{tr("Sync Now")}</DropdownItem>
@@ -517,15 +533,19 @@ export function MailboxesTab({
             {canEdit(m) && (
               <DropdownItem onSelect={() => setEditing(m)}>{tr("Edit Settings")}</DropdownItem>
             )}
-            <DropdownItem onSelect={() => setLimits(m)}>{tr("Limits")}</DropdownItem>
-            {m.kind === "PERSONAL" && (
-              <DropdownItem onSelect={() => setHandover(m)}>{tr("Hand Over")}</DropdownItem>
+            {mayEdit && (
+              <>
+                <DropdownItem onSelect={() => setLimits(m)}>{tr("Limits")}</DropdownItem>
+                {m.kind === "PERSONAL" && (
+                  <DropdownItem onSelect={() => setHandover(m)}>{tr("Hand Over")}</DropdownItem>
+                )}
+                <DropdownSeparator />
+                <DropdownItem destructive onSelect={() => void archive(m)}>{tr("Retire")}</DropdownItem>
+              </>
             )}
-            <DropdownSeparator />
-            <DropdownItem destructive onSelect={() => void archive(m)}>{tr("Retire")}</DropdownItem>
           </MoreMenu>
         </div>
-      ),
+      )),
     },
   ];
 
@@ -534,7 +554,7 @@ export function MailboxesTab({
   return (
     <Panel
       title={tr("Mailboxes")}
-      action={canCreate ? <Button size="sm" onClick={() => setChoosing(null)}>{tr("New Shared Mailbox")}</Button> : undefined}
+      action={mayCreate ? <Button size="sm" onClick={() => setChoosing(null)}>{tr("New Shared Mailbox")}</Button> : undefined}
     >
       {confirmDialog}
       <div className="space-y-4">
@@ -542,7 +562,7 @@ export function MailboxesTab({
 
         {error != null && <ErrorState message={errMsg(error)} />}
 
-        {canCreate && unfilled.length > 0 && (
+        {mayCreate && unfilled.length > 0 && (
           <div>
             <div className="flex items-center gap-1.5">
               <span className="micro">{tr("Not Set Up Yet")}</span>
@@ -579,12 +599,12 @@ export function MailboxesTab({
             // which is the developer default and says nothing to an
             // administrator looking at a company with no mail set up.
             hint: tr("Team addresses are set up here."), // @prose:keep an empty state says what to do next; without it the list prints its developer default
-            action: canCreate ? <Button onClick={() => setChoosing(null)}>{tr("New Shared Mailbox")}</Button> : undefined,
+            action: mayCreate ? <Button onClick={() => setChoosing(null)}>{tr("New Shared Mailbox")}</Button> : undefined,
           }}
         />
       </div>
 
-      {choosing !== undefined && canCreate && (
+      {choosing !== undefined && mayCreate && (
         <ConnectMethodModal
           open
           scope={{
@@ -600,7 +620,7 @@ export function MailboxesTab({
           onChooseZoho={() => { setZoho({ slot: choosing ?? null, email: "", displayName: "" }); setChoosing(undefined); }}
         />
       )}
-      {creating !== undefined && canCreate && (
+      {creating !== undefined && mayCreate && (
         <CreateSharedModal
           slot={creating}
           onClose={() => setCreating(undefined)}
@@ -608,7 +628,7 @@ export function MailboxesTab({
           onZoho={(email, displayName) => { setZoho({ slot: creating, email, displayName }); setCreating(undefined); }}
         />
       )}
-      {zoho && canCreate && (
+      {zoho && mayCreate && (
         <ZohoConnectForm
           scope={{
             kind: "shared",

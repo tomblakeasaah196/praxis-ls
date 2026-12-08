@@ -24,6 +24,7 @@ import { SettingsCard, Field } from "@/components/settings/controls";
 import { tr } from "@/lib/i18n";
 import { loadSiteMeta } from "@/lib/site-content-api";
 import type * as api from "@/lib/site-settings-api";
+import { useCan } from "@/lib/route-access";
 
 type Sections = api.AboutSections;
 type Bi = api.BiText;
@@ -103,19 +104,23 @@ function Rows<T>({
   onChange: (next: T[]) => void;
   render: (item: T, set: (next: T) => void, index: number) => React.ReactNode;
 }) {
+  // The story saves through PUT /site-settings/about, `edit` on MOD-29.
+  const can = useCan("MOD-29");
   return (
     <div className="space-y-3">
       {items.map((item, i) => (
         <div key={i} className="rounded-lg border border-[var(--border)] p-3">
           {render(item, (next) => onChange(items.map((x, j) => (j === i ? next : x))), i)}
-          <div className="mt-2 flex justify-end">
-            <Button size="sm" variant="ghost" onClick={() => onChange(items.filter((_, j) => j !== i))}>
-              {tr("Remove")}
-            </Button>
-          </div>
+          {can("edit") && (
+            <div className="mt-2 flex justify-end">
+              <Button size="sm" variant="ghost" onClick={() => onChange(items.filter((_, j) => j !== i))}>
+                {tr("Remove")}
+              </Button>
+            </div>
+          )}
         </div>
       ))}
-      {items.length < max ? (
+      {items.length < max && can("edit") ? (
         <Button size="sm" variant="outline" onClick={() => onChange([...items, blank()])}>
           {addLabel}
         </Button>

@@ -79,7 +79,7 @@ import {
 } from "./costing-model";
 import { SuggestDialog } from "./costing-suggest";
 import { CreateQuotationButton } from "./create-quotation";
-import { useCanMove } from "@/lib/route-access";
+import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 
 const TONES: Record<string, Tone> = {
@@ -193,6 +193,8 @@ export function CostingSheet360({
   // granting an unlock are decisions.
   const mayMove = useCanMove("MOD-46", transitionActions.costingTransition);
   const mayUnlock = useCanMove("MOD-46", transitionActions.costingUnlock);
+  // Changing the lines is `PATCH /costings/:id`, `edit` on MOD-46.
+  const can = useCan("MOD-46");
   const vat = useResource(() => listSalesTaxCodes(), []);
   const vatCodes = React.useMemo(() => vat.data?.codes || [], [vat.data]);
   const { rows: users } = useList<{
@@ -231,7 +233,7 @@ export function CostingSheet360({
   const [askFamily, askFamilyDialog] = useNewFamily();
   const [announce, announcer] = useAnnouncer();
 
-  const editable = c?.status === "DRAFT";
+  const editable = c?.status === "DRAFT" && can("edit");
 
   React.useEffect(() => {
     if (!c) return;

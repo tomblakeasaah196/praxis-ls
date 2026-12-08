@@ -27,6 +27,7 @@ import { dateFmt, num } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/company-profile-api";
 import type { Editor, Item, Section, Structure, Words } from "@/lib/company-profile-api";
+import { useCan } from "@/lib/route-access";
 
 const { LIMITS } = companyProfile;
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
@@ -120,6 +121,8 @@ function nextId(prefix: string, items: Item[]): string {
 /* ── sections ────────────────────────────────────────────────────────────── */
 
 function CoverEditor({ section, coverUrl, onSave, onCover }: SectionProps & { onCover: (url: string | null) => void }) {
+  // The cover is written and cleared under MOD-26 `edit` (POST/DELETE /draft/cover).
+  const can = useCan("MOD-26");
   const [confirm, confirmDialog] = useConfirm();
   const [error, setError] = React.useState<string | null>(null);
   // `photo`: the cover is a photograph, so a dull phone shot is levelled.
@@ -162,23 +165,25 @@ function CoverEditor({ section, coverUrl, onSave, onCover }: SectionProps & { on
           {shown ? (
             <img src={shown} alt="" className="aspect-[3/1] w-full rounded-md border object-cover" />
           ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            <FilePicker
-              variant="inline"
-              accept={IMAGE_ACCEPT}
-              disabled={busy}
-              trigger={busy ? tr("Uploading…") : shown ? tr("Replace Image") : tr("Upload Image")}
-              onPick={(files) => {
-                setError(null);
-                void upload.pick(files);
-              }}
-            />
-            {coverUrl && !busy ? (
-              <Button size="sm" variant="ghost" onClick={remove}>
-                {tr("Remove Image")}
-              </Button>
-            ) : null}
-          </div>
+          {can("edit") ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <FilePicker
+                variant="inline"
+                accept={IMAGE_ACCEPT}
+                disabled={busy}
+                trigger={busy ? tr("Uploading…") : shown ? tr("Replace Image") : tr("Upload Image")}
+                onPick={(files) => {
+                  setError(null);
+                  void upload.pick(files);
+                }}
+              />
+              {coverUrl && !busy ? (
+                <Button size="sm" variant="ghost" onClick={remove}>
+                  {tr("Remove Image")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {item && item.state !== "idle" ? (
             <UploadProgress state={item.state} percent={item.percent} error={item.error} />
           ) : null}
@@ -338,6 +343,8 @@ function CapacityEditor({ section, editor, onSave, onReload }: SectionProps) {
 }
 
 function CertificationsEditor({ section, onSave }: SectionProps) {
+  // The draft is saved under MOD-26 `edit` (PATCH /draft/sections/:key).
+  const can = useCan("MOD-26");
   const items = section.structure.items || [];
   const [error, setError] = React.useState<string | null>(null);
   const update = (id: string, patch: Partial<Item>) =>
@@ -365,9 +372,11 @@ function CertificationsEditor({ section, onSave }: SectionProps) {
                 onChange={(kind) => update(item.id, { kind })}
               />
               <Checkbox checked={item.held === true} label={tr("Held")} onCheckedChange={(held) => update(item.id, { held })} />
-              <Button size="sm" variant="ghost" className="ml-auto" onClick={() => remove(item.id)}>
-                {tr("Remove")}
-              </Button>
+              {can("edit") ? (
+                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => remove(item.id)}>
+                  {tr("Remove")}
+                </Button>
+              ) : null}
             </div>
             <BiField label="Name" textKey={item.id} section={section} max={LIMITS.certification_name} onSave={onSave} />
             <Field label={tr("Backing Document")} about={tr("Optional. The certificate itself, kept in the vault. It is not shown on the profile.")}>
@@ -384,9 +393,11 @@ function CertificationsEditor({ section, onSave }: SectionProps) {
         ))}
       </ul>
       {error ? <p className="text-sm text-bad" role="alert">{error}</p> : null}
-      <Button size="sm" variant="outline" disabled={items.length >= LIMITS.certifications} onClick={add}>
-        {tr("Add Certification")}
-      </Button>
+      {can("edit") ? (
+        <Button size="sm" variant="outline" disabled={items.length >= LIMITS.certifications} onClick={add}>
+          {tr("Add Certification")}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -430,6 +441,8 @@ function StoriesEditor({ section, editor, onSave }: SectionProps) {
 }
 
 function ClientsEditor({ section, editor, onSave, onReload }: SectionProps) {
+  // The logo library is written under MOD-26 `edit` (POST /logos, /logos/:id/retire).
+  const can = useCan("MOD-26");
   const [confirm, confirmDialog] = useConfirm();
   const on = section.structure.logo_ids || [];
   const [name, setName] = React.useState("");
@@ -489,47 +502,53 @@ function ClientsEditor({ section, editor, onSave, onReload }: SectionProps) {
             <Checkbox checked={on.includes(l.id)} label={tr("On Profile")} onCheckedChange={(v) => toggle(l.id, v)} />
             <div className="flex items-center justify-between gap-2">
               <p className="truncate text-sm">{l.name}</p>
-              <Button size="sm" variant="ghost" onClick={() => retire(l)}>
-                {tr("Retire")}
-              </Button>
+              {can("edit") ? (
+                <Button size="sm" variant="ghost" onClick={() => retire(l)}>
+                  {tr("Retire")}
+                </Button>
+              ) : null}
             </div>
           </li>
         ))}
       </ul>
-      <div className="space-y-3 rounded-md border p-3">
-        <Field label={tr("Client Name")}>
-          <Input value={name} maxLength={160} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <FilePicker
-          variant="inline"
-          accept={IMAGE_ACCEPT}
-          disabled={busy}
-          trigger={item ? tr("Choose Another") : tr("Choose Logo")}
-          onPick={(files) => {
-            setError(null);
-            upload.reset();
-            void upload.pick(files);
-          }}
-        />
-        {item ? (
-          <div className="flex items-center gap-3">
-            {item.previewUrl ? <img src={item.previewUrl} alt="" className="h-10 w-auto rounded border bg-background object-contain p-1" /> : null}
-            <div className="min-w-0 flex-1">
-              <UploadProgress state={item.state} percent={item.percent} error={item.error} />
+      {can("edit") ? (
+        <div className="space-y-3 rounded-md border p-3">
+          <Field label={tr("Client Name")}>
+            <Input value={name} maxLength={160} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <FilePicker
+            variant="inline"
+            accept={IMAGE_ACCEPT}
+            disabled={busy}
+            trigger={item ? tr("Choose Another") : tr("Choose Logo")}
+            onPick={(files) => {
+              setError(null);
+              upload.reset();
+              void upload.pick(files);
+            }}
+          />
+          {item ? (
+            <div className="flex items-center gap-3">
+              {item.previewUrl ? <img src={item.previewUrl} alt="" className="h-10 w-auto rounded border bg-background object-contain p-1" /> : null}
+              <div className="min-w-0 flex-1">
+                <UploadProgress state={item.state} percent={item.percent} error={item.error} />
+              </div>
             </div>
-          </div>
-        ) : null}
-        {error ? <p className="text-sm text-bad" role="alert">{error}</p> : null}
-        <Button size="sm" disabled={!item || !name.trim() || busy} loading={busy} onClick={() => upload.start()}>
-          {tr("Add Logo")}
-        </Button>
-      </div>
+          ) : null}
+          {error ? <p className="text-sm text-bad" role="alert">{error}</p> : null}
+          <Button size="sm" disabled={!item || !name.trim() || busy} loading={busy} onClick={() => upload.start()}>
+            {tr("Add Logo")}
+          </Button>
+        </div>
+      ) : null}
       {confirmDialog}
     </div>
   );
 }
 
 function WhyEditor({ section, onSave }: SectionProps) {
+  // The draft is saved under MOD-26 `edit` (PATCH /draft/sections/:key).
+  const can = useCan("MOD-26");
   const items = section.structure.items || [];
   const set = (fn: (list: Item[]) => Item[]) => void onSave(change((cur) => ({ items: fn(cur.items || []) })));
   return (
@@ -544,23 +563,27 @@ function WhyEditor({ section, onSave }: SectionProps) {
                 label={tr("On Profile")}
                 onCheckedChange={(v) => set((list) => list.map((i) => (i.id === item.id ? { ...i, on: v } : i)))}
               />
-              <Button size="sm" variant="ghost" className="ml-auto" onClick={() => set((list) => list.filter((i) => i.id !== item.id))}>
-                {tr("Remove")}
-              </Button>
+              {can("edit") ? (
+                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => set((list) => list.filter((i) => i.id !== item.id))}>
+                  {tr("Remove")}
+                </Button>
+              ) : null}
             </div>
             <BiField label="Promise" textKey={`${item.id}.title`} section={section} max={LIMITS.promise_title} onSave={onSave} />
             <BiField label="Detail" textKey={`${item.id}.body`} section={section} max={LIMITS.promise_body} multiline onSave={onSave} />
           </li>
         ))}
       </ul>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={items.length >= LIMITS.promises}
-        onClick={() => set((list) => [...list, { id: nextId("w", list), on: true }])}
-      >
-        {tr("Add Promise")}
-      </Button>
+      {can("edit") ? (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={items.length >= LIMITS.promises}
+          onClick={() => set((list) => [...list, { id: nextId("w", list), on: true }])}
+        >
+          {tr("Add Promise")}
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -676,6 +676,8 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
     [dossierId],
   );
   const [sheetOpen, setSheetOpen] = React.useState(false);
+  // POST /cost-tracking/bulk is `create` on MOD-47.
+  const can = useCan("MOD-47");
   const rc = (recon.data || {}) as Record<string, number>;
 
   const cols: Column<api.CostEntry>[] = [
@@ -719,11 +721,13 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
           }
         />
       </KpiRow>
-      <div className="mb-3 flex justify-end">
-        <Button onClick={() => setSheetOpen(true)}>
-          {tr("Record costs (sheet)")}
-        </Button>
-      </div>
+      {can("create") && (
+        <div className="mb-3 flex justify-end">
+          <Button onClick={() => setSheetOpen(true)}>
+            {tr("Record costs (sheet)")}
+          </Button>
+        </div>
+      )}
       <DataList
         columns={cols}
         rows={entries.data}
@@ -733,11 +737,11 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
         empty={{
           title: "No cost entries",
           hint: "No actuals booked to this file yet.",
-          action: (
+          action: can("create") ? (
             <Button onClick={() => setSheetOpen(true)}>
               {tr("Record costs (sheet)")}
             </Button>
-          ),
+          ) : undefined,
         }}
       />
       {sheetOpen && (
@@ -938,6 +942,8 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
   );
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  // Earmarking and un-earmarking are both `edit` on MOD-47 (cost tracking).
+  const can = useCan("MOD-47");
 
   async function removeAlloc(id: string) {
     setBusyId(id);
@@ -994,15 +1000,17 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
                   {tr("received")} {dateFmt(a.received_on)} ·{" "}
                   {tr("applied to invoices")} {money(a.applied_amount)}
                 </span>
-                <span className="ml-auto">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setAllocFor(a)}
-                  >
-                    {tr("Earmark to item")}
-                  </Button>
-                </span>
+                {can("edit") && (
+                  <span className="ml-auto">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAllocFor(a)}
+                    >
+                      {tr("Earmark to item")}
+                    </Button>
+                  </span>
+                )}
               </div>
               {a.allocations.length > 0 && (
                 <ul className="space-y-1">
@@ -1018,17 +1026,19 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
                           {al.note}
                         </span>
                       )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="ml-auto"
-                        loading={busyId === al.advance_allocation_id}
-                        onClick={() =>
-                          void removeAlloc(al.advance_allocation_id)
-                        }
-                      >
-                        {tr("Remove")}
-                      </Button>
+                      {can("edit") && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="ml-auto"
+                          loading={busyId === al.advance_allocation_id}
+                          onClick={() =>
+                            void removeAlloc(al.advance_allocation_id)
+                          }
+                        >
+                          {tr("Remove")}
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -1866,7 +1876,7 @@ export function CashRequestsPage() {
             title={r.ref || `Cash request ${r.cash_request_id.slice(0, 8)}`}
             label={tr("View")}
           />
-          {r.status === "DRAFT" && (
+          {r.status === "DRAFT" && can("edit") && (
             <Button
               size="sm"
               variant="outline"

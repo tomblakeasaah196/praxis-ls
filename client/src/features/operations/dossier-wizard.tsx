@@ -37,7 +37,7 @@ import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { useCanUseModule } from "@/lib/route-access";
+import { useCanUseModule, useCan } from "@/lib/route-access";
 import type { Entity, Client } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import {
@@ -67,6 +67,8 @@ export function DossierWizard({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  // A file is drafted and promoted with POST /operations/drafts and /:id/promote, MOD-29 `create`.
+  const can = useCan("MOD-29");
   const { rows: entities } = useList<Entity>("/entities");
   const { rows: clients } = useList<Client>("/clients");
   const { rows: serviceTypes } = useList<api.ServiceType>("/service-types");
@@ -205,6 +207,8 @@ export function DossierWizard({
       setBusy(false);
     }
   }
+
+  if (!can("create")) return null;
 
   return (
     <Dialog

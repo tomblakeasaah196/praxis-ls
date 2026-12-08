@@ -45,7 +45,7 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Link, useSearchParams } from "react-router-dom";
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
@@ -515,6 +515,8 @@ export function TeamChatPage() {
   // The "where is my email?" pointer is offered only to someone who has Mail.
   const canOpen = useCanOpenRoute();
   const canOpenMail = canOpen("/comms/mail");
+  // POST /smartcomm/channels (a new conversation) is `create` on MOD-64T.
+  const can = useCan("MOD-64T");
   const wallpaper = branding?.hero?.imageUrl || null;
   const { user } = useAuth();
   const meId =
@@ -685,21 +687,23 @@ export function TeamChatPage() {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
-              {/* A sleek accent-gradient pill in place of the solid orange block —
-                  icon-only on a phone, icon + label from md up (WS feedback that a
-                  bare "+" read as a generic "add"). */}
-              <button
-                type="button"
-                onClick={() => setCreating(true)}
-                title={tr("New Conversation")}
-                aria-label={tr("New conversation")}
-                className="chat-new-btn inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-3.5"
-              >
-                <PlusIcon width={16} height={16} />
-                <span className="hidden md:inline">{tr("New")}</span>
-              </button>
-            </div>
+            {can("create") && (
+              <div className="flex items-center gap-1.5">
+                {/* A sleek accent-gradient pill in place of the solid orange block —
+                    icon-only on a phone, icon + label from md up (WS feedback that a
+                    bare "+" read as a generic "add"). */}
+                <button
+                  type="button"
+                  onClick={() => setCreating(true)}
+                  title={tr("New Conversation")}
+                  aria-label={tr("New conversation")}
+                  className="chat-new-btn inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-3.5"
+                >
+                  <PlusIcon width={16} height={16} />
+                  <span className="hidden md:inline">{tr("New")}</span>
+                </button>
+              </div>
+            )}
           </div>
           <div className="px-3 py-2">
             <Input
@@ -889,6 +893,9 @@ function Thread({
   /** The tenant's hero image, when their branding has one. */
   wallpaper?: string | null;
 }) {
+  // Posting in this conversation is `create` on MOD-64T. Someone who may only
+  // read it is not handed a composer whose every send is refused.
+  const can = useCan("MOD-64T");
   const detail = useResource(() => api.getChannel(channelId), [channelId]);
   /* WHO THIS IS, FROM THE LIST FIRST.
    *
@@ -1515,6 +1522,7 @@ function Thread({
         refreshKey={summaryTick}
       />
 
+      {can("create") && (
       <Composer
         channelId={channelId}
         editingMessage={editingMessage}
@@ -1538,6 +1546,7 @@ function Thread({
         onSent={() => { thread.reload(); onSent(); }}
         onQueue={queueSend}
       />
+      )}
 
       <MessageInfoDialog message={infoFor} onClose={() => setInfoFor(null)} />
 

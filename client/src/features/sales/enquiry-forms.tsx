@@ -494,6 +494,9 @@ export function EnquiryCreateForm({
   /** Receives the created enquiry's id, so callers can link back to it. */
   onSaved: (id?: string | null) => void;
 }) {
+  // POST /intake/enquiries is MOD-25 `create`. The form is also a page (a mail
+  // converted to an enquiry), so only the write is withheld and Cancel stays.
+  const can = useCan("MOD-25");
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
@@ -576,7 +579,7 @@ export function EnquiryCreateForm({
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Cancel")}</Button>
-          <Button loading={busy} disabled={busy} onClick={submit}>{tr("Log enquiry")}</Button>
+          {can("create") && <Button loading={busy} disabled={busy} onClick={submit}>{tr("Log enquiry")}</Button>}
         </div>
       </div>
     </Modal>
