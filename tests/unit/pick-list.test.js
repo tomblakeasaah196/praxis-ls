@@ -258,11 +258,16 @@ describe.each(Object.entries(PICK_LISTS))("pick-list %s", (name, spec) => {
 /**
  * The case the owner chose this fix for (08/12/2026): Care Business Partner and
  * Customer Service Representative hold Work on Clients and nothing on
- * Currencies. Their forms must load the currency list, and the Currencies
- * screen itself must still be closed to them, every endpoint of it, by name.
+ * Currencies, and Operations Officer holds Work on Operations Files and nothing
+ * on Currencies (the customs declaration's currency field). Their forms must
+ * load the currency list, and the Currencies screen itself must still be closed
+ * to them, every endpoint of it, by name.
  */
-describe("Clients=Work, Currencies=None", () => {
-  const clientsOnly = () => person("MOD-03");
+describe.each([
+  ["Clients=Work, Currencies=None", "MOD-03"],
+  ["Operations Files=Work, Currencies=None", "MOD-29"],
+])("%s", (_label, moduleKey) => {
+  const onlyThat = () => person(moduleKey);
   const CURRENCIES_SCREEN = [
     "GET /currencies/rates",
     "GET /currencies/rate-history",
@@ -281,7 +286,7 @@ describe("Clients=Work, Currencies=None", () => {
 
   it("loads the currency picker: codes and names, no usage figures", async () => {
     const { res, nexted, error, req } = await run(pickOf(byKey.get("GET /currencies")), {
-      user: clientsOnly(),
+      user: onlyThat(),
       query: { all: "1", usage: "1" },
     });
     expect(error).toBeNull();
@@ -297,7 +302,7 @@ describe("Clients=Work, Currencies=None", () => {
     expect(pickOf(route)).toBeUndefined();
     const gates = route.handles.filter((h) => GATE.test(h.name));
     expect(gates.length).toBeGreaterThan(0);
-    const { error, nexted } = await run(gates[0], { user: clientsOnly() });
+    const { error, nexted } = await run(gates[0], { user: onlyThat() });
     expect(nexted).toBe(false);
     expect(error && error.status).toBe(403);
   });
