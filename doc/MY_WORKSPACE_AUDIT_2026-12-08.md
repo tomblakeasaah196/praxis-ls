@@ -208,9 +208,13 @@ New bugs found live, fixed in the follow-up PR:
 | QA-9 | Analytics Tables captions were sentence case under Title Case chart titles; the Blocked help left out recorded blockages. | Captions are Title Case; the help says Blocked includes a recorded blockage. |
 | QA-10 | Recent Activity read "You did blockage raised on a task". | "You raised a blockage on a task". |
 
+All ten were checked on SmartLS TEST on 08/12/2026 once PR #759 was live:
+each one now behaves as the Fix column says. The file picker scroll was checked
+with the list shortened in the page, since TEST holds only two files.
+
 Outside My Workspace, handed to their own chat (OUT-1 to OUT-6): em dashes
 in the New Operations File form and Files empty state, Files filter counts one
 step behind, the Files list milestone column in French (covered here by
 `current_milestone_en`), a new client showing "Escalated" and NIU "NIL"
 refused, no summary after saving containers, and Create client not opening the
-new client.
+new client. Their fixes are in PR #763.
