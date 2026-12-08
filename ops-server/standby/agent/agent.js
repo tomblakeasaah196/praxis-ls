@@ -1059,6 +1059,42 @@ async function alerts(state, status) {
   log(out.sent ? "alert emailed" : "alert not emailed", { subject: `${head}: ${title}`, reason: out.reason || null });
 }
 
+/**
+ * The standby's own health (audit of 08/12/2026, Infra 4). Its check, the
+ * switch and the app build failed to stdout only; the app being down and
+ * switching being disarmed showed only in status.json. Same rules as the
+ * copy's alert: nothing for 3 minutes, then one email, one reminder a day,
+ * and an All clear.
+ */
+async function healthAlerts(state, status) {
+  const bad = plan.healthProblems(state, status);
+  const prev = state.healthAlert || {};
+  const step = plan.alertStep(prev, bad);
+  state.healthAlert = step.next;
+  if (!step.send || !mail) return;
+  const clear = step.send === "clear";
+  const head = clear ? "All clear" : step.send === "repeat" ? "Still happening" : "Urgent";
+  const title = clear ? "The standby is working again" : "The standby needs attention";
+  const lead = clear
+    ? ["The standby agent on the ops server is checking, switching and serving normally again."]
+    : [
+        "Something on the standby (ops server) has not been working for at least 3 minutes.",
+        "The live copy may still be in step, but if the main server failed now the switch might not happen as it should.",
+        "You will get one reminder a day while it lasts, and an All clear when it is over.",
+      ];
+  const out = await mail.send(CFG.mailFile, state.mailBrake || {}, branded(`${head}: ${title}`, {
+    tone: clear ? "clear" : step.send === "repeat" ? "still" : "urgent",
+    title,
+    lead,
+    items: clear ? [] : bad,
+    itemsTitle: "What is wrong",
+    event: "standby.health",
+  }));
+  state.mailBrake = out.brake;
+  if (!out.sent) state.healthAlert = clear ? prev : { ...step.next, mailed: prev.mailed || null };
+  log(out.sent ? "health alert emailed" : "health alert not emailed", { subject: `${head}: ${title}`, reason: out.reason || null });
+}
+
 /* ── the switch (switch.js decides with controller.js; this gives it hands) ─ */
 
 const passes = sibling("watch-pass", "../../../src/services/platform/watch-pass");
@@ -1085,15 +1121,31 @@ async function loop() {
     const started = Date.now();
     const state = await readJson(path.join(CFG.stateDir, "agent.json"), {});
     if (await takeLock("loop")) {
+      let status = null;
       try {
-        const status = await cycle(state);
+        status = await cycle(state);
+        state.cycleError = null;
         await alerts(state, status);
-        if (mainEnv()) await sw.tick(state, status).catch((err) => log("switch tick failed", { err: err.message }));
+        if (mainEnv()) {
+          await sw
+            .tick(state, status)
+            .then(() => {
+              state.switchError = null;
+            })
+            .catch((err) => {
+              log("switch tick failed", { err: err.message });
+              state.switchError = { at: new Date().toISOString(), error: err.message };
+            });
+        }
         status.history = (await readJson(HISTORY(), [])).slice(-20);
+        // What /watch/standby answers with (ops-server/watch/watch.js).
+        status.health = plan.healthProblems(state, status);
         await writeJson(path.join(CFG.stateDir, "status.json"), status, 0o644);
       } catch (err) {
         log("cycle failed", { err: err.message });
+        state.cycleError = { at: new Date().toISOString(), error: err.message };
       } finally {
+        await healthAlerts(state, status).catch((err) => log("health alert failed", { err: err.message }));
         // Saved while the lock is still held, so a command waiting for it
         // reads this state, and its own change is not overwritten by ours.
         await writeJson(path.join(CFG.stateDir, "agent.json"), state, 0o600).catch(() => {});

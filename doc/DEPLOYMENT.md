@@ -123,7 +123,7 @@ server {
         proxy_http_version 1.1;
         # Retry policy, kept in the repo and copied by scripts/deploy.sh on every
         # deploy: ops/nginx/praxis-proxy-retry.conf (POST/PATCH/DELETE retried on
-        # the standby too, two tries, never after 10 s). A server still carrying
+        # the standby after a reset or an app 503, two tries, never after 10 s). A server still carrying
         # the old `proxy_next_upstream error timeout http_502 http_503;` line is
         # switched once by scripts/ops/nginx-retry-install.sh, with the owner's yes.
         include snippets/praxis-proxy-retry.conf;

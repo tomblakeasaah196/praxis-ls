@@ -201,7 +201,7 @@ describe("outside watcher", () => {
 
 describe("GitHub probe", () => {
   test("watches both servers, the ops server only by its secret address", () => {
-    expect(probe.targets({ OPS_SERVER_HOST: "ops.example" }).map((t) => t.key)).toEqual(["app", "monitor", "tenants", "admin", "server", "ops", "ops-watch"]);
+    expect(probe.targets({ OPS_SERVER_HOST: "ops.example" }).map((t) => t.key)).toEqual(["app", "monitor", "tenants", "admin", "server", "ops", "ops-watch", "standby"]);
     expect(probe.targets({ OPS_SERVER_HOST: "ops.example" }).find((t) => t.key === "ops-watch")).toMatchObject({ url: "http://ops.example/watch/health", status: 204 });
     expect(probe.targets({}).map((t) => t.key)).toEqual(["app", "monitor", "tenants", "admin", "server"]);
     // No address is written into this public repository's probe.

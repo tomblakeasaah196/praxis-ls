@@ -105,7 +105,12 @@ describe("Infra 1: a stopping api drains instead of dropping requests", () => {
 
   test("nginx retries a POST on the standby, but once, and never a slow one", () => {
     const conf = read("ops/nginx/praxis-proxy-retry.conf");
-    expect(conf).toMatch(/^proxy_next_upstream error timeout http_502 http_503 non_idempotent;$/m);
+    expect(conf).toMatch(/^proxy_next_upstream error http_503 non_idempotent;$/m);
+    // Never sent twice: a write that committed then timed out, or an app 502
+    // that came after an attempted send (lead's question of 08/12).
+    const list = conf.match(/^proxy_next_upstream (.*);$/m)[1].split(" ");
+    expect(list).not.toContain("timeout");
+    expect(list).not.toContain("http_502");
     expect(conf).toMatch(/^proxy_next_upstream_tries 2;$/m);
     expect(conf).toMatch(/^proxy_next_upstream_timeout 10s;$/m);
     const deploy = read("scripts/deploy.sh");
