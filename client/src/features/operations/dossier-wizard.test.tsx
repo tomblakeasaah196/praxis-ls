@@ -256,6 +256,33 @@ describe("the creation wizard", () => {
     await waitFor(() => expect(cont().disabled).toBe(false));
   });
 
+  it("lets a road-only transit open without a shipping line when its service type says so", async () => {
+    // Live QA, 08/12/2026: a Hinterland Transit file that moves only by truck
+    // (an excavator from Cameroon to Mongoumba) could not be opened without
+    // naming a shipping line, and the list offered no hauliers. The owner's
+    // decision: on Hinterland Transit the sea leg is optional. The carrier is
+    // still OFFERED in step 1, but it no longer blocks.
+    const user = userEvent.setup();
+    getDetailForm.mockResolvedValue({ ...SEA_FORM, carrier_required: false });
+    view();
+    const cont = () =>
+      screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement;
+
+    await pick(user, /Entity/, "e1");
+    await pick(user, /Client/, "c1");
+    await pick(user, /Service Type/, "st1");
+    // Still on step 1, still pickable.
+    await screen.findByRole("button", { name: "Shipping line" });
+    await waitFor(() => expect(cont().disabled).toBe(false));
+    expect(screen.queryByText(/Still needed:.*shipping line/i)).toBeNull();
+
+    await user.click(cont());
+    await waitFor(() => expect(createDossierDraft).toHaveBeenCalled());
+    // Nothing picked, so no carrier is sent: an empty value is not a choice.
+    const sent = createDossierDraft.mock.calls[0][0] as { details: Record<string, unknown> };
+    expect(sent.details.shipping_line ?? null).toBeNull();
+  });
+
   it("opens a DRAFT on continue — never a file", async () => {
     const user = userEvent.setup();
     view();

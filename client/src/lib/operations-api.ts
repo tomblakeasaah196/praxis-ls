@@ -1941,6 +1941,8 @@ export type DetailForm = {
   } | null;
   groups: DetailGroupDef[];
   containers: { enabled: boolean; mode: "GROUPED" | "PER_BOX" } | null;
+  /** False when a file of this service type opens without its carrier (Hinterland Transit, migration 15060). Absent means required. */
+  carrier_required?: boolean;
 };
 
 /** One field as the PANEL renders it (definition + the file's value). */
