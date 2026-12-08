@@ -33,6 +33,7 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { errMsg } from "@/lib/use-resource";
 import { money, dateFmt, cell } from "@/lib/format";
 import * as recon from "@/lib/reconciliation-api";
+import { useCan } from "@/lib/route-access";
 import { CashCountSheet } from "./cash-count-sheet";
 
 const ACCEPT = ".csv,.txt,.xlsx,.xlsm,.pdf,.xml,.sta,.mt940";
@@ -118,6 +119,8 @@ function MappingPane({
   const [dateFormat, setDateFormat] = React.useState(result.proposal.profile.date_format);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Saving a column map is `edit` on MOD-09; importing a statement is only `create`.
+  const canEdit = useCan("MOD-09")("edit");
 
   const { verification, detection, alternatives, field_source: source } = result.proposal;
   const fields: recon.CanonicalField[] = [
@@ -283,9 +286,11 @@ function MappingPane({
 
       {error && <ErrorState message={error} />}
       <div className="flex gap-2">
-        <Button onClick={save} disabled={busy || !verification.ok}>
-          {busy ? tr("Saving…") : tr("Confirm mapping and continue")}
-        </Button>
+        {canEdit && (
+          <Button onClick={save} disabled={busy || !verification.ok}>
+            {busy ? tr("Saving…") : tr("Confirm mapping and continue")}
+          </Button>
+        )}
         <Button variant="outline" onClick={onCancel}>{tr("Cancel")}</Button>
       </div>
       <p className="micro text-muted-foreground">
@@ -309,6 +314,11 @@ function MatchQueue({
   const [open, setOpen] = React.useState<string | null>(null);
   const [matches, setMatches] = React.useState<recon.ReconciliationMatch[]>([]);
   const [busy, setBusy] = React.useState(false);
+  // MOD-09: running the matcher is `create`; ignoring, proposing, confirming
+  // and rejecting a match are `edit` (reconciliation.routes.js).
+  const can = useCan("MOD-09");
+  const canCreate = can("create");
+  const canEdit = can("edit");
 
   const load = React.useCallback(async () => {
     try {
@@ -376,11 +386,13 @@ function MatchQueue({
         <Pill tone="warn">{counts.suggested} {tr("to review")}</Pill>
         <Pill tone="bad">{counts.unmatched} {tr("unmatched")}</Pill>
         {counts.ignored > 0 && <Pill tone="mute">{counts.ignored} {tr("set aside")}</Pill>}
-        <div className="ml-auto">
-          <Button onClick={runMatcher} disabled={busy}>
-            {busy ? tr("Matching…") : tr("Find matches")}
-          </Button>
-        </div>
+        {canCreate && (
+          <div className="ml-auto">
+            <Button onClick={runMatcher} disabled={busy}>
+              {busy ? tr("Matching…") : tr("Find matches")}
+            </Button>
+          </div>
+        )}
       </div>
 
       {error && <ErrorState message={error} />}
@@ -438,6 +450,7 @@ function MatchQueue({
                           <p className="micro text-muted-foreground">
                             {tr("Nothing in the ledger explains this line. It is probably a bank charge, interest, or a receipt nobody recorded — post it, or set it aside.")}
                           </p>
+                          {canEdit && (
                           <div className="flex items-center gap-2">
                             {l.proposed_entry_id ? (
                               <Pill tone="blue">{tr("Draft entry proposed")}</Pill>
@@ -459,6 +472,7 @@ function MatchQueue({
                               {tr("Set aside")}
                             </Button>
                           </div>
+                          )}
                         </div>
                       ) : (
                         <ul className="space-y-1.5">
@@ -478,7 +492,7 @@ function MatchQueue({
                               <span className="micro w-full text-muted-foreground">
                                 {(m.reasons || []).join(" · ")}
                               </span>
-                              {m.status !== "CONFIRMED" && (
+                              {m.status !== "CONFIRMED" && canEdit && (
                                 <span className="ml-auto flex gap-2">
                                   <Button onClick={() => void act(() => recon.confirmMatch(m.match_id))} disabled={busy}>
                                     {tr("Confirm")}
@@ -517,6 +531,11 @@ function ReconciliationPane({
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [issued, setIssued] = React.useState<string | null>(null);
+  // MOD-09: building is `create`, signing off is `approve`; issuing the
+  // document only renders the record, so it stays a `view` act.
+  const can = useCan("MOD-09");
+  const canCreate = can("create");
+  const canApprove = can("approve");
 
   const build = async () => {
     setBusy(true); setError(null);
@@ -563,11 +582,14 @@ function ReconciliationPane({
 
   return (
     <div className="space-y-3">
+      {(canCreate || row) && (
       <div className="flex items-center gap-2">
-        <Button onClick={build} disabled={busy || !statement}>
-          {busy ? tr("Working…") : tr("Build reconciliation")}
-        </Button>
-        {row && row.status !== "APPROVED_LOCKED" && (
+        {canCreate && (
+          <Button onClick={build} disabled={busy || !statement}>
+            {busy ? tr("Working…") : tr("Build reconciliation")}
+          </Button>
+        )}
+        {row && row.status !== "APPROVED_LOCKED" && canApprove && (
           <Button variant="outline" onClick={approve} disabled={busy || gap !== 0}>
             {tr("Approve")}
           </Button>
@@ -579,6 +601,7 @@ function ReconciliationPane({
         )}
         {row && <Pill tone={row.status === "APPROVED_LOCKED" ? "ok" : "warn"}>{row.status.toLowerCase()}</Pill>}
       </div>
+      )}
 
       {issued && (
         <Callout tone="ok" title={tr("Filed in the vault")}>
@@ -660,6 +683,8 @@ export function ReconciliationTab({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
+  // Previewing and importing a statement are `create` on MOD-09.
+  const canCreate = useCan("MOD-09")("create");
 
   const load = React.useCallback(async () => {
     try {
@@ -734,6 +759,7 @@ export function ReconciliationTab({
   return (
     <div className="space-y-6">
       {/* ── 1. import ─────────────────────────────────────────────────────── */}
+      {canCreate && (
       <section className="space-y-3 rounded-xl border bg-card p-4">
         <div>
           <h3 className="text-sm font-medium">{tr("Import a statement")}</h3>
@@ -861,6 +887,7 @@ export function ReconciliationTab({
           </div>
         )}
       </section>
+      )}
 
       {/* ── 2. history ────────────────────────────────────────────────────── */}
       <section className="space-y-3 rounded-xl border bg-card p-4">
@@ -870,7 +897,7 @@ export function ReconciliationTab({
         ) : statements.length === 0 ? (
           <EmptyState
             title={tr("No statements imported yet")}
-            hint={tr("Upload your first export above. The layout is reused after that.")}
+            hint={canCreate ? tr("Upload your first export above. The layout is reused after that.") : undefined}
           />
         ) : (
           <div className="overflow-x-auto rounded-lg border">

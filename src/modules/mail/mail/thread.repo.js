@@ -305,13 +305,21 @@ async function getThreadUnrestricted(client, threadId) {
 const getThreadById = (client, id) => getById(client, "email_thread", "email_thread_id", id);
 const updateThread = (client, id, patch) => updateOne(client, "email_thread", "email_thread_id", id, patch);
 
-/** Upsert a conversation on (connection, thread_key) and return it. */
+/**
+ * Upsert a conversation on (connection, thread_key) and return it.
+ *
+ * `visibility` is set on INSERT from the mailbox (`visibility.initialFor`): a
+ * shared mailbox's mail is born TEAM, a personal one's PRIVATE. Leaving it to
+ * the column default made every shared mailbox private to whoever connected
+ * it. The conflict clause leaves it alone: a later message never re-files a
+ * conversation.
+ */
 const upsertThread = (client, row) =>
   client.query(
     `INSERT INTO email_thread
        (email_connection_id, thread_key, subject, participants, message_count, has_attachment,
-        stream, stream_reason, is_vip, entity_ref, first_message_at, last_message_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        stream, stream_reason, is_vip, entity_ref, first_message_at, last_message_at, visibility)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, ${visibility.initialFor("$1")})
      ON CONFLICT (email_connection_id, thread_key) DO UPDATE
         SET subject          = COALESCE(email_thread.subject, EXCLUDED.subject),
             -- UNIONED, not overwritten. Every other field on this clause is

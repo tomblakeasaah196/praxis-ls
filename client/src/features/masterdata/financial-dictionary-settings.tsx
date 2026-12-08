@@ -17,6 +17,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { marks } from "@praxis/shared";
 import * as api from "@/lib/masterdata-api";
 import { DictionaryFinder } from "@/components/dictionary-finder";
+import { useCan } from "@/lib/route-access";
 
 const KINDS: { kind: api.DictRefKind; label: string }[] = [
   { kind: "SUBCATEGORY", label: "Sub-categories" },
@@ -62,6 +63,9 @@ const BLANK_FORM = {
 
 function RefManager({ kind }: { kind: api.DictRefKind }) {
   const toast = useToast();
+  // POST /financial-dictionary/refs is `create`; PATCH /refs/:id (retire,
+  // reorder) is `edit`. A View-only role reads the values and changes none.
+  const can = useCan("MOD-05");
   const list = useResource(() => api.listDictRefs(kind, true), [kind]);
   const [adding, setAdding] = React.useState(false);
   const [form, setForm] = React.useState(BLANK_FORM);
@@ -190,18 +194,20 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
             ? ` ${tr("The order below is the order quotations and invoices print their families in, unless a document sets its own.")}`
             : ""}
         </p>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setAdding((a) => !a);
-            reset();
-          }}
-        >
-          + Add new
-        </Button>
+        {can("create") && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setAdding((a) => !a);
+              reset();
+            }}
+          >
+            + Add new
+          </Button>
+        )}
       </div>
-      {adding && (
+      {adding && can("create") && (
         <div className="rounded-lg border bg-card p-3">
           <div className="grid gap-2 sm:grid-cols-3">
             <Input
@@ -333,7 +339,10 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
       ) : list.error ? (
         <ErrorState message={list.error} />
       ) : (list.data || []).length === 0 ? (
-        <EmptyState title={tr("Nothing yet")} hint="Add your first value." />
+        <EmptyState
+          title={tr("Nothing yet")}
+          hint={can("create") ? "Add your first value." : undefined}
+        />
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
@@ -343,7 +352,7 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                   key={r.ref_id}
                   className={r.is_active === false ? "opacity-50" : ""}
                 >
-                  {isHeading && (
+                  {isHeading && can("edit") && (
                     <td className="w-20 px-1 py-1.5">
                       <Button
                         size="sm"
@@ -390,14 +399,16 @@ function RefManager({ kind }: { kind: api.DictRefKind }) {
                   <td className="px-3 py-1.5">
                     {r.is_system && <Pill tone="mute">{tr("System")}</Pill>}
                   </td>
-                  <td className="px-3 py-1.5 text-right">
-                    <button
-                      onClick={() => toggle(r)}
-                      className="text-sm text-primary-ink underline"
-                    >
-                      {(r.is_active ?? true) ? "Deactivate" : "Activate"}
-                    </button>
-                  </td>
+                  {can("edit") && (
+                    <td className="px-3 py-1.5 text-right">
+                      <button
+                        onClick={() => toggle(r)}
+                        className="text-sm text-primary-ink underline"
+                      >
+                        {(r.is_active ?? true) ? "Deactivate" : "Activate"}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -425,6 +436,8 @@ const REASON: Record<api.UnpairedDictLine["reason"], string> = {
  */
 export function SiblingPairing() {
   const toast = useToast();
+  // POST /financial-dictionary/:id/siblings is `edit`.
+  const can = useCan("MOD-05");
   const list = useResource(() => api.unpairedDictLines(), []);
   const [busy, setBusy] = React.useState<string | null>(null);
 
@@ -481,31 +494,33 @@ export function SiblingPairing() {
             <Pill tone="mute">{r.direction}</Pill>
           </div>
           <p className="micro">{tr(REASON[r.reason])}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-[14rem] flex-1">
-              <DictionaryFinder
-                label={`${tr("Link")} ${r.code} ${tr("to")}`}
-                placeholder={tr("Link to the other line of this service…")}
-                allowEmpty={false}
-                groupSiblings={false}
-                onPick={(id) =>
-                  id
-                    ? void settle(r.dictionary_item_id, { link_to: id })
-                    : undefined
+          {can("edit") && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-[14rem] flex-1">
+                <DictionaryFinder
+                  label={`${tr("Link")} ${r.code} ${tr("to")}`}
+                  placeholder={tr("Link to the other line of this service…")}
+                  allowEmpty={false}
+                  groupSiblings={false}
+                  onPick={(id) =>
+                    id
+                      ? void settle(r.dictionary_item_id, { link_to: id })
+                      : undefined
+                  }
+                />
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                loading={busy === r.dictionary_item_id}
+                onClick={() =>
+                  void settle(r.dictionary_item_id, { stands_alone: true })
                 }
-              />
+              >
+                {tr("Stands alone")}
+              </Button>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busy === r.dictionary_item_id}
-              onClick={() =>
-                void settle(r.dictionary_item_id, { stands_alone: true })
-              }
-            >
-              {tr("Stands alone")}
-            </Button>
-          </div>
+          )}
         </div>
       ))}
     </div>
@@ -554,6 +569,9 @@ export function PostingReviewPanel({
   onOpenItem?: (id: string, suggestion: api.PostingSuggestion | null) => void;
 }) {
   const toast = useToast();
+  // POST /financial-dictionary/posting-review is `edit`, and "Open in edit"
+  // opens the PATCH form.
+  const can = useCan("MOD-05");
   const res = useResource(() => api.getPostingReview(), []);
   const [starting, setStarting] = React.useState(false);
   const review = res.data?.review ?? null;
@@ -596,14 +614,16 @@ export function PostingReviewPanel({
         )}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          loading={starting}
-          disabled={running}
-          onClick={() => void start()}
-        >
-          {review ? tr("Review again") : tr("Start the review")}
-        </Button>
+        {can("edit") && (
+          <Button
+            size="sm"
+            loading={starting}
+            disabled={running}
+            onClick={() => void start()}
+          >
+            {review ? tr("Review again") : tr("Start the review")}
+          </Button>
+        )}
         {review && (
           <span className="micro">
             {running
@@ -645,7 +665,7 @@ export function PostingReviewPanel({
                   {tr(l.confidence)}
                 </Pill>
               )}
-              {onOpenItem && (
+              {onOpenItem && can("edit") && (
                 <Button
                   size="sm"
                   variant="outline"

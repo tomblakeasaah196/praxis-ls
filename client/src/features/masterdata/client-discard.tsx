@@ -20,6 +20,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/masterdata-api";
+import { useCan } from "@/lib/route-access";
 
 export function DiscardDraftClient({
   clientId,
@@ -34,6 +35,8 @@ export function DiscardDraftClient({
   onDiscarded?: () => void;
 }) {
   const check = useResource(() => api.clientDiscardCheck(clientId), [clientId]);
+  // "Deactivate instead" is the same PATCH as Deactivate: `edit`, not `delete`.
+  const can = useCan("MOD-03");
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState(false);
   const toast = useToast();
@@ -44,6 +47,7 @@ export function DiscardDraftClient({
   if (!c || c.registration_status !== "DRAFT") return null;
 
   if (!c.can_discard) {
+    if (!can("edit")) return null;
     const what = c.history.map((h) => `${h.count} ${tr(h.label)}`).join(", ");
     return (
       <Button

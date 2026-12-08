@@ -1,0 +1,886 @@
+{
+  "schema": 1,
+  "slug": "ws2-your-hr",
+  "title": {
+    "fr": "Mon espace, partie 2 : vos RH, votre signature et vos notifications",
+    "en": "My Workspace, Part 2: Your HR, Your Signature and Your Notifications"
+  },
+  "series": "My Workspace",
+  "part": 2,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 575.44,
+  "file": "Praxis-LS-04-Mon-Espace-2-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-04-Mon-Espace-2-FR-EN.en.vtt",
+    "fr": "Praxis-LS-04-Mon-Espace-2-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-04-Mon-Espace-2-FR-EN.jpg",
+  "routes": [
+    "/workspace/my-hr",
+    "/workspace/my-signature",
+    "/workspace/notifications"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 34.26
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Mes RH",
+        "en": "My HR"
+      },
+      "start": 34.26,
+      "end": 100.71
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Présence et congés",
+        "en": "Attendance and leave"
+      },
+      "start": 100.71,
+      "end": 176.48
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Paie et avances",
+        "en": "Pay and advances"
+      },
+      "start": 176.48,
+      "end": 239.71
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Évaluations, contrats et discipline",
+        "en": "Reviews, contracts and discipline"
+      },
+      "start": 239.71,
+      "end": 280.5
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Ma signature",
+        "en": "My Signature"
+      },
+      "start": 280.5,
+      "end": 347.12
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Signer",
+        "en": "Signing"
+      },
+      "start": 347.12,
+      "end": 415
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Les notifications",
+        "en": "Notifications"
+      },
+      "start": 415,
+      "end": 496.68
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On the phone"
+      },
+      "start": 496.68,
+      "end": 532.03
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 532.03,
+      "end": 575.44
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 6.82,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la deuxième vidéo consacrée à «My Workspace», votre espace personnel dans «Praxis LS».",
+      "en": "Welcome to the second video about My Workspace, your personal space in Praxis LS."
+    },
+    {
+      "start": 7.52,
+      "end": 13.7,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous y voyons les trois dernières sections : «My HR», «My Signature» et «Notifications».",
+      "en": "We look at the last three sections: My HR, My Signature and Notifications."
+    },
+    {
+      "start": 14.4,
+      "end": 20.04,
+      "chapter": 1,
+      "route": null,
+      "fr": "Vos présences, vos congés, votre paie, votre signature, et les alertes que l'application vous envoie.",
+      "en": "Your attendance, your leave, your pay, your signature, and the alerts the application sends you."
+    },
+    {
+      "start": 20.74,
+      "end": 26.29,
+      "chapter": 1,
+      "route": null,
+      "fr": "Comme dans la première partie, l'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "As in part one, the application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 26.99,
+      "end": 33.81,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons à nouveau Brice Mbarga, responsable des opérations d'import. Les personnes et les données sont fictives.",
+      "en": "We follow Brice Mbarga, the Import Operations Lead, again. The people and data are fictional."
+    },
+    {
+      "start": 34.61,
+      "end": 40.67,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Dans «My Workspace», Brice appuie sur «My HR». Seuls vous et les RH voyez cette page.",
+      "en": "In My Workspace, Brice presses “My HR”. Only you and HR see this page."
+    },
+    {
+      "start": 41.37,
+      "end": 47.19,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Elle s'ouvre sur «Overview». En haut, «Waiting on You» : ce qui attend une réponse de votre part.",
+      "en": "It opens on “Overview”. At the top, “Waiting on You”: what is waiting for your answer."
+    },
+    {
+      "start": 47.89,
+      "end": 55.41,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Une demande d'explication des RH, «Query», sur son retard du mercredi 2 décembre, avec la date limite pour répondre.",
+      "en": "A query from HR about his late arrival on Wednesday 2 December, with the deadline to answer it."
+    },
+    {
+      "start": 56.11,
+      "end": 60.91,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Il appuie sur «Answer». La question s'ouvre, avec ce que les RH ont relevé.",
+      "en": "He presses “Answer”. The query opens, with what HR recorded."
+    },
+    {
+      "start": 61.61,
+      "end": 65.46,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Dans «Your Response», il explique ce qui s'est passé ce matin-là.",
+      "en": "In “Your Response”, he explains what happened that morning."
+    },
+    {
+      "start": 67.21,
+      "end": 72.59,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Il appuie sur «Send Response». Sa réponse part aux RH, et la ligne quitte la liste.",
+      "en": "He presses “Send Response”. His answer goes to HR, and the row leaves the list."
+    },
+    {
+      "start": 73.29,
+      "end": 78.11,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Reste son évaluation annuelle, «Review». «Respond» l'ouvre. Nous y reviendrons.",
+      "en": "His annual review is left. “Respond” opens it. We will come back to it."
+    },
+    {
+      "start": 78.81,
+      "end": 86,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Sous la liste, quatre chiffres : les jours de congé restants, le dernier salaire net, l'avance encore due, et la présence du mois.",
+      "en": "Under the list, four figures: the leave days left, the last net pay, the advance still owed, and the month's attendance."
+    },
+    {
+      "start": 86.7,
+      "end": 88.9,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Chaque chiffre ouvre l'onglet qui le détaille.",
+      "en": "Each figure opens the tab that explains it."
+    },
+    {
+      "start": 89.6,
+      "end": 96.26,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "En bas, deux boutons : «Request Leave» et «Request an Advance». Nous les utilisons tous les deux dans un instant.",
+      "en": "At the bottom, two buttons: “Request Leave” and “Request an Advance”. We use both in a moment."
+    },
+    {
+      "start": 96.96,
+      "end": 100.26,
+      "chapter": 2,
+      "route": "/workspace/my-hr",
+      "fr": "Le chiffre à côté d'un onglet compte ce qui vous attend dedans.",
+      "en": "The number next to a tab counts what is waiting for you in it."
+    },
+    {
+      "start": 101.06,
+      "end": 104.8,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "«Attendance» montre vos pointages. Par défaut, le mois en cours.",
+      "en": "“Attendance” shows your clocking. By default, the current month."
+    },
+    {
+      "start": 105.5,
+      "end": 113.23,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Les chiffres du haut : la ponctualité, les heures travaillées, les retards, les absences, et la part des pointages faits sur le lieu de travail.",
+      "en": "The figures at the top: punctuality, hours worked, late arrivals, absences, and the share of clock-ins made at the workplace."
+    },
+    {
+      "start": 113.93,
+      "end": 120.2,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "En dessous, chaque jour : l'arrivée, le départ, le retard en minutes, et si le pointage a été fait sur le site.",
+      "en": "Below, each day: arrival, departure, minutes late, and whether the clock-in was made on site."
+    },
+    {
+      "start": 120.9,
+      "end": 128.01,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "«7 Days», «This Quarter» ou «Custom» changent la période. «CSV» et «Excel» la téléchargent.",
+      "en": "“7 Days”, “This Quarter” or “Custom” change the period. “CSV” and “Excel” download it."
+    },
+    {
+      "start": 128.71,
+      "end": 134.6,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Passons à «Leave». «Leave Balance» donne, pour chaque type de congé, les jours acquis, pris et restants.",
+      "en": "On to “Leave”. “Leave Balance” gives, for each type of leave, the days earned, taken and left."
+    },
+    {
+      "start": 135.29,
+      "end": 141.04,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "«My Requests» liste ses demandes. Celle de fin décembre attend encore la réponse des RH.",
+      "en": "“My Requests” lists his requests. The one at the end of December is still waiting for HR's answer."
+    },
+    {
+      "start": 141.75,
+      "end": 145.83,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Il veut prendre aussi la fin de l'année. Il appuie sur «Request Leave».",
+      "en": "He wants the end of the year as well. He presses “Request Leave”."
+    },
+    {
+      "start": 146.52,
+      "end": 152.77,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "«Type» est déjà sur le congé annuel, avec les jours qui restent. Les dates se tapent jour, mois, puis année.",
+      "en": "“Type” is already on annual leave, with the days left. Dates are typed day, month, then year."
+    },
+    {
+      "start": 153.47,
+      "end": 156.58,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Il ajoute une raison, et appuie sur «Send Request».",
+      "en": "He adds a reason, and presses “Send Request”."
+    },
+    {
+      "start": 157.49,
+      "end": 163.28,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Refusé : ces jours chevauchent sa demande du vingt et un au vingt-quatre. Le message le dit sous la date.",
+      "en": "Refused: these days overlap his request from the twenty-first to the twenty-fourth. The message says so under the date."
+    },
+    {
+      "start": 163.98,
+      "end": 168.28,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Il commence donc le vingt-huit, et envoie. Les RH sont prévenus aussitôt.",
+      "en": "So he starts on the twenty-eighth, and sends. HR are told at once."
+    },
+    {
+      "start": 168.98,
+      "end": 176.03,
+      "chapter": 3,
+      "route": "/workspace/my-hr",
+      "fr": "Une demande encore en attente se retire avec «Withdraw Request». Un congé déjà accordé s'annule avec «Cancel Leave».",
+      "en": "A request still waiting is taken back with “Withdraw Request”. Leave already granted is cancelled with “Cancel Leave”."
+    },
+    {
+      "start": 176.83,
+      "end": 182.15,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "«Pay» montre vos bulletins de paie, du plus récent au plus ancien, avec le brut et le net.",
+      "en": "“Pay” shows your payslips, newest first, with the gross and the net."
+    },
+    {
+      "start": 182.85,
+      "end": 189.83,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "«Download PDF» télécharge le bulletin. «Confirm Receipt» signe l'accusé de réception : nous le ferons tout à l'heure.",
+      "en": "“Download PDF” downloads the payslip. “Confirm Receipt” signs for it: we will do that shortly."
+    },
+    {
+      "start": 190.53,
+      "end": 197.25,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "«Advances and Deductions» montre ce qui est retenu sur la paie : ici, une avance sur salaire, remboursée en six mois.",
+      "en": "“Advances and Deductions” shows what is taken from pay: here, a salary advance, repaid over six months."
+    },
+    {
+      "start": 197.95,
+      "end": 200.4,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "«Still Owed» dit ce qui reste à rembourser.",
+      "en": "“Still Owed” says what is left to repay."
+    },
+    {
+      "start": 201.09,
+      "end": 207.41,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "Brice a besoin d'une nouvelle avance. Dans «Advance Requests», il appuie sur «Request an Advance».",
+      "en": "Brice needs a new advance. In “Advance Requests”, he presses “Request an Advance”."
+    },
+    {
+      "start": 208.11,
+      "end": 213.16,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "Le montant, puis le nombre de mois pour rembourser. Le premier mois de retenue est le mois prochain.",
+      "en": "The amount, then the number of months to repay. The first deduction is next month."
+    },
+    {
+      "start": 213.86,
+      "end": 219.27,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "Sous les champs, la retenue de chaque mois : trois fois cinquante mille francs. Il appuie sur «Continue».",
+      "en": "Under the fields, each month's deduction: three times fifty thousand francs. He presses “Continue”."
+    },
+    {
+      "start": 219.97,
+      "end": 227.25,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "«Sign the Agreement» : l'accord par lequel il autorise la retenue sur son salaire. «Read the Full Agreement» l'ouvre en entier.",
+      "en": "“Sign the Agreement”: the agreement by which he authorises the deduction from his pay. “Read the Full Agreement” opens all of it."
+    },
+    {
+      "start": 227.95,
+      "end": 233.98,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "Mais il n'a pas encore de signature : «Add your signature first.», et un lien, «Open My Signature».",
+      "en": "But he has no signature yet: “Add your signature first.”, and a link, “Open My Signature”."
+    },
+    {
+      "start": 234.68,
+      "end": 239.26,
+      "chapter": 4,
+      "route": "/workspace/my-hr",
+      "fr": "Il appuie sur «Later». La demande l'attend, sans être envoyée aux RH.",
+      "en": "He presses “Later”. The request waits for him, without going to HR."
+    },
+    {
+      "start": 240.06,
+      "end": 245.1,
+      "chapter": 5,
+      "route": "/workspace/my-hr",
+      "fr": "«Reviews» garde vos évaluations. Celle de l'année est publiée : elle attend sa réponse.",
+      "en": "“Reviews” keeps your reviews. This year's has been released: it is waiting for his answer."
+    },
+    {
+      "start": 245.8,
+      "end": 250.61,
+      "chapter": 5,
+      "route": "/workspace/my-hr",
+      "fr": "Pour chaque objectif : sa note à lui, celle de son responsable, et la note globale.",
+      "en": "For each objective: his own rating, his manager's, and the overall score."
+    },
+    {
+      "start": 251.53,
+      "end": 258.07,
+      "chapter": 5,
+      "route": "/workspace/my-hr",
+      "fr": "Il est d'accord : «I Acknowledge This». En cas de désaccord, «I Disagree» demande d'en écrire la raison.",
+      "en": "He agrees: “I Acknowledge This”. To disagree, “I Disagree” asks for the reason in writing."
+    },
+    {
+      "start": 258.77,
+      "end": 264.1,
+      "chapter": 5,
+      "route": "/workspace/my-hr",
+      "fr": "«Contracts» : son contrat de travail, signé, et un avenant pour l'an prochain, à lire et à signer.",
+      "en": "“Contracts”: his employment contract, signed, and an amendment for next year, to read and sign."
+    },
+    {
+      "start": 264.8,
+      "end": 269.81,
+      "chapter": 5,
+      "route": "/workspace/my-hr",
+      "fr": "«Read and Sign» l'ouvre, et vous le signez au bas du texte, avec la même signature.",
+      "en": "“Read and Sign” opens it, and you sign at the end of the text, with the same signature."
+    },
+    {
+      "start": 270.51,
+      "end": 277.41,
+      "chapter": 5,
+      "route": "/workspace/my-hr",
+      "fr": "«Discipline» garde les demandes d'explication et les sanctions. La sienne est passée à «Answered», avec sa réponse.",
+      "en": "“Discipline” keeps queries and sanctions. His has moved to “Answered”, with his response."
+    },
+    {
+      "start": 278.11,
+      "end": 280.05,
+      "chapter": 5,
+      "route": "/workspace/my-hr",
+      "fr": "Rien d'autre n'est inscrit à son dossier.",
+      "en": "Nothing else is on his record."
+    },
+    {
+      "start": 280.85,
+      "end": 285.12,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "Pour signer, il faut d'abord une signature. Brice ouvre «My Signature».",
+      "en": "To sign, you first need a signature. Brice opens “My Signature”."
+    },
+    {
+      "start": 285.82,
+      "end": 291.56,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "Trois parties : «Signature», «Name Stamp», le cachet à votre nom, et «Signing History».",
+      "en": "Three parts: “Signature”, “Name Stamp”, the stamp with your name, and “Signing History”."
+    },
+    {
+      "start": 292.26,
+      "end": 298.33,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "Il appuie sur «Draw», et signe dans le cadre, à la souris. «Upload» accepte aussi une signature scannée.",
+      "en": "He presses “Draw”, and signs in the box, with the mouse. “Upload” also takes a scanned signature."
+    },
+    {
+      "start": 302.4,
+      "end": 304.7,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "Il appuie sur «Save Signature».",
+      "en": "He presses “Save Signature”."
+    },
+    {
+      "start": 305.4,
+      "end": 311.37,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "Avant d'enregistrer, l'application vérifie que c'est bien lui. Avec une clé d'accès, un seul toucher suffit.",
+      "en": "Before saving, the application checks it is really him. With a passkey, one touch is enough."
+    },
+    {
+      "start": 312.07,
+      "end": 319.1,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "Son ordinateur n'a pas de lecteur d'empreinte : il appuie sur «Use My Password», tape son mot de passe, puis «Confirm».",
+      "en": "His computer has no fingerprint reader: he presses “Use My Password”, types his password, then “Confirm”."
+    },
+    {
+      "start": 319.89,
+      "end": 324.34,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "«Your signature is saved.» Chaque changement vous est aussi envoyé par courriel.",
+      "en": "“Your signature is saved.” Every change is also emailed to you."
+    },
+    {
+      "start": 325.04,
+      "end": 329.16,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "Pour le cachet, il appuie sur «Upload», et choisit le scan de son cachet.",
+      "en": "For the stamp, he presses “Upload”, and picks the scan of his stamp."
+    },
+    {
+      "start": 329.86,
+      "end": 335.79,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "L'aperçu apparaît aussitôt. Il appuie sur «Save Name Stamp», et confirme encore avec son mot de passe.",
+      "en": "The preview appears at once. He presses “Save Name Stamp”, and confirms with his password again."
+    },
+    {
+      "start": 337.08,
+      "end": 341.09,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "Le cachet s'imprime à droite de la signature, tel qu'il a été envoyé.",
+      "en": "The stamp prints to the right of the signature, exactly as it was uploaded."
+    },
+    {
+      "start": 341.79,
+      "end": 346.67,
+      "chapter": 6,
+      "route": "/workspace/my-signature",
+      "fr": "«Remove» les retire. Les documents déjà signés gardent la signature qu'ils portent.",
+      "en": "“Remove” takes them away. Documents already signed keep the signature they carry."
+    },
+    {
+      "start": 347.47,
+      "end": 353.54,
+      "chapter": 7,
+      "route": "/workspace/my-hr",
+      "fr": "Retour dans «My HR». L'avance attend dans «Waiting on You». Il appuie sur «Sign».",
+      "en": "Back in My HR. The advance is waiting in “Waiting on You”. He presses “Sign”."
+    },
+    {
+      "start": 354.24,
+      "end": 359.28,
+      "chapter": 7,
+      "route": "/workspace/my-hr",
+      "fr": "Sa signature est là, sous l'accord. Il coche «Add My Name Stamp» pour y ajouter son cachet.",
+      "en": "His signature is there, under the agreement. He ticks “Add My Name Stamp” to add his stamp."
+    },
+    {
+      "start": 359.98,
+      "end": 364.53,
+      "chapter": 7,
+      "route": "/workspace/my-hr",
+      "fr": "Il appuie sur «Apply My Signature», puis confirme avec son mot de passe.",
+      "en": "He presses “Apply My Signature”, then confirms with his password."
+    },
+    {
+      "start": 370.53,
+      "end": 375.31,
+      "chapter": 7,
+      "route": "/workspace/my-hr",
+      "fr": "«Signed and sent to HR.» La demande part aux RH, qui l'accordent ou la refusent.",
+      "en": "“Signed and sent to HR.” The request goes to HR, who grant it or turn it down."
+    },
+    {
+      "start": 376.01,
+      "end": 382,
+      "chapter": 7,
+      "route": "/workspace/my-hr",
+      "fr": "En haut, «Signing unlocked» et un compte à rebours : pendant cinq minutes, il signe sans confirmer à nouveau.",
+      "en": "At the top, “Signing unlocked” and a countdown: for five minutes, he signs without confirming again."
+    },
+    {
+      "start": 382.7,
+      "end": 386.19,
+      "chapter": 7,
+      "route": "/workspace/my-hr",
+      "fr": "«End now» referme ce délai, si vous quittez votre poste.",
+      "en": "“End now” closes that window, if you leave your desk."
+    },
+    {
+      "start": 386.89,
+      "end": 392.22,
+      "chapter": 7,
+      "route": "/workspace/my-hr",
+      "fr": "Il en profite. Dans «Pay», sur le bulletin de novembre, il appuie sur «Confirm Receipt».",
+      "en": "He makes use of it. In “Pay”, on the November payslip, he presses “Confirm Receipt”."
+    },
+    {
+      "start": 392.93,
+      "end": 399.39,
+      "chapter": 7,
+      "route": "/workspace/my-hr",
+      "fr": "Pas de mot de passe cette fois. Le bulletin porte «Receipt Confirmed», et sa signature, dans la case du salarié.",
+      "en": "No password this time. The payslip shows “Receipt Confirmed”, and his signature, in the employee's box."
+    },
+    {
+      "start": 400.09,
+      "end": 407.77,
+      "chapter": 7,
+      "route": "/workspace/my-signature",
+      "fr": "Dans «My Signature», «Signing History» garde chaque signature : le document, l'heure, la manière de confirmer et l'appareil.",
+      "en": "In My Signature, “Signing History” keeps every signature: the document, the time, how it was confirmed and the device."
+    },
+    {
+      "start": 408.47,
+      "end": 414.55,
+      "chapter": 7,
+      "route": "/workspace/my-signature",
+      "fr": "Une signature qui n'est pas la vôtre ? «That Wasn't Me» l'annule sur-le-champ, et prévient vos administrateurs.",
+      "en": "A signature that is not yours? “That Wasn't Me” cancels it at once, and alerts your administrators."
+    },
+    {
+      "start": 415.35,
+      "end": 419.9,
+      "chapter": 8,
+      "route": "/workspace/my-signature",
+      "fr": "En haut à droite, la cloche compte les alertes que vous n'avez pas lues. Brice appuie dessus.",
+      "en": "Top right, the bell counts the alerts you have not read. Brice presses it."
+    },
+    {
+      "start": 420.6,
+      "end": 425.17,
+      "chapter": 8,
+      "route": "/workspace/my-signature",
+      "fr": "Les plus récentes d'abord. «View all notifications» ouvre la liste complète.",
+      "en": "The newest first. “View all notifications” opens the full list."
+    },
+    {
+      "start": 425.87,
+      "end": 433.93,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "C'est la section «Notifications». Trois chiffres : «Unread», «Total» et «High Priority». Chacun filtre la liste.",
+      "en": "This is the Notifications section. Three figures: “Unread”, “Total” and “High Priority”. Each one filters the list."
+    },
+    {
+      "start": 434.63,
+      "end": 441.5,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "Puis les filtres : «Search», «Priority», «Category», et les dates «From» et «To», jour d'abord.",
+      "en": "Then the filters: “Search”, “Priority”, “Category”, and the dates “From” and “To”, day first."
+    },
+    {
+      "start": 442.2,
+      "end": 446.5,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "Il choisit la catégorie «Tasks» : seules les alertes sur ses tâches restent.",
+      "en": "He chooses the “Tasks” category: only the alerts about his tasks remain."
+    },
+    {
+      "start": 447.2,
+      "end": 450.06,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "Il remet «All Categories» pour tout revoir.",
+      "en": "He sets “All Categories” back to see everything."
+    },
+    {
+      "start": 450.76,
+      "end": 454.96,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "Une alerte non lue est en gras. «Mark Read» la marque comme lue, sans l'ouvrir.",
+      "en": "An unread alert is in bold. “Mark Read” marks it read, without opening it."
+    },
+    {
+      "start": 455.66,
+      "end": 460.59,
+      "chapter": 8,
+      "route": "/workspace/my-hr",
+      "fr": "Le titre d'une alerte ouvre ce dont elle parle. Il appuie sur «Your review is ready».",
+      "en": "An alert's title opens what it is about. He presses “Your review is ready”."
+    },
+    {
+      "start": 461.28,
+      "end": 467.53,
+      "chapter": 8,
+      "route": "/workspace/my-hr",
+      "fr": "Son évaluation s'ouvre, déjà acceptée, et l'alerte est passée en lue. Il revient sur «Notifications».",
+      "en": "His review opens, already acknowledged, and the alert is now read. He goes back to “Notifications”."
+    },
+    {
+      "start": 468.24,
+      "end": 471.17,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "«Mark All Read», en haut, marque tout comme lu d'un coup.",
+      "en": "“Mark All Read”, at the top, marks everything read at once."
+    },
+    {
+      "start": 471.87,
+      "end": 475.05,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "Reste «Preferences» : ce que vous recevez, et comment.",
+      "en": "That leaves “Preferences”: what you receive, and how."
+    },
+    {
+      "start": 475.75,
+      "end": 483.44,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "Une ligne par catégorie, et trois colonnes : dans l'application, par courriel, et «Interrupt», une alerte qui s'affiche par-dessus votre travail.",
+      "en": "One row per category, and three columns: in the application, by email, and “Interrupt”, an alert that shows over your work."
+    },
+    {
+      "start": 484.14,
+      "end": 486.92,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "Les alertes de sécurité restent toujours actives.",
+      "en": "Security alerts are always on."
+    },
+    {
+      "start": 487.62,
+      "end": 493.72,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "Brice ne veut plus de courriel pour ses tâches. Il décoche la case, et appuie sur «Save Preferences».",
+      "en": "Brice no longer wants email about his tasks. He unticks the box, and presses “Save Preferences”."
+    },
+    {
+      "start": 494.41,
+      "end": 496.22,
+      "chapter": 8,
+      "route": "/workspace/notifications",
+      "fr": "Ces réglages ne valent que pour vous.",
+      "en": "These settings are yours alone."
+    },
+    {
+      "start": 497.03,
+      "end": 501.49,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "Sur son téléphone, «My HR» présente la même page, en une colonne.",
+      "en": "On his phone, My HR shows the same page, in one column."
+    },
+    {
+      "start": 502.19,
+      "end": 504.38,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "Les onglets défilent sur le côté, du doigt.",
+      "en": "The tabs scroll sideways, with a finger."
+    },
+    {
+      "start": 505.07,
+      "end": 509.47,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "Il demande deux jours en janvier, pour un mariage. Il touche «Request Leave».",
+      "en": "He asks for two days in January, for a wedding. He taps “Request Leave”."
+    },
+    {
+      "start": 510.17,
+      "end": 514.41,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "Les dates se tapent ici aussi jour d'abord : le quatorze et le quinze janvier.",
+      "en": "Here too, dates are typed day first: the fourteenth and the fifteenth of January."
+    },
+    {
+      "start": 515.11,
+      "end": 517.21,
+      "chapter": 9,
+      "route": "/workspace/my-hr",
+      "fr": "La raison, puis «Send Request».",
+      "en": "The reason, then “Send Request”."
+    },
+    {
+      "start": 517.91,
+      "end": 522.08,
+      "chapter": 9,
+      "route": "/workspace/notifications",
+      "fr": "Dans «Notifications», les chiffres et les filtres passent l'un sous l'autre.",
+      "en": "In Notifications, the figures and the filters stack one under the other."
+    },
+    {
+      "start": 522.78,
+      "end": 527.81,
+      "chapter": 9,
+      "route": "/workspace/notifications",
+      "fr": "Chaque alerte devient une carte : son titre, sa priorité, sa catégorie et son heure.",
+      "en": "Each alert becomes a card: its title, its priority, its category and its time."
+    },
+    {
+      "start": 528.51,
+      "end": 531.58,
+      "chapter": 9,
+      "route": "/workspace/notifications",
+      "fr": "«Mark Read», en bas de la carte, la marque comme lue.",
+      "en": "“Mark Read”, at the bottom of the card, marks it read."
+    },
+    {
+      "start": 532.38,
+      "end": 536.55,
+      "chapter": 10,
+      "route": null,
+      "fr": "Voilà pour la deuxième partie de «My Workspace», et pour toute la section.",
+      "en": "That wraps up the second part of My Workspace, and the whole section."
+    },
+    {
+      "start": 537.25,
+      "end": 544.92,
+      "chapter": 10,
+      "route": null,
+      "fr": "Dans «My HR», vous suivez vos présences, demandez un congé ou une avance, lisez vos bulletins et répondez aux RH.",
+      "en": "In My HR, you follow your attendance, ask for leave or an advance, read your payslips and answer HR."
+    },
+    {
+      "start": 545.62,
+      "end": 551.51,
+      "chapter": 10,
+      "route": null,
+      "fr": "«My Signature» garde votre signature et votre cachet, et la trace de tout ce que vous avez signé.",
+      "en": "My Signature keeps your signature and your stamp, and a record of everything you signed."
+    },
+    {
+      "start": 552.21,
+      "end": 557.07,
+      "chapter": 10,
+      "route": null,
+      "fr": "«Notifications» rassemble vos alertes, et vous laisse choisir ce que vous recevez.",
+      "en": "Notifications gathers your alerts, and lets you choose what you receive."
+    },
+    {
+      "start": 557.77,
+      "end": 562.96,
+      "chapter": 10,
+      "route": null,
+      "fr": "La première partie présentait «Today», «Tasks», «Calendar» et «Analytics».",
+      "en": "Part one covered Today, Tasks, Calendar and Analytics."
+    },
+    {
+      "start": 563.66,
+      "end": 572.83,
+      "chapter": 10,
+      "route": null,
+      "fr": "Une question ? «Help», en bas à gauche, la recherche avec Contrôle et K, et le «Help Center» vous répondent, avec le passage de la vidéo qui le montre.",
+      "en": "A question? Help, bottom left, search with Control and K, and the Help Center answer you, with the moment of the video that shows it."
+    },
+    {
+      "start": 573.53,
+      "end": 574.99,
+      "chapter": 10,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

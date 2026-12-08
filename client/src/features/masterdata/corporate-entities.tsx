@@ -993,6 +993,16 @@ export function CorporateEntitiesPage() {
   const rowParam = params.get("row");
   const editId = editParam === "entity" ? rowParam : editParam;
   const editHandled = React.useRef<string | null>(null);
+  // Not an effect-local flag: this effect strips `?edit=` itself, so the very
+  // next render re-runs it and a cleanup would cancel the fetch it just started
+  // (the form never opened). The page being gone is the only reason to drop it.
+  const mounted = React.useRef(true);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const toast = useToast();
   React.useEffect(() => {
     if (!editId) return;
@@ -1004,15 +1014,18 @@ export function CorporateEntitiesPage() {
     setParams(next, { replace: true });
     if (editHandled.current === editId) return;
     editHandled.current = editId;
+    // A link into a form the reader cannot save is not followed: the dialog
+    // would open and then be refused on Save (new is `create`, an existing
+    // entity is `edit`, both on MOD-01).
     if (editId === "new") {
-      setEditing("new");
+      if (can("create")) setEditing("new");
       return;
     }
-    let live = true;
+    if (!can("edit")) return;
     api
       .getEntity(editId)
       .then((row) => {
-        if (!live || !row?.entity_id) return;
+        if (!mounted.current || !row?.entity_id) return;
         setEditing(row);
         setSelId(row.entity_id);
         setSelRow(row);
@@ -1022,12 +1035,9 @@ export function CorporateEntitiesPage() {
         // an expectation, and "the screen did nothing" sends the reader
         // hunting for a grant that is not the problem. The param is already
         // stripped, so the toast fires once and a refresh does not repeat it.
-        if (live) toast.error(`Couldn't open that entity. ${errMsg(err)}`);
+        if (mounted.current) toast.error(`Couldn't open that entity. ${errMsg(err)}`);
       });
-    return () => {
-      live = false;
-    };
-  }, [editId, params, setParams, toast]);
+  }, [editId, params, setParams, toast, can]);
 
   // Runs again when the dialog opens, because the field it is looking for is
   // inside it and does not exist until then.

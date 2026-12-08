@@ -27,7 +27,7 @@ import { Link } from "react-router-dom";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import { errMsg, isFeatureDisabled, useResource } from "@/lib/use-resource";
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useIsCompact } from "@/lib/use-media-query";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
@@ -110,6 +110,9 @@ export function ClientPortalSettings() {
 
 function InviteDefaultsBlock({ value, onSaved }: { value: InviteDefaults; onSaved: () => void }) {
   const toast = useToast();
+  // POST /portal/settings/* is `edit` on MOD-29. A reader sees the defaults
+  // and no way to change them.
+  const mayEdit = useCan("MOD-29")("edit");
   const [scope, setScope] = React.useState<PortalScope>(value.access_scope);
   const [firstAdmin, setFirstAdmin] = React.useState(value.first_is_admin);
   const [busy, setBusy] = React.useState(false);
@@ -148,6 +151,7 @@ function InviteDefaultsBlock({ value, onSaved }: { value: InviteDefaults; onSave
             <RadioGroup
               aria-label={tr("What they see by default")}
               value={scope}
+              disabled={!mayEdit}
               onValueChange={(v) => setScope(v as PortalScope)}
               options={SCOPES.map((s) => ({ value: s, label: tr(SCOPE_LABEL[s]) }))}
             />
@@ -155,17 +159,20 @@ function InviteDefaultsBlock({ value, onSaved }: { value: InviteDefaults; onSave
           <div className="md:pt-6">
             <Checkbox
               checked={firstAdmin}
+              disabled={!mayEdit}
               onCheckedChange={setFirstAdmin}
               label={tr("Make a client's first portal user its admin")}
               hint={tr("So someone on the client's side can invite their colleagues without asking you.")}
             />
           </div>
         </div>
-        <div className="mt-3 flex justify-end border-t pt-3">
-          <Button size="sm" loading={busy} disabled={!dirty} onClick={() => void save()} className="w-full md:w-auto">
-            {tr("Save")}
-          </Button>
-        </div>
+        {mayEdit ? (
+          <div className="mt-3 flex justify-end border-t pt-3">
+            <Button size="sm" loading={busy} disabled={!dirty} onClick={() => void save()} className="w-full md:w-auto">
+              {tr("Save")}
+            </Button>
+          </div>
+        ) : null}
       </div>
     </Block>
   );
@@ -175,6 +182,10 @@ function InviteDefaultsBlock({ value, onSaved }: { value: InviteDefaults; onSave
 
 function OnboardingTemplateBlock({ steps, onChanged }: { steps: TemplateStep[]; onChanged: () => void }) {
   const toast = useToast();
+  // Add, rename, reorder and switch a step on or off are all POST
+  // /portal/settings/onboarding-steps[/...]: `edit` on MOD-29. A reader sees
+  // the list as it stands.
+  const mayEdit = useCan("MOD-29")("edit");
   const compact = useIsCompact();
   const fr = currentLocale().startsWith("fr");
   const active = steps.filter((s) => s.is_active);
@@ -216,7 +227,7 @@ function OnboardingTemplateBlock({ steps, onChanged }: { steps: TemplateStep[]; 
     );
   const label = (s: TemplateStep) => (fr ? s.label_fr || s.label_en : s.label_en || s.label_fr);
 
-  const addForm = adding ? (
+  const addForm = adding && mayEdit ? (
     <div className="rounded-lg border bg-card p-3">
       <StepForm
         initial={{ en: "", fr: "" }}
@@ -237,7 +248,8 @@ function OnboardingTemplateBlock({ steps, onChanged }: { steps: TemplateStep[]; 
     </div>
   ) : null;
 
-  const moveButtons = (s: TemplateStep, i: number) => (
+  const moveButtons = (s: TemplateStep, i: number) =>
+    !mayEdit ? null : (
     <>
       <IconButton
         label={tv("Move {{step}} up", { step: label(s) })}
@@ -263,14 +275,16 @@ function OnboardingTemplateBlock({ steps, onChanged }: { steps: TemplateStep[]; 
       title={tr("Onboarding steps")}
       hint={tr("The checklist every client starts from, shown in their portal. A new step reaches every client; a step switched off leaves the lists where it is already ticked.")}
       action={
-        <Button size="sm" variant="outline" icon={null} onClick={() => setAdding((a) => !a)}>
-          {tr("+ Add new")}
-        </Button>
+        mayEdit ? (
+          <Button size="sm" variant="outline" icon={null} onClick={() => setAdding((a) => !a)}>
+            {tr("+ Add new")}
+          </Button>
+        ) : undefined
       }
     >
       {addForm}
       {steps.length === 0 ? (
-        <EmptyState title={tr("No steps yet — clients see no checklist.")} hint={tr("Add the first step.")} />
+        <EmptyState title={tr("No steps yet — clients see no checklist.")} hint={mayEdit ? tr("Add the first step.") : undefined} />
       ) : compact ? (
         /* ── phone: a row per step, big enough for a thumb ── */
         <>
@@ -299,15 +313,17 @@ function OnboardingTemplateBlock({ steps, onChanged }: { steps: TemplateStep[]; 
                       <span className="block text-sm font-medium text-foreground">{label(s)}</span>
                       <span className="block text-xs text-muted-foreground">{fr ? s.label_en : s.label_fr}</span>
                     </span>
-                    <div className="flex shrink-0 items-center gap-1">
-                      {moveButtons(s, i)}
-                      <MoreMenu label={tv("Actions for {{step}}", { step: label(s) })}>
-                        <DropdownItem onSelect={() => setEditing(s.step_key)}>{tr("Rename")}</DropdownItem>
-                        <DropdownItem destructive onSelect={() => void setActive(s, false)}>
-                          {tr("Switch off")}
-                        </DropdownItem>
-                      </MoreMenu>
-                    </div>
+                    {mayEdit ? (
+                      <div className="flex shrink-0 items-center gap-1">
+                        {moveButtons(s, i)}
+                        <MoreMenu label={tv("Actions for {{step}}", { step: label(s) })}>
+                          <DropdownItem onSelect={() => setEditing(s.step_key)}>{tr("Rename")}</DropdownItem>
+                          <DropdownItem destructive onSelect={() => void setActive(s, false)}>
+                            {tr("Switch off")}
+                          </DropdownItem>
+                        </MoreMenu>
+                      </div>
+                    ) : null}
                   </li>
                 ),
               )}
@@ -329,9 +345,11 @@ function OnboardingTemplateBlock({ steps, onChanged }: { steps: TemplateStep[]; 
                   {off.map((s) => (
                     <li key={s.step_key} className="flex min-h-[48px] items-center gap-2 px-3 py-2">
                       <span className="min-w-0 flex-1 break-words text-sm text-muted-foreground">{label(s)}</span>
-                      <Button size="sm" variant="ghost" icon={null} loading={busy === s.step_key} onClick={() => void setActive(s, true)}>
-                        {tr("Switch on")}
-                      </Button>
+                      {mayEdit ? (
+                        <Button size="sm" variant="ghost" icon={null} loading={busy === s.step_key} onClick={() => void setActive(s, true)}>
+                          {tr("Switch on")}
+                        </Button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -348,9 +366,11 @@ function OnboardingTemplateBlock({ steps, onChanged }: { steps: TemplateStep[]; 
                 <th className="w-10 px-3 py-2 text-left font-medium">#</th>
                 <th className="px-3 py-2 text-left font-medium">{tr("In English")}</th>
                 <th className="px-3 py-2 text-left font-medium">{tr("In French")}</th>
-                <th className="px-3 py-2 text-right font-medium">
-                  <span className="sr-only">{tr("Actions")}</span>
-                </th>
+                {mayEdit ? (
+                  <th className="px-3 py-2 text-right font-medium">
+                    <span className="sr-only">{tr("Actions")}</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -372,17 +392,19 @@ function OnboardingTemplateBlock({ steps, onChanged }: { steps: TemplateStep[]; 
                     <td className="num px-3 py-1.5 text-muted-foreground">{i + 1}</td>
                     <td className="px-3 py-1.5 font-medium text-foreground">{s.label_en}</td>
                     <td className="px-3 py-1.5 text-muted-foreground">{s.label_fr}</td>
-                    <td className="whitespace-nowrap px-3 py-1.5">
-                      <div className="flex items-center justify-end gap-3">
-                        <span className="flex items-center gap-1">{moveButtons(s, i)}</span>
-                        <button type="button" className={LINK_ACTION} disabled={busy !== null} onClick={() => setEditing(s.step_key)}>
-                          {tr("Rename")}
-                        </button>
-                        <button type="button" className={LINK_ACTION} disabled={busy !== null} onClick={() => void setActive(s, false)}>
-                          {tr("Switch off")}
-                        </button>
-                      </div>
-                    </td>
+                    {mayEdit ? (
+                      <td className="whitespace-nowrap px-3 py-1.5">
+                        <div className="flex items-center justify-end gap-3">
+                          <span className="flex items-center gap-1">{moveButtons(s, i)}</span>
+                          <button type="button" className={LINK_ACTION} disabled={busy !== null} onClick={() => setEditing(s.step_key)}>
+                            {tr("Rename")}
+                          </button>
+                          <button type="button" className={LINK_ACTION} disabled={busy !== null} onClick={() => void setActive(s, false)}>
+                            {tr("Switch off")}
+                          </button>
+                        </div>
+                      </td>
+                    ) : null}
                   </tr>
                 ),
               )}
@@ -393,11 +415,13 @@ function OnboardingTemplateBlock({ steps, onChanged }: { steps: TemplateStep[]; 
                   <td className="px-3 py-1.5 text-muted-foreground">—</td>
                   <td className="px-3 py-1.5 text-foreground">{s.label_en}</td>
                   <td className="px-3 py-1.5 text-muted-foreground">{s.label_fr}</td>
-                  <td className="whitespace-nowrap px-3 py-1.5 text-right">
-                    <button type="button" className={LINK_ACTION} disabled={busy !== null} onClick={() => void setActive(s, true)}>
-                      {tr("Switch on")}
-                    </button>
-                  </td>
+                  {mayEdit ? (
+                    <td className="whitespace-nowrap px-3 py-1.5 text-right">
+                      <button type="button" className={LINK_ACTION} disabled={busy !== null} onClick={() => void setActive(s, true)}>
+                        {tr("Switch on")}
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

@@ -30,6 +30,7 @@ const repo = require("./mailbox.repo");
 const mailRepo = require("./mail.repo");
 const access = require("./access");
 const limits = require("./limits");
+const { teamVisibility } = require("../triage/visibility");
 const { AppError } = require("../../../utils/errors");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
@@ -144,8 +145,9 @@ async function passOnDefault(client, conn) {
  */
 async function classify(client, connectionId, { kind, catalogueKey = null, entityId = null, department = null, actor = {} }) {
   const policy = await tenantPolicy(client);
+  // A shared mailbox is never PRIVATE (visibility.js), whatever the policy says.
   const visibility = kind === "SHARED"
-    ? (policy.shared_default_visibility || "TEAM")
+    ? teamVisibility(policy.shared_default_visibility)
     : (policy.personal_default_visibility || "PRIVATE");
 
   const patch = { kind, visibility, catalogue_key: catalogueKey, entity_id: entityId, department };
@@ -314,13 +316,17 @@ async function handover(client, id, { catalogueKey = null, department = null, ac
     if (taken) throw new AppError("CATALOGUE_TAKEN", `${entry.label_en} is already fulfilled by ${taken.email_address}.`, 409);
   }
   const policy = await tenantPolicy(client);
+  const visibility = teamVisibility(policy.shared_default_visibility);
   const row = await repo.updateConnection(client, id, {
     kind: "SHARED",
-    visibility: policy.shared_default_visibility || "TEAM",
+    visibility,
     catalogue_key: catalogueKey,
     department: department || conn.department || null,
     is_default: false,
   });
+  // The backlog is the point of a handover: the successor has to read it. Its
+  // conversations were PRIVATE to the old owner and become the team's now.
+  await repo.openThreadsToTeam(client, id, visibility);
   await passOnDefault(client, conn);
   if (actor.user_id) {
     await access.grant(client, { connectionId: id, userId: actor.user_id, role: "MANAGER", actor });

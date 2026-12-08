@@ -1383,6 +1383,10 @@ export function EntityDossier({
   // (MOD-09) and Public story the website's (MOD-29). A reader without the
   // module does not get the tab; a link to it lands on Overview.
   const canOpen = useCanOpenRoute();
+  // Corporate Entities is MOD-01. The dossier's own `capabilities` answer view,
+  // edit and approve; create and delete are asked here, because the nested
+  // collections post (create) and delete (delete) under their own grants.
+  const can = useCan("MOD-01");
   const canTreasury = canOpen("/master/treasury-accounts");
   const canWebsite = useCanUseModule("MOD-29");
   const tabs = TABS.filter(
@@ -1565,6 +1569,8 @@ export function EntityDossier({
   // hooks must not change count between renders. capabilitiesOf only builds a
   // four-boolean object, so memoising it would buy nothing anyway.
   const caps = capabilitiesOf(capabilities);
+  const mayAdd = caps.edit && can("create");
+  const mayRemove = caps.edit && can("delete");
 
   const status =
     e.registration_status || (e.is_active ? "ACTIVE" : "DEACTIVATED");
@@ -1902,7 +1908,7 @@ export function EntityDossier({
           field="registrations"
           description="Tax and trade identifiers, one row per country. This is what keeps a multi-country group compliant in each system."
           action={
-            caps.edit ? (
+            mayAdd ? (
               <Button
                 size="sm"
                 onClick={() =>
@@ -1961,6 +1967,7 @@ export function EntityDossier({
                   ) : null}
                 </Td>
                 <Td r>
+                  {(caps.approve || caps.edit) && (
                   <div className="flex flex-wrap justify-end gap-2">
                     {caps.approve && (
                       <Button
@@ -1987,18 +1994,21 @@ export function EntityDossier({
                         >
                           Edit
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            removeChild("registrations", r.registration_id)
-                          }
-                        >
-                          Remove
-                        </Button>
+                        {mayRemove && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              removeChild("registrations", r.registration_id)
+                            }
+                          >
+                            Remove
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
+                  )}
                 </Td>
               </tr>
             ))}
@@ -2050,7 +2060,7 @@ export function EntityDossier({
                     Open Tax module →
                   </Button>
                 )}
-                {caps.edit && (
+                {mayAdd && (
                   <Button
                     size="sm"
                     onClick={() =>
@@ -2156,15 +2166,17 @@ export function EntityDossier({
                         >
                           Edit
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            removeChild("tax-registrations", t.tax_registration_id)
-                          }
-                        >
-                          Remove
-                        </Button>
+                        {mayRemove && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              removeChild("tax-registrations", t.tax_registration_id)
+                            }
+                          >
+                            Remove
+                          </Button>
+                        )}
                       </>
                     )}
                   </Td>
@@ -2408,7 +2420,7 @@ export function EntityDossier({
                     Today
                   </Button>
                 )}
-                {caps.edit && (
+                {mayAdd && (
                   <Button
                     size="sm"
                     onClick={() =>
@@ -2571,13 +2583,15 @@ export function EntityDossier({
                           >
                             Edit
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => removeChild("people", p.person_id)}
-                          >
-                            Remove
-                          </Button>
+                          {mayRemove && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => removeChild("people", p.person_id)}
+                            >
+                              Remove
+                            </Button>
+                          )}
                         </>
                       )}
                     </Td>
@@ -2602,7 +2616,7 @@ export function EntityDossier({
             title="Directors, Officers and Signatories"
             description="One person can hold several roles: add them once and tick every role they hold, rather than adding a row per role."
             action={
-              caps.edit ? (
+              mayAdd ? (
                 <Button
                   size="sm"
                   onClick={() =>
@@ -2705,13 +2719,15 @@ export function EntityDossier({
                         >
                           Edit
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => removeChild("people", p.person_id)}
-                        >
-                          Remove
-                        </Button>
+                        {mayRemove && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => removeChild("people", p.person_id)}
+                          >
+                            Remove
+                          </Button>
+                        )}
                       </>
                     )}
                   </Td>
@@ -2729,7 +2745,7 @@ export function EntityDossier({
             field="address_registered"
             description="REGISTERED is the statutory office the letterhead prints: often not where people actually work."
             action={
-              caps.edit ? (
+              mayAdd ? (
                 <Button
                   size="sm"
                   onClick={() =>
@@ -2803,13 +2819,15 @@ export function EntityDossier({
                         >
                           Edit
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => removeChild("addresses", a.address_id)}
-                        >
-                          Remove
-                        </Button>
+                        {mayRemove && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => removeChild("addresses", a.address_id)}
+                          >
+                            Remove
+                          </Button>
+                        )}
                       </>
                     )}
                   </Td>
@@ -2822,7 +2840,7 @@ export function EntityDossier({
             title="Contacts"
             description="Departmental contact points for this entity: the AP inbox, the legal contact on a tender."
             action={
-              caps.edit ? (
+              mayAdd ? (
                 <Button
                   size="sm"
                   onClick={() =>
@@ -2912,13 +2930,15 @@ export function EntityDossier({
                         >
                           Edit
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => removeChild("contacts", c.contact_id)}
-                        >
-                          Remove
-                        </Button>
+                        {mayRemove && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => removeChild("contacts", c.contact_id)}
+                          >
+                            Remove
+                          </Button>
+                        )}
                       </>
                     )}
                   </Td>
@@ -3030,7 +3050,7 @@ export function EntityDossier({
             field="establishments"
             description="Sites that are not separate legal persons: a warehouse or branch office with its own tax-office reference but no separate books."
             action={
-              caps.edit ? (
+              mayAdd ? (
                 <Button
                   size="sm"
                   onClick={() =>
@@ -3107,15 +3127,17 @@ export function EntityDossier({
                         >
                           Edit
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            removeChild("establishments", s.establishment_id)
-                          }
-                        >
-                          Remove
-                        </Button>
+                        {mayRemove && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              removeChild("establishments", s.establishment_id)
+                            }
+                          >
+                            Remove
+                          </Button>
+                        )}
                       </>
                     )}
                   </Td>
@@ -3417,6 +3439,8 @@ function EntityDocumentCard({
   onToggle,
   canEdit,
   canApprove,
+  canRemove,
+  canUpload,
   verifyBusy,
   onVerify,
   onEdit,
@@ -3429,6 +3453,10 @@ function EntityDocumentCard({
   onToggle: () => void;
   canEdit: boolean;
   canApprove: boolean;
+  /** MOD-01 delete: the route that removes a document asks for it, not for edit. */
+  canRemove: boolean;
+  /** Vault create (MOD-64): attaching or replacing a scan is an upload. */
+  canUpload: boolean;
   verifyBusy: string | null;
   onVerify: () => void;
   onEdit: () => void;
@@ -3477,7 +3505,7 @@ function EntityDocumentCard({
         [tr("Expires"), doc.expires_on ? dateDmy(doc.expires_on) : "—"],
       ]}
       actions={
-        canEdit ? (
+        canEdit && canUpload ? (
           <ScanCardActions
             vaultId={doc.vault_id}
             docType="ENTITY_DOCUMENT"
@@ -3498,10 +3526,14 @@ function EntityDocumentCard({
                     </DropdownItem>
                   )}
                 <DropdownItem onSelect={onEdit}>{tr("Edit")}</DropdownItem>
-                <DropdownSeparator />
-                <DropdownItem destructive onSelect={onRemove}>
-                  {tr("Remove")}
-                </DropdownItem>
+                {canRemove && (
+                  <>
+                    <DropdownSeparator />
+                    <DropdownItem destructive onSelect={onRemove}>
+                      {tr("Remove")}
+                    </DropdownItem>
+                  </>
+                )}
               </>
             }
           />
@@ -3522,14 +3554,23 @@ function EntityDocumentCard({
                 disabled
               />
             )}
-            {canApprove && doc.vault_id && doc.verification_status !== "VERIFIED" && (
+            {((canApprove && doc.vault_id && doc.verification_status !== "VERIFIED") ||
+              canEdit) && (
               <MoreMenu label={tr("Document actions")}>
-                <DropdownItem
-                  onSelect={onVerify}
-                  disabled={verifyBusy === doc.document_id}
-                >
-                  {tr("Verify")}
-                </DropdownItem>
+                {canApprove && doc.vault_id && doc.verification_status !== "VERIFIED" && (
+                  <DropdownItem
+                    onSelect={onVerify}
+                    disabled={verifyBusy === doc.document_id}
+                  >
+                    {tr("Verify")}
+                  </DropdownItem>
+                )}
+                {canEdit && <DropdownItem onSelect={onEdit}>{tr("Edit")}</DropdownItem>}
+                {canEdit && canRemove && (
+                  <DropdownItem destructive onSelect={onRemove}>
+                    {tr("Remove")}
+                  </DropdownItem>
+                )}
               </MoreMenu>
             )}
           </>
@@ -3712,6 +3753,12 @@ function DocumentsTab({
   const [sharing, setSharing] = React.useState<null | "options" | "mail">(null);
   // Sending is Mail's (POST /mail/send, MOD-72 create); a ZIP needs only this tab.
   const mayMail = useCan("MOD-72");
+  // Corporate Entities (MOD-01): a new document is `create`, removing one is
+  // `delete`. A scan is a vault upload (MOD-64 `create`), a second grant.
+  const can = useCan("MOD-01");
+  const mayAddDoc = canEdit && can("create");
+  const mayRemoveDoc = canEdit && can("delete");
+  const mayUpload = canEdit && can("create", "MOD-64");
   const canMail = useCanUseModule("MOD-72") && mayMail("create");
   const [attachError, setAttachError] = React.useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(
@@ -3792,6 +3839,12 @@ function DocumentsTab({
       { key: "notes", label: "Notes", type: "textarea" },
     ],
     [typeList, establishments],
+  );
+  // The file field is an upload to the vault: a reader who may not upload is
+  // not offered it.
+  const formFields = React.useMemo(
+    () => (mayUpload ? fields : fields.filter((f) => f.key !== "scan_file")),
+    [fields, mayUpload],
   );
 
   async function save(values: Record<string, unknown>, id?: string) {
@@ -3910,7 +3963,7 @@ function DocumentsTab({
       title="Administrative Documents"
       description="Statutes, tax clearances, licences and insurance. Add each one and upload its file. Anything with an expiry date feeds the Renewals tab. Uploading marks the scan as scanned; use Verify after checking the file against the original. Tick documents to share them by email or download them together as a ZIP."
       action={
-        canEdit && (
+        mayAddDoc && (
           <Button size="sm" onClick={() => setAdding("new")}>
             Add document
           </Button>
@@ -3950,6 +4003,8 @@ function DocumentsTab({
             onToggle={() => toggleOne(doc.document_id)}
             canEdit={canEdit}
             canApprove={canApprove}
+            canRemove={mayRemoveDoc}
+            canUpload={mayUpload}
             verifyBusy={verifyBusy}
             onVerify={() => void verifyDocument(doc)}
             onEdit={() => setAdding(doc)}
@@ -4061,9 +4116,24 @@ function DocumentsTab({
               </Pill>
             </Td>
             <Td r>
+              {(canEdit ||
+                (canApprove &&
+                  doc.vault_id &&
+                  doc.verification_status !== "VERIFIED")) && (
               <div className="flex flex-wrap justify-end gap-2">
-                {canEdit && (
+                {mayUpload && (
                   <ScanAttachment
+                    vaultId={doc.vault_id}
+                    docType="ENTITY_DOCUMENT"
+                    entityRef={`entity_document:${doc.document_id}`}
+                    onAttached={(vaultId) => linkScan(doc, vaultId)}
+                    onError={setAttachError}
+                  />
+                )}
+                {canEdit && !mayUpload && doc.vault_id && (
+                  <ScanAttachment
+                    compact
+                    disabled
                     vaultId={doc.vault_id}
                     docType="ENTITY_DOCUMENT"
                     entityRef={`entity_document:${doc.document_id}`}
@@ -4092,16 +4162,19 @@ function DocumentsTab({
                     >
                       Edit
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onRemove(doc.document_id)}
-                    >
-                      Remove
-                    </Button>
+                    {mayRemoveDoc && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onRemove(doc.document_id)}
+                      >
+                        Remove
+                      </Button>
+                    )}
                   </>
                 )}
               </div>
+              )}
             </Td>
           </tr>
         ))}
@@ -4118,7 +4191,7 @@ function DocumentsTab({
       {adding && (
         <ChildModal
           title={adding === "new" ? "Add Document" : "Edit Document"}
-          fields={fields}
+          fields={formFields}
           initial={
             adding === "new"
               ? null

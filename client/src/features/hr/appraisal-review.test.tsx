@@ -193,6 +193,33 @@ describe("once released", () => {
     expect(screen.getByText("Your comments, required if you disagree.")).toBeInTheDocument();
   });
 
+  // Found filming My Workspace part 2: Postgres hands numerics back as strings at
+  // their column's scale, and the card printed them as stored, "Target 98.0000",
+  // "30.00%", a manager rating of "4.00".
+  it("prints the figures as numbers, not at the database's scale", () => {
+    show({
+      ...RELEASED,
+      overall_score: "3.8500",
+      lines: [
+        {
+          ...LINE,
+          target_value: "98.0000",
+          weight: "30.00",
+          self_rating: "3.00",
+          rating: "4.00",
+          evidence_rating: "3.50",
+        },
+      ],
+    } as unknown as MyReview);
+    expect(screen.getByText("Target 98")).toBeInTheDocument();
+    expect(screen.getByText("30%")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("3.5")).toBeInTheDocument();
+    expect(screen.getByText("3.85")).toBeInTheDocument();
+    expect(screen.queryByText(/\.0{2}/)).not.toBeInTheDocument();
+  });
+
   it("names the review's state in words, never the stored code", () => {
     show({ ...RELEASED, status: "DISPUTED", action: null, employee_comment: "No." });
     expect(screen.getByText("Disputed")).toBeInTheDocument();

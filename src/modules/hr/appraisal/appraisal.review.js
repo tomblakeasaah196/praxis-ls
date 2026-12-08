@@ -409,8 +409,7 @@ async function rateLine(client, { reviewId, appraisalId, rating, comments = null
             rated_at = now(),
             rated_by = $5,
             comments = coalesce($6, comments),
-            override_note = $7,
-            updated_at = now()
+            override_note = $7
       WHERE appraisal_id = $1 AND employee_id = $2
       RETURNING *`,
     [appraisalId, review.employee_id, rating, rating !== null,

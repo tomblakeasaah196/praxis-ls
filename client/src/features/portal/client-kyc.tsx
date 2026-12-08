@@ -36,6 +36,7 @@ import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import type { DocumentType } from "@/lib/masterdata-api";
 import type { StaffRequest } from "./client-portal-staff";
+import { useCan } from "@/lib/route-access";
 import { useReviewRequest } from "./use-review-request";
 import { standingOf, type DocumentStatus, type Standing } from "./client-kyc-rules";
 
@@ -53,6 +54,8 @@ const sentName = (r: StaffRequest) => r.title || r.doc_type_en || r.doc_type_fr 
  * Nothing renders when there is none — the documents below are the list.
  */
 export function ClientSentFiles({ clientId, onChanged }: { clientId: string; onChanged?: () => void }) {
+  // Accept and Send back are POST /portal/client-requests/:id/review: MOD-29 `edit`.
+  const mayEdit = useCan("MOD-29")("edit");
   const { rows, error, reload } = useList<StaffRequest>(`/portal/client-requests?client_id=${encodeURIComponent(clientId)}`);
   const toast = useToast();
   const review = useReviewRequest(() => {
@@ -104,7 +107,7 @@ export function ClientSentFiles({ clientId, onChanged }: { clientId: string; onC
               <Button size="sm" variant="outline" onClick={() => void open(r)}>
                 {tr("Open file")}
               </Button>
-              {r.status === "SUBMITTED" ? (
+              {r.status === "SUBMITTED" && mayEdit ? (
                 <>
                   <Button size="sm" variant="outline" loading={review.busy === r.client_request_id} onClick={() => void review.sendBack(r)}>
                     {tr("Send back")}

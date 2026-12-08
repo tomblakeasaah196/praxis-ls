@@ -513,6 +513,7 @@ function Inspector({
               }}
             />
           </Field>
+          {!readOnly && (
           <div>
             <p className="micro mb-1 text-muted-foreground">{tr("Insert a fact")}</p>
             <div className="flex flex-wrap gap-1">
@@ -540,6 +541,7 @@ function Inspector({
               ))}
             </div>
           </div>
+          )}
         </>
       )}
 
@@ -548,6 +550,7 @@ function Inspector({
        * would not drag down). Up/down walk the block through its stack, then
        * row by row, then across into the other zone.
        */}
+      {!readOnly && (
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
@@ -571,6 +574,7 @@ function Inspector({
           {block.zone === "header" ? tr("Move to footer") : tr("Move to header")}
         </Button>
       </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <Field label={tr("Align")}>
@@ -670,7 +674,7 @@ function Inspector({
           onCheckedChange={(v) => onPlace({ visible: v === true })}
           label={tr("Show on documents")}
         />
-        {block.custom && (
+        {block.custom && !readOnly && (
           <Button size="sm" variant="destructive" disabled={busy || readOnly} onClick={onRemoveLine}>
             {tr("Remove line")}
           </Button>
