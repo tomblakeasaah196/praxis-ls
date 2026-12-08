@@ -169,12 +169,18 @@ export function WebsitePagesPage() {
           >
             {tr("Content")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setPublishing(r)}>
-            {r.is_published ? tr("Unpublish") : tr("Publish")}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setDeleting(r)}>
-            {tr("Delete")}
-          </Button>
+          {/* Publishing and deleting a page are `edit` on MOD-29
+              (site_content.routes.js); Content opens it to read. */}
+          {can("edit") && (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setPublishing(r)}>
+                {r.is_published ? tr("Unpublish") : tr("Publish")}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setDeleting(r)}>
+                {tr("Delete")}
+              </Button>
+            </>
+          )}
         </RowActions>
       ),
     },

@@ -261,7 +261,10 @@ export function WebsiteInsightsPage() {
     {
       key: "_a",
       label: "",
-      render: (r) => (
+      // Edit, Publish, Pin and Delete are all `edit` on MOD-29
+      // (insight.routes.js); a reader gets no cell at all.
+      render: (r) =>
+        can("edit") ? (
         <RowActions>
           <Button
             size="sm"
@@ -309,7 +312,7 @@ export function WebsiteInsightsPage() {
             {tr("Delete")}
           </Button>
         </RowActions>
-      ),
+        ) : null,
     },
   ];
 

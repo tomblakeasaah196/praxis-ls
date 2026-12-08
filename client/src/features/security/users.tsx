@@ -623,33 +623,39 @@ export function UsersPage() {
       label: "",
       render: (r) => (
         <RowActions>
-          {/* Safer than handing out a password: they set their own, and the
-              administrator never sees it. Shown for everybody, because an
-              expired invitation and a forgotten password are the same errand. */}
-          <Button
-            size="sm"
-            variant="outline"
-            loading={inviting === r.user_id}
-            disabled={Boolean(inviting)}
-            onClick={() => resendInvite(r)}
-          >
-            Invite
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setPwTarget(r)}>
-            Password
-          </Button>
-          {r.is_2fa_enabled && (
-            <Button size="sm" variant="outline" onClick={() => void resetMfa(r)}>
-              Reset MFA
-            </Button>
+          {/* Invite, Password, Reset MFA and Edit are all `edit` on MOD-67
+              (app_user.routes.js). Access opens the person to read. */}
+          {can("edit") && (
+            <>
+              {/* Safer than handing out a password: they set their own, and the
+                  administrator never sees it. Shown for everybody, because an
+                  expired invitation and a forgotten password are the same errand. */}
+              <Button
+                size="sm"
+                variant="outline"
+                loading={inviting === r.user_id}
+                disabled={Boolean(inviting)}
+                onClick={() => resendInvite(r)}
+              >
+                Invite
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setPwTarget(r)}>
+                Password
+              </Button>
+              {r.is_2fa_enabled && (
+                <Button size="sm" variant="outline" onClick={() => void resetMfa(r)}>
+                  Reset MFA
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setForm({ user: r })}
+              >
+                Edit
+              </Button>
+            </>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setForm({ user: r })}
-          >
-            Edit
-          </Button>
           <Button size="sm" variant="outline" onClick={() => openUser(r.user_id)}>
             {tr("Access")}
           </Button>

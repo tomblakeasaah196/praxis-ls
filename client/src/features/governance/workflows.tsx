@@ -31,16 +31,18 @@ import { useCan } from "@/lib/route-access";
 function Toggle({
   on,
   busy,
+  disabled,
   onClick,
 }: {
   on: boolean;
   busy?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       onClick={onClick}
-      disabled={busy}
+      disabled={busy || disabled}
       role="switch"
       aria-checked={on}
       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${on ? "bg-primary" : "bg-[rgb(var(--ink-3)/0.3)]"} ${busy ? "opacity-60" : ""}`}
@@ -271,6 +273,9 @@ function WorkflowDrawer({
     () => wf.listSteps(workflow.workflow_id),
     [workflow.workflow_id],
   );
+  // Adding and removing a step are `edit` on MOD-67 (workflow.routes.js). A
+  // role that can only read still opens the chain to read it.
+  const can = useCan("MOD-67");
   const [adding, setAdding] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   const chain = (steps.data || [])
@@ -319,9 +324,11 @@ function WorkflowDrawer({
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <span className="micro uppercase tracking-wide">{tr("Approval chain")}</span>
-          <Button size="sm" onClick={() => setAdding(true)}>
-            Add step
-          </Button>
+          {can("edit") && (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              Add step
+            </Button>
+          )}
         </div>
         {steps.loading ? (
           <div className="py-6 text-center micro">{tr("Loading…")}</div>
@@ -354,14 +361,16 @@ function WorkflowDrawer({
                   )}
                   <span className="micro">· {band(s)}</span>
                 </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  loading={busy === s.workflow_step_id}
-                  onClick={() => remove(s)}
-                >
-                  Remove
-                </Button>
+                {can("edit") && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    loading={busy === s.workflow_step_id}
+                    onClick={() => remove(s)}
+                  >
+                    Remove
+                  </Button>
+                )}
               </li>
             ))}
           </ol>
@@ -516,6 +525,7 @@ export function WorkflowsPage() {
         <Toggle
           on={!!w.is_active}
           busy={busy === w.workflow_id}
+          disabled={!can("edit")}
           onClick={() => toggleActive(w)}
         />
       ),
@@ -523,13 +533,15 @@ export function WorkflowsPage() {
     {
       key: "_a",
       label: "",
-      render: (w) => (
-        <RowActions>
-          <Button size="sm" variant="outline" onClick={() => setView(w)}>
-            Edit chain
-          </Button>
-        </RowActions>
-      ),
+      // A reader opens the chain by its row; the button is the editor's.
+      render: (w) =>
+        can("edit") ? (
+          <RowActions>
+            <Button size="sm" variant="outline" onClick={() => setView(w)}>
+              Edit chain
+            </Button>
+          </RowActions>
+        ) : null,
     },
   ];
 

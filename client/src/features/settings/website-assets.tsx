@@ -57,6 +57,7 @@ import { FilePicker } from "@/components/ui/image-upload";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl, type UploadProfile } from "@/lib/image-compress";
+import { useCan } from "@/lib/route-access";
 
 /**
  * What each slot is called, in words a marketing administrator recognises.
@@ -138,6 +139,13 @@ export function AssetSlotField({
   disabled?: boolean;
 }) {
   const spec = api.ASSET_SLOTS[slot];
+  // The grant `mediaSlotGate` asks for (site_settings.routes.js): an entity
+  // cover is `edit` on Master Data (MOD-01) or the website (MOD-29), every
+  // other slot `edit` on MOD-29. A role without it sees the image and nothing
+  // to change it with.
+  const can = useCan("MOD-29");
+  const mayWrite =
+    slot === "entity-cover" ? can("edit") || can("edit", "MOD-01") : can("edit");
   const [provenance, setProvenance] = React.useState<api.AssetProvenance>("owned");
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
@@ -233,6 +241,7 @@ export function AssetSlotField({
           </div>
         )}
 
+        {mayWrite && (
         <div className="min-w-[240px] flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <FilePicker
@@ -302,6 +311,7 @@ export function AssetSlotField({
             </p>
           ) : null}
         </div>
+        )}
       </div>
     </Field>
   );
