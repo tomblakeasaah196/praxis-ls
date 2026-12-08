@@ -95,6 +95,18 @@ const getConnection = (client, id) => getById(client, "email_connection", "email
 const updateConnection = (client, id, patch) =>
   updateOne(client, "email_connection", "email_connection_id", id, patch);
 
+/**
+ * Open every Private conversation of a mailbox to its members, as `visibility`
+ * (TEAM or COMPANY). Used when a personal mailbox is handed to a team: a shared
+ * mailbox has no Private mail (triage/visibility.js). Returns how many moved.
+ */
+const openThreadsToTeam = (client, connectionId, visibility) =>
+  client.query(
+    `UPDATE email_thread SET visibility = $2
+      WHERE email_connection_id = $1 AND visibility = 'PRIVATE'`,
+    [connectionId, visibility],
+  ).then((r) => r.rowCount || 0);
+
 /** Every live personal mailbox one person owns, oldest first (14780: there may be several). */
 const personalAllFor = (client, userId) =>
   client.query(
@@ -251,7 +263,7 @@ const sweepSendWindows = (client) =>
 
 module.exports = {
   listCatalogue, getCatalogueEntry, upsertCatalogueEntry, updateCatalogueEntry,
-  listAll, listForUser, getConnection, updateConnection, personalAllFor, connectionForCatalogue,
+  listAll, listForUser, getConnection, updateConnection, openThreadsToTeam, personalAllFor, connectionForCatalogue,
   listMembers, liveMember, insertMember, setMemberRole, revokeMember, revokeAllForUser,
   recordAccessAudit, listAccessAudit,
   sendCounts, bumpSendWindow, sweepSendWindows,

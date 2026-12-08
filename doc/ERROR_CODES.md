@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (811)
+## All codes (812)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -721,6 +721,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SESSION_EXPIRED` | 401 | 3× | — |
 | `SESSION_REVOKED` | 401 | 9× | — |
 | `SETUP_REQUIRED` | 400 | 1× | — |
+| `SHARED_MAILBOX_NOT_PRIVATE` | — | 1× | — |
 | `SHIFT_DONE_TODAY` | 409 | 1× | — |
 | `SIBLING_MODE_TAKEN` | — | 1× | — |
 | `SIDE_ALREADY_COMPLETE` | 409 | 1× | — |
