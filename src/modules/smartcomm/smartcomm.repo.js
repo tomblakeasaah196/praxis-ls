@@ -5,6 +5,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne, jsonbFields } = require("../../shared/db/query-helpers");
+const { AppError } = require("../../utils/errors");
 
 // ── Channels (comms_group) ──
 const insertChannel = (client, data) => insertOne(client, "comms_group", data);
@@ -65,8 +66,54 @@ const MISSED_CALLS_SQL =
  * conversation was made. WhatsApp's rule: pinned chats stay on top, and a
  * message or a call moves its chat to the top of the rest.
  */
+/*
+ * PAGED BY POSITION, NOT BY OFFSET (8 Dec 2026). The list showed the first 50
+ * and stopped: a 51st conversation was unreachable, and the search box only
+ * filtered the 50 already on screen. It pages now, and an OFFSET would page
+ * badly here, because the order is live: a message into a conversation on page
+ * three moves it to the top between two reads, every row below it shifts down
+ * by one, and the next OFFSET skips the conversation on the boundary.
+ *
+ * So each row carries `list_cursor`, its place in the order (pinned, last
+ * activity at full microsecond precision, id) as one opaque string, and
+ * `?after=` that string starts the next page after that row wherever the rows
+ * above it have moved. `?q=` matches the conversation's name, the DIRECT
+ * partner's name and the topic, folded the way ⌘K folds, so "timothee" finds
+ * "Timothée" on a page the reader has not loaded.
+ */
+const ACTIVITY_SQL = "GREATEST(lmt.created_at, lc.started_at, g.created_at)";
+const LIST_CURSOR_RE = /^([01])\|(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6})\|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const escapeLike = (s) => String(s).replace(/[\\%_]/g, (m) => `\\${m}`);
+const firstOf = (v) => (Array.isArray(v) ? v[0] : v);
+
+function channelListFilters(q, params) {
+  const where = [];
+  const after = firstOf(q.after);
+  if (after !== undefined && after !== null && after !== "") {
+    const m = LIST_CURSOR_RE.exec(String(after));
+    // A cursor this server did not write is a bad request, not "start again":
+    // answering page one to it would hand the reader fifty duplicates.
+    if (!m) throw new AppError("INVALID_CURSOR", "This list position is not one the server gave out", 400);
+    params.push(Number(m[1]), m[2], m[3]);
+    const [p, at, id] = [params.length - 2, params.length - 1, params.length];
+    const t = `($${at}::timestamp AT TIME ZONE 'UTC')`;
+    where.push(`(m.is_pinned::int < $${p} OR (m.is_pinned::int = $${p} AND (${ACTIVITY_SQL} < ${t} ` +
+      `OR (${ACTIVITY_SQL} = ${t} AND g.group_id > $${id}::uuid))))`);
+  }
+  const term = String(firstOf(q.q) ?? "").trim().slice(0, 100);
+  if (term) {
+    params.push(`%${escapeLike(term)}%`);
+    const n = params.length;
+    where.push(`(search_fold(g.name) LIKE search_fold($${n}) OR search_fold(partner.full_name) LIKE search_fold($${n}) ` +
+      `OR search_fold(g.topic) LIKE search_fold($${n}))`);
+  }
+  return where.map((w) => " AND " + w).join("");
+}
+
 async function listChannelsForUser(client, userId, q = {}) {
   const { limit, offset } = page(q);
+  const params = [userId, limit, offset];
+  const filters = channelListFilters(q, params);
   const { rows } = await client.query(
     "SELECT g.*, m.is_pinned, m.is_muted, m.last_read_at, " +
       "  (SELECT COUNT(*)::int FROM comms_message x WHERE x.group_id = g.group_id AND x.deleted_at IS NULL " +
@@ -74,7 +121,9 @@ async function listChannelsForUser(client, userId, q = {}) {
       "   + " + MISSED_CALLS_SQL + " AS unread, " +
       "  " + MISSED_CALLS_SQL + " AS missed_calls, " +
       "  " + PARTNER_SQL + ", " +
-      "  GREATEST(lmt.created_at, lc.started_at, g.created_at) AS last_activity_at, " +
+      "  " + ACTIVITY_SQL + " AS last_activity_at, " +
+      "  m.is_pinned::int::text || '|' || to_char(" + ACTIVITY_SQL + " AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US') " +
+      "    || '|' || g.group_id::text AS list_cursor, " +
       "  CASE WHEN lc.call_id IS NULL THEN NULL ELSE json_build_object(" +
       "    'call_id', lc.call_id, 'caller_id', lc.caller_id, 'callee_id', lc.callee_id, 'status', lc.status, " +
       "    'duration_seconds', lc.duration_seconds, 'started_at', lc.started_at) END AS last_call, " +
@@ -99,8 +148,8 @@ async function listChannelsForUser(client, userId, q = {}) {
       "  ORDER BY x.created_at DESC LIMIT 1) lmt ON true " +
       "LEFT JOIN LATERAL (SELECT c.call_id, c.caller_id, c.callee_id, c.status, c.duration_seconds, c.started_at " +
       "  FROM comms_call c WHERE c.group_id = g.group_id ORDER BY c.started_at DESC LIMIT 1) lc ON true " +
-      "WHERE g.status = 'ACTIVE' ORDER BY m.is_pinned DESC, last_activity_at DESC, g.group_id LIMIT $2 OFFSET $3",
-    [userId, limit, offset],
+      "WHERE g.status = 'ACTIVE'" + filters + " ORDER BY m.is_pinned DESC, last_activity_at DESC, g.group_id LIMIT $2 OFFSET $3",
+    params,
   );
   return rows;
 }
@@ -226,12 +275,41 @@ async function setDelivery(client, id, delivery) {
   const { rows } = await client.query("UPDATE comms_message SET delivery = $2 WHERE message_id = $1 RETURNING *", [id, delivery]);
   return rows[0] || null;
 }
-async function listMessages(client, groupId, { limit = 50, before = null } = {}) {
-  const params = [groupId, Math.min(Math.max(limit, 1), 200)];
+/**
+ * One page of a conversation, newest page first, each page chronological.
+ *
+ * THE CURSOR IS A MESSAGE, NOT A TIME. The thread used to page on
+ * `created_at < $before`, with `before` read off the oldest bubble on screen.
+ * That value has been through JSON, which keeps milliseconds while the column
+ * keeps microseconds, so a message a few hundred microseconds older than the
+ * cursor compared as NEWER and was never on any page. And a forward to several
+ * people writes its rows in one transaction, which gives them one `now()`: a
+ * strict `<` on the time alone skipped every one of them that fell on a page
+ * boundary. `beforeId` names the oldest message the reader holds and the
+ * comparison is on (created_at, message_id), read in SQL at full precision, so
+ * no message falls between two pages and none is on both.
+ *
+ * One row past the limit is read to say whether an older page exists, so the
+ * thread never offers to load a page that turns out to be empty.
+ */
+async function listMessagesPage(client, groupId, { limit = 50, before = null, beforeId = null } = {}) {
+  const n = Math.min(Math.max(Number(limit) || 50, 1), 200);
+  const params = [groupId, n + 1];
   let where = "group_id = $1";
-  if (before) { params.push(before); where += " AND created_at < $3"; }
-  const { rows } = await client.query("SELECT * FROM comms_message WHERE " + where + " ORDER BY created_at DESC LIMIT $2", params);
-  return rows.reverse(); // chronological
+  if (beforeId) {
+    params.push(beforeId);
+    where += " AND (created_at, message_id) < (SELECT c.created_at, c.message_id FROM comms_message c " +
+      "WHERE c.message_id = $3 AND c.group_id = $1)";
+  } else if (before) {
+    params.push(before);
+    where += " AND created_at < $3";
+  }
+  const { rows } = await client.query(
+    "SELECT * FROM comms_message WHERE " + where + " ORDER BY created_at DESC, message_id DESC LIMIT $2", params);
+  return { messages: rows.slice(0, n).reverse(), hasMore: rows.length > n }; // chronological
+}
+async function listMessages(client, groupId, opts = {}) {
+  return (await listMessagesPage(client, groupId, opts)).messages;
 }
 
 // ── Reactions / stars / search ──
@@ -572,7 +650,7 @@ async function listColleagues(client, q = {}) {
 module.exports = {
   insertChannel, getChannel, getChannelEnriched, listChannelsForUser, findDirectChannel, findCustomerThread, findDossierChannel, updateChannel,
   addMember, removeMember, listMembers, findMember, setMemberFlag, touchPresence,
-  insertMessage, getMessage, editMessage, softDeleteMessage, setDelivery, listMessages,
+  insertMessage, getMessage, editMessage, softDeleteMessage, setDelivery, listMessages, listMessagesPage,
   toggleReaction, listReactions, toggleStar, listStarredForUser, searchMessages,
   markChannelRead, unreadCountForUser,
   markDelivered, receiptMembers, messageReceipts, findMessageByClientRef, listCallsForThread,

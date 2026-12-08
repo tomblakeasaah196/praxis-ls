@@ -232,6 +232,9 @@ export type Channel = {
   /** The other member's last presence beat — DIRECT channels only. Render
    *  day-first under the name when they are offline (see presence.ts). */
   partner_last_seen_at?: string | null;
+  /** This row's place in the list's order, as the server wrote it. Passed back
+   *  as `after` it starts the next page after this row (channel-pages.ts). */
+  list_cursor?: string | null;
 };
 
 export type Colleague = {
@@ -316,7 +319,20 @@ export const testSendEmail = (body: { to: string; purpose?: string }) =>
     { method: "POST", body },
   );
 
-export const listChannels = () => tenant<Channel[]>("/smartcomm/channels");
+/**
+ * The reader's conversations, newest activity first, one page at a time
+ * (features/comms/channel-pages.ts). `after` is the `list_cursor` of the last
+ * row already held; `q` searches every conversation by name, not only the ones
+ * on screen. Without `limit` the server's page is 50.
+ */
+export const listChannels = (opts: { q?: string; after?: string | null; limit?: number } = {}) => {
+  const p = new URLSearchParams();
+  if (opts.limit) p.set("limit", String(opts.limit));
+  if (opts.q && opts.q.trim()) p.set("q", opts.q.trim());
+  if (opts.after) p.set("after", opts.after);
+  const qs = p.toString();
+  return tenant<Channel[]>(`/smartcomm/channels${qs ? `?${qs}` : ""}`);
+};
 export const getChannel = (id: string) =>
   tenant<Channel>(`/smartcomm/channels/${id}`);
 export const createChannel = (body: {
@@ -334,17 +350,27 @@ export const createChannel = (body: {
  * preview cache", which renders as plain links — the same thing a `REFUSED` or a
  * dead third party renders as, and the reason the bubble needs no version check.
  */
-export const getThread = (id: string) =>
-  tenant<{
-    group_id: string;
-    messages: CommMessage[];
-    links?: ThreadLinks;
-    /** The reader's own call-summary drafts in this conversation, newest
-     *  first: pinned above the composer until sent or discarded. */
-    pending_call_summaries?: PendingCallSummary[];
-    /** The calls inside this page, oldest first, for the thread's call lines. */
-    calls?: ChatCall[];
-  }>(`/smartcomm/channels/${id}/messages`);
+export type ThreadPage = {
+  group_id: string;
+  /** An older page exists. Absent from a server that predates paging: read as
+   *  false, so nothing is offered that cannot be fetched. */
+  has_more?: boolean;
+  messages: CommMessage[];
+  links?: ThreadLinks;
+  /** The reader's own call-summary drafts in this conversation, newest
+   *  first: pinned above the composer until sent or discarded. */
+  pending_call_summaries?: PendingCallSummary[];
+  /** The calls inside this page, oldest first, for the thread's call lines. */
+  calls?: ChatCall[];
+};
+/**
+ * A page of the conversation: the latest, or with `beforeId` the page just
+ * older than that message (the oldest one the reader holds).
+ */
+export const getThread = (id: string, opts: { beforeId?: string | null } = {}) =>
+  tenant<ThreadPage>(
+    `/smartcomm/channels/${id}/messages${opts.beforeId ? `?before_id=${encodeURIComponent(opts.beforeId)}` : ""}`,
+  );
 export const postMessage = (
   id: string,
   body: string,

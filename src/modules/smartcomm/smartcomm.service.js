@@ -416,15 +416,36 @@ async function deleteMessage(client, { messageId, actor }) {
  * bubbles used to be one query because a bubble was a line of text; the cost of
  * making them rich is paid once per page, not once per bubble.
  */
-async function thread(client, { groupId, actor, limit, before, erpAllow = new Set(), tenantMeta = null, env = "live", erpDb = null }) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function thread(client, { groupId, actor, limit, before, beforeId, erpAllow = new Set(), tenantMeta = null, env = "live", erpDb = null }) {
   await assertMember(client, groupId, actor.user_id);
   await repo.touchPresence(client, groupId, actor.user_id);
   // `before` is a query-string value and can arrive as an array (`?before=x&
   // before=y`), which node-postgres would serialise as a Postgres array literal
   // against a timestamptz comparison — a 500 rather than a page of messages.
   // The first value is the right reading here: a cursor has one position.
-  const cursor = Array.isArray(before) ? before[0] : before;
-  const messages = await repo.listMessages(client, groupId, { limit: Number(limit) || 50, before: cursor || null });
+  const timeCursor = (Array.isArray(before) ? before[0] : before) || null;
+  /* `before_id` is the cursor the thread pages on (8 Dec 2026): the oldest
+   * message the reader holds. Why a message and not its time is on
+   * `listMessagesPage`. It must be a message OF THIS conversation: a cursor
+   * from another one is refused rather than answered with an empty page, which
+   * would read on screen as "this is where the conversation starts". */
+  const idCursor = (Array.isArray(beforeId) ? beforeId[0] : beforeId) || null;
+  let cursorAt = timeCursor;
+  if (idCursor) {
+    const at = UUID_RE.test(String(idCursor)) ? await repo.getMessage(client, String(idCursor)) : null;
+    if (!at || at.group_id !== groupId) {
+      throw new AppError("INVALID_CURSOR", "That message is not in this conversation", 400);
+    }
+    cursorAt = at.created_at;
+  }
+  const cursor = idCursor || timeCursor;
+  const pageLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+  const page = await repo.listMessagesPage(client, groupId, {
+    limit: pageLimit, before: idCursor ? null : timeCursor, beforeId: idCursor,
+  });
+  const { messages } = page;
   const ids = messages.map((m) => m.message_id);
 
   const [attachments, reactions, starred] = await Promise.all([
@@ -500,20 +521,24 @@ async function thread(client, { groupId, actor, limit, before, erpAllow = new Se
 
   // The ticks on the reader's own messages (15030), from the members' delivered
   // and read watermarks, and the calls that fall inside this page so the thread
-  // can say "Missed voice call" at the moment it happened. A full page starts at
-  // its oldest message; older calls belong to the older page.
-  const pageLimit = Number(limit) || 50;
+  // can say "Missed voice call" at the moment it happened. A page with an
+  // older page behind it starts at its oldest message; older calls belong to
+  // the older page. The last page has no floor, so the calls placed before the
+  // first message are on it.
   const [members, calls] = await Promise.all([
     repo.receiptMembers(client, groupId),
     repo.listCallsForThread(client, groupId, {
-      since: messages.length >= pageLimit && messages[0] ? messages[0].created_at : null,
-      until: cursor || null,
+      since: page.hasMore && messages[0] ? messages[0].created_at : null,
+      until: cursorAt || null,
     }),
   ]);
   const withTicks = receipts.deriveDelivery(messages, members, actor.user_id);
 
   return {
     group_id: groupId,
+    // Whether there is an older page: the thread loads it as the reader nears
+    // the top, and stops offering it when this is false.
+    has_more: page.hasMore,
     pending_call_summaries: pendingCallSummaries,
     calls,
     messages: withTicks.map((m) => ({
