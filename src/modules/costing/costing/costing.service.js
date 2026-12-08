@@ -328,11 +328,15 @@ async function resolveRate(client, { currencyCode, explicit }) {
     });
     const rate = Number(hit && hit.rate);
     if (Number.isFinite(rate) && rate > 0) return rate;
+    throw new Error(`FX lookup for ${code}->XAF returned an unusable rate`);
   } catch (err) {
-    // @silent:expected — no quote on file for this pair/date is ordinary (a
-    // currency added this morning, a weekend with no sync). The sheet stays
-    // valid in its own currency and the operator can type the rate.
-    logger.info({ err: err && err.message, currency: code }, "no FX quote for costing; defaulting rate to 1");
+    // @silent:expected — ONLY "no quote on file for this pair/date" is
+    // ordinary (a currency added this morning, a weekend with no sync): the
+    // sheet stays valid in its own currency and the operator can type the
+    // rate. Anything else must not price the sheet at 1: it propagates and is
+    // recorded as a fault (audit 08/12, money).
+    if (!err || err.code !== "NO_FX_RATE") throw err;
+    logger.info({ err: err.message, currency: code }, "no FX quote for costing; defaulting rate to 1");
   }
   return 1;
 }
@@ -1105,4 +1109,6 @@ module.exports = {
   createDraft, updateDraft, setStatus, unlockTransition, get, budget,
   list, listPaged, kpis, suggestLines, priceLine, fxRate, gate, nudge,
   validatorCandidates: (client) => repo.validatorCandidates(client),
+  /* Exported for the unit tests: the rate a sheet is stamped with. */
+  resolveRate,
 };

@@ -379,9 +379,17 @@ async function nativeToBase(client, { amount, code, date }) {
       const row = await currencyService.rateFor(client, { base: b, quote: q, date });
       const rate = Number(row && row.rate);
       return Number.isFinite(rate) && rate > 0 ? rate : null;
-    } catch {
-      /* @silent:storage — an unpriced pair is an expected tenant state (FX
-         feed not configured yet), not a failure of the AI call being metered. */
+    } catch (err) {
+      /* @silent:expected — an unpriced pair (NO_FX_RATE) is an expected tenant
+         state (FX feed not configured yet). Anything else is a fault, recorded
+         without failing the AI call being metered (audit 08/12). */
+      if (!err || err.code !== "NO_FX_RATE") {
+        // Required here, not at the top: the reporter pulls in the log scrubber,
+        // which every module that loads this one would then load at import time.
+        require("../../../shared/observability/error-reporter").report(err, {
+          origin: "server", severity: "error", route: "ai.usage.fx", extra: { from: b, to: q },
+        });
+      }
       return null;
     }
   };
@@ -553,6 +561,6 @@ module.exports = {
   recentHealthEvents,
   listFeatures, setFeature, testVendor,
   budgetStatus, setMonthlyCap, overview, alertAdmins, canUseFeature, isFeatureEnabled, tenantSwitchFor, recordUsage, listUsage, audioBudget,
-  onLedger, monthOf,
+  onLedger, monthOf, nativeToBase,
   listVendors, getVendor, setVendor, getVendorConfig,
 };
