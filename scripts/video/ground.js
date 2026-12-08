@@ -400,7 +400,7 @@ async function ensureWorkspaceData(log = console.warn) {
 
     // His calendar: a meeting Nadège organised, a call of his own, a delivery later in the week.
     const meeting = await service.createEvent(client, ctx(nadege), {
-      title: "Weekly operations meeting", event_type: "MEETING", location: "Douala office, meeting room",
+      title: "Weekly operations meeting", event_type: "meeting", location: "Douala office, meeting room",
       start_at: "2026-12-01T14:00", end_at: "2026-12-01T15:00",
       participants: [{ user_id: brice.user_id }, { user_id: carine.user_id }, { user_id: patrick.user_id }],
       reminders: [{ reminder_minutes: 15 }],
@@ -408,15 +408,15 @@ async function ensureWorkspaceData(log = console.warn) {
     const mine = (meeting.participants || []).find((p) => p.user_id === brice.user_id);
     if (mine) await service.respondParticipant(client, ctx(brice), meeting.calendar_event_id, mine.calendar_participant_id || mine.participant_id, "ACCEPTED");
     await service.createEvent(client, ctx(brice), {
-      title: "Call with the shipping line", event_type: "CALL",
+      title: "Call with the shipping line", event_type: "call",
       start_at: "2026-12-01T11:00", end_at: "2026-12-01T11:30",
     });
     await service.createEvent(client, ctx(brice), {
-      title: "Container delivery to the client", event_type: "DELIVERY", location: "Bonabéri warehouse",
+      title: "Container delivery to the client", event_type: "delivery", location: "Bonabéri warehouse",
       start_at: "2026-12-03T08:00", end_at: "2026-12-03T12:00",
     });
     await service.createEvent(client, ctx(brice), {
-      title: "Port authority audit", event_type: "VISIT", all_day: true,
+      title: "Port authority audit", event_type: "visit", all_day: true,
       start_at: "2026-12-10", end_at: "2026-12-10",
     });
 
