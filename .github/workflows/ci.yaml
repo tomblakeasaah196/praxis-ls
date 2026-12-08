@@ -1431,8 +1431,19 @@ jobs:
         # shared libraries headless Chromium needs on a bare runner; the version
         # is pinned by @playwright/test in package.json (exact, not caret) so the
         # browser and the runner cannot drift apart between builds.
+        #
+        # TIME-BOXED. On 08/12/2026 this download hung on main for 75 minutes
+        # with no output. Main runs are never cancelled in progress (see the
+        # `concurrency` block), so the hang held every deploy queued behind it
+        # and would have kept doing so until GitHub's 6-hour job limit. Each
+        # attempt now gets 5 minutes and one retry; the step-level limit is
+        # the backstop, so a stuck mirror fails red in minutes instead.
         if: matrix.app == 'client'
-        run: npm run e2e:install --prefix client
+        timeout-minutes: 12
+        run: |
+          timeout --kill-after=30s 300 npm run e2e:install --prefix client \
+            || { echo "::warning::Chromium install did not finish in 5 minutes; retrying once"; \
+                 timeout --kill-after=30s 300 npm run e2e:install --prefix client; }
 
       - name: Desktop layout gate
         # Phase 5. Phases 3 and 4 BOTH measured the app in a real browser at
