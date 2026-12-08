@@ -11,6 +11,7 @@ const registry = require("../../services/tenant/registry.service");
 const mail = require("../../modules/mail/mail/mail.service");
 const repo = require("../../modules/mail/mail/mail.repo");
 const brake = require("../../modules/mail/mail/sync-brake");
+const stopping = require("../stopping");
 
 module.exports = async function mailSync(job) {
   const { tenantMeta, env = "live" } = job.data || {};
@@ -19,6 +20,13 @@ module.exports = async function mailSync(job) {
     const conns = await repo.listSyncable(c);
     const results = [];
     for (const conn of conns) {
+      // The worker is stopping (a deploy): start no more mailboxes. What was
+      // read so far is kept, and the next run, a minute after the new worker
+      // is up, starts from it. Fault c8cc52b5: this run used to be killed.
+      if (stopping.isStopping()) {
+        results.push({ connection: conn.email_connection_id, paused: true });
+        continue;
+      }
       // A mailbox that keeps failing is not polled every minute: a refused
       // sign-in waits for a person, anything else waits longer each time.
       // This is the SCHEDULE's rule only; Test and Sync Now never come here.
@@ -34,7 +42,7 @@ module.exports = async function mailSync(job) {
       // vendor call per file and must not sit inside the sync loop, where it
       // would make a mailbox appear broken for the length of a first sync.
       results.push(await mail.syncConnection(c, conn.email_connection_id, {
-        slug: tenantMeta.slug, tenantMeta, env,
+        slug: tenantMeta.slug, tenantMeta, env, stopRequested: stopping.isStopping,
       }));
     }
     return { connections: conns.length, results };

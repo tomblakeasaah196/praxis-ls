@@ -1192,8 +1192,17 @@ async function syncConnection(client, id, ctx = {}) {
   const perFolder = [];
   let anyFolderSucceeded = false;
   let lastError = null;
+  // The worker is stopping (a deploy): `ctx.stopRequested` says so, and the
+  // sync ends after the message in hand instead of being killed mid-read
+  // (fault c8cc52b5). Everything stored so far is kept, and the cut folder's
+  // cursor is NOT advanced, so the next sync reads the rest; the messages it
+  // reads again are already stored and are skipped by `ingestMessage`.
+  // Sync Now and Test pass no `stopRequested` and are never cut short.
+  const stopRequested = typeof ctx.stopRequested === "function" ? ctx.stopRequested : () => false;
+  let paused = false;
 
   for (const folder of syncFolders) {
+    if (stopRequested()) { paused = true; break; }
     try {
       // Per-folder cursor. UIDVALIDITY is a per-mailbox value in IMAP, so one
       // cursor shared across folders makes a renumber in Spam look like a
@@ -1204,7 +1213,9 @@ async function syncConnection(client, id, ctx = {}) {
       // Still on its first read, which on Microsoft and Google now spans many
       // syncs: `last_sync_at` is set after the first of them.
       const isFirstSync = !folder.last_sync_at || Boolean(folder.sync_cursor && folder.sync_cursor.backfill);
+      let cut = false;
       for (const m of messages) {
+        if (stopRequested()) { cut = true; break; }
         // Where the message lives: the folder that was read, unless the
         // adapter says otherwise. Gmail's history is mailbox-wide, so every
         // message from it names its own folder.
@@ -1305,6 +1316,11 @@ async function syncConnection(client, id, ctx = {}) {
           await mailNotify.onInboundMessage(client, { conn, message: m, row, ctx });
         }
       }
+      if (cut) {
+        paused = true;
+        perFolder.push({ folder: folder.canonical || folder.provider_path, fetched: messages.length, paused: true });
+        break;
+      }
       await threadRepo.setFolderCursor(client, folder.email_folder_id, nextCursor);
       perFolder.push({ folder: folder.canonical || folder.provider_path, fetched: messages.length });
       anyFolderSucceeded = true;
@@ -1344,6 +1360,7 @@ async function syncConnection(client, id, ctx = {}) {
 
   if (inserted > 0 && ctx.slug) publishMailEvent(ctx.slug, { connection: conn.email_connection_id, inserted });
   return { connection: conn.email_connection_id, fetched, inserted, attachments, folders: perFolder,
+    ...(paused ? { paused: true } : {}),
     ...(!anyFolderSucceeded && lastError ? { error: lastError } : {}),
   };
 }

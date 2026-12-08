@@ -641,6 +641,14 @@ services:
     # `unless-stopped`, not `always`: it will not resurrect a container you
     # deliberately stopped during an incident.
     restart: unless-stopped
+    # Fault c8cc52b5 (08/12/2026): Docker's default 10 s between SIGTERM and
+    # the kill was shorter than a tenant's mail sync, so every deploy that
+    # caught one killed it mid-read and the next worker reported it stalled.
+    # The worker waits up to SHUTDOWN_WAIT_MS (src/jobs/workers.js) for its
+    # jobs, then flushes telemetry; this must stay longer than both
+    # (tests/unit/worker-shutdown.test.js pins it). Nobody sees the worker
+    # restart, so the longer stop costs users nothing.
+    stop_grace_period: 2m
     depends_on:
       puppeteer-preflight: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
