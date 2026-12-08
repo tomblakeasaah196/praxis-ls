@@ -430,7 +430,7 @@ function render(faults, { now = new Date(), people = [] } = {}) {
     groupingStep,
     "6. **Name what you fix.** In the PR body AND in a commit message, one line per fault you fixed, exactly as given under each fault: `Fixes-Fault: <fault id>`. That line is how a fault closes itself when the deploy that ships the fix goes live; a fault without it stays open. Name only faults you fixed.",
     "7. **Prove it.** A regression test per fault that fails without your change and passes with it (run it both ways). Then `npm run ci` from the repository root and the whole backend jest suite, until green. Never weaken, skip or delete a test, and never add an escape hatch to turn a gate green. The PR title starts with a Conventional Commits prefix.",
-    "8. **Open the PR and queue auto-merge** with `gh pr merge <number> --auto --squash` straight away. GitHub merges it by itself once every required check is green, and never while one is red, so do not sit watching CI. Fix any check that fails and push. If a check fails for a reason that is not yours, say so. If your permission check refuses the command, ask the owner: \"May I queue it to merge itself once CI is green?\", and run it on his yes.",
+    "8. **Open the PR and queue it** with `gh pr merge <n> --auto --squash`: main requires all 11 checks, so GitHub merges it only when every check is green. Fix any check that fails, and never ask anyone to merge a red PR. If your permission check refuses the command, ask the owner: \"May I queue it to merge itself once CI is green?\", and run it on his yes.",
     "9. **Report** as below.",
     "",
     "## Do not touch",
