@@ -292,11 +292,11 @@ function schedule(ms) {
 const UPSERT = `
 INSERT INTO platform.error_event
   (tenant_id, signature, level, origin, message, name, stack_trace, raw_stack,
-   module, route, file_path, line_number, release, env, context,
+   module, route, file_path, line_number, release, first_release, env, context,
    first_seen, last_seen, occurrence_count)
 VALUES
   ((SELECT tenant_id FROM platform.tenant WHERE slug = $1),
-   $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, $15::jsonb,
+   $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $13, $14, $15::jsonb,
    $16, $16, $17)
 ON CONFLICT (COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'::uuid), signature)
 DO UPDATE SET
@@ -335,7 +335,13 @@ DO UPDATE SET
   returned_at      = CASE WHEN platform.error_event.resolved_at IS NOT NULL THEN now()
                           ELSE platform.error_event.returned_at END,
   resolved_at      = NULL,
-  resolved_by      = NULL
+  resolved_by      = NULL,
+  -- How it was closed (0137) goes with the close: platform.error_resolution
+  -- keeps the history, written by its trigger as this reopens the row.
+  resolved_via     = NULL,
+  resolved_pr      = NULL,
+  resolved_pr_url  = NULL,
+  resolved_commit  = NULL
 RETURNING error_id, signature, tenant_id, level, origin, message, module, route,
           file_path, line_number, occurrence_count, first_seen, last_seen,
           regressions, returned_at,

@@ -5,7 +5,7 @@
  * route here already has an authenticated platform user and req.platformCaps.
  *
  * CAPABILITY TIERS (§4.3)
- *   errors.read      — see the feed, detail, stats, trends, export, share
+ *   errors.read      — see the feed, detail, stats, trends, export, share, Fix Brief
  *   errors.resolve   — mark resolved / reopen
  *   errors.configure — escalation rules
  *
@@ -39,6 +39,9 @@ router.get("/errors/stats", requireCap("errors.read"), validateQuery("errorList"
 router.get("/errors/trends", requireCap("errors.read"), validateQuery("errorTrends"), c.trends);
 router.get("/errors/modules", requireCap("errors.read"), c.modules);
 router.get("/errors/export", requireCap("errors.read"), validateQuery("errorList"), c.exportErrors);
+// Download Fix Brief: the ticked faults as one Markdown file for a Claude Code
+// chat. errors.read, like export and share: it is the same evidence, leaving.
+router.post("/errors/brief", requireCap("errors.read"), validateBody("fixBrief"), c.brief);
 
 // ── Escalation rules (§5) — before /errors/:id for the same reason. ──────────
 router.get("/escalation/rules", requireCap("errors.read"), c.rulesList);
