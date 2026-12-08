@@ -1,4 +1,5 @@
 "use strict";
+/* global document, window, performance, requestAnimationFrame, innerHeight */
 /**
  * Moves every scene shares (doc/TRAINING_VIDEOS.md §4.3): finding a window, a field, a button or a
  * heading the way a person reads the screen, pointing softly, touring a row of buttons, and the
@@ -60,7 +61,7 @@ function mailPage(mail) {
 async function bring(s, loc, block = "center", ms = 650) {
   await loc.waitFor({ state: "attached", timeout: 15000 });
   await loc.evaluate(async (el, [where, D]) => {
-    const scrolls = (n) => n.scrollHeight > n.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowY);
+    const scrolls = (n) => n.scrollHeight > n.clientHeight + 2 && /(auto|scroll)/.test(window.getComputedStyle(n).overflowY);
     const chain = [];
     for (let n = el.parentElement; n; n = n.parentElement) if (scrolls(n)) chain.push(n);
     chain.push(document.scrollingElement);

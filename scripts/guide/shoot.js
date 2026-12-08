@@ -210,7 +210,7 @@ async function step(page, s, { phone, fillIn }) {
       // again if what it lands under is the next floating thing up (the Quick actions button).
       await at.evaluate((el) => {
         let n = el.parentElement;
-        while (n && !(n.scrollHeight > n.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowY))) n = n.parentElement;
+        while (n && !(n.scrollHeight > n.clientHeight + 2 && /(auto|scroll)/.test(window.getComputedStyle(n).overflowY))) n = n.parentElement;
         const scroller = n || document.scrollingElement;
         for (let i = 0; i < 4; i++) {
           const r = el.getBoundingClientRect();

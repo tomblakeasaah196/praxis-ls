@@ -49,8 +49,6 @@ const friday = () => { let d = plus(today(), 1); while (weekday(d) !== "Friday")
 
 /** The task a card is about, by its title (the card's own button carries it). */
 const card = (s, title) => s.page.locator(`button[title="${title}"]`).first();
-/** The open task's panel. */
-const panel = (s) => s.page.getByRole("button", { name: "Close task" }).locator("xpath=ancestor::*[.//section[@aria-label='Steps']][1]");
 /** Glide to a native list and choose in it: the list a browser draws is never in the picture, the choice is. */
 const choose = async (s, select, label) => { await s.hover(select); await select.selectOption({ label }); await s.settle(300); };
 /** A person picked in a name search: type part of the name, press the person. */
