@@ -1428,6 +1428,8 @@
         "publish_milestone_template",
         "instantiate_milestones",
         "advance_milestone",
+        "dossier_committed_date",
+        "change_committed_date",
         "list_q_tickets",
         "get_q_ticket",
         "raise_q_ticket",
