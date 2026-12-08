@@ -112,15 +112,27 @@ describe("English stage names in the data (OUT-3)", () => {
     const body = sql.slice(0, sql.indexOf("-- DOWN"));
     // Only blanks: a name someone wrote is never overwritten.
     const updates = body.match(/UPDATE milestone_instance[\s\S]*?RETURNING/g) || [];
-    expect(updates).toHaveLength(2);
+    expect(updates).toHaveLength(3);
     for (const u of updates) expect(u).toMatch(/mi\.label_en IS NULL/);
     // The file's own chain first, through its service type, not the code alone
     // (ARRIVAL is a port, an airport or a destination depending on the chain).
-    expect(updates[0]).toBeTruthy();
     expect(body).toMatch(/t\.service_type_id = d\.service_type_id/);
     // The fallback needs the French name too, and one agreed English name.
     expect(body).toMatch(/mi\.label = agreed\.label_fr/);
     expect(body).toMatch(/HAVING count\(DISTINCT label_en\) = 1/);
+    // The TEST sample chains are not the shipped chain, so on a tenant seeded
+    // after 0680 their stages match no template stage: the third pass carries
+    // the seed's own names, and must say exactly what the seed says.
+    const sample = new Set(
+      [...body.matchAll(/\('([A-Z0-9_]+)',\s*'([^']+)',\s*'([^']+)'\)/g)].map((m) => m.slice(1).join("|")),
+    );
+    const seed = read("scripts/tenant/seed-sandbox.sql");
+    const start = seed.indexOf("INSERT INTO milestone_instance (");
+    const seeded = new Set(
+      [...seed.slice(start, seed.indexOf(";", start)).matchAll(/\(v_do\d,\d,'([A-Z0-9_]+)','([^']+)','([^']+)',/g)].map((m) => m.slice(1).join("|")),
+    );
+    expect([...sample].sort()).toEqual([...seeded].sort());
+    expect(updates[2]).toMatch(/mi\.label = sample\.label_fr/);
     // Reversible: the DOWN clears exactly the rows it recorded.
     expect(sql).toMatch(/-- DOWN[\s\S]*milestone_label_en_backfill_15020/);
   });

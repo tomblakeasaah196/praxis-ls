@@ -23,7 +23,8 @@
 --   1. the file's own chain: a stage with the same code in a template of the
 --      file's service type, the active and newest version first;
 --   2. failing that, a stage anywhere with the same code AND the same French
---      name, but only when every such stage agrees on one English name.
+--      name, but only when every such stage agrees on one English name;
+--   3. failing that, the TEST sample chains' own names (see pass 3).
 --
 -- Only blanks are filled; a name someone wrote is never touched. The rows it
 -- filled are recorded so the DOWN puts back exactly those and nothing else.
@@ -69,6 +70,39 @@ WITH agreed AS (
    WHERE mi.label_en IS NULL
      AND mi.code  = agreed.code
      AND mi.label = agreed.label_fr
+  RETURNING mi.milestone_instance_id
+)
+INSERT INTO milestone_label_en_backfill_15020 (milestone_instance_id)
+SELECT milestone_instance_id FROM filled
+ON CONFLICT (milestone_instance_id) DO NOTHING;
+
+-- 3. The TEST sample chains. On a tenant that already had the shipped chain
+--    (0680) when the sandbox was seeded, the seed's own sample templates were
+--    never inserted (it adds one only where a service type has none), so its
+--    25 sample stages match no template stage and neither pass above finds
+--    them. This is the seed's own list, matched on code AND French name, blanks
+--    only. Keep it in step with scripts/tenant/seed-sandbox.sql (a test pins it).
+WITH sample (code, label_fr, label_en) AS (
+  VALUES
+    ('BOOKING',   'Réservation',            'Booking'),
+    ('DEPARTURE', 'Départ navire',          'Vessel departure'),
+    ('DEPARTURE', 'Départ vol',             'Flight departure'),
+    ('ARRIVAL',   'Arrivée port',           'Port arrival'),
+    ('ARRIVAL',   'Arrivée aéroport',       'Airport arrival'),
+    ('ARRIVAL',   'Arrivée destination',    'Destination arrival'),
+    ('CUSTOMS',   'Dédouanement',           'Customs clearance'),
+    ('DELIVERY',  'Livraison finale',       'Final delivery'),
+    ('T1_LODGED', 'Déclaration T1 déposée', 'T1 declaration lodged'),
+    ('ESCORT',    'Escorte douanière',      'Customs escort'),
+    ('BORDER',    'Passage frontière',      'Border crossing'),
+    ('DISCHARGE', 'Déchargement',           'Discharge')
+), filled AS (
+  UPDATE milestone_instance mi
+     SET label_en = sample.label_en
+    FROM sample
+   WHERE mi.label_en IS NULL
+     AND mi.code  = sample.code
+     AND mi.label = sample.label_fr
   RETURNING mi.milestone_instance_id
 )
 INSERT INTO milestone_label_en_backfill_15020 (milestone_instance_id)
