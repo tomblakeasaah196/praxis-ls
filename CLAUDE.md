@@ -310,7 +310,8 @@ it, and a write button only for a role that holds the action. Use `<AccessLink>`
 
 Enforced by `scripts/check-access-links.mjs` (`npm run check:access` from
 `client/`), in `npm run ci` and CI. It fails a literal link from one area into
-another that does not ask first, and a page-header write button that does not
+another that does not ask first (or into another MODULE of its own area: Smart
+Comms alone is five switches), and a page-header write button that does not
 ask for its grant.
 
 The server is the security boundary: every API route checks the grant and a

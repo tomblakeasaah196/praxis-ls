@@ -47,7 +47,7 @@ d("Getting started on an empty LIVE (meeting 6, 3.9)", () => {
       ["file", "Open the first operations file", "/operations/files"],
       ["treasury", "Set the treasury accounts", "/master/treasury-accounts"],
       ["mailbox", "Connect the mailbox", "/comms/setup"],
-      ["team", "Invite the team", "/security/users"],
+      ["team", "Invite the team", "/governance/users"],
     ]);
     expect(g.items.find((i) => i.key === "file").done).toBe(false);
     for (const i of g.items) expect(typeof i.done).toBe("boolean");

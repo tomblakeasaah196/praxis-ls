@@ -22,17 +22,17 @@ async function requireFeature(client, key) {
   }
 }
 module.exports = {
-  entity: "comms_group", module_key: "MOD-64", screens: [],
+  entity: "comms_group", module_key: "MOD-64T", screens: [],
   reads: [
-    { key: "list_comms_channels", service: (c, p, caller) => onLive(c, (lc) => service.listChannels(lc, caller, p)), permission: { module: "MOD-64", action: "view" }, describe: "Channels the user belongs to (with unread counts)." },
-    { key: "comms_unread", service: (c, p, caller) => onLive(c, (lc) => service.unread(lc, caller)), permission: { module: "MOD-64", action: "view" }, describe: "Per-channel unread counts for the user." },
-    { key: "search_comms", service: (c, p, caller) => onLive(c, (lc) => service.search(lc, { actor: caller, term: p.q })), permission: { module: "MOD-64", action: "view" }, describe: "Search messages across the user's channels." },
+    { key: "list_comms_channels", service: (c, p, caller) => onLive(c, (lc) => service.listChannels(lc, caller, p)), permission: { module: "MOD-64T", action: "view" }, describe: "Channels the user belongs to (with unread counts)." },
+    { key: "comms_unread", service: (c, p, caller) => onLive(c, (lc) => service.unread(lc, caller)), permission: { module: "MOD-64T", action: "view" }, describe: "Per-channel unread counts for the user." },
+    { key: "search_comms", service: (c, p, caller) => onLive(c, (lc) => service.search(lc, { actor: caller, term: p.q })), permission: { module: "MOD-64T", action: "view" }, describe: "Search messages across the user's channels." },
     // The call record half (PR-2), READ-ONLY on purpose. The assistant may read
     // a call it is a participant of — the same rule the screen enforces — and it
     // carries its PROVENANCE and its missing minutes with it, because "the
     // transcript says" means less when part of the call was not transcribed.
-    { key: "list_comms_calls", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "calls"); return calls.listCalls(lc, caller); }), permission: { module: "MOD-64", action: "view" }, describe: "The user's own 1:1 calls, newest first, with the other person, duration, outcome, transcription state and summary status (call ids for the two reads below)." },
-    { key: "comms_call_transcript", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "call_recording"); return pipeline.getTranscript(lc, { callId: p.call_id, actor: caller }); }), permission: { module: "MOD-64", action: "view" }, describe: "The attributed transcript of one of the user's own calls, with its state, provenance, each recorded part's status and the minutes that could not be transcribed (participants only)." },
+    { key: "list_comms_calls", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "calls"); return calls.listCalls(lc, caller); }), permission: { module: "MOD-64V", action: "view" }, describe: "The user's own 1:1 calls, newest first, with the other person, duration, outcome, transcription state and summary status (call ids for the two reads below)." },
+    { key: "comms_call_transcript", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "call_recording"); return pipeline.getTranscript(lc, { callId: p.call_id, actor: caller }); }), permission: { module: "MOD-64V", action: "view" }, describe: "The attributed transcript of one of the user's own calls, with its state, provenance, each recorded part's status and the minutes that could not be transcribed (participants only)." },
     // Not tools: the ringing read (GET /calls/ringing) and the test ring are
     // this device's plumbing (PR-4), with nothing for an assistant to act on.
     // Nor are PR-6's capability and processing reads (what the screen may
@@ -48,10 +48,10 @@ module.exports = {
     // plainest reason of all: it is one browser reporting on its own
     // RTCPeerConnection, and the assistant does not have one. A beat it could
     // send would be a claim about media nobody is carrying.
-    { key: "comms_call_summary", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "call_recording"); return pipeline.getSummary(lc, { callId: p.call_id, actor: caller }); }), permission: { module: "MOD-64", action: "view" }, describe: "The summary draft or posted summary of one of the user's own calls, with its language, provenance and the minutes missing from its transcript (participants only)." },
+    { key: "comms_call_summary", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "call_recording"); return pipeline.getSummary(lc, { callId: p.call_id, actor: caller }); }), permission: { module: "MOD-64V", action: "view" }, describe: "The summary draft or posted summary of one of the user's own calls, with its language, provenance and the minutes missing from its transcript (participants only)." },
   ],
   writes: [
-    { key: "create_comms_channel", service: (c, p, actor) => onLive(c, (lc) => service.createChannel(lc, { data: p, actor })), schema: validator.schemas.channel, permission: { module: "MOD-64", action: "create" }, confirm: true, describe: "Create a channel (department/project/file/direct/client)." },
-    { key: "post_comms_message", service: (c, p, actor) => onLive(c, (lc) => service.postMessage(lc, { groupId: p.group_id, body: p.body, actor })), schema: validator.schemas.message, permission: { module: "MOD-64", action: "create" }, confirm: true, describe: "Post a message to a channel." },
+    { key: "create_comms_channel", service: (c, p, actor) => onLive(c, (lc) => service.createChannel(lc, { data: p, actor })), schema: validator.schemas.channel, permission: { module: "MOD-64T", action: "create" }, confirm: true, describe: "Create a channel (department/project/file/direct/client)." },
+    { key: "post_comms_message", service: (c, p, actor) => onLive(c, (lc) => service.postMessage(lc, { groupId: p.group_id, body: p.body, actor })), schema: validator.schemas.message, permission: { module: "MOD-64T", action: "create" }, confirm: true, describe: "Post a message to a channel." },
   ],
 };

@@ -1,0 +1,302 @@
+/**
+ * What every permission is called, and what it opens: the ONE source.
+ *
+ * Owner decision of 08/12/2026: the permissions list uses the exact name a
+ * person sees in the menu ("Smart Comms: Chat", not "Smart Comms & Signatures"),
+ * and each row carries an ⓘ that says in one line what it opens and what each
+ * level allows, in English and French.
+ *
+ * Until then the names lived in `platform.module_catalogue.name`, written by
+ * whichever migration added the module, in whatever words its author used that
+ * day ("IAM / RBAC engine", "Operations File Registry (dossier)"), and 78 of 79
+ * rows had no description at all. The server (`catalogue.repo.js`) now lays this
+ * file over the catalogue rows it reads, and the access editor reads the result,
+ * so the words a person reads in the editor and the words the server answers
+ * with cannot drift. The database row keeps the group, the order and whether a
+ * module is core; its `name` is only the fallback for a key missing here, and
+ * `tests/unit/module-names.test.js` fails the build when one is.
+ *
+ * ── HOW A NAME IS WRITTEN ────────────────────────────────────────────────
+ *
+ *   "<menu area>: <screen>", both exactly as the menu and the page title read
+ *   them (client/src/app/layout/areas.ts, client/src/app/screen-registry.json).
+ *   A permission that opens a whole area is named after the area alone. French
+ *   follows the menu's own French and is sentence case, never retitled.
+ *
+ * ── HOW AN ⓘ IS WRITTEN ──────────────────────────────────────────────────
+ *
+ *   `about` is one sentence on what the permission opens. The five levels mean
+ *   the same thing everywhere (`schemas/access.js` LEVEL_ABOUT), so a row only
+ *   carries `levels` where a level means something more specific on it, as on
+ *   Smart Comms, where "Work" is "start a conversation" and "Full" is "edit or
+ *   delete other people's messages".
+ *
+ * No em dashes (CLAUDE.md rule six): this text is read by tenants.
+ */
+"use strict";
+
+/** [English, French] */
+const M = (name, about, levels) => ({ name, about, ...(levels ? { levels }: {}) });
+
+const MODULE_NAMES = {
+  // ── Monitor ────────────────────────────────────────────────────────────
+  "MOD-00A": M(
+    ["Control Tower & My Workspace", "Tour de contrôle et Mon espace de travail"],
+    [
+      "The home page with its figures, and My Workspace: Today, Tasks, Calendar and Analytics.",
+      "La page d'accueil et ses chiffres, et Mon espace de travail: Aujourd'hui, Tâches, Calendrier et Analyses.",
+    ],
+  ),
+  "MOD-74": M(
+    ["Support & Feedback", "Support & retours"],
+    ["Support tickets and feedback to the Praxis team.", "Les tickets de support et les retours à l'équipe Praxis."],
+  ),
+  "MOD-78": M(
+    ["Praxis AI", "IA Praxis"],
+    [
+      "The Praxis AI assistant. It only ever sees and does what the person may already see and do.",
+      "L'assistant IA Praxis. Il ne voit et ne fait que ce que la personne peut déjà voir et faire.",
+    ],
+    {
+      view: ["Ask questions and read the answers, charts and tables.", "Poser des questions et lire les réponses, graphiques et tableaux."],
+      work: ["Also let it prepare changes for the person to confirm.", "Lui faire aussi préparer des changements que la personne confirme."],
+    },
+  ),
+  "MOD-64T": M(
+    ["Smart Comms: Chat", "Comms intelligentes: Discussions"],
+    [
+      "Team chat with colleagues: direct messages and groups, with files and voice notes.",
+      "La messagerie d'équipe entre collègues: messages directs et groupes, avec fichiers et notes vocales.",
+    ],
+    {
+      view: ["Read and reply in the conversations the person belongs to.", "Lire et répondre dans les conversations dont la personne fait partie."],
+      work: ["Also start conversations and groups, and send files.", "Aussi ouvrir des conversations et des groupes, et envoyer des fichiers."],
+      full: ["Also manage group members and edit or delete messages.", "Aussi gérer les membres des groupes et modifier ou supprimer des messages."],
+    },
+  ),
+  "MOD-64V": M(
+    ["Smart Comms: Calls", "Comms intelligentes: Appels"],
+    [
+      "Voice calls between colleagues, their history, summaries and transcripts.",
+      "Les appels vocaux entre collègues, leur historique, leurs résumés et transcriptions.",
+    ],
+    {
+      view: ["Take calls and read the person's own call history.", "Recevoir des appels et consulter son propre historique d'appels."],
+      work: ["Also place calls.", "Aussi passer des appels."],
+      full: ["Also run test calls, which spend provider credit.", "Aussi lancer des appels de test, qui consomment du crédit fournisseur."],
+    },
+  ),
+  "MOD-72": M(
+    ["Smart Comms: Mail", "Comms intelligentes: Messagerie"],
+    [
+      "Email: read and answer mail, file a conversation to a client or file, and summarise it.",
+      "L'e-mail: lire et répondre, rattacher une conversation à un client ou un dossier, la résumer.",
+    ],
+    {
+      view: ["Read the mailboxes the person may work.", "Lire les boîtes que la personne peut traiter."],
+      work: ["Also write, reply and file mail.", "Aussi écrire, répondre et classer le courrier."],
+      full: ["Also delete mail and set up shared mailboxes.", "Aussi supprimer du courrier et créer des boîtes partagées."],
+    },
+  ),
+  "MOD-64C": M(
+    ["Smart Comms: Client Inbox", "Comms intelligentes: Boîte de réception clients"],
+    [
+      "Every client's portal conversations in one list, for the people who answer clients.",
+      "Toutes les conversations du portail client dans une seule liste, pour ceux qui répondent aux clients.",
+    ],
+    {
+      view: ["Read every client conversation.", "Lire toutes les conversations clients."],
+      work: ["Also reply and name a client's account manager.", "Aussi répondre et désigner le gestionnaire d'un client."],
+    },
+  ),
+  "MOD-64S": M(
+    ["Smart Comms: Email Setup", "Comms intelligentes: Configuration e-mail"],
+    [
+      "How email is set up: the person's own mailbox and signature, and for administrators the company's mailboxes and system email.",
+      "La configuration de l'e-mail: sa propre boîte et sa signature, et pour les administrateurs les boîtes de l'entreprise et l'e-mail système.",
+    ],
+    {
+      view: ["Open the page and check the email settings.", "Ouvrir la page et vérifier les réglages e-mail."],
+      work: ["Also change the system email and send test messages.", "Aussi modifier l'e-mail système et envoyer des messages de test."],
+    },
+  ),
+
+  // ── Engage ─────────────────────────────────────────────────────────────
+  "MOD-20": M(
+    ["Sales & CRM: Leads", "Ventes & CRM: Prospects"],
+    ["Leads and quote requests, from first contact to a won deal.", "Les prospects et demandes de devis, du premier contact à l'affaire gagnée."],
+  ),
+  "MOD-21": M(
+    ["Sales & CRM: Meetings", "Ventes & CRM: Réunions"],
+    ["Meetings recorded on a lead: who, when and what was agreed.", "Les réunions notées sur un prospect: qui, quand et ce qui a été convenu."],
+  ),
+  "MOD-25": M(
+    ["Sales & CRM: General Enquiries", "Ventes & CRM: Demandes générales"],
+    ["Messages that arrive from the website and other channels.", "Les messages qui arrivent du site web et des autres canaux."],
+  ),
+  "MOD-26": M(
+    ["Sales & CRM: Company Profile", "Ventes & CRM: Profil d'entreprise"],
+    ["The company profile and the success stories shown to clients.", "Le profil d'entreprise et les témoignages montrés aux clients."],
+  ),
+  "MOD-27": M(
+    ["Sales & CRM: Quotations", "Ventes & CRM: Devis"],
+    [
+      "Quotations and their templates, with the margin simulation and pricing variance.",
+      "Les devis et leurs modèles, avec la simulation de marge et l'écart de prix.",
+    ],
+  ),
+  "MOD-28": M(
+    ["Commercial: Extra-charge Simulation", "Commercial: Simulation de frais supplémentaires"],
+    ["Simulates the extra charges on a shipment before quoting.", "Simule les frais supplémentaires d'une expédition avant le devis."],
+  ),
+  "MOD-60": M(
+    ["Procurement: Purchase Orders", "Achats: Commandes fournisseurs"],
+    ["Orders placed with suppliers.", "Les commandes passées aux fournisseurs."],
+  ),
+  "MOD-61": M(
+    ["Procurement: Goods Received", "Achats: Marchandises reçues"],
+    ["Goods received against an order, and supplier invoices.", "Les marchandises reçues sur une commande, et les factures fournisseurs."],
+  ),
+  "MOD-62": M(
+    ["Procurement: Requests", "Achats: Demandes"],
+    ["Purchase requests raised by staff before an order.", "Les demandes d'achat faites par le personnel avant une commande."],
+  ),
+
+  // ── Fulfil ─────────────────────────────────────────────────────────────
+  "MOD-29": M(
+    ["Operations: Files", "Opérations: Dossiers"],
+    [
+      "Operations files, the service types they use, and the public website pages.",
+      "Les dossiers d'opérations, leurs types de service, et les pages du site web public.",
+    ],
+  ),
+  "MOD-30": M(
+    ["Operations: Transit Orders", "Opérations: Ordres de transit"],
+    ["Transit orders and their documents.", "Les ordres de transit et leurs documents."],
+  ),
+  "MOD-31": M(
+    ["Operations: Milestones", "Opérations: Jalons"],
+    ["The steps of each shipment and who owns them.", "Les étapes de chaque expédition et leurs responsables."],
+  ),
+  "MOD-32": M(
+    ["Operations: Delivery Notes", "Opérations: Bordereaux de livraison"],
+    ["Delivery notes and their proof of delivery.", "Les bordereaux de livraison et leur preuve de livraison."],
+  ),
+  "MOD-33": M(["Warehouse: Inbound / GRN", "Entrepôt: Entrées / BR"], ["Goods arriving at the warehouse.", "Les marchandises qui arrivent à l'entrepôt."]),
+  "MOD-34": M(["Warehouse: Locations", "Entrepôt: Emplacements"], ["Warehouse zones, aisles and bins.", "Les zones, allées et casiers de l'entrepôt."]),
+  "MOD-35": M(["Warehouse: Inventory", "Entrepôt: Inventaire"], ["Stock on hand and its movements.", "Le stock disponible et ses mouvements."]),
+  "MOD-36": M(["Warehouse: Outbound", "Entrepôt: Sorties"], ["Goods leaving the warehouse.", "Les marchandises qui quittent l'entrepôt."]),
+  "MOD-37": M(["Warehouse: Equipment", "Entrepôt: Équipement"], ["Handling equipment such as forklifts.", "Le matériel de manutention, comme les chariots élévateurs."]),
+  "MOD-38": M(["Warehouse: Cycle Counts", "Entrepôt: Comptages"], ["Stock counts and their differences.", "Les comptages de stock et leurs écarts."]),
+  "MOD-39": M(["Fleet: Vehicles", "Flotte: Véhicules"], ["The vehicles and their papers.", "Les véhicules et leurs papiers."]),
+  "MOD-40": M(
+    ["Fleet: Vehicle Compliance", "Flotte: Conformité des véhicules"],
+    ["Insurance, inspections and other dated vehicle costs.", "Assurances, visites techniques et autres frais datés des véhicules."],
+  ),
+  "MOD-41": M(["Fleet: Work Orders", "Flotte: Ordres de travail"], ["Repairs and maintenance on vehicles.", "Les réparations et l'entretien des véhicules."]),
+  "MOD-42": M(["Fleet: Dispatch", "Flotte: Expédition"], ["Which vehicle and driver take which trip.", "Quel véhicule et quel chauffeur font quel trajet."]),
+  "MOD-43": M(["Fleet: Fuel Log", "Flotte: Journal de carburant"], ["Fuel bought and kilometres driven.", "Le carburant acheté et les kilomètres parcourus."]),
+  "MOD-44": M(["Fleet: Driver Licences", "Flotte: Permis des chauffeurs"], ["Drivers and their licences.", "Les chauffeurs et leurs permis."]),
+  "MOD-45": M(["Fleet: Incidents", "Flotte: Incidents"], ["Accidents, damage and the claims that follow.", "Les accidents, dégâts et réclamations qui suivent."]),
+
+  // ── Transact ───────────────────────────────────────────────────────────
+  "MOD-46": M(["Costing: Costing", "Coûts: Coûts"], ["Cost sheets for a file before it is billed.", "Les fiches de prix de revient d'un dossier avant facturation."]),
+  "MOD-47": M(["Costing: Cost Tracking", "Coûts: Suivi des coûts"], ["Actual costs on each file as they come in.", "Les coûts réels de chaque dossier au fil de l'eau."]),
+  "MOD-48": M(
+    ["Costing: Project Cost Reconciliation", "Coûts: Rapprochement des coûts projet"],
+    ["Compares the costed figures with what was really spent.", "Compare les coûts prévus avec ce qui a vraiment été dépensé."],
+  ),
+  "MOD-49": M(
+    ["Costing: Cash Requests", "Coûts: Demandes de fonds"],
+    ["Cash requests and the régie that pays them out.", "Les demandes de fonds et la régie qui les décaisse."],
+    { full: ["Also pay out cash.", "Aussi décaisser les fonds."] },
+  ),
+  "MOD-76": M(["Costing: Budget Reconciliation", "Coûts: Rapprochement budgétaire"], ["Budgets against actual spending.", "Les budgets face aux dépenses réelles."]),
+  "MOD-50": M(["Finance: Proforma & Advances", "Finance: Proforma & avances"], ["Proforma and advance invoices.", "Les factures proforma et d'acompte."]),
+  "MOD-51": M(["Finance: Invoices", "Finance: Factures"], ["Final invoices and credit notes.", "Les factures définitives et les avoirs."]),
+  "MOD-52": M(["Finance: Receivables", "Finance: Créances"], ["What clients owe and the payments received.", "Ce que les clients doivent et les paiements reçus."]),
+  "MOD-53": M(["Finance: Financing", "Finance: Financements"], ["Loans and other financing, and their repayments.", "Les prêts et autres financements, et leurs remboursements."]),
+  "MOD-54": M(["Finance: Assets", "Finance: Immobilisations"], ["Fixed assets and their depreciation.", "Les immobilisations et leurs amortissements."]),
+  "MOD-55": M(["Finance: Journals", "Finance: Journaux"], ["Journal entries in the OHADA chart.", "Les écritures comptables selon le plan OHADA."]),
+  "MOD-56": M(["Finance: General Ledger", "Finance: Grand livre"], ["The general ledger and the balances behind every report.", "Le grand livre et les soldes derrière chaque rapport."]),
+  "MOD-57": M(["Finance: Income Statement", "Finance: Compte de résultat"], ["The income statement.", "Le compte de résultat."]),
+  "MOD-58": M(["Finance: Profit & Loss", "Finance: Pertes et profits"], ["The profit and loss view.", "La vue des pertes et profits."]),
+  "MOD-59": M(["Finance: Statements", "Finance: États financiers"], ["The statutory statements and the year-end close.", "Les états financiers et la clôture de l'exercice."]),
+  "MOD-77": M(["Finance: Office Expenses", "Finance: Dépenses de bureau"], ["Day-to-day office spending.", "Les dépenses courantes du bureau."]),
+
+  // ── Empower ────────────────────────────────────────────────────────────
+  "MOD-11": M(["People & HR: Recruitment", "Personnel & RH: Recrutement"], ["Vacancies, candidates and interviews.", "Les postes ouverts, candidats et entretiens."]),
+  "MOD-12": M(["People & HR: Contracts", "Personnel & RH: Contrats"], ["Employment contracts and their terms.", "Les contrats de travail et leurs conditions."]),
+  "MOD-13": M(["People & HR: Appraisals", "Personnel & RH: Évaluations"], ["Appraisals and their objectives.", "Les évaluations et leurs objectifs."]),
+  "MOD-14": M(["People & HR: Attendance", "Personnel & RH: Présences"], ["Clock-ins and the attendance record.", "Les pointages et le registre de présence."]),
+  "MOD-15": M(["People & HR: Leave", "Personnel & RH: Congés"], ["Leave requests and allowances.", "Les demandes de congé et les indemnités."]),
+  "MOD-16": M(
+    ["People & HR: Procedures & Onboarding", "Personnel & RH: Procédures et intégration"],
+    ["Procedures, house rules and onboarding.", "Les procédures, le règlement intérieur et l'intégration."],
+  ),
+  "MOD-17": M(["People & HR: Payroll", "Personnel & RH: Paie"], ["Payroll runs, pay slips and deductions.", "Les paies, bulletins de salaire et retenues."]),
+  "MOD-18": M(["People & HR: Training & SOPs", "Personnel & RH: Formations et procédures"], ["Training sessions and who attended.", "Les sessions de formation et leurs participants."]),
+  "MOD-19": M(["People & HR: Talent Pool", "Personnel & RH: Vivier de talents"], ["The talent pool and succession plans.", "Le vivier de talents et les plans de succession."]),
+  "MOD-71": M(["People & HR: Discipline", "Personnel & RH: Discipline"], ["Queries and sanctions.", "Les demandes d'explication et les sanctions."]),
+
+  // ── Configure ──────────────────────────────────────────────────────────
+  "MOD-00B": M(["God Mode", "Mode Dieu"], ["The console that clears test data. Use with great care.", "La console qui efface les données de test. À utiliser avec grande prudence."]),
+  "MOD-01": M(["Master Data: Corporate Entities", "Données de base: Entités juridiques"], ["The companies in the group and their details.", "Les sociétés du groupe et leurs informations."]),
+  "MOD-02": M(
+    ["People & HR: Employees", "Personnel & RH: Employés"],
+    ["Employee records and the organisation chart.", "Les fiches des employés et l'organigramme."],
+  ),
+  "MOD-03": M(["Master Data: Clients", "Données de base: Clients"], ["Client records and their contacts.", "Les fiches clients et leurs contacts."]),
+  "MOD-04": M(["Master Data: Suppliers", "Données de base: Fournisseurs"], ["Supplier and partner records.", "Les fiches fournisseurs et partenaires."]),
+  "MOD-05": M(["Master Data: Financial Dictionary", "Données de base: Dictionnaire financier"], ["The cost and revenue items used across the product.", "Les rubriques de coûts et de produits utilisées partout."]),
+  "MOD-05B": M(
+    ["Master Data: Financial Dictionary Recycle Bin", "Données de base: Corbeille du dictionnaire financier"],
+    ["Restores or removes for good the items deleted from the dictionary.", "Restaure ou supprime définitivement les rubriques effacées du dictionnaire."],
+  ),
+  "MOD-06": M(["Finance: Chart of Accounts", "Finance: Plan comptable"], ["The chart of accounts.", "Le plan comptable."]),
+  "MOD-07": M(["Finance: Tax Center", "Finance: Centre fiscal"], ["Tax returns, rates and jurisdictions.", "Les déclarations, taux et juridictions fiscales."]),
+  "MOD-08": M(["Master Data: Currencies", "Données de base: Devises"], ["Currencies and exchange rates.", "Les devises et les taux de change."]),
+  "MOD-09": M(
+    ["Master Data: Treasury", "Données de base: Trésorerie"],
+    ["Bank and cash accounts, their reconciliation, and payment gateways.", "Les comptes bancaires et de caisse, leur rapprochement et les passerelles de paiement."],
+  ),
+  "MOD-10": M(["Master Data: Expense Rates", "Données de base: Taux de frais"], ["Standard rates for expenses and carriers.", "Les taux standard des frais et des transporteurs."]),
+  "MOD-63": M(["Vault & Compliance: Reports", "Coffre & conformité: Rapports"], ["Reports, and the reports sent on a schedule.", "Les rapports, et ceux envoyés selon un calendrier."]),
+  "MOD-64": M(
+    ["Vault & Compliance: Documents & Signatures", "Coffre & conformité: Documents et signatures"],
+    ["The document vault and electronic signatures.", "Le coffre de documents et les signatures électroniques."],
+    { approve: ["Also certify documents.", "Aussi certifier des documents."] },
+  ),
+  "MOD-65": M(["Vault & Compliance: Compliance Flags", "Coffre & conformité: Alertes de conformité"], ["Documents and records that break a compliance rule.", "Les documents et fiches qui enfreignent une règle de conformité."]),
+  "MOD-66": M(["Vault & Compliance: Document Verification", "Coffre & conformité: Vérification des documents"], ["Checks that a document's QR code matches the original.", "Vérifie que le code QR d'un document correspond à l'original."]),
+  "MOD-73": M(["Vault & Compliance: File Repository", "Coffre & conformité: Dépôt de fichiers"], ["The file repository behind the vault.", "Le dépôt de fichiers derrière le coffre."]),
+  "MOD-75": M(["Governance & Security", "Gouvernance & sécurité"], ["The Governance & Security area itself.", "L'espace Gouvernance & sécurité lui-même."]),
+  "MOD-67": M(
+    ["Governance & Security: Users & Roles", "Gouvernance & sécurité: Utilisateurs et rôles"],
+    ["Users, roles, approvals, workflows and who may open what.", "Les utilisateurs, rôles, approbations, flux de travail et qui peut ouvrir quoi."],
+    { approve: ["Also change people's access.", "Aussi modifier les accès des personnes."] },
+  ),
+  "MOD-68": M(["Governance & Security: Sessions", "Gouvernance & sécurité: Sessions"], ["Who is signed in, and signing a session out.", "Qui est connecté, et déconnecter une session."]),
+  "MOD-69": M(["Governance & Security: Audit Ledger", "Gouvernance & sécurité: Registre d'audit"], ["The record of who did what, which cannot be changed.", "L'historique de qui a fait quoi, qui ne peut pas être modifié."]),
+  "MOD-70": M(["Settings & Admin", "Paramètres & admin"], ["The company's settings, appearance and integrations.", "Les paramètres, l'apparence et les intégrations de l'entreprise."]),
+};
+
+/** The five Smart Comms tabs, in the order the tab bar draws them. */
+const SMART_COMMS_TABS = [
+  { key: "MOD-64T", route: "/comms", label: "Chat" },
+  { key: "MOD-72", route: "/comms/mail", label: "Mail" },
+  { key: "MOD-64C", route: "/comms/clients", label: "Client Inbox" },
+  { key: "MOD-64V", route: "/comms/calls", label: "Calls" },
+  { key: "MOD-64S", route: "/comms/setup", label: "Email Setup" },
+];
+
+/** `{ name, name_fr, about, about_fr, levels }` for one key, or null. */
+function moduleText(key) {
+  const hit = MODULE_NAMES[String(key || "").toUpperCase()];
+  if (!hit) return null;
+  const levels = {};
+  for (const [level, [en, fr]] of Object.entries(hit.levels || {})) levels[level] = { en, fr };
+  return { name: hit.name[0], name_fr: hit.name[1], about: hit.about[0], about_fr: hit.about[1], levels };
+}
+
+module.exports = { MODULE_NAMES, SMART_COMMS_TABS, moduleText };

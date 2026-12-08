@@ -22,6 +22,7 @@
  * is persistent — every page keeps it, so Mailbox is always one click away.
  */
 import { useParams, NavLink, Navigate, useLocation } from "react-router-dom";
+import { moduleNames } from "@praxis/shared";
 import { cn } from "@/lib/cn";
 import { TeamChatPage } from "./team-chat";
 import { InboxPage } from "./inbox";
@@ -30,21 +31,36 @@ import { CallsListPage } from "./call/calls-list";
 import { CallRecordPage } from "./call/call-record";
 import { useCallCapabilities } from "./call/call-capabilities";
 import { ClientInboxPage } from "./client-inbox";
-import { useCanUseModule } from "@/lib/route-access";
+import { useCanOpenRoute } from "@/lib/route-access";
+import { tr } from "@/lib/i18n";
 import { useIsImmersive } from "@/lib/immersive";
 
-const TABS = [
-  { to: "/comms", label: "Chat", end: true },
-  { to: "/comms/mail", label: "Mailbox", end: false },
-  // Client portal PR 3: every client's portal conversations (MOD-64C).
-  { to: "/comms/clients", label: "Clients", end: false },
-  { to: "/comms/calls", label: "Calls", end: false },
-  { to: "/comms/setup", label: "Setup", end: false },
-] as const;
+/**
+ * One tab per permission (owner, 08/12/2026): Chat, Mail, Client Inbox, Calls
+ * and Email Setup each have their own switch in a person's access, named as
+ * this bar names them, and a tab is drawn only for someone who holds it. The
+ * list, its keys and its words are `@praxis/shared` (SMART_COMMS_TABS), the
+ * same list the permissions screen and the server's grants are built from, so
+ * a tab and its switch cannot be called two different things.
+ */
+const TABS = moduleNames.SMART_COMMS_TABS.map((t) => ({
+  to: t.route,
+  label: t.label,
+  end: t.route === "/comms",
+}));
+
+/** The tab a path belongs to: `/comms/calls/8f2c` is the Calls tab. */
+function tabOf(pathname: string): string {
+  const path = pathname.replace(/\/+$/, "") || "/comms";
+  const hit = TABS.filter((t) => t.to !== "/comms").find(
+    (t) => path === t.to || path.startsWith(t.to + "/"),
+  );
+  return hit ? hit.to : "/comms";
+}
 
 export function CommsHub() {
   const { section: sectionParam, callId } = useParams();
-  const { search, hash } = useLocation();
+  const { search, hash, pathname } = useLocation();
   // `/comms/calls/:callId` has no `:section`; it is the Calls tab all the same.
   const section = callId ? "calls" : sectionParam;
   const isChat = !section || !["setup", "mail", "calls", "clients"].includes(section);
@@ -79,15 +95,12 @@ export function CommsHub() {
   // F10: no Calls tab while the tenant has calls off. A deep link to a call
   // still opens it — its record answers for itself.
   const callsOn = useCallCapabilities()?.calls === true;
-  // The Client inbox only for the people who answer clients; a deep link from
-  // an alert still opens it, and the API answers for itself.
-  const inboxOn = useCanUseModule("MOD-64C");
+  // Each tab only for someone who holds its permission (owner, 08/12/2026).
+  const canOpen = useCanOpenRoute();
   // An open conversation on a phone takes the whole screen, this bar included.
   const immersive = useIsImmersive();
   const tabs = TABS.filter(
-    (t) =>
-      (t.to !== "/comms/calls" || callsOn || section === "calls") &&
-      (t.to !== "/comms/clients" || inboxOn || section === "clients"),
+    (t) => canOpen(t.to) && (t.to !== "/comms/calls" || callsOn || section === "calls"),
   );
   const page =
     section === "setup" ? (
@@ -125,6 +138,15 @@ export function CommsHub() {
   if (sectionParam === "signatures") {
     return <Navigate to={`/comms/setup${search}${hash}`} replace />;
   }
+  /* A tab this person does not hold is never drawn, and never rendered either:
+     the address of one (a bookmark, an old link, a permission taken away while
+     the page was open) goes to the first tab they do hold, and with none of
+     the five to their home page. Chat is what `/comms` shows, so someone with
+     Mail and no Chat who presses Smart Comms in the menu lands on Mail. */
+  if (!canOpen(tabOf(pathname))) {
+    const first = tabs[0];
+    return <Navigate to={first ? first.to : "/"} replace />;
+  }
   return (
     <section
       className={cn(
@@ -154,7 +176,7 @@ export function CommsHub() {
               )
             }
           >
-            {t.label}
+            {tr(t.label)}
           </NavLink>
         ))}
       </nav>

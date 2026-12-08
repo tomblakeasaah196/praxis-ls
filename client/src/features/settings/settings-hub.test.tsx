@@ -224,7 +224,7 @@ describe("quick actions", () => {
   });
 
   it("keeps Messages for a user who holds Smart Comms", () => {
-    mount(<Probe />, shell(["MOD-64"]));
+    mount(<Probe />, shell(["MOD-64T"]));
     expect(screen.getByText("Messages")).toBeInTheDocument();
   });
 });

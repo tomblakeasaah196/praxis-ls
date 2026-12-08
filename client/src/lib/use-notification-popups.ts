@@ -27,6 +27,7 @@ import { tenant } from "./api-client";
 import { tr } from "./i18n";
 import { notificationLink } from "./notification-link";
 import { isConversationOnScreen } from "./open-conversation";
+import { useCanOpenRoute } from "./route-access";
 import { playOnce, tierFor } from "./notif-sound";
 import type { LiveNotification } from "./use-live-notifications";
 
@@ -53,11 +54,21 @@ export function useNotificationPopups(
   const seen = React.useRef(new Set<string>());
   const openRef = React.useRef(openInApp);
   openRef.current = openInApp;
+  // A notification about a screen this person cannot open is not shown at all
+  // (owner, 08/12/2026: "he should not even see the module at all"). The bell
+  // and the catch-up read below are cut on the server; the LIVE one arrives on
+  // the socket as it was written, so it is asked here. Held in a ref so a
+  // changed grant does not rebuild `popUp`.
+  const canOpen = useCanOpenRoute();
+  const canOpenRef = React.useRef(canOpen);
+  canOpenRef.current = canOpen;
 
   const popUp = React.useCallback(
     (n: PopUpNotification) => {
       const id = n?.notification_id;
       if (!id || seen.current.has(id)) return;
+      const target = notificationLink(n);
+      if (target && !canOpenRef.current(target.url)) return;
       if (seen.current.size >= SEEN_CAP) seen.current.delete(seen.current.values().next().value as string);
       seen.current.add(id);
       // A message in the chat being read is already on screen (lib/open-conversation.ts).
@@ -67,7 +78,6 @@ export function useNotificationPopups(
       // A preview, not the whole message: the pop-up points at the thing. A
       // colon, never a dash (CLAUDE.md rule six).
       const preview = n.body ? `${n.title}: ${n.body}` : n.title;
-      const target = notificationLink(n);
       toast.info(preview.length > 140 ? `${preview.slice(0, 139)}…` : preview, {
         open: target ? { label: tr("Open"), onOpen: () => openRef.current(target.url) } : undefined,
         duration: tier === "silent" ? 6_000 : 9_000,

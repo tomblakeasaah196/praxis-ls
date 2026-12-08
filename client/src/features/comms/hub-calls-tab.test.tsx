@@ -37,7 +37,7 @@ describe("the Comms hub's Calls tab (F10)", () => {
 
   it("is not offered when calls are off", async () => {
     renderHub(false);
-    await screen.findByRole("link", { name: "Setup" });
+    await screen.findByRole("link", { name: "Email Setup" });
     // Let the capability read land before asserting its absence.
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole("link", { name: "Calls" })).not.toBeInTheDocument();

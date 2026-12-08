@@ -1,5 +1,16 @@
-/** Smart Comms (MOD-64) — corporate WhatsApp-style. Gated; feature comms.
- *  Membership is enforced in the service (you only see channels you belong to). */
+/** Smart Comms: corporate WhatsApp-style. Gated; feature comms.
+ *  Membership is enforced in the service (you only see channels you belong to).
+ *
+ *  ONE PERMISSION PER TAB (owner, 08/12/2026). Each route is guarded by the
+ *  tab a person uses it from, so taking a tab away takes away exactly that tab:
+ *
+ *    MOD-64T  Chat          channels, messages, media, links, quick replies
+ *    MOD-64V  Calls         every /calls route and the test calls
+ *    MOD-64S  Email Setup   /config: the outbound provider and system email
+ *
+ *  Mail (MOD-72) and the Client Inbox (MOD-64C) live in their own modules.
+ *  All three were MOD-64 until then, which also opened the Vault; seed 909990
+ *  copied every MOD-64 grant onto them, so nobody gained or lost anything. */
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
@@ -8,24 +19,27 @@ const c = require("./smartcomm.controller");
 const v = require("./smartcomm.validator");
 const { singleFile } = require("../../shared/http/upload.middleware");
 
-const M = "MOD-64";
+const M = "MOD-64T";
 const view = requirePermission(M, "view");
 const create = requirePermission(M, "create");
+const SETUP = "MOD-64S";
+const setupView = requirePermission(SETUP, "view");
+const setupCreate = requirePermission(SETUP, "create");
 const router = express.Router();
 router.use(authMiddleware);
 
 // outbound provider config (WhatsApp / email) — set + live test. Writes/tests
 // decrypt + call out, so they are gated on create; the read is redacted.
-router.get("/config", view, c.getCommsConfig);
-router.put("/config/whatsapp", create, v.whatsappConfig, c.setWhatsapp);
-router.put("/config/email", create, v.emailConfig, c.setEmail);
-router.post("/config/whatsapp/test", create, c.testWhatsapp);
-router.post("/config/email/test", create, v.emailTest, c.testEmail);
+router.get("/config", setupView, c.getCommsConfig);
+router.put("/config/whatsapp", setupCreate, v.whatsappConfig, c.setWhatsapp);
+router.put("/config/email", setupCreate, v.emailConfig, c.setEmail);
+router.post("/config/whatsapp/test", setupCreate, c.testWhatsapp);
+router.post("/config/email/test", setupCreate, v.emailTest, c.testEmail);
 // Mail-setup wizard (Comms → Setup guide). dns-check reads PUBLIC DNS — a
 // read, gated `view`; test-send sends a real message through the tenant's
 // transport — a write with side effects, gated `create` like the other tests.
-router.post("/config/email/dns-check", view, v.emailDnsCheck, c.dnsCheck);
-router.post("/config/email/test-send", create, v.emailTestSend, c.testSend);
+router.post("/config/email/dns-check", setupView, v.emailDnsCheck, c.dnsCheck);
+router.post("/config/email/test-send", setupCreate, v.emailTestSend, c.testSend);
 
 // directory + cross-channel reads
 router.get("/colleagues", view, c.colleagues);
@@ -40,7 +54,7 @@ router.delete("/quick-replies/:id", create, c.deleteQuickReply);
 /**
  * API F-22 — the declared RBAC action must describe what the endpoint DOES.
  *
- * Eight write endpoints were gated on `view`, so granting a role "MOD-64: view"
+ * Eight write endpoints were gated on `view`, so granting a role "Chat: view"
  * also granted "add and remove channel members" and "archive a channel". An
  * administrator configuring the permission matrix had no way to know that; the
  * matrix said read and the routes meant write.
@@ -116,7 +130,7 @@ router.post("/media/:mediaId/promote", edit, v.promote, c.promoteMedia);
  */
 router.post("/media/:mediaId/transcribe", view, v.transcribe, c.transcribeMedia);
 // Both reads, and both resolve against the CALLER's permissions rather than the
-// sender's — a member without MOD-51 gets the reference and no figure. MOD-64
+// sender's — a member without MOD-51 gets the reference and no figure. Chat
 // `view` is the gate to reach them at all; the per-record rights are applied
 // inside. See smartcomm.erp.service.js.
 router.get("/erp/search", view, c.erpSearch);
@@ -159,7 +173,7 @@ router.get("/messages/:messageId/info", view, c.messageInfo);
 
 // ── 1:1 voice calls (PR-1) ─────────────────────────────────────────────────
 //
-// Gated on the `calls` feature ON TOP of MOD-64: the comms gate says "this
+// Gated on the `calls` feature ON TOP of the Calls tab (MOD-64V): the comms gate says "this
 // tenant has chat", the calls gate is the tenant's kill switch for the call
 // feature specifically (guide decision row 2). Off, the routes answer 403
 // FEATURE_DISABLED and the dial icon does not render — one flag, two honest
@@ -206,15 +220,18 @@ const regenerateLimiter = makeLimiter({
   // as the same id; the key must too, or each spelling gets its own budget.
   keyGenerator: (req) => `regen:${(req.tenant && req.tenant.slug) || "-"}:${String(req.params.id).toLowerCase().replace(/[^0-9a-f]/g, "")}`,
 });
-router.post("/calls", create, callsOn, dialLimiter, v.callCreate, c.createCall);
+const CALLS = "MOD-64V";
+const callView = requirePermission(CALLS, "view");
+const callCreate = requirePermission(CALLS, "create");
+router.post("/calls", callCreate, callsOn, dialLimiter, v.callCreate, c.createCall);
 
 // ── Test calls (PR-7, owner decision O5) ───────────────────────────────────
 //
-// Every route needs the Test right on Smart Comms (MOD-64 `test`, held by no
+// Every route needs the Test right on Calls (MOD-64V `test`, held by no
 // role until granted: a run spends provider credit) and the `calls` feature.
 // The 3-a-day cap is the server's, in the run table; the start limiter only
 // stops a double-click from reaching it.
-const test = requirePermission("MOD-64", "test");
+const test = requirePermission(CALLS, "test");
 const diagLimiter = makeLimiter({ name: "call-diagnostics", max: 30, windowMs: 10 * MINUTE, keyGenerator: byUser("diag") });
 router.get("/diagnostics/runs", test, callsOn, c.diagList);
 router.post("/diagnostics/runs", test, callsOn, diagLimiter, v.diagStart, c.diagStart);
@@ -227,30 +244,30 @@ router.post("/diagnostics/runs/:id/parts", test, callsOn, singleFile("file"), v.
 router.post("/diagnostics/runs/:id/finish", test, callsOn, c.diagFinish);
 // PR-4. Declared before `/calls/:id`, which would otherwise read "ringing"
 // and "test-ring" as call ids.
-router.get("/calls/ringing", view, callsOn, c.listRingingCalls);
-router.post("/calls/test-ring", view, callsOn, testRingLimiter, v.callTestRing, c.testRing);
+router.get("/calls/ringing", callView, callsOn, c.listRingingCalls);
+router.post("/calls/test-ring", callView, callsOn, testRingLimiter, v.callTestRing, c.testRing);
 // PR-6 (audit G2): who receives this tenant's call data, from the configured
 // vendors. Read by the consent line on the ring and Settings → Calls.
-router.get("/calls/processing", view, callsOn, c.callProcessing);
+router.get("/calls/processing", callView, callsOn, c.callProcessing);
 // PR-6 (audit F10): what this person's app may offer — calls on, may dial,
 // recording on, settings admin. Not behind `callsOn`: its answer IS whether
 // calls are on, so the phone icon never renders into a 403.
-router.get("/calls/capabilities", view, c.callCapabilities);
+router.get("/calls/capabilities", callView, c.callCapabilities);
 // PR-6 (audit G3): a settings admin erases one person's call records.
 router.post("/calls/erase-user", requirePermission("MOD-70", "edit"), v.callEraseUser, c.eraseUserCallRecords);
-router.post("/calls/:id/accept", view, callsOn, v.callAccept, c.acceptCall);
-router.post("/calls/:id/decline", view, callsOn, c.declineCall);
-router.post("/calls/:id/hangup", view, callsOn, v.callHangup, c.hangupCall);
+router.post("/calls/:id/accept", callView, callsOn, v.callAccept, c.acceptCall);
+router.post("/calls/:id/decline", callView, callsOn, c.declineCall);
+router.post("/calls/:id/hangup", callView, callsOn, v.callHangup, c.hangupCall);
 // ICE exhausted — the engine gives up before the call ever connected.
-router.post("/calls/:id/fail", view, callsOn, v.callFailed, c.callFailed);
+router.post("/calls/:id/fail", callView, callsOn, v.callFailed, c.callFailed);
 // FN-2. Deliberately NOT a socket event: this is what a browser sends when
 // its socket is the thing that died.
-router.post("/calls/:id/alive", view, callsOn, aliveLimiter, c.callAlive);
-router.get("/calls", view, callsOn, c.listCalls);
-router.get("/calls/:id", view, callsOn, c.getCall);
+router.post("/calls/:id/alive", callView, callsOn, aliveLimiter, c.callAlive);
+router.get("/calls", callView, callsOn, c.listCalls);
+router.get("/calls/:id", callView, callsOn, c.getCall);
 // A refreshed TURN credential mid-call (the one minted at dial expires with
 // the call, plus margin).
-router.get("/calls/:id/turn", view, callsOn, turnLimiter, c.callTurn);
+router.get("/calls/:id/turn", callView, callsOn, turnLimiter, c.callTurn);
 
 // ── The call record half (PR-2) ────────────────────────────────────────────
 //
@@ -266,18 +283,18 @@ router.get("/calls/:id/turn", view, callsOn, turnLimiter, c.callTurn);
 // body into `req.body` for the validator to read, and what puts the buffer
 // where `readUpload` looks for it.
 router.post("/calls/:id/recording",
-  view, recordOn, singleFile("file"), v.callRecording, c.uploadCallRecording);
-router.post("/calls/:id/recording/complete", view, recordOn, v.callRecordingComplete, c.completeCallRecording);
+  callView, recordOn, singleFile("file"), v.callRecording, c.uploadCallRecording);
+router.post("/calls/:id/recording/complete", callView, recordOn, v.callRecordingComplete, c.completeCallRecording);
 // Re-running a failed part spends provider credit, so it is a settings
 // admin's action (MOD-70 edit), still only on a call the admin took part in.
 router.post("/calls/:id/recording/:side/:part/rerun",
   requirePermission("MOD-70", "edit"), recordOn, rerunLimiter, c.rerunCallRecordingPart);
 // The browser live capture was retired in PR-1: 410 for any old client.
-router.post("/calls/:id/live-log", view, c.callLiveLogGone);
-router.get("/calls/:id/transcript", view, recordOn, c.getCallTranscript);
-router.get("/calls/:id/summary", view, recordOn, c.getCallSummary);
-router.post("/calls/:id/summary/send", view, recordOn, v.callSummarySend, c.sendCallSummary);
-router.post("/calls/:id/summary/discard", view, recordOn, c.discardCallSummary);
-router.post("/calls/:id/summary/regenerate", view, recordOn, regenerateLimiter, v.callSummaryRegenerate, c.regenerateCallSummary);
+router.post("/calls/:id/live-log", callView, c.callLiveLogGone);
+router.get("/calls/:id/transcript", callView, recordOn, c.getCallTranscript);
+router.get("/calls/:id/summary", callView, recordOn, c.getCallSummary);
+router.post("/calls/:id/summary/send", callView, recordOn, v.callSummarySend, c.sendCallSummary);
+router.post("/calls/:id/summary/discard", callView, recordOn, c.discardCallSummary);
+router.post("/calls/:id/summary/regenerate", callView, recordOn, regenerateLimiter, v.callSummaryRegenerate, c.regenerateCallSummary);
 
 module.exports = { basePath: "/smartcomm", feature: "comms", router };

@@ -410,8 +410,8 @@ export function ClientChatPanel({
   const fileOpen = React.useRef<(() => void) | null>(null);
   // A ref as well as the state: two quick Enters land before `busy` re-renders.
   const sending = React.useRef(false);
-  // Quick replies are Smart Comms' (MOD-64); the tools offer them to its holders.
-  const phrasesOn = useCanUseModule("MOD-64");
+  // Quick replies are Smart Comms Chat's (MOD-64T); the tools offer them to its holders.
+  const phrasesOn = useCanUseModule("MOD-64T");
   // Filing a file on a quote request is the intake register's (MOD-20).
   const canFileOnRequest = useCanUseModule("MOD-20");
   const [filing, setFiling] = React.useState<ChatFile | null>(null);

@@ -40,6 +40,8 @@ import {
   LEVEL_ABOUT,
   familyLevel,
   flagWords,
+  moduleAbout,
+  moduleName,
   type AccessLevel,
   type AccessRow,
   type AccessTarget,
@@ -290,17 +292,25 @@ export function AccessEditor({
                     </span>
                   </div>
                   <ul className="divide-y">
-                    {f.rows.map((r) => (
+                    {f.rows.map((r) => {
+                      const name = moduleName(r.module_key, r.name);
+                      return (
                       <li key={r.module_key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
-                        {readOnly ? (
-                          <span className="text-sm">{r.name}</span>
-                        ) : (
-                          <Checkbox
-                            checked={picked.has(r.module_key)}
-                            onCheckedChange={(on) => toggle(r.module_key, on)}
-                            label={r.name}
-                          />
-                        )}
+                        {/* The ⓘ is a SIBLING of the label, never inside it
+                            (rule five): inside, its name would join the
+                            checkbox's and read "Smart Comms: Chat About…". */}
+                        <span className="flex items-center gap-1.5">
+                          {readOnly ? (
+                            <span className="text-sm">{name}</span>
+                          ) : (
+                            <Checkbox
+                              checked={picked.has(r.module_key)}
+                              onCheckedChange={(on) => toggle(r.module_key, on)}
+                              label={name}
+                            />
+                          )}
+                          <InfoHint label={`${tr("About")} ${name}`}>{moduleAbout(r.module_key)}</InfoHint>
+                        </span>
                         <span className="flex items-center gap-2">
                           {person && r.fromRoles && r.fromRoles !== "none" && (
                             <span className="text-xs text-muted-foreground">
@@ -309,11 +319,12 @@ export function AccessEditor({
                           )}
                           <LevelPill level={r.level} />
                           {r.level === "custom" && (
-                            <InfoHint label={`${tr("About")} ${r.name}`}>{flagWords(r.flags)}</InfoHint>
+                            <InfoHint label={`${tr("Custom")}: ${name}`}>{flagWords(r.flags)}</InfoHint>
                           )}
                         </span>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 </section>
               );

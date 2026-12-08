@@ -34,7 +34,8 @@
  * after that is an amendment, which is a contract of its own.
  */
 import * as React from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -608,9 +609,9 @@ export function ContractPage() {
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
-        <Link to="/hr/employees?view=contracts" className="text-muted-foreground hover:text-foreground">
+        <AccessLink to="/hr/employees?view=contracts" className="text-muted-foreground hover:text-foreground">
           ← {tr("Contracts")}
-        </Link>
+        </AccessLink>
       </div>
 
       {/* No PageHeader: the document's own name is this page's h1. */}

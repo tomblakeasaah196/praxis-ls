@@ -235,7 +235,7 @@
       "title": "Calls",
       "route": "/settings/calls",
       "area": "settings",
-      "module_key": "MOD-64",
+      "module_key": "MOD-64V",
       "purpose": "Set the company's yard noise-filter default, the recording retention window, and your own noise-filter preference. Test Calls checks every step of a call on this device and the server.",
       "actions": [],
       "title_fr": "Appels"
@@ -1936,7 +1936,7 @@
       "title": "Smart Comms",
       "route": "/comms",
       "area": "comms",
-      "module_key": "MOD-64",
+      "module_key": "MOD-64T",
       "purpose": "Team chat with colleagues: direct messages and named groups, with files, voice notes and records attached to a message, and a call button on a direct conversation. Email is in Mailbox.",
       "actions": [
         "list_comms_channels",
@@ -1957,7 +1957,7 @@
       "title": "Email Setup",
       "route": "/comms/setup",
       "area": "comms",
-      "module_key": "MOD-72",
+      "module_key": "MOD-64S",
       "purpose": "How this company's email is configured, in two tabs. My Mailbox: connect, test, sync and disconnect your own address, and set your own email signature (typed phones, PNG download). Company Mail: every mailbox and who may work it, which address each section of the product sends from, the system email login, and the signature templates with batch generation for staff.",
       "actions": [
         "save_my_signature",
@@ -1978,7 +1978,7 @@
       "title": "Calls",
       "route": "/comms/calls",
       "area": "comms",
-      "module_key": "MOD-64",
+      "module_key": "MOD-64V",
       "purpose": "Your 1:1 calls, newest first: who, when, how long, how it ended, and whether a summary is waiting for you to review. A summary drafted by the daily sweep sends no push, so its badge here is how you find it. Call settings (noise filter, retention) are at /settings/calls.",
       "actions": [
         "list_comms_calls"
@@ -2013,7 +2013,7 @@
       "title": "Call",
       "route": "/comms/calls/:callId",
       "area": "comms",
-      "module_key": "MOD-64",
+      "module_key": "MOD-64V",
       "purpose": "One call: its summary draft (the caller reviews, edits and sends it; nothing posts by itself) and its attributed transcript. Where the summary notification links.",
       "actions": [
         "comms_call_transcript",
@@ -2662,7 +2662,7 @@
       "title_fr": "Messagerie",
       "route": "/comms/mail",
       "area": "comms",
-      "module_key": "MOD-64",
+      "module_key": "MOD-72",
       "purpose": "Email: read and answer mail by folder (Inbox, Notices, Drafts, Sent, Archive, Spam, Trash), filter by unread, starred or attachment, link a conversation to a file or client, and summarise it.",
       "actions": [],
       "synonyms": [
@@ -3081,6 +3081,7 @@
         "client",
         "supplier"
       ],
+      "module_key": ["MOD-51", "MOD-61"],
       "synonyms": [
         "créances",
         "receivables",
@@ -3096,6 +3097,7 @@
       "record_types": [
         "client"
       ],
+      "module_key": "MOD-29",
       "synonyms": [
         "dossiers",
         "files"
@@ -3109,7 +3111,8 @@
       "title_fr": "Demandes de devis",
       "record_types": [
         "client"
-      ]
+      ],
+      "module_key": "MOD-20"
     },
     {
       "id": "client_360_portal",
@@ -3120,6 +3123,7 @@
       "record_types": [
         "client"
       ],
+      "module_key": ["MOD-29", "MOD-52"],
       "synonyms": [
         "accès portail"
       ]
@@ -3133,6 +3137,7 @@
       "record_types": [
         "client"
       ],
+      "module_key": "MOD-64C",
       "synonyms": [
         "chat"
       ]
@@ -3166,6 +3171,7 @@
       "record_types": [
         "employee"
       ],
+      "module_key": "MOD-17",
       "synonyms": [
         "salaire"
       ]
@@ -3178,7 +3184,8 @@
       "title_fr": "Contrats",
       "record_types": [
         "employee"
-      ]
+      ],
+      "module_key": "MOD-12"
     },
     {
       "id": "employee_360_payroll",
@@ -3189,6 +3196,7 @@
       "record_types": [
         "employee"
       ],
+      "module_key": "MOD-17",
       "synonyms": [
         "bulletins"
       ]
@@ -3201,7 +3209,8 @@
       "title_fr": "Avances",
       "record_types": [
         "employee"
-      ]
+      ],
+      "module_key": "MOD-17"
     },
     {
       "id": "employee_360_leave",
@@ -3211,7 +3220,8 @@
       "title_fr": "Congés",
       "record_types": [
         "employee"
-      ]
+      ],
+      "module_key": "MOD-15"
     },
     {
       "id": "employee_360_attendance",
@@ -3222,6 +3232,7 @@
       "record_types": [
         "employee"
       ],
+      "module_key": "MOD-14",
       "synonyms": [
         "pointage"
       ]
@@ -3234,7 +3245,8 @@
       "title_fr": "Sanctions",
       "record_types": [
         "employee"
-      ]
+      ],
+      "module_key": "MOD-71"
     },
     {
       "id": "employee_360_appraisals",
@@ -3244,7 +3256,8 @@
       "title_fr": "Évaluations",
       "record_types": [
         "employee"
-      ]
+      ],
+      "module_key": "MOD-13"
     },
     {
       "id": "treasury_360_overview",
@@ -3398,7 +3411,8 @@
       "title_fr": "Banque et trésorerie",
       "record_types": [
         "corporate_entity"
-      ]
+      ],
+      "module_key": "MOD-09"
     },
     {
       "id": "entity_360_letterhead",
@@ -3441,7 +3455,8 @@
       "title_fr": "Présentation publique",
       "record_types": [
         "corporate_entity"
-      ]
+      ],
+      "module_key": "MOD-29"
     },
     {
       "id": "service_type_360_overview",
@@ -3777,6 +3792,7 @@
       "record_types": [
         "lead"
       ],
+      "module_key": "MOD-27",
       "synonyms": [
         "devis",
         "cotations"
@@ -3845,7 +3861,8 @@
       "title_fr": "Courriels",
       "record_types": [
         "applicant"
-      ]
+      ],
+      "module_key": "MOD-72"
     },
     {
       "id": "candidate_documents",

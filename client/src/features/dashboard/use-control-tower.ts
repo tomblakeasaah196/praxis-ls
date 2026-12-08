@@ -20,6 +20,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenant } from "@/lib/api-client";
 import { tenantKey } from "@/lib/query-client";
 import { errMsg, useList, useListPaged } from "@/lib/use-resource";
+import { useCanOpenRoute } from "@/lib/route-access";
 import {
   buildApprovalsDrill,
   buildComplianceDrill,
@@ -217,7 +218,12 @@ export function useControlTower(filters: ControlTowerFilters = EMPTY_FILTERS): {
     queryFn: () => tenant<Row>(towerPath),
   });
   const kpis = useQuery(tolerant<Row>("/dashboard/kpis"));
-  const overdue = useQuery(tolerant<OverduePayload>("/receivables/overdue"));
+  // Receivables' own figure: not asked for by someone who cannot open it.
+  const canOpen = useCanOpenRoute();
+  const overdue = useQuery({
+    ...tolerant<OverduePayload>("/receivables/overdue"),
+    enabled: canOpen("/finance/receivables"),
+  });
 
   const data = React.useMemo<ControlTowerData | null>(() => {
     if (!tower.data) return null;

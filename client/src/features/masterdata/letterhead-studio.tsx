@@ -937,6 +937,7 @@ export function LetterheadStudio({
     // The dossier's real route (app.tsx: `master/corporate-entities/:entityId`).
     // It was `/master/entities/…`, which no route serves — every "Edit in X →"
     // landed on the catch-all redirect to "/", which is worse than no link.
+    // @access:open the studio is drawn inside this entity's own 360 (MOD-01), so its reader already holds the page it returns to.
     window.location.assign(`/master/corporate-entities/${entityId}?${q}`);
   }
 

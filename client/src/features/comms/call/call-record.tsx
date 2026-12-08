@@ -9,7 +9,8 @@
  * The body fetches everything by id.
  */
 import * as React from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
 import { dateTimeFmt } from "@/lib/format";
 import { Dialog } from "@/components/ui/dialog";
@@ -196,12 +197,12 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
       )}
       {endedSentence && <Callout tone="info">{endedSentence}</Callout>}
       <p className="text-sm">
-        <Link
+        <AccessLink
           to={`/comms?channel=${call.group_id}${isCaller && call.draft_status === "PENDING_REVIEW" ? `&summary=${call.call_id}` : ""}`}
           className="text-primary-ink hover:underline"
         >
           {tr("Open the conversation")}
-        </Link>
+        </AccessLink>
       </p>
       <Panel title={tr("Call Summary")}>
         {!recorded ? (

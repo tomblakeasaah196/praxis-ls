@@ -80,6 +80,7 @@ export function DiscardDraftClient({
       await api.discardClient(clientId);
       toast.success(tr("Draft client discarded"));
       onDiscarded?.();
+      // @access:open back to the register the discarded draft was opened from: only a client holder (MOD-03) can discard one.
       navigate("/master/clients", { replace: true });
     } catch (err) {
       // Refused under the lock (history arrived a moment ago): say why.

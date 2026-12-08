@@ -145,6 +145,25 @@ const wrapWithShell = (
     </MemoryRouter>,
   );
 
+/** One role, by the modules it holds: not the CEO, access resolved. */
+function roleShell(modules: string[]): ShellContextValue {
+  return {
+    access: {
+      modules,
+      groups: [],
+      byGroup: {},
+      isCeo: false,
+      version: modules.join("|"),
+    },
+    ready: true,
+    resolved: true,
+    prefs: EMPTY_SHELL_PREFS,
+    setPrefs: () => {},
+    grantNotice: null,
+    dismissGrantNotice: () => {},
+  };
+}
+
 const SHIPMENTS: LiveShipment[] = [
   {
     dossierId: "d-142",
@@ -250,9 +269,32 @@ describe("TowerHero", () => {
     );
     expect(
       screen.getByText(
-        "7 operations files in motion — 2 awaiting your approval.",
+        "7 operations files in motion. 2 awaiting your approval.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("shows neither figure to a role that cannot open the screen it counts", () => {
+    // Workspace only (MOD-00A): no Operations, no approvals queue. Owner
+    // decision 08/12/2026: no count from a module the reader lacks.
+    wrapWithShell(
+      <TowerHero firstName="A" activeFiles={7} approvals={2} isTest={false} />,
+      roleShell(["MOD-00A"]),
+    );
+    expect(screen.queryByText(/operations file/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/awaiting your approval/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "New operations file" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the file count alone to an operations role", () => {
+    wrapWithShell(
+      <TowerHero firstName="A" activeFiles={7} approvals={2} isTest={false} />,
+      roleShell(["MOD-00A", "MOD-29"]),
+    );
+    expect(screen.getByText("7 operations files in motion.")).toBeInTheDocument();
+    expect(screen.queryByText(/awaiting your approval/)).not.toBeInTheDocument();
   });
 
   it("has no axe violations", async () => {
@@ -535,6 +577,29 @@ describe("Briefing", () => {
     expect(
       screen.getByRole("link", { name: /unposted journal/ }),
     ).toHaveAttribute("href", "/finance/journals");
+  });
+
+  it("draws no fact from a module the reader cannot open, not even as text", () => {
+    // Operations and journals only: the approvals queue (MOD-67) and the
+    // compliance flags (MOD-65) are not theirs, so their counts are not shown.
+    wrapWithShell(
+      <Briefing
+        activeFiles={3}
+        approvals={4}
+        complianceFlags={5}
+        unpostedJournals={6}
+        isTest={false}
+      />,
+      roleShell(["MOD-00A", "MOD-29", "MOD-55"]),
+    );
+    expect(
+      screen.getByRole("link", { name: /3 active operations files/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /6 unposted journals/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/awaiting approval/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/compliance flag/)).not.toBeInTheDocument();
   });
 
   it("says so plainly when nothing is outstanding", () => {

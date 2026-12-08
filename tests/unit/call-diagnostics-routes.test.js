@@ -1,7 +1,7 @@
 "use strict";
 /**
  * Test calls at the HTTP layer (calls audit PR-7, O5): every diagnostics route
- * needs the Test right on MOD-64 — Read, Create or any other right is not
+ * needs the Test right on Calls (MOD-64V, MOD-64 until 08/12/2026) — Read, Create or any other right is not
  * enough — and the daily cap reaches the client as a 429 carrying the time the
  * next run is available.
  */
@@ -87,14 +87,14 @@ const ROUTES = [
 ];
 
 describe("the Test right gates every diagnostics route", () => {
-  test.each(ROUTES)("%s %s is 403 with every right on MOD-64 but Test", async (method, path) => {
-    const all = ["view", "create", "edit", "delete", "approve", "export", "validate", "disburse"].map((a) => `MOD-64:${a}`).join(",");
+  test.each(ROUTES)("%s %s is 403 with every right on Calls (MOD-64V) but Test", async (method, path) => {
+    const all = ["view", "create", "edit", "delete", "approve", "export", "validate", "disburse"].map((a) => `MOD-64V:${a}`).join(",");
     const res = await request(app())[method](path).set("x-grants", all).send({});
     expect(res.status).toBe(403);
   });
 
   test("with Test, a run starts", async () => {
-    const res = await request(app()).post("/diagnostics/runs").set("x-grants", "MOD-64:test").send({});
+    const res = await request(app()).post("/diagnostics/runs").set("x-grants", "MOD-64V:test").send({});
     expect(res.status).toBe(201);
     expect(res.body.data.run_id).toBe(RUN);
   });
@@ -103,14 +103,14 @@ describe("the Test right gates every diagnostics route", () => {
     diagnostics.startRun.mockRejectedValue(new AppError("DIAGNOSTICS_DAILY_CAP", "Limited to 3 runs a day", 429, {
       next_available_at: "2026-09-26T00:00:00.000Z", limit: 3,
     }));
-    const res = await request(app()).post("/diagnostics/runs").set("x-grants", "MOD-64:test").send({});
+    const res = await request(app()).post("/diagnostics/runs").set("x-grants", "MOD-64V:test").send({});
     expect(res.status).toBe(429);
     expect(JSON.stringify(res.body)).toMatch(/2026-09-26T00:00:00.000Z/);
   });
 
   test("a device report outside the step shape is refused before the service", async () => {
     const spy = jest.spyOn(diagnostics, "reportStep");
-    const res = await request(app()).put(`/diagnostics/runs/${RUN}/steps/audio`).set("x-grants", "MOD-64:test")
+    const res = await request(app()).put(`/diagnostics/runs/${RUN}/steps/audio`).set("x-grants", "MOD-64V:test")
       .send({ status: "pass", detail: { blob: "x".repeat(500) } });
     expect(res.status).toBe(422);
     expect(spy).not.toHaveBeenCalled();
