@@ -81,6 +81,11 @@ router.get("/health/summary", requireCap("errors.read"), validateQuery("healthSu
 // ── Single error ────────────────────────────────────────────────────────────
 router.get("/errors/:id", requireCap("errors.read"), validateParams("errorId"), c.get);
 router.get("/errors/:id/share", requireCap("errors.read"), validateParams("errorId"), c.shareTargets);
+// Tell the Tenant (owner's decision 4): a fault caused by an organisation's own
+// settings. Reading the draft lists that organisation's users; sending writes
+// to them, so it takes the resolve capability, not only read.
+router.get("/errors/:id/tell-tenant", requireCap("errors.read"), validateParams("errorId"), c.tellDraft);
+router.post("/errors/:id/tell-tenant", requireCap("errors.resolve"), validateParams("errorId"), validateBody("tellTenant"), c.tellSend);
 router.post(
   "/errors/:id/explain",
   requireCap("errors.read"),

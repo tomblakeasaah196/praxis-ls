@@ -102,6 +102,14 @@ export function resolvedText(r: {
   return r.resolved_by_name ? `By hand, by ${r.resolved_by_name}` : "By hand";
 }
 
+/** A fault caused by an organisation's own settings (context.cause = "tenant"). */
+export function isTenantCaused(r: { context?: Record<string, unknown> | null; tenant_slug?: string | null }): boolean {
+  return Boolean(r.tenant_slug && r.context && r.context.cause === "tenant");
+}
+
+export type TellUser = { user_id: string; full_name: string; email: string; is_admin: boolean; suggested: boolean };
+export type TellDraft = { tenant: { slug: string; name: string }; subject: string; body: string; users: TellUser[] };
+
 /** One route a fault hit, and how often (platform.error_route). */
 export type FaultRoute = { route: string; occurrences: number; last_seen: string };
 
@@ -325,6 +333,12 @@ export const errorsApi = {
     api<Explanation>(`/errors/${encodeURIComponent(id)}/explain`, { method: "POST", body: { force } }),
 
   share: (id: string) => api<ShareTargets>(`/errors/${encodeURIComponent(id)}/share`),
+
+  /** Tell the Tenant: the ready-written email and that organisation's users. */
+  tellDraft: (id: string) => api<TellDraft>(`/errors/${encodeURIComponent(id)}/tell-tenant`),
+  /** Tell the Tenant: sends the owner's words to the users he ticked. Never automatic. */
+  tellSend: (id: string, body: { user_ids: string[]; subject: string; body: string }) =>
+    api<{ sent: string[]; failed: string[] }>(`/errors/${encodeURIComponent(id)}/tell-tenant`, { method: "POST", body }),
 
   /**
    * Export is a file download, not a JSON call, so it bypasses `api()` — that

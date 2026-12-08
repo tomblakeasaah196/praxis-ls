@@ -13,8 +13,9 @@
 
 import { useEffect, useState } from "react";
 import {
-  errorsApi, LEVEL_STYLE, ago, resolvedText, saveFile, type ErrorDetail, type Resolution, type TrendPoint,
+  errorsApi, LEVEL_STYLE, ago, isTenantCaused, resolvedText, saveFile, type ErrorDetail, type Resolution, type TrendPoint,
 } from "@/lib/errors-api";
+import { TellTenantModal } from "@/components/TellTenantModal";
 import { can } from "@/lib/api";
 import { fmtDateDmy, fmtDateTime } from "@/lib/format";
 import { Button, Loading, Pill } from "@/components/ui";
@@ -32,6 +33,8 @@ export function ErrorDetailDrawer({
   const [row, setRow] = useState<ErrorDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  // Tell the Tenant (decision 4): only for a fault the tenant's own settings cause.
+  const [telling, setTelling] = useState(false);
 
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explainedBy, setExplainedBy] = useState<string | null>(null);
@@ -150,6 +153,11 @@ export function ErrorDetailDrawer({
       >
         <div className="hd" style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--panel)" }}>
           <Button size="sm" variant="ghost" onClick={onClose}>← Back to list</Button>
+          {row && isTenantCaused(row) && can("errors.resolve") && (
+            <Button size="sm" variant="default" onClick={() => setTelling(true)} title="Write to this organisation's people about it. Nothing is sent until you press Send.">
+              Tell the Tenant
+            </Button>
+          )}
           {row && !row.resolved_at && can("errors.resolve") && (
             <Button size="sm" variant="primary" onClick={() => void resolve()}>Mark Resolved</Button>
           )}
@@ -328,6 +336,7 @@ export function ErrorDetailDrawer({
           )}
         </div>
       </div>
+      {telling && row && <TellTenantModal errorId={row.id} onClose={() => setTelling(false)} />}
     </div>
   );
 }

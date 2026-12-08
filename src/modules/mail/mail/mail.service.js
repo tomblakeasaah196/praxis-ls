@@ -23,7 +23,7 @@ const { captureIfOurs } = require("../../../shared/observability/capture");
 // Shared SMTP-error classifier — the connection-test path and the system-email
 // paths (email.service, platform probes) share one map so the UI's fix guides
 // key off the same codes everywhere. See smtp-error.map.js.
-const { mapSmtpError, isSmtpError, describeImapFailure, withZohoAdvice } = require("./smtp-error.map");
+const { mapSmtpError, isSmtpError, describeImapFailure, withZohoAdvice, isSignInRefusal } = require("./smtp-error.map");
 const { config } = require("../../../config/env");
 const { ImapSmtpProvider } = require("./providers/imapSmtp.provider");
 const { MicrosoftGraphProvider } = require("./providers/microsoftGraph.provider");
@@ -1138,11 +1138,35 @@ function failureText(conn, err) {
 }
 
 /**
+ * A mailbox's password refused three times in a row is the TENANT's setting,
+ * not our code and not a service we pay for (owner's decision 4). It reaches
+ * the owner first, in Faults, at `notice` (never emailed), marked so the
+ * fault drawer offers Tell the Tenant (tell-tenant.service.js), which writes
+ * the email naming the mailbox. Nothing goes to the tenant by itself.
+ */
+function reportSignInRefused(conn) {
+  try {
+    const ctx = require("../../../config/request-context").get() || {};
+    const err = new Error("A mailbox's password was refused 3 times in a row, so its mail is not collected until the organisation enters the new one");
+    err.name = "MailboxSignInRefused";
+    require("../../../shared/observability/error-reporter").report(err, {
+      origin: "worker",
+      severity: "notice",
+      route: "mail/sync/signin",
+      extra: { cause: "tenant", kind: "mailbox_signin", connection_id: conn.email_connection_id, env: ctx.env || "live" },
+    });
+  } catch (err) {
+    logger.warn({ err }, "[mail] refused sign-in not reported");
+  }
+}
+
+/**
  * Count one failed sync, and raise the health event on the third in a row,
  * which is when `bumpFailure` turns the mailbox to ERROR.
  */
 async function syncFailed(client, conn, message) {
   const h = await mailbox.markSyncFailure(client, conn.email_connection_id, message);
+  if (h && h.consecutive_failures === 3 && isSignInRefusal(message)) reportSignInRefused(conn);
   if (h && h.consecutive_failures === 3) {
     await emitEvent(client, {
       eventTypeKey: "mailbox.health.failed", moduleKey: events.MODULE,
@@ -2279,4 +2303,7 @@ module.exports = {
   // importing this module — outbox.service must stay loadable, and testable,
   // without dragging in every provider adapter.
   resolveAdapter, recordOutbound, explainSendError,
+  // Exported for its test: the third refused sign-in reaches Faults as the
+  // organisation's own setting (tests/unit/tell-tenant.test.js).
+  syncFailed,
 };
