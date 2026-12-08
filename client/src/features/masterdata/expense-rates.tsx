@@ -54,7 +54,7 @@ import * as api from "@/lib/masterdata-api";
 import { vatBasisLine } from "@/lib/vat-basis";
 import { shell } from "./shared";
 import { SetRateModal, ApplyToCarriersModal } from "./rate-modals";
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
 const DIR_TONE: Record<string, React.ComponentProps<typeof Pill>["tone"]> = {
   REVENUE: "ok",
@@ -93,6 +93,9 @@ const PROVIDER_KIND_TABS: { kind: api.RateProviderKind; label: string }[] = [
 
 function ProviderManager({ kind }: { kind: api.RateProviderKind }) {
   const toast = useToast();
+  // POST /rate-providers is `create`, PATCH /rate-providers/:id is `edit`,
+  // both on MOD-10: a View-only role reads the list and changes none of it.
+  const can = useCan("MOD-10");
   const list = useResource(() => api.listRateProviders({ kind }), [kind]);
   const [adding, setAdding] = React.useState(false);
   const [form, setForm] = React.useState({
@@ -143,15 +146,17 @@ function ProviderManager({ kind }: { kind: api.RateProviderKind }) {
           Seeded rows are marked <em>{tr("System")}</em> but stay editable. Add as many
           as you carry.
         </p>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setAdding((a) => !a)}
-        >
-          + Add new
-        </Button>
+        {can("create") && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setAdding((a) => !a)}
+          >
+            + Add new
+          </Button>
+        )}
       </div>
-      {adding && (
+      {adding && can("create") && (
         <div className="rounded-lg border bg-card p-3">
           <div className="grid gap-2 sm:grid-cols-3">
             <Input
@@ -196,7 +201,10 @@ function ProviderManager({ kind }: { kind: api.RateProviderKind }) {
       ) : list.error ? (
         <ErrorState message={list.error} />
       ) : (list.data || []).length === 0 ? (
-        <EmptyState title={tr("Nothing yet")} hint="Add your first carrier." />
+        <EmptyState
+          title={tr("Nothing yet")}
+          hint={can("create") ? "Add your first carrier." : undefined}
+        />
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
@@ -216,14 +224,16 @@ function ProviderManager({ kind }: { kind: api.RateProviderKind }) {
                   <td className="px-3 py-1.5">
                     {r.is_system && <Pill tone="mute">{tr("System")}</Pill>}
                   </td>
-                  <td className="px-3 py-1.5 text-right">
-                    <button
-                      onClick={() => toggle(r)}
-                      className="text-sm text-primary-ink underline"
-                    >
-                      {(r.is_active ?? true) ? "Deactivate" : "Activate"}
-                    </button>
-                  </td>
+                  {can("edit") && (
+                    <td className="px-3 py-1.5 text-right">
+                      <button
+                        onClick={() => toggle(r)}
+                        className="text-sm text-primary-ink underline"
+                      >
+                        {(r.is_active ?? true) ? "Deactivate" : "Activate"}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -334,16 +344,22 @@ function RateCell({
   onClick,
 }: {
   series?: api.RateSeries;
-  onClick: () => void;
+  /** Omitted for a reader who may not set rates: the figure is then plain
+   *  text, not a button that opens a dialog the server would refuse. */
+  onClick?: () => void;
 }) {
   const cur = series?.current;
+  const Tag = onClick ? "button" : "span";
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`w-full rounded-md px-2 py-1.5 text-right text-xs hover:bg-muted ${cur ? "font-semibold text-foreground" : "text-muted-foreground"}`}
+    <Tag
+      {...(onClick ? { type: "button" as const, onClick } : {})}
+      className={`block w-full rounded-md px-2 py-1.5 text-right text-xs ${onClick ? "hover:bg-muted" : ""} ${cur ? "font-semibold text-foreground" : "text-muted-foreground"}`}
     >
-      {cur ? money(cur.rate, cur.currency || series?.currency) : tr("Set")}
+      {cur
+        ? money(cur.rate, cur.currency || series?.currency)
+        : onClick
+          ? tr("Set")
+          : tr("Not set")}
       {cur?.price_includes_vat && cur.rate_ttc != null && (
         // Meeting 6, F4: typed VAT-inclusive — the HT above is what costing
         // uses; the figure typed is shown with it.
@@ -351,7 +367,7 @@ function RateCell({
           {vatBasisLine(cur.rate_ttc, cur.rate, cur.vat_rate_percent, cur.currency || series?.currency)}
         </span>
       )}
-    </button>
+    </Tag>
   );
 }
 
@@ -364,7 +380,8 @@ function DefaultRateGrid({
   variesByEquipment?: boolean;
   containerTypes: api.DictRef[];
   seriesMap: Map<string, api.RateSeries>;
-  onEdit: (type: api.DictRef | null) => void;
+  /** Omitted when the reader may not set rates (MOD-10 `edit`). */
+  onEdit?: (type: api.DictRef | null) => void;
 }) {
   if (!variesByEquipment) {
     const series = seriesMap.get(seriesKey(null, null));
@@ -377,7 +394,7 @@ function DefaultRateGrid({
           </p>
         </div>
         <div className="w-32">
-          <RateCell series={series} onClick={() => onEdit(null)} />
+          <RateCell series={series} onClick={onEdit && (() => onEdit(null))} />
         </div>
       </div>
     );
@@ -401,7 +418,7 @@ function DefaultRateGrid({
               <td className="px-1 py-1">
                 <RateCell
                   series={seriesMap.get(seriesKey(null, ct.ref_id))}
-                  onClick={() => onEdit(ct)}
+                  onClick={onEdit && (() => onEdit(ct))}
                 />
               </td>
             </tr>
@@ -426,8 +443,10 @@ function CarrierRateGrid({
   variesByEquipment?: boolean;
   containerTypes: api.DictRef[];
   seriesMap: Map<string, api.RateSeries>;
-  onEdit: (provider: api.RateProvider, type: api.DictRef | null) => void;
-  onAdded: () => void;
+  /** Omitted when the reader may not set rates (MOD-10 `edit`). */
+  onEdit?: (provider: api.RateProvider, type: api.DictRef | null) => void;
+  /** Omitted when the reader may not add carriers (MOD-10 `create`). */
+  onAdded?: () => void;
   /** Omitted → the button is not offered (one carrier, or no MOD-10 edit). */
   onApplyAll?: () => void;
   addKind: api.RateProviderKind;
@@ -444,7 +463,7 @@ function CarrierRateGrid({
       {providers.length === 0 ? (
         <EmptyState
           title="No carriers configured yet"
-          hint="Add one below to start rating this item."
+          hint={onAdded ? "Add one below to start rating this item." : undefined}
         />
       ) : !variesByEquipment ? (
         <div className="overflow-x-auto rounded-xl border">
@@ -469,7 +488,7 @@ function CarrierRateGrid({
                       series={seriesMap.get(
                         seriesKey(p.rate_provider_id, null),
                       )}
-                      onClick={() => onEdit(p, null)}
+                      onClick={onEdit && (() => onEdit(p, null))}
                     />
                   </td>
                 </tr>
@@ -507,7 +526,7 @@ function CarrierRateGrid({
                         series={seriesMap.get(
                           seriesKey(p.rate_provider_id, ct.ref_id),
                         )}
-                        onClick={() => onEdit(p, ct)}
+                        onClick={onEdit && (() => onEdit(p, ct))}
                       />
                     </td>
                   ))}
@@ -517,7 +536,7 @@ function CarrierRateGrid({
           </table>
         </div>
       )}
-      <QuickAddProvider kind={addKind} onAdded={onAdded} />
+      {onAdded && <QuickAddProvider kind={addKind} onAdded={onAdded} />}
     </div>
   );
 }
@@ -556,6 +575,9 @@ function RateDossier({
   const hist = useResource(() => api.dictRateHistory(id), [id]);
   // The simulator is Commercial's (MOD-28): offered only to its holders.
   const canOpen = useCanOpenRoute();
+  // Setting a rate (supersede, apply to all) is `edit` on MOD-10 and adding a
+  // carrier is `create`. Dictionary access alone changes nothing here.
+  const can = useCan("MOD-10");
   const providersRes = useResource(
     () => api.listRateProviders({ active: true }),
     [],
@@ -668,7 +690,11 @@ function RateDossier({
           variesByEquipment={item.varies_by_equipment}
           containerTypes={containerTypes}
           seriesMap={seriesMap}
-          onEdit={(type) => setEditing({ provider: null, type })}
+          onEdit={
+            can("edit")
+              ? (type) => setEditing({ provider: null, type })
+              : undefined
+          }
         />
       )}
       {tab !== "Default rate" && (
@@ -677,9 +703,13 @@ function RateDossier({
           variesByEquipment={item.varies_by_equipment}
           containerTypes={containerTypes}
           seriesMap={seriesMap}
-          onEdit={(provider, type) => setEditing({ provider, type })}
-          onAdded={providersRes.reload}
-          onApplyAll={() => setApplyingAll(true)}
+          onEdit={
+            can("edit")
+              ? (provider, type) => setEditing({ provider, type })
+              : undefined
+          }
+          onAdded={can("create") ? providersRes.reload : undefined}
+          onApplyAll={can("edit") ? () => setApplyingAll(true) : undefined}
           addKind={TAB_KINDS[tab][0]}
         />
       )}

@@ -20,6 +20,7 @@ import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useCan } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
@@ -84,6 +85,11 @@ export function AccountManagerCard({
 }) {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
+  // PUT /:id/account-manager and /:id/also-notify accept `edit` on the client
+  // register (MOD-03) OR `edit` on the Client inbox (MOD-64C): this card sits on
+  // both screens, so either grant draws the buttons.
+  const can = useCan("MOD-03");
+  const mayEdit = can("edit") || can("edit", "MOD-64C");
   const res = useResource(() => tenant<AccountManager>(path(clientId)), [clientId], { fresh: true });
   const [picking, setPicking] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -166,7 +172,7 @@ export function AccountManagerCard({
             </span>
           )}
         </div>
-        {!res.loading && !res.error ? (
+        {!res.loading && !res.error && mayEdit ? (
           <div className="flex shrink-0 gap-2">
             <Button size="sm" variant={m ? "outline" : "default"} onClick={() => setPicking((v) => !v)} disabled={busy}>
               {m ? tr("Change") : tr("Assign")}
@@ -179,7 +185,7 @@ export function AccountManagerCard({
           </div>
         ) : null}
       </div>
-      {picking ? (
+      {picking && mayEdit ? (
         <div className="mt-3">
           <EmployeePicker
             id={`account-manager-${clientId}`}
@@ -207,9 +213,11 @@ export function AccountManagerCard({
         <div className="mt-4 border-t pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="micro">{tr("Also Notify")}</p>
-            <Button size="sm" variant="ghost" onClick={() => setAddingAlso((v) => !v)} disabled={busy}>
-              {tr("Add a person")}
-            </Button>
+            {mayEdit ? (
+              <Button size="sm" variant="ghost" onClick={() => setAddingAlso((v) => !v)} disabled={busy}>
+                {tr("Add a person")}
+              </Button>
+            ) : null}
           </div>
           {also.length ? (
             <ul className="mt-1 flex flex-wrap gap-2" aria-label={tr("Also notify")}>
@@ -217,20 +225,22 @@ export function AccountManagerCard({
                 <li key={p.user_id} className="flex items-center gap-1 rounded-full border bg-muted px-2.5 py-0.5 text-xs text-foreground">
                   <span>{p.name || tr("Unnamed")}</span>
                   {p.reachable === false ? <Pill tone="bad">{tr("No active login")}</Pill> : null}
-                  <button
-                    type="button"
-                    className="ml-0.5 rounded-full px-1 text-muted-foreground hover:text-foreground"
-                    aria-label={tv("Stop telling {{name}}", { name: p.name || tr("this person") })}
-                    disabled={busy}
-                    onClick={() =>
-                      void saveAlso(
-                        also.filter((x) => x.user_id !== p.user_id).map((x) => x.user_id),
-                        tr("Removed from the list"),
-                      )
-                    }
-                  >
-                    ×
-                  </button>
+                  {mayEdit ? (
+                    <button
+                      type="button"
+                      className="ml-0.5 rounded-full px-1 text-muted-foreground hover:text-foreground"
+                      aria-label={tv("Stop telling {{name}}", { name: p.name || tr("this person") })}
+                      disabled={busy}
+                      onClick={() =>
+                        void saveAlso(
+                          also.filter((x) => x.user_id !== p.user_id).map((x) => x.user_id),
+                          tr("Removed from the list"),
+                        )
+                      }
+                    >
+                      ×
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -240,7 +250,7 @@ export function AccountManagerCard({
                written out a second time. */
             <p className="hint">{tr("Nobody else.")}</p>
           )}
-          {addingAlso ? (
+          {addingAlso && mayEdit ? (
             <div className="mt-2">
               <EmployeePicker
                 id={`also-notify-${clientId}`}

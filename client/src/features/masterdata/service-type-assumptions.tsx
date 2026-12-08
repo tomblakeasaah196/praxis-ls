@@ -29,6 +29,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
+import { useCan } from "@/lib/route-access";
 
 export type Assumption = {
   service_type_assumption_id?: string;
@@ -63,6 +64,9 @@ export function ServiceTypeAssumptions({
     () => getAssumptions(serviceTypeId),
     [serviceTypeId],
   );
+  // PUT /milestones/assumptions/:id is the Milestones module: MOD-31 `edit`
+  // (milestone.routes.js). A reader sees the register, not the way to change it.
+  const mayEdit = useCan("MOD-31")("edit");
   const [rows, setRows] = React.useState<Assumption[] | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -147,22 +151,26 @@ export function ServiceTypeAssumptions({
                   placeholder="CUSTOMS_HOURS"
                   className="num max-w-[16rem]"
                   aria-label={`Assumption ${i + 1} code`}
+                  disabled={!mayEdit}
                 />
                 {a.is_system && <Pill tone="mute">shipped</Pill>}
                 <div className="ml-auto flex items-center gap-2">
                   <Checkbox
                     checked={a.is_client_visible !== false}
                     onCheckedChange={(v) => set(i, { is_client_visible: v })}
+                    disabled={!mayEdit}
                     label="Show to the client"
                   />
-                  <button
-                    type="button"
-                    onClick={() => remove(i)}
-                    aria-label={`Remove ${a.code || `assumption ${i + 1}`}`}
-                    className="px-2 text-muted-foreground hover:text-foreground"
-                  >
-                    ×
-                  </button>
+                  {mayEdit && (
+                    <button
+                      type="button"
+                      onClick={() => remove(i)}
+                      aria-label={`Remove ${a.code || `assumption ${i + 1}`}`}
+                      className="px-2 text-muted-foreground hover:text-foreground"
+                    >
+                      ×
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="grid gap-2 lg:grid-cols-2">
@@ -170,6 +178,7 @@ export function ServiceTypeAssumptions({
                   <Textarea
                     value={a.text_fr}
                     onChange={(e) => set(i, { text_fr: e.target.value })}
+                    disabled={!mayEdit}
                     rows={2}
                     placeholder="La douane traite du lundi au vendredi, 07h30 to 15h30."
                   />
@@ -178,6 +187,7 @@ export function ServiceTypeAssumptions({
                   <Textarea
                     value={a.text_en || ""}
                     onChange={(e) => set(i, { text_en: e.target.value })}
+                    disabled={!mayEdit}
                     rows={2}
                     placeholder="Customs processes Mon: Fri, 07:30 to 15:30."
                   />
@@ -188,27 +198,29 @@ export function ServiceTypeAssumptions({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" onClick={add}>
-          Add an assumption
-        </Button>
-        {duplicate && (
-          <span className="text-sm text-[rgb(var(--bad))]">
-            Two entries share the code {duplicate}.
-          </span>
-        )}
-        {!complete && rows.length > 0 && (
-          <span className="micro">
-            Every entry needs a code and French text.
-          </span>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          {saved && <Pill tone="ok">{tr("Saved")}</Pill>}
-          <Button onClick={save} loading={busy} disabled={!canSave}>
-            Publish register
+      {mayEdit && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={add}>
+            Add an assumption
           </Button>
+          {duplicate && (
+            <span className="text-sm text-[rgb(var(--bad))]">
+              Two entries share the code {duplicate}.
+            </span>
+          )}
+          {!complete && rows.length > 0 && (
+            <span className="micro">
+              Every entry needs a code and French text.
+            </span>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            {saved && <Pill tone="ok">{tr("Saved")}</Pill>}
+            <Button onClick={save} loading={busy} disabled={!canSave}>
+              Publish register
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       {error && <ErrorState message={error} />}
     </div>

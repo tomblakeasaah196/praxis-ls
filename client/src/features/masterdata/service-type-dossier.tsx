@@ -30,7 +30,7 @@
  * rendering trusts `money.masked` from the server — never re-computed here.
  */
 import { AccessLink } from "@/components/ui/access-link";
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { stageLabel } from "@/lib/stage-name";
@@ -212,9 +212,12 @@ function humanTerritory(t?: string | null): string {
 function ReadinessBanner({
   readiness,
   onPublishTemplate,
+  canPublish,
 }: {
   readiness: api.ServiceTypeDossier["readiness"];
   onPublishTemplate: () => void;
+  /** POST /milestones/templates is MOD-31 create; the banner still says what is missing without it. */
+  canPublish: boolean;
 }) {
   // The trap the list screen was built to make visible (0310_operations.sql:7):
   // a service type without an active template silently ships dossiers with no
@@ -230,9 +233,11 @@ function ReadinessBanner({
               until a template is published.
             </span>
           </div>
-          <Button size="sm" onClick={onPublishTemplate}>
-            Publish first template
-          </Button>
+          {canPublish && (
+            <Button size="sm" onClick={onPublishTemplate}>
+              Publish first template
+            </Button>
+          )}
         </div>
       </div>
     );
@@ -291,11 +296,17 @@ function Header({
   onEdit,
   onArchive,
   archiving,
+  canEdit,
+  canArchive,
 }: {
   st: api.ServiceType;
   onEdit: () => void;
   onArchive: () => void;
   archiving: boolean;
+  /** PATCH /service-types/:id is MOD-29 edit. */
+  canEdit: boolean;
+  /** DELETE /service-types/:id (the archive) is MOD-29 delete. */
+  canArchive: boolean;
 }) {
   return (
     <div className="rounded-xl border bg-card p-5">
@@ -326,21 +337,25 @@ function Header({
               .join(" · ")}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="ghost" onClick={onEdit}>
-            Edit
-          </Button>
-          {st.is_active && !st.is_system && (
-            <Button
-              size="sm"
-              variant="outline"
-              loading={archiving}
-              onClick={onArchive}
-            >
-              Archive
-            </Button>
-          )}
-        </div>
+        {(canEdit || (canArchive && st.is_active && !st.is_system)) && (
+          <div className="flex flex-wrap gap-2">
+            {canEdit && (
+              <Button size="sm" variant="ghost" onClick={onEdit}>
+                Edit
+              </Button>
+            )}
+            {canArchive && st.is_active && !st.is_system && (
+              <Button
+                size="sm"
+                variant="outline"
+                loading={archiving}
+                onClick={onArchive}
+              >
+                Archive
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -381,6 +396,14 @@ function MilestonesTab({
 }) {
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
+  // Templates are the Milestones module (milestone.routes.js, MOD-31): publish is
+  // `create`, a stage rename is `edit`. The scheduling policy is a Settings value
+  // (PUT /settings/operations/milestone_policy), which is MOD-70 edit.
+  const canMilestone = useCan("MOD-31");
+  const mayPublish = canMilestone("create");
+  const mayRename = canMilestone("edit");
+  const mayPolicy = canMilestone("edit", "MOD-70");
+  const mayOpenMilestones = canOpen("/operations/milestones");
   const owners = useMilestoneOwners();
   const toast = useToast();
   /**
@@ -411,27 +434,33 @@ function MilestonesTab({
         <p className="micro">
           A new version applies to future files only.
         </p>
-        <div className="flex gap-2">
-          {canOpen("/operations/milestones") && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => navigate("/operations/milestones")}
-            >
-              Open in Milestones
-            </Button>
-          )}
-          {/* The stages say WHAT happens; the policy says how the schedule
-              behaves when reality does not cooperate. They belong together. */}
-          <Button size="sm" variant="outline" onClick={onEditPolicy}>
-            Scheduling policy
-          </Button>
-          <Button size="sm" onClick={onPublish}>
-            {templates.some((t) => t.is_active)
-              ? "Publish new version"
-              : "Publish first template"}
-          </Button>
-        </div>
+        {(mayOpenMilestones || mayPolicy || mayPublish) && (
+          <div className="flex gap-2">
+            {mayOpenMilestones && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => navigate("/operations/milestones")}
+              >
+                Open in Milestones
+              </Button>
+            )}
+            {/* The stages say WHAT happens; the policy says how the schedule
+                behaves when reality does not cooperate. They belong together. */}
+            {mayPolicy && (
+              <Button size="sm" variant="outline" onClick={onEditPolicy}>
+                Scheduling policy
+              </Button>
+            )}
+            {mayPublish && (
+              <Button size="sm" onClick={onPublish}>
+                {templates.some((t) => t.is_active)
+                  ? "Publish new version"
+                  : "Publish first template"}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       {templates.length === 0 ? (
         <div className="rounded-lg border px-3 py-6 text-center micro">
@@ -497,7 +526,7 @@ function MilestonesTab({
                       {/* Editable in place on the ACTIVE version only: a
                           superseded version's wording is history. */}
                       <Td>
-                        {t.is_active && s.stage_id ? (
+                        {t.is_active && s.stage_id && mayRename ? (
                           <InlineEdit
                             label={`${s.code} French label`}
                             value={s.label_fr}
@@ -511,7 +540,7 @@ function MilestonesTab({
                         )}
                       </Td>
                       <Td>
-                        {t.is_active && s.stage_id ? (
+                        {t.is_active && s.stage_id && mayRename ? (
                           <InlineEdit
                             label={`${s.code} English label`}
                             value={s.label_en || ""}
@@ -603,6 +632,9 @@ function DictionaryTab({
 }) {
   const [showGeneric, setShowGeneric] = React.useState(false);
   const act = useRowAction();
+  // Tiering, adding and removing a line are PUT/DELETE /service-types/:id/dictionary/:itemId:
+  // MOD-29 edit (service_type.routes.js). A reader sees the tier, not the controls.
+  const mayEdit = useCan("MOD-29")("edit");
   const dictHref = (code: string) =>
     `/master/financial-dictionary?focus=${encodeURIComponent(code)}`;
 
@@ -613,10 +645,8 @@ function DictionaryTab({
     return { core, more: scoped.length - core };
   }, [scoped]);
 
-  // No client-side permission gate: `nav-access` only carries read-level module
-  // keys, so the honest thing is to render the control and let the server's
-  // `requirePermission(MOD-29, edit)` answer. `useAction` puts the 403 next to
-  // the control rather than swallowing it (lib/use-action.ts).
+  // `useAction` puts a refusal next to the control rather than swallowing it
+  // (lib/use-action.ts); `mayEdit` keeps the control from being offered at all.
   const setTier = (d: api.ServiceTypeDictionaryItem, tier: api.Tier) =>
     act.run(d.dictionary_item_id, () =>
       api
@@ -660,12 +690,18 @@ function DictionaryTab({
         <Td>{d.label_en || d.label_fr}</Td>
         {showTier && (
           <Td>
-            <CoreToggle
-              value={(d.tier || "BASIC") as api.Tier}
-              busy={act.busyId === d.dictionary_item_id}
-              label={d.label_en || d.label_fr || d.code}
-              onChange={(t) => setTier(d, t)}
-            />
+            {mayEdit ? (
+              <CoreToggle
+                value={(d.tier || "BASIC") as api.Tier}
+                busy={act.busyId === d.dictionary_item_id}
+                label={d.label_en || d.label_fr || d.code}
+                onChange={(t) => setTier(d, t)}
+              />
+            ) : (d.tier || "BASIC") === "BASIC" ? (
+              <Pill tone="ok">{tr("Core")}</Pill>
+            ) : (
+              "—"
+            )}
           </Td>
         )}
         <Td>
@@ -687,7 +723,7 @@ function DictionaryTab({
             <Pill tone="ok">On</Pill>
           )}
         </Td>
-        {showTier && (
+        {showTier && mayEdit && (
           <Td>
             <button
               type="button"
@@ -723,28 +759,34 @@ function DictionaryTab({
         <Stat label="More charges: offered unticked" value={num(counts.more)} />
       </div>
 
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div className="min-w-[18rem] flex-1">
-          <div className="micro mb-1">Add a line to this service</div>
-          <DictionaryFinder
-            label={`Add a dictionary line to ${serviceKey}`}
-            placeholder="Search a charge to add…"
-            allowEmpty={false}
-            // Mapping adds each fulfilment mode as its own row (F2).
-            groupSiblings={false}
-            onPick={(id) => addLine(id)}
-          />
+      {mayEdit && (
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="min-w-[18rem] flex-1">
+            <div className="micro mb-1">Add a line to this service</div>
+            <DictionaryFinder
+              label={`Add a dictionary line to ${serviceKey}`}
+              placeholder="Search a charge to add…"
+              allowEmpty={false}
+              // Mapping adds each fulfilment mode as its own row (F2).
+              groupSiblings={false}
+              onPick={(id) => addLine(id)}
+            />
+          </div>
+          <p className="micro max-w-sm">
+            {tr("Added under More charges. Tick Core once it belongs on almost every file of this type.")}
+          </p>
         </div>
-        <p className="micro max-w-sm">
-          {tr("Added under More charges. Tick Core once it belongs on almost every file of this type.")}
-        </p>
-      </div>
+      )}
 
       {act.error && <ErrorState message={act.error} />}
 
       <MiniTable
         empty={scoped.length === 0}
-        emptyLabel={`No dictionary line is scoped to ${serviceKey} yet. Use the search above to add one.`}
+        emptyLabel={
+          mayEdit
+            ? `No dictionary line is scoped to ${serviceKey} yet. Use the search above to add one.`
+            : `No dictionary line is scoped to ${serviceKey} yet.`
+        }
         head={
           <>
             <Th>{tr("Code")}</Th>
@@ -755,7 +797,7 @@ function DictionaryTab({
             <Th r>{tr("Default price")}</Th>
             <Th>{tr("Currency")}</Th>
             <Th>{tr("State")}</Th>
-            <Th></Th>
+            {mayEdit && <Th></Th>}
           </>
         }
       >
@@ -900,7 +942,16 @@ function DossiersTab({
  * website's and the portal's wizards draw from — a correction here moves the
  * service on both, with no code change.
  */
-function QuoteCardPanel({ st, onSaveMode }: { st: api.ServiceType; onSaveMode: (mode: string) => Promise<void> }) {
+function QuoteCardPanel({
+  st,
+  onSaveMode,
+  canEdit,
+}: {
+  st: api.ServiceType;
+  onSaveMode: (mode: string) => Promise<void>;
+  /** The card is saved with PATCH /service-types/:id: MOD-29 edit. A reader sees it as text. */
+  canEdit: boolean;
+}) {
   const mode = st.transport_mode || serviceScope.modeFromKey(st.key);
   const flow = serviceScope.flowOf(st.territory);
   const terms = st.incoterms ?? incoterms.defaultsForMode(mode);
@@ -912,25 +963,29 @@ function QuoteCardPanel({ st, onSaveMode }: { st: api.ServiceType; onSaveMode: (
         <div>
           <dt className="micro">{tr("Card")}</dt>
           <dd className="mt-1 max-w-xs">
-            <NativeSelect
-              aria-label={tr("Quote form card")}
-              value={mode}
-              disabled={busy}
-              onChange={async (e) => {
-                setBusy(true);
-                try {
-                  await onSaveMode(e.target.value);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {serviceScope.MODES.map((m) => (
-                <option key={m} value={m}>
-                  {cardLabel(m)}
-                </option>
-              ))}
-            </NativeSelect>
+            {canEdit ? (
+              <NativeSelect
+                aria-label={tr("Quote form card")}
+                value={mode}
+                disabled={busy}
+                onChange={async (e) => {
+                  setBusy(true);
+                  try {
+                    await onSaveMode(e.target.value);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {serviceScope.MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {cardLabel(m)}
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : (
+              <span>{cardLabel(mode)}</span>
+            )}
           </dd>
         </div>
         <div>
@@ -952,10 +1007,12 @@ function OverviewTab({
   d,
   onEditName,
   onSaveMode,
+  canEdit,
 }: {
   d: api.ServiceTypeDossier;
   onEditName: (nextName: string) => Promise<void>;
   onSaveMode: (mode: string) => Promise<void>;
+  canEdit: boolean;
 }) {
   const st = d.service_type;
   return (
@@ -969,13 +1026,19 @@ function OverviewTab({
               {/* Same inline-edit affordance the list used to carry — descriptive
                   master data, no reversal-not-edit rule to break (nothing posts
                   against the display name). `key` stays modal-only. */}
-              <InlineEdit
-                className="font-medium text-foreground"
-                label="Service name"
-                required
-                value={st.name_en || st.name_fr}
-                onSave={onEditName}
-              />
+              {canEdit ? (
+                <InlineEdit
+                  className="font-medium text-foreground"
+                  label="Service name"
+                  required
+                  value={st.name_en || st.name_fr}
+                  onSave={onEditName}
+                />
+              ) : (
+                <span className="font-medium text-foreground">
+                  {st.name_en || st.name_fr}
+                </span>
+              )}
             </dd>
           </div>
           <div>
@@ -1014,7 +1077,7 @@ function OverviewTab({
           <Stat label="Margin sims" value={num(d.stats.margin_simulations)} />
         </div>
       </div>
-      <QuoteCardPanel st={st} onSaveMode={onSaveMode} />
+      <QuoteCardPanel st={st} onSaveMode={onSaveMode} canEdit={canEdit} />
     </div>
   );
 }
@@ -1100,6 +1163,11 @@ export function ServiceTypeDossier({
     () => api.getServiceTypeDossier(serviceTypeId),
     [serviceTypeId],
   );
+  // service_type.routes.js: every write is MOD-29 `edit` except the archive
+  // (DELETE), which is `delete`. Publishing a template is MOD-31, asked below.
+  const can = useCan("MOD-29");
+  const mayEdit = can("edit");
+  const mayPublishTemplate = can("create", "MOD-31");
   const websiteOn = useWebsiteFeature();
   const tabs = React.useMemo<Tab[]>(
     () => (websiteOn ? [...BASE_TABS, "Website"] : [...BASE_TABS]),
@@ -1205,11 +1273,14 @@ export function ServiceTypeDossier({
         onEdit={onEdit}
         onArchive={archive}
         archiving={archiving}
+        canEdit={mayEdit}
+        canArchive={can("delete")}
       />
 
       <ReadinessBanner
         readiness={d.readiness}
         onPublishTemplate={onPublishTemplate}
+        canPublish={mayPublishTemplate}
       />
 
       {/* KPI strip — same slim divided-row pattern as party-360. */}
@@ -1270,7 +1341,14 @@ export function ServiceTypeDossier({
         }))}
       />
 
-      {tab === "Overview" && <OverviewTab d={d} onEditName={saveName} onSaveMode={saveMode} />}
+      {tab === "Overview" && (
+        <OverviewTab
+          d={d}
+          onEditName={saveName}
+          onSaveMode={saveMode}
+          canEdit={mayEdit}
+        />
+      )}
       {tab === "Milestones" && (
         <MilestonesTab
           svc={st}
@@ -1325,6 +1403,7 @@ export function ServiceTypeDossier({
           // prop changes → the tab re-GETs so readiness.name_en_present ticks.
           serviceTypeNameEn={st.name_en}
           onEditServiceType={onEdit}
+          canWrite={mayEdit}
         />
       )}
     </div>

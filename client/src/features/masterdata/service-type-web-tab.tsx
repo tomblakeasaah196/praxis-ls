@@ -197,11 +197,14 @@ function HighlightsEditor({
   onChange,
   disabled,
   lang,
+  canWrite = true,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
   disabled?: boolean;
   lang: Lang;
+  /** Without the grant the highlights are read, and Remove and Add are not drawn. */
+  canWrite?: boolean;
 }) {
   const items = value.length ? value : [""];
   function setAt(i: number, text: string) {
@@ -235,24 +238,28 @@ function HighlightsEditor({
             maxLength={280}
             onChange={(e) => setAt(i, e.target.value)}
           />
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={disabled || items.length <= 1}
-            onClick={() => remove(i)}
-          >
-            {tr("Remove")}
-          </Button>
+          {canWrite && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={disabled || items.length <= 1}
+              onClick={() => remove(i)}
+            >
+              {tr("Remove")}
+            </Button>
+          )}
         </div>
       ))}
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={disabled || items.length >= L.HIGHLIGHTS_MAX}
-        onClick={add}
-      >
-        {tr("Add highlight")}
-      </Button>
+      {canWrite && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disabled || items.length >= L.HIGHLIGHTS_MAX}
+          onClick={add}
+        >
+          {tr("Add highlight")}
+        </Button>
+      )}
     </div>
   );
 }
@@ -1091,63 +1098,61 @@ export function ServiceTypeWebTab({
             canWrite={canWrite && !isArchived}
           />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {canWrite && !isArchived && (
-            <>
+        {canWrite && !isArchived && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              loading={busy}
+              onClick={() => void saveProfile()}
+            >
+              {tr("Save")}
+            </Button>
+            {/* Beside Save rather than inside the Content block: it drafts the
+                whole page — both languages, the highlights, the meta fields —
+                not the one box it would otherwise sit under. */}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setAiOpen(true)}
+              data-testid="web-ai-open"
+            >
+              {tr("Draft with AI")}
+            </Button>
+            {isPublished ? (
               <Button
                 size="sm"
                 variant="outline"
                 loading={busy}
-                onClick={() => void saveProfile()}
+                onClick={() =>
+                  void run(
+                    () => api.unpublishServiceTypeWeb(serviceTypeId),
+                    RESEED_NONE,
+                  )
+                }
+                data-testid="web-unpublish"
               >
-                {tr("Save")}
+                {tr("Unpublish")}
               </Button>
-              {/* Beside Save rather than inside the Content block: it drafts the
-                  whole page — both languages, the highlights, the meta fields —
-                  not the one box it would otherwise sit under. */}
+            ) : (
               <Button
                 size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setAiOpen(true)}
-                data-testid="web-ai-open"
+                loading={busy}
+                disabled={!readiness.publishable}
+                onClick={() =>
+                  void run(
+                    () => api.publishServiceTypeWeb(serviceTypeId),
+                    RESEED_NONE,
+                  )
+                }
+                data-testid="web-publish"
               >
-                {tr("Draft with AI")}
+                {tr("Publish")}
               </Button>
-              {isPublished ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  loading={busy}
-                  onClick={() =>
-                    void run(
-                      () => api.unpublishServiceTypeWeb(serviceTypeId),
-                      RESEED_NONE,
-                    )
-                  }
-                  data-testid="web-unpublish"
-                >
-                  {tr("Unpublish")}
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  loading={busy}
-                  disabled={!readiness.publishable}
-                  onClick={() =>
-                    void run(
-                      () => api.publishServiceTypeWeb(serviceTypeId),
-                      RESEED_NONE,
-                    )
-                  }
-                  data-testid="web-publish"
-                >
-                  {tr("Publish")}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
 
       {error && <ErrorState message={error} />}
@@ -1214,6 +1219,7 @@ export function ServiceTypeWebTab({
           lang={lang}
           value={(draft[highlightsKey] as string[]) || []}
           disabled={readOnly}
+          canWrite={canWrite}
           onChange={(next) =>
             setField(highlightsKey, next.slice(0, L.HIGHLIGHTS_MAX))
           }
@@ -1368,15 +1374,17 @@ export function ServiceTypeWebTab({
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <FileDrop
-              {...fileDropProps(coverUpload.items[0])}
-              disabled={mediaLocked || busy}
-              accept={IMAGE_ACCEPT}
-              label={`${tr("Cover image")} · ${tr("required to publish")}`}
-              hint="PNG, JPEG or WebP · 10 MB maximum"
-              error={mediaError ?? fileDropProps(coverUpload.items[0]).error}
-              onPick={(file) => onUpload("COVER", file)}
-            />
+            {canWrite && (
+              <FileDrop
+                {...fileDropProps(coverUpload.items[0])}
+                disabled={mediaLocked || busy}
+                accept={IMAGE_ACCEPT}
+                label={`${tr("Cover image")} · ${tr("required to publish")}`}
+                hint="PNG, JPEG or WebP · 10 MB maximum"
+                error={mediaError ?? fileDropProps(coverUpload.items[0]).error}
+                onPick={(file) => onUpload("COVER", file)}
+              />
+            )}
             {profile.cover_vault_id && (
               <div className="mt-2 flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">
@@ -1413,14 +1421,16 @@ export function ServiceTypeWebTab({
             )}
           </div>
           <div>
-            <FileDrop
-              {...fileDropProps(iconUpload.items[0])}
-              disabled={mediaLocked || busy}
-              accept={IMAGE_ACCEPT}
-              label={tr("Icon (optional)")}
-              hint="PNG, JPEG or WebP · 10 MB maximum"
-              onPick={(file) => onUpload("ICON", file)}
-            />
+            {canWrite && (
+              <FileDrop
+                {...fileDropProps(iconUpload.items[0])}
+                disabled={mediaLocked || busy}
+                accept={IMAGE_ACCEPT}
+                label={tr("Icon (optional)")}
+                hint="PNG, JPEG or WebP · 10 MB maximum"
+                onPick={(file) => onUpload("ICON", file)}
+              />
+            )}
             {profile.icon_vault_id && (
               <div className="mt-2 flex items-center justify-between text-xs">
                 <span
@@ -1444,18 +1454,20 @@ export function ServiceTypeWebTab({
           </div>
         </div>
         <div>
-          <FileDrop
-            {...fileDropProps(galleryUpload.items[0])}
-            disabled={
-              mediaLocked ||
-              busy ||
-              (profile.gallery_vault_ids || []).length >= L.GALLERY_MAX
-            }
-            accept={IMAGE_ACCEPT}
-            label={tr("Add gallery image")}
-            hint={`${tr("Up to")} ${L.GALLERY_MAX}`}
-            onPick={(file) => onUpload("GALLERY", file)}
-          />
+          {canWrite && (
+            <FileDrop
+              {...fileDropProps(galleryUpload.items[0])}
+              disabled={
+                mediaLocked ||
+                busy ||
+                (profile.gallery_vault_ids || []).length >= L.GALLERY_MAX
+              }
+              accept={IMAGE_ACCEPT}
+              label={tr("Add gallery image")}
+              hint={`${tr("Up to")} ${L.GALLERY_MAX}`}
+              onPick={(file) => onUpload("GALLERY", file)}
+            />
+          )}
           {(profile.gallery_vault_ids || []).length > 0 && (
             <ul className="mt-2 space-y-1">
               {(profile.gallery_vault_ids || []).map((id, idx) => (
@@ -1563,7 +1575,7 @@ export function ServiceTypeWebTab({
                 {tr("Suggestion")}: {slugSuggestion}
               </p>
             )}
-            {slugHint[lang] && (
+            {slugHint[lang] && !slugLocked && (
               <p className="micro mt-1">
                 {tr("Suggestion")}:{" "}
                 <button

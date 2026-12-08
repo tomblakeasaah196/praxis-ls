@@ -57,6 +57,7 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { errMsg, useResource } from "@/lib/use-resource";
+import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/operations-api";
 
 /** A new row being typed. Kept separate from the saved rows being patched. */
@@ -95,6 +96,13 @@ export function MilestoneOwnersDialog({
 }) {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
+  // milestone_owner.routes.js (MOD-31): Add is `create`, a rename, the Ours switch
+  // and Turn on / Turn off are `edit`, Delete is `delete`. This dialog is opened
+  // from two screens, so it asks for itself instead of trusting either opener.
+  const can = useCan("MOD-31");
+  const mayCreate = can("create");
+  const mayEdit = can("edit");
+  const mayDelete = can("delete");
   // Every row, deactivated ones included: this is the management surface, and a
   // row you switched off has to be findable to switch back on.
   const res = useResource(() => (open ? api.listAllMilestoneOwners() : Promise.resolve([])), [open]);
@@ -212,7 +220,10 @@ export function MilestoneOwnersDialog({
           ) : res.error ? (
             <ErrorState message={res.error} />
           ) : rows.length === 0 ? (
-            <EmptyState title="No owners yet" hint="Add the first one below." />
+            <EmptyState
+              title="No owners yet"
+              hint={mayCreate ? "Add the first one below." : undefined}
+            />
           ) : (
             <div className="overflow-x-auto rounded-lg border">
               <Table>
@@ -222,7 +233,7 @@ export function MilestoneOwnersDialog({
                     <TH>Name (EN)</TH>
                     <TH>Name (FR)</TH>
                     <TH>Ours?</TH>
-                    <TH>{tr("Actions")}</TH>
+                    {(mayEdit || mayDelete) && <TH>{tr("Actions")}</TH>}
                   </TR>
                 </THead>
                 <TBody>
@@ -243,61 +254,75 @@ export function MilestoneOwnersDialog({
                               name would otherwise re-render and re-fetch the whole
                               table on every keystroke. The write is on blur, and
                               the key re-seeds the field once the server answers. */}
-                          <Input
-                            aria-label={`${r.code} English name`}
-                            disabled={rowBusy}
-                            key={`${r.owner_id}-name-${r.name}`}
-                            defaultValue={r.name}
-                            onBlur={(e) => {
-                              const v = e.target.value.trim();
-                              if (v && v !== r.name) void patch(r, { name: v });
-                            }}
-                          />
+                          {mayEdit ? (
+                            <Input
+                              aria-label={`${r.code} English name`}
+                              disabled={rowBusy}
+                              key={`${r.owner_id}-name-${r.name}`}
+                              defaultValue={r.name}
+                              onBlur={(e) => {
+                                const v = e.target.value.trim();
+                                if (v && v !== r.name) void patch(r, { name: v });
+                              }}
+                            />
+                          ) : (
+                            <span className="text-sm">{r.name}</span>
+                          )}
                         </TD>
                         <TD>
-                          <Input
-                            aria-label={`${r.code} French name`}
-                            disabled={rowBusy}
-                            placeholder={r.name}
-                            key={`${r.owner_id}-fr-${r.name_fr ?? ""}`}
-                            defaultValue={r.name_fr ?? ""}
-                            onBlur={(e) => {
-                              const v = e.target.value.trim();
-                              if (v !== (r.name_fr ?? "")) void patch(r, { name_fr: v || null });
-                            }}
-                          />
+                          {mayEdit ? (
+                            <Input
+                              aria-label={`${r.code} French name`}
+                              disabled={rowBusy}
+                              placeholder={r.name}
+                              key={`${r.owner_id}-fr-${r.name_fr ?? ""}`}
+                              defaultValue={r.name_fr ?? ""}
+                              onBlur={(e) => {
+                                const v = e.target.value.trim();
+                                if (v !== (r.name_fr ?? "")) void patch(r, { name_fr: v || null });
+                              }}
+                            />
+                          ) : (
+                            <span className="text-sm">{r.name_fr || r.name}</span>
+                          )}
                         </TD>
                         <TD>
                           <Checkbox
                             checked={!!r.is_internal}
-                            disabled={rowBusy}
+                            disabled={rowBusy || !mayEdit}
                             onCheckedChange={(v) => void patch(r, { is_internal: v })}
                             label="Ours"
                             hint="A delay here is charged to us, not to a third party."
                           />
                         </TD>
-                        <TD>
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              loading={rowBusy}
-                              onClick={() => void patch(r, { is_active: off })}
-                            >
-                              {off ? "Turn on" : "Turn off"}
-                            </Button>
-                            {!r.is_system && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                loading={rowBusy}
-                                onClick={() => void remove(r)}
-                              >
-                                {tr("Delete")}
-                              </Button>
+                        {(mayEdit || mayDelete) && (
+                          <TD>
+                            {(mayEdit || (mayDelete && !r.is_system)) && (
+                              <div className="flex gap-2">
+                                {mayEdit && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    loading={rowBusy}
+                                    onClick={() => void patch(r, { is_active: off })}
+                                  >
+                                    {off ? "Turn on" : "Turn off"}
+                                  </Button>
+                                )}
+                                {mayDelete && !r.is_system && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    loading={rowBusy}
+                                    onClick={() => void remove(r)}
+                                  >
+                                    {tr("Delete")}
+                                  </Button>
+                                )}
+                              </div>
                             )}
-                          </div>
-                        </TD>
+                          </TD>
+                        )}
                       </TR>
                     );
                   })}
@@ -306,76 +331,78 @@ export function MilestoneOwnersDialog({
             </div>
           )}
 
-          <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
-            <span className="text-sm font-medium text-foreground">Add an owner</span>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field
-                label="Name (English)"
-                required
-                about="What a person reads: e.g. Shipping line."
-              >
-                <Input
-                  value={draft.name}
-                  placeholder="Marine surveyor"
-                  onChange={(e) => {
-                    const name = e.target.value;
-                    setDraft((d) => ({
-                      ...d,
-                      name,
-                      // Follows the name until the code is typed by hand, then
-                      // stops — so a deliberate code is never overwritten.
-                      code: d.code === codeFromName(d.name) || !d.code ? codeFromName(name) : d.code,
-                    }));
-                  }}
-                />
-              </Field>
-              <Field label="Name (French)" about="Blank uses the English name.">
-                <Input
-                  value={draft.name_fr}
-                  placeholder="Expert maritime"
-                  onChange={(e) => setDraft((d) => ({ ...d, name_fr: e.target.value }))}
-                />
-              </Field>
-              <Field
-                label={tr("Code")}
-                required
-                about="Stored on every stage, and permanent. Uppercase, digits and underscores."
-                error={
-                  draft.code && !codeOk
-                    ? "Uppercase letters, digits and underscores; 2 to 32 characters."
-                    : draft.code && !codeFree
-                      ? "That code is already in the registry."
-                      : undefined
-                }
-              >
-                <Input
-                  value={draft.code}
-                  placeholder="MARINE_SURVEYOR"
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "") }))
+          {mayCreate && (
+            <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
+              <span className="text-sm font-medium text-foreground">Add an owner</span>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label="Name (English)"
+                  required
+                  about="What a person reads: e.g. Shipping line."
+                >
+                  <Input
+                    value={draft.name}
+                    placeholder="Marine surveyor"
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      setDraft((d) => ({
+                        ...d,
+                        name,
+                        // Follows the name until the code is typed by hand, then
+                        // stops — so a deliberate code is never overwritten.
+                        code: d.code === codeFromName(d.name) || !d.code ? codeFromName(name) : d.code,
+                      }));
+                    }}
+                  />
+                </Field>
+                <Field label="Name (French)" about="Blank uses the English name.">
+                  <Input
+                    value={draft.name_fr}
+                    placeholder="Expert maritime"
+                    onChange={(e) => setDraft((d) => ({ ...d, name_fr: e.target.value }))}
+                  />
+                </Field>
+                <Field
+                  label={tr("Code")}
+                  required
+                  about="Stored on every stage, and permanent. Uppercase, digits and underscores."
+                  error={
+                    draft.code && !codeOk
+                      ? "Uppercase letters, digits and underscores; 2 to 32 characters."
+                      : draft.code && !codeFree
+                        ? "That code is already in the registry."
+                        : undefined
                   }
-                />
-              </Field>
-              <Field label="What They Do" about="Optional: shown as the dropdown's hint.">
-                <Input
-                  value={draft.description}
-                  placeholder="Draft survey and cargo condition reports."
-                  onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
-                />
-              </Field>
+                >
+                  <Input
+                    value={draft.code}
+                    placeholder="MARINE_SURVEYOR"
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "") }))
+                    }
+                  />
+                </Field>
+                <Field label="What They Do" about="Optional: shown as the dropdown's hint.">
+                  <Input
+                    value={draft.description}
+                    placeholder="Draft survey and cargo condition reports."
+                    onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
+                  />
+                </Field>
+              </div>
+              <Checkbox
+                checked={draft.is_internal}
+                onCheckedChange={(v) => setDraft((d) => ({ ...d, is_internal: v }))}
+                label="This is one of our own desks"
+                about="Tick it only for us. The delay report splits ours from everybody else's on this alone."
+              />
+              <div className="flex justify-end">
+                <Button type="button" loading={busy === "new"} disabled={!canAdd} onClick={() => void add()}>
+                  Add owner
+                </Button>
+              </div>
             </div>
-            <Checkbox
-              checked={draft.is_internal}
-              onCheckedChange={(v) => setDraft((d) => ({ ...d, is_internal: v }))}
-              label="This is one of our own desks"
-              about="Tick it only for us. The delay report splits ours from everybody else's on this alone."
-            />
-            <div className="flex justify-end">
-              <Button type="button" loading={busy === "new"} disabled={!canAdd} onClick={() => void add()}>
-                Add owner
-              </Button>
-            </div>
-          </div>
+          )}
         </div>
       </Dialog>
       {confirmDialog}

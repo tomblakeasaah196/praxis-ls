@@ -33,6 +33,7 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { FieldOptionsDialog } from "./field-options-dialog";
+import { useCan } from "@/lib/route-access";
 import { optionProblems } from "./field-options";
 
 /* ── The equipment toggle ──────────────────────────────────────────────────── */
@@ -121,11 +122,14 @@ function ContainerCapture({
   captures,
   mode,
   onSaved,
+  canEdit,
 }: {
   serviceTypeId: string;
   captures: boolean;
   mode: "GROUPED" | "PER_BOX";
   onSaved: () => void;
+  /** PUT /service-types/:id/containers is MOD-29 edit. Without it the card shows the setting and cannot change it. */
+  canEdit: boolean;
 }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -169,7 +173,7 @@ function ContainerCapture({
       <span className="flex items-center gap-1.5">
         <Checkbox
           checked={captures}
-          disabled={busy}
+          disabled={busy || !canEdit}
           onCheckedChange={(c: boolean) =>
             set({ captures_containers: c === true })
           }
@@ -193,7 +197,7 @@ function ContainerCapture({
           <ModeChoice
             id="container-mode-grouped"
             checked={mode === "GROUPED"}
-            disabled={busy}
+            disabled={busy || !canEdit}
             onSelect={() => set({ container_detail_mode: "GROUPED" })}
             title={tr("Counts by type")}
             body={tr("Fastest to enter. Per-box charges are estimated.")}
@@ -203,7 +207,7 @@ function ContainerCapture({
           <ModeChoice
             id="container-mode-per-box"
             checked={mode === "PER_BOX"}
-            disabled={busy}
+            disabled={busy || !canEdit}
             onSelect={() => set({ container_detail_mode: "PER_BOX" })}
             title={tr("Counts by type, plus each container individually")}
             body={tr("More to type. Per-box charges are exact.")}
@@ -279,9 +283,12 @@ function FieldRow({
   onRemove,
   onEditOptions,
   busy,
+  showActions,
 }: {
   field: api.ServiceTypeField;
   editable: boolean;
+  /** The Actions column exists only for a role that may edit the form. */
+  showActions: boolean;
   onPatch: (patch: Partial<api.ServiceTypeField>) => void;
   onRemove: () => void;
   /** Open the option editor. Available on a live version too, read-only — "what
@@ -373,13 +380,15 @@ function FieldRow({
           <Pill tone="blue">yours</Pill>
         )}
       </TD>
-      <TD>
-        {editable && field.is_active && (
-          <Button size="sm" variant="ghost" onClick={onRemove} disabled={busy}>
-            {field.is_system ? "Retire" : "Delete"}
-          </Button>
-        )}
-      </TD>
+      {showActions && (
+        <TD>
+          {editable && field.is_active && (
+            <Button size="sm" variant="ghost" onClick={onRemove} disabled={busy}>
+              {field.is_system ? "Retire" : "Delete"}
+            </Button>
+          )}
+        </TD>
+      )}
     </TR>
   );
 }
@@ -425,7 +434,10 @@ export function ServiceTypeFieldsTab({
   );
 
   const set = detail.data;
-  const editable = !!set && !set.is_active;
+  // Every write on this tab is MOD-29 `edit` (service_type.routes.js: field-sets,
+  // fields, publish, containers).
+  const mayEdit = useCan("MOD-29")("edit");
+  const editable = !!set && !set.is_active && mayEdit;
   const optionsField =
     (set?.fields || []).find((f) => f.service_type_field_id === optionsFor) ||
     null;
@@ -455,6 +467,7 @@ export function ServiceTypeFieldsTab({
         captures={containers.captures_containers}
         mode={containers.container_detail_mode}
         onSaved={() => onChanged?.()}
+        canEdit={mayEdit}
       />
 
       {!(sets.data || []).length ? (
@@ -484,24 +497,26 @@ export function ServiceTypeFieldsTab({
           ))}
         </Select>
 
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              const created = await api.createFieldSetVersion(
-                serviceTypeId,
-                live ? { from: live.service_type_field_set_id } : {},
-              );
-              setOpenId(created.service_type_field_set_id);
-            })
-          }
-        >
-          {live ? "New version from live" : "Create first version"}
-        </Button>
+        {mayEdit && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                const created = await api.createFieldSetVersion(
+                  serviceTypeId,
+                  live ? { from: live.service_type_field_set_id } : {},
+                );
+                setOpenId(created.service_type_field_set_id);
+              })
+            }
+          >
+            {live ? "New version from live" : "Create first version"}
+          </Button>
+        )}
 
-        {set && !set.is_active && (
+        {mayEdit && set && !set.is_active && (
           <Button
             size="sm"
             disabled={busy}
@@ -544,7 +559,7 @@ export function ServiceTypeFieldsTab({
                 <TH>{tr("Required")}</TH>
                 <TH>Client sees</TH>
                 <TH>{tr("Origin")}</TH>
-                <TH>{tr("Actions")}</TH>
+                {mayEdit && <TH>{tr("Actions")}</TH>}
               </TR>
             </THead>
             <TBody>
@@ -553,6 +568,7 @@ export function ServiceTypeFieldsTab({
                   key={f.service_type_field_id}
                   field={f}
                   editable={editable}
+                  showActions={mayEdit}
                   busy={busy}
                   onPatch={(patch) =>
                     run(() =>

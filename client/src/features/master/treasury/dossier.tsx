@@ -32,6 +32,7 @@ import { AccountModal } from "./account-modal";
 import { DocumentModal, TREASURY_VAULT_TYPE } from "./document-modal";
 import { ScanAttachment } from "@/components/scan-attachment";
 import { openVaultDoc } from "@/lib/vault-file";
+import { useCan } from "@/lib/route-access";
 import { SignatoryModal } from "./signatory-modal";
 import { ReconciliationTab } from "./reconciliation-tab";
 import { TreasuryKpiDrill, type TreasuryKpiKind } from "./treasury-kpi-drill";
@@ -61,6 +62,38 @@ const TABS = [
   "Timeline",
 ] as const;
 type Tab = (typeof TABS)[number];
+
+/** Opens a filed scan. The read half of `<ScanAttachment>`, for a role that may
+ *  look at the file and not replace it. */
+function ViewScanButton({
+  vaultId,
+  onError,
+}: {
+  vaultId: string;
+  onError: (message: string | null) => void;
+}) {
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        onError(null);
+        try {
+          await openVaultDoc(vaultId);
+        } catch (e) {
+          onError(errMsg(e));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy ? tr("Opening…") : tr("View")}
+    </Button>
+  );
+}
 
 function Detail({
   label,
@@ -198,6 +231,12 @@ export function TreasuryDossier({
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
   const toast = useToast();
+  // Every write on this 360 is guarded by MOD-09 on the server: `edit` for the
+  // account's own flags, signatories, documents and the letter, `approve` for
+  // reversing a journal line. A role that only reads sees none of them.
+  const can = useCan("MOD-09");
+  const canEdit = can("edit");
+  const canApprove = can("approve");
 
   /**
    * Generate the bank's signatory letter and file it under Documents. The name
@@ -286,6 +325,7 @@ export function TreasuryDossier({
             {cell(a.currency)}
           </p>
         </div>
+        {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           {/* Corrections live here. A treasury account is never deleted — its
               CoA leaf is referenced by journal history — so a typo'd account
@@ -335,6 +375,7 @@ export function TreasuryDossier({
             {a.is_active ? "Deactivate" : "Activate"}
           </Button>
         </div>
+        )}
       </div>
       {actionError && <ErrorState message={actionError} />}
 
@@ -602,7 +643,7 @@ export function TreasuryDossier({
                     <Pill tone="mute">{tr("Reversed by #")}{l.reversed_by_entry_no}</Pill>
                   ) : l.reverses_entry_no ? (
                     <Pill tone="blue">{tr("Reversal of #")}{l.reverses_entry_no}</Pill>
-                  ) : l.status === "validated" ? (
+                  ) : l.status === "validated" && canApprove ? (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -680,7 +721,7 @@ export function TreasuryDossier({
         <Section
           title="Authorized Signatories"
           description="Single- and joint-signature limits, effective dates and authority rules"
-          action={
+          action={canEdit && (
             <div className="flex flex-wrap items-center gap-2">
               {/* Meeting 5: the letter the bank asks for, from these rows. */}
               <Button
@@ -696,7 +737,7 @@ export function TreasuryDossier({
                 Add signatory
               </Button>
             </div>
-          }
+          )}
         >
           <MiniTable
             head={
@@ -707,11 +748,15 @@ export function TreasuryDossier({
                 <Th>Rule</Th>
                 <Th r>Limit</Th>
                 <Th>Effective</Th>
-                <Th r>Actions</Th>
+                {canEdit && <Th r>Actions</Th>}
               </>
             }
             empty={!data.signatories || data.signatories.length === 0}
-            emptyLabel="No signatories registered yet — add authorized signatories above."
+            emptyLabel={
+              canEdit
+                ? "No signatories registered yet — add authorized signatories above."
+                : "No signatories registered yet."
+            }
           >
             {(data.signatories || []).map((sig) => (
               <tr key={sig.signatory_id}>
@@ -747,6 +792,7 @@ export function TreasuryDossier({
                     {sig.effective_to ? ` → ${dateFmt(sig.effective_to)}` : " (indefinite)"}
                   </span>
                 </Td>
+                {canEdit && (
                 <Td r>
                   <Button
                     size="sm"
@@ -766,6 +812,7 @@ export function TreasuryDossier({
                     Remove
                   </Button>
                 </Td>
+                )}
               </tr>
             ))}
           </MiniTable>
@@ -776,11 +823,11 @@ export function TreasuryDossier({
         <Section
           title="Attached Documents"
           description="Bank confirmation, RIB, mandates, KYC and signature cards"
-          action={
+          action={canEdit && (
             <Button size="sm" onClick={() => setDocModalOpen(true)}>
               Attach document
             </Button>
-          }
+          )}
         >
           {docError && <ErrorState message={docError} />}
           <MiniTable
@@ -793,11 +840,15 @@ export function TreasuryDossier({
                 <Th>Expiry date</Th>
                 <Th>{tr("File")}</Th>
                 <Th>{tr("Status")}</Th>
-                <Th r>Actions</Th>
+                {canEdit && <Th r>Actions</Th>}
               </>
             }
             empty={!data.documents || data.documents.length === 0}
-            emptyLabel="No documents attached yet — attach the bank RIB or mandate above."
+            emptyLabel={
+              canEdit
+                ? "No documents attached yet — attach the bank RIB or mandate above."
+                : "No documents attached yet."
+            }
           >
             {(data.documents || []).map((doc) => (
               <tr key={doc.document_id}>
@@ -820,6 +871,13 @@ export function TreasuryDossier({
                   </span>
                 </Td>
                 <Td>
+                  {!canEdit ? (
+                    // Reading the file is not writing it: a role without `edit`
+                    // keeps View and loses Attach and Replace.
+                    doc.vault_id ? (
+                      <ViewScanButton vaultId={doc.vault_id} onError={setDocError} />
+                    ) : null
+                  ) : (
                   <ScanAttachment
                     vaultId={doc.vault_id}
                     docType={TREASURY_VAULT_TYPE}
@@ -831,12 +889,14 @@ export function TreasuryDossier({
                       reload();
                     }}
                   />
+                  )}
                 </Td>
                 <Td>
                   <Pill tone={doc.is_verified ? "ok" : "warn"}>
                     {doc.is_verified ? "Verified" : "Unverified"}
                   </Pill>
                 </Td>
+                {canEdit && (
                 <Td r>
                   <div className="flex items-center justify-end gap-1">
                     {!doc.is_verified && (
@@ -870,6 +930,7 @@ export function TreasuryDossier({
                     </Button>
                   </div>
                 </Td>
+                )}
               </tr>
             ))}
           </MiniTable>
