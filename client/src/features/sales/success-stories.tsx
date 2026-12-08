@@ -88,6 +88,9 @@ function StoryForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  // A new story is POST /success-stories, MOD-26 `create`; changing one (its
+  // fields and its media) is `edit`.
+  const can = useCan("MOD-26");
   const { rows: clients } = useList<Client>("/clients");
   const [title, setTitle] = React.useState("");
   const [slug, setSlug] = React.useState("");
@@ -323,6 +326,8 @@ function StoryForm({
       ? editing.gallery_vault_ids.map((id) => ({ role: "Gallery", id: String(id) }))
       : []),
   ].filter((item): item is { role: string; id: string } => Boolean(item));
+
+  if (!can(editing ? "edit" : "create")) return null;
 
   return (
     <Modal
@@ -589,18 +594,22 @@ export function SuccessStoriesPage() {
                 <p className="mt-1 text-xs text-muted-foreground">
                   {row.is_published ? `Published ${dateFmt(row.published_at)}` : `Created ${dateFmt(row.created_at)}`}
                 </p>
+                {/* PATCH /success-stories/:id is MOD-26 `edit`; sign-off, publish and unpublish are `approve`. */}
+                {((!row.is_published && can("edit")) ||
+                  (["DRAFT", "SIGNED_OFF", "PUBLISHED"].includes(status) && can("approve"))) && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {!row.is_published && <Button size="sm" variant="ghost" loading={rowBusy === id} onClick={() => openEdit(id)}>{tr("Edit")}</Button>}
-                  {status === "DRAFT" && (
+                  {!row.is_published && can("edit") && <Button size="sm" variant="ghost" loading={rowBusy === id} onClick={() => openEdit(id)}>{tr("Edit")}</Button>}
+                  {status === "DRAFT" && can("approve") && (
                     <Button size="sm" variant="outline" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/sign-off`, { method: "POST", body: {} }))}>{tr("Sign off")}</Button>
                   )}
-                  {status === "SIGNED_OFF" && (
+                  {status === "SIGNED_OFF" && can("approve") && (
                     <Button size="sm" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/publish`, { method: "POST", body: {} }))}>Publish</Button>
                   )}
-                  {status === "PUBLISHED" && (
+                  {status === "PUBLISHED" && can("approve") && (
                     <Button size="sm" variant="ghost" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/unpublish`, { method: "POST", body: {} }))}>Unpublish</Button>
                   )}
                 </div>
+                )}
               </div>
             );
           })}
