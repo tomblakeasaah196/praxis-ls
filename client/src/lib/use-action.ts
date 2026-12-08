@@ -38,9 +38,10 @@
  */
 import * as React from "react";
 import { useToast } from "@/components/ui/toast";
-import { errMsg } from "./use-resource";
+import { errMsg, errText } from "./use-resource";
 import { ApiError, NETWORK_DOWN } from "./api-client";
 import { reportClientError } from "./error-reporting";
+import { alreadyReported, markReported } from "./fault-capture";
 
 /**
  * Mirrors `NOTIFY_SEVERITIES` on the server (error-reporter.js:70). Kept as
@@ -205,7 +206,9 @@ export function useAction<A extends unknown[], R = unknown>(
         return payload;
       } catch (e) {
         const o = optsRef.current;
-        const message = errMsg(e);
+        // errText, not errMsg: this hook reports by its own rule below, and the
+        // caller's onError (including "silent") decides, not the wording helper.
+        const message = errText(e);
         setError(message);
 
         // The severity split. Expected failures — 4xx, CONFIG_MISSING,
@@ -222,7 +225,12 @@ export function useAction<A extends unknown[], R = unknown>(
           toast.error(message);
         }
 
-        if (!expected && severity !== "silent") {
+        // The api client sends a 5xx or an unreadable answer itself, naming the
+        // call; that report stands, and a second one here would be the same
+        // failure twice. What this sends is marked, so errMsg and the query
+        // cache do not send it again either.
+        if (!expected && severity !== "silent" && !alreadyReported(e)) {
+          markReported(e);
           reportClientError({
             kind: "unhandledrejection",
             message,

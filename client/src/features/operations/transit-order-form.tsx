@@ -76,7 +76,7 @@ function Source({ from, suggested }: { from?: boolean; suggested?: boolean }) {
           : "bg-[rgb(var(--ink)/0.06)] text-muted-foreground",
       )}
     >
-      {suggested ? "suggested — check it" : "from the file"}
+      {suggested ? "suggested: check it" : "from the file"}
     </span>
   );
 }
@@ -326,7 +326,7 @@ export function TransitForm({
           </Callout>
         )}
         {locked && !dead && (
-          <Callout tone="warn" title="Issued — mostly locked">
+          <Callout tone="warn" title="Issued: mostly locked">
             This order has been numbered and sent to the client. Only the
             departure date, the special instructions and the document checklist
             can still change; the declared value and the regime are what they
@@ -415,7 +415,7 @@ export function TransitForm({
                 disabled={locked}
                 onChange={(e) => set("customs_regime", e.target.value)}
               >
-                <option value="">— (write-in)</option>
+                <option value="">Write-in</option>
                 {api.CUSTOMS_REGIMES.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -457,7 +457,7 @@ export function TransitForm({
             <Field
               label="Declared Value"
               required
-              hint="The customs value of the cargo — the base duty is assessed on. Usually the supplier-invoice value, and not necessarily in XAF."
+              hint="The customs value of the cargo: the base duty is assessed on. Usually the supplier-invoice value, and not necessarily in XAF."
             >
               <Input
                 type="number"
@@ -481,7 +481,7 @@ export function TransitForm({
                 {(currencies || []).map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.code}
-                    {c.name ? ` — ${c.name}` : ""}
+                    {c.name ? ` · ${c.name}` : ""}
                   </option>
                 ))}
               </Select>
@@ -500,11 +500,11 @@ export function TransitForm({
                   label="Rate to XAF"
                   hint={
                     f.declared_currency === "XAF"
-                      ? "1 — the value is already in XAF."
+                      ? "1: the value is already in XAF."
                       : locked
                         ? "Frozen when this order was issued."
                         : rate == null
-                          ? "No live rate yet — sync it in Master data → Currencies."
+                          ? "No live rate yet: sync it in Master data → Currencies."
                           : `Derived from the live FX rate${picked?.rate_as_of_date ? ` (${picked.rate_as_of_date})` : ""}.`
                   }
                 >
@@ -639,7 +639,7 @@ export function TransitForm({
             {mismatch && (
               <Callout tone="warn">
                 The cargo lines do not sum to the declared value. That is allowed
-                — a declaration may be rounded — but check it is deliberate.
+                (a declaration may be rounded), but check it is deliberate.
               </Callout>
             )}
           </section>

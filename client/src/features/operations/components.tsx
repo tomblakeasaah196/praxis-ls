@@ -180,7 +180,7 @@ export function DossierDocuments({ dossierId }: { dossierId: string }) {
   if (!loading && rows.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        No documents in this file's vault yet — attach them from the file's
+        No documents in this file's vault yet: attach them from the file's
         documents tab, then they will preview here.
       </p>
     );

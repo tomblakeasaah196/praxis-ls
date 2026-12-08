@@ -115,13 +115,19 @@ const COLUMNS = [
   "memory_total_mb", "memory_in_use_mb", "memory_cache_mb", "memory_free_mb", "swap_total_mb", "swap_used_mb",
   "disk_total_mb", "disk_used_mb", "disk_free_mb", "disk_read_kb", "disk_written_kb", "disk_busy_pct",
   "network_in_kb", "network_out_kb", "tcp_connections", "services", "collector_age_s", "api_up",
+  "edge", "containers", "planned",
 ];
+const JSONB = new Set(["services", "edge", "containers"]);
 
 async function addSample(row) {
-  const values = COLUMNS.map((c) => (c === "services" ? JSON.stringify(row[c] || {}) : row[c]));
+  const values = COLUMNS.map((c) => {
+    if (c === "services") return JSON.stringify(row[c] || {});
+    if (JSONB.has(c)) return row[c] ? JSON.stringify(row[c]) : null;
+    return row[c] === undefined ? null : row[c];
+  });
   await write(
     `INSERT INTO platform.perf_sample (${COLUMNS.join(", ")})
-     VALUES (${COLUMNS.map((c, i) => (c === "services" ? `$${i + 1}::jsonb` : `$${i + 1}`)).join(", ")})
+     VALUES (${COLUMNS.map((c, i) => (JSONB.has(c) ? `$${i + 1}::jsonb` : `$${i + 1}`)).join(", ")})
      ON CONFLICT (minute) DO NOTHING`,
     values,
   );
@@ -184,10 +190,12 @@ async function recordDiskUse(stats) {
  * database did not answer. Never throws: the sampler stopping silently is the
  * failure this whole module exists to prevent.
  */
-async function sample({ now = new Date(), stats, apiUp } = {}) {
+async function sample({ now = new Date(), stats, apiUp, planned = null } = {}) {
   const reading = stats || (await readHostStats());
   const up = apiUp === undefined ? await apiReady() : apiUp;
-  held.push(rowOf(minuteOf(now), reading, up));
+  // `planned`: the minute fell in announced work (a deploy's roll), so its
+  // 502s are Monitoring's and not a fault (edge-watch.service.js).
+  held.push({ ...rowOf(minuteOf(now), reading, up), planned });
   if (held.length > HOLD) held = held.slice(held.length - HOLD);
 
   let written = 0;

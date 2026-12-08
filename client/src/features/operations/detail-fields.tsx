@@ -155,7 +155,7 @@ function CurrencyControl({
         .map((c) => (
           <option key={c.code} value={c.code}>
             {c.code}
-            {c.name ? ` — ${c.name}` : ""}
+            {c.name ? ` · ${c.name}` : ""}
           </option>
         ))}
     </Select>
@@ -208,7 +208,7 @@ function GeneratedControl({
           </span>
         </div>
         <p className="micro text-muted-foreground">
-          Mirrors the boxes on this file — change it under Edit containers.
+          Mirrors the boxes on this file. Change it under Edit containers.
         </p>
       </div>
     );

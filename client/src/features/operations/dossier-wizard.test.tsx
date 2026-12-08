@@ -316,7 +316,7 @@ describe("the creation wizard", () => {
 
     // Step 3 — equipment and documents, against the real draft id.
     expect(
-      await screen.findByRole("button", { name: "Containers on this file" }),
+      await screen.findByRole("button", { name: "Add Containers" }),
     ).toBeTruthy();
     expect(promoteDossier).not.toHaveBeenCalled();
 
@@ -344,7 +344,7 @@ describe("the creation wizard", () => {
 
     expect(await screen.findByText(/does not track containers/)).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: "Containers on this file" }),
+      screen.queryByRole("button", { name: "Add Containers" }),
     ).toBeNull();
   });
 

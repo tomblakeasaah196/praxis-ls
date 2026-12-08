@@ -21,6 +21,7 @@
 "use strict";
 
 const { logger } = require("../../config/logger");
+const { capture } = require("../../shared/observability/capture");
 const { config } = require("../../config/env");
 const health = require("../../services/platform/health-rollup.service");
 const uptime = require("../../services/platform/uptime.service");
@@ -37,6 +38,7 @@ module.exports = async function opsSweep(job) {
       return { probed: r.probed, down: r.down };
     } catch (err) {
       logger.error({ err }, "uptime sweep failed");
+      capture(err, { origin: "worker", route: "job/ops-sweep/uptime" });
       return { error: err.message };
     }
   }
@@ -47,6 +49,8 @@ module.exports = async function opsSweep(job) {
       return { raised: raised.length, undelivered: raised.filter((r) => !r.delivered).length };
     } catch (err) {
       logger.error({ err }, "ops alert evaluation failed");
+      // Broken alerting must not be invisible (audit 08/12).
+      capture(err, { origin: "worker", route: "job/ops-sweep/alert" });
       return { error: err.message };
     }
   }
@@ -61,6 +65,7 @@ module.exports = async function opsSweep(job) {
       return { total: r.total, ok: r.ok, failed: r.failed.length };
     } catch (err) {
       logger.error({ err }, "usage metering sweep failed");
+      capture(err, { origin: "worker", route: "job/ops-sweep/usage" });
       return { error: err.message };
     }
   }
@@ -81,6 +86,7 @@ module.exports = async function opsSweep(job) {
     return { total: r.total, red: r.red, amber: r.amber, green: r.green };
   } catch (err) {
     logger.error({ err }, "tenant health sweep failed");
+    capture(err, { origin: "worker", route: "job/ops-sweep/health" });
     return { error: err.message };
   }
 };

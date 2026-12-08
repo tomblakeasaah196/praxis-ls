@@ -14,6 +14,9 @@
  *     than the error it replaced — an offline user cannot escape it
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+const reportMock = vi.fn();
+vi.mock("./error-reporting", () => ({ reportClientError: (r: unknown) => reportMock(r) }));
+
 import { withChunkReload, clearChunkReloadFlag } from "./chunk-reload";
 
 const STALE = new TypeError(
@@ -24,6 +27,7 @@ let reload: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   sessionStorage.clear();
+  reportMock.mockClear();
   reload = vi.fn();
   Object.defineProperty(window, "location", {
     value: { reload },
@@ -96,11 +100,40 @@ describe("withChunkReload", () => {
   it("re-arms after a successful load, so the next deploy can recover too", async () => {
     withChunkReload(() => Promise.reject(STALE))();
     await Promise.resolve();
-    clearChunkReloadFlag(); // what main.tsx does once the app renders
+    clearChunkReloadFlag(); // an explicit reset; boot no longer does this
 
     reload.mockClear();
     withChunkReload(() => Promise.reject(STALE))();
     await Promise.resolve();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * Audit 08/12/2026: main.tsx cleared the flag at BOOT, before any lazy route
+   * had loaded, so a stale shell reloaded, booted, cleared, failed, reloaded:
+   * forever, reported nowhere. The flag is a time now, and boot leaves it be.
+   */
+  it("does not loop when every boot fails the same chunk (the flag survives a boot)", async () => {
+    for (let boot = 0; boot < 5; boot++) {
+      // Each "boot" is a fresh call: nothing clears the flag in between.
+      withChunkReload(() => Promise.reject(STALE))().catch(() => undefined /* @silent:teardown — the rejection is asserted below */);
+      await Promise.resolve();
+    }
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("recovers by itself at the NEXT deploy, once the window has passed", async () => {
+    sessionStorage.setItem("praxis.chunk-reloaded", String(Date.now() - 11 * 60_000));
+    withChunkReload(() => Promise.reject(STALE))();
+    await Promise.resolve();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the reload before it happens, and reports when a reload did not help", async () => {
+    withChunkReload(() => Promise.reject(STALE))();
+    await Promise.resolve();
+    expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ kind: "chunk", name: "StaleChunk", severity: "notice" }));
+    await withChunkReload(() => Promise.reject(STALE))().catch(() => undefined /* @silent:teardown — the rejection is asserted below */);
+    expect(reportMock).toHaveBeenLastCalledWith(expect.objectContaining({ name: "ChunkLoadFailed", severity: "error" }));
   });
 });

@@ -32,6 +32,7 @@
 "use strict";
 
 const { logger } = require("../../config/logger");
+const { capture } = require("../../shared/observability/capture");
 const backup = require("../../services/platform/backup.service");
 const restore = require("../../services/platform/restore.service");
 const store = require("../../services/platform/backup-storage.service");
@@ -71,6 +72,10 @@ module.exports = async function backupRun(job) {
     // reaches the alert channel without masking a genuine sync failure.
     if (r.missing > 0) {
       logger.error({ missing: r.missing }, "object sync found documents referenced by the database but absent from storage");
+      // Audit 08/12: a data-loss finding that lived in a log line only.
+      const lost = new Error("Documents the database refers to are missing from storage");
+      lost.name = "DocumentsMissing";
+      capture(lost, { origin: "worker", route: "job/backup-run/objects", extra: { missing: r.missing } });
     }
     return { total: r.total, copied: r.copied, missing: r.missing };
   }

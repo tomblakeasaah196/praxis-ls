@@ -30,6 +30,8 @@
 const { lagosParts } = require("./plan");
 
 const MIN = 60_000;
+/** Minutes a started reverse sync may show nothing copying before it is started again. */
+const REVERSE_RETRY_MIN = 15;
 const CF_ORIGIN_DOWN = new Set([521, 522, 523, 524, 530]);
 const ORIGIN_APP_DOWN = new Set([502, 503, 504]);
 
@@ -160,9 +162,21 @@ function step(ctl = {}, obs = {}, now = new Date()) {
 
   if (next.phase === "standing_in") {
     const s = (next.standIn = { ...(next.standIn || { since: now.toISOString() }) });
-    if (obs.mainReachable && s.reverse !== "started" && (obs.reverse === "none" || !obs.reverse)) {
-      actions.push({ do: "reverse_sync" });
-      s.reverse = "started";
+    if (obs.mainReachable && (obs.reverse === "none" || !obs.reverse)) {
+      if (s.reverse !== "started") {
+        actions.push({ do: "reverse_sync" });
+        s.reverse = "started";
+        s.reverseAt = now.toISOString();
+      } else if (!s.reverseAt) {
+        s.reverseAt = now.toISOString();
+      } else if (t - Date.parse(s.reverseAt) >= REVERSE_RETRY_MIN * MIN) {
+        // Audit 08/12/2026, Infra 4: "started" was set before the action ran,
+        // so a reverse sync that failed was never tried again and the way
+        // back stayed shut. Nothing copying after 15 minutes: try again.
+        actions.push({ do: "reverse_sync", retry: true });
+        s.reverseAt = now.toISOString();
+        s.reverseRetries = (s.reverseRetries || 0) + 1;
+      }
     }
     const ready = obs.reverse === "in_step" && (obs.mainBackStable || s.drill);
     if (want("switch-back-now")) {

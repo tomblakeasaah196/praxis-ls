@@ -12,8 +12,8 @@
  *   App            https://praxisls.com/api/health/ready answers 200
  *   Monitoring     https://praxisls.com/api/health/monitor answers 200: the
  *                  worker inside is still sampling, so the urgent alerts and
- *                  the 8am summary can still be sent (a 404 means this
- *                  release is not deployed yet, and is not an outage)
+ *                  the 8am summary can still be sent (a 404 is a failure:
+ *                  it was accepted only until the route shipped, 03/12/2026)
  *   Organisation   https://praxisls.com/api/health/tenants answers 200: every
  *   Databases      organisation gets a connection from its own pool (7 Dec
  *                  2026: one could not for 20 minutes while ready said 200)
@@ -104,10 +104,10 @@ const MAIL_DEADLINE_MS = 60_000;
 
 const DEFAULT_TARGETS = [
   { key: "app", name: "App", kind: "http", url: "https://praxisls.com/api/health/ready" },
-  { key: "monitor", name: "Monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
+  { key: "monitor", name: "Monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor" },
   // Every organisation can reach its own database: /health/ready asks Postgres,
   // which was fine on 7 Dec 2026 while SmartLS's connections were all held.
-  { key: "tenants", name: "Organisation Databases", kind: "http", url: "https://praxisls.com/api/health/tenants", alsoOk: [404] },
+  { key: "tenants", name: "Organisation Databases", kind: "http", url: "https://praxisls.com/api/health/tenants" },
   { key: "admin", name: "Admin Console", kind: "http", url: "https://admin.praxisls.com/" },
   // The main server's own address (WATCH_SERVER_HOST): once praxisls.com goes
   // through Cloudflare's proxy, the name no longer reaches the server itself.
@@ -614,6 +614,37 @@ async function writeJson(name, doc) {
   await fs.rename(tmp, path.join(STATE_DIR, name));
 }
 
+/**
+ * Every outage, however short (audit of 08/12/2026, Infra 6). The alert needs
+ * two failed minutes, so a one-minute outage was forgotten entirely, and
+ * status.json keeps only the latest minute. When a target recovers, the run
+ * of failures it had is appended here, announced or not; the watch service
+ * shows the last ones beside the watcher's status (ops-server/watch/watch.js).
+ */
+async function recordOutage(line) {
+  try {
+    await fs.mkdir(STATE_DIR, { recursive: true });
+    await fs.appendFile(path.join(STATE_DIR, "outages.jsonl"), `${JSON.stringify(line)}
+`);
+  } catch (err) {
+    log(`outage not recorded: ${err.message}`);
+  }
+}
+
+/** The finished run of failures to record, if this result ends one. Pure, for the tests. */
+function endedOutage(t, prev, result, now) {
+  if (!result.ok || !prev || !prev.fails) return null;
+  return {
+    key: t.key,
+    name: t.name,
+    from: prev.first_fail_at || prev.down_since || null,
+    to: new Date(now).toISOString(),
+    fails: prev.fails,
+    announced: !!prev.announced,
+    detail: prev.last_detail || null,
+  };
+}
+
 let lastNoMailNotice = 0;
 const STARTED_AT = Date.now();
 
@@ -640,6 +671,9 @@ async function mailOne({ state, key, name, what, mail, settings, send, now }) {
   } catch (err) {
     state.__mail = afterAttempt(state.__mail, settings, err, now);
     log(`${name}: email FAILED (${err.auth ? "sign-in refused, mail paused until the password changes" : `next try after ${state.__mail.next_try_at}`})`);
+    // Kept, not only logged (audit 08/12, Infra 6): status.json carries it, so
+    // the console shows that the watcher could not tell anyone.
+    state.__mail_error = { at: new Date(now).toISOString(), alert: name, error: err.auth ? "the mail server refused the sign-in" : String(err.message || err).slice(0, 300) };
   }
 }
 
@@ -677,8 +711,13 @@ async function round(state, { settings = mailSettings(), send = sendMail, hostFi
   for (let i = 0; i < list.length; i += 1) {
     const t = list[i];
     const r = results[i];
-    const { state: next, send: what } = step(state[t.key], r, now);
+    const prev = state[t.key];
+    const { state: next, send: what } = step(prev, r, now);
+    if (!r.ok && !(prev && prev.fails)) next.first_fail_at = new Date(now).toISOString();
+    if (r.ok) delete next.first_fail_at;
     state[t.key] = next;
+    const ended = endedOutage(t, prev, r, now);
+    if (ended) await recordOutage(ended);
     status.targets.push({ key: t.key, name: t.name, ok: r.ok, ms: r.ms, detail: r.detail, down_since: next.down_since });
     if (!r.ok) log(`${t.name}: FAILED (${r.detail}) ${next.fails} in a row`);
     if (!what) continue;
@@ -691,6 +730,7 @@ async function round(state, { settings = mailSettings(), send = sendMail, hostFi
   } catch (err) {
     log(`the ops server's own figures were not checked: ${err.message}`);
   }
+  status.mail_error = state.__mail_error || null;
   return status;
 }
 
@@ -721,6 +761,7 @@ async function main() {
   for (;;) {
     try {
       const status = await round(state);
+      delete state.__round_error;
       await writeJson("watch-state.json", state);
       await writeJson("status.json", status);
       if (args.includes("--once")) {
@@ -729,6 +770,10 @@ async function main() {
       }
     } catch (err) {
       log(`round failed: ${err.stack || err.message}`);
+      // status.json is then not rewritten, so it goes stale and /watch/health
+      // answers 503, which the outside probe emails. Kept here for the reason.
+      state.__round_error = { at: new Date().toISOString(), error: String(err.message || err).slice(0, 300) };
+      await writeJson("watch-state.json", state).catch(() => {});
     }
     await new Promise((r) => setTimeout(r, EVERY_MS - (Date.now() % EVERY_MS)));
   }
@@ -741,4 +786,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { step, sent, message, hostMessage, hostChecks, hostRound, testMessage, mailSettings, mayMail, afterAttempt, sendMail, checkHttp, checkTcp, round, DEFAULT_TARGETS, FAILS_TO_DOWN, REPEAT_MS };
+module.exports = { endedOutage, recordOutage, step, sent, message, hostMessage, hostChecks, hostRound, testMessage, mailSettings, mayMail, afterAttempt, sendMail, checkHttp, checkTcp, round, DEFAULT_TARGETS, FAILS_TO_DOWN, REPEAT_MS };

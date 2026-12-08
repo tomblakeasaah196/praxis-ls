@@ -286,7 +286,7 @@ function OrderActions({
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
               Attach the copy the client signed. The signature is the
-              authorisation to declare, so a scan is required — a status on its
+              authorisation to declare, so a scan is required: a status on its
               own is not evidence.
             </p>
             <Field
@@ -754,7 +754,7 @@ export function TransitOrder360({
               : "—"
           }
           onClick={() => setTab("details")}
-          ariaLabel="Declared value — open the Details tab"
+          ariaLabel="Declared value: open the Details tab"
         />
         <KpiTile
           label="Cargo total"
@@ -762,13 +762,13 @@ export function TransitOrder360({
           tone={t && !t.reconciles ? "warn" : "accent"}
           hint={t && !t.reconciles ? "does not reconcile" : undefined}
           onClick={() => setTab("cargo")}
-          ariaLabel="Cargo total — open the Cargo tab"
+          ariaLabel="Cargo total: open the Cargo tab"
         />
         <KpiTile
           label={tr("Packages")}
           value={num(packages)}
           onClick={() => setTab("cargo")}
-          ariaLabel="Packages — open the Cargo tab"
+          ariaLabel="Packages: open the Cargo tab"
         />
         {foreign && (
           <KpiTile

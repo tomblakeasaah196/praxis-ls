@@ -2,6 +2,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { p } from "@/lib/base-path";
+import { withReporter } from "@/lib/report";
 
 /**
  * The crash boundary.
@@ -39,6 +40,9 @@ export class AppErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     console.error("[public-web] render throw", error, info.componentStack);
+    // Until 08/12/2026 this was console-only: a visitor on the crash screen was
+    // a lost enquiry with no record anywhere.
+    withReporter((m) => m.reportRender(error, info.componentStack));
   }
 
   render(): React.ReactNode {

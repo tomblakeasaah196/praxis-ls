@@ -32,6 +32,8 @@
 "use strict";
 
 const rateLimit = require("express-rate-limit");
+const jwt = require("jsonwebtoken");
+const { config } = require("../../config/env");
 const { MemoryStore } = rateLimit;
 const { logger } = require("../../config/logger");
 
@@ -117,12 +119,13 @@ function rateLimitStoreKind() {
  * A limiter that resolves its store at request time, so limiters constructed at
  * require-time still pick up the Redis store initialised later at boot.
  */
-function makeLimiter({ name, max, windowMs, keyGenerator, failuresOnly = false }) {
+function makeLimiter({ name, max, windowMs, keyGenerator, skip, failuresOnly = false }) {
   const limiter = rateLimit({
     ...BASE,
     ...(windowMs ? { windowMs } : {}),
     max,
     ...(keyGenerator ? { keyGenerator } : {}),
+    ...(skip ? { skip } : {}),
     // Count only the attempts that FAILED. See "FAILURES, NOT SIGN-INS" below.
     ...(failuresOnly ? { skipSuccessfulRequests: true } : {}),
     // express-rate-limit calls store methods per request; handing it a thin
@@ -196,15 +199,48 @@ function makeLimiter({ name, max, windowMs, keyGenerator, failuresOnly = false }
  * Deliberately generous, and worth revisiting with real numbers once
  * `praxis_http_requests_total` has some history.
  */
+/*
+ * KEYED PER PERSON (audit 08/12/2026, owner's decision 1). The paragraph above
+ * meant to key by tenant, but this limiter is mounted on /api BEFORE the host
+ * resolver runs (server.js), so `req.tenant` was never set and every request
+ * was keyed `ip:`: an office behind one address shared 600 requests a minute,
+ * and the 52 x 429 on auth/me were colleagues locking each other out. A
+ * signed-in request is now counted against its own person (the access token's
+ * subject, on its host); anything else by IP, as before.
+ *
+ * And it no longer limits the two things a 429 breaks outright: the health
+ * checks (a monitor told "too many" reads it as down) and session refresh,
+ * which has its own failures-only limiter and where a 429 locks the screen.
+ */
+const HOST = (req) => String((req.headers && req.headers.host) || "").toLowerCase().split(":")[0];
+
+function signedInSubject(req) {
+  const h = req.headers && req.headers.authorization;
+  if (!h || !h.startsWith("Bearer ")) return null;
+  try {
+    const p = jwt.verify(h.slice(7).trim(), config.JWT_ACCESS_SECRET);
+    if (p && (!p.typ || p.typ === "access") && p.sub) return String(p.sub);
+  } catch {
+    // @silent:parse — an expired or forged token is counted by IP; the
+    // auth middleware answers it with its own 401.
+  }
+  return null;
+}
+
+function apiKey(req) {
+  const who = signedInSubject(req);
+  return who ? `user:${HOST(req)}:${who}` : `ip:${req.ip}`;
+}
+
+/** Paths the global ceiling never counts (see above). `req.path` is below /api. */
+const UNLIMITED = /^\/health(\/|$)|\/auth\/refresh$|\/refresh$/;
+
 const apiLimiter = makeLimiter({
   name: "api-global",
   windowMs: 60 * 1000,
   max: Number(process.env.RATE_LIMIT_API_PER_MIN || 600),
-  keyGenerator: (req) => {
-    const tenant = req.tenant && req.tenant.slug;
-    if (tenant) return `tenant:${tenant}`;
-    return `ip:${req.ip}`;
-  },
+  keyGenerator: apiKey,
+  skip: (req) => UNLIMITED.test(req.path || ""),
 });
 
 /** True if an Express layer handle is one of our limiters. */
@@ -318,6 +354,7 @@ module.exports = {
   makeLimiter,
   isRateLimiter,
   apiLimiter,
+  apiKey,
   loginLimiter,
   totpLimiter,
   pinLimiter,

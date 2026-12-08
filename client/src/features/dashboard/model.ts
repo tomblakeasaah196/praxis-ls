@@ -13,6 +13,7 @@
  * survive the rehousing.
  */
 import { dateFmt, enumLabel } from "@/lib/format";
+import { stageLabel } from "@/lib/stage-name";
 import type { Tone } from "@/components/ui/pill";
 
 export type Row = Record<string, unknown>;
@@ -173,7 +174,8 @@ export function toLiveShipment(s: Row): LiveShipment {
     // still showing a raw enum token.
     status: enumLabel(rawStatus),
     tone: shipmentTone(rawStatus),
-    stage: str(s.current_milestone) || vessel,
+    // The reader's language (OUT-3): French name, or the English beside it.
+    stage: stageLabel(str(s.current_milestone), str(s.current_milestone_en)) || vessel,
     eta: s.eta ? dateFmt(str(s.eta)) : str(s.eta_label),
     progress: progress !== null && Number.isFinite(progress) ? progress : null,
   };

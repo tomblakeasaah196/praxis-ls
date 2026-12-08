@@ -80,6 +80,10 @@ const base = {
   trading_name: optionalText,
   client_type_id: blankToUndefined(uuid),
   niu: optionalText,
+  // "No NIU" (live QA 08/12/2026): the client has no taxpayer number, and
+  // saying so answers the tenant's NIU requirement. The service drops any NIU
+  // sent alongside it, and clears it when a real NIU arrives.
+  no_niu: z.boolean().optional(),
   rccm: optionalText,
   email,
   // Review #26 — company-level phone (13900). Shape only, like everything here:

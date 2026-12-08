@@ -14,6 +14,7 @@
 "use strict";
 
 const { logger } = require("../../config/logger");
+const { capture } = require("../../shared/observability/capture");
 
 module.exports = async function monitoring(job) {
   const kind = job.name || "sample";
@@ -21,17 +22,28 @@ module.exports = async function monitoring(job) {
   if (kind === "sample") {
     const performance = require("../../services/platform/monitoring-performance.service");
     const alerts = require("../../services/platform/monitoring-alerts.service");
+    const edgeWatch = require("../../services/platform/edge-watch.service");
     let result = null;
     try {
-      result = await performance.sample();
+      // One reading for both: the minute's sample, and the faults for what
+      // only the host sees (nginx 502s, crashes, OOM kills; audit 08/12).
+      const stats = await performance.readHostStats();
+      const planned = await edgeWatch.plannedNow();
+      result = await performance.sample({ stats, planned: planned.planned });
+      result.host_faults = await edgeWatch.check(stats, planned);
     } catch (err) {
       logger.error({ err: err.message }, "[monitoring] sample failed");
+      // Audit 08/12: swallowed, so the job read as successful while nothing
+      // was sampled. Recorded as a fault.
+      capture(err, { origin: "worker", route: "job/monitoring/sample" });
     }
     try {
       const sent = await alerts.evaluate({ sample: result });
       return { ...(result || {}), alerts: sent.length };
     } catch (err) {
       logger.error({ err: err.message }, "[monitoring] alerts not evaluated");
+      // Broken alerting must not be invisible (audit 08/12).
+      capture(err, { origin: "worker", route: "job/monitoring/alerts" });
       return result;
     }
   }

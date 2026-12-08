@@ -33,6 +33,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
 import { tr } from "@/lib/i18n";
+import { stageLabel } from "@/lib/stage-name";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -865,7 +866,7 @@ function DossiersTab({
                 : "—"}
             </Td>
             <Td>
-              {d.current_milestone ||
+              {stageLabel(d.current_milestone, d.current_milestone_en) ||
                 (d.status === "COMPLETED" ? (
                   "—"
                 ) : d.milestone_total === 0 ? (

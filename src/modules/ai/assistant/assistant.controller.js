@@ -6,6 +6,8 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const { buildTablesWorkbook } = require("./assistant.export");
 const { resolveContext, exportFilename } = require("../../../services/spreadsheet");
 const { readPermissions } = require("../../../middleware/rbac");
+const { logger } = require("../../../config/logger");
+const { capture } = require("../../../shared/observability/capture");
 const user = (req) => req.user || { user_id: null };
 
 /**
@@ -188,7 +190,22 @@ const askStream = async (req, res) => {
       }
     });
   } catch (err) {
-    sendEvent({ type: "error", message: err.message || "Internal error" });
+    // Audit 08/12: any exception here became an SSE error event carrying the
+    // raw message, on an HTTP 200, with no log and no report, so a broken
+    // assistant left no trace. A refusal (an AppError 4xx, a paused service)
+    // keeps its own words; anything else is a fault, recorded, and the person
+    // reads a plain sentence with a reference instead of an internal message.
+    const refusal = err && err.name === "AppError" && ((err.status || 500) < 500 || err.code === "SERVICE_PAUSED");
+    if (!refusal) {
+      logger.error({ err, request_id: req.request_id }, "ai assistant stream failed");
+      capture(err, { route: `${req.method} ${req.baseUrl}${req.route ? req.route.path : ""}`, request_id: req.request_id });
+    }
+    sendEvent({
+      type: "error",
+      code: (err && err.code) || "INTERNAL_ERROR",
+      message: refusal ? err.message : "Something went wrong on our side. Please try again.",
+      reference: req.request_id,
+    });
   } finally {
     clearInterval(heartbeat);
     if (!aborted) {

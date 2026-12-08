@@ -47,6 +47,7 @@ const { AppError } = require("../../../utils/errors");
 const { emitEvent } = require("../../../shared/events/emit");
 const { getSetting, putSetting } = require("../../../shared/config/settings");
 const { logger } = require("../../../config/logger");
+const { captureIfOurs } = require("../../../shared/observability/capture");
 
 const MODULE = "MOD-72";
 /** Total across all files, not per file (Q9). */
@@ -734,6 +735,10 @@ async function flushOne(client, row, deps = {}) {
       test_mode: Boolean(p.testMode),
     };
   } catch (err) {
+    // Audit 08/12: this wraps our code as well as the SMTP conversation, so a
+    // bug became a FAILED row and a bell, never a fault. An SMTP refusal stays
+    // the sender's to read; our code failing is also recorded.
+    captureIfOurs(err, { route: "mail/outbox/send", extra: { queue_id: row.email_send_queue_id } });
     const { retryAt, code } = retryPlan(err, row.attempts);
     await repo.markAttemptFailed(client, row.email_send_queue_id, {
       message: err.message, code, retryAt,

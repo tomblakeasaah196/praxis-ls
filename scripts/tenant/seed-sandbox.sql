@@ -458,36 +458,36 @@ BEGIN
   --   v_do3  1/5 DONE = 20%   (transit corridor, just lodged)
   --   v_do4  3/5 DONE = 60%   (air, cleared customs)
   --   v_do5  0/5 DONE = 0%    (sea, open — proves 0% renders a bar, unlike null)
-  INSERT INTO milestone_instance (dossier_id,stage_seq,code,label,due_date,status,completed_at) VALUES
-    (v_do1,1,'BOOKING','Réservation',CURRENT_DATE-10,'DONE',now()-interval '10 days'),
-    (v_do1,2,'DEPARTURE','Départ navire',CURRENT_DATE-5,'DONE',now()-interval '5 days'),
-    (v_do1,3,'ARRIVAL','Arrivée port',CURRENT_DATE+2,'IN_PROGRESS',NULL),
-    (v_do1,4,'CUSTOMS','Dédouanement',CURRENT_DATE+5,'PENDING',NULL),
-    (v_do1,5,'DELIVERY','Livraison finale',CURRENT_DATE+9,'PENDING',NULL),
+  INSERT INTO milestone_instance (dossier_id,stage_seq,code,label,label_en,due_date,status,completed_at) VALUES
+    (v_do1,1,'BOOKING','Réservation','Booking',CURRENT_DATE-10,'DONE',now()-interval '10 days'),
+    (v_do1,2,'DEPARTURE','Départ navire','Vessel departure',CURRENT_DATE-5,'DONE',now()-interval '5 days'),
+    (v_do1,3,'ARRIVAL','Arrivée port','Port arrival',CURRENT_DATE+2,'IN_PROGRESS',NULL),
+    (v_do1,4,'CUSTOMS','Dédouanement','Customs clearance',CURRENT_DATE+5,'PENDING',NULL),
+    (v_do1,5,'DELIVERY','Livraison finale','Final delivery',CURRENT_DATE+9,'PENDING',NULL),
 
-    (v_do2,1,'BOOKING','Réservation',CURRENT_DATE-50,'DONE',now()-interval '50 days'),
-    (v_do2,2,'DEPARTURE','Départ navire',CURRENT_DATE-45,'DONE',now()-interval '45 days'),
-    (v_do2,3,'ARRIVAL','Arrivée port',CURRENT_DATE-20,'DONE',now()-interval '20 days'),
-    (v_do2,4,'CUSTOMS','Dédouanement',CURRENT_DATE-19,'DONE',now()-interval '19 days'),
-    (v_do2,5,'DELIVERY','Livraison finale',CURRENT_DATE-18,'DONE',now()-interval '18 days'),
+    (v_do2,1,'BOOKING','Réservation','Booking',CURRENT_DATE-50,'DONE',now()-interval '50 days'),
+    (v_do2,2,'DEPARTURE','Départ navire','Vessel departure',CURRENT_DATE-45,'DONE',now()-interval '45 days'),
+    (v_do2,3,'ARRIVAL','Arrivée port','Port arrival',CURRENT_DATE-20,'DONE',now()-interval '20 days'),
+    (v_do2,4,'CUSTOMS','Dédouanement','Customs clearance',CURRENT_DATE-19,'DONE',now()-interval '19 days'),
+    (v_do2,5,'DELIVERY','Livraison finale','Final delivery',CURRENT_DATE-18,'DONE',now()-interval '18 days'),
 
-    (v_do3,1,'T1_LODGED','Déclaration T1 déposée',CURRENT_DATE-1,'DONE',now()-interval '1 day'),
-    (v_do3,2,'ESCORT','Escorte douanière',CURRENT_DATE+1,'IN_PROGRESS',NULL),
-    (v_do3,3,'BORDER','Passage frontière',CURRENT_DATE+4,'PENDING',NULL),
-    (v_do3,4,'ARRIVAL','Arrivée destination',CURRENT_DATE+7,'PENDING',NULL),
-    (v_do3,5,'DISCHARGE','Déchargement',CURRENT_DATE+8,'PENDING',NULL),
+    (v_do3,1,'T1_LODGED','Déclaration T1 déposée','T1 declaration lodged',CURRENT_DATE-1,'DONE',now()-interval '1 day'),
+    (v_do3,2,'ESCORT','Escorte douanière','Customs escort',CURRENT_DATE+1,'IN_PROGRESS',NULL),
+    (v_do3,3,'BORDER','Passage frontière','Border crossing',CURRENT_DATE+4,'PENDING',NULL),
+    (v_do3,4,'ARRIVAL','Arrivée destination','Destination arrival',CURRENT_DATE+7,'PENDING',NULL),
+    (v_do3,5,'DISCHARGE','Déchargement','Discharge',CURRENT_DATE+8,'PENDING',NULL),
 
-    (v_do4,1,'BOOKING','Réservation',CURRENT_DATE-6,'DONE',now()-interval '6 days'),
-    (v_do4,2,'DEPARTURE','Départ vol',CURRENT_DATE-4,'DONE',now()-interval '4 days'),
-    (v_do4,3,'ARRIVAL','Arrivée aéroport',CURRENT_DATE-2,'DONE',now()-interval '2 days'),
-    (v_do4,4,'CUSTOMS','Dédouanement',CURRENT_DATE+1,'IN_PROGRESS',NULL),
-    (v_do4,5,'DELIVERY','Livraison finale',CURRENT_DATE+3,'PENDING',NULL),
+    (v_do4,1,'BOOKING','Réservation','Booking',CURRENT_DATE-6,'DONE',now()-interval '6 days'),
+    (v_do4,2,'DEPARTURE','Départ vol','Flight departure',CURRENT_DATE-4,'DONE',now()-interval '4 days'),
+    (v_do4,3,'ARRIVAL','Arrivée aéroport','Airport arrival',CURRENT_DATE-2,'DONE',now()-interval '2 days'),
+    (v_do4,4,'CUSTOMS','Dédouanement','Customs clearance',CURRENT_DATE+1,'IN_PROGRESS',NULL),
+    (v_do4,5,'DELIVERY','Livraison finale','Final delivery',CURRENT_DATE+3,'PENDING',NULL),
 
-    (v_do5,1,'BOOKING','Réservation',CURRENT_DATE+2,'PENDING',NULL),
-    (v_do5,2,'DEPARTURE','Départ navire',CURRENT_DATE+7,'PENDING',NULL),
-    (v_do5,3,'ARRIVAL','Arrivée port',CURRENT_DATE+32,'PENDING',NULL),
-    (v_do5,4,'CUSTOMS','Dédouanement',CURRENT_DATE+35,'PENDING',NULL),
-    (v_do5,5,'DELIVERY','Livraison finale',CURRENT_DATE+39,'PENDING',NULL);
+    (v_do5,1,'BOOKING','Réservation','Booking',CURRENT_DATE+2,'PENDING',NULL),
+    (v_do5,2,'DEPARTURE','Départ navire','Vessel departure',CURRENT_DATE+7,'PENDING',NULL),
+    (v_do5,3,'ARRIVAL','Arrivée port','Port arrival',CURRENT_DATE+32,'PENDING',NULL),
+    (v_do5,4,'CUSTOMS','Dédouanement','Customs clearance',CURRENT_DATE+35,'PENDING',NULL),
+    (v_do5,5,'DELIVERY','Livraison finale','Final delivery',CURRENT_DATE+39,'PENDING',NULL);
   INSERT INTO q_ticket (dossier_id,raised_by,subject,body,status)
     VALUES (v_do1,'Brasseries — M. Eyoum','ETA update?','Please confirm the revised arrival date.','OPEN');
 

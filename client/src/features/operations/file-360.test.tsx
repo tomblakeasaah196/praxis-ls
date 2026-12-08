@@ -198,7 +198,7 @@ describe("Operations File 360 · the page", () => {
     renderPage();
 
     const tile = await screen.findByRole("button", {
-      name: /Outstanding — open the Money tab/,
+      name: /Outstanding: open the Money tab/,
     });
     await user.click(tile);
 

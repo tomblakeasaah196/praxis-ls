@@ -64,6 +64,7 @@ const events = require("../../modules/dashboard/workspace/workspace.events");
 const service = require("../../modules/dashboard/workspace/tasks.service");
 const { entityRoute } = require("@praxis/shared");
 const { logger } = require("../../config/logger");
+const { capture } = require("../../shared/observability/capture");
 
 /** Rows per table per tick. Bounded so a tenant that has been offline for a
  *  month comes back with a trickle rather than ten thousand push notifications
@@ -140,6 +141,9 @@ async function sweep(client, { notify, timeZone, now = new Date(), limit = BATCH
     } catch (err) {
       failures += 1;
       logger.error({ err, task_id: row.task_id, workspace_reminder_id: row.workspace_reminder_id }, "task reminder delivery failed — row will still be disarmed");
+      // Disarmed anyway (one bad row must not hold the batch), so the failure
+      // is recorded: it was a log line and the reminder simply never came.
+      capture(err, { origin: "worker", route: "job/workspace-reminder/task" });
     }
     // Unconditional. See the header: this is what keeps one bad row from
     // occupying the batch forever.
@@ -175,6 +179,7 @@ async function sweep(client, { notify, timeZone, now = new Date(), limit = BATCH
       } catch (err) {
         failures += 1;
         logger.error({ err, calendar_event_id: row.calendar_event_id, workspace_reminder_id: row.workspace_reminder_id }, "event reminder delivery failed — row will still be disarmed");
+        capture(err, { origin: "worker", route: "job/workspace-reminder/event" });
       }
     }
     await repo.markReminderSent(client, row.workspace_reminder_id, nowIso);

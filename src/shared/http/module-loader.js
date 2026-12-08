@@ -141,6 +141,12 @@ function mountTenantModules(tenantRouter) {
       // and logged at ERROR rather than WARN, because a missing module IS an
       // outage of that module.
       logger.error({ module: name, err }, "SKIPPED MODULE (load error) — its routes are absent from this process");
+      // Audit 08/12: flagged on /health/ready, but every route of the module
+      // then answered 404 and nothing reached Faults. It is an outage of that
+      // module, so it is recorded as fatal.
+      require("../observability/capture").capture(err, {
+        severity: "fatal", route: `boot/module/${name}`, extra: { module: name },
+      });
       skipped.push({ module: name, error: err.message });
       continue;
     }

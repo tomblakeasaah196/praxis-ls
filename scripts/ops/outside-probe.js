@@ -41,13 +41,12 @@ const { checkHttp, checkTcp } = require("../../ops/monitoring/watcher/watcher");
 function targets(env = process.env) {
   const list = [
     { key: "app", name: "App", shown: "praxisls.com", kind: "http", url: "https://praxisls.com/api/health/ready" },
-    // A 404 is this release not deployed yet, not an outage.
-    { key: "monitor", name: "Monitoring", shown: "praxisls.com monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
+    // A 404 is a failure: it was accepted only until the route shipped (03/12/2026).
+    { key: "monitor", name: "Monitoring", shown: "praxisls.com monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor" },
     // Every organisation can reach its own database (incident 2026-12-07: one
     // could not for 20 minutes while the app answered ready). The answer is a
-    // count, never a name, so nothing private reaches the public issue. A 404
-    // is this release not deployed yet.
-    { key: "tenants", name: "Organisation Databases", shown: "praxisls.com organisations", kind: "http", url: "https://praxisls.com/api/health/tenants", alsoOk: [404] },
+    // count, never a name, so nothing private reaches the public issue.
+    { key: "tenants", name: "Organisation Databases", shown: "praxisls.com organisations", kind: "http", url: "https://praxisls.com/api/health/tenants" },
     { key: "admin", name: "Admin Console", shown: "admin.praxisls.com", kind: "http", url: "https://admin.praxisls.com/" },
     // The machine itself, by a name that always points straight at it. Since
     // the cutover of 4 Dec 2026, praxisls.com and *.praxisls.com go through
@@ -65,6 +64,10 @@ function targets(env = process.env) {
     // watcher has stopped. Plain HTTP by address on purpose: it needs no
     // certificate and no DNS, so it says the same before and after the move.
     list.push({ key: "ops-watch", name: "Ops Watcher", shown: "the ops server's watcher", kind: "http", url: `http://${env.OPS_SERVER_HOST}/watch/health`, status: 204 });
+    // The standby agent itself (audit 08/12, Infra 4): 503 when it has
+    // stopped checking in, which it cannot email about. A 200 means it is
+    // checking and has found something, which it emails itself.
+    list.push({ key: "standby", name: "Standby Agent", shown: "the standby agent on the ops server", kind: "http", url: `http://${env.OPS_SERVER_HOST}/watch/standby`, status: 204, alsoOk: [200] });
   }
   return list;
 }

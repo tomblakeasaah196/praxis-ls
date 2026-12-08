@@ -39,12 +39,21 @@ const ENDPOINT = API_ORIGIN + "/api/client-errors";
 const SURFACE = "platform-console";
 
 const DEDUPE_WINDOW_MS = 60_000;
-const MAX_PER_SESSION = 50;
+/**
+ * A ROLLING cap (audit 08/12/2026): at most RATE_MAX reports in any
+ * RATE_WINDOW_MS. The old 50-per-page-load ceiling muted a console window
+ * left open for days, which is exactly how this console is used.
+ */
+const RATE_WINDOW_MS = 10 * 60_000;
+const RATE_MAX = 30;
 
 const seen = new Map<string, number>();
-let sentThisSession = 0;
+let sentAt: number[] = [];
 
-type Kind = "render" | "window" | "unhandledrejection";
+type Kind = "render" | "window" | "unhandledrejection" | "api" | "handled" | "worker";
+
+/** Same levels as the tenant app: notice never emails, error is an Open Fault. */
+export type ReportSeverity = "notice" | "warning" | "error";
 
 export type ClientErrorReport = {
   message: string;
@@ -56,7 +65,29 @@ export type ClientErrorReport = {
   componentStack?: string;
   fatal?: boolean;
   release?: string;
+  severity?: ReportSeverity;
+  detail?: Record<string, string | number | boolean | null | undefined>;
 };
+
+/** The commit this bundle was built from (Dockerfile passes it in). */
+const RELEASE: string | undefined = import.meta.env.VITE_BUILD_SHA || undefined;
+
+/**
+ * The screen, not the document. Under HashRouter `location.pathname` is always
+ * "/", so every console fault used to say it happened at "/" (audit 08/12/2026).
+ */
+export function currentRoute(): string | undefined {
+  if (typeof location === "undefined") return undefined;
+  const hash = location.hash.replace(/^#/, "").split("?")[0];
+  return hash || location.pathname;
+}
+
+function withinRate(now: number): boolean {
+  sentAt = sentAt.filter((t) => now - t < RATE_WINDOW_MS);
+  if (sentAt.length >= RATE_MAX) return false;
+  sentAt.push(now);
+  return true;
+}
 
 function fingerprint(r: ClientErrorReport): string {
   const msg = r.message
@@ -94,17 +125,18 @@ function send(body: ClientErrorReport & { surface: string }): void {
 
 export function reportClientError(r: ClientErrorReport): void {
   try {
-    if (sentThisSession >= MAX_PER_SESSION) return;
     const fp = fingerprint(r);
     const now = Date.now();
     const last = seen.get(fp);
     if (last && now - last < DEDUPE_WINDOW_MS) return;
+    if (!withinRate(now)) return;
+    if (seen.size > 200) for (const [k, t] of seen) if (now - t >= DEDUPE_WINDOW_MS) seen.delete(k);
     seen.set(fp, now);
-    sentThisSession += 1;
     send({
       ...r,
       surface: SURFACE,
-      route: r.route ?? (typeof location !== "undefined" ? location.pathname : undefined),
+      release: r.release || RELEASE,
+      route: r.route ?? currentRoute(),
       url: r.url ?? (typeof location !== "undefined" ? location.href : undefined),
       stack: r.stack?.slice(0, 4000),
       componentStack: r.componentStack?.slice(0, 2000),
@@ -131,6 +163,51 @@ export function isBrowserNoise(message: string | undefined | null): boolean {
  * Attach the two global listeners React cannot see. Call ONCE, at boot,
  * BEFORE the app renders — a throw during module evaluation still lands here.
  */
+/**
+ * Report a failure a screen CAUGHT, when the cause is ours (owner's decision 2,
+ * 08/12/2026). `useAsync` calls this for its 45 call sites, which until now
+ * showed the error and told nobody.
+ *
+ *   reported   a server error (5xx, at notice: the server recorded its own
+ *              fault), an answer we could not read, a bug in our code
+ *   left out   refusals and input mistakes (4xx), a sign-in that ended, the
+ *              main server unreachable (Ops Server shows that), a cancel, an
+ *              offline device
+ *
+ * Duck-typed on the ApiError's shape rather than imported, so this module
+ * stays free of api.ts (which imports nothing from here either).
+ */
+const caught = new WeakSet<object>();
+
+export function reportCaught(e: unknown, where: string): void {
+  try {
+    if (!e || (typeof e === "object" && caught.has(e as object))) return;
+    const err = e as { name?: string; message?: string; stack?: string; code?: string; status?: number; reauth?: boolean };
+    if (err.name === "AbortError") return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    let severity: ReportSeverity | null = "error";
+    if (err.name === "ApiError") {
+      if (err.code === "BAD_RESPONSE") severity = "error";
+      else if (err.code === "MAIN_UNREACHABLE" || err.code === "SERVICE_PAUSED" || err.reauth) severity = null;
+      else if (typeof err.status === "number" && err.status >= 500) severity = "notice";
+      else severity = null;
+    }
+    if (!severity) return;
+    if (typeof e === "object") caught.add(e as object);
+    reportClientError({
+      kind: err.name === "ApiError" ? "api" : "handled",
+      name: err.name || "Error",
+      message: String(err.message || e).slice(0, 500),
+      stack: err.stack,
+      severity,
+      fatal: false,
+      detail: { where: where.slice(0, 80), status: err.status, code: err.code },
+    });
+  } catch {
+    /* @silent:teardown — never let the reporter break the screen */
+  }
+}
+
 export function installGlobalErrorReporting(): void {
   if (typeof window === "undefined") return;
   window.addEventListener("error", (e: ErrorEvent) => {

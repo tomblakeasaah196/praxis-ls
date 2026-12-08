@@ -25,7 +25,8 @@ const discardRepo = require("./client_master.discard.repo");
 async function create(client, { data, actor = {} }) {
   // Country-first form blocks (§2) are written as their own rows, not master
   // columns — pull them out of the flat payload before the master insert.
-  const { registrations, primary_contact, primary_address, ...masterData } = data;
+  // "No NIU" first, so a NIU sent with the tick never reaches either.
+  const { registrations, primary_contact, primary_address, ...masterData } = partyWrite.applyNoNiu(data);
   return atomically(client, async () => {
     // Registrations are the source of truth; mirror OHADA NIU/RCCM onto the
     // master (invoices read those columns) and stamp the normalized name.
@@ -68,7 +69,7 @@ async function update(client, { id, patch, actor = {}, env }) {
   // The nested blocks are managed via the 360 endpoints on edit — strip them
   // from the flat patch. Registrations sent from the edit form still re-mirror
   // OHADA NIU/RCCM onto the master, and any name change refreshes name_norm.
-  const masterPatch = { ...patch };
+  const masterPatch = partyWrite.applyNoNiu(patch);
   const { registrations } = masterPatch;
   delete masterPatch.registrations; delete masterPatch.primary_contact; delete masterPatch.primary_address;
   // The account manager goes through its own service, as on create (14200):

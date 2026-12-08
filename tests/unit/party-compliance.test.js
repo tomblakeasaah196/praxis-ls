@@ -133,9 +133,11 @@ describe("stateFor / stateForParty", () => {
       { severity: "WARN", onboarding: true },
     ];
     expect(stateForParty(flags, draft)).toBe("ONBOARDING");
-    // A live party with the same gaps is not onboarding — it escalates.
+    // A live party with the same gaps is not onboarding, but a missing paper
+    // is amber, not red (OUT-4b, owner decision 08/12/2026): see
+    // party-compliance-live-gaps.test.js.
     expect(stateForParty(flags, { registration_status: "ACTIVE" })).toBe(
-      "ESCALATED",
+      "WARN",
     );
     // One real (non-onboarding) flag drops the neutral treatment.
     expect(stateForParty([...flags, { severity: "ESCALATED" }], draft)).toBe(
@@ -198,14 +200,18 @@ describe("evaluate — the activation set vs advisory documents (14030)", () => 
   it("escalates a missing REQUIRED-TO-ACTIVATE document and keeps its own severity", () => {
     const r = evaluate({
       appliesTo: "CLIENT",
-      party: withLegal,
+      party: draft,
       documents: [],
       docTypes: [taxType, contractType],
       today: TODAY,
     });
     expect(hasFlag(r, "party.doc_missing", "ESCALATED")).toBe(true); // taxType
     expect(countFlag(r, "party.doc_missing")).toBe(1); // contract is NOT flagged
-    expect(r.compliance_state).toBe("ESCALATED"); // no reg status ⇒ not onboarding
+    expect(r.compliance_state).toBe("ONBOARDING"); // a draft's gap is the checklist
+    // Once live, the same gap is amber, never red (OUT-4b).
+    const liveR = evaluate({ appliesTo: "CLIENT", party: withLegal, documents: [], docTypes: [taxType], today: TODAY });
+    expect(hasFlag(liveR, "party.doc_missing", "WARN")).toBe(true);
+    expect(liveR.compliance_state).toBe("WARN");
     expect(r.can_verify).toBe(false);
     // An activation gap IS the checklist item — that is what puts it under
     // "Required to activate" on the 360.
@@ -313,7 +319,8 @@ describe("evaluate — the activation set vs advisory documents (14030)", () => 
       category: "CUSTOMS_BROKER",
       today: TODAY,
     });
-    expect(hasFlag(broker, "party.doc_missing", "ESCALATED")).toBe(true);
+    // Flagged (a live party's gap reads WARN, OUT-4b).
+    expect(hasFlag(broker, "party.doc_missing", "WARN")).toBe(true);
   });
 });
 
@@ -327,7 +334,8 @@ describe("evaluate — the ACF exemption (14030)", () => {
         docTypes: [acfType],
         today: TODAY,
       });
-      expect(hasFlag(r, "party.doc_missing", "ESCALATED")).toBe(true);
+      // Flagged (a live party's gap reads WARN, OUT-4b) and gating Verify.
+      expect(hasFlag(r, "party.doc_missing", "WARN")).toBe(true);
       expect(r.can_verify).toBe(false);
     }
   });

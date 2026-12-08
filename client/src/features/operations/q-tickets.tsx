@@ -25,6 +25,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
+import { stageLabel } from "@/lib/stage-name";
 import { tenant } from "@/lib/api-client";
 
 export type QTicket = {
@@ -32,6 +33,7 @@ export type QTicket = {
   dossier_id: string;
   dossier_ref?: string | null;
   milestone_label?: string | null;
+  milestone_label_en?: string | null;
   milestone_code?: string | null;
   subject: string;
   body?: string | null;
@@ -125,7 +127,7 @@ function TicketThread({
       title={t?.subject || "Query"}
       description={
         t
-          ? `${t.dossier_ref || "File"}${t.milestone_label ? ` · ${t.milestone_label}` : ""} · raised ${dateTimeFmt(t.created_at)}${t.raised_by ? ` by ${t.raised_by}` : ""}`
+          ? `${t.dossier_ref || "File"}${stageLabel(t.milestone_label, t.milestone_label_en) ? ` · ${stageLabel(t.milestone_label, t.milestone_label_en)}` : ""} · raised ${dateTimeFmt(t.created_at)}${t.raised_by ? ` by ${t.raised_by}` : ""}`
           : undefined
       }
       headerRight={
@@ -168,7 +170,7 @@ function TicketThread({
               <p className="micro mb-1 flex items-center gap-2">
                 {r.is_from_client ? "Client" : r.author_label || "Our team"}
                 {r.is_internal && (
-                  <Pill tone="mute">internal — not shown to the client</Pill>
+                  <Pill tone="mute">internal: not shown to the client</Pill>
                 )}
                 <span className="ml-auto">{dateTimeFmt(r.created_at)}</span>
               </p>
@@ -181,13 +183,13 @@ function TicketThread({
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={3}
-              placeholder="Chasing the inspector now — expect release tomorrow."
+              placeholder="Chasing the inspector now: expect release tomorrow."
             />
           </Field>
           <Checkbox
             checked={internal}
             onCheckedChange={setInternal}
-            label="Internal note — keep this off the client's portal"
+            label="Internal note: keep this off the client's portal"
           />
           {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
         </div>
@@ -237,7 +239,7 @@ function RaiseDialog({
       open
       onClose={onClose}
       title="Log a client query"
-      description="For a question that arrived by phone or email — it belongs on the file, where the next person to open it will see it."
+      description="For a question that arrived by phone or email: it belongs on the file, where the next person to open it will see it."
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -316,7 +318,9 @@ export function QTickets({ dossierId }: { dossierId?: string }) {
                   <p className="text-sm text-foreground">{t.subject}</p>
                   <p className="micro">
                     {t.dossier_ref || "—"}
-                    {t.milestone_label ? ` · ${t.milestone_label}` : ""}
+                    {stageLabel(t.milestone_label, t.milestone_label_en)
+                      ? ` · ${stageLabel(t.milestone_label, t.milestone_label_en)}`
+                      : ""}
                     {t.raised_by ? ` · ${t.raised_by}` : ""}
                   </p>
                 </div>

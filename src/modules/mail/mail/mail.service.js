@@ -19,6 +19,7 @@ const { emitEvent } = require("../../../shared/events/emit");
 const mailNotify = require("./mail-notify.service");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { captureIfOurs } = require("../../../shared/observability/capture");
 // Shared SMTP-error classifier — the connection-test path and the system-email
 // paths (email.service, platform probes) share one map so the UI's fix guides
 // key off the same codes everywhere. See smtp-error.map.js.
@@ -1191,8 +1192,17 @@ async function syncConnection(client, id, ctx = {}) {
   const perFolder = [];
   let anyFolderSucceeded = false;
   let lastError = null;
+  // The worker is stopping (a deploy): `ctx.stopRequested` says so, and the
+  // sync ends after the message in hand instead of being killed mid-read
+  // (fault c8cc52b5). Everything stored so far is kept, and the cut folder's
+  // cursor is NOT advanced, so the next sync reads the rest; the messages it
+  // reads again are already stored and are skipped by `ingestMessage`.
+  // Sync Now and Test pass no `stopRequested` and are never cut short.
+  const stopRequested = typeof ctx.stopRequested === "function" ? ctx.stopRequested : () => false;
+  let paused = false;
 
   for (const folder of syncFolders) {
+    if (stopRequested()) { paused = true; break; }
     try {
       // Per-folder cursor. UIDVALIDITY is a per-mailbox value in IMAP, so one
       // cursor shared across folders makes a renumber in Spam look like a
@@ -1203,7 +1213,9 @@ async function syncConnection(client, id, ctx = {}) {
       // Still on its first read, which on Microsoft and Google now spans many
       // syncs: `last_sync_at` is set after the first of them.
       const isFirstSync = !folder.last_sync_at || Boolean(folder.sync_cursor && folder.sync_cursor.backfill);
+      let cut = false;
       for (const m of messages) {
+        if (stopRequested()) { cut = true; break; }
         // Where the message lives: the folder that was read, unless the
         // adapter says otherwise. Gmail's history is mailbox-wide, so every
         // message from it names its own folder.
@@ -1304,6 +1316,11 @@ async function syncConnection(client, id, ctx = {}) {
           await mailNotify.onInboundMessage(client, { conn, message: m, row, ctx });
         }
       }
+      if (cut) {
+        paused = true;
+        perFolder.push({ folder: folder.canonical || folder.provider_path, fetched: messages.length, paused: true });
+        break;
+      }
       await threadRepo.setFolderCursor(client, folder.email_folder_id, nextCursor);
       perFolder.push({ folder: folder.canonical || folder.provider_path, fetched: messages.length });
       anyFolderSucceeded = true;
@@ -1312,6 +1329,10 @@ async function syncConnection(client, id, ctx = {}) {
       // discipline the engine already had, one level down.
       const reason = failureText(conn, err);
       lastError = reason;
+      // Audit 08/12: a bug in OUR ingest code became a folder error and the
+      // mailbox still looked healthy. A mail server's refusal or a dropped
+      // line stays a folder error; our code failing is also a fault.
+      captureIfOurs(err, { route: "mail/sync/folder", extra: { connection_id: conn.email_connection_id } });
       await threadRepo.setFolderError(client, folder.email_folder_id, reason);
       perFolder.push({ folder: folder.canonical || folder.provider_path, error: reason });
     }
@@ -1322,6 +1343,7 @@ async function syncConnection(client, id, ctx = {}) {
       await followRemovals(client, conn, adapter, removed);
     } catch (err) {
       logger.warn({ err, connection: conn.email_connection_id }, "[mail] following moved messages failed");
+      captureIfOurs(err, { route: "mail/sync/follow-removals", extra: { connection_id: conn.email_connection_id } });
     }
   }
 
@@ -1338,6 +1360,7 @@ async function syncConnection(client, id, ctx = {}) {
 
   if (inserted > 0 && ctx.slug) publishMailEvent(ctx.slug, { connection: conn.email_connection_id, inserted });
   return { connection: conn.email_connection_id, fetched, inserted, attachments, folders: perFolder,
+    ...(paused ? { paused: true } : {}),
     ...(!anyFolderSucceeded && lastError ? { error: lastError } : {}),
   };
 }
@@ -1401,8 +1424,11 @@ async function persistAttachments(client, inboundId, list, ctx = {}) {
       });
       hashes.push(checksum);
       saved += 1;
-    } catch {
-      /* @silent:storage skip this attachment; bytes may exceed the vault limit or storage failed */
+    } catch (err) {
+      /* @silent:storage skip this attachment; bytes may exceed the vault limit or storage failed.
+         Our code failing is a fault (audit 08/12); a storage outage is the
+         paid-service check's to report. */
+      captureIfOurs(err, { route: "mail/sync/attachment" });
     }
   }
   return { saved, hashes };

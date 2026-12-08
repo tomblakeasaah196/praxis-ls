@@ -156,7 +156,7 @@ function DeliverDialog({
         </Field>
         <Field
           label="Reservations"
-          hint="Anything the client noted — damage, short count, refused items. Their words, recorded now."
+          hint="Anything the client noted: damage, short count, refused items. Their words, recorded now."
         >
           <Textarea
             rows={3}
@@ -166,7 +166,7 @@ function DeliverDialog({
           />
         </Field>
         <Callout tone="warn" title="This is final">
-          A confirmed delivery cannot be edited afterwards — it records what the
+          A confirmed delivery cannot be edited afterwards. It records what the
           client accepted.
         </Callout>
         <FormButtons
@@ -202,7 +202,7 @@ function DetailsTab({
       {note.status === "DELIVERED" && (
         <Callout tone="ok" title={`Received by ${note.received_by_name}`}>
           {note.received_at ? dateFmt(note.received_at) : null}
-          {note.reservations ? ` — “${note.reservations}”` : null}
+          {note.reservations ? ` · “${note.reservations}”` : null}
         </Callout>
       )}
 
@@ -282,7 +282,7 @@ function CargoTab({ note }: { note: api.DeliveryNote }) {
                     {c.qty ?? 1} × {c.container_type_code}
                     <span className="text-muted">
                       {" "}
-                      — numbers not yet on file
+                      · numbers not yet on file
                     </span>
                   </span>
                 ) : (
@@ -620,27 +620,27 @@ export function DeliveryNote360({
             value={`${num(p.delivered)} / ${num(p.total)}`}
             tone="ok"
             onClick={() => setTab("progress")}
-            ariaLabel="Delivered — open the Progress tab"
+            ariaLabel="Delivered: open the Progress tab"
           />
           <KpiTile
             label="Out with a driver"
             value={num(p.in_transit)}
             tone={p.in_transit > 0 ? "warn" : "accent"}
             onClick={() => setTab("progress")}
-            ariaLabel="Out with a driver — open the Progress tab"
+            ariaLabel="Out with a driver: open the Progress tab"
           />
           <KpiTile
             label="Still to go"
             value={num(p.outstanding)}
             tone={p.outstanding > 0 ? "warn" : "accent"}
             onClick={() => setTab("progress")}
-            ariaLabel="Still to go — open the Progress tab"
+            ariaLabel="Still to go: open the Progress tab"
           />
           <KpiTile
             label="On this note"
             value={num(boxes)}
             onClick={() => setTab("cargo")}
-            ariaLabel="Containers on this note — open the Cargo tab"
+            ariaLabel="Containers on this note: open the Cargo tab"
           />
         </KpiRow>
       )}

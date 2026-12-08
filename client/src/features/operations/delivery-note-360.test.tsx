@@ -143,16 +143,16 @@ describe("Delivery note 360 · the page", () => {
     // A strip reading the note's own boxes is the mistake that dispatches a
     // second truck for a box somebody already signed for.
     const delivered = await screen.findByRole("button", {
-      name: /Delivered — open the Progress tab/,
+      name: /Delivered: open the Progress tab/,
     });
     expect(delivered).toHaveTextContent("4 / 12");
     expect(
-      screen.getByRole("button", { name: /Still to go — open the Progress tab/ }),
+      screen.getByRole("button", { name: /Still to go: open the Progress tab/ }),
     ).toHaveTextContent("6");
     // …and this note's own count is its own tile, named as such.
     expect(
       screen.getByRole("button", {
-        name: /Containers on this note — open the Cargo tab/,
+        name: /Containers on this note: open the Cargo tab/,
       }),
     ).toHaveTextContent("2");
   });

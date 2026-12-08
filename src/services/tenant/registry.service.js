@@ -437,9 +437,14 @@ async function createPool(meta) {
       }
     },
   });
-  pool.on("error", (err) =>
-    logger.error({ err, db: meta.db_name }, "tenant pool error"),
-  );
+  pool.on("error", (err) => {
+    logger.error({ err, db: meta.db_name }, "tenant pool error");
+    // Counted on Faults at notice (audit 08/12: log only), on the tenant's own
+    // row, so a database that keeps dropping connections shows a rising count.
+    require("../../shared/observability/capture").capture(err, {
+      severity: "notice", route: "db/tenant-pool", tenant: meta.slug || null,
+    });
+  });
   // Self-healing (noteTimeout, resetPool): every client this pool opened,
   // checked out or not, and when one last came back.
   const h = { createdAt: Date.now(), lastReleaseAt: 0, timeouts: [], clients: new Set(), resetAt: null };

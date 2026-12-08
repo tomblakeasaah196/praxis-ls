@@ -41,6 +41,7 @@
 const registry = require("../../services/tenant/registry.service");
 const { enqueue } = require("../queue-producer");
 const { logger } = require("../../config/logger");
+const { captureIfOurs } = require("../../shared/observability/capture");
 
 module.exports = async function regieAgingScheduler() {
   const tenants = await registry.listActiveTenants();
@@ -63,6 +64,7 @@ module.exports = async function regieAgingScheduler() {
         { err, tenant: meta.db_name },
         "[regie] aging scheduler could not list entities",
       );
+      captureIfOurs(err, { origin: "worker", route: "job/regie-aging-scheduler" });
       skipped += 1;
       continue;
     }

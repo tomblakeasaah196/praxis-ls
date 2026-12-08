@@ -51,8 +51,12 @@ function build(name, max) {
       // Required lazily: logger is cheap, but this module is required extremely
       // early and a cycle here would be a boot failure, not a log line.
       require("../../config/logger").logger.error({ err, pool: name }, "platform pool error");
+      // Counted on Faults at notice (audit 08/12): an idle connection dropping
+      // is often a database restart, and real request failures report on
+      // their own. A rising count is what says the database is unwell.
+      require("../../shared/observability/capture").capture(err, { severity: "notice", route: `db/platform-pool/${name}` });
     } catch {
-      /* logging must never be the thing that fails */
+      /* @silent:teardown logging must never be the thing that fails */
     }
   });
   return p;

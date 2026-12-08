@@ -120,7 +120,7 @@ export function CarrierQuickAdd({
       open
       onClose={onClose}
       title="Add Carrier"
-      description="Added to the carrier registry — available on every file and every rate card afterwards."
+      description="Added to the carrier registry. Available on every file and every rate card afterwards."
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -166,7 +166,7 @@ export function CarrierQuickAdd({
           </Field>
           <Field
             label="SCAC / IATA"
-            hint="The carrier's trade code, if it has one — shown beside the name in pickers."
+            hint="The carrier's trade code, if it has one: shown beside the name in pickers."
           >
             <Input
               value={carrierCode}

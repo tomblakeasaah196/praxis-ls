@@ -180,7 +180,26 @@ const logger = isDev
         },
       },
     })
-  : pino(baseConfig);
+  : withFile(baseConfig);
+
+/**
+ * stdout as before and, for the api and the worker, a rotating file under
+ * ./logs that outlives the container (src/shared/observability/log-file.js).
+ */
+function withFile(cfg) {
+  const file = require("../shared/observability/log-file").forThisProcess();
+  if (!file) return pino(cfg);
+  const level = cfg.level;
+  return pino(
+    cfg,
+    pino.multistream([
+      // fd 1 through pino's own synchronous writer, as pino(cfg) did alone, so
+      // the line explaining a crash is not lost at exit.
+      { level, stream: pino.destination(1) },
+      { level, stream: file },
+    ]),
+  );
+}
 
 // SENSITIVE_KEYS is exported alongside REDACT_PATHS for the same reason
 // REDACT_PATHS is: shared/observability/scrub.js has to redact the same key

@@ -710,7 +710,7 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
               </div>
             ) : (
               <p className="micro text-muted-foreground">
-                {tr("No supporting documents on this file yet — receipts attached on the reconciliation sheet land here, on their budget line.")}
+                {tr("No supporting documents on this file yet: receipts attached on the reconciliation sheet land here, on their budget line.")}
               </p>
             )}
           </div>
@@ -976,14 +976,14 @@ export function OperationFile360({
               : undefined
           }
           onClick={() => setTab("money")}
-          ariaLabel="Planned cost — open the Money tab"
+          ariaLabel="Planned cost: open the Money tab"
         />
         <KpiTile
           label={tr("Actual cost")}
           value={money(d.costs.actual_cost)}
           hint={`${num(d.costs.gl_entries)} GL entries`}
           onClick={() => setTab("money")}
-          ariaLabel="Actual cost — open the Money tab"
+          ariaLabel="Actual cost: open the Money tab"
         />
         <KpiTile
           label={tr("Billed")}
@@ -991,14 +991,14 @@ export function OperationFile360({
           tone="ok"
           hint={`${num(d.invoicing.count)} invoices`}
           onClick={() => setTab("documents")}
-          ariaLabel="Billed — open the Documents tab"
+          ariaLabel="Billed: open the Documents tab"
         />
         <KpiTile
           label={tr("Outstanding")}
           value={money(d.invoicing.outstanding)}
           tone="warn"
           onClick={() => setTab("money")}
-          ariaLabel="Outstanding — open the Money tab"
+          ariaLabel="Outstanding: open the Money tab"
         />
       </KpiRow>
 
@@ -1059,13 +1059,14 @@ export function OperationFile360Modal({
   onChanged?: () => void;
 }) {
   const svc = serviceLabel(file);
+  const svcPart = svc && svc !== "—" ? ` · ${svc}` : "";
   return (
     <Dialog
       open
       onClose={onClose}
       size="xl"
       title={`Operations file · ${file.ref}`}
-      description={`${clientLabel}${svc && svc !== "—" ? ` · ${svc}` : ""}`}
+      description={`${clientLabel}${svcPart}`}
     >
       <OperationFile360
         fileId={file.dossier_id}
