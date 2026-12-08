@@ -233,7 +233,7 @@ export function useSigningProof(): [
         title={onPhone ? tr("Sign with your phone") : `${tr("Sign with")} ${bio}`}
         description={
           onPhone
-            ? tr("This computer has no fingerprint or face. Scan a QR code with your phone and confirm there — set it up once.")
+            ? tr("This computer has no fingerprint or face. Scan a QR code with your phone and confirm there. Set it up once.")
             : tr("Set it up once. After that, signing is one touch.")
         }
         footer={

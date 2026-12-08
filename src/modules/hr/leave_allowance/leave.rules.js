@@ -48,6 +48,25 @@ function parseDate(value) {
   return { y, m: mo, d };
 }
 
+/**
+ * A date as a person reads it in a message: "21/12/2026". The corridor reads
+ * dates day-first, and a sentence the server writes ("Overlaps leave already
+ * requested from …") is shown as it is, so the ISO wire format must not leak
+ * into it. Anything unparseable is returned as given rather than dropped.
+ */
+function dayFirst(value) {
+  const p = parseDate(value);
+  if (!p) return String(value ?? "");
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(p.d)}/${two(p.m)}/${p.y}`;
+}
+
+/** "1 day", "0.5 days", "27.5 days": a count of leave days in words. */
+function dayCount(n) {
+  const value = Number(n);
+  return `${n} ${value === 1 ? "day" : "days"}`;
+}
+
 const toUtc = ({ y, m, d }) => new Date(Date.UTC(y, m - 1, d));
 const iso = (date) => date.toISOString().slice(0, 10);
 
@@ -194,6 +213,8 @@ function accrualMonths({ hired_on, upto, year } = {}) {
 module.exports = {
   DEFAULT_WEEKEND,
   parseDate,
+  dayFirst,
+  dayCount,
   isNonWorkingDay,
   countDays,
   overlaps,

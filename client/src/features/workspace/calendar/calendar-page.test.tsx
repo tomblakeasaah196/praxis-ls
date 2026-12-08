@@ -368,3 +368,26 @@ describe("Calendar: the week view says when each thing is (QA-5)", () => {
     expect(fallback).not.toHaveTextContent(/\d{2}:\d{2}/);
   });
 });
+
+describe("Calendar: the month agenda prints an all-day event as All day", () => {
+  it("names the day and says All day, never 00:00", async () => {
+    answer([
+      eventFixture({
+        title: "Customs holiday",
+        all_day: true,
+        start_at: "2026-09-14T23:00:00.000Z", // 00:00 Douala on the 15th
+        end_at: "2026-09-15T22:59:00.000Z", // 23:59
+      }),
+      eventFixture({ calendar_event_id: "e2", title: "Client fitting" }),
+    ]);
+    view();
+    const panel = await agenda();
+    const allDay = await within(panel).findByRole("button", { name: /Customs holiday/ }, { timeout: 4000 });
+    expect(allDay).toHaveTextContent(/^15 Sept? 2026, All day/);
+    expect(allDay).not.toHaveTextContent("00:00");
+    // A timed event keeps its hour on the tenant clock.
+    expect(within(panel).getByRole("button", { name: /Client fitting/ })).toHaveTextContent(
+      /^15 Sept? 2026, 14:00/,
+    );
+  });
+});

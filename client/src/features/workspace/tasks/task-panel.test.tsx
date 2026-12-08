@@ -929,6 +929,23 @@ describe("the panel's write controls follow the grants (item 24, D1)", () => {
     showAt(task({ created_by: "u-2" }), "mine");
     expect(await screen.findByRole("button", { name: "Delete Task" })).toBeInTheDocument();
   });
+
+  // The DELETE route is guarded with `edit` (workspace.routes.js), whoever
+  // asks: a creator without it was offered Delete Task and then refused.
+  it("hides Delete from the creator who lacks edit, as the route refuses them", async () => {
+    denied.add("edit");
+    denied.add("delete");
+    showAt(task({ created_by: "u-test", created_by_name: "Test Operator" }), "mine");
+    await screen.findByText("File the customs declaration");
+    expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
+  });
+
+  it("hides Delete from a holder of delete who lacks edit, for the same reason", async () => {
+    denied.add("edit");
+    showAt(task({ created_by: "u-2" }), "mine");
+    await screen.findByText("File the customs declaration");
+    expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
+  });
 });
 
 /*

@@ -42,7 +42,7 @@ vi.mock("@/lib/hr-api", async () => {
 
 import { AttendanceHistory } from "./attendance-history";
 import { periodRange } from "./attendance-period";
-import type { AttendanceAnalytics, AttendanceDay, AttendanceTotals } from "@/lib/hr-api";
+import type { AttendanceAnalytics, AttendanceDay, AttendanceHeatCell, AttendanceTotals } from "@/lib/hr-api";
 
 const totals = (over: Partial<AttendanceTotals> = {}): AttendanceTotals => ({
   employees: 1,
@@ -413,5 +413,68 @@ describe("on a phone, the wide tables keep the row's name in view", () => {
     const [head, row] = within(compare).getAllByRole("row");
     expect(within(head).getAllByRole("columnheader")[0]).toHaveTextContent("Employee");
     expect(within(row).getAllByRole("cell")[0]).toHaveTextContent("Ada Mbarga");
+  });
+});
+
+/* ── The heatmap's weeks ───────────────────────────────────────────────── */
+
+describe("the heatmap", () => {
+  const cell = (date: string, weekday: number): AttendanceHeatCell => ({
+    date, weekday, expected: 1, reconciled: 1, present: 1, late: 0, absent: 0, on_leave: 0, holiday: 0,
+    off: 0, minutes_late: 0, hours_worked: 8, status: "PRESENT",
+  });
+  /** Where a day landed: its column, and its row within the column. */
+  const at = (dmy: string) => {
+    const el = document.querySelector(`[title^="${dmy}:"]`) as HTMLElement;
+    const column = el.parentElement as HTMLElement;
+    return { column, row: Array.from(column.children).indexOf(el) };
+  };
+
+  /**
+   * Owner decision: weeks start on Monday, as the calendar does. The heatmap
+   * started them on Sunday, so Sunday 2 August sat ABOVE Monday 3 August in
+   * one column and the week read Sunday to Saturday.
+   */
+  it("starts each week on Monday and ends it on Sunday, with letters to match", async () => {
+    myAttendanceAnalytics.mockResolvedValue(
+      payload({
+        heatmap: [
+          cell("2026-08-02", 0), // Sunday: closes the week of 27 July
+          cell("2026-08-03", 1), // Monday
+          cell("2026-08-05", 3), // Wednesday
+          cell("2026-08-09", 0), // Sunday
+          cell("2026-08-10", 1), // Monday: a new week
+        ],
+      }),
+    );
+    renderScreen(<AttendanceHistory scope="self" />);
+    await waitFor(() => expect(document.querySelector('[title^="03/08/2026:"]')).not.toBeNull());
+
+    const letters = screen.getAllByTestId("heatmap-weekday").map((el) => el.textContent);
+    expect(letters).toEqual(["M", "", "W", "", "F", "", ""]);
+
+    const sun2 = at("02/08/2026");
+    const mon3 = at("03/08/2026");
+    const wed5 = at("05/08/2026");
+    const sun9 = at("09/08/2026");
+    const mon10 = at("10/08/2026");
+    expect(sun2.row).toBe(6);
+    expect(mon3.row).toBe(0);
+    expect(wed5.row).toBe(2);
+    expect(sun9.row).toBe(6);
+    // Monday to Sunday is one column; the Sunday before and the Monday after are not in it.
+    expect(mon3.column).toBe(sun9.column);
+    expect(wed5.column).toBe(mon3.column);
+    expect(sun2.column).not.toBe(mon3.column);
+    expect(mon10.column).not.toBe(sun9.column);
+  });
+
+  it("never folds two weeks into one column across a gap", async () => {
+    myAttendanceAnalytics.mockResolvedValue(
+      payload({ heatmap: [cell("2026-08-04", 2), cell("2026-08-13", 4)] }), // Tue, then Thu of the next week
+    );
+    renderScreen(<AttendanceHistory scope="self" />);
+    await waitFor(() => expect(document.querySelector('[title^="04/08/2026:"]')).not.toBeNull());
+    expect(at("04/08/2026").column).not.toBe(at("13/08/2026").column);
   });
 });

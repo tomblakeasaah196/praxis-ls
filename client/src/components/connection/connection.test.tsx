@@ -68,6 +68,14 @@ describe("ScreenError", () => {
     expect(screen.queryByText("Something went wrong.")).not.toBeInTheDocument();
   });
 
+  it("says how long it has been offline without an em dash", () => {
+    reportUnreachable();
+    render(<ScreenError message="x" what="Corporate entities" />);
+    const line = screen.getByText(/isn't reaching Praxis/);
+    expect(line.textContent).toMatch(/isn't reaching Praxis: offline for /);
+    expect(line.textContent).not.toMatch(/\u2014|\u2013/);
+  });
+
   it("always offers a manual retry, never only the automatic poll", () => {
     reportUnreachable();
     const onRetry = vi.fn();

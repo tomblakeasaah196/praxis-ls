@@ -189,7 +189,7 @@ describe("calendar event visibility — list and detail agree", () => {
     expect(service.canSeeEvent(event(), unrestricted, "all")).toBe(true);
   });
 
-  it("lets only the organiser or an explicit tenant-wide manager mutate", () => {
+  it("lets only the organiser or a tenant-wide holder of edit AND delete mutate", () => {
     expect(service.canManageEvent(event({ created_by: ME }), scoped)).toBe(
       true,
     );
@@ -203,7 +203,11 @@ describe("calendar event visibility — list and detail agree", () => {
         { user_id: ME, is_organiser: false },
       ]),
     ).toBe(false);
-    expect(service.canManageEvent(event(), unrestricted)).toBe(true);
+    // Tenant-wide reach alone is everybody on a workspace with no scopes.
+    expect(service.canManageEvent(event(), unrestricted)).toBe(false);
+    expect(
+      service.canManageEvent(event(), { ...unrestricted, can_edit_events: true, can_delete_events: true }),
+    ).toBe(true);
   });
 });
 

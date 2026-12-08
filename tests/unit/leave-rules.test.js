@@ -188,3 +188,19 @@ describe("accrualMonths", () => {
     expect(rules.accrualMonths({ upto: "2026-04-10", year: 2026 })).toHaveLength(4);
   });
 });
+
+describe("words a refusal prints", () => {
+  it("writes a date day-first, from the wire string or a Date", () => {
+    expect(rules.dayFirst("2026-12-21")).toBe("21/12/2026");
+    expect(rules.dayFirst(new Date(Date.UTC(2026, 6, 3)))).toBe("03/07/2026");
+    // Unparseable is returned as given rather than turned into "undefined".
+    expect(rules.dayFirst("soon")).toBe("soon");
+  });
+
+  it("counts days with a real plural, not day(s)", () => {
+    expect(rules.dayCount(1)).toBe("1 day");
+    expect(rules.dayCount(0.5)).toBe("0.5 days");
+    expect(rules.dayCount(27.5)).toBe("27.5 days");
+    expect(rules.dayCount(0)).toBe("0 days");
+  });
+});

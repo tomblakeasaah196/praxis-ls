@@ -370,6 +370,7 @@ async function takeOne(browser, ctx, item, spec, device) {
     permissions: ["geolocation"],
     geolocation: { latitude: 4.0511, longitude: 9.7679 },
   });
+  let page = null;
   try {
     await context.clock.setFixedTime(CLOCK);
     await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.setAttribute("spellcheck", "false")));
@@ -382,7 +383,7 @@ async function takeOne(browser, ctx, item, spec, device) {
         }
       });
     }
-    const page = await context.newPage();
+    page = await context.newPage();
     page.setDefaultTimeout(20000);
     if (spec.as) await signIn(page, ctx.origin, ctx.emailOf(spec.as), ctx.password);
     await page.goto(ctx.origin + (prepared.open || spec.open));
@@ -414,6 +415,16 @@ async function takeOne(browser, ctx, item, spec, device) {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     await require("sharp")(png).webp({ quality: 90 }).toFile(out);
     return out;
+  } catch (err) {
+    // GUIDE_DEBUG=<dir>: keep what the screen showed when a picture failed, to fix its spec.
+    if (process.env.GUIDE_DEBUG && page) {
+      const base = path.join(process.env.GUIDE_DEBUG, `${spec.id}.${device}`);
+      fs.mkdirSync(process.env.GUIDE_DEBUG, { recursive: true });
+      await page.screenshot({ path: `${base}.png` }).catch(() => null);
+      const aria = await page.locator("body").ariaSnapshot().catch(() => "");
+      fs.writeFileSync(`${base}.aria.txt`, aria);
+    }
+    throw err;
   } finally {
     await context.close();
     await prepared.undo();

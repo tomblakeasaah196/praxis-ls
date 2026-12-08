@@ -416,3 +416,21 @@ describe("appraisals switched off for the company (audit item 57)", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });
+
+describe("contracts are named as their reading dialog names them", () => {
+  it("says Employment Contract, not the bare kind", async () => {
+    open("/workspace/my-hr?tab=contracts", {
+      "/contracts/mine": [
+        { hr_contract_id: "k1", kind: "EMPLOYMENT", status: "SIGNED", effective_on: "2026-01-05" },
+        { hr_contract_id: "k2", kind: "OFFER_LETTER", status: "ISSUED", effective_on: "2026-12-01" },
+        { hr_contract_id: "k3", kind: "AMENDMENT", title: "Salary review 2027", status: "ISSUED", effective_on: "2027-01-01" },
+      ],
+    });
+    expect(await screen.findByText("Employment Contract")).toBeInTheDocument();
+    expect(screen.getByText("Offer Letter")).toBeInTheDocument();
+    // A contract with its own title is called by it, as the dialog does.
+    expect(screen.getByText("Salary review 2027")).toBeInTheDocument();
+    expect(screen.queryByText("Employment")).not.toBeInTheDocument();
+    expect(screen.queryByText("Offer letter")).not.toBeInTheDocument();
+  });
+});

@@ -169,6 +169,43 @@ describe("delete_calendar_event: D1 through the assistant", () => {
   });
 });
 
+/*
+ * Owner decision, 08/12/2026: changing an event follows the delete rule. The
+ * manifest's event ctx carries `can_edit_events` as well, so the event read
+ * says `can_manage` exactly as the screen's does.
+ */
+describe("update_calendar_event: only the organiser, through the assistant", () => {
+  const eventUpdates = (c) => c.statements.filter((s) => /UPDATE calendar_event\s+SET/.test(s.sql) && !/is_deleted = true/.test(s.sql));
+  function grantsBoth() {
+    return jest.spyOn(identityCache, "getGrants").mockResolvedValue([
+      { can_read: true, can_create: true, can_update: true, can_delete: true, can_approve: false },
+    ]);
+  }
+
+  it("refuses an invitee holding edit and delete, and changes nothing", async () => {
+    grantsBoth();
+    const c = eventClient();
+    await expect(write("update_calendar_event").service(c, { event_id: EVENT_ID, title: "Mine now" }, actor(GUEST)))
+      .rejects.toMatchObject({ code: "EVENT_FORBIDDEN", status: 403 });
+    expect(eventUpdates(c)).toHaveLength(0);
+  });
+
+  it("the event read tells an invitee they may not manage it, and the organiser that they may", async () => {
+    grantsBoth();
+    const asGuest = await read("get_my_event").service(eventClient(), { event_id: EVENT_ID }, actor(GUEST));
+    expect(asGuest).toMatchObject({ can_manage: false, can_delete: false });
+    const asOrganiser = await read("get_my_event").service(eventClient(), { event_id: EVENT_ID }, actor(ORGANISER));
+    expect(asOrganiser).toMatchObject({ can_manage: true, can_delete: true });
+  });
+
+  it("carries the caller's real edit grant into the ctx", async () => {
+    jest.spyOn(identityCache, "getGrants").mockResolvedValue([{ can_read: true, can_update: false, can_delete: true }]);
+    const upd = jest.spyOn(service, "updateEvent").mockResolvedValue({});
+    await write("update_calendar_event").service(eventClient(), { event_id: EVENT_ID, title: "x" }, actor(ORGANISER));
+    expect(upd.mock.calls[0][1]).toMatchObject({ can_edit_events: false, can_delete_events: true });
+  });
+});
+
 describe("delete_task: D1 through the assistant", () => {
   const task = (over = {}) => ({
     task_id: TASK_ID,

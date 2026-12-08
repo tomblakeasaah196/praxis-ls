@@ -51,6 +51,7 @@ import * as hrApi from "@/lib/hr-api";
 import { MyReviewCard } from "./appraisal-review";
 import { AttendanceHistory } from "./attendance-history";
 import { DEDUCTION_KIND_LABEL, periodLabel } from "./payroll-shared";
+import { KIND_LABEL } from "./contract-vocab";
 import { useSearchParams } from "react-router-dom";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
@@ -110,6 +111,7 @@ type Payslip = {
 type Contract = {
   hr_contract_id: string;
   kind?: string | null;
+  title?: string | null;
   status: string;
   effective_on?: string | null;
   end_on?: string | null;
@@ -236,6 +238,9 @@ const humanize = (code?: string | null) => {
   const s = String(code || "").replace(/_/g, " ").toLowerCase();
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
+/** A contract named as its own reading dialog names it: its title, else
+ *  "Employment Contract", never the bare kind code humanized ("Employment"). */
+const contractName = (c: Contract) => c.title || tr(KIND_LABEL[c.kind || ""] || "Contract");
 const labelFor = (map: Record<string, string>, code?: string | null) =>
   code ? tr(map[code] || humanize(code)) : "";
 const n = (v: unknown) => (v == null ? 0 : Number(v));
@@ -1064,7 +1069,7 @@ function ContractsTab({ d }: { d: MyHrData }) {
           rows.map((c) => (
             <div key={c.hr_contract_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-foreground">{humanize(c.kind || "contract")}</span>
+                <span className="text-sm font-semibold text-foreground">{contractName(c)}</span>
                 <Pill tone={contractTone(c.status)}>{labelFor(CONTRACT_STATUS_LABEL, c.status)}</Pill>
               </div>
               <div className="flex items-center gap-3">

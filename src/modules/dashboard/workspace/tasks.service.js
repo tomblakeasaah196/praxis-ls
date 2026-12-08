@@ -503,21 +503,38 @@ function isEventOrganiser(event, ctx, participants = []) {
   return event.created_by === me || participants.some((p) => p.user_id === me && p.is_organiser === true);
 }
 
-/** Event writes belong to the creator/organiser or an explicit tenant-wide manager. */
+/**
+ * Who may change an event, invite to it or take a guest off it (owner
+ * decision, 08/12/2026): the SAME rule as who may delete it. Its organiser;
+ * anybody else only with MOD-00A `edit` AND `delete` (`ctx.can_edit_events`,
+ * `ctx.can_delete_events`, read by the controller and by the AI manifest) AND
+ * tenant-wide reach.
+ *
+ * Tenant-wide reach alone is not enough. `requirePermission` gives
+ * `permission_scope: "all"` to everybody with no scope assignment, which on a
+ * workspace without organigramme scopes is every user, and the first version
+ * of this rule trusted it: every invitee got Edit Event, Save Changes, Invite
+ * and Remove on the organiser's meeting. A grant the reader was never given
+ * is what stops that now. An explicit `can_edit_events: false` refuses even
+ * the organiser, because the routes are guarded with `edit` and the detail
+ * read must not offer a write the route will refuse.
+ */
 function canManageEvent(event, ctx, participants = []) {
   if (!event || !ctx || !ctx.user) return false;
-  if (ctx.permission_scope === "all") return true;
-  return isEventOrganiser(event, ctx, participants);
+  if (ctx.can_edit_events === false) return false;
+  if (isEventOrganiser(event, ctx, participants)) return true;
+  return ctx.permission_scope === "all"
+    && ctx.can_edit_events === true
+    && ctx.can_delete_events === true;
 }
 
 /**
  * Who may delete an event (D1): its organiser, always; anybody else only with
- * MOD-00A `delete` (`ctx.can_delete_events`, read by the controller) AND the
- * manager rule every other event write already applies.
+ * MOD-00A `delete` AND tenant-wide reach. Managing follows this same rule, so
+ * the two answers cannot drift apart.
  */
 function canDeleteEvent(event, ctx, participants = []) {
-  if (isEventOrganiser(event, ctx, participants)) return true;
-  return ctx.can_delete_events === true && canManageEvent(event, ctx, participants);
+  return canManageEvent(event, ctx, participants);
 }
 
 function assertEventScope(ctx, scopeId) {

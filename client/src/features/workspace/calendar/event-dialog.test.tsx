@@ -34,6 +34,13 @@ vi.mock("@/app/auth/auth-context", async () => {
   };
 });
 
+// The reader's MOD-00A grants, as the shell knows them. Empty: every action held.
+const denied = new Set<string>();
+vi.mock("@/lib/route-access", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
+  return { ...actual, useCan: () => (action: string) => !denied.has(action) };
+});
+
 import type { CalendarEvent, Participant, Reminder } from "../api";
 import { EventDialog } from "./event-dialog";
 
@@ -147,7 +154,10 @@ function view() {
 const patches = () =>
   tenant.mock.calls.filter(([url, init]) => url === "/workspace/events/e1" && init?.method === "PATCH");
 
-beforeEach(() => tenant.mockReset());
+beforeEach(() => {
+  tenant.mockReset();
+  denied.clear();
+});
 
 describe("EventDialog: an invitee", () => {
   it("sees Accept, Decline and Maybe on their own row, and no form", async () => {
@@ -164,6 +174,21 @@ describe("EventDialog: an invitee", () => {
     expect(screen.getByText("The Boss", { selector: "dd" })).toBeTruthy();
     // The footer names leaving as Close, not Cancel: there is nothing to cancel.
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+});
+
+describe("EventDialog: an invitee who holds edit and delete (owner decision, 08/12/2026)", () => {
+  // On a workspace with no organigramme scopes every reader is "tenant-wide",
+  // so the server's can_manage is what keeps the organiser's event theirs.
+  it("still reads the event and answers, with no Edit, Save, Invite or Remove", async () => {
+    answer(asInvitee());
+    view();
+    await screen.findByRole("button", { name: "Accept" }, { timeout: 4000 });
+    expect(screen.queryByRole("dialog", { name: "Edit Event" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Event" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save Changes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Invite/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 });
 
@@ -185,11 +210,21 @@ describe("EventDialog: the organiser", () => {
     expect(await screen.findByRole("button", { name: "Delete" }, { timeout: 4000 })).toBeTruthy();
   });
 
-  it("a manager who may edit but not delete gets Save and no Delete", async () => {
-    answer(detail({ created_by: "u-boss", participants: [], can_manage: true, can_delete: false }));
+  it("a manager the server allows (delete AND tenant-wide reach) gets Save and Delete", async () => {
+    answer(detail({ created_by: "u-boss", participants: [], can_manage: true, can_delete: true }));
     view();
     await screen.findByRole("button", { name: "Save Changes" }, { timeout: 4000 });
+    expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
+
+  it("is given no form and no Delete without MOD-00A edit, as the routes refuse", async () => {
+    denied.add("edit");
+    answer(detail());
+    view();
+    await screen.findByRole("button", { name: "Close" }, { timeout: 4000 });
+    expect(screen.queryByRole("button", { name: "Save Changes" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(screen.queryByLabelText(/^Title/)).toBeNull();
   });
 
   it("shows a clash it cannot see as Busy, and the button the copy names", async () => {

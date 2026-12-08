@@ -1,7 +1,7 @@
 /**
- * The assignee search, shared by the Tasks dialog and the Analytics employee
- * filter (audit item 44). The lookup it reads, and why it is not
- * `/employees`, are in assignees.ts.
+ * The assignee search, shared by the Tasks dialog, the Analytics employee
+ * filter and the event dialog's Invite (audit item 44). The lookup it reads,
+ * and why it is not `/employees`, are in assignees.ts.
  */
 import * as React from "react";
 import { Field } from "@/components/ui/modal";
@@ -24,14 +24,26 @@ export function AssigneePicker({
   placeholder,
   onPick,
   disabled,
+  exclude,
 }: {
   id: string;
   label: string;
   placeholder?: string;
   onPick: (assignee: Assignee) => void;
   disabled?: boolean;
+  /** User ids already chosen (an event's guests), left out of the results
+   *  rather than offered for the server to refuse as a duplicate. */
+  exclude?: ReadonlySet<string>;
 }) {
   const pick = React.useCallback((row: Row) => onPick(toAssignee(row)), [onPick]);
+  // Keyed on the ids, not the Set: a caller that builds a new Set each render
+  // would otherwise hand the search a new filter, and a new fetch, every time.
+  const excludeKey = exclude ? [...exclude].sort().join(",") : "";
+  const filter = React.useMemo(() => {
+    if (!excludeKey) return undefined;
+    const ids = new Set(excludeKey.split(","));
+    return (row: Row) => !ids.has(String(row.user_id));
+  }, [excludeKey]);
   return (
     <Field label={label} htmlFor={id}>
       <SearchSelect
@@ -42,6 +54,7 @@ export function AssigneePicker({
         disabled={disabled}
         getKey={keyOf}
         getLabel={labelOf}
+        filter={filter}
         onSelect={pick}
       />
     </Field>

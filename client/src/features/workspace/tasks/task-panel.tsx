@@ -198,7 +198,10 @@ export function TaskPanel({
   const overdue =
     task.due_at && task.status !== "DONE" && task.status !== "CANCELLED" && new Date(task.due_at) < new Date();
   const mayEdit = can("edit");
-  const mayDelete = can("delete") || (!!user?.user_id && task.created_by === user.user_id);
+  // D1: the creator, or a holder of MOD-00A delete. The DELETE route is
+  // guarded with `edit` for both (the controller reads the delete grant
+  // itself), so without edit Delete Task was offered and then refused.
+  const mayDelete = mayEdit && (can("delete") || (!!user?.user_id && task.created_by === user.user_id));
 
   return (
     <>

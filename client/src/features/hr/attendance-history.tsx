@@ -41,7 +41,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
-import { money, dateFmt, enumLabel, timeFmt } from "@/lib/format";
+import { money, dateFmt, dateDmy, enumLabel, timeFmt } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
@@ -186,7 +186,44 @@ function AttendanceKpis({ k }: { k: api.AttendanceTotals }) {
 
 /* ── Heatmap ─────────────────────────────────────────────────────────────── */
 
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+/**
+ * Row heads, Monday first. Weeks start on Monday (owner decision, as the
+ * calendar's `mondayOffset` does): the heatmap used to start them on Sunday, so
+ * the same week split differently here and on the calendar beside it.
+ */
+const HEATMAP_WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
+/** M, W and F labelled; the rows between are left blank. */
+const LABELLED = new Set([0, 2, 4]);
+
+/** Days since Monday for the server's getUTCDay() weekday: Monday 0, Sunday 6. */
+function mondayRow(c: api.AttendanceHeatCell): number {
+  const wd = c.weekday ?? new Date(`${c.date}T00:00:00Z`).getUTCDay();
+  return (wd + 6) % 7;
+}
+
+const dayNumber = (iso: string) => Math.floor(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
+
+/**
+ * The window as columns of Monday-to-Sunday weeks. A new column starts on a
+ * Monday, and also whenever the next cell sits in a later week than the column
+ * it would join, so a gap in the cells never folds two weeks into one.
+ */
+function heatmapWeeks(cells: api.AttendanceHeatCell[]): (api.AttendanceHeatCell | null)[][] {
+  const out: (api.AttendanceHeatCell | null)[][] = [];
+  let week: (api.AttendanceHeatCell | null)[] | null = null;
+  let weekStart = 0;
+  for (const c of cells) {
+    const row = mondayRow(c);
+    const monday = dayNumber(c.date) - row;
+    if (!week || Number.isNaN(monday) || monday !== weekStart) {
+      week = new Array(7).fill(null);
+      out.push(week);
+      weekStart = monday;
+    }
+    week[row] = c;
+  }
+  return out;
+}
 
 /** The tone of one day. Ordered by what a manager needs to see first: an
  *  absence outranks a lateness outranks a normal day. */
@@ -210,20 +247,7 @@ function cellTone(c: api.AttendanceHeatCell): { cls: string; label: string } {
  * sideways because of one widget is worse than a widget that scrolls.
  */
 function Heatmap({ cells }: { cells: api.AttendanceHeatCell[] }) {
-  const weeks = React.useMemo(() => {
-    const out: (api.AttendanceHeatCell | null)[][] = [];
-    let week: (api.AttendanceHeatCell | null)[] = new Array(7).fill(null);
-    cells.forEach((c, i) => {
-      const wd = c.weekday ?? 0;
-      week[wd] = c;
-      const last = i === cells.length - 1;
-      if (wd === 6 || last) {
-        out.push(week);
-        week = new Array(7).fill(null);
-      }
-    });
-    return out;
-  }, [cells]);
+  const weeks = React.useMemo(() => heatmapWeeks(cells), [cells]);
 
   if (!cells.length) return null;
 
@@ -231,9 +255,9 @@ function Heatmap({ cells }: { cells: api.AttendanceHeatCell[] }) {
     <div className="lux-card overflow-x-auto p-3">
       <div className="flex gap-2">
         <div className="flex flex-col gap-[3px] pr-1">
-          {WEEKDAYS.map((d, i) => (
-            <span key={i} className="micro h-3 leading-3 text-muted-foreground">
-              {i % 2 === 1 ? d : ""}
+          {HEATMAP_WEEKDAYS.map((d, i) => (
+            <span key={i} data-testid="heatmap-weekday" className="micro h-3 leading-3 text-muted-foreground">
+              {LABELLED.has(i) ? d : ""}
             </span>
           ))}
         </div>
@@ -254,7 +278,7 @@ function Heatmap({ cells }: { cells: api.AttendanceHeatCell[] }) {
                   <span
                     key={di}
                     className={cn("h-3 w-3 rounded-[2px]", tone.cls)}
-                    title={`${c.date}: ${tone.label} · ${detail}`}
+                    title={`${dateDmy(c.date)}: ${tone.label} · ${detail}`}
                   />
                 );
               })}

@@ -13,6 +13,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
+import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 
 const tenant = vi.fn();
@@ -37,6 +38,7 @@ vi.mock("@/app/auth/auth-context", async () => {
 
 import type { CalendarEvent, Participant } from "../api";
 import { ParticipantsSection } from "./participants-section";
+import { ASSIGNEES_PATH } from "../assignees";
 
 function participant(over: Partial<Participant> = {}): Participant {
   return {
@@ -112,7 +114,7 @@ describe("ParticipantsSection — the organiser's reading", () => {
 
   it("gives the organiser the invite controls", () => {
     view();
-    expect(screen.getByLabelText(/Invite/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Invite" })).toBeTruthy();
     expect(screen.getByPlaceholderText(/outside the company/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove Amara Guest" })).toBeTruthy();
   });
@@ -128,11 +130,45 @@ describe("ParticipantsSection — the organiser's reading", () => {
         tenant.mock.calls.some(([url, init]) => url === "/workspace/events/e1/participants" && init?.method === "POST"),
       ).toBe(true);
     });
-    // The picker's own /employees read rides the same mock — it is why the
+    // The picker's own people lookup rides the same mock, which is why the
     // assertion names the write rather than "the first call".
     const [, init] = tenant.mock.calls.find(([url]) => url === "/workspace/events/e1/participants")!;
     expect(init.method).toBe("POST");
     expect(init.body).toEqual({ external_name: "Driver — Musa" });
+  });
+
+  // Invite searched `/employees`, the employee master, which needs HR's grant
+  // (MOD-02): for Operations it answered 403 and offered nobody. It reads the
+  // workspace's own people lookup now, as Assigned To and Analytics do.
+  it("Invite searches the workspace people lookup, never /employees, and leaves out who is on the list", async () => {
+    const user = userEvent.setup();
+    tenant.mockImplementation((url: unknown, init?: { method?: string }) => {
+      const path = typeof url === "string" ? url : "";
+      if (path.startsWith(`${ASSIGNEES_PATH}?`)) {
+        return Promise.resolve([
+          { user_id: "u-guest", full_name: "Amara Guest" },
+          { user_id: "u-7", full_name: "Awa Ndiaye" },
+        ]);
+      }
+      if (path === "/workspace/events/e1/participants" && init?.method === "POST") return Promise.resolve({});
+      return Promise.resolve([]);
+    });
+    view();
+    await user.click(screen.getByRole("button", { name: "Invite" }));
+    await user.type(screen.getByRole("combobox", { name: "Invite" }), "a");
+    const option = await screen.findByRole("option", { name: "Awa Ndiaye" });
+    // Already invited, so not offered for the server to refuse as a duplicate.
+    expect(screen.queryByRole("option", { name: "Amara Guest" })).toBeNull();
+    fireEvent.mouseDown(option);
+    await waitFor(() =>
+      expect(
+        tenant.mock.calls.find(([url, init]) => url === "/workspace/events/e1/participants" && init?.method === "POST")?.[1]
+          .body,
+      ).toEqual({ user_id: "u-7" }),
+    );
+    const asked = tenant.mock.calls.map(([url]) => String(url));
+    expect(asked.some((u) => u.startsWith(`${ASSIGNEES_PATH}?`))).toBe(true);
+    expect(asked.filter((u) => u.startsWith("/employees"))).toEqual([]);
   });
 
   it("an organiser is not offered their own answer buttons", () => {

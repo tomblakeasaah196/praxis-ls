@@ -149,9 +149,11 @@ async function requestMine(client, { data, actor = {} }) {
   const employeeId = actor.employee_id;
   if (!employeeId) throw new AppError("NO_EMPLOYEE", "No employee record on this account", 422);
 
+  // The field message is what My HR prints, on its own (errMsg shows a 422's
+  // field messages, not its headline), so each one carries its own reason.
   if (String(data.first_period_code) < thisMonth()) {
     throw new AppError("VALIDATION_ERROR", "The first deduction cannot be in a month that has passed", 422, {
-      first_period_code: ["Choose this month or a later one."],
+      first_period_code: ["The first deduction cannot be in a month that has passed. Choose this month or a later one."],
     });
   }
   const schedule = doc.scheduleFor({
@@ -159,7 +161,7 @@ async function requestMine(client, { data, actor = {} }) {
   });
   if (schedule.last_instalment_amount <= 0) {
     throw new AppError("VALIDATION_ERROR", "This amount is too small for that many months", 422, {
-      instalments: ["Choose fewer months."],
+      instalments: ["This amount is too small to spread over that many months. Choose fewer months."],
     });
   }
 
@@ -382,7 +384,7 @@ async function approve(client, { id, actor = {} }) {
 async function decline(client, { id, reason, actor = {} }) {
   const why = String(reason || "").trim();
   if (!why) {
-    throw new AppError("VALIDATION_ERROR", "Say why the advance is declined", 422, { reason: ["The employee will read this."] });
+    throw new AppError("VALIDATION_ERROR", "Say why the advance is declined", 422, { reason: ["Say why the advance is declined. The employee will read this."] });
   }
   const r = await repo.get(client, id);
   if (!r) throw new AppError("NOT_FOUND", "Advance request not found", 404);

@@ -1,5 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { buildRule, describeRule, intervalUnit, ordinal, parseRule, repeatStateFromDue } from "./repeat";
+import {
+  WEEKDAY_OPTIONS,
+  buildRule,
+  describeRule,
+  intervalUnit,
+  ordinal,
+  parseRule,
+  repeatStateFromDue,
+} from "./repeat";
+
+describe("repeat: the weekly day list starts on Monday (D3)", () => {
+  it("lists Monday to Sunday, each still keyed by its JavaScript day number", () => {
+    expect(WEEKDAY_OPTIONS.map((w) => w.label)).toEqual([
+      "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+    ]);
+    expect(WEEKDAY_OPTIONS.map((w) => w.value)).toEqual([1, 2, 3, 4, 5, 6, 0]);
+  });
+
+  it("still writes Sunday as SU and reads it back", () => {
+    const rule = buildRule({ ...repeatStateFromDue(null), kind: "weekly", weekday: 0 });
+    expect(rule).toBe("FREQ=WEEKLY;BYDAY=SU");
+    expect(describeRule(rule)).toBe("Repeats every week on Sunday");
+  });
+});
 
 describe("repeat — build/parse round trip", () => {
   it("builds a monthly-on-the-14th rule", () => {

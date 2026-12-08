@@ -31,11 +31,12 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
-import { EmployeePicker } from "@/components/employee-picker";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/app/auth/auth-context";
 import { errMsg } from "@/lib/use-resource";
 import type { CalendarEvent, ParticipantResponse } from "../api";
+import { AssigneePicker } from "../assignee-picker";
+import { assigneeLabel } from "../assignees";
 import {
   useAddParticipant,
   useRemoveParticipant,
@@ -187,16 +188,16 @@ export function ParticipantsSection({
 
         {iAmOrganiser && (
           <>
-            <EmployeePicker
+            {/* The workspace's own people lookup (active logins), not
+                `/employees`: the employee master needs HR's grant (MOD-02),
+                so for Operations Invite answered 403 and offered nobody. A
+                guest is a login, which is what this lookup returns. */}
+            <AssigneePicker
               id="event-invitee"
               label="Invite"
-              placeholder="Search staff by name or job title…"
-              requireAccount
+              placeholder="Search by name…"
               exclude={chosen}
-              onPick={(e) => {
-                if (!e.account_user_id) return;
-                void addInternal(e.account_user_id, e.full_name ?? null);
-              }}
+              onPick={(a) => void addInternal(a.user_id, assigneeLabel(a))}
             />
             <div className="flex gap-2">
               <Input

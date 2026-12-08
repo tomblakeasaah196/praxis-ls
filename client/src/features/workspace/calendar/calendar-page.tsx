@@ -45,6 +45,7 @@ import { eventTypeTone, humanizeType } from "../labels";
 import {
   addTenantDays,
   dateFromTenantDay,
+  tenantDateFmt,
   tenantDateTimeFmt,
   tenantDay,
   tenantToday,
@@ -392,8 +393,14 @@ export function CalendarPage() {
                         onClick={() => openEvent(e)}
                         className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left transition-colors hover:bg-accent"
                       >
+                        {/* An all-day event is stored from 00:00 on the
+                            tenant clock, so its start time printed "00:00"
+                            as if it were a midnight meeting. It reads "All
+                            day", as Today and the week view say. */}
                         <span className="num w-28 shrink-0 text-sm">
-                          {tenantDateTimeFmt(e.start_at, timeZone)}
+                          {e.all_day
+                            ? `${tenantDateFmt(e.start_at, timeZone)}, All day`
+                            : tenantDateTimeFmt(e.start_at, timeZone)}
                         </span>
                         <Pill tone={eventTypeTone(e.event_type)}>
                           {humanizeType(e.event_type)}

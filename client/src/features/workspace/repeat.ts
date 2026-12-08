@@ -37,14 +37,21 @@ export const REPEAT_KINDS: { value: RepeatKind; label: string }[] = [
   { value: "yearly", label: "Yearly" },
 ];
 
+/**
+ * The weekly picker's days, Monday first (D3, 08/12/2026): the corridor's week
+ * starts on Monday, as the month grid and the week view already do. `value`
+ * stays the JavaScript day number (Sunday is 0), which is what
+ * `Date.getDay()` gives and what `WEEKDAY_RRULE` is indexed by, so only the
+ * order the list is drawn in changes.
+ */
 export const WEEKDAY_OPTIONS = [
-  { value: 0, label: "Sunday" },
   { value: 1, label: "Monday" },
   { value: 2, label: "Tuesday" },
   { value: 3, label: "Wednesday" },
   { value: 4, label: "Thursday" },
   { value: 5, label: "Friday" },
   { value: 6, label: "Saturday" },
+  { value: 0, label: "Sunday" },
 ];
 
 const WEEKDAY_RRULE = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];

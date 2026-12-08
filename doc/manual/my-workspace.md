@@ -1,0 +1,2441 @@
+---
+title: My Workspace
+area: workspace
+summary: Your day, your tasks and calendar, how your work is going, and your own HR, signature, notifications and security.
+covers: client/src/features/workspace, client/src/app/layout/ribbon.tsx
+---
+
+My Workspace is the part of Praxis about you: what wants you today, the tasks and appointments you share
+with your colleagues, how that work is going, and your own HR, signature, notifications and sign-in.
+Everyone at your company has it. What each person sees in it is their own.
+
+## The Monitor Workflow {#ws-monitor}
+
+**Monitor** is the first workflow in the ribbon. It holds the areas you watch and use every day, whatever
+your job, rather than the work of one department. My Workspace is one of them.
+
+![The Monitor workflow and its areas](shot:ws-monitor)
+
+| Area | What it is for |
+|---|---|
+| [Control Tower](/) | Your home screen: your operations network at a glance, the shipments in motion and the latest activity |
+| [My Workspace](/workspace) | Your own work and your own account: this chapter |
+| [Praxis AI](/ai) | Ask the assistant about your company's work, in your own words |
+| [Smart Comms](/comms) | Chat with your colleagues: direct messages and groups, with files and voice notes |
+| [Support & Feedback](/support) | Ask for help with Praxis, or tell us what would make it better |
+
+An area your company has not given you does not appear in the row. On a phone, press **Monitor** in the
+bar at the bottom, then the area you want ([On a Phone](#gs-find-your-way-phone)).
+
+### Open My Workspace {#ws-open}
+
+1. Press **Monitor** in the ribbon.
+2. Press **My Workspace** in the row below it. It opens on [Today](#ws-today).
+3. Press a tab to change section: **Today**, **Tasks**, **Calendar**, **Analytics**, **My HR**, **My
+   Signature**, **Notifications** or **My Security**. On a phone, the tabs are at the top of the page:
+   swipe them sideways to see them all.
+
+> **Tip:** **My security** is also under your name at the top right, and **View all notifications**
+> at the bottom of the bell opens [Notifications](#ws-notifications).
+
+## Today {#ws-today screen=/workspace/today}
+
+Today is your day in one list: the tasks due today, the steps due today and the events booked today,
+in the order they want you. Beside it are what arrived and wants an answer: approvals, unread alerts,
+cash to account for and what you did recently.
+
+![Your day on Today](shot:ws-today)
+
+Press the ⓘ beside **Today** to read what the page is for. On a phone, everything stacks in one column
+and the section tabs (**Today**, **Tasks**, **Calendar** and the rest) sit at the top of the page.
+
+| Part | What it shows |
+|---|---|
+| **New Event** | Opens the form to book an event. See [My Workspace · Calendar](/workspace/calendar) |
+| **New Task** | Opens the form to add a task ([Add a Task](#ws-task-new)) |
+| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. Shown only if you can open [Governance & Security · Approvals](/governance/approvals). **Open Queue** opens the queue |
+| **Unread Alerts** | Your unread notifications, up to eight, with **High** or **Normal**, the title and the day. **All Notifications** opens [My Workspace · Notifications](/workspace/notifications) |
+| **The Day** | Your tasks, steps and events for today in time order. Under the title, a count such as 3 task deadlines, 1 step deadline, 2 events |
+| **Recent Activity** | What you did yourself, newest first: **Last 24 hours**, or **Latest actions** when there is nothing that recent |
+| **Cash to Account For** | Money you received that still needs a receipt, per operations file and budget line, with the count and total under the title. **Open Sheets** opens [Costing · Reconciliation](/costing/reconciliation) |
+
+**The Day** lists only your own work: tasks assigned to you or written by you, their steps, and events you
+organise or are invited to. Open work that was due before today is carried in at the top, so nothing late
+drops off the list.
+
+| In a row | What it means |
+|---|---|
+| The dot | Red: late. Coloured: an event. Grey: a task or step not yet due |
+| The time | When it is due or starts today, such as `11:30`. A late item carried in also names its day, such as `28 Nov, 17:00`. An all-day event shows **All day** |
+| **Low**, **Normal**, **High**, **Urgent** | A task's priority |
+| **Step** | A step of a task with its own deadline. The task it belongs to follows its title |
+| An event type, such as *Meeting* or *Call* | An event. Its place and how many are invited follow, such as *3 invited* |
+| **Overdue** | Its due time has passed and it is not finished |
+| **To Do**, **In Progress**, **In Review**, **Done** | The task's status. A step shows **Open** |
+| A count, such as `1/3` | Steps ticked out of the task's steps |
+| A name | Who the task is assigned to |
+| An Open link, such as Open Lead | Opens the record the task or event is about. Shown only if you can open it |
+
+On a phone, a row leaves out the event's place and the task's assignee to keep the title readable.
+
+### Open Something on Your Day {#ws-today-open}
+
+1. Open [My Workspace · Today](/workspace/today).
+2. Press a row in **The Day**. A task or a step opens its task on [My Workspace · Tasks](/workspace/tasks),
+   with the task's panel open beside the board. An event opens on
+   [My Workspace · Calendar](/workspace/calendar).
+3. To go straight to the record a task is about, press the Open link at the end of its row instead.
+
+### Read an Alert or an Approval {#ws-today-alerts}
+
+1. In **Unread Alerts**, press an alert. It opens what it is about and is marked read. An alert that
+   points nowhere you can open is simply marked read.
+2. In **Awaiting Me**, press a row. The approvals queue opens on that approval, with its approve and
+   reject buttons beside it.
+3. When a panel holds more than eight, press the line under it, such as and 4 more, to see the rest.
+
+### Add a Task or an Event From Today {#ws-today-new needs="MOD-00A create"}
+
+1. Open [My Workspace · Today](/workspace/today).
+2. Press **New Task**, and fill in the form as in [Add a Task](#ws-task-new). When **The Day** is empty,
+   **New Task** is also in the middle of it.
+3. Or press **New Event** to book an event: the form is described on
+   [My Workspace · Calendar](/workspace/calendar).
+
+A task due today appears in **The Day** as soon as it is saved.
+
+### Account for Cash You Received {#ws-today-cash}
+
+1. In **Cash to Account For**, find the file and budget line, such as *SBX-2026-0001 · Transport*.
+2. Press **Upload** on its row. The reconciliation sheet opens on that file, with that line open, ready
+   for the receipt.
+
+The line and its amount show to everyone who has cash to account for. The link works only if you can open
+[Costing · Reconciliation](/costing/reconciliation); otherwise the line is plain text.
+
+### See What You Did {#ws-today-activity}
+
+1. In **Recent Activity**, press a row. Its details open: **Area**, **Entity**, **Actor**, **When**, and
+   what changed under **Before** and **After**. A row marked **Sensitive** touched something private.
+2. Press **Prev** or **Next** to page through older actions.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Nothing due today | You have no task, step or event today, and nothing late. | Add one with **New Task**, or book an event in the Calendar. |
+| You're all caught up. | You have no unread alert. | Nothing. Older alerts are on [My Workspace · Notifications](/workspace/notifications). |
+| Nothing awaiting your validation or approval. | No approval waits for you. | Nothing. |
+| No receipts owed. | You have no cash to account for. | Nothing. |
+| No activity yet | You have done nothing that is recorded yet. | Nothing. Your actions appear here as you work. |
+| Open Tasks or Calendar for the complete set. | Your day holds more than this list can show. | Press **Tasks** or **Calendar** in that sentence. |
+| Couldn't load recent activity. | Your recent actions could not be read. | Press **Retry**. |
+| Can't reach the server | Your device is not connected. | Check your connection. The panel reloads by itself when you are back. |
+
+When a panel cannot be read, it shows the reason and a **Retry** button: press it. The other panels keep
+working.
+
+#### Related
+
+- [Tasks](#ws-tasks)
+- [The Task Panel](#ws-task)
+- [My Workspace · Calendar](/workspace/calendar)
+
+## Tasks {#ws-tasks screen=/workspace/tasks}
+
+Tasks is the work that has to happen, on a board with one column per status, or as a list you can filter
+and sort. Press a task to open it beside the board ([The Task Panel](#ws-task)).
+
+![Your tasks on the board](shot:ws-tasks)
+
+Press the ⓘ beside **Tasks** to read what the page is for.
+
+| Part | What it is for |
+|---|---|
+| **New Task** | Adds a task ([Add a Task](#ws-task-new)) |
+| **Board** and **List** | How the tasks are laid out. **Board** is the default |
+| **My work**, **My team**, **Everyone** | Whose tasks you see ([Whose Work You See](#ws-tasks-audience)). Shown only when you have more than one choice |
+| Search, **Search title, notes, file or client…** | Finds tasks by a word of their title, notes, the operations file's reference, its client, or a step's title. Works in both layouts. Press the cross, or `Esc`, to clear it |
+| The chips under the bar | A narrowing the page arrived with, such as **Operations File** and its reference, or **Assigned To** and a name. Press **Clear** on a chip to remove it |
+
+### Whose Work You See {#ws-tasks-audience}
+
+| Choice | What it shows |
+|---|---|
+| **My work** | Tasks assigned to you, and tasks you wrote |
+| **My team** | Your work, plus the tasks of the part of your company your access covers. Offered when your access is limited to part of the organisation |
+| **Everyone** | Every task in your company. Offered when your access covers the whole company |
+
+Beside the switch, Showing my team or Showing everyone reminds you that you are not looking at your own
+list. A **Personal Task** is never shown to anyone but the person who wrote it and the person it is
+assigned to, whichever choice they make.
+
+### The Board {#ws-tasks-board}
+
+| Column | What it holds |
+|---|---|
+| **To Do** | Not started |
+| **In Progress** | Being worked on |
+| **In Review** | Done by the assignee, waiting to be checked |
+| **Done** | Finished in the last 14 days. Press its ⓘ to read this. Older finished tasks are in the List view |
+
+The number at the top of a column is how many tasks it holds. In a column, urgent work comes first, then
+the soonest due. A cancelled task is not on the board; find it in the List view with **Status** set to
+**Cancelled**.
+
+A card shows, from left to right:
+
+| On a card | What it means |
+|---|---|
+| The title | What has to happen |
+| **Low**, **Normal**, **High**, **Urgent** | The priority |
+| A repeat, such as *Repeats every week on Monday* | The task repeats ([Make a Task Repeat](#ws-task-repeat)) |
+| The due day, such as `01 Dec 2026` | When it is due. In red, after **Overdue**, when it is late |
+| A count, such as `1/3` | Steps ticked out of the task's steps |
+| A count, such as *0 of 1 child task done* | Its child tasks, finished out of all ([Split a Task Into Child Tasks](#ws-task-children)) |
+| **Blocked**, or *Blocked by 1* | It cannot be finished yet: a blockage, or tasks it waits on |
+| ⛔ and a sentence | The blockage's note |
+| A name | Who it is assigned to |
+| A reference, such as *SBX-2026-0001* | The operations file the work is on, and the stage when there is one |
+
+The open task's card is marked with a bar on its left.
+
+The board holds up to 200 tasks. When there are more, a note under it says how many fit, such as 200 of 230
+tasks fit on the board, with a link to **Open the List view**.
+
+### Move a Task to Another Column {#ws-tasks-move needs="MOD-00A edit"}
+
+1. Open [My Workspace · Tasks](/workspace/tasks).
+2. Press **Move** under the card, and press the column to move it to, such as **In Progress**.
+3. Or drag the card into the column with the mouse. On a phone, press and hold the card until it lifts,
+   then drag it. With the keyboard, move to the card's top edge with `Tab`, press `Space`, choose the
+   column with the arrow keys and press `Space` again.
+
+The card moves at once. The task's watchers, its author and its assignee are told it moved. A task that
+waits on something cannot be moved to **Done**: the messages at the end of this section say why.
+
+> **Tip:** A task that is a lead's next step is finished on the lead. Moving it to **Done** opens the lead,
+> which asks what happened and what comes next.
+
+Without the edit permission, the board can be read and opened but has no **Move** and no dragging.
+
+### Use the List View {#ws-tasks-list}
+
+The List view holds every task you can see, finished and cancelled ones included, 50 to a page.
+
+![The List view and its filters](shot:ws-tasks-list)
+
+1. Open [My Workspace · Tasks](/workspace/tasks).
+2. Press **List**.
+3. Narrow it with the filters:
+
+   | Filter | What it does |
+   |---|---|
+   | **Status** | **All statuses**, or one of **To Do**, **In Progress**, **In Review**, **Done**, **Cancelled** |
+   | **Priority** | **All priorities**, or one of **Low**, **Normal**, **High**, **Urgent** |
+   | **Operations File** | Only the tasks on one file. Type a reference, client or B/L and pick the file; press **Change** to pick another. Shown if you can open Operations |
+   | **Sort** | **Soonest Due First**, **Latest Due First**, **Most Urgent First** or **Newest First** |
+
+4. Press a row's title to open the task. A long title shows its first two lines: press the dots beside it
+   to read it all, and again to fold it.
+5. Press **Next** and **Previous** to page through. The count beside them says which rows you see and of
+   how many.
+
+A row shows the title, the due day, the assignee, the operations file, and the repeat, priority and status.
+With the edit permission, **Move** on a row works as on the board.
+
+When you arrive from [My Workspace · Analytics](/workspace/analytics), the list is already narrowed to what
+the figure counted, and says so: **Assigned To**, **Milestone** or **Showing** (such as *Overdue*, or
+*Completed* between two days), each with **Clear**.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Nothing on the board | You have no open task, and none finished in the last 14 days. | Press **Add the First Task**, or the List view for older tasks. |
+| No tasks match "chase" (with the words you typed) | No task has those words. | Try another word, or press **Show All Tasks**. |
+| Drop here, or add a task | The column is empty. | Drag a card in, or press it to add a task. Without the edit permission it reads **Add a Task**; with neither permission, **Nothing here**. |
+| Nothing matches those filters | No task fits the filters you chose. | Clear a filter or two. |
+| Nothing on your list | You have no task under **My work**. | Press **Add the First Task**. |
+| Nothing on your team's list | Your team has no task. | Press **Add the First Task**. |
+| No tasks yet | Your company has no task. | Press **Add the First Task**. |
+| This task has an active blockage: "Waiting for the port authority to reopen the badge office.". Resolve the blockage first. Resolving moves the due date by the time you were blocked. | The task is held by a blockage, so it cannot be **Done**. | Open it and press **Resolve Blockage** ([Register a Blockage](#ws-task-blockage)). |
+| This task is still waiting on another task. Finish it, or override the dependency first. | A task it waits on is not finished. | Finish that task, or press **Override** ([Make a Task Wait for Another](#ws-task-dependency)). |
+| This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. | Several tasks it waits on are not finished. | The same, for each. |
+| Task not found | The task was deleted, or you can no longer see it. | Refresh the page. |
+| No permission for MOD-00A.edit | Your role cannot change tasks. | Ask the person who manages access at your company. |
+| Can't reach the server | Your device is not connected. | Check your connection. Press **Try again**, or wait: it reloads by itself. |
+
+#### Related
+
+- [The Task Panel](#ws-task)
+- [My Workspace · Analytics](/workspace/analytics)
+
+## The Task Panel {#ws-task screen=/workspace/tasks}
+
+Press a task on the board or in the list and it opens in full. On a wide screen it sits beside the board,
+so you can keep reading the board; press another card to switch. On a phone or a smaller screen it opens as
+a sheet over the board. Press **Close** to close it.
+
+![A task open beside the board](shot:ws-task)
+
+| Part | What it shows |
+|---|---|
+| The title, and Added 2 hours ago by Nadège Tchouameni | The task, when it was written and by whom |
+| **Edit** | Opens the task's form ([Edit a Task](#ws-task-edit)) |
+| The pills | Its priority and status, and **Personal**, **Overdue** or **Blocked** when they are true |
+| A note in amber | Why it is blocked: a blockage, tasks it waits on, or both, and what clears it |
+| **Part of** | For a child task: the task it belongs to. Press it to open that task |
+| An Open button, such as Open Lead | Opens the record the task is about, if you can open it |
+| **Operations File** | The file the work is on, its client and the stages ticked for it. **Open the file** opens the file's Tasks tab |
+| **Status** | The status, which you can change here ([Change a Task's Status](#ws-task-status)) |
+| **Due** | When it is due, with the time, or **No deadline**. Red when it is late |
+| **Assigned** | Who it is assigned to, or **Nobody yet** |
+| **Reminder** | When its reminder is set to go off, when it has one |
+| The notes | What was written in **Notes** |
+| **Steps** | The checklist, with a count such as `1/3` ([Work Through the Steps](#ws-task-steps)) |
+| **Child Tasks** | Pieces of the task given to other people ([Split a Task Into Child Tasks](#ws-task-children)) |
+| **Blockages** | What holds the work up from outside ([Register a Blockage](#ws-task-blockage)) |
+| **Waiting On** | Tasks this one cannot finish before ([Make a Task Wait for Another](#ws-task-dependency)) |
+| **Watching** | Who else follows the task ([Add a Watcher](#ws-task-watchers)) |
+| **Delete Task** | Deletes it ([Delete a Task](#ws-task-delete)) |
+
+Without the edit permission you can read all of it, but the buttons that change it are not shown.
+
+### Add a Task {#ws-task-new needs="MOD-00A create"}
+
+1. Open [My Workspace · Tasks](/workspace/tasks).
+2. Press **New Task**. **New Task** opens. ![The New Task form](shot:ws-task-new)
+3. Fill in the form:
+
+   | Field | What to enter | Needed |
+   |---|---|---|
+   | **Title** | What has to happen, starting with the verb, such as `Chase the BL`. Up to 300 characters | Yes |
+   | **Notes** | Anything the person doing it needs. The count under it shows how much of the 4000 characters you used | No |
+   | **Status** | **To Do**, **In Progress**, **In Review**, **Done** or **Cancelled**. **To Do** to start | No |
+   | **Priority** | **Low**, **Normal**, **High** or **Urgent**. **Normal** to start | No |
+   | **Due** | The day and time it is due, such as `01/12/2026 11:30`. Leave it empty for no deadline | No |
+   | **Operations File** | The file the work is on: type a reference, client or B/L and pick it. Linking shows the task on the file; it does not hand it to anyone. Shown if you can open Operations | No |
+   | **Milestones** | Once a file is picked: tick each stage of the file this work belongs to, or none when it is about the whole file. **Clear milestones** unticks them | No |
+   | **Reminders** | Up to three ([Set Reminders](#ws-task-reminders)) | No |
+   | **Repeats** | **Does Not Repeat**, or how often it comes back ([Make a Task Repeat](#ws-task-repeat)) | No |
+   | **Assigned To** | Type a name and pick the person. Press **Change** to pick someone else. Leave it empty and the task stays on your own list | No |
+   | **Personal Task** | Tick it to keep the task off your team's view. A personal task is assigned to nobody else | No |
+
+4. Press **Add Task**. **Task added** shows, and the card appears in its column.
+
+The person you assign it to is told, and it appears under their **My work**. A task due today also appears
+on their [Today](#ws-today).
+
+### Edit a Task {#ws-task-edit needs="MOD-00A edit"}
+
+1. Open the task ([The Task Panel](#ws-task)).
+2. Press **Edit**. **Edit Task** opens with the task's fields, as in [Add a Task](#ws-task-new).
+3. Change what you need. To hand the task to someone else, press **Change** beside **Assigned To** and pick
+   them; leave it empty to unassign it. To take it off the operations file, press **Change** and leave the
+   file empty.
+4. For a task that repeats, choose in **Apply Changes To**: **Just this one**, or **This and future
+   occurrences**.
+5. Press **Save Changes**. **Task updated** shows.
+
+### Change a Task's Status {#ws-task-status needs="MOD-00A edit"}
+
+1. Open the task.
+2. Press **Status** and pick **To Do**, **In Progress**, **In Review**, **Done** or **Cancelled**.
+
+The task moves to its column on the board at once. A cancelled task leaves the board; it stays in the List
+view. When a task is marked **Done**, its reminders stop. A blocked task cannot be marked **Done**, but it
+can be cancelled.
+
+### Work Through the Steps {#ws-task-steps needs="MOD-00A edit"}
+
+Steps are the task's checklist. A step can have its own deadline, to the minute; it then shows on
+[Today](#ws-today) and on the Calendar on its day.
+
+1. Open the task.
+2. Under **Steps**, type the step in **Add a step**.
+3. To give it a deadline, set the day and time beside **Due (optional)**.
+4. Press **Add**, or `Enter`. The step joins the list, and you can type the next one. `Esc` empties the
+   box.
+5. Tick a step when it is done. The count beside **Steps** goes up.
+6. To move a step's deadline, change the day and time on its row. It is saved when you leave the box, or
+   as soon as you pick a day from the calendar. Clear the box to take the deadline off.
+7. Press **Remove** on a step's row to take it off.
+
+A step that is late shows **Overdue** on its row.
+
+### Set Reminders {#ws-task-reminders needs="MOD-00A create or MOD-00A edit"}
+
+A reminder is a notification, Task reminder, sent to the person the task is assigned to, or to you when it
+is assigned to nobody. You set reminders in the task's form, when you add or edit it.
+
+![Reminders and a repeat in the task form](shot:ws-task-repeat)
+
+1. In the form, under **Reminders**, press **Add a reminder**. A row appears, set to **1 Day Before**.
+2. Pick when it goes off: **At the Time**, **15 Minutes Before**, **1 Hour Before**, **3 Hours Before**,
+   **1 Day Before** or **1 Week Before** the due time, or **At a Time I Pick…** and set the day and time.
+3. Tick **Also send by email** to send it by email as well.
+4. For a task that repeats, choose **Just this one** or **Every occurrence** on the row.
+5. Press **Add another reminder** for a second or third one, up to three. Press **Remove** on a row to take
+   it off.
+6. Press **Add Task** or **Save Changes**.
+
+A reminder set before the due time moves with the due date when you change it. One set at a time you
+picked stays where it is. A reminder that has gone off already says **Already sent for this date**.
+
+### Make a Task Repeat {#ws-task-repeat needs="MOD-00A create or MOD-00A edit"}
+
+A repeating task comes back on its own, such as a report every Monday. It needs a due date to repeat from.
+
+1. In the form, set **Due**.
+2. Pick **Daily**, **Weekly**, **Monthly** or **Yearly** in **Repeats**.
+3. In **Every**, type how many days, weeks, months or years apart, such as `2` for every two weeks.
+4. For **Weekly**, pick the day in **On**. For **Monthly**, type the day of the month in **On Day**:
+   months without that day are skipped.
+5. To stop it on a day, set **Until**. Leave it empty to repeat until you stop it.
+6. Press **Add Task** or **Save Changes**.
+
+The card shows the rule, such as *Repeats every week on Monday*. When the due date passes, the next one
+appears with the same steps, whether or not this one was finished. To stop a series, edit it, choose
+**Does Not Repeat** and **This and future occurrences**. A child task cannot repeat.
+
+### Add a Watcher {#ws-task-watchers needs="MOD-00A edit"}
+
+A watcher is told when the task moves or a blockage on it is resolved, and can be pinged.
+
+1. Open the task.
+2. Under **Watching**, type a name in **Add a Watcher** and pick the person. They are added to the list.
+3. To take someone off, press **Remove** beside their name. To stop following a task yourself, press
+   **Stop Watching**.
+
+### Ping the People on a Task {#ws-task-ping needs="MOD-00A edit"}
+
+A ping is a nudge, such as Any news on this?, sent as a notification to the task's author, its assignee
+and its watchers. It never goes to you, and never to anyone else.
+
+![Pinging the people on a task](shot:ws-task-ping)
+
+1. Open the task.
+2. Under **Watching**, press **Ping everyone on this task**. **The ping goes to** lists who will get it, and
+   why: **Creator**, **Assignee** or **Watcher**.
+3. Type a message if you want one. It is optional.
+4. Press **Send the ping**. Pinged 1 person, or how many, shows. Press **Cancel** to send nothing.
+
+When nobody else is on the task, the button cannot be pressed: assign the task or add a watcher first.
+
+### Register a Blockage {#ws-task-blockage needs="MOD-00A edit"}
+
+A blockage is something outside the task that stops the work, such as an office that is closed. Register it
+as soon as it happens: it counts for your performance review even when the task is late, and resolving it
+moves the due date forward by the time you were blocked. The ⓘ beside **Blockages** says the same.
+
+![Registering a blockage](shot:ws-task-blockage-add)
+
+1. Open the task.
+2. Under **Blockages**, press **Add Blockage**.
+3. Say what blocks the work in the box, such as `Held at customs, network down since Tuesday`.
+4. If you know when it should clear, set **Expected to clear by (optional)**.
+5. To tell people, type a name in **Add Person** and pick them, once per person. They get a notification
+   they cannot turn off, and a SmartComm message. Press the cross on a name to take it off.
+6. To post it to a SmartComm channel as well, press the channel under Post to a SmartComm channel.
+7. Press **Register Blockage**. The task shows **Blocked**, and the board card shows the note.
+
+A task can carry one blockage at a time. A finished or cancelled task cannot be blocked.
+
+### Resolve a Blockage {#ws-task-blockage-resolve needs="MOD-00A edit"}
+
+![A blockage, opened](shot:ws-task-blockage)
+
+1. Open the task. Under **Blockages**, the blockage shows **Blocked**, its note and since when.
+2. Press it to see it all: who raised it, when, and when it was expected to clear. **Collapse** folds it.
+3. Press **Resolve Blockage**. A box says the due date will move forward by the time you were blocked.
+4. Type what happened if you want, such as `Network restored at Douala customs`.
+5. Press **Resolve Blockage**. The task is unblocked, and its due date moves by the blocked time.
+
+The task's author, assignee and watchers are told. Past blockages are kept: press **Past blockages** to see
+each one, when it was raised and resolved, how far the due date moved and who resolved it.
+
+### Make a Task Wait for Another {#ws-task-dependency needs="MOD-00A edit"}
+
+A task that waits on another cannot be marked **Done** until the other one is finished. On the board it
+shows *Blocked by 1*.
+
+![A task waiting on another](shot:ws-task-dependency)
+
+1. Open the task that has to wait.
+2. Under **Waiting On**, press **Add a dependency**.
+3. Type a word of the other task's title, and press the task in the list. It joins **Waiting On**, with its
+   status. Press **Cancel** to add nothing.
+4. To let the work go ahead anyway, press **Override** on the row, then **Override it**. Your name is kept
+   against that decision. Press **Withdraw override** to undo it.
+5. Press **Remove** on a row to stop waiting for that task.
+
+| On a row | What it means |
+|---|---|
+| **Done** | The other task is finished: it no longer holds this one |
+| Its status, such as **In Progress**, or **Not finished** | It still holds this one |
+| **Cancelled, still blocking** | It was cancelled, which is not finished: override it to go ahead |
+| **Overridden** | Someone let the work go ahead. Their name follows |
+| A task you cannot view | It waits on a task you are not allowed to open. You still see whether it is finished |
+
+### Split a Task Into Child Tasks {#ws-task-children needs="MOD-00A create"}
+
+A child task is a piece of a task given to someone else, with its own owner and due date, such as
+*Prepare the export declaration* for a colleague. It is on the same operations file as its parent unless
+you change it.
+
+![A task with a child task](shot:ws-task-children)
+
+1. Open the task.
+2. Under **Child Tasks**, type the piece of work in **Add a child task**.
+3. If it has a deadline, set the day beside **Due (optional)**. It is due at the end of that working day.
+4. Type a name in **Assigned To** and pick the person. Press **Clear** to pick someone else.
+5. Press **Add**, or `Enter`. The child joins the list and the box empties for the next one; the person
+   stays picked.
+6. For a child that needs notes, a priority or reminders, press **Add With Notes or Priority**.
+   **New Child Task** opens: fill it in as in [Add a Task](#ws-task-new) and press **Add Child Task**.
+
+The count beside **Child Tasks**, such as `1/3`, is how many are finished, with how many were cancelled.
+Press a child's title to open it. A child task cannot have children of its own: add a step instead.
+
+### Delete a Task {#ws-task-delete}
+
+You can delete a task you wrote. Anyone else's task needs the delete permission. **Delete Task** shows only
+to those who may use it.
+
+1. Open the task.
+2. Press **Delete Task**. **Delete this task for ever?** asks you to confirm, and says what goes with it.
+   ![Confirming the delete](shot:ws-task-delete)
+3. Press **Delete task**, or **Keep it** to keep it. **Task deleted** shows and the panel closes.
+
+> **Important:** The task and its steps are removed for good. Its child tasks stay, as tasks of their own.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| A task needs a title. | **Title** is empty. | Type what has to happen. |
+| A repeating task needs a due date to repeat from. | **Repeats** is set but **Due** is empty. | Set **Due**, or choose **Does Not Repeat**. |
+| Reminder 1 has no time chosen. | A reminder row has no time. | Pick one, or press **Remove** on the row. |
+| Reminder 1 needs a date and a time. | **At a Time I Pick…** has no day and time. | Set them. |
+| A reminder before the due date needs the task to have one. Set the date, or make this reminder an exact time. | The task has no due date to count back from. | Set **Due**, or choose **At a Time I Pick…**. |
+| That operations file no longer exists. | The file was removed. | Pick another file, or none. |
+| That milestone no longer exists on this file. | The stage was removed from the file. | Tick another stage, or none. |
+| That task is already a child task. Work breaks down one level: add this step to its parent, or add a checklist step instead. | You tried to give a child task a child. | Add it as a step, or as a child of the parent. |
+| A task cannot wait for itself. | You picked the same task. | Pick another task. |
+| That would make the two tasks wait for each other, so neither could ever start. | The other task already waits on this one. | Remove one of the two waits. |
+| That dependency is already recorded. | This task already waits on that one. | Nothing. |
+| No task matches that. | No task you can see has those words. | Try another word. |
+| There is nobody to ping. Assign the task or add a watcher first. | Nobody but you is on the task. | Assign it, or add a watcher. |
+| Say what is blocking the work. A blockage with no note is a badge with nothing behind it. | The blockage box is empty. | Say what blocks the work. |
+| Blockage registered. The task now carries the hold. | The blockage is saved. When you added people, it also says how many were told. | Nothing. |
+| A finished task cannot be blocked. Reopen it first if the hold is real. | The task is **Done** or cancelled. | Change its status first. |
+| This task already has an active blockage. Resolve it before raising another. | A task carries one blockage at a time. | Resolve the first one. |
+| Blockage resolved. The task is unblocked. | The blockage is closed. When the due date moved, it says to when. | Nothing. |
+| Blockage not found on this task, or already resolved | Someone resolved it already. | Refresh the page. |
+| No permission for MOD-00A.delete | The task is not yours, and your role cannot delete other people's tasks. | Ask the person who wrote it, or someone who can delete tasks. |
+| This task could not be loaded. | The task could not be read. | Press **Try again**. |
+| Task not found | The task was deleted, or you can no longer see it. | Close the panel and refresh the page. |
+
+#### Related
+
+- [Tasks](#ws-tasks)
+- [Today](#ws-today)
+- [My Workspace · Calendar](/workspace/calendar)
+
+## New Task From an Email {#ws-task-from-mail screen=/workspace/tasks/new}
+
+An email can become a task. In [Smart Comms · Mail](/comms/mail), open the email's menu, press **Turn into a
+record**, choose **A Task** and press **Create a new one**. The **New Task** form opens with the email's
+subject as the **Title** and its text in **Notes**.
+
+![A task filled in from an email](shot:ws-task-from-mail)
+
+### Make a Task From an Email {#ws-task-from-mail-save needs="MOD-00A create"}
+
+1. Check the **Title** and **Notes**, and fill in the rest as in [Add a Task](#ws-task-new). The ⓘ beside
+   **New Task** says the details came from an email.
+2. Press **Add Task**. The task is saved, the email is linked to it, and [My Workspace · Tasks](/workspace/tasks)
+   opens.
+3. Press **Cancel** to go back to the tasks without saving. Nothing is created.
+
+#### Related
+
+- [Add a Task](#ws-task-new)
+
+## Calendar {#ws-calendar screen=/workspace/calendar}
+
+Calendar is your diary: the meetings, calls, deliveries and visits you organise or are invited to, with
+the deadlines of your tasks laid over them. It shows a month or a week, and weeks start on Monday.
+
+![The month of December, with this month's agenda](shot:ws-calendar)
+
+| Part | What it is for |
+|---|---|
+| The arrows | Move back or forward one month, or one week in the week view |
+| The month or the week | What is on screen: **December 2026**, or a week such as `30 Nov to 6 Dec 2026` |
+| **This Month** / **This Week** | Back to today |
+| **Filter this view…** | Narrows what is on screen to the events and deadlines whose words match: an event's title, type, place or notes, a task's title or notes, its operations file and client. The count of what matches shows beside the box. Clear the box to see everything again |
+| **Month** / **Week** | The month grid, or the seven days of one week as a list |
+| **New Event** | Books a new event. Shown when you may create events |
+| The grid | One square per day, six weeks always, Monday first. Today's number is filled in. Days of the next and previous month are paler |
+| An event | Its type (**Meeting**, **Call**, **Delivery**...) and its title. Press it to open the event |
+| **Due** | A deadline: a task, or a step of a task, due that day. Red when it is late, struck through when it is done. Press it to open the task in [Tasks](/workspace/tasks) |
+| `+2 more`, `+2 due` | More events or deadlines than fit in the square. Press the day's number to see them all |
+| December Agenda | Under the grid: every event of the month in time order, with its day and time, type, title, place and how many people are invited. Press a row to open the event |
+
+The types are **Meeting**, **Call**, **Appointment**, **Delivery**, **Pickup**, **Visit**, **Review**,
+**Training**, **Deadline**, **Reminder** and **Other**. Each has its own colour.
+
+An event that lasts several days shows on every day it covers.
+
+### On a Phone {#ws-calendar-phone}
+
+On a phone the section tabs sit at the top of the page. Each day of the month shows dots instead of
+titles: one dot per event or deadline, red for a deadline that is late. Tap anywhere in a day to open
+that day.
+
+![The month on a phone](shot:ws-calendar-phone)
+
+### See One Day {#ws-calendar-day}
+
+1. Open [My Workspace · Calendar](/workspace/calendar).
+2. Press the day's number. On a phone, tap anywhere in the day. The day opens over the calendar, titled
+   with its date, such as `Tuesday 1 December`. ![One day's events and deadlines](shot:ws-calendar-day)
+3. Read the day: each event with its time, or **All day**, its type, title and place, then each deadline
+   with its time and **Due**. A step of a task shows its task's title first.
+4. Press an event to open it, or a deadline to open its task.
+
+**Nothing on this day yet** shows when the day is empty.
+
+### See One Week {#ws-calendar-week}
+
+1. Open [My Workspace · Calendar](/workspace/calendar).
+2. Press **Week**. The seven days of this week show as a list, Monday to Sunday, each with its events and
+   deadlines and the place of each event. ![This week, day by day](shot:ws-calendar-week)
+3. Press an event or a deadline to open it. Press a day's name to open that day.
+4. On an empty day, press **Nothing yet: open the day** to open it.
+5. Press **Month** to go back to the month grid.
+
+### Book an Event {#ws-calendar-new needs="MOD-00A create"}
+
+1. Open [My Workspace · Calendar](/workspace/calendar).
+2. Press **New Event**. To book on a given day, press that day's number, then **New Event on This Day**.
+   **New Event** opens. ![A new event](shot:ws-calendar-new)
+3. Fill in the form:
+
+   | Field | What to enter | Needed |
+   |---|---|---|
+   | **Title** | What it is, such as *Visit to the Kribi terminal*. Up to 200 characters | Yes |
+   | **Type** | **Meeting**, **Call**, **Delivery** and the others. **Meeting** unless you choose another | Yes |
+   | **Where** | The room or the place. Two events booked at the same place at the same time clash ([Book Over a Clash](#ws-calendar-clash)) | No |
+   | **Starts** | The day and time, such as `01/12/2026 09:00`. Today at 09:00 unless you change it | Yes |
+   | **Ends** | The day and time it ends. One hour after the start unless you change it | Yes |
+   | **All day** | Tick it for something that takes the whole day: the times become 00:00 to 23:59. Untick it and the event goes back to 09:00 to 10:00 | No |
+   | **Reminders** | Up to three ([Remind Yourself](#ws-calendar-reminders)) | No |
+   | **Repeats** | **Does Not Repeat**, or how often it comes back ([Repeat an Event](#ws-calendar-repeat)) | No |
+   | **Notes** | Anything people should know. Up to 2000 characters | No |
+
+4. Press **Add Event**. **Event added** shows, and the event is on the calendar.
+
+To invite people, open the event once it is booked: see [Invite People](#ws-calendar-invite).
+
+> **Tip:** To note something quickly, press the day's number, type a title in the box at the top of the
+> day, and press **Add**. It is booked as an all-day event of type **Other**. **Added: all day. Open it to
+> set a time.** shows.
+
+### Book Over a Clash {#ws-calendar-clash needs="MOD-00A create"}
+
+When an event is booked at a place that is already taken at that time, Praxis shows what is there before
+it saves.
+
+1. Book the event, or change its place or time, and press **Add Event** or **Save Changes**.
+2. **Something is already booked** shows at the top of the form, with each event already there: its day
+   and time, its title and its place. An event you cannot see shows as **Busy**, with its time only.
+   ![What is already booked at that place](shot:ws-calendar-clash)
+3. Change **Where**, **Starts** or **Ends** and save again. Or, to keep both, press **Book it anyway**.
+
+### Remind Yourself {#ws-calendar-reminders needs="MOD-00A create"}
+
+An event can carry up to three reminders. Each one arrives as a notification, and by email too if you
+ask for it.
+
+1. In the event's form, under **Reminders**, press **Add a reminder**. A row appears, set to
+   **1 Day Before**.
+2. Pick when it arrives: **At the Time**, **15 Minutes Before**, **1 Hour Before**, **3 Hours Before**,
+   **1 Day Before** or **1 Week Before**. Or pick **At a Time I Pick…** and type the day and time.
+3. Tick **Also send by email** to receive it by email as well.
+4. When the event repeats, pick **Just this one** or **Every occurrence** for the reminder.
+5. To add another, press **Add another reminder**. To take one off, press **Remove** on its row.
+6. Save the event.
+
+A reminder that has already arrived shows **Already sent for this date**. When the event moves, its
+reminders move with it and arrive again.
+
+### Repeat an Event {#ws-calendar-repeat needs="MOD-00A create"}
+
+1. In the event's form, pick how often in **Repeats**: **Daily**, **Weekly**, **Monthly** or **Yearly**.
+2. In **Every**, type how many days, weeks, months or years apart, such as `2` for every other week.
+3. For a weekly event, pick the day in **On**. For a monthly one, type the day of the month in **On Day**.
+   A month without that day is skipped.
+4. To stop the series on a date, fill in **Until**. Leave it empty to keep repeating.
+5. Save the event. The next occurrence appears on the calendar as each one comes round.
+
+When you change one occurrence of a series, **Apply Changes To** asks which: **Just this one**, or
+**This and future occurrences**. Each occurrence keeps its own day and time.
+
+### Change an Event {#ws-calendar-edit needs="MOD-00A edit"}
+
+The organiser of an event can change it. Someone else can only with the permission to delete events and
+access to everyone's events. For them the event opens as **Edit Event**; for anyone else it opens to read,
+with your own answer if you are invited.
+
+1. Open [My Workspace · Calendar](/workspace/calendar).
+2. Press the event. **Edit Event** opens with its details, its guests under Who's Coming and its
+   reminders. ![The organiser's view of a meeting](shot:ws-calendar-edit)
+3. Change what you need.
+4. Press **Save Changes**. **Event updated** shows.
+
+> **Tip:** An event someone sends you a link to, or a notification or reminder about, opens straight
+> away, wherever the calendar is.
+
+### Invite People {#ws-calendar-invite needs="MOD-00A edit"}
+
+1. Open the event, as in [Change an Event](#ws-calendar-edit).
+2. Under Who's Coming, type a colleague's name in **Invite**, and pick them in the list. Only people
+   with a login are offered. **Guest invited** shows, with their name, and they get a notification,
+   You're invited.
+3. For someone outside your company, type their name in the box under **Invite** and press **Add**. They
+   are on the list with *(outside the company)*. They are not told: tell them yourself.
+4. To take someone off, press **Remove** on their row. **Removed from the list** shows.
+
+Each guest's row shows their answer: **Invited** until they answer, then **Accepted**, **Declined** or
+**Maybe**. The organiser is marked **Organiser**. When a guest answers, the organiser gets a
+notification.
+
+### Answer an Invitation {#ws-calendar-answer needs="MOD-00A edit"}
+
+1. Open the notification You're invited, or press the event on the calendar.
+2. Under Who's Coming, on your own row, press **Accept**, **Decline** or **Maybe**.
+   ![Answering an invitation](shot:ws-calendar-answer)
+3. **You're in**, **Marked declined** or **Marked maybe** shows, and your row shows your answer. The
+   organiser is told.
+
+You can change your answer at any time: the other two buttons stay on your row. A guest who declines gets
+no more reminders for it.
+
+If you may not change the event, it opens as **Event**: its **Title**, **Type**, **When**, **Repeats**,
+**Where**, **Organiser** and **Notes**, to read, with the guest list. Press **Close** when you are done.
+
+### Delete an Event {#ws-calendar-delete}
+
+The organiser of an event can delete it. Anyone else needs the delete permission of My Workspace and
+access to everyone's events. **Delete** shows only to those who may use it.
+
+1. Open the event.
+2. Press **Delete**.
+3. **Delete this event?** asks you to confirm. Press **Delete Event**, or **Keep it** to go back.
+4. **Event deleted** shows, and the event leaves everyone's calendar.
+
+> **Important:** A deleted event cannot be brought back from here. For an event that repeats, the
+> occurrences already on the calendar stay.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Nothing booked this month | You have no events this month. | Press a day to see its deadlines, or press **New Event**. |
+| No events match the filter | Nothing this month matches the words in **Filter this view…**. | Change the words, or press **Clear Filter**. |
+| Your events could not be loaded, so this list may be missing some. | The agenda could not be read. | Press **Retry**. |
+| Your calendar couldn't load | Your device lost its connection. | Check your connection. The calendar comes back by itself when it returns. |
+| Nothing on this day yet | The day you opened has no events and no deadlines. | Press **New Event on This Day** to book one. |
+| An event needs a title. | **Title** is empty. | Type a title. |
+| Choose when it starts. | **Starts** is empty. | Fill in the day and time. |
+| Choose when it ends. | **Ends** is empty. | Fill in the day and time. |
+| The event has to end after it starts. | **Ends** is before **Starts**. | Correct one of the two. |
+| Reminder 1 has no time chosen. | A reminder row has no time picked. | Pick a time, or press **Remove** on the row. |
+| Reminder 1 needs a date and a time. | **At a Time I Pick…** is chosen, but the day and time are empty. | Type them, or pick another time. |
+| <n> events are already booked at <place> during this time. Choose “Book it anyway” to keep both. | Someone has booked that place at that time. | See [Book Over a Clash](#ws-calendar-clash). |
+| Only the organiser or an authorised manager can change this event | You may read this event but not change it. | Ask its organiser. |
+| Only the organiser or a manager allowed to delete events can delete this event | You may not delete this event. | Ask its organiser. |
+| That person is already on this event | The person you invited is already on the list. | Nothing to do. |
+| You can respond only to your own invitation | The answer was given for someone else's row. | Answer on your own row. |
+| Event not found | The event was deleted, or you are no longer on it. | Close it and refresh the calendar. |
+
+#### Related
+
+- [My Workspace · Tasks](/workspace/tasks), where a deadline opens
+- [My Workspace · Notifications](/workspace/notifications), where invitations, answers and reminders arrive
+
+## Analytics {#ws-analytics screen=/workspace/analytics}
+
+Analytics counts the work on your tasks: what is open, what is late, how long things take and what is
+waiting on something else. Every figure is the same tasks [Tasks](/workspace/tasks) lists, counted, and
+each one opens that list filtered the way it was counted. It reports on work moving. It is not a rating
+of the people doing it.
+
+![The figures for the last 30 days](shot:ws-analytics)
+
+| Part | What it is for |
+|---|---|
+| **Period** | The days counted: **Last 7 Days**, **Last 30 Days**, **Last 90 Days** or **Last 12 Months**, each ending today. **Last 30 Days** unless you change it |
+| **Status** | **Every Status**, or only **To Do**, **In Progress**, **In Review**, **Done** or **Cancelled** |
+| **Priority** | **Every Priority**, or only **Low**, **Normal**, **High** or **Urgent** |
+| **My work**, **My team**, **Everyone** | Whose work is counted: yours, your team's, or the whole company's. Only what your access allows is offered, and when it allows only your own work the switch is not shown |
+| **Charts** / **Tables** | Every figure as a chart, or as a table of the exact numbers |
+| **Employee** | Counts one person's work only. Type a name and pick them. Shown when you can see more than your own work. Press **Clear** to count everyone again |
+| **Operations File** | Counts the work on one operations file only. Type a reference, client, B/L or AWB, and pick the file. Press **Change** to pick another or count every file again |
+| **Headline Figures** | Four figures; see the next table. Press one to open the tasks it counted |
+| The panels | Seven figures: **Throughput**, **Overdue Aging**, **Workload**, **Work by Operations File**, **Cycle Time**, **Burn-down** and **Blocked Work**, and **Work by Milestone** when a file is picked |
+| ⓘ | Beside each panel: what it shows, why it matters and how to use it |
+| The footer | Which days were counted, and on which clock, such as `Counted on Douala time, 02/11/2026 to 01/12/2026.` |
+
+Every filter stays in the page's address, so a link you send opens the same figures for the person who
+receives it, counted on what they may see.
+
+| Headline figure | What it counts |
+|---|---|
+| **Open** | Tasks not done and not cancelled, today |
+| **Overdue** | Open tasks whose deadline has passed |
+| **Blocked** | Open tasks waiting on another task that is not finished, or held by a blockage |
+| **Completed** | Tasks finished inside the period |
+
+| Panel | What it shows |
+|---|---|
+| **Throughput** | **Completed per Day**: how many tasks were finished on each day of the period, quiet days as zero |
+| **Overdue Aging** | **Overdue by Age**: open late tasks by how late they are, **Under a Day**, **1 to 2 Days**, **3 to 7 Days**, **8 to 30 Days** and **Over 30 Days**. **Open the List** opens them, the oldest deadline first |
+| **Workload** | **Open Work by Assignee**: the open, overdue and blocked tasks on each person's desk, the busiest first. Work nobody holds shows as *Unassigned*. In **Tables**, **Open** on a row opens that person's open tasks |
+| **Work by Operations File** | **Open Work by Operations File**: open, overdue and blocked tasks per file, the files with the most late work first. Tasks on no file are not counted here, so the numbers are smaller than the headline. In **Tables**, the **File**, **Client** and **Done** columns too, and **Open** on a row opens that file's open tasks. A file you may no longer open shows as *A file you cannot view* |
+| **Cycle Time** | **Time to Complete**: tasks finished in the period, by how long they took from creation, in the same bands as **Overdue Aging**. The typical time shows under the title, such as `Median 2.5 days`. In **Tables**, the **Average Days** of each band too |
+| **Burn-down** | **Open Work over Time**: how many tasks were still open at the end of each day. In **Tables**, what was **Created**, **Completed** and **Still Open** each day |
+| **Blocked Work** | **Blocked by Assignee**: blocked tasks per person, longest wait first. In **Tables**, each **Task**, its **Assignee**, what it is waiting on and its blockage note, and **Since** when |
+| **Work by Milestone** | **Open Work by Milestone**: when a file is picked, the open and overdue tasks at each milestone of its chain. Tasks on no milestone show as *No milestone*. **Open** on a row opens them |
+
+A panel shows the first 25 people or files, and **Blocked Work** the first 50 tasks. When there are more,
+Showing 25 of 31 shows under it, with **Open the List** to see them all in Tasks.
+
+### On a Phone {#ws-analytics-phone}
+
+On a phone the section tabs sit at the top of the page, and the panels come one at a time. Chart 1 of
+7 names the one on screen. Press **Next** or **Previous**, or a dot, to change panel.
+
+![One panel at a time on a phone](shot:ws-analytics-phone)
+
+### Check a Figure in Tasks {#ws-analytics-drill}
+
+1. Open [My Workspace · Analytics](/workspace/analytics).
+2. Set the **Period** and any filter you need.
+3. Press a headline figure, such as **Overdue**. Or press **Open the List** on a panel, or **Open** on a
+   row of a table.
+4. [Tasks](/workspace/tasks) opens in its list, filtered the way the figure was counted: the same
+   people, file, status and priority, and a filter naming what was counted, such as *Completed
+   02/11/2026 to 01/12/2026*. The list has as many tasks as the figure said.
+
+### Read Why Work Is Blocked {#ws-analytics-blocked}
+
+1. Open [My Workspace · Analytics](/workspace/analytics).
+2. Go to **Blocked Work**. On a phone, press **Next** until it is on screen.
+3. Press a person's bar, or their button under the chart, such as *Brice Mbarga · 2*. Their blocked tasks
+   open below. ![The blockage notes of one person's tasks](shot:ws-analytics-blocked)
+4. Read each task: **Blocked since** when, **Waiting on** how many tasks, its **Blockage Note**, and the
+   **Expected release** when one was given.
+5. Press **Open Task** to open the task. Press **Clear**, or the button again, to close the list.
+
+### Count One Person's Work {#ws-analytics-person}
+
+1. Open [My Workspace · Analytics](/workspace/analytics).
+2. In **Employee**, type a name and pick the person. Every figure now counts their tasks only.
+3. If **My work** is selected, you see only the tasks you share with them. Press **My team** or
+   **Everyone** to see all of theirs.
+4. Press **Clear** to count everyone again.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Nothing completed yet | No task was finished in this period. | Choose a longer **Period**, or widen the filters. |
+| Nothing is late | No open task has passed its deadline. | Nothing to do. |
+| No open work | No task matching the filters is open. | Widen the filters. |
+| No work linked to a file | No open task matching the filters is on an operations file. | Link tasks to their file in [Tasks](/workspace/tasks). |
+| Nothing finished yet | No task was finished in this period, so there is no time to show. | Choose a longer **Period**. |
+| No movement in this period | Nothing was created or finished in the period. | Choose a longer **Period**. |
+| Nothing is blocked | No open task is waiting on another or held by a blockage. | Nothing to do. |
+| No work on this file | No task matching the filters is on the file you picked. | Widen the filters, or press **Change** to pick another file. |
+| You are measuring your own work, so <name>’s tasks are counted only where they overlap with yours. Switch to <Everyone> to see all of them. | **My work** is selected with another person in **Employee**. | Press the switch the message names. |
+| That period is wider than this report will cover, so it has been narrowed to the last 370 days. | The address asked for more than a year. | Choose a **Period** from the list. |
+| Counting your work… | The figures are being counted. | Wait a moment. |
+| Your analytics couldn't load | Your device lost its connection. | Check your connection. The figures come back by themselves when it returns. |
+
+#### Related
+
+- [My Workspace · Tasks](/workspace/tasks), where every figure opens
+- [Calendar](#ws-calendar), for the deadlines by day
+
+## My HR {#ws-my-hr screen=/workspace/my-hr}
+
+My HR is everything HR holds about you: your attendance, leave, pay, reviews, contracts and disciplinary
+record. It opens on **Overview**, which shows first what is waiting on you, then the figures people come to
+check. Only you and HR see this page. You can also open it from your name at the top right, **My HR**.
+
+![Your HR overview](shot:ws-my-hr)
+
+| Part | What it shows |
+|---|---|
+| **Waiting on You** | What you have to do: a query to answer, a review to rate or answer, an advance to sign. **Nothing is waiting on you.** when there is none |
+| **Leave Left** | The days left of your annual leave. Press it to open [Leave](#ws-my-hr-leave) |
+| **Last Net Pay** | The net pay of your latest payslip, and its month. Press it to open [Pay](#ws-my-hr-pay) |
+| **Advance Owed** | What is still being taken back from your pay for an advance or another deduction. Press it to open [Pay](#ws-my-hr-pay) |
+| **Attendance This Month** | The days you came in out of the days expected this month, such as *18 of 20 days*. A dash until the month's first day has settled. Press it to open [Attendance](#ws-my-hr-attendance) |
+| **Request Leave** | Asks HR for leave ([Request Leave](#ws-request-leave)) |
+| **Request an Advance** | Asks HR for a salary advance ([Request an Advance](#ws-request-advance)) |
+
+The row of tabs under the title holds **Overview**, **Attendance**, **Leave**, **Pay**, **Reviews**,
+**Contracts** and **Discipline**. A number beside **Pay**, **Reviews** or **Discipline** counts what is
+waiting on you there. **Reviews** is not shown when your company does not use performance reviews.
+
+On a phone, the My Workspace sections sit in a strip at the top of the page, and the My HR tabs under the
+title scroll sideways.
+
+### Act on What Is Waiting on You {#ws-my-hr-waiting}
+
+1. Open [My Workspace · My HR](/workspace/my-hr).
+2. Under **Waiting on You**, find the item. Each one says what it is:
+   - **Query**: HR has asked you to explain something. **Answer by** shows the deadline. Press
+     **Answer** and see [Answer a Query](#ws-answer-query).
+   - **Review**: an appraisal round needs you. Press **Rate Yourself** while the round is open, or
+     **Respond** once your manager's ratings are released. Both open [Reviews](#ws-my-hr-reviews).
+   - **Advance**: an advance you asked for is not signed yet, so HR cannot see it. Press **Sign** and see
+     [Request an Advance](#ws-request-advance).
+3. When it is done, it leaves the list.
+
+### If Your Account Has No Employee Record {#ws-my-hr-unlinked}
+
+Some accounts are not linked to an employee: a system account, an auditor, or someone HR has not linked
+yet. On those, My HR shows **Your account is not linked to an employee record. Ask HR to link it.** at the
+top, and **Request Leave** and **Request an Advance** are not shown. The tabs are empty. Ask HR to link your
+account to your employee record, then open the page again.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Nothing is waiting on you. | You have no query, review or advance to deal with. | Nothing. |
+| Your account is not linked to an employee record. Ask HR to link it. | Your sign-in is not tied to an employee, so there is nothing of yours to show. | Ask HR to link it. |
+| An error, with **Retry** | Part of the page could not be loaded. It is not the same as nothing waiting. | Press **Retry**. If it keeps failing, check your connection. |
+
+#### Related
+
+- [My Signature](#ws-my-signature): your saved signature is what signs an advance, a payslip receipt and a
+  contract.
+
+## Attendance {#ws-my-hr-attendance screen=/workspace/my-hr?tab=attendance}
+
+Attendance shows the days you clocked in and out, as your company counts them: on time, late, absent, on
+leave. A day settles on its own overnight, so today appears tomorrow.
+
+![Your attendance over a quarter](shot:ws-my-hr-attendance)
+
+| Part | What it shows |
+|---|---|
+| **7 Days**, **This Month**, **This Quarter**, **This Year**, **Custom** | The window shown. It opens on **This Month**, to today. **Custom** shows **From** and **To** to set your own dates |
+| **CSV** and **Excel** | Download the window as a file |
+| **Punctuality** | The share of your working days you arrived on time, with how many days that is |
+| **Hours worked** | The hours between your clock-ins and clock-outs in the window |
+| **Late** | The days you arrived late, with the minutes in all |
+| **Absences** | The days you were expected and did not clock in, out of the days expected |
+| **On Site** | The share of your clock-ins made at your worksite, with how many carried no location |
+| **Days off** | Days of leave and public holidays in the window |
+| **Deducted** and **Waived** | Shown only when a late day or an absence cost you pay, or HR waived that cost |
+| The coloured squares | One square a day, one column a week: green present, amber late, red absent, blue on leave, grey a holiday or a day you are not expected. A dashed square is a day not settled yet |
+| The table | One row a day, newest first. **Times in Douala time** says which clock the times are read on |
+| **Where you clocked in** | A map of your clock-ins in the window, when they carried a location |
+
+The table's columns:
+
+| Column | What it shows |
+|---|---|
+| **Date** | The day |
+| **Status** | Present, Late, Absent, On leave, Holiday, Weekend or Off, with the type of leave on a leave day. **Waived** when HR waived a deduction, **Changed by HR** when HR corrected the day |
+| **Clock In** and **Clock Out** | Your first clock-in and last clock-out that day |
+| **Late** | The minutes late |
+| **On Site** | Where you clocked in: **On-site**, **Off-site**, **No worksite** (no worksite is set for you), **Delayed GPS** (the location came after the tap) or **Location Not Verified** (the clock-in carried no location) |
+| **Deduction** | What the day cost you, in red while it stands |
+
+The table shows 25 days at a time. Press **Next** and **Previous** to move through it.
+
+### Look at Another Period {#ws-my-hr-attendance-period}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Attendance**.
+2. Press a period, such as **This Quarter**. The figures, the squares and the table change to it.
+3. For dates of your own, press **Custom**, then set **From** and **To**.
+4. To keep a copy, press **CSV** or **Excel**. The file downloads.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No settled days in this window | Nothing has been counted yet for these days. On the first of the month, **This Month** is empty. | Press **7 Days** or **This Quarter**, or come back tomorrow. |
+| Nothing to map | None of your clock-ins in the window carried a location. | Nothing. Your clock-ins still count. |
+| This window was cut short | There were more days than one report can hold. | Choose a shorter period. |
+
+## Leave {#ws-my-hr-leave screen=/workspace/my-hr?tab=leave}
+
+Leave has two views: **Leave Balance**, the days you have left of each type of leave, and **My
+Requests**, every leave you have asked for.
+
+![Your leave balance](shot:ws-my-hr-leave)
+
+Each card of **Leave Balance** shows a type of leave, such as *Annual leave*, how many days you earned and
+took this year, such as *27.5 earned, 0 taken, 2026*, and on the right the days left. Days given back by a
+cancelled leave are counted as returned. A balance of zero or less is in red. A type you have no days in is
+not shown.
+
+### Request Leave {#ws-request-leave}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Leave**.
+2. Press **Request Leave**. ![Asking for leave](shot:ws-request-leave)
+3. Fill in the form:
+
+   | Field | What to enter | Needed |
+   |---|---|---|
+   | **Type** | The type of leave. Each type shows the days you have left in it | Yes, when you hold more than one type |
+   | **From** | The first day of leave, `21/12/2026` | Yes |
+   | **To** | The last day of leave, `24/12/2026` | Yes |
+   | **Reason** | A few words for HR | No |
+
+4. Press **Send Request**. **Leave request sent to HR.** shows, and the request is under **My Requests**
+   as **Requested**. HR is told.
+
+Weekends and public holidays inside the dates are not counted. When a type of leave needs a document, the
+form says **This leave needs a document. HR will ask you for it.**
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| The leave ends before it starts. | **To** is before **From**. | Change one of the dates. |
+| Overlaps leave already requested from 21/12/2026 to 24/12/2026. | You already asked for, or were given, leave on some of these days. | Change the dates, or withdraw the other request first ([Withdraw or Cancel Leave](#ws-cancel-leave)). |
+| Only 27.5 days of annual leave are left for 2026. | You asked for more days than you have left of that type. | Ask for fewer days, or choose another type. |
+| A message saying the dates hold only weekends and public holidays | Every day you chose is a weekend or a holiday. | Check the dates. |
+| No employee record on this account | Your account is not linked to an employee. | Ask HR to link it. |
+
+## My Requests {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
+
+**My Requests** lists every leave you asked for, newest first, 25 at a time.
+
+![Your leave requests](shot:ws-my-hr-leave-requests)
+
+| Part | What it shows |
+|---|---|
+| **Search** | Finds a request by its words |
+| **All Years** | Shows one year only |
+| The type | The type of leave, such as *Annual leave* |
+| The status | **Requested** (HR has not answered), **Approved**, **Rejected**, **Cancelled** or **Taken**. A cancelled request shows why it was cancelled |
+| The dates | The first and last day, and the working days counted, such as *21 Dec 2026 → 24 Dec 2026, 4 days* |
+| **Withdraw Request** | On a request HR has not answered yet |
+| **Cancel Leave** | On approved leave whose last day has not passed |
+
+### Withdraw or Cancel Leave {#ws-cancel-leave}
+
+1. Open [My Workspace · My HR](/workspace/my-hr), press **Leave**, then **My Requests**.
+2. On the request, press **Withdraw Request** (not answered yet) or **Cancel Leave** (approved).
+3. **Withdraw this request?** or **Cancel this leave?** opens. Type why in **Reason for Cancelling**, in a
+   few words.
+4. Press **Withdraw Request** or **Cancel Leave**. **Request withdrawn** or **Leave cancelled** shows. The
+   days of a cancelled leave go back to your balance, and HR is told. Press **Keep Leave** to change
+   nothing.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| You have not asked for leave yet. | There is no request on file. | Press **Request Leave** to ask for some. |
+| No leave request matches that. | Nothing matches your search or year. | Clear **Search**, or choose **All Years**. |
+| Say why, in a few words. | The reason is empty or too short. | Type at least a few words. |
+| That leave has already ended. Ask HR to change it. | The leave's last day has passed. | Ask HR. |
+
+## Pay {#ws-my-hr-pay screen=/workspace/my-hr?tab=pay}
+
+Pay has three views: **Payslips**, **Advance Requests** and **Advances and Deductions**. It opens on
+**Payslips**: each month's pay, its PDF, and where you confirm you received it.
+
+![Your payslips](shot:ws-my-hr-pay)
+
+| Part | What it shows |
+|---|---|
+| **Search** and **All Years** | Find a payslip, or show one year |
+| The month | The month paid, such as *November 2026* |
+| The status | **Approved**, **Validated** or **Paid** |
+| **Gross** and **Net** | Your pay before and after deductions, such as *850,000 XAF* and *702,400 XAF* |
+| **Confirm Receipt** | Signs your payslip as received, once it is validated or paid |
+| **Receipt Confirmed** | You have already confirmed it |
+| **Download PDF** | Downloads the payslip |
+
+The list shows 25 payslips at a time. Press **Next** and **Previous** to move through them.
+
+### Download a Payslip {#ws-download-payslip}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Pay**.
+2. Find the month. Type in **Search**, or pick a year in **All Years**.
+3. Press **Download PDF** on its row. The PDF downloads.
+
+### Confirm You Received Your Pay {#ws-confirm-receipt}
+
+Confirming receipt puts your saved signature in the employee's box of the payslip. Add your signature on
+[My Signature](#ws-my-signature) first.
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Pay**.
+2. On the month, press **Confirm Receipt**.
+3. Confirm it's you: your fingerprint or face, or your password, or a code by email
+   ([Confirm It's You](#ws-confirm-its-you)).
+4. **Receipt confirmed** shows, and the row shows **Receipt Confirmed**.
+
+When your payslip email's link brings you here, a window asking you to confirm receipt of that month's
+payslip opens by itself. Press **Apply My Signature** to confirm, or **Not Now** to do it later.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No payslip yet. It appears once your first payroll is approved. | No payroll has been approved for you yet. | Wait for your first payroll. |
+| No payslip matches that. | Nothing matches your search or year. | Clear **Search**, or choose **All Years**. |
+| Add your signature first. | You have no saved signature, and it is what confirms receipt. | Press **Open My Signature**, add it, then come back. |
+| You have already confirmed receipt of this payslip. | It is signed already. | Nothing. |
+| This payslip has not been issued yet. | The payroll is not validated yet. | Wait until it is. |
+
+## Advance Requests {#ws-my-hr-advance-requests screen=/workspace/my-hr?tab=advance-requests}
+
+**Advance Requests** lists the salary advances you asked for. You ask, then sign the agreement that lets
+your company take it back from your pay. HR sees it only once you have signed.
+
+| Part | What it shows |
+|---|---|
+| The amount | What you asked for |
+| The status | **Awaiting Your Signature** (not signed, HR cannot see it), **With HR**, **Approved**, **Declined** (with HR's reason) or **Withdrawn** |
+| The repayment | How it is taken back, such as *3 × 50,000 XAF from January 2027* |
+| **Sign** | Signs a request you left unsigned |
+| **Agreement** | Opens the signed agreement |
+| **Withdraw** | Withdraws a request HR has not decided yet |
+
+A number beside **Advance Requests** counts requests waiting for your signature.
+
+### Request an Advance {#ws-request-advance}
+
+You need a saved signature: add it on [My Signature](#ws-my-signature) first. You can have one request
+open at a time.
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Request an Advance**. It is also on **Pay**,
+   under **Advance Requests**. ![Asking for an advance](shot:ws-request-advance)
+2. Fill in the form:
+
+   | Field | What to enter | Needed |
+   |---|---|---|
+   | **Amount** | The amount you ask for, in XAF, `150000` | Yes |
+   | **Months to Repay** | Over how many months it is taken back, from 1 to 60 | Yes |
+   | **First Deduction** | The first month it is taken from your pay: this month or a later one | Yes |
+
+   Under the form, the monthly amount shows, such as *3 × 50,000 XAF*.
+3. Press **Continue**. **Sign the Agreement** opens, with the agreement's number, the **Advance**, the
+   **Repayment**, the **First Deduction** and the **Last Deduction**, and the words you sign.
+4. To read the whole agreement, press **Read the Full Agreement**. **Salary Advance Agreement** opens:
+   choose **English**, **French** or **Both**, and press **Print**, **Download PDF** or **Close**.
+5. Under **Your Signature**, check your saved signature. If you have a name stamp, tick **Add My Name
+   Stamp** to print it beside your signature.
+6. Press **Apply My Signature**, and confirm it's you ([Confirm It's You](#ws-confirm-its-you)).
+7. **Signed and sent to HR.** shows. The request is **With HR**, and HR is told.
+
+> **Tip:** Press **Later** to sign another time. The request waits under **Waiting on You** on Overview, as
+> **Awaiting Your Signature**, and **Request an Advance** opens it again at the signature.
+
+### Withdraw an Advance Request {#ws-withdraw-advance}
+
+1. Open [My Workspace · My HR](/workspace/my-hr), press **Pay**, then **Advance Requests**.
+2. On the request, press **Withdraw**.
+3. **Withdraw this request?** asks you to confirm. Press **Withdraw Request**. A request HR could see is
+   taken away from them, and your signature on its agreement is cancelled.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| You have not asked for an advance. | There is no request on file. | Press **Request an Advance** to ask for one. |
+| The first deduction cannot be in a month that has passed. Choose this month or a later one. | **First Deduction** is a month that has passed. | Choose this month or later. |
+| This amount is too small to spread over that many months. Choose fewer months. | The amount is too small to split over that many months. | Choose fewer months, or a larger amount. |
+| Add your signature first. | You have no saved signature, and it is what signs the agreement. | Press **Open My Signature**, add it, then press **Sign** on the request. |
+| You already have an advance request waiting for your signature. Sign it or withdraw it first. | One request is open already. | Sign it, or withdraw it. |
+| You already have an advance request waiting for HR. Withdraw it first to ask for a different amount. | HR has not decided your last request. | Wait for HR, or withdraw it. |
+| This request has already been signed | You signed it already, perhaps in another window. | Nothing. |
+| Only a request HR has not decided can be withdrawn | HR approved or declined it already. | Nothing. Ask HR if it is wrong. |
+| HR decided this request while you were withdrawing it | HR answered at the same moment. | Open **Advance Requests** again to see HR's answer. |
+
+## Advances and Deductions {#ws-my-hr-deductions screen=/workspace/my-hr?tab=deductions}
+
+**Advances and Deductions** lists what is being taken back from your pay: an approved advance, a staff
+loan or another deduction HR set up.
+
+| Part | What it shows |
+|---|---|
+| The kind | **Salary Advance**, **Acompte**, **Staff Loan**, **Damage Recovery**, **Court Attachment**, **Overpayment** or **Other** |
+| The status | **Being Repaid**, **On Hold**, **Repaid** or **Written Off** |
+| The schedule | How many monthly amounts and from which month, such as *3 × 50,000 XAF from January 2027*, and the reason |
+| **Amount** | The whole amount |
+| **Still Owed** | What is left to take back. **Advance Owed** on Overview adds these up |
+
+**Nothing is being taken from your pay.** shows when there is none, and **No deduction matches that.**
+when nothing matches **Search**.
+
+## Reviews {#ws-my-hr-reviews screen=/workspace/my-hr?tab=reviews}
+
+Reviews holds your performance reviews, one card for each appraisal round. You rate yourself while the
+round is open, read your manager's ratings once they are released, and answer them.
+
+| Part | What it shows |
+|---|---|
+| The round | Its name, such as *Annual review 2026* |
+| The stage | **Open** (rate yourself), **Scoring** (your manager is rating, your ratings are locked), **Released** or **Closed**. Once released: **Needs Your Answer** until you answer, then **Acknowledged** or **Disputed**, and **Finalised** when HR closes it |
+| The score | Your overall score and band, once released |
+| **Metric** | Each KPI you are rated on, with its **Target** |
+| **Weight** | How much the KPI counts in the overall score |
+| **Yours** | Your own rating, and your note |
+| **Manager** | Your manager's rating, once released |
+| **Evidence** | The rating worked out from your records, such as your attendance, with the figures behind it |
+| **Training worth considering** | KPIs that need work, and training sessions coming up |
+
+**Search** and **All Years** find a review. **No review yet. One appears when an appraisal round opens for
+you.** shows when you have none.
+
+### Rate Yourself {#ws-rate-yourself}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Reviews**.
+2. On the open round, type your rating for a KPI in **Yours**, from 0 to the top of the scale shown, such
+   as `/ 5`.
+3. Type a note under it if you want, in one line.
+4. Press `Enter` or move to the next box. **Saving…** then **Saved** shows. There is no Save button.
+
+Your manager sees your ratings once scoring starts. From then, they are locked.
+
+### Answer Your Review {#ws-answer-review}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Reviews**.
+2. On the review marked **Needs Your Answer**, read your manager's ratings and comments.
+3. Type anything you want on the record in the comment box. It is needed if you disagree.
+4. Press **I Acknowledge This** to accept the review, or **I Disagree** to dispute it. **I Disagree**
+   works only once you have typed why.
+5. The review shows **Acknowledged** or **Disputed**, and what you said. HR reads it.
+
+> **Important:** You answer a review once. Your answer cannot be changed afterwards.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Performance reviews are not turned on for your company. | Your company does not use reviews. | Nothing. |
+| Self-assessment is closed for this round | Scoring has started, so your ratings are locked. | Nothing. |
+| Rating must be between 0 and 5 | The number is outside the scale. | Type a number on the scale. |
+| Say why you disagree | You disputed the review without a reason. | Type why, then press **I Disagree**. |
+| You have already acknowledged this review | You answered it already. | Nothing. |
+| This review has not been released yet | Your manager's ratings are not out yet. | Wait until they are released. |
+
+## Contracts {#ws-my-hr-contracts screen=/workspace/my-hr?tab=contracts}
+
+Contracts lists your contracts with your company: your employment contract, amendments, letters. You read
+each one here, and sign the one HR has sent you.
+
+| Part | What it shows |
+|---|---|
+| The kind | Such as *Employment* or *Amendment* |
+| The status | **Draft**, **Issued** (waiting for your signature), **Signed**, **Ended** or **Terminated** |
+| The dates | When it starts and, if it has one, when it ends |
+| **Read and Sign** | On an issued contract: opens it to sign |
+| **Read** | Opens any other contract to read |
+
+**No contract on file yet.** shows when HR has none for you.
+
+### Sign Your Contract {#ws-sign-contract}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Contracts**.
+2. On the issued contract, press **Read and Sign**. The contract opens as it prints.
+3. Read it, then tick **I have read this contract and accept it**.
+4. Under **Your Signature**: if you have a saved signature, it shows. If not, draw your signature in the box
+   with your finger or mouse. Press **Clear** to start again, or **Save a signature for next time** to save
+   one on My Signature.
+5. Press **Apply My Signature**, or **Sign Contract** if you drew it, and confirm it's you
+   ([Confirm It's You](#ws-confirm-its-you)).
+6. **Signed. A copy is in your documents.** shows. The contract shows **Signed**. Opened again, it says
+   **You have signed this contract** and the day you signed.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Not open for signature | The contract is not waiting for your signature: it is a draft, ended, or signed. | Nothing. Ask HR if you expected to sign it. |
+| This contract already carries your signature. | You signed it already. | Nothing. |
+| No such contract for you | The contract is not yours, or was taken away. | Ask HR. |
+
+## Discipline {#ws-my-hr-discipline screen=/workspace/my-hr?tab=discipline}
+
+Discipline has two views: **Queries**, where HR asks you to explain something and you answer, and
+**Sanctions**, your disciplinary record. It opens on **Queries**. A number beside **Queries** counts the
+ones waiting for your answer.
+
+| Part | What it shows |
+|---|---|
+| The subject | What the query is about, and HR's question under it |
+| The severity | **Information**, **Warning** or **Serious** |
+| The status | **Awaiting You**, **Answered** or **Closed** |
+| **Your Response** | What you answered |
+| The dates | When HR asked and, while it waits, the deadline to answer by |
+| **Answer** | Opens the answer form |
+
+**No query on file.** shows when there is none.
+
+### Answer a Query {#ws-answer-query}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Discipline**. The query is also under
+   **Waiting on You** on Overview.
+2. On the query, press **Answer**. **Answer the Query** opens, with HR's question.
+3. Type your answer in **Your Response**.
+4. Press **Send Response**. **Response sent to HR.** shows. The query shows **Answered**, and HR is told.
+
+> **Important:** You answer a query once. Answer before the deadline it shows.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Query not found, not yours, or already answered | It was answered or closed already. | Open **Discipline** again to see where it stands. |
+| This query is already closed, or does not exist | HR closed it. | Nothing. |
+| Your account isn't linked to an employee record | Your account is not linked to an employee. | Ask HR to link it. |
+
+## Sanctions {#ws-my-hr-sanctions screen=/workspace/my-hr?tab=sanctions}
+
+**Sanctions** is your disciplinary record: each sanction, such as a *Warning* or a *Suspension*, with
+**In Force** while it applies or **Lifted** once it no longer does, the amount when there is one, the
+reason, and the dates it starts and ends. **Nothing on your disciplinary record.** shows when there is
+none.
+
+#### Related
+
+- [Answer a Query](#ws-answer-query)
+
+## My Signature {#ws-my-signature screen=/workspace/my-signature}
+
+My Signature holds your signature, your name stamp and the company seals you may apply, and lists every
+signature you have made. Praxis prints them on what you sign: an advance, a payslip receipt, a contract, an
+invoice. Only you can change them, after confirming it's you, and every change is emailed to you. You can
+also open it from your name at the top right, **My Signature**.
+
+![Your signature and name stamp](shot:ws-my-signature)
+
+| Part | What it shows |
+|---|---|
+| **Signature** | Your signature as it prints, and when it was set. **No signature yet.** until you add one |
+| **Name Stamp** | Your rectangular name stamp, printed to the right of your signature when you choose it. **No name stamp yet.** until you add one |
+| **Seals You May Apply** | Your company's seals you have been allowed to put on documents. Shown only when you have one |
+| **Company Seals** | Each company's seal and who may apply it. Shown only to people who manage signature settings |
+| **Signing History** | Every signature you made, newest first |
+
+On a phone, the cards sit one under the other.
+
+### Draw Your Signature {#ws-draw-signature}
+
+1. Open [My Workspace · My Signature](/workspace/my-signature).
+2. On **Signature**, press **Draw**. A drawing box opens. ![Drawing your signature](shot:ws-draw-signature)
+3. Sign in the box with your mouse, your pen or your finger. Press **Clear** to start again.
+4. Press **Save Signature**.
+5. Confirm it's you ([Confirm It's You](#ws-confirm-its-you)). Praxis asks every time you change a mark.
+6. The picture shows the upload going up to **Upload complete**, then **Your signature is saved.** shows.
+   An email tells you of the change.
+
+Press **Cancel** to leave without saving.
+
+### Upload Your Signature or Name Stamp {#ws-upload-mark}
+
+Use a scan or a photo of your signature, or of your name stamp, on a plain background, cropped to the mark.
+It prints exactly as it looks.
+
+1. Open [My Workspace · My Signature](/workspace/my-signature).
+2. On **Signature** or **Name Stamp**, press **Upload** (**Upload Another** when you have one already), and
+   choose a PNG, JPEG or WebP picture. Or copy the picture, press **Paste an image** and press `Ctrl+V`.
+3. Check the preview. Press **Cancel** to choose again.
+4. Press **Save Signature** or **Save Name Stamp**, and confirm it's you
+   ([Confirm It's You](#ws-confirm-its-you)).
+5. The upload goes up to **Upload complete**, then **Your signature is saved.** or **Your name stamp is
+   saved.** shows. An email tells you of the change.
+
+### Remove Your Signature or Name Stamp {#ws-remove-mark}
+
+1. Open [My Workspace · My Signature](/workspace/my-signature).
+2. On **Signature** or **Name Stamp**, press **Remove**.
+3. **Remove your signature?** or **Remove your name stamp?** asks you to confirm. Press **Remove**.
+4. Confirm it's you ([Confirm It's You](#ws-confirm-its-you)).
+5. **Your signature is removed.** or **Your name stamp is removed.** shows.
+
+Documents you signed already keep the mark. Until you add a new signature, you cannot sign an advance,
+confirm a payslip or apply your signature to a contract.
+
+### Confirm It's You {#ws-confirm-its-you}
+
+Every time you change your marks, and when you sign with them, Praxis asks you to confirm it's you. On a
+document, one confirmation covers your next signatures for five minutes.
+
+1. If your device has a fingerprint or face sign-in set up for Praxis, your device asks for it straight
+   away. Touch or look, and you are done.
+2. The first time, a window asks you to set it up. Press the set-up button and follow your device. A
+   computer without one offers **Use my phone**: scan the code with your phone and confirm there.
+3. If you cannot, press **Use My Password**. **Confirm With Your Password** opens. Type your **Password**
+   and press **Confirm**.
+4. Without your password, press **Email me a code**. **Enter the code** opens. Type the six-digit code
+   from the email and press **Sign**. Press **Resend** for a new code.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| That's not your password. | The password is wrong. | Type it again. After several wrong tries, signing pauses. |
+| Too many wrong passwords. Signing is paused for 15 minutes. | Several wrong passwords in a row. | Wait, or use **Email me a code**. |
+| That code is not correct. | The code is wrong. | Type the code in the latest email. |
+| That code has expired. Request a new one. | The code is too old. | Press **Resend**. |
+| Too many incorrect attempts. Request a new code. | Several wrong codes in a row. | Press **Resend**. |
+| Too many codes have been sent. Please wait before requesting another. | You asked for many codes in a short time. | Wait a few minutes. |
+| Your passkey could not be verified. Try again. | The fingerprint or face check did not go through. | Try again, or press **Use My Password**. |
+
+## Signing History {#ws-signing-history screen=/workspace/my-signature}
+
+**Signing History** lists every signature you made, so you can check that each one was you.
+
+| Column | What it shows |
+|---|---|
+| **Document** | The document's number and its kind, such as *Payslip* or *Invoice* |
+| **Signed** | The day and time, such as *27 Nov 2026, 16:42* |
+| **Method** | How you confirmed it was you: fingerprint or face, password, or a code by email |
+| **IP Address** | The full internet address it came from. Only you see it in full; others see it masked |
+| **Device** | The device and browser |
+| **Status** | **Valid**, **Revoked** or **Reported Not Mine** |
+
+It shows 25 signatures at first. Press **Load More** at the bottom for the next 25.
+
+### Report a Signature That Was Not You {#ws-report-signature}
+
+1. Open [My Workspace · My Signature](/workspace/my-signature).
+2. Under **Signing History**, on the signature you did not make, press **That Wasn't Me**.
+3. **Report this signature as not yours?** says what happens. Press **That Wasn't Me**.
+4. The signature is revoked at once, and its verification page says so. Your administrators are alerted
+   with the address and device that signed. You are signed out on every device.
+5. Open the email Praxis sends you, and choose a new password from its link.
+
+> **Important:** Reporting a signature signs you out everywhere at once, this device too, and you must set a
+> new password before you sign in again.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| You have not signed anything yet. | No signature of yours is on file. | Nothing. |
+| You have already reported this signature. | It is reported already. | Nothing. |
+
+## Company Seals {#ws-company-seals screen=/workspace/my-signature}
+
+Each company in your group has one seal, kept against the company rather than a person, so it stays when
+someone leaves. The people who manage signature settings upload it and choose who may apply it. Those
+people then see it under **Seals You May Apply**, and can put it on what they sign.
+
+### Set a Company Seal and Who May Apply It {#ws-set-company-seal needs="MOD-70 edit"}
+
+1. Open [My Workspace · My Signature](/workspace/my-signature). **Company Seals** lists each company.
+2. On the company, press **Upload Seal** (**Upload Another** when it has one), and choose a PNG, JPEG or
+   WebP picture of the seal.
+3. Press **Save Seal**, and confirm it's you ([Confirm It's You](#ws-confirm-its-you)). **The company seal
+   is saved.** shows.
+4. Under **Who May Apply It**, tick the people who may apply this seal, and untick the others.
+5. Press **Save Holders**. **Who may apply the seal is saved.** shows.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Signatures are not turned on for your company. | Your company does not use signatures in Praxis. The page shows nothing else. | Nothing. Ask your administrator if you need them. |
+| Choose an image to upload. | No picture was sent. | Choose a picture, then save. |
+| Upload a PNG, JPEG or WebP image. | The file is another kind. | Save it as PNG, JPEG or WebP. |
+| That image is too large to print on a document. Crop it to the mark itself. | The picture is too big. | Crop it to the mark and upload it again. |
+| Upload failed | The upload did not reach Praxis. | Check your connection and press **Save Signature** again. |
+| There is nothing to remove. | The mark was removed already, perhaps in another window. | Nothing. |
+| No companies yet. | No company is set up in Praxis. | Ask your administrator. |
+| No seal yet. | The company has no seal yet. | Upload one. |
+
+#### Related
+
+- [Request an Advance](#ws-request-advance), [Confirm You Received Your Pay](#ws-confirm-receipt) and
+  [Sign Your Contract](#ws-sign-contract): what your signature signs in My HR.
+- [My Workspace · My Security](/workspace/my-security): your password and the fingerprint or face sign-in
+  that confirms it's you.
+
+## Notifications {#ws-notifications screen=/workspace/notifications}
+
+Everything Praxis has told you, in one list you can search and filter, and how each kind of notification
+reaches you. The bell at the top shows the latest few ([Notifications](#gs-notifications)); this page
+keeps them all.
+
+![Your notifications](shot:ws-notifications)
+
+The page has two parts. Press **Inbox** or **Preferences** under the title to move between them. The
+number beside **Inbox** is how many you have not read yet.
+
+| Part | What it shows |
+|---|---|
+| **Mark All Read** | At the top right, while you are on the inbox and something is unread. Marks every notification read |
+| **Unread**, **Total**, **High Priority** | Three figures for your whole inbox. They do not change with the filters. Each is also a filter: press **Unread** or **High Priority** to show only those, and press it again to stop. **Total** clears every filter |
+| **All** and **Unread** | Show every notification, or only the ones you have not read |
+| **Search** | Finds words in a notification's title, its message or the event it is about |
+| **Priority** | **All Priorities**, **High** or **Normal** |
+| **Category** | **All Categories**, or one kind: Security, Approvals, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance or System |
+| **From** and **To** | Only notifications that arrived between these two days, `01/12/2026` |
+
+The list:
+
+| Column | What it shows |
+|---|---|
+| **Notification** | The title, and the message under it. Bold means unread. A title you can press opens what the notification is about. **Opens the list** under it means it opens the list that holds the record, not the record itself |
+| **Priority** | **High** (in red) or **Normal**. A change to your own account's security always arrives as **High** |
+| **Category** | The kind of notification |
+| **When** | The day it arrived |
+| The last column | **Mark Read** while it is unread, **Read** once it is read |
+
+Newest first, 25 at a time. Under the list, Showing 25 of 60 counts what your filters found. Press
+**Load More** for the next ones.
+
+On a phone, the section tabs sit at the top of the page. The figures and the filters stack one under
+the other, and each notification is a card, with **Mark Read** at its foot. Scroll down past the
+filters to reach them.
+
+![Notifications on a phone](shot:ws-notifications-phone)
+
+### Open a Notification {#ws-notifications-open}
+
+1. Open [My Workspace · Notifications](/workspace/notifications), or press **View all notifications**
+   under the bell.
+2. Press the notification's title. What it is about opens, such as the task you were pinged on, and the
+   notification is marked read.
+
+A title that is plain text has nowhere to go: the message is the whole notification. A title is also
+plain text when it is about a screen your access does not include.
+
+### Mark Notifications Read {#ws-notifications-mark-read}
+
+1. Open [My Workspace · Notifications](/workspace/notifications).
+2. To mark one, press **Mark Read** on its row. **Read** takes the button's place.
+3. To mark them all, press **Mark All Read** at the top right. The button goes once nothing is unread,
+   and the bell's count clears.
+
+### Find a Notification {#ws-notifications-find}
+
+1. Open [My Workspace · Notifications](/workspace/notifications).
+2. Type a few words in **Search**, such as a file number or a client's name. The list follows as you
+   type.
+3. To narrow it further, pick a **Priority** or a **Category**, or set **From** and **To**.
+4. Press **Clear Filters** when **No matching notifications** shows, or press **Total**, to see
+   everything again.
+
+### Choose How Notifications Reach You {#ws-notifications-preferences}
+
+Each kind of notification can reach you in the app, by email, or both, and can interrupt you or wait
+quietly. These settings are yours alone: they change nothing for anyone else.
+
+1. Open [My Workspace · Notifications](/workspace/notifications).
+2. Press **Preferences**. ![Your notification preferences](shot:ws-notifications-preferences)
+3. To get alerts on this device even when Praxis is closed, press **Enable** beside **Push notifications
+   on this device**, then allow notifications when your browser asks. Press **Send a test** to check one
+   arrives. On an iPhone, add Praxis to your Home Screen first.
+4. Tick or untick the boxes. One row per category, one column per way:
+
+   | Column | What a ticked box does |
+   |---|---|
+   | **In-app** | The notification arrives in the bell and on this page |
+   | **Email** | It is also sent to your email. Ticked from the start for Tasks and Client activity only |
+   | **Interrupt** | It plays a sound, keeps its banner on screen until you deal with it, and vibrates a phone. A **High** notification interrupts whatever this box says |
+
+5. Press **Save Preferences**. **Preferences saved.** shows beside it. Press **Discard** instead to put
+   the boxes back as they were.
+
+The Security row is **Always on**: its boxes cannot be unticked, so you always hear about a change to how
+you sign in. On a phone, the table scrolls sideways to show every column.
+
+To stop push alerts on this device, press **Turn off**. If this device stopped receiving them by itself,
+press **Reconnect**.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No notifications | Nothing has been sent to you yet. Alerts arrive here as events fire. | Nothing. |
+| No matching notifications | Nothing matches your search or filters. | Press **Clear Filters**. |
+| Notification not found or not yours | The notification no longer exists. | Reload the page. |
+| Notifications are blocked in your browser settings. | Your browser refuses notifications from Praxis. | Allow notifications for this site in your browser's settings, then press **Enable** again. |
+| Permission wasn't granted. | You closed the browser's question without allowing it. | Press **Enable** and allow notifications. |
+| Couldn't register this device. Try again in a moment. | This device could not be set up for push alerts. | Wait a moment and press **Enable** again. |
+| Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. | This browser cannot receive push alerts. | Add Praxis to your home screen, or use another browser. |
+| This device was registered against an older signing key and has been reconnected. Send the test again. | The test repaired this device. | Press **Send a test** again. |
+| Nothing was sent. Turn notifications off and on again on this device. | The test did not reach this device. | Press **Turn off**, then **Enable**. |
+
+#### Related
+
+- [Notifications](#gs-notifications) in Getting Started: the bell at the top.
+- [My Security](#ws-my-security): a change to how you sign in sends you a **High** Security notification.
+
+## My Security {#ws-my-security screen=/workspace/my-security}
+
+How you get into your account: your profile picture, your passkeys, your password, an authenticator app,
+your Quick PIN, and every place you are signed in. Everything here is about you alone. It is also under
+your name at the top right, **My security**.
+
+![My Security](shot:ws-my-security)
+
+| Card | What it is for |
+|---|---|
+| **Profile Picture** | The picture on your account menu |
+| The passkey card | Its title says how this device signs you in, such as Windows Hello, Face ID, Touch ID or **One-Touch Sign-In**. **Your passkeys** lists every passkey on your account |
+| **Password** | Change your password |
+| **Authenticator App** | A code from your phone, asked for after your password ([Two-Step Verification](#gs-two-step)) |
+| **Quick PIN** | Four digits that sign you in on any device ([Quick PIN](#gs-quicker-ways)) |
+| **My Sessions** | Every place your account is signed in, and a way to end them |
+
+A passkey and a Quick PIN are the quicker ways in: see [Quicker Ways In](#gs-quicker-ways). Your
+password always works too.
+
+If you signed in a while ago, adding or removing a way in first asks for your password: **Confirm it's
+you** opens. Type it in **Current Password** and press **Confirm**. It stops someone at a desk you left
+open from changing how your account is reached.
+
+On a phone, the section tabs sit at the top of the page and the cards follow one under the other.
+
+[Watch: opening My Security](video:p2-secure-sign-in@01:37)
+
+### Change Your Profile Picture {#ws-security-picture}
+
+1. Open [My Workspace · My Security](/workspace/my-security).
+2. In **Profile Picture**, press **Change Picture** and choose a picture: PNG, JPG, WEBP or GIF, up to 5 MB.
+   To use one you copied, press **Paste an image** (the clipboard) and press `Ctrl+V`.
+3. The new picture shows at once, with its progress: **Optimising…**, **Uploading…**, then **Upload
+   complete**. **Profile picture updated.** shows under it, and your account menu shows the new picture.
+
+Your picture is cropped square around your face.
+
+### Set Up a Passkey {#ws-security-passkey}
+
+A passkey belongs to one device: your laptop has its own, your phone has its own. Set one up on each
+device you use.
+
+1. Open [My Workspace · My Security](/workspace/my-security) on the device you want to use.
+2. In the passkey card, press its set-up button. It names how this device signs you in, such as Set Up
+   Windows Hello or Set Up Face ID, or reads **Set Up a Passkey**.
+3. Touch the fingerprint reader, look at the camera, or type your device's screen-lock PIN, as your
+   device asks. **Done.** says that this device now signs you in.
+
+From then on the card says **This device signs you in with** your fingerprint or face, and the device
+appears in **Your passkeys** marked **This Device**. If the card says this device has no fingerprint, face
+or Windows Hello sign-in, it cannot hold a passkey: use your Quick PIN or password on it.
+
+[Watch: setting up a passkey when you sign in](video:p2-secure-sign-in@00:58)
+
+### Remove a Passkey {#ws-security-remove-passkey}
+
+**Your passkeys** lists each one with the day it was added and when it was last used. **This Device**
+marks the one on the device in your hands. **Synced** marks one your phone or computer copies to your
+other devices.
+
+1. Open [My Workspace · My Security](/workspace/my-security).
+2. Under **Your passkeys**, press **Remove** beside the passkey.
+3. A window asks you to confirm and says what stops working. Press **Remove Passkey**. **Passkey
+   removed.** shows.
+
+> **Important:** Signing out never removes a passkey. Remove the passkey of a device you lost or no
+> longer use here, and it can no longer sign you in.
+
+[Watch: the passkeys list and removing one](video:p2-secure-sign-in@01:55)
+
+### Change Your Password {#ws-security-password}
+
+1. Open [My Workspace · My Security](/workspace/my-security).
+2. In **Password**, type your **Current Password**. ![Changing your password](shot:ws-security-password)
+3. Type the new one in **New Password**. The rules under the boxes tick as you meet them: at least 8
+   characters, an uppercase and a lowercase letter, a number and a symbol.
+4. Type it again in **Confirm New Password**.
+5. Press **Change Password**. **Password changed. You're still signed in here.** shows.
+
+> **Important:** A new password signs out every other session on your account, on every device. This one
+> stays.
+
+Forgotten your current password? Sign out and press **Forgot password?** in the sign-in window
+([Forgotten Password](#gs-forgotten-password)).
+
+### Turn On the Authenticator App {#ws-security-authenticator}
+
+You need an authenticator app on your phone, such as Google Authenticator, Authy or 1Password.
+
+1. Open [My Workspace · My Security](/workspace/my-security).
+2. In **Authenticator App**, press **Set Up**. A square code appears.
+   ![Setting up the authenticator app](shot:ws-security-authenticator)
+3. In the app on your phone, add an account and scan the square with the phone's camera. No camera?
+   Press **No camera?**: the setup key shows under the buttons. Type it into the app.
+4. Under **Ask for a Code**, choose how often Praxis asks: **Every Sign-In**, **Daily** or **Monthly**.
+   Daily and Monthly count per device.
+5. Type the six-digit code the app shows. It is checked as soon as the sixth digit is in. You can also
+   press **Turn On**. Press **Cancel** to stop without turning it on.
+6. Ten recovery codes appear. Each one signs you in once if you lose your phone. Press **Copy** or
+   **Download** and keep them somewhere safe.
+7. Press **Done**. **Saved your recovery codes?** asks. Press **Yes, Saved**, or **Not Yet** to go back
+   to them.
+
+> **Important:** The recovery codes are shown once only. Without them, a lost phone needs your
+> administrator to reset your authenticator.
+
+The card then shows **Authenticator** with **On**, and how many recovery codes are left. From now on,
+signing in asks for a code after your password: see [Two-Step Verification](#gs-two-step).
+
+[Watch: turning on the authenticator app](video:p2-secure-sign-in@03:46)
+
+### Change How Often a Code Is Asked For {#ws-security-code-frequency}
+
+1. Open [My Workspace · My Security](/workspace/my-security).
+2. In **Authenticator App**, under **Ask for a Code**, press **Every Sign-In**, **Daily** or **Monthly**.
+   It is saved at once.
+
+Each device keeps its own count: a code typed on your laptop does not stop your phone asking.
+
+[Watch: how often a code is asked for](video:p2-secure-sign-in@04:34)
+
+### Turn Off the Authenticator App {#ws-security-authenticator-off}
+
+1. Open [My Workspace · My Security](/workspace/my-security).
+2. In **Authenticator App**, press **Turn Off**.
+3. **Turn off the authenticator?** says that your password alone will sign you in and your recovery codes
+   stop working. Press **Turn Off**. **Authenticator turned off.** shows.
+
+No code is needed, so you can turn it off even after losing your phone.
+
+### Set Up Your Quick PIN {#ws-security-quick-pin}
+
+Your Quick PIN is four digits that sign you in on any device: your phone, your laptop, anywhere. If you
+use an authenticator app, it still asks for its code after the PIN.
+
+1. Open [My Workspace · My Security](/workspace/my-security).
+2. In **Quick PIN**, type four digits in PIN (4 digits).
+   ![Setting up your Quick PIN](shot:ws-security-quick-pin)
+3. Type them again in **Confirm PIN**.
+4. Press **Set Up Quick PIN**. The PIN works at once on all your devices. In the sign-in window, press
+   **Quick PIN** to use it.
+
+Easy PINs are refused as you type: one digit repeated, a straight run like 1234, a repeated pair like
+1212, two doubles like 1122, and a few of the most common PINs.
+
+> **Important:** Five wrong tries in a row switch the PIN off everywhere, on every device. You then sign
+> in with your password and set a new PIN. A **High** Security notification tells you it happened.
+
+[Watch: setting up the Quick PIN](video:p2-secure-sign-in@02:14)
+
+### Change or Turn Off Your Quick PIN {#ws-security-quick-pin-change}
+
+Once a PIN is set, the card shows **Your Quick PIN** with **On Every Device**, the day it was set and
+when it was last used.
+
+1. Open [My Workspace · My Security](/workspace/my-security).
+2. To change it, type the new four digits in New PIN (4 digits) and again in **Confirm PIN**, then press
+   **Change Quick PIN**. The old PIN stops working on every device.
+3. To turn it off, press **Turn Off** beside **Your Quick PIN**. **Turn off your Quick PIN?** asks. Press
+   **Turn Off Quick PIN**. **Quick PIN is off on every device.** shows.
+
+Your passkeys and password still work after the PIN is off.
+
+[Watch: five wrong codes in a row](video:p2-secure-sign-in@02:40)
+
+### See Where You Are Signed In {#ws-security-sessions}
+
+**My Sessions**, at the foot of the page, lists every sign-in on your account over the last twelve months,
+the ones still working first.
+
+![Your sessions](shot:ws-security-sessions)
+
+| Column | What it shows |
+|---|---|
+| **Started** | When the sign-in began, day and time |
+| **Last Seen** | When it was last used |
+| **IP** | The network address it came from |
+| **Device** | The device's name, or the browser and system, such as Chrome on Windows. **This Device** marks the one you are using |
+| **State** | **Active** (still working), **Ended** (timed out after two hours, or when left idle) or **Revoked** (signed out, or revoked here) |
+
+1. Open [My Workspace · My Security](/workspace/my-security) and scroll to **My Sessions**.
+2. To find one, type an IP, a device or a date (`01/12/2026`) in the search box.
+3. To show only some, press **Active**, **Ended** or **Revoked**. **All** shows them all again.
+4. Press **Load More** for older sign-ins. Showing 25 of 40 says how many match.
+
+On a phone, each session is a card.
+
+### Revoke a Session {#ws-security-revoke}
+
+Revoke a sign-in you do not recognise, or one on a device you no longer have.
+
+1. Open [My Workspace · My Security](/workspace/my-security) and scroll to **My Sessions**.
+2. Press **Revoke** on the session's row. The session you are using has no **Revoke**: sign out to end it
+   ([Sign Out](#gs-sign-out)).
+3. **Revoke this session?** asks. Press **Revoke Session**. **Session revoked** shows, and the row reads
+   **Revoked**. Whoever was using it has to sign in again.
+
+### Revoke All Other Sessions {#ws-security-revoke-all}
+
+1. Open [My Workspace · My Security](/workspace/my-security) and scroll to **My Sessions**.
+2. Press **Revoke All Others**.
+3. **Revoke all other sessions?** asks. Press **Revoke All Others**. **All other sessions revoked**
+   shows. Every other sign-in on your account stops working at once, on every device. This one stays.
+
+If you think someone knows your password, change it too ([Change Your Password](#ws-security-password)).
+
+### When a Card Does Not Load {#ws-security-retry}
+
+If your passkeys, the authenticator app or the Quick PIN cannot be read, the card shows what went wrong
+and a **Retry** button instead. It does not mean the feature is off.
+
+1. Check your connection.
+2. Press **Retry** in the card.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| That file is 7.4 MB. The limit here is 5.0 MB. | The picture is too big. | Choose a smaller picture. |
+| Upload failed | The picture did not reach Praxis. | Press **Change Picture** and choose it again. |
+| That file type isn't accepted here: choose a file instead. | What you pasted is not a picture. | Copy a picture, or press **Change Picture**. |
+| No passkeys yet. | Your account has no passkey. | [Set Up a Passkey](#ws-security-passkey). |
+| This device already has a passkey for your account. You're all set. | This device already signs you in. | Nothing. |
+| Passkey setup was cancelled. | The device's prompt was closed before you touched it. | Press the set-up button again. |
+| Your device's passkey could not be verified. Try again. | The device's answer was not accepted. | Try again. |
+| That passkey request expired. Try again. | You waited too long at the device's prompt. | Press the set-up button again. |
+| That's not your current password. | The password you typed is wrong. | Type your current password again. |
+| Enter your password. | **Confirm it's you** was sent empty. | Type your password. |
+| The two new passwords don't match. | **New Password** and **Confirm New Password** differ. | Type the same password in both. |
+| Your new password must be different from your current one. | The new password is your current one. | Choose another. |
+| Password must not contain the name part of your email address. | The password includes your name as it is in your email. | Choose one without it. |
+| This password has appeared in a known data breach. Please choose a different one. | The password is on a public list of stolen passwords. | Choose another one. |
+| That code isn't right. Check your authenticator and retry. | The code is wrong or has just changed. | Type the code the app shows now. |
+| Could not copy. Select the codes and copy them. | Your browser refused to copy. | Select the codes yourself, or press **Download**. |
+| A PIN can't be a straight run like 1234 or 9876. Pick something less guessable. | The PIN is too easy to guess. The same kind of message names a repeated digit, a repeated pair, two doubles or a common PIN. | Choose four other digits. |
+| The two PINs don't match. | The two boxes differ. | Type the same PIN in both. |
+| Too many attempts. Please try again later. | You changed your password, PIN or authenticator too many times in a short while. | Wait, then try again. |
+| Signed in on this device only | No other sign-in on your account. | Nothing. |
+| No sessions match that search | Nothing matches your search or filter. | Clear the search, or press **All**. |
+| No other sessions to revoke. | You are signed in here only. | Nothing. |
+| That session was already revoked. | It had already ended. | Nothing. |
+| Session not found | The session no longer exists. | Reload the page. |
+
+#### Related
+
+- [Quicker Ways In](#gs-quicker-ways): the passkey and the Quick PIN at sign-in.
+- [Two-Step Verification](#gs-two-step): signing in with the authenticator app's code.
+- [Lock the Screen](#gs-lock-screen): unlocking with your passkey, PIN or password.
+- [Notifications](#ws-notifications): where a change to your security is reported.
+
+```shot ws-monitor
+open: /
+as: patrick
+device: desktop
+crop: header.ribbon
+sources: client/src/app/layout/ribbon.tsx, client/src/app/layout/areas.ts
+marks:
+  1: link "Monitor" | The Monitor workflow
+  2: navigation "Monitor areas" | Its areas
+  3: header.ribbon a:has-text("My Workspace") | This chapter
+```
+
+```shot ws-today
+open: /workspace/today
+as: brice
+device: desktop
+sources: client/src/features/dashboard/components/recent-activity.tsx
+marks:
+  1: button "New Task" | Adds a task
+  2: heading "Unread Alerts" | Your unread notifications
+  3: heading "The Day" | Your tasks, steps and events, in time order
+  4: heading "Recent Activity" | What you did
+```
+
+```shot ws-tasks
+open: /workspace/tasks
+as: brice
+device: desktop
+marks:
+  1: button "New Task" | Adds a task
+  2: [role="radiogroup"][aria-label="Tasks layout"] | Board or List
+  3: [role="radiogroup"][aria-label="Whose work to show"] | Whose tasks you see
+  4: searchbox "Search tasks" | Finds tasks by a word
+  5: section[aria-label^="Done"] | Finished in the last 14 days
+```
+
+```shot ws-tasks-list
+open: /workspace/tasks?view=list
+as: brice
+crop: viewport
+sources: client/src/components/operations/file-picker.tsx
+marks:
+  1: label "Status" | One status, or all
+  2: label "Priority" | One priority, or all
+  3: label "Operations File" | The tasks on one file
+  4: label "Sort" | The order of the rows
+```
+
+```shot ws-task
+open: /workspace/tasks
+as: brice
+do:
+  - click: button[title="Chase the BL for the Kribi container"]
+  - wait: button "Close task"
+crop: viewport
+marks:
+  1: button "Edit" | Opens the task's form
+  2: combobox "Status" | Changes the status
+  3: region "Steps" | The checklist
+  4: button "Close task" | Closes the task
+```
+
+```shot ws-task-new
+open: /workspace/tasks
+as: brice
+device: desktop
+do:
+  - click: button "New Task"
+  - wait: dialog "New Task"
+crop: modal
+sources: client/src/features/workspace/assignee-picker.tsx, client/src/features/workspace/file-link-field.tsx, client/src/features/workspace/repeat-field.tsx, client/src/features/workspace/reminders-field.tsx
+marks:
+  1: textbox "Title" | What has to happen
+  2: label "Due" | The day and time it is due
+  3: combobox "Repeats" | How often it comes back
+  4: label "Assigned To" | Who does it
+  5: button "Add Task" | Saves it
+```
+
+```shot ws-task-repeat
+open: /workspace/tasks
+as: brice
+do:
+  - click: button "New Task"
+  - wait: dialog "New Task"
+  - select: combobox "Repeats" = Weekly
+  - click: button "Add a reminder"
+  - scroll: label "Until"
+crop: modal
+sources: client/src/features/workspace/repeat-field.tsx, client/src/features/workspace/reminders-field.tsx
+marks:
+  1: checkbox "Also send by email" | A reminder, by email as well
+  2: label "Every" | How many weeks apart
+  3: label "On" | The day of the week
+  4: label "Until" | When the series stops
+```
+
+```shot ws-task-ping
+open: /workspace/tasks
+as: brice
+do:
+  - click: button[title="Book the customs inspection"]
+  - click: button "Ping everyone on this task"
+  - wait: list "Who the ping will reach"
+  - scroll: button "Send the ping"
+crop: viewport
+marks:
+  1: label "Add a Watcher" | Adds someone who follows the task
+  2: list "Who the ping will reach" | Who gets the ping, and why
+  3: textbox "What to say" | Your message, if any
+  4: button "Send the ping" | Sends it
+```
+
+```shot ws-task-blockage-add
+open: /workspace/tasks
+as: brice
+do:
+  - click: button[title="Chase the BL for the Kribi container"]
+  - click: button "Add Blockage"
+  - wait: textbox "Blockage note"
+  - scroll: button "Register Blockage"
+crop: viewport
+marks:
+  1: textbox "Blockage note" | What blocks the work
+  2: label "Expected to clear by (optional)" | When it should clear
+  3: label "Add Person" | Who to tell
+  4: button "Register Blockage" | Saves it
+```
+
+```shot ws-task-blockage
+open: /workspace/tasks
+as: brice
+do:
+  - click: button[title="Renew the port access badge"]
+  - click: section[aria-labelledby^="blockages-"] button[aria-expanded]
+  - wait: button "Resolve Blockage"
+crop: viewport
+marks:
+  1: region "Blockages" | The blockage, opened
+  2: button "Resolve Blockage" | Ends it and moves the due date
+```
+
+```shot ws-task-dependency
+open: /workspace/tasks
+as: brice
+do:
+  - click: button[title="Send the arrival notice to the client"]
+  - click: button "Add a dependency"
+  - wait: textbox "Search a task to wait for"
+crop: viewport
+marks:
+  1: region "Waiting on" | The tasks this one waits for
+  2: button "Override" | Lets the work go ahead anyway
+  3: textbox "Search a task to wait for" | Finds another task to wait for
+```
+
+```shot ws-task-children
+open: /workspace/tasks
+as: brice
+do:
+  - click: button[title="Clear the December reefer shipment"]
+  - click: textbox "New child task"
+  - scroll: button "Add With Notes or Priority"
+crop: viewport
+marks:
+  1: region "Child tasks" | Its pieces, given to other people
+  2: textbox "New child task" | The next piece of work
+  3: button "Add With Notes or Priority" | The full form, for a child that needs more
+```
+
+```shot ws-task-delete
+open: /workspace/tasks
+as: brice
+do:
+  - click: button[title="Chase the BL for the Kribi container"]
+  - click: button "Delete Task"
+  - wait: dialog "Delete this task for ever?"
+crop: modal
+sources: client/src/components/ui/use-confirm.tsx
+marks:
+  1: button "Delete task" | Deletes it for good
+  2: button "Keep it" | Keeps it
+```
+
+```shot ws-task-from-mail
+open: /workspace/tasks/new?from_mail=1&subject=Original%20BL%20for%20the%20Kribi%20container&details=The%20shipping%20line%20needs%20the%20telex%20release%20request%20by%20Thursday.
+as: brice
+do:
+  - wait: dialog "New Task"
+crop: modal
+sources: client/src/features/comms/inbox/work/convert-pages.tsx
+marks:
+  1: textbox "Title" | The email's subject
+  2: label "Notes" | The email's text
+  3: button "Add Task" | Saves the task and links the email to it
+  4: button "Cancel" | Goes back without saving
+```
+
+```shot ws-calendar
+open: /workspace/calendar
+as: brice
+device: desktop
+crop: viewport
+marks:
+  1: button "Previous month" | Back one month
+  2: button "This Month" | Back to today
+  3: searchbox "Filter by title, notes, file or client" | Narrows what is on screen
+  4: [aria-label="Calendar view"] | Month or week
+  5: button[title^="Weekly operations meeting"] | An event: press it to open it
+  6: button[title^="Due: Send the arrival notice"] | A deadline of one of your tasks
+```
+
+```shot ws-calendar-phone
+open: /workspace/calendar
+as: brice
+device: phone
+crop: viewport
+marks:
+  1: button[aria-label^="Open Tuesday, 1 December 2026"] | Tap a day to open it
+  2: button "This Month" | Back to today
+  3: [aria-label="Calendar view"] | Month or week
+```
+
+```shot ws-calendar-day
+open: /workspace/calendar
+as: brice
+do:
+  - click: button[aria-label^="Open Tuesday, 1 December 2026"]
+  - wait: dialog
+crop: modal
+marks:
+  1: [role="dialog"] button:has-text("Weekly operations meeting") | An event, with its time and place
+  2: [role="dialog"] button:has-text("Chase the BL for the Kribi container") | A step of a task, due that day
+```
+
+```shot ws-calendar-week
+open: /workspace/calendar?view=week&date=2026-12-01
+as: brice
+device: desktop
+crop: viewport
+marks:
+  1: button "Previous week" | Back one week
+  2: button[aria-label="Open the agenda for Tuesday, 1 December 2026"] | Opens that day
+  3: button:has-text("Container delivery to the client") | An event, with its place
+  4: button "Nothing yet: open the day" | An empty day
+```
+
+```shot ws-calendar-new
+open: /workspace/calendar
+as: brice
+device: desktop
+do:
+  - click: button "New Event"
+  - wait: dialog "New Event"
+  - fill: textbox "Title" = Visit to the Kribi terminal
+  - click: button "Add a reminder"
+  - select: combobox "Repeats" = Weekly
+crop: modal
+sources: client/src/features/workspace/reminders-field.tsx, client/src/features/workspace/repeat-field.tsx, client/src/features/workspace/repeat.ts
+marks:
+  1: textbox "Title" | What it is
+  2: label "Where" | The place: a clash is shown before saving
+  3: textbox "Starts" | Day and time, day first
+  4: [aria-label="Reminder 1"] | A reminder: when, and by email too
+  5: combobox "Repeats" | How often it comes back
+  6: button "Add Event" | Books it
+```
+
+```shot ws-calendar-clash
+open: /workspace/calendar
+as: brice
+device: desktop
+do:
+  - click: button "New Event"
+  - wait: dialog "New Event"
+  - fill: textbox "Title" = Customs briefing
+  - fill: label "Where" = Douala office, meeting room
+  - fill: textbox "Starts" = 01/12/2026 14:30
+  - fill: textbox "Ends" = 01/12/2026 15:30
+  - click: button "Add Event"
+  - wait: button "Book it anyway"
+crop: modal
+marks:
+  1: [role="dialog"] [role="status"] | Something is already booked there
+  2: button "Book it anyway" | Keeps both
+  3: label "Where" | Or choose another place
+```
+
+```shot ws-calendar-edit
+open: /workspace/calendar
+as: nadege
+device: desktop
+do:
+  - click: button[title^="Weekly operations meeting"]
+  - wait: dialog "Edit Event"
+crop: modal
+sources: client/src/features/workspace/calendar/participants-section.tsx
+marks:
+  1: textbox "Title" | What it is
+  2: group "Who's Coming" | The guests and their answers
+  3: button "Remove Carine Fokou" | Takes a guest off
+  4: button "Delete" | Shown to the organiser
+  5: button "Save Changes" | Saves the changes
+```
+
+```shot ws-calendar-answer
+open: /workspace/calendar
+as: carine
+device: desktop
+do:
+  - click: button[title^="Weekly operations meeting"]
+  - wait: dialog
+crop: modal
+sources: client/src/features/workspace/calendar/participants-section.tsx
+marks:
+  1: group "Who's Coming" | Who is invited, and their answers
+  2: button "Accept" | You are coming
+  3: button "Decline" | You are not coming
+  4: button "Maybe" | You do not know yet
+```
+
+```shot ws-analytics
+open: /workspace/analytics
+as: brice
+device: desktop
+crop: viewport
+sources: client/src/features/workspace/assignee-picker.tsx, client/src/components/operations/file-picker.tsx, client/src/components/ui/chart.tsx
+marks:
+  1: label "Period" | The days counted
+  2: [aria-label="Whose work to measure"] | Whose work is counted
+  3: [aria-label="How to show the figures"] | Charts or tables
+  4: label "Employee" | One person's work only
+  5: section[aria-labelledby="analytics-headline"] li:first-child button | A figure: press it to open those tasks
+  6: button "About Overdue Aging" | What a panel shows
+```
+
+```shot ws-analytics-phone
+open: /workspace/analytics
+as: brice
+device: phone
+do:
+  - scroll: navigation "Analytics chart pages"
+crop: viewport
+marks:
+  1: heading "Throughput" | The panel on screen
+  2: navigation "Analytics chart pages" | The next panel, or the one before
+```
+
+```shot ws-analytics-blocked
+open: /workspace/analytics
+as: brice
+device: desktop
+do:
+  - click: [aria-label="Read blockage notes, by assignee"] button >> nth=0
+  - wait: region "Blockage details for Brice Mbarga"
+  - scroll: [aria-label="Blockage details for Brice Mbarga"] button:has-text("Open Task") >> nth=0
+crop: viewport
+marks:
+  1: [aria-label="Read blockage notes, by assignee"] button >> nth=0 | One person's blocked tasks
+  2: region "Blockage details for Brice Mbarga" | Each task, its note and its wait
+  3: [aria-label="Blockage details for Brice Mbarga"] button:has-text("Open Task") >> nth=0 | Opens the task
+```
+
+```shot ws-my-hr
+open: /workspace/my-hr
+as: brice
+crop: viewport
+sources: client/src/components/ui/kpi-tile.tsx, client/src/components/ui/section-tabs.tsx
+marks:
+  1: navigation "My HR sections" | The tabs of My HR
+  2: heading "Waiting on You" | What you have to do
+  3: button "Open Leave Left" | Your annual leave left
+  4: button "Open Last Net Pay" | Your latest net pay
+  5: button "Request Leave" | Ask HR for leave
+  6: button "Request an Advance" | Ask HR for an advance
+```
+
+```shot ws-my-hr-attendance
+open: /workspace/my-hr?tab=attendance
+as: brice
+device: desktop
+do:
+  - click: button "This Quarter"
+  - wait: 1500
+crop: viewport
+sources: client/src/features/hr/attendance-history.tsx, client/src/features/hr/attendance-period.ts, client/src/features/hr/attendance-zone-note.tsx
+marks:
+  1: button "This Quarter" | The period shown
+  2: button "Excel" | Download it
+  3: text "Punctuality" | Your figures for the period
+  4: text "Times in Douala time" | The clock the times are read on
+  5: table | One row a day
+```
+
+```shot ws-my-hr-leave
+open: /workspace/my-hr?tab=leave
+as: brice
+crop: viewport
+sources: client/src/features/hr/my-hr-paged.tsx
+marks:
+  1: navigation "Leave views" | Leave Balance and My Requests
+  2: text "27.5 earned, 0 taken, 2026" | Where the days come from
+  3: button "Request Leave" | Ask HR for leave
+```
+
+```shot ws-request-leave
+open: /workspace/my-hr?tab=leave
+as: brice
+do:
+  - click: button "Request Leave"
+  - wait: dialog "Request Leave"
+crop: modal
+sources: client/src/components/ui/date-field.tsx
+marks:
+  1: combobox "Type" | The type of leave, with the days left
+  2: [role="dialog"] label:has-text("From") | The first day
+  3: [role="dialog"] label:has-text("To") | The last day
+  4: label "Reason" | A few words for HR
+  5: button "Send Request" | Sends it to HR
+```
+
+```shot ws-my-hr-leave-requests
+open: /workspace/my-hr?tab=requests
+as: brice
+crop: viewport
+sources: client/src/features/hr/my-hr-paged.tsx
+marks:
+  1: searchbox "Search leave requests" | Find a request
+  2: combobox "Year" | One year only
+  3: text "Requested" | Where the request stands
+  4: button "Withdraw Request" | Withdraws a request HR has not answered
+```
+
+```shot ws-my-hr-pay
+open: /workspace/my-hr?tab=pay
+as: brice
+crop: viewport
+sources: client/src/features/hr/my-hr-paged.tsx, client/src/features/hr/payroll-shared.ts
+marks:
+  1: navigation "Pay views" | Payslips, advance requests, deductions
+  2: searchbox "Search payslips" | Find a payslip
+  3: text "November 2026" | The month paid
+  4: button "Confirm Receipt" | Sign it as received
+  5: button "Download PDF" | The payslip as a PDF
+```
+
+```shot ws-request-advance
+open: /workspace/my-hr
+as: brice
+do:
+  - click: button "Request an Advance"
+  - wait: dialog "Request an Advance"
+  - fill: [role="dialog"] input[step="1"] = 150000
+  - fill: [role="dialog"] input[max="60"] = 3
+crop: modal
+sources: client/src/features/hr/advance-request.tsx
+marks:
+  1: [role="dialog"] input[step="1"] | The amount you ask for
+  2: [role="dialog"] input[max="60"] | Over how many months
+  3: [role="dialog"] input[type="month"] | The first month it is taken
+  4: text "3 × 50,000 XAF" | Taken from each month's pay
+  5: button "Continue" | On to the agreement
+```
+
+```shot ws-my-signature
+open: /workspace/my-signature
+as: brice
+crop: div.mt-2.gap-5 > div.grid
+sources: client/src/features/vault/my-signature, client/src/components/ui/image-upload.tsx, client/src/components/settings/controls.tsx
+marks:
+  1: heading "Signature" | Your signature
+  2: button "Draw" | Draw it here
+  3: div.grid label:has-text("Upload") | Upload a scan or a photo
+  4: heading "Name Stamp" | Your name stamp
+```
+
+```shot ws-draw-signature
+open: /workspace/my-signature
+as: brice
+do:
+  - click: button "Draw"
+crop: div.mt-2.gap-5 > div.grid
+sources: client/src/features/vault/my-signature
+marks:
+  1: img "Signature drawing area" | Sign here
+  2: button "Clear" | Start again
+  3: button "Cancel" | Leave without saving
+```
+
+```shot ws-notifications
+open: /workspace/notifications
+as: brice
+device: desktop
+crop: viewport
+sources: client/src/components/data-list.tsx, client/src/components/ui/kpi-tile.tsx, client/src/lib/notification-link.ts
+marks:
+  1: button "Mark All Read" | Marks every notification read
+  2: [role="radiogroup"][aria-label="Notifications section"] | Inbox and Preferences
+  3: button "Show unread notifications" | The figures, which are also filters
+  4: searchbox "Search notifications" | Search and filters
+  5: row "pinged you about a task" | A notification: press its title to open it
+  6: button "Mark Read" | Marks it read
+```
+
+```shot ws-notifications-phone
+open: /workspace/notifications
+as: brice
+device: phone
+crop: viewport
+sources: client/src/components/data-list.tsx, client/src/components/ui/kpi-tile.tsx
+marks:
+  1: button "Mark All Read" | Marks every notification read
+  2: [role="radiogroup"][aria-label="Notifications section"] | Inbox and Preferences
+  3: button "Show unread notifications" | The figures, which are also filters
+  4: button "Unread" | Only what you have not read
+  5: searchbox "Search notifications" | Search, then the filters and the list below
+```
+
+```shot ws-notifications-preferences
+open: /workspace/notifications
+as: brice
+device: desktop
+do:
+  - click: radio "Preferences"
+  - wait: button "Save Preferences"
+  - scroll: button "Save Preferences"
+crop: viewport
+sources: client/src/components/pwa/push-opt-in.tsx, client/src/components/ui/checkbox.tsx
+marks:
+  1: button "Enable" | Push alerts on this device
+  2: text "Always on" | Security alerts cannot be turned off
+  3: checkbox "Email: Tasks" | One box per category and way
+  4: button "Save Preferences" | Saves your choices
+```
+
+```shot ws-my-security
+open: /workspace/my-security
+as: brice
+crop: viewport
+sources: client/src/components/settings/controls.tsx, client/src/components/ui/image-upload.tsx
+marks:
+  1: text "Change Picture" | Choose a new profile picture
+  2: text "Your passkeys" | Every passkey on your account
+```
+
+```shot ws-security-password
+open: /workspace/my-security
+as: brice
+do:
+  - scroll: label "Current Password"
+  - fill: label "New Password" = Kribi#Port2026
+  - fill: label "Confirm New Password" = Kribi#Port2026
+crop: .lux-card:has(h2:text-is("Password"))
+sources: client/src/components/settings/controls.tsx
+marks:
+  1: label "Current Password" | The password you use now
+  2: label "New Password" | The new one
+  3: label "Confirm New Password" | The new one again
+  4: form ul | The rules, ticked as you meet them
+  5: button "Change Password" | Saves it
+```
+
+```shot ws-security-authenticator
+open: /workspace/my-security
+as: brice
+do:
+  - scroll: button "Set Up"
+  - click: button "Set Up"
+  - wait: img "Scan this with your authenticator app"
+crop: .lux-card:has(h2:text-is("Authenticator App"))
+sources: client/src/components/settings/controls.tsx, client/src/components/ui/otp-input.tsx, client/src/components/ui/segmented.tsx
+marks:
+  1: img "Scan this with your authenticator app" | Scan it with your phone
+  2: [role="group"][aria-label="One-time code"] | The six-digit code from the app
+  3: [role="radiogroup"][aria-label="How often a code is asked for"] | How often Praxis asks
+  4: button "No camera?" | Shows a key to type instead
+  5: button "Turn On" | Turns it on
+```
+
+```shot ws-security-quick-pin
+open: /workspace/my-security
+as: brice
+do:
+  - scroll: label "Confirm PIN"
+crop: .lux-card:has(h2:text-is("Quick PIN"))
+sources: client/src/components/settings/controls.tsx, client/src/components/ui/callout.tsx
+marks:
+  1: text "Five wrong tries in a row switch the PIN off everywhere, on every device." | What five wrong tries do
+  2: label "PIN (4 digits)" | Your four digits
+  3: label "Confirm PIN" | The same four again
+  4: button "Set Up Quick PIN" | Turns the PIN on, on every device
+```
+
+```shot ws-security-sessions
+open: /workspace/my-security
+as: brice
+do:
+  - scroll: button "Revoke All Others"
+crop: viewport
+sources: client/src/features/security/sessions.tsx, client/src/features/security/session-history.tsx, client/src/components/data-list.tsx
+marks:
+  1: button "Revoke All Others" | Ends every sign-in but this one
+  2: searchbox "Search sessions" | An IP, a device or a date
+  3: [role="radiogroup"][aria-label="Session state"] | Active, Ended or Revoked
+  4: button "Revoke" | Ends that one sign-in
+```
