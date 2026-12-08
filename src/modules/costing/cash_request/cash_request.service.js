@@ -357,11 +357,16 @@ async function resolveMoney(client, { ledger = null, currency = null, explicitRa
     });
     const rate = Number(hit && hit.rate);
     if (Number.isFinite(rate) && rate > 0) return { currency: code, exchange_rate_to_xaf: rate };
+    throw new Error(`FX lookup for ${code}->XAF returned an unusable rate`);
   } catch (err) {
-    // @silent:expected — no quote on file for this pair/date is ordinary (a
-    // currency added this morning, a weekend with no sync). The request stays
-    // valid in its own currency and the rate can be typed.
-    logger.info({ err: err && err.message, currency: code }, "no FX quote for cash request; defaulting rate to 1");
+    // @silent:expected — ONLY "no quote on file for this pair/date" is
+    // ordinary (a currency added this morning, a weekend with no sync): the
+    // request stays valid in its own currency and the rate can be typed.
+    // Anything else (a dropped connection, a bug in the lookup) must not price
+    // a USD request at 1 XAF: it propagates, the request is refused with a 500
+    // and the fault is recorded (audit 08/12, money).
+    if (!err || err.code !== "NO_FX_RATE") throw err;
+    logger.info({ err: err.message, currency: code }, "no FX quote for cash request; defaulting rate to 1");
   }
   return { currency: code, exchange_rate_to_xaf: 1 };
 }
@@ -1341,4 +1346,6 @@ module.exports = {
    * the only thing that catches that, and it needs the function.
    */
   applyCatalogueObligations,
+  /* Exported for the unit tests: the rate a request is stamped with. */
+  resolveMoney,
 };
