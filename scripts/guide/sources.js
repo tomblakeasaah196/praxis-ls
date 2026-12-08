@@ -42,9 +42,11 @@ function balanced(src, open) {
 }
 
 /** `@/features/x/y` → the file on disk, or null. */
-function resolveImport(spec) {
-  if (!spec.startsWith("@/")) return null;
-  const base = path.join(CLIENT_SRC, spec.slice(2));
+function resolveImport(spec, from = null) {
+  let base;
+  if (spec.startsWith("@/")) base = path.join(CLIENT_SRC, spec.slice(2));
+  else if (from && /^\.\.?\//.test(spec)) base = path.resolve(path.dirname(from), spec);
+  else return null;
   for (const c of [base, `${base}.tsx`, `${base}.ts`, path.join(base, "index.tsx"), path.join(base, "index.ts")]) {
     if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
   }
@@ -142,7 +144,31 @@ function folderOf(file) {
 function screenSources(url) {
   const r = routeFor(url);
   if (!r) return [];
-  return [...new Set(r.files.map(folderOf))];
+  return [...new Set([...r.files, ...sectionFiles(r, url)].map(folderOf))];
+}
+
+/**
+ * A hub route (`workspace/:section`) draws a different page for each section, often from another
+ * feature: My Workspace's My HR is `features/hr/my-hr.tsx`. Its element is only the hub, so follow
+ * the hub's section map (`"my-hr": MyHrPage`) to the page it renders for this URL. Without it, a My
+ * HR picture never went stale when My HR changed, and its tabs were looked for in the hub's folder.
+ */
+function sectionFiles(r, url) {
+  const want = segments(url);
+  const out = [];
+  segments(r.path).forEach((seg, i) => {
+    if (!seg.startsWith(":") || !want[i]) return;
+    const key = want[i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const entry = new RegExp(`(?:["']${key}["']|(?<![\\w-])${key}(?![\\w-]))\\s*:\\s*([A-Z]\\w*)\\b`);
+    for (const file of r.files) {
+      const src = stripComments(fs.readFileSync(file, "utf8"));
+      const m = src.match(entry);
+      const spec = m && componentFiles(src).get(m[1]);
+      const page = spec && resolveImport(spec, file);
+      if (page && !out.includes(page)) out.push(page);
+    }
+  });
+  return out;
 }
 
 /** What a picture depends on: its screen's code and its spec's `sources`. */
