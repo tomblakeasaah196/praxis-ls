@@ -385,7 +385,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MAILBOX_ADDRESS_IN_USE` | — | 1× | — |
 | `MAILBOX_ARCHIVED` | 422 | 3× | — |
 | `MAILBOX_AUTH_FAILED` | — | 1× | — |
-| `MAILBOX_FORBIDDEN` | 403 | 2× | — |
+| `MAILBOX_FORBIDDEN` | 403 | 3× | — |
 | `MAILBOX_OAUTH_REQUIRED` | — | 1× | — |
 | `MAIL_FROM_MISSING` | 422 | 2× | — |
 | `MAIL_ROUTE_TRAPPED` | 422 | 1× | — |

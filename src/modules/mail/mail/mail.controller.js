@@ -18,6 +18,27 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const documentVault = require("../../vault/document_vault/document_vault.service");
 const { config } = require("../../../config/env");
 const actor = (req) => req.user || { user_id: null };
+/**
+ * The caller's MOD-72 grant row(s), resolved from the same identity cache the route
+ * gate reads, so `me()` and the endpoints cannot disagree about who administers.
+ */
+const mailGrants = (req) => {
+  const identityCache = require("../../../shared/cache/identity-cache");
+  const u = req.user || {};
+  return req.identityDb((c) => identityCache.getGrants(c, { role_ids: u.role_ids, module: "MOD-72" }));
+};
+/**
+ * May this caller ADMINISTER company mail? The CEO, or a role holding MOD-72 at
+ * Approve (owner's decision, 8 Dec 2026). Edit/Work is deliberately not enough.
+ * Fails closed: no user, no grants, no administrator.
+ */
+const administers = async (req) => {
+  const u = req.user || {};
+  if (u.is_ceo === true) return true;
+  if (!u.user_id) return false;
+  const grants = await mailGrants(req);
+  return grants.some((g) => g.can_approve === true);
+};
 // Mail is LIVE-ONLY, on purpose. A mailbox connection holds real credentials and
 // real fetched mail — there is no meaningful "sandbox mailbox," exactly like the
 // login identity is not sandboxed. So every mail op uses req.identityDb (pinned
@@ -140,24 +161,34 @@ module.exports = {
   /* `access.assertCanOperate` before each of these three: MOD-72 "edit" is what
    * marking a thread READ needs in this product, so the route gate alone let
    * any mail user test, sync or archive a colleague's personal mailbox by id.
-   * See the long note on `assertCanOperate`. */
+   * See the long note on `assertCanOperate`: a PERSONAL mailbox is its owner's,
+   * a SHARED one is a company mail administrator's (MOD-72 Approve). */
   testConnection: asyncHandler(async (req, res) => res.json({
-    data: await req.identityDb(async (c) => {
-      await access.assertCanOperate(c, req.params.id, actor(req));
-      return service.testConnection(c, req.params.id);
-    }),
+    data: await (async () => {
+      const administrator = await administers(req);
+      return req.identityDb(async (c) => {
+        await access.assertCanOperate(c, req.params.id, actor(req), { administrator });
+        return service.testConnection(c, req.params.id);
+      });
+    })(),
   })),
   syncNow: asyncHandler(async (req, res) => res.json({
-    data: await req.identityDb(async (c) => {
-      await access.assertCanOperate(c, req.params.id, actor(req));
-      return service.syncConnection(c, req.params.id, { slug: req.tenant && req.tenant.slug });
-    }),
+    data: await (async () => {
+      const administrator = await administers(req);
+      return req.identityDb(async (c) => {
+        await access.assertCanOperate(c, req.params.id, actor(req), { administrator });
+        return service.syncConnection(c, req.params.id, { slug: req.tenant && req.tenant.slug });
+      });
+    })(),
   })),
   disconnectConnection: asyncHandler(async (req, res) => res.json({
-    data: await req.identityDb(async (c) => {
-      await access.assertCanOperate(c, req.params.id, actor(req));
-      return mailbox.disconnect(c, req.params.id, actor(req));
-    }),
+    data: await (async () => {
+      const administrator = await administers(req);
+      return req.identityDb(async (c) => {
+        await access.assertCanOperate(c, req.params.id, actor(req), { administrator });
+        return mailbox.disconnect(c, req.params.id, actor(req));
+      });
+    })(),
   })),
   setDefaultMailbox: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.setDefaultMailbox(c, req.params.id, actor(req).user_id)) })),
   // The CALLER is what decides which address books are searched — see
@@ -266,14 +297,15 @@ module.exports = {
     if (u.is_ceo === true) {
       return res.json({ data: { can_view: true, can_create: true, can_edit: true, can_administer: true, is_ceo: true } });
     }
-    const identityCache = require("../../../shared/cache/identity-cache");
-    const grants = await req.identityDb((c) => identityCache.getGrants(c, { role_ids: u.role_ids, module: "MOD-72" }));
+    const grants = await mailGrants(req);
     const has = (col) => grants.some((g) => g[col] === true);
-    const canEdit = has("can_update");
     return res.json({
       data: {
         can_view: has("can_read"), can_create: has("can_create"),
-        can_edit: canEdit, can_administer: canEdit, is_ceo: false,
+        // `can_edit` stays "may work mail" (Work). Administering company mail is
+        // Approve and nothing less: the Company Mail tab is drawn from this flag
+        // and every endpoint behind it is gated on the same column.
+        can_edit: has("can_update"), can_administer: has("can_approve"), is_ceo: false,
       },
     });
   }),
@@ -350,14 +382,24 @@ module.exports = {
   // mail is LIVE-only, and a mailbox configured in TEST mode that the live app
   // cannot see is a footgun, not a sandbox.
   myMailboxes: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => mailbox.listForUser(c, actor(req).user_id)) })),
-  allMailboxes: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => mailbox.listAll(c, req.query)) })),
+  /* The inventory is an administrator's. Anyone else with Mail gets only the
+   * mailboxes they own or have been granted, which is what `/mailboxes/mine`
+   * already tells them, so the list never discloses a company address they could
+   * not otherwise see. */
+  allMailboxes: asyncHandler(async (req, res) => {
+    const administrator = await administers(req);
+    return res.json({
+      data: await req.identityDb((c) => mailbox.listAll(c, req.query, { administrator, userId: actor(req).user_id })),
+    });
+  }),
   catalogue: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => mailbox.listCatalogue(c, { includeDisabled: req.query.include_disabled === "true" })) })),
   addCatalogueEntry: asyncHandler(async (req, res) => res.status(201).json({ data: await req.identityDb((c) => mailbox.addCatalogueEntry(c, req.body || {}, actor(req))) })),
   toggleCatalogueEntry: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => mailbox.setCatalogueEnabled(c, req.params.key, req.body.is_enabled, actor(req))) })),
   createShared: asyncHandler(async (req, res) => res.status(201).json({ data: await req.identityDb((c) => service.connect(c, { ...req.body, kind: "SHARED", actor: actor(req) })) })),
   archiveMailbox: asyncHandler(async (req, res) => res.json({
     data: await req.identityDb(async (c) => {
-      await access.assertCanOperate(c, req.params.id, actor(req));
+      // The route is gated on Approve, so the caller IS an administrator here.
+      await access.assertCanOperate(c, req.params.id, actor(req), { administrator: true });
       return mailbox.archive(c, req.params.id, actor(req));
     }),
   })),
