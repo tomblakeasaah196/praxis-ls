@@ -4,7 +4,6 @@
  * module at all." The hub draws only the tabs the reader holds, and a reader
  * standing on a tab they no longer hold is moved to one they do.
  */
-import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { useLocation } from "react-router-dom";
