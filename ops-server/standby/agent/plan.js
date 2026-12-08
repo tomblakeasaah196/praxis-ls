@@ -150,6 +150,31 @@ function alertStep(prev = {}, bad = [], now = Date.now(), { afterMinutes = 3, re
 }
 
 /**
+ * What is wrong with the standby ITSELF (audit of 08/12/2026, Infra 4): the
+ * agent's own failures, which went to stdout only, and states shown only in
+ * status.json. Each line is a sentence for the alert email; none is a fault in
+ * the copy (alertStep's `bad` for the copy covers that).
+ *
+ * @returns {string[]} empty when the standby is well
+ */
+function healthProblems(state = {}, status = null, now = Date.now(), { switchErrorMinutes = 60 } = {}) {
+  const out = [];
+  if (state.cycleError) out.push(`The standby agent's check is failing: ${state.cycleError.error}`);
+  if (state.switchError) out.push(`The automatic switch check is failing: ${state.switchError.error}`);
+  const sw = state.switch || {};
+  if (sw.lastError && now - Date.parse(sw.lastError.at) < switchErrorMinutes * 60_000) {
+    out.push(`A switch step failed (${sw.lastError.action}): ${sw.lastError.error}`);
+  }
+  if (sw.armed && sw.armed.armed === false) {
+    out.push(`Automatic switching is not armed: ${sw.armed.why || "the addresses do not go through Cloudflare to the two servers"}`);
+  }
+  const b = state.build || {};
+  if (b.failed && b.failed !== b.built) out.push(`The standby app could not be built for ${String(b.failed).slice(0, 8)} (state/build.log)`);
+  if (status && status.app && status.app.up === false) out.push(`The standby app is not answering${status.app.error ? `: ${status.app.error}` : ""}`);
+  return out;
+}
+
+/**
  * Where each sequence must be set. On the copy, far ahead of anything used
  * (a replayed change's temporary rows must never collide with real ones);
  * when taking over, exactly past the highest value in its column.
@@ -216,6 +241,7 @@ module.exports = {
   tableGaps,
   dbHealth,
   alertStep,
+  healthProblems,
   sequenceTarget,
   countDiff,
   plainIdent,
