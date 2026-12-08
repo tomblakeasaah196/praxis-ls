@@ -1,0 +1,474 @@
+/**
+ * Service Types · a write control is drawn only for a role that holds the grant
+ * its route checks (rule seven, FRONTEND_GUIDE 3.19).
+ *
+ * THE GAP. A role that could read service types was shown New service type, Edit,
+ * Archive, Publish a template, Scheduling policy, the Core ticks, Remove, the
+ * detail-form buttons, Publish register and the website tab's Save, and was
+ * refused only when it pressed one.
+ *
+ * Each button follows the route behind it, and they are not all MOD-29:
+ *   service types, dictionary lines, field sets, website   MOD-29  create/edit/delete
+ *   milestone templates, stage rename, assumptions         MOD-31  create/edit
+ *   the scheduling policy (a Settings value)               MOD-70  edit
+ *
+ * A reader still sees every value; only the way to change it is not drawn, and
+ * nothing is left behind (no empty button row, no empty Actions column).
+ */
+import * as React from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+
+import {
+  apiClientMock,
+  authContextMock,
+  fixtures,
+  renderScreen,
+} from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+
+vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+import { ServiceTypeDossier } from "./service-type-dossier";
+import { ServiceTypesPage } from "./service-types";
+
+const ST_ID = "st-access-1";
+
+const READER: Record<string, string[]> = {
+  "MOD-29": ["view"],
+  "MOD-31": ["view"],
+  "MOD-70": ["view"],
+};
+const EDITOR: Record<string, string[]> = {
+  "MOD-29": ["view", "create", "edit", "delete"],
+  "MOD-31": ["view", "create", "edit"],
+  "MOD-70": ["view", "edit"],
+};
+
+function shell(actions: Record<string, string[]>, ui: React.ReactElement) {
+  return (
+    <ShellContext.Provider
+      value={{
+        access: {
+          modules: Object.keys(actions),
+          groups: [],
+          byGroup: {},
+          isCeo: false,
+          version: "v",
+          actions,
+        },
+        ready: true,
+        resolved: true,
+        prefs: EMPTY_SHELL_PREFS,
+        setPrefs: () => {},
+        grantNotice: null,
+        dismissGrantNotice: () => {},
+      }}
+    >
+      {ui}
+    </ShellContext.Provider>
+  );
+}
+
+const DOSSIER_360 = {
+  service_type: {
+    service_type_id: ST_ID,
+    key: "SEA_FREIGHT_IMPORT",
+    name_fr: "Fret maritime",
+    name_en: "Sea freight",
+    is_active: true,
+    is_system: false,
+  },
+  stats: {
+    dossiers_total: 0,
+    dossiers_open: 0,
+    dossiers_in_progress: 0,
+    dossiers_completed: 0,
+    dossiers_cancelled: 0,
+    template_versions: 1,
+    active_template_version: 1,
+    dictionary_items: 1,
+    margin_simulations: 0,
+  },
+  readiness: {
+    has_active_template: true,
+    active_template_version: 1,
+    has_dictionary_line: true,
+    has_active_field_set: true,
+    active_field_set_version: 1,
+    ever_used: false,
+    ever_billed: null,
+  },
+  templates: [
+    {
+      milestone_template_id: "tpl-1",
+      version: 1,
+      is_active: true,
+      created_at: "2026-01-05T00:00:00Z",
+      stages: [
+        {
+          stage_id: "stg-1",
+          stage_seq: 1,
+          code: "BOOKING",
+          label_fr: "Réservation",
+          label_en: "Booking",
+          weight: 100,
+          owner_tier: "INTERNAL",
+          default_offset_days: 0,
+          chain_segment: "MAIN",
+        },
+      ],
+    },
+  ],
+  dictionary_items: [
+    {
+      dictionary_item_id: "di-1",
+      code: "THC",
+      label_en: "Terminal handling",
+      label_fr: "Manutention",
+      category: "PORT",
+      tier: "BASIC",
+      is_active: true,
+      default_price: 1000,
+      currency: "XAF",
+    },
+  ],
+  dictionary_items_generic: [],
+  dossiers: [],
+  dossiers_more: 0,
+  money: { planned: [], billed: [], actual_total: 0, masked: true },
+  containers: {
+    captures_containers: true,
+    container_detail_mode: "GROUPED" as const,
+  },
+};
+
+const ROUTES = {
+  "/service-types": [DOSSIER_360.service_type],
+  [`/service-types/${ST_ID}/360`]: DOSSIER_360,
+  // A failure here would hide the Website tab; the tab is not opened.
+  "/public/services": [],
+  [`/service-types/${ST_ID}/field-sets`]: [
+    {
+      service_type_field_set_id: "fs-1",
+      version: 2,
+      is_active: false,
+      field_count: 1,
+    },
+  ],
+  [`/service-types/${ST_ID}/field-sets/fs-1`]: {
+    service_type_field_set_id: "fs-1",
+    version: 2,
+    is_active: false,
+    fields: [
+      {
+        service_type_field_id: "f-1",
+        key: "BL_NO",
+        label_en: "Bill of lading number",
+        label_fr: "Numéro de connaissement",
+        data_type: "TEXT",
+        is_required: false,
+        is_client_visible: false,
+        is_active: true,
+        is_system: false,
+      },
+    ],
+  },
+  [`/milestones/assumptions/${ST_ID}`]: [
+    { code: "CUSTOMS_HOURS", text_fr: "Douane 07h30", text_en: "Customs 07:30" },
+  ],
+};
+
+function mountDossier(actions: Record<string, string[]>, tab: string) {
+  return renderScreen(
+    shell(
+      actions,
+      <ServiceTypeDossier
+        serviceTypeId={ST_ID}
+        onEdit={() => {}}
+        onPublishTemplate={() => {}}
+        onEditPolicy={() => {}}
+      />,
+    ),
+    { routes: ROUTES, path: `/?tab=${tab}` },
+  );
+}
+
+const button = (name: RegExp | string) =>
+  screen.queryByRole("button", { name });
+
+beforeEach(() => {
+  fixtures.current = {};
+});
+
+describe("Service Types list · New service type", () => {
+  it("is not drawn for a role that can only read", async () => {
+    renderScreen(shell(READER, <ServiceTypesPage />), {
+      routes: ROUTES,
+      path: `/?focus=${ST_ID}`,
+    });
+    await screen.findByRole("heading", { name: /Service Types/i });
+    await screen.findByRole("heading", { name: "Sea freight" });
+    expect(button(/New service type/i)).not.toBeInTheDocument();
+    // The dossier beside it carries no Edit or Archive either.
+    expect(button(/^Edit$/)).not.toBeInTheDocument();
+    expect(button(/^Archive$/)).not.toBeInTheDocument();
+  });
+
+  it("is still drawn for a role that holds create, with Edit and Archive on the dossier", async () => {
+    renderScreen(shell(EDITOR, <ServiceTypesPage />), {
+      routes: ROUTES,
+      path: `/?focus=${ST_ID}`,
+    });
+    expect(await screen.findByRole("button", { name: /New service type/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Edit$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Archive$/ })).toBeInTheDocument();
+  });
+
+  it("splits Edit (edit) from Archive (delete)", async () => {
+    renderScreen(
+      shell({ ...EDITOR, "MOD-29": ["view", "edit"] }, <ServiceTypesPage />),
+      { routes: ROUTES, path: `/?focus=${ST_ID}` },
+    );
+    expect(await screen.findByRole("button", { name: /^Edit$/ })).toBeInTheDocument();
+    expect(button(/^Archive$/)).not.toBeInTheDocument();
+    expect(button(/New service type/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("Service type dossier · Overview", () => {
+  it("shows the name as text and the quote card as text for a reader", async () => {
+    mountDossier(READER, "Overview");
+    await screen.findByRole("heading", { name: "Sea freight" });
+    expect(button(/Service name/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /Quote form card/i })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Sea freight").length).toBeGreaterThan(1);
+  });
+
+  it("keeps the inline name and the quote card for an editor", async () => {
+    mountDossier(EDITOR, "Overview");
+    expect(await screen.findByRole("button", { name: /Service name/i })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /Quote form card/i })).toBeInTheDocument();
+  });
+});
+
+describe("Service type dossier · Milestones", () => {
+  it("draws no Publish, no Scheduling policy and no stage rename for a reader", async () => {
+    mountDossier(READER, "Milestones");
+    await screen.findByText(/Version 1/);
+    expect(button(/Publish new version/i)).not.toBeInTheDocument();
+    expect(button(/Scheduling policy/i)).not.toBeInTheDocument();
+    expect(button(/BOOKING French label/i)).not.toBeInTheDocument();
+    expect(button(/BOOKING English label/i)).not.toBeInTheDocument();
+    // The stage itself is still on the page.
+    expect(screen.getByText("Réservation")).toBeInTheDocument();
+  });
+
+  it("draws all three for a role holding MOD-31 create and edit and MOD-70 edit", async () => {
+    mountDossier(EDITOR, "Milestones");
+    expect(await screen.findByRole("button", { name: /Publish new version/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Scheduling policy/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /BOOKING French label/i })).toBeInTheDocument();
+  });
+
+  it("asks MOD-70 for the policy and MOD-31 for the template, not MOD-29", async () => {
+    mountDossier(
+      { ...READER, "MOD-29": ["view", "create", "edit", "delete"], "MOD-70": ["view", "edit"] },
+      "Milestones",
+    );
+    await screen.findByText(/Version 1/);
+    expect(screen.getByRole("button", { name: /Scheduling policy/i })).toBeInTheDocument();
+    expect(button(/Publish new version/i)).not.toBeInTheDocument();
+  });
+
+  it("offers Publish first template on the banner only to a role that can create a template", async () => {
+    const noTemplate = {
+      ...DOSSIER_360,
+      readiness: { ...DOSSIER_360.readiness, has_active_template: false },
+      templates: [],
+    };
+    const routes = { ...ROUTES, [`/service-types/${ST_ID}/360`]: noTemplate };
+    const { unmount } = renderScreen(
+      shell(
+        READER,
+        <ServiceTypeDossier
+          serviceTypeId={ST_ID}
+          onEdit={() => {}}
+          onPublishTemplate={() => {}}
+          onEditPolicy={() => {}}
+        />,
+      ),
+      { routes, path: "/?tab=Overview" },
+    );
+    await screen.findByText(/No milestone template/i);
+    expect(button(/Publish first template/i)).not.toBeInTheDocument();
+    unmount();
+    renderScreen(
+      shell(
+        EDITOR,
+        <ServiceTypeDossier
+          serviceTypeId={ST_ID}
+          onEdit={() => {}}
+          onPublishTemplate={() => {}}
+          onEditPolicy={() => {}}
+        />,
+      ),
+      { routes, path: "/?tab=Overview" },
+    );
+    expect(await screen.findByRole("button", { name: /Publish first template/i })).toBeInTheDocument();
+  });
+});
+
+describe("Service type dossier · Dictionary", () => {
+  it("shows the tier as a label and draws no Core tick, Remove or finder for a reader", async () => {
+    mountDossier(READER, "Dictionary");
+    await screen.findByText("THC");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(button(/Remove THC/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Add a line to this service/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps all three for an editor", async () => {
+    mountDossier(EDITOR, "Dictionary");
+    await screen.findByText("THC");
+    expect(screen.getByRole("checkbox")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Remove THC/i })).toBeInTheDocument();
+    expect(screen.getByText(/Add a line to this service/i)).toBeInTheDocument();
+  });
+});
+
+describe("Service type dossier · Details (the form)", () => {
+  it("draws no version, publish, retire or add buttons for a reader, and no Actions column", async () => {
+    mountDossier(READER, "Details");
+    await screen.findByText("BL_NO");
+    expect(button(/New version from live|Create first version/i)).not.toBeInTheDocument();
+    expect(button(/^Publish v/i)).not.toBeInTheDocument();
+    expect(button(/^Delete$|^Retire$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /Actions/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Label for BL_NO/i)).not.toBeInTheDocument();
+    // The container switches show the setting and cannot change it.
+    expect(screen.getByRole("checkbox", { name: /moves containers/i })).toBeDisabled();
+  });
+
+  it("draws them for an editor", async () => {
+    mountDossier(EDITOR, "Details");
+    await screen.findByText("BL_NO");
+    expect(screen.getByRole("button", { name: /New version from live|Create first version/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Publish v2/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Delete$/ })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Actions/i })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /moves containers/i })).toBeEnabled();
+  });
+});
+
+describe("Service type dossier · Assumptions", () => {
+  it("draws no Add, Remove or Publish register for a reader, and the text cannot be typed into", async () => {
+    mountDossier(READER, "Assumptions");
+    await screen.findByDisplayValue("CUSTOMS_HOURS");
+    expect(button(/Add an assumption/i)).not.toBeInTheDocument();
+    expect(button(/Publish register/i)).not.toBeInTheDocument();
+    expect(button(/^Remove /i)).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("CUSTOMS_HOURS")).toBeDisabled();
+  });
+
+  it("draws them for a role holding MOD-31 edit", async () => {
+    mountDossier(EDITOR, "Assumptions");
+    await screen.findByDisplayValue("CUSTOMS_HOURS");
+    expect(screen.getByRole("button", { name: /Add an assumption/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Publish register/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Remove /i })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByDisplayValue("CUSTOMS_HOURS")).toBeEnabled());
+  });
+
+  it("is MOD-31 that decides, not MOD-29", async () => {
+    mountDossier({ ...READER, "MOD-29": ["view", "create", "edit", "delete"] }, "Assumptions");
+    await screen.findByDisplayValue("CUSTOMS_HOURS");
+    expect(button(/Publish register/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("Service type dossier · Website", () => {
+  const WEB = {
+    profile: {
+      service_type_id: ST_ID,
+      short_description_fr: "Court",
+      short_description_en: "Short",
+      long_description_fr: "Long",
+      long_description_en: "Long",
+      highlights_fr: ["a"],
+      highlights_en: ["a"],
+      slug_fr: "fret",
+      slug_en: "freight",
+      cover_vault_id: null,
+      gallery_vault_ids: [],
+      is_published: false,
+      cover_allowed: false,
+    },
+    faq: [],
+    related: [],
+    readiness: {
+      name_en_present: true,
+      short_fr: true,
+      short_en: true,
+      long_fr: true,
+      long_en: true,
+      slug_fr: true,
+      slug_en: true,
+      cover: { present: false, allowed: false },
+      publishable: false,
+      missing: ["cover_image"],
+    },
+    service_type: { is_active: true, name_fr: "Fret maritime", name_en: "Sea freight" },
+  };
+  const routes = {
+    ...ROUTES,
+    [`/service-types/${ST_ID}/web`]: WEB,
+    "/service-types/web/groups": [],
+    "/service-types/web/routing": [],
+  };
+
+  it("draws no Save, Publish, Add highlight or upload for a reader", async () => {
+    renderScreen(
+      shell(
+        READER,
+        <ServiceTypeDossier
+          serviceTypeId={ST_ID}
+          onEdit={() => {}}
+          onPublishTemplate={() => {}}
+          onEditPolicy={() => {}}
+        />,
+      ),
+      { routes, path: "/?tab=Website" },
+    );
+    await screen.findByTestId("web-profile-editor");
+    expect(button(/^Save$/)).not.toBeInTheDocument();
+    expect(button(/^Publish$/)).not.toBeInTheDocument();
+    expect(button(/Draft with AI/i)).not.toBeInTheDocument();
+    expect(button(/Add highlight/i)).not.toBeInTheDocument();
+    expect(button(/^Manage$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Add gallery image/i)).not.toBeInTheDocument();
+  });
+
+  it("draws them for an editor", async () => {
+    renderScreen(
+      shell(
+        EDITOR,
+        <ServiceTypeDossier
+          serviceTypeId={ST_ID}
+          onEdit={() => {}}
+          onPublishTemplate={() => {}}
+          onEditPolicy={() => {}}
+        />,
+      ),
+      { routes, path: "/?tab=Website" },
+    );
+    await screen.findByTestId("web-profile-editor");
+    expect(await screen.findByRole("button", { name: /^Save$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Draft with AI/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Add highlight/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Manage$/ })).toBeInTheDocument();
+    expect(screen.getByText(/Add gallery image/i)).toBeInTheDocument();
+  });
+});

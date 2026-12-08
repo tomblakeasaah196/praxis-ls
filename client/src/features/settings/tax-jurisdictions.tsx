@@ -672,6 +672,10 @@ function CodeGroupTable({
   unmapped: UnmappedBy;
 }) {
   const [openKey, setOpenKey] = React.useState<string | null>(null);
+  // Amend rate posts to /codes/supersede: MOD-07 edit (tax_jurisdiction.routes.js).
+  const mayAmend = useCan("MOD-07")("edit");
+  // The Actions column exists only when a row has something in it.
+  const hasActions = mayAmend || groups.some(([, vs]) => vs.length > 1);
   if (!groups.length)
     return (
       <EmptyState
@@ -691,7 +695,7 @@ function CodeGroupTable({
           <TH>Posts (débit → crédit)</TH>
           <TH>Effective</TH>
           <TH>Legal ref</TH>
-          <TH>{tr("Actions")}</TH>
+          {hasActions && <TH>{tr("Actions")}</TH>}
         </TR>
       </THead>
       <TBody>
@@ -719,32 +723,38 @@ function CodeGroupTable({
                 <TD className="text-sm text-muted-foreground">
                   {cur?.legal_reference ? String(cur.legal_reference) : "—"}
                 </TD>
-                <TD>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => onAmend({ code: key, kind, current: cur })}
-                    >
-                      Amend rate
-                    </Button>
-                    {versions.length > 1 && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setOpenKey(isOpen ? null : key)}
-                      >
-                        {isOpen
-                          ? "Hide history"
-                          : `History (${versions.length})`}
-                      </Button>
+                {hasActions && (
+                  <TD>
+                    {(mayAmend || versions.length > 1) && (
+                      <div className="flex gap-2">
+                        {mayAmend && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onAmend({ code: key, kind, current: cur })}
+                          >
+                            Amend rate
+                          </Button>
+                        )}
+                        {versions.length > 1 && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setOpenKey(isOpen ? null : key)}
+                          >
+                            {isOpen
+                              ? "Hide history"
+                              : `History (${versions.length})`}
+                          </Button>
+                        )}
+                      </div>
                     )}
-                  </div>
-                </TD>
+                  </TD>
+                )}
               </TR>
               {isOpen && (
                 <TR>
-                  <TD colSpan={7}>
+                  <TD colSpan={hasActions ? 7 : 6}>
                     <div className="rounded-lg border bg-muted/20 p-3">
                       <span className="mb-2 block text-xs font-medium text-muted-foreground">
                         Version history
@@ -879,6 +889,10 @@ function JurisdictionDossier({ id }: { id: string }) {
   const [amendTarget, setAmendTarget] = React.useState<CodeTarget | null>(null);
   const [rowBusy, setRowBusy] = React.useState(false);
   const [rowError, setRowError] = React.useState<string | null>(null);
+  // Add code is `create`; Activate and Deactivate are `edit` (tax_jurisdiction.routes.js).
+  const can = useCan("MOD-07");
+  const mayAdd = can("create");
+  const mayEdit = can("edit");
 
   const refreshAll = () => {
     d.reload();
@@ -944,19 +958,25 @@ function JurisdictionDossier({ id }: { id: string }) {
               <Pill tone="blue">{currency}</Pill>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => setAddOpen(true)}>
-              Add code
-            </Button>
-            <Button
-              size="sm"
-              variant={active ? "outline" : "default"}
-              loading={rowBusy}
-              onClick={() => setActive(!active)}
-            >
-              {active ? "Deactivate" : "Activate"}
-            </Button>
-          </div>
+          {(mayAdd || mayEdit) && (
+            <div className="flex flex-wrap gap-2">
+              {mayAdd && (
+                <Button size="sm" onClick={() => setAddOpen(true)}>
+                  Add code
+                </Button>
+              )}
+              {mayEdit && (
+                <Button
+                  size="sm"
+                  variant={active ? "outline" : "default"}
+                  loading={rowBusy}
+                  onClick={() => setActive(!active)}
+                >
+                  {active ? "Deactivate" : "Activate"}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

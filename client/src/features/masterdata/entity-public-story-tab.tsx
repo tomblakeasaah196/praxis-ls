@@ -354,14 +354,16 @@ export function EntityPublicStoryTab({
                   )
                 }
               />
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy || !canEdit}
-                onClick={() => setCoverage((p) => p.filter((row) => row._id !== c._id))}
-              >
-                {tr("Remove")}
-              </Button>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setCoverage((p) => p.filter((row) => row._id !== c._id))}
+                >
+                  {tr("Remove")}
+                </Button>
+              )}
               {tried && coverageRule.rowProblems(c).length > 0 && (
                 <p role="alert" className="text-sm text-destructive sm:col-span-4">
                   {coverageRule.rowProblems(c).map(tr).join(" ")}
@@ -377,11 +379,12 @@ export function EntityPublicStoryTab({
               : `${incomplete} ${tr("places are incomplete. Finish them or remove them before saving.")}`}
           </p>
         )}
+        {canEdit && (
         <div className="mt-3 flex gap-2">
           <Button
             size="sm"
             variant="outline"
-            disabled={busy || !canEdit}
+            disabled={busy}
             onClick={() =>
               setCoverage((p) => [
                 ...p,
@@ -393,7 +396,7 @@ export function EntityPublicStoryTab({
           </Button>
           <Button
             size="sm"
-            disabled={busy || !canEdit}
+            disabled={busy}
             onClick={() => {
               // An incomplete row blocks the save with a message (meeting 6,
               // 3.5). It used to be dropped silently, which is how a row typed
@@ -408,6 +411,7 @@ export function EntityPublicStoryTab({
             {tr("Save places")}
           </Button>
         </div>
+        )}
       </section>
 
       <section className="rounded-lg border border-[var(--border)] p-4">
@@ -473,23 +477,26 @@ export function EntityPublicStoryTab({
                 <span className="text-micro uppercase tracking-[0.06em] text-muted-foreground">
                   {f.mode ?? tr("No mode")}
                 </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy || !canEdit}
-                  onClick={() => setFocus((p) => p.filter((_, j) => j !== i))}
-                >
-                  {tr("Remove")}
-                </Button>
+                {canEdit && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setFocus((p) => p.filter((_, j) => j !== i))}
+                  >
+                    {tr("Remove")}
+                  </Button>
+                )}
               </div>
             </li>
           ))}
         </ul>
+        {canEdit && (
         <div className="mt-3 flex gap-2">
           <Button
             size="sm"
             variant="outline"
-            disabled={busy || !canEdit}
+            disabled={busy}
             onClick={() =>
               setFocus((p) => [...p, { label_fr: "", label_en: "", service_type_key: null }])
             }
@@ -498,7 +505,7 @@ export function EntityPublicStoryTab({
           </Button>
           <Button
             size="sm"
-            disabled={busy || !canEdit}
+            disabled={busy}
             onClick={() =>
               save({
                 // A line needs a classification or a label to be worth
@@ -516,6 +523,7 @@ export function EntityPublicStoryTab({
             {tr("Save service focus")}
           </Button>
         </div>
+        )}
       </section>
 
       <section className="rounded-lg border border-[var(--border)] p-4">
@@ -575,16 +583,26 @@ export function EntityPublicStoryTab({
           </Callout>
         )}
         <div className="mt-3">
-          <AssetSlotField
-            slot="entity-cover"
-            ownerId={entityId}
-            currentId={d.public_cover_vault_id}
-            disabled={busy || !canEdit}
-            onChange={() => {
-              story.reload();
-              onSaved();
-            }}
-          />
+          {canEdit ? (
+            <AssetSlotField
+              slot="entity-cover"
+              ownerId={entityId}
+              currentId={d.public_cover_vault_id}
+              disabled={busy}
+              onChange={() => {
+                story.reload();
+                onSaved();
+              }}
+            />
+          ) : d.public_cover_vault_id ? (
+            // No upload, replace or remove for a reader who may not write: the
+            // picture alone, which is what the website serves.
+            <img
+              src={`/api/tenant/public/site/media/${d.public_cover_vault_id}`}
+              alt={tr("Current image")}
+              className="h-14 w-auto max-w-[140px] rounded border border-[var(--border)] bg-[var(--muted)] object-contain"
+            />
+          ) : null}
         </div>
       </section>
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />

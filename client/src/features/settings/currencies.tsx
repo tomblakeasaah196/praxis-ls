@@ -1005,6 +1005,11 @@ function CurrencyDossier({
     { fresh: true },
   );
   const d = asDossier(res.data);
+  // Every write here is MOD-08: `edit` for base, edit, activate and rates,
+  // `delete` for Delete (currency.routes.js).
+  const can = useCan("MOD-08");
+  const mayEdit = can("edit");
+  const mayDelete = can("delete");
   const [confirm, setConfirm] = React.useState<
     null | "base" | "deactivate" | "activate" | "delete" | "release"
   >(null);
@@ -1150,47 +1155,52 @@ function CurrencyDossier({
               <p className="text-sm text-muted-foreground">{c.name}</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {!c.is_base && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setConfirm("base")}
-              >
-                Set as base
-              </Button>
-            )}
-            <Button size="sm" variant="outline" onClick={() => onEdit(c)}>
-              Edit
-            </Button>
-            {!c.is_base &&
-              (c.is_active ? (
+          {(mayEdit || (mayDelete && !c.is_base)) && (
+            <div className="flex flex-wrap gap-2">
+              {mayEdit && !c.is_base && (
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setConfirm("deactivate")}
+                  onClick={() => setConfirm("base")}
                 >
-                  Deactivate
+                  Set as base
                 </Button>
-              ) : (
+              )}
+              {mayEdit && (
+                <Button size="sm" variant="outline" onClick={() => onEdit(c)}>
+                  Edit
+                </Button>
+              )}
+              {mayEdit &&
+                !c.is_base &&
+                (c.is_active ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setConfirm("deactivate")}
+                  >
+                    Deactivate
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setConfirm("activate")}
+                  >
+                    Activate
+                  </Button>
+                ))}
+              {mayDelete && !c.is_base && (
                 <Button
                   size="sm"
-                  variant="outline"
-                  onClick={() => setConfirm("activate")}
+                  variant="ghost"
+                  onClick={() => setConfirm("delete")}
                 >
-                  Activate
+                  Delete
                 </Button>
-              ))}
-            {!c.is_base && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setConfirm("delete")}
-              >
-                Delete
-              </Button>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
         {actionErr && (
           <div className="mt-3">
@@ -1309,7 +1319,7 @@ function CurrencyDossier({
                   </div>
                 )
               )}
-              {!fixed && (
+              {!fixed && mayEdit && (
                 <div className="ml-auto">
                   <Button
                     size="sm"
@@ -1326,13 +1336,15 @@ function CurrencyDossier({
                 tone="warn"
                 className="mb-3"
                 action={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setConfirm("release")}
-                  >
-                    {tr("Follow the feed again")}
-                  </Button>
+                  mayEdit && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setConfirm("release")}
+                    >
+                      {tr("Follow the feed again")}
+                    </Button>
+                  )
                 }
               >
                 {`${tr("A manual rate stands")}: 1 ${code} = ${fmtQuoted(standing.rate)} ${d.base} (${dateFmt(standing.as_of_date)}${standing.set_by_name ? ` · ${standing.set_by_name}` : ""}). ${tr("The daily feed does not replace it until you release it.")}`}
@@ -1663,6 +1675,8 @@ function SyncStatusBanner({ status }: { status: SyncStatus | null }) {
 
 export function CurrenciesPage() {
   const can = useCan("MOD-08");
+  const mayEdit = can("edit");
+  const mayEditSettings = can("edit", "MOD-70");
   const cur = useList<Currency>("/currencies?all=1&usage=1");
   // Sync-status drives the freshness banner (audit #6). The old unused
   // `/currencies/rates` prefetch (audit #10) was removed — the page never
@@ -1781,25 +1795,32 @@ export function CurrenciesPage() {
         title="Currencies & FX"
         description="Add currencies from the world library, set your base, sync live rates, and open a 360 on any one. A manual rate stands until you release it; the CFA franc ↔ euro parity is fixed."
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSettingsOpen(true)}
-            >
-              ⚙ Settings
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              loading={syncing}
-              onClick={syncNow}
-              disabled={activeCodes.length < 2}
-            >
-              Sync now
-            </Button>
-            {can("edit") && <Button onClick={() => setAddOpen(true)}>Add currency</Button>}
-          </div>
+          (mayEdit || mayEditSettings) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* The provider key is a Settings hub value: PUT and Test are MOD-70 edit. */}
+              {mayEditSettings && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  ⚙ Settings
+                </Button>
+              )}
+              {mayEdit && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={syncing}
+                  onClick={syncNow}
+                  disabled={activeCodes.length < 2}
+                >
+                  Sync now
+                </Button>
+              )}
+              {can("edit") && <Button onClick={() => setAddOpen(true)}>Add currency</Button>}
+            </div>
+          )
         }
       />
       <HubTabs />

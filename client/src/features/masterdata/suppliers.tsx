@@ -103,6 +103,8 @@ function SupplierForm({
     (t) => t.is_active !== false || t.supplier_type_id === typeId,
   );
   const [promptFor, promptDialog] = usePrompt();
+  // POST /supplier-types is `create` on Suppliers (MOD-04), not `edit`.
+  const canAddCategory = useCan("MOD-04")("create");
 
   /** Inline "Add a category…" — create in the registry, then select it. */
   async function addCategory() {
@@ -258,7 +260,7 @@ function SupplierForm({
               right control; SearchSelect earns its keep past ~20 rows. */}
           <Field
             label={tr("Category")}
-            about={tr("From the supplier categories registry: add one inline if it is missing.")}
+            about={canAddCategory ? tr("From the supplier categories registry: add one inline if it is missing.") : undefined}
           >
             <div className="flex items-center gap-2">
               <Select
@@ -273,15 +275,17 @@ function SupplierForm({
                   </option>
                 ))}
               </Select>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={addCategory}
-                title={tr("Add a Category")}
-              >
-                +
-              </Button>
+              {canAddCategory && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={addCategory}
+                  title={tr("Add a Category")}
+                >
+                  +
+                </Button>
+              )}
             </div>
           </Field>
           {/* #29 — every method the vendor accepts, not one. Checkboxes rather

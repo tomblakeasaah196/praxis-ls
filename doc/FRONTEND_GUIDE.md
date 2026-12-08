@@ -1624,7 +1624,20 @@ module. Done so far: invoices, journals, payroll runs, purchase orders and
 requests, cash requests, costings, quotations, proposals, enquiries,
 operations files, transit orders, delivery notes, employment contracts,
 vacancies, training sessions, outbound orders, warehouse equipment, and fleet
-work orders, dispatch and incidents.
+work orders, dispatch and incidents. Master Data was swept whole on
+08/12/2026, row actions and 360 buttons included: Clients and Suppliers
+(MOD-03, MOD-04, with the Client 360's portal tab, account manager and sent
+files on MOD-29, MOD-52 and MOD-64C), Corporate Entities (MOD-01), Treasury
+(MOD-09), Currencies (MOD-08), Tax Jurisdictions (MOD-07), Service Types
+(MOD-29, MOD-31), Expense Rates (MOD-10) and the Financial Dictionary (MOD-05).
+Each has an `*.access.test.tsx` that proves a View-only role is offered no write
+control and a role holding the grant still is.
+
+**A control the reader cannot use leaves no gap.** When a write button is the
+only thing in its wrapper, the wrapper goes with it: an empty `flex` row, a
+lone separator or an "Actions" column with nothing under it is the same
+defect with less to click. A figure that was a button (a rate cell) becomes
+plain text.
 
 **A status change asks for a different grant per target state.** `POST
 /payroll/:id/status` is `edit` to submit a run and `approve` to approve it, so

@@ -45,6 +45,7 @@ import { errMsg, useList, type Row } from "@/lib/use-resource";
 import { useToast } from "@/components/ui/toast";
 import { cell } from "@/lib/format";
 import * as api from "@/lib/treasury-api";
+import { useCan } from "@/lib/route-access";
 import { NewCategoryModal } from "./new-category-modal";
 
 /** PG numerics arrive as strings ("15000000.00"); the number inputs want a
@@ -83,6 +84,9 @@ export function AccountModal({
   onSaved: (row: api.TreasuryAccountRich) => void;
 }) {
   const isEdit = editing !== null && editing !== undefined;
+  // "Mark as primary" is a second call, POST /:id/primary, which is `edit`:
+  // a role that may only create an account is not offered a flag it cannot set.
+  const canMarkPrimary = useCan("MOD-09")("edit");
   const { rows: entities } = useList("/entities");
   const [cats, setCats] = React.useState<api.TreasuryCategory[] | null>(null);
   React.useEffect(() => {
@@ -652,7 +656,7 @@ export function AccountModal({
             </Field>
           </fieldset>
 
-          {!isEdit && (
+          {!isEdit && canMarkPrimary && (
             <Checkbox
               checked={markPrimary}
               onCheckedChange={(v) => setMarkPrimary(v === true)}

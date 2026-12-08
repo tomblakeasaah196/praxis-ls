@@ -28,6 +28,7 @@ import { errMsg } from "@/lib/use-resource";
 import { money, dateFmt } from "@/lib/format";
 import * as recon from "@/lib/reconciliation-api";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { useCan } from "@/lib/route-access";
 
 /**
  * BEAC notes and coins, largest first.
@@ -65,8 +66,18 @@ export function CashCountSheet({
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
+  // MOD-09: recording a count is `create`; attesting and cancelling are `edit`;
+  // approving is `approve`. Issuing the sheet only renders the record (`view`).
+  const can = useCan("MOD-09");
+  const canCreate = can("create");
+  const canEdit = can("edit");
+  const canApprove = can("approve");
 
   const activeDenominations = React.useMemo(() => getDenominationsForCurrency(currency), [currency]);
+
+  /** DRAFT only offers Attest and Cancel (`edit`); the rest always carry Issue sheet. */
+  const hasRowActions = (row: recon.CashCount) =>
+    row.status === "DRAFT" ? canEdit : row.status === "ATTESTED" || row.status === "APPROVED_LOCKED";
 
   const load = React.useCallback(async () => {
     try {
@@ -133,6 +144,7 @@ export function CashCountSheet({
 
   return (
     <div className="space-y-6">
+      {canCreate && (
       <section className="space-y-3 rounded-xl border bg-card p-4">
         <div>
           <h3 className="text-sm font-medium">{tr("Count the cash")}</h3>
@@ -230,6 +242,7 @@ export function CashCountSheet({
           {busy ? tr("Saving…") : tr("Record this count")}
         </Button>
       </section>
+      )}
 
       <section className="space-y-3 rounded-xl border bg-card p-4">
         <h3 className="text-sm font-medium">{tr("Counts")}</h3>
@@ -238,7 +251,7 @@ export function CashCountSheet({
         ) : history.length === 0 ? (
           <EmptyState
             title={tr("No counts recorded yet")}
-            hint={tr("The first count establishes what the drawer actually holds against what the books say.")}
+            hint={canCreate ? tr("The first count establishes what the drawer actually holds against what the books say.") : undefined}
           />
         ) : (
           <div className="overflow-x-auto rounded-lg border">
@@ -250,7 +263,9 @@ export function CashCountSheet({
                   <th className="px-3 py-2 text-right font-medium">{tr("Ledger")}</th>
                   <th className="px-3 py-2 text-right font-medium">{tr("Difference")}</th>
                   <th className="px-3 py-2 text-left font-medium">{tr("Status")}</th>
-                  <th className="px-3 py-2 text-right font-medium">{tr("Actions")}</th>
+                  {history.some(hasRowActions) && (
+                    <th className="px-3 py-2 text-right font-medium">{tr("Actions")}</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -277,9 +292,11 @@ export function CashCountSheet({
                           </span>
                         )}
                       </td>
+                      {history.some(hasRowActions) && (
                       <td className="px-3 py-1.5 text-right">
+                        {hasRowActions(row) && (
                         <div className="flex items-center justify-end gap-1.5">
-                          {row.status === "DRAFT" && (
+                          {row.status === "DRAFT" && canEdit && (
                             <>
                               <Button
                                 variant="outline"
@@ -317,6 +334,7 @@ export function CashCountSheet({
                           )}
                           {row.status === "ATTESTED" && (
                             <>
+                              {canApprove && (
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -328,6 +346,7 @@ export function CashCountSheet({
                               >
                                 {tr("Approve")}
                               </Button>
+                              )}
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -339,6 +358,7 @@ export function CashCountSheet({
                               >
                                 {tr("Issue sheet")}
                               </Button>
+                              {canEdit && (
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -360,6 +380,7 @@ export function CashCountSheet({
                               >
                                 {tr("Cancel")}
                               </Button>
+                              )}
                             </>
                           )}
                           {row.status === "APPROVED_LOCKED" && (
@@ -376,7 +397,9 @@ export function CashCountSheet({
                             </Button>
                           )}
                         </div>
+                        )}
                       </td>
+                      )}
                     </tr>
                   );
                 })}

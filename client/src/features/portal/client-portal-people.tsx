@@ -22,6 +22,7 @@
  * who cannot read it. The API is the authority for create/edit.
  */
 import * as React from "react";
+import { useCan } from "@/lib/route-access";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import { errMsg, isFeatureDisabled, useResource } from "@/lib/use-resource";
@@ -153,6 +154,12 @@ export function ClientPortalPeople({
 }) {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
+  // POST /portal/clients/:id/people is `create` on MOD-29; editing, inviting
+  // again and revoking are `edit`. Sharing a link already on screen writes
+  // nothing, so it stays for a reader.
+  const can = useCan("MOD-29");
+  const mayAdd = can("create");
+  const mayEdit = can("edit");
   const people = useResource(() => tenant<People>(peoplePath(clientId)), [clientId], { fresh: true });
   const [inviting, setInviting] = React.useState(false);
   const [editing, setEditing] = React.useState<PortalPerson | null>(null);
@@ -239,9 +246,10 @@ export function ClientPortalPeople({
   }
 
   /** The row's less-used actions — the invitation when it is not the visible one, sharing the sign-in link, and Remove, last. */
-  const menu = (p: PortalPerson, withInvite: boolean) => (
+  const menu = (p: PortalPerson, withInvite: boolean) =>
+    !mayEdit && !(p.sign_in_url && p.sign_in !== "DISABLED") ? null : (
     <MoreMenu label={tv("Actions for {{name}}", { name: displayName(p) })} disabled={busy === p.portal_access_id}>
-      {withInvite && canInvite(p) ? (
+      {mayEdit && withInvite && canInvite(p) ? (
         <>
           <DropdownItem onSelect={() => void invite(p)}>{inviteLabel(p)}</DropdownItem>
           <DropdownSeparator />
@@ -254,9 +262,11 @@ export function ClientPortalPeople({
           <DropdownSeparator />
         </>
       ) : null}
-      <DropdownItem destructive onSelect={() => void remove(p)}>
-        {tr("Remove access")}
-      </DropdownItem>
+      {mayEdit ? (
+        <DropdownItem destructive onSelect={() => void remove(p)}>
+          {tr("Remove access")}
+        </DropdownItem>
+      ) : null}
     </MoreMenu>
   );
 
@@ -265,7 +275,7 @@ export function ClientPortalPeople({
       <PortalSectionHeader
         title={tr("Who can sign in")}
         action={
-          people.data ? (
+          people.data && mayAdd ? (
             <Button size="sm" variant="outline" icon={null} onClick={() => setInviting(true)}>
               {tr("+ Invite")}
             </Button>
@@ -279,8 +289,8 @@ export function ClientPortalPeople({
       ) : members.length === 0 ? (
         <EmptyState
           title={tr("Nobody at this client can sign in yet")}
-          hint={tr("Invite their main contact. They get an email to set a password, and can then add their own colleagues.")}
-          action={<Button onClick={() => setInviting(true)}>{tr("Invite someone")}</Button>}
+          hint={mayAdd ? tr("Invite their main contact. They get an email to set a password, and can then add their own colleagues.") : undefined}
+          action={mayAdd ? <Button onClick={() => setInviting(true)}>{tr("Invite someone")}</Button> : undefined}
         />
       ) : (
         <ResponsiveList
@@ -296,9 +306,11 @@ export function ClientPortalPeople({
               ]}
               actions={
                 <>
-                  <Button size="sm" variant="outline" icon={null} onClick={() => setEditing(p)}>
-                    {tr("Edit")}
-                  </Button>
+                  {mayEdit ? (
+                    <Button size="sm" variant="outline" icon={null} onClick={() => setEditing(p)}>
+                      {tr("Edit")}
+                    </Button>
+                  ) : null}
                   {menu(p, true)}
                 </>
               }
@@ -357,7 +369,7 @@ export function ClientPortalPeople({
                   <div className="whitespace-nowrap">
                     <Pill tone={SIGN_IN_TONE[p.sign_in]}>{tr(SIGN_IN_LABEL[p.sign_in])}</Pill>
                   </div>
-                  {canInvite(p) ? (
+                  {canInvite(p) && mayEdit ? (
                     <button
                       type="button"
                       disabled={busy === p.portal_access_id}
@@ -385,9 +397,11 @@ export function ClientPortalPeople({
                 </Td>
                 <Td r>
                   <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                    <Button size="sm" variant="ghost" icon={null} onClick={() => setEditing(p)}>
-                      {tr("Edit")}
-                    </Button>
+                    {mayEdit ? (
+                      <Button size="sm" variant="ghost" icon={null} onClick={() => setEditing(p)}>
+                        {tr("Edit")}
+                      </Button>
+                    ) : null}
                     {menu(p, true)}
                   </div>
                 </Td>
@@ -851,6 +865,9 @@ export function ClientOnboarding({ clientId }: { clientId: string }) {
   const toast = useToast();
   const compact = useIsCompact();
   const path = `/portal/clients/${encodeURIComponent(clientId)}/onboarding`;
+  // Ticking a step is POST .../onboarding/:stepKey: `edit` on MOD-29. A reader
+  // still sees which steps are done, as ticks they cannot change.
+  const mayEdit = useCan("MOD-29")("edit");
   const onb = useResource(() => tenant<Onboarding>(path), [clientId], { fresh: true });
   // Optimistic ticks: a checklist that waits a round trip before the box fills
   // reads as broken. The server's answer replaces them on reload.
@@ -925,7 +942,7 @@ export function ClientOnboarding({ clientId }: { clientId: string }) {
                   type="button"
                   className={PHONE_ROW}
                   aria-pressed={s.done}
-                  disabled={busy === s.step_key}
+                  disabled={busy === s.step_key || !mayEdit}
                   onClick={() => void toggle(s)}
                 >
                   <span
@@ -961,7 +978,7 @@ export function ClientOnboarding({ clientId }: { clientId: string }) {
               <li key={s.step_key} className="flex items-center gap-3 px-3 py-1.5 text-sm">
                 <Checkbox
                   checked={s.done}
-                  disabled={busy === s.step_key}
+                  disabled={busy === s.step_key || !mayEdit}
                   onCheckedChange={() => void toggle(s)}
                   label={<span className={s.done ? "text-muted-foreground" : "text-foreground"}>{label(s)}</span>}
                   className="min-w-0 flex-1 items-center"

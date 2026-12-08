@@ -574,7 +574,7 @@ export function ClientsPage() {
         error={error}
         loading={loading}
         rowKey={(r) => r.client_id}
-        onRowClick={(r) => setEditing(r)}
+        onRowClick={can("edit") ? (r) => setEditing(r) : undefined}
         empty={{
           title: "No clients yet",
           hint: "Add your first customer to start quoting and invoicing.",

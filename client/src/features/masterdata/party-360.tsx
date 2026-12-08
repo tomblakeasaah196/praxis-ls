@@ -43,9 +43,11 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { withClears } from "@/lib/clear-on-edit";
 import {
   SCAN_ACCEPT,
+  openVaultDoc,
   scanFileProblem,
   readFileAsDataUrl,
 } from "@/lib/vault-file";
+import { EyeIcon } from "@/components/ui/icons";
 import * as api from "@/lib/masterdata-api";
 import { DiscardDraftClient } from "./client-discard";
 import { useUrlTab } from "@/lib/use-url-tab";
@@ -563,6 +565,7 @@ function AddDocumentModal({
   partyId,
   isClient,
   typeOptions,
+  canAttach,
   onClose,
   onAdded,
 }: {
@@ -570,6 +573,9 @@ function AddDocumentModal({
   partyId: string;
   isClient: boolean;
   typeOptions: { value: string; label: string }[];
+  /** Attaching the file is a second write (`edit` on the party, `create` in the
+   *  vault); without both, the form records the paper and draws no file box. */
+  canAttach: boolean;
   onClose: () => void;
   onAdded: (fileAttached: boolean) => void;
 }) {
@@ -705,17 +711,19 @@ function AddDocumentModal({
           </Field>
         </div>
 
-        <FileDrop
-          label="Document File"
-          file={file}
-          onPick={pick}
-          accept={SCAN_ACCEPT}
-          disabled={busy}
-          error={fileError}
-          uploadProgress={uploadProgress}
-          uploadSuccess={uploadSuccess}
-          hint="PDF or image, up to 25 MB. You can attach it later from the row."
-        />
+        {canAttach && (
+          <FileDrop
+            label="Document File"
+            file={file}
+            onPick={pick}
+            accept={SCAN_ACCEPT}
+            disabled={busy}
+            error={fileError}
+            uploadProgress={uploadProgress}
+            uploadSuccess={uploadSuccess}
+            hint="PDF or image, up to 25 MB. You can attach it later from the row."
+          />
+        )}
 
         {error && <ErrorState message={error} />}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -1338,11 +1346,15 @@ function PendingChangesCard({
   kind,
   partyId,
   onAct,
+  canDecide,
 }: {
   items: api.PendingChange[];
   kind: api.PartyKind;
   partyId: string;
   onAct: (fn: () => Promise<unknown>, ok: string) => void;
+  /** Approve and Reject are the party's `approve` grant; without it the card
+   *  only says what is waiting. */
+  canDecide: boolean;
 }) {
   if (!items || items.length === 0) return null;
   return (
@@ -1360,38 +1372,42 @@ function PendingChangesCard({
               {enumLabel(c.change_type)}
               {c.reason ? ` · ${c.reason}` : ""}
             </span>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  onAct(
-                    () => api.approveChange(kind, partyId, c.change_request_id),
-                    "Change approved",
-                  )
-                }
-              >
-                Approve
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  onAct(
-                    () => api.rejectChange(kind, partyId, c.change_request_id),
-                    "Change rejected",
-                  )
-                }
-              >
-                Reject
-              </Button>
-            </div>
+            {canDecide && (
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    onAct(
+                      () => api.approveChange(kind, partyId, c.change_request_id),
+                      "Change approved",
+                    )
+                  }
+                >
+                  Approve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    onAct(
+                      () => api.rejectChange(kind, partyId, c.change_request_id),
+                      "Change rejected",
+                    )
+                  }
+                >
+                  Reject
+                </Button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
-      <p className="mt-2 micro">
-        Maker-checker: the person who raised a change cannot approve it.
-      </p>
+      {canDecide && (
+        <p className="mt-2 micro">
+          Maker-checker: the person who raised a change cannot approve it.
+        </p>
+      )}
     </div>
   );
 }
@@ -1727,6 +1743,21 @@ export function PartyDossier({
   // client, MOD-04 for a supplier. POST is `create`, PATCH `edit`, DELETE
   // `delete` (master/_shared/nested.js).
   const canWrite = useCan(kind === "client" ? "MOD-03" : "MOD-04");
+  // What each header button posts to, by the grant the route asks
+  // (`client_master.routes.js`, `supplier_master.routes.js`):
+  //   Edit, Activate / Deactivate  PATCH /:id                 `edit`
+  //   Verify, Block, Unblock, Merge, Approve / Reject
+  //                                POST /:id/verify | block | …  `approve`
+  //   Discard draft                DELETE /:id                `delete`
+  //   Convert                      POST /<other>/convert-from-… `create` on the OTHER register
+  //   Copy from origin             POST /:id/copy-from-origin `edit`
+  //   Attach or replace a scan     the vault takes the file (MOD-64 `create`),
+  //                                then PATCH the document    `edit`
+  const mayEdit = canWrite("edit");
+  const mayApprove = canWrite("approve");
+  const mayDiscard = canWrite("delete");
+  const mayConvert = canWrite("create", kind === "client" ? "MOD-04" : "MOD-03");
+  const mayAttach = mayEdit && canWrite("create", "MOD-64");
   // Compose is a send on Mail: POST /mail/send asks MOD-72 `create`.
   const canMail = useCanUseModule("MOD-72") && canWrite("create", "MOD-72");
   const [aging, setAging] = React.useState<{
@@ -1793,6 +1824,23 @@ export function PartyDossier({
   }));
   // Conversion bridge (§6): the linked opposite-kind counterpart, if any.
   const linkedId = isClient ? p.linked_supplier_id : p.linked_client_id;
+  // Which header buttons this reader is offered: the row is drawn only if at
+  // least one is, so a read-only role gets no empty wrapper.
+  const showVerify =
+    mayApprove && comp.can_verify && p.verification_status !== "VERIFIED";
+  const showDiscard =
+    isClient && p.registration_status === "DRAFT" && mayDiscard;
+  const showBridge = linkedId
+    ? isClient
+      ? canOpenSuppliers
+      : canOpenClients
+    : mayConvert;
+  const hasHeaderActions =
+    canMail || mayEdit || showVerify || showDiscard || mayApprove || showBridge;
+  // The Documents table's File column: for a reader who may not attach, only
+  // when some row has a file to view.
+  const showFileColumn =
+    mayAttach || (d.documents ?? []).some((doc) => !!doc.vault_id);
   const openParty = (targetKind: api.PartyKind, id?: string | null) =>
     navigate(
       `/master/${targetKind === "client" ? "clients" : "suppliers"}${id ? `?focus=${encodeURIComponent(id)}` : ""}`,
@@ -1958,6 +2006,7 @@ export function PartyDossier({
               </p>
             )}
           </div>
+          {hasHeaderActions && (
           <div className="flex flex-wrap items-center gap-2">
             {canMail && (
               <MailIconButton
@@ -1965,10 +2014,12 @@ export function PartyDossier({
                 className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               />
             )}
-            <Button size="sm" variant="ghost" onClick={onEdit}>
-              Edit
-            </Button>
-            {comp.can_verify && p.verification_status !== "VERIFIED" && (
+            {mayEdit && (
+              <Button size="sm" variant="ghost" onClick={onEdit}>
+                Edit
+              </Button>
+            )}
+            {showVerify && (
               <Button
                 size="sm"
                 variant="outline"
@@ -1981,7 +2032,7 @@ export function PartyDossier({
               </Button>
             )}
             {/* Lifecycle on/off (registration_status), independent of the hard block below. */}
-            {p.registration_status === "ACTIVE" ? (
+            {!mayEdit ? null : p.registration_status === "ACTIVE" ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -2013,7 +2064,7 @@ export function PartyDossier({
             )}
             {/* Meeting 6, 3.6: a DRAFT client with no history can be
                 discarded; with history it says "Deactivate instead". */}
-            {isClient && p.registration_status === "DRAFT" && (
+            {showDiscard && (
               <DiscardDraftClient
                 clientId={partyId}
                 name={p.name}
@@ -2027,7 +2078,7 @@ export function PartyDossier({
                 onDiscarded={onChanged}
               />
             )}
-            {blocked ? (
+            {!mayApprove ? null : blocked ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -2048,10 +2099,9 @@ export function PartyDossier({
               </Button>
             )}
             {/* Conversion bridge (§6): once linked, View the counterpart instead of re-converting. */}
-            {linkedId ? (
+            {!showBridge ? null : linkedId ? (
               // The counterpart is the OTHER register: offered only to someone
               // who can open it.
-              (isClient ? canOpenSuppliers : canOpenClients) && (
               <Button
                 size="sm"
                 variant="ghost"
@@ -2061,8 +2111,9 @@ export function PartyDossier({
               >
                 {isClient ? "View supplier" : "View client"}
               </Button>
-              )
             ) : (
+              // Converting creates a draft in the OTHER register, so it asks
+              // that register's `create`.
               <Button
                 size="sm"
                 variant="ghost"
@@ -2072,6 +2123,7 @@ export function PartyDossier({
               </Button>
             )}
           </div>
+          )}
         </div>
         {blocked && p.hard_block_reason && (
           <div className="mt-3 rounded-lg border border-bad/40 bg-bad-fill/40 px-3 py-2 text-sm text-foreground">
@@ -2092,13 +2144,14 @@ export function PartyDossier({
         kind={kind}
         onOpen={(id) => openParty(kind, id)}
         onMerge={(c) => setMerging(c)}
-        canMerge
+        canMerge={mayApprove}
       />
       <PendingChangesCard
         items={d.pending_changes || []}
         kind={kind}
         partyId={partyId}
         onAct={act}
+        canDecide={mayApprove}
       />
 
       {/* KPI strip — every tile except "Credit available" is a drill-in. The
@@ -2324,8 +2377,9 @@ export function PartyDossier({
           onAdd={canWrite("create") ? () => setAdding("document") : undefined}
           extra={
             // The portal asks the client; the client portal's grant (MOD-29)
-            // is what the endpoint checks, so only its holders see the button.
-            isClient && canClientPortal ? (
+            // is what the endpoint checks (POST /portal/clients/:id/document-requests
+            // is `edit`), so only a holder of that sees the button.
+            isClient && canClientPortal && canWrite("edit", "MOD-29") ? (
               <Button size="sm" variant="outline" onClick={() => setRequesting(true)}>
                 {tr("Request from client")}
               </Button>
@@ -2346,6 +2400,8 @@ export function PartyDossier({
                 doc={doc}
                 kind={kind}
                 busy={busy}
+                canAttach={mayAttach}
+                canVerify={mayApprove}
                 onAttached={(vaultId) => linkScan(doc, vaultId)}
                 onError={setError}
                 onVerify={() =>
@@ -2367,7 +2423,7 @@ export function PartyDossier({
                   <Th>{tr("Expires")}</Th>
                   <Th>Scan</Th>
                   <Th>{tr("Verification")}</Th>
-                  <Th r>{tr("File")}</Th>
+                  {showFileColumn && <Th r>{tr("File")}</Th>}
                 </>
               }
             >
@@ -2391,18 +2447,24 @@ export function PartyDossier({
                       {enumLabel(doc.verification_status)}
                     </Pill>
                   </Td>
+                  {showFileColumn && (
                   <Td r>
+                    {(mayAttach || !!doc.vault_id) && (
                     <div className="flex flex-wrap justify-end gap-2">
-                      <ScanAttachment
-                        vaultId={doc.vault_id}
-                        docType={
-                          isClient ? "CLIENT_DOCUMENT" : "SUPPLIER_DOCUMENT"
-                        }
-                        entityRef={`${kind}_document:${doc.document_id}`}
-                        onAttached={(vaultId) => linkScan(doc, vaultId)}
-                        onError={setError}
-                      />
-                      {doc.vault_id && doc.verification_status !== "VERIFIED" && (
+                      {mayAttach ? (
+                        <ScanAttachment
+                          vaultId={doc.vault_id}
+                          docType={
+                            isClient ? "CLIENT_DOCUMENT" : "SUPPLIER_DOCUMENT"
+                          }
+                          entityRef={`${kind}_document:${doc.document_id}`}
+                          onAttached={(vaultId) => linkScan(doc, vaultId)}
+                          onError={setError}
+                        />
+                      ) : (
+                        <ScanViewOnly vaultId={doc.vault_id} onError={setError} />
+                      )}
+                      {mayApprove && doc.vault_id && doc.verification_status !== "VERIFIED" && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -2423,7 +2485,9 @@ export function PartyDossier({
                         </Button>
                       )}
                     </div>
+                    )}
                   </Td>
+                  )}
                 </tr>
               ))}
             </MiniTable>
@@ -2435,7 +2499,7 @@ export function PartyDossier({
         <Section
           title="Contacts"
           onAdd={canWrite("create") ? () => setAdding("contact") : undefined}
-          onCopy={linkedId ? () => copySection("contacts") : undefined}
+          onCopy={linkedId && mayEdit ? () => copySection("contacts") : undefined}
         >
           {d.contacts.length === 0 ? (
             <Empty />
@@ -2534,7 +2598,7 @@ export function PartyDossier({
         <Section
           title="Addresses"
           onAdd={canWrite("create") ? () => setAdding("address") : undefined}
-          onCopy={linkedId ? () => copySection("addresses") : undefined}
+          onCopy={linkedId && mayEdit ? () => copySection("addresses") : undefined}
         >
           {d.addresses.length === 0 ? (
             <Empty />
@@ -2591,7 +2655,7 @@ export function PartyDossier({
         <Section
           title="Bank Accounts"
           onAdd={canWrite("create") ? () => setAdding("bank") : undefined}
-          onCopy={linkedId ? () => copySection("banks") : undefined}
+          onCopy={linkedId && mayEdit ? () => copySection("banks") : undefined}
         >
           <MiniTable
             empty={d.banks.length === 0}
@@ -2746,7 +2810,7 @@ export function PartyDossier({
           clientId={partyId}
           clientName={p.name || p.legal_name || ""}
           contacts={d.contacts ?? []}
-          canCreate={canQuoteRequests}
+          canCreate={canQuoteRequests && canWrite("create", "MOD-20")}
         />
       )}
 
@@ -2980,6 +3044,7 @@ export function PartyDossier({
           partyId={partyId}
           isClient={isClient}
           typeOptions={docTypeOptions}
+          canAttach={mayAttach}
           onClose={() => setAdding(null)}
           onAdded={(fileAttached) => {
             toast.success(
@@ -3104,6 +3169,8 @@ function PartyDocumentCard({
   doc,
   kind,
   busy,
+  canAttach,
+  canVerify,
   onAttached,
   onError,
   onVerify,
@@ -3111,6 +3178,10 @@ function PartyDocumentCard({
   doc: api.PartyDocument;
   kind: "client" | "supplier";
   busy: boolean;
+  /** `edit` on the party and `create` in the vault: attach or replace a file. */
+  canAttach: boolean;
+  /** `approve` on the party: mark the document verified. */
+  canVerify: boolean;
   onAttached: (vaultId: string) => void | Promise<void>;
   onError: (message: string | null) => void;
   onVerify: () => void;
@@ -3131,24 +3202,76 @@ function PartyDocumentCard({
       }
       meta={[["Expires", dateFmt(doc.expires_on)]]}
       actions={
-        <ScanCardActions
-          vaultId={doc.vault_id}
-          docType={kind === "client" ? "CLIENT_DOCUMENT" : "SUPPLIER_DOCUMENT"}
-          entityRef={`${kind}_document:${doc.document_id}`}
-          onAttached={onAttached}
-          onError={onError}
-          menuLabel={tr("Document actions")}
-          menuItems={
-            doc.vault_id &&
-            doc.verification_status !== "VERIFIED" && (
-              <DropdownItem onSelect={onVerify} disabled={busy}>
-                {tr("Verify")}
-              </DropdownItem>
-            )
-          }
-        />
+        canAttach ? (
+          <ScanCardActions
+            vaultId={doc.vault_id}
+            docType={kind === "client" ? "CLIENT_DOCUMENT" : "SUPPLIER_DOCUMENT"}
+            entityRef={`${kind}_document:${doc.document_id}`}
+            onAttached={onAttached}
+            onError={onError}
+            menuLabel={tr("Document actions")}
+            menuItems={
+              canVerify &&
+              doc.vault_id &&
+              doc.verification_status !== "VERIFIED" && (
+                <DropdownItem onSelect={onVerify} disabled={busy}>
+                  {tr("Verify")}
+                </DropdownItem>
+              )
+            }
+          />
+        ) : doc.vault_id ? (
+          // May not attach or replace a file: View stays, and Verify (a
+          // different grant) is the only thing the menu could hold.
+          <>
+            <ScanViewOnly vaultId={doc.vault_id} onError={onError} />
+            {canVerify && doc.verification_status !== "VERIFIED" && (
+              <MoreMenu label={tr("Document actions")} disabled={busy}>
+                <DropdownItem onSelect={onVerify}>{tr("Verify")}</DropdownItem>
+              </MoreMenu>
+            )}
+          </>
+        ) : undefined
       }
     />
+  );
+}
+
+/**
+ * The View half of `<ScanAttachment>`, for a reader who may not attach or
+ * replace a file. A scan stays readable; the controls that write to the vault
+ * and then to the document are not drawn.
+ */
+function ScanViewOnly({
+  vaultId,
+  onError,
+}: {
+  vaultId?: string | null;
+  onError: (message: string | null) => void;
+}) {
+  const [busy, setBusy] = React.useState(false);
+  if (!vaultId) return null;
+  async function open() {
+    if (!vaultId) return;
+    setBusy(true);
+    try {
+      await openVaultDoc(vaultId);
+    } catch (e) {
+      onError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      icon={<EyeIcon width={14} height={14} />}
+      onClick={() => void open()}
+      disabled={busy}
+    >
+      {busy ? tr("Opening…") : tr("View")}
+    </Button>
   );
 }
 
@@ -3188,20 +3311,22 @@ function Section({
             </InfoHint>
           ) : null}
         </div>
-        <div className="flex gap-2">
-          {/* Copy-from-origin (§6) — explicit, never automatic (Hard Rule 2). */}
-          {onCopy && (
-            <Button size="sm" variant="ghost" onClick={onCopy}>
-              Copy from origin
-            </Button>
-          )}
-          {extra}
-          {onAdd && (
-            <Button size="sm" variant="outline" onClick={onAdd}>
-              + Add
-            </Button>
-          )}
-        </div>
+        {(onCopy || extra || onAdd) && (
+          <div className="flex gap-2">
+            {/* Copy-from-origin (§6) — explicit, never automatic (Hard Rule 2). */}
+            {onCopy && (
+              <Button size="sm" variant="ghost" onClick={onCopy}>
+                Copy from origin
+              </Button>
+            )}
+            {extra}
+            {onAdd && (
+              <Button size="sm" variant="outline" onClick={onAdd}>
+                + Add
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       {children}
     </div>

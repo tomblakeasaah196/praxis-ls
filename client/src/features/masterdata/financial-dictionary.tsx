@@ -133,7 +133,9 @@ export function FinancialDictionaryPage() {
                 Import
               </Button>
             )}
-            {can("create") && <Button onClick={() => setEditing("new")}>New item</Button>}
+            {can("create") && (
+              <Button onClick={() => setEditing("new")}>New item</Button>
+            )}
           </div>
         }
       />
@@ -276,6 +278,7 @@ function DictDossier({
   onEdit: (d: api.DictFull) => void;
   onChanged: () => void;
 }) {
+  const can = useCan("MOD-05");
   const dossier = useResource(() => api.dictDossier(id), [id]);
   const [tab, setTab] = React.useState<Tab>("Overview");
   const [busy, setBusy] = React.useState(false);
@@ -348,19 +351,24 @@ function DictDossier({
                 .join(" · ")}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="ghost" onClick={() => onEdit(d.item)}>
-              Edit
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busy}
-              onClick={toggleActive}
-            >
-              {it.is_active ? "Deactivate" : "Activate"}
-            </Button>
-          </div>
+          {/* Both are PATCH /financial-dictionary/:id, which the route guards
+              with `edit`: a View-only role is not offered either. The wrapper
+              goes with them so no empty flex row is left behind. */}
+          {can("edit") && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="ghost" onClick={() => onEdit(d.item)}>
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                loading={busy}
+                onClick={toggleActive}
+              >
+                {it.is_active ? "Deactivate" : "Activate"}
+              </Button>
+            </div>
+          )}
         </div>
         {err && (
           <div className="mt-3">
@@ -470,7 +478,8 @@ function DictDossier({
                         {tr("since")} {dateFmt(it.default_price_from)}
                       </span>
                     ) : null}
-                    {it.default_price != null && it.default_price_ttc != null ? (
+                    {it.default_price != null &&
+                    it.default_price_ttc != null ? (
                       <span className="block micro num">
                         {vatBasisLine(
                           it.default_price_ttc,

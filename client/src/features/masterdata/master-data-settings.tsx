@@ -22,7 +22,7 @@ import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { enumLabel } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
-import { useCanUseModule } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 import { ClientPortalSettings } from "@/features/portal/client-portal-settings";
 
 type Side = "CLIENT" | "SUPPLIER";
@@ -34,6 +34,9 @@ type Section = (typeof SECTIONS)[number];
 function FieldConfigEditor({ side }: { side: Side }) {
   const toast = useToast();
   const cfg = useResource(() => api.getMasterConfig(side), [side]);
+  // PUT /master-config/:side follows the side being configured: the client master
+  // (MOD-03) or the supplier master (MOD-04), action `edit` (master_config.routes.js).
+  const canEdit = useCan(side === "SUPPLIER" ? "MOD-04" : "MOD-03")("edit");
   const [rows, setRows] = React.useState<api.FieldConfigRow[]>([]);
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => {
@@ -84,7 +87,7 @@ function FieldConfigEditor({ side }: { side: Side }) {
                     <td className="w-24 px-3 py-1.5">
                       <Checkbox
                         checked={r.is_required}
-                        disabled={r.field_key === "name"}
+                        disabled={r.field_key === "name" || !canEdit}
                         onCheckedChange={(v) =>
                           set(r.field_key, { is_required: !!v })
                         }
@@ -100,6 +103,7 @@ function FieldConfigEditor({ side }: { side: Side }) {
                           RIB gating every fresh client. */}
                       <Checkbox
                         checked={r.required_for_activation}
+                        disabled={!canEdit}
                         onCheckedChange={(v) =>
                           set(r.field_key, { required_for_activation: !!v })
                         }
@@ -111,6 +115,7 @@ function FieldConfigEditor({ side }: { side: Side }) {
                     <td className="w-24 px-3 py-1.5">
                       <Checkbox
                         checked={r.is_visible}
+                        disabled={!canEdit}
                         onCheckedChange={(v) =>
                           set(r.field_key, { is_visible: !!v })
                         }
@@ -124,11 +129,13 @@ function FieldConfigEditor({ side }: { side: Side }) {
           </div>
         );
       })}
-      <div className="flex justify-end">
-        <Button loading={busy} onClick={save}>
-          Save configuration
-        </Button>
-      </div>
+      {canEdit && (
+        <div className="flex justify-end">
+          <Button loading={busy} onClick={save}>
+            Save configuration
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -148,6 +155,7 @@ type RegItem = {
 
 function RegistryManager({
   title,
+  module,
   load,
   create,
   deactivate,
@@ -156,6 +164,8 @@ function RegistryManager({
   activation,
 }: {
   title: string;
+  /** The module the registry's routes are guarded with: add is `create`, the rest are `edit`. */
+  module: string;
   load: () => Promise<RegItem[]>;
   create: (body: Record<string, string>) => Promise<unknown>;
   deactivate: (id: string, active: boolean) => Promise<unknown>;
@@ -169,6 +179,9 @@ function RegistryManager({
   activation?: boolean;
 }) {
   const toast = useToast();
+  const can = useCan(module);
+  const mayCreate = can("create");
+  const mayEdit = can("edit");
   const list = useResource(load, []);
   const [adding, setAdding] = React.useState(false);
   const [form, setForm] = React.useState<Record<string, string>>({});
@@ -220,15 +233,17 @@ function RegistryManager({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-foreground">{title}</h4>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setAdding((a) => !a)}
-        >
-          + Add new
-        </Button>
+        {mayCreate && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setAdding((a) => !a)}
+          >
+            + Add new
+          </Button>
+        )}
       </div>
-      {adding && (
+      {mayCreate && adding && (
         <div className="rounded-lg border bg-card p-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <Input
@@ -293,7 +308,10 @@ function RegistryManager({
       ) : list.error ? (
         <ErrorState message={list.error} />
       ) : (list.data || []).length === 0 ? (
-        <EmptyState title={tr("Nothing yet")} hint="Add your first item." />
+        <EmptyState
+          title={tr("Nothing yet")}
+          hint={mayCreate ? "Add your first item." : undefined}
+        />
       ) : (
         /* overflow-x-auto, not overflow-hidden: the last column (Deactivate)
            used to be clipped unreachable on narrow modals. min-w keeps the
@@ -317,6 +335,7 @@ function RegistryManager({
                     <td className="w-40 px-3 py-1.5">
                       <Checkbox
                         checked={it.required_for_activation === true}
+                        disabled={!mayEdit}
                         onCheckedChange={() => toggleActivation(it)}
                         label={
                           <span className="text-xs">
@@ -326,14 +345,16 @@ function RegistryManager({
                       />
                     </td>
                   )}
-                  <td className="whitespace-nowrap px-3 py-1.5 text-right">
-                    <button
-                      onClick={() => toggle(it)}
-                      className="text-sm text-primary-ink underline"
-                    >
-                      {(it.is_active ?? true) ? "Deactivate" : "Activate"}
-                    </button>
-                  </td>
+                  {mayEdit && (
+                    <td className="whitespace-nowrap px-3 py-1.5 text-right">
+                      <button
+                        onClick={() => toggle(it)}
+                        className="text-sm text-primary-ink underline"
+                      >
+                        {(it.is_active ?? true) ? "Deactivate" : "Activate"}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -401,6 +422,7 @@ export function MasterDataSettings({
           (side === "CLIENT" ? (
             <RegistryManager
               title="Client categories"
+              module="MOD-03"
               load={async () =>
                 (await api.listClientTypes()).map((t) => ({
                   id: t.client_type_id,
@@ -420,6 +442,7 @@ export function MasterDataSettings({
           ) : (
             <RegistryManager
               title="Supplier categories"
+              module="MOD-04"
               load={async () =>
                 (await api.listSupplierTypes()).map((t) => ({
                   id: t.supplier_type_id,
@@ -441,6 +464,7 @@ export function MasterDataSettings({
         {shown === "Document types" && (
           <RegistryManager
             title="KYC document types"
+            module="MOD-03"
             activation
             load={async () =>
               (await api.listDocumentTypes()).map((t) => ({

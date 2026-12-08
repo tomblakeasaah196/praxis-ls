@@ -33,7 +33,7 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
-import { useCanUseModule } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 import {
   ClientOnboarding,
   ClientPortalPeople,
@@ -155,6 +155,10 @@ export function ClientRequestsPanel({
   dossiers?: { dossier_id: string; ref: string }[];
 }) {
   const path = `/portal/client-requests${clientId ? `?client_id=${encodeURIComponent(clientId)}` : ""}`;
+  // Asking, accepting, sending back and cancelling are all one route
+  // (POST /portal/client-requests[/:id/review]): `edit` on the client portal,
+  // MOD-29. Reading the list and opening a file are `view`.
+  const mayEdit = useCan("MOD-29")("edit");
   const { rows, error, loading, reload } = useList<StaffRequest>(path);
   const [view, setView] = React.useState<ReqView>("review");
   const [asking, setAsking] = React.useState(false);
@@ -213,7 +217,7 @@ export function ClientRequestsPanel({
             { value: "done", label: tr("Done") },
           ]}
         />
-        {clientId ? <Button onClick={() => setAsking(true)}>{tr("Ask the client")}</Button> : null}
+        {clientId && mayEdit ? <Button onClick={() => setAsking(true)}>{tr("Ask the client")}</Button> : null}
       </div>
 
       {error ? (
@@ -223,7 +227,7 @@ export function ClientRequestsPanel({
       ) : shown.length === 0 ? (
         <EmptyState
           title={view === "review" ? tr("Nothing to review") : view === "waiting" ? tr("Nothing outstanding") : tr("Nothing yet")}
-          hint={view === "waiting" && clientId ? tr("Ask for a document or a piece of information — the client gets it on their phone.") : undefined}
+          hint={view === "waiting" && clientId && mayEdit ? tr("Ask for a document or a piece of information — the client gets it on their phone.") : undefined}
         />
       ) : (
         <ul className="divide-y rounded-xl border bg-card">
@@ -257,7 +261,7 @@ export function ClientRequestsPanel({
                     {tr("Open file")}
                   </Button>
                 ) : null}
-                {r.status === "SUBMITTED" ? (
+                {r.status === "SUBMITTED" && mayEdit ? (
                   <>
                     <Button size="sm" variant="outline" loading={reviewer.busy === r.client_request_id} onClick={() => void reviewer.sendBack(r)}>
                       {tr("Send back")}
@@ -267,7 +271,7 @@ export function ClientRequestsPanel({
                     </Button>
                   </>
                 ) : null}
-                {r.status === "OPEN" || r.status === "REJECTED" ? (
+                {(r.status === "OPEN" || r.status === "REJECTED") && mayEdit ? (
                   <Button size="sm" variant="ghost" loading={busy === r.client_request_id} onClick={() => void cancel(r)}>
                     {tr("Cancel")}
                   </Button>
@@ -440,6 +444,9 @@ export function PaymentProofQueue({ clientId, compact = false, onChanged }: { cl
   if (clientId) qs.set("client_id", clientId);
   if (compact) qs.set("status", "SUBMITTED");
   const path = `/portal/payment-proofs${qs.toString() ? `?${qs}` : ""}`;
+  // Receivables' own grant (MOD-52): confirming drafts a receipt (`create`),
+  // rejecting is `edit`. Reading the proof and opening its file are `view`.
+  const can = useCan("MOD-52");
   const { rows, error, loading, reload } = useList<StaffProof>(path);
   const [confirming, setConfirming] = React.useState<StaffProof | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -525,15 +532,15 @@ export function PaymentProofQueue({ clientId, compact = false, onChanged }: { cl
                     {tr("Open receipt")}
                   </Button>
                 ) : null}
-                {p.status === "SUBMITTED" ? (
-                  <>
-                    <Button size="sm" variant="outline" loading={busy === p.payment_proof_id} onClick={() => void reject(p)}>
-                      {tr("Reject")}
-                    </Button>
-                    <Button size="sm" loading={busy === p.payment_proof_id} onClick={() => setConfirming(p)}>
-                      {tr("Confirm")}
-                    </Button>
-                  </>
+                {p.status === "SUBMITTED" && can("edit") ? (
+                  <Button size="sm" variant="outline" loading={busy === p.payment_proof_id} onClick={() => void reject(p)}>
+                    {tr("Reject")}
+                  </Button>
+                ) : null}
+                {p.status === "SUBMITTED" && can("create") ? (
+                  <Button size="sm" loading={busy === p.payment_proof_id} onClick={() => setConfirming(p)}>
+                    {tr("Confirm")}
+                  </Button>
                 ) : null}
               </div>
             </li>

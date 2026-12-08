@@ -266,7 +266,7 @@ export function SuppliersPage() {
               <TH>Payment</TH>
               <TH>{tr("Rating")}</TH>
               <TH>{tr("Status")}</TH>
-              <TH>{tr("Actions")}</TH>
+              {can("edit") && <TH>{tr("Actions")}</TH>}
             </TR>
           </THead>
           <TBody>
@@ -286,15 +286,17 @@ export function SuppliersPage() {
                 <TD className="text-sm">
                   <ActivePill active={r.is_active !== false} />
                 </TD>
-                <TD>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => openEdit(r)}
-                  >
-                    Edit
-                  </Button>
-                </TD>
+                {can("edit") && (
+                  <TD>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openEdit(r)}
+                    >
+                      Edit
+                    </Button>
+                  </TD>
+                )}
               </TR>
             ))}
           </TBody>
