@@ -27,7 +27,12 @@ export function matchesEvent(e: CalendarEvent, needle: string): boolean {
  */
 export function matchesDeadline(d: Deadline, needle: string): boolean {
   return containsAny(
-    [d.title, d.task_title, d.description, d.dossier_ref, d.dossier_client_name, ...(d.milestone_labels ?? [])],
+    [
+      d.title, d.task_title, d.description, d.dossier_ref, d.dossier_client_name,
+      // Both names of each stage: a person types the one they read, and the
+      // English app shows the English name (QA-3).
+      ...(d.milestone_labels ?? []), ...(d.milestone_labels_en ?? []),
+    ],
     needle,
   );
 }

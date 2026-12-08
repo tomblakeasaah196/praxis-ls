@@ -179,6 +179,10 @@ anything you do in TEST stays in TEST. Use it to learn, or to try something befo
 
 In TEST, a banner across the top says **TEST MODE**. Press **Switch to Live** in it to go back.
 
+If Praxis is open in more than one window, or in the installed app as well as a browser tab, each
+window stays in the one its banner shows. When you switch in one window, the others tell you so:
+reload a window to follow.
+
 > **Important:** Anything you have not saved is lost when you switch, because Praxis reloads. Save it
 > first.
 

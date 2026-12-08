@@ -68,6 +68,11 @@ const ANALYTICS_KEYS = [
   "Blocked by Assignee",
   "Open Work by Operations File",
   "Open Work by Milestone",
+  "Tasks Completed per Day",
+  "Overdue Tasks by Age Band",
+  "Completed Tasks by Cycle Time",
+  "Backlog Movement, Opening at {{start}}",
+  "Blocked Tasks and Their Blockage Notes",
 ];
 
 const ANALYTICS = {
@@ -315,6 +320,26 @@ describe("Analytics — every chart has a table", () => {
     }
   });
 
+  // Live QA 08/12/2026 (QA-9): in Tables mode the table's caption is the
+  // figure's only name, and it read "Open work by assignee" under a chart
+  // titled "Open Work by Assignee". A caption is chrome: it names a figure.
+  it("names every table in Title Case, like the chart it replaces", async () => {
+    const user = userEvent.setup();
+    renderScreen(<AnalyticsPage />, at());
+    await screen.findByText("17");
+    await showTables(user);
+    const tables = await screen.findAllByRole("table");
+    const small = new Set(["by", "per", "and", "at", "of", "over", "to", "the"]);
+    for (const t of tables) {
+      const caption = t.querySelector("caption")?.textContent ?? "";
+      expect(caption).not.toBe("");
+      const lower = caption
+        .split(/\s+/)
+        .filter((w) => /^[a-z]/.test(w) && !small.has(w.replace(/\W/g, "")));
+      expect({ caption, lower }).toEqual({ caption, lower: [] });
+    }
+  });
+
   it("prints the blocked table as a table, because it is a list of tasks", async () => {
     const user = userEvent.setup();
     renderScreen(<AnalyticsPage />, at());
@@ -325,6 +350,15 @@ describe("Analytics — every chart has a table", () => {
 });
 
 describe("Analytics — chart guidance and blocked detail", () => {
+  // QA-9: Blocked counts a task held by a recorded blockage as well as one
+  // waiting on a prerequisite (`blockedSql` in tasks.repo.js). The headline
+  // ⓘ named only the second, so a registered hold looked like a miscount.
+  it("says Blocked includes a recorded blockage, not only a prerequisite", () => {
+    const help = Object.keys(en.strings).find((k) => k.startsWith("Open is not done and not cancelled."));
+    expect(help).toMatch(/held by a recorded blockage/);
+    expect(fr.strings[help as keyof typeof fr.strings]).toMatch(/blocage enregistré/);
+  });
+
   it("gives every chart a concise, useful info control", async () => {
     const user = userEvent.setup();
     renderScreen(<AnalyticsPage />, at());

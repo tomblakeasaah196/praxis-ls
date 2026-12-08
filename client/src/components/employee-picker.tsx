@@ -45,6 +45,7 @@ import * as RadixPopover from "@radix-ui/react-popover";
 import { Input } from "@/components/ui/input";
 import { useList } from "@/lib/use-resource";
 import { cn } from "@/lib/cn";
+import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 import { tr, tv } from "@/lib/i18n";
 // Reuses the repo's Radix-based popover wrapper at `@/components/ui/popover`
 // (wraps `@radix-ui/react-popover`) — provides portaled positioning,
@@ -100,6 +101,9 @@ export function EmployeePicker({
   source?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  // The panel is portaled out of any Dialog, whose scroll lock would otherwise
+  // cancel the wheel over it (owner report, 08/12/2026).
+  const listRef = useScrollWhenLocked();
   const [term, setTerm] = React.useState("");
   // Debounced so a five-letter name is one request, not five. 250ms is below
   // the threshold at which typing feels like it is waiting for something.
@@ -207,6 +211,7 @@ export function EmployeePicker({
                 smart-country-picker's max-h-64 overflow-auto pattern so the
                 dialog footer never moves as the roster grows. */}
             <div
+              ref={listRef}
               id={listboxId}
               role="listbox"
               aria-label={label}

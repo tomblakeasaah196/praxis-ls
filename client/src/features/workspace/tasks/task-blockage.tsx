@@ -34,8 +34,10 @@ import { Input } from "@/components/ui/input";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { AssigneePicker } from "../assignee-picker";
-import { assigneeLabel } from "../assignees";
+import { Field } from "@/components/ui/modal";
+import { SearchSelect, type Row } from "@/components/ui/search-select";
+import { useAuth } from "@/app/auth/auth-context";
+import { ASSIGNEES_PATH, assigneeLabel, toAssignee } from "../assignees";
 import { errMsg } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
 import { listChannels, type Channel } from "@/lib/smartcomm-api";
@@ -62,6 +64,9 @@ function humanDuration(seconds: number): string {
 type Person = { user_id: string; name: string };
 type ChannelPick = { group_id: string; name: string };
 
+const personKey = (row: Row) => String(row.user_id);
+const personLabel = (row: Row) => assigneeLabel(toAssignee(row));
+
 export function BlockageSection({
   task,
   audience,
@@ -76,6 +81,8 @@ export function BlockageSection({
   timeZone?: string;
 }) {
   const toast = useToast();
+  const { user } = useAuth();
+  const me = user?.user_id ?? null;
   const raise = useRaiseBlockage();
   const resolve = useResolveBlockage();
 
@@ -93,6 +100,12 @@ export function BlockageSection({
   const [people, setPeople] = React.useState<Person[]>([]);
   const [channels, setChannels] = React.useState<ChannelPick[]>([]);
   const [resolveNote, setResolveNote] = React.useState("");
+
+  // The raiser is never offered to "Tell someone": the server drops the caller
+  // from `notify_user_ids` (you do not notify yourself of your own hold), so a
+  // chip with your name on it promised a message that never went (QA-8,
+  // 08/12/2026). Stable, because the search refetches when its filter changes.
+  const notMe = React.useCallback((row: Row) => String(row.user_id) !== me, [me]);
 
   // The raiser's SmartComm groups, loaded only when the composer opens: a
   // panel render must not cost a comms round trip nobody asked for.
@@ -276,18 +289,28 @@ export function BlockageSection({
               Tell someone (they get a forced notification and a SmartComm message):
             </p>
             {/* The assignee lookup (active logins), not `/employees`, which
-                needs HR's grant and answered 403 to Operations (item 44). */}
-            <AssigneePicker
-              id="blockage-notify"
-              label="Add Person"
-              onPick={(a) =>
-                setPeople((prev) =>
-                  prev.some((p) => p.user_id === a.user_id)
-                    ? prev
-                    : [...prev, { user_id: a.user_id, name: assigneeLabel(a) }],
-                )
-              }
-            />
+                needs HR's grant and answered 403 to Operations (item 44).
+                The search itself rather than `AssigneePicker`, because this
+                one list leaves the reader out (see `notMe`). */}
+            <Field label="Add Person" htmlFor="blockage-notify">
+              <SearchSelect
+                id="blockage-notify"
+                path={ASSIGNEES_PATH}
+                label="Add Person"
+                getKey={personKey}
+                getLabel={personLabel}
+                filter={notMe}
+                onSelect={(row) => {
+                  const a = toAssignee(row);
+                  if (a.user_id === me) return;
+                  setPeople((prev) =>
+                    prev.some((p) => p.user_id === a.user_id)
+                      ? prev
+                      : [...prev, { user_id: a.user_id, name: assigneeLabel(a) }],
+                  );
+                }}
+              />
+            </Field>
             {people.map((p) => (
               <span key={p.user_id} className="mr-1 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
                 {p.name}

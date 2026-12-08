@@ -94,6 +94,8 @@ export type Watcher = { user_id: string; full_name: string | null; email: string
 export type TaskMilestone = {
   milestone_instance_id: string;
   label: string | null;
+  /** The stage's English name, when the chain has one (QA-3, 08/12/2026). */
+  label_en?: string | null;
   stage_seq: number | string | null;
   status: string | null;
 };
@@ -129,6 +131,8 @@ export type Task = {
   /** The FIRST stage of the set below (13920's column, kept as a projection). */
   milestone_instance_id: string | null;
   milestone_label: string | null;
+  /** English name of that stage; `stageName()` picks between the two. */
+  milestone_label_en?: string | null;
   /** Every stage of the file's chain the task is on, in chain order (13950).
    *  Absent only on rows older than the field; treat as empty. */
   milestone_instance_ids?: string[];
@@ -466,6 +470,8 @@ export type Deadline = {
   dossier_ref?: string | null;
   dossier_client_name?: string | null;
   milestone_labels?: string[];
+  /** English names, index for index with `milestone_labels`. */
+  milestone_labels_en?: (string | null)[];
 };
 
 export type Deadlines = { items: Deadline[]; audience: Audience; audiences: Audience[] };
@@ -905,6 +911,8 @@ export type AnalyticsResponse = {
   by_milestone: {
     milestone_instance_id: string | null;
     label: string;
+    /** The stage's English name; `stageName()` picks between the two (QA-3). */
+    label_en?: string | null;
     status: string | null;
     stage_seq: number | null;
     open_tasks: number;

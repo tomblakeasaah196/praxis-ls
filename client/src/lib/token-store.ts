@@ -33,6 +33,36 @@ const ENV_KEY = "praxis.env"; // 'live' | 'sandbox' (X-Praxis-Env)
 let accessToken: string | null = null;
 let locked = false;
 
+/**
+ * TEST or LIVE is ONE key shared by every window of this origin: Chrome tabs
+ * and the installed app (PWA) alike. Live QA-7, 08/12/2026: the owner switched
+ * the PWA to LIVE while a Chrome tab sat on TEST, and the Chrome tab went on
+ * showing its TEST banner while every request it sent read the shared key and
+ * went to LIVE. A save there would have written LIVE data from a screen that
+ * said TEST.
+ *
+ * A window's environment is the one it is SHOWING. The `storage` event fires
+ * only in the OTHER windows of the origin, so when it reports a change to the
+ * key this window pins the value it was using (the event's `oldValue`) and
+ * keeps sending that, then says so through `ENV_ELSEWHERE_EVENT` so the shell
+ * can tell the person. A new window, or this one after a reload, opens in the
+ * last environment chosen anywhere, as before. This window's own switch
+ * (`setEnv`, then a reload) clears the pin.
+ */
+let pinnedEnv: string | null = null;
+export const ENV_ELSEWHERE_EVENT = "praxis:env-changed-elsewhere";
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e: StorageEvent) => {
+    if (e.key !== ENV_KEY || e.storageArea !== window.localStorage) return;
+    const ours = pinnedEnv ?? (e.oldValue || "live");
+    const theirs = e.newValue || "live";
+    pinnedEnv = ours;
+    if (theirs !== ours) {
+      window.dispatchEvent(new CustomEvent(ENV_ELSEWHERE_EVENT, { detail: { ours, theirs } }));
+    }
+  });
+}
+
 function safe<T>(fn: () => T, fallback: T): T {
   try {
     return fn();
@@ -85,8 +115,11 @@ export const tokenStore = {
     locked = v;
   },
 
-  getEnv: () => safe(() => localStorage.getItem(ENV_KEY), null) || "live",
-  setEnv: (e: string) => safe(() => localStorage.setItem(ENV_KEY, e), undefined),
+  getEnv: () => pinnedEnv ?? (safe(() => localStorage.getItem(ENV_KEY), null) || "live"),
+  setEnv: (e: string) => {
+    pinnedEnv = null;
+    safe(() => localStorage.setItem(ENV_KEY, e), undefined);
+  },
 
   clear: () => {
     accessToken = null;

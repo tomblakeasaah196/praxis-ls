@@ -178,3 +178,39 @@ All findings DONE except item 5 (DEFERRED by D2). Tracker counts: 68 DONE, 1 DEF
   Getting Started pictures `gs-*`) belongs to the My Workspace chapter chat, not the fix chat.
 - Decide with the owner: an event's non-organiser needs the delete grant AND tenant-wide reach (stricter
   than D1's wording); the clash button reads "Book it anyway" (sentence case, quoted by the server).
+
+## Live QA on TEST (08/12/2026, after PR #754 went live)
+
+Every fix was checked on smartls.praxisls.com in TEST through Chrome, with two
+sample files made for it: FMA SERVICES CONSTRUCTION INTERNATIONAL, PAINT,
+Aliağa to Douala (SL1TVMFHKBYEHQSM), and FM INDIA SUPPLY CHAIN PRIVATE LIMITED,
+TOWERS & STUBS, Nhava Sheva to Douala (SLY3PKY0YCHE05SM). The tracker's
+"Live QA" column and sheet hold the result of each check.
+
+Passed live: 1, 4, 6, 15, 16, 18, 19, 21, 22, 23, 28, 29, 30, 31, 32, 33, 36,
+39, 40, 42, 44, 45, 46, 48, 49, plus a blockage end to end, filtering by file
+on the board, the list and Analytics, and the Notifications filters. 34 and 50
+need data TEST does not have and rest on their unit tests. Pings were not sent:
+the only other people in TEST are real staff.
+
+New bugs found live, fixed in the follow-up PR:
+
+| # | Finding | Fix |
+|---|---|---|
+| QA-1 | New Task: the Assigned To list was clipped by the dialog, and the file picker list would not scroll with the mouse wheel. | `SearchSelect` lists in a portalled popover; the pickers scroll inside a dialog. |
+| QA-2 | Escape with that list open closed the whole dialog. | Escape closes the list first. |
+| QA-3 | Task card, panel, calendar, Analytics and the Files list named milestones in French in the English app. | The server returns `label_en`; `stageName()` picks by reader language. |
+| QA-4 | A child task's title was squeezed to "QA…" in the panel. | The title gets its own line. |
+| QA-5 | The week view printed no event times. | Times on the tenant clock, All day for all-day events. |
+| QA-6 | Event delete did not name the event. | It does, like task delete. |
+| QA-7 | A switch to LIVE in one window (the installed app) sent every other window's requests to LIVE under a TEST banner. | A window keeps the environment its banner shows and says so. |
+| QA-8 | The ping hint said "Assign the task" on an assigned task; Tell someone offered yourself and dropped you. | Hint says nobody else is on it; you are left out. |
+| QA-9 | Analytics Tables captions were sentence case under Title Case chart titles; the Blocked help left out recorded blockages. | Captions are Title Case; the help says Blocked includes a recorded blockage. |
+| QA-10 | Recent Activity read "You did blockage raised on a task". | "You raised a blockage on a task". |
+
+Outside My Workspace, handed to their own chat (OUT-1 to OUT-6): em dashes
+in the New Operations File form and Files empty state, Files filter counts one
+step behind, the Files list milestone column in French (covered here by
+`current_milestone_en`), a new client showing "Escalated" and NIU "NIL"
+refused, no summary after saving containers, and Create client not opening the
+new client.

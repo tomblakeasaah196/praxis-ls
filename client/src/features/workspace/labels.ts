@@ -12,6 +12,7 @@
  * hex or a raw palette class: this is a white-label product and the colour a
  * tenant sees is theirs, resolved from `--primary` and friends at runtime.
  */
+import i18n from "@/lib/i18n";
 import type { Tone } from "@/components/ui/pill";
 import type { BoardColumn, ParticipantResponse, TaskPriority, TaskStatus } from "./api";
 
@@ -144,3 +145,18 @@ export const REMINDER_PRESETS = [
   { value: "1440", label: "1 Day Before" },
   { value: "10080", label: "1 Week Before" },
 ] as const;
+
+/**
+ * A file stage's name in the reader's language (live QA-3, 08/12/2026).
+ *
+ * `milestone_instance.label` is the chain's French name and `label_en` its
+ * English one. The task card, panel, calendar and analytics printed `label`
+ * alone, so the English app read "Pré-alerte et ordre de travail" while the
+ * New Task dialog beside it said "Pre-alert & work order". French readers get
+ * the French name; everyone else the English one, falling back to the French
+ * when a tenant's own stage has no English name.
+ */
+export function stageName(label: string | null | undefined, labelEn?: string | null): string {
+  const fr = (i18n.language || "").toLowerCase().startsWith("fr");
+  return (fr ? label || labelEn : labelEn || label) || "";
+}

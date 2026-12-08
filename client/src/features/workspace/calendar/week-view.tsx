@@ -12,7 +12,7 @@ import * as React from "react";
 import { cn } from "@/lib/cn";
 import { Pill } from "@/components/ui/pill";
 import type { CalendarEvent, Deadline } from "../api";
-import { tenantToday } from "../time";
+import { tenantDay, tenantTimeFmt, tenantToday } from "../time";
 import { eventTypeTone, humanizeType } from "../labels";
 import {
   isoDay,
@@ -43,6 +43,42 @@ const DAY_VOICE = new Intl.DateTimeFormat("en-GB", {
 /** A step names its parent so a row reads "Bank file · Documents to bank". */
 const dueTitle = (d: Deadline) =>
   d.task_title ? `${d.task_title} · ${d.title}` : d.title;
+
+/**
+ * The time a deadline lands on when it was given as a day only: the server
+ * reads a date-only due as 17:00 on the tenant's clock (tasks.service.js,
+ * `dateOnlyTime`). Printing that on every row is noise, so only a time
+ * somebody chose is shown.
+ */
+const DEFAULT_DUE_TIME = "17:00";
+
+/**
+ * An event's time on ONE day of the week, on the tenant's clock: "16:00 to
+ * 18:00". The view listed titles alone, so two meetings on one Thursday read
+ * as two facts with no hour (QA-5, 08/12/2026). An event that runs over
+ * several days says where this day sits in it rather than repeating a span
+ * that starts on another day.
+ */
+function eventTimeOnDay(
+  e: CalendarEvent,
+  day: string,
+  timeZone: string,
+): string {
+  if (e.all_day) return "All day";
+  const startDay = tenantDay(e.start_at, timeZone);
+  const endDay = tenantDay(e.end_at, timeZone);
+  const start = tenantTimeFmt(e.start_at, timeZone);
+  const end = tenantTimeFmt(e.end_at, timeZone);
+  if (startDay === endDay || endDay < startDay) return `${start} to ${end}`;
+  if (day === startDay) return `From ${start}`;
+  if (day === endDay) return `Until ${end}`;
+  return "All day";
+}
+
+/** Start order, read as instants: all-day first, then by the clock. */
+const byStart = (a: CalendarEvent, b: CalendarEvent) =>
+  Number(b.all_day) - Number(a.all_day) ||
+  new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
 
 export function WeekView({
   anchor,
@@ -79,7 +115,7 @@ export function WeekView({
     <div className="divide-y rounded-lg border">
       {days.map((day) => {
         const iso = isoDay(day);
-        const dayEvents = byDay.get(iso) ?? [];
+        const dayEvents = [...(byDay.get(iso) ?? [])].sort(byStart);
         const dayDue = dueByDay.get(iso) ?? [];
         const isToday = iso === today;
         const empty = dayEvents.length === 0 && dayDue.length === 0;
@@ -120,44 +156,61 @@ export function WeekView({
                 </button>
               ) : (
                 <>
-                  {dayEvents.map((e) => (
-                    <button
-                      key={e.calendar_event_id}
-                      type="button"
-                      onClick={() => onSelectEvent(e)}
-                      title={`${e.title}${e.location ? ` · ${e.location}` : ""}`}
-                      className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-sm transition-colors hover:bg-accent"
-                    >
-                      <Pill tone={eventTypeTone(e.event_type)}>
-                        {humanizeType(e.event_type)}
-                      </Pill>
-                      <span className="min-w-0 flex-1 truncate">{e.title}</span>
-                      {e.location && (
-                        <span className="hidden shrink-0 truncate text-xs text-muted-foreground sm:inline">
-                          {e.location}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                  {dayDue.map((d) => (
-                    <button
-                      key={`${d.kind}:${d.subtask_id ?? d.task_id}`}
-                      type="button"
-                      onClick={() => onSelectDeadline?.(d)}
-                      title={`Due: ${dueTitle(d)}`}
-                      className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-sm transition-colors hover:bg-accent"
-                    >
-                      <Pill tone={d.is_overdue ? "bad" : "warn"}>Due</Pill>
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1 truncate",
-                          d.is_done && "line-through opacity-60",
-                        )}
+                  {dayEvents.map((e) => {
+                    const when = eventTimeOnDay(e, iso, timeZone);
+                    return (
+                      <button
+                        key={e.calendar_event_id}
+                        type="button"
+                        onClick={() => onSelectEvent(e)}
+                        title={`${when}, ${e.title}${e.location ? ` · ${e.location}` : ""}`}
+                        className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-sm transition-colors hover:bg-accent"
                       >
-                        {dueTitle(d)}
-                      </span>
-                    </button>
-                  ))}
+                        <span className="num w-28 shrink-0 text-xs text-muted-foreground">
+                          {when}
+                        </span>
+                        <Pill tone={eventTypeTone(e.event_type)}>
+                          {humanizeType(e.event_type)}
+                        </Pill>
+                        <span className="min-w-0 flex-1 truncate">
+                          {e.title}
+                        </span>
+                        {e.location && (
+                          <span className="hidden shrink-0 truncate text-xs text-muted-foreground sm:inline">
+                            {e.location}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {dayDue.map((d) => {
+                    const at = tenantTimeFmt(d.at, timeZone);
+                    const chosen = at !== DEFAULT_DUE_TIME;
+                    return (
+                      <button
+                        key={`${d.kind}:${d.subtask_id ?? d.task_id}`}
+                        type="button"
+                        onClick={() => onSelectDeadline?.(d)}
+                        title={`Due: ${dueTitle(d)}${chosen ? `, ${at}` : ""}`}
+                        className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-sm transition-colors hover:bg-accent"
+                      >
+                        {/* The same column as an event's time, so the titles
+                          line up; empty when the due is the day's default. */}
+                        <span className="num w-28 shrink-0 text-xs text-muted-foreground">
+                          {chosen ? at : null}
+                        </span>
+                        <Pill tone={d.is_overdue ? "bad" : "warn"}>Due</Pill>
+                        <span
+                          className={cn(
+                            "min-w-0 flex-1 truncate",
+                            d.is_done && "line-through opacity-60",
+                          )}
+                        >
+                          {dueTitle(d)}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </>
               )}
             </div>

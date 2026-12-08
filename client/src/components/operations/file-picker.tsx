@@ -73,6 +73,7 @@ import { useList } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 import type { Dossier } from "@/lib/operations-api";
 
 /** What a picked file is, to the screen that picked it. */
@@ -142,6 +143,9 @@ export function OperationsFilePicker({
   const [term, setTerm] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
+  // The panel is portaled out of any Dialog, whose scroll lock would otherwise
+  // cancel the wheel over it (owner report, 08/12/2026).
+  const listRef = useScrollWhenLocked();
 
   // Debounced so a five-letter reference is one request, not five. 250ms is
   // below the threshold at which typing feels like it is waiting.
@@ -340,6 +344,7 @@ export function OperationsFilePicker({
             )}
           >
             <div
+              ref={listRef}
               id={listboxId}
               role="listbox"
               aria-label={label}

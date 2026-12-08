@@ -25,6 +25,21 @@
  * the status line below the input is a live region so screen-reader users hear
  * "6 results" instead of silence.
  *
+ * WHY THE RESULTS ARE A PORTALED POPOVER (live QA, 08/12/2026). The list used
+ * to be an `absolute z-50` div inside the form. Inside a `<Dialog>` that put it
+ * inside the dialog body's `overflow-auto`, so it was clipped: the Assigned To
+ * picker on New Task showed one name of four unless the form was scrolled. And
+ * Escape closed the WHOLE dialog, losing what had been typed, because Radix
+ * Dialog listens for Escape on the document in the capture phase, before any
+ * React `onKeyDown` here could stop it.
+ *
+ * Both are fixed the way `employee-picker.tsx` and `operations/file-picker.tsx`
+ * already work: the list is a Radix Popover anchored to the input and portaled
+ * to <body>, so no scroll container can clip it, it matches the input's width
+ * and flips upward when there is no room below. Radix stacks dismissable
+ * layers, so the first Escape closes only the list (the top layer) and a second
+ * one closes the dialog.
+ *
  * @example
  * <SearchSelect
  *   path="/clients"
@@ -43,8 +58,11 @@
  * to operate and needs no round trip.
  */
 import * as React from "react";
+import * as RadixPopover from "@radix-ui/react-popover";
+import { PopoverAnchor } from "@/components/ui/popover";
 import { tenant } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
+import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 
 export type Row = Record<string, unknown>;
 
@@ -145,15 +163,7 @@ export function SearchSelect({
     };
   }, [term, open, path, queryParam, limit, getLabel, filter]);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node))
-        setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+  const listRef = useScrollWhenLocked();
 
   function close(restoreFocus = true) {
     setOpen(false);
@@ -199,7 +209,9 @@ export function SearchSelect({
       else commitFreeText();
       return;
     }
-    if (e.key === "Escape") {
+    // The popover layer normally closes the list first (onEscapeKeyDown below)
+    // and marks the event handled; this covers the case where it did not.
+    if (e.key === "Escape" && !e.nativeEvent.defaultPrevented) {
       e.preventDefault();
       close();
     }
@@ -215,60 +227,105 @@ export function SearchSelect({
         : `${rows.length} result${rows.length === 1 ? "" : "s"}.`;
 
   return (
-    <div ref={boxRef} className="relative">
-      {!open ? (
-        <button
-          ref={triggerRef}
-          type="button"
-          id={baseId}
-          disabled={disabled}
-          aria-label={label}
-          onClick={() => {
-            setOpen(true);
-            setRows(null);
-          }}
-          className="flex w-full items-center justify-between rounded-lg border bg-background px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <span className={value ? "text-foreground" : "text-muted-foreground"}>
-            {value || placeholder || "Search…"}
-          </span>
-          <span aria-hidden className="text-muted-foreground">
-            ▾
-          </span>
-        </button>
-      ) : (
-        <input
-          /*
-           * Focus management, not an unsolicited focus grab. Opening the combobox
-           * REPLACES the trigger <button> with this input, so the element the
-           * user was focused on ceases to exist — without this, focus falls to
-           * <body> and a keyboard user is dumped at the top of the page. The APG
-           * combobox pattern requires focus to be on the input while it is open.
-           */
-          // eslint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus
-          id={baseId}
-          role="combobox"
-          aria-label={label}
-          aria-expanded
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={
-            rows?.[active] ? `${baseId}-opt-${active}` : undefined
-          }
-          value={term}
-          placeholder={placeholder || "Type to search…"}
-          onChange={(e) => setTerm(e.target.value)}
-          onKeyDown={onKeyDown}
-          className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
-        />
-      )}
-
-      {open && (
-        <div className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+    <RadixPopover.Root
+      open={open}
+      // Outside press or focus: the list closes and the field keeps its term,
+      // as the inline list always did. Escape goes through close() below.
+      onOpenChange={(next) => {
+        if (!next) setOpen(false);
+      }}
+    >
+      <PopoverAnchor asChild>
+        <div ref={boxRef} className="relative">
+          {!open ? (
+            <button
+              ref={triggerRef}
+              type="button"
+              id={baseId}
+              disabled={disabled}
+              aria-label={label}
+              onClick={() => {
+                setOpen(true);
+                setRows(null);
+              }}
+              className="flex w-full items-center justify-between rounded-lg border bg-background px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span className={value ? "text-foreground" : "text-muted-foreground"}>
+                {value || placeholder || "Search…"}
+              </span>
+              <span aria-hidden className="text-muted-foreground">
+                ▾
+              </span>
+            </button>
+          ) : (
+            <input
+              /*
+               * Focus management, not an unsolicited focus grab. Opening the combobox
+               * REPLACES the trigger <button> with this input, so the element the
+               * user was focused on ceases to exist — without this, focus falls to
+               * <body> and a keyboard user is dumped at the top of the page. The APG
+               * combobox pattern requires focus to be on the input while it is open.
+               */
+              // eslint-disable-next-line jsx-a11y/no-autofocus
+              autoFocus
+              id={baseId}
+              role="combobox"
+              aria-label={label}
+              aria-expanded
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-haspopup="listbox"
+              aria-activedescendant={
+                rows?.[active] ? `${baseId}-opt-${active}` : undefined
+              }
+              value={term}
+              placeholder={placeholder || "Type to search…"}
+              onChange={(e) => setTerm(e.target.value)}
+              onKeyDown={onKeyDown}
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
+            />
+          )}
+          {/* Kept beside the input rather than in the portaled panel, so the
+              live region exists before the results it announces. */}
           <p role="status" aria-live="polite" className="sr-only">
-            {status}
+            {open ? status : ""}
           </p>
+        </div>
+      </PopoverAnchor>
+
+      <RadixPopover.Portal>
+        <RadixPopover.Content
+          ref={listRef}
+          // The listbox inside is the combobox's popup. Radix's default
+          // role="dialog" on this wrapper would announce a second, unnamed
+          // dialog around it (and inside a Dialog, a dialog in a dialog).
+          role="presentation"
+          align="start"
+          side="bottom"
+          sideOffset={4}
+          collisionPadding={12}
+          /*
+           * Radix moves focus into the panel on open. For a combobox the caret
+           * must stay in the input so the user can keep typing while the list
+           * updates beneath it, so both focus defaults are prevented.
+           */
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          // The field is part of this control. Without this a press on it
+          // reads as "outside" and closes the list it was meant to keep open.
+          onInteractOutside={(e) => {
+            const target = e.target as Node | null;
+            if (target && boxRef.current?.contains(target)) e.preventDefault();
+          }}
+          // First Escape closes only the list (Radix marks it handled, so a
+          // surrounding Dialog stays open); the next one reaches the Dialog.
+          onEscapeKeyDown={() => close()}
+          className={cn(
+            "z-50 w-[var(--radix-popover-trigger-width)] overflow-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg",
+            // Never taller than the room Radix found on the side it chose.
+            "max-h-[min(16rem,var(--radix-popover-content-available-height))]",
+          )}
+        >
           {loading && (
             <p className="px-3 py-2 text-sm text-muted-foreground">
               Searching…
@@ -341,8 +398,8 @@ export function SearchSelect({
               {createLabel ? createLabel(term.trim()) : `Add “${term.trim()}”`}
             </button>
           )}
-        </div>
-      )}
-    </div>
+        </RadixPopover.Content>
+      </RadixPopover.Portal>
+    </RadixPopover.Root>
   );
 }

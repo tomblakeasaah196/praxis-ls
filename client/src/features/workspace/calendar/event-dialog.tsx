@@ -313,11 +313,17 @@ export function EventDialog({
 
   async function remove() {
     if (!eventId) return;
+    // The body names the event, as the task's delete names the task (QA-6,
+    // 08/12/2026): "this event" at the moment of commit asks the reader to
+    // trust that the dialog behind the confirm is still the one they meant.
+    // The SAVED title, not the form's: an unsaved edit is not what is deleted.
+    const name = (source?.title || title).trim();
+    const what = name ? `“${name}”` : "This event";
     const ok = await confirm({
       title: "Delete this event?",
       body: source?.recurrence_series_id
-        ? "The event is removed from the calendar. Occurrences already spawned stay in the history of their series."
-        : "It is removed from the calendar. This cannot be undone from here.",
+        ? `${what} will be removed from the calendar. Occurrences already spawned stay in the history of their series.`
+        : `${what} will be removed from the calendar. This cannot be undone from here.`,
       confirmLabel: "Delete Event",
       cancelLabel: "Keep it",
       destructive: true,

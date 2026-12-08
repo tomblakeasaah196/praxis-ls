@@ -48,6 +48,8 @@ export type Dossier = {
   milestone_total?: number | null;
   milestone_done?: number | null;
   current_milestone?: string | null;
+  /** The same stage's English name (QA-3); `stageName()` picks between them. */
+  current_milestone_en?: string | null;
 };
 export type DossierInput = {
   entity_id: string;
@@ -1636,6 +1638,7 @@ export type DossierOverview = {
     milestone_total?: number | null;
     milestone_done?: number | null;
     current_milestone?: string | null;
+    current_milestone_en?: string | null;
   };
   /** Lifecycle readiness — powers the "ready to complete / fully collected" prompt. */
   readiness?: {

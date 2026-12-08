@@ -12,6 +12,7 @@ import { ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { openVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/operations-api";
+import { stageName } from "@/features/workspace/labels";
 import { humanizeKey, milestonePct } from "./shared";
 
 /**
@@ -27,7 +28,9 @@ export function MilestoneCell({ row }: { row: api.Dossier }) {
   return (
     <div className="min-w-[9rem] max-w-[12rem]">
       <div className="micro mb-1 truncate">
-        {row.current_milestone || (pct >= 100 ? "All milestones done" : "—")}
+        {/* In the reader's language (QA-3): `current_milestone` is the
+            chain's French name and an English reader was shown it. */}
+        {stageName(row.current_milestone, row.current_milestone_en) || (pct >= 100 ? "All milestones done" : "—")}
       </div>
       <div className="flex items-center gap-2">
         <div

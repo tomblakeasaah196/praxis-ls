@@ -601,6 +601,8 @@ async function overview(client, id) {
       milestone_total: head.milestone_total || 0,
       milestone_done: head.milestone_done || 0,
       current_milestone: head.current_milestone || null,
+      // Its English name beside the French one (QA-3); the 360 picks by language.
+      current_milestone_en: head.current_milestone_en || null,
     },
     readiness,
     // 12766: the live sheet's identity and money, so the 360 can render a real

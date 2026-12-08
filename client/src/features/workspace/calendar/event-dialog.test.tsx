@@ -12,7 +12,7 @@
  *   - unticking All day gives back an ordinary hour, not 00:00 to 23:59.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api-client";
@@ -244,5 +244,28 @@ describe("EventDialog: the organiser", () => {
     await waitFor(() => expect(patches()).toHaveLength(1));
     const body = patches()[0][1].body as { start_at: string; end_at: string; all_day: boolean };
     expect(body).toMatchObject({ start_at: "2026-09-15T09:00", end_at: "2026-09-15T10:00", all_day: false });
+  });
+});
+
+describe("EventDialog: deleting names the event (QA-6)", () => {
+  it("says which event goes, as a task's delete names the task", async () => {
+    answer(detail());
+    view();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }, { timeout: 4000 }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete this event?" });
+    expect(dialog).toHaveTextContent(
+      "“Client fitting” will be removed from the calendar. This cannot be undone from here.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Delete Event" })).toBeTruthy();
+  });
+
+  it("names an occurrence of a series too, and says the rest of the series stays", async () => {
+    answer(detail({ recurrence_series_id: "s-1" }));
+    view();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }, { timeout: 4000 }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete this event?" });
+    expect(dialog).toHaveTextContent(
+      "“Client fitting” will be removed from the calendar. Occurrences already spawned stay in the history of their series.",
+    );
   });
 });
