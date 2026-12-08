@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (808)
+## All codes (809)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -235,7 +235,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUP_TILE` | 422 | 1× | — |
 | `EMAIL_FAILED` | 502 | 1× | — |
 | `EMAIL_REQUIRED` | 422 | 3× | — |
-| `EMAIL_SEND_FAILED` | 502 | 1× | — |
+| `EMAIL_SEND_FAILED` | 502 | 2× | — |
 | `EMAIL_TAKEN` | 409 | 2× | — |
 | `EMPLOYEE_INACTIVE` | 422 | 1× | — |
 | `EMPLOYEE_NOT_FOUND` | 404, 422 | 3× | `NOT_FOUND` |
@@ -443,7 +443,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 857× | — |
+| `NOT_FOUND` | 404, 422 | 858× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -463,6 +463,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_SIGNED` | 409 | 1× | — |
 | `NOT_SIGNED_OFF` | 422 | 1× | — |
 | `NOT_STORED` | 409 | 1× | — |
+| `NOT_TENANT_CAUSED` | — | 1× | — |
 | `NOT_TREASURY_CLASS` | 422 | 2× | — |
 | `NOT_VERIFIABLE` | 422 | 1× | — |
 | `NOT_VOIDABLE` | 409 | 1× | — |
@@ -818,7 +819,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 354× | — |
+| `VALIDATION_ERROR` | 400, 422 | 356× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

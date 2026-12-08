@@ -267,6 +267,19 @@ when the service answers; the fault then closes with `resolved_via =
 'service'`. Never add a queue that sends an email, a message or moves money to
 `SAFE_REDO`.
 
+**Tell the Tenant.** A failure caused by an organisation's OWN settings is a
+fault at `notice` whose `extra` carries `cause: "tenant"` and a `kind` (today
+`mailbox_signin`: a mailbox's password refused 3 times in a row, reported from
+`mail.service` `syncFailed`). It reaches the owner first and nothing goes to the
+tenant by itself. The fault drawer then offers Tell the Tenant
+(`src/services/platform/tell-tenant.service.js`, `GET`/`POST
+/errors/:id/tell-tenant`): a ready-written email per kind, the organisation's
+active users with its admins and the setting's owner ticked, and the owner's
+own choice of recipients and words, sent from the Praxis sender (not the
+tenant's mail server, which may be what is broken) and audited as
+`error.tell_tenant`. A new kind adds its words to `DRAFTS`, or passes
+`extra.tell = { subject, body }`.
+
 ## Enforcement
 
 Three ESLint rules land as `"warn"` with a baseline so the CI ratchet works

@@ -121,6 +121,13 @@ const BODY_SCHEMAS = {
       active: z.boolean().optional(),
     })
     .refine((o) => Object.keys(o).length > 0, "no fields to update"),
+  // Tell the Tenant (tell-tenant.service.js): the owner's own choice of
+  // recipients and his edited words. Never sent without this request.
+  tellTenant: z.object({
+    user_ids: z.array(uuid).min(1).max(50),
+    subject: z.string().trim().min(3).max(200),
+    body: z.string().trim().min(10).max(5000),
+  }),
   notificationSend: z.object({
     to_user_id: uuid,
     // Optional: a notification with no error is a plain system message. When
