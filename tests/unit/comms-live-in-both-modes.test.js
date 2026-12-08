@@ -258,7 +258,7 @@ describe("the TEST bell also rings for chat and calls", () => {
 });
 
 describe("the migration drops TEST practice chat and nothing in live", () => {
-  const sql = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/15010_comms_live_in_both_modes.sql"), "utf8");
+  const sql = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/15030_comms_live_in_both_modes.sql"), "utf8");
   const body = sql.slice(sql.indexOf("DO $$"), sql.lastIndexOf("$$;"));
 
   it("returns at once on every schema but the sandbox", () => {
