@@ -121,7 +121,12 @@ server {
     location / {
         proxy_pass http://praxis_api;
         proxy_http_version 1.1;
-        proxy_next_upstream error timeout http_502 http_503;
+        # Retry policy, kept in the repo and copied by scripts/deploy.sh on every
+        # deploy: ops/nginx/praxis-proxy-retry.conf (POST/PATCH/DELETE retried on
+        # the standby too, two tries, never after 10 s). A server still carrying
+        # the old `proxy_next_upstream error timeout http_502 http_503;` line is
+        # switched once by scripts/ops/nginx-retry-install.sh, with the owner's yes.
+        include snippets/praxis-proxy-retry.conf;
         proxy_set_header Host              $host;          # ← REQUIRED
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;

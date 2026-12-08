@@ -193,6 +193,16 @@ one `ErrorStoreOverflow` fault, and on SIGTERM drains what is buffered
 (`shutdown-flush.js`). What the database still cannot take goes to
 `logs/faults-pending.jsonl`, replayed by the next process at boot.
 
+**Deploys.** A stopping api drains (`src/shared/http/drain.js`): what is
+running finishes, a new request is answered 503 `RESTARTING` before any of our
+code runs, and nginx sends it to the standby (`ops/nginx/praxis-proxy-retry.conf`,
+`non_idempotent`, two tries, never after 10 s). A deploy that fails is
+announced by its EXIT trap with the step it was on and its last lines of
+output, and every deploy writes one `platform.deploy_event` row
+(`scripts/ops/deploy-event.js`); a failed migration is also a fault at
+`notice`. The api and the worker log to `logs/<name>.log` as well as stdout,
+so the log outlives the container (`src/shared/observability/log-file.js`).
+
 **One fault, every route.** The signature is the error, its message with ids
 folded, and the first frame of OUR code (a frame inside `pg` is not where the
 bug is). The routes it hit are counted per declared route in
