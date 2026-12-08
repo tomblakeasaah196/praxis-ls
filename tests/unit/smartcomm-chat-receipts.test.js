@@ -125,7 +125,10 @@ describe("read: published only when it changed something", () => {
     await service.markRead(c, { groupId: "g1", actor: { user_id: "tim" } });
     const events = mockPublish.mock.calls.map((x) => x[3]);
     expect(events).toEqual(["comms:read", "comms:receipt"]);
-    expect(mockPublish).toHaveBeenLastCalledWith("acme", "sandbox", "g1", "comms:receipt", { group_id: "g1", user_id: "tim", kind: "READ" });
+    // The ambient context says TEST, and the receipt still goes to the LIVE
+    // room: chat is real in both modes (smartcomm.env.js), so the sender's
+    // ticks turn whichever mode either person has on screen.
+    expect(mockPublish).toHaveBeenLastCalledWith("acme", "live", "g1", "comms:receipt", { group_id: "g1", user_id: "tim", kind: "READ" });
     expect(c.seen.some((s) => /INSERT INTO comms_receipt_mark .* 'READ'/.test(s))).toBe(true);
   });
 
