@@ -1889,6 +1889,24 @@ export declare namespace access {
   const roleUpdate: z.ZodType<RoleUpdateInput, unknown>;
 }
 
+/* ── Module names (08/12/2026) ─────────────────────────────────────────── */
+
+export type ModuleLevelText = { en: string; fr: string };
+export type ModuleText = {
+  name: string;
+  name_fr: string;
+  about: string;
+  about_fr: string;
+  levels: Partial<Record<AccessLevel, ModuleLevelText>>;
+};
+export declare namespace moduleNames {
+  const MODULE_NAMES: Readonly<
+    Record<string, { name: [string, string]; about: [string, string]; levels?: Partial<Record<AccessLevel, [string, string]>> }>
+  >;
+  const SMART_COMMS_TABS: ReadonlyArray<{ key: string; route: string; label: string }>;
+  function moduleText(key: string): ModuleText | null;
+}
+
 /* ── Help Center (doc/HELP_CENTER.md §9) ─────────────────────────────────── */
 
 /** Text inside a block of the guide, already cut to the reader. */

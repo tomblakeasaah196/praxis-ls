@@ -491,7 +491,9 @@ const listModules = () =>
   withPlatform((pf) =>
     pf
       .query("SELECT * FROM platform.module_catalogue ORDER BY sort_order")
-      .then((r) => r.rows),
+      // The screen names in @praxis/shared, the same ones the tenant's access
+      // editor shows (catalogue.repo.js `named`).
+      .then((r) => r.rows.map(require("../../modules/catalogue/catalogue.repo").named)),
   );
 const listFeatures = () =>
   withPlatform((pf) =>

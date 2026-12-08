@@ -1679,15 +1679,25 @@ export function PartyDossier({
   // Quote requests are the intake register (MOD-20): its API refuses anyone
   // else, so the tab would only ever show a 403.
   const canQuoteRequests = useCanUseModule("MOD-20");
-  const tabList: readonly Tab[] =
+  // Operations is the client's files (MOD-29) and Financial their invoices
+  // (MOD-51) or, on a supplier, their bills (MOD-61). A reader without the
+  // module gets neither the tab nor its count (owner decision 08/12/2026).
+  const canOpen = useCanOpenRoute();
+  const canOperations = canOpen(MODULE_ROUTE.dossier);
+  const canFinancial = canOpen(
+    kind === "client" ? MODULE_ROUTE.invoice : MODULE_ROUTE.supplier_invoice,
+  );
+  const tabList: readonly Tab[] = (
     kind === "client"
       ? CLIENT_TABS.filter(
           (t) =>
             (t !== "Messages" || canAnswerClients) &&
             (t !== "Quote requests" || canQuoteRequests) &&
-            (t !== "Portal" || canClientPortal || canPaymentClaims),
+            (t !== "Portal" || canClientPortal || canPaymentClaims) &&
+            (t !== "Operations" || canOperations),
         )
-      : SUPPLIER_TABS;
+      : SUPPLIER_TABS
+  ).filter((t) => t !== "Financial" || canFinancial);
   const [tab, setTab] = useUrlTab<Tab>(tabList, "Overview");
   const [adding, setAdding] = React.useState<
     | null
@@ -1714,6 +1724,8 @@ export function PartyDossier({
   // client, MOD-04 for a supplier. POST is `create`, PATCH `edit`, DELETE
   // `delete` (master/_shared/nested.js).
   const canWrite = useCan(kind === "client" ? "MOD-03" : "MOD-04");
+  // Compose is a send on Mail: POST /mail/send asks MOD-72 `create`.
+  const canMail = useCanUseModule("MOD-72") && canWrite("create", "MOD-72");
   const [aging, setAging] = React.useState<{
     bucket: api.AgingBucket;
     label: string;
@@ -1944,10 +1956,12 @@ export function PartyDossier({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <MailIconButton
-              to={(p as { email?: string | null }).email || undefined}
-              className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            />
+            {canMail && (
+              <MailIconButton
+                to={(p as { email?: string | null }).email || undefined}
+                className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              />
+            )}
             <Button size="sm" variant="ghost" onClick={onEdit}>
               Edit
             </Button>
@@ -2114,11 +2128,13 @@ export function PartyDossier({
             value={money(d.kpis.ytd_revenue)}
             onClick={() => setKpiOpen("ytd_revenue")}
           />
-          <KpiTile
-            label="Files in progress"
-            value={num(d.kpis.dossiers_in_progress)}
-            onClick={() => setKpiOpen("dossiers")}
-          />
+          {canOperations && (
+            <KpiTile
+              label="Files in progress"
+              value={num(d.kpis.dossiers_in_progress)}
+              onClick={() => setKpiOpen("dossiers")}
+            />
+          )}
         </KpiRow>
       ) : (
         <KpiRow stack>
@@ -2458,13 +2474,15 @@ export function PartyDossier({
                       .join(" · ") || "—"}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {/* Client "Message" opens the Smart Comms CLIENT channel (§3.4); mailto is the fallback. */}
-                    {isClient && (
+                    {/* Client "Message" opens the client's conversation in the
+                        Client Inbox (MOD-64C), for someone who answers clients;
+                        mailto is the fallback. Chat (/comms) never read ?client=. */}
+                    {isClient && canOpen("/comms/clients") && (
                       <button
                         className="text-sm text-primary-ink underline"
                         onClick={() =>
                           navigate(
-                            `/comms?client=${encodeURIComponent(partyId)}`,
+                            `/comms/clients?client=${encodeURIComponent(partyId)}`,
                           )
                         }
                       >

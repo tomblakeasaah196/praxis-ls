@@ -33,6 +33,9 @@
 
 const store = new Map();
 const commands = [];
+/** Redis commands that fail while the others work: a timeout, a failover. */
+const mockFail = new Set();
+const mockLogger = { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() };
 
 const mockFakeRedis = {
   async get(k) {
@@ -46,11 +49,18 @@ const mockFakeRedis = {
   },
   async del(...ks) {
     commands.push(["DEL", ks.length]);
+    if (mockFail.has("del")) throw new Error("redis: del timed out");
     ks.forEach((k) => store.delete(k));
     return ks.length;
   },
+  async mget(...ks) {
+    commands.push(["MGET", ks.length]);
+    if (mockFail.has("mget")) throw new Error("redis: mget timed out");
+    return ks.map((k) => (store.has(k) ? store.get(k) : null));
+  },
   async incr(k) {
     commands.push(["INCR", k]);
+    if (mockFail.has("incr")) throw new Error("redis: incr timed out");
     const n = Number(store.get(k) || 0) + 1;
     store.set(k, String(n));
     return n;
@@ -61,6 +71,7 @@ const mockFakeRedis = {
   },
   async scan(cursor, _m, pattern, _c, count) {
     commands.push(["SCAN", pattern]);
+    if (mockFail.has("scan")) throw new Error("redis: scan timed out");
     const re = new RegExp(
       `^${pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\*/g, ".*")}$`,
     );
@@ -83,6 +94,7 @@ jest.mock("../../src/config/redis", () => ({
     return mockFakeRedis;
   },
 }));
+jest.mock("../../src/config/logger", () => ({ logger: mockLogger }));
 jest.mock("../../src/config/request-context", () => ({
   get: () => mockCTX,
   run: (c, fn) => fn(),
@@ -104,13 +116,17 @@ function makeClient(rows) {
   };
 }
 
+// Cached ENTRIES; the generation counters are not entries.
 const keysMatching = (frag) =>
-  [...store.keys()].filter((k) => k.includes(frag));
+  [...store.keys()].filter((k) => k.includes(frag) && !k.endsWith(":grants:gen"));
 
 describe("identity cache (TC-C4)", () => {
   beforeEach(() => {
     store.clear();
     commands.length = 0;
+    mockFail.clear();
+    mockLogger.error.mockClear();
+    mockLogger.warn.mockClear();
     MOCK_REDIS_UP = true;
     mockCTX = { tenant: "smartls" };
     jest.resetModules();
@@ -256,6 +272,74 @@ describe("identity cache (TC-C4)", () => {
     it("does not throw when Redis is down", async () => {
       MOCK_REDIS_UP = false;
       await cache.invalidateGrants();
+    });
+  });
+
+  /**
+   * Owner decision of 08/12/2026: a removed permission stops working within a
+   * minute, with no sign-out. The fault audit of that day found the hole these
+   * pin shut: invalidation swallowed its own failures, so a revoked grant kept
+   * being served from cache whenever the DEL or SCAN failed and the GET did not.
+   */
+  describe("a revocation Redis will not sweep", () => {
+    const READ = [{ can_read: true }];
+    const NONE = [];
+
+    it("is not served from cache, because the generation moved", async () => {
+      let rows = READ;
+      const client = makeClient(() => rows);
+      expect(await cache.getGrants(client, { role_ids: ["r1"], module: "MOD-64T" })).toEqual(READ);
+      mockFail.add("del");
+      mockFail.add("scan");
+      rows = NONE; // the permission was taken away and committed
+      await cache.invalidateGrants();
+      expect(await cache.getGrants(client, { role_ids: ["r1"], module: "MOD-64T" })).toEqual(NONE);
+    });
+
+    it("retries a failed generation bump, logs it, and reads the database here", async () => {
+      let rows = READ;
+      const client = makeClient(() => rows);
+      await cache.getGrants(client, { role_ids: ["r1"], module: "MOD-64T" });
+      mockFail.add("incr");
+      rows = NONE;
+      await cache.invalidateGrants();
+      expect(commands.filter((c) => c[0] === "INCR")).toHaveLength(3);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "IDENTITY_CACHE_INVALIDATION_FAILED" }),
+        expect.any(String),
+      );
+      expect(await cache.getGrants(client, { role_ids: ["r1"], module: "MOD-64T" })).toEqual(NONE);
+    });
+
+    it("treats a generation it cannot read as a miss and caches nothing", async () => {
+      const client = makeClient(READ);
+      mockFail.add("mget");
+      await cache.getGrants(client, { role_ids: ["r1"], module: "MOD-64T" });
+      await cache.getGrants(client, { role_ids: ["r1"], module: "MOD-64T" });
+      expect(client.count).toBe(2);
+      expect(keysMatching(":grants3:")).toHaveLength(0);
+    });
+
+    it("leaves another tenant's generation alone", async () => {
+      const client = makeClient(READ);
+      mockCTX = { tenant: "acme" };
+      await cache.getGrants(client, { role_ids: ["r1"], module: "MOD-64T" });
+      mockCTX = { tenant: "smartls" };
+      await cache.invalidateGrants();
+      mockCTX = { tenant: "acme" };
+      await cache.getGrants(client, { role_ids: ["r1"], module: "MOD-64T" });
+      expect(client.count).toBe(1);
+    });
+
+    it("drops a person whose cached roles could not be cleared", async () => {
+      let rows = [{ user_id: "u1", status: "ACTIVE", role_ids: ["r1"] }];
+      const client = makeClient(() => rows);
+      await cache.getAuthUser(client, "u1");
+      mockFail.add("del");
+      rows = [{ user_id: "u1", status: "ACTIVE", role_ids: [] }];
+      await cache.invalidateUser("u1");
+      expect(mockLogger.error).toHaveBeenCalled();
+      expect((await cache.getAuthUser(client, "u1")).role_ids).toEqual([]);
     });
   });
 

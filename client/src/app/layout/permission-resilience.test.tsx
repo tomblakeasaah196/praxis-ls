@@ -349,6 +349,76 @@ describe("a revoked module takes effect immediately", () => {
 
 /* ── 3. grant ──────────────────────────────────────────────────────────────── */
 
+/* ── 2b. a removal while the screen sits open (owner, 08/12/2026) ─────────── */
+
+describe("a permission taken away while the screen is open", () => {
+  // "If I open Joel Efala and take off his permissions to the Smart Comms, he
+  // should not even see the module at all", within a minute and with no
+  // sign-out. These pin the three halves: the shell asks again on its own,
+  // often enough; the person sitting on the lost screen goes home; and a tab
+  // nobody is looking at does not poll.
+  const WITH_CHAT = grant({ monitor: ["MOD-00A", "MOD-64T", "MOD-72"] });
+  const WITHOUT_CHAT = grant({ monitor: ["MOD-00A", "MOD-72"] });
+  let replace: ReturnType<typeof vi.fn>;
+  let visible = "visible";
+
+  beforeEach(() => {
+    replace = vi.fn();
+    visible = "visible";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visible });
+  });
+
+  /** Mount at `at`, and hand back the shell's own background re-check. */
+  async function mountAt(at: string) {
+    Object.defineProperty(window, "location", {
+      value: { reload, replace, pathname: at },
+      writable: true,
+    });
+    const timers = vi.spyOn(window, "setInterval");
+    writeCachedAccess(USER, WITH_CHAT);
+    server.current = WITH_CHAT;
+    renderShell(<Ribbon pathname={at} />, at);
+    await waitFor(() => expect(server.calls).toBeGreaterThan(0));
+    const poll = timers.mock.calls.find(([, ms]) => typeof ms === "number" && ms >= 10_000);
+    expect(poll).toBeDefined();
+    return { every: poll![1] as number, tick: poll![0] as () => void };
+  }
+
+  it("re-checks on its own, inside a minute", async () => {
+    const { every } = await mountAt("/comms");
+    expect(every).toBeLessThanOrEqual(45_000);
+  });
+
+  it("sends the person on the lost screen to their home page, with no sign-out", async () => {
+    const { every, tick } = await mountAt("/comms");
+    server.current = WITHOUT_CHAT;
+    clock += every;
+    act(() => tick());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(reload).not.toHaveBeenCalled();
+    expect(readCachedAccess(USER)).toBeNull();
+  });
+
+  it("keeps someone on a screen that is still theirs where they are", async () => {
+    const { every, tick } = await mountAt("/comms/mail");
+    server.current = WITHOUT_CHAT;
+    clock += every;
+    act(() => tick());
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("does not poll from a tab nobody is looking at", async () => {
+    const { every, tick } = await mountAt("/comms");
+    const before = server.calls;
+    visible = "hidden";
+    clock += every;
+    act(() => tick());
+    await Promise.resolve();
+    expect(server.calls).toBe(before);
+  });
+});
+
 describe("a granted module does not throw away what you were typing", () => {
   it("does NOT reload", async () => {
     writeCachedAccess(USER, WAREHOUSE);

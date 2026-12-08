@@ -349,7 +349,7 @@ module.exports = {
   callProcessing: A((c) => calls.processingDisclosure(c)),
   callCapabilities: asyncHandler(async (req, res) => {
     const [canDial, settingsAdmin, canTest] = await require("../../middleware/rbac").readPermissions(req, [
-      ["MOD-64", "create"], ["MOD-70", "edit"], ["MOD-64", "test"],
+      ["MOD-64V", "create"], ["MOD-70", "edit"], ["MOD-64V", "test"],
     ]);
     const data = await req.tenantDb(async (c) => {
       const { rows } = await c.query("SELECT state FROM feature_state WHERE feature_key = $1", ["calls"]);

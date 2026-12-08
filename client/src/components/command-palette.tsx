@@ -32,7 +32,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { tr, tv, navT } from "@/lib/i18n";
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
 import { money, dateFmt, enumLabel } from "@/lib/format";
 import { conceptsTyped, score, fold } from "@/lib/search-match";
 import { pageEntries, tabEntries, TYPE_LABEL, withTab, type PageEntry, type TabEntry } from "@/lib/search-index";
@@ -232,6 +232,7 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
   const { t, i18n } = useTranslation();
   const fr = (i18n.language || "").startsWith("fr");
   const canOpen = useCanOpenRoute();
+  const holds = useHoldsModule();
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
   /** "Which client?" — a tab was chosen, and now a record of its type is. */
@@ -342,6 +343,9 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
     // ── Tabs: only where a record of the tab's type can be opened at all
     const tabs = tabEntries()
       .filter((tb) => tb.recordTypes.some((r) => !TYPE_LABEL[r] || canOpen(TYPE_LABEL[r].route)))
+      // ...and only to someone who holds what the tab itself shows: "Client ›
+      // Messages" is the Client Inbox, not the client record (08/12/2026).
+      .filter((tb) => !tb.modules || tb.modules.some(holds))
       .map((tb) => ({ tb, s: score(q, tb, typed) }))
       .filter((x) => x.s >= 2)
       .sort((a, b) => b.s - a.s)
@@ -373,7 +377,7 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
 
     out.push({ key: "actions", heading: tr("Actions"), rows: actions });
     return out;
-  }, [pendingTab, records, q, recent, actions, groups, canOpen, go, fr, t]);
+  }, [pendingTab, records, q, recent, actions, groups, canOpen, holds, go, fr, t]);
 
   const rows = React.useMemo(() => sections.flatMap((s) => s.rows), [sections]);
 

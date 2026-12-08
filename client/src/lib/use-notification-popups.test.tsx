@@ -15,6 +15,8 @@ vi.mock("./notif-sound", () => ({ playOnce: vi.fn(), tierFor: (n: { interrupt?: 
 
 import { useNotificationPopups, NOTIFICATION_ARRIVED_EVENT, type PopUpNotification } from "./use-notification-popups";
 import { playOnce } from "./notif-sound";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 
 let popUp: ((n: PopUpNotification) => void) | null = null;
 const opened: string[] = [];
@@ -97,5 +99,30 @@ describe("notification pop-ups", () => {
     await waitFor(() => expect(screen.getByText("Newest")).toBeTruthy());
     expect(tenant).toHaveBeenCalledWith("/notifications?unread=true&limit=2");
     expect(screen.getByText("Older")).toBeTruthy();
+  });
+
+  it("does not pop up anything about a screen the reader lost (owner, 08/12/2026)", () => {
+    const shell = (modules: string[]) => ({
+      access: { modules, groups: [], byGroup: {}, isCeo: false, version: modules.join("|") },
+      ready: true,
+      resolved: true,
+      prefs: EMPTY_SHELL_PREFS,
+      setPrefs: () => {},
+      grantNotice: null,
+      dismissGrantNotice: () => {},
+    });
+    render(
+      <ShellContext.Provider value={shell(["MOD-00A", "MOD-72"])}>
+        <ToastProvider>
+          <Probe unread={0} />
+        </ToastProvider>
+      </ShellContext.Provider>,
+    );
+    act(() => {
+      popUp?.({ notification_id: "c1", title: "New message", body: "Team chat", link_url: "/comms?channel=1" });
+      popUp?.({ notification_id: "m1", title: "New mail", link_url: "/comms/mail?thread=1" });
+    });
+    expect(screen.queryByText("New message: Team chat")).toBeNull();
+    expect(screen.getByText("New mail")).toBeTruthy();
   });
 });

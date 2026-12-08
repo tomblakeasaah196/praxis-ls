@@ -84,7 +84,7 @@ import { ShipmentDetailsPanel, ContainerSummary } from "./shipment-details";
 import { ContainerEditor } from "./container-editor";
 import { ItineraryEditor } from "./itinerary-editor";
 import { DossierForm } from "./dossier-form";
-import { useCan, useCanMove } from "@/lib/route-access";
+import { useCan, useCanMove, useCanOpenRoute } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 
 /** The file's own header, as the 360 response returns it. */
@@ -370,11 +370,30 @@ function MilestonesTab({ fileId, clientId }: { fileId: string; clientId?: string
   return <MilestoneChain dossierId={fileId} clientId={clientId} />;
 }
 
+/**
+ * The other modules whose figures a file rolls up. A reader without one sees
+ * none of its figures, rows or tiles (owner decision 08/12/2026): costings are
+ * MOD-46, cost tracking MOD-47, cash requests MOD-49, invoices MOD-51 and
+ * purchase orders MOD-60.
+ */
+function useFileMoneyAccess() {
+  const canOpen = useCanOpenRoute();
+  return {
+    costing: canOpen("/costing/costing"),
+    tracking: canOpen("/costing/cost-tracking"),
+    cash: canOpen("/costing/cash-requests"),
+    invoices: canOpen("/finance/invoices"),
+    purchases: canOpen("/procurement/purchase-orders"),
+  };
+}
+
 function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
+  const held = useFileMoneyAccess();
   if (!m) return <span className="micro">No money data on this file yet.</span>;
   const marginMasked = m.dossier_margin == null;
   return (
     <div className="grid gap-5 sm:grid-cols-2">
+      {held.invoices && (
       <div className="space-y-1.5">
         <div className="micro mb-2">Billed (locked final invoices)</div>
         <MoneyRow label="Service HT" value={money(m.service_ht)} />
@@ -386,19 +405,30 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
         <MoneyRow label="Revenue HT" value={money(m.revenue_ht)} />
         <MoneyRow label={tr("Total TTC")} value={money(m.billed_ttc)} strong />
       </div>
+      )}
+      {(held.costing || held.tracking) && (
       <div className="space-y-1.5">
         <div className="micro mb-2">{tr("Costs")}</div>
-        <MoneyRow
-          label="Planned service cost"
-          value={money(m.planned_service_cost)}
-        />
-        <MoneyRow
-          label="Planned débours"
-          value={money(m.planned_disbursement)}
-        />
-        <MoneyRow label="Planned total" value={money(m.planned_cost)} />
-        <MoneyRow label="Actual (GL)" value={money(m.actual_cost)} strong />
+        {held.costing && (
+          <>
+            <MoneyRow
+              label="Planned service cost"
+              value={money(m.planned_service_cost)}
+            />
+            <MoneyRow
+              label="Planned débours"
+              value={money(m.planned_disbursement)}
+            />
+            <MoneyRow label="Planned total" value={money(m.planned_cost)} />
+          </>
+        )}
+        {held.tracking && (
+          <MoneyRow label="Actual (GL)" value={money(m.actual_cost)} strong />
+        )}
       </div>
+      )}
+      {/* Revenue less actual cost: only for a reader who holds both halves. */}
+      {held.invoices && held.tracking && (
       <div className="space-y-1.5">
         <div className="micro mb-2">File margin</div>
         {marginMasked ? (
@@ -426,6 +456,8 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
           </>
         )}
       </div>
+      )}
+      {held.costing && held.tracking && (
       <div className="space-y-1.5">
         <div className="micro mb-2">Budget vs actual</div>
         <MoneyRow label="Budget (costing)" value={money(m.budget?.budget)} />

@@ -57,6 +57,7 @@ import { BottomNav } from "@/app/layout/mobile-nav";
 import { EnvChip, EnvSwitchOverlay, EnvToggle, SwitchToLiveButton } from "@/app/layout/env-switcher";
 import type { Env } from "@/app/layout/env";
 import { RibbonCommandsProvider } from "@/app/layout/shell-providers";
+import { useCanUseModule } from "@/lib/route-access";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TENANT_KEY } from "@/lib/query-client";
 import { useLiveNotifications } from "@/lib/use-live-notifications";
@@ -185,7 +186,7 @@ function initialsOf(nameOrEmail?: string | null): string {
  * Failures (feature off, 403) still resolve to 0 rather than surfacing —
  * `Promise.allSettled` is kept for exactly that reason.
  */
-function useUnreadCounts(env: string): {
+function useUnreadCounts(env: string, chatOn: boolean): {
   messages: number;
   notifications: number;
   /** The notification count has actually been READ from the server (not the
@@ -247,13 +248,16 @@ function useUnreadCounts(env: string): {
 
   // `env` is in the key so flipping LIVE/TEST reads the other environment's
   // counts rather than showing stale ones.
-  const key = [TENANT_KEY, "unread-counts", env] as const;
+  // `chatOn` too: the Messages count is Chat's (MOD-64T). Someone without it is
+  // not asked for it and is shown none, and losing it while signed in drops
+  // the badge at the next access check rather than at the next sign-in.
+  const key = [TENANT_KEY, "unread-counts", env, chatOn] as const;
 
   const q = useQuery({
     queryKey: key,
     queryFn: async () => {
       const [m, n] = await Promise.allSettled([
-        tenant("/smartcomm/unread"),
+        chatOn ? tenant("/smartcomm/unread") : Promise.resolve(0),
         tenant("/notifications/unread-count"),
       ]);
       return {
@@ -270,7 +274,7 @@ function useUnreadCounts(env: string): {
   const reload = React.useCallback(() => {
     void qc.invalidateQueries({ queryKey: key });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qc, env]);
+  }, [qc, env, chatOn]);
 
   const messages = q.data?.messages ?? 0;
   const notifications = q.data?.notifications ?? 0;
@@ -829,7 +833,8 @@ export function AppShell() {
   React.useEffect(() => () => {
     if (switchTimer.current !== null) window.clearTimeout(switchTimer.current);
   }, []);
-  const unread = useUnreadCounts(env);
+  const chatOn = useCanUseModule("MOD-64T");
+  const unread = useUnreadCounts(env, chatOn);
 
   /**
    * Live arrival: the half of "do not miss this" that works while the person

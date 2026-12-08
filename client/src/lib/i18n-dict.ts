@@ -461,6 +461,9 @@ export const en = {
   },
   strings: {
     // Help Center videos (doc/HELP_CENTER.md §7.4)
+    "Chat": "Chat",
+    "Client Inbox": "Client Inbox",
+    "Email Setup": "Email Setup",
     "Videos": "Videos",
     "Chapter": "Chapter",
     "Chapters": "Chapters",
@@ -6375,6 +6378,9 @@ export const fr: Dict = {
   },
   strings: {
     // Help Center videos (doc/HELP_CENTER.md §7.4)
+    "Chat": "Discussions",
+    "Client Inbox": "Boîte de réception clients",
+    "Email Setup": "Configuration e-mail",
     "Videos": "Vidéos",
     "Chapter": "Chapitre",
     "Chapters": "Chapitres",

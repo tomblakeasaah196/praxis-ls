@@ -26,7 +26,7 @@ import { cn } from "@/lib/cn";
 import { pageShell } from "@/lib/layout";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
-import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute, useCanUseModule } from "@/lib/route-access";
 import { cell, dateFmt, dateTimeFmt, money } from "@/lib/format";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
 import { Button } from "@/components/ui/button";
@@ -494,7 +494,13 @@ export function LeadRecordView({
 }) {
   const res = useResource<LeadDossier>(() => fetchDossier(leadId), [leadId], { fresh: true });
   const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useUrlTab<LeadTab>(LEAD_TABS, "Activity");
+  // Quotations are their own module (MOD-27): a reader without it gets neither
+  // the tab nor its count, and a link to it lands on Activity.
+  const canSeeQuotes = useCanUseModule("MOD-27");
+  const [tab, setTab] = useUrlTab<LeadTab>(
+    canSeeQuotes ? LEAD_TABS : LEAD_TABS.filter((t) => t !== "Quotations"),
+    "Activity",
+  );
   const can = useCan("MOD-20");
   const canMeet = useCan("MOD-21");
   const canQuote = useCan("MOD-27");
@@ -643,7 +649,9 @@ export function LeadRecordView({
         tabs={[
           { value: "Activity", label: tr("Activity"), count: d.counts.activity },
           { value: "Requests", label: tr("Requests"), count: d.counts.requests },
-          { value: "Quotations", label: tr("Quotations"), count: d.counts.quotations },
+          ...(canSeeQuotes
+            ? [{ value: "Quotations" as const, label: tr("Quotations"), count: d.counts.quotations }]
+            : []),
           { value: "Details", label: tr("Details") },
         ]}
       />
