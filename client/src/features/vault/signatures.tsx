@@ -20,6 +20,7 @@ import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { tenant } from "@/lib/api-client";
+import { useCan } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
@@ -235,6 +236,9 @@ function ChainPanel({ entityRef, onChanged }: { entityRef: string; onChanged: ()
   );
   const [busy, setBusy] = React.useState<string | null>(null);
   const [failed, setFailed] = React.useState<string | null>(null);
+  // On MOD-64: sending the next link is `create` (…/dispatch), voiding is
+  // `delete` (…/void). The certificate is a read.
+  const can = useCan("MOD-64");
 
   const run = async (id: string, path: string) => {
     setBusy(id);
@@ -286,7 +290,7 @@ function ChainPanel({ entityRef, onChanged }: { entityRef: string; onChanged: ()
                 <TD className="text-sm">{dateFmt(r.created_at)}</TD>
                 <TD className="text-sm">{r.expires_at ? dateFmt(r.expires_at) : "—"}</TD>
                 <TD className="space-x-1 text-right">
-                  {open ? (
+                  {open && can("create") ? (
                     <Button size="sm" variant="ghost" loading={busy === id} onClick={() => run(id, "dispatch")}>
                       {tr("Send next link")}
                     </Button>
@@ -296,7 +300,7 @@ function ChainPanel({ entityRef, onChanged }: { entityRef: string; onChanged: ()
                       {tr("Certificate")}
                     </Button>
                   ) : null}
-                  {open ? (
+                  {open && can("delete") ? (
                     <Button size="sm" variant="ghost" loading={busy === id} onClick={() => run(id, "void")}>
                       {tr("Void")}
                     </Button>
@@ -330,6 +334,9 @@ function requestTone(status: unknown): "ok" | "warn" | "bad" | "mute" {
 }
 
 export function SignaturesPage() {
+  // Signing (POST /signatures/internal) and revoking (POST /signatures/:id/revoke)
+  // are both `approve` on the vault (MOD-64).
+  const can = useCan("MOD-64");
   const [refInput, setRefInput] = React.useState("");
   const [typeInput, setTypeInput] = React.useState("");
   const [activeRef, setActiveRef] = React.useState("");
@@ -410,11 +417,13 @@ export function SignaturesPage() {
               {rows.length} signature{rows.length === 1 ? "" : "s"} on{" "}
               <span className="font-medium text-foreground">{activeRef}</span>
             </p>
-            <Button size="sm" onClick={() => setSignOpen(true)} disabled={!activeType}>
-              {tr("Sign")}
-            </Button>
+            {can("approve") && (
+              <Button size="sm" onClick={() => setSignOpen(true)} disabled={!activeType}>
+                {tr("Sign")}
+              </Button>
+            )}
           </div>
-          {!activeType ? (
+          {!activeType && can("approve") ? (
             /* @prose:keep says why the Sign button beside it is disabled. */
             <p className="mb-3 text-xs text-muted-foreground">
               Enter the document type to sign: it decides which methods are available.
@@ -477,11 +486,11 @@ export function SignaturesPage() {
                       <Button size="sm" variant="ghost" onClick={() => setScanning(r)}>
                         {tr("Verifications")}
                       </Button>
-                      {r.revoked_at ? null : (
+                      {!r.revoked_at && can("approve") ? (
                         <Button size="sm" variant="ghost" onClick={() => setRevoking(r)}>
                           {tr("Revoke")}
                         </Button>
-                      )}
+                      ) : null}
                     </TD>
                   </TR>
                 ))}
@@ -499,12 +508,14 @@ export function SignaturesPage() {
         onSaved={reload}
       />
       <ScansModal signature={scanning} onClose={() => setScanning(null)} />
-      <RevokeForm
-        open={Boolean(revoking)}
-        signature={revoking}
-        onClose={() => setRevoking(null)}
-        onSaved={reload}
-      />
+      {can("approve") && (
+        <RevokeForm
+          open={Boolean(revoking)}
+          signature={revoking}
+          onClose={() => setRevoking(null)}
+          onSaved={reload}
+        />
+      )}
     </section>
   );
 }

@@ -539,7 +539,7 @@ export function OrganisationPage() {
         <EmptyState
           title={tr("Nobody is in HR records yet")}
           action={
-            addsDepts ? <Button onClick={() => setAdding({ parent: null })}>{tr("Add Department")}</Button> : undefined
+            can("create", "MOD-67") ? <Button onClick={() => setAdding({ parent: null })}>{tr("Add Department")}</Button> : undefined
           }
         />
       ) : (

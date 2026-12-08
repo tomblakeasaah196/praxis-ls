@@ -487,9 +487,16 @@ export function ContractsPage() {
        * signed paper says is what puts it in front of the expiry watcher. */
       render: (c) => (
         <div className="flex justify-end">
-          <Button size="sm" variant="outline" icon={null} onClick={() => openContract(c.hr_contract_id)}>
-            {c.status === "DRAFT" ? tr("Edit") : tr("Open")}
-          </Button>
+          {/* The contract page itself is read-only without `edit` (MOD-12), so a reader is offered Open. */}
+          {c.status === "DRAFT" && can("edit") ? (
+            <Button size="sm" variant="outline" icon={null} onClick={() => openContract(c.hr_contract_id)}>
+              {tr("Edit")}
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" icon={null} onClick={() => openContract(c.hr_contract_id)}>
+              {tr("Open")}
+            </Button>
+          )}
         </div>
       ),
     },

@@ -495,51 +495,58 @@ export function LeavePage() {
         </div>
       ),
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => {
-        if (r.status === "REQUESTED") {
-          return (
-            <div className="flex justify-end gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                loading={busy === r.leave_request_id + "REJECTED"}
-                onClick={() => decide(r, "REJECTED")}
-              >
-                Reject
-              </Button>
-              <Button
-                size="sm"
-                loading={busy === r.leave_request_id + "APPROVED"}
-                onClick={() => decide(r, "APPROVED")}
-              >
-                Approve
-              </Button>
-            </div>
-          );
-        }
-        // APPROVED was terminal, so an employee whose plans changed left a
-        // standing booking everyone had to remember. Cancelling gives the days
-        // back with an opposite ledger entry.
-        if (r.status === "APPROVED") {
-          return (
-            <div className="flex justify-end">
-              <Button
-                size="sm"
-                variant="outline"
-                loading={busy === r.leave_request_id + "CANCEL"}
-                onClick={() => cancel(r)}
-              >
-                Cancel
-              </Button>
-            </div>
-          );
-        }
-        return null;
-      },
-    },
+    // No actions column at all for a role that can neither decide nor cancel.
+    ...(can("approve") || can("edit")
+      ? [
+          {
+            key: "_a",
+            label: "",
+            render: (r: api.LeaveRequest) => {
+              // Approve / Reject is `approve` on MOD-15 (POST /leave/:id/decision).
+              if (r.status === "REQUESTED" && can("approve")) {
+                return (
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={busy === r.leave_request_id + "REJECTED"}
+                      onClick={() => decide(r, "REJECTED")}
+                    >
+                      Reject
+                    </Button>
+                    <Button
+                      size="sm"
+                      loading={busy === r.leave_request_id + "APPROVED"}
+                      onClick={() => decide(r, "APPROVED")}
+                    >
+                      Approve
+                    </Button>
+                  </div>
+                );
+              }
+              // APPROVED was terminal, so an employee whose plans changed left a
+              // standing booking everyone had to remember. Cancelling gives the days
+              // back with an opposite ledger entry.
+              // Cancel is `edit` on MOD-15 (POST /leave/:id/cancel).
+              if (r.status === "APPROVED" && can("edit")) {
+                return (
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={busy === r.leave_request_id + "CANCEL"}
+                      onClick={() => cancel(r)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                );
+              }
+              return null;
+            },
+          },
+        ]
+      : []),
   ];
 
   return (

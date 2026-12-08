@@ -25,6 +25,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { EmployeePicker } from "@/components/employee-picker";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
+import { useCan } from "@/lib/route-access";
 import { SOURCE_LABEL, SOURCES } from "./appraisal-sources";
 
 /* ── Starting a round ────────────────────────────────────────────────────── */
@@ -360,6 +361,8 @@ function TemplateForm({
 
 export function TemplatesDialog({ onClose }: { onClose: () => void }) {
   const list = useResource(() => api.kpiTemplates(), []);
+  // Templates are written under `edit` on appraisals (MOD-13), all three routes.
+  const can = useCan("MOD-13");
   const [editing, setEditing] = React.useState<api.KpiTemplate | "new" | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const [error, setError] = React.useState<string | null>(null);
@@ -391,11 +394,13 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
     >
       {confirmDialog}
       <div className="space-y-3">
-        <div className="flex justify-end">
-          <Button size="sm" onClick={() => setEditing("new")}>
-            {tr("New Template")}
-          </Button>
-        </div>
+        {can("edit") && (
+          <div className="flex justify-end">
+            <Button size="sm" onClick={() => setEditing("new")}>
+              {tr("New Template")}
+            </Button>
+          </div>
+        )}
         {list.error ? (
           <ErrorState message={list.error} />
         ) : !rows.length && !list.loading ? (
@@ -411,14 +416,16 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
                   </div>
                   <p className="text-xs text-muted-foreground">{t.lines.map((l) => l.metric).join(", ") || "—"}</p>
                 </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setEditing(t)}>
-                    {tr("Edit")}
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => void remove(t)}>
-                    {tr("Delete")}
-                  </Button>
-                </div>
+                {can("edit") && (
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setEditing(t)}>
+                      {tr("Edit")}
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => void remove(t)}>
+                      {tr("Delete")}
+                    </Button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

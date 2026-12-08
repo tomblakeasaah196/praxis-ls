@@ -38,6 +38,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
+import { useCan } from "@/lib/route-access";
 
 const DIMENSION_LABEL: Record<string, string> = {
   skills: "Skills",
@@ -634,6 +635,8 @@ export function ApplicantDrawer({
 /* ── Custom scoring criteria (vacancy-level) ─────────────────────────────── */
 
 export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
+  // Adding and removing a criterion is `edit` on recruitment (MOD-11).
+  const can = useCan("MOD-11");
   const criteria = useResource(() => api.listCriteria(vacancyId), [vacancyId]);
   const [f, setF] = React.useState({ label: "", guidance: "", weight: "1" });
   const [busy, setBusy] = React.useState(false);
@@ -696,59 +699,63 @@ export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
                 )}
               </div>
               <Pill tone="mute">×{Number(c.weight)}</Pill>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => void remove(c.vacancy_criterion_id)}
-              >
-                Remove
-              </Button>
+              {can("edit") && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void remove(c.vacancy_criterion_id)}
+                >
+                  Remove
+                </Button>
+              )}
             </li>
           ))}
         </ul>
       )}
 
-      <form className="mt-3 space-y-3" onSubmit={add}>
-        <div className="grid gap-3 sm:grid-cols-[1fr_5rem]">
-          <Field label="Criterion">
+      {can("edit") && (
+        <form className="mt-3 space-y-3" onSubmit={add}>
+          <div className="grid gap-3 sm:grid-cols-[1fr_5rem]">
+            <Field label="Criterion">
+              <Input
+                value={f.label}
+                onChange={(e) => setF((s) => ({ ...s, label: e.target.value }))}
+                placeholder="Customs clearance at a sea port"
+              />
+            </Field>
+            <Field label={tr("Weight")}>
+              <Input
+                className="num"
+                type="number"
+                min="0.5"
+                max="10"
+                step="0.5"
+                value={f.weight}
+                onChange={(e) => setF((s) => ({ ...s, weight: e.target.value }))}
+              />
+            </Field>
+          </div>
+          <Field
+            label="Guidance"
+            hint="Optional — told to the AI, not the candidate."
+          >
             <Input
-              value={f.label}
-              onChange={(e) => setF((s) => ({ ...s, label: e.target.value }))}
-              placeholder="Customs clearance at a sea port"
+              value={f.guidance}
+              onChange={(e) => setF((s) => ({ ...s, guidance: e.target.value }))}
+              placeholder="Count only hands-on clearance, not supervision"
             />
           </Field>
-          <Field label={tr("Weight")}>
-            <Input
-              className="num"
-              type="number"
-              min="0.5"
-              max="10"
-              step="0.5"
-              value={f.weight}
-              onChange={(e) => setF((s) => ({ ...s, weight: e.target.value }))}
-            />
-          </Field>
-        </div>
-        <Field
-          label="Guidance"
-          hint="Optional — told to the AI, not the candidate."
-        >
-          <Input
-            value={f.guidance}
-            onChange={(e) => setF((s) => ({ ...s, guidance: e.target.value }))}
-            placeholder="Count only hands-on clearance, not supervision"
-          />
-        </Field>
-        {error && <ErrorState message={error} />}
-        <Button
-          type="submit"
-          size="sm"
-          loading={busy}
-          disabled={!f.label.trim() || busy}
-        >
-          Add criterion
-        </Button>
-      </form>
+          {error && <ErrorState message={error} />}
+          <Button
+            type="submit"
+            size="sm"
+            loading={busy}
+            disabled={!f.label.trim() || busy}
+          >
+            Add criterion
+          </Button>
+        </form>
+      )}
     </section>
   );
 }
