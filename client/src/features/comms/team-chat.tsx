@@ -22,6 +22,25 @@
  *   the Mailbox tab.
  *
  * Conversation rides in the URL (?channel=…).
+ *
+ * ── CLOSER TO WHATSAPP (owner decisions, 8 Dec 2026) ────────────────────────
+ *
+ *   The list is ordered by last ACTIVITY: a message or a call moves its chat to
+ *   the top, under the pinned ones. The server sorts (smartcomm.repo), and the
+ *   list re-sorts locally so a message you just sent moves its chat before the
+ *   server has answered. A call that is the newest thing previews as "Missed
+ *   voice call", and a missed call counts in the badge.
+ *
+ *   The thread follows the conversation unless you scrolled up on purpose. It
+ *   used to stop following once a chat had 50 messages: the page is the latest
+ *   50, and the follow was keyed on the COUNT, which stops changing at 50. Read
+ *   receipts had the same bug (mark-read was keyed on the count too). Both are
+ *   keyed on the last item now.
+ *
+ *   Sending is instant: the bubble appears with a clock, becomes ✓ when stored,
+ *   ✓✓ when it reached them, and ✓✓ in the accent colour when they saw it.
+ *   "Saw it" means the thread is open, the tab is in front and they are at the
+ *   bottom, so mark-read is called only then. The composer keeps focus.
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
@@ -36,6 +55,7 @@ import { useAuth } from "@/app/auth/auth-context";
 import { cn } from "@/lib/cn";
 import { INDEX_ROW_IDLE, INDEX_ROW_OPEN } from "@/components/ui/index-row";
 import { PlusIcon, PhoneIcon, ArrowLeftIcon } from "@/components/ui/icons";
+import { chatCallLabel } from "./call/call-labels";
 import { useImmersive } from "@/lib/immersive";
 import { ThreadCallStrip } from "./call/thread-call-strip";
 import { useCallCapabilities } from "./call/call-capabilities";
@@ -47,11 +67,21 @@ import { getCommsSocket, useCommsChannel } from "@/lib/comms-socket";
 import { useOnline, lastSeenText } from "./presence";
 import { dial, useCall } from "./call/call-session";
 import { PinnedCallSummary } from "./call/pinned-call-summary";
-import { Composer } from "./chat/composer";
+import { Composer, type QueuedSend } from "./chat/composer";
 import { MessageBubble } from "./chat/message-bubble";
 import { ForwardDialog } from "./chat/forward-dialog";
-import { DayDivider, JumpToLatest } from "./chat/thread-aids";
+import { MessageInfoDialog } from "./chat/message-info";
+import { CallLine, DayDivider, JumpToLatest } from "./chat/thread-aids";
+import {
+  CALL_EVENTS,
+  buildTimeline,
+  orderChannels,
+  pendingAsMessage,
+  timeShort,
+  type PendingSend,
+} from "./chat/timeline";
 import { NEAR_BOTTOM_PX, startsNewDay, useLatestTracker } from "./chat/thread-days";
+import { markConversationOpen } from "@/lib/open-conversation";
 
 /* avatar colouring — a fixed per-person palette (pixie parity), not the brand accent */
 const AVATAR_COLOURS = [
@@ -301,10 +331,12 @@ function ChannelRow({
   c,
   active,
   senderName,
+  meId,
   onClick,
 }: {
   c: api.Channel;
   active: boolean;
+  meId: string;
   /** Display name of the last message's sender, "You" when it was the viewer. */
   senderName?: string | null;
   onClick: () => void;
@@ -321,9 +353,20 @@ function ChannelRow({
    * the news). Hook is unconditional — the row is one component for both. */
   const partnerOnline = useOnline(isDirect ? c.partner_user_id : null);
   const offlineSince = isDirect && !partnerOnline ? lastSeenText(c.partner_last_seen_at) : "";
-  const preview = showSender
-    ? `${senderName}: ${channelPreview(c)}`
-    : offlineSince || channelPreview(c);
+  /* A call that is newer than the last message is the news, WhatsApp's way:
+     "Missed voice call", in the destructive tone when it was missed. */
+  const lastCall =
+    c.last_call &&
+    (!c.last_message?.created_at ||
+      new Date(c.last_call.started_at).getTime() > new Date(c.last_message.created_at).getTime())
+      ? c.last_call
+      : null;
+  const callLabel = lastCall ? chatCallLabel(lastCall, meId || null) : null;
+  const preview = callLabel
+    ? callLabel.text
+    : showSender
+      ? `${senderName}: ${channelPreview(c)}`
+      : offlineSince || channelPreview(c);
   return (
     <button
       type="button"
@@ -386,17 +429,22 @@ function ChannelRow({
                 : "text-muted-foreground",
             )}
           >
-            {fmtRelative(c.last_message?.created_at)}
+            {fmtRelative(c.last_activity_at || c.last_message?.created_at)}
           </span>
         </span>
         <span className="mt-0.5 flex items-center justify-between gap-1">
           <span
             className={cn(
-              "truncate text-[11.5px]",
-              unread > 0 ? "text-foreground" : "text-muted-foreground",
+              "flex min-w-0 items-center gap-1 text-[11.5px]",
+              callLabel?.missed
+                ? "text-destructive"
+                : unread > 0
+                  ? "text-foreground"
+                  : "text-muted-foreground",
             )}
           >
-            {preview}
+            {callLabel && <PhoneIcon width={11} height={11} className="shrink-0" aria-hidden />}
+            <span className="truncate">{preview}</span>
           </span>
           {unread > 0 && (
             <span
@@ -466,6 +514,12 @@ export function TeamChatPage() {
   const colleagues = useResource(() => api.listColleagues(), []);
   const [creating, setCreating] = React.useState(false);
   const [q, setQ] = React.useState("");
+  /** Chats the reader just sent into, with when: they move to the top at once,
+   *  before the list's reload confirms it. */
+  const [bumped, setBumped] = React.useState<Record<string, string>>({});
+  /** Moves each time a call starts, connects or ends anywhere: the open thread
+   *  reloads on it, to draw the call line. */
+  const [callTick, setCallTick] = React.useState(0);
 
   const nameOf = React.useMemo(() => {
     const m: Record<string, string> = {};
@@ -475,7 +529,7 @@ export function TeamChatPage() {
     return m;
   }, [colleagues.data]);
 
-  const all = channels.data || [];
+  const all = React.useMemo(() => channels.data || [], [channels.data]);
   const unreadTotal = all.reduce((s, c) => s + (c.unread || 0), 0);
 
   /* ── LIVE UNREAD, AT THE LIST LEVEL ───────────────────────────────────────
@@ -516,7 +570,22 @@ export function TeamChatPage() {
     const t = window.setInterval(() => reloadRef.current(), 15000);
     return () => window.clearInterval(t);
   }, []);
-  const filtered = all.filter((c) => {
+  /* A call moves its chat too (owner decision, 8 Dec 2026). Call events go to
+     each PERSON's room, which every socket of theirs joined at connect, so
+     these arrive whichever conversation is open. */
+  React.useEffect(() => {
+    const s = getCommsSocket();
+    const onCall = () => {
+      reloadRef.current();
+      setCallTick((n) => n + 1);
+    };
+    for (const e of CALL_EVENTS) s.on(e, onCall);
+    return () => {
+      for (const e of CALL_EVENTS) s.off(e, onCall);
+    };
+  }, []);
+  const ordered = React.useMemo(() => orderChannels(all, bumped), [all, bumped]);
+  const filtered = ordered.filter((c) => {
     if (q.trim()) {
       const hay = `${channelTitle(c)} ${channelPreview(c)}`.toLowerCase();
       if (!hay.includes(q.trim().toLowerCase())) return false;
@@ -607,6 +676,7 @@ export function TeamChatPage() {
                       key={c.group_id}
                       c={c}
                       active={activeId === c.group_id}
+                      meId={meId}
                       senderName={
                         isMine ? tr("You") : senderId ? nameOf[senderId] || null : null
                       }
@@ -658,6 +728,10 @@ export function TeamChatPage() {
                 setParams(n);
               }}
               onSent={() => channels.reload()}
+              onActivity={() =>
+                setBumped((b) => ({ ...b, [activeId]: new Date().toISOString() }))
+              }
+              callTick={callTick}
               wallpaper={wallpaper}
             />
           ) : (
@@ -690,6 +764,8 @@ function Thread({
   channels,
   onBack,
   onSent,
+  onActivity,
+  callTick = 0,
   wallpaper,
 }: {
   channelId: string;
@@ -699,6 +775,10 @@ function Thread({
   channels: api.Channel[];
   onBack: () => void;
   onSent: () => void;
+  /** The reader sent something here: move this chat to the top now. */
+  onActivity?: () => void;
+  /** Moves when a call starts or ends anywhere: reload for the call line. */
+  callTick?: number;
   /** The tenant's hero image, when their branding has one. */
   wallpaper?: string | null;
 }) {
@@ -740,12 +820,84 @@ function Thread({
   React.useEffect(() => {
     if (summaryTick) reloadThread();
   }, [summaryTick, reloadThread]);
+  React.useEffect(() => {
+    if (callTick) reloadThread();
+  }, [callTick, reloadThread]);
   const followedInitially = React.useRef(false);
   const nearBottom = React.useRef(true);
+  /** The reader just sent: follow to the bottom even if they had scrolled up. */
+  const forceFollow = React.useRef(false);
   const scrollerRef = React.useRef<HTMLDivElement | null>(null);
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
   // Memoised because `thread.data?.messages || []` is a fresh array on every
   // render, which would make the reply-quote map below rebuild each time.
   const msgs = React.useMemo(() => thread.data?.messages || [], [thread.data]);
+  const calls = React.useMemo(() => thread.data?.calls || [], [thread.data]);
+
+  /* ── SENDING, WHATSAPP'S WAY ──────────────────────────────────────────────
+   *
+   * The composer hands a message over and is done; it is drawn here at once
+   * with a clock. Sends go out one after another on one chain, so three
+   * messages typed in a burst arrive in the order they were typed. A failure
+   * leaves the bubble in place, marked "Not sent", with Retry (the same
+   * client_ref, so a send that DID land is not posted twice) and Delete. */
+  const [pending, setPending] = React.useState<PendingSend[]>([]);
+  const sendChain = React.useRef<Promise<unknown>>(Promise.resolve());
+  const reloadRef = React.useRef(reloadThread);
+  reloadRef.current = reloadThread;
+  const transmit = React.useCallback(
+    (p: QueuedSend) => {
+      sendChain.current = sendChain.current.then(async () => {
+        try {
+          await api.postMessage(channelId, p.body, {
+            attachments: p.attachments,
+            reply_to: p.reply_to,
+            client_ref: p.client_ref,
+          });
+          // The bubble stays as it is until the read brings the stored copy
+          // (buildTimeline drops it then), so it never blinks.
+          reloadRef.current();
+          onSentRef.current();
+        } catch {
+          /* @silent:network — said on the bubble itself: "Not sent", with Retry */
+          setPending((list) =>
+            list.map((x) => (x.client_ref === p.client_ref ? { ...x, state: "FAILED" } : x)),
+          );
+        }
+      });
+    },
+    [channelId],
+  );
+  const queueSend = React.useCallback(
+    (send: QueuedSend) => {
+      forceFollow.current = true;
+      setPending((list) => [...list, { ...send, created_at: new Date().toISOString(), state: "SENDING" }]);
+      onActivityRef.current?.();
+      transmit(send);
+    },
+    [transmit],
+  );
+  const retrySend = React.useCallback(
+    (ref: string) => {
+      const item = pendingRef.current.find((x) => x.client_ref === ref);
+      if (!item) return;
+      forceFollow.current = true;
+      setPending((list) => list.map((x) => (x.client_ref === ref ? { ...x, state: "SENDING" } : x)));
+      transmit(item);
+    },
+    [transmit],
+  );
+  const pendingRef = React.useRef(pending);
+  pendingRef.current = pending;
+  const onActivityRef = React.useRef(onActivity);
+  onActivityRef.current = onActivity;
+  // Forget the pending copies the server now holds, so the list stays short.
+  React.useEffect(() => {
+    const stored = new Set(msgs.map((m) => m.client_ref).filter(Boolean));
+    setPending((list) => (list.some((x) => stored.has(x.client_ref)) ? list.filter((x) => !stored.has(x.client_ref)) : list));
+  }, [msgs]);
+  const timeline = React.useMemo(() => buildTimeline(msgs, calls, pending), [msgs, calls, pending]);
+  const [infoFor, setInfoFor] = React.useState<api.CommMessage | null>(null);
   /** One card per distinct URL in this page, from the tenant's own preview cache. */
   const linkPreviews = React.useMemo(
     () => thread.data?.links || undefined,
@@ -786,6 +938,8 @@ function Thread({
   // for when the socket can't connect.
   const [typingName, setTypingName] = React.useState<string | null>(null);
   const typingTimer = React.useRef<number | null>(null);
+  // This conversation is on screen: its own messages do not pop up over it.
+  React.useEffect(() => (channelId ? markConversationOpen(channelId) : undefined), [channelId]);
   const { setTyping } = useCommsChannel(channelId, {
     "comms:message": () => {
       thread.reload();
@@ -793,6 +947,12 @@ function Thread({
     },
     "comms:message_edited": () => thread.reload(),
     "comms:message_deleted": () => thread.reload(),
+    // Someone's device received, or someone read: the ticks on what I sent move.
+    // My own read changes nothing on my screen, so it is not a reason to reload.
+    "comms:receipt": (p: { user_id?: string }) => {
+      if (p?.user_id && p.user_id === meId) return;
+      thread.reload();
+    },
     "comms:reaction": () => thread.reload(),
     // A voice note's transcript lands after the message it belongs to — the
     // clip is posted immediately and transcribed afterwards, deliberately.
@@ -812,36 +972,34 @@ function Thread({
    * it triggers IS a parent render. */
   const onSentRef = React.useRef(onSent);
   onSentRef.current = onSent;
-  React.useEffect(() => {
-    api
-      .markRead(channelId)
-      /* …and then say so upstairs. Marking read without reloading the list
-         left the channel's own badge standing after the messages had been
-         read — the second half of the stale-counter complaint. */
-      .then(() => onSentRef.current())
-      .catch(() => {
-        /* @silent:storage — an unsent read marker costs a stale unread badge until
-           the next open, never a message */
-      });
-  }, [channelId, msgs.length]);
 
   /**
-   * Follow the conversation, but only when the reader is already at the bottom.
+   * Follow the conversation, but only when the reader is already at the bottom,
+   * or has just sent something (WhatsApp jumps to your own message).
    *
    * Scrolling unconditionally is the defect every chat has had at least once:
    * somebody reading back through yesterday gets yanked to the end each time a
    * colleague types, and there is no way to finish reading a paragraph.
+   *
+   * KEYED ON THE LAST ITEM, NOT THE COUNT. The thread is the latest page of 50,
+   * so in any conversation longer than that a new message pushes the oldest
+   * out and the count stays 50. Keyed on `msgs.length`, this stopped following
+   * for good in exactly the conversations people use most. A layout effect, so
+   * the new message is never painted once below the fold first.
    */
-  React.useEffect(() => {
+  const lastKey = timeline.length ? timeline[timeline.length - 1].key : "";
+  React.useLayoutEffect(() => {
     const el = scrollerRef.current;
-    if (!el) return;
-    if (!msgs.length) return;
+    if (!el || !lastKey) return;
     // Only move this pane. scrollIntoView also moves the shell/ancestors.
-    if (!followedInitially.current || nearBottom.current) {
+    if (!followedInitially.current || nearBottom.current || forceFollow.current) {
       el.scrollTop = el.scrollHeight;
       followedInitially.current = true;
+      forceFollow.current = false;
+      nearBottom.current = true;
+      latestPinned.current();
     }
-  }, [msgs.length]);
+  }, [lastKey]);
 
   React.useEffect(() => {
     const t = window.setInterval(() => thread.reload(), 8000);
@@ -859,7 +1017,58 @@ function Thread({
     scrollerRef,
     msgs,
     (m) => !!meId && m.sender_user_id === meId,
+    channelId,
+    contentRef,
   );
+  const latestPinned = React.useRef(latest.pinned);
+  latestPinned.current = latest.pinned;
+
+  /**
+   * READ MEANS SEEN (owner decision, 8 Dec 2026). The sender's ticks turn the
+   * accent colour when this is called, so it is called only when the reader
+   * can actually see the newest message: the thread open, the tab in front,
+   * and the thread at the bottom. A chat left open in a background tab, or
+   * scrolled up through last week, reads nothing; coming back to it (tab in
+   * front again, or scrolling down, or the ⌄ button) does.
+   *
+   * Keyed on the newest thing from the server, a message or a call (a missed
+   * call is unread too), and on nothing of the reader's own pending sends.
+   * It used to be keyed on `msgs.length` and fire on every arrival, seen or
+   * not, which also stopped at 50 messages.
+   */
+  const serverItems = timeline.filter((i) => i.kind !== "pending");
+  const lastServerKey = serverItems.length ? serverItems[serverItems.length - 1].key : "none";
+  const markedFor = React.useRef<string | null>(null);
+  const tryMarkRead = React.useCallback(() => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    if (!nearBottom.current) return;
+    if (markedFor.current === lastServerKey) return;
+    markedFor.current = lastServerKey;
+    api
+      .markRead(channelId)
+      /* …and then say so upstairs. Marking read without reloading the list
+         left the channel's own badge standing after the messages had been
+         read — the second half of the stale-counter complaint. */
+      .then(() => onSentRef.current())
+      .catch(() => {
+        /* @silent:storage — an unsent read marker costs a stale unread badge until
+           the next open, never a message */
+        markedFor.current = null;
+      });
+  }, [channelId, lastServerKey]);
+  React.useEffect(() => {
+    if (thread.loading && !msgs.length) return;
+    tryMarkRead();
+  }, [tryMarkRead, latest.atBottom, thread.loading, msgs.length]);
+  React.useEffect(() => {
+    const again = () => tryMarkRead();
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("focus", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("focus", again);
+    };
+  }, [tryMarkRead]);
 
   return (
     <>
@@ -955,35 +1164,60 @@ function Thread({
           setRevealedId(null);
         }}
       >
-        {thread.loading && msgs.length === 0 ? (
+        {thread.loading && msgs.length === 0 && !pending.length ? (
           <div className="micro">{tr("Loading…")}</div>
-        ) : thread.error ? (
+        ) : thread.error && !pending.length ? (
           <ErrorState message={thread.error} />
-        ) : msgs.length ? (
-          msgs.map((m, i) => (
-            <React.Fragment key={m.message_id}>
-            {startsNewDay(m.created_at, msgs[i - 1]?.created_at) && m.created_at && (
-              <DayDivider iso={m.created_at} />
-            )}
-            <MessageBubble
-              message={m}
-              mine={!!meId && m.sender_user_id === meId}
-              meId={meId}
-              senderName={m.sender_user_id ? nameOf[m.sender_user_id] || tr("Someone") : null}
-              repliedTo={m.reply_to_message_id ? byId.get(m.reply_to_message_id) || null : null}
-              onEdit={(message) => { if (!composerBusy.current) setEditingMessage(message); }}
-              onReply={(message) => { if (!composerBusy.current) setReplyTo(message); }}
-              onForward={setForwarding}
-              onChanged={() => { thread.reload(); onSent(); }}
-              links={linkPreviews}
-              revealed={revealedId === m.message_id}
-              onToggleReveal={() =>
-                setRevealedId((current) => (current === m.message_id ? null : m.message_id))
-              }
-              onReacted={() => setRevealedId(null)}
-            />
-            </React.Fragment>
-          ))
+        ) : timeline.length ? (
+          // One wrapper the tracker can watch grow (a photo filling in).
+          <div ref={contentRef} className="space-y-2.5">
+            {timeline.map((item, i) => (
+              <React.Fragment key={item.key}>
+                {startsNewDay(item.at, timeline[i - 1]?.at) && item.at && (
+                  <DayDivider iso={item.at} />
+                )}
+                {item.kind === "call" ? (
+                  <CallLine call={item.call} meId={meId || null} time={timeShort(item.call.started_at)} />
+                ) : item.kind === "pending" ? (
+                  <MessageBubble
+                    message={pendingAsMessage(item.pending, meId, channelId)}
+                    mine
+                    meId={meId}
+                    repliedTo={item.pending.reply_to ? byId.get(item.pending.reply_to) || null : null}
+                    onReply={() => {}}
+                    onForward={() => {}}
+                    onChanged={() => {}}
+                    links={linkPreviews}
+                    pending={{
+                      state: item.pending.state,
+                      onRetry: () => retrySend(item.pending.client_ref),
+                      onDiscard: () =>
+                        setPending((list) => list.filter((x) => x.client_ref !== item.pending.client_ref)),
+                    }}
+                  />
+                ) : (
+                  <MessageBubble
+                    message={item.message}
+                    mine={!!meId && item.message.sender_user_id === meId}
+                    meId={meId}
+                    senderName={item.message.sender_user_id ? nameOf[item.message.sender_user_id] || tr("Someone") : null}
+                    repliedTo={item.message.reply_to_message_id ? byId.get(item.message.reply_to_message_id) || null : null}
+                    onEdit={(message) => { if (!composerBusy.current) setEditingMessage(message); }}
+                    onReply={(message) => { if (!composerBusy.current) setReplyTo(message); }}
+                    onForward={setForwarding}
+                    onInfo={setInfoFor}
+                    onChanged={() => { thread.reload(); onSent(); }}
+                    links={linkPreviews}
+                    revealed={revealedId === item.message.message_id}
+                    onToggleReveal={() =>
+                      setRevealedId((current) => (current === item.message.message_id ? null : item.message.message_id))
+                    }
+                    onReacted={() => setRevealedId(null)}
+                  />
+                )}
+              </React.Fragment>
+            ))}
+          </div>
         ) : (
           <div className="flex h-full items-center justify-center micro">
             {tr("No messages yet: say hello.")}
@@ -991,9 +1225,12 @@ function Thread({
         )}
       </div>
       <JumpToLatest
-        show={!latest.atBottom && msgs.length > 0}
+        show={!latest.atBottom && timeline.length > 0}
         unseen={latest.unseen}
-        onJump={latest.jump}
+        onJump={() => {
+          nearBottom.current = true;
+          latest.jump();
+        }}
       />
 
       {typingName && (
@@ -1035,7 +1272,10 @@ function Thread({
         onCancelReply={() => setReplyTo(null)}
         onTyping={setTyping}
         onSent={() => { thread.reload(); onSent(); }}
+        onQueue={queueSend}
       />
+
+      <MessageInfoDialog message={infoFor} onClose={() => setInfoFor(null)} />
 
       <ForwardDialog
         message={forwarding}

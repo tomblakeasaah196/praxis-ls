@@ -350,6 +350,7 @@ async function sendToUser(a, b) {
         sendOptions,
       );
       sent += 1;
+      require("../../services/platform/service-health.service").success("push");
       // `last_used_at` has read "last registered" since 0473, because the only
       // things that ever wrote it were subscribe and rotate. It is the one
       // column that could answer "has this device EVER received anything", and
@@ -388,6 +389,9 @@ async function sendToUser(a, b) {
       } else {
         failed += 1;
         logger.warn({ err, statusCode: status }, "[push] send failed");
+        // Audit 08/12: warn only. A push service refusing or not answering
+        // counts toward pausing push (one fault, one alert); never re-sent.
+        require("../../services/platform/service-health.service").failure("push", err, { what: "send" });
          
         await q(
           `UPDATE ${table} SET last_failed_at = now(), last_error = $2 WHERE endpoint = $1`,

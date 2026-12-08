@@ -17,6 +17,7 @@ import { useNotificationPopups, NOTIFICATION_ARRIVED_EVENT, type PopUpNotificati
 import { playOnce } from "./notif-sound";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { markConversationOpen } from "./open-conversation";
 
 let popUp: ((n: PopUpNotification) => void) | null = null;
 const opened: string[] = [];
@@ -48,6 +49,22 @@ describe("notification pop-ups", () => {
       screen.getByRole("button", { name: "Open" }).click();
     });
     expect(opened).toEqual(["/hr/leave"]);
+  });
+
+  it("does not pop a chat message up over the conversation it belongs to (WhatsApp, 8 Dec 2026)", () => {
+    const close = markConversationOpen("g1");
+    try {
+      view(0);
+      act(() => {
+        popUp?.({ notification_id: "c1", title: "Brice Mbarga", body: "On my way", link_url: "/comms?channel=g1", interrupt: true });
+        popUp?.({ notification_id: "c2", title: "Nadège", body: "Another chat", link_url: "/comms?channel=g2", interrupt: true });
+      });
+      expect(screen.queryByText("Brice Mbarga: On my way")).toBeNull();
+      expect(screen.getByText("Nadège: Another chat")).toBeTruthy();
+      expect(vi.mocked(playOnce)).toHaveBeenCalledTimes(1);
+    } finally {
+      close();
+    }
   });
 
   it("shows each notification once, however many paths deliver it", () => {

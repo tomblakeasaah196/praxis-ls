@@ -118,6 +118,8 @@ module.exports = {
   post: C((c, req) => service.postMessage(c, {
     groupId: req.params.id, body: req.body.body, mediaVaultId: req.body.media_vault_id,
     replyTo: req.body.reply_to, attachments: req.body.attachments, actor: actor(req),
+    // The sender's id for an optimistic send: a retry returns the stored message.
+    clientRef: req.body.client_ref || null,
     // Sent from a person's keystrokes, so the preview work is queued NOW rather
     // than waiting for the first reader of the thread. Every OTHER producer of a
     // message (the task-blockage DM, a mail mention, an import) does not pass
@@ -133,6 +135,7 @@ module.exports = {
   starred: A((c, req) => service.starred(c, actor(req))),
   search: A((c, req) => service.search(c, { actor: actor(req), term: req.query.q })),
   markRead: A((c, req) => service.markRead(c, { groupId: req.params.id, actor: actor(req) })),
+  messageInfo: A((c, req) => service.messageInfo(c, { messageId: req.params.messageId, actor: actor(req) })),
   unread: A((c, req) => service.unread(c, actor(req))),
   getDraft: A((c, req) => service.getDraft(c, { groupId: req.params.id, actor: actor(req) })),
   saveDraft: A((c, req) => service.saveDraft(c, { groupId: req.params.id, body: req.body.body, actor: actor(req) })),

@@ -58,6 +58,11 @@ async function transcribe({
   if (!apiKey) throw new Error("voice transcription provider not configured (Groq/Whisper key missing)");
   if (!Buffer.isBuffer(audio) || audio.length === 0) throw new Error("transcribe needs a non-empty audio Buffer");
 
+  // Paused (decision 4): the calm SERVICE_PAUSED, and a queued voice note is
+  // parked to be transcribed once the provider answers (workers.js).
+  const health = require("../platform/service-health.service");
+  await health.assertAvailable("transcription");
+
   const OpenAI = require("openai");
   // `maxRetries` is the SDK's own retry count (2 when omitted). The call
   // pipeline passes 0: one Groq attempt, then Gemini (owner decision A-1).
@@ -78,6 +83,7 @@ async function transcribe({
       // caller keeps the plain `{ text }` answer it has always parsed.
       ...(detectLanguage ? { response_format: "verbose_json" } : {}),
     });
+    health.success("transcription");
     return {
       text: (res && res.text) || "",
       audio_seconds: res.duration || 0,
@@ -96,6 +102,8 @@ async function transcribe({
     };
   } catch (err) {
     logger.warn({ err }, "transcription failed");
+    // Audit 08/12: warn only. A provider failure counts toward pausing it.
+    health.failure("transcription", err, { what: "transcribe" });
     throw err;
   }
 }

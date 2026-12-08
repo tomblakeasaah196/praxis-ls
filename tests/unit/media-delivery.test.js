@@ -58,12 +58,22 @@ describe("media delivery (s3 driver)", () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
-  test("a bucket fault is a logged 404, indistinguishable from a missing key", async () => {
+  test("a bucket fault is counted and answered with the calm SERVICE_PAUSED, not a 404 (audit 08/12)", async () => {
+    const health = require("../../src/services/platform/service-health.service");
+    const failure = jest.spyOn(health, "failure").mockResolvedValue({ kind: "provider" });
     const logger = { warn: jest.fn() };
     const res = await request(appWith({ get: async () => { throw new Error("socket hang up"); } }, logger))
       .get("/media/tenant_smart/avatars/u1_x.png");
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(424);
+    expect(res.headers["retry-after"]).toBe("900");
+    expect(res.body.error).toEqual({
+      code: "SERVICE_PAUSED",
+      message: "Temporarily unavailable, we're on it.",
+      details: { service: "storage", retryable: true, retry_after_s: 900 },
+    });
     expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(failure).toHaveBeenCalledWith("storage", expect.any(Error), { what: "media-read" });
+    failure.mockRestore();
   });
 
   test("an empty object is a 404, not an empty 200 the <img> would draw as broken", async () => {

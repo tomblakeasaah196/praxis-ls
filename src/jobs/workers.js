@@ -17,6 +17,13 @@
 const { Worker } = require("bullmq");
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
+// The same boot check as the server (shared/boot/shared-package-check.js).
+require("../shared/boot/shared-package-check").checkSharedPackage({
+  nodeEnv: config.NODE_ENV,
+  logger,
+  origin: "worker",
+  report: (...a) => require("../shared/observability/error-reporter").report(...a),
+});
 const metrics = require("../shared/observability/metrics");
 const scheduleRun = require("../shared/observability/schedule-run");
 const requestContext = require("../config/request-context");
@@ -344,6 +351,23 @@ function startWorkers() {
           if (err && err.name === "DelayedError") {
             logger.debug({ queue: p.name, job: job.name, id: job.id }, "job deferred");
             throw err;
+          }
+          // A paid service is paused (service-health.service.js). Work that is
+          // safe to repeat is parked and redone once the service answers; it
+          // is not a failure and must not burn its retries meanwhile. Anything
+          // else (an email, a message) fails as before and is never redone.
+          if (err && err.code === "SERVICE_PAUSED" && err.details && err.details.service) {
+            const health = require("../services/platform/service-health.service");
+            const parked = await health
+              .deferRedo(err.details.service, { queue: p.name, jobName: job.name, data: job.data, tenant: tenantSlug })
+              .catch((e) => {
+                logger.warn({ err: e, queue: p.name }, "paused-service job not parked");
+                return false;
+              });
+            if (parked) {
+              logger.info({ queue: p.name, job: job.name, id: job.id, service: err.details.service }, "job parked until its service answers");
+              return { parked: err.details.service };
+            }
           }
           const ms = Date.now() - started;
           metrics.observe("praxis_job_duration_seconds", ms / 1000, { queue: p.name });

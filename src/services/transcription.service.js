@@ -88,9 +88,13 @@ async function transcribe({ audioUrl }) {
       timeout: 60000,
       maxBodyLength: Infinity,
     });
+    require("./platform/service-health.service").success("transcription");
     return (data && (data.text || data.transcript)) || null;
   } catch (err) {
     logger.error({ err }, "transcription failed");
+    // Audit 08/12: null and a log line, so nobody knew. A provider failure
+    // counts toward pausing transcription; our own bad request is a fault.
+    require("./platform/service-health.service").failure("transcription", err, { what: "transcribe-url" });
     return null;
   }
 }

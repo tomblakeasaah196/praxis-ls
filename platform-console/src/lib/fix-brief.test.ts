@@ -14,6 +14,7 @@ describe("how a closed fault reads", () => {
   it("says a quiet fault closed itself after the server's quiet days", () => {
     expect(QUIET_DAYS).toBe(3);
     expect(resolvedText({ resolved_via: "quiet" })).toBe("No new occurrence for 3 days");
+    expect(resolvedText({ resolved_via: "service" })).toBe("The paid service answered again");
   });
 
   it("reads a fault closed before the field existed as closed by hand", () => {

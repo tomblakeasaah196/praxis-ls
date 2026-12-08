@@ -115,6 +115,10 @@ async function deliverEmail(client, { userId, person, isSecurity, title, body })
     return true;
   } catch (err) {
     logger.error({ err, user_id: userId }, "[notify] email delivery skipped/failed");
+    // Audit 08/12: logged only. Our code failing is a fault; the Praxis relay
+    // refusing is counted by email.service (service-health), and a tenant's own
+    // mail server refusing is the tenant's settings.
+    require("../../shared/observability/capture").captureIfOurs(err, { route: "notify/email" });
     return false;
   }
 }
@@ -145,6 +149,8 @@ async function deliverPush(client, { userId, title, body, url = "/notifications"
     });
   } catch (err) {
     logger.error({ err, user_id: userId }, "[notify] push delivery skipped/failed");
+    // sendToUser never throws by contract, so reaching here is our code.
+    require("../../shared/observability/capture").capture(err, { route: "notify/push" });
     return { sent: 0, failed: 0, total: 0, reason: "threw" };
   }
 }

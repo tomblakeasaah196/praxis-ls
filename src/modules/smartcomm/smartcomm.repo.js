@@ -33,13 +33,51 @@ const PARTNER_JOIN =
   "  LEFT JOIN comms_user_presence p ON p.user_id = pm.user_id " +
   "  WHERE g.kind = 'DIRECT' AND pm.group_id = g.group_id AND pm.user_id <> $1 LIMIT 1) partner ON true ";
 
+/**
+ * What counts as a MISSED call for the person it rang: the callee of a call
+ * nobody picked up (NO_ANSWER) or the caller gave up on while it rang
+ * (CANCELLED). The same two the Calls list labels "Missed" on the callee's
+ * side (client call-labels.ts). A call they DECLINED is not missed: they saw
+ * it and chose. Missed calls count toward the conversation's unread badge
+ * (owner decision, 8 Dec 2026), cleared by opening the conversation like a
+ * message is.
+ */
+const MISSED_STATUSES = "('NO_ANSWER','CANCELLED')";
+const MISSED_CALLS_SQL =
+  "(SELECT COUNT(*)::int FROM comms_call c WHERE c.group_id = g.group_id AND c.callee_id = $1 " +
+  "   AND c.status IN " + MISSED_STATUSES + " AND (m.last_read_at IS NULL OR c.started_at > m.last_read_at))";
+
+/**
+ * The conversation list, newest ACTIVITY first, pinned chats above the rest.
+ *
+ * ── WHY NOT `g.updated_at` ──────────────────────────────────────────────────
+ *
+ * It ordered by `g.updated_at`, which a message was meant to bump. The bump was
+ * `updateChannel(id, {})`, and `updateChannel` returns early on an empty field
+ * set, so nothing ever moved it: a conversation stayed where it was created,
+ * and the person who messaged you a minute ago sat below a group that last
+ * spoke three weeks ago (tenant report, 8 Dec 2026). A call never touched it
+ * either. Even fixed, `updated_at` also moves on a rename or a member change,
+ * which is not activity a reader cares about.
+ *
+ * So the order is computed from what a person would call activity: the last
+ * message, or the last call, whichever is newer, falling back to when the
+ * conversation was made. WhatsApp's rule: pinned chats stay on top, and a
+ * message or a call moves its chat to the top of the rest.
+ */
 async function listChannelsForUser(client, userId, q = {}) {
   const { limit, offset } = page(q);
   const { rows } = await client.query(
     "SELECT g.*, m.is_pinned, m.is_muted, m.last_read_at, " +
       "  (SELECT COUNT(*)::int FROM comms_message x WHERE x.group_id = g.group_id AND x.deleted_at IS NULL " +
-      "     AND (m.last_read_at IS NULL OR x.created_at > m.last_read_at) AND x.sender_user_id <> $1) AS unread, " +
+      "     AND (m.last_read_at IS NULL OR x.created_at > m.last_read_at) AND x.sender_user_id <> $1) " +
+      "   + " + MISSED_CALLS_SQL + " AS unread, " +
+      "  " + MISSED_CALLS_SQL + " AS missed_calls, " +
       "  " + PARTNER_SQL + ", " +
+      "  GREATEST(lmt.created_at, lc.started_at, g.created_at) AS last_activity_at, " +
+      "  CASE WHEN lc.call_id IS NULL THEN NULL ELSE json_build_object(" +
+      "    'call_id', lc.call_id, 'caller_id', lc.caller_id, 'callee_id', lc.callee_id, 'status', lc.status, " +
+      "    'duration_seconds', lc.duration_seconds, 'started_at', lc.started_at) END AS last_call, " +
       // The attachment flags ride on the last-message JSON so the channel list can
       // preview a voice note, a photo or a record card. Without them the client
       // saw only `body`, which is NULL for every media-only message, and the
@@ -57,7 +95,11 @@ async function listChannelsForUser(client, userId, q = {}) {
       "     ORDER BY x.created_at DESC LIMIT 1) lm) AS last_message " +
       "FROM comms_group g JOIN comms_member m ON m.group_id = g.group_id AND m.user_id = $1 " +
       PARTNER_JOIN +
-      "WHERE g.status = 'ACTIVE' ORDER BY m.is_pinned DESC, g.updated_at DESC LIMIT $2 OFFSET $3",
+      "LEFT JOIN LATERAL (SELECT x.created_at FROM comms_message x WHERE x.group_id = g.group_id AND x.deleted_at IS NULL " +
+      "  ORDER BY x.created_at DESC LIMIT 1) lmt ON true " +
+      "LEFT JOIN LATERAL (SELECT c.call_id, c.caller_id, c.callee_id, c.status, c.duration_seconds, c.started_at " +
+      "  FROM comms_call c WHERE c.group_id = g.group_id ORDER BY c.started_at DESC LIMIT 1) lc ON true " +
+      "WHERE g.status = 'ACTIVE' ORDER BY m.is_pinned DESC, last_activity_at DESC, g.group_id LIMIT $2 OFFSET $3",
     [userId, limit, offset],
   );
   return rows;
@@ -112,7 +154,9 @@ async function findDossierChannel(client, dossierId) {
 async function updateChannel(client, id, fields) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
   // identifier validation and allow-list in query-helpers.
-  if (!Object.keys(fields).length) return getChannel(client, id);
+  //
+  // An empty field set is a TOUCH (bump updated_at), and it used to return here
+  // before reaching updateOne, so `updateChannel(id, {})` changed nothing at all.
   return updateOne(client, "comms_group", "group_id", id, fields, "*", null, { touch: "updated_at" });
 }
 
@@ -216,16 +260,139 @@ async function searchMessages(client, userId, term, { limit = 50 } = {}) {
     [userId, "%" + term + "%", Math.min(Math.max(limit, 1), 200)])).rows;
 }
 
-// ── Reads ──
+// ── Reads and deliveries (15030) ──
+//
+// Two watermarks per member, and a mark row each time one moves PAST a message
+// from somebody else. The why is in migrations/tenant/15030_comms_chat_receipts.sql.
+
+/** Newer than the watermark: a message from someone else the member has not
+ *  yet had. `col` is a literal from this file, never from a request. */
+const PAST_SQL = (col) =>
+  "EXISTS (SELECT 1 FROM comms_message x WHERE x.group_id = m.group_id AND x.deleted_at IS NULL " +
+  "  AND x.sender_user_id IS DISTINCT FROM m.user_id AND (" + col + " IS NULL OR x.created_at > " + col + "))";
+
+/**
+ * Mark a conversation read by `userId`. Returns true when this moved the
+ * watermark past at least one message from somebody else, which is when a
+ * sender's ticks change and the only time a mark is logged.
+ */
 async function markChannelRead(client, groupId, userId) {
-  await client.query("UPDATE comms_member SET last_read_at = now() WHERE group_id = $1 AND user_id = $2", [groupId, userId]);
+  // Whether this read moves past anything, asked BEFORE the watermark moves.
+  // A race with a message landing between the two statements is harmless: that
+  // message is newer than the new watermark and stays unread.
+  const prior = await client.query(
+    "SELECT " + PAST_SQL("m.last_read_at") + " AS advanced FROM comms_member m WHERE m.group_id = $1 AND m.user_id = $2",
+    [groupId, userId],
+  );
+  const advanced = !!(prior.rows[0] && prior.rows[0].advanced);
+  await client.query(
+    "UPDATE comms_member SET last_read_at = now(), last_delivered_at = GREATEST(last_delivered_at, now()) " +
+      "WHERE group_id = $1 AND user_id = $2",
+    [groupId, userId],
+  );
+  if (advanced) {
+    await client.query(
+      "INSERT INTO comms_receipt_mark (group_id, user_id, kind) VALUES ($1, $2, 'READ') ON CONFLICT DO NOTHING",
+      [groupId, userId],
+    );
+  }
+  return advanced;
 }
+
+/**
+ * Mark everything waiting for `userId` as delivered: their device is
+ * reachable. `groupId` narrows it to one conversation (a message just posted
+ * there); without it, every conversation they are in (they just came online).
+ * Only conversations where the watermark actually moved past a message from
+ * somebody else are touched and logged, and their ids are returned so the
+ * senders' ticks can be told.
+ */
+async function markDelivered(client, userId, groupId = null) {
+  const params = [userId];
+  let scope = "";
+  if (groupId) { params.push(groupId); scope = " AND m.group_id = $2"; }
+  const { rows } = await client.query(
+    "UPDATE comms_member m SET last_delivered_at = now() " +
+      "WHERE m.user_id = $1" + scope + " AND " +
+      PAST_SQL("GREATEST(m.last_delivered_at, m.last_read_at)") + " RETURNING m.group_id",
+    params,
+  );
+  const ids = rows.map((r) => r.group_id);
+  if (ids.length) {
+    await client.query(
+      "INSERT INTO comms_receipt_mark (group_id, user_id, kind) " +
+        "SELECT unnest($2::uuid[]), $1, 'DELIVERED' ON CONFLICT DO NOTHING",
+      [userId, ids],
+    );
+  }
+  return ids;
+}
+
+/** Every member's watermarks, for deriving the ticks on a page of messages. */
+async function receiptMembers(client, groupId) {
+  return (await client.query(
+    "SELECT user_id, joined_at, last_delivered_at, last_read_at FROM comms_member WHERE group_id = $1",
+    [groupId],
+  )).rows;
+}
+
+/**
+ * Message Info: for each member who was in the conversation when the message
+ * was sent (the sender excepted), when it reached them and when they read it.
+ * The first mark at or after the message is the moment; a watermark that is
+ * past the message with no mark (rows from before 15030) says yes without a
+ * time, so the time is null and the state still true.
+ */
+async function messageReceipts(client, message) {
+  return (await client.query(
+    "SELECT u.user_id, u.full_name, u.avatar_ref, " +
+      "  (m.last_read_at >= $2) AS is_read, " +
+      "  (GREATEST(m.last_delivered_at, m.last_read_at) >= $2) AS is_delivered, " +
+      "  (SELECT MIN(r.at) FROM comms_receipt_mark r WHERE r.group_id = m.group_id AND r.user_id = m.user_id " +
+      "     AND r.kind = 'READ' AND r.at >= $2) AS read_at, " +
+      "  (SELECT MIN(r.at) FROM comms_receipt_mark r WHERE r.group_id = m.group_id AND r.user_id = m.user_id " +
+      "     AND r.at >= $2) AS delivered_at " +
+      "FROM comms_member m JOIN app_user u ON u.user_id = m.user_id " +
+      "WHERE m.group_id = $1 AND m.user_id IS DISTINCT FROM $3 AND m.joined_at <= $2 " +
+      "ORDER BY u.full_name",
+    [message.group_id, message.created_at, message.sender_user_id],
+  )).rows;
+}
+
+/** The message a sender already stored under this ref, if any (idempotent send). */
+async function findMessageByClientRef(client, senderId, clientRef) {
+  if (!senderId || !clientRef) return null;
+  return (await client.query(
+    "SELECT * FROM comms_message WHERE sender_user_id = $1 AND client_ref = $2",
+    [senderId, clientRef],
+  )).rows[0] || null;
+}
+
+/**
+ * The calls of a conversation that fall in a page of its thread, oldest
+ * first, so the client can lay them between the messages at the moment they
+ * happened. `since` is the page's oldest message when the page is full (older
+ * calls belong to an older page); null takes every call up to `until`.
+ */
+async function listCallsForThread(client, groupId, { since = null, until = null, limit = 100 } = {}) {
+  const params = [groupId, limit];
+  let where = "c.group_id = $1";
+  if (since) { params.push(since); where += " AND c.started_at >= $" + params.length; }
+  if (until) { params.push(until); where += " AND c.started_at < $" + params.length; }
+  return (await client.query(
+    "SELECT c.call_id, c.caller_id, c.callee_id, c.status, c.duration_seconds, c.started_at, c.connected_at, c.ended_at " +
+      "FROM comms_call c WHERE " + where + " ORDER BY c.started_at DESC LIMIT $2",
+    params,
+  )).rows.reverse();
+}
+
 async function unreadCountForUser(client, userId) {
   return (await client.query(
-    "SELECT g.group_id, COUNT(x.message_id)::int AS unread FROM comms_member m JOIN comms_group g ON g.group_id = m.group_id " +
+    "SELECT g.group_id, (COUNT(x.message_id)::int + " + MISSED_CALLS_SQL + ") AS unread " +
+      "FROM comms_member m JOIN comms_group g ON g.group_id = m.group_id " +
       "LEFT JOIN comms_message x ON x.group_id = g.group_id AND x.deleted_at IS NULL AND x.sender_user_id <> $1 " +
       "  AND (m.last_read_at IS NULL OR x.created_at > m.last_read_at) " +
-      "WHERE m.user_id = $1 GROUP BY g.group_id", [userId])).rows;
+      "WHERE m.user_id = $1 GROUP BY g.group_id, m.last_read_at", [userId])).rows;
 }
 
 // ── Attachments ──
@@ -408,6 +575,7 @@ module.exports = {
   insertMessage, getMessage, editMessage, softDeleteMessage, setDelivery, listMessages,
   toggleReaction, listReactions, toggleStar, listStarredForUser, searchMessages,
   markChannelRead, unreadCountForUser,
+  markDelivered, receiptMembers, messageReceipts, findMessageByClientRef, listCallsForThread,
   addAttachment, listAttachments, listAttachmentsForMessages,
   listReactionsForMessages, listStarsForMessages,
   insertMedia, getMedia, setMediaTranscript, setMediaPromoted, voiceTranscriptsForGroup,
