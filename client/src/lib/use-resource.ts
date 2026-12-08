@@ -176,14 +176,24 @@ function fieldSentence(key: string, message: string): string {
  * expected number." Same shape as the calendar event dialog's `asSentence`.
  */
 export function errMsg(e: unknown): string {
-  // A paused paid service (owner's decision 4): a calm sentence on that
-  // feature, never a red "Could not". The server raised the fault itself.
-  if (isServicePaused(e)) return SERVICE_PAUSED_MESSAGE;
   // The central hook for the ~730 screens that catch, print errMsg and tell
   // nobody (audit 08/12/2026). Only failures on OUR side are sent, and an
   // error already reported (by the api client or the query cache) is not sent
-  // again, so calling errMsg on every render costs nothing.
+  // again, so calling errMsg on every render costs nothing. A paused paid
+  // service is never one of them (fault-capture's rule).
   reportFailure(e, { where: "errMsg" });
+  return errText(e);
+}
+
+/**
+ * `errMsg`'s words without its report, for a caller that reports by its own
+ * rule (useAction honours a caller's `onError: "silent"`, and must not be
+ * overruled by the wording helper it calls first).
+ */
+export function errText(e: unknown): string {
+  // A paused paid service (owner's decision 4): a calm sentence on that
+  // feature, never a red "Could not". The server raised the fault itself.
+  if (isServicePaused(e)) return SERVICE_PAUSED_MESSAGE;
   if (e instanceof ApiError) {
     if (e.status === 403)
       return e.message || "You don't have permission to do this.";

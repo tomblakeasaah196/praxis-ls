@@ -113,7 +113,8 @@ export function alreadyReported(e: unknown): boolean {
   return !!e && typeof e === "object" && reported.has(e as object);
 }
 
-function markReported(e: unknown): void {
+/** Record that `e` was sent, by a caller that reports by its own rule (useAction). */
+export function markReported(e: unknown): void {
   if (e && typeof e === "object") reported.add(e as object);
 }
 

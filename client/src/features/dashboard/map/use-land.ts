@@ -17,7 +17,6 @@
  */
 import * as React from "react";
 import type { Ring } from "./projection";
-import { reportFailure } from "@/lib/fault-capture";
 
 /** Decoded once per session and shared by every mount of the map. */
 let cached: Ring[] | null = null;
@@ -65,7 +64,6 @@ async function loadLandRings(): Promise<Ring[]> {
       // which is very hard to tell from a styling problem — so it warns, and the
       // map degrades to ocean + lanes rather than to nothing.
       console.warn("[control-tower] land basemap unavailable:", err);
-      reportFailure(err, { where: "land basemap", kind: "chunk", severity: "warning" });
     }
     cached = rings;
     return rings;
