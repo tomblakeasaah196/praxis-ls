@@ -329,7 +329,7 @@ function RespondModal({
         method: "POST",
         body: { response: text },
       });
-      toast.success(tr("Your response is sent to HR."));
+      toast.success(tr("Response sent to HR."));
       onDone();
       onClose();
     } catch (err) {

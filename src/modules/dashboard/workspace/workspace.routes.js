@@ -37,6 +37,11 @@ const can = (action) => requirePermission(MODULE, action);
 const tasks = express.Router();
 tasks.get("/", can("view"), v.taskListQuery, t.listTasks);
 tasks.get("/board", can("view"), v.boardQuery, t.getBoard);
+// Who a task can be handed to: active logins, id and name only (audit item
+// 44). `view`, the grant every workspace user holds, so assigning work does not
+// need the employee master's grant (MOD-02), which `/employees` asks for and
+// Operations does not hold.
+tasks.get("/assignees", can("view"), v.assigneeQuery, t.listAssignees);
 // The audience travels to the detail read as well (B-03): a Team or All card
 // the board legitimately rendered must open, and the server re-decides the
 // request rather than trusting it.

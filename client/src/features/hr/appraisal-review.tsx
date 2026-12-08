@@ -383,7 +383,7 @@ export function AppraisalReviewModal({
             <div className="lux-card overflow-hidden">
               <div className="max-h-[46vh] overflow-y-auto">
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 z-10 bg-[rgb(var(--surface))]">
+                  <thead className="sticky top-0 z-10 bg-secondary">
                     <tr className="border-b text-left">
                       <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">Metric</th>
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Weight")}</th>

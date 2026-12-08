@@ -34,6 +34,13 @@ import * as apiClient from "@/lib/api-client";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 
+/** MOD-00A actions this reader is refused. Empty: every grant held. */
+const denied = new Set<string>();
+vi.mock("@/lib/route-access", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
+  return { ...actual, useCan: () => (action: string) => !denied.has(action) };
+});
+
 import { TaskList } from "./task-list";
 import type { Task } from "../api";
 
@@ -97,6 +104,7 @@ class RecordingRO {
 }
 
 beforeEach(() => {
+  denied.clear();
   RecordingRO.last = null;
   vi.stubGlobal("ResizeObserver", RecordingRO);
 });

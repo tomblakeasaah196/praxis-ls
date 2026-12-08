@@ -27,7 +27,7 @@ import { DateTimeField } from "@/components/ui/datetime-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { EmployeePicker } from "@/components/employee-picker";
+import { AssigneePicker, assigneeLabel } from "../assignees";
 import { FileLinkField } from "../file-link-field";
 import { EMPTY_LINK, linkOf } from "../file-link";
 import type { FileLink } from "../file-link";
@@ -134,9 +134,8 @@ export function TaskDialog({
   // just this row or every future one (13840).
   const [seriesScope, setSeriesScope] = React.useState<RepeatScope>("this");
   // The `user_id` the task is handed to, plus the name to show for it. Held as a
-  // pair because the picker searches employees but a task is assigned to a
-  // LOGIN (`assigned_to` is an app_user id), and the panel needs a name to draw
-  // without a second lookup.
+  // pair because a task is assigned to a LOGIN (`assigned_to` is an app_user
+  // id) and the panel needs a name to draw without a second lookup.
   const [assignedTo, setAssignedTo] = React.useState<string | null>(null);
   const [assignedName, setAssignedName] = React.useState<string | null>(null);
   // The operations file this work is on, and optionally the stage of its chain
@@ -437,14 +436,16 @@ export function TaskDialog({
               </div>
             </Field>
           ) : (
-            <EmployeePicker
+            // The assignee lookup, not `/employees` (audit item 44): the
+            // employee master needs HR's grant, so for Operations this box
+            // answered 403 and offered nobody to hand the work to.
+            <AssigneePicker
               id="task-assignee"
               label="Assigned To"
-              placeholder="Search staff by name or job title…"
-              requireAccount
-              onPick={(e) => {
-                setAssignedTo(e.account_user_id ?? null);
-                setAssignedName(e.full_name ?? null);
+              placeholder="Search by name…"
+              onPick={(a) => {
+                setAssignedTo(a.user_id);
+                setAssignedName(assigneeLabel(a));
               }}
             />
           ))}

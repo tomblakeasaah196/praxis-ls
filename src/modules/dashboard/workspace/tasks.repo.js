@@ -579,6 +579,36 @@ async function detachChildren(client, parentId) {
   return rows.map((r) => r.task_id);
 }
 
+/* ── assignees (audit item 44) ──────────────────────────────────────────── */
+
+/**
+ * The people a task can be handed to: ACTIVE logins, by name.
+ *
+ * Only the id and the display name leave this function. The task dialog and
+ * the Analytics filter used to search `/employees`, which is the employee
+ * master (MOD-02) and answered 403 to anybody without HR's grant, Operations
+ * included; and it returned a whole HR record to pick one name. A task is
+ * assigned to a LOGIN (`task.assigned_to` is an `app_user` id), so this reads
+ * the logins and nothing else: no email, no role, no job title.
+ *
+ * A suspended or disabled login is left out: a task handed to somebody who
+ * cannot sign in is a task nobody will see.
+ */
+async function listAssignees(client, { q, limit = 20, offset = 0 } = {}) {
+  const params = [limit, offset];
+  const where = ["u.status = 'ACTIVE'"];
+  if (q) { params.push(searchPattern(q)); where.push(`u.full_name ILIKE $${params.length}`); }
+  const { rows } = await client.query(
+    `SELECT u.user_id, u.full_name
+       FROM app_user u
+      WHERE ${where.join(" AND ")}
+      ORDER BY u.full_name, u.user_id
+      LIMIT $1 OFFSET $2`,
+    params,
+  );
+  return rows.map((r) => ({ user_id: r.user_id, full_name: r.full_name }));
+}
+
 /* ── subtasks ───────────────────────────────────────────────────────────── */
 
 async function listSubtasks(client, taskId) {
@@ -2318,6 +2348,7 @@ async function analyticsComposition(client, { visibility, filters }) {
 module.exports = {
   visibleWhere,
   listTasks, boardTasks, tasksInRange, subtasksInRange, dayTasks, daySubtasks, insertTask, findTask, updateTask, softDeleteTask, detachChildren,
+  listAssignees,
   listSubtasks, insertSubtask, updateSubtask, deleteSubtask,
   listWatchers, addWatcher, removeWatcher,
   listChildTasks, childCountsFor,

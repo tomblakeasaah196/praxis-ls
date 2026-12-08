@@ -467,7 +467,9 @@ export function TaskList({
                 task={task}
                 selected={task.task_id === selectedId}
                 onOpen={() => onOpen(task.task_id)}
-                onMove={(next) => moveTo(task, next)}
+                // The same gate as the board's Move menu: a status change is
+                // `edit` on its route (audit item 24).
+                onMove={can("edit") ? (next) => moveTo(task, next) : undefined}
               />
             </li>
           ))}
@@ -519,7 +521,8 @@ function TaskRow({
   task: Task;
   selected: boolean;
   onOpen: () => void;
-  onMove: (next: TaskStatus) => Promise<void>;
+  /** Absent for a role that may not move a task: no Move menu on the row. */
+  onMove?: (next: TaskStatus) => Promise<void>;
 }) {
   const titleRef = React.useRef<HTMLSpanElement>(null);
   // True while the title overflows the two-line clamp, and kept through the
@@ -619,24 +622,26 @@ function TaskRow({
         )}
         <Pill tone={PRIORITY_TONE[task.priority]}>{PRIORITY_LABEL[task.priority]}</Pill>
         <Pill tone={STATUS_TONE[task.status]}>{STATUS_LABEL[task.status]}</Pill>
-        <DropdownMenu
-          align="end"
-          trigger={
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={`Move “${task.title}” to another column`}
-            >
-              Move
-            </Button>
-          }
-        >
-          {BOARD_COLUMNS.filter((c) => c !== task.status).map((c) => (
-            <DropdownItem key={c} onSelect={() => void onMove(c)}>
-              {STATUS_LABEL[c]}
-            </DropdownItem>
-          ))}
-        </DropdownMenu>
+        {onMove && (
+          <DropdownMenu
+            align="end"
+            trigger={
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Move “${task.title}” to another column`}
+              >
+                Move
+              </Button>
+            }
+          >
+            {BOARD_COLUMNS.filter((c) => c !== task.status).map((c) => (
+              <DropdownItem key={c} onSelect={() => void onMove(c)}>
+                {STATUS_LABEL[c]}
+              </DropdownItem>
+            ))}
+          </DropdownMenu>
+        )}
       </div>
     </div>
   );

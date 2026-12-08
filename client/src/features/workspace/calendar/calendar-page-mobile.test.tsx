@@ -289,6 +289,71 @@ describe("Calendar — the day tap is an agenda, never an accident", () => {
     await expectMatch("nothing-like-this", /0 events, 0 deadlines match/);
   });
 
+  it("on a phone the whole cell is the day's tap target, with nothing else in it to hit (item 41)", async () => {
+    view();
+    const day = await screen.findByRole(
+      "button",
+      { name: /15 September 2026: 1 event, 1 deadline/ },
+      { timeout: 4000 },
+    );
+    const cell = day.parentElement as HTMLElement;
+    // jsdom draws no pseudo-elements, so this pins the contract the browser
+    // honours: below `sm` the button's ::after is stretched over the cell
+    // (absolute, inset 0) and the cell is its containing block. The button
+    // itself must NOT be positioned, or the ::after would shrink to the
+    // 28px day number again.
+    const cls = day.className.split(/\s+/);
+    expect(cls).toEqual(
+      expect.arrayContaining(["after:absolute", "after:inset-0", "after:content-['']", "sm:after:hidden"]),
+    );
+    expect(cls).not.toContain("relative");
+    expect(cell.className.split(/\s+/)).toContain("relative");
+    // The cell stays one control on a phone: every chip button inside it sits
+    // in a row hidden below `sm`, and only the dots (not controls) show.
+    const others = within(cell)
+      .getAllByRole("button")
+      .filter((b) => b !== day);
+    expect(others.length).toBeGreaterThan(0);
+    for (const b of others) {
+      expect(b.closest("li")?.className.split(/\s+/)).toEqual(
+        expect.arrayContaining(["hidden", "sm:block"]),
+      );
+    }
+    // A tap on the cell (what the stretched ::after receives) opens the day.
+    fireEvent.click(day);
+    await screen.findByRole("button", { name: "New Event on This Day" }, { timeout: 4000 });
+  });
+
+  it("keeps the toolbar inside a phone's width (item 41)", async () => {
+    view();
+    const prev = await screen.findByRole("button", { name: "Previous month" }, { timeout: 4000 });
+    // The navigation row takes the full width below `sm`, and its label is
+    // the part that gives way (shrinks and truncates) rather than the row.
+    const nav = prev.parentElement as HTMLElement;
+    expect(nav.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["w-full", "min-w-0", "sm:w-auto"]),
+    );
+    const label = within(nav).getByRole("heading", { level: 2 });
+    expect(label.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["min-w-0", "flex-1", "truncate", "sm:min-w-[11rem]"]),
+    );
+    // The 11rem floor applies only from `sm` up: a bare min-w-[11rem] is
+    // what pushed the row past 390px.
+    expect(label.className.split(/\s+/)).not.toContain("min-w-[11rem]");
+    // The toolbar wraps, and so does the filter group, so the match count
+    // drops under the box instead of out of the screen.
+    const toolbar = nav.parentElement as HTMLElement;
+    expect(toolbar.className.split(/\s+/)).toContain("flex-wrap");
+    const box = screen.getByLabelText("Filter by title, notes, file or client");
+    const filterGroup = Array.from(toolbar.children).find((c) => c.contains(box)) as HTMLElement;
+    expect(filterGroup.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["flex-wrap", "min-w-0"]),
+    );
+    fireEvent.change(box, { target: { value: "TVA" } });
+    const count = await screen.findByText(/deadlines? match/, undefined, { timeout: 4000 });
+    expect(filterGroup.contains(count)).toBe(true);
+  });
+
   it("is axe-clean with a busy month on screen", async () => {
     const { container } = view();
     await screen.findByRole("button", { name: /15 September 2026: 1 event, 1 deadline/ }, { timeout: 4000 });

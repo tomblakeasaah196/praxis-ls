@@ -39,7 +39,7 @@ left is named), **OPEN**, **DEFERRED**.
 |---|---|---|---|
 | 1 | Phones: Today, Tasks, Calendar, Analytics, My HR, My Signature had no `<HubTabs />` (no section navigation below md). Make all eight tabs carry HubCrumb "My Workspace" + HubTabs. | PARTIAL | In all six pages. Tests exist for Today and My Signature only; owed for Tasks, Calendar, Analytics, My HR. Not yet seen at 390px in a browser. |
 | 2 | "My Workspace overview" link at the right of the ribbon row: sentence case, opens Today. | DONE | `ribbon.tsx`, now "<Area> Overview". Left, minor: the link still shows on a hub's first tab, where it opens the same page. |
-| 3 | Em dashes in copy: calendar, reminders-field, task-panel, my-hr, appraisal-review, server text in tasks.service.js, file-picker.tsx:428, review validator. | PARTIAL | All gone except `client/src/components/operations/file-picker.tsx:428` "files — keep typing to narrow" (and its dictionary key). Then ratchet `scripts/dash-baseline.json` down. |
+| 3 | Em dashes in copy: calendar, reminders-field, task-panel, my-hr, appraisal-review, server text in tasks.service.js, file-picker.tsx:428, review validator. | DONE | Last one fixed: file-picker.tsx now "files: keep typing to narrow", key added on en and fr. Dash baseline ratchet with the branch. |
 | 4 | Sentence-case chrome across the area (status labels, buckets, buttons, headers); reverse for the two revoke questions. | DONE, NO TEST | Done by each page's agent, keys moved on both en and fr sides. Verify with `node scripts/check-prose.mjs` and a grep of the strings listed in the original finding. |
 | 5 | French sweep: missing `tr()` on Today, Notifications, My Security, review strings; untranslated `humanize()`. | DEFERRED | D2. New English strings were added without keys (e.g. "Retry", "I Disagree"). |
 | 6 | `money()` printed 2 decimals for XAF. | DONE | D4. `client/src/lib/format.ts` `ZERO_DECIMAL`; tests updated. |
@@ -83,19 +83,19 @@ left is named), **OPEN**, **DEFERRED**.
 
 | # | Finding | Status | Note |
 |---|---|---|---|
-| 31 | Event opened from a list lacked participants and reminders; invitee never got Accept/Decline/Maybe; Save dropped reminders 2+. | DONE | Opens by id; `event-dialog.test.tsx`. |
+| 31 | Event opened from a list lacked participants and reminders; invitee never got Accept/Decline/Maybe; Save dropped reminders 2+. | DONE | Opens by id; verified 08/12 in event-dialog.test.tsx and calendar-page-mobile.test.tsx. |
 | 32 | Delete and Save offered to all; organiser refused Delete. | DONE | D1, `can_manage`/`can_delete`. Left: the AI manifest has no event delete and its ctx has no `can_delete_events` (check `workspace.ai.js`). |
-| 33 | Clash message pointed at the wrong button. | DONE | |
+| 33 | Clash message pointed at the wrong button. | DONE |  |
 | 34 | Clash list showed titles of events the caller cannot see. | DONE | Shown as "Busy". |
-| 35 | `removeParticipant` deleted by participant id only. | DONE | |
-| 36 | Load error and no filter match both read "Nothing booked this month". | DONE, NO TEST | |
-| 37 | Day sheet quick add not gated on create. | DONE | |
-| 38 | Reminders sent to declined guests; "Coming up" link null. | DONE | |
-| 39 | Week-view aria-label month-first. | DONE, NO TEST | |
-| 40 | Week started Sunday. | DONE | D3. |
-| 41 | Phone: only the day number tappable; toolbar too wide. | DONE, NO TEST | Not yet seen at 390px in a browser. |
-| 42 | Unticking All day left 00:00 to 23:59; server errors showed field keys. | DONE | |
-| 43 | Printed hints in the event dialog; wrong empty hint. | DONE | |
+| 35 | `removeParticipant` deleted by participant id only. | DONE |  |
+| 36 | Load error and no filter match both read "Nothing booked this month". | DONE | Three states tested. Also fixed: a filter on an empty month whose grid spilled into next month read "No events match the filter"; now checks this month only. |
+| 37 | Day sheet quick add not gated on create. | DONE |  |
+| 38 | Reminders sent to declined guests; "Coming up" link null. | DONE |  |
+| 39 | Week-view aria-label month-first. | DONE | Day-first aria-label tested. |
+| 40 | Week started Sunday. | DONE | D3. Month grid, week view and phone letters each tested. |
+| 41 | Phone: only the day number tappable; toolbar too wide. | DONE NO TEST | jsdom tests added (whole cell is the tap target below sm; toolbar and filter group wrap). Also fixed: the match count could push the toolbar past 390px. Browser check at 390 x 844 pending. |
+| 42 | Unticking All day left 00:00 to 23:59; server errors showed field keys. | DONE |  |
+| 43 | Printed hints in the event dialog; wrong empty hint. | DONE |  |
 
 ### Analytics (`analytics-page.tsx`, `tasks.repo.js` analytics)
 

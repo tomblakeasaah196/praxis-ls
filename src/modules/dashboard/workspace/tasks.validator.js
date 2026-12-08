@@ -344,6 +344,16 @@ const boardQuery = strictQuery({
 const taskDetailQuery = strictQuery({ audience: filters.enum(AUDIENCES) });
 
 /**
+ * The assignee lookup (audit item 44): the shared list controls and nothing
+ * else. `q` narrows by name; the service caps `limit` at a page.
+ */
+const assigneeQuery = strictQuery({});
+
+/** AI-facing deletes: a copilot call has no URL, so the id is the payload. */
+const aiTaskDelete = z.object({ task_id: z.string().guid() }).strict();
+const aiEventDelete = z.object({ event_id: z.string().guid() }).strict();
+
+/**
  * The Analytics window and its bounded filters.
  *
  * Strict, like every other query here, so a filter that does nothing is a 422
@@ -479,6 +489,7 @@ module.exports = {
   taskListQuery: query(taskListQuery),
   boardQuery: query(boardQuery),
   taskDetailQuery: query(taskDetailQuery),
+  assigneeQuery: query(assigneeQuery),
   analyticsQuery: query(analyticsQuery),
   dayQuery: query(dayQuery),
   deadlineQuery: query(deadlineQuery),
@@ -495,9 +506,10 @@ module.exports = {
     aiEventUpdate: eventUpdateShape
       .extend({ event_id: z.string().guid() })
       .refine((v) => Object.keys(v).length > 1, NOTHING_TO_UPDATE),
+    aiTaskDelete, aiEventDelete,
     taskCreate, taskUpdate, statusChange, subtaskAdd, subtaskPatch, watcherAdd,
     childCreate, dependencyAdd, dependencyOverride, taskPing,
-    taskDetailQuery, analyticsQuery,
+    taskDetailQuery, assigneeQuery, analyticsQuery,
     eventCreate, eventUpdate, participantAdd, participantRespond,
     taskListQuery, boardQuery, dayQuery, deadlineQuery, eventListQuery,
     recurrenceRule, SERIES_SCOPE,

@@ -109,6 +109,18 @@ const getDay = asyncHandler(async (req, res) => {
 });
 
 /**
+ * Who a task can be handed to (audit item 44): active logins, id and name.
+ * The task dialog's assignee picker and the Analytics employee filter read
+ * this rather than `/employees`, which needs the employee master's grant.
+ */
+const listAssignees = asyncHandler(async (req, res) => {
+  const q = req.query;
+  res.json({
+    data: await req.tenantDb((c) => service.listAssignees(c, { q: q.q, limit: q.limit, offset: q.offset })),
+  });
+});
+
+/**
  * One task.
  *
  * The audience travels on the query string (B-03): the board can show a
@@ -439,6 +451,7 @@ async function tenantMonthWindow(client) {
 
 module.exports = {
   listTasks, getBoard, getDay, getDeadlines, getTask, createTask, updateTask, changeStatus, deleteTask,
+  listAssignees,
   addSubtask, patchSubtask, deleteSubtask, addWatcher, removeWatcher,
   addChildTask, addDependency, removeDependency, overrideDependency, pingTask,
   raiseBlockage, resolveBlockage, getAnalytics,

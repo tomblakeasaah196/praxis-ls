@@ -59,7 +59,7 @@ import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { ScreenError } from "@/components/connection/screen-error";
 import { Chart, SeriesBars, Trend } from "@/components/ui/chart";
 import type { BarsPoint, BarsSeries, TrendPoint } from "@/components/ui/chart";
-import { EmployeePicker } from "@/components/employee-picker";
+import { AssigneePicker, assigneeLabel } from "../assignees";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { TASK_PRIORITIES, TASK_STATUSES } from "../api";
 import type { Audience, AnalyticsResponse, TaskPriority, TaskStatus } from "../api";
@@ -67,7 +67,6 @@ import { useWorkspaceAnalytics, useWorkspaceContext } from "../hooks";
 import { AUDIENCE_LABEL, PRIORITY_LABEL, STATUS_LABEL } from "../labels";
 import { tenantDateTimeFmt, tenantToday, tenantDay, addTenantDays } from "../time";
 import { dateDmy, zoneCity } from "@/lib/format";
-import { useCanOpenRoute } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
 import { tr, trc, tv } from "@/lib/i18n";
 import { useIsDesktop, useMediaQuery } from "@/lib/use-media-query";
@@ -476,23 +475,13 @@ export function AnalyticsPage() {
    * WHO MAY PICK AN EMPLOYEE, AND FROM WHAT.
    *
    * Somebody who may measure only their own work has nobody else to pick, so
-   * the filter is not drawn for them at all. Somebody with a wider reach gets
-   * the staff search when they may read the employee master (MOD-02) it
-   * searches; without that grant the search answered 403 under the box, so
-   * they choose instead from the people this read already counted.
+   * the filter is not drawn for them at all. Everybody with a wider reach
+   * searches the assignee lookup (audit item 44): the people a task can be
+   * handed to, by name, under the My Workspace grant they already hold. It
+   * used to search the employee master, which answered 403 to anybody without
+   * HR's grant, Operations included.
    */
-  // MOD-02 read is the Employees screen's grant, and the search's route's.
-  const canOpen = useCanOpenRoute();
   const mayPickEmployee = offered.length > 1;
-  const canSearchStaff = canOpen("/hr/employees");
-  const countedPeople = React.useMemo(
-    () =>
-      (data?.workload ?? [])
-        .filter((r): r is typeof r & { user_id: string } => Boolean(r.user_id))
-        .map((r) => ({ id: r.user_id, name: r.assignee_name }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [data],
-  );
 
   function setParam(key: string, value: string | null) {
     const next = new URLSearchParams(params);
@@ -655,46 +644,20 @@ export function AnalyticsPage() {
                 </Button>
               </div>
             </Field>
-          ) : canSearchStaff ? (
-            <EmployeePicker
+          ) : (
+            // The people a task can be assigned to, which is exactly who an
+            // assignee filter can match: a login, by name.
+            <AssigneePicker
               id="analytics-employee"
               label={tr("Employee")}
-              placeholder={tr("Everyone. Search staff by name or job title…")}
-              requireAccount
-              onPick={(e) => {
-                // A task is assigned to a LOGIN, so an employee with no account
-                // can hold none — `requireAccount` keeps those out of the list
-                // rather than offering a filter that returns nothing.
-                if (!e.account_user_id) return;
+              placeholder={tr("Everyone. Search by name…")}
+              onPick={(a) =>
                 setLabelledParam("assigned_to", "assignee_name", {
-                  id: e.account_user_id,
-                  label: e.full_name || tr("Selected employee"),
-                });
-              }}
+                  id: a.user_id,
+                  label: assigneeLabel(a),
+                })
+              }
             />
-          ) : (
-            <Field label={tr("Employee")} htmlFor="analytics-employee">
-              <NativeSelect
-                id="analytics-employee"
-                value=""
-                onChange={(e) => {
-                  const person = countedPeople.find((p) => p.id === e.target.value);
-                  if (person) {
-                    setLabelledParam("assigned_to", "assignee_name", {
-                      id: person.id,
-                      label: person.name,
-                    });
-                  }
-                }}
-              >
-                <option value="">{tr("Everyone")}</option>
-                {countedPeople.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
           )}
         </div>
         )}

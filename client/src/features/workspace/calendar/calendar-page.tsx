@@ -198,13 +198,16 @@ export function CalendarPage() {
       ? `${week[0].getDate()} ${MON[week[0].getMonth()]} to ${week[6].getDate()} ${MON[week[6].getMonth()]} ${week[6].getFullYear()}`
       : `${MONTHS[month]} ${year}`;
 
+  const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const inMonth = (e: { start_at: string }) =>
+    tenantDay(e.start_at, timeZone).slice(0, 7) === monthKey;
   const monthEvents = events
-    .filter(
-      (e) =>
-        tenantDay(e.start_at, timeZone).slice(0, 7) ===
-        `${year}-${String(month + 1).padStart(2, "0")}`,
-    )
+    .filter(inMonth)
     .sort((a, b) => a.start_at.localeCompare(b.start_at));
+  // Whether the month holds anything BEFORE the filter: the grid's window
+  // spills into the neighbouring months, so "the window has events" is not
+  // "this month has events", and the empty agenda must say which it is.
+  const monthHasEvents = allEvents.some(inMonth);
 
   function openNew(day?: string) {
     setDefaultDay(day ?? tenantToday(timeZone));
@@ -289,7 +292,9 @@ export function CalendarPage() {
               {view === "week" ? "This Week" : "This Month"}
             </Button>
           </div>
-          <div className="flex items-center gap-2">
+          {/* Wraps on a phone: the match count drops under the box rather
+              than pushing the row past the screen's edge. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <SearchField
               id="calendar-filter"
               value={filter}
@@ -363,7 +368,7 @@ export function CalendarPage() {
                     </Button>
                   }
                 />
-              ) : monthEvents.length === 0 && needle && allEvents.length > 0 ? (
+              ) : monthEvents.length === 0 && needle && monthHasEvents ? (
                 <EmptyState
                   title="No events match the filter"
                   action={

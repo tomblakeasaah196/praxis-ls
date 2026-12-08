@@ -51,6 +51,16 @@ vi.mock("@/app/auth/auth-context", async () => {
   return authContextMock();
 });
 
+/** MOD-00A actions this reader is refused. Empty: every grant held. */
+const denied = new Set<string>();
+vi.mock("@/lib/route-access", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
+  return { ...actual, useCan: () => (action: string) => !denied.has(action) };
+});
+
+import * as React from "react";
+import { useLocation } from "react-router-dom";
+import { fireEvent, within } from "@testing-library/react";
 import { TaskPanel } from "./task-panel";
 
 const BASE = {
@@ -127,6 +137,7 @@ async function pickStatus(user: User, label: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   fixtures.current = {};
+  denied.clear();
 });
 
 describe("one status path", () => {
@@ -520,5 +531,367 @@ describe("accessibility", () => {
       const section = screen.getByRole("region", { name }) ?? null;
       expect(section ?? screen.getByLabelText(name)).toBeTruthy();
     }
+  });
+});
+
+/* ── My Workspace audit, 08/12/2026 ─────────────────────────────────────── */
+
+const TZ_ROUTE = { "/workspace/context": { timeZone: "Africa/Douala" } };
+
+const STEP = {
+  task_subtask_id: "s-1",
+  task_id: "t-1",
+  title: "Collect the packing list",
+  is_done: false,
+  display_order: 1,
+  // 15:30 UTC is 16:30 in Douala (UTC+1, no daylight saving).
+  due_at: "2026-09-19T15:30:00.000Z",
+  completed_at: null,
+  created_at: "2026-09-17T08:00:00.000Z",
+};
+
+/** The panel at a stated reach, with the tenant's zone known. */
+const showAt = (
+  data: Record<string, unknown>,
+  audience: "mine" | "team" | "all",
+  extra: Record<string, unknown> = {},
+) =>
+  renderScreen(<TaskPanel taskId="t-1" onClose={() => {}} audience={audience} />, {
+    path: "/workspace/tasks?task=t-1",
+    routes: { "/workspace/tasks/t-1": data, "/workspace/tasks": [], ...TZ_ROUTE, ...extra },
+  });
+
+/** Every request whose path matches, with its method and body. */
+const callsTo = (re: RegExp) =>
+  calls()
+    .filter((c) => re.test(String(c[0])))
+    .map((c) => ({ path: String(c[0]), method: c[1]?.method ?? "GET", body: c[1]?.body ?? null }));
+
+/*
+ * Item 17. A task opened from the Team (or Everyone) board is not the
+ * reader's own, so every write on it must say the reach it was read at, or the
+ * server looks for it among "mine" and answers "Task not found". Each write
+ * the panel makes is asserted on its request, at team reach.
+ */
+describe("a Team task can be worked on at the reach it was opened at (item 17)", () => {
+  const teamTask = () =>
+    task({
+      assigned_to: "u-5",
+      created_by: "u-5",
+      subtasks: [STEP],
+      subtask_count: 1,
+      watchers: [{ user_id: "u-3", full_name: "Ada Lovelace", email: "ada@example.test" }],
+    });
+
+  it("ticks a step at team reach", async () => {
+    const user = userEvent.setup();
+    showAt(teamTask(), "team");
+    await user.click(await screen.findByRole("checkbox", { name: "Collect the packing list" }));
+    await waitFor(() =>
+      expect(callsTo(/\/tasks\/t-1\/subtasks\/s-1/)).toContainEqual({
+        path: "/workspace/tasks/t-1/subtasks/s-1?audience=team",
+        method: "PATCH",
+        body: { is_done: true },
+      }),
+    );
+  });
+
+  it("changes a step's deadline at team reach", async () => {
+    showAt(teamTask(), "team");
+    const field = await screen.findByLabelText("Deadline for “Collect the packing list”");
+    await waitFor(() => expect(field).toHaveValue("19/09/2026 16:30"));
+    fireEvent.change(field, { target: { value: "20/09/2026 09:15" } });
+    fireEvent.blur(field);
+    await waitFor(() =>
+      expect(callsTo(/\/tasks\/t-1\/subtasks\/s-1/)).toContainEqual({
+        path: "/workspace/tasks/t-1/subtasks/s-1?audience=team",
+        method: "PATCH",
+        body: { due_at: "2026-09-20T09:15" },
+      }),
+    );
+  });
+
+  it("adds a step at team reach", async () => {
+    const user = userEvent.setup();
+    showAt(teamTask(), "team");
+    await user.type(await screen.findByLabelText("New step"), "Lodge the manifest{Enter}");
+    await waitFor(() =>
+      expect(callsTo(/\/tasks\/t-1\/subtasks(\?|$)/)).toContainEqual(
+        expect.objectContaining({ path: "/workspace/tasks/t-1/subtasks?audience=team", method: "POST" }),
+      ),
+    );
+  });
+
+  it("removes a step at team reach", async () => {
+    const user = userEvent.setup();
+    showAt(teamTask(), "team");
+    const steps = await screen.findByRole("region", { name: "Steps" });
+    await user.click(within(steps).getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(callsTo(/\/tasks\/t-1\/subtasks\/s-1/)).toContainEqual(
+        expect.objectContaining({ path: "/workspace/tasks/t-1/subtasks/s-1?audience=team", method: "DELETE" }),
+      ),
+    );
+  });
+
+  it("adds a watcher at team reach", async () => {
+    const user = userEvent.setup();
+    showAt(teamTask(), "team", {
+      "/employees": [{ employee_id: "e-9", full_name: "Grace Hopper", account_user_id: "u-9", is_active: true }],
+    });
+    await user.click(await screen.findByRole("combobox", { name: "Add a Watcher" }));
+    await user.click(await screen.findByRole("option", { name: /Grace Hopper/ }));
+    await waitFor(() =>
+      expect(callsTo(/\/tasks\/t-1\/watchers/)).toContainEqual({
+        path: "/workspace/tasks/t-1/watchers?audience=team",
+        method: "POST",
+        body: { user_id: "u-9" },
+      }),
+    );
+  });
+
+  it("removes a watcher at team reach", async () => {
+    const user = userEvent.setup();
+    showAt(teamTask(), "team");
+    await user.click(await screen.findByRole("button", { name: "Remove Ada Lovelace" }));
+    await waitFor(() =>
+      expect(callsTo(/\/tasks\/t-1\/watchers\/u-3/)).toContainEqual(
+        expect.objectContaining({ path: "/workspace/tasks/t-1/watchers/u-3?audience=team", method: "DELETE" }),
+      ),
+    );
+  });
+
+  it("saves an edit at team reach", async () => {
+    const user = userEvent.setup();
+    showAt(teamTask(), "team");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    await user.click(await screen.findByRole("button", { name: "Save Changes" }));
+    await waitFor(() =>
+      expect(callsTo(/\/workspace\/tasks\/t-1(\?|$)/)).toContainEqual(
+        expect.objectContaining({ path: "/workspace/tasks/t-1?audience=team", method: "PATCH" }),
+      ),
+    );
+  });
+});
+
+/*
+ * Item 21 (D2). A step's deadline carries a time of day, read and written on
+ * the TENANT's clock: the field shows the stored instant as Douala wall time,
+ * and what goes up is a zoneless wall time the server reads in the same zone.
+ */
+describe("step deadlines take a time of day (item 21)", () => {
+  it("shows a step's deadline day-first, to the minute, on the tenant's clock", async () => {
+    showAt(task({ subtasks: [STEP], subtask_count: 1 }), "mine");
+    const field = await screen.findByLabelText("Deadline for “Collect the packing list”");
+    await waitFor(() => expect(field).toHaveValue("19/09/2026 16:30"));
+  });
+
+  it("posts a new step with its deadline as a wall time, to the minute", async () => {
+    const user = userEvent.setup();
+    showAt(task(), "mine");
+    const due = await screen.findByLabelText("New step deadline");
+    fireEvent.change(due, { target: { value: "21/09/2026 14:45" } });
+    await user.type(screen.getByLabelText("New step"), "Book the survey{Enter}");
+    await waitFor(() =>
+      expect(callsTo(/\/tasks\/t-1\/subtasks(\?|$)/)).toContainEqual({
+        path: "/workspace/tasks/t-1/subtasks?audience=mine",
+        method: "POST",
+        body: { title: "Book the survey", due_at: "2026-09-21T14:45" },
+      }),
+    );
+  });
+
+  it("clears a step's deadline when the field is emptied", async () => {
+    showAt(task({ subtasks: [STEP], subtask_count: 1 }), "mine");
+    const field = await screen.findByLabelText("Deadline for “Collect the packing list”");
+    await waitFor(() => expect(field).toHaveValue("19/09/2026 16:30"));
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.blur(field);
+    await waitFor(() =>
+      expect(callsTo(/\/tasks\/t-1\/subtasks\/s-1/)).toContainEqual(
+        expect.objectContaining({ method: "PATCH", body: { due_at: null } }),
+      ),
+    );
+  });
+});
+
+/*
+ * Item 23. Opening the parent, a child or a prerequisite swaps the panel in
+ * place through the page's handler, so the board's view, search and audience
+ * stay as they were. Without a handler, the link keeps them in the URL.
+ */
+describe("opening a related task keeps the reader's place (item 23)", () => {
+  const withRelatives = () =>
+    task({
+      children: [{ task_id: "c-1", title: "Pay the duty", status: "TO_DO", assigned_to_name: null, due_at: null }],
+      dependencies: [
+        {
+          task_dependency_id: "d-1",
+          depends_on_task_id: "t-2",
+          depends_on_title: "Receive the bill of lading",
+          depends_on_status: "TO_DO",
+          depends_on_assigned_to_name: "Ada",
+          depends_on_due_at: null,
+          is_visible: true,
+          is_resolved: false,
+          is_cancelled: false,
+          is_overridden: false,
+          overridden_by_name: null,
+          override_reason: null,
+          link_url: "/workspace/tasks?task=t-2",
+          created_at: "2026-09-11T08:00:00.000Z",
+        },
+      ],
+    });
+
+  it("hands a child and a prerequisite to the page's handler", async () => {
+    const user = userEvent.setup();
+    const onOpenChild = vi.fn();
+    renderScreen(<TaskPanel taskId="t-1" onClose={() => {}} audience="team" onOpenChild={onOpenChild} />, {
+      path: "/workspace/tasks?view=list&q=duty&audience=team",
+      routes: { "/workspace/tasks/t-1": withRelatives(), "/workspace/tasks": [], ...TZ_ROUTE },
+    });
+    await user.click(await screen.findByRole("button", { name: "Pay the duty" }));
+    expect(onOpenChild).toHaveBeenLastCalledWith("c-1");
+    await user.click(screen.getByRole("button", { name: "Receive the bill of lading" }));
+    expect(onOpenChild).toHaveBeenLastCalledWith("t-2");
+  });
+
+  it("hands the parent to the page's handler", async () => {
+    const user = userEvent.setup();
+    const onOpenChild = vi.fn();
+    renderScreen(<TaskPanel taskId="t-1" onClose={() => {}} audience="team" onOpenChild={onOpenChild} />, {
+      path: "/workspace/tasks?view=list",
+      routes: {
+        "/workspace/tasks/t-1": task({
+          parent_task_id: "t-0",
+          parent: { task_id: "t-0", title: "Clear the shipment", link_url: "/workspace/tasks?task=t-0" },
+        }),
+        "/workspace/tasks": [],
+        ...TZ_ROUTE,
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Clear the shipment" }));
+    expect(onOpenChild).toHaveBeenCalledWith("t-0");
+  });
+
+  it("without a handler, keeps view, search and audience in the URL it opens", async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    function Where() {
+      const loc = useLocation();
+      React.useEffect(() => {
+        seen.push(loc.pathname + loc.search);
+      }, [loc]);
+      return null;
+    }
+    renderScreen(
+      <>
+        <TaskPanel taskId="t-1" onClose={() => {}} audience="team" />
+        <Where />
+      </>,
+      {
+        path: "/workspace/tasks?view=list&q=duty&audience=team",
+        routes: { "/workspace/tasks/t-1": withRelatives(), "/workspace/tasks": [], ...TZ_ROUTE },
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Pay the duty" }));
+    await waitFor(() => expect(seen.length).toBeGreaterThan(1));
+    const url = new URL(seen[seen.length - 1], "http://x");
+    expect(url.pathname).toBe("/workspace/tasks");
+    expect(url.searchParams.get("task")).toBe("c-1");
+    expect(url.searchParams.get("view")).toBe("list");
+    expect(url.searchParams.get("q")).toBe("duty");
+    expect(url.searchParams.get("audience")).toBe("team");
+  });
+});
+
+/*
+ * Item 24 (the panel's half) and D1. The write controls ask for the action
+ * their route is guarded with; Delete shows to the creator, or to a holder of
+ * MOD-00A delete.
+ */
+describe("the panel's write controls follow the grants (item 24, D1)", () => {
+  it("offers no write control to a role without edit, create or delete", async () => {
+    denied.add("edit");
+    denied.add("create");
+    denied.add("delete");
+    showAt(
+      task({
+        subtasks: [STEP],
+        subtask_count: 1,
+        watchers: [{ user_id: "u-3", full_name: "Ada Lovelace", email: "ada@example.test" }],
+      }),
+      "mine",
+    );
+    await screen.findByText("File the customs declaration");
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Status" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Collect the packing list" })).toBeDisabled();
+    expect(screen.queryByLabelText("New step")).toBeNull();
+    expect(screen.queryByLabelText("New child task")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Add a Watcher" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove Ada Lovelace" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
+  });
+
+  it("shows Delete to the task's creator, without the delete grant", async () => {
+    denied.add("delete");
+    showAt(task({ created_by: "u-test", created_by_name: "Test Operator" }), "mine");
+    expect(await screen.findByRole("button", { name: "Delete Task" })).toBeInTheDocument();
+  });
+
+  it("hides Delete from someone else's task, without the delete grant", async () => {
+    denied.add("delete");
+    showAt(task({ created_by: "u-2" }), "mine");
+    await screen.findByText("File the customs declaration");
+    expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
+  });
+
+  it("shows Delete on anyone's task to a holder of the delete grant", async () => {
+    showAt(task({ created_by: "u-2" }), "mine");
+    expect(await screen.findByRole("button", { name: "Delete Task" })).toBeInTheDocument();
+  });
+});
+
+/*
+ * Item 30. Deleting a parent leaves its children as standalone tasks, and the
+ * confirmation says so at the point of commit, with the count.
+ */
+describe("deleting a parent says what happens to its children (item 30)", () => {
+  it("names the children that stay, and deletes at the reach it was read at", async () => {
+    const user = userEvent.setup();
+    showAt(
+      task({
+        created_by: "u-test",
+        children: [
+          { task_id: "c-1", title: "Pay the duty", status: "TO_DO", assigned_to_name: null, due_at: null },
+          { task_id: "c-2", title: "Book the truck", status: "TO_DO", assigned_to_name: null, due_at: null },
+        ],
+        rollup: {
+          child_count: 2, child_done_count: 0, child_cancelled_count: 0,
+          step_count: 0, step_done_count: 0,
+          progress_done: 0, progress_total: 2, progress_ratio: 0,
+        },
+      }),
+      "team",
+    );
+    await user.click(await screen.findByRole("button", { name: "Delete Task" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Its 2 child tasks stay and become standalone tasks.");
+    await user.click(within(dialog).getByRole("button", { name: "Delete task" }));
+    await waitFor(() =>
+      expect(callsTo(/\/workspace\/tasks\/t-1(\?|$)/)).toContainEqual(
+        expect.objectContaining({ path: "/workspace/tasks/t-1?audience=team", method: "DELETE" }),
+      ),
+    );
+  });
+
+  it("says nothing about children on a task that has none", async () => {
+    const user = userEvent.setup();
+    showAt(task({ created_by: "u-test" }), "mine");
+    await user.click(await screen.findByRole("button", { name: "Delete Task" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).not.toHaveTextContent(/child task/);
   });
 });

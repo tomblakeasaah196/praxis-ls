@@ -1102,6 +1102,29 @@ async function deleteTask(client, ctx, id) {
   return { deleted: true, detached_children: detached.length };
 }
 
+/* ── assignees (audit item 44) ──────────────────────────────────────────── */
+
+/** The most one assignee lookup returns: a page to choose from, not a roster. */
+const ASSIGNEE_LIMIT_MAX = 50;
+const ASSIGNEE_LIMIT_DEFAULT = 20;
+
+/**
+ * Who a task can be handed to: active logins, id and display name only.
+ *
+ * Gated on MOD-00A `view` by the route, the grant every workspace user holds,
+ * so the assignee picker works for the people who assign work (Operations
+ * among them) without the employee master's grant. The limit is capped here as
+ * well as defaulted, because the shared list controls allow 200 and a picker
+ * has no use for more than a page.
+ */
+async function listAssignees(client, { q, limit, offset } = {}) {
+  const n = Number(limit);
+  const size = Number.isInteger(n) && n > 0 ? Math.min(n, ASSIGNEE_LIMIT_MAX) : ASSIGNEE_LIMIT_DEFAULT;
+  const skip = Number.isInteger(Number(offset)) && Number(offset) > 0 ? Number(offset) : 0;
+  const term = typeof q === "string" && q.trim() ? q.trim() : null;
+  return repo.listAssignees(client, { q: term, limit: size, offset: skip });
+}
+
 /* ── subtasks ───────────────────────────────────────────────────────────── */
 
 async function addSubtask(client, ctx, taskId, input) {
@@ -2822,6 +2845,7 @@ module.exports = {
   audiencesFor, resolveAudience, visibilityOf, eventVisibilityOf, resolveReminderRows, writeReminders, withLink, deriveLink,
   canSeeTask, canSeeEvent, canManageEvent, canDeleteEvent,
   listTasks, getBoard, getTask, createTask, updateTask, changeStatus, deleteTask, assertCanDeleteTask,
+  listAssignees, ASSIGNEE_LIMIT_MAX,
   addSubtask, patchSubtask, deleteSubtask, addWatcher, removeWatcher, notifyAssignee,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent,
   addParticipant, respondParticipant, removeParticipant,

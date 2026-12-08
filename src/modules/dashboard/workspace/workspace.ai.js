@@ -41,11 +41,23 @@
  * The link does not widen the audience either: a task on a file the caller
  * cannot see is still not visible to them, because the file filter is applied
  * on top of the same "mine" predicate above, never instead of it.
+ *
+ * ── DELETING (D1, 08/12/2026) ──────────────────────────────────────────────
+ *
+ * The creator of a task, or the organiser of an event, may delete it; anyone
+ * else needs MOD-00A `delete`. `delete_task` and `delete_calendar_event` are
+ * declared `edit`, as their routes are, and carry the caller's real delete
+ * grant into the service (`deleteCtx`), which decides with the row in hand.
+ * With no `permission_scope` on this path, a non-organiser is refused an
+ * event delete even with the grant: the service also asks for the tenant-wide
+ * manager reach every other event write needs, and the assistant never has it.
+ * That is narrower than the screen, which is the safe direction.
  */
 "use strict";
 
 const service = require("./tasks.service");
 const validator = require("./tasks.validator");
+const identityCache = require("../../../shared/cache/identity-cache");
 
 const MOD = "MOD-00A";
 
@@ -56,6 +68,40 @@ const MOD = "MOD-00A";
  * actor, so both shapes land here as `caller`.
  */
 const ctx = (caller) => ({ user: caller || {}, permission_scope: null, scope_ids: null, audience: "mine" });
+
+/**
+ * Whether the caller holds MOD-00A `delete` (D1, 08/12/2026).
+ *
+ * The HTTP routes for deleting a task or an event are guarded with `edit`, so
+ * a task's creator or an event's organiser reaches the service whatever their
+ * role; the controller then reads the real `delete` grant (`readPermissions`)
+ * and the service decides with the row in hand. An AI call never passes
+ * through that controller, so the grant is read here instead, through the SAME
+ * cache and the SAME connection `action-authz.assertAllowed` has just checked
+ * the action's own permission on. The CEO holds every grant, as in rbac.js.
+ *
+ * A failed read is NOT turned into "no": it propagates, so a database fault
+ * reads as a fault rather than as a permissions refusal nobody can explain.
+ */
+async function holdsDelete(client, caller) {
+  if (!caller) return false;
+  if (caller.is_ceo === true) return true;
+  const grants = await identityCache.getGrants(client, { role_ids: caller.role_ids || [], module: MOD });
+  return grants.some((g) => g.can_delete === true);
+}
+
+/**
+ * `ctx(caller)` plus the caller's real delete grant, under both names the
+ * service reads: `can_delete` for a task (`assertCanDeleteTask`) and
+ * `can_delete_events` for an event (`canDeleteEvent`). The HTTP controller
+ * builds the event context this way for every event read and write
+ * (`eventCtxOf`), so an event read here says `can_delete` exactly as the
+ * screen's does.
+ */
+async function deleteCtx(client, caller) {
+  const canDelete = await holdsDelete(client, caller);
+  return { ...ctx(caller), can_delete: canDelete, can_delete_events: canDelete };
+}
 
 module.exports = {
   entity: "workspace_task",
@@ -69,7 +115,8 @@ module.exports = {
     { key: "my_day_timeline", service: (c, p, caller) => service.dayTimeline(c, ctx(caller), { from: p.from, to: p.to }), permission: { module: MOD, action: "view" }, describe: "Tasks and calendar events merged into one chronological timeline between two datetimes." },
     { key: "my_deadlines", service: (c, p, caller) => service.deadlinesInRange(c, ctx(caller), { from: p.from, to: p.to }), permission: { module: MOD, action: "view" }, describe: "The caller's task deadlines falling in a window — what is due, and when." },
     { key: "list_my_events", service: (c, p, caller) => service.listEvents(c, ctx(caller), p || {}), permission: { module: MOD, action: "view" }, describe: "The caller's calendar events in a window, optionally filtered by event_type." },
-    { key: "get_my_event", service: (c, p, caller) => service.getEvent(c, ctx(caller), p.event_id || p.id || p), permission: { module: MOD, action: "view" }, describe: "One calendar event by id, with its participants." },
+    { key: "get_my_event", service: async (c, p, caller) => service.getEvent(c, await deleteCtx(c, caller), p.event_id || p.id || p), permission: { module: MOD, action: "view" }, describe: "One calendar event by id, with its participants." },
+    { key: "find_assignees", service: (c, p) => service.listAssignees(c, { q: p && p.q, limit: p && p.limit, offset: p && p.offset }), permission: { module: MOD, action: "view" }, describe: "Active people a task can be assigned to, by name: user_id and full_name only. Pass q (part of a name) to narrow it. Use the user_id as assigned_to on create_task or update_task." },
   ],
 
   writes: [
@@ -99,7 +146,7 @@ module.exports = {
     },
     {
       key: "create_calendar_event",
-      service: (c, p, actor) => service.createEvent(c, ctx(actor), p),
+      service: async (c, p, actor) => service.createEvent(c, await deleteCtx(c, actor), p),
       schema: validator.schemas.eventCreate,
       permission: { module: MOD, action: "create" },
       confirm: true,
@@ -107,11 +154,45 @@ module.exports = {
     },
     {
       key: "update_calendar_event",
-      service: (c, p, actor) => (({ event_id, ...patch }) => service.updateEvent(c, ctx(actor), event_id, patch))(p),
+      service: async (c, p, actor) => {
+        const { event_id, ...patch } = p;
+        return service.updateEvent(c, await deleteCtx(c, actor), event_id, patch);
+      },
       schema: validator.schemas.aiEventUpdate,
       permission: { module: MOD, action: "edit" },
       confirm: true,
       describe: "Move or amend a calendar event by id. `series` decides whether one occurrence or the whole recurrence changes.",
+    },
+    /*
+     * The two deletes follow D1 exactly as the HTTP routes do: declared `edit`,
+     * the routes' own guard, so a task's creator or an event's organiser may run
+     * them without the delete grant; the service then refuses anyone else who
+     * lacks MOD-00A `delete`, which `deleteCtx` reads from the caller's real
+     * grants. Declaring `delete` here would refuse the creator the AI path
+     * while the screen lets them, and declaring `edit` with no grant in the ctx
+     * would refuse everyone but the creator.
+     */
+    {
+      key: "delete_task",
+      service: async (c, p, actor) => {
+        const out = await service.deleteTask(c, await deleteCtx(c, actor), p.task_id);
+        return { entity_ref: `task:${p.task_id}`, data: out };
+      },
+      schema: validator.schemas.aiTaskDelete,
+      permission: { module: MOD, action: "edit" },
+      confirm: true,
+      describe: "Delete one of the caller's tasks by id. Its creator may always delete it; anyone else needs the delete permission on My Workspace. A deleted parent's sub-tasks stay, as tasks of their own.",
+    },
+    {
+      key: "delete_calendar_event",
+      service: async (c, p, actor) => {
+        const out = await service.deleteEvent(c, await deleteCtx(c, actor), p.event_id);
+        return { entity_ref: `calendar_event:${p.event_id}`, data: out };
+      },
+      schema: validator.schemas.aiEventDelete,
+      permission: { module: MOD, action: "edit" },
+      confirm: true,
+      describe: "Delete a calendar event by id. Its organiser may always delete it; anyone else needs the delete permission on My Workspace. Guests are not asked.",
     },
   ],
 };

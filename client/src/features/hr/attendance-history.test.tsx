@@ -369,3 +369,49 @@ describe("the report", () => {
     expect(screen.queryByText("No settled days in this window")).not.toBeInTheDocument();
   });
 });
+
+/*
+ * Audit item 56: on a phone the wide tables scrolled the whole page sideways,
+ * and a row's times scrolled away from its date. Each now scrolls inside its
+ * own box with the first column frozen (`table-frozen`, the class `<Table
+ * freezeFirstColumn>` applies). jsdom applies no CSS, so these pin the
+ * DECISION: the class, the minimum width that makes it scroll rather than
+ * squash, and that the frozen column is the one that names the row.
+ */
+describe("on a phone, the wide tables keep the row's name in view", () => {
+  it("freezes the date in the employee's own day table", async () => {
+    renderScreen(<AttendanceHistory scope="self" />);
+    const table = await screen.findByRole("table");
+    expect(table.parentElement).toHaveClass("table-frozen", "overflow-auto");
+    expect(table).toHaveClass("min-w-[40rem]");
+    const [head, row] = within(table).getAllByRole("row");
+    expect(within(head).getAllByRole("columnheader")[0]).toHaveTextContent("Date");
+    expect(within(row).getAllByRole("cell")[0]).toHaveTextContent("03 Aug 2026");
+  });
+
+  it("gives the sticky header a colour, so rows do not show through it", async () => {
+    renderScreen(<AttendanceHistory scope="self" />);
+    const table = await screen.findByRole("table");
+    // It named `--surface`, which no theme defines: a transparent header.
+    expect(table.querySelector("thead")).toHaveClass("sticky", "bg-secondary");
+  });
+
+  it("freezes the employee's name in HR's compare table", async () => {
+    attendanceAnalytics.mockResolvedValue(
+      payload({
+        byEmployee: [
+          { ...totals(), employee_id: "e1", employee_name: "Ada Mbarga", department: "Operations" },
+          { ...totals(), employee_id: "e2", employee_name: "Bola Njie", department: "Finance" },
+        ],
+      }),
+    );
+    renderScreen(<AttendanceHistory scope="hr" />);
+    await screen.findByText("Compare");
+    const compare = screen.getAllByRole("table").find((t) => within(t).queryByText("Bola Njie"))!;
+    expect(compare.parentElement).toHaveClass("table-frozen", "overflow-x-auto");
+    expect(compare).toHaveClass("min-w-[40rem]");
+    const [head, row] = within(compare).getAllByRole("row");
+    expect(within(head).getAllByRole("columnheader")[0]).toHaveTextContent("Employee");
+    expect(within(row).getAllByRole("cell")[0]).toHaveTextContent("Ada Mbarga");
+  });
+});

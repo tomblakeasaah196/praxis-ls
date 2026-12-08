@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { MyHrPage } from "./my-hr";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
@@ -21,6 +21,13 @@ vi.mock("@/lib/hr-api", async () => {
 // The Pay tab's Confirm Receipt and the advance dialog's signing step both
 // read who is signed in.
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+// The hub strip is published on context by the shell, which this file does not
+// mount, so the real <HubTabs /> draws nothing here. A marker stands in for it,
+// which is what lets a test see that the page asks for the strip at all.
+vi.mock("@/components/tabbed-hub", async () => {
+  const actual = await vi.importActual<typeof import("@/components/tabbed-hub")>("@/components/tabbed-hub");
+  return { ...actual, HubTabs: () => <nav aria-label="My Workspace sections" /> };
+});
 
 const ROUTES = {
   "/hr/queries/mine": [
@@ -111,13 +118,13 @@ function Where() {
   return <div data-testid="where">{loc.pathname + loc.search}</div>;
 }
 
-function open(path = "/workspace/my-hr") {
+function open(path = "/workspace/my-hr", routes: Record<string, RouteFixture> = {}) {
   renderScreen(
     <>
       <MyHrPage />
       <Where />
     </>,
-    { routes: ROUTES, path },
+    { routes: { ...ROUTES, ...routes }, path },
   );
   return userEvent.setup();
 }
@@ -259,5 +266,153 @@ describe("My HR", () => {
     await screen.findByText("Being Repaid");
     await user.click(within(screen.getByRole("navigation", { name: "My HR sections" })).getByRole("button", { name: /Leave/ }));
     expect(screen.getByTestId("where").textContent).toBe("/workspace/my-hr?tab=leave");
+  });
+});
+
+describe("My HR under My Workspace (audit item 1)", () => {
+  it("carries the My Workspace crumb and the hub's section strip, as Today does", async () => {
+    open();
+    expect(await screen.findByRole("link", { name: "My Workspace" })).toHaveAttribute("href", "/workspace");
+    expect(screen.getByRole("navigation", { name: "My Workspace sections" })).toBeInTheDocument();
+  });
+});
+
+describe("an account with no employee record (audit item 51)", () => {
+  const UNLINKED = { "/employees/mine": { linked: false, employee: null } };
+  const NOT_LINKED = "Your account is not linked to an employee record. Ask HR to link it.";
+
+  it("says so, and offers nothing that would only be refused", async () => {
+    open("/workspace/my-hr", UNLINKED);
+    expect(await screen.findByText(NOT_LINKED)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Request Leave" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Request an Advance" })).not.toBeInTheDocument();
+  });
+
+  it("offers no Request Leave on either Leave view", async () => {
+    const user = open("/workspace/my-hr?tab=leave", UNLINKED);
+    await screen.findByText(NOT_LINKED);
+    expect(screen.queryByRole("button", { name: "Request Leave" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /My Requests/ }));
+    await screen.findByText("Sick leave");
+    expect(screen.queryByRole("button", { name: "Request Leave" })).not.toBeInTheDocument();
+  });
+
+  it("offers no Request an Advance under Pay", async () => {
+    open("/workspace/my-hr?tab=pay&view=advance-requests", UNLINKED);
+    await screen.findByText(NOT_LINKED);
+    await screen.findByText("Awaiting Your Signature");
+    expect(screen.queryByRole("button", { name: "Request an Advance" })).not.toBeInTheDocument();
+  });
+
+  it("keeps every button for a linked account, and says nothing about linking", async () => {
+    open("/workspace/my-hr", { "/employees/mine": { linked: true, employee: { employee_id: "e1" } } });
+    expect(await screen.findByRole("button", { name: "Request Leave" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Request an Advance" })).toBeInTheDocument();
+    expect(screen.queryByText(NOT_LINKED)).not.toBeInTheDocument();
+  });
+
+  it("does not call a failed check unlinked", async () => {
+    open("/workspace/my-hr", { "/employees/mine": apiError(500, "The server did not answer.") });
+    await screen.findByText("Late arrival on 12/11");
+    expect(screen.getByRole("button", { name: "Request Leave" })).toBeInTheDocument();
+    expect(screen.queryByText(NOT_LINKED)).not.toBeInTheDocument();
+  });
+});
+
+describe("a read that failed is said as a failure (audit item 52)", () => {
+  it("never reads a failed list of queries as nothing waiting", async () => {
+    open("/workspace/my-hr", { "/hr/queries/mine": apiError(500, "Queries could not be loaded.") });
+    expect(await screen.findByText("Queries could not be loaded.")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing is waiting on you.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("shows no 0 owed when the advances could not be read", async () => {
+    open("/workspace/my-hr", { "/payroll/advances/mine": apiError(500, "Advances could not be loaded.") });
+    expect(await screen.findByText("Advances could not be loaded.")).toBeInTheDocument();
+    const tile = screen.getByText("Advance Owed").closest("button")!;
+    expect(tile).toHaveTextContent("—");
+    expect(tile.textContent).not.toMatch(/\d/);
+  });
+
+  it("says nothing is waiting only once every read has answered with nothing", async () => {
+    open("/workspace/my-hr", {
+      "/hr/queries/mine": [],
+      "/appraisals/reviews/mine": [],
+      "/payroll/advance-requests/mine": [],
+    });
+    expect(await screen.findByText("Nothing is waiting on you.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+});
+
+describe("sanctions say whether they are still in force (audit item 54)", () => {
+  it("pills a lifted sanction Lifted and an active one In Force", async () => {
+    open("/workspace/my-hr?tab=discipline&view=sanctions", {
+      "/hr/sanctions/mine": [
+        { hr_sanction_id: "s1", type: "WRITTEN_WARNING", reason: "Late three times", status: "ACTIVE", effective_date: "2026-11-02" },
+        {
+          hr_sanction_id: "s2",
+          type: "SUSPENSION",
+          reason: "Left the yard open",
+          status: "LIFTED",
+          effective_date: "2026-03-02",
+          end_date: "2026-03-09",
+        },
+      ],
+    });
+    const active = (await screen.findByText("Late three times")).closest(".lux-card") as HTMLElement;
+    const lifted = screen.getByText("Left the yard open").closest(".lux-card") as HTMLElement;
+    expect(within(active).getByText("Written warning")).toBeInTheDocument();
+    expect(within(active).getByText("In Force")).toBeInTheDocument();
+    expect(within(active).queryByText("Lifted")).not.toBeInTheDocument();
+    expect(within(lifted).getByText("Suspension")).toBeInTheDocument();
+    expect(within(lifted).getByText("Lifted")).toBeInTheDocument();
+    expect(within(lifted).queryByText("In Force")).not.toBeInTheDocument();
+  });
+});
+
+describe("a sent request says it was sent (audit item 55)", () => {
+  it("confirms a leave request with a toast and closes the form", async () => {
+    const user = open("/workspace/my-hr?tab=leave");
+    await user.click(await screen.findByRole("button", { name: "Request Leave" }));
+    const dialog = await screen.findByRole("dialog");
+    // `DateField` is day-first and masks as you type: eight digits.
+    await user.type(within(dialog).getByRole("textbox", { name: /^From/ }), "02032099");
+    await user.type(within(dialog).getByRole("textbox", { name: /^To/ }), "06032099");
+    await user.click(within(dialog).getByRole("button", { name: "Send Request" }));
+    expect(await screen.findByText("Leave request sent to HR.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("confirms an answered query with a toast and closes the dialog", async () => {
+    const user = open();
+    await user.click(await screen.findByRole("button", { name: "Answer" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByRole("textbox"), "The bus broke down.");
+    await user.click(within(dialog).getByRole("button", { name: "Send Response" }));
+    expect(await screen.findByText("Response sent to HR.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("appraisals switched off for the company (audit item 57)", () => {
+  const OFF = {
+    "/appraisals/reviews/mine": apiError(403, "Feature appraisals is off for this tenant", "FEATURE_DISABLED"),
+  };
+
+  it("says reviews are not turned on, never the server's words", async () => {
+    open("/workspace/my-hr?tab=reviews", OFF);
+    expect(await screen.findByText("Performance reviews are not turned on for your company.")).toBeInTheDocument();
+    expect(screen.queryByText(/Feature appraisals is off/)).not.toBeInTheDocument();
+  });
+
+  it("drops the Reviews tab, and the Overview does not call it a failure", async () => {
+    open("/workspace/my-hr", OFF);
+    await screen.findByText("Late arrival on 12/11");
+    const nav = screen.getByRole("navigation", { name: "My HR sections" });
+    expect(within(nav).queryByRole("button", { name: /Reviews/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Feature appraisals is off/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });

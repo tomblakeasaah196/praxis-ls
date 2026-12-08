@@ -272,6 +272,11 @@ export function TaskBoard({
   const navigate = useNavigate();
   const toast = useToast();
   const can = useCan("MOD-00A");
+  // Moving a card is a status change, and `POST /tasks/:id/status` is guarded
+  // with `edit` (workspace.routes.js). A role without it gets a board it can
+  // read and open, with no Move menu and no drag: offering a gesture that can
+  // only end in a refusal teaches people the board is broken (audit item 24).
+  const mayMove = can("edit");
   const [activeId, setActiveId] = React.useState<string | null>(null);
 
   const sensors = useSensors(
@@ -296,6 +301,7 @@ export function TaskBoard({
 
   async function onDragEnd(e: DragEndEvent) {
     setActiveId(null);
+    if (!mayMove) return;
     const over = e.over?.id ? String(e.over.id) : null;
     const task = findTask(board, String(e.active.id));
     if (!task || !over || over === task.status) return;
@@ -351,18 +357,22 @@ export function TaskBoard({
             tasks={board?.[column] ?? []}
             selectedId={selectedId}
             onOpen={onOpen}
-            onMove={async (id, status) => {
-              const done = leadDoneUrl(findTask(board, id), status);
-              if (done) {
-                navigate(done);
-                return;
-              }
-              try {
-                await move.mutateAsync({ id, status, audience });
-              } catch (err) {
-                toast.error(errMsg(err));
-              }
-            }}
+            onMove={
+              mayMove
+                ? async (id, status) => {
+                    const done = leadDoneUrl(findTask(board, id), status);
+                    if (done) {
+                      navigate(done);
+                      return;
+                    }
+                    try {
+                      await move.mutateAsync({ id, status, audience });
+                    } catch (err) {
+                      toast.error(errMsg(err));
+                    }
+                  }
+                : undefined
+            }
             onCreate={onCreate}
           />
         ))}
@@ -449,10 +459,11 @@ function Column({
   tasks: Task[];
   selectedId: string | null;
   onOpen: (id: string) => void;
-  onMove: (id: string, status: TaskStatus) => Promise<void>;
+  /** Absent for a role that may not move a task: the cards are read-only. */
+  onMove?: (id: string, status: TaskStatus) => Promise<void>;
   onCreate: () => void;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: column });
+  const { setNodeRef, isOver } = useDroppable({ id: column, disabled: !onMove });
   return (
     <section
       ref={setNodeRef}
@@ -495,6 +506,8 @@ function Column({
           />
         ))}
 
+        {/* An empty column offers what this reader can do with it, and only
+            that: "Drop here" is a promise to a role that cannot move a card. */}
         {tasks.length === 0 &&
           (mayCreate ? (
             <button
@@ -502,10 +515,12 @@ function Column({
               onClick={onCreate}
               className="rounded-md border border-dashed px-3 py-4 text-center micro transition-colors hover:border-primary hover:text-primary-ink"
             >
-              Drop here, or add a task
+              {onMove ? "Drop here, or add a task" : "Add a Task"}
             </button>
           ) : (
-            <p className="rounded-md border border-dashed px-3 py-4 text-center micro">Drop here</p>
+            <p className="rounded-md border border-dashed px-3 py-4 text-center micro">
+              {onMove ? "Drop here" : "Nothing here"}
+            </p>
           ))}
       </div>
     </section>
