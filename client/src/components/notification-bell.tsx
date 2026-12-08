@@ -105,7 +105,7 @@ function NotificationRow({
           ? "bg-transparent"
           : String(n.priority).toUpperCase() === "HIGH"
             ? "bg-[rgb(var(--bad))]"
-            : "bg-[rgb(var(--primary))]"
+            : "bg-primary"
       }`}
     />
   );

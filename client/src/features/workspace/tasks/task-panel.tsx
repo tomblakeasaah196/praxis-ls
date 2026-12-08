@@ -616,6 +616,7 @@ function ChildTasksSection({
     }
   }
 
+  const hidden = task.hidden_child_count ?? 0;
   return (
     <section aria-label="Child tasks">
       <h3 className="mb-2 text-sm font-medium">
@@ -653,16 +654,20 @@ function ChildTasksSection({
             </li>
           ))}
         </ul>
-      ) : (
+      ) : hidden > 0 ? null : (
         <p className="micro">No child tasks yet.</p>
       )}
 
       {/* The denominator counts children this reader cannot open too — a
           roll-up that quietly dropped them would read "2 of 2" on a parent
-          with three children, which is a lie with a number on it. */}
-      {(task.hidden_child_count ?? 0) > 0 && (
+          with three children, which is a lie with a number on it. With none
+          the reader CAN open, "No child tasks yet." above it was the same lie
+          in words (seen filming My Workspace, 08/12/2026), so it says what there is. */}
+      {hidden > 0 && (
         <p className="micro mt-1">
-          {task.hidden_child_count} more, counted above but not yours to view.
+          {children.length > 0
+            ? `${hidden} more, counted above but not yours to view.`
+            : `${hidden} ${hidden === 1 ? "child task" : "child tasks"}, counted above but not yours to view.`}
         </p>
       )}
 

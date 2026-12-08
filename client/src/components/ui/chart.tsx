@@ -47,11 +47,15 @@ import { InfoHint } from "@/components/ui/info-hint";
  *
  * --primary / --muted-foreground are complete `rgb()` values already;
  * --ok-fill & friends are channel triplets needing an rgb() wrapper — the
- * same convention components/ui/meter.tsx encodes in its FILL map.
+ * same convention components/ui/meter.tsx encodes in its FILL map. A complete
+ * colour takes its alpha through color-mix: rgb() around var(--muted-foreground)
+ * is `rgb(rgb(…) / a)`, which is invalid, and an SVG fill that is invalid
+ * paints black (the hover band over a bar chart was a black block until
+ * 08/12/2026). src/test/colour-tokens.test.ts refuses the wrap anywhere.
  */
 export const SERIES = {
   accent: "var(--primary)",
-  neutral: "rgb(var(--muted-foreground) / 0.45)",
+  neutral: "color-mix(in srgb, var(--muted-foreground) 45%, transparent)",
   ok: "rgb(var(--ok-fill))",
   bad: "rgb(var(--bad-fill))",
   warn: "rgb(var(--warn-fill))",
@@ -62,8 +66,8 @@ export type SeriesTone = keyof typeof SERIES;
 /** Axis/label ink — also tokens. Not in SERIES because text is never a series. */
 export const CHART_INK = {
   axis: "var(--muted-foreground)",
-  grid: "rgb(var(--muted-foreground) / 0.18)",
-  cursor: "rgb(var(--muted-foreground) / 0.12)",
+  grid: "color-mix(in srgb, var(--muted-foreground) 18%, transparent)",
+  cursor: "color-mix(in srgb, var(--muted-foreground) 12%, transparent)",
 } as const;
 
 /* ─── The shell ─────────────────────────────────────────────────────────── */

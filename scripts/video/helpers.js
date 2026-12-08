@@ -51,4 +51,45 @@ function mailPage(mail) {
 </div></body></html>`;
 }
 
-module.exports = { button, link, tab, heading, dialog, field, text, soft, tour, mailPage };
+/**
+ * Scroll `loc` into view the way a person's wheel would: the nearest container that scrolls (most screens
+ * scroll inside the shell, not the window, §6.22) eases there in about `ms`. A smooth `scrollIntoView` was cut
+ * short by the next move and left the card it aimed at below the picture; this one always lands, and is still
+ * a glide rather than a jump. `block` is where it ends up: "start", "center" or "end".
+ */
+async function bring(s, loc, block = "center", ms = 650) {
+  await loc.waitFor({ state: "attached", timeout: 15000 });
+  await loc.evaluate(async (el, [where, D]) => {
+    const scrolls = (n) => n.scrollHeight > n.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowY);
+    const chain = [];
+    for (let n = el.parentElement; n; n = n.parentElement) if (scrolls(n)) chain.push(n);
+    chain.push(document.scrollingElement);
+    const glideTo = (sc, to) => new Promise((done) => {
+      const from = sc.scrollTop;
+      const was = sc.style.scrollBehavior;
+      sc.style.scrollBehavior = "auto";
+      const t0 = performance.now();
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / D);
+        sc.scrollTop = from + (to - from) * (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+        if (k < 1) requestAnimationFrame(step); else { sc.style.scrollBehavior = was; done(); }
+      };
+      requestAnimationFrame(step);
+    });
+    // Innermost first, then outward: a side panel scrolls inside the shell, and an element centred in the
+    // panel can still sit below the window when the panel runs past it.
+    for (const [i, sc] of chain.entries()) {
+      const box = sc === document.scrollingElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+      const top = Math.max(0, box.top);
+      const bottom = Math.min(innerHeight, box.bottom);
+      const r = el.getBoundingClientRect();
+      if (i > 0 && r.top >= top + 8 && r.bottom <= bottom - 8) continue;
+      const want = where === "start" ? top + 16 : where === "end" ? bottom - r.height - 16 : top + (bottom - top - r.height) / 2;
+      const to = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + r.top - want));
+      if (Math.abs(to - sc.scrollTop) > 1) await glideTo(sc, to);
+    }
+  }, [block, ms]);
+  await s.wait(0.25);
+}
+
+module.exports = { button, link, tab, heading, dialog, field, text, soft, tour, bring, mailPage };

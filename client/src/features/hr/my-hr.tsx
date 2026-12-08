@@ -1131,7 +1131,7 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{q.body}</p>
                     {q.response && (
-                      <div className="mt-2 rounded-md border-l-2 border-[rgb(var(--primary))] bg-muted/40 px-3 py-1.5 text-sm">
+                      <div className="mt-2 rounded-md border-l-2 border-primary bg-muted/40 px-3 py-1.5 text-sm">
                         <span className="micro mb-0.5 block">{tr("Your Response")}</span>
                         {q.response}
                       </div>
