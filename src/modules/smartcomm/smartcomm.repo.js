@@ -260,10 +260,10 @@ async function searchMessages(client, userId, term, { limit = 50 } = {}) {
     [userId, "%" + term + "%", Math.min(Math.max(limit, 1), 200)])).rows;
 }
 
-// ── Reads and deliveries (15010) ──
+// ── Reads and deliveries (15030) ──
 //
 // Two watermarks per member, and a mark row each time one moves PAST a message
-// from somebody else. The why is in migrations/tenant/15010_comms_chat_receipts.sql.
+// from somebody else. The why is in migrations/tenant/15030_comms_chat_receipts.sql.
 
 /** Newer than the watermark: a message from someone else the member has not
  *  yet had. `col` is a literal from this file, never from a request. */
@@ -340,7 +340,7 @@ async function receiptMembers(client, groupId) {
  * Message Info: for each member who was in the conversation when the message
  * was sent (the sender excepted), when it reached them and when they read it.
  * The first mark at or after the message is the moment; a watermark that is
- * past the message with no mark (rows from before 15010) says yes without a
+ * past the message with no mark (rows from before 15030) says yes without a
  * time, so the time is null and the state still true.
  */
 async function messageReceipts(client, message) {

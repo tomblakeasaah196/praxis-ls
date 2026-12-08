@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT — 15010 Smart Comms chat: delivered and read, the WhatsApp way.
+-- TENANT — 15030 Smart Comms chat: delivered and read, the WhatsApp way.
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
 -- 0430   comms_member.last_read_at, comms_message.delivery (never written)

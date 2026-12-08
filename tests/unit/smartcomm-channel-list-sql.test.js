@@ -10,7 +10,7 @@ const repo = require("../../src/modules/smartcomm/smartcomm.repo");
 test("the DIRECT partner comes from one lateral join", async () => {
   let sql = "";
   await repo.listChannelsForUser({ query: async (s) => { sql = s; return { rows: [] }; } }, "u1", {});
-  // ONE lateral for the partner. The list has two more since 15010 (the last
+  // ONE lateral for the partner. The list has two more since 15030 (the last
   // message's time and the last call, for the order), which are not the partner.
   expect(sql.match(/\) partner ON true/g)).toHaveLength(1);
   expect(sql).not.toMatch(/CASE WHEN g\.kind = 'DIRECT' THEN \(SELECT/);

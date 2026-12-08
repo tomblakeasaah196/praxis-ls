@@ -17,7 +17,7 @@
  *
  * State is derived from two per-member watermarks rather than stored on the
  * message, because one column cannot say "delivered to whom" in a group. The
- * schema and its reasons are in migrations/tenant/15010_comms_chat_receipts.sql.
+ * schema and its reasons are in migrations/tenant/15030_comms_chat_receipts.sql.
  *
  * Kept apart from smartcomm.service on purpose: the socket layer marks a user's
  * messages delivered when their device connects, and smartcomm.service requires

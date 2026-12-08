@@ -185,7 +185,7 @@ function attachmentSummary(attachments) {
  * up in the channel; only the duplicate notification is skipped.
  */
 async function postMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, notifyMembers = true, scheduleId = null, tenantMeta = null, env = "live", clientRef = null }) {
-  // An optimistic send retried after its answer was lost (15010): the bubble
+  // An optimistic send retried after its answer was lost (15030): the bubble
   // already exists on the sender's screen, and a second row would be the same
   // message twice for everyone else. The stored message is the answer.
   if (clientRef && !scheduleId) {
@@ -478,7 +478,7 @@ async function thread(client, { groupId, actor, limit, before, erpAllow = new Se
   // composer (owner decision O3). First page only: an older page is history.
   const pendingCallSummaries = cursor ? [] : await pipeline.pendingDrafts(client, { groupId, actor });
 
-  // The ticks on the reader's own messages (15010), from the members' delivered
+  // The ticks on the reader's own messages (15030), from the members' delivered
   // and read watermarks, and the calls that fall inside this page so the thread
   // can say "Missed voice call" at the moment it happened. A full page starts at
   // its oldest message; older calls belong to the older page.

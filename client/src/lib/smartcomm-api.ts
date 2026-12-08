@@ -158,7 +158,7 @@ export type CommMessage = {
   deleted_at?: string | null;
   /**
    * The ticks on the reader's OWN messages, derived on the server from every
-   * other member's delivered and read watermarks (15010). Absent on other
+   * other member's delivered and read watermarks (15030). Absent on other
    * people's messages. A group is DELIVERED/READ only when every member is.
    */
   delivery?: "SENT" | "DELIVERED" | "READ" | null;

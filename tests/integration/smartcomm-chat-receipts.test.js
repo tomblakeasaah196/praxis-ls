@@ -1,6 +1,6 @@
 "use strict";
 /**
- * Smart Comms chat, on the real schema (15010, owner decisions of 8 Dec 2026):
+ * Smart Comms chat, on the real schema (15030, owner decisions of 8 Dec 2026):
  *
  *   - the list is ordered by last ACTIVITY (a message or a call), pinned first;
  *   - a missed call counts toward the unread badge until the chat is read;
@@ -19,7 +19,7 @@
 const hasDb = !!process.env.DATABASE_URL;
 const d = hasDb ? describe : describe.skip;
 
-d("chat receipts and list order (real schema, 15010)", () => {
+d("chat receipts and list order (real schema, 15030)", () => {
   let pool;
   let client;
   const repo = require("../../src/modules/smartcomm/smartcomm.repo");

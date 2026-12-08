@@ -63,6 +63,10 @@ async function openChat(page: Page) {
           message_id: `m-${messages.length}`,
           sender_user_id: "u-1",
           body: body.body,
+          // The real server stores and returns the send's own reference: it
+          // is how the thread knows the bubble it drew is now stored.
+          client_ref: body.client_ref,
+          attachments: body.attachments || [],
         };
         messages.push(sent);
         data = sent;
@@ -222,13 +226,28 @@ test("send, up-arrow edit, edited marker, and failure keep the words", async ({
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("(edited)", { exact: true })).toBeVisible();
   await expect(editor).toHaveText("");
+  // A failed send (owner decision, 8 Dec 2026): the composer is free at once,
+  // and the words wait on the bubble, "Not sent", until Retry sends them as
+  // the SAME message (one client_ref), so nothing is lost and nothing doubles.
   failSend();
   await editor.fill("Keep me after network failure");
   await editor.press("Enter");
+  await expect(editor).toHaveText("");
+  await expect(editor).toBeFocused();
+  await expect(page.getByRole("status").getByText("Not sent", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Send", exact: true }),
-  ).toBeEnabled();
-  await expect(editor).toHaveText("Keep me after network failure");
+    page.getByText("Keep me after network failure", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByRole("status").getByText("Not sent", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("Keep me after network failure", { exact: true }),
+  ).toHaveCount(1);
+  const posts = requests.filter(
+    (r) => r.method === "POST" && r.path.endsWith("/messages"),
+  );
+  expect(posts.at(-1)?.body.client_ref).toBeTruthy();
+  expect(posts.at(-1)?.body.client_ref).toBe(posts.at(-2)?.body.client_ref);
 });
 
 /**
@@ -332,19 +351,18 @@ test("file tool opens the native picker and a failed send preserves uploaded fil
   ).toBeVisible();
   const send = page.getByRole("button", { name: "Send", exact: true });
   await expect(send).toBeEnabled();
+  // The upload is done, so a failed send keeps the FILE on the failed
+  // bubble, and Retry sends the same attachment as the same message.
   failSend();
   await send.click();
-  await expect(send).toBeEnabled();
-  await expect(
-    page.getByText("instruction.txt", { exact: true }),
-  ).toBeVisible();
-  await send.click();
-  await expect(
-    page.getByText("instruction.txt", { exact: true }),
-  ).not.toBeVisible();
+  await expect(page.getByRole("status").getByText("Not sent", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByRole("status").getByText("Not sent", { exact: true })).toHaveCount(0);
   const posts = requests.filter(
     (r) => r.method === "POST" && r.path.endsWith("/messages"),
   );
   expect(posts).toHaveLength(2);
   expect(posts[0].body.attachments).toEqual(posts[1].body.attachments);
+  expect(posts[0].body.attachments).toHaveLength(1);
+  expect(posts[1].body.client_ref).toBe(posts[0].body.client_ref);
 });

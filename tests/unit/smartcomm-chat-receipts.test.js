@@ -1,6 +1,6 @@
 "use strict";
 /**
- * Smart Comms chat receipts (15010, owner decisions of 8 Dec 2026), the
+ * Smart Comms chat receipts (15030, owner decisions of 8 Dec 2026), the
  * service and socket wiring. The SQL itself runs on the real schema in
  * tests/integration/smartcomm-chat-receipts.test.js.
  */

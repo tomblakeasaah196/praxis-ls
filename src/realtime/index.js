@@ -441,7 +441,7 @@ function attachPresence(socket) {
 
   const warn = (what) => (err) => logger.warn({ err, userId }, `presence: ${what} failed`);
 
-  /* The second tick (Smart Comms receipts, 15010). This device is reachable,
+  /* The second tick (Smart Comms receipts, 15030). This device is reachable,
    * so every message that was waiting for this person has now reached them,
    * and each conversation that moved is told so its senders' ticks turn. On
    * connect, and on the seen beat as the reconciler for a send whose online
