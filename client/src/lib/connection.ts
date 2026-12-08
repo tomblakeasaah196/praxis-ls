@@ -38,6 +38,7 @@
  * React.useEffect(() => onReconnect(() => refetchEverything()), []);
  */
 import * as React from "react";
+import { reportClientError } from "./error-reporting";
 
 export type ConnectionStatus = "online" | "unreachable";
 
@@ -87,6 +88,58 @@ const reconnectListeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let installed = false;
 
+/**
+ * What the current unreachable spell looked like, for its one report.
+ *
+ * THE BLIND SPOT (audit 08/12/2026). A spell of "can't reach the server" was
+ * shown to the person and told to nobody: nginx logged 176 gateway errors on
+ * 03/12 that the app never saw. This is how the browser tells us people could
+ * not reach the app (owner's decision 3), once per spell, ON RECOVERY, with how
+ * long it lasted and the last status, because only then are both known.
+ *
+ * Left out by the owner's noise list: a spell during which the DEVICE said it
+ * was offline (their wifi, not our server), and blips too short to notice.
+ */
+const MIN_SPELL_MS = 5_000;
+let spell: { lastStatus: number | null; deviceOffline: boolean; failures: number } = {
+  lastStatus: null,
+  deviceOffline: false,
+  failures: 0,
+};
+
+function reportSpell(since: number | null): void {
+  try {
+    const s = spell;
+    spell = { lastStatus: null, deviceOffline: false, failures: 0 };
+    if (!since || s.deviceOffline) return;
+    const ms = Date.now() - since;
+    if (ms < MIN_SPELL_MS) return;
+    const gateway = s.lastStatus !== null;
+    reportClientError({
+      kind: "unreachable",
+      name: "Unreachable",
+      // Stable wording so every tab's report of one outage is ONE fault; the
+      // length and the counts ride in `detail`.
+      message: gateway
+        ? `Server unreachable: gateway answered ${s.lastStatus}`
+        : "Server unreachable: no answer",
+      // A gateway status is our side for certain; "no answer" with the device
+      // online is usually ours but can be the person's network, so it stays a
+      // notice and never emails. The server's own nginx counts are the alarm.
+      severity: gateway ? "warning" : "notice",
+      fatal: false,
+      detail: {
+        duration_ms: ms,
+        duration_s: Math.round(ms / 1000),
+        last_status: s.lastStatus,
+        failed_requests: s.failures,
+      },
+    });
+  } catch {
+    /* @silent:teardown — reporting the spell must never block the recovery */
+  }
+}
+
 function emit() {
   listeners.forEach((l) => l());
 }
@@ -134,6 +187,7 @@ export function onReconnect(fn: () => void): () => void {
  */
 export function reportReachable(): void {
   if (state.status === "online") return;
+  reportSpell(state.since);
   clearTimer();
   set({
     status: "online",
@@ -146,6 +200,7 @@ export function reportReachable(): void {
     try {
       fn();
     } catch {
+      /* @silent:teardown */
       // A listener that throws must not stop the others from being told the
       // connection is back — that would strand the outbox behind a broken
       // refetch, which is the failure this whole feature exists to prevent.
@@ -160,7 +215,10 @@ export function reportReachable(): void {
  * exactly that) produces nine of these in the same tick, and they must add up
  * to ONE state transition and ONE probe loop, not nine.
  */
-export function reportUnreachable(): void {
+export function reportUnreachable(status?: number): void {
+  spell.failures += 1;
+  if (typeof status === "number" && status > 0) spell.lastStatus = status;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) spell.deviceOffline = true;
   if (state.status === "unreachable") return;
   set({ status: "unreachable", since: Date.now(), attempts: 0 });
   schedule(0);
@@ -287,7 +345,10 @@ export function installConnectionMonitor(): () => void {
   if (typeof window === "undefined" || installed) return () => {};
   installed = true;
 
-  const onOffline = () => reportUnreachable();
+  const onOffline = () => {
+    spell.deviceOffline = true;
+    reportUnreachable();
+  };
   const onOnline = () => {
     if (state.status === "unreachable") {
       set({ attempts: 0 });
@@ -350,6 +411,7 @@ export function __resetConnectionForTests(): void {
   installed = false;
   listeners.clear();
   reconnectListeners.clear();
+  spell = { lastStatus: null, deviceOffline: false, failures: 0 };
   state = {
     status: "online",
     since: null,

@@ -26,6 +26,7 @@
 
 import { tStatic } from "./i18n";
 import { HUMAN_HEADER, takeHumanToken, type HumanAction } from "./human-check";
+import { reportFailure } from "./error-reporting";
 
 export type FieldErrors = Record<string, string[] | string>;
 
@@ -182,13 +183,15 @@ export async function publicApi<T = unknown>(
     } catch {
       // An HTML body from a JSON endpoint is a proxy or routing fault, not a
       // content state — surface it rather than rendering "undefined".
-      throw new PublicApiError(
+      const bad = new PublicApiError(
         "BAD_RESPONSE",
         tStatic("errors.badResponse"),
         res.status,
         undefined,
         requestId,
       );
+      reportFailure(bad, { where: `api ${path.split("?")[0]}`.slice(0, 80) });
+      throw bad;
     }
   }
 
@@ -237,6 +240,9 @@ export const publicGet = <T>(
  * to whoever is debugging and invisible to whoever is reading.
  */
 export function messageFor(e: unknown, fallback?: string): string {
+  // The single hook for every page that prints a failure (audit 08/12/2026):
+  // reported when the cause is ours, once per error, refusals and offline out.
+  reportFailure(e, { where: "messageFor" });
   if (e instanceof PublicApiError) {
     if (e.isPublicMessage && e.message) return e.message;
     console.warn("[public-web] read failed", e.code, e.status, e.message);

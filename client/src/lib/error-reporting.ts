@@ -37,11 +37,21 @@
  */
 
 const ENDPOINT = "/api/client-errors";
+const SURFACE = "tenant-app";
 const DEDUPE_WINDOW_MS = 60_000;
-const MAX_PER_SESSION = 50;
+
+/**
+ * A ROLLING cap, not a per-page-load one (audit 08/12/2026). The old ceiling
+ * was 50 reports for the life of the page, so a tab left open all week went
+ * mute on its first bad morning and reported nothing ever again. Now: at most
+ * `RATE_MAX` reports in any `RATE_WINDOW_MS`, which still stops a render loop
+ * spending the person's bandwidth, and a long-open tab recovers its voice.
+ */
+const RATE_WINDOW_MS = 10 * 60_000;
+const RATE_MAX = 30;
 
 const seen = new Map<string, number>();
-let sentThisSession = 0;
+let sentAt: number[] = [];
 
 /**
  * `diagnostic` is not a crash: it is a record the app asked for on purpose,
@@ -49,7 +59,34 @@ let sentThisSession = 0;
  * person's device (the clock's location button, 28 Nov 2026). The server keeps
  * `kind` as a free string, so it files under the same feed, findable by kind.
  */
-type Kind = "render" | "window" | "unhandledrejection" | "diagnostic";
+type Kind =
+  | "render"
+  | "window"
+  | "unhandledrejection"
+  | "diagnostic"
+  // Failures the app CAUGHT and showed on screen, reported because the cause
+  // is ours (owner's decision 2, 08/12/2026). See lib/fault-capture.ts.
+  | "api"
+  | "handled"
+  | "shape"
+  | "unreachable"
+  | "chunk"
+  | "worker"
+  | "push"
+  | "socket"
+  | "call"
+  | "upload";
+
+/**
+ * How loud a report is. The server records every level; only `error` (and a
+ * `fatal` render) count as Open Faults, and `notice` never emails (PR #757).
+ * A failure the server has ALREADY recorded (a 5xx it answered) is a `notice`
+ * here: the browser adds which screen, the server's own fault is the alarm.
+ */
+export type ReportSeverity = "notice" | "warning" | "error";
+
+/** Small, flat facts about the failure: status, code, how long, which call. */
+export type ReportDetail = Record<string, string | number | boolean | null | undefined>;
 
 export type ClientErrorReport = {
   message: string;
@@ -61,7 +98,26 @@ export type ClientErrorReport = {
   componentStack?: string;
   fatal?: boolean;
   release?: string;
+  severity?: ReportSeverity;
+  detail?: ReportDetail;
 };
+
+/** The commit this bundle was built from (Dockerfile passes it in). */
+const RELEASE: string | undefined =
+  (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BUILD_SHA || undefined;
+
+function withinRate(now: number): boolean {
+  sentAt = sentAt.filter((t) => now - t < RATE_WINDOW_MS);
+  if (sentAt.length >= RATE_MAX) return false;
+  sentAt.push(now);
+  return true;
+}
+
+/** Forget dedupe entries that can no longer suppress anything. */
+function pruneSeen(now: number): void {
+  if (seen.size < 200) return;
+  for (const [k, t] of seen) if (now - t >= DEDUPE_WINDOW_MS) seen.delete(k);
+}
 
 /** Same normalisation as the server, so the two agree on what "identical" means. */
 function fingerprint(r: ClientErrorReport): string {
@@ -76,7 +132,7 @@ function fingerprint(r: ClientErrorReport): string {
   return `${r.name ?? "Error"}|${msg}|${frame}|${r.kind}`;
 }
 
-function send(body: ClientErrorReport): void {
+function send(body: ClientErrorReport & { surface: string }): void {
   try {
     const payload = JSON.stringify(body);
 
@@ -129,17 +185,18 @@ export function reportClientError(r: ClientErrorReport): void {
       /* best-effort — a frozen window must not block reporting */
     }
 
-    if (sentThisSession >= MAX_PER_SESSION) return;
-
     const fp = fingerprint(r);
     const now = Date.now();
     const last = seen.get(fp);
     if (last && now - last < DEDUPE_WINDOW_MS) return;
+    if (!withinRate(now)) return;
+    pruneSeen(now);
     seen.set(fp, now);
-    sentThisSession += 1;
 
     send({
       ...r,
+      surface: SURFACE,
+      release: r.release || RELEASE,
       route:
         r.route ??
         (typeof location !== "undefined" ? location.pathname : undefined),
@@ -174,6 +231,14 @@ export function isBrowserNoise(message: string | undefined | null): boolean {
 export function installGlobalErrorReporting(): void {
   if (typeof window === "undefined") return;
 
+  // The inline boot beacon in index.html covered everything until now; from
+  // here the listeners below do, so it stands down and nothing reports twice.
+  try {
+    (window as unknown as { __praxisBootBeacon?: { off?: () => void } }).__praxisBootBeacon?.off?.();
+  } catch {
+    /* @silent:teardown — a missing or broken beacon changes nothing here */
+  }
+
   window.addEventListener("error", (e: ErrorEvent) => {
     // Resource load failures (a broken <img>) also fire this with no `error`.
     // They are noise, not crashes.
@@ -203,5 +268,5 @@ export function installGlobalErrorReporting(): void {
 /** Test seam. */
 export function __resetClientErrorReporting(): void {
   seen.clear();
-  sentThisSession = 0;
+  sentAt = [];
 }

@@ -1,0 +1,265 @@
+/**
+ * Browser fault reporting for the public site and the external portal.
+ *
+ * WHY THIS EXISTS (audit 08/12/2026). public-web reported NOTHING. The crash
+ * boundary only wrote to the console, there were no window listeners and no
+ * chunk recovery, so a stranger who hit a white page after typing their name
+ * into a quote form was a lost enquiry nobody ever heard about.
+ *
+ * KEPT IN STEP WITH client/src/lib/error-reporting.ts and fault-capture.ts.
+ * This app installs only its own dependencies in CI and cannot import from
+ * client/ (CLAUDE.md, the uploads rule says the same of the upload engine), so
+ * this is a copy of the same rules, smaller. Change one, change the other.
+ *
+ *   Same endpoint      POST /api/client-errors, same origin (the public CSP's
+ *                      `connect-src 'self'` already allows it).
+ *   Same body          kind, severity, detail, release, `surface: "public-web"`.
+ *   Same rule          report when the cause is ours (owner's decision 2): a
+ *                      server error, an answer we could not read, a bug.
+ *                      A visitor's own input, a refusal, a cancel and an
+ *                      offline device stay out.
+ *   Same hygiene       60 s dedupe, a rolling cap, never throws.
+ */
+
+const ENDPOINT = "/api/client-errors";
+const SURFACE = "public-web";
+const DEDUPE_WINDOW_MS = 60_000;
+const RATE_WINDOW_MS = 10 * 60_000;
+const RATE_MAX = 30;
+
+const seen = new Map<string, number>();
+let sentAt: number[] = [];
+
+type Kind =
+  | "render"
+  | "window"
+  | "unhandledrejection"
+  | "api"
+  | "handled"
+  | "chunk"
+  | "worker";
+
+export type ReportSeverity = "notice" | "warning" | "error";
+
+export type ClientErrorReport = {
+  message: string;
+  name?: string;
+  stack?: string;
+  kind: Kind;
+  route?: string;
+  url?: string;
+  componentStack?: string;
+  fatal?: boolean;
+  release?: string;
+  severity?: ReportSeverity;
+  detail?: Record<string, string | number | boolean | null | undefined>;
+};
+
+const RELEASE: string | undefined =
+  (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BUILD_SHA || undefined;
+
+/** Same normalisation as the server, so the two agree on what "identical" means. */
+function fingerprint(r: ClientErrorReport): string {
+  const msg = r.message
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>")
+    .replace(/\b\d+\b/g, "<n>")
+    .slice(0, 200);
+  const frame = (r.stack || "").split("\n")[1]?.trim().slice(0, 120) ?? "";
+  return `${r.name ?? "Error"}|${msg}|${frame}|${r.kind}`;
+}
+
+function send(body: ClientErrorReport & { surface: string }): void {
+  try {
+    const payload = JSON.stringify(body);
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+      if (navigator.sendBeacon(ENDPOINT, new Blob([payload], { type: "application/json" }))) return;
+    }
+    void fetch(ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      keepalive: true,
+    }).catch(() => {
+      /* @silent:teardown — reporting must never surface an error of its own */
+    });
+  } catch {
+    /* @silent:teardown — as above */
+  }
+}
+
+/** Report a client-side error. Safe to call from anywhere, never throws. */
+export function reportClientError(r: ClientErrorReport): void {
+  try {
+    const fp = fingerprint(r);
+    const now = Date.now();
+    const last = seen.get(fp);
+    if (last && now - last < DEDUPE_WINDOW_MS) return;
+    sentAt = sentAt.filter((t) => now - t < RATE_WINDOW_MS);
+    if (sentAt.length >= RATE_MAX) return;
+    sentAt.push(now);
+    if (seen.size > 200) for (const [k, t] of seen) if (now - t >= DEDUPE_WINDOW_MS) seen.delete(k);
+    seen.set(fp, now);
+    send({
+      ...r,
+      surface: SURFACE,
+      release: r.release || RELEASE,
+      route: r.route ?? (typeof location !== "undefined" ? location.pathname : undefined),
+      url: r.url ?? (typeof location !== "undefined" ? location.href : undefined),
+      stack: r.stack?.slice(0, 4000),
+      componentStack: r.componentStack?.slice(0, 2000),
+    });
+  } catch {
+    /* @silent:teardown — never let the reporter break the page */
+  }
+}
+
+/** The answer we could not read, a timeout: always ours. */
+const OURS = new Set(["BAD_RESPONSE", "TIMEOUT"]);
+/** A decision, a cancel, the device offline, or a paused paid service. */
+const NEVER = new Set(["NETWORK_ERROR", "OFFLINE", "SERVICE_PAUSED", "UPLOAD_ABORTED"]);
+
+/**
+ * `null` when the failure is not ours; otherwise how loud. Duck-typed on
+ * `code` and `status`, which both PublicApiError and PortalError carry.
+ */
+export function faultSeverity(e: unknown): ReportSeverity | null {
+  if (!e) return null;
+  const err = e as { name?: string; code?: unknown; status?: unknown };
+  if (err.name === "AbortError") return null;
+  if (typeof err.code === "string" && typeof err.status === "number") {
+    if (NEVER.has(err.code)) return null;
+    if (OURS.has(err.code)) return "error";
+    // The server answered 5xx and recorded its own fault: this adds the page.
+    if (err.status >= 500) return "notice";
+    return null;
+  }
+  if (e instanceof TypeError && typeof navigator !== "undefined" && navigator.onLine === false) return null;
+  return "error";
+}
+
+const reported = new WeakSet<object>();
+
+/**
+ * Report a failure a page CAUGHT, if it is ours. Any number of calls with the
+ * same error object send once.
+ */
+export function reportFailure(
+  e: unknown,
+  ctx: { where: string; kind?: Kind; severity?: ReportSeverity },
+): void {
+  try {
+    if (e && typeof e === "object" && reported.has(e as object)) return;
+    const severity = faultSeverity(e);
+    if (!severity) return;
+    if (e && typeof e === "object") reported.add(e as object);
+    const err = e as { name?: string; message?: string; stack?: string; code?: string; status?: number; requestId?: string | null };
+    reportClientError({
+      kind: ctx.kind ?? (typeof err.code === "string" ? "api" : "handled"),
+      name: err.name || "Error",
+      message: String(err.message || e).slice(0, 500),
+      stack: err.stack,
+      severity: ctx.severity ?? severity,
+      fatal: false,
+      detail: {
+        where: ctx.where.slice(0, 80),
+        code: err.code,
+        status: err.status,
+        request_id: err.requestId ?? undefined,
+      },
+    });
+  } catch {
+    /* @silent:teardown — the reporter must never break the page it reports on */
+  }
+}
+
+/** Browser warnings that are not failures. Same list as the tenant app. */
+const BROWSER_NOISE = /^(uncaught )?(error: )?resizeobserver loop (completed with undelivered notifications|limit exceeded)\.?$/i;
+
+/** Attach the two listeners React cannot see. Call once, before render. */
+export function installGlobalErrorReporting(): void {
+  if (typeof window === "undefined") return;
+  window.addEventListener("error", (e: ErrorEvent) => {
+    if (!e.error && !e.message) return; // a broken image is noise
+    if (BROWSER_NOISE.test(String(e.message || "").trim())) return;
+    reportClientError({
+      kind: "window",
+      message: e.message || String(e.error),
+      name: e.error?.name,
+      stack: e.error?.stack,
+      fatal: false,
+    });
+  });
+  window.addEventListener("unhandledrejection", (e: PromiseRejectionEvent) => {
+    const reason = e.reason;
+    if (reason?.name === "AbortError") return;
+    reportClientError({
+      kind: "unhandledrejection",
+      message: reason?.message ?? String(reason),
+      name: reason?.name ?? "UnhandledRejection",
+      stack: reason?.stack,
+      fatal: false,
+    });
+  });
+}
+
+/* ── stale chunks after a deploy ─────────────────────────────────────────────
+ * Same recovery as client/src/lib/chunk-reload.ts. Every page here is lazy, and
+ * a visitor holding a tab across a deploy otherwise lands on the crash screen.
+ * One automatic reload per window (a timestamp, never cleared at boot, so a
+ * stale shell cannot loop), reported before it happens.
+ */
+const CHUNK_FLAG = "praxis.public.chunk-reloaded";
+const CHUNK_RETRY_WINDOW_MS = 10 * 60_000;
+
+function isStaleChunkError(err: unknown): boolean {
+  const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  return (
+    /Failed to fetch dynamically imported module/i.test(msg) ||
+    /error loading dynamically imported module/i.test(msg) ||
+    /Importing a module script failed/i.test(msg) ||
+    /'text\/html' is not a valid JavaScript MIME type/i.test(msg)
+  );
+}
+
+export function withChunkReload<T>(load: () => Promise<T>): () => Promise<T> {
+  return () =>
+    load().catch((err) => {
+      if (!isStaleChunkError(err)) throw err;
+      const message = err instanceof Error ? err.message : String(err);
+      let tried = true;
+      try {
+        const at = Number(sessionStorage.getItem(CHUNK_FLAG));
+        tried = Number.isFinite(at) && at > 1 && Date.now() - at < CHUNK_RETRY_WINDOW_MS;
+        if (!tried) sessionStorage.setItem(CHUNK_FLAG, String(Date.now()));
+      } catch {
+        tried = true; // no storage: never reload, a loop is worse than the crash screen
+      }
+      if (tried) {
+        reportClientError({
+          kind: "chunk",
+          name: "ChunkLoadFailed",
+          message: "A page's code would not load, even after a reload",
+          severity: "error",
+          fatal: false,
+          detail: { error: message.slice(0, 200) },
+        });
+        throw err;
+      }
+      reportClientError({
+        kind: "chunk",
+        name: "StaleChunk",
+        message: "Stale build after a deploy: reloading to fetch the new one",
+        severity: "notice",
+        fatal: false,
+        detail: { error: message.slice(0, 200) },
+      });
+      window.location.reload();
+      return new Promise<T>(() => {});
+    });
+}
+
+/** Test seam. */
+export function __resetClientErrorReporting(): void {
+  seen.clear();
+  sentAt = [];
+}

@@ -25,7 +25,6 @@ import { App } from "@/app/app";
 // offline, which the Google-Fonts link could not do (audit F17).
 import "@fontsource-variable/inter";
 import "./index.css";
-import { clearChunkReloadFlag } from "@/lib/chunk-reload";
 import { pruneDrafts } from "@/lib/form-draft";
 import { captureCallIntent } from "@/features/comms/call/call-intent";
 
@@ -62,11 +61,9 @@ initDensity();
 // Removed rather than hidden so assistive technology never finds two title bars.
 document.getElementById("pre-boot-titlebar")?.remove();
 
-// The app is loading, so whatever stale build a previous session recovered from
-// is behind us. Cleared here rather than inside the recovery itself: leaving the
-// flag set would mean the NEXT deploy's stale chunk goes straight to the error
-// screen, having "already retried" in a session that succeeded hours ago.
-clearChunkReloadFlag();
+// The stale-chunk flag is NOT cleared here any more. Clearing it at boot, before
+// any lazy route loaded, is what made a stale shell reload forever (audit
+// 08/12/2026). It is a timestamp now and expires by itself: lib/chunk-reload.ts.
 
 // A tapped ring notification (`/comms?ring=<id>&act=…`): kept before the
 // router runs, because a login redirect keeps the path and drops the query.

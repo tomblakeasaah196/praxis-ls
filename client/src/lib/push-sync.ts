@@ -19,6 +19,7 @@
  * components/pwa/push-sync.tsx.
  */
 import { tenant } from "@/lib/api-client";
+import { reportFailure } from "@/lib/fault-capture";
 import { saveRotationToken } from "@/lib/push-token-store";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
@@ -167,10 +168,22 @@ export async function syncPushSubscription(): Promise<PushSyncOutcome> {
     });
     await register(sub);
     return "resubscribed";
-  } catch {
-    /* @silent:storage — persisting this device's subscription failed (offline,
-       an expired token, VAPID unset). All of them are recoverable on the next
-       boot, and none is worth surfacing to somebody who just opened the app. */
+  } catch (e) {
+    /* Not surfaced to the person (they just opened the app), but no longer
+       silent either (audit 08/12/2026): a device that fails here quietly stops
+       getting alerts. Offline and refusals (an expired token) are filtered out
+       by reportFailure; a browser push service refusing to subscribe arrives
+       as a DOMException named AbortError, which is a real failure here and not
+       a cancel, so it is renamed before it is filtered. */
+    const name = (e as { name?: string } | null)?.name;
+    const browserRefusal = typeof DOMException !== "undefined" && e instanceof DOMException;
+    if (browserRefusal && name === "NotAllowedError") return "skipped";
+    reportFailure(
+      browserRefusal
+        ? new Error(`Push subscription failed: ${name}: ${(e as Error).message}`)
+        : e,
+      { where: "push sync", kind: "push", severity: "warning" },
+    );
     return "skipped";
   }
 }

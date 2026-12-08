@@ -29,6 +29,11 @@ import "./fonts.css";
 // index.css so the stacks that name these families are declared already.
 import "./fonts-fallback.css";
 import "./index.css";
+import { installGlobalErrorReporting } from "@/lib/error-reporting";
+
+// Audit 08/12/2026: the public site and portal reported nothing at all. The two
+// listeners React cannot see, installed before anything renders.
+installGlobalErrorReporting();
 
 // The `.dark` class and `data-theme` are already on `<html>` before first paint —
 // the inline script in `index.html` writes them, and this file is a deferred

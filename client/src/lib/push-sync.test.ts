@@ -17,6 +17,8 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 
 const tenantMock = vi.fn();
 vi.mock("@/lib/api-client", () => ({ tenant: (...a: unknown[]) => tenantMock(...a) }));
+const reportMock = vi.fn();
+vi.mock("@/lib/fault-capture", () => ({ reportFailure: (...a: unknown[]) => reportMock(...a) }));
 
 // Typed with a rest parameter so the mock factory below can spread into it.
 const saveTokenMock = vi.fn(async (..._args: unknown[]) => undefined);
@@ -228,5 +230,20 @@ describe("the rotation token", () => {
     serverWith("PUBKEY", { rotation_token: null });
     await expect(syncPushSubscription()).resolves.toBe("synced");
     expect(saveTokenMock).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Audit 08/12/2026: every failure here returned "skipped" and told nobody, so
+ * a device quietly stopped getting alerts. Still invisible to the person who
+ * just opened the app, but reported now.
+ */
+describe("a sync that fails", () => {
+  beforeEach(() => reportMock.mockClear());
+
+  it("is reported, and still answers skipped", async () => {
+    setup({ subscription: null, subscribeThrows: true });
+    await expect(syncPushSubscription()).resolves.toBe("skipped");
+    expect(reportMock).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ where: "push sync", kind: "push" }));
   });
 });

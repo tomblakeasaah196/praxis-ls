@@ -12,6 +12,12 @@ import { tokenStore } from "./token-store";
 import { sessionClock } from "./session-clock";
 import { activity } from "./activity";
 import { reportReachable, reportUnreachable } from "./connection";
+import {
+  BAD_RESPONSE,
+  SERVICE_PAUSED,
+  TIMEOUT,
+  reportFailure,
+} from "./fault-capture";
 
 /**
  * Field name -> the message(s) that failed for it.
@@ -42,6 +48,11 @@ export class ApiError extends Error {
   fields?: FieldErrors;
   /** @deprecated alias of `fields`; the server will stop sending it. */
   details?: unknown;
+  /** The call that failed, so a fault report names the endpoint. */
+  method?: string;
+  path?: string;
+  /** The server's X-Request-Id, which joins this report to its own log line. */
+  requestId?: string;
   constructor(
     code: string,
     message: string,
@@ -287,8 +298,65 @@ export type Paged<T> = {
  */
 export const NETWORK_DOWN = "NETWORK_DOWN";
 
-/** Gateway statuses that mean the request died in front of the app, not in it. */
-const GATEWAY_DOWN = new Set([502, 503, 504]);
+/**
+ * Gateway statuses that mean the request died in front of the app, not in it.
+ *
+ * 52x and 530 are Cloudflare's own: 520 unknown, 521 origin down, 522/523/524
+ * timeouts, 525/526 TLS, 530 origin DNS. They were missing until 08/12/2026, so
+ * a 521 during a restart read as a server bug instead of the connection screen.
+ */
+const GATEWAY_DOWN = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
+
+/**
+ * Read a response body as JSON, without letting a gateway's HTML page turn
+ * into "Unexpected token '<'".
+ *
+ * THE FAILURE (audit 08/12/2026). This was a bare `JSON.parse(text)`. Behind
+ * Cloudflare and nginx, a 502/503/504/52x or a challenge page arrives as HTML,
+ * the parse threw a SyntaxError, and the status was lost with it: the outbox
+ * rethrew instead of queueing (the write was LOST), the clock showed
+ * "Unexpected token '<'", and nothing was reported.
+ *
+ * Now an unreadable body is `ApiError(BAD_RESPONSE, status)` carrying the real
+ * status, so `isNetworkError` still sees a gateway status and the outbox queues.
+ * It is reported here, once, because the server never saw the request.
+ */
+function parseBody(text: string, status: number, method: string, path: string, requestId?: string): any {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    const err = new ApiError(
+      BAD_RESPONSE,
+      GATEWAY_DOWN.has(status)
+        ? `The server did not answer (status ${status}). Try again in a moment.`
+        : `The server sent an answer this screen could not read (status ${status}).`,
+      status,
+    );
+    err.method = method;
+    err.path = path;
+    err.requestId = requestId;
+    reportFailure(err, {
+      where: "api-client",
+      // A gateway page during an outage belongs to the unreachable spell's one
+      // report; only an unreadable answer from a LIVE server is an error here.
+      severity: GATEWAY_DOWN.has(status) ? "notice" : "error",
+      detail: { body_start: text.slice(0, 80) },
+    });
+    throw err;
+  }
+}
+
+/** True when this response is the server telling us a paid service is paused. */
+async function isPausedAnswer(res: Response): Promise<boolean> {
+  if (!(res.headers.get("content-type") || "").includes("json")) return false;
+  try {
+    const j = await res.clone().json();
+    return j?.error?.code === SERVICE_PAUSED;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * True when the failure was the connection, not a decision the server made.
@@ -303,6 +371,9 @@ const GATEWAY_DOWN = new Set([502, 503, 504]);
 export function isNetworkError(e: unknown): boolean {
   return (
     e instanceof ApiError &&
+    // A paused paid service answers 503 too, but the app is up and the rest of
+    // it works: never the connection screen, never queued for replay.
+    e.code !== SERVICE_PAUSED &&
     (e.code === NETWORK_DOWN || GATEWAY_DOWN.has(e.status))
   );
 }
@@ -335,12 +406,12 @@ async function send(url: string, init: RequestInit): Promise<Response> {
       0,
     );
   }
-  if (GATEWAY_DOWN.has(res.status)) {
+  if (GATEWAY_DOWN.has(res.status) && !(await isPausedAnswer(res))) {
     // A 502/503/504 comes from the proxy in front of the app, which means the
     // browser's connection is fine but ours is not. Same user experience, same
     // recovery, so it takes the same path — but the real status is preserved on
     // the error so a support conversation can tell the two apart.
-    reportUnreachable();
+    reportUnreachable(res.status);
   } else {
     reportReachable();
   }
@@ -387,17 +458,26 @@ export async function apiPaged<T = unknown>(
     endSession();
   }
 
+  const method = String(rest.method || "GET").toUpperCase();
+  const requestId = res.headers.get("X-Request-Id") || undefined;
   const text = await res.text();
-  const json = text ? JSON.parse(text) : null;
+  const json = parseBody(text, res.status, method, path, requestId);
 
   if (!res.ok) {
     const err = (json && json.error) || {};
-    throw new ApiError(
+    const e = new ApiError(
       err.code || "ERROR",
-      err.message || res.statusText,
+      err.message || res.statusText || `Request failed (status ${res.status})`,
       res.status,
       err.fields ?? err.details,
     );
+    e.method = method;
+    e.path = path;
+    e.requestId = requestId;
+    // A 5xx the server answered: recorded at `notice` (the server has its own
+    // fault). Refusals and input mistakes (4xx) are filtered out inside.
+    reportFailure(e, { where: "api-client" });
+    throw e;
   }
   // Endpoints wrap payloads as { data: ... }; unwrap when present.
   //
@@ -453,6 +533,23 @@ export async function api<T = unknown>(
 }
 
 /**
+ * How long an upload may go without a single byte of progress, or without an
+ * answer once the bytes are all sent, before it is stopped. NOT a total limit:
+ * a big scan on a slow corridor link may take minutes and must be allowed to,
+ * so the clock restarts on every progress event (audit 08/12/2026: there was no
+ * timeout at all, and a stalled upload sat at 40% forever).
+ */
+export const UPLOAD_STALL_MS = 90_000;
+
+/** A sentence for an upload the server refused without our JSON. */
+function uploadFailureMessage(status: number): string {
+  if (status === 413) return "That file is too large for the server to accept.";
+  if (GATEWAY_DOWN.has(status))
+    return `The server did not answer in time (status ${status}). Try the upload again.`;
+  return `The upload did not go through (status ${status}). Try again.`;
+}
+
+/**
  * JSON request with real browser upload progress. `fetch` deliberately does not
  * expose upload progress, so file uploads use XHR while keeping the same auth,
  * tenant header, response unwrapping and one-time refresh semantics as `api()`.
@@ -470,8 +567,17 @@ export async function apiWithProgress<T = unknown>(
   // An upload in progress is the person working, however long it takes on a
   // slow link: the screen must not lock under it (lib/activity.ts).
   const release = activity.hold();
+  let stall: ReturnType<typeof setTimeout> | undefined;
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    let timedOut = false;
+    const armStall = () => {
+      clearTimeout(stall);
+      stall = setTimeout(() => {
+        timedOut = true;
+        xhr.abort();
+      }, UPLOAD_STALL_MS);
+    };
     xhr.open(method, `/api${path}`);
     const h = new Headers(headers);
     // Multipart sets its own Content-Type, boundary included — see isMultipart.
@@ -484,13 +590,16 @@ export async function apiWithProgress<T = unknown>(
     h.forEach((value, key) => xhr.setRequestHeader(key, value));
 
     onProgress?.(0);
+    armStall();
     xhr.upload.onprogress = (event) => {
+      armStall();
       if (event.lengthComputable)
         onProgress?.(
           Math.min(99, Math.round((event.loaded / event.total) * 100)),
         );
     };
     xhr.onerror = () => {
+      clearTimeout(stall);
       reportUnreachable();
       reject(
         new ApiError(
@@ -500,15 +609,33 @@ export async function apiWithProgress<T = unknown>(
         ),
       );
     };
-    xhr.onabort = () =>
-      reject(new ApiError("UPLOAD_ABORTED", "The upload was cancelled.", 0));
+    xhr.onabort = () => {
+      clearTimeout(stall);
+      if (!timedOut) {
+        reject(new ApiError("UPLOAD_ABORTED", "The upload was cancelled.", 0));
+        return;
+      }
+      const err = new ApiError(
+        TIMEOUT,
+        "The upload stopped making progress, so it was stopped. Check the connection and try again.",
+        0,
+      );
+      err.method = method;
+      err.path = path;
+      reportFailure(err, { where: "upload", kind: "upload" });
+      reject(err);
+    };
     xhr.onload = async () => {
+      clearTimeout(stall);
       const text = xhr.responseText || "";
+      const requestId = xhr.getResponseHeader("X-Request-Id") || undefined;
       let json: unknown = null;
+      let unreadable = false;
       try {
         json = text ? JSON.parse(text) : null;
       } catch {
-        /* non-JSON response */
+        /* @silent:parse — a gateway's HTML page; handled as BAD_RESPONSE below */
+        unreadable = true;
       }
 
       if (xhr.status === 401 && auth && retry) {
@@ -532,6 +659,23 @@ export async function apiWithProgress<T = unknown>(
           return;
         }
         endSession();
+      }
+
+      if (unreadable) {
+        if (GATEWAY_DOWN.has(xhr.status)) reportUnreachable(xhr.status);
+        const err = new ApiError(BAD_RESPONSE, uploadFailureMessage(xhr.status), xhr.status);
+        err.method = method;
+        err.path = path;
+        err.requestId = requestId;
+        reportFailure(err, {
+          where: "upload",
+          kind: "upload",
+          // 413 is a size limit we set ourselves (nginx), still worth knowing.
+          severity: GATEWAY_DOWN.has(xhr.status) ? "notice" : "error",
+          detail: { body_start: text.slice(0, 80) },
+        });
+        reject(err);
+        return;
       }
 
       if (xhr.status >= 200 && xhr.status < 300) {
@@ -558,14 +702,17 @@ export async function apiWithProgress<T = unknown>(
               }
             ).error || {}
           : {};
-      reject(
-        new ApiError(
-          err.code || "ERROR",
-          err.message || xhr.statusText,
-          xhr.status,
-          err.fields,
-        ),
+      const failure = new ApiError(
+        err.code || "ERROR",
+        err.message || xhr.statusText || uploadFailureMessage(xhr.status),
+        xhr.status,
+        err.fields,
       );
+      failure.method = method;
+      failure.path = path;
+      failure.requestId = requestId;
+      reportFailure(failure, { where: "upload", kind: "upload" });
+      reject(failure);
     };
 
     // Cancellation. An upload is the one request a user genuinely wants to be
@@ -574,6 +721,7 @@ export async function apiWithProgress<T = unknown>(
     // the UI shows.
     if (signal) {
       if (signal.aborted) {
+        clearTimeout(stall);
         xhr.abort();
         return;
       }
@@ -587,7 +735,10 @@ export async function apiWithProgress<T = unknown>(
           ? (body as FormData)
           : JSON.stringify(body),
     );
-  }).finally(release);
+  }).finally(() => {
+    clearTimeout(stall);
+    release();
+  });
 }
 
 /**
@@ -644,6 +795,16 @@ export const tenantPaged = <T = unknown>(p: string, o?: Opts) =>
 export const platform = <T = unknown>(p: string, o?: Opts) =>
   api<T>(`/platform${p}`, o);
 
+/** A failed file request, named and reported like any other call (5xx only). */
+function fileFailure(code: string, message: string, res: Response, method: string, path: string): ApiError {
+  const e = new ApiError(code, message || `Request failed (status ${res.status})`, res.status);
+  e.method = method;
+  e.path = path;
+  e.requestId = res.headers.get("X-Request-Id") || undefined;
+  reportFailure(e, { where: "file" });
+  return e;
+}
+
 /**
  * Fetch a binary endpoint (auth + env headers) and trigger a browser download.
  * Used for file exports (csv/xlsx/pdf) where the response is a blob, not JSON —
@@ -665,7 +826,7 @@ export async function download(path: string, filename: string): Promise<void> {
     res = await send(`/api${path}`, { headers: headers() });
   }
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
+    const body = await res.text().catch(() => "" /* @silent:parse — no body to read; the status still names the failure */);
     let message = res.statusText;
     try {
       const j = body ? JSON.parse(body) : null;
@@ -673,7 +834,7 @@ export async function download(path: string, filename: string): Promise<void> {
     } catch {
       /* @silent:parse — non-JSON body */
     }
-    throw new ApiError("DOWNLOAD_FAILED", message, res.status);
+    throw fileFailure("DOWNLOAD_FAILED", message, res, "GET", path);
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
@@ -734,7 +895,7 @@ export async function fetchBlob(path: string, signal?: AbortSignal): Promise<Blo
   if (t) h.set("Authorization", `Bearer ${t}`);
   const res = await send(`/api${path}`, { headers: h, signal });
   if (!res.ok) {
-    throw new ApiError("FETCH_FAILED", res.statusText || "Could not load that file", res.status);
+    throw fileFailure("FETCH_FAILED", res.statusText || "Could not load that file", res, "GET", path);
   }
   return res.blob();
 }
@@ -770,7 +931,7 @@ export async function downloadPost(
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const raw = await res.text().catch(() => "");
+    const raw = await res.text().catch(() => "" /* @silent:parse — no body to read; the status still names the failure */);
     let message = res.statusText;
     try {
       const j = raw ? JSON.parse(raw) : null;
@@ -778,7 +939,7 @@ export async function downloadPost(
     } catch {
       /* @silent:parse — non-JSON body; keep the status text */
     }
-    throw new ApiError("DOWNLOAD_FAILED", message, res.status);
+    throw fileFailure("DOWNLOAD_FAILED", message, res, "POST", path);
   }
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");

@@ -598,9 +598,21 @@ export const callHangupPath = (id: string) => `/smartcomm/calls/${id}/hangup`;
 export const callHangupUrl = (id: string) => `/api/tenant${callHangupPath(id)}`;
 export const hangupCall = (id: string) =>
   tenant<Call>(callHangupPath(id), { method: "POST" });
-/** The engine exhausted ICE and media never connected. */
-export const reportCallFailure = (id: string) =>
-  tenant<Call>(`/smartcomm/calls/${id}/fail`, { method: "POST" });
+/**
+ * The call failed on this device: ICE exhausted, or the engine could not start.
+ * `reason` is what actually broke ("ice_failed", "NotReadableError: ..."), which
+ * the server logs against the call (audit 08/12/2026: it used to get no body).
+ */
+export type CallFailure = { reason: string; stage?: "start" | "media"; detail?: string };
+export const reportCallFailure = (id: string, failure: CallFailure = { reason: "ice_failed" }) =>
+  tenant<Call>(`/smartcomm/calls/${id}/fail`, {
+    method: "POST",
+    body: {
+      reason: failure.reason.slice(0, 120),
+      stage: failure.stage,
+      detail: failure.detail?.slice(0, 300),
+    },
+  });
 /** One row of the Calls list: the call, plus what its badges need. */
 export type CallListRow = Call & {
   channel_name?: string | null;

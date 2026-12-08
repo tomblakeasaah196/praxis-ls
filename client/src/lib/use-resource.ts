@@ -28,6 +28,42 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenant, tenantPaged, ApiError } from "./api-client";
 import { TENANT_KEY, tenantKey } from "./query-client";
 import { tokenStore } from "./token-store";
+import {
+  SERVICE_PAUSED_MESSAGE,
+  isServicePaused,
+  reportFailure,
+  reportOnce,
+} from "./fault-capture";
+
+/**
+ * A list endpoint answered with something that is not a list.
+ *
+ * The screen still shows an empty table rather than crashing, as before; what
+ * changes is that somebody hears about it. Until 08/12/2026 the person saw
+ * "No clients yet" on a tenant with three hundred clients and nothing anywhere
+ * said the endpoint had changed shape. Once per path per page.
+ */
+function reportWrongShape(path: string, got: unknown): void {
+  const shape = got === null ? "null" : Array.isArray(got) ? "array" : typeof got;
+  const keys =
+    got && typeof got === "object" && !Array.isArray(got)
+      ? Object.keys(got as object).slice(0, 6).join(",")
+      : "";
+  reportOnce(`shape:${path.split("?")[0]}`, {
+    kind: "shape",
+    name: "WrongResponseShape",
+    message: `GET /tenant${path.split("?")[0]} answered ${shape}, expected a list`,
+    severity: "error",
+    fatal: false,
+    detail: { got: shape, keys },
+  });
+}
+
+function asList<T>(path: string | null, d: unknown): T[] {
+  if (Array.isArray(d)) return d as T[];
+  if (path && d !== undefined) reportWrongShape(path, d);
+  return [] as T[];
+}
 
 /**
  * An untyped API row. The default `useList` element type, and what screens
@@ -140,6 +176,14 @@ function fieldSentence(key: string, message: string): string {
  * expected number." Same shape as the calendar event dialog's `asSentence`.
  */
 export function errMsg(e: unknown): string {
+  // A paused paid service (owner's decision 4): a calm sentence on that
+  // feature, never a red "Could not". The server raised the fault itself.
+  if (isServicePaused(e)) return SERVICE_PAUSED_MESSAGE;
+  // The central hook for the ~730 screens that catch, print errMsg and tell
+  // nobody (audit 08/12/2026). Only failures on OUR side are sent, and an
+  // error already reported (by the api client or the query cache) is not sent
+  // again, so calling errMsg on every render costs nothing.
+  reportFailure(e, { where: "errMsg" });
   if (e instanceof ApiError) {
     if (e.status === 403)
       return e.message || "You don't have permission to do this.";
@@ -196,7 +240,7 @@ export function useList<T = Record<string, unknown>>(path: string | null) {
     enabled: !!path,
     // The API returns a bare array; a non-array body means the endpoint changed
     // shape, and rendering a table off it would throw. Coerce, as before.
-    select: (d) => (Array.isArray(d) ? d : ([] as T[])),
+    select: (d) => asList<T>(path, d),
   });
 
   const reload = React.useCallback(() => {
@@ -338,7 +382,7 @@ export function useListPaged<T = Record<string, unknown>>(
 
   const error = query.error ? errMsg(query.error) : null;
   const raw = query.data?.data;
-  const rows = raw === undefined ? null : Array.isArray(raw) ? raw : [];
+  const rows = raw === undefined ? null : asList<T>(url, raw);
   const total = query.data?.total ?? 0;
 
   return {

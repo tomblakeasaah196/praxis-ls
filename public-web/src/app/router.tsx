@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { p, BASE_IS_DEFAULT, IS_ROOT, LEGACY_BASE } from "@/lib/base-path";
 import { OpenInBrowserBar } from "@/components/site/open-in-browser-bar";
 import { useSiteSwitches, type SiteSwitches } from "@/lib/site-switches";
+import { withChunkReload } from "@/lib/error-reporting";
 
 /**
  * The route table for the stranger-facing app.
@@ -65,7 +66,10 @@ import { useSiteSwitches, type SiteSwitches } from "@/lib/site-switches";
 const lazy = (
   factory: () => Promise<{ [k: string]: React.ComponentType }>,
   name: string,
-) => React.lazy(() => factory().then((m) => ({ default: m[name] })));
+) =>
+  // withChunkReload: a visitor holding a tab across a deploy gets one automatic
+  // reload instead of the crash screen, reported (lib/error-reporting.ts).
+  React.lazy(() => withChunkReload(factory)().then((m) => ({ default: m[name] })));
 
 const Marketing = lazy(
   () => import("@/features/marketing/marketing-page"),

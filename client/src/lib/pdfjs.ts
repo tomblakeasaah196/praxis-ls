@@ -19,24 +19,41 @@
  * `script-src 'self'` / the worker-src fallback. A CDN worker would be refused.
  */
 import type * as Pdfjs from "pdfjs-dist";
+import { reportFailure } from "./fault-capture";
 
 type PdfjsModule = typeof Pdfjs;
 
 let cached: Promise<PdfjsModule> | null = null;
 
+async function importPdfjs(): Promise<PdfjsModule> {
+  const pdfjs = await import("pdfjs-dist");
+  const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  return pdfjs;
+}
+let importer: () => Promise<PdfjsModule> = importPdfjs;
+
 export function loadPdfjs(): Promise<PdfjsModule> {
   if (!cached) {
-    cached = (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
-      pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-      return pdfjs;
-    })();
+    cached = importer().catch((err) => {
+      // A failed import must not be remembered: the memo used to keep the
+      // rejected promise, so PDF preview stayed broken until a reload even
+      // after the network came back (audit 08/12/2026). Forget it, report it.
+      cached = null;
+      reportFailure(err, { where: "pdfjs", kind: "chunk" });
+      throw err;
+    });
   }
   return cached;
 }
 
 /** Test-only: drop the memo so a suite can stub the next load. */
 export function resetPdfjsLoader(): void {
+  cached = null;
+}
+
+/** Test-only: stand in for the dynamic import. `null` restores the real one. */
+export function __setPdfjsImporter(fn: (() => Promise<PdfjsModule>) | null): void {
+  importer = fn ?? importPdfjs;
   cached = null;
 }

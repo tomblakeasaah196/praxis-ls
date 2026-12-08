@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { reportCaught } from "./error-reporting";
 
 export type AsyncState<T> = {
   data: T | null;
@@ -19,7 +20,12 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[] = []): Asy
     setError(null);
     loader()
       .then((d) => live && setData(d))
-      .catch((e) => live && setError(e instanceof Error ? e : new Error(String(e))))
+      .catch((e) => {
+        // Reported whether or not the screen is still mounted: the failure
+        // happened either way. Only failures on our side are sent.
+        reportCaught(e, "useAsync");
+        if (live) setError(e instanceof Error ? e : new Error(String(e)));
+      })
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
