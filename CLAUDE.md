@@ -519,3 +519,12 @@ CI is not. Running one file is never a substitute for the suite.
   that file. Reads are unaffected.
 - PR titles must start with a Conventional Commits prefix; CI gates on it
   because the changelog is written from the title.
+- **Turn on auto-merge the moment a PR is open.** Squash, so GitHub merges it
+  once the required checks are green:
+  `gh pr merge <n> --auto --squash`, or in a cloud session, where `gh pr` is
+  refused, `gh api -X PUT repos/tomblakeasaah196/praxis-ls/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
+  Nothing else turns it on. It is per PR, not a repository rule: PRs opened
+  from one account had it switched on by hand each time, and a PR opened from
+  another account (#780) sat green and unmerged. **Not a workflow:** a merge
+  made with Actions' own `GITHUB_TOKEN` does not trigger the push to `main`,
+  so CI on `main`, and the deploy that waits on it, would silently not run.
