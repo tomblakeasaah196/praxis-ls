@@ -12,6 +12,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { Client } = require("pg");
+// A `date` column read as the server reads it, "2021-06-14" and not a Date at local midnight. The server's pools
+// install this; the ground's own clients did not, so a service called from here (issuing a contract numbers it by
+// the year of its start date) read "Mon Jun 14" as a year and wrote NaN.
+require("../../src/shared/db/pg-date-types");
 const { CAST, emailOf } = require("./cast");
 
 const SLUG = process.env.VIDEO_TENANT || "smartls";
@@ -592,4 +596,281 @@ async function ensureWorkspaceData(log = console.warn, { day = WORKSPACE_DAY } =
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+/** `iso` (YYYY-MM-DD) moved by `n` days. */
+const plusDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+/** The working day (Monday to Friday) on or before `iso`. */
+function weekdayOnOrBefore(iso) {
+  let d = iso;
+  while ([0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay())) d = plusDays(d, -1);
+  return d;
+}
+/** "Wednesday 2 December", as a person writes a day in a letter. */
+function spokenDay(iso) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return `${d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} ${d.getUTCDate()} ${d.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })}`;
+}
+
+/**
+ * The day of the late arrival HR asks Brice about (ensureMyHrData), a working day about a week before `day`.
+ * The scene reads it too, so the narration and the query agree.
+ */
+const lateDay = (day) => weekdayOnOrBefore(plusDays(day, -6));
+
+/**
+ * The rest of Brice's HR record in TEST, so every tab of My HR has something true to show
+ * (doc/manual/my-workspace.md, My HR): what the working week (ensureWorkspaceData) does not give him.
+ *
+ *   - attendance from the first of this month to yesterday, with the late arrival below;
+ *   - a query from HR about that late arrival, waiting for his answer (Waiting on You, Discipline);
+ *   - this year's appraisal round, released, his manager's ratings waiting for his answer (Reviews);
+ *   - his employment contract, signed when he was hired, and an amendment raising his pay from January,
+ *     issued and waiting for his signature (Contracts);
+ *   - a salary advance HR agreed in the autumn, half repaid (Advances and Deductions, Advance Owed);
+ *   - August's leave counted as taken in the ledger, so the balance and his requests agree.
+ *
+ * Through the product's own services wherever one exists (the query, the round, its ratings and release, the
+ * contracts and their numbers, the advance), so the notifications they send are the ones a person would get;
+ * written as the sample data writes them where none does (a month of attendance, a repayment taken by payroll).
+ * What it notified arrived yesterday and is unread. Brice has no signature: the video draws it.
+ *
+ * Loaded once (a TEST where Brice has a query is left alone); the attendance is topped up to yesterday on every
+ * run, so a retake tomorrow still has this month. Nothing is mailed. Returns { lateDay }.
+ */
+async function ensureMyHrData(log = console.warn, { day = WORKSPACE_DAY } = {}) {
+  const emailService = require("../../src/services/email.service");
+  const client = await tenantClient(SLUG, "sandbox");
+  const realSend = emailService.send;
+  emailService.send = async () => ({ suppressed: true });
+  const late = lateDay(day);
+  try {
+    const who = async (key) => (await client.query(
+      "SELECT u.user_id, u.email, u.full_name, u.employee_id, e.entity_id FROM app_user u LEFT JOIN employee e ON e.employee_id = u.employee_id WHERE lower(u.email::text) = lower($1)",
+      [emailOf(key)],
+    )).rows[0];
+    const brice = await who("brice");
+    const nadege = await who("nadege");
+    const patrick = await who("patrick");
+    if (!brice || !brice.employee_id) throw new Error(`${emailOf("brice")} is not in TEST with an employee record: run the prepare step first.`);
+
+    // His week, as the employee form records it: Monday to Friday, 08:00 to 17:00. Without one the company's
+    // calendar decides, and an empty TEST calendar counts Saturday as owed.
+    const week = require("@praxis/shared").workSchedule.defaultSchedule();
+    for (const d of week.days) Object.assign(d, { start: "08:00", end: "17:00" });
+    await client.query("UPDATE employee SET work_schedule = $2::jsonb WHERE employee_id = $1 AND work_schedule IS NULL", [brice.employee_id, JSON.stringify(week)]);
+
+    // Attendance, this month to yesterday: present at 07:5x, gone at 17:10, late once (the query's day).
+    await client.query(
+      `INSERT INTO attendance_day (employee_id, work_date, status, expected_start_time, grace_minutes, first_clock_in_at, last_clock_out_at, minutes_late)
+       SELECT $1, d::date, 'PRESENT', '08:00', 10,
+              (d::date + time '07:48' + (extract(day FROM d)::int % 9) * interval '1 minute') AT TIME ZONE 'Africa/Douala',
+              (d::date + time '17:10') AT TIME ZONE 'Africa/Douala', 0
+         FROM generate_series(least(date_trunc('month', $2::date), $3::date), $2::date - 1, interval '1 day') d
+        WHERE extract(isodow FROM d) < 6
+       ON CONFLICT DO NOTHING`,
+      [brice.employee_id, day, late],
+    );
+    await client.query(
+      `UPDATE attendance_day SET status = 'LATE', minutes_late = 46,
+              first_clock_in_at = ($2::date + time '08:46') AT TIME ZONE 'Africa/Douala'
+        WHERE employee_id = $1 AND work_date = $2::date`,
+      [brice.employee_id, late],
+    );
+    // The clock-ins behind those days, at the port. Attendance counts a day as expected only from the first
+    // real clock-in of the company (attendance.calendar trackingStarts), so settled days with no punches left
+    // My HR's "Attendance This Month" a dash and every absence uncounted.
+    await client.query(
+      `INSERT INTO work_site (entity_id, name, latitude, longitude, radius_m, is_active)
+       SELECT $1, 'Douala Port', 4.0450, 9.6930, 600, true
+        WHERE NOT EXISTS (SELECT 1 FROM work_site WHERE entity_id = $1 AND name = 'Douala Port')`,
+      [brice.entity_id],
+    );
+    await client.query(
+      `INSERT INTO attendance_log (employee_id, clock_in_at, clock_out_at, latitude, longitude, accuracy_m, work_site_id,
+                                   distance_m, within_geofence, geo_label, out_latitude, out_longitude, out_within_geofence,
+                                   out_geo_label, location_source, received_at)
+       SELECT d.employee_id, d.first_clock_in_at, d.last_clock_out_at,
+              4.0450 + (extract(day FROM d.work_date)::int % 7) * 0.0002, 9.6930 + (extract(day FROM d.work_date)::int % 5) * 0.0002,
+              12, s.work_site_id, 40, true, 'Douala Port', 4.0452, 9.6931, true, 'Douala Port', 'gps', d.first_clock_in_at
+         FROM attendance_day d
+         JOIN work_site s ON s.entity_id = $2 AND s.name = 'Douala Port'
+        WHERE d.employee_id = $1 AND d.first_clock_in_at IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM attendance_log l WHERE l.employee_id = d.employee_id AND l.clock_in_at = d.first_clock_in_at)`,
+      [brice.employee_id, brice.entity_id],
+    );
+    // Each day points at its punch, as the reconciler leaves it: the day's On Site pill is read through that link.
+    await client.query(
+      `UPDATE attendance_day d SET attendance_id = l.attendance_id
+         FROM attendance_log l
+        WHERE d.employee_id = $1 AND d.attendance_id IS NULL AND l.employee_id = d.employee_id AND l.clock_in_at = d.first_clock_in_at`,
+      [brice.employee_id],
+    );
+
+    const seeded = await client.query("SELECT 1 FROM hr_query WHERE employee_id = $1 LIMIT 1", [brice.employee_id]);
+    if (seeded.rows[0]) return { lateDay: late };
+    log("TEST data: Brice's HR record (a query, a review, contracts, an advance)");
+    const since = (await client.query("SELECT clock_timestamp() AS t")).rows[0].t;
+    const hr = { user_id: patrick.user_id, email: patrick.email };
+    const year = Number(day.slice(0, 4));
+
+    // August's leave, taken, in the ledger the balance is read from.
+    const annual = (await client.query("SELECT leave_type_id FROM leave_type WHERE code = 'ANNUAL'")).rows[0];
+    if (annual) {
+      await client.query(
+        `INSERT INTO leave_ledger (employee_id, leave_type_id, period_year, period_month, kind, days, note)
+         SELECT $1, $2, 2026, 8, 'TAKEN', -5, 'Family visit in Bafoussam'
+          WHERE NOT EXISTS (SELECT 1 FROM leave_ledger WHERE employee_id = $1 AND kind = 'TAKEN' AND period_year = 2026 AND period_month = 8)`,
+        [brice.employee_id, annual.leave_type_id],
+      );
+    }
+
+    // The query: the late arrival, answer within two days.
+    await require("../../src/modules/hr/hr_query/hr_query.service").create(client, {
+      data: {
+        employee_id: brice.employee_id,
+        subject: `Late arrival on ${spokenDay(late)}`,
+        body: `You clocked in at 08:46 on ${spokenDay(late)}, 46 minutes after the start of your day, and no reason was recorded. Please explain what happened.`,
+        severity: "INFO", source: "MANUAL", work_date: late, minutes_late: 46,
+        due_at: new Date(Date.parse(`${plusDays(day, 2)}T16:00:00Z`)).toISOString(),
+      },
+      actor: hr,
+    });
+
+    // This year's review: three KPIs, rated by Brice while the round was open, then by Nadège, then released.
+    const round = require("../../src/modules/hr/appraisal/appraisal.round");
+    const review = require("../../src/modules/hr/appraisal/appraisal.review");
+    const { cycle } = await round.createRound(client, {
+      data: { name: `Annual review ${year}`, starts_on: `${year}-01-01`, ends_on: `${year}-12-31`, scope: { mode: "people", employee_ids: [brice.employee_id] } },
+      actor: hr,
+    });
+    const kpis = [
+      ["Import files cleared within five days of arrival", 90, 40, [4, "Two files waited on the port in March."], [4, "Steady all year."]],
+      ["Delivery orders collected before the vessel berths", 95, 30, [4, "Late only when the line was."], [3.5, "Watch the reefers: three came late."]],
+      ["Customs declarations filed without correction", 98, 30, [3, "Two corrections in June."], [4, "Better than he says."]],
+    ];
+    const lines = [];
+    for (const [metric, target, weight, self, manager] of kpis) {
+      const t = await round.addTarget(client, { cycleId: cycle.appraisal_cycle_id, employeeId: brice.employee_id, data: { metric, target_value: target, weight, scale_max: 5 }, actor: hr });
+      const a = (await client.query("SELECT appraisal_id FROM appraisal WHERE kpi_target_id = $1", [t.kpi_target_id])).rows[0];
+      await round.selfRate(client, { appraisalId: a.appraisal_id, rating: self[0], note: self[1], employeeId: brice.employee_id, actor: { user_id: brice.user_id } });
+      lines.push([a.appraisal_id, manager]);
+    }
+    await review.setCycleStatus(client, { id: cycle.appraisal_cycle_id, status: "SCORING", actor: hr });
+    const rev = (await client.query("SELECT appraisal_review_id FROM appraisal_review WHERE appraisal_cycle_id = $1 AND employee_id = $2", [cycle.appraisal_cycle_id, brice.employee_id])).rows[0];
+    for (const [appraisalId, [rating, comments]] of lines) {
+      await review.rateLine(client, { reviewId: rev.appraisal_review_id, appraisalId, rating, comments, actor: { user_id: nadege.user_id } });
+    }
+    await review.submitReview(client, { id: rev.appraisal_review_id, managerComment: "A solid year on the import desk. Keep the delivery orders ahead of the vessels.", actor: { user_id: nadege.user_id } });
+    await review.setCycleStatus(client, { id: cycle.appraisal_cycle_id, status: "RELEASED", actor: hr });
+
+    // His contracts: the one he was hired on, signed, and an amendment from January, issued for his signature.
+    const contracts = require("../../src/modules/hr/hr_contract/hr_contract.service");
+    const terms = {
+      employee_id: brice.employee_id, job_title: "Import Operations Lead", place_of_work: "Douala Port",
+      professional_category: "Category 9, Echelon B", probation_months: 3, notice_days: 30, language: "en",
+    };
+    const company = { representative_name: patrick.full_name, representative_title: "Managing Director" };
+    const hired = await contracts.create(client, {
+      data: { ...terms, kind: "EMPLOYMENT", effective_on: "2021-06-14", gross_salary: 850000,
+        fields: { ...company, duties: "Run the import desk: customs clearance, delivery orders and the shipping lines." } },
+      actor: hr,
+    });
+    await contracts.setStatus(client, { id: hired.hr_contract_id, status: "ISSUED", actor: hr });
+    await contracts.setStatus(client, { id: hired.hr_contract_id, status: "SIGNED", actor: hr });
+    await client.query(
+      `UPDATE hr_contract SET signed_on = '2021-06-10', signed_by_name = $2, countersigned_by_name = $3,
+              fields = jsonb_set(fields, '{contract_date}', '"2021-06-10"'), created_at = '2021-06-07T09:00:00Z'
+        WHERE hr_contract_id = $1`,
+      [hired.hr_contract_id, brice.full_name, patrick.full_name],
+    );
+    const raise = await contracts.create(client, {
+      data: { ...terms, kind: "AMENDMENT", amends_contract_id: hired.hr_contract_id, effective_on: `${year + 1}-01-01`, gross_salary: 920000, fields: company },
+      actor: hr,
+    });
+    await contracts.setStatus(client, { id: raise.hr_contract_id, status: "ISSUED", actor: hr });
+
+    // An advance HR agreed in the autumn: six months of 50,000, three taken by payroll so far.
+    const advances = require("../../src/modules/hr/payroll/salary_advance.service");
+    const first = monthBefore(day, 3);
+    const adv = await advances.create(client, {
+      data: { employee_id: brice.employee_id, entity_id: brice.entity_id, amount: 300000, instalments: 6, first_period_code: first,
+        kind: "ADVANCE", reason: "School fees for the new term" },
+      actor: hr,
+    });
+    for (const n of [3, 2, 1]) {
+      const period = monthBefore(day, n);
+      const run = (await client.query("SELECT payroll_run_id FROM payroll_run WHERE period_code = $1 ORDER BY created_at LIMIT 1", [period])).rows[0];
+      await client.query(
+        `INSERT INTO salary_advance_repayment (salary_advance_id, period_code, payroll_run_id, amount, status)
+         VALUES ($1, $2, $3, 50000, 'APPLIED') ON CONFLICT DO NOTHING`,
+        [adv.salary_advance_id, period, run ? run.payroll_run_id : null],
+      );
+    }
+    await client.query(`UPDATE salary_advance SET created_at = ($2 || '-05T10:00:00Z')::timestamptz WHERE salary_advance_id = $1`, [adv.salary_advance_id, monthBefore(day, 4)]);
+
+    // What this sent him arrived yesterday afternoon, and he has not read it yet.
+    await client.query(
+      `UPDATE notification SET created_at = ($1::date - 1 + time '14:00') AT TIME ZONE 'Africa/Douala' + random() * interval '150 minutes'
+        WHERE created_at >= $2`,
+      [day, since],
+    );
+    return { lateDay: late };
+  } finally {
+    emailService.send = realSend;
+    await client.end();
+  }
+}
+
+/** The reasons the part 2 video types on Brice's leave requests: a retake removes the requests it made, and only those. */
+const MY_HR_LEAVE_REASONS = ["End of year with the family", "A wedding in Kribi"];
+
+/**
+ * Put back what a take of My Workspace part 2 changed for Brice, so the next take starts where the first did:
+ * no signature and no name stamp (kept in LIVE, with the person), nothing signed, no proof window open, the query unanswered, no advance request
+ * waiting, the review unanswered, the leave requests the video typed gone, his alerts unread and his notification settings the defaults.
+ * TEST only, and only Brice's own rows.
+ */
+async function resetMyHrTakes(log = console.warn, { day = WORKSPACE_DAY } = {}) {
+  const client = await tenantClient(SLUG, "sandbox");
+  try {
+    const brice = (await client.query(
+      "SELECT user_id, employee_id FROM app_user WHERE lower(email::text) = lower($1)", [emailOf("brice")],
+    )).rows[0];
+    if (!brice || !brice.employee_id) throw new Error(`${emailOf("brice")} is not in TEST with an employee record: run the prepare step first.`);
+    const u = brice.user_id;
+    const e = brice.employee_id;
+    await client.query("DELETE FROM document_signature WHERE signer_user_id = $1", [u]);
+    await client.query("DELETE FROM signing_window WHERE user_id = $1", [u]);
+    await client.query("DELETE FROM salary_advance_request WHERE employee_id = $1 AND salary_advance_id IS NULL", [e]);
+    await client.query("DELETE FROM leave_request WHERE employee_id = $1 AND reason = ANY($2)", [e, MY_HR_LEAVE_REASONS]);
+    await client.query("UPDATE hr_query SET status = 'OPEN', response = NULL, responded_at = NULL, updated_at = now() WHERE employee_id = $1 AND status = 'RESPONDED'", [e]);
+    await client.query(
+      `UPDATE appraisal_review SET status = 'SUBMITTED', employee_comment = NULL, responded_at = NULL, updated_at = now()
+        WHERE employee_id = $1 AND status IN ('ACKNOWLEDGED', 'DISPUTED')`,
+      [e],
+    );
+    await client.query("UPDATE notification SET read_at = NULL WHERE user_id = $1 AND created_at >= $2::date - 7", [u, day]);
+    // Alerts the workspace seed made before tasks.service named a move in words ("TO_DO → DONE"): as it writes them now.
+    await client.query(
+      `UPDATE notification
+          SET body = replace(replace(replace(replace(replace(replace(body,
+                     'IN_PROGRESS', 'In Progress'), 'IN_REVIEW', 'In Review'), 'TO_DO', 'To Do'),
+                     '→ DONE', '→ Done'), 'DONE →', 'Done →'), 'CANCELLED', 'Cancelled')
+        WHERE user_id = $1 AND title = 'A task you follow moved' AND body ~ '(TO_DO|IN_PROGRESS|IN_REVIEW|DONE|CANCELLED)'`,
+      [u],
+    );
+    await client.query("DELETE FROM notification_preference WHERE user_id = $1", [u]);
+    await client.query("DELETE FROM notification_interrupt_preference WHERE user_id = $1", [u]);
+    // A person's signature and name stamp are kept with their identity, in LIVE whichever mode signed with them.
+    const identity = await tenantClient(SLUG, "live");
+    try {
+      await identity.query("DELETE FROM signature_mark WHERE user_id = $1", [u]);
+    } finally {
+      await identity.end();
+    }
+    log("my HR takes reset");
+  } finally {
+    await client.end();
+  }
+}
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureMyHrData, resetMyHrTakes, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

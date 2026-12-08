@@ -1967,13 +1967,17 @@ function humanDuration(seconds) {
  * changed" message, and its dedupe key carries both the recipient and the
  * target status so two distinct moves are two notifications.
  */
+/** A status as the board's columns name it: a person reads "To Do → Done", never the stored "TO_DO → DONE". */
+const STATUS_WORDS = { TO_DO: "To Do", IN_PROGRESS: "In Progress", IN_REVIEW: "In Review", DONE: "Done", CANCELLED: "Cancelled" };
+const statusWords = (s) => STATUS_WORDS[s] || s;
+
 async function notifyStatusWatchers(client, ctx, task, watchers, { from, to }) {
   const targets = recipientsOf(task, watchers, { exclude: ctx.user.user_id });
   if (!targets.length) return [];
   return notifyEach(client, targets, (userId) => ({
     eventTypeKey: events.TASK_STATUS_CHANGED,
     title: "A task you follow moved",
-    body: `${task.title}: ${from} → ${to}`,
+    body: `${task.title}: ${statusWords(from)} → ${statusWords(to)}`,
     entityRef: `task:${task.task_id}`,
     priority: "NORMAL",
     url: entityRouteFor(task.task_id),

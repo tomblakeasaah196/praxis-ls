@@ -9,7 +9,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
-import { MyHrPage } from "./my-hr";
+import { MyHrPage, RequestLeaveForm } from "./my-hr";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 // Only the cancel call is replaced, so a test can see what it was sent.
@@ -393,6 +393,39 @@ describe("a sent request says it was sent (audit item 55)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Send Response" }));
     expect(await screen.findByText("Response sent to HR.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+// Found filming My Workspace part 2: the server refuses an overlapping request
+// with a message written for HR, "This overlaps leave already booked for that
+// person", and the dated sentence an employee can act on rode along per field and
+// was never shown.
+describe("a refused leave request says why, under the date", () => {
+  it("shows the overlap with its dates under From, not the message written for HR", async () => {
+    renderScreen(
+      <RequestLeaveForm
+        balances={[{ leave_type_id: "lt-1", code: "ANNUAL", name: "Annual leave", balance: 22.5 } as never]}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+      {
+        routes: {
+          "/leave/mine": apiError(409, "This overlaps leave already booked for that person", "LEAVE_OVERLAP", {
+            starts_on: ["Overlaps leave already requested from 21/12/2026 to 24/12/2026."],
+          }),
+        },
+      },
+    );
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByRole("textbox", { name: /^From/ }), "22122026");
+    await user.type(within(dialog).getByRole("textbox", { name: /^To/ }), "31122026");
+    await user.click(within(dialog).getByRole("button", { name: "Send Request" }));
+    expect(await within(dialog).findByText("Overlaps leave already requested from 21/12/2026 to 24/12/2026.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/that person/)).not.toBeInTheDocument();
+    // Moving a date takes the complaint away: it was about the dates as they were.
+    await user.clear(within(dialog).getByRole("textbox", { name: /^From/ }));
+    expect(within(dialog).queryByText(/^Overlaps leave/)).not.toBeInTheDocument();
   });
 });
 

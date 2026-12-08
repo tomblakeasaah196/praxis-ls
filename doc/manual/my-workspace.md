@@ -1046,7 +1046,7 @@ Requests**, every leave you have asked for.
 ![Your leave balance](shot:ws-my-hr-leave)
 
 Each card of **Leave Balance** shows a type of leave, such as *Annual leave*, how many days you earned and
-took this year, such as *27.5 earned, 0 taken, 2026*, and on the right the days left. Days given back by a
+took this year, such as *27.5 earned, 5 taken, 2026*, and on the right the days left. Days given back by a
 cancelled leave are counted as returned. A balance of zero or less is in red. A type you have no days in is
 not shown.
 
@@ -2294,7 +2294,7 @@ crop: viewport
 sources: client/src/features/hr/my-hr-paged.tsx
 marks:
   1: navigation "Leave views" | Leave Balance and My Requests
-  2: text "27.5 earned, 0 taken, 2026" | Where the days come from
+  2: text "27.5 earned, 5 taken, 2026" | Where the days come from
   3: button "Request Leave" | Ask HR for leave
 ```
 

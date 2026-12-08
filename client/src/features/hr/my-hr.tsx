@@ -387,6 +387,11 @@ export function RequestLeaveForm({
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // What the server said about one date, under that date: "Overlaps leave already
+  // requested from 21/12/2026 to 24/12/2026." The request's own message is written
+  // for HR ("already booked for that person"), and the person reading it here is
+  // that person.
+  const [dateError, setDateError] = React.useState<{ starts_on?: string; ends_on?: string }>({});
   const toast = useToast();
   const chosen = balances.find((b) => b.leave_type_id === f.leave_type_id);
   const backwards = Boolean(f.starts_on && f.ends_on && f.ends_on < f.starts_on);
@@ -395,6 +400,7 @@ export function RequestLeaveForm({
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setDateError({});
     try {
       await tenant("/leave/mine", {
         method: "POST",
@@ -410,11 +416,23 @@ export function RequestLeaveForm({
       onSaved();
       onClose();
     } catch (err) {
-      setError(errMsg(err));
+      const fields = err instanceof ApiError ? err.fields : undefined;
+      const said = (k: string) => {
+        const v = fields?.[k];
+        return Array.isArray(v) ? v[0] : v || undefined;
+      };
+      const dates = { starts_on: said("starts_on"), ends_on: said("ends_on") };
+      if (dates.starts_on || dates.ends_on) setDateError(dates);
+      else setError(errMsg(err));
     } finally {
       setBusy(false);
     }
   }
+
+  const setDate = (k: "starts_on" | "ends_on", v: string) => {
+    set(k, v);
+    setDateError({});
+  };
 
   return (
     <Modal open onClose={onClose} title={tr("Request Leave")}>
@@ -431,11 +449,11 @@ export function RequestLeaveForm({
               </Select>
             </Field>
           )}
-          <Field label={tr("From")} required>
-            <DateField required value={f.starts_on} onChange={(v) => set("starts_on", v)} />
+          <Field label={tr("From")} required error={dateError.starts_on}>
+            <DateField required value={f.starts_on} onChange={(v) => setDate("starts_on", v)} />
           </Field>
-          <Field label={tr("To")} required error={backwards ? tr("The leave ends before it starts.") : undefined}>
-            <DateField required min={f.starts_on || undefined} value={f.ends_on} onChange={(v) => set("ends_on", v)} />
+          <Field label={tr("To")} required error={backwards ? tr("The leave ends before it starts.") : dateError.ends_on}>
+            <DateField required min={f.starts_on || undefined} value={f.ends_on} onChange={(v) => setDate("ends_on", v)} />
           </Field>
           <Field label={tr("Reason")} className="sm:col-span-2">
             <Textarea rows={2} maxLength={2000} value={f.reason} onChange={(e) => set("reason", e.target.value)} />
