@@ -756,6 +756,8 @@ export type ServiceTypeDossierRow = {
   milestone_total: number;
   milestone_done: number;
   current_milestone?: string | null;
+  /** The same stage's English name (OUT-3); `stageLabel()` picks between them. */
+  current_milestone_en?: string | null;
 };
 export type ServiceTypeMoneyRollup = {
   planned: {

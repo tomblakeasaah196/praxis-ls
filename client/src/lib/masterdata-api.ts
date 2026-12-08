@@ -19,6 +19,8 @@ export type Client = {
   name: string;
   client_type_id?: string | null;
   niu?: string | null;
+  /** Declared "No NIU" (15010): the client has no taxpayer number. */
+  no_niu?: boolean;
   rccm?: string | null;
   email?: string | null;
   /** Review #26 (13900) — the company's own phone, mandatory on creation. */
@@ -61,6 +63,7 @@ export type ClientInput = {
   entity_id?: string;
   client_type_id?: string;
   niu?: string;
+  no_niu?: boolean;
   rccm?: string;
   registrations?: PartyRegistrationInput[];
   primary_contact?: PartyContactInput;
@@ -2444,6 +2447,7 @@ export type Client360 = {
     milestone_total?: number | null;
     milestone_done?: number | null;
     current_milestone?: string | null;
+    current_milestone_en?: string | null;
   }[];
   invoices: {
     invoice_id: string;

@@ -136,7 +136,7 @@ export const transitTone = (s?: string | null): Tone =>
 export const TRANSIT_STATUS_HINT: Record<string, string> = {
   DRAFT: "Not numbered yet. Nothing is sent until you issue it.",
   ISSUED: "Numbered and out for the client's signature.",
-  SIGNED: "Client-signed copy on file — you may lodge the declaration.",
+  SIGNED: "Client-signed copy on file: you may lodge the declaration.",
   LODGED: "Declaration filed. This order is final.",
   CANCELLED: "Withdrawn. The number is retained and not re-used.",
 };

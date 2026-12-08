@@ -271,7 +271,7 @@ function NewTemplatePicker({
               </span>
               {hasActive.has(t.service_type_id) ? (
                 <span className="micro text-muted-foreground">
-                  has an active chain — publishing supersedes it
+                  has an active chain: publishing supersedes it
                 </span>
               ) : (
                 <Pill tone="warn">no chain yet</Pill>
@@ -280,7 +280,7 @@ function NewTemplatePicker({
           ))}
           {list.length === 0 && (
             <p className="px-3 py-4 micro">
-              No active service types — create one in Master data first.
+              No active service types. Create one in Master data first.
             </p>
           )}
         </div>
@@ -350,7 +350,7 @@ function TemplatesPanel() {
       label: "Status",
       render: (r) => (
         <Pill tone={(r.is_active ? "ok" : "mute") as Tone}>
-          {r.is_active ? "Active — seeds new files" : "Superseded"}
+          {r.is_active ? "Active: seeds new files" : "Superseded"}
         </Pill>
       ),
     },
@@ -493,8 +493,8 @@ function TemplatesPanel() {
       <Callout tone="info" title="What a template is">
         A template is what a service type promises about how a shipment runs.
         When a file is opened with that service type, the ACTIVE template is
-        stamped onto it as its milestone chain — every stage, its owner, its
-        weight and its due offset — and the engine forecasts each stage&rsquo;s
+        stamped onto it as its milestone chain (every stage, its owner, its
+        weight and its due offset), and the engine forecasts each stage&rsquo;s
         due date from those offsets. Edit a chain and publish it to supersede
         the current version (existing files keep the chain they were
         stamped with); Activate a superseded version to roll back without
@@ -524,7 +524,7 @@ function TemplatesPanel() {
         rowKey={(r) => r.milestone_template_id}
         empty={{
           title: "No templates",
-          hint: "Publish one — it is the chain every new file of that service type opens with.",
+          hint: "Publish one. It is the chain every new file of that service type opens with.",
           action: <Button onClick={() => setPicking(true)}>New template</Button>,
         }}
       />
@@ -696,7 +696,7 @@ export function MilestonesPage() {
               ) : (
                 <EmptyState
                   title="No operations file selected"
-                  hint="Pick a file above to see its milestone chain — every stage, its owner and its three dates."
+                  hint="Pick a file above to see its milestone chain: every stage, its owner and its three dates."
                 />
               )}
             </div>

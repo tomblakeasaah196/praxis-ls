@@ -188,6 +188,35 @@ export function useRefresh(): () => void {
   }, [qc]);
 }
 
+/**
+ * Invalidate every paged read of ONE list endpoint, whatever its filters.
+ *
+ * `useListPaged().reload` refreshes the one URL it was built from. A screen that
+ * reads the same endpoint several times (the table, plus a one-row request per
+ * status chip for its count) needs all of them refreshed after a write, or the
+ * chips keep the previous numbers until something else changes their key. That
+ * was the Operations Files list on 08/12/2026: a file moved from Open to In
+ * Progress and both chips still read the old counts.
+ *
+ * Matches `path` itself and `path?…`, never `path/…`, so a file's own 360
+ * (`/operations/<id>`) is not refetched by a refresh of the list.
+ */
+export function useRefreshList(path: string): () => void {
+  const qc = useQueryClient();
+  return React.useCallback(() => {
+    void qc.invalidateQueries({
+      predicate: (q) => {
+        const [root, , key] = q.queryKey as readonly unknown[];
+        return (
+          root === TENANT_KEY &&
+          typeof key === "string" &&
+          (key === path || key.startsWith(`${path}?`))
+        );
+      },
+    });
+  }, [qc, path]);
+}
+
 export function useList<T = Record<string, unknown>>(path: string | null) {
   const qc = useQueryClient();
   const q = useQuery({

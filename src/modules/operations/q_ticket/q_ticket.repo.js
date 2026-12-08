@@ -20,7 +20,8 @@ async function list(client, q = {}) {
   if (!q.status && !q.include_resolved) wh.push("t.status <> 'RESOLVED'");
 
   const { rows } = await client.query(
-    "SELECT t.*, d.ref AS dossier_ref, mi.label AS milestone_label, mi.code AS milestone_code " +
+    // label_en beside the French label (OUT-3): the screen picks the reader's language.
+    "SELECT t.*, d.ref AS dossier_ref, mi.label AS milestone_label, mi.label_en AS milestone_label_en, mi.code AS milestone_code " +
       "  FROM q_ticket t " +
       "  LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id " +
       "  LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = t.milestone_instance_id " +
@@ -53,7 +54,7 @@ async function setStatus(client, id, status) {
 /** Scoped to the client's own files — the portal must never widen this. */
 async function listForClient(client, clientId) {
   const { rows } = await client.query(
-    "SELECT t.q_ticket_id, t.subject, t.body, t.status, t.created_at, d.ref AS dossier_ref, mi.label AS milestone_label " +
+    "SELECT t.q_ticket_id, t.subject, t.body, t.status, t.created_at, d.ref AS dossier_ref, mi.label AS milestone_label, mi.label_en AS milestone_label_en " +
       "  FROM q_ticket t JOIN dossier_visible d ON d.dossier_id = t.dossier_id " +
       "  LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = t.milestone_instance_id " +
       " WHERE d.client_id = $1 ORDER BY t.created_at DESC LIMIT 100",

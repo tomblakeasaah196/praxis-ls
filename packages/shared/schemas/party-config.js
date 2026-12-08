@@ -160,6 +160,9 @@ function checkFlagged(data, config, flag) {
   for (const c of rows) {
     if (!c[flag]) continue;
     if (c.is_visible === false) continue; // a hidden field cannot be demanded of a form
+    // A declared "No NIU" answers the NIU requirement: the party has none, and
+    // the record says so rather than leaving the box looking forgotten.
+    if (c.field_key === "niu" && data && data.no_niu === true) continue;
     if (isBlank(resolveValue(data || {}, c.field_key)))
       missing.push(c.field_key);
   }

@@ -69,6 +69,7 @@ export function ClientsPage() {
     record: selected,
     id: selId,
     open: select,
+    openId,
     close,
     preselect,
   } = useRecordParam(rows, (c) => c.client_id);
@@ -184,7 +185,13 @@ export function ClientsPage() {
         <ClientForm
           row={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={clients.reload}
+          onSaved={(saved) => {
+            clients.reload();
+            // A new client is the one the operator wants next: its papers
+            // and Activate are on its 360. The reload that holds it is still
+            // in flight, hence by id (OUT-6, live QA 08/12/2026).
+            if (editing === "new" && saved?.client_id) openId(saved.client_id);
+          }}
         />
       )}
       <MasterDataSettings

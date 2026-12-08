@@ -48,6 +48,31 @@ function niuRccmMirror(registrations = []) {
 }
 
 /**
+ * "No NIU" (live QA 08/12/2026): a client with no taxpayer number is entered
+ * with `no_niu: true` instead of a made-up value like "NIL". Pure: returns a
+ * new payload.
+ *
+ *   - With the tick, any NIU sent alongside is dropped (the column cleared, the
+ *     NIU registration left out), so the record cannot claim both.
+ *   - Without the tick, a real NIU arriving (as a registration or the column)
+ *     clears it, so the badge never outlives the number.
+ *   - A payload that says nothing about NIU is returned unchanged.
+ */
+function applyNoNiu(data = {}) {
+  const out = { ...data };
+  const isNiu = (r) => String((r && r.kind) || "").toUpperCase() === "NIU";
+  if (out.no_niu === true) {
+    out.niu = null;
+    if (Array.isArray(out.registrations)) out.registrations = out.registrations.filter((r) => !isNiu(r));
+    return out;
+  }
+  const regNiu = Array.isArray(out.registrations) && out.registrations.some((r) => isNiu(r) && String(r.number || "").trim());
+  const colNiu = typeof out.niu === "string" && out.niu.trim() !== "";
+  if (regNiu || colNiu) out.no_niu = false;
+  return out;
+}
+
+/**
  * Validate the FORMAT of each supplied registration against the country/
  * category expected set (the backend half of the "one definition of valid").
  * Deliberately does NOT reject a MISSING required ID — an incomplete draft is an
@@ -98,4 +123,4 @@ async function writeChildren(client, { kind, partyId, registrations, primary_con
   }
 }
 
-module.exports = { normalizeName, niuRccmMirror, validateRegistrations, writeChildren, CONTACT_COLS, ADDRESS_COLS, REG_COLS };
+module.exports = { normalizeName, niuRccmMirror, applyNoNiu, validateRegistrations, writeChildren, CONTACT_COLS, ADDRESS_COLS, REG_COLS };
