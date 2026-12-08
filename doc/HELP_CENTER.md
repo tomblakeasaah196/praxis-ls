@@ -867,6 +867,12 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   gains **Trouver de l'aide / Getting Help** before Signing Out and says eight characters, part 2 shows
   My Security as it is. Both manifests committed in `doc/manual/videos/` and Getting Started's `video:`
   moments added (§12.1). The files go up in the console's **Help Videos**.
+- 07/12/2026 · JBS Praxis · The first upload of part 1 in production sat at "Uploading 0%" for ten
+  minutes while its captions and poster finished. A piece went up with fetch, which cannot report an
+  upload's bytes and has no timeout: the bar moved only when a whole 5 MB piece had arrived, and a piece
+  whose connection dropped was waited on for ever. The console now sends a piece over XMLHttpRequest, so
+  the bar follows the bytes, and sends it again after 60 s without a byte moving, 150 s without an
+  answer, or a 502, 503 or 504, four times before it stops with **Retry**.
 - 07/12/2026 · JBS Praxis with the PR 3 chat · Decisions 23 to 28. PR 3 built: video moments in the
   words search (English and French cues, a French stemmer, lines in a row grouped, the matched line
   shown), the meaning index (platform migration `0136`, the `help-index` schedule, reciprocal rank
