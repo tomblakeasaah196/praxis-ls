@@ -173,8 +173,15 @@ async function extract(client, { attachmentId, force = false } = {}, user = null
   let status = "EXTRACTED";
   let errorCode = null;
 
+  // Paused (decision 4): nothing is written, the queued job is parked and
+  // redone once the provider answers (workers.js); a person asking sees the
+  // calm SERVICE_PAUSED.
+  const health = require("../../../services/platform/service-health.service");
+  await health.assertAvailable("ocr");
+  let stage = "storage";
   try {
     const { buffer } = await vault.fetchBytes(client, row.vault_id);
+    stage = "ocr";
     const vendor = await platformVendors.getConfig("gemini");
     const out = await vision.extract({
       image: buffer,
@@ -186,12 +193,18 @@ async function extract(client, { attachmentId, force = false } = {}, user = null
     fields = out.fields || {};
     raw = out.raw || null;
     provider = out.provider || null;
+    health.success("ocr");
   } catch (err) {
     // A FAILED row, not a thrown error and not a missing row. The reviewer
     // needs to see that we tried and could not — otherwise a scanned receipt
     // that our vision provider cannot read looks identical to one nobody has
     // got to yet, and it sits in the queue forever.
     logger.warn({ err, attachmentId }, "mail OCR extraction failed");
+    // Audit 08/12: a FAILED row and nothing else, so a provider out of credit
+    // failed every scan unseen. Counted toward pausing the provider; the
+    // failure that pauses it parks this job instead of writing FAILED.
+    const seen = await health.failure(stage, err, { what: "mail-ocr" });
+    if (seen.paused) throw health.pausedError(stage);
     status = "FAILED";
     errorCode = err.code || "EXTRACTION_FAILED";
   }

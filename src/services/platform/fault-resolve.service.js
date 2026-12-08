@@ -171,6 +171,7 @@ async function sweepQuiet({ days = QUIET_DAYS } = {}) {
 function resolutionText(r) {
   if (!r || !r.resolved_at) return null;
   if (r.resolved_via === "quiet") return `Resolved: no new occurrence for ${QUIET_DAYS} days`;
+  if (r.resolved_via === "service") return "Resolved: the service answered again (service-health)";
   if (r.resolved_via === "deploy") {
     const pr = r.resolved_pr ? `PR #${r.resolved_pr}` : "a fix";
     const commit = r.resolved_commit ? ` (commit ${String(r.resolved_commit).slice(0, 8)})` : "";

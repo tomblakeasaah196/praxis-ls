@@ -85,14 +85,27 @@ function sendStoredMedia(storage, logger) {
     try {
       buffer = await storage.get(key);
     } catch (err) {
-      // A missing object is the common case (a stale link); anything else is
-      // worth a line, but the answer to the browser is the same 404 either way,
-      // so a probe cannot tell a bucket fault from a key that does not exist.
+      // A missing object is the common case (a stale link): a quiet 404.
       const missing =
         err && (err.name === "NoSuchKey" || err.Code === "NoSuchKey" || err.code === "ENOENT" ||
           (err.$metadata && err.$metadata.httpStatusCode === 404));
-      if (!missing && logger) logger.warn({ err, key }, "media read failed");
-      return notFound();
+      if (missing) return notFound();
+      // Anything else is the bucket failing, which was served as that same 404
+      // and so never seen (audit 08/12). Counted toward pausing storage (one
+      // fault, one alert to the owner) and answered with the calm
+      // SERVICE_PAUSED. A bucket fault is the same for every key, so this tells
+      // a probe nothing about which keys exist.
+      if (logger) logger.warn({ err, key }, "media read failed");
+      const health = require("../../services/platform/service-health.service");
+      health.failure("storage", err, { what: "media-read" });
+      res.set("Retry-After", String(health.RETRY_AFTER_S));
+      return res.status(424).json({
+        error: {
+          code: "SERVICE_PAUSED",
+          message: health.PAUSED_MESSAGE,
+          details: { service: "storage", retryable: true, retry_after_s: health.RETRY_AFTER_S },
+        },
+      });
     }
     if (!buffer || !buffer.length) return notFound();
 

@@ -10,6 +10,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const { logger } = require("../../config/logger");
 const repo = require("./smartcomm.repo");
 const scheduled = require("./smartcomm.schedule.repo");
 const media = require("./smartcomm.media.service");
@@ -322,9 +323,12 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
         pushData: { kind: "comms", group_id: groupId, message_id: m.message_id },
       });
     }
-  } catch {
-    /* @silent:storage|parse|teardown */
-    /* notify is best-effort — never mask the message that succeeded */
+  } catch (err) {
+    // Notify is best-effort: never mask the message that succeeded. But it
+    // failed with no log at all (audit 08/12), so a chat whose notifications
+    // never reached anyone was invisible. Our code failing is a fault.
+    logger.warn({ err, group_id: groupId }, "[comms] message notifications failed");
+    require("../../shared/observability/capture").captureIfOurs(err, { route: "comms/notify" });
   }
 }
 

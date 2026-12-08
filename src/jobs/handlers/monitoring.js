@@ -37,9 +37,13 @@ module.exports = async function monitoring(job) {
       // was sampled. Recorded as a fault.
       capture(err, { origin: "worker", route: "job/monitoring/sample" });
     }
+    // Paid services (service-health.service.js): re-test the paused ones that
+    // are due, redo their safe work once they answer, and move their alerts.
+    // Never throws.
+    const services = await require("../../services/platform/service-health.service").sweep();
     try {
       const sent = await alerts.evaluate({ sample: result });
-      return { ...(result || {}), alerts: sent.length };
+      return { ...(result || {}), alerts: sent.length + services.alerts.length };
     } catch (err) {
       logger.error({ err: err.message }, "[monitoring] alerts not evaluated");
       // Broken alerting must not be invisible (audit 08/12).

@@ -145,6 +145,12 @@ function errorHandler(err, req, res, _next) {
         reportValidation(req, err.details, err.code);
       }
     }
+    if (err.code === "SERVICE_PAUSED") {
+      // A paid service is paused (services/platform/service-health.service.js):
+      // the agreed shape, `details` only, since it names no form field.
+      if (err.retryAfter) res.set("Retry-After", String(err.retryAfter));
+      return res.status(status).json({ error: { code: err.code, message: err.message, details: err.details || null }, request_id });
+    }
     return res.status(status).json({
       error: {
         code: err.code,
