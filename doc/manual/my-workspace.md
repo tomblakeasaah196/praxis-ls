@@ -1842,7 +1842,7 @@ sources: client/src/app/layout/ribbon.tsx, client/src/app/layout/areas.ts
 marks:
   1: link "Monitor" | The Monitor workflow
   2: navigation "Monitor areas" | Its areas
-  3: link "My Workspace" | This chapter
+  3: header.ribbon a:has-text("My Workspace") | This chapter
 ```
 
 ```shot ws-today
