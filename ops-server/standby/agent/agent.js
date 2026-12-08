@@ -1002,21 +1002,61 @@ async function cycle(state) {
   return status;
 }
 
+/**
+ * One email in the branded layout every platform email shares (alert-mail.js,
+ * beside the backup agent's mail.js), with its plain text; plain text alone
+ * when the layout is not there. Subject keeps "[Praxis LS] ..." for filters.
+ */
+function branded(subject, { tone = "notice", title, lead = [], items = [], itemsTitle = "Details", event = "standby" } = {}) {
+  const text = [title, "", ...lead, ...(items.length ? ["", `${itemsTitle}:`, ...items.map((i) => `  - ${i}`)] : [])].join("\n");
+  const message = { subject: `[Praxis LS] ${subject}`, text };
+  const layout = mail && mail.layout;
+  if (layout) {
+    const r = layout.render({
+      tone,
+      title,
+      lead,
+      sections: items.length ? [{ title: itemsTitle, items }] : [],
+      action: { label: "Open Ops Server", url: `${layout.DEFAULT_CONSOLE}/#/ops/server` },
+      event,
+      sender: "ops",
+    });
+    message.text = r.text;
+    message.html = r.html;
+  }
+  return message;
+}
+
 async function alerts(state, status) {
   const bad = status.databases.filter((d) => d.level === "behind" || d.level === "broken").map((d) => `${d.db}: ${d.says}`);
   if (status.main && status.main.reachable === false) bad.push(`main server databases unreachable: ${status.main.error}`);
-  const step = plan.alertStep(state.alert || {}, bad);
+  const prev = state.alert || {};
+  const step = plan.alertStep(prev, bad);
   state.alert = step.next;
   if (!step.send || !mail) return;
-  const subject = step.send === "clear"
-    ? "Live copy: back in step"
-    : "Live copy: falling behind";
-  const text = step.send === "clear"
-    ? "The live copy on the ops server is receiving every change from the main server again."
-    : `The live copy on the ops server has not been receiving changes for at least 3 minutes:\n\n${bad.map((b) => `  - ${b}`).join("\n")}\n\nIf the main server fails now, up to that much entered data could be lost. Ops Server in the admin console shows the details.`;
-  const out = await mail.send(CFG.mailFile, state.mailBrake || {}, { subject: `[Praxis LS] ${subject}`, text });
+  const clear = step.send === "clear";
+  const head = clear ? "All clear" : step.send === "repeat" ? "Still happening" : "Urgent";
+  const title = clear ? "The live copy is back in step" : "The live copy is falling behind";
+  const lead = clear
+    ? ["The live copy on the ops server is receiving every change from the main server again."]
+    : [
+        "The live copy on the ops server has not been receiving changes for at least 3 minutes.",
+        "If the main server fails now, up to that much entered data could be lost.",
+        "You will get one reminder a day while it lasts, and an All clear when it is over.",
+      ];
+  const out = await mail.send(CFG.mailFile, state.mailBrake || {}, branded(`${head}: ${title}`, {
+    tone: clear ? "clear" : step.send === "repeat" ? "still" : "urgent",
+    title,
+    lead,
+    items: clear ? [] : bad,
+    itemsTitle: "Databases",
+    event: "standby.copy",
+  }));
   state.mailBrake = out.brake;
-  log(out.sent ? "alert emailed" : "alert not emailed", { subject, reason: out.reason || null });
+  // An email that did not go is not counted as told: the next pass tries
+  // again, rather than staying quiet for a day (or never sending the All Clear).
+  if (!out.sent) state.alert = clear ? prev : { ...step.next, mailed: prev.mailed || null };
+  log(out.sent ? "alert emailed" : "alert not emailed", { subject: `${head}: ${title}`, reason: out.reason || null });
 }
 
 /* ── the switch (switch.js decides with controller.js; this gives it hands) ─ */
@@ -1030,7 +1070,7 @@ const sw = {
 function switchModule() {
   if (!swInstance) {
     swInstance = require("./switch").createSwitch({
-      CFG, log, run, compose, readJson, writeJson, writeSecret, mainEnv, localEnv, onLocal, onMain, mail, passes,
+      CFG, log, run, compose, readJson, writeJson, writeSecret, mainEnv, localEnv, onLocal, onMain, mail, passes, branded,
       identity: readIdentity,
       lastStatus: () => readJson(path.join(CFG.stateDir, "status.json"), {}),
       record, readRole, promote, giveBack, reverseSync, returnReadiness, countRows, setInCharge,
@@ -1411,4 +1451,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { CFG, agentToken, addGuards, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, returnReadiness, giveBack, verify, inCharge, setInCharge };
+module.exports = { CFG, alerts, branded, agentToken, addGuards, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, returnReadiness, giveBack, verify, inCharge, setInCharge };

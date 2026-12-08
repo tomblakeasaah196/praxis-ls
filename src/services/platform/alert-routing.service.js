@@ -102,6 +102,9 @@ const EVENT_SEVERITY = {
   // The weekly restore test on the ops server (decision 6) failed or did not
   // run. Same weight as a failed backup: the copies may not restore.
   "restore.test.failed": "page",
+  // A company whose biggest index needs more restore memory than the ops
+  // server gives (restore-memory.js): told before the restore test fails on it.
+  "restore.memory": "page",
   // scripts/deploy.sh `announce`. A failed or aborted deploy is urgent; a
   // successful one is the record only (decision 8 puts it in the 8am summary).
   "deploy.failed": "page",
@@ -361,13 +364,73 @@ const mailBrake = (() => {
 })();
 
 /**
+ * Has this urgent alert, in these words (numbers ignored), already been emailed
+ * today? Claims the day if not. For the callers that raise() without a memory
+ * of their own (a failed deploy step, an entitlement check that cannot be
+ * read, a call backlog): the owner's rule is at most one email a day for one
+ * problem (8 Dec 2026), and an entitlement check that fails on every request
+ * would otherwise email on every request. Kept in platform.monitor_alert, so a
+ * restart does not forget it; a database that cannot be read lets the alert
+ * through, because a lost alert is worse than a repeated one. A send that then
+ * reaches nobody gives the day back (forgetToday), so it is tried again.
+ */
+const toldKey = ({ event, tenant, subject }) =>
+  `raise:${event}:${tenant || ""}:${String(subject || "").replace(/\d+(?:\.\d+)?/g, "#").slice(0, 150)}`.slice(0, 200);
+
+async function toldToday({ event, tenant, subject }) {
+  try {
+    const db = require("./db");
+    const q = (t, p) => (db.opsQuery || db.query)(t, p);
+    const key = toldKey({ event, tenant, subject });
+    const monitoring = require("./monitoring-alerts.service");
+    const { rows } = await q(
+      `INSERT INTO platform.monitor_alert (alert_key, kind, title, one_shot, first_at, last_sent_at, sends, cleared_at)
+       VALUES ($1, $2, $3, true, now(), now(), 1, now())
+       ON CONFLICT (alert_key) DO UPDATE
+         SET last_sent_at = now(), sends = platform.monitor_alert.sends + 1, cleared_at = now(), updated_at = now()
+         WHERE platform.monitor_alert.last_sent_at IS NULL
+            OR platform.monitor_alert.last_sent_at < now() - make_interval(secs => $4::double precision)
+       RETURNING alert_key`,
+      [key, String(event), String(subject || event).slice(0, 300), monitoring.REPEAT_MS / 1000],
+    );
+    return rows.length === 0;
+  } catch (err) {
+    logger.warn({ err: err.message, event }, "could not check whether this alert was already sent today; sending it");
+    return false;
+  }
+}
+
+/** Undo toldToday's claim when the email reached nobody. Never throws. */
+async function forgetToday({ event, tenant, subject }) {
+  try {
+    const db = require("./db");
+    await (db.opsQuery || db.query)(
+      `UPDATE platform.monitor_alert SET last_sent_at = NULL, sends = GREATEST(sends - 1, 0), updated_at = now()
+        WHERE alert_key = $1 AND one_shot`,
+      [toldKey({ event, tenant, subject })],
+    );
+  } catch (err) {
+    logger.warn({ err: err.message, event }, "could not release an undelivered alert; it will wait a day");
+  }
+}
+
+/**
  * Raise an operational alert. Fire-and-forget; always resolves.
  *
  * Returns a small result object rather than a boolean so a caller (and a test)
  * can tell "delivered" from "no destination configured" — the second is a
  * deployment problem worth surfacing distinctly, not a delivery failure.
+ *
+ * WHO HEARS WHAT (owner, 8 Dec 2026). Only what needs action reaches a
+ * person's inbox: an urgent (`page`) alert and its All Clear. A `notify`
+ * event (the calls check, a soft plan limit, a degraded organisation, a slow
+ * drill) is a notice for the 8am summary: it is recorded there and not
+ * emailed. An urgent alert raised again in the same words is emailed at most
+ * once a day. `stateful: true` is for a caller that keeps its own state and
+ * has decided a person must hear this now (monitoring's `track`: an Urgent,
+ * its daily reminder or its All Clear), so neither rule applies to it.
  */
-async function raise({ event, subject, detail = null, tenant = null, severity = null, only = null, tone = null, headline = null, action = null }) {
+async function raise({ event, subject, detail = null, tenant = null, severity = null, only = null, tone = null, headline = null, action = null, stateful = false }) {
   const sev = severity || EVENT_SEVERITY[event] || "notify";
   if (!SEVERITIES.includes(sev)) throw new Error(`unknown severity "${sev}"`);
 
@@ -381,10 +444,23 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
 
   if (sev === "log") return { ...line, delivered: false, reason: "log-only severity" };
 
+  // A notice: the morning summary, not the inbox. Webhooks (a machine's
+  // channel, not a person's) still receive it below.
+  let channels = only;
+  if (!stateful && sev === "notify") {
+    await require("./monitoring-alerts.service").note({ event, subject, detail, tenant });
+    channels = (only || ["webhook"]).filter((k) => k !== "email");
+    if (!channels.length) return { ...line, delivered: true, summary: true, reason: "kept for the 8am summary" };
+  }
+  const claimed = !stateful && sev === "page";
+  if (claimed && (await toldToday({ event, tenant, subject }))) {
+    return { ...line, delivered: false, repeat: true, reason: "already emailed today: an alert is sent at most once a day" };
+  }
+
   // `only` narrows the channels for a caller that has already used the
   // others itself (deploy.sh posts to the webhook directly, so its email goes
   // through here with only: ["email"]).
-  const all = (await destinationsFor(sev)).filter((d) => !only || only.includes(d.kind));
+  const all = (await destinationsFor(sev)).filter((d) => !channels || channels.includes(d.kind));
   // Every email recipient in ONE message: one SMTP sign-in per alert, not one
   // per person. The mail host bans an address after repeated failed sign-ins
   // (9 Nov 2026), so sign-ins are the thing to keep few; a bad address is
@@ -393,7 +469,10 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
   const dests = all.filter((d) => d.kind !== "email");
   if (emails.length) dests.push({ kind: "email", channel: "email", to: emails });
   if (!dests.length) {
+    // A notice with no webhook is not a missing destination: it is in the summary.
+    if (!stateful && sev === "notify") return { ...line, delivered: true, summary: true, reason: "kept for the 8am summary" };
     logger.warn(line, "ops alert had no destination — set one in Platform Console → Integrations → Alerts");
+    if (claimed) await forgetToday({ event, tenant, subject });
     return { ...line, delivered: false, reason: "no destination configured" };
   }
 
@@ -441,6 +520,7 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
   if (failed.length) {
     logger.warn({ ...line, failed }, "one or more alert channels did not accept the alert");
   }
+  if (claimed && !ok.length) await forgetToday({ event, tenant, subject });
 
   return {
     ...line,
@@ -451,6 +531,57 @@ async function raise({ event, subject, detail = null, tenant = null, severity = 
     failed: failed.length ? failed : undefined,
     reason: ok.length ? undefined : failed.map((f) => `${f.channel}: ${f.reason}`).join("; "),
   };
+}
+
+const RED_KEY = "tenant.red:";
+
+/** Told, reminded daily and cleared, per organisation. Only called after a complete read. */
+async function redOrganisations(red) {
+  const monitoring = require("./monitoring-alerts.service");
+  const db = require("./db");
+  const q = (t, p) => (db.opsQuery || db.query)(t, p);
+  const live = new Set();
+  const why = (t) =>
+    (Array.isArray(t.reasons) ? t.reasons : t.reasons ? [t.reasons] : [])
+      .map((r) => (typeof r === "string" ? r : JSON.stringify(r)))
+      .join("\n");
+  for (const t of red) {
+    const key = `${RED_KEY}${t.slug}`.slice(0, 200);
+    live.add(key);
+    await monitoring
+      .track({
+        key,
+        kind: "tenant.red",
+        event: "tenant.red",
+        active: true,
+        title: `${t.slug} is failing its health checks`,
+        cleared: `${t.slug} is healthy again`,
+        detail: why(t) || "Its health checks are failing.",
+        path: "/#/tenants",
+        actionLabel: "Open Organisations",
+      })
+      .catch((err) => logger.warn({ err: err.message, slug: t.slug }, "red organisation alert not tracked"));
+  }
+  const { rows } = await q(
+    `SELECT alert_key, title FROM platform.monitor_alert WHERE alert_key LIKE $1 AND cleared_at IS NULL AND NOT one_shot`,
+    [`${RED_KEY}%`],
+  );
+  for (const row of rows) {
+    if (live.has(row.alert_key)) continue;
+    const slug = row.alert_key.slice(RED_KEY.length);
+    await monitoring
+      .track({
+        key: row.alert_key,
+        kind: "tenant.red",
+        event: "tenant.red",
+        active: false,
+        title: row.title,
+        cleared: `${slug} is healthy again`,
+        path: "/#/tenants",
+        actionLabel: "Open Organisations",
+      })
+      .catch((err) => logger.warn({ err: err.message, key: row.alert_key }, "red organisation All Clear not sent"));
+  }
 }
 
 /**
@@ -466,19 +597,14 @@ async function evaluateAndAlert() {
   try {
     const health = require("./health-rollup.service");
     const fleet = await health.fleetHealth();
-    for (const t of fleet.tenants.filter((x) => x.status === "RED")) {
-      raised.push(
-        await raise({
-          event: "tenant.red",
-          tenant: t.slug,
-          subject: `Tenant ${t.slug} is RED`,
-          detail: t.reasons,
-        }),
-      );
-    }
+    // A RED organisation is a CONDITION, not an event: it used to be raised
+    // again on every 30-minute sweep, with no memory and no All Clear. It is
+    // now told once, reminded once a day and ended by an All Clear
+    // (monitoring's `track`), like every other alert.
+    await redOrganisations(fleet.tenants.filter((x) => x.status === "RED"));
     // AMBER tenants are summarised in ONE alert rather than one each: a
     // degraded fleet would otherwise produce a burst of messages that buries
-    // the RED ones directly above it.
+    // the RED ones directly above it. A notice: the 8am summary lists it.
     const amber = fleet.tenants.filter((x) => x.status === "AMBER");
     if (amber.length) {
       raised.push(
@@ -509,6 +635,9 @@ module.exports = {
   consoleUrl,
   consolePathFor,
   evaluateAndAlert,
+  redOrganisations,
+  toldToday,
+  forgetToday,
   destinationFor,
   destinationsFor,
   emailDestination,

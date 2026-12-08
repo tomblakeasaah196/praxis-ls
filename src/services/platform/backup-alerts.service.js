@@ -10,10 +10,13 @@
  * a condition, kept in platform.monitor_alert exactly like the monitoring
  * conditions (monitoring-alerts.service.js, whose `track` does the work):
  *
- *   starts          one Urgent email, at once
- *   still true      one "Still happening" email an hour later, and hourly
+ *   starts          one Urgent email, at once (or, for a copy that may catch
+ *                   up by itself, once it has stayed behind for its hold)
+ *   still true      at most one "Still happening" email a DAY (owner, 8 Dec
+ *                   2026), and the bell's one line for it rewritten in place
  *   stops           one All Clear, naming the set that fixed it and how long
- *                   it lasted
+ *                   it lasted; a held problem that ended inside its hold
+ *                   fixed itself and is told in the 8am summary only
  *
  * State is in the database, so a restart or a deploy neither re-sends an alert
  * the owner already has nor forgets one that is still open. The state moves
@@ -43,25 +46,18 @@ const PATH = "/#/ops/backups";
 const ACTION = "Open Backups";
 
 /**
- * The sweep runs every 30 minutes. A repeat "at most hourly" must not slip to
- * an hour and a half because one sweep started a few seconds early, so a
- * repeat is due 5 minutes short of the hour.
+ * Every backup problem reminds at most ONCE A DAY (owner, 8 Dec 2026). PR #755
+ * made the restore test daily on 7 Dec after its hourly reminders piled into
+ * the bell; the owner's rule is now the same for every alert, so there is one
+ * figure, monitoring's own (a day less five minutes, so a 30-minute sweep that
+ * starts a few seconds early does not push the reminder half an hour late).
  */
-const REPEAT_MS = 55 * 60_000;
+const REPEAT_MS = alerts.REPEAT_MS;
+/** Kept for the callers and tests that name it: the same daily figure. */
+const DAILY_REPEAT_MS = REPEAT_MS;
 
-/**
- * A failing restore test reminds ONCE A DAY, not hourly (the owner's decision,
- * 7 Dec 2026). The test runs once a night, so an hourly "Still happening"
- * repeated the same result 23 times before anything could have changed: the
- * 6 Dec failure piled about 40 of them into the console's notifications. The
- * All Clear is unchanged and still comes the moment a test passes. Five
- * minutes short of the day, for the same reason as REPEAT_MS.
- */
-const DAILY_REPEAT_MS = 24 * 60 * 60_000 - 5 * 60_000;
-const DAILY_EVENTS = new Set(["restore.test.failed"]);
-
-/** How often an open condition of this kind repeats. */
-const repeatFor = (event) => (DAILY_EVENTS.has(event) ? DAILY_REPEAT_MS : REPEAT_MS);
+/** How often an open condition of this kind repeats: once a day, whatever it is. */
+const repeatFor = () => REPEAT_MS;
 
 /** Which condition a problem is. Numbers are ignored: "9 hours" and "10 hours" are one problem. */
 function keyOf(p) {
@@ -69,20 +65,8 @@ function keyOf(p) {
   return `${SET_PREFIX}${name}`.slice(0, 200);
 }
 
-/** "35 minutes", "14 hours 20 minutes", "2 days 3 hours". */
-function lasted(from, now = Date.now()) {
-  const minutes = Math.max(0, Math.round((new Date(now).getTime() - new Date(from).getTime()) / 60_000));
-  const unit = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  if (minutes < 60) return unit(Math.max(minutes, 1), "minute");
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) {
-    const m = minutes % 60;
-    return m ? `${unit(hours, "hour")} ${unit(m, "minute")}` : unit(hours, "hour");
-  }
-  const days = Math.floor(hours / 24);
-  const h = hours % 24;
-  return h ? `${unit(days, "day")} ${unit(h, "hour")}` : unit(days, "day");
-}
+/** "35 minutes", "14 hours 20 minutes", "2 days 3 hours" (monitoring's own words). */
+const lasted = (from, now) => alerts.lasted(from, now);
 
 /**
  * The words of the good news, from how the trouble was told. The stored title
@@ -104,6 +88,7 @@ function clearedTitle(row) {
   if ((m = /^(.+) does not have the latest backup/.exec(title))) return `${m[1]} has the latest backup again`;
   if (/^The latest restore test/.test(title)) return "The restore test passed";
   if (/^No restore test has/.test(title)) return "A restore test has run";
+  if ((m = /^(.+) needs more restore memory than the ops server gives$/.exec(title))) return `${m[1]} fits in the restore memory again`;
   return `Resolved: ${title}`;
 }
 
@@ -161,6 +146,7 @@ function trackOne(p, ctx) {
     path: PATH,
     actionLabel: ACTION,
     repeatMs: repeatFor(p.event),
+    holdMs: Math.max(0, Number(p.holdHours) || 0) * 3_600_000,
   });
 }
 

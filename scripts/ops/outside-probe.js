@@ -27,7 +27,8 @@
  *
  * It tells people through a GitHub issue, labelled
  * `uptime`, one per thing that is down: opening the issue emails the owner,
- * a comment at most hourly says it is still down, and closing it with a
+ * a comment at most once a day says it is still down (owner, 8 Dec 2026:
+ * every comment emails the owner, so hourly ones flooded the inbox), and closing it with a
  * comment is the All Clear. A failed check is tried once more after 30 seconds
  * before it counts, so one slow answer does not open an issue.
  *
@@ -71,7 +72,9 @@ function targets(env = process.env) {
 const RETRY_MS = 30_000;
 /** What it did, for the run log. A command line tool, so stdout is its output. */
 const say = (line) => process.stdout.write(`${line}\n`);
-const REPEAT_MS = 60 * 60_000;
+// One "still down" comment a day at most; five minutes short so a run that
+// starts a little early does not slip it a whole run.
+const REPEAT_MS = 24 * 60 * 60_000 - 5 * 60_000;
 const LABEL = "uptime";
 
 const titleOf = (t) => `Down: ${t.name}`;

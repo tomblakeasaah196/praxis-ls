@@ -57,6 +57,10 @@ module.exports = async function monitoring(job) {
       fault_hours: await faults.purge(),
       alerts: await alerts.purge(),
       processes: await beats.purge(),
+      // Bell lines one problem's repeats left behind (one line per problem).
+      bell: await require("../../services/platform/notifications.service")
+        .mergeAlertRepeats()
+        .catch((err) => ({ error: err.message })),
     };
     logger.info(out, "[monitoring] retention purge complete");
     return out;

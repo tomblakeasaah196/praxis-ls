@@ -102,6 +102,113 @@ async function create({ toUserId, fromUserId = null, type = "system", title, bod
   return row;
 }
 
+/**
+ * ONE bell line per problem (owner, 8 Dec 2026), rewritten at each step:
+ * "Urgent: X", then "Still happening, 2 days: X", then "All clear: ...".
+ *
+ * WHY. The restore test failed on 6 Dec and every hourly reminder was a new
+ * notification: 108 lines for one problem in 2.5 days, burying everything
+ * else in the bell. The line is found by the problem's key (the monitor_alert
+ * row) and this time it happened (`episode`, when it started), both kept in
+ * its metadata, so a problem that comes back next week gets a line of its
+ * own and a restart or a deploy finds the same line again.
+ *
+ * A rewrite marks the line unread and moves it to the top (created_at is the
+ * time it last changed, which is what the bell sorts and shows), and reaches
+ * the phone: a daily reminder and the All Clear are worth one tap each.
+ *
+ * Migration 0092 says a notification is never updated except read_at, as a
+ * record of what someone was told. The owner's decision of 8 Dec 2026 is the
+ * exception, for the system's own alert lines only (monitoring alerts, and a
+ * fault escalation, one line per fault): what each person was told and when
+ * stays recorded in platform.monitor_alert (first_at, last_sent_at, sends),
+ * the escalation log and the emails. A share from a colleague, or any other
+ * notification, is never rewritten.
+ */
+async function alertLine({ toUserId, alertKey, episode, type = "system", title, body, metadata = {} }) {
+  const meta = { ...metadata, alert_key: String(alertKey), episode: String(episode) };
+  const { rows } = await db.query(
+    `UPDATE platform.notification
+        SET title = $4, body = $5, metadata = metadata || $6::jsonb, read_at = NULL, created_at = now()
+      WHERE notification_id = (
+              SELECT notification_id FROM platform.notification
+               WHERE to_user_id = $1 AND metadata->>'alert_key' = $2 AND metadata->>'episode' = $3
+               ORDER BY created_at DESC LIMIT 1)
+      RETURNING notification_id AS id, to_user_id, type, title, body, metadata, read_at, created_at`,
+    [toUserId, meta.alert_key, meta.episode, String(title).slice(0, 300), String(body).slice(0, 4000), JSON.stringify(meta)],
+  );
+  if (!rows[0]) return create({ toUserId, type, title, body, metadata: meta });
+  try {
+    require("../../realtime/platform-ns").pushNotification(toUserId, rows[0]);
+  } catch {
+    /* @silent:teardown the row is the delivery; an open console sees it on its next poll */
+  }
+  pushToDevices(toUserId, rows[0]);
+  return rows[0];
+}
+
+/**
+ * Merge the bell lines the hourly reminders left behind (one-off, safe to run
+ * again; the worker runs it at start and with the daily purge).
+ *
+ * Touches ONLY the alert lines monitoring wrote (type `system`, an
+ * `alert_kind` and a step of urgent or still): a person's own notifications,
+ * shares and fault escalations are never read here.
+ *
+ *  1. Each problem still OPEN (platform.monitor_alert): its Urgent and Still
+ *     lines since it began become ONE line, the newest, which is tagged with
+ *     the problem's key so its next reminder and its All Clear rewrite it.
+ *  2. Anything older: the Still lines of one problem collapse to the newest.
+ *
+ * "The same problem" is the same kind and the same words, numbers ignored
+ * (the restore test names a new backup every night).
+ * @returns {Promise<{merged: number, removed: number}>}
+ */
+async function mergeAlertRepeats() {
+  const BASE = `regexp_replace(regexp_replace(n.title, '^(Urgent|Still happening[^:]*|All clear): ', ''), '[0-9]+', '#', 'g')`;
+  // 1. Open problems: keep the newest line of the episode, tag it, drop the rest.
+  const tagged = await db.query(
+    `WITH open_alert AS (
+       SELECT alert_key, kind, first_at,
+              regexp_replace(title, '[0-9]+', '#', 'g') AS base
+         FROM platform.monitor_alert
+        WHERE cleared_at IS NULL AND NOT one_shot AND sends > 0
+     ), lines AS (
+       SELECT n.notification_id, n.to_user_id, a.alert_key, a.first_at, n.created_at,
+              row_number() OVER (PARTITION BY n.to_user_id, a.alert_key ORDER BY n.created_at DESC) AS rn
+         FROM platform.notification n
+         JOIN open_alert a ON a.kind = n.metadata->>'alert_kind' AND a.base = ${BASE}
+        WHERE n.type = 'system' AND n.metadata->>'step' IN ('urgent', 'still')
+          AND NOT (n.metadata ? 'alert_key')
+          AND n.created_at >= a.first_at - interval '5 minutes'
+     ), gone AS (
+       DELETE FROM platform.notification d USING lines l
+        WHERE d.notification_id = l.notification_id AND l.rn > 1
+        RETURNING d.notification_id
+     )
+     UPDATE platform.notification u
+        SET metadata = u.metadata || jsonb_build_object('alert_key', l.alert_key,
+              'episode', to_char(l.first_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+       FROM lines l
+      WHERE u.notification_id = l.notification_id AND l.rn = 1
+      RETURNING (SELECT count(*) FROM gone) AS removed`,
+  );
+  const removedOpen = tagged.rows.length ? Number(tagged.rows[0].removed) : 0;
+  // 2. Older problems: one Still line each, the newest.
+  const older = await db.query(
+    `WITH lines AS (
+       SELECT n.notification_id,
+              row_number() OVER (PARTITION BY n.to_user_id, n.metadata->>'alert_kind', ${BASE}
+                                 ORDER BY n.created_at DESC) AS rn
+         FROM platform.notification n
+        WHERE n.type = 'system' AND n.metadata->>'step' = 'still' AND NOT (n.metadata ? 'alert_key')
+     )
+     DELETE FROM platform.notification d USING lines l
+      WHERE d.notification_id = l.notification_id AND l.rn > 1`,
+  );
+  return { merged: tagged.rows.length, removed: removedOpen + (older.rowCount || 0) };
+}
+
 /** Where a tap on the alert opens the console: the fault, or the home page. */
 function consolePath(row) {
   const meta = (row && row.metadata) || {};
@@ -247,7 +354,13 @@ async function notifyCapable({ title, body, metadata = {}, capability = "errors.
           continue;
         }
 
-        await create({ toUserId: userId, type: "error_escalation", title, body, metadata });
+        // One bell line per fault (owner, 8 Dec 2026): its next escalation
+        // rewrites the line rather than adding one under it.
+        if (metadata.error_signature) {
+          await alertLine({ toUserId: userId, alertKey: `fault:${metadata.error_signature}`, episode: "fault", type: "error_escalation", title, body, metadata });
+        } else {
+          await create({ toUserId: userId, type: "error_escalation", title, body, metadata });
+        }
         sent += 1;
       } catch (err) {
         logger.warn({ err, userId }, "[notifications] could not notify one recipient");
@@ -347,6 +460,8 @@ module.exports = {
   unreadCount,
   markRead,
   markAllRead,
+  alertLine,
+  mergeAlertRepeats,
   purge,
   subscribeDevice,
   unsubscribeDevice,

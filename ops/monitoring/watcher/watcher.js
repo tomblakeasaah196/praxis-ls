@@ -25,7 +25,8 @@
  *
  * The rules are the platform's own (decision 8):
  *   - a target is down after 2 failed checks in a row (one blip is not news);
- *   - URGENT email straight away, repeated at most hourly while it lasts;
+ *   - URGENT email straight away, repeated at most ONCE A DAY while it lasts
+ *     (owner, 8 Dec 2026: hourly reminders were flooding two inboxes);
  *   - ALL CLEAR when it answers again, with how long it was down.
  *
  * State lives in /state/watch-state.json, so a restart neither re-sends nor
@@ -92,7 +93,11 @@ const BLIND_AFTER_MS = 10 * 60_000;
 const EVERY_MS = Number(process.env.WATCH_EVERY_MS) || 60_000;
 const TIMEOUT_MS = Number(process.env.WATCH_TIMEOUT_MS) || 10_000;
 const FAILS_TO_DOWN = 2;
-const REPEAT_MS = 60 * 60_000;
+// One reminder a day at most (owner, 8 Dec 2026); five minutes short so a
+// round that runs a few seconds early does not slip it a whole round.
+const REPEAT_MS = 24 * 60 * 60_000 - 5 * 60_000;
+// How often the log says mail is not set up: a log line, never an email.
+const NO_MAIL_NOTICE_MS = 60 * 60_000;
 
 /** Sending one email may take this long in all; then it is abandoned. */
 const MAIL_DEADLINE_MS = 60_000;
@@ -272,7 +277,7 @@ function message(t, send, state, now = Date.now()) {
         ? "Monitoring inside the main server has stopped"
         : `${t.name} is not answering`;
   const since = `Not answering since ${lagos(state.down_since)} Lagos time, about ${minutesBetween(state.down_since, now)} so far.`;
-  const repeat = "You will get this again every hour while it lasts, and an All clear when it is back.";
+  const repeat = "You will get one reminder a day while it lasts, and an All clear when it is back.";
   return compose(
     `${send === "urgent" ? "Urgent" : "Still down"}: ${what}`,
     {
@@ -309,7 +314,7 @@ function hostMessage(c, send, state, now = Date.now()) {
     );
   }
   const since = send === "still" ? ` It started at ${lagos(state.down_since)} Lagos time.` : "";
-  const repeat = "You will get this again every hour while it lasts, and an All clear when it is over.";
+  const repeat = "You will get one reminder a day while it lasts, and an All clear when it is over.";
   return compose(
     `${send === "urgent" ? "Urgent" : "Still happening"}: ${c.title}`,
     {
@@ -614,14 +619,14 @@ const STARTED_AT = Date.now();
 
 /**
  * Email one alert, through the brake. One attempt: a failure is NOT retried
- * next round; the next try is the hourly repeat, and only if the brake allows
+ * next round; the next try is the daily reminder, and only if the brake allows
  * it. Records the send on `state[key]` only when it went.
  */
 async function mailOne({ state, key, name, what, mail, settings, send, now }) {
   log(`${name}: ${mail.subject}`);
   const may = mayMail(state.__mail, settings, now);
   if (!may.ok) {
-    if (now - lastNoMailNotice > REPEAT_MS) {
+    if (now - lastNoMailNotice > NO_MAIL_NOTICE_MS) {
       log(`this alert was NOT emailed: ${may.why}`);
       lastNoMailNotice = now;
     }
@@ -639,7 +644,7 @@ async function mailOne({ state, key, name, what, mail, settings, send, now }) {
 }
 
 /**
- * This server's own disk, memory and processor, with the same Urgent, hourly
+ * This server's own disk, memory and processor, with the same Urgent, daily
  * Still Happening and All Clear as the main server's checks above, through
  * the same mail settings and brake.
  */
