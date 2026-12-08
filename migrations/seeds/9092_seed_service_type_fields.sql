@@ -237,12 +237,18 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
 -- together). The discharge port is a WAYPOINT here, not the destination: the
 -- cargo's destination is N'Djamena or Bangui, and every document that prints a
 -- route must say so.
+--
+-- THE SEA LEG IS OPTIONAL (15040, live QA 08/12/2026). A road-only transit (an
+-- excavator trucked from Cameroon to Mongoumba) has no shipping line and no
+-- ports, so neither port is required and the service type opens a file without
+-- its carrier. They stay on the form, filled in when there is a sea leg.
+UPDATE service_type SET carrier_required_at_create = false WHERE key = 'HINTERLAND_TRANSIT';
 INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_type, is_required, facet_role, column_name, width) VALUES
   ('HINTERLAND','TRANSPORT',10,'bl_number','Connaissement (BL)','Bill of Lading','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
   ('HINTERLAND','TRANSPORT',20,'shipping_line','Compagnie maritime','Shipping line','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
   ('HINTERLAND','TRANSPORT',30,'vessel_name','Navire','Vessel','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
-  ('HINTERLAND','TRANSPORT',40,'pol','Port de chargement (POL)','Port of loading (POL)','GEO_PLACE',true,'ORIGIN','pol','HALF'),
-  ('HINTERLAND','TRANSPORT',50,'entry_port','Port d''entrée','Port of entry','GEO_PLACE',true,'ROUTE_VIA','pod','HALF'),
+  ('HINTERLAND','TRANSPORT',40,'pol','Port de chargement (POL)','Port of loading (POL)','GEO_PLACE',false,'ORIGIN','pol','HALF'),
+  ('HINTERLAND','TRANSPORT',50,'entry_port','Port d''entrée','Port of entry','GEO_PLACE',false,'ROUTE_VIA','pod','HALF'),
   ('HINTERLAND','TRANSPORT',60,'eta','ETA au port d''entrée','ETA at port of entry','DATE',false,'ARRIVAL_DATE','eta','HALF'),
   ('HINTERLAND','TRANSPORT',70,'ata','ATA au port d''entrée','ATA at port of entry','DATE',false,'ARRIVAL_DATE','ata','HALF'),
   ('HINTERLAND','ROAD',10,'final_destination','Destination finale','Final destination','TEXT',true,'DESTINATION','place_delivery','HALF'),
@@ -525,8 +531,8 @@ UPDATE _stf_field SET client_vis = true WHERE key IN (
 
 -- Help text where a label alone has proven not to be enough.
 UPDATE _stf_field SET
-  help_fr = 'Renseigné à réception du document de transport — laissez vide à l''ouverture du dossier.',
-  help_en = 'Filled in when the transport document arrives — leave blank when opening the file.'
+  help_fr = 'Renseigné à réception du document de transport. Laissez vide à l''ouverture du dossier.',
+  help_en = 'Filled in when the transport document arrives. Leave blank when opening the file.'
  WHERE key IN ('bl_number','mawb','hawb','waybill_no','transport_doc_ref');
 UPDATE _stf_field SET
   help_fr = 'Date réelle : renseignée après l''arrivée. Elle prime sur l''ETA partout où la date est affichée.',
@@ -538,7 +544,7 @@ UPDATE _stf_field SET
  WHERE key = 'free_storage_days';
 UPDATE _stf_field SET
   help_fr = 'Le port d''entrée n''est pas la destination : la marchandise poursuit vers le pays enclavé.',
-  help_en = 'The port of entry is not the destination — the cargo continues to the landlocked country.'
+  help_en = 'The port of entry is not the destination: the cargo continues to the landlocked country.'
  WHERE key = 'entry_port';
 
 -- ── Expand profiles onto the real service types, then override ──────────────

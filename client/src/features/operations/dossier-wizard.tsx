@@ -124,6 +124,10 @@ export function DossierWizard({
     (s) => s.service_type_id === serviceTypeId,
   );
   const carrierField = carrierFieldOf(form.data ?? null);
+  // A service type can say its carrier is not needed to open a file. Hinterland
+  // Transit does: a road-only transit has no shipping line (live QA 08/12/2026).
+  // Absent means required, which is every other service type.
+  const carrierRequired = form.data?.carrier_required !== false;
   const capturesContainers = form.data?.containers?.enabled === true;
 
   const setValue = (key: string, v: unknown) => {
@@ -132,13 +136,15 @@ export function DossierWizard({
   };
 
   // Required at create, by agreement: entity, client, service type, carrier.
-  // The carrier is only demanded when the service type HAS one — a warehousing
-  // file has no carrier and must not be blocked waiting for one.
+  // The carrier is only demanded when the service type HAS one (a warehousing
+  // file has no carrier and must not be blocked waiting for one) and does not
+  // say it is optional at opening.
   const step1Missing = [
     !entityId && "an entity",
     !clientId && "a client",
     !serviceTypeId && "a service type",
     carrierField &&
+      carrierRequired &&
       !values[carrierField.key] &&
       carrierField.label.toLowerCase(),
   ].filter(Boolean) as string[];
@@ -160,9 +166,11 @@ export function DossierWizard({
         title: title || undefined,
         // The carrier was answered in step 1 and belongs to the service type's
         // form, so it travels as a detail like every other field.
-        details: carrierField
-          ? { [carrierField.key]: values[carrierField.key] }
-          : {},
+        // Nothing picked (an optional carrier) sends nothing: blank is not a choice.
+        details:
+          carrierField && values[carrierField.key]
+            ? { [carrierField.key]: values[carrierField.key] }
+            : {},
       } as api.DossierInput);
       setDraftId(row.dossier_id);
       setStep(1);
@@ -304,7 +312,7 @@ export function DossierWizard({
                   code: "CARRIER",
                   label: "Carrier",
                   seq: 0,
-                  fields: [{ ...carrierField, is_required: true }],
+                  fields: [{ ...carrierField, is_required: carrierRequired }],
                 },
               ]}
               values={values}
