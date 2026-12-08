@@ -1854,7 +1854,6 @@ marks:
   2: heading "Unread Alerts" | Your unread notifications
   3: heading "The Day" | Your tasks, steps and events, in time order
   4: heading "Recent Activity" | What you did
-  5: heading "Cash to Account For" | Cash that still needs a receipt
 ```
 
 ```shot ws-tasks
@@ -1862,8 +1861,8 @@ open: /workspace/tasks
 as: brice
 marks:
   1: button "New Task" | Adds a task
-  2: radiogroup "Tasks layout" | Board or List
-  3: radiogroup "Whose work to show" | Whose tasks you see
+  2: [role="radiogroup"][aria-label="Tasks layout"] | Board or List
+  3: [role="radiogroup"][aria-label="Whose work to show"] | Whose tasks you see
   4: searchbox "Search tasks" | Finds tasks by a word
   5: section[aria-label^="Done"] | Finished in the last 14 days
 ```
@@ -1885,14 +1884,14 @@ open: /workspace/tasks
 as: brice
 do:
   - click: button[title="Chase the BL for the Kribi container"]
-  - wait: button "Close"
+  - wait: button "Close task"
 crop: viewport
 marks:
   1: button "Edit" | Opens the task's form
   2: combobox "Status" | Changes the status
   3: region "Steps" | The checklist
   4: textbox "New step" | Adds a step
-  5: button "Close" | Closes the task
+  5: button "Close task" | Closes the task
 ```
 
 ```shot ws-task-new
@@ -1904,7 +1903,7 @@ do:
 crop: modal
 sources: client/src/features/workspace/assignee-picker.tsx, client/src/features/workspace/file-link-field.tsx, client/src/features/workspace/repeat-field.tsx, client/src/features/workspace/reminders-field.tsx
 marks:
-  1: label "Title" | What has to happen
+  1: textbox "Title" | What has to happen
   2: label "Due" | The day and time it is due
   3: label "Repeats" | How often it comes back
   4: label "Assigned To" | Who does it
@@ -1919,14 +1918,14 @@ do:
   - wait: dialog "New Task"
   - select: label "Repeats" = Weekly
   - click: button "Add a reminder"
+  - scroll: label "Until"
 crop: modal
 sources: client/src/features/workspace/repeat-field.tsx, client/src/features/workspace/reminders-field.tsx
 marks:
-  1: [aria-label="Reminder 1 timing"] | When the reminder goes off
-  2: checkbox "Also send by email" | By email as well
-  3: label "Every" | How many weeks apart
-  4: label "On" | The day of the week
-  5: label "Until" | When the series stops
+  1: checkbox "Also send by email" | A reminder, by email as well
+  2: label "Every" | How many weeks apart
+  3: label "On" | The day of the week
+  4: label "Until" | When the series stops
 ```
 
 ```shot ws-task-ping
@@ -1936,6 +1935,7 @@ do:
   - click: button[title="Book the customs inspection"]
   - click: button "Ping everyone on this task"
   - wait: list "Who the ping will reach"
+  - scroll: button "Send the ping"
 crop: viewport
 marks:
   1: label "Add a Watcher" | Adds someone who follows the task
@@ -1951,6 +1951,7 @@ do:
   - click: button[title="Chase the BL for the Kribi container"]
   - click: button "Add Blockage"
   - wait: textbox "Blockage note"
+  - scroll: button "Register Blockage"
 crop: viewport
 marks:
   1: textbox "Blockage note" | What blocks the work
@@ -1992,6 +1993,7 @@ as: brice
 do:
   - click: button[title="Clear the December reefer shipment"]
   - click: textbox "New child task"
+  - scroll: button "Add With Notes or Priority"
 crop: viewport
 marks:
   1: region "Child tasks" | Its pieces, given to other people
@@ -2021,7 +2023,7 @@ do:
 crop: modal
 sources: client/src/features/comms/inbox/work/convert-pages.tsx
 marks:
-  1: label "Title" | The email's subject
+  1: textbox "Title" | The email's subject
   2: label "Notes" | The email's text
   3: button "Add Task" | Saves the task and links the email to it
   4: button "Cancel" | Goes back without saving
@@ -2035,7 +2037,7 @@ crop: viewport
 marks:
   1: button "Previous month" | Back one month
   2: button "This Month" | Back to today
-  3: textbox "Filter by title, notes, file or client" | Narrows what is on screen
+  3: searchbox "Filter by title, notes, file or client" | Narrows what is on screen
   4: [aria-label="Calendar view"] | Month or week
   5: button[title^="Weekly operations meeting"] | An event: press it to open it
   6: button[title^="Due: Send the arrival notice"] | A deadline of one of your tasks
@@ -2060,7 +2062,7 @@ do:
   - wait: dialog
 crop: modal
 marks:
-  1: dialog button[title^="Weekly operations meeting"] | An event, with its time and place
+  1: [role="dialog"] button:has-text("Weekly operations meeting") | An event, with its time and place
   2: dialog button[title^="Due: Chase the BL for the Kribi container ·"] | A step of a task, due that day
 ```
 
@@ -2071,7 +2073,7 @@ crop: viewport
 marks:
   1: button "Previous week" | Back one week
   2: button[aria-label="Open the agenda for Tuesday, 1 December 2026"] | Opens that day
-  3: button[title^="Container delivery to the client"] | An event, with its place
+  3: button:has-text("Container delivery to the client") | An event, with its place
   4: button "Nothing yet: open the day" | An empty day
 ```
 
@@ -2082,13 +2084,13 @@ device: desktop
 do:
   - click: button "New Event"
   - wait: dialog "New Event"
-  - fill: label "Title" = Visit to the Kribi terminal
+  - fill: textbox "Title" = Visit to the Kribi terminal
   - click: button "Add a reminder"
   - select: label "Repeats" = Weekly
 crop: modal
 sources: client/src/features/workspace/reminders-field.tsx, client/src/features/workspace/repeat-field.tsx, client/src/features/workspace/repeat.ts
 marks:
-  1: label "Title" | What it is
+  1: textbox "Title" | What it is
   2: label "Where" | The place: a clash is shown before saving
   3: label "Starts" | Day and time, day first
   4: [aria-label="Reminder 1"] | A reminder: when, and by email too
@@ -2103,7 +2105,7 @@ device: desktop
 do:
   - click: button "New Event"
   - wait: dialog "New Event"
-  - fill: label "Title" = Customs briefing
+  - fill: textbox "Title" = Customs briefing
   - fill: label "Where" = Douala office, meeting room
   - fill: label "Starts" = 01/12/2026 14:30
   - fill: label "Ends" = 01/12/2026 15:30
@@ -2126,7 +2128,7 @@ do:
 crop: modal
 sources: client/src/features/workspace/calendar/participants-section.tsx
 marks:
-  1: label "Title" | What it is
+  1: textbox "Title" | What it is
   2: group "Who's Coming" | The guests and their answers
   3: button "Remove Carine Fokou" | Takes a guest off
   4: button "Delete" | Shown to the organiser
@@ -2170,9 +2172,8 @@ as: brice
 device: phone
 crop: section[aria-label="Analytics charts"]
 marks:
-  1: [aria-label="Choose an analytics chart"] | Which panel is on screen
-  2: [data-testid="active-analytics-card"] | The panel
-  3: button "Next" | The next panel
+  1: [data-testid="active-analytics-card"] | The panel on screen
+  2: button "Next" | The next panel
 ```
 
 ```shot ws-analytics-blocked
@@ -2186,7 +2187,7 @@ crop: viewport
 marks:
   1: [aria-label="Read blockage notes, by assignee"] button >> nth=0 | One person's blocked tasks
   2: region "Blockage details for Brice Mbarga" | Each task, its note and its wait
-  3: button "Open Task" >> nth=0 | Opens the task
+  3: [aria-label="Blockage details for Brice Mbarga"] button:has-text("Open Task") >> nth=0 | Opens the task
 ```
 
 ```shot ws-my-hr
@@ -2299,8 +2300,7 @@ marks:
   1: heading "Signature" | Your signature
   2: button "Draw" | Draw it here
   3: div.grid label:has-text("Upload") | Upload a scan or a photo
-  4: button "Paste an image" | Paste a copied picture
-  5: heading "Name Stamp" | Your name stamp
+  4: heading "Name Stamp" | Your name stamp
 ```
 
 ```shot ws-draw-signature
@@ -2369,8 +2369,7 @@ crop: viewport
 sources: client/src/components/settings/controls.tsx, client/src/components/ui/image-upload.tsx
 marks:
   1: text "Change Picture" | Choose a new profile picture
-  2: button "Paste an image" | Paste a picture you copied
-  3: text "Your passkeys" | Every passkey on your account
+  2: text "Your passkeys" | Every passkey on your account
 ```
 
 ```shot ws-security-password
@@ -2432,6 +2431,6 @@ marks:
   1: button "Revoke All Others" | Ends every sign-in but this one
   2: searchbox "Search sessions" | An IP, a device or a date
   3: [role="radiogroup"][aria-label="Session state"] | Active, Ended or Revoked
-  4: text "This Device" | The session you are using
+  4: row "This Device" | The session you are using
   5: button "Revoke" | Ends that one sign-in
 ```
