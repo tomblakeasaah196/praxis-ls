@@ -94,6 +94,51 @@ function isBrowserNoise(b) {
 const hostOnly = (v) => String(v || "").toLowerCase().split(":")[0].trim();
 
 /**
+ * How loud a browser report may be.
+ *
+ * Until 08/12/2026 every browser report was `error` (or `fatal` for a render
+ * crash). The browsers now report what they CAUGHT as well (owner's decision
+ * 2): a 5xx the server already recorded, an unreachable spell, a stale chunk.
+ * Those say which screen and how long, and must not each become an Open Fault
+ * or an alert, so the browser names a level and this route clamps it:
+ *
+ *   notice    recorded and counted, never emailed, not an Open Fault
+ *   warning   recorded, in the summary
+ *   error     an Open Fault (the default, as before)
+ *   fatal     ONLY a render crash (`fatal: true`), as before. A browser can
+ *             never name `fatal` here: the endpoint needs no sign-in, and the
+ *             urgent alerts already leave browser faults out for that reason
+ *             (monitoring-faults.service.js newFatal).
+ */
+const BROWSER_SEVERITIES = new Set(["notice", "warning", "error"]);
+
+function severityFor(b) {
+  if (b.fatal === true) return "fatal";
+  return BROWSER_SEVERITIES.has(b.severity) ? b.severity : "error";
+}
+
+/**
+ * Small flat facts the browser attaches (status, code, how long, which call).
+ * Hostile input: at most 16 keys, keys of a safe shape, primitive values only,
+ * strings clamped. Anything else is dropped, never echoed.
+ */
+function clampDetail(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return undefined;
+  const out = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(d)) {
+    if (n >= 16) break;
+    if (!/^[a-z][a-z0-9_]{0,39}$/i.test(k)) continue;
+    if (typeof v === "string") out[k] = v.slice(0, 300);
+    else if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === "boolean" || v === null) out[k] = v;
+    else continue;
+    n += 1;
+  }
+  return n ? out : undefined;
+}
+
+/**
  * Which tenant does this crash belong to?
  *
  * This endpoint is mounted at server.js:175, BEFORE the tenant routes, so
@@ -179,13 +224,15 @@ router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", 
 
   report(err, {
     origin: "browser",
-    severity: b.fatal === true ? "fatal" : "error",
+    severity: severityFor(b),
     route: str(b.route, 300),
     tenant: tenantSlugFor(req),
     request_id: req.request_id,
     extra: {
-      kind: str(b.kind, 40),                 // render | window | unhandledrejection
-      // `surface` (tenant-app | platform-console) — set by each frontend's
+      // render | window | unhandledrejection | boot | api | handled | shape |
+      // unreachable | chunk | worker | push | socket | call | upload | diagnostic
+      kind: str(b.kind, 40),
+      // `surface` (tenant-app | platform-console | public-web | service-worker), set by each frontend's
       // reporting client so a console-only bug is filterable apart from a
       // tenant-app bug, per doc/ERROR_HANDLING.md §7. Deliberately clamped
       // to 40 chars: a hostile client could otherwise write a novel here.
@@ -194,8 +241,9 @@ router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", 
       user_agent: str(req.headers["user-agent"], 300),
       url: str(b.url, 500),
       app_release: str(b.release, 100),
+      detail: clampDetail(b.detail),
     },
   });
 });
 
-module.exports = { router, isBrowserNoise };
+module.exports = { router, isBrowserNoise, severityFor, clampDetail };

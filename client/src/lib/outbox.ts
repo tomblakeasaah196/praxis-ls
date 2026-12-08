@@ -42,6 +42,7 @@
  */
 import { ApiError, isNetworkError, tenant } from "./api-client";
 import { tokenStore } from "./token-store";
+import { reportFailure } from "./fault-capture";
 import { onReconnect } from "./connection";
 import { queryClient, TENANT_KEY } from "./query-client";
 
@@ -328,6 +329,16 @@ async function runFlush(): Promise<FlushSummary> {
         const permanent = status >= 400 && status < 500 && !retryable;
         const attempts = entry.attempts + 1;
         if (permanent || attempts >= MAX_ATTEMPTS) {
+          // A write the person made offline will now never land. A refusal
+          // (4xx) is the server's decision and stays out; a write lost to our
+          // own failure (5xx, an unreadable answer, a bug) is reported, at
+          // `error` because what is lost is somebody's work.
+          reportFailure(e, {
+            where: "outbox",
+            severity: "error",
+            evenIfReported: true,
+            detail: { attempts, method: entry.method, path: entry.path },
+          });
           update(entry.id, { state: "rejected", attempts, lastError: message });
           rejected += 1;
         } else {

@@ -99,7 +99,11 @@ describe("inline script hashes", () => {
     const shell = path.join(repo, "client/index.html");
     const html = fs.readFileSync(shell, "utf8");
     expect(html).toMatch(/classList\.add\("dark"\)/);
-    expect(hashes.hashesForFile(shell)).toHaveLength(1);
+    // Two inline blocks since 08/12/2026: the boot beacon (first in <head>, so
+    // a page that never starts still reports) and the no-flash theme block.
+    // Each must be hashed, or the CSP refuses it and the beacon goes deaf.
+    expect(html).toMatch(/__praxisBootBeacon/);
+    expect(hashes.hashesForFile(shell)).toHaveLength(2);
     expect(
       fs.readFileSync(path.join(repo, "src/server.js"), "utf8"),
     ).toContain("client/dist/index.html");

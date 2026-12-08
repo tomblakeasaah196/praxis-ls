@@ -513,6 +513,10 @@ services:
     # `unless-stopped`, not `always`: it will not resurrect a container you
     # deliberately stopped during an incident.
     restart: unless-stopped
+    # Graceful stop (src/shared/http/drain.js): running requests finish and new
+    # ones go to the other api before the listener closes. Docker's 10 s
+    # default killed it mid-drain; the process backstop is 17 s.
+    stop_grace_period: 20s
     depends_on:
       puppeteer-preflight: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
@@ -582,6 +586,10 @@ services:
     # `unless-stopped`, not `always`: it will not resurrect a container you
     # deliberately stopped during an incident.
     restart: unless-stopped
+    # Graceful stop (src/shared/http/drain.js): running requests finish and new
+    # ones go to the other api before the listener closes. Docker's 10 s
+    # default killed it mid-drain; the process backstop is 17 s.
+    stop_grace_period: 20s
     depends_on:
       puppeteer-preflight: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
@@ -595,6 +603,8 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       PORT: "8080"
       ENABLE_WORKERS: "false"
+      # Its own file under ./logs, beside the primary's api.log (log-file.js).
+      LOG_FILE_NAME: api-standby
     ports:
       - "127.0.0.1:3001:8080"
     volumes:
@@ -641,6 +651,14 @@ services:
     # `unless-stopped`, not `always`: it will not resurrect a container you
     # deliberately stopped during an incident.
     restart: unless-stopped
+    # Fault c8cc52b5 (08/12/2026): Docker's default 10 s between SIGTERM and
+    # the kill was shorter than a tenant's mail sync, so every deploy that
+    # caught one killed it mid-read and the next worker reported it stalled.
+    # The worker waits up to SHUTDOWN_WAIT_MS (src/jobs/workers.js) for its
+    # jobs, then flushes telemetry; this must stay longer than both
+    # (tests/unit/worker-shutdown.test.js pins it). Nobody sees the worker
+    # restart, so the longer stop costs users nothing.
+    stop_grace_period: 2m
     depends_on:
       puppeteer-preflight: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
@@ -660,6 +678,16 @@ services:
       - ./uploads:/app/uploads
       - ./logs:/app/logs
       - ./data:/app/data
+    # Audit 08/12/2026: the worker had no healthcheck, so a stuck event loop
+    # looked "running". It touches /tmp/praxis-alive every 30 s
+    # (src/shared/observability/alive-file.js); older than two minutes is
+    # unhealthy, which the host collector reads into a fault.
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now() - require('fs').statSync('/tmp/praxis-alive').mtimeMs < 120000 ? 0 : 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
 volumes:
   praxis_pgdata:

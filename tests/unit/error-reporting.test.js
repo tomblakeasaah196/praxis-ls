@@ -499,3 +499,69 @@ describe("OBS-E2 — the browser can report", () => {
     expect(received[0]).not.toHaveProperty("unexpectedKey");
   });
 });
+
+/**
+ * Browser reports of what a screen CAUGHT (audit 08/12/2026, owner's decision
+ * 2). The browsers now say how loud a report is, because a 5xx the server
+ * already recorded, an unreachable spell or a stale chunk must not each become
+ * an Open Fault or an alert. The route clamps what a hostile client may claim.
+ */
+describe("08/12 — the browser names a level, the route clamps it", () => {
+  const { severityFor, clampDetail } = require("../../src/routes/client-errors");
+
+  it("keeps notice, warning and error; never lets a browser ask for fatal", () => {
+    expect(severityFor({ severity: "notice" })).toBe("notice");
+    expect(severityFor({ severity: "warning" })).toBe("warning");
+    expect(severityFor({})).toBe("error");
+    expect(severityFor({ severity: "fatal" })).toBe("error");
+    expect(severityFor({ severity: "anything" })).toBe("error");
+    // A render crash still says so the way it always has.
+    expect(severityFor({ fatal: true, severity: "notice" })).toBe("fatal");
+  });
+
+  it("keeps small flat facts and drops everything else", () => {
+    const d = clampDetail({
+      status: 502,
+      code: "BAD_RESPONSE",
+      ok: false,
+      none: null,
+      long: "x".repeat(1000),
+      nested: { a: 1 },
+      list: [1, 2],
+      "bad key!": "dropped",
+      nan: Number.NaN,
+    });
+    expect(d).toEqual({ status: 502, code: "BAD_RESPONSE", ok: false, none: null, long: "x".repeat(300) });
+    expect(clampDetail("text")).toBeUndefined();
+    expect(clampDetail([1])).toBeUndefined();
+    const many = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`k${i}`, i]));
+    expect(Object.keys(clampDetail(many))).toHaveLength(16);
+  });
+
+  it("sends a warning on with its detail, and keeps a notice out of the alert channel", async () => {
+    freshReporter();
+    const { router } = require("../../src/routes/client-errors");
+    const app = express();
+    app.use("/api", router);
+
+    await request(app).post("/api/client-errors").send({
+      message: "Server unreachable: gateway answered 502",
+      name: "Unreachable",
+      kind: "unreachable",
+      severity: "warning",
+      surface: "tenant-app",
+      detail: { duration_s: 42, last_status: 502 },
+    }).expect(204);
+    await request(app).post("/api/client-errors").send({
+      message: "GET /tenant/clients failed: 500 INTERNAL",
+      name: "ApiError",
+      kind: "api",
+      severity: "notice",
+    }).expect(204);
+    await settle();
+
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ origin: "browser", severity: "warning" });
+    expect(received[0].extra).toMatchObject({ kind: "unreachable", surface: "tenant-app", detail: { duration_s: 42, last_status: 502 } });
+  });
+});

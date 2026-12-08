@@ -32,6 +32,7 @@ import {
   previewUrlFor,
   type UploadProfile,
 } from "@/lib/image-compress";
+import { reportFailure } from "./fault-capture";
 
 export type UploadState =
   | "idle"
@@ -221,6 +222,10 @@ export function useUpload<T = unknown>({
         const aborted =
           controller.signal.aborted ||
           (err as { code?: string })?.code === "UPLOAD_ABORTED";
+        // A cancel is the person's choice and stays out; anything on our side
+        // (a 5xx, a gateway page, a stall, a bug in compression) is reported.
+        // Already-reported errors from the api client are not sent twice.
+        if (!aborted) reportFailure(err, { where: "upload", kind: "upload" });
         patch(item.id, {
           state: aborted ? "idle" : "error",
           percent: 0,

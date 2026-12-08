@@ -23,6 +23,7 @@ import * as React from "react";
 import { io, type Socket } from "socket.io-client";
 import { tokenStore } from "./token-store";
 import { tryRefresh } from "./api-client";
+import { reportClientError } from "./error-reporting";
 
 let socket: Socket | null = null;
 let authRetries = 0;
@@ -30,6 +31,44 @@ let authRetryTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Handshake refusals that a fresh access token cures (src/realtime/index.js). */
 const AUTH_ERRORS = new Set(["INVALID_TOKEN", "AUTH_REQUIRED"]);
+
+/**
+ * Connect failures that were not about the token, in a row.
+ *
+ * THE BLIND SPOT (audit 08/12/2026). The socket is websocket-only, and a
+ * non-auth connect error was ignored: socket.io retries by itself, chat falls
+ * back to polling, and a proxy that refuses the upgrade (or a server that
+ * rejects the handshake) left live notifications, rings and typing dead for
+ * everyone with nothing anywhere saying so. Reported ONCE per page after a few
+ * failures in a row on a device that says it is online, with socket.io's real
+ * reason, so a wifi blip during a reconnect is not a fault.
+ */
+const SOCKET_FAILURES_BEFORE_REPORT = 3;
+let socketFailures = 0;
+let socketReported = false;
+
+function noteConnectError(err: Error & { description?: unknown; type?: string; data?: unknown }): void {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  socketFailures += 1;
+  if (socketReported || socketFailures < SOCKET_FAILURES_BEFORE_REPORT) return;
+  socketReported = true;
+  const description =
+    typeof err.description === "object" && err.description
+      ? String((err.description as { message?: string }).message ?? "")
+      : String(err.description ?? "");
+  reportClientError({
+    kind: "socket",
+    name: "SocketConnectError",
+    message: `Live connection could not connect: ${err?.message || "unknown"}`,
+    severity: "warning",
+    fatal: false,
+    detail: {
+      attempts: socketFailures,
+      type: err?.type ?? null,
+      description: description.slice(0, 200) || null,
+    },
+  });
+}
 /** 2 s, 4 s, 8 s … capped at a minute: a server that keeps refusing is not
  *  hammered, and one that was only mid-deploy is back within seconds. */
 const retryDelay = (n: number) => Math.min(60_000, 2_000 * 2 ** Math.min(n, 5));
@@ -64,8 +103,10 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
     });
     s.on("connect", () => {
       authRetries = 0;
+      socketFailures = 0;
     });
     s.on("connect_error", (err: Error) => {
+      if (!AUTH_ERRORS.has(err?.message)) noteConnectError(err);
       // Network trouble: socket.io keeps retrying on its own (`s.active`).
       if (s.active || !AUTH_ERRORS.has(err?.message)) return;
       if (tokenStore.isLocked() || !tokenStore.getRefresh()) return;
@@ -84,6 +125,7 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
 export function disconnectCommsSocket() {
   clearTimeout(authRetryTimer);
   authRetries = 0;
+  socketFailures = 0;
   if (socket) {
     socket.disconnect();
     socket = null;

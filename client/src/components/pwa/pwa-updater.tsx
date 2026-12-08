@@ -16,6 +16,7 @@ import * as React from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { XIcon } from "@/components/ui/icons";
 import { useBranding } from "@/app/branding/branding-context";
+import { reportFailure } from "@/lib/fault-capture";
 import {
   applyPendingUpdate,
   checkForUpdate,
@@ -50,6 +51,16 @@ export function PwaUpdater() {
       // Non-fatal: the app works without the SW, just without offline/install.
 
       console.warn("[pwa] service worker registration failed", err);
+      // Reported since 08/12/2026: a failed registration means no offline
+      // writes, no install and no push on that device, and it was console-only.
+      // A browser that forbids workers (private windows) is not our fault.
+      const name = (err as { name?: string } | null)?.name;
+      if (name === "SecurityError") return;
+      reportFailure(err instanceof Error ? err : new Error(String(err)), {
+        where: "service worker registration",
+        kind: "worker",
+        severity: "warning",
+      });
     },
   });
 

@@ -36,9 +36,11 @@ function loadPrePaintScript(): string {
   );
   // Grab the first <script>…</script> that references our cache key — that
   // is the pre-paint IIFE. Any other script tag (module tag for main.tsx,
-  // future analytics, etc.) is skipped.
+  // future analytics, etc.) is skipped. The body may not cross a </script>:
+  // the boot beacon is an earlier inline <script>, and a lazy match from ITS
+  // opening tag would otherwise run on to the titlebar key and take both.
   const match = html.match(
-    /<script>([\s\S]*?praxis\.titlebar[\s\S]*?)<\/script>/,
+    /<script>((?:(?!<\/script>)[\s\S])*?praxis\.titlebar(?:(?!<\/script>)[\s\S])*?)<\/script>/,
   );
   if (!match) throw new Error("pre-paint script not found in index.html");
   return match[1];

@@ -393,6 +393,9 @@ function buildApp() {
 
   app.use(cors(buildCorsOptions()));
   app.use(requestIdMiddleware);
+  // A stopping process answers new requests 503 RESTARTING before any of our
+  // code runs, so nginx can hand them to the standby (src/shared/http/drain.js).
+  app.use(require("./shared/http/drain").drainGate);
   // OBS-L1/L3/T2: the HTTP access log. pino-http was a declared dependency
   // mounted nowhere, so there was no record of who called what, with what
   // status, or how long it took — and no log line anywhere carried a tenant.
@@ -1088,23 +1091,23 @@ function start() {
   // Monitoring: this process says it is alive once a minute (process_beat).
   if (!config.STANDBY_MODE) require("./shared/observability/process-beat").start("api");
   // Real-time layer (Smart Comms) attaches to the same HTTP server.
-  require("./realtime").initSocket(server);
+  const io = require("./realtime").initSocket(server);
   // Faults the previous process could not write before it ended (audit 08/12).
   if (!config.STANDBY_MODE) require("./shared/observability/error-store").replaySpill();
+  // Graceful stop (audit 08/12, Infra 1): finish what is running, answer new
+  // requests 503 so nginx sends them to the standby, then close and write the
+  // buffered faults and request stats. Order and deadlines: shared/http/drain.js.
+  let stopping = false;
   const shutdown = (sig) => {
-    logger.info({ sig }, "shutting down");
-    // Faults and request stats still buffered are written before the exit
-    // (audit 08/12): the minute around a restart was lost every time.
+    if (stopping) return;
+    stopping = true;
+    logger.info({ sig }, "shutting down: draining");
     const { flushTelemetry } = require("./shared/observability/shutdown-flush");
-    let exiting = false;
-    const done = () => {
-      if (exiting) return;
-      exiting = true;
-      flushTelemetry(3000).finally(() => process.exit(0));
-    };
-    server.close(done);
-    // Docker kills at 10 s; open sockets (socket.io) can hold close() past it.
-    setTimeout(done, 6000).unref();
+    require("./shared/http/drain")
+      .drainAndClose({ server, io, flush: flushTelemetry })
+      .finally(() => process.exit(0));
+    // Backstop under docker's stop_grace_period (20 s in docker-compose.yml).
+    setTimeout(() => process.exit(0), 17_000).unref();
   };
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));

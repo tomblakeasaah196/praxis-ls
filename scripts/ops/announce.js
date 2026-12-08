@@ -26,10 +26,13 @@ async function main() {
 
   const [first, ...rest] = text.split("\n");
   const alerts = require("../../src/services/platform/alert-routing.service");
+  // A failure's body carries the deploy's last lines of output (EXIT trap in
+  // deploy.sh), which can quote a connection string or a token.
+  const { scrub } = require("../../src/shared/observability/scrub");
   const r = await alerts.raise({
     event,
     subject: first.slice(0, 200),
-    detail: rest.join("\n").trim() || null,
+    detail: scrub(rest.join("\n").trim(), { max: 4000 }) || null,
     only: ["email"],
   });
   process.stdout.write(`announce: ${r.delivered ? "emailed" : `not emailed (${r.reason || "no recipient"})`}\n`);

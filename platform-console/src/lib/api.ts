@@ -7,6 +7,7 @@
 import type { DomainDnsRow, LoginResult, PlatformUser, SupportAttachment, SupportTicket } from "./types";
 
 import { reportReachable } from "./reachability";
+import { reportCaught } from "./error-reporting";
 
 const LS = { token: "praxis_pc_token", refresh: "praxis_pc_refresh", user: "praxis_pc_user" };
 
@@ -259,7 +260,21 @@ export class ApiError extends Error {
 type ReqOpts = { method?: string; body?: unknown; retry?: boolean };
 
 /** What nginx says when the API behind it is not running. */
-const GATEWAY_DOWN = new Set([502, 503, 504]);
+const GATEWAY_DOWN = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
+
+/**
+ * A body that is not the JSON we expected (audit 08/12/2026). `safeParse`
+ * turned it into null, so a 2xx with an HTML page in it rendered as "nothing
+ * here" and a failed one lost its reason. Now it is an ApiError(BAD_RESPONSE)
+ * with the real status, reported once as ours.
+ */
+function badResponse(status: number, path: string): ApiError {
+  const e = new ApiError(`The main server sent an answer this screen could not read (status ${status}).`);
+  e.code = "BAD_RESPONSE";
+  e.status = status;
+  reportCaught(e, `api ${path.split("?")[0]}`.slice(0, 80));
+  return e;
+}
 
 /** Errors carrying this code mean the main server did not answer at all. */
 export const MAIN_UNREACHABLE = "MAIN_UNREACHABLE";
@@ -316,6 +331,7 @@ export async function api<T = unknown>(path: string, opts: ReqOpts = {}): Promis
 
   const txt = await res.text();
   const json = txt ? safeParse<{ data?: T; error?: { code?: string; message?: string; fields?: Record<string, string[]> } }>(txt) : null;
+  if (txt && json === null) throw badResponse(res.status, path);
 
   if (!res.ok) {
     const err = (json && json.error) || {};
@@ -358,6 +374,7 @@ export async function apiUpload<T = unknown>(path: string, file: File, field = "
 
   const txt = await res.text();
   const json = txt ? safeParse<{ data?: T; error?: { code?: string; message?: string } }>(txt) : null;
+  if (txt && json === null) throw badResponse(res.status, path);
   if (!res.ok) {
     const err = (json && json.error) || {};
     const e = new ApiError(err.message || `Upload failed (${res.status})`);

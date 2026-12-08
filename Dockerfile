@@ -93,6 +93,12 @@ COPY packages/shared/package.json ./packages/shared/package.json
 COPY client/package.json client/package-lock.json* ./client/
 RUN npm install --prefix client --no-audit --no-fund
 COPY . .
+# The commit this bundle is built from, baked in as VITE_BUILD_SHA so every
+# browser fault report carries `release` (audit 08/12/2026: it was never set,
+# so "is this fault from the build we just shipped?" had no answer). Declared
+# after the install layer so a new commit does not invalidate that cache.
+ARG BUILD_SHA=""
+ENV VITE_BUILD_SHA=$BUILD_SHA
 RUN npm run build --prefix client
 
 # ---- Platform console build ----------------------------------------------
@@ -103,6 +109,12 @@ FROM base AS consolebuild
 COPY platform-console/package.json platform-console/package-lock.json* ./platform-console/
 RUN npm install --prefix platform-console --no-audit --no-fund
 COPY platform-console/ ./platform-console/
+# The commit this bundle is built from, baked in as VITE_BUILD_SHA so every
+# browser fault report carries `release` (audit 08/12/2026: it was never set,
+# so "is this fault from the build we just shipped?" had no answer). Declared
+# after the install layer so a new commit does not invalidate that cache.
+ARG BUILD_SHA=""
+ENV VITE_BUILD_SHA=$BUILD_SHA
 RUN npm run build --prefix platform-console
 
 # ---- Public web build ------------------------------------------------------
@@ -135,6 +147,12 @@ COPY packages/brand/package.json ./packages/brand/package.json
 COPY public-web/package.json public-web/package-lock.json* ./public-web/
 RUN npm ci --prefix public-web --no-audit --no-fund
 COPY . .
+# The commit this bundle is built from, baked in as VITE_BUILD_SHA so every
+# browser fault report carries `release` (audit 08/12/2026: it was never set,
+# so "is this fault from the build we just shipped?" had no answer). Declared
+# after the install layer so a new commit does not invalidate that cache.
+ARG BUILD_SHA=""
+ENV VITE_BUILD_SHA=$BUILD_SHA
 RUN npm run build --prefix public-web
 
 FROM base AS runtime

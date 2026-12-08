@@ -150,12 +150,16 @@ for svc in $WORKER_SERVICES; do
 done
 
 # Standby first, same order as a deploy: nginx keeps serving throughout.
+# shellcheck source=scripts/ops/planned-work.sh
+. scripts/ops/planned-work.sh
+planned_work start "rollback to ${TARGET:0:8}"
 echo "── rolling api-standby"
 docker compose up -d --no-build --no-deps --wait api-standby
 echo "── rolling api"
 docker compose up -d --no-build --no-deps --wait api
 echo "── rolling worker"
 docker compose up -d --no-build --no-deps worker
+planned_work end
 
 echo "── verifying readiness"
 READY=0
