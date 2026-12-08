@@ -26,6 +26,9 @@
 const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
+// The deploy log reads this script's lines; stdout, not console.log (no-console).
+const say = (line) => process.stdout.write(`${line}\n`);
+
 const GITHUB_TIMEOUT_MS = 10_000;
 
 function arg(name) {
@@ -59,13 +62,13 @@ async function prBodies(repo, numbers, token) {
         signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
       });
       if (!res.ok) {
-        console.log(`   PR #${n}: GitHub answered ${res.status}; its commit messages are still read`);
+        say(`   PR #${n}: GitHub answered ${res.status}; its commit messages are still read`);
         continue;
       }
       const pr = await res.json();
       out[n] = typeof pr.body === "string" ? pr.body : "";
     } catch (err) {
-      console.log(`   PR #${n}: GitHub did not answer (${err.name}); its commit messages are still read`);
+      say(`   PR #${n}: GitHub did not answer (${err.name}); its commit messages are still read`);
     }
   }
   return out;
@@ -76,31 +79,31 @@ async function main() {
   const repo = arg("repo");
   const commits = faults.parseGitLog(await readStdin());
   const prs = [...new Set(commits.map((c) => c.pr).filter(Boolean))];
-  console.log(`   ${commits.length} commit(s), ${prs.length} pull request(s) in this deploy`);
+  say(`   ${commits.length} commit(s), ${prs.length} pull request(s) in this deploy`);
   if (!commits.length) return 0;
 
   const bodies = await prBodies(repo, prs, process.env.FAULTS_GITHUB_TOKEN || "");
   const fixes = faults.fixesIn(commits, bodies, { repo });
   if (!fixes.length) {
-    console.log("   no Fixes-Fault lines: nothing to close");
+    say("   no Fixes-Fault lines: nothing to close");
     return 0;
   }
 
   const db = require("../../src/services/platform/db");
   try {
     for (const f of fixes) {
-      console.log(`   ${f.error_id} is named by ${f.pr ? `PR #${f.pr}` : `commit ${f.commit.slice(0, 8)}`}`);
+      say(`   ${f.error_id} is named by ${f.pr ? `PR #${f.pr}` : `commit ${f.commit.slice(0, 8)}`}`);
     }
     const closed = await faults.resolveByDeploy(fixes);
-    for (const c of closed) console.log(`   resolved ${c.id} (${c.tenant_slug || "platform"}) by PR #${c.pr || "?"}`);
-    console.log(`   ${closed.length} fault(s) resolved; an id not listed was not found or a deploy had already resolved it`);
+    for (const c of closed) say(`   resolved ${c.id} (${c.tenant_slug || "platform"}) by PR #${c.pr || "?"}`);
+    say(`   ${closed.length} fault(s) resolved; an id not listed was not found or a deploy had already resolved it`);
     return 0;
   } catch (err) {
-    console.log(`   ! could not close the faults: ${err.message}`);
+    say(`   ! could not close the faults: ${err.message}`);
     return 1;
   } finally {
     if (typeof db.close === "function") {
-      await db.close().catch((err) => console.log(`   (closing the database pool: ${err.message})`));
+      await db.close().catch((err) => say(`   (closing the database pool: ${err.message})`));
     }
   }
 }
@@ -109,7 +112,7 @@ if (require.main === module) {
   main()
     .then((code) => process.exit(code))
     .catch((err) => {
-      console.log(`   ! ${err.message}`);
+      say(`   ! ${err.message}`);
       process.exit(1);
     });
 }
