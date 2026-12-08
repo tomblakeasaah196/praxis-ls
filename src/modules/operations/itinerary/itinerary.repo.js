@@ -158,8 +158,10 @@ async function replace(client, dossierId, legs) {
 async function baseContexts(client, dossierIds) {
   if (!Array.isArray(dossierIds) || !dossierIds.length) return [];
   const { rows } = await client.query(
+    // The template through to_jsonb, so a tenant without 0673's column reads
+    // null and still gets a base from its places instead of failing the query.
     "SELECT d.dossier_id, d.place_receipt, d.pol, d.pod, d.place_delivery, d.pol_place_id, d.pod_place_id, " +
-      "st.itinerary_template FROM dossier d " +
+      "st.key AS service_type_key, to_jsonb(st) -> 'itinerary_template' AS itinerary_template FROM dossier d " +
       "LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
       "WHERE d.dossier_id = ANY($1::uuid[])",
     [dossierIds],

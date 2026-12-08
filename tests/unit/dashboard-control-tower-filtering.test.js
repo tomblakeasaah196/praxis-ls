@@ -154,6 +154,16 @@ describe("filters reach the database", () => {
     expect(cRail.state.params.some((p) => p.includes("RAIL"))).toBe(true);
   });
 
+  test("a transit service is classified by its key before its legs", async () => {
+    // Its itinerary now carries the inbound sailing as a main carriage; that
+    // vessel is not the service sold, so a hinterland file stays a road corridor.
+    const c = fakeClient();
+    await repo.controlTower(c, { mode: "LAND" });
+    const sql = pageSql(c);
+    expect(sql.indexOf("'%HINTERLAND%'")).toBeGreaterThan(-1);
+    expect(sql.indexOf("'%HINTERLAND%'")).toBeLessThan(sql.indexOf("l.leg_type = 'MAIN_CARRIAGE'"));
+  });
+
   test("the layer filter partitions movement from facility work", async () => {
     const movement = fakeClient();
     await repo.controlTower(movement, { layer: "MOVEMENT" });

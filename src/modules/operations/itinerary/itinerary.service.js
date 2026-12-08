@@ -42,6 +42,7 @@ const repo = require("./itinerary.repo");
 const geoPlace = require("../geo_place/geo_place.service");
 const geoRepo = require("../geo_place/geo_place.repo");
 const { AppError } = require("../../../utils/errors");
+const { serviceScope } = require("@praxis/shared");
 const { logger } = require("../../../config/logger");
 
 /* ── read side ────────────────────────────────────────────────────────────── */
@@ -388,6 +389,75 @@ function reconcile(current, computed) {
   return [...before, ...base, ...after];
 }
 
+/**
+ * 0673's template shapes, in code, because 0673 never reached most tenants.
+ *
+ * Service types are created by the 9080 SEED, and provisioning (and every
+ * sandbox wipe) runs every migration first and the seeds after. So 0673's UPDATE
+ * ran against an empty `service_type` table and every service type but rail
+ * (seeded by a migration, 11743) has `itinerary_template = '[]'`. That is why
+ * files opened with no legs at all, and why a base derived only from the column
+ * came out empty (report of 08/12/2026, second half). A tenant's own template,
+ * when it has one, still wins.
+ */
+const DEFAULT_TEMPLATES = {
+  SEA_FREIGHT_IMPORT: [{ leg_type: "MAIN_CARRIAGE", mode: "SEA" }, { leg_type: "CUSTOMS", mode: "OTHER", is_optional: true }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
+  SEA_FREIGHT_EXPORT: [{ leg_type: "MAIN_CARRIAGE", mode: "SEA" }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
+  AIR_FREIGHT_IMPORT: [{ leg_type: "MAIN_CARRIAGE", mode: "AIR" }, { leg_type: "CUSTOMS", mode: "OTHER", is_optional: true }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
+  AIR_FREIGHT_EXPORT: [{ leg_type: "MAIN_CARRIAGE", mode: "AIR" }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
+  HINTERLAND_TRANSIT: [{ leg_type: "INLAND_TRANSIT", mode: "LAND" }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
+  INLAND_TRANSPORTATION: [{ leg_type: "PICKUP", mode: "LAND" }, { leg_type: "INLAND_TRANSIT", mode: "LAND" }, { leg_type: "FINAL_DELIVERY", mode: "LAND" }],
+  END_TO_END_AIR_FREIGHT: [{ leg_type: "PICKUP", mode: "LAND" }, { leg_type: "MAIN_CARRIAGE", mode: "AIR" }, { leg_type: "CUSTOMS", mode: "OTHER" }, { leg_type: "FINAL_DELIVERY", mode: "LAND" }],
+  END_TO_END_SEA_FREIGHT: [{ leg_type: "PICKUP", mode: "LAND" }, { leg_type: "MAIN_CARRIAGE", mode: "SEA" }, { leg_type: "CUSTOMS", mode: "OTHER" }, { leg_type: "FINAL_DELIVERY", mode: "LAND" }],
+  PROJECT_CARGO: [{ leg_type: "MAIN_CARRIAGE", mode: "LAND", is_optional: true }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
+  RAIL_TRANSPORTATION: [{ leg_type: "PICKUP", mode: "LAND", is_optional: true }, { leg_type: "MAIN_CARRIAGE", mode: "RAIL" }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
+  RAIL_HINTERLAND_TRANSIT: [{ leg_type: "INLAND_TRANSIT", mode: "RAIL" }, { leg_type: "CUSTOMS", mode: "OTHER", is_optional: true }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
+  END_TO_END_RAIL_FREIGHT: [{ leg_type: "PICKUP", mode: "LAND" }, { leg_type: "MAIN_CARRIAGE", mode: "RAIL" }, { leg_type: "CUSTOMS", mode: "OTHER" }, { leg_type: "FINAL_DELIVERY", mode: "LAND" }],
+};
+
+/**
+ * The mode of a POL→POD leg a template does not declare. POL and POD are ports
+ * of loading and discharge, so it is a vessel unless the key says air or rail;
+ * a hinterland file's POL→POD is the inbound sailing, not its own road leg.
+ */
+function mainCarriageMode(key) {
+  const mode = serviceScope.modeFromKey(key);
+  if (mode === "AIR") return "AIR";
+  if (mode === "RAIL" && !/HINTERLAND|TRANSIT/i.test(String(key || ""))) return "RAIL";
+  return "SEA";
+}
+
+/**
+ * The template a file's base route is walked from.
+ *
+ * The tenant's own column first, then 0673's shape for the key, then a generic
+ * door-to-door shape for a service type a tenant invented. And whatever the
+ * template says, a file that names BOTH a POL and a POD gets that leg drawn: the
+ * Control Tower drew POL→POD for every file before it had legs, so a base that
+ * shows less than that is the route disappearing again. Hinterland transit is
+ * the case: its template starts at the POD (the port of entry), and its
+ * Shanghai → Douala sailing vanished from the map the moment the file got a leg.
+ */
+function templateFor(row) {
+  const key = String((row && row.service_type_key) || "").toUpperCase();
+  const own = row && Array.isArray(row.itinerary_template) ? row.itinerary_template : [];
+  let tpl = own.length
+    ? own
+    : DEFAULT_TEMPLATES[key] || [
+      { leg_type: "PICKUP", mode: "LAND", is_optional: true },
+      { leg_type: "MAIN_CARRIAGE", mode: mainCarriageMode(key), is_optional: true },
+      { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true },
+    ];
+  const pol = row && row.pol;
+  const pod = row && row.pod;
+  if (pol && pod && fold(pol) !== fold(pod) && !tpl.some((t) => t && t.leg_type === "MAIN_CARRIAGE")) {
+    let at = 0;
+    while (at < tpl.length && tpl[at] && tpl[at].leg_type === "PICKUP") at += 1;
+    tpl = [...tpl.slice(0, at), { leg_type: "MAIN_CARRIAGE", mode: mainCarriageMode(key) }, ...tpl.slice(at)];
+  }
+  return tpl;
+}
+
 /** Each file's base route, keyed by dossier id. Best-effort: a tenant missing a
  *  column still shows its stored legs, it just gets no base on top. */
 async function basesFor(client, dossierIds) {
@@ -400,7 +470,7 @@ async function basesFor(client, dossierIds) {
     return out;
   }
   rows.forEach((r) => {
-    if (r && r.dossier_id) out.set(r.dossier_id, legsFromTemplate(r.itinerary_template, r));
+    if (r && r.dossier_id) out.set(r.dossier_id, legsFromTemplate(templateFor(r), r));
   });
   return out;
 }
@@ -828,6 +898,7 @@ module.exports = {
   removeLeg,
   sync,
   reconcile,
+  templateFor,
   legsFromTemplate,
   projectLeg,
   LEG_TYPES: repo.LEG_TYPES,

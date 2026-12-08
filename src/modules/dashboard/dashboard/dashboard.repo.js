@@ -49,11 +49,17 @@ async function kpis(client) {
  * filtered, coloured and counted as a truck. The itinerary knows; the key is the
  * fallback for a file that has no structured legs yet.
  *
+ * A TRANSIT service is read from its key before its legs: its itinerary carries
+ * the inbound sailing (POL→POD) as a main carriage, and that vessel is not the
+ * service sold. A hinterland transit is a road (or rail) corridor.
+ *
  * OTHER is a real answer, not a failure: warehousing, brokerage and business
  * representation have no transport mode, and forcing one on them is how a
  * storage file ends up drawn as a shipping lane.
  */
 const MODE_EXPR = `COALESCE(
+  CASE WHEN st.key ILIKE '%HINTERLAND%' OR st.key ILIKE '%TRANSIT%' OR st.key ILIKE '%INLAND%'
+       THEN CASE WHEN st.key ILIKE '%RAIL%' THEN 'RAIL' ELSE 'LAND' END END,
   (SELECT l.mode FROM dossier_itinerary_leg l
     WHERE l.dossier_id = d.dossier_id AND l.leg_type = 'MAIN_CARRIAGE'
       AND l.mode IN ('AIR','SEA','LAND','RAIL')

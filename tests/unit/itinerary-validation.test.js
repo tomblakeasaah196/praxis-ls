@@ -859,3 +859,69 @@ describe("normalisation agrees with the catalogue", () => {
     expect(c.state.inserted[0].origin_place_id).toBe("gp-shanghai");
   });
 });
+
+/**
+ * The second half of the 08/12/2026 report. Service types are created by the
+ * 9080 SEED, which provisioning runs after every migration, so 0673's templates
+ * never reached a tenant's service types: the column is `[]`. A base derived
+ * only from it came out empty, and the files still showed no route.
+ */
+describe("templateFor: the base never shows less than the file names", () => {
+  const route = (row) =>
+    itinerary
+      .legsFromTemplate(itinerary.templateFor(row), row)
+      .filter((l) => l.origin)
+      .map((l) => `${l.leg_type} ${l.mode}: ${l.origin} → ${l.destination || "-"}`);
+
+  test("a sea import whose service type has an EMPTY template still gets its main carriage", () => {
+    expect(route({ service_type_key: "SEA_FREIGHT_IMPORT", itinerary_template: [], pol: "Nhava Sheva", pod: "Douala" })).toEqual([
+      "MAIN_CARRIAGE SEA: Nhava Sheva → Douala",
+      "CUSTOMS OTHER: Douala → -",
+    ]);
+  });
+
+  test("a hinterland transit draws the inbound sailing AND the road leg", () => {
+    // SLSTMNF7TCVX34HT: POL Shanghai, port of entry Douala, final destination Bria.
+    expect(route({ service_type_key: "HINTERLAND_TRANSIT", itinerary_template: [], pol: "Shanghai", pod: "Douala", place_delivery: "Bria, CAR" })).toEqual([
+      "MAIN_CARRIAGE SEA: Shanghai → Douala",
+      "INLAND_TRANSIT LAND: Douala → Bria, CAR",
+    ]);
+  });
+
+  test("…even when the tenant's own hinterland template has no main carriage", () => {
+    const own = [{ leg_type: "INLAND_TRANSIT", mode: "RAIL" }];
+    expect(route({ service_type_key: "RAIL_HINTERLAND_TRANSIT", itinerary_template: own, pol: "Shanghai", pod: "Douala", place_delivery: "Ngaoundéré" })).toEqual([
+      "MAIN_CARRIAGE SEA: Shanghai → Douala",
+      "INLAND_TRANSIT RAIL: Douala → Ngaoundéré",
+    ]);
+  });
+
+  test("an air file's undeclared main carriage flies", () => {
+    expect(route({ service_type_key: "CUSTOM_AIR_COURIER", itinerary_template: [], pol: "Paris", pod: "Douala" })).toEqual([
+      "MAIN_CARRIAGE AIR: Paris → Douala",
+    ]);
+  });
+
+  test("a service type a tenant invented gets a door-to-door walk of whatever it names", () => {
+    expect(route({ service_type_key: "TRUCKING_LOCAL", itinerary_template: [], place_receipt: "Douala", place_delivery: "Yaoundé" })).toEqual([
+      "FINAL_DELIVERY LAND: Douala → Yaoundé",
+    ]);
+  });
+
+  test("a tenant's own template still wins over the built-in one", () => {
+    const own = [{ leg_type: "MAIN_CARRIAGE", mode: "AIR" }];
+    expect(route({ service_type_key: "SEA_FREIGHT_IMPORT", itinerary_template: own, pol: "Shanghai", pod: "Douala" })).toEqual([
+      "MAIN_CARRIAGE AIR: Shanghai → Douala",
+    ]);
+  });
+
+  test("a file with no places has no base", () => {
+    expect(route({ service_type_key: "BUSINESS_REPRESENTATION", itinerary_template: [] })).toEqual([]);
+  });
+
+  test("end to end: the read returns the route for a file whose service type has no template", async () => {
+    const c = fakeClient({ template: [], dossier: { service_type_key: "SEA_FREIGHT_IMPORT", pol: "Shanghai", pod: "Douala" } });
+    const legs = await itinerary.list(c, "d-1");
+    expect(legs[0]).toMatchObject({ leg_type: "MAIN_CARRIAGE", origin: "Shanghai", destination: "Douala", source: "TEMPLATE", plottable: true });
+  });
+});
