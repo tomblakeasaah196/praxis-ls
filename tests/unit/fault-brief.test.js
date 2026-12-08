@@ -72,7 +72,9 @@ describe("the Fix Brief", () => {
     expect(text).toMatch(/In the PR body AND in a commit message/);
     expect(text).toMatch(/`npm run ci`/);
     expect(text).toMatch(/Never weaken, skip or delete a test/);
-    expect(text).toMatch(/May I merge it\?/);
+    expect(text).toMatch(/`gh pr merge <number> --auto --squash`/);
+    expect(text).toMatch(/Fix any check that fails/);
+    expect(text).not.toMatch(/drive CI|Merge when CI is green/);
     expect(text).toMatch(/## Do not touch/);
     expect(text).toMatch(/## When you finish/);
     expect(text).toMatch(/cannot reach our servers|assume you cannot/);
