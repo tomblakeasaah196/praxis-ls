@@ -37,9 +37,19 @@ vi.mock("@/components/ui/toast", () => ({
 vi.mock("@/lib/smartcomm-api", () => ({
   listChannels: vi.fn(async () => []),
 }));
-vi.mock("@/components/employee-picker", () => ({
-  EmployeePicker: () => null,
-}));
+// The people picker is the assignee lookup (item 44). Stood in for by one
+// button that picks a fixed login, so the raise can be asserted to carry it.
+vi.mock("../assignee-picker", async () => {
+  const actual = await vi.importActual<typeof import("../assignee-picker")>("../assignee-picker");
+  return {
+    ...actual,
+    AssigneePicker:({ label, onPick }: { label: string; onPick: (a: { user_id: string; full_name: string | null }) => void }) => (
+      <button type="button" onClick={() => onPick({ user_id: "u-9", full_name: "Grace Hopper" })}>
+        {label}
+      </button>
+    ),
+  };
+});
 
 import { BlockageSection } from "./task-blockage";
 import type { Task } from "../api";
@@ -123,6 +133,22 @@ describe("a task with no hold", () => {
     const vars = raiseMock.mock.calls[0][0];
     expect(vars.note).toBe("held at customs — network down");
     expect(vars.taskId).toBe("t1");
+  });
+});
+
+describe("telling someone about a hold", () => {
+  it("picks from the assignee lookup and sends the login it returns", async () => {
+    const user = userEvent.setup();
+    render(<BlockageSection task={task()} />);
+    await user.click(screen.getByRole("button", { name: /^Add Blockage$/i }));
+    await user.type(screen.getByLabelText("Blockage note"), "held at customs");
+    await user.click(screen.getByRole("button", { name: "Add Person" }));
+    // Picked twice, listed once.
+    await user.click(screen.getByRole("button", { name: "Add Person" }));
+    expect(screen.getAllByText("Grace Hopper")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: /Register Blockage/i }));
+    await waitFor(() => expect(raiseMock).toHaveBeenCalledTimes(1));
+    expect(raiseMock.mock.calls[0][0].notifyUserIds).toEqual(["u-9"]);
   });
 });
 

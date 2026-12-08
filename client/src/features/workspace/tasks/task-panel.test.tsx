@@ -634,13 +634,16 @@ describe("a Team task can be worked on at the reach it was opened at (item 17)",
     );
   });
 
-  it("adds a watcher at team reach", async () => {
+  it("adds a watcher at team reach, picked from the assignee lookup", async () => {
     const user = userEvent.setup();
     showAt(teamTask(), "team", {
-      "/employees": [{ employee_id: "e-9", full_name: "Grace Hopper", account_user_id: "u-9", is_active: true }],
+      "/workspace/tasks/assignees": [{ user_id: "u-9", full_name: "Grace Hopper" }],
     });
-    await user.click(await screen.findByRole("combobox", { name: "Add a Watcher" }));
+    await user.click(await screen.findByRole("button", { name: "Add a Watcher" }));
+    await user.type(await screen.findByRole("combobox", { name: "Add a Watcher" }), "Gra");
     await user.click(await screen.findByRole("option", { name: /Grace Hopper/ }));
+    // The lookup every My Workspace role holds, never the HR master (item 44).
+    expect(paths().some((p) => p.startsWith("/employees"))).toBe(false);
     await waitFor(() =>
       expect(callsTo(/\/tasks\/t-1\/watchers/)).toContainEqual({
         path: "/workspace/tasks/t-1/watchers?audience=team",
@@ -830,7 +833,8 @@ describe("the panel's write controls follow the grants (item 24, D1)", () => {
     expect(screen.getByRole("checkbox", { name: "Collect the packing list" })).toBeDisabled();
     expect(screen.queryByLabelText("New step")).toBeNull();
     expect(screen.queryByLabelText("New child task")).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Add a Watcher" })).toBeNull();
+    expect(screen.queryByLabelText("Add a Watcher")).toBeNull();
+    expect(screen.queryByText("Add a Watcher")).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove Ada Lovelace" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
   });
@@ -893,5 +897,34 @@ describe("deleting a parent says what happens to its children (item 30)", () => 
     await user.click(await screen.findByRole("button", { name: "Delete Task" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).not.toHaveTextContent(/child task/);
+  });
+});
+
+/*
+ * Item 44, the panel's half. The child quick-add's "Assigned To" and the
+ * watcher picker searched `/employees`, which needs HR's grant: for Operations
+ * they answered 403 and offered nobody. Both now read the assignee lookup.
+ */
+describe("the child quick-add assigns through the assignee lookup", () => {
+  it("names the picked person and posts their login with the child, at the page's reach", async () => {
+    const user = userEvent.setup();
+    showAt(task(), "team", {
+      "/workspace/tasks/assignees": [{ user_id: "u-9", full_name: "Grace Hopper" }],
+    });
+    await user.click(await screen.findByRole("button", { name: "Assigned To" }));
+    await user.type(await screen.findByRole("combobox", { name: "Assigned To" }), "Gra");
+    await user.click(await screen.findByRole("option", { name: /Grace Hopper/ }));
+    expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("New child task"), "Pay the duty{Enter}");
+    await waitFor(() =>
+      expect(callsTo(/\/tasks\/t-1\/children/)).toContainEqual(
+        expect.objectContaining({
+          path: "/workspace/tasks/t-1/children?audience=team",
+          method: "POST",
+          body: expect.objectContaining({ title: "Pay the duty", assigned_to: "u-9" }),
+        }),
+      ),
+    );
+    expect(paths().some((p) => p.startsWith("/employees"))).toBe(false);
   });
 });

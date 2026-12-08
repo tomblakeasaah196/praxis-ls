@@ -34,7 +34,8 @@ import { Input } from "@/components/ui/input";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { EmployeePicker } from "@/components/employee-picker";
+import { AssigneePicker } from "../assignee-picker";
+import { assigneeLabel } from "../assignees";
 import { errMsg } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
 import { listChannels, type Channel } from "@/lib/smartcomm-api";
@@ -274,19 +275,18 @@ export function BlockageSection({
             <p className="micro text-muted-foreground">
               Tell someone (they get a forced notification and a SmartComm message):
             </p>
-            <EmployeePicker
-              requireAccount
+            {/* The assignee lookup (active logins), not `/employees`, which
+                needs HR's grant and answered 403 to Operations (item 44). */}
+            <AssigneePicker
+              id="blockage-notify"
               label="Add Person"
-              exclude={new Set(people.map((p) => p.user_id))}
-              onPick={(emp) => {
-                const id = emp.account_user_id;
-                if (!id) return;
+              onPick={(a) =>
                 setPeople((prev) =>
-                  prev.some((p) => p.user_id === id)
+                  prev.some((p) => p.user_id === a.user_id)
                     ? prev
-                    : [...prev, { user_id: id, name: emp.full_name || emp.email || "Someone" }],
-                );
-              }}
+                    : [...prev, { user_id: a.user_id, name: assigneeLabel(a) }],
+                )
+              }
             />
             {people.map((p) => (
               <span key={p.user_id} className="mr-1 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">

@@ -32,7 +32,8 @@ import { DateField } from "@/components/ui/date-field";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { LoadingRow } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
-import { EmployeePicker } from "@/components/employee-picker";
+import { AssigneePicker } from "../assignee-picker";
+import { assigneeLabel } from "../assignees";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { ScreenError } from "@/components/connection/screen-error";
@@ -689,14 +690,13 @@ function ChildTasksSection({
             </span>
           ) : (
             <div className="min-w-[12rem] flex-1">
-              <EmployeePicker
+              <AssigneePicker
                 id="child-task-assignee"
                 label="Assigned To"
                 placeholder="Search staff…"
-                requireAccount
-                onPick={(e) => {
-                  setAssignedTo(e.account_user_id ?? null);
-                  setAssignedName(e.full_name ?? null);
+                onPick={(a) => {
+                  setAssignedTo(a.user_id);
+                  setAssignedName(assigneeLabel(a));
                 }}
               />
             </div>
@@ -1090,16 +1090,18 @@ function CollaborationSection({
 
       {!readOnly && (
       <div className="mt-2">
-        <EmployeePicker
+        {/* The assignee lookup, not `/employees`: that read needs HR's grant,
+            so for Operations this box answered 403 and offered nobody (the
+            item 44 defect, here as well as in the dialog). A watcher is a
+            login, which is exactly what the lookup returns. */}
+        <AssigneePicker
           id="task-watcher"
           label="Add a Watcher"
           placeholder="Search staff…"
-          requireAccount
-          exclude={new Set(watchers.map((w) => w.user_id))}
-          onPick={(e) => {
-            if (!e.account_user_id) return;
+          onPick={(a) => {
+            if (watchers.some((w) => w.user_id === a.user_id)) return;
             void addWatcher
-              .mutateAsync({ taskId: task.task_id, userId: e.account_user_id, audience })
+              .mutateAsync({ taskId: task.task_id, userId: a.user_id, audience })
               .catch((err) => toast.error(errMsg(err)));
           }}
         />

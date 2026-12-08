@@ -704,7 +704,8 @@ function shapeBlockage(r) {
     resolve_note: r.resolve_note || null,
     // A number of seconds (see BLOCKAGE_SELECT): the raw interval is an object
     // once node-postgres has parsed it, and a screen cannot print one.
-    due_shift_seconds: r.due_shift_seconds == null ? null : Number(r.due_shift_seconds),
+    due_shift_seconds:
+      r.due_shift_seconds === null || r.due_shift_seconds === undefined ? null : Number(r.due_shift_seconds),
   };
 }
 

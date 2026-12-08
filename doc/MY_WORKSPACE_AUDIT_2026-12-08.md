@@ -63,20 +63,20 @@ left is named), **OPEN**, **DEFERRED**.
 
 | # | Finding | Status | Note |
 |---|---|---|---|
-| 16 | Delete shown to all; only CEO/Super Admin held delete. | DONE | D1. `tests/unit/workspace-task-delete.test.js`. |
-| 17 | Task mutations sent no `audience`: "Task not found" from Team/Everyone. | DONE, NO TEST | Owed: a test that a Team task can be edited, stepped and watched. |
+| 16 | Delete shown to all; only CEO/Super Admin held delete. | DONE | D1. Verified 08/12; panel client test added. |
+| 17 | Task mutations sent no `audience`: "Task not found" from Team/Everyone. | DONE | Every panel request carries audience=team. |
 | 18 | Due time read in the browser's zone, posted as tenant wall time. | DONE, NO TEST | `tenantWallInput`. |
-| 19 | Board kept every Done task; cap notice counted Done as open. | DONE, NO TEST | Done = last 14 days. Owed: repo test. |
+| 19 | Board kept every Done task; cap notice counted Done as open. | DONE | Done = last 14 days; notice reads "200 of 230 tasks fit on the board." |
 | 20 | Past blockages "due date moved by [object Object]". | DONE | `due_shift_seconds`. |
-| 21 | Step deadlines date-only. | DONE, NO TEST | D2: DateTimeField in tenant zone. |
-| 22 | Board narrowed by file/assignee showed no chip. | PARTIAL | Chips with Clear in. Owed: test. |
-| 23 | Opening a child/parent reset view, search and audience. | DONE, NO TEST | `onOpenChild`. |
-| 24 | Write controls not gated; file picker needs MOD-29 view. | PARTIAL | Panel gated. Left: the board's Move menu and drag are not gated on `edit` (`task-board.tsx`); tests. |
-| 25 | Repeat wording plurals/ordinals; Every box snapped to 1 while typing; no unit. | DONE | `repeat.test.ts`; empty-box behaviour untested. |
+| 21 | Step deadlines date-only. | DONE | D2. |
+| 22 | Board narrowed by file/assignee showed no chip. | DONE | File, person and Me chips with Clear. |
+| 23 | Opening a child/parent reset view, search and audience. | DONE |  |
+| 24 | Write controls not gated; file picker needs MOD-29 view. | DONE | Fixed: board Move menu, drag and drop targets gated on MOD-00A edit; List view Move menu gated too. Empty column reads "Add a Task" (create only) or "Nothing here" (neither). |
+| 25 | Repeat wording plurals/ordinals; Every box snapped to 1 while typing; no unit. | DONE | repeat.test.ts. The empty Every box behaviour is still untested (minor). |
 | 26 | Blocked callout and blockage composer wording. | DONE | `task-blockage.test.tsx`. |
-| 27 | "Stop watching" for removing someone else; raw role tokens. | DONE | |
-| 28 | Empty board: two empty states; unstyled button. | DONE, NO TEST | |
-| 29 | Assorted wording ("1/1 child tasks", Assign To, "0–0 of 0", /tasks/new double title…). | PARTIAL | Left: `file-link-field.tsx` label still "Operations file"; tests. |
+| 27 | "Stop watching" for removing someone else; raw role tokens. | DONE |  |
+| 28 | Empty board: two empty states; unstyled button. | DONE |  |
+| 29 | Assorted wording ("1/1 child tasks", Assign To, "0–0 of 0", /tasks/new double title…). | DONE | Fixed: file-link-field label now "Operations File" (key existed on both sides). |
 | 30 | Deleting a parent left children half-orphaned; confirm silent. | DONE | `repo.detachChildren`. |
 
 ### Calendar (`client/src/features/workspace/calendar/*`, event backend)
@@ -113,13 +113,13 @@ left is named), **OPEN**, **DEFERRED**.
 
 | # | Finding | Status | Note |
 |---|---|---|---|
-| 51 | No employee record: page looked like a new employee's; buttons failed. | PARTIAL | Code in. Owed: test in `my-hr.test.tsx` (`/employees/mine` → `{ linked: false }`). |
-| 52 | Read errors shown as "Nothing is waiting on you"; advances error showed 0. | PARTIAL | Code in. Owed: test. |
-| 53 | Reviews: raw status; empty "I disagree" returned raw error. | DONE | |
-| 54 | Lifted sanction looked active (status pill); untranslated kinds. | PARTIAL | Pill in, test owed. Translation DEFERRED (item 5). |
-| 55 | No toast after a leave request or query answer. | PARTIAL | Code in. Owed: test. |
-| 56 | Wide tables scrolled sideways on a phone. | PARTIAL | Frozen first column. Owed: test in `attendance-history.test.tsx`. |
-| 57 | Appraisals off: Reviews tab showed raw "Feature … is off". | PARTIAL | Code in. Owed: test (`apiError(403, "...", "FEATURE_DISABLED")`). |
+| 51 | No employee record: page looked like a new employee's; buttons failed. | DONE | No code change needed. Unlinked account: callout, no Request Leave / Request an Advance. |
+| 52 | Read errors shown as "Nothing is waiting on you"; advances error showed 0. | DONE | No code change needed. |
+| 53 | Reviews: raw status; empty "I disagree" returned raw error. | DONE | Verified 08/12. New English strings have no French yet (item 5). |
+| 54 | Lifted sanction looked active (status pill); untranslated kinds. | DONE | Pill tested (Lifted / In Force). French for sanction kinds stays DEFERRED with item 5. |
+| 55 | No toast after a leave request or query answer. | DONE | Query toast reworded to match the leave one: "Response sent to HR." |
+| 56 | Wide tables scrolled sideways on a phone. | DONE | Test found a real bug, fixed: sticky headers used --surface, which no theme defines (see-through); now bg-secondary. HR Compare table also given the frozen first column. |
+| 57 | Appraisals off: Reviews tab showed raw "Feature … is off". | DONE | No code change needed. |
 
 ### My Signature
 

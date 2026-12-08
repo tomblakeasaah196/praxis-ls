@@ -202,3 +202,16 @@ describe("how much of itself the board is (item 19)", () => {
     expect(document.body).toHaveTextContent("Tasks finished in the last 14 days.");
   });
 });
+
+describe("a card's child count reads as words (item 29)", () => {
+  it("says \"1 of 1 child task done\", not \"1/1 child tasks\"", () => {
+    show({ board: { ...NONE, TO_DO: [{ ...TASK, child_count: 1, child_done_count: 1 } as Task] } });
+    expect(screen.getByText("1 of 1 child task done")).toBeInTheDocument();
+    expect(screen.queryByText(/\d\/\d child/)).toBeNull();
+  });
+
+  it("pluralises the count past one", () => {
+    show({ board: { ...NONE, TO_DO: [{ ...TASK, child_count: 3, child_done_count: 1 } as Task] } });
+    expect(screen.getByText("1 of 3 child tasks done")).toBeInTheDocument();
+  });
+});
