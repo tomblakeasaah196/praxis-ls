@@ -144,6 +144,7 @@ export function DeviceRingCard({
         ))}
       </ul>
       <div className="mt-4 flex flex-wrap items-center gap-3">
+        {/* @access:open rings the reader's own device: POST /smartcomm/calls/test-ring asks only for Calls `view`, which opening this screen already needs */}
         <Button
           size="sm"
           icon={null}

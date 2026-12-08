@@ -263,7 +263,7 @@ export function BankAccountsPage() {
               <TH>CoA</TH>
               <TH>{tr("Currency")}</TH>
               <TH>{tr("Status")}</TH>
-              <TH>{tr("Actions")}</TH>
+              {can("edit") && <TH>{tr("Actions")}</TH>}
             </TR>
           </THead>
           <TBody>
@@ -282,16 +282,18 @@ export function BankAccountsPage() {
                       {active ? "Active" : "Inactive"}
                     </Pill>
                   </TD>
-                  <TD>
-                    <Button
-                      size="sm"
-                      variant={active ? "outline" : "default"}
-                      loading={rowBusy === id}
-                      onClick={() => setActive(id, !active)}
-                    >
-                      {active ? "Deactivate" : "Activate"}
-                    </Button>
-                  </TD>
+                  {can("edit") && (
+                    <TD>
+                      <Button
+                        size="sm"
+                        variant={active ? "outline" : "default"}
+                        loading={rowBusy === id}
+                        onClick={() => setActive(id, !active)}
+                      >
+                        {active ? "Deactivate" : "Activate"}
+                      </Button>
+                    </TD>
+                  )}
                 </TR>
               );
             })}
@@ -299,12 +301,14 @@ export function BankAccountsPage() {
         </Table>
       )}
 
-      <NewAccountForm
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreated={reload}
-        entities={entities || []}
-      />
+      {can("create") && (
+        <NewAccountForm
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          onCreated={reload}
+          entities={entities || []}
+        />
+      )}
     </section>
   );
 }

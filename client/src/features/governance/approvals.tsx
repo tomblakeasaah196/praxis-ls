@@ -20,6 +20,7 @@ import { RowActions } from "@/components/ui/row-actions";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { AccessLink } from "@/components/ui/access-link";
 import { useFocusRow } from "@/lib/use-focus-row";
+import { useCan } from "@/lib/route-access";
 import { entityRoute } from "@praxis/shared";
 
 type ApprovalTask = {
@@ -36,6 +37,7 @@ type ApprovalTask = {
   leave_employee?: string | null;
   leave_starts?: string | null;
   leave_ends?: string | null;
+  module_key?: string | null;
 };
 const actTone = (s?: string | null): Tone => {
   const u = String(s || "").toUpperCase();
@@ -74,6 +76,10 @@ export function ApprovalsPage() {
   // `?focus=<approval id>`: arriving from a row in My Space's Awaiting Me
   // (B-06), the approval is scrolled to and ringed.
   const { focusId } = useFocusRow(rows);
+  // Acting is gated per TASK on the module that owns the record (`approve`
+  // there, for Validate as well), falling back to MOD-67 for a task with no
+  // module: approval-permission.js on the server.
+  const can = useCan("MOD-67");
 
   async function act(
     r: ApprovalTask,
@@ -179,6 +185,7 @@ export function ApprovalsPage() {
       label: "",
       render: (r) => {
         const id = idOf(r);
+        if (!can("approve", r.module_key || "MOD-67")) return null;
         return (
           <RowActions>
             {r.step_kind === "VALIDATE" && (

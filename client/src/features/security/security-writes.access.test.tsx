@@ -1,0 +1,97 @@
+/**
+ * SECURITY: A USER ROW'S WRITE BUTTONS FOLLOW MOD-67 `edit`.
+ *
+ * One real screen, end to end: Users. Invite, Password, Reset MFA and Edit post
+ * to `/users/:id/invite`, `/users/:id/password`, `/users/:id/2fa/reset` and
+ * `PATCH /users/:id`, each guarded by `requirePermission("MOD-67", "edit")`
+ * (app_user.routes.js). Opening the list needs `view`. Until 08/12/2026 all
+ * four were drawn for a role that could only read. Access opens the person to
+ * read, and stays for everyone.
+ */
+import { describe, it, expect, vi } from "vitest";
+import { screen } from "@testing-library/react";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import type { NavAccess } from "@/lib/nav-access";
+
+// Hoisted above every import below, which is why the screen is imported after.
+vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+import { UsersPage } from "./users";
+
+const USER = {
+  user_id: "u-1",
+  full_name: "Awa Ndiaye",
+  email: "awa@example.test",
+  status: "ACTIVE",
+  is_2fa_enabled: true,
+  last_login_at: "2026-12-01T10:00:00Z",
+};
+
+function open(access: Partial<NavAccess>, resolved = true) {
+  return renderScreen(
+    <ShellContext.Provider
+      value={{
+        access: {
+          modules: ["MOD-67"],
+          groups: [],
+          byGroup: {},
+          isCeo: false,
+          version: "v",
+          ...access,
+        },
+        ready: true,
+        resolved,
+        prefs: EMPTY_SHELL_PREFS,
+        setPrefs: () => {},
+        grantNotice: null,
+        dismissGrantNotice: () => {},
+      }}
+    >
+      <UsersPage />
+    </ShellContext.Provider>,
+    { path: "/governance/users", routes: { "/users": [USER], "/roles": [] } },
+  );
+}
+
+const row = async () => (await screen.findAllByText("Awa Ndiaye"))[0];
+const has = (name: string) => screen.queryAllByRole("button", { name }).length > 0;
+const WRITES = ["Invite", "Password", "Reset MFA", "Edit"];
+
+describe("Users: row writes follow MOD-67 edit", () => {
+  it("DRAWS NONE of them for a role that can only read the list", async () => {
+    open({ actions: {} });
+    await row();
+    for (const w of WRITES) expect(has(w), w).toBe(false);
+    expect(has("New user")).toBe(false);
+    // Reading the person stays.
+    expect(has("Access")).toBe(true);
+  });
+
+  it("draws them all for a role holding edit", async () => {
+    open({ actions: { "MOD-67": ["edit"] } });
+    await row();
+    for (const w of WRITES) expect(has(w), w).toBe(true);
+  });
+
+  it("is not satisfied by another action on the same module", async () => {
+    // `approve` sets a person's extra grants; it does not edit them.
+    open({ actions: { "MOD-67": ["approve", "create"] } });
+    await row();
+    for (const w of WRITES) expect(has(w), w).toBe(false);
+  });
+
+  it("draws them for the CEO", async () => {
+    open({ isCeo: true, actions: {} });
+    await row();
+    for (const w of WRITES) expect(has(w), w).toBe(true);
+  });
+
+  it("draws them while access is still unknown", async () => {
+    open({ actions: {} }, false);
+    await row();
+    for (const w of WRITES) expect(has(w), w).toBe(true);
+  });
+});

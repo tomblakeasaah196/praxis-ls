@@ -71,9 +71,11 @@ const isExpired = (c: api.Credential) =>
 function CredentialExpiry({
   credential,
   onSave,
+  disabled,
 }: {
   credential: api.Credential;
   onSave: (expiresOn: string | null) => void;
+  disabled?: boolean;
 }) {
   const initial = credential.expires_on
     ? String(credential.expires_on).slice(0, 10)
@@ -83,6 +85,7 @@ function CredentialExpiry({
   return (
     <DateField
       value={value}
+      disabled={disabled}
       onChange={setValue}
       onBlur={() => value !== initial && onSave(value || null)}
     />
@@ -91,6 +94,9 @@ function CredentialExpiry({
 
 export function WebsitePartnersPage() {
   const can = useCan("MOD-29");
+  // Every write here saves on blur or on press, all `edit` on MOD-29
+  // (site_settings.routes.js). A reader sees the fields locked and no buttons.
+  const editable = can("edit");
   const [partners, setPartners] = React.useState<api.Partner[] | null>(null);
   const [creds, setCreds] = React.useState<api.Credential[] | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -110,6 +116,9 @@ export function WebsitePartnersPage() {
   React.useEffect(load, [load]);
 
   async function run(fn: () => Promise<unknown>) {
+    // The fields save on blur; a reader tabbing through them must not fire a
+    // write the server refuses.
+    if (!editable) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -188,6 +197,7 @@ export function WebsitePartnersPage() {
                   <Field label={tr("Name")}>
                     <Input
                       defaultValue={p.name}
+                      readOnly={!editable}
                       onBlur={(e) =>
                         e.target.value !== p.name &&
                         run(() => api.updatePartner(p.partner_id, { name: e.target.value }))
@@ -198,6 +208,7 @@ export function WebsitePartnersPage() {
                     <select
                       className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
                       value={p.kind}
+                      disabled={!editable}
                       onChange={(e) =>
                         run(() =>
                           api.updatePartner(p.partner_id, {
@@ -220,6 +231,7 @@ export function WebsitePartnersPage() {
                     >
                       <Input
                         defaultValue={p.member_number ?? ""}
+                        readOnly={!editable}
                         maxLength={60}
                         onBlur={(e) =>
                           (e.target.value || null) !== (p.member_number ?? null) &&
@@ -246,6 +258,7 @@ export function WebsitePartnersPage() {
                   <Field label={tr("Who Cleared This Mark, and When")}>
                     <Input
                       defaultValue={p.permission_note ?? ""}
+                      readOnly={!editable}
                       placeholder={tr("Written clearance by email, 12 March 2026")}
                       onBlur={(e) =>
                         e.target.value !== (p.permission_note ?? "") &&
@@ -258,6 +271,7 @@ export function WebsitePartnersPage() {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-3">
+                  {editable && (
                   <Button
                     size="sm"
                     variant={p.is_active ? "outline" : "default"}
@@ -269,6 +283,7 @@ export function WebsitePartnersPage() {
                   >
                     {p.is_active ? tr("Hide from website") : tr("Show on website")}
                   </Button>
+                  )}
                   {p.is_active ? (
                     <Pill tone="ok">{tr("Shown")}</Pill>
                   ) : (
@@ -279,14 +294,16 @@ export function WebsitePartnersPage() {
                       {tr("Record who cleared it before showing it.")}
                     </span>
                   )}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => run(() => api.deletePartner(p.partner_id))}
-                  >
-                    {tr("Remove")}
-                  </Button>
+                  {editable && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => run(() => api.deletePartner(p.partner_id))}
+                    >
+                      {tr("Remove")}
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}
@@ -308,16 +325,18 @@ export function WebsitePartnersPage() {
           </Callout>
         }
       >
-        <div className="mb-4">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => run(() => api.createCredential({ name: tr("New certification") }))}
-          >
-            {tr("Add certification")}
-          </Button>
-        </div>
+        {editable && (
+          <div className="mb-4">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => run(() => api.createCredential({ name: tr("New certification") }))}
+            >
+              {tr("Add certification")}
+            </Button>
+          </div>
+        )}
         {!creds?.length ? (
           <p className="text-sm text-muted-foreground">{tr("None yet.")}</p>
         ) : (
@@ -328,6 +347,7 @@ export function WebsitePartnersPage() {
                   <Field label={tr("Name")}>
                     <Input
                       defaultValue={c.name}
+                      readOnly={!editable}
                       onBlur={(e) =>
                         e.target.value !== c.name &&
                         run(() => api.updateCredential(c.credential_id, { name: e.target.value }))
@@ -337,6 +357,7 @@ export function WebsitePartnersPage() {
                   <Field label={tr("Issued By")}>
                     <Input
                       defaultValue={c.issuer ?? ""}
+                      readOnly={!editable}
                       onBlur={(e) =>
                         run(() => api.updateCredential(c.credential_id, { issuer: e.target.value }))
                       }
@@ -345,6 +366,7 @@ export function WebsitePartnersPage() {
                   <Field label={tr("Reference Number")}>
                     <Input
                       defaultValue={c.identifier ?? ""}
+                      readOnly={!editable}
                       onBlur={(e) =>
                         run(() =>
                           api.updateCredential(c.credential_id, { identifier: e.target.value }),
@@ -355,6 +377,7 @@ export function WebsitePartnersPage() {
                   <Field label={tr("Expires")}>
                     <CredentialExpiry
                       credential={c}
+                      disabled={!editable}
                       onSave={(expiresOn) =>
                         run(() =>
                           api.updateCredential(c.credential_id, {
@@ -383,14 +406,16 @@ export function WebsitePartnersPage() {
                   ) : (
                     <Pill>{tr("Not shown")}</Pill>
                   )}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => run(() => api.deleteCredential(c.credential_id))}
-                  >
-                    {tr("Remove")}
-                  </Button>
+                  {editable && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => run(() => api.deleteCredential(c.credential_id))}
+                    >
+                      {tr("Remove")}
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}

@@ -221,7 +221,7 @@ export function DocumentTemplatesPage() {
               <TH>{tr("Name")}</TH>
               <TH>{tr("Type")}</TH>
               <TH>{tr("Status")}</TH>
-              <TH>{tr("Actions")}</TH>
+              {(can("edit") || can("delete")) && <TH>{tr("Actions")}</TH>}
             </TR>
           </THead>
           <TBody>
@@ -235,25 +235,31 @@ export function DocumentTemplatesPage() {
                   <TD className="text-sm">
                     <StatusPill status={String(v.status ?? "draft")} />
                   </TD>
-                  <TD>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => edit({ key, value: v })}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        loading={rowBusy === key}
-                        onClick={() => del(key)}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </TD>
+                  {(can("edit") || can("delete")) && (
+                    <TD>
+                      <div className="flex gap-2">
+                        {can("edit") && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => edit({ key, value: v })}
+                          >
+                            Edit
+                          </Button>
+                        )}
+                        {can("delete") && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            loading={rowBusy === key}
+                            onClick={() => del(key)}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    </TD>
+                  )}
                 </TR>
               );
             })}

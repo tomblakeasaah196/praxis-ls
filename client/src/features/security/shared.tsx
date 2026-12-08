@@ -138,6 +138,7 @@ export function ConfirmDelete({
           >
             Cancel
           </Button>
+          {/* @access:open the commit of a dialog opened only from behind the parent's own grant check (roles.tsx can("delete"), field-visibility.tsx can("approve")); the module is the caller's, by path */}
           <Button type="button" onClick={go} loading={busy}>
             Delete
           </Button>

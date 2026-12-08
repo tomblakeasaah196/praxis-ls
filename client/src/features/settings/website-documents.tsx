@@ -103,6 +103,12 @@ function Editor({
   const [failure, setFailure] = React.useState<string | null>(null);
   const [confirm, confirmElement] = useConfirm();
   const [keyTouched, setKeyTouched] = React.useState(!creating);
+  // Saving, publishing, withdrawing and deleting are all `edit` on MOD-29
+  // (site_brand.routes.js). A reader opens a document to read it and preview
+  // its PDF; the fields are locked and the writes are not drawn.
+  const can = useCan("MOD-29");
+  const editable = can("edit");
+  const locked = busy || !editable;
 
   const set = <K extends keyof api.DocumentDraft>(k: K, v: api.DocumentDraft[K]) => {
     setMessage(null);
@@ -259,17 +265,17 @@ function Editor({
             min={0}
             max={9999}
             value={String(form.sort_order ?? 100)}
-            disabled={busy}
+            disabled={locked}
             onChange={(e) => set("sort_order", Number(e.target.value || 0))}
           />
         </Field>
         <Field label={tr("Version")}>
-          <Input value={t("version_label")} maxLength={40} placeholder="1.0" disabled={busy} onChange={(e) => set("version_label", e.target.value)} />
+          <Input value={t("version_label")} maxLength={40} placeholder="1.0" disabled={locked} onChange={(e) => set("version_label", e.target.value)} />
         </Field>
         <Field label={tr("Effective From")}>
           <DateField
             value={t("effective_on")}
-            disabled={busy}
+            disabled={locked}
             onChange={(iso) => set("effective_on", iso || null)}
           />
         </Field>
@@ -277,7 +283,7 @@ function Editor({
           label={tr("Approved By")}
           about={tr("The role that approved the document, such as Managing Director. Printed on the page and the PDF. No signature is shown.")}
         >
-          <Input value={t("approved_by")} maxLength={120} disabled={busy} onChange={(e) => set("approved_by", e.target.value)} />
+          <Input value={t("approved_by")} maxLength={120} disabled={locked} onChange={(e) => set("approved_by", e.target.value)} />
         </Field>
       </div>
 
@@ -292,14 +298,14 @@ function Editor({
 
       <div className="mt-4 grid gap-4">
         <Field label={tr("Title")}>
-          <Input value={t(`title_${lang}`)} maxLength={160} disabled={busy} onChange={(e) => set(`title_${lang}` as keyof api.DocumentDraft, e.target.value)} />
+          <Input value={t(`title_${lang}`)} maxLength={160} disabled={locked} onChange={(e) => set(`title_${lang}` as keyof api.DocumentDraft, e.target.value)} />
           {errors[`title_${lang}`] ? <p role="alert" className="text-xs text-destructive">{errors[`title_${lang}`]}</p> : null}
         </Field>
         <Field
           label={tr("Summary")}
           about={tr("Two sentences shown under the title on the Trust and Compliance page and in search results.")}
         >
-          <Textarea rows={2} value={t(`summary_${lang}`)} maxLength={600} disabled={busy} onChange={(e) => set(`summary_${lang}` as keyof api.DocumentDraft, e.target.value)} />
+          <Textarea rows={2} value={t(`summary_${lang}`)} maxLength={600} disabled={locked} onChange={(e) => set(`summary_${lang}` as keyof api.DocumentDraft, e.target.value)} />
         </Field>
         <Field
           label={tr("Body")}
@@ -310,30 +316,34 @@ function Editor({
             className="font-mono text-[13px] leading-relaxed"
             value={t(`body_${lang}`)}
             maxLength={60000}
-            disabled={busy}
+            disabled={locked}
             onChange={(e) => set(`body_${lang}` as keyof api.DocumentDraft, e.target.value)}
           />
         </Field>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
-        <Button onClick={() => void save()} disabled={busy}>
-          {busy ? tr("Saving…") : tr("Save Draft")}
-        </Button>
-        <Button variant="outline" onClick={() => void publish()} disabled={busy}>
-          {doc && doc.status === "PUBLISHED" ? tr("Publish Again") : tr("Publish")}
-        </Button>
+        {editable && (
+          <>
+            <Button onClick={() => void save()} disabled={busy}>
+              {busy ? tr("Saving…") : tr("Save Draft")}
+            </Button>
+            <Button variant="outline" onClick={() => void publish()} disabled={busy}>
+              {doc && doc.status === "PUBLISHED" ? tr("Publish Again") : tr("Publish")}
+            </Button>
+          </>
+        )}
         {doc ? (
           <Button variant="ghost" onClick={() => void preview()} disabled={busy}>
             {tr("Preview PDF")}
           </Button>
         ) : null}
-        {doc && doc.published_at ? (
+        {doc && doc.published_at && editable ? (
           <Button variant="ghost" onClick={() => void withdraw()} disabled={busy}>
             {tr("Withdraw")}
           </Button>
         ) : null}
-        {doc && !doc.published_at ? (
+        {doc && !doc.published_at && editable ? (
           <Button variant="ghost" onClick={() => void remove()} disabled={busy}>
             {tr("Delete")}
           </Button>

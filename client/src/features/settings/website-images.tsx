@@ -31,6 +31,7 @@ import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { fileToDataUrl } from "@/lib/image-compress";
 import * as api from "@/lib/site-brand-api";
+import { useCan } from "@/lib/route-access";
 import { WebsiteNav } from "./website-nav";
 
 const PAGE_TITLE: Record<api.ImageSlot["page"], () => string> = {
@@ -74,6 +75,10 @@ function SlotRow({
   const [err, setErr] = React.useState<string | null>(null);
   const [savedAlt, setSavedAlt] = React.useState(false);
   const id = React.useId();
+  // Uploading, describing and removing a photograph are all `edit` on MOD-29
+  // (site_brand.routes.js). A reader sees the photograph and its description.
+  const can = useCan("MOD-29");
+  const editable = can("edit");
   const thumb = thumbUrl(slot);
   const altChanged = (altEn || "") !== (slot.alt_en || "") || (altFr || "") !== (slot.alt_fr || "");
 
@@ -135,7 +140,7 @@ function SlotRow({
             id={`${id}-prov`}
             className="h-9 w-full max-w-md rounded-md border border-input bg-card px-2 text-sm"
             value={provenance}
-            disabled={busy}
+            disabled={busy || !editable}
             onChange={(e) => setProvenance(e.target.value as api.ImageProvenance)}
           >
             <option value="owned">{tr("Ours: we took it")}</option>
@@ -144,28 +149,30 @@ function SlotRow({
           </select>
         </Field>
 
-        <ImageUpload<{ doc_id: string }>
-          profile="photo"
-          accept="image/png,image/jpeg,image/webp"
-          maxBytes={api.IMAGE_LIMITS.maxBytes}
-          disabled={busy}
-          label={slot.doc_id ? tr("Replace Photograph") : tr("Upload Photograph")}
-          hint={`JPEG, PNG or WebP · ${slot.aspect} · ${api.IMAGE_LIMITS.minWidth} px wide or more · ${mb(api.IMAGE_LIMITS.maxBytes)} MB`}
-          send={async (file, ctx) =>
-            api.uploadImage(
-              slot.key,
-              {
-                provenance,
-                data_url: await fileToDataUrl(file),
-                original_name: file.name,
-                alt_en: altEn.trim() || null,
-                alt_fr: altFr.trim() || null,
-              },
-              ctx.onProgress,
-            )
-          }
-          onAllComplete={() => onChanged()}
-        />
+        {editable && (
+          <ImageUpload<{ doc_id: string }>
+            profile="photo"
+            accept="image/png,image/jpeg,image/webp"
+            maxBytes={api.IMAGE_LIMITS.maxBytes}
+            disabled={busy}
+            label={slot.doc_id ? tr("Replace Photograph") : tr("Upload Photograph")}
+            hint={`JPEG, PNG or WebP · ${slot.aspect} · ${api.IMAGE_LIMITS.minWidth} px wide or more · ${mb(api.IMAGE_LIMITS.maxBytes)} MB`}
+            send={async (file, ctx) =>
+              api.uploadImage(
+                slot.key,
+                {
+                  provenance,
+                  data_url: await fileToDataUrl(file),
+                  original_name: file.name,
+                  alt_en: altEn.trim() || null,
+                  alt_fr: altFr.trim() || null,
+                },
+                ctx.onProgress,
+              )
+            }
+            onAllComplete={() => onChanged()}
+          />
+        )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
@@ -176,7 +183,7 @@ function SlotRow({
               id={`${id}-alt-en`}
               value={altEn}
               maxLength={200}
-              disabled={busy}
+              disabled={busy || !editable}
               onChange={(e) => {
                 setSavedAlt(false);
                 setAltEn(e.target.value);
@@ -188,7 +195,7 @@ function SlotRow({
               id={`${id}-alt-fr`}
               value={altFr}
               maxLength={200}
-              disabled={busy}
+              disabled={busy || !editable}
               onChange={(e) => {
                 setSavedAlt(false);
                 setAltFr(e.target.value);
@@ -197,17 +204,19 @@ function SlotRow({
           </Field>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" disabled={busy || !altChanged} onClick={() => void saveAlt()}>
-            {tr("Save Description")}
-          </Button>
-          {slot.doc_id ? (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove()}>
-              {tr("Remove Photograph")}
+        {editable && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" disabled={busy || !altChanged} onClick={() => void saveAlt()}>
+              {tr("Save Description")}
             </Button>
-          ) : null}
-          {savedAlt ? <span className="text-xs text-muted-foreground">{tr("Saved")}</span> : null}
-        </div>
+            {slot.doc_id ? (
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove()}>
+                {tr("Remove Photograph")}
+              </Button>
+            ) : null}
+            {savedAlt ? <span className="text-xs text-muted-foreground">{tr("Saved")}</span> : null}
+          </div>
+        )}
 
         {err ? (
           <p role="alert" className="text-xs text-destructive">

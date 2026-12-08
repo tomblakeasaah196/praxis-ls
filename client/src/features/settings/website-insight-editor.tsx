@@ -52,6 +52,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { slug as suggestSlug, isValidSlug } from "@/lib/slug";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
+import { useCan } from "@/lib/route-access";
 
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
 const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
@@ -126,6 +127,10 @@ function toDraft(row: api.InsightArticle): Draft {
 export function WebsiteInsightEditorPage() {
   const { articleId = "" } = useParams();
   const nav = useNavigate();
+  // Every write on an article (save, pin, cover, byline photo, gallery) is
+  // `edit` on MOD-29 (insight.routes.js). A reader opens it to read.
+  const can = useCan("MOD-29");
+  const editable = can("edit");
   const { data, error, loading, reload } = useResource(
     () => api.fetchInsight(articleId),
     [articleId],
@@ -402,9 +407,11 @@ export function WebsiteInsightEditorPage() {
             <Button variant="outline" onClick={leave}>
               {tr("All articles")}
             </Button>
-            <Button disabled={!canSave} loading={busy} onClick={save}>
-              {tr("Save")}
-            </Button>
+            {editable && (
+              <Button disabled={!canSave} loading={busy} onClick={save}>
+                {tr("Save")}
+              </Button>
+            )}
           </div>
         }
       />
@@ -497,17 +504,19 @@ export function WebsiteInsightEditorPage() {
                 {tr("Not on the home page.")}
               </span>
             )}
-            <Button
-              className="ms-auto"
-              variant={api.isPinned(data) ? "outline" : "default"}
-              disabled={busy || (!published && !api.isPinned(data))}
-              onClick={() => {
-                setPinError(null);
-                setPinning(true);
-              }}
-            >
-              {api.isPinned(data) ? tr("Edit pin") : tr("Pin to home page")}
-            </Button>
+            {editable && (
+              <Button
+                className="ms-auto"
+                variant={api.isPinned(data) ? "outline" : "default"}
+                disabled={busy || (!published && !api.isPinned(data))}
+                onClick={() => {
+                  setPinError(null);
+                  setPinning(true);
+                }}
+              >
+                {api.isPinned(data) ? tr("Edit pin") : tr("Pin to home page")}
+              </Button>
+            )}
           </div>
           {!published && !api.isPinned(data) && (
             <p className="mt-3 text-sm text-muted-foreground">
@@ -583,13 +592,15 @@ export function WebsiteInsightEditorPage() {
             </Callout>
           )}
         <div className="mt-4">
-          <FileDrop
-            {...fileDropProps(bylineUpload.items[0])}
-            onPick={onPickBylinePhoto}
-            accept={IMAGE_ACCEPT}
-            disabled={coverBusy || uploadBusy}
-            label={bylinePhotoId ? tr("Replace the photo") : tr("Add a byline photo")}
-          />
+          {editable && (
+            <FileDrop
+              {...fileDropProps(bylineUpload.items[0])}
+              onPick={onPickBylinePhoto}
+              accept={IMAGE_ACCEPT}
+              disabled={coverBusy || uploadBusy}
+              label={bylinePhotoId ? tr("Replace the photo") : tr("Add a byline photo")}
+            />
+          )}
           {bylinePhotoId && (
             <div className="mt-3 flex flex-wrap items-center gap-3">
               {published ? (
@@ -603,10 +614,12 @@ export function WebsiteInsightEditorPage() {
                   {tr("Stored: visible once the article is published")}
                 </span>
               )}
-              <Button size="sm" variant="outline" disabled={coverBusy || uploadBusy}
-                onClick={() => void onRemoveBylinePhoto()}>
-                {tr("Remove photo")}
-              </Button>
+              {editable && (
+                <Button size="sm" variant="outline" disabled={coverBusy || uploadBusy}
+                  onClick={() => void onRemoveBylinePhoto()}>
+                  {tr("Remove photo")}
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -616,15 +629,17 @@ export function WebsiteInsightEditorPage() {
         title={tr("Cover image")}
         desc="Shown on the Insights index and across the top of the article. Optional: an article without one reads as text, not as broken."
       >
-        <FileDrop
-          {...fileDropProps(coverUpload.items[0])}
-          onPick={onPickCover}
-          accept={IMAGE_ACCEPT}
-          disabled={coverBusy || uploadBusy}
-          label={coverId ? tr("Replace the cover") : tr("Add a cover")}
-          hint={tr("PNG, JPEG or WebP, up to 10 MB.")}
-          error={coverError || undefined}
-        />
+        {editable && (
+          <FileDrop
+            {...fileDropProps(coverUpload.items[0])}
+            onPick={onPickCover}
+            accept={IMAGE_ACCEPT}
+            disabled={coverBusy || uploadBusy}
+            label={coverId ? tr("Replace the cover") : tr("Add a cover")}
+            hint={tr("PNG, JPEG or WebP, up to 10 MB.")}
+            error={coverError || undefined}
+          />
+        )}
         {coverId && (
           <div className="mt-4 flex flex-wrap items-start gap-4">
             {/* A preview only where one can exist.
@@ -650,15 +665,17 @@ export function WebsiteInsightEditorPage() {
               <p className="font-mono text-xs text-muted-foreground">
                 {coverId.slice(0, 8)}…
               </p>
-              <Button
-                className="mt-2"
-                size="sm"
-                variant="outline"
-                disabled={coverBusy || uploadBusy}
-                onClick={() => setRemovingCover(true)}
-              >
-                {tr("Remove cover")}
-              </Button>
+              {editable && (
+                <Button
+                  className="mt-2"
+                  size="sm"
+                  variant="outline"
+                  disabled={coverBusy || uploadBusy}
+                  onClick={() => setRemovingCover(true)}
+                >
+                  {tr("Remove cover")}
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -668,18 +685,20 @@ export function WebsiteInsightEditorPage() {
         title={tr("Images in the article")}
         desc="Drawn as a grid below the text, in the order here. They cannot be placed between paragraphs: the article body is plain text on purpose, so images live in one strip underneath."
       >
-        <FileDrop
-          {...fileDropProps(galleryUpload.items[0])}
-          onPick={onPickGalleryImage}
-          accept={IMAGE_ACCEPT}
-          disabled={coverBusy || uploadBusy || gallery.length >= GALLERY_MAX}
-          label={tr("Add an image")}
-          hint={
-            gallery.length >= GALLERY_MAX
-              ? tr("That is the most an article can carry.")
-              : tr("PNG, JPEG or WebP, up to 10 MB.")
-          }
-        />
+        {editable && (
+          <FileDrop
+            {...fileDropProps(galleryUpload.items[0])}
+            onPick={onPickGalleryImage}
+            accept={IMAGE_ACCEPT}
+            disabled={coverBusy || uploadBusy || gallery.length >= GALLERY_MAX}
+            label={tr("Add an image")}
+            hint={
+              gallery.length >= GALLERY_MAX
+                ? tr("That is the most an article can carry.")
+                : tr("PNG, JPEG or WebP, up to 10 MB.")
+            }
+          />
+        )}
         {gallery.length > 0 && (
           <ul className="mt-4 space-y-2">
             {gallery.map((id, i) => (
@@ -701,36 +720,38 @@ export function WebsiteInsightEditorPage() {
                 <span className="font-mono text-xs text-muted-foreground">
                   {i + 1}. {id.slice(0, 8)}…
                 </span>
-                <div className="ms-auto flex items-center gap-1">
-                  <Button size="sm" variant="ghost" disabled={coverBusy || uploadBusy || i === 0}
-                    onClick={() => {
-                      const next = [...gallery];
-                      [next[i - 1], next[i]] = [next[i], next[i - 1]];
-                      void saveGallery(next);
-                    }}
-                  >
-                    {tr("Up")}
-                  </Button>
-                  <Button size="sm" variant="ghost"
-                    disabled={coverBusy || uploadBusy || i === gallery.length - 1}
-                    onClick={() => {
-                      const next = [...gallery];
-                      [next[i + 1], next[i]] = [next[i], next[i + 1]];
-                      void saveGallery(next);
-                    }}
-                  >
-                    {tr("Down")}
-                  </Button>
-                  {/* No confirmation on a single image, unlike the cover.
-                      Removing one of twelve is cheap to undo — upload it again —
-                      and a dialog on every thumbnail turns arranging a gallery
-                      into twelve dialogs. The file is archived, not deleted. */}
-                  <Button size="sm" variant="ghost" disabled={coverBusy || uploadBusy}
-                    onClick={() => void saveGallery(gallery.filter((g) => g !== id))}
-                  >
-                    {tr("Remove")}
-                  </Button>
-                </div>
+                {editable && (
+                  <div className="ms-auto flex items-center gap-1">
+                    <Button size="sm" variant="ghost" disabled={coverBusy || uploadBusy || i === 0}
+                      onClick={() => {
+                        const next = [...gallery];
+                        [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                        void saveGallery(next);
+                      }}
+                    >
+                      {tr("Up")}
+                    </Button>
+                    <Button size="sm" variant="ghost"
+                      disabled={coverBusy || uploadBusy || i === gallery.length - 1}
+                      onClick={() => {
+                        const next = [...gallery];
+                        [next[i + 1], next[i]] = [next[i], next[i + 1]];
+                        void saveGallery(next);
+                      }}
+                    >
+                      {tr("Down")}
+                    </Button>
+                    {/* No confirmation on a single image, unlike the cover.
+                        Removing one of twelve is cheap to undo — upload it again —
+                        and a dialog on every thumbnail turns arranging a gallery
+                        into twelve dialogs. The file is archived, not deleted. */}
+                    <Button size="sm" variant="ghost" disabled={coverBusy || uploadBusy}
+                      onClick={() => void saveGallery(gallery.filter((g) => g !== id))}
+                    >
+                      {tr("Remove")}
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
