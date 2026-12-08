@@ -135,7 +135,7 @@ const CHART_HELP = {
       "Open overdue tasks grouped by how long their deadlines have been missed. Bands rather than an average: one task a year late and nine a day late average to nothing anybody recognises.",
     matters:
       "Older bands signal growing delivery and escalation risk. A small old backlog can need more attention than a large new one.",
-    use: "Start with Over 30 days, then 8 to 30 days. Use Open the list to work from the oldest deadlines first.",
+    use: "Start with Over 30 Days, then 8 to 30 Days. Use Open the List to work from the oldest deadlines first.",
   },
   workload: {
     title: "Workload",
@@ -158,7 +158,7 @@ const CHART_HELP = {
       "Completed tasks grouped by elapsed time from creation to closure. The typical figure is the median, not the mean: one task that sat open all year would drag an average past every real value.",
     matters:
       "It shows how predictably work flows. A shift into older bands can expose hand-off or process friction before the backlog grows.",
-    use: "Watch the shape across periods, especially movement into 8 to 30 and Over 30 days. Read it with throughput; speed alone does not measure quality.",
+    use: "Watch the shape across periods, especially movement into 8 to 30 Days and Over 30 Days. Read it with throughput; speed alone does not measure quality.",
   },
   burndown: {
     title: "Burn-down",
@@ -448,8 +448,15 @@ export function AnalyticsPage() {
     // Computed on the TENANT's clock, not the browser's: the server reads a
     // zoneless value on the workplace timezone, and a laptop in another zone
     // must not shift which day the window starts on.
+    //
+    // "Last 7 Days" is seven days ENDING TODAY: today and the six before it.
+    // `to` is exclusive (tomorrow at midnight), so `from` is six days back, not
+    // seven; seven back counted eight days under a label promising seven.
     const today = tenantToday(timeZone);
-    return { from: addTenantDays(today, -Number(range)), to: addTenantDays(today, 1) };
+    return {
+      from: addTenantDays(today, -(Number(range) - 1)),
+      to: addTenantDays(today, 1),
+    };
   }, [range, timeZone]);
 
   const q = useWorkspaceAnalytics({
@@ -465,6 +472,26 @@ export function AnalyticsPage() {
   const data = q.data;
   const offered = data?.audiences ?? ["mine"];
   const effective = data?.audience ?? audienceParam ?? "mine";
+  /*
+   * WHO MAY PICK AN EMPLOYEE, AND FROM WHAT.
+   *
+   * Somebody who may measure only their own work has nobody else to pick, so
+   * the filter is not drawn for them at all. Somebody with a wider reach gets
+   * the staff search when they may read the employee master (MOD-02) it
+   * searches; without that grant the search answered 403 under the box, so
+   * they choose instead from the people this read already counted.
+   */
+  const can = useCan("MOD-02");
+  const mayPickEmployee = offered.length > 1;
+  const canSearchStaff = can("view");
+  const countedPeople = React.useMemo(
+    () =>
+      (data?.workload ?? [])
+        .filter((r): r is typeof r & { user_id: string } => Boolean(r.user_id))
+        .map((r) => ({ id: r.user_id, name: r.assignee_name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [data],
+  );
 
   function setParam(key: string, value: string | null) {
     const next = new URLSearchParams(params);
@@ -497,6 +524,12 @@ export function AnalyticsPage() {
    * The audience travels too. A drill-down that dropped it would show a
    * manager their own work under a figure computed across their team, and the
    * two would disagree for a reason nobody could see.
+   */
+  /*
+   * `extra` names WHICH rows the figure counted (`state` open, overdue,
+   * blocked or completed, a completion window, a person, a file), and the
+   * list filters on exactly that. A tile that opened `status=TO_DO` for
+   * "Open" left In Progress and In Review out of a figure that counted them.
    */
   function drillDown(extra: Record<string, string> = {}) {
     const search = new URLSearchParams({ view: "list" });
@@ -546,7 +579,7 @@ export function AnalyticsPage() {
             value={status}
             onChange={(e) => setParam("status", e.target.value || null)}
           >
-            <option value="">{tr("Every status")}</option>
+            <option value="">{tr("Every Status")}</option>
             {TASK_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {tr(STATUS_LABEL[s])}
@@ -561,7 +594,7 @@ export function AnalyticsPage() {
             value={priority}
             onChange={(e) => setParam("priority", e.target.value || null)}
           >
-            <option value="">{tr("Every priority")}</option>
+            <option value="">{tr("Every Priority")}</option>
             {TASK_PRIORITIES.map((p) => (
               <option key={p} value={p}>
                 {tr(PRIORITY_LABEL[p])}
