@@ -12,11 +12,12 @@
  * once, signs you out everywhere and makes you set a new password.
  */
 import * as React from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import i18n from "@/lib/i18n";
 import { PageHeader } from "@/components/data-list";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { SettingsCard } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -32,6 +33,8 @@ import { useAuth } from "@/app/auth/auth-context";
 import { useUpload } from "@/lib/use-upload";
 import { ApiError } from "@/lib/api-client";
 import { dateTimeFmt } from "@/lib/format";
+import { errCode, isFeatureDisabled } from "@/lib/use-resource";
+import { docTypeLabel } from "@/features/vault/signature-vocab";
 import * as api from "@/lib/my-signature-api";
 import type { SigningProof } from "@/lib/signing-proof";
 import { SignaturePad, type SignaturePadHandle } from "./signature-pad";
@@ -39,6 +42,17 @@ import { SignaturePad, type SignaturePadHandle } from "./signature-pad";
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 const lang = (): "fr" | "en" => (String(i18n.language || "").startsWith("en") ? "en" : "fr");
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Signing-history rows per page. One more is asked for, to know if there is a next. */
+const HISTORY_PAGE = 25;
+
+/**
+ * Upload is a choice beside Draw, so it looks like Draw: a secondary button,
+ * not an underlined link. The trigger is still the engine's `<label>` around
+ * its file input, so the preview, the percentage and the compression stay.
+ */
+const UPLOAD_BUTTON =
+  "btn-surface inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[11px] px-3 text-[13px] font-semibold transition-all focus-within:ring-2 focus-within:ring-ring";
 
 /**
  * One upload that waits for a proof: pick (or draw), preview, then Save asks
@@ -121,6 +135,7 @@ function MarkCard({
     if (!p) return;
     try {
       await api.removeMark(kind, p);
+      toast.success(isSignature ? tr("Your signature is removed.") : tr("Your name stamp is removed."));
       onChanged();
     } catch (e) {
       toast.error(message(e));
@@ -151,7 +166,7 @@ function MarkCard({
           <p className="text-sm text-muted-foreground">{isSignature ? tr("No signature yet.") : tr("No name stamp yet.")}</p>
         )}
         {current && !drawing && !item && (
-          <p className="micro">{tr("Set")} {dateTimeFmt(current.set_at)}</p>
+          <p className="micro">{tv("Set {{date}}", { date: dateTimeFmt(current.set_at) })}</p>
         )}
         {item && item.state !== "idle" && (
           <UploadProgress state={item.state} percent={item.percent} error={item.error} />
@@ -167,6 +182,7 @@ function MarkCard({
               variant="inline"
               accept={IMAGE_TYPES}
               disabled={busy}
+              triggerClassName={UPLOAD_BUTTON}
               trigger={current || item ? tr("Upload Another") : tr("Upload")}
               onPick={(files) => {
                 source.current = "UPLOADED";
@@ -244,6 +260,7 @@ function SealUpload({
           variant="inline"
           accept={IMAGE_TYPES}
           disabled={upload.busy}
+          triggerClassName={UPLOAD_BUTTON}
           trigger={company.seal || item ? tr("Upload Another") : tr("Upload Seal")}
           onPick={(files) => {
             upload.reset();
@@ -354,7 +371,18 @@ function History() {
   const { logout } = useAuth();
   const toast = useToast();
   const [confirm, confirmUi] = useConfirm();
-  const history = useQuery({ queryKey: ["my-signature", "history", lang()], queryFn: () => api.getHistory(lang()) });
+  /* A page at a time. It was one read capped at 200 with no pager, so the
+     201st signature was simply not on the screen that exists to show them all. */
+  const history = useInfiniteQuery({
+    queryKey: ["my-signature", "history", lang()],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => api.getHistory(lang(), { limit: HISTORY_PAGE + 1, offset: pageParam }),
+    getNextPageParam: (last, all) => (last.length > HISTORY_PAGE ? all.length * HISTORY_PAGE : undefined),
+  });
+  const rows = React.useMemo(
+    () => (history.data?.pages ?? []).flatMap((pg) => pg.slice(0, HISTORY_PAGE)),
+    [history.data],
+  );
 
   async function disown(row: api.HistoryRow) {
     const ok = await confirm({
@@ -383,9 +411,10 @@ function History() {
         <LoadingRow />
       ) : history.error ? (
         <Callout tone="bad">{message(history.error)}</Callout>
-      ) : !history.data?.length ? (
+      ) : !rows.length ? (
         <EmptyState title={tr("You have not signed anything yet.")} />
       ) : (
+        <>
         <Table>
           <THead>
             <TR>
@@ -401,11 +430,11 @@ function History() {
             </TR>
           </THead>
           <TBody>
-            {history.data.map((r) => (
+            {rows.map((r) => (
               <TR key={r.signature_id}>
                 <TD>
                   <div className="font-medium">{r.document_number || r.entity_ref}</div>
-                  <div className="micro">{r.doc_type}</div>
+                  <div className="micro">{docTypeLabel(r.doc_type)}</div>
                 </TD>
                 <TD className="whitespace-nowrap">{dateTimeFmt(r.signed_at)}</TD>
                 <TD>{r.assurance_words || ""}</TD>
@@ -425,6 +454,20 @@ function History() {
             ))}
           </TBody>
         </Table>
+        {history.hasNextPage && (
+          <div className="mt-3 flex justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              loading={history.isFetchingNextPage}
+              onClick={() => void history.fetchNextPage()}
+            >
+              {tr("Load More")}
+            </Button>
+          </div>
+        )}
+        </>
       )}
       {confirmUi}
     </SettingsCard>
@@ -440,14 +483,22 @@ export function MySignaturePage() {
     void qc.invalidateQueries({ queryKey: ["my-signature"] });
   };
   const userId = user?.user_id || "";
+  // The tenant has signatures switched off: say so, in words, instead of the
+  // gate's "Feature 'signatures' is off for this tenant", and draw no cards
+  // that every action on would refuse.
+  const off = isFeatureDisabled(errCode(mine.error));
 
   return (
     <section className={pageShell.wide}>
       <PageHeader
+        eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("My Signature")}
         description={tr("Your signature, your name stamp and the company seals you may apply. Only you can change them, after confirming it's you, and every change is emailed to you.")}
       />
-      {mine.error instanceof ApiError || mine.error ? (
+      <HubTabs />
+      {off ? (
+        <Callout tone="info">{tr("Signatures are not turned on for your company.")}</Callout>
+      ) : mine.error instanceof ApiError || mine.error ? (
         <Callout tone="bad">{message(mine.error)}</Callout>
       ) : mine.isLoading || !mine.data ? (
         <LoadingRow />

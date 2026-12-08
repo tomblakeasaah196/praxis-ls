@@ -107,7 +107,7 @@ describe("ParticipantsSection — the organiser's reading", () => {
     expect(screen.getByText(/Mme Biya/)).toBeTruthy();
     expect(screen.getByText("(outside the company)")).toBeTruthy();
     expect(screen.getByText(/View/)).toBeTruthy();
-    expect(screen.getByText(/organiser/)).toBeTruthy();
+    expect(screen.getByText("Organiser")).toBeTruthy();
   });
 
   it("gives the organiser the invite controls", () => {

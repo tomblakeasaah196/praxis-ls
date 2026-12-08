@@ -64,7 +64,7 @@ describe("My Security", () => {
 
   it("sits under My Workspace with its tabs, like the other sections", async () => {
     renderScreen(<MySecurityPage />, { routes: { "/sessions/mine": [] } });
-    expect(await screen.findByText("My Workspace")).toBeInTheDocument();
+    expect((await screen.findByRole("banner")).textContent).toMatch(/Hub › My Workspace/);
   });
 });
 

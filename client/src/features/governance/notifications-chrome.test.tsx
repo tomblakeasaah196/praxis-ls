@@ -106,7 +106,8 @@ describe("Notifications", () => {
 
   it("sits under My Workspace and does not name an internal subsystem", async () => {
     const { container } = show(["MOD-03"]);
-    await screen.findByRole("table"); console.log("DBG", container.querySelector("header")?.textContent);
+    await screen.findByRole("table");
+    expect(container.querySelector("header")?.textContent).toMatch(/Hub › My Workspace/);
     expect(container.textContent).not.toMatch(/Watch-the-Watcher/);
   });
 

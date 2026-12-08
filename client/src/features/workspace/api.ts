@@ -242,6 +242,9 @@ export type BoardCompleteness = {
   shown: number;
   limit: number;
   truncated: boolean;
+  /** How far back the Done column reaches, by completion date. Optional: a
+   *  board cached before the window shipped has none. */
+  done_window_days?: number;
 };
 
 export type Participant = {

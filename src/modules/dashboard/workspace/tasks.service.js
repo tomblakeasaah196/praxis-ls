@@ -620,7 +620,7 @@ async function listTasks(client, ctx, q = {}) {
  */
 async function getBoard(client, ctx, q = {}) {
   const audience = resolveAudience(ctx, q.audience);
-  const { board, total, shown, limit, truncated } = await repo.boardTasks(client, {
+  const { board, total, shown, limit, truncated, done_window_days } = await repo.boardTasks(client, {
     ...visibilityOf(ctx, audience),
     assignedTo: q.assigned_to === "me" ? ctx.user.user_id : q.assigned_to,
     dossierId: q.dossier_id,
@@ -639,7 +639,7 @@ async function getBoard(client, ctx, q = {}) {
     audience,
     audiences: audiencesFor(ctx),
     // The board's own completeness, named rather than implied.
-    completeness: { total, shown, limit, truncated },
+    completeness: { total, shown, limit, truncated, done_window_days },
   };
 }
 
@@ -1718,7 +1718,11 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
     );
   }
 
-  const eta = body.estimated_resolve_at || null;
+  // The estimate arrives from a DateTimeField as a zoneless wall time: read
+  // on the tenant's clock like every other time here, not on the database
+  // session's (which is UTC in a container), or it lands an hour out.
+  const timeZone = await timezoneOf(client);
+  const eta = toInstant(body.estimated_resolve_at, { timeZone, dateOnlyTime: "17:00:00" });
   const row = await repo.insertBlockage(client, {
     taskId,
     note: body.note,
@@ -1744,7 +1748,7 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
   // The estimate is printed as the tenant's DAY, day-first: an ISO slice of
   // the UTC instant is month-agnostic but reads as a different day for any
   // hold estimated to clear in the evening east of Greenwich.
-  const etaDay = eta ? tenantDay(eta, await timezoneOf(client)) : null;
+  const etaDay = eta ? tenantDay(eta, timeZone) : null;
   const message =
     `Blockage on "${task.title}": ${body.note}` +
     (etaDay ? ` (expected to clear by ${etaDay})` : "");

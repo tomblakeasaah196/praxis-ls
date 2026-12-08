@@ -170,6 +170,16 @@ export function TasksPage() {
   // would run that effect on every render.
   const offered = React.useMemo<Audience[]>(() => q.data?.audiences ?? ["mine"], [q.data]);
   const effective = q.data?.audience ?? audience;
+  // The file's reference, from any card on it: the board is already narrowed
+  // to that file, so every card carries the same one.
+  const boardFileRef = React.useMemo(() => {
+    if (!dossierId || !q.data?.board) return null;
+    for (const column of Object.values(q.data.board)) {
+      const hit = (column ?? []).find((t) => t.dossier_id === dossierId && t.dossier_ref);
+      if (hit) return hit.dossier_ref;
+    }
+    return null;
+  }, [dossierId, q.data]);
 
   // A deep link (`?task=<id>`) opens the panel on arrival, then the parameter
   // is stripped so a refresh does not reopen what the user has since closed.
@@ -297,6 +307,32 @@ export function TasksPage() {
           className="ml-auto max-w-md"
         />
       </div>
+
+      {/* The board honours the file and person a drill-down arrived with, so
+          it says so (audit item 22): a narrowing the reader cannot see is a
+          board that looks wrong. The List view draws its own. */}
+      {view === "board" && (dossierId || assignedTo) && (
+        <ul className="mb-4 flex flex-wrap items-center gap-2" aria-label="Board narrowed to">
+          {dossierId && (
+            <li className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
+              <span className="micro">Operations File</span>
+              <span className="num">{boardFileRef ?? "Selected file"}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => chooseFile(null)}>
+                Clear
+              </Button>
+            </li>
+          )}
+          {assignedTo && (
+            <li className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
+              <span className="micro">Assigned To</span>
+              <span>{assignedTo === "me" ? "Me" : assigneeName || "Selected employee"}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={clearAssignee}>
+                Clear
+              </Button>
+            </li>
+          )}
+        </ul>
+      )}
 
       {q.error ? (
         <ScreenError message={q.error.message} what="Your tasks" onRetry={() => void q.refetch()} />

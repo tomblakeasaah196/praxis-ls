@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { ApiError } from "@/lib/api-client";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -16,6 +17,11 @@ vi.mock("@/app/auth/auth-context", () => ({
 
 const overview = vi.fn();
 const history = vi.fn();
+const removeMark = vi.fn(async () => ({}));
+const proof = vi.fn(async () => ({ method: "password", token: "t" }));
+vi.mock("@/components/signing/use-signing-proof", () => ({
+  useSigningProof: () => [proof, null],
+}));
 const disown = vi.fn(async (id: string) => ({ signature_id: id }));
 const sealBoard = vi.fn(async () => ({ companies: [], people: [] }));
 vi.mock("@/lib/my-signature-api", async () => {
@@ -23,7 +29,8 @@ vi.mock("@/lib/my-signature-api", async () => {
   return {
     ...real,
     getMySignature: () => overview(),
-    getHistory: () => history(),
+    getHistory: (_lang: string, page?: { limit?: number; offset?: number }) => history(page),
+    removeMark: (...a: unknown[]) => removeMark(...a),
     disown: (id: string) => disown(id),
     getSealBoard: () => sealBoard(),
   };
@@ -100,5 +107,63 @@ describe("My Signature", () => {
     renderPage();
     expect(await screen.findByText("Company Seals")).toBeInTheDocument();
     await waitFor(() => expect(sealBoard).toHaveBeenCalled());
+  });
+
+  it("sits under My Workspace with its tabs, like the other sections", async () => {
+    renderPage();
+    await screen.findByText("197.210.44.12");
+    expect(screen.getByRole("banner").textContent).toMatch(/Hub › My Workspace/);
+  });
+
+  it("names the kind of document in words, not the stored code", async () => {
+    renderPage();
+    expect(await screen.findByText("Costing")).toBeInTheDocument();
+    expect(screen.queryByText("COSTING")).not.toBeInTheDocument();
+  });
+
+  it("draws Upload as a button beside Draw, not as a link", async () => {
+    renderPage();
+    const upload = (await screen.findAllByText("Upload"))[0];
+    expect(upload.closest("label")).toHaveClass("btn-surface");
+    expect(screen.getByRole("button", { name: "Draw" })).toBeInTheDocument();
+  });
+
+  it("dates a saved mark through one sentence, and confirms a removal", async () => {
+    const user = userEvent.setup();
+    overview.mockResolvedValue({
+      signature: { image: "data:image/png;base64,AA", set_at: "2026-11-20T10:00:00Z" },
+      name_stamp: null,
+      seals: [],
+      can_manage_seals: false,
+    });
+    renderPage();
+    expect(await screen.findByText(/^Set 20 Nov 2026/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove your signature?" });
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(removeMark).toHaveBeenCalled());
+    expect(await screen.findByText("Your signature is removed.")).toBeInTheDocument();
+  });
+
+  it("pages the history: one more row than the page says there is a next", async () => {
+    const user = userEvent.setup();
+    const page = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ ...ROW, signature_id: `s-${from + i}`, document_number: `DOC-${from + i}` }));
+    history.mockImplementation(async (p?: { offset?: number }) => (p?.offset ? page(26, 3) : page(1, 26)));
+    renderPage();
+    expect(await screen.findByText("DOC-25")).toBeInTheDocument();
+    expect(screen.queryByText("DOC-26")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Load More" }));
+    expect(await screen.findByText("DOC-28")).toBeInTheDocument();
+    expect(history).toHaveBeenLastCalledWith({ limit: 26, offset: 25 });
+    expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
+  });
+
+  it("says plainly when signatures are off for the company, with no cards", async () => {
+    overview.mockRejectedValue(new ApiError("FEATURE_DISABLED", "Feature 'signatures' is off for this tenant", 403));
+    renderPage();
+    expect(await screen.findByText("Signatures are not turned on for your company.")).toBeInTheDocument();
+    expect(screen.queryByText(/Feature 'signatures'/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Signing History")).not.toBeInTheDocument();
   });
 });

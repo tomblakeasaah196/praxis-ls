@@ -291,10 +291,20 @@ async function listTasks(client, { audience, userId, scopeIds, personalOnly, sta
  * rather than as a list in the order things happened to be written.
  */
 const BOARD_LIMIT = 200;
+/** How far back the board's Done column reaches, by completion (item 19). */
+const BOARD_DONE_DAYS = 14;
 
 async function boardTasks(client, { audience, userId, scopeIds, personalOnly, assignedTo, dossierId, q, limit = BOARD_LIMIT }) {
   const params = [];
-  const where = ["t.is_deleted = false", "t.status <> 'CANCELLED'"];
+  const where = [
+    "t.is_deleted = false",
+    "t.status <> 'CANCELLED'",
+    // The Done column is a WINDOW, not an archive (audit item 19): every task
+    // ever finished used to stay on the board, so a year in, Done held most
+    // of the 200 cards and pushed open work past the cap. The List view (the
+    // paged twin) still has all of them.
+    `(t.status <> 'DONE' OR t.completed_at >= now() - interval '${BOARD_DONE_DAYS} days')`,
+  ];
   if (assignedTo) { params.push(assignedTo); where.push(`t.assigned_to = $${params.length}`); }
   if (dossierId) { params.push(dossierId); where.push(`t.dossier_id = $${params.length}`); }
   // The same search the list answers, so Board↔List does not change what a
@@ -314,7 +324,8 @@ async function boardTasks(client, { audience, userId, scopeIds, personalOnly, as
   const { rows } = await client.query(
     `${TASK_SELECT_PAGED}
       WHERE ${where.join(" AND ")}
-      ORDER BY CASE t.priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END,
+      ORDER BY (t.status = 'DONE'),
+               CASE t.priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END,
                (t.due_at IS NULL), t.due_at ASC NULLS LAST, t.created_at DESC
       LIMIT $${limitParam}`,
     params,
@@ -329,7 +340,10 @@ async function boardTasks(client, { audience, userId, scopeIds, personalOnly, as
     board[r.status].push(card);
   }
   const total = rows.length ? Number(rows[0]._total) : 0;
-  return { board, total, shown: rows.length, limit, truncated: total > rows.length };
+  return {
+    board, total, shown: rows.length, limit, truncated: total > rows.length,
+    done_window_days: BOARD_DONE_DAYS,
+  };
 }
 
 /**

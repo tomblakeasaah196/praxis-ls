@@ -16,9 +16,9 @@ import type { Tone } from "@/components/ui/pill";
 import type { BoardColumn, ParticipantResponse, TaskPriority, TaskStatus } from "./api";
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
-  TO_DO: "To do",
-  IN_PROGRESS: "In progress",
-  IN_REVIEW: "In review",
+  TO_DO: "To Do",
+  IN_PROGRESS: "In Progress",
+  IN_REVIEW: "In Review",
   DONE: "Done",
   CANCELLED: "Cancelled",
 };
@@ -46,9 +46,9 @@ export const PRIORITY_TONE: Record<TaskPriority, Tone> = {
 };
 
 export const COLUMN_LABEL: Record<BoardColumn, string> = {
-  TO_DO: "To do",
-  IN_PROGRESS: "In progress",
-  IN_REVIEW: "In review",
+  TO_DO: "To Do",
+  IN_PROGRESS: "In Progress",
+  IN_REVIEW: "In Review",
   DONE: "Done",
 };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent, Deadline } from "../api";
-import { indexDeadlinesByDay, indexEventsByDay } from "./dates";
+import { DAY_LABELS, indexDeadlinesByDay, indexEventsByDay, isoDay, monthCells, weekCells } from "./dates";
 
 describe("Calendar tenant-day indexing", () => {
   const event = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
@@ -53,5 +53,29 @@ describe("Calendar tenant-day indexing", () => {
     expect(
       indexDeadlinesByDay([deadline], "Asia/Tokyo").has("2026-09-19"),
     ).toBe(true);
+  });
+});
+
+describe("Calendar weeks start on Monday (D3)", () => {
+  it("labels the columns Monday first, so a phone reads M T W T F S S", () => {
+    expect(DAY_LABELS.map((d) => d.charAt(0)).join(" ")).toBe("M T W T F S S");
+  });
+
+  it("opens a month grid on the Monday on or before the 1st", () => {
+    // 1 September 2026 is a Tuesday: the grid starts on Monday 31 August.
+    const cells = monthCells(2026, 8);
+    expect(cells).toHaveLength(42);
+    expect(isoDay(cells[0])).toBe("2026-08-31");
+    // A month that starts on a Monday starts on its own 1st (June 2026).
+    expect(isoDay(monthCells(2026, 5)[0])).toBe("2026-06-01");
+    // One that starts on a Sunday still needs the Monday before (November 2026).
+    expect(isoDay(monthCells(2026, 10)[0])).toBe("2026-10-26");
+  });
+
+  it("snaps a week to Monday to Sunday, a Sunday included", () => {
+    const week = weekCells(new Date(2026, 8, 20)); // Sunday the 20th
+    expect(isoDay(week[0])).toBe("2026-09-14");
+    expect(isoDay(week[6])).toBe("2026-09-20");
+    expect(isoDay(weekCells(new Date(2026, 8, 14))[0])).toBe("2026-09-14");
   });
 });

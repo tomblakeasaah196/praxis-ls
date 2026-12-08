@@ -433,8 +433,7 @@
     "client/src/features/support/support-page.tsx": 2,
     "client/src/features/wms/cycle-count.tsx": 1,
     "client/src/features/wms/equipment.tsx": 1,
-    "client/src/features/wms/location-360.tsx": 3,
-    "client/src/features/workspace/workspace-page.tsx": 2
+    "client/src/features/wms/location-360.tsx": 3
   },
   "mapLabel": {
     "client/src/components/document-view.tsx": 1,

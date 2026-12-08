@@ -88,3 +88,40 @@ export const statusTone = (status: unknown): Tone =>
   (typeof status === "string" && Object.prototype.hasOwnProperty.call(TONES, status)
     ? TONES[status]
     : "mute");
+
+/**
+ * The kind of document a signature is on, in words. The history used to print
+ * the stored code (`TRANSIT_ORDER`) under each document number. A code with no
+ * entry here falls back to `docTypeLabel`'s sentence-cased reading of it.
+ */
+export const DOC_TYPE_LABEL: Record<string, string> = dict({
+  FINAL_INVOICE: "Invoice",
+  PROFORMA_ADVANCE: "Proforma advance",
+  QUOTATION: "Quotation",
+  PROPOSAL: "Proposal",
+  PURCHASE_ORDER: "Purchase order",
+  PURCHASE_REQUEST: "Purchase request",
+  DELIVERY_NOTE: "Delivery note",
+  TRANSIT_ORDER: "Transit order",
+  EMPLOYMENT_CONTRACT: "Employment contract",
+  PAYSLIP: "Payslip",
+  COSTING: "Costing",
+  CASH_REQUEST: "Cash request",
+  CREDIT_NOTE: "Credit note",
+  SUPPLIER_INVOICE: "Supplier invoice",
+  PAYMENT_RECEIPT: "Payment receipt",
+  CASH_PAYMENT_RECEIPT: "Cash payment receipt",
+  GOODS_RECEIVED: "Goods received note",
+  GRN: "Goods received note",
+  WORK_ORDER: "Work order",
+  TRIP_SHEET: "Trip sheet",
+  SALARY_ADVANCE_AGREEMENT: "Salary advance agreement",
+});
+
+export function docTypeLabel(code: unknown): string {
+  const known = look(DOC_TYPE_LABEL, code);
+  if (known) return known;
+  if (typeof code !== "string" || !code) return "";
+  const s = code.replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

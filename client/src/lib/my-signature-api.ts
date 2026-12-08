@@ -72,8 +72,15 @@ export const getMySignature = () => tenant<MySignature>("/my-signature");
 export const getApplyOptions = (docType: string) =>
   tenant<ApplyOptions>(`/my-signature/apply-options?doc_type=${encodeURIComponent(docType)}`);
 
-export const getHistory = (lang: "fr" | "en") =>
-  tenant<HistoryRow[]>(`/my-signature/history?lang=${lang}&limit=200`);
+/**
+ * One page of your signing history, newest first. The server takes `limit`
+ * (at most 200) and `offset` and sends no total, so a caller that wants to
+ * know whether there is more asks for one row beyond its page.
+ */
+export const getHistory = (lang: "fr" | "en", page: { limit?: number; offset?: number } = {}) =>
+  tenant<HistoryRow[]>(
+    `/my-signature/history?lang=${lang}&limit=${page.limit ?? 25}&offset=${page.offset ?? 0}`,
+  );
 
 export const setMark = (
   kind: MarkKind,

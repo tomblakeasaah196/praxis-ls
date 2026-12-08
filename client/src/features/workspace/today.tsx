@@ -43,6 +43,8 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { dateFmt, humanizeRef, money, num } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
+import { errMsg } from "@/lib/use-resource";
+import { useToast } from "@/components/ui/toast";
 import { notificationLink } from "@/lib/notification-link";
 import { RecentActivity } from "@/features/dashboard/components/recent-activity";
 import {
@@ -193,18 +195,19 @@ export function TodayPage() {
   const [taskOpen, setTaskOpen] = React.useState(false);
   const [eventOpen, setEventOpen] = React.useState(false);
 
-  /** Opening an alert reads it, as the bell does. A failure is reconciled by
-   *  the next read of the list, so it is not worth a message of its own. */
+  /** Opening an alert reads it, as the bell does. The list is re-read either
+   *  way, so a failure leaves the alert where it was and says so. */
+  const toast = useToast();
   const markRead = React.useCallback(
     async (id: string) => {
       try {
         await tenant(`/notifications/${encodeURIComponent(id)}/read`, { method: "POST" });
-      } catch {
-        /* @silent:transient the next read of the list reconciles it */
+      } catch (err) {
+        toast.error(errMsg(err));
       }
       void queryClient.invalidateQueries({ queryKey: ["workspace", "alerts"] });
     },
-    [queryClient],
+    [queryClient, toast],
   );
 
   const alertsPanel = (
