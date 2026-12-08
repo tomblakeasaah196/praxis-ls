@@ -17,8 +17,13 @@
  * — the panels and the day list ARE the source of truth, so no number test.)
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import * as React from "react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import type { NavAccess } from "@/lib/nav-access";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
 
@@ -51,14 +56,37 @@ vi.mock("./hooks", async () => {
   const actual = await vi.importActual<typeof import("./hooks")>("./hooks");
   return {
     ...actual,
-    useDay: (args: unknown) => useDayMock(args),
+    useDay: (args: unknown, opts: unknown) => useDayMock(args, opts),
   };
 });
 
 import { TodayPage } from "./today";
 
-const view = () =>
-  render(
+/** Where the router is, so a test can see where a click went. */
+function Where() {
+  const loc = useLocation();
+  return <output data-testid="where">{loc.pathname + loc.search}</output>;
+}
+
+/** The shell answering for one role; `undefined` leaves it unresolved, which
+ *  offers everything (the default for the tests that are not about access). */
+const accessOf = (modules: string[], actions?: Record<string, string[]>): NavAccess => ({
+  modules,
+  actions,
+  groups: [],
+  byGroup: {},
+  isCeo: false,
+  version: modules.join("|"),
+});
+
+const view = (access?: NavAccess) => {
+  const page = (
+    <MemoryRouter initialEntries={["/workspace/today"]}>
+      <TodayPage />
+      <Where />
+    </MemoryRouter>
+  );
+  return render(
     <QueryClientProvider
       client={
         new QueryClient({
@@ -67,12 +95,27 @@ const view = () =>
       }
     >
       <ToastProvider>
-        <MemoryRouter>
-          <TodayPage />
-        </MemoryRouter>
+        {access ? (
+          <ShellContext.Provider
+            value={{
+              access,
+              ready: true,
+              resolved: true,
+              prefs: EMPTY_SHELL_PREFS,
+              setPrefs: () => {},
+              grantNotice: null,
+              dismissGrantNotice: () => {},
+            }}
+          >
+            {page}
+          </ShellContext.Provider>
+        ) : (
+          page
+        )}
       </ToastProvider>
     </QueryClientProvider>,
   );
+};
 
 const MINE = {
   approvals_awaiting_me: [
@@ -176,7 +219,7 @@ describe("Today — the approvals and alerts roll-up", () => {
   it("mounts the self-scoped Recent activity widget beside the day", async () => {
     view();
     // The reused widget renders its own heading even while its feed is empty.
-    await screen.findByRole("heading", { name: "Recent activity" });
+    await screen.findByRole("heading", { name: "Recent Activity" });
     // It pulls the caller's own feed, not a tenant-wide log.
     expect(apiPaged).toHaveBeenCalledWith("/tenant/audit/my-feed?page=1");
     // An empty feed shows the widget's honest empty state rather than a crash.
@@ -190,8 +233,11 @@ describe("Today — the approvals and alerts roll-up", () => {
     await screen.findByText("DOSS-9");
     expect(screen.getByText(/Fuel for the Douala run/)).toBeTruthy();
 
+    // The sheet's own deep link (reconciliation.tsx reads `dossier` and
+    // `line`). The old `/costing/reconciliation/d1` matched no route and
+    // landed on the Control Tower.
     const upload = screen.getByRole("link", { name: /Upload/ });
-    expect(upload.getAttribute("href")).toBe("/costing/reconciliation/d1?line=c1");
+    expect(upload.getAttribute("href")).toBe("/costing/reconciliation?dossier=d1&line=c1");
   });
 
   it("says so when nothing is owed", async () => {
@@ -244,8 +290,8 @@ describe("Today — the approvals and alerts roll-up", () => {
     view();
     await screen.findByText("Purchase request PR-1042");
 
-    const queue = screen.getByRole("link", { name: /Open queue/ });
-    const all = screen.getByRole("link", { name: /All notifications/ });
+    const queue = screen.getByRole("link", { name: /Open Queue/ });
+    const all = screen.getByRole("link", { name: /All Notifications/ });
     expect(queue.getAttribute("href")).toBe("/governance/approvals");
     expect(all.getAttribute("href")).toBe("/workspace/notifications");
   });
@@ -349,7 +395,7 @@ describe("Today — one panel's failure stays one panel's failure", () => {
     expect(screen.getByRole("button", { name: /Retry/ })).toBeTruthy();
     expect(await screen.findByText("Purchase request PR-1042")).toBeTruthy();
     expect(screen.getByText("Container left the yard")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Recent activity" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Recent Activity" })).toBeTruthy();
     expect(screen.getByText("DOSS-9")).toBeTruthy();
 
     // The hub did not crash: the header and the other panels are still on the page.

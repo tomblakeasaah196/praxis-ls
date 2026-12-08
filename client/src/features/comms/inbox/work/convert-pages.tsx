@@ -188,10 +188,24 @@ export function TaskNewPage() {
     () => ({ title: seed.subject, description: seed.details }),
     [seed.subject, seed.details],
   );
+  // No shell heading or printed sentence here: the task form is a dialog
+  // with its own "New Task" title, so the shell printed the title twice and
+  // a paragraph under it (audit item 29). Where the details came from goes
+  // behind the dialog's ⓘ instead.
   return (
-    <NewShell title={tr("New Task")} fromMail={seed.fromMail}>
-      <TaskDialog open initial={initial} onClose={close} onSaved={saved} />
-    </NewShell>
+    <div className="mx-auto w-full max-w-2xl px-4 py-8">
+      <TaskDialog
+        open
+        initial={initial}
+        onClose={close}
+        onSaved={saved}
+        about={
+          seed.fromMail
+            ? tr("Creating from an email: the details are filled in, and saving links the new record back to the thread.")
+            : undefined
+        }
+      />
+    </div>
   );
 }
 

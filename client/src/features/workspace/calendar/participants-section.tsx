@@ -12,12 +12,11 @@
  * ── AUTHORISATION IS SERVER-SIDE ───────────────────────────────────────────
  *
  * The server decides who may add or remove a guest (`canManageEvent`) and who
- * may answer (`respondParticipant` — the invitee, themselves, never the
- * organiser on their behalf). This component only NARROWS: it hides the
- * pencil-and-bin from a reader it already knows cannot manage, and it never
- * renders someone else an answer button. A role the client cannot see (an
- * all-scope manager) gets the controls on attempt and the server's refusal
- * as the message, not a false promise of edit.
+ * may answer (`respondParticipant`: the invitee, themselves, never the
+ * organiser on their behalf). The detail read carries its answer for this
+ * reader as `can_manage`, and the dialog passes it in as `canManage`, so an
+ * all-scope manager gets the controls and an invitee does not. Nobody is
+ * ever rendered someone else's answer button.
  *
  * ── EXTERNAL ATTENDEES ARE A NAME ──────────────────────────────────────────
  *
@@ -29,9 +28,9 @@
  * not exist yet.
  */
 import * as React from "react";
-import { Field } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
 import { EmployeePicker } from "@/components/employee-picker";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/app/auth/auth-context";
@@ -55,11 +54,12 @@ const RESPONSE_BADGE: Record<ParticipantResponse, string> = {
 /** Who is on the list, what they answered, and the controls each reader gets. */
 export function ParticipantsSection({
   event,
+  canManage,
 }: {
   event: CalendarEvent;
-  /** Kept in the signature for parity with the row renderer's callers;
-   *  the section currently renders responses, not times. */
-  timeZone?: string;
+  /** May this reader invite and remove guests? The server's answer
+   *  (`can_manage` on the detail read); when absent, the organiser rule. */
+  canManage?: boolean;
 }) {
   const toast = useToast();
   const { user } = useAuth();
@@ -73,7 +73,8 @@ export function ParticipantsSection({
   const participants = event.participants ?? [];
   const myRow = participants.find((p) => p.user_id === me) ?? null;
   const iAmOrganiser =
-    myRow?.is_organiser === true || event.created_by === me;
+    canManage ?? (myRow?.is_organiser === true || event.created_by === me);
+  const labelId = React.useId();
   // Internal ids already on the list, so the picker does not offer a person
   // the form is just about to refuse as a duplicate.
   const chosen = new Set(participants.filter((p) => p.user_id).map((p) => p.user_id as string));
@@ -118,16 +119,16 @@ export function ParticipantsSection({
     }
   }
 
+  // A reader who cannot invite has nothing to do with an empty list.
+  if (!iAmOrganiser && participants.length === 0) return null;
+
+  // A group with a visible name rather than a <Field>: the section holds a
+  // list and several controls, and a <label> can name only one of them.
   return (
-    <Field
-      label="Who's Coming"
-      htmlFor="event-external-name"
-      hint={
-        participants.length
-          ? `${participants.length} on the list`
-          : "Nobody invited yet: a meeting that loses its guests is a note to yourself."
-      }
-    >
+    <div role="group" aria-labelledby={labelId} className="space-y-1.5">
+      <p id={labelId} className="text-sm font-medium text-foreground">
+        Who&apos;s Coming
+      </p>
       <div className="space-y-2">
         {participants.length > 0 && (
           <ul className="divide-y divide-border/60 rounded-md border border-border/60">
@@ -144,10 +145,8 @@ export function ParticipantsSection({
                     {p.external_name && (
                       <span className="text-muted-foreground"> (outside the company)</span>
                     )}
-                    {p.is_organiser && (
-                      <span className="text-muted-foreground"> · organiser</span>
-                    )}
                   </span>
+                  {p.is_organiser && <Pill tone="mute">Organiser</Pill>}
                   <span className="micro">{RESPONSE_BADGE[p.response_status]}</span>
                   {isMe && (
                     <span className="flex gap-1">
@@ -202,6 +201,7 @@ export function ParticipantsSection({
             <div className="flex gap-2">
               <Input
                 id="event-external-name"
+                aria-label="Guest from outside the company"
                 value={externalName}
                 maxLength={EXTERNAL_NAME_MAX}
                 placeholder="Someone outside the company: a name is enough"
@@ -226,6 +226,6 @@ export function ParticipantsSection({
           </>
         )}
       </div>
-    </Field>
+    </div>
   );
 }

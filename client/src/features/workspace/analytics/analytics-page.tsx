@@ -633,6 +633,7 @@ export function AnalyticsPage() {
           than one panel each — a filter honoured by one chart and ignored by
           the other seven is the disagreement this screen exists not to ship. */}
       <div className="mb-4 flex flex-wrap items-end gap-3">
+        {(assignedTo || mayPickEmployee) && (
         <div className="min-w-[15rem]">
           {assignedTo ? (
             <Field label={tr("Employee")} htmlFor="analytics-employee">
@@ -653,7 +654,7 @@ export function AnalyticsPage() {
                 </Button>
               </div>
             </Field>
-          ) : (
+          ) : canSearchStaff ? (
             <EmployeePicker
               id="analytics-employee"
               label={tr("Employee")}
@@ -670,8 +671,32 @@ export function AnalyticsPage() {
                 });
               }}
             />
+          ) : (
+            <Field label={tr("Employee")} htmlFor="analytics-employee">
+              <NativeSelect
+                id="analytics-employee"
+                value=""
+                onChange={(e) => {
+                  const person = countedPeople.find((p) => p.id === e.target.value);
+                  if (person) {
+                    setLabelledParam("assigned_to", "assignee_name", {
+                      id: person.id,
+                      label: person.name,
+                    });
+                  }
+                }}
+              >
+                <option value="">{tr("Everyone")}</option>
+                {countedPeople.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
           )}
         </div>
+        )}
 
         <div className="min-w-[15rem]">
           <OperationsFilePicker
@@ -754,7 +779,13 @@ export function AnalyticsPage() {
             <WorkByFilePanel data={data} onDrill={drillDown} mode={mode} />
             <CycleTimePanel data={data} mode={mode} />
             <BurndownPanel data={data} mode={mode} />
-            <BlockedPanel data={data} timeZone={timeZone} mode={mode} />
+            <BlockedPanel
+              data={data}
+              timeZone={timeZone}
+              mode={mode}
+              audience={effective}
+              onDrill={drillDown}
+            />
           </AnalyticsPager>
 
           {dossierId && (
@@ -764,11 +795,7 @@ export function AnalyticsPage() {
           {/* Provenance, which is data rather than explanation: which clock and
               which window these figures were counted on. What they cover, and
               why they match the Tasks list, is in the page description. */}
-          <p className="micro">
-            Counted in {data.window.timezone} over{" "}
-            {tenantDateTimeFmt(data.window.from, data.window.timezone)} to{" "}
-            {tenantDateTimeFmt(data.window.to, data.window.timezone)}.
-          </p>
+          <p className="micro">{windowFooter(data.window)}</p>
         </div>
       )}
     </section>
@@ -807,10 +834,20 @@ function SummaryStrip({
   const cards: { key: string; label: string; value: number; drill: Record<string, string> }[] = [
     // `trc`, not `tr`: `strings."Open"` is "Ouvrir", the verb every button
     // rendering it means. These four are states. See trc() in lib/i18n.ts.
-    { key: "open", label: "Open", value: data.summary.open, drill: { status: "TO_DO" } },
-    { key: "overdue", label: "Overdue", value: data.summary.overdue, drill: { sort: "due_asc" } },
-    { key: "blocked", label: "Blocked", value: data.summary.blocked, drill: {} },
-    { key: "completed", label: "Completed", value: data.summary.completed, drill: { status: "DONE" } },
+    //
+    // Each drill names the rows its figure counted, so the list it opens
+    // totals the number on the tile (see `drillDown`).
+    { key: "open", label: "Open", value: data.summary.open, drill: { state: "open" } },
+    { key: "overdue", label: "Overdue", value: data.summary.overdue, drill: { state: "overdue", sort: "due_asc" } },
+    { key: "blocked", label: "Blocked", value: data.summary.blocked, drill: { state: "blocked" } },
+    {
+      key: "completed",
+      label: "Completed",
+      value: data.summary.completed,
+      // The very instants the figure was counted between, not two days the
+      // list would read again on a different clock.
+      drill: { state: "completed", completed_from: data.window.from, completed_to: data.window.to },
+    },
   ];
   return (
     <section aria-labelledby="analytics-headline">
@@ -846,7 +883,10 @@ function SummaryStrip({
 
 function ThroughputPanel({ data, mode }: { data: AnalyticsResponse; mode: FigureMode }) {
   const rows = data.throughput;
-  const points: BarsPoint[] = rows.map((r) => ({ label: r.day, values: { completed: r.completed } }));
+  const points: BarsPoint[] = rows.map((r) => ({ label: dayAxis(r.day), values: { completed: r.completed } }));
+  // Every day of the period is a row now, quiet ones as zeros, so "nothing
+  // completed" is every row at zero rather than no rows at all.
+  const total = rows.reduce((n, r) => n + r.completed, 0);
   const series: BarsSeries[] = [{ key: "completed", tone: "accent", label: tr("Completed") }];
   return (
     <Panel
@@ -858,12 +898,12 @@ function ThroughputPanel({ data, mode }: { data: AnalyticsResponse; mode: Figure
         mode={mode}
         chartTitle={tr("Completed per Day")}
         ariaLabel={tv("Tasks completed on each of {{days}} days in the selected period.", { days: rows.length })}
-        empty={rows.length === 0}
+        empty={total === 0}
         emptyTitle={tr("Nothing completed yet")}
         emptyHint={tr("Finish a task in this period and it appears here the same day.")}
         chart={<SeriesBars data={points} series={series} height={200} />}
         columns={[tr("Day"), tr("Completed")]}
-        rows={rows.map((r) => [r.day, String(r.completed)])}
+        rows={rows.map((r) => [dateDmy(r.day), String(r.completed)])}
         caption={tr("Tasks completed per day")}
       />
     </Panel>
@@ -894,7 +934,7 @@ function OverdueAgingPanel({
       action={
         <ChartActions help={CHART_HELP.overdue}>
           {total > 0 ? (
-            <Button size="sm" variant="outline" onClick={() => onDrill({ sort: "due_asc" })}>
+            <Button size="sm" variant="outline" onClick={() => onDrill({ state: "overdue", sort: "due_asc" })}>
               {tr("Open the List")}
             </Button>
           ) : undefined}
@@ -949,7 +989,7 @@ function WorkloadPanel({
         ariaLabel={tv("Open, overdue and blocked task counts for {{n}} assignees.", { n: rows.length })}
         empty={rows.length === 0}
         emptyTitle={tr("No open work")}
-        emptyHint={tr("Nothing in this period is assigned and still open.")}
+        emptyHint={tr("No assigned task matching these filters is still open.")}
         chart={<SeriesBars data={points} series={series} height={240} />}
         columns={[tr("Assignee"), trc("Open", "state"), tr("Overdue"), tr("Blocked"), ""]}
         rows={rows.map((r) => [
@@ -966,7 +1006,11 @@ function WorkloadPanel({
               // filter's own assignee name first, so a row that overrode only
               // the id would open a list labelled with somebody else.
               onClick={() =>
-                onDrill({ assigned_to: r.user_id as string, assignee_name: r.assignee_name })
+                onDrill({
+                  state: "open",
+                  assigned_to: r.user_id as string,
+                  assignee_name: r.assignee_name,
+                })
               }
             >
               {tr("Open")}
@@ -976,6 +1020,11 @@ function WorkloadPanel({
           ),
         ])}
         caption={tr("Open work by assignee")}
+      />
+      <CutNotice
+        shown={rows.length}
+        total={data.totals?.workload ?? rows.length}
+        onOpen={() => onDrill({ state: "open" })}
       />
     </Panel>
   );
@@ -1055,12 +1104,17 @@ function WorkByFilePanel({
             key={r.dossier_id}
             type="button"
             className="micro text-primary-ink underline"
-            onClick={() => onDrill({ dossier_id: r.dossier_id })}
+            onClick={() => onDrill({ state: "open", dossier_id: r.dossier_id })}
           >
             {tr("Open")}
           </button>,
         ])}
         caption={tr("Open work by operations file")}
+      />
+      <CutNotice
+        shown={rows.length}
+        total={data.totals?.by_file ?? rows.length}
+        onOpen={() => onDrill({ state: "open", has_file: "true" })}
       />
     </Panel>
   );
@@ -1109,7 +1163,7 @@ function ByMilestonePanel({
         ariaLabel={tv("Open and overdue task counts across {{n}} milestones of this file.", { n: rows.length })}
         empty={rows.length === 0}
         emptyTitle={tr("No work on this file")}
-        emptyHint={tr("Nothing in this period is linked to the file you picked.")}
+        emptyHint={tr("No task matching these filters is linked to the file you picked.")}
         chart={<SeriesBars data={points} series={series} height={200} />}
         columns={[tr("Milestone"), trc("Open", "state"), tr("Overdue"), tr("Total"), ""]}
         rows={rows.map((r) => [
@@ -1124,6 +1178,7 @@ function ByMilestonePanel({
               className="micro text-primary-ink underline"
               onClick={() =>
                 onDrill({
+                  state: "open",
                   milestone_instance_id: r.milestone_instance_id as string,
                   // The label travels with the id for the same reason the
                   // file's reference does: the list has no way to resolve one
@@ -1187,7 +1242,10 @@ function CycleTimePanel({ data, mode }: { data: AnalyticsResponse; mode: FigureM
 
 function BurndownPanel({ data, mode }: { data: AnalyticsResponse; mode: FigureMode }) {
   const rows = data.burndown.days;
-  const points: TrendPoint[] = rows.map((d) => ({ label: d.day, value: d.open }));
+  const points: TrendPoint[] = rows.map((d) => ({ label: dayAxis(d.day), value: d.open }));
+  // Every day is a row (zeros included), so "no movement" is a period in which
+  // nothing was created or completed, not an empty array.
+  const moved = rows.some((d) => d.created > 0 || d.completed > 0);
   return (
     <Panel
       title={tr("Burn-down")}
@@ -1198,12 +1256,12 @@ function BurndownPanel({ data, mode }: { data: AnalyticsResponse; mode: FigureMo
         mode={mode}
         chartTitle={tr("Open Work over Time")}
         ariaLabel={tv("Open task backlog across {{days}} days, starting from {{start}}.", { days: rows.length, start: data.burndown.open_at_start })}
-        empty={rows.length === 0}
+        empty={!moved}
         emptyTitle={tr("No movement in this period")}
         emptyHint={tr("Nothing was created or completed, so the backlog did not move.")}
         chart={<Trend data={points} height={200} valueLabel={tr("Open work")} />}
         columns={[tr("Day"), tr("Created"), tr("Completed"), tr("Still Open")]}
-        rows={rows.map((d) => [d.day, String(d.created), String(d.completed), String(d.open)])}
+        rows={rows.map((d) => [dateDmy(d.day), String(d.created), String(d.completed), String(d.open)])}
         caption={tv("Backlog movement, opening at {{start}}", { start: data.burndown.open_at_start })}
       />
     </Panel>
@@ -1220,12 +1278,20 @@ function BlockedPanel({
   data,
   timeZone,
   mode,
+  audience,
+  onDrill,
 }: {
   data: AnalyticsResponse;
   timeZone: string;
   mode: FigureMode;
+  /** The reach the panel was counted at. It travels into the task it opens,
+   *  or a colleague's task counted under My Team opens as not found. */
+  audience: Audience;
+  onDrill: (extra?: Record<string, string>) => void;
 }) {
   const navigate = useNavigate();
+  const openTask = (row: AnalyticsResponse["blocked"][number]) =>
+    navigate(taskHref(row.link_url || `/workspace/tasks?task=${row.task_id}`, audience));
   const rows = data.blocked;
   const [filter, setFilter] = React.useState<string | null>(null);
 
@@ -1313,9 +1379,7 @@ function BlockedPanel({
             key={`${row.task_id}-title`}
             type="button"
             className="text-left text-primary-ink underline"
-            onClick={() =>
-              navigate(row.link_url || `/workspace/tasks?task=${row.task_id}`)
-            }
+            onClick={() => openTask(row)}
           >
             {row.title}
           </button>,
@@ -1341,6 +1405,11 @@ function BlockedPanel({
             : "—",
         ])}
         caption={tr("Blocked tasks and their blockage notes")}
+      />
+      <CutNotice
+        shown={rows.length}
+        total={data.totals?.blocked ?? rows.length}
+        onOpen={() => onDrill({ state: "blocked" })}
       />
 
       {/* ── THE CHIP ROW, WITHOUT ITS INSTRUCTIONS ────────────────────────────
@@ -1469,12 +1538,7 @@ function BlockedPanel({
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() =>
-                        navigate(
-                          row.link_url ||
-                            `/workspace/tasks?task=${row.task_id}`,
-                        )
-                      }
+                      onClick={() => openTask(row)}
                     >
                       {tr("Open Task")}
                       <ArrowRightIcon width={15} height={15} />
@@ -1492,15 +1556,76 @@ function BlockedPanel({
 
 /* ── the chart/table pair ─────────────────────────────────────────────────── */
 
+/** A task's link with the audience it was counted at, unless that is "mine",
+ *  which the Tasks page assumes anyway. */
+function taskHref(href: string, audience: Audience): string {
+  if (audience === "mine") return href;
+  const [path, query = ""] = href.split("?");
+  const search = new URLSearchParams(query);
+  search.set("audience", audience);
+  return `${path}?${search.toString()}`;
+}
+
+/**
+ * Says when a panel is showing the first rows of a longer list, and opens the
+ * whole of it. The server caps Workload and Work by Operations File at 25 rows
+ * and Blocked Work at 50; a cut list drawn without a word reads as the whole.
+ */
+function CutNotice({
+  shown,
+  total,
+  onOpen,
+}: {
+  shown: number;
+  total: number;
+  onOpen: () => void;
+}) {
+  if (total <= shown) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <span className="micro">{tv("Showing {{shown}} of {{total}}", { shown, total })}</span>
+      <Button type="button" size="sm" variant="ghost" onClick={onOpen}>
+        {tr("Open the List")}
+      </Button>
+    </div>
+  );
+}
+
+/** A tenant day (`YYYY-MM-DD`) as a chart axis reads it: day first, and
+ *  short enough for thirty bars ("08/12"). The table beside it prints the
+ *  whole `dateDmy`. */
+function dayAxis(day: string): string {
+  return dateDmy(day).slice(0, 5);
+}
+
+/**
+ * Which clock and which days these figures were counted on: "Counted on
+ * Douala time, 02/12/2026 to 08/12/2026."
+ *
+ * The window's `to` is exclusive (tomorrow at midnight), so the last day
+ * printed is the one the instant before it falls on. Printing `to` itself
+ * named a day the figures do not include, at a time nobody chose.
+ */
+function windowFooter(w: AnalyticsResponse["window"]): string {
+  const zone = w.timezone;
+  const first = tenantDay(w.from, zone);
+  const last = tenantDay(new Date(new Date(w.to).getTime() - 1), zone);
+  return tv("Counted on {{city}} time, {{from}} to {{to}}.", {
+    city: zoneCity(zone) || zone,
+    from: dateDmy(first),
+    to: dateDmy(last),
+  });
+}
+
 /** Band keys as a person reads them. The server sends stable keys; the words
  *  live here beside the other words, where a copy change needs no deployment
  *  of the API. */
 const BUCKET_LABEL: Record<string, string> = {
-  "<1": "Under a day",
-  "1-2": "1 to 2 days",
-  "3-7": "3 to 7 days",
-  "8-30": "8 to 30 days",
-  "30+": "Over 30 days",
+  "<1": "Under a Day",
+  "1-2": "1 to 2 Days",
+  "3-7": "3 to 7 Days",
+  "8-30": "8 to 30 Days",
+  "30+": "Over 30 Days",
 };
 
 /** The band's words, translated. A server key the dictionary has no word for

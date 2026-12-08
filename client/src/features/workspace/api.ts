@@ -586,6 +586,9 @@ export const listTasks = (
 /** The list's sort keys — the server's allow-list, so anything else is a 422. */
 export type TaskSort = "due_asc" | "due_desc" | "created_desc" | "priority_desc";
 
+/** The states an Analytics figure counts, as the list's `state` filter. */
+export type TaskListState = "open" | "overdue" | "blocked" | "completed";
+
 /** The paginated, filterable list the List view draws — the board's cap-proof twin. */
 export const listTasksPaged = (
   params: {
@@ -597,6 +600,13 @@ export const listTasksPaged = (
     /** Narrow to one operations file, or one stage of its chain (13920). */
     dossier_id?: string;
     milestone_instance_id?: string;
+    /** What an Analytics figure counted, so its drill-down opens those rows. */
+    state?: TaskListState;
+    /** Completed inside this window (instants, `to` exclusive). */
+    completed_from?: string;
+    completed_to?: string;
+    /** Linked to any operations file. */
+    has_file?: boolean;
     sort?: TaskSort;
     limit?: number;
     offset?: number;
@@ -868,6 +878,10 @@ export type AnalyticsResponse = {
     days: { day: string; created: number; completed: number; open: number }[];
   };
   composition: { status: TaskStatus; priority: TaskPriority; tasks: number }[];
+  /** Rows each capped panel had before its LIMIT (workload and by_file 25,
+   *  blocked 50), so a cut list can say so. Optional: a response cached by the
+   *  PWA before it shipped has none. */
+  totals?: { workload: number; blocked: number; by_file: number };
   /** Open work per operations file (13920). Linked work only — every task with
    *  no file would otherwise be one enormous row saying nothing. */
   by_file: {

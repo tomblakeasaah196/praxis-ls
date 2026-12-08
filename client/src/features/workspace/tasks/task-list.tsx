@@ -56,17 +56,74 @@ import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { ScreenError } from "@/components/connection/screen-error";
 import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
-import { dateFmt } from "@/lib/format";
+import { dateDmy, dateFmt } from "@/lib/format";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { BOARD_COLUMNS, TASK_PRIORITIES, TASK_STATUSES } from "../api";
-import type { Audience, Task, TaskPriority, TaskSort, TaskStatus } from "../api";
-import { useMoveTask, useTaskListPaged } from "../hooks";
+import type { Audience, Task, TaskListState, TaskPriority, TaskSort, TaskStatus } from "../api";
+import { useMoveTask, useTaskListPaged, useWorkspaceContext } from "../hooks";
+import { tenantDay } from "../time";
 import { leadDoneUrl } from "../lead-step";
 import { useNavigate } from "react-router-dom";
 import { PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE } from "../labels";
 import { describeRule } from "../repeat";
 
 const PAGE = 50;
+
+/** The list's own filters: what it shows, in what order, and what an
+ *  Analytics figure narrowed it to. */
+export type TaskListFilters = {
+  status: "" | TaskStatus;
+  priority: "" | TaskPriority;
+  sort: TaskSort;
+  /** Open, overdue, blocked or completed: the figure a drill-down came from. */
+  state: "" | TaskListState;
+  /** Completed inside this window, as the instants the figure counted. */
+  completedFrom: string | null;
+  completedTo: string | null;
+  /** Linked to any operations file (Work by Operations File). */
+  hasFile: boolean;
+};
+
+export const NO_FILTERS: TaskListFilters = {
+  status: "",
+  priority: "",
+  sort: "due_asc",
+  state: "",
+  completedFrom: null,
+  completedTo: null,
+  hasFile: false,
+};
+
+/**
+ * The Analytics narrowing in words: "Completed 09/11/2026 to 08/12/2026",
+ * "Open, linked to a file". The window's end is exclusive, so the last day
+ * named is the one the instant before it falls on, on the tenant's clock.
+ */
+function narrowingLabel(
+  f: Pick<TaskListFilters, "state" | "hasFile" | "completedFrom" | "completedTo">,
+  timeZone?: string,
+): string {
+  const day = (at: Date) => dateDmy(timeZone ? tenantDay(at, timeZone) : at);
+  const parts: string[] = [];
+  if (f.state) parts.push(STATE_LABEL[f.state]);
+  if (f.completedFrom || f.completedTo) {
+    const from = f.completedFrom ? day(new Date(f.completedFrom)) : null;
+    const to = f.completedTo ? day(new Date(new Date(f.completedTo).getTime() - 1)) : null;
+    parts.push(from && to ? `${from} to ${to}` : from ? `from ${from}` : `until ${to}`);
+  }
+  const head = parts.join(" ");
+  if (!f.hasFile) return head;
+  return head ? `${head}, linked to a file` : "Linked to a file";
+}
+
+/** The narrowing an Analytics figure arrived with, as the chip names it. */
+const STATE_LABEL: Record<TaskListState, string> = {
+  open: "Open",
+  overdue: "Overdue",
+  blocked: "Blocked",
+  completed: "Completed",
+};
 
 const SORT_OPTIONS: Array<{ value: TaskSort; label: string }> = [
   { value: "due_asc", label: "Soonest Due First" },
@@ -91,6 +148,8 @@ export function TaskList({
    *  carries in, and what the file's own 360 renders the tab with (13920). */
   dossierId,
   onDossierChange,
+  filters,
+  onFiltersChange,
 }: {
   audience: Audience;
   selectedId: string | null;
@@ -117,22 +176,40 @@ export function TaskList({
   onMilestoneClear?: () => void;
   /** Absent means the filter is fixed by the caller and no picker is offered. */
   onDossierChange?: (file: { dossier_id: string; ref: string } | null) => void;
+  /**
+   * Status, priority, sort and the Analytics narrowing, held by the CALLER
+   * (the Tasks page keeps them in the URL, so a drill-down lands on them and a
+   * pasted link reproduces them). Absent, the list keeps its own (the file's
+   * Tasks tab, whose URL belongs to the 360 around it).
+   */
+  filters?: TaskListFilters;
+  onFiltersChange?: (patch: Partial<TaskListFilters>) => void;
 }) {
   const toast = useToast();
+  // The file filter searches the operations register (MOD-29): offered only
+  // to a role that may open it (audit item 24).
+  const canOpenRoute = useCanOpenRoute();
   const move = useMoveTask();
   const navigate = useNavigate();
   const ownSearch = search === undefined;
   const [ownQ, setOwnQ] = React.useState("");
   const q = (ownSearch ? ownQ : search).trim();
-  const [status, setStatus] = React.useState<"" | TaskStatus>("");
-  const [priority, setPriority] = React.useState<"" | TaskPriority>("");
-  const [sort, setSort] = React.useState<TaskSort>("due_asc");
+  const [own, setOwn] = React.useState<TaskListFilters>(NO_FILTERS);
+  const held = filters !== undefined && onFiltersChange !== undefined;
+  const current = held ? filters : own;
+  const change = (patch: Partial<TaskListFilters>) =>
+    held ? onFiltersChange(patch) : setOwn((prev) => ({ ...prev, ...patch }));
+  const { status, priority, sort, state, completedFrom, completedTo, hasFile } = current;
+  const timeZone = useWorkspaceContext().data?.timeZone;
+  const setStatus = (next: "" | TaskStatus) => change({ status: next });
+  const setPriority = (next: "" | TaskPriority) => change({ priority: next });
+  const setSort = (next: TaskSort) => change({ sort: next });
   const [offset, setOffset] = React.useState(0);
 
   // Any filter change — the search included — returns to the first page.
   React.useEffect(() => {
     setOffset(0);
-  }, [q, status, priority, sort, audience, dossierId, milestoneInstanceId, assignedTo]);
+  }, [q, status, priority, sort, audience, dossierId, milestoneInstanceId, assignedTo, state, completedFrom, completedTo, hasFile]);
 
   const query = useTaskListPaged({
     audience,
@@ -142,6 +219,10 @@ export function TaskList({
     dossier_id: dossierId || undefined,
     milestone_instance_id: milestoneInstanceId || undefined,
     assigned_to: assignedTo || undefined,
+    state: state || undefined,
+    completed_from: completedFrom || undefined,
+    completed_to: completedTo || undefined,
+    has_file: hasFile || undefined,
     sort,
     limit: PAGE,
     offset,
@@ -176,7 +257,7 @@ export function TaskList({
   // "clear a filter or two" about it, nor hide the button that adds work here.
   const fileFixed = Boolean(dossierId) && !onDossierChange;
   const filtered = Boolean(
-    q || status || priority || (dossierId && !fileFixed) || milestoneInstanceId || assignedTo,
+    q || status || priority || (dossierId && !fileFixed) || milestoneInstanceId || assignedTo || state || hasFile,
   );
 
   return (
@@ -237,7 +318,7 @@ export function TaskList({
             can act on a change — the file's own 360 fixes the file, and a
             picker there would offer to navigate away from the very file whose
             tab the user is reading. */}
-        {onDossierChange && (
+        {onDossierChange && canOpenRoute("/operations") && (
           <div className="min-w-[14rem]">
             <OperationsFilePicker
               id="task-list-file"
@@ -285,6 +366,35 @@ export function TaskList({
             >
               <span className="min-w-0 truncate">{milestoneLabel || "Selected milestone"}</span>
               <Button type="button" variant="ghost" size="sm" onClick={onMilestoneClear}>
+                Clear
+              </Button>
+            </div>
+          </div>
+        )}
+        {/* What an Analytics figure counted: open, overdue, blocked, or
+            completed inside its period, and linked to a file. Named and
+            droppable like the others, so the list never narrows by something
+            the reader cannot see. */}
+        {(state || hasFile || completedFrom || completedTo) && (
+          <div className="min-w-[12rem]">
+            <label className="micro mb-1 block" htmlFor="task-list-state">
+              Showing
+            </label>
+            <div
+              id="task-list-state"
+              className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+            >
+              <span className="min-w-0 truncate">
+                {narrowingLabel({ state, hasFile, completedFrom, completedTo }, timeZone)}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  change({ state: "", completedFrom: null, completedTo: null, hasFile: false })
+                }
+              >
                 Clear
               </Button>
             </div>

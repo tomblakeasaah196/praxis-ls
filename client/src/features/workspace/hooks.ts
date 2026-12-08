@@ -140,6 +140,13 @@ export function useTaskListPaged(
     /** Narrow to one operations file, or one stage of its chain (13920). */
     dossier_id?: string;
     milestone_instance_id?: string;
+    /** What an Analytics figure counted, so its drill-down opens those rows. */
+    state?: api.TaskListState;
+    /** Completed inside this window (instants, `to` exclusive). */
+    completed_from?: string;
+    completed_to?: string;
+    /** Linked to any operations file. */
+    has_file?: boolean;
     sort?: api.TaskSort;
     limit?: number;
     offset?: number;

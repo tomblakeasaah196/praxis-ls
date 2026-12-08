@@ -45,7 +45,9 @@ import {
   toReminderDrafts,
 } from "../reminder-drafts";
 import type { ReminderDraft } from "../reminder-drafts";
-import type { RepeatScope } from "../api";
+import type { Audience, RepeatScope } from "../api";
+import { tenantWallInput } from "../time";
+import { useCanOpenRoute } from "@/lib/route-access";
 
 /** The most a title can be. Mirrors the CHECK on the column, so the user is
  *  told here rather than by a 23514 from Postgres. */
@@ -73,6 +75,13 @@ export function TaskDialog({
    * repeat) rather than offering controls the server would refuse.
    */
   parent,
+  /** The reach the task was read at (B-03): an edit of a Team or Everyone
+   *  task must be resolved at the same reach, or the server answers "Task not
+   *  found" to a task the reader is looking at. */
+  audience,
+  /** Replaces the form's own explainer behind the title's ⓘ (the mail
+   *  conversion page says where the details came from). */
+  about,
 }: {
   open: boolean;
   onClose: () => void;
@@ -91,8 +100,15 @@ export function TaskDialog({
   } | null;
   onSaved?: (id?: string | null) => void;
   parent?: Task | null;
+  audience?: Audience;
+  about?: string;
 }) {
   const toast = useToast();
+  // The file picker searches the operations register, which a role without
+  // it is refused (audit item 24): the field is offered only where it works.
+  // Hidden is not cleared: an edit keeps whatever link the task already has.
+  const canOpenRoute = useCanOpenRoute();
+  const mayLinkFile = canOpenRoute("/operations");
   const create = useCreateTask();
   const update = useUpdateTask();
   const addChild = useAddChildTask();
@@ -141,7 +157,10 @@ export function TaskDialog({
     setDescription(task?.description ?? initial?.description ?? "");
     setStatus(task?.status ?? "TO_DO");
     setPriority(task?.priority ?? "NORMAL");
-    setDueAt(toLocalInput(task?.due_at ?? defaultDue ?? null));
+    // On the TENANT's wall, the same clock the server reads the posted value
+    // on: the browser's zone here moved the due date by the gap between the
+    // laptop and the business every time a task was saved (audit item 18).
+    setDueAt(seedDue(task?.due_at ?? null, defaultDue ?? null, timeZone));
     setReminders(
       task
         ? task.reminders && task.reminders.length
@@ -223,10 +242,10 @@ export function TaskDialog({
         // the child inherits the parent's operations-file link server-side, so
         // the two entry points cannot disagree about what a child is.
         const { is_personal: _ignoredPersonal, recurrence_rule: _ignoredRule, ...childInput } = input;
-        const created = await addChild.mutateAsync({ parentId: parent.task_id, input: childInput });
+        const created = await addChild.mutateAsync({ parentId: parent.task_id, input: childInput, audience });
         onSaved?.(created?.task_id ?? null);
       } else if (editing && task) {
-        await update.mutateAsync({ id: task.task_id, input });
+        await update.mutateAsync({ id: task.task_id, input, audience });
         onSaved?.(task.task_id);
       } else {
         const created = await create.mutateAsync(input);
@@ -252,11 +271,12 @@ export function TaskDialog({
       onClose={onClose}
       title={editing ? "Edit Task" : childMode ? "New Child Task" : "New Task"}
       description={
-        editing
+        about ??
+        (editing
           ? undefined
           : childMode
             ? `A separately assigned piece of “${parent?.title}”. It inherits the parent's linked record unless you change it, and it carries its own owner, deadline and reminder.`
-            : "What has to happen, and by when. Leave the date off and it stays on your list without a deadline."
+            : "What has to happen, and by when. Leave the date off and it stays on your list without a deadline.")
       }
       footer={
         <>
@@ -350,7 +370,9 @@ export function TaskDialog({
             reminder to renew a licence is not about a shipment. Linking it puts
             the task on the file's own Tasks tab and into the Analytics rollup;
             it never moves the milestone. */}
-        <FileLinkField value={fileLink} onChange={setFileLink} idPrefix="task" disabled={busy} />
+        {mayLinkFile && (
+          <FileLinkField value={fileLink} onChange={setFileLink} idPrefix="task" disabled={busy} />
+        )}
 
         {/* The several reminders of 13890. A relative row rides the due date;
             an absolute one is written as a zoneless wall clock and read by the
@@ -417,7 +439,7 @@ export function TaskDialog({
           ) : (
             <EmployeePicker
               id="task-assignee"
-              label="Assign to"
+              label="Assigned To"
               placeholder="Search staff by name or job title…"
               requireAccount
               onPick={(e) => {
@@ -456,20 +478,26 @@ export function TaskDialog({
 }
 
 /**
- * An instant back into the field's `YYYY-MM-DDTHH:mm` shape.
+ * The due field's seed, in its `YYYY-MM-DDTHH:mm` shape on the TENANT's clock.
  *
- * Rendered in the BROWSER's zone on purpose, and this is the one place the two
- * clocks legitimately differ: the field shows the user the time as THEY will
- * read it, and posts it back as the wall-clock string the server then resolves
- * on the tenant's clock. A user in Douala on a laptop set to Douala sees the
- * time they set; the round trip is stable because both readings agree.
+ * It used to be rendered in the browser's zone, which is only right on a
+ * laptop set to the business's city: the value is posted back as a zoneless
+ * wall time the SERVER reads on the tenant's clock, so anywhere else every
+ * save moved the deadline by the difference. `tenantWallInput` is the event
+ * dialog's helper, so the two forms cannot disagree.
+ *
+ * A `defaultDue` that is already a wall value (a calendar day, or a day and
+ * time) is used as typed; a bare day means the end of the working day, as the
+ * server reads it.
  */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const WALL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+function seedDue(stored: string | null, fallback: string | null, timeZone: string): string {
+  if (stored) return tenantWallInput(stored, timeZone);
+  if (!fallback) return "";
+  if (WALL.test(fallback)) return fallback;
+  if (DAY.test(fallback)) return `${fallback}T17:00`;
+  return tenantWallInput(fallback, timeZone);
 }
 
 

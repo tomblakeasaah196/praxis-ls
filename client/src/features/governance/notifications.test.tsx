@@ -92,7 +92,7 @@ describe("email defaults in the Preferences matrix", () => {
     show();
     await openPreferences(user);
     await user.click(await screen.findByRole("checkbox", { name: "Email: Tasks" }));
-    await user.click(screen.getByRole("button", { name: "Save preferences" }));
+    await user.click(screen.getByRole("button", { name: "Save Preferences" }));
     await waitFor(() => {
       const put = calls().find(
         (c) => String(c[0]) === "/notifications/preferences" && c[1]?.method === "PUT",

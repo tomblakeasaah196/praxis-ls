@@ -18,9 +18,9 @@
  * one click here rather than an edit form. The count in the header (`3/5`) is
  * the progress read; the checkboxes are the write.
  */
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { leadDoneUrl } from "../lead-step";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
@@ -29,6 +29,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
+import { DateTimeField } from "@/components/ui/datetime-field";
 import { LoadingRow } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { EmployeePicker } from "@/components/employee-picker";
@@ -40,6 +41,7 @@ import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/app/auth/auth-context";
 import { errMsg } from "@/lib/use-resource";
 import { dateTimeFmt, fmtRelative } from "@/lib/format";
+import { tenantWallInput } from "../time";
 import type { Audience, Dependency, Subtask, Task, TaskMilestone } from "../api";
 import { BOARD_COLUMNS } from "../api";
 import {
@@ -58,6 +60,7 @@ import {
   useTask,
   useTaskListPaged,
   useToggleSubtask,
+  useWorkspaceContext,
 } from "../hooks";
 import { PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE } from "../labels";
 import { TaskDialog } from "./task-dialog";
@@ -118,8 +121,15 @@ export function TaskPanel({
 }) {
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
+  // The write controls ask for the action their route is guarded with
+  // (workspace.routes.js): steps, watchers, holds and the status are `edit`,
+  // a child task is `create`. Delete is the creator's, or `delete` (D1).
+  const can = useCan("MOD-00A");
+  const { user } = useAuth();
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
+  const timeZone = useWorkspaceContext().data?.timeZone;
+  const openTask = useOpenTask(onOpenChild);
   const q = useTask(taskId, audience);
   const toggle = useToggleSubtask();
   const move = useMoveTask();
@@ -135,16 +145,21 @@ export function TaskPanel({
 
   async function removeTask() {
     if (!task) return;
+    const childCount = task.rollup?.child_count ?? task.children?.length ?? 0;
     const ok = await confirm({
       title: "Delete this task for ever?",
-      body: `“${task.title}” will be removed from your workspace. Its steps go with it.`,
+      body:
+        `“${task.title}” will be removed from your workspace. Its steps go with it.` +
+        (childCount > 0
+          ? ` Its ${childCount === 1 ? "child task stays" : `${childCount} child tasks stay`} and ${childCount === 1 ? "becomes a standalone task" : "become standalone tasks"}.`
+          : ""),
       confirmLabel: "Delete task",
       cancelLabel: "Keep it",
       destructive: true,
     });
     if (!ok) return;
     try {
-      await del.mutateAsync(task.task_id);
+      await del.mutateAsync({ id: task.task_id, audience });
       toast.success("Task deleted");
       onClose();
     } catch (err) {
@@ -156,7 +171,7 @@ export function TaskPanel({
     const title = draft.trim();
     if (!title || !task) return;
     try {
-      await addStep.mutateAsync({ taskId: task.task_id, title, dueAt: draftDue || null });
+      await addStep.mutateAsync({ taskId: task.task_id, title, dueAt: draftDue || null, audience });
       setDraft("");
       setDraftDue("");
     } catch (err) {
@@ -180,6 +195,8 @@ export function TaskPanel({
 
   const overdue =
     task.due_at && task.status !== "DONE" && task.status !== "CANCELLED" && new Date(task.due_at) < new Date();
+  const mayEdit = can("edit");
+  const mayDelete = can("delete") || (!!user?.user_id && task.created_by === user.user_id);
 
   return (
     <>
@@ -189,9 +206,11 @@ export function TaskPanel({
         subtitle={`Added ${fmtRelative(task.created_at)}${task.created_by_name ? ` by ${task.created_by_name}` : ""}`}
         action={
           <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-              Edit
-            </Button>
+            {mayEdit && (
+              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+            )}
             <Button size="sm" variant="ghost" onClick={onClose} aria-label="Close task">
               Close
             </Button>
@@ -224,9 +243,9 @@ export function TaskPanel({
                   is true — and both, when both are. */}
               {task.blockage && (
                 <>
-                  Blocked by a registered hold: “{task.blockage.note}” It cannot be
-                  marked done until the hold is resolved in the Blockages section
-                  below. Resolving it moves the due date by the blocked time.
+                  Blocked by a registered hold: “{task.blockage.note}”. It cannot be
+                  marked done until the hold is resolved under Blockages below.
+                  Resolving it moves the due date by the blocked time.
                 </>
               )}
               {task.blockage && (task.blocking_count ?? 0) > 0 && " "}
@@ -254,7 +273,7 @@ export function TaskPanel({
                 <button
                   type="button"
                   className="text-primary-ink underline"
-                  onClick={() => navigate(task.parent?.link_url as string)}
+                  onClick={() => openTask(task.parent?.task_id as string)}
                 >
                   {task.parent.title}
                 </button>
@@ -268,7 +287,7 @@ export function TaskPanel({
 
           {/* THE record link. Derived, so it appears for tasks written before
               the route existed and disappears for a type nothing maps yet. */}
-          {task.has_link && task.link_url && (
+          {task.has_link && task.link_url && canOpen(task.link_url) && (
             <Button variant="outline" onClick={() => navigate(task.link_url as string)}>
               Open {task.entity_label ?? "the record"}
             </Button>
@@ -283,7 +302,7 @@ export function TaskPanel({
               the rest of this file's work is. */}
           {task.dossier_id && (
             <div className="rounded-md border px-3 py-2">
-              <p className="micro mb-1">Operations file</p>
+              <p className="micro mb-1">Operations File</p>
               <p className="text-sm">
                 <span className="num font-medium">{task.dossier_ref ?? "Linked file"}</span>
                 {task.dossier_client_name && (
@@ -345,6 +364,7 @@ export function TaskPanel({
                 className="h-8"
                 value={task.status}
                 aria-label="Status"
+                disabled={!mayEdit}
                 options={STATUS_OPTIONS}
                 onValueChange={(v) => {
                   // A lead's step is completed on the lead (lead-step.ts).
@@ -366,7 +386,7 @@ export function TaskPanel({
 
             <dt className="micro">Due</dt>
             <dd className={overdue ? "text-destructive" : undefined}>
-              {task.due_at ? dateTimeFmt(task.due_at) : "No deadline"}
+              {task.due_at ? dateTimeFmt(task.due_at, timeZone) : "No deadline"}
             </dd>
 
             <dt className="micro">Assigned</dt>
@@ -375,7 +395,7 @@ export function TaskPanel({
             {task.remind_at && (
               <>
                 <dt className="micro">Reminder</dt>
-                <dd>{dateTimeFmt(task.remind_at)}</dd>
+                <dd>{dateTimeFmt(task.remind_at, timeZone)}</dd>
               </>
             )}
           </dl>
@@ -400,19 +420,21 @@ export function TaskPanel({
                   <SubtaskRow
                     key={s.task_subtask_id}
                     subtask={s}
+                    timeZone={timeZone}
+                    readOnly={!mayEdit}
                     onToggle={(checked) =>
                       void toggle
-                        .mutateAsync({ taskId: task.task_id, subtaskId: s.task_subtask_id, isDone: checked })
+                        .mutateAsync({ taskId: task.task_id, subtaskId: s.task_subtask_id, isDone: checked, audience })
                         .catch((err) => toast.error(errMsg(err)))
                     }
-                    onSetDeadline={(iso) =>
+                    onSetDeadline={(wall) =>
                       void setStepDeadline
-                        .mutateAsync({ taskId: task.task_id, subtaskId: s.task_subtask_id, dueAt: iso })
+                        .mutateAsync({ taskId: task.task_id, subtaskId: s.task_subtask_id, dueAt: wall, audience })
                         .catch((err) => toast.error(errMsg(err)))
                     }
                     onRemove={() =>
                       void delStep
-                        .mutateAsync({ taskId: task.task_id, subtaskId: s.task_subtask_id })
+                        .mutateAsync({ taskId: task.task_id, subtaskId: s.task_subtask_id, audience })
                         .catch((err) => toast.error(errMsg(err)))
                     }
                   />
@@ -422,8 +444,11 @@ export function TaskPanel({
               <p className="micro">No steps yet.</p>
             )}
 
-            {/* A step can be added with its own deadline — the "milestones with
-                their own dates" the calendar then shows alongside the task. */}
+            {/* A step can be added with its own deadline, to the minute (B-18):
+                the "milestones with their own dates" the calendar then shows
+                alongside the task. The value goes up as a zoneless wall time
+                and the server reads it on the tenant's clock. */}
+            {mayEdit && (
             <div className="mt-2 space-y-2">
               <div className="flex gap-2">
                 <Input
@@ -448,19 +473,20 @@ export function TaskPanel({
               </div>
               <div className="flex items-center gap-2">
                 <span className="micro shrink-0">Due (optional)</span>
-                <DateField
+                <DateTimeField
                   value={draftDue}
                   onChange={setDraftDue}
                   aria-label="New step deadline"
-                  className="max-w-[10rem]"
+                  className="max-w-[13rem]"
                 />
               </div>
             </div>
+            )}
           </section>
 
 {/* ── children ─────────────────────────────────────────────────── */}
           {!task.parent_task_id && (
-            <ChildTasksSection task={task} audience={audience} onOpenChild={onOpenChild} />
+            <ChildTasksSection task={task} audience={audience} onOpenChild={openTask} timeZone={timeZone} />
           )}
 
           {/* ── blockages (13975) ──────────────────────────────────────────
@@ -468,24 +494,49 @@ export function TaskPanel({
               ("customs' network is down") is not an edge in the task graph,
               and hiding it under "dependencies" would teach people to look
               for a prerequisite task that does not exist. */}
-          <BlockageSection task={task} audience={audience} />
+          <BlockageSection task={task} audience={audience} readOnly={!mayEdit} timeZone={timeZone} />
 
           {/* ── dependencies ─────────────────────────────────────────────── */}
-          <DependenciesSection task={task} audience={audience} />
+          <DependenciesSection task={task} audience={audience} readOnly={!mayEdit} onOpenTask={openTask} />
 
           {/* ── watchers and pings ───────────────────────────────────────── */}
-          <CollaborationSection task={task} audience={audience} />
+          <CollaborationSection task={task} audience={audience} readOnly={!mayEdit} />
 
-          <div className="border-t pt-3">
-            <Button size="sm" variant="destructive" onClick={() => void removeTask()}>
-              Delete task
-            </Button>
-          </div>
+          {/* The creator may delete their own task; anyone else needs the
+              delete grant (D1). The server asks the same question. */}
+          {mayDelete && (
+            <div className="border-t pt-3">
+              <Button size="sm" variant="destructive" onClick={() => void removeTask()}>
+                Delete Task
+              </Button>
+            </div>
+          )}
         </div>
       </Panel>
 
-      <TaskDialog open={editing} onClose={() => setEditing(false)} task={task} />
+      <TaskDialog open={editing} onClose={() => setEditing(false)} task={task} audience={audience} />
     </>
+  );
+}
+
+/**
+ * Open another task (a child, the parent, a prerequisite) without losing the
+ * reader's place. The page's own handler swaps the panel in place; without
+ * one, the link keeps the current view, search and audience in the URL rather
+ * than resetting them to a fresh board (audit item 23).
+ */
+function useOpenTask(onOpen?: (taskId: string) => void) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return React.useCallback(
+    (taskId: string) => {
+      if (!taskId) return;
+      if (onOpen) return onOpen(taskId);
+      const next = new URLSearchParams(location.pathname === "/workspace/tasks" ? location.search : "");
+      next.set("task", taskId);
+      navigate(`/workspace/tasks?${next.toString()}`);
+    },
+    [onOpen, navigate, location.pathname, location.search],
   );
 }
 
@@ -517,12 +568,14 @@ function ChildTasksSection({
   task,
   audience,
   onOpenChild,
+  timeZone,
 }: {
   task: Task;
   audience?: Audience;
-  onOpenChild?: (taskId: string) => void;
+  onOpenChild: (taskId: string) => void;
+  timeZone?: string;
 }) {
-  const navigate = useNavigate();
+  const can = useCan("MOD-00A");
   const toast = useToast();
   const addChild = useAddChildTask();
   const [title, setTitle] = React.useState("");
@@ -572,9 +625,7 @@ function ChildTasksSection({
               <button
                 type="button"
                 className="min-w-0 flex-1 truncate text-left text-primary-ink underline"
-                onClick={() =>
-                  onOpenChild ? onOpenChild(c.task_id) : navigate(`/workspace/tasks?task=${c.task_id}`)
-                }
+                onClick={() => onOpenChild(c.task_id)}
               >
                 {c.title}
               </button>
@@ -582,7 +633,7 @@ function ChildTasksSection({
                 {STATUS_LABEL[c.status]}
               </Pill>
               <span className="micro shrink-0">{c.assigned_to_name ?? "Nobody yet"}</span>
-              {c.due_at && <span className="num shrink-0 text-xs text-muted-foreground">{dateTimeFmt(c.due_at)}</span>}
+              {c.due_at && <span className="num shrink-0 text-xs text-muted-foreground">{dateTimeFmt(c.due_at, timeZone)}</span>}
             </li>
           ))}
         </ul>
@@ -599,6 +650,7 @@ function ChildTasksSection({
         </p>
       )}
 
+      {can("create") && (
       <div className="mt-2 space-y-2">
         <div className="flex gap-2">
           <Input
@@ -639,7 +691,7 @@ function ChildTasksSection({
             <div className="min-w-[12rem] flex-1">
               <EmployeePicker
                 id="child-task-assignee"
-                label="Assign To"
+                label="Assigned To"
                 placeholder="Search staff…"
                 requireAccount
                 onPick={(e) => {
@@ -651,9 +703,10 @@ function ChildTasksSection({
           )}
         </div>
         <Button size="sm" variant="ghost" onClick={() => setFullFormOpen(true)}>
-          Add one with notes, priority or steps…
+          Add With Notes or Priority
         </Button>
       </div>
+      )}
 
       {/* The full form, seeded with the parent so the dialog's own POST carries
           the relationship. One endpoint, two entry points. */}
@@ -661,6 +714,7 @@ function ChildTasksSection({
         open={fullFormOpen}
         onClose={() => setFullFormOpen(false)}
         parent={task}
+        audience={audience}
       />
     </section>
   );
@@ -686,7 +740,17 @@ function ChildTasksSection({
  * until somebody says "proceed anyway" — a recorded, attributed, reversible
  * act rather than an inference. The row says so and offers the override.
  */
-function DependenciesSection({ task, audience }: { task: Task; audience?: Audience }) {
+function DependenciesSection({
+  task,
+  audience,
+  readOnly,
+  onOpenTask,
+}: {
+  task: Task;
+  audience?: Audience;
+  readOnly?: boolean;
+  onOpenTask: (taskId: string) => void;
+}) {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const add = useAddDependency();
@@ -775,6 +839,8 @@ function DependenciesSection({ task, audience }: { task: Task; audience?: Audien
             <DependencyRow
               key={d.task_dependency_id}
               dependency={d}
+              readOnly={readOnly}
+              onOpen={onOpenTask}
               onOverride={() => void toggleOverride(d)}
               onRemove={() =>
                 void remove
@@ -788,7 +854,7 @@ function DependenciesSection({ task, audience }: { task: Task; audience?: Audien
         <p className="micro">Nothing is holding this task up.</p>
       )}
 
-      {picking ? (
+      {readOnly ? null : picking ? (
         <div className="mt-2 space-y-2">
           <Input
             ref={searchRef}
@@ -840,22 +906,25 @@ function DependenciesSection({ task, audience }: { task: Task; audience?: Audien
 
 function DependencyRow({
   dependency,
+  readOnly,
+  onOpen,
   onOverride,
   onRemove,
 }: {
   dependency: Dependency;
+  readOnly?: boolean;
+  onOpen: (taskId: string) => void;
   onOverride: () => void;
   onRemove: () => void;
 }) {
-  const navigate = useNavigate();
   const blocking = !dependency.is_resolved && !dependency.is_overridden;
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-      {dependency.is_visible && dependency.link_url ? (
+      {dependency.is_visible && dependency.depends_on_task_id ? (
         <button
           type="button"
           className="min-w-0 flex-1 truncate text-left text-primary-ink underline"
-          onClick={() => navigate(dependency.link_url as string)}
+          onClick={() => onOpen(dependency.depends_on_task_id as string)}
         >
           {dependency.depends_on_title}
         </button>
@@ -880,6 +949,7 @@ function DependencyRow({
         <Pill tone="warn">{dependency.depends_on_status ? STATUS_LABEL[dependency.depends_on_status] : "Not finished"}</Pill>
       )}
 
+      {!readOnly && (
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {(blocking || dependency.is_overridden) && (
           <button type="button" className="micro text-muted-foreground hover:text-primary-ink" onClick={onOverride}>
@@ -890,11 +960,12 @@ function DependencyRow({
           Remove
         </button>
       </div>
+      )}
 
       {dependency.is_overridden && (
         <p className="micro w-full">
           Overridden{dependency.overridden_by_name ? ` by ${dependency.overridden_by_name}` : ""}
-          {dependency.override_reason ? ` — ${dependency.override_reason}` : ""}.
+          {dependency.override_reason ? `: ${dependency.override_reason}` : ""}.
         </p>
       )}
     </li>
@@ -936,13 +1007,21 @@ function pingRecipientsOf(task: Task, me: string | null | undefined) {
       byId.set(userId, { user_id: userId, name: name?.trim() || "A colleague", roles: [role] });
     }
   };
-  add(task.created_by, task.created_by_name, "author");
-  add(task.assigned_to, task.assigned_to_name, "assignee");
-  for (const w of task.watchers ?? []) add(w.user_id, w.full_name || w.email, "watching");
+  add(task.created_by, task.created_by_name, "Creator");
+  add(task.assigned_to, task.assigned_to_name, "Assignee");
+  for (const w of task.watchers ?? []) add(w.user_id, w.full_name || w.email, "Watcher");
   return [...byId.values()];
 }
 
-function CollaborationSection({ task, audience }: { task: Task; audience?: Audience }) {
+function CollaborationSection({
+  task,
+  audience,
+  readOnly,
+}: {
+  task: Task;
+  audience?: Audience;
+  readOnly?: boolean;
+}) {
   const toast = useToast();
   const { user } = useAuth();
   const addWatcher = useAddWatcher();
@@ -982,17 +1061,26 @@ function CollaborationSection({ task, audience }: { task: Task; audience?: Audie
           {watchers.map((w) => (
             <li key={w.user_id} className="flex items-center gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate">{w.full_name || w.email}</span>
-              <button
-                type="button"
-                className="micro shrink-0 text-muted-foreground hover:text-destructive"
-                onClick={() =>
-                  void removeWatcher
-                    .mutateAsync({ taskId: task.task_id, userId: w.user_id })
-                    .catch((err) => toast.error(errMsg(err)))
-                }
-              >
-                Stop watching
-              </button>
+              {/* Removing someone else is "Remove"; taking yourself off is
+                  "Stop Watching". The same request, said as what it does. */}
+              {!readOnly && (
+                <button
+                  type="button"
+                  className="micro shrink-0 text-muted-foreground hover:text-destructive"
+                  aria-label={
+                    w.user_id === user?.user_id
+                      ? undefined
+                      : `Remove ${w.full_name || w.email || "watcher"}`
+                  }
+                  onClick={() =>
+                    void removeWatcher
+                      .mutateAsync({ taskId: task.task_id, userId: w.user_id, audience })
+                      .catch((err) => toast.error(errMsg(err)))
+                  }
+                >
+                  {w.user_id === user?.user_id ? "Stop Watching" : "Remove"}
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -1000,6 +1088,7 @@ function CollaborationSection({ task, audience }: { task: Task; audience?: Audie
         <p className="micro">Nobody else is following this task.</p>
       )}
 
+      {!readOnly && (
       <div className="mt-2">
         <EmployeePicker
           id="task-watcher"
@@ -1010,13 +1099,14 @@ function CollaborationSection({ task, audience }: { task: Task; audience?: Audie
           onPick={(e) => {
             if (!e.account_user_id) return;
             void addWatcher
-              .mutateAsync({ taskId: task.task_id, userId: e.account_user_id })
+              .mutateAsync({ taskId: task.task_id, userId: e.account_user_id, audience })
               .catch((err) => toast.error(errMsg(err)));
           }}
         />
       </div>
+      )}
 
-      {composing && recipients.length > 0 ? (
+      {readOnly ? null : composing && recipients.length > 0 ? (
         <div className="mt-2 space-y-2">
           {/* WHO before WHEN: "everyone" was a black box until after the send,
               and the count in the toast is an audit, not a preview. The list
@@ -1078,64 +1168,86 @@ function CollaborationSection({ task, audience }: { task: Task; audience?: Audie
 /**
  * One step row: tick it done, see and change its own deadline, remove it.
  *
- * The deadline commits on BLUR rather than on every keystroke: `DateField`
- * emits "" while a date is half-typed, and firing a save on that would clear
+ * The deadline carries a time of day (B-18) and commits on BLUR rather than
+ * on every keystroke: `DateTimeField` emits "" while a value is half-typed, and firing a save on that would clear
  * the step's date the moment the operator started editing it. A local draft
  * held here, re-synced when the stored value changes from a save, keeps the
  * field responsive while only writing a finished value.
  */
 function SubtaskRow({
   subtask,
+  timeZone,
+  readOnly,
   onToggle,
   onSetDeadline,
   onRemove,
 }: {
   subtask: Subtask;
+  timeZone?: string;
+  readOnly?: boolean;
   onToggle: (checked: boolean) => void;
-  onSetDeadline: (iso: string | null) => void;
+  /** A zoneless `YYYY-MM-DDTHH:mm` on the tenant's wall, or null to clear. */
+  onSetDeadline: (wall: string | null) => void;
   onRemove: () => void;
 }) {
-  const stored = dayInput(subtask.due_at);
+  // The stored instant shown on the TENANT's wall, not the laptop's, so the
+  // value posted back on blur is the same wall time the server reads (B-18).
+  const stored = wallInput(subtask.due_at, timeZone);
   const [due, setDue] = React.useState(stored);
-  React.useEffect(() => setDue(dayInput(subtask.due_at)), [subtask.due_at]);
+  React.useEffect(() => setDue(stored), [stored]);
+  const fieldRef = React.useRef<HTMLInputElement>(null);
 
   const overdue =
     !subtask.is_done && Boolean(subtask.due_at) && new Date(subtask.due_at as string) < new Date();
 
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <Checkbox checked={subtask.is_done} label={subtask.title} onCheckedChange={onToggle} />
+      <Checkbox
+        checked={subtask.is_done}
+        label={subtask.title}
+        onCheckedChange={onToggle}
+        disabled={readOnly}
+      />
       <div className="ml-auto flex items-center gap-1.5">
-        <DateField
+        <DateTimeField
+          ref={fieldRef}
           value={due}
-          onChange={setDue}
+          disabled={readOnly}
+          onChange={(next) => {
+            setDue(next);
+            // A pick from the calendar does not pass through the text box, so
+            // it never blurs it: commit it now. Typing commits on blur.
+            if (next && next !== stored && document.activeElement !== fieldRef.current) {
+              onSetDeadline(next);
+            }
+          }}
           onBlur={() => {
             if (due !== stored) onSetDeadline(due || null);
           }}
           aria-label={`Deadline for “${subtask.title}”`}
-          className="max-w-[8.5rem]"
+          className="max-w-[13rem]"
         />
         {overdue && <span className="shrink-0 text-xs text-destructive">Overdue</span>}
-        <button
-          type="button"
-          className="micro shrink-0 text-muted-foreground hover:text-destructive"
-          onClick={onRemove}
-        >
-          Remove
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            className="micro shrink-0 text-muted-foreground hover:text-destructive"
+            onClick={onRemove}
+          >
+            Remove
+          </button>
+        )}
       </div>
     </li>
   );
 }
 
-/** An ISO instant back to the field's `YYYY-MM-DD` in the browser's zone — the
- *  same read-side convention `task-dialog` uses for the parent's due date. */
-function dayInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** A stored instant back to the field's `YYYY-MM-DDTHH:mm` on the tenant's
+ *  clock. Before the zone is known the field stays empty rather than guessing
+ *  with the browser's. */
+function wallInput(iso: string | null, timeZone?: string): string {
+  if (!iso || !timeZone) return "";
+  return tenantWallInput(iso, timeZone);
 }
 
 /*

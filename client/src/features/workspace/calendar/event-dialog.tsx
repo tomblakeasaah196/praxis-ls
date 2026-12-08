@@ -15,6 +15,23 @@
  * Because "an hour" is the modal event and an empty end field is a form that
  * cannot be submitted. It is overwritten the moment the user types their own,
  * and never silently re-derived afterwards.
+ *
+ * ── AN OPENED EVENT IS READ FROM ITS DETAIL ────────────────────────────────
+ *
+ * The list rows the grid, the week and the agenda draw carry neither guests
+ * nor reminders, so a dialog seeded from a row showed nobody invited, never
+ * offered an invitee their Accept / Decline / Maybe, and a Save wrote back a
+ * single legacy reminder over the three the event had. The dialog therefore
+ * reads `useEvent(id)` and waits for it before seeding the form; the guest
+ * list rides the same query, so an add, a removal or an answer refreshes it.
+ *
+ * ── WHO GETS THE FORM ──────────────────────────────────────────────────────
+ *
+ * The detail read says what THIS reader may do (`can_manage`, `can_delete`),
+ * decided by the rules the server's writes apply. Someone who may not manage
+ * the event (an invitee, a colleague who sees it by scope) reads it, and
+ * answers their invitation; they are not handed a form the server would
+ * refuse on Save (D1).
  */
 import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
@@ -31,14 +48,23 @@ import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useAuth } from "@/app/auth/auth-context";
 import type { CalendarEvent, EventInput, RepeatScope } from "../api";
 import {
   useCreateEvent,
   useDeleteEvent,
+  useEvent,
   useUpdateEvent,
   useWorkspaceContext,
 } from "../hooks";
-import { addWallMinutes, tenantDateTimeFmt, tenantWallInput } from "../time";
+import {
+  addWallMinutes,
+  tenantDateTimeFmt,
+  tenantDay,
+  tenantTimeFmt,
+  tenantWallInput,
+} from "../time";
+import { describeRule } from "../repeat";
 import { EVENT_TYPE_OPTIONS, humanizeType } from "../labels";
 import { RepeatField } from "../repeat-field";
 import { RemindersField } from "../reminders-field";
@@ -49,36 +75,84 @@ import { ParticipantsSection } from "./participants-section";
 const TITLE_MAX = 200;
 const LOCATION_MAX = 300;
 
-/** The shape the server sends back inside a 409 `CLASH_DETECTED`. */
+/** The shape the server sends back inside a 409 `CLASH_DETECTED`. A clash
+ *  with an event the reader cannot see comes back `busy`, with no id and no
+ *  title: the room is taken, and that is all this reader is told. */
 type Clash = {
-  calendar_event_id: string;
-  title: string;
+  calendar_event_id: string | null;
+  title: string | null;
   start_at: string;
   end_at: string;
   location: string | null;
+  busy?: boolean;
 };
+
+/** The form's own fields, so a server error lands under the field it names. */
+type FieldKey = "title" | "type" | "location" | "start" | "end" | "description";
+type FieldErrors = Partial<Record<FieldKey, string>>;
+
+/** The API's field names, as the 422 `fields` map keys them. */
+const SERVER_FIELD: Record<string, FieldKey> = {
+  title: "title",
+  event_type: "type",
+  location: "location",
+  start_at: "start",
+  end_at: "end",
+  description: "description",
+};
+
+/** "must be at or after the start" reads as a sentence under a field. */
+function asSentence(message: string): string {
+  const text = message.trim();
+  if (!text) return text;
+  const first = text.charAt(0).toUpperCase() + text.slice(1);
+  return /[.!?]$/.test(first) ? first : `${first}.`;
+}
+
+/** The creator, or the guest marked organiser: what the server's
+ *  `isEventOrganiser` decides, for a detail read from an older server that
+ *  carries no `can_manage`. */
+function isOrganiser(event: CalendarEvent, me: string | null): boolean {
+  if (!me) return false;
+  if (event.created_by === me) return true;
+  return (event.participants ?? []).some((p) => p.user_id === me && p.is_organiser);
+}
 
 export function EventDialog({
   open,
   onClose,
   event,
+  eventId: eventIdProp,
   defaultDay,
 }: {
   open: boolean;
   onClose: () => void;
+  /** The event to open, by id (a deep link has nothing more)... */
+  eventId?: string | null;
+  /** ...or by a list row. Only its id is used: the form reads the detail. */
   event?: CalendarEvent | null;
   /** `YYYY-MM-DD` when opened from a day cell. */
   defaultDay?: string | null;
 }) {
   const toast = useToast();
+  const { user } = useAuth();
+  const me = user?.user_id ?? null;
   const create = useCreateEvent();
   const update = useUpdateEvent();
   const del = useDeleteEvent();
   const contextQ = useWorkspaceContext();
   const timeZone = contextQ.data?.timeZone;
   const [confirm, confirmDialog] = useConfirm();
-  const editing = !!event;
+  const eventId = eventIdProp ?? event?.calendar_event_id ?? null;
+  const editing = !!eventId;
   const initialised = React.useRef<string | null>(null);
+  // The detail read (guests, the three reminders, what this reader may do).
+  // The row the caller passed carries none of them, so the form waits for it.
+  const detailQ = useEvent(open && eventId ? eventId : null);
+  const source = editing ? (detailQ.data ?? null) : null;
+  const mayManage = !editing || (source ? (source.can_manage ?? isOrganiser(source, me)) : false);
+  const mayDelete = Boolean(source && (source.can_delete ?? isOrganiser(source, me)));
+  const readOnly = editing && Boolean(source) && !mayManage;
 
   const [title, setTitle] = React.useState("");
   const [eventType, setEventType] = React.useState<string>("meeting");
@@ -93,6 +167,7 @@ export function EventDialog({
   const [repeatRule, setRepeatRule] = React.useState<string | null>(null);
   const [seriesScope, setSeriesScope] = React.useState<RepeatScope>("this");
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
   const [clashes, setClashes] = React.useState<Clash[]>([]);
 
   React.useEffect(() => {
@@ -101,36 +176,40 @@ export function EventDialog({
       return;
     }
     if (!timeZone) return;
-    const key = `${event?.calendar_event_id ?? "new"}:${defaultDay ?? ""}:${timeZone}`;
+    // An opened event seeds from its detail read, never from the list row.
+    if (editing && !source) return;
+    const seed = source;
+    const key = `${seed?.calendar_event_id ?? "new"}:${defaultDay ?? ""}:${timeZone}`;
     if (initialised.current === key) return;
     initialised.current = key;
-    setTitle(event?.title ?? "");
-    setEventType(event?.event_type ?? "meeting");
-    setLocation(event?.location ?? "");
-    setDescription(event?.description ?? "");
+    setTitle(seed?.title ?? "");
+    setEventType(seed?.event_type ?? "meeting");
+    setLocation(seed?.location ?? "");
+    setDescription(seed?.description ?? "");
     setStartAt(
-      event
-        ? tenantWallInput(event.start_at, timeZone)
+      seed
+        ? tenantWallInput(seed.start_at, timeZone)
         : dayToInput(defaultDay, "09:00"),
     );
     setEndAt(
-      event
-        ? tenantWallInput(event.end_at, timeZone)
+      seed
+        ? tenantWallInput(seed.end_at, timeZone)
         : dayToInput(defaultDay, "10:00"),
     );
-    setAllDay(event?.all_day ?? false);
+    setAllDay(seed?.all_day ?? false);
     setReminders(
-      event
-        ? event.reminders && event.reminders.length
-          ? toReminderDrafts(event.reminders, timeZone)
-          : fromLegacyReminder(event.reminder_minutes, event.remind_at, timeZone)
+      seed
+        ? seed.reminders && seed.reminders.length
+          ? toReminderDrafts(seed.reminders, timeZone)
+          : fromLegacyReminder(seed.reminder_minutes, seed.remind_at, timeZone)
         : [],
     );
-    setRepeatRule(event?.recurrence_rule ?? null);
+    setRepeatRule(seed?.recurrence_rule ?? null);
     setSeriesScope("this");
     setError(null);
+    setFieldErrors({});
     setClashes([]);
-  }, [defaultDay, event, open, timeZone]);
+  }, [defaultDay, editing, open, source, timeZone]);
 
   /** One hour after start, in the tenant wall-clock field's string shape. */
   function defaultEnd(start: string): string {
@@ -158,23 +237,32 @@ export function EventDialog({
     };
     // Only meaningful for a row that is one occurrence of a series; the server
     // ignores it otherwise.
-    if (editing && event?.recurrence_series_id) input.series = seriesScope;
+    if (editing && source?.recurrence_series_id) input.series = seriesScope;
     return input;
   }
 
+  /** A field's error, cleared as soon as the person edits that field. */
+  function clearField(key: FieldKey) {
+    if (fieldErrors[key]) setFieldErrors((f) => ({ ...f, [key]: undefined }));
+  }
+
   async function submit(force = false) {
+    setError(null);
     if (!title.trim()) {
-      setError("An event needs a title.");
+      setFieldErrors({ title: "An event needs a title." });
       return;
     }
     if (!startAt || !endAt) {
-      setError("Both a start and an end are needed.");
+      setFieldErrors(
+        !startAt ? { start: "Choose when it starts." } : { end: "Choose when it ends." },
+      );
       return;
     }
     if (endAt < startAt) {
-      setError("The event has to end after it starts.");
+      setFieldErrors({ end: "The event has to end after it starts." });
       return;
     }
+    setFieldErrors({});
     const built = buildInput(force);
     if ("error" in built) {
       setError(built.error);
@@ -182,8 +270,8 @@ export function EventDialog({
     }
     const input = built;
     try {
-      if (editing && event)
-        await update.mutateAsync({ id: event.calendar_event_id, input });
+      if (editing && eventId)
+        await update.mutateAsync({ id: eventId, input });
       else await create.mutateAsync(input);
       toast.success(editing ? "Event updated" : "Event added");
       onClose();
@@ -199,6 +287,23 @@ export function EventDialog({
         setError(err.message);
         return;
       }
+      // A 422 names the fields it refused. Each lands under its own field as
+      // a sentence; one the form does not show is said plainly in the
+      // callout, never as "end_at: must be…".
+      if (err instanceof ApiError && err.status === 422 && err.fields && typeof err.fields === "object") {
+        const next: FieldErrors = {};
+        const rest: string[] = [];
+        for (const [name, value] of Object.entries(err.fields as Record<string, unknown>)) {
+          const text = asSentence(Array.isArray(value) ? String(value[0] ?? "") : String(value ?? ""));
+          if (!text) continue;
+          const key = SERVER_FIELD[name.split(".")[0]];
+          if (key) next[key] = text;
+          else rest.push(text);
+        }
+        setFieldErrors(next);
+        setError(rest.length ? rest.join(" ") : asSentence(err.message || "Check the fields below."));
+        return;
+      }
       const message = errMsg(err);
       setError(message);
       toast.error(message);
@@ -206,19 +311,19 @@ export function EventDialog({
   }
 
   async function remove() {
-    if (!event) return;
+    if (!eventId) return;
     const ok = await confirm({
       title: "Delete this event?",
-      body: event.recurrence_series_id
+      body: source?.recurrence_series_id
         ? "The event is removed from the calendar. Occurrences already spawned stay in the history of their series."
         : "It is removed from the calendar. This cannot be undone from here.",
-      confirmLabel: "Delete event",
+      confirmLabel: "Delete Event",
       cancelLabel: "Keep it",
       destructive: true,
     });
     if (!ok) return;
     try {
-      await del.mutateAsync(event.calendar_event_id);
+      await del.mutateAsync(eventId);
       toast.success("Event deleted");
       onClose();
     } catch (err) {
@@ -227,16 +332,19 @@ export function EventDialog({
   }
 
   const busy = create.isPending || update.isPending || del.isPending;
+  // Seeded and ready to save: a new event at once, an opened one once its
+  // detail has arrived (see the header).
+  const ready = !editing || Boolean(source);
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title={editing ? "Edit Event" : "New Event"}
+      title={!editing ? "New Event" : readOnly || !source ? "Event" : "Edit Event"}
       size="lg"
       footer={
         <>
-          {editing && (
+          {mayDelete && (
             <Button
               variant="ghost"
               onClick={() => void remove()}
@@ -247,19 +355,32 @@ export function EventDialog({
             </Button>
           )}
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {readOnly ? "Close" : "Cancel"}
           </Button>
-          <Button
-            onClick={() => void submit(false)}
-            disabled={busy || !timeZone}
-          >
-            {editing ? "Save changes" : "Add event"}
-          </Button>
+          {mayManage && (
+            <Button
+              onClick={() => void submit(false)}
+              disabled={busy || !timeZone || !ready}
+            >
+              {editing ? "Save Changes" : "Add Event"}
+            </Button>
+          )}
         </>
       }
     >
       <div className="space-y-4">
         {contextQ.isLoading && <LoadingRow label="Loading the tenant clock…" />}
+        {editing && detailQ.isLoading && <LoadingRow label="Loading the event…" />}
+        {editing && detailQ.error && (
+          <ErrorState
+            message={errMsg(detailQ.error)}
+            action={
+              <Button variant="outline" size="sm" onClick={() => void detailQ.refetch()}>
+                Retry
+              </Button>
+            }
+          />
+        )}
         {contextQ.error && (
           <ErrorState
             message={contextQ.error.message}
@@ -287,15 +408,16 @@ export function EventDialog({
         {clashes.length > 0 && (
           <div className="space-y-2">
             <ul className="space-y-1 rounded-md border p-3 text-sm">
-              {clashes.map((c) => (
+              {clashes.map((c, i) => (
                 <li
-                  key={c.calendar_event_id}
+                  key={c.calendar_event_id ?? `busy-${i}`}
                   className="flex flex-wrap gap-x-2"
                 >
                   <span className="num">
-                    {tenantDateTimeFmt(c.start_at, timeZone ?? "Africa/Douala")}
+                    {tenantDateTimeFmt(c.start_at, timeZone ?? "Africa/Douala")} to{" "}
+                    {tenantTimeFmt(c.end_at, timeZone ?? "Africa/Douala")}
                   </span>
-                  <span className="font-medium">{c.title}</span>
+                  <span className="font-medium">{c.busy || !c.title ? "Busy" : c.title}</span>
                   {c.location && (
                     <span className="text-muted-foreground">{c.location}</span>
                   )}
@@ -312,24 +434,37 @@ export function EventDialog({
           </div>
         )}
 
-        <Field label="Title" required htmlFor="event-title">
+        {readOnly && source && (
+          <>
+            <EventSummary event={source} timeZone={timeZone ?? "Africa/Douala"} />
+            <ParticipantsSection event={source} canManage={false} />
+          </>
+        )}
+
+        {ready && !readOnly && (
+        <>
+        <Field label="Title" required htmlFor="event-title" error={fieldErrors.title}>
           <Input
             id="event-title"
             value={title}
             maxLength={TITLE_MAX}
             onChange={(e) => {
               setTitle(e.target.value);
-              if (error) setError(null);
+              clearField("title");
+              if (error && !clashes.length) setError(null);
             }}
           />
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Type" htmlFor="event-type">
+          <Field label="Type" htmlFor="event-type" error={fieldErrors.type}>
             <NativeSelect
               id="event-type"
               value={eventType}
-              onChange={(e) => setEventType(e.target.value)}
+              onChange={(e) => {
+                setEventType(e.target.value);
+                clearField("type");
+              }}
             >
               {/* A type written by another client that is not in the list still
                   has to be selectable, or editing would silently change it. */}
@@ -347,24 +482,29 @@ export function EventDialog({
           <Field
             label="Where"
             htmlFor="event-location"
-            hint="Two events in the same place at the same time will warn you."
+            about="Booking a place that is already taken at that time shows what is there before it saves."
+            error={fieldErrors.location}
           >
             <Input
               id="event-location"
               value={location}
               maxLength={LOCATION_MAX}
-              onChange={(e) => setLocation(e.target.value)}
+              onChange={(e) => {
+                setLocation(e.target.value);
+                clearField("location");
+              }}
             />
           </Field>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Starts" required htmlFor="event-start">
+          <Field label="Starts" required htmlFor="event-start" error={fieldErrors.start}>
             <DateTimeField
               id="event-start"
               value={startAt}
               onChange={(v) => {
                 setStartAt(v);
+                clearField("start");
                 // Only fill an end the user has not chosen. Overwriting one
                 // they typed would be the form arguing with them.
                 if (!endAt && v) setEndAt(defaultEnd(v));
@@ -372,8 +512,15 @@ export function EventDialog({
             />
           </Field>
 
-          <Field label="Ends" required htmlFor="event-end">
-            <DateTimeField id="event-end" value={endAt} onChange={setEndAt} />
+          <Field label="Ends" required htmlFor="event-end" error={fieldErrors.end}>
+            <DateTimeField
+              id="event-end"
+              value={endAt}
+              onChange={(v) => {
+                setEndAt(v);
+                clearField("end");
+              }}
+            />
           </Field>
         </div>
 
@@ -381,7 +528,7 @@ export function EventDialog({
           <RemindersField
             rows={reminders}
             onChange={setReminders}
-            recurring={Boolean(repeatRule) || Boolean(event?.recurrence_series_id)}
+            recurring={Boolean(repeatRule) || Boolean(source?.recurrence_series_id)}
             idPrefix="event"
           />
 
@@ -390,25 +537,35 @@ export function EventDialog({
               checked={allDay}
               onCheckedChange={(v) => {
                 setAllDay(v);
-                // An all-day event spans the day; leaving 09:00–10:00 stored
-                // would make the grid draw it as a one-hour appointment.
-                if (v && startAt) {
-                  const day = startAt.slice(0, 10);
+                const day = startAt.slice(0, 10);
+                if (!day) return;
+                if (v) {
+                  // An all-day event spans the day; leaving 09:00-10:00 stored
+                  // would make the grid draw it as a one-hour appointment. A
+                  // multi-day end keeps its own day.
+                  const endDay = endAt.slice(0, 10);
                   setStartAt(`${day}T00:00`);
-                  setEndAt(`${day}T23:59`);
+                  setEndAt(`${endDay && endDay > day ? endDay : day}T23:59`);
+                } else if (startAt.endsWith("T00:00")) {
+                  // Unticked: the midnight-to-23:59 span is not a time anybody
+                  // chose, so offer the ordinary hour on the same day instead.
+                  setStartAt(`${day}T09:00`);
+                  setEndAt(`${day}T10:00`);
                 }
+                clearField("start");
+                clearField("end");
               }}
               label="All day"
             />
           </div>
         </div>
 
-        {/* Who is coming — the participants live on the SAVED event, so this
+        {/* Who is coming: the participants live on the SAVED event, so this
             section answers only in edit mode; a brand-new event gains invitees
             the moment it exists, and offering the editor here would write
             invitations against an id that is not yet one. */}
-        {editing && event && (
-          <ParticipantsSection event={event} timeZone={timeZone ?? "Africa/Douala"} />
+        {editing && source && (
+          <ParticipantsSection event={source} canManage={mayManage} />
         )}
 
         <RepeatField
@@ -418,7 +575,7 @@ export function EventDialog({
           onChange={setRepeatRule}
         />
 
-        {editing && event?.recurrence_series_id && (
+        {editing && source?.recurrence_series_id && (
           <Field label="Apply Changes To" htmlFor="event-series-scope">
             <NativeSelect
               id="event-series-scope"
@@ -431,18 +588,70 @@ export function EventDialog({
           </Field>
         )}
 
-        <Field label="Notes" htmlFor="event-description">
+        <Field label="Notes" htmlFor="event-description" error={fieldErrors.description}>
           <Textarea
             id="event-description"
             value={description}
             rows={3}
             maxLength={2000}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              clearField("description");
+            }}
           />
         </Field>
+        </>
+        )}
       </div>
     </Dialog>
   );
+}
+
+/**
+ * The event as someone who may not change it reads it: what, when, where,
+ * who organised it and any notes. Plain text rather than a disabled form, so
+ * nothing on screen looks like it is waiting to be filled in.
+ */
+function EventSummary({ event, timeZone }: { event: CalendarEvent; timeZone: string }) {
+  const sameDay = tenantDay(event.start_at, timeZone) === tenantDay(event.end_at, timeZone);
+  const when = event.all_day
+    ? sameDay
+      ? `${dayFmt(event.start_at, timeZone)}, all day`
+      : `${dayFmt(event.start_at, timeZone)} to ${dayFmt(event.end_at, timeZone)}, all day`
+    : sameDay
+      ? `${tenantDateTimeFmt(event.start_at, timeZone)} to ${tenantTimeFmt(event.end_at, timeZone)}`
+      : `${tenantDateTimeFmt(event.start_at, timeZone)} to ${tenantDateTimeFmt(event.end_at, timeZone)}`;
+  const repeats = describeRule(event.recurrence_rule);
+  const rows: [string, React.ReactNode][] = [
+    ["Title", <span className="font-medium">{event.title}</span>],
+    ["Type", humanizeType(event.event_type)],
+    ["When", <span className="num">{when}</span>],
+  ];
+  if (repeats) rows.push(["Repeats", repeats]);
+  if (event.location) rows.push(["Where", event.location]);
+  if (event.created_by_name) rows.push(["Organiser", event.created_by_name]);
+  if (event.description) rows.push(["Notes", <span className="whitespace-pre-line">{event.description}</span>]);
+  return (
+    <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[7rem_1fr]">
+      {rows.map(([label, value]) => (
+        <React.Fragment key={label}>
+          <dt className="micro sm:pt-0.5">{label}</dt>
+          <dd className="min-w-0 break-words">{value}</dd>
+        </React.Fragment>
+      ))}
+    </dl>
+  );
+}
+
+/** "Tue 15 Sep 2026" on the tenant's clock, day first. */
+function dayFmt(value: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(value));
 }
 
 /** A tenant-local day cell's `YYYY-MM-DD` plus a time of day. */

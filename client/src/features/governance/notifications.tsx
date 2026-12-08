@@ -21,7 +21,9 @@ import { SearchField } from "@/features/workspace/search-field";
 import { Field } from "@/components/ui/modal";
 import { NativeSelect } from "@/components/ui/select";
 import { DateField } from "@/components/ui/date-field";
-import { num, dateFmt, enumLabel } from "@/lib/format";
+import { num, dateFmt } from "@/lib/format";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { PushOptIn } from "@/components/pwa/push-opt-in";
 import { notificationInterrupt, notificationEmailDefault } from "@praxis/shared";
 import { RowActions } from "@/components/ui/row-actions";
@@ -46,7 +48,12 @@ type Notification = {
 };
 type Preference = { channel: string; category: string; enabled: boolean };
 
-const CHANNELS = ["IN_APP", "EMAIL", "SMS"];
+/**
+ * Where a notification is delivered. SMS is not here: nothing sends one, and a
+ * column of boxes that changes nothing is a promise the product does not keep
+ * (My Workspace audit, 8 Dec 2026). It comes back with an SMS dispatcher.
+ */
+const CHANNELS = ["IN_APP", "EMAIL"];
 /**
  * INTERRUPT is not a delivery channel and nothing dispatches to it — it decides
  * whether a notification the user ALREADY receives may play a tone, hold its
@@ -60,9 +67,10 @@ const COLUMNS = [...CHANNELS, INTERRUPT];
 const COLUMN_LABEL: Record<string, string> = {
   IN_APP: "In-app",
   EMAIL: "Email",
-  SMS: "SMS",
   INTERRUPT: "Interrupt",
 };
+/** A notification's priority in words. The server sends HIGH or NORMAL. */
+const PRIORITY_LABEL: Record<string, string> = { HIGH: "High", NORMAL: "Normal" };
 /**
  * The backend accepts any category string (it's free text), so this list is a UI
  * convention rather than a contract. Categories the user already has a stored
@@ -235,19 +243,21 @@ function PreferencesPanel() {
                   </td>
                   {COLUMNS.map((ch) => (
                     <td key={ch} className="px-3 py-2 text-center">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-input"
-                        checked={locked ? true : !!value[key(c, ch)]}
-                        disabled={locked}
-                        aria-label={`${COLUMN_LABEL[ch] || ch}: ${labelOf(c)}`}
-                        title={
-                          locked
-                            ? "Security alerts can't be turned off"
-                            : undefined
-                        }
-                        onChange={() => !locked && toggle(c, ch)}
-                      />
+                      {/* The Checkbox primitive, so the grid has the same
+                          box, focus ring and disabled look as every other
+                          checkbox. The column heading is the visible label;
+                          the name says which row and which channel. */}
+                      <span
+                        className="inline-flex justify-center [&>*]:mt-0"
+                        title={locked ? "Security alerts can't be turned off" : undefined}
+                      >
+                        <Checkbox
+                          checked={locked ? true : !!value[key(c, ch)]}
+                          disabled={locked}
+                          onCheckedChange={() => !locked && toggle(c, ch)}
+                          label={<span className="sr-only">{`${COLUMN_LABEL[ch] || ch}: ${labelOf(c)}`}</span>}
+                        />
+                      </span>
                     </td>
                   ))}
                 </tr>
@@ -272,7 +282,7 @@ function PreferencesPanel() {
           </Button>
         )}
         <Button onClick={save} loading={busy} disabled={!dirty || busy}>
-          Save preferences
+          Save Preferences
         </Button>
       </div>
     </div>
@@ -368,6 +378,12 @@ export function NotificationsPage() {
 
   const [busy, setBusy] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
+  // A notification can name a screen this person cannot open (a role changed
+  // after it was sent, or an event raised for a whole team). The title stays
+  // readable; it is a link only when the screen would let them in, as in the
+  // bell.
+  const canOpen = useCanOpenRoute();
+  const categoryLabel = (k: string) => categoryOptions.find((c) => c.key === k)?.label || k;
 
   async function markRead(id: string) {
     setBusy(id);
@@ -414,7 +430,8 @@ export function NotificationsPage() {
        */
       label: "Notification",
       render: (r) => {
-        const target = notificationLink(r);
+        const linked = notificationLink(r);
+        const target = linked && canOpen(linked.url) ? linked : null;
         const heading = (
           <span
             className={
@@ -466,7 +483,7 @@ export function NotificationsPage() {
         <Pill
           tone={String(r.priority).toUpperCase() === "HIGH" ? "bad" : "mute"}
         >
-          {r.priority || "NORMAL"}
+          {tr(PRIORITY_LABEL[String(r.priority || "NORMAL").toUpperCase()] || "Normal")}
         </Pill>
       ),
     },
@@ -476,20 +493,11 @@ export function NotificationsPage() {
       render: (r) =>
         r.category ? (
           <Pill tone={r.category === "security" ? "bad" : "blue"}>
-            {r.category}
+            {categoryLabel(r.category)}
           </Pill>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
-    },
-    {
-      key: "event_type_key",
-      label: "Event",
-      render: (r) => (
-        <span className="text-muted-foreground">
-          {r.event_type_key ? enumLabel(r.event_type_key) : "—"}
-        </span>
-      ),
     },
     {
       key: "created_at",
@@ -510,7 +518,7 @@ export function NotificationsPage() {
               disabled={busy === r.notification_id}
               onClick={() => markRead(r.notification_id)}
             >
-              Mark read
+              Mark Read
             </Button>
           )}
         </RowActions>
@@ -526,7 +534,7 @@ export function NotificationsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("Notifications")}
-        description="Your inbox, system-generated only. Watch-the-Watcher writes high alerts here on security-critical changes."
+        description="What the system has told you. A security change to your account always arrives here as a high-priority alert."
         action={
           tab === "inbox" && unreadCount > 0 ? (
             <Button
@@ -534,7 +542,7 @@ export function NotificationsPage() {
               onClick={markAll}
               loading={busy === "__all"}
             >
-              Mark all read
+              Mark All Read
             </Button>
           ) : undefined
         }
@@ -667,7 +675,7 @@ export function NotificationsPage() {
                     title: tr("No matching notifications"),
                     action: (
                       <Button variant="outline" onClick={clear}>
-                        {tr("Clear filters")}
+                        {tr("Clear Filters")}
                       </Button>
                     ),
                   }
@@ -691,7 +699,7 @@ export function NotificationsPage() {
                   onClick={() => void inbox.fetchNextPage()}
                   loading={inbox.isFetchingNextPage}
                 >
-                  {tr("Load more")}
+                  {tr("Load More")}
                 </Button>
               )}
             </div>
