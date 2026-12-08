@@ -1304,6 +1304,9 @@ async function main() {
     return;
   }
 
+  // The compose healthcheck reads this file's age (alive-file.js). Before the
+  // gate: dormant on purpose is alive, not unhealthy.
+  require("../shared/observability/alive-file").start();
   // Dormant while the standby server is in charge (role-guard.js): jobs run
   // on whichever server is active, never on both.
   await require("../services/platform/standby/role-guard").gate("worker");

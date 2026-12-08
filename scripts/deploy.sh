@@ -673,6 +673,12 @@ chown -R 1000:1000 ./media ./uploads ./logs ./data 2>/dev/null || \
 echo "── rolling api-standby"
 docker compose up -d --no-build --no-deps --wait api-standby
 
+# The roll is planned work: its 502s and restarts go to Monitoring, not
+# Faults (scripts/ops/planned-work.sh; ended when the deploy is announced).
+# shellcheck source=scripts/ops/planned-work.sh
+. scripts/ops/planned-work.sh
+planned_work start "deploy ${BUILD_SHA:0:8}"
+
 echo "── rolling api (nginx serves from standby during this window)"
 docker compose up -d --no-build --no-deps --wait api
 
@@ -1013,6 +1019,7 @@ else
   fi
 fi
 
+planned_work end
 announce "Deploy ✓ ${HOSTNAME_S}: now running ${BUILD_SHA:0:8} (was ${PREVIOUS_SHA:0:8}), by ${DEPLOYER}"
 
 # ---------------------------------------------------------------------------

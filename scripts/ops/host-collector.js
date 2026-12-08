@@ -65,6 +65,8 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
+const edgeLog = require("./edge-log");
+const containerState = require("./container-state");
 
 const PATHS = {
   proc: process.env.HOST_PROC || "/proc",
@@ -631,8 +633,27 @@ async function writeBeside(name, doc, p = PATHS) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * What only the host sees (audit of 08/12/2026, Infra 1 and 2): nginx's
+ * answers since the last minute, and each service's restarts, OOM kills and
+ * health. The worker turns them into faults (edge-watch.service.js).
+ */
+async function hostEvents(p, edgeState, tracker) {
+  const edge = await edgeLog.readNew(path.join(p.log, "nginx", "access.log"), edgeState);
+  let containers = null;
+  try {
+    const dirs = await containerDirs(p);
+    if (dirs.length) containers = tracker.add(Date.now(), await Promise.all(dirs.map((d) => containerState.readOne(d, p.docker))));
+  } catch (err) {
+    console.error(`[host-collector] container state not read: ${err.message}`);
+  }
+  return { edge: edge.counts, edgeState: edge.state, containers };
+}
+
 async function loop({ once = false, p = PATHS, profile = PROFILE, history = KEEP_HISTORY } = {}) {
   let previous = await read(p, profile);
+  const tracker = containerState.tracker();
+  let edgeState = (await hostEvents(p, null, tracker)).edgeState;
   let hist = history ? await readHistory(p) : null;
   await sleep(1000);
   let lastUses = null;
@@ -640,6 +661,8 @@ async function loop({ once = false, p = PATHS, profile = PROFILE, history = KEEP
   let usesRunning = false;
   for (;;) {
     const now = await read(p, profile);
+    const events = await hostEvents(p, edgeState, tracker);
+    edgeState = events.edgeState;
     const r = rates(previous, now);
     previous = now;
     // Folder sizes in the background: a slow du must never hold up the minute.
@@ -667,6 +690,8 @@ async function loop({ once = false, p = PATHS, profile = PROFILE, history = KEEP
           uses: lastUses,
           uses_at: lastUsesAt ? new Date(lastUsesAt).toISOString() : null,
           facts: await facts(p),
+          edge: events.edge,
+          containers: events.containers,
           profile,
         },
         p,
@@ -694,4 +719,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { GROUPS, OPS_GROUPS, groupsFor, PATHS, PROFILE, minuteRow, addToHistory, readHistory, emptyHistory, writeBeside, opsUses, KEEP_MINUTES, KEEP_HOURS, cpuTimes, memory, disk, diskIo, network, connections, services, read, rates, uses, facts, write, groupOf, loop };
+module.exports = { hostEvents, GROUPS, OPS_GROUPS, groupsFor, PATHS, PROFILE, minuteRow, addToHistory, readHistory, emptyHistory, writeBeside, opsUses, KEEP_MINUTES, KEEP_HOURS, cpuTimes, memory, disk, diskIo, network, connections, services, read, rates, uses, facts, write, groupOf, loop };
