@@ -37,7 +37,7 @@ left is named), **OPEN**, **DEFERRED**.
 
 | # | Finding | Status | Note |
 |---|---|---|---|
-| 1 | Phones: Today, Tasks, Calendar, Analytics, My HR, My Signature had no `<HubTabs />` (no section navigation below md). Make all eight tabs carry HubCrumb "My Workspace" + HubTabs. | PARTIAL | In all six pages. Tests exist for Today and My Signature only; owed for Tasks, Calendar, Analytics, My HR. Not yet seen at 390px in a browser. |
+| 1 | Phones: Today, Tasks, Calendar, Analytics, My HR, My Signature had no `<HubTabs />` (no section navigation below md). Make all eight tabs carry HubCrumb "My Workspace" + HubTabs. | DONE | All eight tabs carry HubCrumb + HubTabs. Seen 08/12 in Chrome at 390 x 844 (Playwright, mocked API): every tab shows the 8-tab section strip with the right tab selected and no sideways scroll. |
 | 2 | "My Workspace overview" link at the right of the ribbon row: sentence case, opens Today. | DONE | `ribbon.tsx`, now "<Area> Overview". Left, minor: the link still shows on a hub's first tab, where it opens the same page. |
 | 3 | Em dashes in copy: calendar, reminders-field, task-panel, my-hr, appraisal-review, server text in tasks.service.js, file-picker.tsx:428, review validator. | DONE | Last one fixed: file-picker.tsx now "files: keep typing to narrow", key added on en and fr. Dash baseline ratchet with the branch. |
 | 4 | Sentence-case chrome across the area (status labels, buckets, buttons, headers); reverse for the two revoke questions. | DONE, NO TEST | Done by each page's agent, keys moved on both en and fr sides. Verify with `node scripts/check-prose.mjs` and a grep of the strings listed in the original finding. |
@@ -65,7 +65,7 @@ left is named), **OPEN**, **DEFERRED**.
 |---|---|---|---|
 | 16 | Delete shown to all; only CEO/Super Admin held delete. | DONE | D1. Verified 08/12; panel client test added. |
 | 17 | Task mutations sent no `audience`: "Task not found" from Team/Everyone. | DONE | Every panel request carries audience=team. |
-| 18 | Due time read in the browser's zone, posted as tenant wall time. | DONE, NO TEST | `tenantWallInput`. |
+| 18 | Due time read in the browser's zone, posted as tenant wall time. | DONE |  |
 | 19 | Board kept every Done task; cap notice counted Done as open. | DONE | Done = last 14 days; notice reads "200 of 230 tasks fit on the board." |
 | 20 | Past blockages "due date moved by [object Object]". | DONE | `due_shift_seconds`. |
 | 21 | Step deadlines date-only. | DONE | D2. |
@@ -84,7 +84,7 @@ left is named), **OPEN**, **DEFERRED**.
 | # | Finding | Status | Note |
 |---|---|---|---|
 | 31 | Event opened from a list lacked participants and reminders; invitee never got Accept/Decline/Maybe; Save dropped reminders 2+. | DONE | Opens by id; verified 08/12 in event-dialog.test.tsx and calendar-page-mobile.test.tsx. |
-| 32 | Delete and Save offered to all; organiser refused Delete. | DONE | D1, `can_manage`/`can_delete`. Left: the AI manifest has no event delete and its ctx has no `can_delete_events` (check `workspace.ai.js`). |
+| 32 | Delete and Save offered to all; organiser refused Delete. | DONE | D1, can_manage/can_delete. AI side now matches: delete_task and delete_calendar_event writes (edit, confirm), ctx carries can_delete/can_delete_events from the caller's real grant. Event delete by a non-organiser also needs tenant-wide manager reach (stricter than D1's wording, which the AI never has). |
 | 33 | Clash message pointed at the wrong button. | DONE |  |
 | 34 | Clash list showed titles of events the caller cannot see. | DONE | Shown as "Busy". |
 | 35 | `removeParticipant` deleted by participant id only. | DONE |  |
@@ -93,7 +93,7 @@ left is named), **OPEN**, **DEFERRED**.
 | 38 | Reminders sent to declined guests; "Coming up" link null. | DONE |  |
 | 39 | Week-view aria-label month-first. | DONE | Day-first aria-label tested. |
 | 40 | Week started Sunday. | DONE | D3. Month grid, week view and phone letters each tested. |
-| 41 | Phone: only the day number tappable; toolbar too wide. | DONE NO TEST | jsdom tests added (whole cell is the tap target below sm; toolbar and filter group wrap). Also fixed: the match count could push the toolbar past 390px. Browser check at 390 x 844 pending. |
+| 41 | Phone: only the day number tappable; toolbar too wide. | DONE | Seen 08/12 in Chrome at 390 x 844: each 51 x 88 px month cell is the day's tap target corner to corner; toolbar inside the screen. Also fixed: the filter match count could push the toolbar past 390px. |
 | 42 | Unticking All day left 00:00 to 23:59; server errors showed field keys. | DONE |  |
 | 43 | Printed hints in the event dialog; wrong empty hint. | DONE |  |
 
@@ -101,13 +101,13 @@ left is named), **OPEN**, **DEFERRED**.
 
 | # | Finding | Status | Note |
 |---|---|---|---|
-| 44 | Employee filter called `/employees` (403 for Operations). | PARTIAL | Filter fixed. Left: tests; and the Tasks dialog's assignee picker still calls `/employees` (403 for Operations, no assignee endpoint exists). |
-| 45 | Drill-downs opened an unfiltered list. | DONE | `tests/unit/workspace-analytics-drilldown.test.js`. Owed: client test of the drill URLs. |
-| 46 | ISO dates on charts; quiet days missing. | PARTIAL | Code in. Left: the `generate_series` queries have NEVER run against a real Postgres; run them. Client test owed. |
-| 47 | Burn-down counted cancelled as open. | DONE | |
-| 48 | Blocked "Open Task" lacked audience. | DONE, NO TEST | |
-| 49 | "Last 7 Days" covered 8; footer printed raw "Africa/Douala". | PARTIAL | Fixed. Owed: window-length test. |
-| 50 | Panels capped without saying. | PARTIAL | "Showing N of M". Owed: client test. |
+| 44 | Employee filter called `/employees` (403 for Operations). | DONE | New GET /workspace/tasks/assignees (MOD-00A view; id + full name of ACTIVE users; q, limit 20, max 50) and AI read find_assignees. Used by the task dialog, the Analytics Employee filter, and the panel/blockage pickers (Assigned To, Add a Watcher, Add Person). /employees no longer called from Tasks or Analytics. |
+| 45 | Drill-downs opened an unfiltered list. | DONE | Client drill URLs tested; the Tasks page reads every parameter they send (no fix needed). |
+| 46 | ISO dates on charts; quiet days missing. | DONE | Ran 08/12 on a real Postgres (PGlite 0.3, Postgres 17, all 496 tenant migrations, sandbox schema) through service.analytics: 7-day, 38-day, default and filtered (file, assignee, priority) windows. No SQL error; quiet days present as zeros; burn-down ends at the summary's open count. Note: with no dates the window is a rolling 30 x 24h, so it touches 31 calendar days; the screen always sends dates. |
+| 47 | Burn-down counted cancelled as open. | DONE |  |
+| 48 | Blocked "Open Task" lacked audience. | DONE |  |
+| 49 | "Last 7 Days" covered 8; footer printed raw "Africa/Douala". | DONE | Footer reads "Counted on Douala time". |
+| 50 | Panels capped without saying. | DONE |  |
 
 ### My HR
 
