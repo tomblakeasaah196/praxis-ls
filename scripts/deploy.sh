@@ -75,6 +75,8 @@ announce() {
   # is not emailed (decision 8: the rest goes in the 8am summary).
   case "$text" in
     *ABORTED*|*FAILED*|*Rollback*|*ROLLBACK*)
+      # The EXIT trap announces a failure nobody announced; this one has been.
+      FAILURE_ANNOUNCED=1
       local svc out
       for svc in api worker; do
         out="$(printf '%s' "$text" | timeout 45 docker compose exec -T "$svc" \
@@ -270,6 +272,15 @@ fi
 # PHASE 2 — running the freshly pulled script. Everything below is the deploy.
 # ===========================================================================
 PREVIOUS_SHA="${PRAXIS_PREVIOUS_SHA:-unknown}"
+
+# Everything from here is also written to a file (audit of 08/12/2026, Infra
+# 3). A failed step's error, a migration's above all, used to exist only in
+# the ssh session that printed it; the EXIT trap below reads the last lines of
+# this file into the failure email and the deploy's database record.
+DEPLOY_OUT="$STATE_DIR/deploy-current.log"
+: > "$DEPLOY_OUT"
+exec > >(tee -a "$DEPLOY_OUT") 2>&1
+
 echo "   previous: $PREVIOUS_SHA"
 BUILD_SHA="$(git rev-parse HEAD)"
 echo "   deploying: $BUILD_SHA"
@@ -331,7 +342,48 @@ record_deploy "started"
 # `trap` so an abort anywhere below — a failed migration, a failed readiness
 # gate, `set -e` on any command — still leaves a record instead of a dangling
 # "started". Replaced by an explicit "succeeded" line at the end.
-trap 'rc=$?; if [ "$rc" -ne 0 ]; then record_deploy "failed(rc=$rc)"; fi' EXIT
+# The step a deploy was on is the last "── " line it printed.
+current_step() {
+  local s
+  s="$(grep -a '^── ' "$DEPLOY_OUT" 2>/dev/null | tail -1 | sed 's/^── //' || true)"
+  printf '%s' "${s:-starting}"
+}
+
+# One row in platform.deploy_event (scripts/ops/deploy-event.js), written by a
+# running container because that is where the database settings are: the api,
+# or the worker when the api is the thing that is down. Never fatal.
+record_deploy_event() {
+  local outcome="$1" step="$2" rc="$3" svc out
+  for svc in api worker; do
+    out="$(tail -n 40 "$DEPLOY_OUT" 2>/dev/null | timeout 45 docker compose exec -T "$svc"              node scripts/ops/deploy-event.js --sha="$BUILD_SHA" --previous="$PREVIOUS_SHA"                --deployer="${DEPLOYER:-unknown}" --ref="${DEPLOY_REF:-main}" --host="$HOSTNAME_S"                --outcome="$outcome" --step="$step" --rc="$rc" 2>/dev/null || true)"
+    case "$out" in *"deploy-event: recorded"*) return 0 ;; esac
+  done
+  echo "   ! could not write the deploy record to the database; ${DEPLOY_LOG} has it"
+  return 0
+}
+
+# Audit of 08/12/2026, Infra 3: `set -e` ended a deploy on any failing command
+# without a word to anyone. Now a failure nobody has announced is announced
+# here, naming the step and with the last lines of output, and every failure
+# gets its database record.
+on_deploy_exit() {
+  local rc=$?
+  trap - EXIT
+  if [ "$rc" -eq 0 ]; then return 0; fi
+  set +e
+  local step
+  step="$(current_step)"
+  record_deploy "failed(rc=$rc)"
+  if [ "${FAILURE_ANNOUNCED:-0}" != "1" ]; then
+    announce "DEPLOY FAILED on ${HOSTNAME_S} at: ${step} (exit ${rc}), deploying ${PREVIOUS_SHA:0:8} to ${BUILD_SHA:0:8}
+Check what is live before anything else: the build stops wherever this step was.
+Last lines of the deploy:
+$(tail -n 15 "$DEPLOY_OUT" 2>/dev/null)"
+  fi
+  record_deploy_event "${DEPLOY_OUTCOME:-failed}" "$step" "$rc"
+  exit "$rc"
+}
+trap on_deploy_exit EXIT
 
 # ---------------------------------------------------------------------------
 # Disk — BEFORE the backup and the build.
@@ -670,6 +722,43 @@ chown -R 1000:1000 ./media ./uploads ./logs ./data 2>/dev/null || \
   sudo chown -R 1000:1000 ./media ./uploads ./logs ./data 2>/dev/null || \
   echo "   ! could not chown bind mounts — if the API cannot write, run: sudo chown -R 1000:1000 ./media ./uploads ./logs ./data"
 
+# ---------------------------------------------------------------------------
+# nginx's retry policy (audit of 08/12/2026, Infra 1). A POST, PATCH or DELETE
+# that reached the stopping primary came back as 502, because nginx retries
+# only GETs on the standby unless told otherwise. The policy lives in the repo
+# (ops/nginx/praxis-proxy-retry.conf) and is copied here on every deploy, but
+# only once the sites include it: that one-time swap is a live change to the
+# host's nginx and is made by scripts/ops/nginx-retry-install.sh with the
+# owner's yes. `nginx -t` must pass, or the previous copy is put back.
+# ---------------------------------------------------------------------------
+sync_nginx_retry() {
+  local src="ops/nginx/praxis-proxy-retry.conf" dst="/etc/nginx/snippets/praxis-proxy-retry.conf"
+  if ! command -v nginx >/dev/null 2>&1; then
+    echo "   skipped: no nginx on this host"
+    return 0
+  fi
+  if ! grep -qs "include snippets/praxis-proxy-retry.conf" /etc/nginx/sites-enabled/*; then
+    echo "   ! the nginx sites do not include the retry policy yet, so a POST during this roll can still see 502."
+    echo "     One-time, with the owner's yes: sudo bash scripts/ops/nginx-retry-install.sh"
+    return 0
+  fi
+  if cmp -s "$src" "$dst"; then
+    echo "   unchanged"
+    return 0
+  fi
+  cp -p "$dst" "$STATE_DIR/praxis-proxy-retry.conf.prev"
+  install -m 0644 "$src" "$dst"
+  if nginx -t >/dev/null 2>&1; then
+    nginx -s reload
+    echo "   updated and reloaded"
+  else
+    cp -p "$STATE_DIR/praxis-proxy-retry.conf.prev" "$dst"
+    echo "   ! the new retry policy failed nginx -t; the previous one stays"
+  fi
+}
+echo "── nginx retry policy"
+sync_nginx_retry || echo "   ! could not update the nginx retry policy; the previous one stays"
+
 echo "── rolling api-standby"
 docker compose up -d --no-build --no-deps --wait api-standby
 
@@ -879,6 +968,7 @@ if [ "$READY" -ne 1 ]; then
     announce "DEPLOY FAILED READINESS on ${HOSTNAME_S}: ${BUILD_SHA:0:8} cannot serve — AUTO-ROLLING BACK to ${PREVIOUS_SHA:0:8}"
     if bash scripts/rollback.sh "$PREVIOUS_SHA"; then
       record_deploy "failed-rolled-back"
+      DEPLOY_OUTCOME="rolled_back"
       trap - EXIT
       announce "Rollback ✓ ${HOSTNAME_S}: serving ${PREVIOUS_SHA:0:8} again. The SCHEMA is still at ${BUILD_SHA:0:8} — check the migrations before redeploying."
       echo "!! rolled back to $PREVIOUS_SHA — note the database schema was NOT reverted"
@@ -1048,6 +1138,7 @@ fi
 # second, contradictory line during normal shutdown.
 record_deploy "succeeded"
 trap - EXIT
+record_deploy_event succeeded "" 0
 
 # ---------------------------------------------------------------------------
 # Post-deploy watch (incident 2026-12-07). Every gate above passed on 7 Dec and

@@ -513,6 +513,10 @@ services:
     # `unless-stopped`, not `always`: it will not resurrect a container you
     # deliberately stopped during an incident.
     restart: unless-stopped
+    # Graceful stop (src/shared/http/drain.js): running requests finish and new
+    # ones go to the other api before the listener closes. Docker's 10 s
+    # default killed it mid-drain; the process backstop is 17 s.
+    stop_grace_period: 20s
     depends_on:
       puppeteer-preflight: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
@@ -582,6 +586,10 @@ services:
     # `unless-stopped`, not `always`: it will not resurrect a container you
     # deliberately stopped during an incident.
     restart: unless-stopped
+    # Graceful stop (src/shared/http/drain.js): running requests finish and new
+    # ones go to the other api before the listener closes. Docker's 10 s
+    # default killed it mid-drain; the process backstop is 17 s.
+    stop_grace_period: 20s
     depends_on:
       puppeteer-preflight: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
@@ -595,6 +603,8 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       PORT: "8080"
       ENABLE_WORKERS: "false"
+      # Its own file under ./logs, beside the primary's api.log (log-file.js).
+      LOG_FILE_NAME: api-standby
     ports:
       - "127.0.0.1:3001:8080"
     volumes:
