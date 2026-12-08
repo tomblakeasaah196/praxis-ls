@@ -65,7 +65,7 @@ import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { TASK_PRIORITIES, TASK_STATUSES } from "../api";
 import type { Audience, AnalyticsResponse, TaskPriority, TaskStatus } from "../api";
 import { useWorkspaceAnalytics, useWorkspaceContext } from "../hooks";
-import { AUDIENCE_LABEL, PRIORITY_LABEL, STATUS_LABEL } from "../labels";
+import { AUDIENCE_LABEL, PRIORITY_LABEL, STATUS_LABEL, stageName } from "../labels";
 import { tenantDateTimeFmt, tenantToday, tenantDay, addTenantDays } from "../time";
 import { dateDmy, zoneCity } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -822,7 +822,7 @@ function SummaryStrip({
         </h2>
         <InfoHint label={tr("About the headline figures")}>
           {tr(
-            "Open is not done and not cancelled. Overdue is open with a deadline already past. Blocked is waiting on a task that is not finished. Completed is finished inside this period. Every one of them opens the Tasks list counted the same way.",
+            "Open is not done and not cancelled. Overdue is open with a deadline already past. Blocked is waiting on a task that is not finished, or held by a recorded blockage. Completed is finished inside this period. Every one of them opens the Tasks list counted the same way.",
           )}
         </InfoHint>
       </div>
@@ -869,7 +869,7 @@ function ThroughputPanel({ data, mode }: { data: AnalyticsResponse; mode: Figure
         chart={<SeriesBars data={points} series={series} height={200} />}
         columns={[tr("Day"), tr("Completed")]}
         rows={rows.map((r) => [dateDmy(r.day), String(r.completed)])}
-        caption={tr("Tasks completed per day")}
+        caption={tr("Tasks Completed per Day")}
       />
     </Panel>
   );
@@ -917,7 +917,7 @@ function OverdueAgingPanel({
         chart={<SeriesBars data={points} series={[{ key: "tasks", tone: "warn", label: tr("Overdue Tasks") }]} height={200} />}
         columns={[tr("Days Late"), tr("Tasks")]}
         rows={rows.map((r) => [bucketLabel(r.bucket), String(r.tasks)])}
-        caption={tr("Overdue tasks by age band")}
+        caption={tr("Overdue Tasks by Age Band")}
       />
     </Panel>
   );
@@ -984,7 +984,7 @@ function WorkloadPanel({
             ""
           ),
         ])}
-        caption={tr("Open work by assignee")}
+        caption={tr("Open Work by Assignee")}
       />
       <CutNotice
         shown={rows.length}
@@ -1074,7 +1074,7 @@ function WorkByFilePanel({
             {tr("Open")}
           </button>,
         ])}
-        caption={tr("Open work by operations file")}
+        caption={tr("Open Work by Operations File")}
       />
       <CutNotice
         shown={rows.length}
@@ -1107,9 +1107,12 @@ function ByMilestonePanel({
   mode: FigureMode;
   onDrill: (extra: Record<string, string>) => void;
 }) {
-  const rows = data.by_milestone ?? [];
+  // Each stage in the reader's language (QA-3): `label` is the chain's French
+  // name, and the English app printed it while the New Task dialog said the
+  // English one. The "No milestone" row has no English name and keeps its own.
+  const rows = (data.by_milestone ?? []).map((r) => ({ ...r, name: stageName(r.label, r.label_en) }));
   const points: BarsPoint[] = rows.map((r) => ({
-    label: r.label,
+    label: r.name,
     values: { open: r.open_tasks, overdue: r.overdue_tasks },
   }));
   const series: BarsSeries[] = [
@@ -1132,7 +1135,7 @@ function ByMilestonePanel({
         chart={<SeriesBars data={points} series={series} height={200} />}
         columns={[tr("Milestone"), trc("Open", "state"), tr("Overdue"), tr("Total"), ""]}
         rows={rows.map((r) => [
-          r.label,
+          r.name,
           String(r.open_tasks),
           String(r.overdue_tasks),
           String(r.total_tasks),
@@ -1148,7 +1151,7 @@ function ByMilestonePanel({
                   // The label travels with the id for the same reason the
                   // file's reference does: the list has no way to resolve one
                   // and would otherwise show a narrowing it cannot name.
-                  milestone_label: r.label,
+                  milestone_label: r.name,
                 })
               }
             >
@@ -1158,7 +1161,7 @@ function ByMilestonePanel({
             ""
           ),
         ])}
-        caption={tr("Open work by milestone")}
+        caption={tr("Open Work by Milestone")}
       />
     </Panel>
   );
@@ -1199,7 +1202,7 @@ function CycleTimePanel({ data, mode }: { data: AnalyticsResponse; mode: FigureM
           String(r.tasks),
           r.avg_days === undefined ? "—" : String(r.avg_days),
         ])}
-        caption={tr("Completed tasks by cycle time")}
+        caption={tr("Completed Tasks by Cycle Time")}
       />
     </Panel>
   );
@@ -1227,7 +1230,7 @@ function BurndownPanel({ data, mode }: { data: AnalyticsResponse; mode: FigureMo
         chart={<Trend data={points} height={200} valueLabel={tr("Open work")} />}
         columns={[tr("Day"), tr("Created"), tr("Completed"), tr("Still Open")]}
         rows={rows.map((d) => [dateDmy(d.day), String(d.created), String(d.completed), String(d.open)])}
-        caption={tv("Backlog movement, opening at {{start}}", { start: data.burndown.open_at_start })}
+        caption={tv("Backlog Movement, Opening at {{start}}", { start: data.burndown.open_at_start })}
       />
     </Panel>
   );
@@ -1369,7 +1372,7 @@ function BlockedPanel({
             ? tenantDateTimeFmt(row.blocked_since, timeZone)
             : "—",
         ])}
-        caption={tr("Blocked tasks and their blockage notes")}
+        caption={tr("Blocked Tasks and Their Blockage Notes")}
       />
       <CutNotice
         shown={rows.length}

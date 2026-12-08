@@ -369,6 +369,24 @@ describe("children and the roll-up", () => {
     expect(screen.getByText(/1 more, counted above but not yours to view/)).toBeInTheDocument();
   });
 
+  it("gives a child's title its own line, with status, owner and due under it (QA-4)", async () => {
+    show(parent);
+    const title = await screen.findByRole("button", { name: "Pay the duty" });
+    // The title wraps rather than being cut to "Pa…" by the facts beside it.
+    expect(title.className).not.toMatch(/(^|\s)truncate(\s|$)/);
+    expect(title.className).toMatch(/(^|\s)break-words(\s|$)/);
+    expect(title.className).toMatch(/(^|\s)w-full(\s|$)/);
+    // The facts are one line under the title, not siblings sharing its row.
+    const row = title.closest("li") as HTMLElement;
+    const facts = title.nextElementSibling as HTMLElement;
+    expect(facts).not.toBeNull();
+    expect(facts.parentElement).toBe(row);
+    expect(within(facts).getByText("To Do")).toBeInTheDocument();
+    expect(within(facts).getByText("Nobody yet")).toBeInTheDocument();
+    expect(within(facts).getByText(/19 Sept? 2026/)).toBeInTheDocument();
+    expect(title).not.toHaveTextContent(/Nobody yet|To Do/);
+  });
+
   it("names each child's own owner, because that is what a child is for", async () => {
     show(parent);
     expect(await screen.findByText("Collect the packing list")).toBeInTheDocument();
@@ -411,6 +429,38 @@ describe("children and the roll-up", () => {
     show(task({ parent_task_id: "t-0", parent: { task_id: null, title: "A task you cannot view", link_url: null } }));
     const parentName = await screen.findByText("A task you cannot view");
     expect(parentName.closest("button")).toBeNull();
+  });
+});
+
+describe("a task's stages read in the reader's language (QA-3)", () => {
+  const onFile = (over: Record<string, unknown>) =>
+    task({ dossier_id: "d-1", dossier_ref: "OF-2026-0042", dossier_client_name: "Acme", ...over });
+
+  it("names each stage in English in the English app, not the chain's French", async () => {
+    show(onFile({
+      milestones: [
+        { milestone_instance_id: "m-1", label: "Dédouanement", label_en: "Customs clearance", stage_seq: 1, status: "DONE" },
+        { milestone_instance_id: "m-2", label: "Livraison", label_en: "Delivery", stage_seq: 2, status: null },
+      ],
+    }));
+    const list = await screen.findByRole("list", { name: "Milestones" });
+    expect(list).toHaveTextContent("Customs clearance");
+    expect(list).toHaveTextContent("Delivery");
+    expect(list).not.toHaveTextContent(/Dédouanement|Livraison/);
+  });
+
+  it("does the same for a payload older than the set, from its single stage", async () => {
+    show(onFile({ milestone_instance_id: "m-1", milestone_label: "Dédouanement", milestone_label_en: "Customs clearance" }));
+    const list = await screen.findByRole("list", { name: "Milestones" });
+    expect(list).toHaveTextContent("Customs clearance");
+    expect(list).not.toHaveTextContent("Dédouanement");
+  });
+
+  it("keeps the chain's own name when it has no English one", async () => {
+    show(onFile({
+      milestones: [{ milestone_instance_id: "m-1", label: "Dédouanement", label_en: null, stage_seq: 1, status: null }],
+    }));
+    expect(await screen.findByRole("list", { name: "Milestones" })).toHaveTextContent("Dédouanement");
   });
 });
 
@@ -472,9 +522,32 @@ describe("watchers and pings", () => {
     show(task({ created_by: "u-test", created_by_name: "Test Operator", assigned_to: "u-test", assigned_to_name: "Test Operator", watchers: [] }));
     const button = await screen.findByRole("button", { name: /Ping everyone on this task/ });
     expect(button).toBeDisabled();
+    // The task IS assigned: to the reader, whom a ping always skips. "Assign
+    // the task first" there read as a bug (QA-8, 08/12/2026).
     expect(
-      await screen.findByText(/Assign the task or add a watcher first/),
+      await screen.findByText("Nobody else is on this task yet: assign it or add a watcher."),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Assign the task or add a watcher first/)).toBeNull();
+  });
+
+  it("says the same when the reader is on the task only as a watcher", async () => {
+    show(task({
+      created_by: null,
+      created_by_name: null,
+      assigned_to: null,
+      assigned_to_name: null,
+      watchers: [{ user_id: "u-test", full_name: "Test Operator", email: "t@example.test" }],
+    }));
+    expect(
+      await screen.findByText("Nobody else is on this task yet: assign it or add a watcher."),
+    ).toBeInTheDocument();
+  });
+
+  it("asks for an assignee or a watcher only when nobody at all is on the task", async () => {
+    show(task({ created_by: null, created_by_name: null, assigned_to: null, assigned_to_name: null, watchers: [] }));
+    expect(await screen.findByRole("button", { name: /Ping everyone on this task/ })).toBeDisabled();
+    expect(await screen.findByText("Assign the task or add a watcher first.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nobody else is on this task yet/)).toBeNull();
   });
 
   it("sends the ping through the task's own endpoint", async () => {

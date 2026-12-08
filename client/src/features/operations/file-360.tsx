@@ -65,6 +65,7 @@ import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
+import { stageName } from "@/features/workspace/labels";
 import { MilestoneChain } from "./milestone-chain";
 import { FileTasksTab } from "./file-tasks";
 import { QTickets } from "./q-tickets";
@@ -273,7 +274,7 @@ function RelatedRail({
         <Record360Card
           label={tr("Milestones")}
           value={total ? `${num(done)} of ${num(total)} done` : tr("None yet")}
-          hint={header.current_milestone || undefined}
+          hint={stageName(header.current_milestone, header.current_milestone_en) || undefined}
           onClick={() => onJump("milestones")}
         />
         <Record360Card

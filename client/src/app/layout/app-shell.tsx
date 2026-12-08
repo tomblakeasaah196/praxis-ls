@@ -67,14 +67,13 @@ import { MailIcon, PencilIcon, RefreshIcon, SendIcon } from "@/components/ui/ico
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
 import { applyPendingUpdate, useUpdateReady } from "@/lib/pwa-update";
 import { applyTabBadge } from "@/lib/tab-badge";
-import { ENV_ELSEWHERE_EVENT, tokenStore } from "@/lib/token-store";
+import { tokenStore } from "@/lib/token-store";
 import { tenant } from "@/lib/api-client";
 import { disconnectCommsSocket } from "@/lib/comms-socket";
 import { setAppBadge } from "@/lib/app-badge";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LangToggle } from "@/components/lang-toggle";
 import { navT, tr } from "@/lib/i18n";
-import { useToast } from "@/components/ui/toast";
 import { getMode, setMode, resolved } from "@/lib/theme-mode";
 import { ClockPunchChip, ClockPunchProvider } from "@/components/clock-punch";
 import { openInstallUi, isStandalone } from "@/lib/pwa-install";
@@ -818,24 +817,6 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [env] = React.useState<string>(tokenStore.getEnv());
-  // Another window of this origin (a tab, or the installed app) switched TEST
-  // or LIVE. This window keeps sending the environment its banner shows
-  // (token-store pins it, live QA-7); say so, so nobody wonders why the two
-  // windows disagree.
-  const envToast = useToast();
-  React.useEffect(() => {
-    const onElsewhere = (e: Event) => {
-      const { theirs } = (e as CustomEvent<{ ours: string; theirs: string }>).detail;
-      envToast.info(
-        theirs === "live"
-          ? tr("Another Praxis window switched to LIVE. This window stays in TEST: reload it to follow.")
-          : tr("Another Praxis window switched to TEST. This window stays in LIVE: reload it to follow."),
-        { duration: 12000 },
-      );
-    };
-    window.addEventListener(ENV_ELSEWHERE_EVENT, onElsewhere);
-    return () => window.removeEventListener(ENV_ELSEWHERE_EVENT, onElsewhere);
-  }, [envToast]);
   // Non-null from the moment an env switch is confirmed until the browser has
   // replaced the document: the DESTINATION env, which the full-screen overlay
   // names while the reload is in progress.

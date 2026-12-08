@@ -63,7 +63,7 @@ import {
   useToggleSubtask,
   useWorkspaceContext,
 } from "../hooks";
-import { PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE } from "../labels";
+import { PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE, stageName } from "../labels";
 import { TaskDialog } from "./task-dialog";
 import { BlockageSection } from "./task-blockage";
 
@@ -78,6 +78,7 @@ function stagesOf(task: Task): TaskMilestone[] {
     return [{
       milestone_instance_id: task.milestone_instance_id ?? "first",
       label: task.milestone_label,
+      label_en: task.milestone_label_en ?? null,
       stage_seq: null,
       status: null,
     }];
@@ -316,7 +317,12 @@ export function TaskPanel({
                 <ul className="mt-1 flex flex-wrap gap-1" aria-label="Milestones">
                   {stagesOf(task).map((m) => (
                     <li key={m.milestone_instance_id}>
-                      <Pill tone={String(m.status || "").toUpperCase() === "DONE" ? "ok" : "mute"}>{m.label}</Pill>
+                      {/* The stage in the reader's language: the chain's own name
+                          is French, and the English app printed it as such
+                          (QA-3, 08/12/2026). */}
+                      <Pill tone={String(m.status || "").toUpperCase() === "DONE" ? "ok" : "mute"}>
+                        {stageName(m.label, m.label_en)}
+                      </Pill>
                     </li>
                   ))}
                 </ul>
@@ -620,21 +626,27 @@ function ChildTasksSection({
       </h3>
 
       {children.length > 0 ? (
-        <ul className="space-y-1.5">
+        // The title owns the first line and wraps; the status, owner and due
+        // date sit on the line under it. Sharing one row, those three took the
+        // narrow panel's whole width and cut the title to "QA…" (QA-4,
+        // 08/12/2026), and the title is the one thing that says which child.
+        <ul className="space-y-2">
           {children.map((c) => (
-            <li key={c.task_id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <li key={c.task_id} className="text-sm">
               <button
                 type="button"
-                className="min-w-0 flex-1 truncate text-left text-primary-ink underline"
+                className="block w-full break-words text-left text-primary-ink underline"
                 onClick={() => onOpenChild(c.task_id)}
               >
                 {c.title}
               </button>
-              <Pill tone={c.status === "DONE" ? "ok" : c.status === "CANCELLED" ? "bad" : "blue"}>
-                {STATUS_LABEL[c.status]}
-              </Pill>
-              <span className="micro shrink-0">{c.assigned_to_name ?? "Nobody yet"}</span>
-              {c.due_at && <span className="num shrink-0 text-xs text-muted-foreground">{dateTimeFmt(c.due_at, timeZone)}</span>}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Pill tone={c.status === "DONE" ? "ok" : c.status === "CANCELLED" ? "bad" : "blue"}>
+                  {STATUS_LABEL[c.status]}
+                </Pill>
+                <span className="micro">{c.assigned_to_name ?? "Nobody yet"}</span>
+                {c.due_at && <span className="num text-xs text-muted-foreground">{dateTimeFmt(c.due_at, timeZone)}</span>}
+              </div>
             </li>
           ))}
         </ul>
@@ -1013,6 +1025,18 @@ function pingRecipientsOf(task: Task, me: string | null | undefined) {
   return [...byId.values()];
 }
 
+/** True when the reader is the author, the assignee or a watcher. With no ping
+ *  recipients, that means the task has somebody on it and it is the one person
+ *  a ping always skips. */
+function readerIsOnIt(task: Task, me: string | null | undefined): boolean {
+  if (!me) return false;
+  return (
+    task.created_by === me ||
+    task.assigned_to === me ||
+    (task.watchers ?? []).some((w) => w.user_id === me)
+  );
+}
+
 function CollaborationSection({
   task,
   audience,
@@ -1158,8 +1182,14 @@ function CollaborationSection({
           <Button size="sm" variant="outline" disabled>
             Ping everyone on this task
           </Button>
+          {/* Said as what is true. A task assigned to the reader, or one they
+              wrote, HAS somebody on it: them, and a ping skips its sender.
+              "Assign the task first" on a task assigned to you read as a bug
+              (QA-8, 08/12/2026). */}
           <p className="micro mt-1">
-            Assign the task or add a watcher first.
+            {readerIsOnIt(task, user?.user_id)
+              ? "Nobody else is on this task yet: assign it or add a watcher."
+              : "Assign the task or add a watcher first."}
           </p>
         </div>
       )}

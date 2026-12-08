@@ -135,6 +135,7 @@ const LINK_JOINS = `
 const MILESTONES_COL = `(SELECT COALESCE(json_agg(json_build_object(
                     'milestone_instance_id', tmi.milestone_instance_id,
                     'label', tmi.label,
+                    'label_en', tmi.label_en,
                     'stage_seq', tmi.stage_seq,
                     'status', tmi.status)
                   ORDER BY tmi.stage_seq, tmi.label), '[]'::json)
@@ -146,6 +147,7 @@ const LINK_COLS = `
          dv.ref        AS dossier_ref,
          dcm.name      AS dossier_client_name,
          mi.label      AS milestone_label,
+         mi.label_en   AS milestone_label_en,
          mi.stage_seq  AS milestone_stage_seq,
          mi.status     AS milestone_status,
          ${MILESTONES_COL}`;
@@ -2067,6 +2069,7 @@ async function analyticsByMilestone(client, { visibility, filters, nowIso, limit
   const { rows } = await client.query(
     `SELECT tm.milestone_instance_id,
             mi.label      AS milestone_label,
+            mi.label_en   AS milestone_label_en,
             mi.status     AS milestone_status,
             mi.stage_seq  AS stage_seq,
             count(*) FILTER (WHERE t.status NOT IN ('DONE','CANCELLED'))::int AS open_tasks,
@@ -2077,7 +2080,7 @@ async function analyticsByMilestone(client, { visibility, filters, nowIso, limit
        LEFT JOIN task_milestone tm ON tm.task_id = t.task_id
        LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = tm.milestone_instance_id
       WHERE ${s.where.join(" AND ")}
-      GROUP BY tm.milestone_instance_id, mi.label, mi.status, mi.stage_seq
+      GROUP BY tm.milestone_instance_id, mi.label, mi.label_en, mi.status, mi.stage_seq
       ORDER BY stage_seq NULLS LAST, milestone_label NULLS LAST
       LIMIT $${limitParam}`,
     params,

@@ -10,6 +10,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, renderScreen } from "@/test/screen-harness";
 import { EmployeePicker } from "./employee-picker";
+import { Dialog } from "@/components/ui/dialog";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 
@@ -69,5 +70,40 @@ describe("EmployeePicker", () => {
     await user.click(await screen.findByRole("option", { name: /Paul Eko/ }));
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ employee_id: "e2" }));
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+  });
+});
+
+/*
+ * Inside a modal Dialog the panel is portaled outside the dialog's content,
+ * where the dialog's scroll lock cancels the wheel. The list replays a
+ * cancelled wheel itself (owner report, 08/12/2026: the file picker's list
+ * could not be scrolled with the mouse in a dialog; this picker shares the
+ * layout).
+ */
+describe("EmployeePicker in a Dialog", () => {
+  it("still scrolls its list with the wheel", async () => {
+    const user = userEvent.setup();
+    renderScreen(
+      <Dialog open onClose={() => {}} title="New Task">
+        <EmployeePicker onPick={vi.fn()} label="Employee" />
+      </Dialog>,
+      { routes: { "/employees": ROSTER } },
+    );
+    await user.click(screen.getByRole("combobox"));
+    const options = await screen.findAllByRole("option");
+    const list = screen.getByRole("listbox");
+    expect(screen.getByRole("dialog", { name: "New Task" }).contains(list)).toBe(false);
+    let top = 0;
+    Object.defineProperty(list, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (v: number) => {
+        top = v;
+      },
+    });
+    const wheel = new WheelEvent("wheel", { deltaY: 40, bubbles: true, cancelable: true });
+    options[1].dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    await waitFor(() => expect(top).toBe(40));
   });
 });

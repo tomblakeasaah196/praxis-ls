@@ -17,9 +17,12 @@
  *    phone call — so the confirmation copy is asserted, not just the mutation.
  * 5. A NOTE IS MANDATORY: registering a badge with nothing behind it is the
  *    one thing the composer must refuse.
+ * 6. "TELL SOMEONE" NEVER OFFERS THE READER. The server drops the caller from
+ *    `notify_user_ids`, so a chip with your own name promised a message that
+ *    never went (QA-8, 08/12/2026).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const raiseMock = vi.fn();
@@ -37,19 +40,41 @@ vi.mock("@/components/ui/toast", () => ({
 vi.mock("@/lib/smartcomm-api", () => ({
   listChannels: vi.fn(async () => []),
 }));
-// The people picker is the assignee lookup (item 44). Stood in for by one
-// button that picks a fixed login, so the raise can be asserted to carry it.
-vi.mock("../assignee-picker", async () => {
-  const actual = await vi.importActual<typeof import("../assignee-picker")>("../assignee-picker");
-  return {
-    ...actual,
-    AssigneePicker:({ label, onPick }: { label: string; onPick: (a: { user_id: string; full_name: string | null }) => void }) => (
-      <button type="button" onClick={() => onPick({ user_id: "u-9", full_name: "Grace Hopper" })}>
-        {label}
-      </button>
-    ),
-  };
-});
+// The reader. The server never tells them about their own hold.
+const ME = "u-me";
+vi.mock("@/app/auth/auth-context", () => ({
+  useAuth: () => ({ user: { user_id: ME, full_name: "Test Operator" }, status: "authed" }),
+}));
+
+// The people picker is the assignee lookup (item 44), searched with the house
+// SearchSelect. Stood in for by one button per login the lookup returns, run
+// through the caller's own `filter`, so the test sees exactly what the reader
+// would be offered and the raise can be asserted to carry the pick.
+const LOOKUP = [
+  { user_id: "u-9", full_name: "Grace Hopper" },
+  { user_id: ME, full_name: "Test Operator" },
+];
+vi.mock("@/components/ui/search-select", () => ({
+  SearchSelect: ({
+    label,
+    filter,
+    onSelect,
+  }: {
+    label?: string;
+    filter?: (row: Record<string, unknown>) => boolean;
+    onSelect: (row: Record<string, unknown>) => void;
+  }) => (
+    <ul aria-label={label}>
+      {LOOKUP.filter((r) => (filter ? filter(r) : true)).map((r) => (
+        <li key={r.user_id}>
+          <button type="button" onClick={() => onSelect(r)}>
+            {`Pick ${r.full_name}`}
+          </button>
+        </li>
+      ))}
+    </ul>
+  ),
+}));
 
 import { BlockageSection } from "./task-blockage";
 import type { Task } from "../api";
@@ -142,13 +167,28 @@ describe("telling someone about a hold", () => {
     render(<BlockageSection task={task()} />);
     await user.click(screen.getByRole("button", { name: /^Add Blockage$/i }));
     await user.type(screen.getByLabelText("Blockage note"), "held at customs");
-    await user.click(screen.getByRole("button", { name: "Add Person" }));
+    await user.click(screen.getByRole("button", { name: "Pick Grace Hopper" }));
     // Picked twice, listed once.
-    await user.click(screen.getByRole("button", { name: "Add Person" }));
+    await user.click(screen.getByRole("button", { name: "Pick Grace Hopper" }));
     expect(screen.getAllByText("Grace Hopper")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: /Register Blockage/i }));
     await waitFor(() => expect(raiseMock).toHaveBeenCalledTimes(1));
     expect(raiseMock.mock.calls[0][0].notifyUserIds).toEqual(["u-9"]);
+  });
+
+  it("never offers the reader, whom the server would not tell (QA-8)", async () => {
+    const user = userEvent.setup();
+    render(<BlockageSection task={task()} />);
+    await user.click(screen.getByRole("button", { name: /^Add Blockage$/i }));
+    const picker = screen.getByRole("list", { name: "Add Person" });
+    expect(within(picker).getByRole("button", { name: "Pick Grace Hopper" })).toBeTruthy();
+    expect(within(picker).queryByRole("button", { name: "Pick Test Operator" })).toBe(null);
+    // No chip with the reader's name, and none in what is sent.
+    expect(screen.queryByText("Test Operator")).toBe(null);
+    await user.type(screen.getByLabelText("Blockage note"), "held at customs");
+    await user.click(screen.getByRole("button", { name: /Register Blockage/i }));
+    await waitFor(() => expect(raiseMock).toHaveBeenCalledTimes(1));
+    expect(raiseMock.mock.calls[0][0].notifyUserIds).toBeUndefined();
   });
 });
 

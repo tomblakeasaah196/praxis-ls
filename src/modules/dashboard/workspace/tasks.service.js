@@ -2474,6 +2474,10 @@ async function deadlinesInRange(client, ctx, { from, to, audience }) {
     dossier_ref: row.dossier_ref ?? null,
     dossier_client_name: row.dossier_client_name ?? null,
     milestone_labels: Array.isArray(row.milestones) ? row.milestones.map((m) => m.label) : [],
+    // The English name of each stage, index for index with the French one
+    // above: `label` is the French the chain was seeded in, and an English
+    // reader must see "Pre-alert & work order", not "Pré-alerte…" (QA-3).
+    milestone_labels_en: Array.isArray(row.milestones) ? row.milestones.map((m) => m.label_en ?? null) : [],
   });
   const items = [
     ...tasks
@@ -2783,6 +2787,9 @@ async function analytics(client, ctx, q = {}) {
       // work is on the file but on no particular stage of it, and that is the
       // most common shape a link takes.
       label: r.milestone_label || "No milestone",
+      // English beside the French (QA-3); null on the "No milestone" row and
+      // on a stage nobody named in English, so the reader falls back to label.
+      label_en: r.milestone_label ? r.milestone_label_en || null : null,
       status: r.milestone_status || null,
       stage_seq: r.stage_seq === null || r.stage_seq === undefined ? null : Number(r.stage_seq),
       open_tasks: r.open_tasks,

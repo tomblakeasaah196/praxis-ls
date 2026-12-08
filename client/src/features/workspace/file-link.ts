@@ -17,6 +17,8 @@
  * reference as it was when the task was written rather than as it is.
  */
 
+import { stageName } from "./labels";
+
 export type FileLink = {
   dossier_id: string | null;
   /**
@@ -68,6 +70,26 @@ export function toggleStage(ids: string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
 }
 
+/** What a task row carries about its stages, French and English (QA-3). */
+type StagedTask = {
+  milestone_label?: string | null;
+  milestone_label_en?: string | null;
+  milestones?: { label: string | null; label_en?: string | null }[] | null;
+};
+
+/**
+ * Every stage of a task by name, in chain order and in the reader's language.
+ *
+ * `label` is the chain's French name; an English reader saw "Pré-alerte et
+ * ordre de travail" on the card while the New Task dialog said "Pre-alert &
+ * work order" (live QA-3, 08/12/2026). `stageName` picks between the two.
+ */
+export function stageNames(task: StagedTask): string[] {
+  return (task.milestones ?? [])
+    .map((m) => stageName(m.label, m.label_en))
+    .filter((l): l is string => Boolean(l));
+}
+
 /**
  * "Pre-alert +2" — how a card names a task's stages in one token beside the
  * file's reference. The FIRST stage by name and the rest as a count, because
@@ -75,11 +97,9 @@ export function toggleStage(ids: string[], id: string): string[] {
  * be a paragraph where a token belongs; the hover title and the panel list
  * them all.
  */
-export function stageSummary(
-  task: { milestone_label?: string | null; milestones?: { label: string | null }[] | null },
-): string | null {
-  const labels = (task.milestones ?? []).map((m) => m.label).filter((l): l is string => Boolean(l));
-  const first = labels[0] ?? task.milestone_label ?? null;
+export function stageSummary(task: StagedTask): string | null {
+  const labels = stageNames(task);
+  const first = labels[0] ?? (stageName(task.milestone_label, task.milestone_label_en) || null);
   if (!first) return null;
   const more = labels.length - 1;
   return more > 0 ? `${first} +${more}` : first;
