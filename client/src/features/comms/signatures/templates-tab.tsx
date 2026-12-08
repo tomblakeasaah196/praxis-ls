@@ -52,6 +52,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { useDeepLinkEdit, useFieldHighlight } from "@/lib/use-url-tab";
 import { useToast } from "@/components/ui/toast";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
@@ -385,6 +386,10 @@ export function TemplatesTab() {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState(false);
+  // The layout, motto, notices and addresses are company settings: every
+  // write under `/mail/signature/templates` and `/addresses` is MOD-70 `edit`.
+  const can = useCan("MOD-70");
+  const mayEdit = can("edit");
   const { data, error, reload } = useResource(() => api.listSignatureTemplates(), []);
   const templates = React.useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const layouts = React.useMemo(() => companyLayouts(templates), [templates]);
@@ -398,13 +403,13 @@ export function TemplatesTab() {
   const [addresses, setAddresses] = React.useState(false);
   const deepEdit = useDeepLinkEdit("motto");
   React.useEffect(() => {
-    if (!deepEdit.open || !templates.length) return;
+    if (!deepEdit.open || !templates.length || !mayEdit) return;
     const found =
       templates.find((t) => t.signature_template_id === deepEdit.row) || current;
     if (!found) return;
     setMotto(found);
     deepEdit.clear();
-  }, [deepEdit, templates, current]);
+  }, [deepEdit, templates, current, mayEdit]);
 
   async function choose(id: string) {
     const tpl = layouts.find((t) => t.signature_template_id === id);
@@ -446,7 +451,7 @@ export function TemplatesTab() {
       <Field label={tr("Layout")}>
         <Select
           value={current?.signature_template_id ?? ""}
-          disabled={busy || layouts.length === 0}
+          disabled={busy || layouts.length === 0 || !mayEdit}
           onChange={(e) => void choose(e.target.value)}
         >
           {/* Only when nothing is in force, which is a company with no default
@@ -466,14 +471,16 @@ export function TemplatesTab() {
           <span className="min-w-0 flex-1 truncate text-sm" title={mottoText || undefined}>
             {mottoText || <span className="text-muted-foreground">{tr("No motto")}</span>}
           </span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!current}
-            onClick={() => current && setMotto(current)}
-          >
-            {tr("Edit Motto")}
-          </Button>
+          {mayEdit && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!current}
+              onClick={() => current && setMotto(current)}
+            >
+              {tr("Edit Motto")}
+            </Button>
+          )}
         </div>
       </Field>
 
@@ -482,14 +489,16 @@ export function TemplatesTab() {
           <span className="min-w-0 flex-1 truncate text-sm" title={noticeText || undefined}>
             {noticeText || <span className="text-muted-foreground">{tr("No notice")}</span>}
           </span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!current}
-            onClick={() => current && setNotices(current)}
-          >
-            {tr("Edit Notices")}
-          </Button>
+          {mayEdit && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!current}
+              onClick={() => current && setNotices(current)}
+            >
+              {tr("Edit Notices")}
+            </Button>
+          )}
         </div>
       </Field>
 
@@ -498,9 +507,11 @@ export function TemplatesTab() {
           <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
             {tr("From the company record")}
           </span>
-          <Button size="sm" variant="outline" onClick={() => setAddresses(true)}>
-            {tr("Choose Addresses")}
-          </Button>
+          {mayEdit && (
+            <Button size="sm" variant="outline" onClick={() => setAddresses(true)}>
+              {tr("Choose Addresses")}
+            </Button>
+          )}
         </div>
       </Field>
 

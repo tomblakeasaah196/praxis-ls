@@ -54,6 +54,7 @@ import { Attachments } from "./attachments";
 import { MessageText } from "./message-text";
 import { LinkCards } from "./link-card";
 import type { LinkPreview } from "@/lib/smartcomm-api";
+import { useCan } from "@/lib/route-access";
 
 
 function timeShort(iso?: string | null) {
@@ -169,6 +170,9 @@ export function MessageBubble({
 }) {
   const toast = useToast();
   const [confirm, confirmElement] = useConfirm();
+  // MOD-64T: replying and forwarding post a message (`create`); changing or
+  // deleting one, even your own, is `edit`. Star and react are `view`.
+  const can = useCan("MOD-64T");
 
   const attachments = message.attachments || [];
   const deleted = !!message.deleted_at;
@@ -332,15 +336,17 @@ export function MessageBubble({
             )}
           >
             <ReactionBar onReact={react} mine={myReactions} />
-            <button
-              type="button"
-              onClick={() => onReply(message)}
-              aria-label={tr("Reply to this message")}
-              title={tr("Reply")}
-              className="grid h-7 w-7 place-items-center rounded-full border border-border bg-popover text-muted-foreground shadow-[var(--shadow-m)] hover:text-foreground"
-            >
-              ↩
-            </button>
+            {can("create") && (
+              <button
+                type="button"
+                onClick={() => onReply(message)}
+                aria-label={tr("Reply to this message")}
+                title={tr("Reply")}
+                className="grid h-7 w-7 place-items-center rounded-full border border-border bg-popover text-muted-foreground shadow-[var(--shadow-m)] hover:text-foreground"
+              >
+                ↩
+              </button>
+            )}
             {/* No `label`: Radix names the menu from its trigger, which carries
                 an aria-label. Overriding it here would be the wrong lever —
                 see the header of dropdown-menu.tsx. */}
@@ -357,14 +363,17 @@ export function MessageBubble({
             >
               {/* Reply is the ↩ button beside this menu, so it is not offered
                   a second time inside it. */}
-              <DropdownItem onSelect={() => onForward(message)}>{tr("Forward")}</DropdownItem>
+              {can("create") && (
+                <DropdownItem onSelect={() => onForward(message)}>{tr("Forward")}</DropdownItem>
+              )}
+              {/* @access:open a star is the reader's own bookmark: POST /messages/:id/star needs only Chat view. */}
               <DropdownItem onSelect={toggleStar}>
                 {message.starred_by_me ? tr("Remove star") : tr("Star")}
               </DropdownItem>
               {mine && onInfo && (
                 <DropdownItem onSelect={() => onInfo(message)}>{tr("Message Info")}</DropdownItem>
               )}
-              {mine && message.body && onEdit && (
+              {mine && message.body && onEdit && can("edit") && (
                 <>
                   <DropdownSeparator />
                   <DropdownItem onSelect={() => onEdit?.(message)}>
@@ -372,7 +381,7 @@ export function MessageBubble({
                   </DropdownItem>
                 </>
               )}
-              {mine && (
+              {mine && can("edit") && (
                 <DropdownItem destructive onSelect={remove}>{tr("Delete")}</DropdownItem>
               )}
             </DropdownMenu>
@@ -463,6 +472,7 @@ export function MessageBubble({
             >
               {tr("Retry")}
             </button>
+            {/* @access:open drops the reader's own unsent message from this device's outbox; nothing reaches the server. */}
             <button
               type="button"
               onClick={pending.onDiscard}

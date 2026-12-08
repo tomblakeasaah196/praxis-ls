@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import type { ErpCard } from "@/lib/smartcomm-api";
 import { ErpPicker } from "./erp-picker";
 
@@ -32,6 +33,10 @@ export function ComposerActions({
 }) {
   const [open, setOpen] = React.useState(false);
   const [panel, setPanel] = React.useState("menu");
+  // Everything here ends in a posted message or an uploaded file, both
+  // `create` on MOD-64T.
+  const can = useCan("MOD-64T");
+  if (!can("create")) return null;
   const close = () => setOpen(false);
   const itemClass =
     "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";

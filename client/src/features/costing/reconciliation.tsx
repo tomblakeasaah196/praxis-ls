@@ -21,7 +21,7 @@ import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -519,6 +519,9 @@ export function ReconciliationPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
+  // MOD-76: `edit` prepares and submits, `validate` is Finance's settle or
+  // send back, `export` renders and sends the statement.
+  const can = useCan("MOD-76");
 
   /**
    * Local edits, keyed by budget line.
@@ -741,23 +744,27 @@ export function ReconciliationPage() {
                 >
                   {tr("Full view")}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => setExportOpen(true)}
-                >
-                  {tr("Statement…")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => setSendOpen(true)}
-                >
-                  {tr("Send…")}
-                </Button>
-                {s.status === "OPEN" && (
+                {can("export") && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setExportOpen(true)}
+                    >
+                      {tr("Statement…")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setSendOpen(true)}
+                    >
+                      {tr("Send…")}
+                    </Button>
+                  </>
+                )}
+                {s.status === "OPEN" && can("edit") && (
                   <Button
                     loading={busy}
                     onClick={() => run(() => api.submitReconciliation(dossierId))}
@@ -765,7 +772,7 @@ export function ReconciliationPage() {
                     {tr("Submit to Finance")}
                   </Button>
                 )}
-                {s.status === "SUBMITTED" && (
+                {s.status === "SUBMITTED" && can("validate") && (
                   <>
                     <Button loading={busy} onClick={() => setSettleOpen(true)}>
                       {tr("Settle")}
@@ -1125,6 +1132,8 @@ function SendStatementModal({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const colleagues = useResource(() => listColleagues(), []);
+  // POST /reconciliation/:id/statement/send is `export` on MOD-76.
+  const can = useCan("MOD-76");
 
   async function send() {
     setBusy(true);
@@ -1209,9 +1218,11 @@ function SendStatementModal({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button onClick={send} loading={busy} disabled={busy || (target === "direct" && !userId)}>
-            {tr("Send")}
-          </Button>
+          {can("export") && (
+            <Button onClick={send} loading={busy} disabled={busy || (target === "direct" && !userId)}>
+              {tr("Send")}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>
@@ -1228,6 +1239,8 @@ function SendBackModal({
   onSend: (reason: string) => void;
 }) {
   const [reason, setReason] = React.useState("");
+  // POST /reconciliation/:id/reject is Finance's `validate` on MOD-76.
+  const can = useCan("MOD-76");
   return (
     <Modal
       open
@@ -1243,9 +1256,11 @@ function SendBackModal({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button onClick={() => onSend(reason)} loading={busy} disabled={reason.trim().length < 3}>
-            {tr("Send back")}
-          </Button>
+          {can("validate") && (
+            <Button onClick={() => onSend(reason)} loading={busy} disabled={reason.trim().length < 3}>
+              {tr("Send back")}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>
@@ -1275,6 +1290,8 @@ function SettleModal({
     Object.fromEntries(owing.map((l) => [l.costing_line_id, String(l.outstanding)])),
   );
   const total = Object.values(returned).reduce((s, v) => s + Number(v || 0), 0);
+  // POST /reconciliation/:id/settle is Finance's `validate` on MOD-76.
+  const can = useCan("MOD-76");
 
   return (
     <Modal
@@ -1336,18 +1353,20 @@ function SettleModal({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button
-            onClick={() =>
-              onSettle(
-                Object.fromEntries(
-                  Object.entries(returned).map(([k, v]) => [k, Number(v || 0)]),
-                ),
-              )
-            }
-            loading={busy}
-          >
-            {tr("Settle")}
-          </Button>
+          {can("validate") && (
+            <Button
+              onClick={() =>
+                onSettle(
+                  Object.fromEntries(
+                    Object.entries(returned).map(([k, v]) => [k, Number(v || 0)]),
+                  ),
+                )
+              }
+              loading={busy}
+            >
+              {tr("Settle")}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>

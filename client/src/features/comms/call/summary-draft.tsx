@@ -30,6 +30,7 @@ import { EMPTY, summaryDraftReducer } from "./summary-draft-state";
 import { provenanceLabel } from "./call-provenance";
 import { gapsSentence, transcriptionReasonSentence } from "./call-labels";
 
+// @access:open the summary of the reader's OWN call: send, discard and regenerate (`/calls/:id/summary/…`) need only Calls view, and the remove buttons edit the unsent draft.
 export function CallSummaryEditor({
   callId,
   onChanged,

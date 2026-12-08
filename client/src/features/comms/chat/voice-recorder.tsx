@@ -28,6 +28,7 @@
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import { clock, downsample } from "./audio-utils";
 
 /** Below this, the press was a mis-click rather than a message. */
@@ -61,6 +62,8 @@ export function VoiceRecorder({
   onRecorded: (recording: Recording) => void;
   disabled?: boolean;
 }) {
+  // A voice note is uploaded and posted as a message: `create` on MOD-64T.
+  const can = useCan("MOD-64T");
   const [recording, setRecording] = React.useState(false);
   const [elapsed, setElapsed] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
@@ -193,7 +196,7 @@ export function VoiceRecorder({
   }
 
   if (!recording) {
-    return (
+    return can("create") ? (
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -211,7 +214,7 @@ export function VoiceRecorder({
           </span>
         )}
       </div>
-    );
+    ) : null;
   }
 
   return (

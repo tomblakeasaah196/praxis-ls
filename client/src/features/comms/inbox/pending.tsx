@@ -54,6 +54,7 @@ import { useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
 import { dateTimeFmt, fmtRelative } from "@/lib/format";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { useConfirm } from "@/components/ui/use-confirm";
 import * as api from "@/lib/mail-api";
@@ -110,6 +111,8 @@ function Row({
  * composer cannot open on a draft that has since been discarded in another tab.
  */
 export function DraftList({ onOpen }: { onOpen: (draft: api.Draft) => void }) {
+  // Discarding is DELETE /mail/drafts/:id, MOD-72 `edit`.
+  const can = useCan("MOD-72");
   const drafts = useResource(() => api.listDrafts(), []);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -182,14 +185,16 @@ export function DraftList({ onOpen }: { onOpen: (draft: api.Draft) => void }) {
                 <Button size="sm" variant="outline" onClick={() => onOpen(d)}>
                   {tr("Open")}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy === d.email_draft_id}
-                  onClick={() => discard(d)}
-                >
-                  {tr("Discard")}
-                </Button>
+                {can("edit") && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy === d.email_draft_id}
+                    onClick={() => discard(d)}
+                  >
+                    {tr("Discard")}
+                  </Button>
+                )}
               </>
             }
           />
@@ -247,6 +252,9 @@ export function OutboxList() {
   const outbox = useResource(() => api.listOutbox(), []);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [note, setNote] = React.useState<string | null>(null);
+  // MOD-72: sending again is `create` (POST /mail/send/:id/retry), cancelling
+  // a held send is `edit` (POST /mail/send/:id/cancel).
+  const can = useCan("MOD-72");
 
   const reload = outbox.reload;
   React.useEffect(() => {
@@ -387,7 +395,7 @@ export function OutboxList() {
                       `WHERE status = 'HELD'`, and offering the button on a row
                       it will always refuse teaches people the button does not
                       work. */}
-                  {e.status === "HELD" && (
+                  {e.status === "HELD" && can("edit") && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -402,7 +410,7 @@ export function OutboxList() {
                       Offered even when the refusal was permanent — that is
                       exactly the case a person has just fixed, and the button
                       is the only way to act on the fix. */}
-                  {e.status === "FAILED" && (
+                  {e.status === "FAILED" && can("create") && (
                     <Button
                       size="sm"
                       disabled={busy === e.email_send_queue_id}

@@ -50,7 +50,7 @@ import { ThreadFilter } from "./thread-filter";
 import { ThreadView } from "./thread-view";
 import { DraftList, OutboxList } from "./pending";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
 const PAGE = 50;
 
@@ -79,6 +79,8 @@ export function InboxPage() {
   const mailboxes = useResource(() => api.myMailboxes(), []);
   // Setting a mailbox up is Email Setup's (MOD-64S), its own switch.
   const canOpen = useCanOpenRoute();
+  // Writing a new email is POST /mail/send (or a draft), `create` on MOD-72.
+  const can = useCan("MOD-72");
   const [sel, setSel] = React.useState<RailSelection>({ folder: "INBOX", stream: "HUMAN" });
   const [query, setQuery] = React.useState("");
   const [applied, setApplied] = React.useState("");
@@ -464,6 +466,7 @@ export function InboxPage() {
             one row for "where am I" (tenant review, 27 Nov 2026). One button,
             moved by `order`, so there are never two Compose buttons in the
             accessibility tree. */}
+        {can("create") && (
         <Button
           size="sm"
           onClick={() => setComposeOpen(true)}
@@ -481,6 +484,7 @@ export function InboxPage() {
         >
           <span className="hidden lg:inline">{tr("Compose")}</span>
         </Button>
+        )}
 
         {!sel.pending && (
           <form
@@ -610,7 +614,8 @@ export function InboxPage() {
                 />
               }
               onEmptyFolder={
-                sel.folder === "TRASH" || sel.folder === "SPAM"
+                // POST /mail/folders/empty is MOD-72 `delete`.
+                (sel.folder === "TRASH" || sel.folder === "SPAM") && can("delete")
                   ? () => emptyFolder(sel.folder as "TRASH" | "SPAM")
                   : undefined
               }

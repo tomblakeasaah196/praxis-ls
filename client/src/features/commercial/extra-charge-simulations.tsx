@@ -39,6 +39,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useRibbonCommands } from "@/app/layout/ribbon-commands";
+import { useCan } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/modal";
@@ -250,6 +251,9 @@ function RateConfigModal({
   const [flat, setFlat] = React.useState<FlatRate[] | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Everyone can read the tariff; PUT /extra-charge-simulations/rates is a
+  // setting, `edit` on MOD-70.
+  const can = useCan("MOD-70");
 
   React.useEffect(() => {
     if (open && info.data) setFlat(flattenRates(info.data.rates));
@@ -334,9 +338,11 @@ function RateConfigModal({
             <Button variant="outline" onClick={onClose} disabled={busy}>
               {tr("Cancel")}
             </Button>
-            <Button onClick={save} loading={busy}>
-              {tr("Save tariff")}
-            </Button>
+            {can("edit") && (
+              <Button onClick={save} loading={busy}>
+                {tr("Save tariff")}
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -429,6 +435,8 @@ export function ExtraChargeSimulationsPage() {
    * register filled with near-identical simulations of the same file.
    */
   const [editingId, setEditingId] = React.useState<string | null>(null);
+  // POST /extra-charge-simulations is `create` and PATCH is `edit`, MOD-28.
+  const can = useCan("MOD-28");
   /** The workbench dialog. Closed on arrival — the saved list is the page. */
   const [workbenchOpen, setWorkbenchOpen] = React.useState(false);
 
@@ -578,6 +586,7 @@ export function ExtraChargeSimulationsPage() {
   useRibbonCommands(
     React.useMemo(
       () => [
+        // @access:open opens the calculator, which previews with `view` alone. Saving a simulation is the write, and it is gated inside.
         {
           key: "new",
           label: "New Simulation",
@@ -883,13 +892,15 @@ export function ExtraChargeSimulationsPage() {
               {editingId && (
                 <p className="text-micro text-[rgb(var(--warn))]" role="status">
                   {tr("Editing a saved simulation — saving replaces it.")}{" "}
-                  <button
-                    type="button"
-                    className="underline"
-                    onClick={() => setEditingId(null)}
-                  >
-                    {tr("Save as new instead")}
-                  </button>
+                  {can("create") && (
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => setEditingId(null)}
+                    >
+                      {tr("Save as new instead")}
+                    </button>
+                  )}
                 </p>
               )}
 
@@ -905,13 +916,15 @@ export function ExtraChargeSimulationsPage() {
                 >
                   {tr("Cancel")}
                 </Button>
-                <Button
-                  onClick={save}
-                  loading={saving}
-                  disabled={!computed || computed.total_ttc === 0}
-                >
-                  {editingId ? tr("Update simulation") : tr("Save simulation")}
-                </Button>
+                {(editingId ? can("edit") : can("create")) && (
+                  <Button
+                    onClick={save}
+                    loading={saving}
+                    disabled={!computed || computed.total_ttc === 0}
+                  >
+                    {editingId ? tr("Update simulation") : tr("Save simulation")}
+                  </Button>
+                )}
               </div>
             </div>
           </Panel>
@@ -1164,6 +1177,9 @@ function SavedSimModal({
   onClose: () => void;
   onLoad: (s: Row, asEdit: boolean) => void;
 }) {
+  // Correcting a saved simulation is PATCH /extra-charge-simulations/:id,
+  // `edit` on MOD-28. Re-applying opens the calculator and stays for all.
+  const can = useCan("MOD-28");
   const id = String(summary.extra_charge_simulation_id);
   const detail = useResource<SavedSim | null>(
     () => tenant<SavedSim>(`/extra-charge-simulations/${id}`),
@@ -1247,7 +1263,7 @@ function SavedSimModal({
           </Button>
           {/* §2.4a — correct THIS simulation instead of leaving a near
               identical twin beside it. */}
-          <Button onClick={() => onLoad(s, true)}>{tr("Edit")}</Button>
+          {can("edit") && <Button onClick={() => onLoad(s, true)}>{tr("Edit")}</Button>}
         </div>
       </div>
     </Modal>
