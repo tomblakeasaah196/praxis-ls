@@ -22,6 +22,7 @@ import { useAction } from "./use-action";
 import { ToastProvider } from "@/components/ui/toast";
 import { ApiError, NETWORK_DOWN } from "./api-client";
 import * as reporting from "./error-reporting";
+import { markReported } from "./fault-capture";
 
 const wrap = ({ children }: { children: React.ReactNode }) => (
   <ToastProvider>{children}</ToastProvider>
@@ -260,6 +261,22 @@ describe("useAction — unexpected failures ARE reported", () => {
       await h.current!.run();
     });
     expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("a failure the api client already sent is not sent a second time (08/12/2026)", async () => {
+    const report = vi
+      .spyOn(reporting, "reportClientError")
+      .mockImplementation(() => {});
+    const err = new ApiError("INTERNAL_ERROR", "boom", 500);
+    markReported(err); // what api-client does when it reports a 5xx itself
+    const fn = vi.fn(async () => {
+      throw err;
+    });
+    const h = harness(fn, { success: "…" });
+    await rtlAct(async () => {
+      await h.current!.run();
+    });
     expect(report).not.toHaveBeenCalled();
   });
 });

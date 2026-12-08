@@ -2,6 +2,67 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!--
+      BOOT BEACON (audit 08/12/2026).
+
+      src/main.tsx installs the real reporter, but only after every import it
+      makes has loaded and run. A crash in any of them, an app script that will
+      not load, or a page that never starts left a BLANK page and no report.
+      This is first in <head> so it hears all of that. It hands over the moment
+      the real reporter is installed (window.__praxisBootBeacon.off()), so
+      nothing is reported twice. Its CSP hash is computed from the built file at
+      server boot (src/shared/http/inline-script-hashes.js), so editing it needs
+      nothing else. Keep it small and in ES5: it runs before anything else.
+    -->
+    <script>
+      (function () {
+        var on = true, sent = 0, mounted = false;
+        function send(name, message, stack, severity, detail) {
+          if (sent >= 5 || navigator.onLine === false) return;
+          sent += 1;
+          try {
+            var body = JSON.stringify({
+              kind: "boot", surface: "tenant-app", severity: severity || "error",
+              name: name || "Error", message: String(message || "unknown").slice(0, 500),
+              stack: stack ? String(stack).slice(0, 4000) : undefined,
+              route: location.pathname, url: location.href, detail: detail
+            });
+            if (navigator.sendBeacon && navigator.sendBeacon("/api/client-errors", new Blob([body], { type: "application/json" }))) return;
+            fetch("/api/client-errors", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true })["catch"](function () {});
+          } catch (e) { /* the beacon must never break the page */ }
+        }
+        function onError(e) {
+          if (!on) return;
+          var t = e.target;
+          if (t && t !== window && t.tagName === "SCRIPT") {
+            send("BootScriptLoadError", "An app script failed to load: " + String(t.src || "").replace(location.origin, ""));
+            return;
+          }
+          if (!e.error && !e.message) return;
+          if (/resizeobserver loop/i.test(e.message || "")) return;
+          send(e.error && e.error.name, e.message || String(e.error), e.error && e.error.stack);
+        }
+        function onRejection(e) {
+          if (!on) return;
+          var r = e.reason || {};
+          send(r.name || "UnhandledRejection", r.message || String(r), r.stack);
+        }
+        addEventListener("error", onError, true);
+        addEventListener("unhandledrejection", onRejection);
+        window.__praxisBootBeacon = {
+          off: function () {
+            on = false;
+            mounted = true;
+            removeEventListener("unhandledrejection", onRejection);
+          }
+        };
+        setTimeout(function () {
+          var root = document.getElementById("root");
+          if (mounted || !root || root.firstChild || document.visibilityState !== "visible") return;
+          send("BootBlank", "The app did not start: the page was still blank after 30 seconds", null, "warning");
+        }, 30000);
+      })();
+    </script>
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <meta
       name="viewport"

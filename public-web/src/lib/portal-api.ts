@@ -17,6 +17,7 @@
 
 import type { DocumentKind, HinterlandDirection, QuoteCard, QuoteFlow, QuoteService } from "./quote-scope";
 import { tStatic } from "./i18n";
+import { reportLater } from "./report";
 import { portalSession, refreshPortalSession, PORTAL_SIGNED_OUT } from "./portal-session";
 
 const BASE = "/api/tenant/portal";
@@ -60,10 +61,14 @@ async function errorFrom(res: Response): Promise<PortalError> {
   try {
     json = text ? JSON.parse(text) : null;
   } catch {
+    /* @silent:parse — a non-JSON failure body carries no reason; the status decides */
     json = null;
   }
   const err = (json && json.error) || {};
-  return new PortalError(err.code || "ERROR", err.message || tStatic("errors.generic"), res.status);
+  const e = new PortalError(err.code || "ERROR", err.message || tStatic("errors.generic"), res.status);
+  // A 5xx is reported (at notice: the server has its own fault); refusals are not.
+  reportLater(e, "portal");
+  return e;
 }
 
 export async function portalApi<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
@@ -79,8 +84,18 @@ export async function portalApi<T = unknown>(path: string, opts: Opts = {}): Pro
   }
   if (!res.ok) throw await errorFrom(res);
   const text = await res.text();
-  const json = text ? JSON.parse(text) : null;
-  return (json && "data" in json ? json.data : json) as T;
+  let json: { data?: unknown } | null = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    // A 2xx whose body is not JSON (a proxy page, a routing slip). This was an
+    // unguarded parse that threw "Unexpected token '<'" at the visitor (audit
+    // 08/12/2026): now a named error, reported as ours.
+    const bad = new PortalError("BAD_RESPONSE", tStatic("errors.generic"), res.status);
+    reportLater(bad, `portal ${path.split("?")[0]}`.slice(0, 80));
+    throw bad;
+  }
+  return (json && typeof json === "object" && "data" in json ? json.data : json) as T;
 }
 
 /**

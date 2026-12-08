@@ -27,6 +27,7 @@ import * as React from "react";
 import { Popover } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
+import { reportFailure } from "@/lib/fault-capture";
 import { tr } from "@/lib/i18n";
 import type { Emoji, EmojiCategory } from "@/lib/emoji-data";
 
@@ -125,10 +126,11 @@ export function PickerPanel({ onPick }: { onPick: (glyph: string) => void }) {
     let alive = true;
     import("@/lib/emoji-data")
       .then((m) => { if (alive) setMod(m); })
-      .catch(() => {
+      .catch((err) => {
         // A chunk that will not load is almost always a stale service worker
         // after a deploy. Saying so is better than an empty grid, because the
         // fix — reload — is something the reader can do.
+        reportFailure(err, { where: "emoji-picker", kind: "chunk", severity: "notice" });
         if (alive) setFailed(true);
       });
     return () => { alive = false; };

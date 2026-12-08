@@ -19,6 +19,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { portalPushSubscribe, portalPushUnsubscribe, type PushSubscriptionBody } from "@/lib/portal-api";
+import { reportFailure } from "@/lib/error-reporting";
 
 const SW_URL = "/portal/sw.js";
 const SCOPE = "/portal/";
@@ -55,9 +56,18 @@ export function portalWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!registering) {
     registering = navigator.serviceWorker
       .register(SW_URL, { scope: SCOPE, updateViaCache: "none" })
-      .catch(() => {
+      .catch((err) => {
         registering = null;
-        return null; // @silent:storage — no worker means no offline page and no push; the portal works
+        // The portal works without it, but no worker means no offline page and
+        // no push, so a failure is reported (a private window is not a fault).
+        if ((err as { name?: string } | null)?.name !== "SecurityError") {
+          reportFailure(err instanceof Error ? err : new Error(String(err)), {
+            where: "portal service worker",
+            kind: "worker",
+            severity: "warning",
+          });
+        }
+        return null;
       });
   }
   return registering;
