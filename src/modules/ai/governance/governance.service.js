@@ -31,7 +31,6 @@ const entitlement = require("../../../services/platform/entitlement.service");
 const axios = require("axios");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
-const { report } = require("../../../shared/observability/error-reporter");
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -385,7 +384,11 @@ async function nativeToBase(client, { amount, code, date }) {
          state (FX feed not configured yet). Anything else is a fault, recorded
          without failing the AI call being metered (audit 08/12). */
       if (!err || err.code !== "NO_FX_RATE") {
-        report(err, { origin: "server", severity: "error", route: "ai.usage.fx", extra: { from: b, to: q } });
+        // Required here, not at the top: the reporter pulls in the log scrubber,
+        // which every module that loads this one would then load at import time.
+        require("../../../shared/observability/error-reporter").report(err, {
+          origin: "server", severity: "error", route: "ai.usage.fx", extra: { from: b, to: q },
+        });
       }
       return null;
     }
