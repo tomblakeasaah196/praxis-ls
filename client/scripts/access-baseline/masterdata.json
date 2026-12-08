@@ -1,0 +1,11 @@
+{
+  "src/features/masterdata/entity-360.tsx": 12,
+  "src/features/masterdata/expense-rates.tsx": 1,
+  "src/features/masterdata/financial-dictionary-form.tsx": 2,
+  "src/features/masterdata/financial-dictionary-import.tsx": 1,
+  "src/features/masterdata/financial-dictionary.tsx": 1,
+  "src/features/masterdata/party-360.tsx": 2,
+  "src/features/masterdata/posting-suggestion.tsx": 1,
+  "src/features/masterdata/service-type-web-pillars.tsx": 1,
+  "src/features/masterdata/service-type-web-tab.tsx": 3
+}

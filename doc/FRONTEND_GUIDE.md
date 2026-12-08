@@ -1614,18 +1614,14 @@ with a "New invoice" under it is the header button again.
 and an answer with no `actions` at all (an API or a cached record that predates
 the field) all draw the button. Absent means unknown, not nothing.
 
-**What the gate reads.** A `<Button>` in the `action` of a `<PageHeader>` or a
-`<ListPage>` whose label opens with a write (New, Add, Create, Post, Record,
-Log, Issue, Schedule, Upload, Report, Raise, Grant, Set, Invite, Import) must
-sit behind a `can(…)`, or carry `// @access:open <reason>` inside the action.
-It does not read row actions, form footers or the buttons inside a 360: there a
-label does not tell a write from a read. Those are swept by hand, module by
-module. Done so far: invoices, journals, payroll runs, purchase orders and
-requests, cash requests, costings, quotations, proposals, enquiries,
-operations files, transit orders, delivery notes, employment contracts,
-vacancies, training sessions, outbound orders, warehouse equipment, and fleet
-work orders, dispatch and incidents. Master Data was swept whole on
-08/12/2026, row actions and 360 buttons included: Clients and Suppliers
+**What the gate reads: the page header.** A `<Button>` in the `action` of a
+`<PageHeader>` or a `<ListPage>` whose label opens with a write (New, Add,
+Create, Post, Record, Log, Issue, Schedule, Upload, Report, Raise, Grant, Set,
+Invite, Import) must sit behind a `can(…)`, or carry `// @access:open <reason>`
+inside the action.
+
+**Master Data was swept whole on
+08/12/2026**, row actions and 360 buttons included: Clients and Suppliers
 (MOD-03, MOD-04, with the Client 360's portal tab, account manager and sent
 files on MOD-29, MOD-52 and MOD-64C), Corporate Entities (MOD-01), Treasury
 (MOD-09), Currencies (MOD-08), Tax Jurisdictions (MOD-07), Service Types
@@ -1638,6 +1634,63 @@ only thing in its wrapper, the wrapper goes with it: an empty `flex` row, a
 lone separator or an "Actions" column with nothing under it is the same
 defect with less to click. A figure that was a button (a rate cell) becomes
 plain text.
+
+**What the gate reads: everything else (08/12/2026).** The page header was not
+where a View role met the rest: the Financial Dictionary drew Edit and
+Deactivate on every row, and Smart Comms drew New Shared Mailbox. So the gate
+now reads every screen's syntax tree (`client/scripts/access-writes.mjs`) for a
+`<Button>`, `<DropdownItem>`, a raw `<button>`, or an action-list
+entry `{ label, onClick | onSelect }` whose words open with a write verb (Edit,
+Delete, Deactivate, New, Add, Approve, Reject, Send, Post, Publish, Import,
+Archive, Restore, Revoke, Sign, Void, and the rest in `WRITE_VERB`), and for a
+`<TransitionButtons>` or `<StatusActionBar>` whose items are not filtered. Row
+actions, 360 buttons, tab buttons, menus and dialogs are all read.
+
+It counts as asking when the control, or something it sits inside, is
+conditional on a grant:
+
+| Shape | Example |
+| --- | --- |
+| a `&&` or a `? :` | `{can("edit") && <Button>Edit</Button>}` |
+| an early return | `if (!can("edit")) return null;` in a function the control is inside |
+| a filtered action list | `items.filter((i) => mayMove(i.to))` |
+| a condition on the entry | `{ label: "Delete", onClick, hidden: !can("delete") }` |
+| a guarded component of the same file | `{can("edit") && <EditDialog/>}` everywhere it is drawn |
+| a `canX` prop from the parent | `{canEdit && <Button>…}` |
+
+`// @access:open <reason>` on the line above (in JSX, `{/* @access:open … */}`),
+or above the component that draws it, is the exception: a write that is the
+person's own (their own passkey, chat message or signature) or a word the gate
+misreads. The reason is words; a bare marker does not count. The few
+own-account controls on screens the Help Center pictures (My Security, My HR,
+My Signature, the notifications list, an incoming call) are named instead in
+the gate's `OWN_CONTROLS`, each with the route that makes it the person's own:
+a comment in a pictured screen would make its pictures stale.
+
+**It ratchets.** The controls that did not ask when it landed are listed per
+area in `client/scripts/access-baseline/<area>.json`, as a count per file. A
+file may not grow past its count and an unlisted file may have none. One file
+per area so that two area sweeps never conflict. A count higher than what is
+left is reported, not failed; take it down with
+`node scripts/check-access-links.mjs --update-baseline`. `--writes` lists every
+write control and whether it asks. Areas whose writes are all a person's own
+(Your Workspace, the AI's history, the client portal) are not read.
+
+**What it cannot see.** It reads words, so a write labelled "Done" is missed
+and a read labelled "Send to printer" is held. It trusts any condition that
+LOOKS like a grant: a `canEdit` computed from the record's status alone
+passes. It does not read inside a `<form>`, a `footer=` or `<FormButtons>`: a
+form's "Add line" changes the form, not the record, and the form is reached
+through a control that IS read. It does not follow a component into another
+file, so a parent's guard is seen only when it travels down as a `canX` prop.
+It is a floor. Each swept area has an `*.access.test.tsx` that renders a real
+screen for a View role and for a role holding the grant, which is the proof.
+
+Swept by hand before the gate read them: invoices, journals, payroll runs,
+purchase orders and requests, cash requests, costings, quotations, proposals,
+enquiries, operations files, transit orders, delivery notes, employment
+contracts, vacancies, training sessions, outbound orders, warehouse equipment,
+and fleet work orders, dispatch and incidents.
 
 **A status change asks for a different grant per target state.** `POST
 /payroll/:id/status` is `edit` to submit a run and `approve` to approve it, so
