@@ -416,7 +416,16 @@ respond "<!doctype html><meta charset=utf-8><meta name=viewport content='width=d
     const msg = m();
     log("message", { kind, subject: msg.subject });
     if (mail) {
-      const out = await mail.send(CFG.mailFile, state.mailBrake || {}, { subject: `[Praxis LS] ${msg.subject}`, text: msg.text });
+      // The branded layout every platform email shares, when the agent gives
+      // it (agent.js branded); plain text otherwise.
+      const tone = /^URGENT/.test(msg.subject) || kind === "holdoff_start" || kind === "holdoff_tick"
+        ? "urgent"
+        : /^(recovered|switched_back)$/.test(kind) ? "clear" : "notice";
+      const lead = String(msg.text).split(/\n\n+/).map((p) => p.trim()).filter(Boolean);
+      const message = typeof ctx.branded === "function"
+        ? ctx.branded(msg.subject, { tone, title: msg.subject.replace(/^URGENT:\s*/, ""), lead, event: `standby.${kind}` })
+        : { subject: `[Praxis LS] ${msg.subject}`, text: msg.text };
+      const out = await mail.send(CFG.mailFile, state.mailBrake || {}, message);
       state.mailBrake = out.brake;
       if (!out.sent) log("email not sent", { reason: out.reason });
     }

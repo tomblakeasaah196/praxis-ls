@@ -121,42 +121,69 @@ describe("when Drive takes uploads again, the next cycle catches up on its own",
   });
 });
 
-describe("a full Drive is a daily reminder, not hourly noise", () => {
-  test("once a day for a full Drive, every 6 hours for anything else", async () => {
-    const sent = [];
-    const mailFile = path.join(dir, "alerts.env");
+describe("Drive alerts: one email, one reminder a day, one All Clear (owner, 8 Dec 2026)", () => {
+  const mail = require("../../ops-server/backup-agent/mail.js");
+  const t0 = Date.parse("2026-12-05T08:00:00Z");
+  const at = (h) => new Date(t0 + h * 3_600_000);
+  let sent;
+  let real;
+  beforeEach(() => {
+    sent = [];
+    real = mail.send;
     // Count what the agent would send, without a mail server: notify goes
     // through mail.send, which is replaced here.
-    const mail = require("../../ops-server/backup-agent/mail.js");
-    const real = mail.send;
     mail.send = async (_file, brake, message) => {
       sent.push(message.subject);
       return { sent: true, brake };
     };
-    try {
-      const t0 = Date.parse("2026-12-05T08:00:00Z");
-      const at = (h) => new Date(t0 + h * 3_600_000);
-      const full = { configured: true, uploadError: "googleapi: Error 403: storageQuotaExceeded", full: true };
-      const state = {};
-      for (const h of [0, 1, 6, 12, 23]) await agent.mailAboutDrive(state, full, at(h));
-      expect(sent).toHaveLength(1);
-      await agent.mailAboutDrive(state, full, at(24));
-      expect(sent).toHaveLength(2);
-      expect(sent[1]).toMatch(/Google Drive is full: backups are not reaching it/);
-      // Space returns: an All Clear, once.
-      await agent.mailAboutDrive(state, { configured: true, uploadError: null }, at(25));
-      await agent.mailAboutDrive(state, { configured: true, uploadError: null }, at(26));
-      expect(sent).toHaveLength(3);
-      expect(sent[2]).toMatch(/Backups are reaching Google Drive again/);
-      // Another refusal repeats every 6 hours.
-      const other = { configured: true, uploadError: "googleapi: Error 401: Invalid Credentials", full: false };
-      const s2 = {};
-      sent.length = 0;
-      for (const h of [0, 5, 6, 11, 12]) await agent.mailAboutDrive(s2, other, at(h));
-      expect(sent).toHaveLength(3);
-    } finally {
-      mail.send = real;
-    }
-    expect(mailFile).toBeTruthy();
+  });
+  afterEach(() => {
+    mail.send = real;
+  });
+
+  test("a full Drive is told at once, then once a day, then an All Clear once", async () => {
+    const full = { configured: true, uploadError: "googleapi: Error 403: storageQuotaExceeded", full: true };
+    const state = {};
+    for (const h of [0, 1, 6, 12, 23]) await agent.mailAboutDrive(state, full, at(h));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(/^\[Praxis LS\] Urgent: Google Drive is full: backups are not reaching it/);
+    await agent.mailAboutDrive(state, full, at(24));
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatch(/^\[Praxis LS\] Still happening: Google Drive is full/);
+    await agent.mailAboutDrive(state, { configured: true, uploadError: null }, at(25));
+    await agent.mailAboutDrive(state, { configured: true, uploadError: null }, at(26));
+    expect(sent).toHaveLength(3);
+    expect(sent[2]).toMatch(/All clear: Backups are reaching Google Drive again/);
+    expect(state.recovered || []).toHaveLength(0);
+  });
+
+  test("any other refusal waits 6 hours, then is told once a day", async () => {
+    const other = { configured: true, uploadError: "googleapi: Error 401: Invalid Credentials", full: false };
+    const state = {};
+    for (const h of [0, 1, 3, 5]) await agent.mailAboutDrive(state, other, at(h));
+    expect(sent).toHaveLength(0);
+    for (const h of [6, 11, 12, 18, 29]) await agent.mailAboutDrive(state, other, at(h));
+    expect(sent).toHaveLength(1);
+    await agent.mailAboutDrive(state, other, at(30));
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatch(/Still happening/);
+  });
+
+  test("a refusal Drive got over by itself is not emailed: it goes to the morning summary", async () => {
+    const other = { configured: true, uploadError: "googleapi: Error 500: backendError", full: false };
+    const state = {};
+    await agent.mailAboutDrive(state, other, at(0));
+    await agent.mailAboutDrive(state, other, at(2));
+    await agent.mailAboutDrive(state, { configured: true, uploadError: null }, at(3));
+    expect(sent).toHaveLength(0);
+    expect(state.recovered).toEqual([
+      { what: "Google Drive refused uploads, then took them again", from: at(0).toISOString(), to: at(3).toISOString() },
+    ]);
+    expect(state.drive_failing_since).toBeNull();
+  });
+
+  test("the reminder spacing is a day less five minutes, so a daily cycle never slips a day", () => {
+    expect(agent.DAILY_MS).toBe(24 * 3_600_000 - 5 * 60_000);
+    expect(agent.DRIVE_HOLD_MS).toBe(6 * 3_600_000);
   });
 });

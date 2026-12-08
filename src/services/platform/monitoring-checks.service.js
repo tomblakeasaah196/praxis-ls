@@ -267,7 +267,7 @@ async function status() {
     faults.summary().catch(() => ({ open: null, new_today: null, came_back: null, spiking: null })),
     read(
       `SELECT alert_key, kind, title, detail, first_at, last_sent_at, sends FROM platform.monitor_alert
-        WHERE cleared_at IS NULL AND NOT one_shot ORDER BY first_at DESC LIMIT 20`,
+        WHERE cleared_at IS NULL AND NOT one_shot AND sends > 0 ORDER BY first_at DESC LIMIT 20`,
     ).then((r) => r.rows).catch(() => []),
   ]);
   return {

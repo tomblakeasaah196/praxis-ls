@@ -50,7 +50,7 @@ const ladder = (() => {
 
 const mail = require("./mail.js");
 
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 
 // A document chunk: `docs-<set id>` (new documents) or `docs-<set id>-legacy`
 // (the old layout's copies, archived on the main server).
@@ -85,8 +85,13 @@ const CFG = {
     user: process.env.SCRATCH_USER || "postgres",
     password: process.env.SCRATCH_PASSWORD || "",
   },
-  // Memory for the index builds pg_restore runs (see restoreSessionOptions).
+  // Memory for the index builds pg_restore runs (see restoreSessionOptions):
+  // the FLOOR. Each database gets what its manifest says it needs, between
+  // this and the cap (restoreMemoryFor).
   restoreMaintenanceWorkMem: process.env.RESTORE_MAINTENANCE_WORK_MEM || "512MB",
+  // The most one restore may take, so the live copy beside it on this server
+  // is never starved (owner, 8 Dec 2026: floor 512 MB, cap 4 GB).
+  restoreMemoryCapMb: Number(process.env.RESTORE_MEMORY_CAP_MB) || 4096,
 };
 
 /**
@@ -103,10 +108,57 @@ const CFG = {
  *
  * A value Postgres would refuse is replaced by the default rather than passed
  * through, so a typo in the environment cannot fail every test.
+ *
+ * Index builds run without parallel workers. A parallel build (pgvector's HNSW
+ * among them) shares its memory through /dev/shm, which is 64 MB in a Docker
+ * container, so a larger maintenance_work_mem would trade one failure for
+ * "could not resize shared memory segment". One process, its own memory.
  */
 function restoreSessionOptions(value = CFG.restoreMaintenanceWorkMem) {
   const mem = /^[0-9]{1,6}(kB|MB|GB)$/.test(String(value)) ? value : "512MB";
-  return `-c maintenance_work_mem=${mem}`;
+  return `-c maintenance_work_mem=${mem} -c max_parallel_maintenance_workers=0`;
+}
+
+/** "512MB", "1GB", "262144kB" as megabytes; null when it is not one of those. */
+function megabytes(value) {
+  const m = /^([0-9]{1,6})(kB|MB|GB)$/.exec(String(value));
+  if (!m) return null;
+  const n = Number(m[1]);
+  return m[2] === "GB" ? n * 1024 : m[2] === "kB" ? Math.ceil(n / 1024) : n;
+}
+
+/**
+ * How much memory one database's restore gets (owner, 8 Dec 2026: "size
+ * itself"). The main server measured the database's biggest index and table
+ * when it made the backup and wrote the answer into the manifest
+ * (src/services/platform/restore-memory.js); this only keeps it between the
+ * floor and the cap. A set made before that has no figure, so the size of
+ * its dump stands in for it.
+ * @returns {{ mb: number, why: string }}
+ */
+function restoreMemoryFor(db, dumpBytes = 0, { floorMb = megabytes(CFG.restoreMaintenanceWorkMem) || 512, capMb = CFG.restoreMemoryCapMb } = {}) {
+  const clamp = (n) => Math.min(capMb, Math.max(floorMb, Math.ceil(Number(n) || 0)));
+  const r = db && db.restore_memory;
+  if (r && Number(r.mb) > 0) {
+    const idx = r.largest && r.largest.index;
+    const why = idx && idx.name
+      ? `sized from its biggest index, ${idx.name} on ${idx.table} (${Math.ceil(Number(idx.bytes) / 1048576)} MB)`
+      : "sized from the backup";
+    return { mb: clamp(r.mb), why };
+  }
+  return { mb: clamp(Number(dumpBytes) / 1048576), why: "sized from its dump, an older backup with no measurement" };
+}
+
+/**
+ * What Postgres said it needed, from an "out of memory for this index" error:
+ * "memory required is 65 MB, maintenance_work_mem is 64 MB". Null otherwise.
+ */
+function memoryRequiredMb(problems) {
+  for (const p of problems || []) {
+    const m = /memory required is (\d+) MB/i.exec(p.error || p);
+    if (m) return Number(m[1]);
+  }
+  return null;
 }
 
 /* ── small helpers ───────────────────────────────────────────────────────── */
@@ -1120,20 +1172,41 @@ async function restoreTest(identity, set, chunks) {
     const manifest = JSON.parse(await fsp.readFile(manifestFile, "utf8"));
 
     let n = 0;
+    const memory = [];
     for (const db of manifest.databases) {
       const scratch = `praxis_restore_test_${++n}`;
       const dump = path.join(work, `${n}.dump`);
       await decryptToFile(identity, path.join(set.dir, ...db.file.split("/")), dump);
-      await psql("postgres", `DROP DATABASE IF EXISTS ${qi(scratch)}`);
-      const created = await psql("postgres", `CREATE DATABASE ${qi(scratch)}`);
-      if (created.code !== 0) throw new Error(`create ${scratch}: ${created.err.trim()}`);
       const s = CFG.scratch;
-      const restored = await run(
-        "pg_restore",
-        ["--no-owner", "--no-acl", "-h", s.host, "-p", String(s.port), "-U", s.user, "-d", scratch, dump],
-        { env: { PGPASSWORD: s.password, PGOPTIONS: restoreSessionOptions() } },
-      );
+      const size = restoreMemoryFor(db, db.bytes || (await fsp.stat(dump).catch(() => ({ size: 0 }))).size);
+      let mb = size.mb;
+      const restoreAt = async (megs) => {
+        await psql("postgres", `DROP DATABASE IF EXISTS ${qi(scratch)}`);
+        const created = await psql("postgres", `CREATE DATABASE ${qi(scratch)}`);
+        if (created.code !== 0) throw new Error(`create ${scratch}: ${created.err.trim()}`);
+        return run(
+          "pg_restore",
+          ["--no-owner", "--no-acl", "-h", s.host, "-p", String(s.port), "-U", s.user, "-d", scratch, dump],
+          { env: { PGPASSWORD: s.password, PGOPTIONS: restoreSessionOptions(`${megs}MB`) } },
+        );
+      };
+      let restored = await restoreAt(mb);
+      // Postgres says how much an index needed when it refuses to build it.
+      // Once, with twice that (within the cap), rather than failing a test the
+      // memory figure alone made fail; a real recovery would do the same.
+      const asked = memoryRequiredMb(restoreProblems(restored));
+      if (asked && asked * 2 > mb && mb < CFG.restoreMemoryCapMb) {
+        const more = Math.min(CFG.restoreMemoryCapMb, Math.max(asked * 2, mb * 2));
+        log("restore needed more memory; trying once more", { database: db.name, had_mb: mb, asked_mb: asked, now_mb: more });
+        mb = more;
+        restored = await restoreAt(mb);
+      }
       await fsp.rm(dump, { force: true });
+      const still = memoryRequiredMb(restoreProblems(restored));
+      memory.push(
+        `${db.name}: ${mb} MB, ${size.why}` +
+          (still ? `; Postgres asked for ${still} MB${still > CFG.restoreMemoryCapMb ? `, more than the ${CFG.restoreMemoryCapMb} MB cap` : ""}` : ""),
+      );
 
       for (const [table, expected] of Object.entries(db.tables || {})) {
         const dot = table.indexOf(".");
@@ -1155,12 +1228,13 @@ async function restoreTest(identity, set, chunks) {
       // Row counts alone would pass a restore that lost a function, a
       // trigger, an index or a constraint. pg_restore must exit cleanly, or
       // fail only on errors known to be harmless here.
-      for (const e of restoreErrors(restored)) result.restore_errors.push({ database: db.name, error: e });
-      result.detail[db.name] = {
-        ...result.detail[db.name],
-      };
+      // Each one paired with the table it was working on, so the alert can say
+      // which company, which table and why.
+      for (const p of restoreProblems(restored)) result.restore_errors.push({ database: db.name, ...(p.table ? { table: p.table } : {}), error: p.error });
+      result.detail[db.name] = { ...result.detail[db.name], memory_mb: mb };
       await psql("postgres", `DROP DATABASE IF EXISTS ${qi(scratch)}`);
     }
+    result.detail.memory = memory.join("; ").slice(0, 1000);
 
     // The settings and roles must open too: a restore that cannot read .env
     // cannot read the platform vault either.
@@ -1202,7 +1276,8 @@ async function restoreTest(identity, set, chunks) {
       result.error = `${result.mismatches.length} table(s) came back with a different row count`;
     }
     if (!result.ok && !result.error && result.restore_errors.length) {
-      result.error = `pg_restore reported ${result.restore_errors.length} error(s): ${result.restore_errors[0].database}: ${result.restore_errors[0].error}`.slice(0, 3900);
+      const first = result.restore_errors[0];
+      result.error = `pg_restore reported ${result.restore_errors.length} error(s). First: database ${first.database}${first.table ? `, table ${first.table}` : ""}: ${first.error}`.slice(0, 3900);
     }
     result.detail.restore_errors = result.restore_errors.slice(0, 20);
   } catch (err) {
@@ -1218,7 +1293,22 @@ async function restoreTest(identity, set, chunks) {
 /* ── email from here (see mail.js for what, and the brake) ───────────────── */
 
 const UNREACHABLE_AFTER = 3; // failed pulls in a row, about 90 minutes
-const UNREACHABLE_REPEAT_MS = 6 * 3_600_000;
+/**
+ * Every reminder from here comes at most once a day (owner, 8 Dec 2026: one
+ * email when a problem starts, one a day while it lasts, one All Clear). Five
+ * minutes short of the day, so a cycle that starts early does not slip it.
+ */
+const DAILY_MS = 24 * 3_600_000 - 5 * 60_000;
+const UNREACHABLE_REPEAT_MS = DAILY_MS;
+
+/**
+ * A problem that ended before anyone was told: for the 8am summary (the main
+ * server lists what the report carries in `recovered`), never an email.
+ */
+function noteRecovered(state, what, from, to = new Date()) {
+  if (!from) return;
+  state.recovered = [...(state.recovered || []), { what, from: new Date(from).toISOString(), to: new Date(to).toISOString() }].slice(-20);
+}
 
 /** A time as a person reads it here: day first, Lagos time. */
 function lagosTime(at) {
@@ -1255,7 +1345,7 @@ async function notify(state, { event, head, subject, lead = [], facts = [], item
   const message = { subject: `[Praxis LS] ${head}: ${subject} [${event}]`, text };
   if (mail.layout) {
     const rendered = mail.layout.render({
-      tone: head === "All clear" ? "clear" : "urgent",
+      tone: head === "All clear" ? "clear" : head === "Still happening" ? "still" : "urgent",
       title: subject,
       lead,
       facts,
@@ -1275,9 +1365,10 @@ async function notify(state, { event, head, subject, lead = [], facts = [], item
 
 /**
  * The main server cannot be reached, or refuses us: nothing new is being
- * collected. Told after 3 failed pulls in a row, again every 6 hours while it
+ * collected. Told after 3 failed pulls in a row, again once a day while it
  * lasts (the monitoring watcher already reports the main server itself being
- * down, hourly), and an All Clear when collecting resumes.
+ * down), and an All Clear when collecting resumes. Fewer failed pulls than
+ * that fixed themselves: the 8am summary, no email.
  */
 async function mailAboutPull(state, failedReason) {
   if (failedReason) {
@@ -1288,7 +1379,7 @@ async function mailAboutPull(state, failedReason) {
       (!state.unreachable_mailed_at || Date.now() - new Date(state.unreachable_mailed_at).getTime() >= UNREACHABLE_REPEAT_MS);
     if (due && (await notify(state, {
       event: "backup.stale",
-      head: "Urgent",
+      head: state.unreachable_mailed_at ? "Still happening" : "Urgent",
       subject: "The ops server cannot collect backups from the main server",
       lead: ["Backups already on the ops server, R2 and Google Drive are untouched."],
       facts: [
@@ -1307,17 +1398,22 @@ async function mailAboutPull(state, failedReason) {
       subject: "The ops server is collecting backups again",
       lead: [`It had been failing since ${lagosTime(state.pull_failing_since)}.`],
     });
+  } else if (state.pull_failing_since) {
+    noteRecovered(state, "collecting backups from the main server failed, then worked again", state.pull_failing_since);
   }
   state.pull_failures = 0;
   state.pull_failing_since = null;
   state.unreachable_mailed_at = null;
 }
 
-// A full Drive is the owner's to fix on the Google account, and may stay full
-// for weeks (a lapsed subscription, 4 Dec 2026): reminded once a day. Any other
-// refusal every 6 hours.
-const DRIVE_REPEAT_MS = 6 * 3_600_000;
-const DRIVE_FULL_REPEAT_MS = 24 * 3_600_000;
+// Reminded once a day at most, full or not (owner, 8 Dec 2026). A full Drive
+// is the owner's to fix on the Google account and is told at once; any other
+// refusal (Google's own hiccups, a token being refreshed) is told only once
+// uploads have failed for DRIVE_HOLD_MS, because Drive usually catches up on
+// the next cycle, and one that does fixed itself: the 8am summary, no email.
+const DRIVE_REPEAT_MS = DAILY_MS;
+const DRIVE_FULL_REPEAT_MS = DAILY_MS;
+const DRIVE_HOLD_MS = 6 * 3_600_000;
 
 /**
  * The alert for uploads Drive refused, said as what it is. A full Drive names
@@ -1358,18 +1454,23 @@ function driveAlert(drive, since) {
 }
 
 /**
- * Uploads to Drive failing: told at once, again while it lasts (once a day for
- * a full Drive, every 6 hours otherwise),
- * and an All Clear when an upload succeeds again. Drive being unreadable for a
- * listing alone is not an upload failure and changes nothing here.
+ * Uploads to Drive failing: a full Drive told at once, any other refusal once
+ * it has lasted DRIVE_HOLD_MS; then once a day while it lasts, and an All
+ * Clear when an upload succeeds again. One that ended inside its hold is
+ * noted for the 8am summary instead. Drive being unreadable for a listing
+ * alone is not an upload failure and changes nothing here.
  */
 async function mailAboutDrive(state, drive, now = new Date()) {
   if (!drive || !drive.configured) return;
   if (drive.uploadError) {
     state.drive_failing_since = state.drive_failing_since || now.toISOString();
+    const held = !drive.full && now.getTime() - new Date(state.drive_failing_since).getTime() < DRIVE_HOLD_MS;
+    if (held && !state.drive_mailed_at) return;
     const every = drive.full ? DRIVE_FULL_REPEAT_MS : DRIVE_REPEAT_MS;
     const due = !state.drive_mailed_at || now.getTime() - new Date(state.drive_mailed_at).getTime() >= every;
-    if (due && (await notify(state, driveAlert(drive, state.drive_failing_since)))) state.drive_mailed_at = now.toISOString();
+    if (due && (await notify(state, { ...driveAlert(drive, state.drive_failing_since), head: state.drive_mailed_at ? "Still happening" : "Urgent" }))) {
+      state.drive_mailed_at = now.toISOString();
+    }
     return;
   }
   if (state.drive_mailed_at) {
@@ -1379,6 +1480,8 @@ async function mailAboutDrive(state, drive, now = new Date()) {
       subject: "Backups are reaching Google Drive again",
       lead: [`Uploads had been refused since ${lagosTime(state.drive_failing_since)}.`],
     });
+  } else if (state.drive_failing_since) {
+    noteRecovered(state, "Google Drive refused uploads, then took them again", state.drive_failing_since, now);
   }
   state.drive_failing_since = null;
   state.drive_mailed_at = null;
@@ -1394,16 +1497,50 @@ const HARMLESS_RESTORE_ERRORS = [
   /schema "public" already exists/,
   /must be owner of extension/,
 ];
-function restoreErrors({ code, err }) {
+function restoreErrors(r) {
+  return restoreProblems(r).map((p) => p.error);
+}
+
+/** The table a pg_restore command or message is about: "public.ai_chunk". */
+function tableIn(text) {
+  const s = String(text || "");
+  const name = '((?:"[^"]+"|[\\w$]+)(?:\\.(?:"[^"]+"|[\\w$]+))?)';
+  for (const re of [
+    new RegExp(`^CREATE (?:UNIQUE )?INDEX\\b.*?\\bON\\s+(?:ONLY\\s+)?${name}`, "i"),
+    new RegExp(`^(?:ALTER|CREATE) TABLE\\s+(?:ONLY\\s+|IF NOT EXISTS\\s+)?${name}`, "i"),
+    new RegExp(`^CREATE (?:CONSTRAINT )?TRIGGER\\b.*?\\bON\\s+${name}`, "i"),
+    new RegExp(`^COPY\\s+${name}`, "i"),
+    /\btable "([^"]+)"/i,
+  ]) {
+    const m = re.exec(s.trim());
+    if (m) return m[1].replace(/"/g, "");
+  }
+  return null;
+}
+
+/**
+ * The errors that matter, each with the table it was about when pg_restore
+ * says (its "Command was:" line follows the error), and in plain words: the
+ * "could not execute query: ERROR:" pg_restore puts in front is dropped.
+ * @returns {Array<{ error: string, table: string|null }>}
+ */
+function restoreProblems({ code, err }) {
   if (code === 0) return [];
-  const lines = String(err || "")
-    .split("\n")
-    .map((l) => /^pg_restore: error: (.*)$/.exec(l.trim()))
-    .filter(Boolean)
-    .map((m) => m[1]);
-  const real = lines.filter((l) => !HARMLESS_RESTORE_ERRORS.some((re) => re.test(l)));
-  if (!lines.length) return [`pg_restore exited ${code}`];
-  return real.map((l) => l.slice(0, 300));
+  const found = [];
+  for (const raw of String(err || "").split("\n")) {
+    const line = raw.trim();
+    const e = /^pg_restore: error: (.*)$/.exec(line);
+    if (e) {
+      found.push({ error: e[1], table: tableIn(e[1]) });
+      continue;
+    }
+    const c = /^Command was: (.*)$/.exec(line);
+    if (c && found.length && !found[found.length - 1].table) found[found.length - 1].table = tableIn(c[1]);
+  }
+  if (!found.length) return [{ error: `pg_restore exited ${code}`, table: null }];
+  return found
+    .filter((p) => !HARMLESS_RESTORE_ERRORS.some((re) => re.test(p.error)))
+    .map((p) => ({ error: p.error.replace(/^could not execute query:\s*ERROR:\s*/i, "").slice(0, 300), table: p.table }));
 }
 
 function lagosNow(now = new Date()) {
@@ -1496,6 +1633,9 @@ async function cycle({ forceTest = false } = {}) {
       retention: drive.configured && state.drive_retention ? retentionReport(state.drive_retention) : null,
     },
     test: state.pending_test || null,
+    // What went wrong here and came right before anyone was told: the main
+    // server lists it in the 8am summary. Sent until a report is taken.
+    recovered: (state.recovered || []).slice(-20),
   };
   try {
     await api("POST", "/report", token, report);
@@ -1503,6 +1643,7 @@ async function cycle({ forceTest = false } = {}) {
       state.last_test = state.pending_test;
       delete state.pending_test;
     }
+    state.recovered = [];
     state.last_report_at = new Date().toISOString();
     log("reported", {
       sets: report.ops.sets ? report.ops.sets.length : "unreadable",
@@ -1596,4 +1737,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { agentToken, lagosNow, readKey, restoreErrors, restoreSessionOptions, fetchFile, plainReason, acquireLock, releaseLock, ensureRcloneConf, driveAnswer, isDriveFull, parseAbout, driveAlert, mailAboutDrive, driveCopyArgs, driveRetentionPlan, drivePath, setsDriveDoesNotKeep, retentionReport, monthsBefore, CFG };
+module.exports = { agentToken, lagosNow, readKey, restoreErrors, restoreProblems, tableIn, restoreSessionOptions, restoreMemoryFor, memoryRequiredMb, megabytes, mailAboutPull, noteRecovered, DRIVE_HOLD_MS, DAILY_MS, fetchFile, plainReason, acquireLock, releaseLock, ensureRcloneConf, driveAnswer, isDriveFull, parseAbout, driveAlert, mailAboutDrive, driveCopyArgs, driveRetentionPlan, drivePath, setsDriveDoesNotKeep, retentionReport, monthsBefore, CFG };

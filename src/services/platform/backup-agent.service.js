@@ -258,21 +258,26 @@ async function recordReport(body) {
   let testRecorded = false;
   if (body.test) {
     testRecorded = await recordTest("ops", body.test);
-    if (testRecorded && !body.test.ok) {
-      try {
-        const alerts = require("./alert-routing.service");
-        await alerts.raise({
-          event: "restore.test.failed",
-          subject: `The weekly restore test of backup ${body.test.set_id} failed`,
-          detail: {
-            error: body.test.error || null,
-            mismatches: (body.test.mismatches || []).slice(0, 20),
-          },
-        });
-      } catch (err) {
-        logger.error({ err }, "could not raise restore.test.failed");
-      }
+    if (testRecorded) {
+      // Told through the backup alerts' memory (backup-alerts.service), now
+      // rather than at the next 30-minute sweep: a failure is told once and
+      // reminded once a day, and a pass sends its All Clear at once. This used
+      // to raise a second, stateless email of its own for every failed test,
+      // beside the sweep's.
+      await require("./backup-alerts.service")
+        .evaluate()
+        .catch((err) => logger.error({ err }, "could not evaluate the backup alerts after a restore test"));
     }
+  }
+
+  // What went wrong on the ops server and came right before anyone had to act
+  // (Drive refusing uploads for a while): the 8am summary, never an email.
+  for (const r of body.recovered || []) {
+    await require("./monitoring-alerts.service").note({
+      event: "ops.self_recovered",
+      subject: `Fixed itself on the ops server: ${r.what}`,
+      detail: { from: r.from, to: r.to },
+    });
   }
 
   // The ops server holding a set is what lets this server let go of it, so

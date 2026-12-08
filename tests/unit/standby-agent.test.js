@@ -87,17 +87,32 @@ describe("standby agent: when it emails", () => {
     expect(s.send).toBeNull();
   });
 
-  test("once at three minutes, again after an hour, then an all clear", () => {
+  // Owner, 8 Dec 2026: one email when it starts, at most one a day, one All Clear.
+  test("once at three minutes, nothing more that day, one reminder a day later, then an all clear", () => {
     let s = plan.alertStep({}, ["a: behind"], t0);
     s = plan.alertStep(s.next, ["a: behind"], t0 + 3 * min);
     expect(s.send).toBe("first");
-    s = plan.alertStep(s.next, ["a: behind"], t0 + 30 * min);
-    expect(s.send).toBeNull();
-    s = plan.alertStep(s.next, ["a: behind"], t0 + 64 * min);
+    for (const m of [30, 64, 6 * 60, 23 * 60]) {
+      s = plan.alertStep(s.next, ["a: behind"], t0 + m * min);
+      expect(s.send).toBeNull();
+    }
+    s = plan.alertStep(s.next, ["a: behind"], t0 + (3 + 24 * 60) * min);
     expect(s.send).toBe("repeat");
-    s = plan.alertStep(s.next, [], t0 + 70 * min);
+    s = plan.alertStep(s.next, ["a: behind"], t0 + (4 + 24 * 60) * min);
+    expect(s.send).toBeNull();
+    s = plan.alertStep(s.next, [], t0 + (30 + 24 * 60) * min);
     expect(s.send).toBe("clear");
     expect(s.next).toEqual({});
+  });
+
+  test("the saved record carries across a restart: no second first email", () => {
+    let s = plan.alertStep({}, ["a: behind"], t0);
+    s = plan.alertStep(s.next, ["a: behind"], t0 + 3 * min);
+    expect(s.send).toBe("first");
+    // The agent writes state.alert to disk; a restarted agent reads it back.
+    const reread = JSON.parse(JSON.stringify(s.next));
+    s = plan.alertStep(reread, ["a: behind"], t0 + 10 * min);
+    expect(s.send).toBeNull();
   });
 });
 
@@ -242,5 +257,59 @@ describe("the app image: pulled from GitHub when published for ARM, built here o
   test("the agent never prunes volumes: the copy's data lives in one", () => {
     const src = require("fs").readFileSync(require("path").join(__dirname, "../../ops-server/standby/agent/agent.js"), "utf8");
     expect(src).not.toMatch(/volume["',\s]+prune|system["',\s]+prune/);
+  });
+});
+
+describe("the live copy's alert email (owner, 8 Dec 2026)", () => {
+  const agent = require("../../ops-server/standby/agent/agent.js");
+  const mail = require("../../ops-server/backup-agent/mail.js");
+  let real;
+  let sent;
+  let answer;
+  beforeEach(() => {
+    real = mail.send;
+    sent = [];
+    answer = { sent: true };
+    mail.send = async (_file, brake, message) => {
+      sent.push(message);
+      return { ...answer, brake };
+    };
+  });
+  afterEach(() => {
+    mail.send = real;
+  });
+  const behind = { databases: [{ db: "smartls", level: "behind", says: "6 minutes behind" }], main: { reachable: true } };
+  const fine = { databases: [{ db: "smartls", level: "ok", says: "in step" }], main: { reachable: true } };
+  const since = (min) => ({ since: new Date(Date.now() - min * 60_000).toISOString(), mailed: null });
+
+  test("is branded, names the databases, and sends its All Clear once", async () => {
+    const state = { alert: since(5) };
+    await agent.alerts(state, behind);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].subject).toMatch(/Urgent: The live copy is falling behind/);
+    expect(sent[0].text).toMatch(/smartls: 6 minutes behind/);
+    if (sent[0].html) expect(sent[0].html).toMatch(/Open Ops Server/);
+    await agent.alerts(state, behind);
+    expect(sent).toHaveLength(1);
+    await agent.alerts(state, fine);
+    await agent.alerts(state, fine);
+    expect(sent).toHaveLength(2);
+    expect(sent[1].subject).toMatch(/All clear: The live copy is back in step/);
+  });
+
+  test("an email that did not go is tried again on the next pass, not a day later", async () => {
+    const state = { alert: since(5) };
+    answer = { sent: false, reason: "connection refused" };
+    await agent.alerts(state, behind);
+    expect(state.alert.mailed).toBeNull();
+    answer = { sent: true };
+    await agent.alerts(state, behind);
+    expect(sent).toHaveLength(2);
+    expect(state.alert.mailed).toBeTruthy();
+    answer = { sent: false, reason: "connection refused" };
+    await agent.alerts(state, fine);
+    answer = { sent: true };
+    await agent.alerts(state, fine);
+    expect(sent.map((m) => (/All clear/.test(m.subject) ? "clear" : /Urgent/.test(m.subject) ? "urgent" : "other"))).toEqual(["urgent", "urgent", "clear", "clear"]);
   });
 });

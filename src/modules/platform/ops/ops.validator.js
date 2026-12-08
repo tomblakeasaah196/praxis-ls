@@ -134,6 +134,18 @@ const BODY_SCHEMAS = {
         detail: z.record(z.string(), z.unknown()).nullish(),
       })
       .nullish(),
+    // Problems on the ops server that ended before anyone was told (a Drive
+    // that refused uploads, then took them): listed in the 8am summary only.
+    recovered: z
+      .array(
+        z.object({
+          what: z.string().min(1).max(300),
+          from: isoDateTime,
+          to: isoDateTime,
+        }),
+      )
+      .max(20)
+      .nullish(),
   }),
 
   maintenanceCreate: z

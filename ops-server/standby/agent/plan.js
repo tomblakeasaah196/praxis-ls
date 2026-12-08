@@ -129,10 +129,11 @@ function dbHealth(m, { maxLagSeconds = 60 } = {}) {
 /**
  * Should the agent email? `prev` is its saved alert record, `bad` the list of
  * databases now not ok (copying does not count: a first copy is expected).
- * Mails once when a problem has lasted `afterMinutes`, again at most every
- * `repeatMinutes`, and an all clear when it ends.
+ * Mails once when a problem has lasted `afterMinutes`, again at most once a
+ * day (`repeatMinutes`; owner, 8 Dec 2026: hourly reminders flooded the inbox),
+ * and an all clear when it ends.
  */
-function alertStep(prev = {}, bad = [], now = Date.now(), { afterMinutes = 3, repeatMinutes = 60 } = {}) {
+function alertStep(prev = {}, bad = [], now = Date.now(), { afterMinutes = 3, repeatMinutes = 24 * 60 - 5 } = {}) {
   const since = prev.since ? Date.parse(prev.since) : null;
   if (!bad.length) {
     if (prev.mailed) return { send: "clear", next: {} };

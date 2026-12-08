@@ -55,6 +55,7 @@ const store = require("./backup-storage.service");
 const keys = require("./backup-crypto.service");
 const ladder = require("./backup-ladder");
 const backupRuns = require("./backup.service");
+const restoreMemory = require("./restore-memory");
 const dbCredentials = require("../tenant/db-credential.service");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
@@ -206,6 +207,14 @@ async function dumpDatabase(conn, recipient, destFile) {
                              AND d.objid = c.oid AND d.deptype = 'e')
         ORDER BY 1, 2`,
     );
+    // The biggest index and the biggest table, from the same snapshot: what a
+    // restore of this dump must have memory for (restore-memory.js). A failed
+    // read is not a failed backup: the restore then sizes from the dump file.
+    const largest = await largestRelations(client).catch((err) => {
+      logger.warn({ err: err.message, database: conn.database }, "could not measure the biggest index for the restore");
+      return null;
+    });
+
     const counts = {};
     let rowsTotal = 0;
     for (const t of tables) {
@@ -233,11 +242,55 @@ async function dumpDatabase(conn, recipient, destFile) {
       { PGPASSWORD: conn.password },
     );
     const written = await encryptChildToFile(start, recipient, destFile);
-    return { ...written, tables: counts, table_count: tables.length, rows: rowsTotal };
+    return { ...written, tables: counts, table_count: tables.length, rows: rowsTotal, largest };
   } finally {
     if (open) await client.query("COMMIT").catch(() => {});
     await client.end().catch(() => {});
   }
+}
+
+/**
+ * The database's biggest index (and the table it is on) and biggest table, in
+ * bytes on disk. Extension-owned relations are left out, as in the row counts.
+ */
+async function largestRelations(client) {
+  const user = `n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg\\_toast%'
+    AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')`;
+  const { rows: idx } = await client.query(
+    `SELECT n.nspname || '.' || c.relname AS name, tn.nspname || '.' || t.relname AS on_table,
+            pg_relation_size(c.oid)::bigint AS bytes
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       JOIN pg_index i ON i.indexrelid = c.oid
+       JOIN pg_class t ON t.oid = i.indrelid
+       JOIN pg_namespace tn ON tn.oid = t.relnamespace
+      WHERE c.relkind = 'i' AND ${user}
+      ORDER BY pg_relation_size(c.oid) DESC LIMIT 1`,
+  );
+  const { rows: tbl } = await client.query(
+    `SELECT n.nspname || '.' || c.relname AS name, pg_relation_size(c.oid)::bigint AS bytes
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind = 'r' AND c.relpersistence <> 't' AND ${user}
+      ORDER BY pg_relation_size(c.oid) DESC LIMIT 1`,
+  );
+  return {
+    index: idx[0] ? { name: idx[0].name, table: idx[0].on_table, bytes: Number(idx[0].bytes) } : null,
+    table: tbl[0] ? { name: tbl[0].name, bytes: Number(tbl[0].bytes) } : null,
+  };
+}
+
+/**
+ * What the manifest says about one database's restore memory, and the note
+ * for the Backups screen and the alerts when it needs more than the cap.
+ */
+function restoreMemoryOf(database, largest) {
+  if (!largest) return { entry: null, over: null };
+  const s = restoreMemory.sizeFor(largest);
+  return {
+    entry: { mb: s.mb, need_mb: s.need_mb, largest },
+    over: s.over ? { database, ...s.over } : null,
+  };
 }
 
 /** Every tenant that has a database: LIVE, SUSPENDED and ARCHIVED alike. */
@@ -741,6 +794,9 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
   let dbOk = 0;
   let dbFailed = 0;
   let documentsPending = null;
+  // Databases whose biggest index needs more restore memory than the cap
+  // (restore-memory.js): told before the restore test meets them.
+  const restoreOver = [];
 
   const finish = async (status, error) => {
     const bytes = files.reduce((n, f) => n + f.bytes, 0);
@@ -771,6 +827,9 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
       warnings,
       error: error || null,
       duration_ms: Date.now() - started,
+      // Only known for a set that dumped its databases; null leaves the last
+      // set's finding standing (recordMainPlace).
+      restore_over: dbOk > 0 ? restoreOver : null,
     };
   };
 
@@ -807,7 +866,9 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
   try {
     const w = await dumpDatabase(platformConn(), key.recipient, fileOf("platform.dump.age"));
     push("platform.dump.age", w);
-    manifest.databases.push({ name: "platform", file: "platform.dump.age", bytes: w.bytes, sha256: w.sha256, tables: w.tables, rows: w.rows });
+    const m = restoreMemoryOf("platform", w.largest);
+    if (m.over) restoreOver.push(m.over);
+    manifest.databases.push({ name: "platform", file: "platform.dump.age", bytes: w.bytes, sha256: w.sha256, tables: w.tables, rows: w.rows, restore_memory: m.entry });
     dbOk++;
   } catch (err) {
     dbFailed++;
@@ -842,7 +903,9 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
         fileOf(name),
       );
       push(name, w);
-      manifest.databases.push({ name: meta.slug, file: name, bytes: w.bytes, sha256: w.sha256, tables: w.tables, rows: w.rows });
+      const m = restoreMemoryOf(meta.slug, w.largest);
+      if (m.over) restoreOver.push(m.over);
+      manifest.databases.push({ name: meta.slug, file: name, bytes: w.bytes, sha256: w.sha256, tables: w.tables, rows: w.rows, restore_memory: m.entry });
       await backupRuns.finishRun(runId, { status: "OK", bytes: w.bytes, location: `local:${prefix}${name}`, checksum: w.sha256 });
       dbOk++;
     } catch (err) {
@@ -1134,18 +1197,34 @@ async function recordMainPlace(set) {
   } catch {
     /* @silent:storage — no capture yet; the screen says so. */
   }
+  // Which databases need more restore memory than the cap, from the newest
+  // set that dumped any; a set that did not keeps the last finding.
+  let restoreOver = set && Array.isArray(set.restore_over) ? set.restore_over : null;
+  if (restoreOver === null) {
+    const { rows: prev } = await platformDb.query(
+      `SELECT detail->'restore_memory_over' AS over FROM platform.backup_place WHERE place = 'main'`,
+    );
+    restoreOver = (prev[0] && Array.isArray(prev[0].over) && prev[0].over) || [];
+  }
   await platformDb.query(
     `INSERT INTO platform.backup_place (place, configured, last_report_at, sets_held, bytes_held, free_bytes, error, detail)
      VALUES ('main', true, now(), $1, $2, $3, NULL, $4)
      ON CONFLICT (place) DO UPDATE SET configured = true, last_report_at = now(), sets_held = $1,
        bytes_held = $2, free_bytes = $3, error = NULL, detail = $4`,
-    [rows[0].n, rows[0].bytes, free, JSON.stringify({ documents_pending: pending, legacy, settings_captured_at: settingsCapturedAt })],
+    [
+      rows[0].n,
+      rows[0].bytes,
+      free,
+      JSON.stringify({ documents_pending: pending, legacy, settings_captured_at: settingsCapturedAt, restore_memory_over: restoreOver }),
+    ],
   );
 }
 
 module.exports = {
   FORMAT,
   makeSet,
+  restoreMemoryOf,
+  largestRelations,
   runCycle,
   copyPendingToCloud,
   pruneLocal,
