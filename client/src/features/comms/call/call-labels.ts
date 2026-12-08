@@ -132,3 +132,56 @@ export function transcriptionReasonSentence(reason: string | null | undefined): 
 export function isConversation(view: { timed?: boolean; turns?: unknown[] } | null | undefined): boolean {
   return !!view && view.timed === true && Array.isArray(view.turns) && view.turns.length > 0;
 }
+
+/** "45 sec", "4 min": how long a call lasted, said the way a chat says it. */
+export function callLengthWords(seconds?: number | null): string | null {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  if (!s) return null;
+  if (s < 60) return tv("{{count}} sec", { count: s });
+  return tv("{{count}} min", { count: Math.round(s / 60) });
+}
+
+/**
+ * How a call reads INSIDE a chat: the list's preview line and the thread's call
+ * line (owner decision, 8 Dec 2026: WhatsApp's "Missed voice call"). From the
+ * reader's side, so the same call is "Missed voice call" to the person it rang
+ * and "Voice call, no answer" to the person who rang.
+ *
+ * `missed` is the callee's NO_ANSWER or CANCELLED: the same two the Calls list
+ * calls "Missed", and the same two the server counts toward the unread badge
+ * (smartcomm.repo MISSED_STATUSES). A declined call is a choice, not missed.
+ */
+export function chatCallLabel(
+  call: { caller_id: string; callee_id: string; status: string; duration_seconds?: number | null },
+  me: string | null,
+): { text: string; missed: boolean; outgoing: boolean } {
+  const outgoing = !!me && call.caller_id === me;
+  const missed = !outgoing && (call.status === "NO_ANSWER" || call.status === "CANCELLED");
+  const length = callLengthWords(call.duration_seconds);
+  let text: string;
+  switch (call.status) {
+    case "RINGING":
+    case "IN_CALL":
+      text = tr("Voice call in progress");
+      break;
+    case "NO_ANSWER":
+    case "CANCELLED":
+      text = outgoing
+        ? call.status === "NO_ANSWER" ? tr("Voice call, no answer") : tr("Cancelled voice call")
+        : tr("Missed voice call");
+      break;
+    case "DECLINED":
+      text = outgoing ? tr("Voice call declined") : tr("Declined voice call");
+      break;
+    case "BUSY":
+      text = tr("Voice call, busy");
+      break;
+    case "FAILED":
+      text = tr("Voice call failed");
+      break;
+    default:
+      text = outgoing ? tr("Outgoing voice call") : tr("Incoming voice call");
+      if (length) text = `${text}, ${length}`;
+  }
+  return { text, missed, outgoing };
+}

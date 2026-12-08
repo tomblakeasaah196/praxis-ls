@@ -10,7 +10,9 @@ const repo = require("../../src/modules/smartcomm/smartcomm.repo");
 test("the DIRECT partner comes from one lateral join", async () => {
   let sql = "";
   await repo.listChannelsForUser({ query: async (s) => { sql = s; return { rows: [] }; } }, "u1", {});
-  expect(sql.match(/LEFT JOIN LATERAL/g)).toHaveLength(1);
+  // ONE lateral for the partner. The list has two more since 15010 (the last
+  // message's time and the last call, for the order), which are not the partner.
+  expect(sql.match(/\) partner ON true/g)).toHaveLength(1);
   expect(sql).not.toMatch(/CASE WHEN g\.kind = 'DIRECT' THEN \(SELECT/);
   expect(sql).toMatch(/partner\.user_id AS partner_user_id/);
   expect(sql).toMatch(/partner\.last_seen_at AS partner_last_seen_at/);
@@ -38,6 +40,46 @@ test("the channel list names the DIRECT partner", async () => {
   await repo.listChannelsForUser({ query: async (s) => { sql = s; return { rows: [] }; } }, "u1", {});
   expect(sql).toMatch(/partner\.full_name AS partner_name/);
   expect(sql).toMatch(/SELECT u\.user_id, u\.full_name, u\.avatar_ref/);
+});
+
+/*
+ * The list order (tenant report, 8 Dec 2026): Timothee messaged two hours ago
+ * and sat under a group that last spoke on 17 Nov. It ordered by
+ * `g.updated_at`, which nothing ever moved. Now: pinned first, then the newest
+ * of the last message and the last call.
+ */
+test("the list is ordered by last activity, a message or a call, pinned first", async () => {
+  let sql = "";
+  await repo.listChannelsForUser({ query: async (s) => { sql = s; return { rows: [] }; } }, "u1", {});
+  expect(sql).toMatch(/GREATEST\(lmt\.created_at, lc\.started_at, g\.created_at\) AS last_activity_at/);
+  expect(sql).toMatch(/ORDER BY m\.is_pinned DESC, last_activity_at DESC/);
+  expect(sql).not.toMatch(/ORDER BY m\.is_pinned DESC, g\.updated_at DESC/);
+  // The last call rides on the row, so the preview can say "Missed voice call".
+  expect(sql).toMatch(/FROM comms_call c WHERE c\.group_id = g\.group_id ORDER BY c\.started_at DESC LIMIT 1\) lc ON true/);
+  expect(sql).toMatch(/AS last_call/);
+});
+
+test("a missed call counts toward the unread badge until the conversation is read", async () => {
+  let sql = "";
+  await repo.listChannelsForUser({ query: async (s) => { sql = s; return { rows: [] }; } }, "u1", {});
+  const missed = /c\.callee_id = \$1\s+AND c\.status IN \('NO_ANSWER','CANCELLED'\) AND \(m\.last_read_at IS NULL OR c\.started_at > m\.last_read_at\)/;
+  expect(sql).toMatch(missed);
+  expect(sql).toMatch(/AS missed_calls/);
+  // Declined is a choice, not a missed call.
+  expect(sql).not.toMatch(/'DECLINED'\)/);
+  await repo.unreadCountForUser({ query: async (s) => { sql = s; return { rows: [] }; } }, "u1");
+  expect(sql).toMatch(missed);
+});
+
+/*
+ * The bump that never bumped. `writeMessage` calls `updateChannel(id, {})` to
+ * touch updated_at, and updateChannel returned before the UPDATE on an empty
+ * field set. It is a touch now.
+ */
+test("updateChannel with no fields still touches updated_at", async () => {
+  let sql = "";
+  await repo.updateChannel({ query: async (s) => { sql = s; return { rows: [{ group_id: "g1" }] }; } }, "g1", {});
+  expect(sql).toMatch(/^UPDATE comms_group SET "?updated_at"? = now\(\) WHERE/);
 });
 
 /** A client that answers each read `getChannelEnriched` makes, by its SQL. */

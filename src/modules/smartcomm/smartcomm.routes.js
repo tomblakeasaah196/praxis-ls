@@ -154,6 +154,8 @@ router.post("/messages/:messageId/react", view, v.react, c.react);
 // acknowledge; the sender sees acknowledged_by/acknowledged_at on the row.
 router.post("/messages/:messageId/acknowledge", view, c.ack);
 router.post("/messages/:messageId/star", view, c.star);
+// Message Info: who has a message you sent, and who has read it (15010).
+router.get("/messages/:messageId/info", view, c.messageInfo);
 
 // ── 1:1 voice calls (PR-1) ─────────────────────────────────────────────────
 //

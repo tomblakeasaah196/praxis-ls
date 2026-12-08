@@ -21,17 +21,41 @@ const fixture = vi.hoisted(() => ({
   links: undefined as undefined | Record<string, { state: string; title?: string }>,
   /** PR-6 (F10): what the calls UI may offer this person. */
   caps: { calls: true, can_dial: true, recording: false, settings_admin: false },
+  /** Every mark-read the page sent, by channel. */
+  reads: [] as string[],
+  /** The calls of the open thread's page. */
+  calls: [] as unknown[],
+  /** What a post does; replaced per test. */
+  post: (..._args: unknown[]): Promise<unknown> => new Promise(() => {}),
+  /** Extra channels for the list-order tests. */
+  more: [] as Record<string, unknown>[],
 }));
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+const socket = vi.hoisted(() => ({
+  handlers: new Map<string, Set<(p?: unknown) => void>>(),
+  channel: {} as Record<string, (p?: unknown) => void>,
+}));
 vi.mock("@/lib/comms-socket", () => ({
-  useCommsChannel: () => ({ setTyping: vi.fn() }),
-  getCommsSocket: () => ({ connected: false, on: vi.fn(), off: vi.fn(), emit: vi.fn() }),
+  useCommsChannel: (_id: string, handlers: Record<string, (p?: unknown) => void>) => {
+    socket.channel = handlers;
+    return { setTyping: vi.fn() };
+  },
+  getCommsSocket: () => ({
+    connected: false,
+    on: (e: string, fn: (p?: unknown) => void) => {
+      if (!socket.handlers.has(e)) socket.handlers.set(e, new Set());
+      socket.handlers.get(e)!.add(fn);
+    },
+    off: (e: string, fn: (p?: unknown) => void) => socket.handlers.get(e)?.delete(fn),
+    emit: vi.fn(),
+  }),
 }));
 vi.mock("@/lib/smartcomm-api", () => ({
-  listChannels: () => [fixture.channel], listColleagues: () => fixture.colleagues,
+  listChannels: () => [fixture.channel, ...fixture.more], listColleagues: () => fixture.colleagues,
   createChannel: async (body: unknown) => { fixture.created.push(body); return { group_id: "new" }; },
-  getChannel: () => (fixture.detail === undefined ? fixture.channel : fixture.detail), getThread: () => ({ messages: fixture.messages, links: fixture.links }),
-  markRead: () => Promise.resolve(),
+  getChannel: () => (fixture.detail === undefined ? fixture.channel : fixture.detail), getThread: () => ({ messages: fixture.messages, links: fixture.links, calls: fixture.calls }),
+  markRead: (id: string) => { fixture.reads.push(id); return Promise.resolve(); },
+  postMessage: (...args: unknown[]) => fixture.post(...args),
   fetchCallCapabilities: async () => fixture.caps,
   fetchCallProcessing: async () => ({ recording_enabled: false, transcription: [], summary: [], network: [] }),
 }));
@@ -39,7 +63,21 @@ vi.mock("@/lib/use-resource", () => ({
   useResource: (load: () => unknown) => ({ data: load(), loading: false, reload: vi.fn() }),
   errMsg: String,
 }));
-vi.mock("./chat/composer", () => ({ Composer: () => <div>Message composer</div> }));
+/* The composer as its contract with the page: it hands a message over through
+   `onQueue` and is done. A button stands in for pressing Enter. */
+vi.mock("./chat/composer", () => ({
+  Composer: ({ onQueue }: { onQueue?: (s: unknown) => void }) => (
+    <div>
+      <span>Message composer</span>
+      <button
+        type="button"
+        onClick={() => onQueue?.({ client_ref: "ref-1", body: "Typed just now", attachments: [], reply_to: null })}
+      >
+        Press Enter
+      </button>
+    </div>
+  ),
+}));
 vi.mock("./chat/forward-dialog", () => ({ ForwardDialog: () => null }));
 // The thread reads the tenant's hero image for its backdrop; with no provider in
 // this harness, a null branding falls back to the default static wash.
@@ -52,24 +90,31 @@ vi.mock("@/components/ui/toast", () => ({
  * The bubble as a contract, not a rendering.
  *
  * It keeps the shape the tests above lean on — the message body is the bubble's
- * only text, so `getByText("Hello").parentElement` is still the scroll pane — and
+ * only text, so `paneOf("Hello")` finds the scroll pane from it — and
  * adds the two things the page is responsible for: which row is open, and the
  * preview map handed down. `onPointerDown` is wired to the toggle so the parent's
  * ownership is exercised through the same event the real gesture uses, with the
  * bubble still bubbling it up to the scroller.
  */
 vi.mock("./chat/message-bubble", () => ({
-  MessageBubble: ({ message, revealed, onToggleReveal, links }: any) => (
+  MessageBubble: ({ message, revealed, onToggleReveal, links, pending }: any) => (
     <div
       data-message-bubble
       data-revealed={revealed ? "true" : undefined}
       data-links={links ? Object.keys(links).join(",") : ""}
+      data-send-state={pending ? pending.state : undefined}
       onPointerDown={onToggleReveal}
     >
       {message.body}
+      {pending?.state === "FAILED" && (
+        <button type="button" onClick={pending.onRetry}>Retry</button>
+      )}
     </div>
   ),
 }));
+vi.mock("./chat/message-info", () => ({ MessageInfoDialog: () => null }));
+/** The scroll pane a bubble lives in, found by what it is rather than by depth. */
+const paneOf = (text: string) => screen.getByText(text).closest(".overflow-y-auto") as HTMLElement;
 const chat = () => <MemoryRouter initialEntries={["/comms?channel=one"]}><TeamChatPage /></MemoryRouter>;
 
 beforeEach(async () => {
@@ -82,6 +127,12 @@ beforeEach(async () => {
   fixture.created = [];
   fixture.messages = [{ message_id: "m1", body: "Hello" }];
   fixture.links = undefined;
+  fixture.reads = [];
+  fixture.calls = [];
+  fixture.more = [];
+  fixture.post = () => new Promise(() => {});
+  socket.handlers.clear();
+  socket.channel = {};
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
 });
 
@@ -254,7 +305,7 @@ describe("chat containment", () => {
   it("scrolls only the message pane, following new messages unless reading history", () => {
     const outerScroll = vi.spyOn(Element.prototype, "scrollIntoView");
     const view = render(chat());
-    const pane = screen.getByText("Hello").parentElement!;
+    const pane = paneOf("Hello");
     expect(pane).toHaveClass("min-h-0", "overflow-y-auto");
     Object.defineProperties(pane, { scrollHeight: { configurable: true, value: 1000 }, clientHeight: { value: 200 } });
     fixture.messages = [...fixture.messages, { message_id: "m2", body: "New" }];
@@ -311,7 +362,7 @@ describe("the revealed message, owned by the page", () => {
   it("a touch on the thread background closes it, but a touch on a row does not", () => {
     two();
     render(chat());
-    const pane = screen.getByText("Hello").parentElement!;
+    const pane = paneOf("Hello");
     fireEvent.pointerDown(screen.getByText("Hello"));
     expect(openRows()).toHaveLength(1);
     // The load-bearing half: the pointer event from a bubble reaches this handler
@@ -439,7 +490,7 @@ describe("day dividers and jump to latest", () => {
 
   it("appears once the reader scrolls up, counts what others send, and goes back down", () => {
     const view = render(chat());
-    const pane = screen.getByText("Hello").parentElement!;
+    const pane = paneOf("Hello");
     Object.defineProperties(pane, { scrollHeight: { configurable: true, value: 1000 }, clientHeight: { value: 200 } });
     expect(screen.queryByRole("button", { name: /jump to the latest/i })).toBeNull();
     pane.scrollTop = 100;
@@ -456,5 +507,156 @@ describe("day dividers and jump to latest", () => {
     fireEvent.click(jump);
     expect(pane.scrollTop).toBe(1000);
     expect(screen.queryByRole("button", { name: /jump to the latest/i })).toBeNull();
+  });
+});
+
+
+/*
+ * CLOSER TO WHATSAPP (owner decisions, 8 Dec 2026). What the tenant reported,
+ * pinned at the page: the thread must follow past 50 messages, read means seen,
+ * a send is drawn at once, a call sits in the thread, and the list goes by the
+ * newest activity.
+ */
+describe("following the conversation", () => {
+  const page = (from: number) =>
+    Array.from({ length: 50 }, (_, i) => ({ message_id: `m${from + i}`, body: `Message ${from + i}`, sender_user_id: "them" }));
+
+  it("KEEPS FOLLOWING ONCE A CHAT HAS 50 MESSAGES: the page slides and its count stays 50", () => {
+    fixture.messages = page(1);
+    const view = render(chat());
+    const pane = paneOf("Message 1");
+    Object.defineProperties(pane, { scrollHeight: { configurable: true, value: 5000 }, clientHeight: { value: 400 } });
+    // A new message arrives: the oldest leaves the window, the count is still 50.
+    fixture.messages = page(2);
+    view.rerender(chat());
+    expect(pane.scrollTop).toBe(5000);
+  });
+
+  it("jumps to the bottom for your own send even when you had scrolled up", async () => {
+    const view = render(chat());
+    const pane = paneOf("Hello");
+    Object.defineProperties(pane, { scrollHeight: { configurable: true, value: 1000 }, clientHeight: { value: 200 } });
+    pane.scrollTop = 100;
+    fireEvent.scroll(pane);
+    fireEvent.click(screen.getByRole("button", { name: "Press Enter" }));
+    view.rerender(chat());
+    expect(pane.scrollTop).toBe(1000);
+  });
+});
+
+describe("read means seen", () => {
+  it("marks read on opening at the bottom, and not again for nothing new", async () => {
+    const view = render(chat());
+    await waitFor(() => expect(fixture.reads).toEqual(["one"]));
+    view.rerender(chat());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fixture.reads).toEqual(["one"]);
+  });
+
+  it("does not mark read while scrolled up, and does when the reader comes back down", async () => {
+    const view = render(chat());
+    await waitFor(() => expect(fixture.reads).toHaveLength(1));
+    const pane = paneOf("Hello");
+    Object.defineProperties(pane, { scrollHeight: { configurable: true, value: 1000 }, clientHeight: { value: 200 } });
+    pane.scrollTop = 100;
+    fireEvent.scroll(pane);
+    fixture.messages = [...fixture.messages, { message_id: "m2", body: "While you read", sender_user_id: "them" } as never];
+    view.rerender(chat());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fixture.reads).toHaveLength(1);
+    pane.scrollTop = 800;
+    fireEvent.scroll(pane);
+    await waitFor(() => expect(fixture.reads).toHaveLength(2));
+  });
+
+  it("does not mark read in a background tab, and does when the tab comes to the front", async () => {
+    const view = render(chat());
+    await waitFor(() => expect(fixture.reads).toHaveLength(1));
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fixture.messages = [...fixture.messages, { message_id: "m2", body: "While away", sender_user_id: "them" } as never];
+    view.rerender(chat());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fixture.reads).toHaveLength(1);
+    hidden.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(fixture.reads).toHaveLength(2));
+    hidden.mockRestore();
+  });
+});
+
+describe("sending is instant", () => {
+  it("draws the bubble with a clock before the server answers, then keeps it until the stored copy lands", async () => {
+    let answer: (v: unknown) => void = () => {};
+    fixture.post = () => new Promise((r) => { answer = r; });
+    const view = render(chat());
+    fireEvent.click(screen.getByRole("button", { name: "Press Enter" }));
+    const bubble = screen.getByText("Typed just now").closest("[data-message-bubble]")!;
+    expect(bubble.getAttribute("data-send-state")).toBe("SENDING");
+    answer({ message_id: "s1" });
+    // The read brings the stored copy, carrying the same client_ref.
+    fixture.messages = [...fixture.messages, { message_id: "s1", body: "Typed just now", sender_user_id: "me", client_ref: "ref-1" } as never];
+    view.rerender(chat());
+    await waitFor(() => expect(screen.getAllByText("Typed just now")).toHaveLength(1));
+    expect(screen.getByText("Typed just now").closest("[data-message-bubble]")!.getAttribute("data-send-state")).toBeNull();
+  });
+
+  it("a failed send says so on the bubble and Retry sends the same message again", async () => {
+    const sent: unknown[][] = [];
+    fixture.post = (...args) => { sent.push(args); return Promise.reject(new Error("offline")); };
+    render(chat());
+    fireEvent.click(screen.getByRole("button", { name: "Press Enter" }));
+    await waitFor(() =>
+      expect(screen.getByText("Typed just now").closest("[data-message-bubble]")!.getAttribute("data-send-state")).toBe("FAILED"),
+    );
+    fixture.post = (...args) => { sent.push(args); return new Promise(() => {}); };
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    // The same client_ref: a send that did land is not posted twice.
+    expect((sent[0][2] as { client_ref: string }).client_ref).toBe("ref-1");
+    expect((sent[1][2] as { client_ref: string }).client_ref).toBe("ref-1");
+  });
+});
+
+describe("calls in the conversation", () => {
+  it("draws a missed call between the messages, at the time it rang", () => {
+    const t = (h: number) => new Date(Date.UTC(2026, 11, 8, h, 0)).toISOString();
+    fixture.messages = [
+      { message_id: "a", body: "Before", created_at: t(9) },
+      { message_id: "b", body: "After", created_at: t(11) },
+    ] as never;
+    fixture.calls = [{ call_id: "c1", caller_id: "them", callee_id: "me", status: "NO_ANSWER", started_at: t(10) }];
+    render(chat());
+    const line = document.querySelector("[data-call-line]")!;
+    expect(line).toHaveTextContent("Missed voice call");
+    const order = Array.from(document.querySelectorAll("[data-message-bubble],[data-call-line]")).map((e) => e.textContent?.slice(0, 6));
+    expect(order).toEqual(["Before", "Missed", "After"]);
+  });
+
+  it("a call event anywhere reloads the list", async () => {
+    render(chat());
+    await waitFor(() => expect(socket.handlers.get("call:ended")?.size).toBe(1));
+    expect(socket.handlers.get("call:no_answer")?.size).toBe(1);
+  });
+});
+
+describe("the list goes by the newest activity", () => {
+  it("pinned first, then the newest message or call; a call newer than the last message is the preview", async () => {
+    const t = (d: number) => new Date(Date.UTC(2026, 10, d, 12)).toISOString();
+    fixture.channel = { group_id: "one", name: "Test", kind: "DEPARTMENT", last_activity_at: t(17), last_message: { message_id: "x", body: "Seen", created_at: t(17) } };
+    fixture.more = [
+      { group_id: "two", name: "Pinned", kind: "DEPARTMENT", is_pinned: true, last_activity_at: t(1), last_message: { message_id: "y", body: "Old", created_at: t(1) } },
+      {
+        group_id: "three", kind: "DIRECT", name: "dm", partner_name: "Timothee Massomba", partner_user_id: "tim",
+        last_activity_at: t(18), last_message: { message_id: "z", body: "Hello", created_at: t(10) },
+        last_call: { call_id: "c", caller_id: "tim", callee_id: "me", status: "NO_ANSWER", started_at: t(18) },
+      },
+    ];
+    render(chat());
+    const list = await screen.findByText("Pinned");
+    const rows = Array.from(list.closest(".space-y-px")!.querySelectorAll("button")).map((b) => b.textContent || "");
+    expect(rows[0]).toContain("Pinned");
+    expect(rows[1]).toMatch(/Timothee Massomba/);
+    expect(rows[1]).toMatch(/Missed voice call/);
+    expect(rows[2]).toContain("Test");
   });
 });

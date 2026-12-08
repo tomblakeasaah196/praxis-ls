@@ -23,6 +23,21 @@
  * The bubble renders "This message was deleted" rather than vanishing, because
  * a conversation where a reply survives and the thing it replied to silently
  * disappears reads as the product having lost it.
+ *
+ * ── THE TICKS, AND A MESSAGE THAT IS NOT SENT YET ─────────────────────────
+ *
+ * WhatsApp's four states (owner decisions, 8 Dec 2026): a clock while the send
+ * is in flight, one grey tick when the server has it, two grey ticks when it has
+ * reached the other person's device, two ticks in the accent colour when they
+ * have seen it. In a group, "the other person" is every member. The state is
+ * worked out on the server (smartcomm.receipts.js); this only draws it.
+ *
+ * A message that is still sending, or that failed, is drawn HERE too, from a
+ * local copy the thread holds (`pending`), so it appears the moment Enter is
+ * pressed. It has no actions: you cannot react to, reply to or forward a
+ * message nobody else has. A failed one says so under the bubble with Retry and
+ * Delete, the way WhatsApp does, rather than as a toast that is gone before
+ * the reader has found which message it meant.
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
@@ -45,21 +60,68 @@ function timeShort(iso?: string | null) {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-/** Sent / delivered / read, from the column that has carried it since 0430 and
- *  that nothing ever rendered. Own messages only — ticks on somebody else's
- *  message would be telling them what they already know. */
-function DeliveryTicks({ delivery }: { delivery?: string | null }) {
-  if (!delivery) return null;
-  const read = delivery === "READ";
-  const delivered = read || delivery === "DELIVERED";
+/** Where a message of the reader's own stands. `SENDING`/`FAILED` are local:
+ *  the server has not answered yet, or answered with an error. */
+export type TickState = "SENDING" | "FAILED" | "SENT" | "DELIVERED" | "READ";
+
+// @prose:keep spoken status names (aria-label and title), not chrome: "Not sent" is also the
+// sentence-case status under a failed bubble, and the two must read the same.
+const TICK_LABEL: Record<TickState, string> = {
+  SENDING: "Sending",
+  FAILED: "Not sent",
+  SENT: "Sent",
+  DELIVERED: "Delivered",
+  READ: "Read",
+};
+
+/** One tick path, in a 16px box. Two of them, offset, are the double tick. */
+const TICK = "M1.5 8.5l3 3L11 5";
+
+/**
+ * Own messages only: ticks on somebody else's message would be telling them
+ * what they already know. Drawn, not typed: a "✓" glyph is whatever the
+ * reader's font makes of it, and two of them never sat together the same way
+ * twice. `data-tick` names the state for tests and for anyone reading the DOM.
+ */
+export function DeliveryTicks({ state }: { state?: TickState | null }) {
+  if (!state) return null;
+  const label = tr(TICK_LABEL[state]);
+  const common = "ml-0.5 inline-block shrink-0";
+  if (state === "SENDING") {
+    return (
+      <svg viewBox="0 0 16 16" width={13} height={13} className={cn(common, "opacity-70")} role="img" aria-label={label} data-tick={state}>
+        <title>{label}</title>
+        <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (state === "FAILED") {
+    return (
+      <svg viewBox="0 0 16 16" width={13} height={13} className={cn(common, "text-destructive")} role="img" aria-label={label} data-tick={state}>
+        <title>{label}</title>
+        <circle cx="8" cy="8" r="6.5" fill="currentColor" />
+        <path d="M8 4.5v4.2M8 11.2v.3" stroke="var(--card)" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  const double = state !== "SENT";
   return (
-    <span
-      aria-label={read ? tr("Read") : delivered ? tr("Delivered") : tr("Sent")}
-      title={read ? tr("Read") : delivered ? tr("Delivered") : tr("Sent")}
-      className={cn("ml-1 text-[11px] leading-none", read ? "text-primary-ink" : "opacity-70")}
+    <svg
+      viewBox={double ? "0 0 21 16" : "0 0 16 16"}
+      width={double ? 17 : 13}
+      height={13}
+      role="img"
+      aria-label={label}
+      data-tick={state}
+      className={cn(common, state === "READ" ? "text-primary-ink" : "opacity-70")}
     >
-      {delivered ? "✓✓" : "✓"}
-    </span>
+      <title>{label}</title>
+      <path d={TICK} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      {double && (
+        <path d={TICK} transform="translate(5 0)" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      )}
+    </svg>
   );
 }
 
@@ -79,6 +141,8 @@ export function MessageBubble({
   revealed = false,
   onToggleReveal,
   onReacted,
+  onInfo,
+  pending,
 }: {
   message: CommMessage;
   mine: boolean;
@@ -94,12 +158,22 @@ export function MessageBubble({
   revealed?: boolean;
   onToggleReveal?: () => void;
   onReacted?: () => void;
+  /** Message Info: who has this message, and who has read it. Own messages. */
+  onInfo?: (m: CommMessage) => void;
+  /**
+   * A message the server has not confirmed yet: drawn from the thread's local
+   * copy, with no actions, and with Retry and Delete once it has failed.
+   */
+  pending?: { state: "SENDING" | "FAILED"; onRetry: () => void; onDiscard: () => void } | null;
 }) {
   const toast = useToast();
   const [confirm, confirmElement] = useConfirm();
 
   const attachments = message.attachments || [];
   const deleted = !!message.deleted_at;
+  const tick: TickState | null = pending
+    ? pending.state
+    : (message.delivery as TickState | null | undefined) || null;
 
   async function react(emoji: string) {
     try {
@@ -214,8 +288,9 @@ export function MessageBubble({
       // remount them and only a genuinely NEW message animates in. Reduced-motion
       // is honoured by the global kill in index.css.
       className={cn("group relative flex animate-rise-in", mine ? "justify-end" : "justify-start")}
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
+      data-send-state={pending ? pending.state : undefined}
+      onPointerDown={pending ? undefined : onPointerDown}
+      onPointerUp={pending ? undefined : onPointerUp}
       onPointerCancel={() => {
         press.current = null;
       }}
@@ -230,7 +305,7 @@ export function MessageBubble({
             users the identical affordance for free, and no re-render per hover.
             The rail stays in the DOM; it is eight buttons, and lazy-mounting it
             is what created the accessibility problem in the first place. */}
-        {!deleted && (
+        {!deleted && !pending && (
           <div
             className={cn(
               "mb-1 flex items-center gap-1 opacity-0 transition-opacity",
@@ -277,6 +352,9 @@ export function MessageBubble({
               <DropdownItem onSelect={toggleStar}>
                 {message.starred_by_me ? tr("Remove star") : tr("Star")}
               </DropdownItem>
+              {mine && onInfo && (
+                <DropdownItem onSelect={() => onInfo(message)}>{tr("Message Info")}</DropdownItem>
+              )}
               {mine && message.body && onEdit && (
                 <>
                   <DropdownSeparator />
@@ -361,12 +439,32 @@ export function MessageBubble({
               {message.starred_by_me && <span aria-label={tr("Starred")} title={tr("Starred")}>★</span>}
               {message.edited_at && <span>{tr("(edited)")}</span>}
               <span>{timeShort(message.created_at)}</span>
-              {mine && <DeliveryTicks delivery={message.delivery} />}
+              {mine && <DeliveryTicks state={tick} />}
             </div>
           )}
         </div>
 
-        {!deleted && (
+        {pending?.state === "FAILED" && (
+          <div className="mt-1 flex items-center gap-2 text-[11px]" role="status">
+            <span className="font-medium text-destructive">{tr("Not sent")}</span>
+            <button
+              type="button"
+              onClick={pending.onRetry}
+              className="rounded font-semibold text-primary-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {tr("Retry")}
+            </button>
+            <button
+              type="button"
+              onClick={pending.onDiscard}
+              className="rounded text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {tr("Delete")}
+            </button>
+          </div>
+        )}
+
+        {!deleted && !pending && (
           <ReactionChips reactions={message.reactions || []} meId={meId} onToggle={react} />
         )}
       </div>

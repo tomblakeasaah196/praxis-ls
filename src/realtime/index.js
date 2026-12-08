@@ -441,6 +441,21 @@ function attachPresence(socket) {
 
   const warn = (what) => (err) => logger.warn({ err, userId }, `presence: ${what} failed`);
 
+  /* The second tick (Smart Comms receipts, 15010). This device is reachable,
+   * so every message that was waiting for this person has now reached them,
+   * and each conversation that moved is told so its senders' ticks turn. On
+   * connect, and on the seen beat as the reconciler for a send whose online
+   * check missed (Redis away, a replica restarting). The beat is throttled
+   * client and server side, and the UPDATE touches only conversations with
+   * something new in them. */
+  const deliverWaiting = async () => {
+    const receipts = require("../modules/smartcomm/smartcomm.receipts");
+    await registry.withTenantConnection(tenant, env, (c) => receipts.deliverAll(c, {
+      userId,
+      publish: (groupId, event, payload) => publish(tenantSlug, env, groupId, event, payload),
+    }));
+  };
+
   const joined = (async () => {
     const before = await presence.join(redis(), who);
     const list = await contacts();
@@ -448,6 +463,7 @@ function attachPresence(socket) {
     socket.emit("comms:presence_snapshot", { users });
     if (before === 0) await announce(true);
     await flushLastSeen();
+    await deliverWaiting();
   })().catch(warn("connect"));
 
   const heartbeat = setInterval(() => {
@@ -460,6 +476,7 @@ function attachPresence(socket) {
     if (now - lastSeenBeat < PRESENCE_SEEN_MIN_MS) return;
     lastSeenBeat = now;
     flushLastSeen().catch(warn("last seen"));
+    deliverWaiting().catch(warn("delivered"));
   });
 
   socket.on("disconnect", () => {

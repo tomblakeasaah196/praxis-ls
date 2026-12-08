@@ -267,3 +267,50 @@ describe("chat composer link preview", () => {
     expect(await screen.findByText("Card for https://a.example/y")).toBeInTheDocument();
   });
 });
+
+/*
+ * Sending like WhatsApp (owner decisions, 8 Dec 2026): with `onQueue`, Send
+ * hands the message to the thread and is done. Nothing waits on the network,
+ * the box empties at once, and the Send button never takes focus from it.
+ */
+describe("chat composer hands the send to the thread", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("queues the message with a client_ref, posts nothing itself, and empties the box", async () => {
+    const api = await import("@/lib/smartcomm-api");
+    const post = vi.spyOn(api, "postMessage");
+    const onQueue = vi.fn();
+    render(<Composer channelId="channel-1" onSent={vi.fn()} onQueue={onQueue} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Message body" }), {
+      target: { value: "  Please create an operations file  " },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    expect(onQueue).toHaveBeenCalledTimes(1);
+    const send = onQueue.mock.calls[0][0];
+    expect(send).toMatchObject({ body: "Please create an operations file", attachments: [], reply_to: null });
+    expect(send.client_ref).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(post).not.toHaveBeenCalled();
+    // Empty again: the voice button is back where Send was.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Send" })).toBeNull());
+  });
+
+  it("each send has its own client_ref", async () => {
+    const onQueue = vi.fn();
+    render(<Composer channelId="channel-1" onSent={vi.fn()} onQueue={onQueue} />);
+    const box = screen.getByRole("textbox", { name: "Message body" });
+    fireEvent.change(box, { target: { value: "one" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    fireEvent.change(box, { target: { value: "two" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    expect(onQueue).toHaveBeenCalledTimes(2);
+    expect(onQueue.mock.calls[0][0].client_ref).not.toBe(onQueue.mock.calls[1][0].client_ref);
+  });
+
+  it("the Send button does not take focus from the box when pressed", async () => {
+    render(<Composer channelId="channel-1" onSent={vi.fn()} onQueue={vi.fn()} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Message body" }), { target: { value: "hi" } });
+    const send = await screen.findByRole("button", { name: "Send" });
+    // fireEvent returns false when the handler called preventDefault.
+    expect(fireEvent.mouseDown(send)).toBe(false);
+  });
+});

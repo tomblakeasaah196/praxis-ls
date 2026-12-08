@@ -19,6 +19,7 @@ const erp = require("./smartcomm.erp.service");
 // what keeps the pair from being a load-time cycle.
 const pipeline = require("./smartcomm.call.pipeline.service");
 const links = require("./smartcomm.links.service");
+const receipts = require("./smartcomm.receipts");
 const events = require("./smartcomm.events");
 const documents = require("../../services/documents/document.service");
 const { emitEvent, audit, resolveActorId } = require("../../shared/events/emit");
@@ -183,7 +184,17 @@ function attachmentSummary(attachments) {
  * "new message in Smart Comms". The chat card is still posted and still shows
  * up in the channel; only the duplicate notification is skipped.
  */
-async function postMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, notifyMembers = true, scheduleId = null, tenantMeta = null, env = "live" }) {
+async function postMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, notifyMembers = true, scheduleId = null, tenantMeta = null, env = "live", clientRef = null }) {
+  // An optimistic send retried after its answer was lost (15010): the bubble
+  // already exists on the sender's screen, and a second row would be the same
+  // message twice for everyone else. The stored message is the answer.
+  if (clientRef && !scheduleId) {
+    const already = await repo.findMessageByClientRef(client, actor.user_id, clientRef);
+    if (already) {
+      if (already.group_id !== groupId) throw new AppError("VALIDATION_ERROR", "client_ref belongs to another conversation", 422);
+      return already;
+    }
+  }
   let m;
   await client.query("BEGIN");
   try {
@@ -196,10 +207,19 @@ async function postMessage(client, { groupId, body = null, mediaVaultId = null, 
       body = queued.body; attachments = queued.attachments; replyTo = queued.reply_to;
       await require("./smartcomm.schedule.service").validateAttachments(client, groupId, attachments, replyTo);
     }
-    m = await writeMessage(client, { groupId, body, mediaVaultId, replyTo, attachments, actor });
+    m = await writeMessage(client, { groupId, body, mediaVaultId, replyTo, attachments, actor, clientRef: scheduleId ? null : clientRef });
     if (scheduleId) await scheduled.sent(client, scheduleId, m.message_id);
     await client.query("COMMIT");
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  } catch (err) {
+    await client.query("ROLLBACK");
+    // Two copies of the same retry racing: the unique index let one in, and
+    // that one is the answer to both.
+    if (clientRef && err && err.code === "23505") {
+      const won = await repo.findMessageByClientRef(client, actor.user_id, clientRef);
+      if (won && won.group_id === groupId) return won;
+    }
+    throw err;
+  }
   await announceMessage(client, { groupId, body, attachments, m, actor, notifyMembers, tenantMeta, env });
   return m;
 }
@@ -210,15 +230,17 @@ async function postMessage(client, { groupId, body = null, mediaVaultId = null, 
  * one (the call summary's send, audit B7); nothing here reaches outside the
  * database. `announceMessage` does that, after the commit.
  */
-async function writeMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {} }) {
+async function writeMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, clientRef = null }) {
   await assertMember(client, groupId, actor.user_id);
   if (!body && !mediaVaultId && (!attachments || !attachments.length)) throw new AppError("EMPTY_MESSAGE", "a message needs a body or media", 422);
-  const m = await repo.insertMessage(client, { group_id: groupId, sender_user_id: actor.user_id || null, body, media_vault_id: mediaVaultId, reply_to_message_id: replyTo });
+  const row = { group_id: groupId, sender_user_id: actor.user_id || null, body, media_vault_id: mediaVaultId, reply_to_message_id: replyTo };
+  if (clientRef) row.client_ref = clientRef;
+  const m = await repo.insertMessage(client, row);
   for (const a of attachments || []) {
     /// eslint-disable-next-line no-await-in-loop
     await repo.addAttachment(client, attachmentRow(m.message_id, a));
   }
-  await repo.updateChannel(client, groupId, {}); // bump updated_at
+  await repo.updateChannel(client, groupId, {}); // bump updated_at (a touch; see the repo)
   await emitEvent(client, { eventTypeKey: events.MESSAGE_POSTED, moduleKey: events.MODULE, entityRef: "comms_message:" + m.message_id, actorUserId: actor.user_id || null });
   return m;
 }
@@ -239,6 +261,17 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
     /* @silent:storage|parse|teardown */
   }
   rtPublish(groupId, "comms:message", { group_id: groupId, message: m });
+  // The second tick, for every recipient whose device is reachable right now.
+  // Everyone else gets it when they next connect (realtime attachPresence).
+  try {
+    const slug = requestContext.getTenant();
+    const recipients = await repo.memberUserIds(client, groupId, actor.user_id || null);
+    await receipts.deliverToOnline(client, {
+      groupId, recipients, slug, env: requestContext.getEnv() || env, publish: rtPublish,
+    });
+  } catch {
+    /* @silent:storage — a delivered tick that waits for the next connect, never the message */
+  }
   // G22 — a posted message notifies the OTHER members through the same
   // preference-honouring channel every other module uses (IN_APP + optional
   // EMAIL/PUSH per user preference). Best-effort and AFTER commit: a notify
@@ -445,10 +478,25 @@ async function thread(client, { groupId, actor, limit, before, erpAllow = new Se
   // composer (owner decision O3). First page only: an older page is history.
   const pendingCallSummaries = cursor ? [] : await pipeline.pendingDrafts(client, { groupId, actor });
 
+  // The ticks on the reader's own messages (15010), from the members' delivered
+  // and read watermarks, and the calls that fall inside this page so the thread
+  // can say "Missed voice call" at the moment it happened. A full page starts at
+  // its oldest message; older calls belong to the older page.
+  const pageLimit = Number(limit) || 50;
+  const [members, calls] = await Promise.all([
+    repo.receiptMembers(client, groupId),
+    repo.listCallsForThread(client, groupId, {
+      since: messages.length >= pageLimit && messages[0] ? messages[0].created_at : null,
+      until: cursor || null,
+    }),
+  ]);
+  const withTicks = receipts.deriveDelivery(messages, members, actor.user_id);
+
   return {
     group_id: groupId,
     pending_call_summaries: pendingCallSummaries,
-    messages: messages.map((m) => ({
+    calls,
+    messages: withTicks.map((m) => ({
       ...m,
       attachments: byMessage.get(m.message_id)?.attachments || [],
       reactions: byMessage.get(m.message_id)?.reactions || [],
@@ -522,7 +570,42 @@ async function search(client, { actor, term }) {
 }
 
 // ── Reads / presence ──
-async function markRead(client, { groupId, actor }) { await assertMember(client, groupId, actor.user_id); await repo.markChannelRead(client, groupId, actor.user_id); rtPublish(groupId, "comms:read", { group_id: groupId, user_id: actor.user_id }); return { ok: true }; }
+/**
+ * The reader has SEEN the conversation. The client calls this only when the
+ * thread is open, the tab is in front and the reader is at the bottom (owner
+ * decision, 8 Dec 2026): calling it is the claim that they saw it.
+ */
+async function markRead(client, { groupId, actor }) {
+  await assertMember(client, groupId, actor.user_id);
+  const advanced = await repo.markChannelRead(client, groupId, actor.user_id);
+  rtPublish(groupId, "comms:read", { group_id: groupId, user_id: actor.user_id });
+  // The senders' ticks turn, only when something they sent was actually unread.
+  if (advanced) rtPublish(groupId, receipts.RECEIPT_EVENT, { group_id: groupId, user_id: actor.user_id, kind: "READ" });
+  return { ok: true };
+}
+
+/**
+ * Message Info: who has the message and who has read it, with the time. Only
+ * for the sender, as in WhatsApp: the receipts are about what YOU sent.
+ */
+async function messageInfo(client, { messageId, actor }) {
+  const m = await assertMessageMember(client, messageId, actor.user_id);
+  if (m.sender_user_id !== actor.user_id) throw new AppError("NOT_YOURS", "Message info is for messages you sent", 403);
+  const rows = await repo.messageReceipts(client, m);
+  return {
+    message_id: m.message_id,
+    created_at: m.created_at,
+    members: rows.map((r) => ({
+      user_id: r.user_id,
+      full_name: r.full_name,
+      avatar_ref: r.avatar_ref,
+      delivered: !!r.is_delivered,
+      read: !!r.is_read,
+      delivered_at: r.is_delivered ? r.delivered_at || null : null,
+      read_at: r.is_read ? r.read_at || null : null,
+    })),
+  };
+}
 const unread = (client, actor) => repo.unreadCountForUser(client, actor.user_id);
 
 // ── Drafts ──
@@ -636,7 +719,7 @@ module.exports = {
   listChannels, getChannel, createChannel, setArchived, findDossierChannel,
   addMember, removeMember, listMembers, setPinned, setMuted,
   postMessage, writeMessage, announceMessage, editMessage, deleteMessage, thread,
-  react, star, starred, search, markRead, unread,
+  react, star, starred, search, markRead, messageInfo, unread,
   getDraft, saveDraft, clearDraft,
   listQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply,
   colleagues, certifiedExport, acknowledge,
