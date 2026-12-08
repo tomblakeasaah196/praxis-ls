@@ -65,7 +65,7 @@ const gap = (a?: string | null, b?: string | null) => {
   );
 };
 
-const SOURCE_LABEL: Record<api.MilestoneCommitment["history"][number]["source"], string> = {
+const SOURCE_NOTE: Record<api.MilestoneCommitment["history"][number]["source"], string> = {
   MILESTONES: "",
   FILE_FORM: "from the file",
   AI: "by Praxis AI",
@@ -545,7 +545,7 @@ export function CommittedDate({
               {h.reason ? ` · ${h.reason}` : ""}
               {" · "}
               {h.changed_by_name || "Someone"}
-              {SOURCE_LABEL[h.source] ? ` ${SOURCE_LABEL[h.source]}` : ""}
+              {SOURCE_NOTE[h.source] ? ` ${SOURCE_NOTE[h.source]}` : ""}
               {" · "}
               {dateTimeFmt(h.occurred_at)}
             </li>
