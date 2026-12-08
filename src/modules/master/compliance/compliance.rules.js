@@ -161,7 +161,28 @@ function isOnboarding(party = {}) {
  */
 function stateForParty(flags, party) {
   if (flags.length && isOnboarding(party) && flags.every((f) => f.onboarding || f.advisory)) return "ONBOARDING";
-  return stateFor(flags);
+  return stateFor(capLiveGaps(flags, party));
+}
+
+/**
+ * A LIVE party's onboarding gaps are amber, never red (live QA 08/12/2026).
+ *
+ * Activate does not check papers (only Verify does), so a client can go live
+ * before its activation papers are in. The gap used to keep the type's own
+ * severity, ESCALATED, and turn the client red "Escalated" while the 360
+ * listed nothing escalated: the gap is an onboarding flag, which the
+ * Compliance card shows under "Required to activate" without a severity and
+ * the transactional gate leaves out of its blocking list. So the state asked
+ * for an override nobody could see the reason for. The owner's decision: a
+ * missing paper on a live party is WARN, and red is kept for real problems
+ * (expired or rejected papers, an overdue scan, a sanctions hit, an unverified
+ * bank), none of which is an onboarding flag.
+ *
+ * A party still onboarding is untouched: its gaps roll up to ONBOARDING above.
+ */
+function capLiveGaps(flags, party) {
+  if (isOnboarding(party)) return flags;
+  return flags.map((f) => (f.onboarding && (SEVERITY_RANK[upper(f.severity)] ?? 0) > SEVERITY_RANK.WARN ? { ...f, severity: "WARN" } : f));
 }
 
 /**
@@ -323,9 +344,11 @@ function evaluate({
   // Data-quality INFO (never affects the state beyond OK).
   if (!party.legal_name) flags.push({ rule_key: "party.missing_legal_name", severity: "INFO", message: "Legal name not set", onboarding: true });
 
+  // A live party's gaps are stored and shown at the severity they roll up at.
+  const shown = capLiveGaps(flags, party);
   return {
-    flags,
-    compliance_state: stateForParty(flags, party),
+    flags: shown,
+    compliance_state: stateForParty(shown, party),
     can_verify: canVerify({ appliesTo, party, documents, docTypes, category: ctx.category, country: ctx.country, tier: ctx.tier }),
   };
 }

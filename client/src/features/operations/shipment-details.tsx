@@ -96,7 +96,7 @@ function CompletenessPill({ c }: { c: api.ShipmentDetails["completeness"] }) {
  * to name the exact container that carried the cargo — the value that used to
  * be scribbled by hand at the port gate.
  */
-function ContainerUnitRow({
+export function ContainerUnitRow({
   index,
   unit,
 }: {

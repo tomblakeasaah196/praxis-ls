@@ -12,6 +12,8 @@
 import * as React from "react";
 import { countries, type RegistrationRequirement } from "@shared";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { tr } from "@/lib/i18n";
 import type { PartyRegistrationInput } from "@/lib/masterdata-api";
 
 export type RegValues = Record<string, string>;
@@ -60,11 +62,18 @@ export function CountryRegistrationFields({
   values,
   onChange,
   lang = "fr",
+  noNiu,
+  onNoNiuChange,
 }: {
   country?: string | null;
   values: RegValues;
   onChange: (next: RegValues) => void;
   lang?: "fr" | "en";
+  /** "No NIU" (live QA 08/12/2026): a party with no taxpayer number says so
+   *  with a tick instead of a made-up value. Offered only when the form passes
+   *  a handler, and only beside an NIU field. Ticking empties and locks it. */
+  noNiu?: boolean;
+  onNoNiuChange?: (next: boolean) => void;
 }) {
   const reqs = useCountryRegistrations(country);
   if (!country) {
@@ -85,7 +94,8 @@ export function CountryRegistrationFields({
     <>
       {reqs.map((r) => {
         const v = values[r.kind] ?? "";
-        const invalid = regInvalid(r, v);
+        const declaredNone = r.kind === "NIU" && !!onNoNiuChange && !!noNiu;
+        const invalid = !declaredNone && regInvalid(r, v);
         return (
           <div key={r.kind} className="space-y-1.5">
             <label
@@ -93,17 +103,28 @@ export function CountryRegistrationFields({
               className="block text-sm font-medium text-foreground"
             >
               {lang === "fr" ? r.label_fr : r.label_en}
-              {r.required && <span className="text-bad"> *</span>}
+              {r.required && !declaredNone && <span className="text-bad"> *</span>}
             </label>
             <Input
               id={`reg-${r.kind}`}
-              value={v}
-              placeholder={r.placeholder}
+              value={declaredNone ? "" : v}
+              placeholder={declaredNone ? "" : r.placeholder}
+              disabled={declaredNone}
               aria-invalid={invalid || undefined}
               onChange={(e) =>
                 onChange({ ...values, [r.kind]: e.target.value })
               }
             />
+            {r.kind === "NIU" && onNoNiuChange ? (
+              <Checkbox
+                checked={!!noNiu}
+                onCheckedChange={(next) => {
+                  if (next) onChange({ ...values, NIU: "" });
+                  onNoNiuChange(next);
+                }}
+                label={tr("No NIU")}
+              />
+            ) : null}
             {invalid && (
               <p className="micro text-bad">Invalid {r.kind} format.</p>
             )}

@@ -47,7 +47,7 @@ import {
   type DetailDisplays,
 } from "./detail-fields";
 import { CarrierQuickAdd } from "./carrier-quick-add";
-import { ContainerEditor } from "./container-editor";
+import { WizardEquipment } from "./wizard-equipment";
 import { DossierDocuments, type AttachedDoc } from "./dossier-documents";
 
 const STEPS = ["Who & what", "The details", "Cargo & documents"] as const;
@@ -381,21 +381,10 @@ export function DossierWizard({
       {step === 2 && draftId && (
         <div className="space-y-5">
           {capturesContainers ? (
-            <section className="space-y-2">
-              <h3 className="text-sm font-medium text-foreground">{tr("Equipment")}</h3>
-              <p className="micro text-muted-foreground">
-                What is moving, by type and count. Marks &amp; numbers are
-                generated from this.
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setContainersOpen(true)}
-              >
-                Containers on this file
-              </Button>
-            </section>
+            <WizardEquipment
+              dossierId={draftId}
+              mode={form.data?.containers?.mode || "GROUPED"}
+            />
           ) : (
             <p className="micro text-muted-foreground">
               This service type does not track containers, so there is no
@@ -477,13 +466,6 @@ export function DossierWizard({
         />
       )}
 
-      {containersOpen && draftId && (
-        <ContainerEditor
-          dossierId={draftId}
-          mode={form.data?.containers?.mode || "GROUPED"}
-          onClose={() => setContainersOpen(false)}
-        />
-      )}
     </Dialog>
   );
 }

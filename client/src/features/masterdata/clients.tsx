@@ -77,7 +77,9 @@ export function ClientForm({
 }: {
   row: (api.Client & Partial<api.PartyExtras>) | null;
   onClose: () => void;
-  onSaved: () => void;
+  /** Handed the client the server returned, so a list can open the one just
+   *  created (OUT-6) rather than leave the previous client on screen. */
+  onSaved: (saved?: api.Client) => void;
 }) {
   const isNew = row === null;
   const toast = useToast();
@@ -130,6 +132,9 @@ export function ClientForm({
     NIU: row?.niu ?? "",
     RCCM: row?.rccm ?? "",
   }));
+  // "No NIU" (OUT-4a): a declared absence, sent as `no_niu`. Only meaningful
+  // where the country asks for an NIU at all.
+  const [noNiu, setNoNiu] = React.useState<boolean>(() => !!row?.no_niu);
   const [contact, setContact] = React.useState({
     name: "",
     email: "",
@@ -179,10 +184,16 @@ export function ClientForm({
                   country_code: country || undefined,
                 }
               : undefined;
+          const asksNiu = reqs.some((r) => r.kind === "NIU");
           const body: api.ClientInput = {
             ...v,
             name,
-            registrations: toRegistrationsPayload(reqs, regs, country),
+            registrations: toRegistrationsPayload(
+              reqs,
+              asksNiu && noNiu ? { ...regs, NIU: "" } : regs,
+              country,
+            ),
+            ...(asksNiu ? { no_niu: noNiu } : {}),
             ...(isNew ? { primary_contact, primary_address } : {}),
             ...(isNew && told.manager?.account_user_id
               ? { relationship_manager_user_id: told.manager.account_user_id }
@@ -191,19 +202,19 @@ export function ClientForm({
               ? { also_notify_user_ids: told.also.map((p) => p.account_user_id).filter((x): x is string => !!x) }
               : {}),
           };
-          if (isNew) await api.createClient(body);
-          else
-            // An emptied box is sent as null, or the PATCH would keep the old
-            // value (see clear-emptied.ts).
-            await api.updateClient(
-              row!.client_id,
-              withClears(body, row, [
-                ...CLIENT_CLEARABLE,
-                ...emptiedRegistrations(regs),
-              ]),
-            );
+          const saved = isNew
+            ? await api.createClient(body)
+            : // An emptied box is sent as null, or the PATCH would keep the
+              // old value (see clear-emptied.ts).
+              await api.updateClient(
+                row!.client_id,
+                withClears(body, row, [
+                  ...CLIENT_CLEARABLE,
+                  ...emptiedRegistrations(regs),
+                ]),
+              );
           toast.success(isNew ? "Client created" : "Client saved");
-          onSaved();
+          onSaved(saved);
           onClose();
         }}
       >
@@ -251,6 +262,8 @@ export function ClientForm({
             country={country}
             values={regs}
             onChange={setRegs}
+            noNiu={noNiu}
+            onNoNiuChange={setNoNiu}
           />
 
           {/* Non-blocking duplicate detection (§5.1) — advisory, dismissible. */}
@@ -571,7 +584,7 @@ export function ClientsPage() {
         <ClientForm
           row={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={reload}
+          onSaved={() => reload()}
         />
       )}
     </section>

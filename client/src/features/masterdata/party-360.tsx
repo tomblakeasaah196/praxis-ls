@@ -1763,6 +1763,14 @@ export function PartyDossier({
   const comp = d.compliance as api.Compliance;
   const isClient = kind === "client";
   const blocked = p.compliance_state === "HARD_BLOCK" || !!p.hard_blocked_at;
+  // A live party whose only warning is a paper not yet on file (activated
+  // before its papers were in). The engine rolls that up to WARN; the header
+  // says what it is and which paper, rather than the bare "Warn" (OUT-4b).
+  const missingPapers = (comp?.flags ?? []).filter(
+    (f) => f.onboarding && f.rule_key === "party.doc_missing",
+  );
+  const papersMissing =
+    p.compliance_state === "WARN" && missingPapers.length > 0;
   const docTypeOptions = (docTypes.data || []).map((t) => ({
     value: t.document_type_id,
     label: t.name,
@@ -1881,10 +1889,24 @@ export function PartyDossier({
               <h3 className="truncate text-lg font-semibold text-foreground">
                 {p.legal_name || p.name}
               </h3>
-              {p.compliance_state && (
-                <Pill tone={STATE_TONE[p.compliance_state] || "mute"}>
-                  {enumLabel(p.compliance_state)}
-                </Pill>
+              {papersMissing ? (
+                <>
+                  <Pill tone="warn">{tr("Documents Missing")}</Pill>
+                  <span
+                    className="text-sm text-muted-foreground"
+                    title={missingPapers.map((f) => f.message).join(", ")}
+                  >
+                    {missingPapers
+                      .map((f) => (f.message || "").replace(/^Missing /, ""))
+                      .join(", ")}
+                  </span>
+                </>
+              ) : (
+                p.compliance_state && (
+                  <Pill tone={STATE_TONE[p.compliance_state] || "mute"}>
+                    {enumLabel(p.compliance_state)}
+                  </Pill>
+                )
               )}
               {p.registration_status && (
                 <Pill tone={REG_TONE[p.registration_status] || "mute"}>
@@ -1905,7 +1927,9 @@ export function PartyDossier({
                 p.ref,
                 p.category_name,
                 p.coa_aux_account && `Aux ${p.coa_aux_account}`,
-                p.niu && `NIU ${p.niu}`,
+                p.niu
+                  ? `NIU ${p.niu}`
+                  : (p as { no_niu?: boolean }).no_niu && tr("No NIU"),
               ]
                 .filter(Boolean)
                 .join(" · ") || "—"}
