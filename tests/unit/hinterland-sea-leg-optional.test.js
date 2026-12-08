@@ -57,6 +57,18 @@ describe("Hinterland Transit's sea leg is optional", () => {
     expect(seed).toMatch(/\('SEA','TRANSPORT',\d+,'pol',[^\n]*'GEO_PLACE',true,/);
   });
 
+  it("15080 makes the final destination a place, so its last leg can be drawn", () => {
+    const dir = path.join(ROOT, "migrations/tenant");
+    const file = fs.readdirSync(dir).find((f) => /_hinterland_destination_place\.sql$/.test(f));
+    expect(file).toBeTruthy();
+    const sql = fs.readFileSync(path.join(dir, file), "utf8");
+    const body = sql.slice(0, sql.indexOf("-- DOWN"));
+    expect(body).toMatch(/SET data_type = 'GEO_PLACE'[\s\S]*st\.key = 'HINTERLAND_TRANSIT'[\s\S]*f\.key = 'final_destination'/);
+    // Provisioning runs migrations BEFORE seeds, so the seed must say it too.
+    const seed = read("migrations/seeds/9092_seed_service_type_fields.sql");
+    expect(seed).toMatch(/\('HINTERLAND','ROAD',\d+,'final_destination',[^\n]*'GEO_PLACE',true,'DESTINATION','place_delivery'/);
+  });
+
   it("the help on this form has no dash left in either language", () => {
     const seed = read("migrations/seeds/9092_seed_service_type_fields.sql");
     const helps = [...seed.matchAll(/help_(?:en|fr) = '((?:[^']|'')*)'/g)].map((m) => m[1]);
