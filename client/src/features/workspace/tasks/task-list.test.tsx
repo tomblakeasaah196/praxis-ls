@@ -34,6 +34,13 @@ import * as apiClient from "@/lib/api-client";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 
+/** MOD-00A actions this reader is refused. Empty: every grant held. */
+const denied = new Set<string>();
+vi.mock("@/lib/route-access", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
+  return { ...actual, useCan: () => (action: string) => !denied.has(action) };
+});
+
 import { TaskList } from "./task-list";
 import type { Task } from "../api";
 
@@ -97,6 +104,7 @@ class RecordingRO {
 }
 
 beforeEach(() => {
+  denied.clear();
   RecordingRO.last = null;
   vi.stubGlobal("ResizeObserver", RecordingRO);
 });
@@ -181,7 +189,7 @@ describe("Task list — the row", () => {
     const list = screen.getByRole("list");
     const recurrence = await within(list).findByText(/Repeats every day until/);
     const priority = within(list).getByText("High");
-    const status = within(list).getByText("In review");
+    const status = within(list).getByText("In Review");
     const move = within(list).getByRole("button", { name: /^Move “Prepare the quarterly/ });
 
     // ONE container — not three siblings negotiating a 360px width.
@@ -216,7 +224,7 @@ describe("Task list — the row", () => {
 
     const move = await screen.findByRole("button", { name: /^Move “Prepare the quarterly/ });
     await user.click(move);
-    await user.click(await screen.findByRole("menuitem", { name: "In progress" }));
+    await user.click(await screen.findByRole("menuitem", { name: "In Progress" }));
 
     await waitFor(() => expect(statusHits).toBe(1));
   });
@@ -254,7 +262,7 @@ describe("Task list — reach, a file's own tab, and a failed read", () => {
     );
 
     await user.click(await screen.findByRole("button", { name: /^Move “Prepare the quarterly/ }));
-    await user.click(await screen.findByRole("menuitem", { name: "In progress" }));
+    await user.click(await screen.findByRole("menuitem", { name: "In Progress" }));
 
     await waitFor(() => {
       const call = spy.mock.calls.find(([p]) => String(p) === "/workspace/tasks/t-1/status");
@@ -286,7 +294,7 @@ describe("Task list — reach, a file's own tab, and a failed read", () => {
 
     expect(await screen.findByText("No tasks on this file yet")).toBeInTheDocument();
     expect(screen.queryByText(/Clear a filter/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Add the first task" }));
+    await user.click(screen.getByRole("button", { name: "Add the First Task" }));
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
 
@@ -313,5 +321,63 @@ describe("Task list — reach, a file's own tab, and a failed read", () => {
     expect(await screen.findByText(/The task list could not be read/)).toBeInTheDocument();
     expect(screen.queryByText("No tasks on this file yet")).toBeNull();
     expect(screen.queryByText("Nothing on your list")).toBeNull();
+  });
+});
+
+/* ── My Workspace audit, 08/12/2026 ─────────────────────────────────────── */
+
+describe("Task list: the Move menu asks for edit (item 24)", () => {
+  it("offers Move to a role that may edit", async () => {
+    await renderRow();
+    expect(screen.getByRole("button", { name: /^Move “/ })).toBeInTheDocument();
+  });
+
+  it("offers no Move to a role without edit, and the row still opens", async () => {
+    denied.add("edit");
+    const { onOpen, title } = await renderRow();
+    expect(screen.queryByRole("button", { name: /^Move “/ })).toBeNull();
+    await userEvent.setup().click(title);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Task list: the pager and the empty list (item 29)", () => {
+  it("counts the rows it shows", async () => {
+    await renderRow();
+    expect(screen.getByText("1–1 of 1")).toBeInTheDocument();
+  });
+
+  it("draws no \"0–0 of 0\" under an empty list", async () => {
+    renderScreen(<TaskList audience="mine" selectedId={null} onOpen={vi.fn()} onCreate={() => {}} />, {
+      routes: { "/workspace/tasks": [] },
+    });
+    expect(await screen.findByText("Nothing on your list")).toBeInTheDocument();
+    expect(screen.queryByText(/of 0/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+  });
+
+  it("draws no pager under a failed read", async () => {
+    renderScreen(<TaskList audience="mine" selectedId={null} onOpen={vi.fn()} onCreate={() => {}} />, {
+      routes: { "/workspace/tasks": apiError(500, "The task list could not be read") },
+    });
+    expect(await screen.findByText(/The task list could not be read/)).toBeInTheDocument();
+    expect(screen.queryByText(/of 0/)).toBeNull();
+  });
+
+  it("names whose list is empty, and offers the first task only to a role that may create", async () => {
+    renderScreen(<TaskList audience="team" selectedId={null} onOpen={vi.fn()} onCreate={() => {}} />, {
+      routes: { "/workspace/tasks": [] },
+    });
+    expect(await screen.findByText("Nothing on your team's list")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add the First Task" })).toBeInTheDocument();
+  });
+
+  it("offers no create button to a role that may not create", async () => {
+    denied.add("create");
+    renderScreen(<TaskList audience="mine" selectedId={null} onOpen={vi.fn()} onCreate={() => {}} />, {
+      routes: { "/workspace/tasks": [] },
+    });
+    expect(await screen.findByText("Nothing on your list")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add the First Task" })).toBeNull();
   });
 });

@@ -458,6 +458,7 @@ async function main() {
     await ground.applyBranding(console.warn);
     await ground.ensureCast({ log: console.warn });
     await ground.ensureSandboxData(console.warn);
+    await ground.ensureWorkspaceData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

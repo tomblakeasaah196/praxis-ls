@@ -304,7 +304,7 @@ async function resolveFileLink(client, input, before = null) {
     if (!dossierId) {
       throw new AppError(
         "BAD_VALUE",
-        "Pick the operations file before its milestone — a milestone belongs to a file.",
+        "Pick the operations file before its milestone: a milestone belongs to a file.",
         400,
       );
     }
@@ -496,12 +496,28 @@ function canSeeEvent(event, ctx, audience, participants = []) {
   return false;
 }
 
+/** The caller created the event or is marked as its organiser. */
+function isEventOrganiser(event, ctx, participants = []) {
+  if (!event || !ctx || !ctx.user) return false;
+  const me = ctx.user.user_id;
+  return event.created_by === me || participants.some((p) => p.user_id === me && p.is_organiser === true);
+}
+
 /** Event writes belong to the creator/organiser or an explicit tenant-wide manager. */
 function canManageEvent(event, ctx, participants = []) {
   if (!event || !ctx || !ctx.user) return false;
   if (ctx.permission_scope === "all") return true;
-  const me = ctx.user.user_id;
-  return event.created_by === me || participants.some((p) => p.user_id === me && p.is_organiser === true);
+  return isEventOrganiser(event, ctx, participants);
+}
+
+/**
+ * Who may delete an event (D1): its organiser, always; anybody else only with
+ * MOD-00A `delete` (`ctx.can_delete_events`, read by the controller) AND the
+ * manager rule every other event write already applies.
+ */
+function canDeleteEvent(event, ctx, participants = []) {
+  if (isEventOrganiser(event, ctx, participants)) return true;
+  return ctx.can_delete_events === true && canManageEvent(event, ctx, participants);
 }
 
 function assertEventScope(ctx, scopeId) {
@@ -533,6 +549,25 @@ async function resolveWindow(client, { from, to }) {
   };
 }
 
+/**
+ * The list's Analytics filters, resolved. A bare day in `completed_from` /
+ * `completed_to` is read on the tenant clock, exactly as the analytics window
+ * is, and the database is asked for the time zone only when one is sent.
+ */
+const LIST_STATES = ["open", "overdue", "blocked", "completed"];
+async function listStateFilters(client, q = {}) {
+  const out = {
+    state: LIST_STATES.includes(q.state) ? q.state : undefined,
+    hasFile: q.has_file === true || q.has_file === "true" || q.has_file === "1",
+  };
+  if (q.completed_from || q.completed_to) {
+    const w = await resolveWindow(client, { from: q.completed_from, to: q.completed_to });
+    if (q.completed_from) out.completedFrom = w.from;
+    if (q.completed_to) out.completedTo = w.to;
+  }
+  return out;
+}
+
 async function listTasks(client, ctx, q = {}) {
   const audience = resolveAudience(ctx, q.audience);
   const { rows, total } = await repo.listTasks(client, {
@@ -547,6 +582,9 @@ async function listTasks(client, ctx, q = {}) {
     // and the Analytics rollup count one population rather than two.
     dossierId: q.dossier_id,
     milestoneInstanceId: q.milestone_instance_id,
+    // What an Analytics figure counted (open, overdue, blocked, completed in
+    // its period, linked to a file), so a drill-down opens exactly those rows.
+    ...(await listStateFilters(client, q)),
     // The record a task hangs off. The HTTP handler builds `entity`; the AI
     // manifest passes the flat pair it advertises. Both used to be dropped
     // here, so "tasks on this costing" answered with every task.
@@ -582,7 +620,7 @@ async function listTasks(client, ctx, q = {}) {
  */
 async function getBoard(client, ctx, q = {}) {
   const audience = resolveAudience(ctx, q.audience);
-  const { board, total, shown, limit, truncated } = await repo.boardTasks(client, {
+  const { board, total, shown, limit, truncated, done_window_days } = await repo.boardTasks(client, {
     ...visibilityOf(ctx, audience),
     assignedTo: q.assigned_to === "me" ? ctx.user.user_id : q.assigned_to,
     dossierId: q.dossier_id,
@@ -601,7 +639,7 @@ async function getBoard(client, ctx, q = {}) {
     audience,
     audiences: audiencesFor(ctx),
     // The board's own completeness, named rather than implied.
-    completeness: { total, shown, limit, truncated },
+    completeness: { total, shown, limit, truncated, done_window_days },
   };
 }
 
@@ -664,7 +702,10 @@ function shapeBlockage(r) {
     resolved_at: r.resolved_at || null,
     resolved_by_name: r.resolved_by_name || null,
     resolve_note: r.resolve_note || null,
-    due_shift: r.due_shift || null,
+    // A number of seconds (see BLOCKAGE_SELECT): the raw interval is an object
+    // once node-postgres has parsed it, and a screen cannot print one.
+    due_shift_seconds:
+      r.due_shift_seconds === null || r.due_shift_seconds === undefined ? null : Number(r.due_shift_seconds),
   };
 }
 
@@ -984,7 +1025,7 @@ async function changeStatus(client, ctx, id, status, audience) {
     if (before.blockage) {
       throw new AppError(
         "INVALID_VALUE",
-        `This task has an active blockage: "${before.blockage.note}". Resolve the blockage first — resolving moves the due date by the time you were blocked.`,
+        `This task has an active blockage: "${before.blockage.note}". Resolve the blockage first. Resolving moves the due date by the time you were blocked.`,
         422,
         { status: ["this task has an active blockage"] },
       );
@@ -1023,18 +1064,66 @@ async function changeStatus(client, ctx, id, status, audience) {
   return after;
 }
 
+/**
+ * Who may delete a task: the person who wrote it, or a holder of MOD-00A
+ * delete (D1, 08/12/2026).
+ *
+ * The route is guarded with `edit`, the grant every workspace user holds, so a
+ * creator without the delete grant reaches this check; `ctx.can_delete` is the
+ * caller's real `delete` grant, read by the controller with `readPermissions`.
+ * Anyone else is refused with the same 403 the route guard used to give, so a
+ * client that offers the button wrongly is told exactly what it is missing.
+ */
+function assertCanDeleteTask(task, ctx) {
+  if (ctx.user && task.created_by === ctx.user.user_id) return;
+  if (ctx.can_delete === true || (ctx.user && ctx.user.is_ceo === true)) return;
+  throw new AppError("PERMISSION_DENIED", `No permission for ${events.MODULE}.delete`, 403);
+}
+
 async function deleteTask(client, ctx, id) {
   const before = await getTask(client, ctx, id, ctx.audience);
-  await repo.softDeleteTask(client, id);
+  assertCanDeleteTask(before, ctx);
+  // A parent's children are separately owned work: they stay, as standalone
+  // tasks, rather than pointing at a deleted row (the confirm says so).
+  const detached = await atomically(client, async () => {
+    await repo.softDeleteTask(client, id);
+    return before.parent_task_id ? [] : repo.detachChildren(client, id);
+  });
   await emitEvent(client, {
     eventTypeKey: events.TASK_DELETED, moduleKey: events.MODULE,
     entityRef: `task:${id}`, actorUserId: ctx.user.user_id,
   });
   await audit(client, {
     ...actorOf(ctx), action: events.TASK_DELETED, moduleKey: events.MODULE,
-    entityRef: `task:${id}`, before: { title: before.title }, isSensitive: false,
+    entityRef: `task:${id}`,
+    before: { title: before.title },
+    after: detached.length ? { detached_child_task_ids: detached } : undefined,
+    isSensitive: false,
   });
-  return { deleted: true };
+  return { deleted: true, detached_children: detached.length };
+}
+
+/* ── assignees (audit item 44) ──────────────────────────────────────────── */
+
+/** The most one assignee lookup returns: a page to choose from, not a roster. */
+const ASSIGNEE_LIMIT_MAX = 50;
+const ASSIGNEE_LIMIT_DEFAULT = 20;
+
+/**
+ * Who a task can be handed to: active logins, id and display name only.
+ *
+ * Gated on MOD-00A `view` by the route, the grant every workspace user holds,
+ * so the assignee picker works for the people who assign work (Operations
+ * among them) without the employee master's grant. The limit is capped here as
+ * well as defaulted, because the shared list controls allow 200 and a picker
+ * has no use for more than a page.
+ */
+async function listAssignees(client, { q, limit, offset } = {}) {
+  const n = Number(limit);
+  const size = Number.isInteger(n) && n > 0 ? Math.min(n, ASSIGNEE_LIMIT_MAX) : ASSIGNEE_LIMIT_DEFAULT;
+  const skip = Number.isInteger(Number(offset)) && Number(offset) > 0 ? Number(offset) : 0;
+  const term = typeof q === "string" && q.trim() ? q.trim() : null;
+  return repo.listAssignees(client, { q: term, limit: size, offset: skip });
 }
 
 /* ── subtasks ───────────────────────────────────────────────────────────── */
@@ -1579,7 +1668,7 @@ async function pingTask(client, ctx, taskId, { user_ids, message }, audience) {
   await notifyEach(client, targets, (userId) => ({
     eventTypeKey: events.TASK_PINGED,
     title: `${from} pinged you about a task`,
-    body: message ? `${task.title} — ${message}` : task.title,
+    body: message ? `${task.title}: ${message}` : task.title,
     entityRef: `task:${taskId}`,
     priority: task.priority === "URGENT" ? "HIGH" : "NORMAL",
     url: entityRouteFor(taskId),
@@ -1653,7 +1742,11 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
     );
   }
 
-  const eta = body.estimated_resolve_at || null;
+  // The estimate arrives from a DateTimeField as a zoneless wall time: read
+  // on the tenant's clock like every other time here, not on the database
+  // session's (which is UTC in a container), or it lands an hour out.
+  const timeZone = await timezoneOf(client);
+  const eta = toInstant(body.estimated_resolve_at, { timeZone, dateOnlyTime: "17:00:00" });
   const row = await repo.insertBlockage(client, {
     taskId,
     note: body.note,
@@ -1676,9 +1769,13 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
   const validExtra = extra.length ? await repo.existingUserIds(client, extra) : [];
   const targets = [...new Set([...auto, ...validExtra])];
   const from = ctx.user.display_name || ctx.user.email || "A colleague";
+  // The estimate is printed as the tenant's DAY, day-first: an ISO slice of
+  // the UTC instant is month-agnostic but reads as a different day for any
+  // hold estimated to clear in the evening east of Greenwich.
+  const etaDay = eta ? tenantDay(eta, timeZone) : null;
   const message =
     `Blockage on "${task.title}": ${body.note}` +
-    (eta ? ` — expected to clear by ${new Date(eta).toISOString().slice(0, 10)}` : "");
+    (etaDay ? ` (expected to clear by ${etaDay})` : "");
 
   if (targets.length) {
     await notifyEach(client, targets, (userId) => ({
@@ -1797,11 +1894,12 @@ async function resolveBlockage(client, ctx, taskId, blockageId, body, audience) 
   if (targets.length) {
     const from = ctx.user.display_name || ctx.user.email || "A colleague";
     const duration = humanDuration(seconds);
+    const newDueDay = newDueAt ? tenantDay(newDueAt, await timezoneOf(client)) : null;
     await notifyEach(client, targets, (userId) => ({
       eventTypeKey: events.TASK_BLOCKAGE_RESOLVED,
       title: `A blockage on a task was resolved`,
-      body: newDueAt
-        ? `${from} cleared "${row.note}" after ${duration}. The due date moved to ${new Date(newDueAt).toISOString().slice(0, 10)}.`
+      body: newDueDay
+        ? `${from} cleared "${row.note}" after ${duration}. The due date moved to ${newDueDay}.`
         : `${from} cleared "${row.note}" after ${duration}.`,
       entityRef: `task:${taskId}`,
       priority: "NORMAL",
@@ -1812,6 +1910,15 @@ async function resolveBlockage(client, ctx, taskId, blockageId, body, audience) 
 
   const full = (await repo.listBlockages(client, taskId)).find((b) => b.task_blockage_id === blockageId);
   return { blockage: shapeBlockage(full || row), new_due_at: newDueAt };
+}
+
+/** dd/mm/yyyy on the tenant's wall: the day a person reads in a notification. */
+function tenantDay(value, timeZone) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit", month: "2-digit", year: "numeric", timeZone,
+  }).format(d);
 }
 
 /** "2d 4h" / "3h" / "20m" — a hold's length as a person says it, for the
@@ -1929,7 +2036,14 @@ async function getEvent(client, ctx, id) {
   if (!canSeeEvent(event, ctx, audience, event.participants)) {
     throw new AppError("NOT_FOUND", "Event not found", 404);
   }
-  return event;
+  // What THIS reader may do with it, decided by the same rules the writes
+  // apply, so the dialog offers Save and Delete only to someone the server
+  // will let use them. An invitee reads the event and answers; nothing more.
+  return {
+    ...event,
+    can_manage: canManageEvent(event, ctx, event.participants),
+    can_delete: canDeleteEvent(event, ctx, event.participants),
+  };
 }
 
 async function getManageableEvent(client, ctx, id) {
@@ -1943,6 +2057,43 @@ async function getManageableEvent(client, ctx, id) {
     throw new AppError("EVENT_FORBIDDEN", "Only the organiser or an authorised manager can change this event", 403);
   }
   return event;
+}
+
+/**
+ * The 409 a clash answers with. The copy names the button the form offers
+ * ("Book it anyway"), because that button, not a second Save, is what books
+ * over the clash (audit item 33).
+ *
+ * A clashing event the caller cannot see is reported as "Busy" with its time
+ * and nothing else: the room is taken, but who took it and for what is the
+ * other diary's business (audit item 34). The check runs the same
+ * `canSeeEvent` the list and the detail read use.
+ */
+function clashError(rows, location, ctx) {
+  // The widest reach the caller holds, not the page's current filter: an
+  // event they could open by widening the audience is one they may see.
+  const allowed = audiencesFor(ctx);
+  const audience = allowed.includes("all") ? "all" : allowed.includes("team") ? "team" : "mine";
+  const clashes = rows.map((row) => {
+    const guests = (row.participant_user_ids || []).map((user_id) => ({ user_id }));
+    if (canSeeEvent(row, ctx, audience, guests)) {
+      return {
+        calendar_event_id: row.calendar_event_id, title: row.title,
+        start_at: row.start_at, end_at: row.end_at, location: row.location, busy: false,
+      };
+    }
+    return {
+      calendar_event_id: null, title: null,
+      start_at: row.start_at, end_at: row.end_at, location: row.location, busy: true,
+    };
+  });
+  const n = clashes.length;
+  return new AppError(
+    "CLASH_DETECTED",
+    `${n} event${n > 1 ? "s are" : " is"} already booked at ${location} during this time. Choose “Book it anyway” to keep both.`,
+    409,
+    { clashes },
+  );
 }
 
 async function createEvent(client, ctx, input) {
@@ -1962,12 +2113,7 @@ async function createEvent(client, ctx, input) {
       location: input.location, start_at, end_at,
     });
     if (clashes.length) {
-      throw new AppError(
-        "CLASH_DETECTED",
-        `${clashes.length} event${clashes.length > 1 ? "s are" : " is"} already booked at ${input.location} during this time. Save again to book it anyway.`,
-        409,
-        { clashes },
-      );
+      throw clashError(clashes, input.location, ctx);
     }
   }
   const rule = ruleOrThrow(input);
@@ -2019,12 +2165,7 @@ async function updateEvent(client, ctx, id, input) {
       location: nextLocation, start_at: nextStart, end_at: nextEnd, excludeId: id,
     });
     if (clashes.length) {
-      throw new AppError(
-        "CLASH_DETECTED",
-        `${clashes.length} event${clashes.length > 1 ? "s are" : " is"} already booked at ${nextLocation} during this time. Save again to book it anyway.`,
-        409,
-        { clashes },
-      );
+      throw clashError(clashes, nextLocation, ctx);
     }
   }
   const reminderTouched = "reminders" in input || "reminder_minutes" in input || "remind_at" in input;
@@ -2069,7 +2210,15 @@ async function updateEvent(client, ctx, id, input) {
 }
 
 async function deleteEvent(client, ctx, id) {
-  const before = await getManageableEvent(client, ctx, id);
+  const before = await readEvent(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "Event not found", 404);
+  if (!canDeleteEvent(before, ctx, before.participants)) {
+    const audience = resolveAudience(ctx, ctx.audience);
+    if (!canManageEvent(before, ctx, before.participants) && !canSeeEvent(before, ctx, audience, before.participants)) {
+      throw new AppError("NOT_FOUND", "Event not found", 404);
+    }
+    throw new AppError("EVENT_FORBIDDEN", "Only the organiser or a manager allowed to delete events can delete this event", 403);
+  }
   await repo.softDeleteEvent(client, id);
   await emitEvent(client, {
     eventTypeKey: events.EVENT_DELETED, moduleKey: events.MODULE,
@@ -2102,7 +2251,7 @@ async function notifyInvitation(client, event, row, actorId) {
       userId: row.user_id,
       eventTypeKey: events.EVENT_PARTICIPANT_INVITED,
       title: "You're invited",
-      body: when ? `“${event.title}” — ${when}${event.location ? ` · ${event.location}` : ""}.` : `You're invited to “${event.title}”.`,
+      body: when ? `“${event.title}”, ${when}${event.location ? `, ${event.location}` : ""}.` : `You're invited to “${event.title}”.`,
       entityRef: `calendar_event:${event.calendar_event_id}`,
       priority: "NORMAL",
       url: `/workspace/calendar?event=${event.calendar_event_id}`,
@@ -2181,7 +2330,7 @@ async function respondParticipant(client, ctx, eventId, participantId, status) {
 
 async function removeParticipant(client, ctx, eventId, participantId) {
   await getManageableEvent(client, ctx, eventId);
-  const ok = await repo.removeParticipant(client, participantId);
+  const ok = await repo.removeParticipant(client, eventId, participantId);
   if (!ok) throw new AppError("NOT_FOUND", "Participant not found", 404);
   return { deleted: true };
 }
@@ -2602,6 +2751,13 @@ async function analytics(client, ctx, q = {}) {
       link_url: entityRouteFor(r.task_id),
     })),
     burndown: burndownSeries(burndown),
+    // How many rows each capped panel had before its LIMIT, so the screen can
+    // say "showing 25 of 31" rather than pass a cut list off as the whole.
+    totals: {
+      workload: totalOf(workload),
+      blocked: totalOf(blocked),
+      by_file: totalOf(byFile),
+    },
     composition: composition.map((r) => ({ status: r.status, priority: r.priority, tasks: r.tasks })),
     // Work per operations file, and — only when one is picked — per stage of
     // its chain (13920). A file whose reference the reader cannot resolve is
@@ -2634,6 +2790,14 @@ async function analytics(client, ctx, q = {}) {
       total_tasks: r.total_tasks,
     })),
   };
+}
+
+/** The pre-LIMIT count a window function stamped on every row, or the row
+ *  count when the read carried none (a mocked client, an older query). */
+function totalOf(rows) {
+  if (!rows || !rows.length) return 0;
+  const n = Number(rows[0]._total);
+  return Number.isFinite(n) && n >= rows.length ? n : rows.length;
 }
 
 /** The aging/cycle bands, in the order a person reads them. */
@@ -2680,8 +2844,9 @@ function burndownSeries({ days, open_at_start }) {
 module.exports = {
   VALID_STATUSES, DONE_STATUSES,
   audiencesFor, resolveAudience, visibilityOf, eventVisibilityOf, resolveReminderRows, writeReminders, withLink, deriveLink,
-  canSeeTask, canSeeEvent, canManageEvent,
-  listTasks, getBoard, getTask, createTask, updateTask, changeStatus, deleteTask,
+  canSeeTask, canSeeEvent, canManageEvent, canDeleteEvent,
+  listTasks, getBoard, getTask, createTask, updateTask, changeStatus, deleteTask, assertCanDeleteTask,
+  listAssignees, ASSIGNEE_LIMIT_MAX,
   addSubtask, patchSubtask, deleteSubtask, addWatcher, removeWatcher, notifyAssignee,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent,
   addParticipant, respondParticipant, removeParticipant,
@@ -2692,7 +2857,7 @@ module.exports = {
   spawnDue,
   // PR 2 — hierarchy, dependencies, collaboration and operational Analytics.
   assertParentable, assertRecurrenceAnchored, childRollup, redactDependency, dependencyBlocks,
-  blockingCount, entityRouteFor, recipientsOf, decorator, shapeBlockage, humanDuration,
+  blockingCount, entityRouteFor, recipientsOf, decorator, shapeBlockage, humanDuration, tenantDay,
   raiseBlockage, resolveBlockage,
   addChildTask, childrenFor, dependenciesFor,
   addDependency, removeDependency, setDependencyOverride,

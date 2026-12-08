@@ -227,13 +227,35 @@ const TASK_ORDER = {
   priority_desc: "ORDER BY array_position(ARRAY['LOW','NORMAL','HIGH','URGENT'], t.priority) DESC, t.created_at DESC",
 };
 
-async function listTasks(client, { audience, userId, scopeIds, personalOnly, status, priority, assignedTo, q, entity, dossierId, milestoneInstanceId, sort = "due_asc", limit = 50, offset = 0 }) {
+/**
+ * The states an Analytics figure counts, as list filters.
+ *
+ * Each predicate is the one the matching aggregate uses (`analyticsSummary`,
+ * `analyticsBlocked`, `analyticsByFile`), written once here so a tile and the
+ * list it opens are one statement: "17 overdue" opens seventeen rows rather
+ * than every task with a status of To Do.
+ */
+const OPEN_SQL = "t.status NOT IN ('DONE','CANCELLED')";
+
+async function listTasks(client, { audience, userId, scopeIds, personalOnly, status, priority, assignedTo, q, entity, dossierId, milestoneInstanceId, state, completedFrom, completedTo, hasFile, nowIso, sort = "due_asc", limit = 50, offset = 0 }) {
   const params = [limit, offset];
   const where = ["t.is_deleted = false"];
   if (status) { params.push(status); where.push(`t.status = $${params.length}`); }
   if (priority) { params.push(priority); where.push(`t.priority = $${params.length}`); }
   if (assignedTo) { params.push(assignedTo); where.push(`t.assigned_to = $${params.length}`); }
   if (dossierId) { params.push(dossierId); where.push(`t.dossier_id = $${params.length}`); }
+  if (hasFile) where.push("t.dossier_id IS NOT NULL");
+  if (state === "open") where.push(OPEN_SQL);
+  if (state === "overdue") {
+    params.push(nowIso || new Date().toISOString());
+    where.push(`${OPEN_SQL} AND t.due_at IS NOT NULL AND t.due_at < $${params.length}`);
+  }
+  if (state === "blocked") where.push(`${OPEN_SQL} AND ${blockedSql("t")}`);
+  if (state === "completed") where.push("t.status = 'DONE'");
+  // Completed inside a window: the Completed tile's period, as the instants the
+  // aggregate counted between, so the edges cannot fall on different days.
+  if (completedFrom) { params.push(completedFrom); where.push(`t.completed_at >= $${params.length}`); }
+  if (completedTo) { params.push(completedTo); where.push(`t.completed_at < $${params.length}`); }
   if (milestoneInstanceId) { params.push(milestoneInstanceId); where.push(onStage(params.length)); }
   if (q) { params.push(searchPattern(q)); where.push(SEARCH_WHERE(params.length)); }
   if (entity) {
@@ -269,10 +291,20 @@ async function listTasks(client, { audience, userId, scopeIds, personalOnly, sta
  * rather than as a list in the order things happened to be written.
  */
 const BOARD_LIMIT = 200;
+/** How far back the board's Done column reaches, by completion (item 19). */
+const BOARD_DONE_DAYS = 14;
 
 async function boardTasks(client, { audience, userId, scopeIds, personalOnly, assignedTo, dossierId, q, limit = BOARD_LIMIT }) {
   const params = [];
-  const where = ["t.is_deleted = false", "t.status <> 'CANCELLED'"];
+  const where = [
+    "t.is_deleted = false",
+    "t.status <> 'CANCELLED'",
+    // The Done column is a WINDOW, not an archive (audit item 19): every task
+    // ever finished used to stay on the board, so a year in, Done held most
+    // of the 200 cards and pushed open work past the cap. The List view (the
+    // paged twin) still has all of them.
+    `(t.status <> 'DONE' OR t.completed_at >= now() - interval '${BOARD_DONE_DAYS} days')`,
+  ];
   if (assignedTo) { params.push(assignedTo); where.push(`t.assigned_to = $${params.length}`); }
   if (dossierId) { params.push(dossierId); where.push(`t.dossier_id = $${params.length}`); }
   // The same search the list answers, so Board↔List does not change what a
@@ -292,7 +324,8 @@ async function boardTasks(client, { audience, userId, scopeIds, personalOnly, as
   const { rows } = await client.query(
     `${TASK_SELECT_PAGED}
       WHERE ${where.join(" AND ")}
-      ORDER BY CASE t.priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END,
+      ORDER BY (t.status = 'DONE'),
+               CASE t.priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END,
                (t.due_at IS NULL), t.due_at ASC NULLS LAST, t.created_at DESC
       LIMIT $${limitParam}`,
     params,
@@ -307,7 +340,10 @@ async function boardTasks(client, { audience, userId, scopeIds, personalOnly, as
     board[r.status].push(card);
   }
   const total = rows.length ? Number(rows[0]._total) : 0;
-  return { board, total, shown: rows.length, limit, truncated: total > rows.length };
+  return {
+    board, total, shown: rows.length, limit, truncated: total > rows.length,
+    done_window_days: BOARD_DONE_DAYS,
+  };
 }
 
 /**
@@ -524,6 +560,54 @@ const softDeleteTask = async (client, id) => {
   );
   return Boolean(rows[0]);
 };
+
+/**
+ * Make a deleted parent's children standalone tasks.
+ *
+ * A child keeps its own owner, deadline and file, so deleting the parent does
+ * not delete the work it was split into. Left pointing at a deleted row, a
+ * child was half-orphaned: no "Part of" line it could open, and it could not
+ * be given a new parent because the one-level rule still saw the old one.
+ */
+async function detachChildren(client, parentId) {
+  const { rows } = await client.query(
+    `UPDATE task SET parent_task_id = NULL, updated_at = now()
+      WHERE parent_task_id = $1 AND is_deleted = false
+      RETURNING task_id`,
+    [parentId],
+  );
+  return rows.map((r) => r.task_id);
+}
+
+/* ── assignees (audit item 44) ──────────────────────────────────────────── */
+
+/**
+ * The people a task can be handed to: ACTIVE logins, by name.
+ *
+ * Only the id and the display name leave this function. The task dialog and
+ * the Analytics filter used to search `/employees`, which is the employee
+ * master (MOD-02) and answered 403 to anybody without HR's grant, Operations
+ * included; and it returned a whole HR record to pick one name. A task is
+ * assigned to a LOGIN (`task.assigned_to` is an `app_user` id), so this reads
+ * the logins and nothing else: no email, no role, no job title.
+ *
+ * A suspended or disabled login is left out: a task handed to somebody who
+ * cannot sign in is a task nobody will see.
+ */
+async function listAssignees(client, { q, limit = 20, offset = 0 } = {}) {
+  const params = [limit, offset];
+  const where = ["u.status = 'ACTIVE'"];
+  if (q) { params.push(searchPattern(q)); where.push(`u.full_name ILIKE $${params.length}`); }
+  const { rows } = await client.query(
+    `SELECT u.user_id, u.full_name
+       FROM app_user u
+      WHERE ${where.join(" AND ")}
+      ORDER BY u.full_name, u.user_id
+      LIMIT $1 OFFSET $2`,
+    params,
+  );
+  return rows.map((r) => ({ user_id: r.user_id, full_name: r.full_name }));
+}
 
 /* ── subtasks ───────────────────────────────────────────────────────────── */
 
@@ -869,7 +953,10 @@ const blockedSql = (alias) => `(${depBlockedSql(alias)} OR ${blockageBlockedSql(
 /* ════════════════════════ BLOCKAGES (13975) ═══════════════════════════════ */
 
 const BLOCKAGE_SELECT = `
-  SELECT b.*, u.full_name AS raised_by_name, r.full_name AS resolved_by_name
+  SELECT b.*, u.full_name AS raised_by_name, r.full_name AS resolved_by_name,
+         -- Seconds, not the interval: node-postgres parses an interval into an
+         -- object, and the panel printed it as "[object Object]".
+         date_part('epoch', b.due_shift)::bigint AS due_shift_seconds
     FROM task_blockage b
     LEFT JOIN app_user u ON u.user_id = b.raised_by
     LEFT JOIN app_user r ON r.user_id = b.resolved_by`;
@@ -1094,7 +1181,13 @@ async function findEventClashes(client, { location, start_at, end_at, excludeId 
              AND e.start_at < $3 AND e.end_at > $2`;
   if (excludeId) { params.push(excludeId); sql += ` AND e.calendar_event_id <> $${params.length}`; }
   const { rows } = await client.query(
-    `SELECT e.calendar_event_id, e.title, e.start_at, e.end_at, e.location FROM calendar_event e ${sql} ORDER BY e.start_at LIMIT 10`,
+    // created_by, scope_id and the guest ids ride along so the service can
+    // tell which clashes the caller may read: one they cannot see is shown as
+    // "Busy" with its time, never with its title (audit item 34).
+    `SELECT e.calendar_event_id, e.title, e.start_at, e.end_at, e.location, e.created_by, e.scope_id,
+            COALESCE((SELECT array_agg(p.user_id) FROM calendar_participant p
+                       WHERE p.calendar_event_id = e.calendar_event_id AND p.user_id IS NOT NULL), '{}') AS participant_user_ids
+       FROM calendar_event e ${sql} ORDER BY e.start_at LIMIT 10`,
     params,
   );
   return rows;
@@ -1134,9 +1227,12 @@ async function respondParticipant(client, participantId, status) {
   return rows[0] || null;
 }
 
-async function removeParticipant(client, participantId) {
+/** Both ids: a participant id from another event must not be removable
+ *  through an event the caller happens to manage (audit item 35). */
+async function removeParticipant(client, eventId, participantId) {
   const { rowCount } = await client.query(
-    "DELETE FROM calendar_participant WHERE calendar_participant_id = $1", [participantId],
+    "DELETE FROM calendar_participant WHERE calendar_participant_id = $1 AND calendar_event_id = $2",
+    [participantId, eventId],
   );
   return rowCount > 0;
 }
@@ -1183,7 +1279,7 @@ async function dueEventReminders(client, nowIso, limit) {
   const { rows } = await client.query(
     `SELECT r.workspace_reminder_id, r.owner_id AS calendar_event_id, r.reminder_minutes, r.remind_at, r.email, r.label, r.ordinal,
             e.title, e.start_at, e.location, e.created_by, e.entity_type, e.entity_id,
-            COALESCE(array_agg(DISTINCT p.user_id) FILTER (WHERE p.user_id IS NOT NULL), '{}') AS participant_user_ids
+            COALESCE(array_agg(DISTINCT p.user_id) FILTER (WHERE p.user_id IS NOT NULL AND p.response_status <> 'DECLINED'), '{}') AS participant_user_ids
        FROM workspace_reminder r
        JOIN calendar_event e ON e.calendar_event_id = r.owner_id AND e.is_deleted = false
        LEFT JOIN calendar_participant p ON p.calendar_event_id = e.calendar_event_id
@@ -1787,17 +1883,41 @@ async function analyticsSummary(client, { visibility, filters, nowIso }) {
  * DONE and clears on the way back, so a task re-opened and finished again
  * counts on the day it was ACTUALLY finished rather than on both.
  */
+/**
+ * Every tenant-local day of the window, as `YYYY-MM-DD`, for a series to join
+ * onto. A day nothing happened on is a zero, not a gap: without it a chart of
+ * three busy days in a month draws three adjacent bars and reads as a busy
+ * week, and the table skips the quiet days the reader is looking for.
+ * `$1`/`$2` are the window, `$3` the zone; `to` is exclusive, so the last day
+ * is the one the instant before it falls on.
+ *
+ * The body only: each query writes `days AS (${WINDOW_DAYS_SELECT})` itself,
+ * so the CTE's name sits in the same string as the `FROM days` that reads it
+ * (scripts/check-response-contract.js reads one string at a time).
+ */
+const WINDOW_DAYS_SELECT = `
+       SELECT to_char(d, 'YYYY-MM-DD') AS day
+         FROM generate_series(
+                date_trunc('day', $1::timestamptz AT TIME ZONE $3),
+                date_trunc('day', ($2::timestamptz - interval '1 second') AT TIME ZONE $3),
+                interval '1 day') AS d`;
+
 async function analyticsThroughput(client, { visibility, filters, timeZone }) {
   const s = analyticsScope(visibility, filters, 4);
   const params = [filters.from, filters.to, timeZone, ...s.params];
   const { rows } = await client.query(
-    `SELECT to_char(date_trunc('day', t.completed_at AT TIME ZONE $3), 'YYYY-MM-DD') AS day,
-            count(*)::int AS completed
-       FROM task t
-      WHERE ${s.where.join(" AND ")}
-        AND t.status = 'DONE'
-        AND t.completed_at >= $1 AND t.completed_at < $2
-      GROUP BY 1
+    `WITH days AS (${WINDOW_DAYS_SELECT}),
+     done AS (
+       SELECT to_char(date_trunc('day', t.completed_at AT TIME ZONE $3), 'YYYY-MM-DD') AS day,
+              count(*)::int AS completed
+         FROM task t
+        WHERE ${s.where.join(" AND ")}
+          AND t.status = 'DONE'
+          AND t.completed_at >= $1 AND t.completed_at < $2
+        GROUP BY 1
+     )
+     SELECT days.day, COALESCE(done.completed, 0)::int AS completed
+       FROM days LEFT JOIN done ON done.day = days.day
       ORDER BY 1`,
     params,
   );
@@ -1852,7 +1972,10 @@ async function analyticsWorkload(client, { visibility, filters, nowIso, limit = 
             a.full_name   AS assignee_name,
             count(*)::int AS open_tasks,
             count(*) FILTER (WHERE t.due_at IS NOT NULL AND t.due_at < $1)::int AS overdue_tasks,
-            count(*) FILTER (WHERE ${blockedSql("t")})::int AS blocked_tasks
+            count(*) FILTER (WHERE ${blockedSql("t")})::int AS blocked_tasks,
+            -- How many assignees there are before the LIMIT, so the panel can
+            -- say "showing 25 of 31" rather than pass a cut list off as whole.
+            count(*) OVER ()::int AS _total
        FROM task t
        LEFT JOIN app_user a ON a.user_id = t.assigned_to
       WHERE ${s.where.join(" AND ")}
@@ -1909,7 +2032,8 @@ async function analyticsByFile(client, { visibility, filters, nowIso, limit = 25
             count(*) FILTER (WHERE t.status NOT IN ('DONE','CANCELLED') AND ${blockedSql("t")})::int AS blocked_tasks,
             count(*) FILTER (WHERE t.status = 'DONE'
                                AND t.completed_at >= $2 AND t.completed_at < $3)::int AS completed_tasks,
-            count(*)::int AS total_tasks
+            count(*)::int AS total_tasks,
+            count(*) OVER ()::int AS _total
        FROM task t
        LEFT JOIN dossier_visible dv ON dv.dossier_id = t.dossier_id
        LEFT JOIN client_master dcm ON dcm.client_id = dv.client_id
@@ -2106,7 +2230,8 @@ async function analyticsBlocked(client, { visibility, filters, limit = 50 }) {
             hold.note               AS blockage_note,
             hold.raised_at          AS blockage_since,
             hold.estimated_resolve_at AS blockage_eta,
-            least(deps.blocked_since, hold.raised_at) AS blocked_since
+            least(deps.blocked_since, hold.raised_at) AS blocked_since,
+            count(*) OVER ()::int AS _total
        FROM task t
        LEFT JOIN app_user a ON a.user_id = t.assigned_to
        LEFT JOIN LATERAL (
@@ -2149,21 +2274,33 @@ async function analyticsBurndown(client, { visibility, filters, timeZone }) {
          FROM task t
         WHERE ${s.where.join(" AND ")}
      ),
+     -- A cancelled task never enters the backlog: it is not open at the start
+     -- (below), so counting it as created would leave it "still open" for
+     -- ever, and the last day would disagree with the Open figure. There is
+     -- no cancellation instant to close it on, so it is left out on both
+     -- sides. A DONE row with no completion instant cannot be closed on a day
+     -- either, and is left out for the same reason.
      created AS (
        SELECT to_char(date_trunc('day', created_at AT TIME ZONE $3), 'YYYY-MM-DD') AS day,
               count(*)::int AS n
-         FROM scoped WHERE created_at >= $1 AND created_at < $2 GROUP BY 1
+         FROM scoped
+        WHERE created_at >= $1 AND created_at < $2
+          AND (status NOT IN ('DONE','CANCELLED') OR (status = 'DONE' AND completed_at IS NOT NULL))
+        GROUP BY 1
      ),
      closed AS (
        SELECT to_char(date_trunc('day', completed_at AT TIME ZONE $3), 'YYYY-MM-DD') AS day,
               count(*)::int AS n
          FROM scoped
         WHERE status = 'DONE' AND completed_at >= $1 AND completed_at < $2 GROUP BY 1
-     )
-     SELECT COALESCE(created.day, closed.day) AS day,
-            COALESCE(created.n, 0) AS created,
-            COALESCE(closed.n, 0)  AS completed
-       FROM created FULL OUTER JOIN closed ON created.day = closed.day
+     ),
+     days AS (${WINDOW_DAYS_SELECT})
+     SELECT days.day,
+            COALESCE(created.n, 0)::int AS created,
+            COALESCE(closed.n, 0)::int  AS completed
+       FROM days
+       LEFT JOIN created ON created.day = days.day
+       LEFT JOIN closed  ON closed.day  = days.day
       ORDER BY 1`,
     params,
   );
@@ -2190,8 +2327,8 @@ async function analyticsBurndown(client, { visibility, filters, timeZone }) {
        FROM task t
       WHERE ${open.where.join(" AND ")}
         AND t.created_at < $1
-        AND (t.completed_at IS NULL OR t.completed_at >= $1)
-        AND t.status <> 'CANCELLED'`,
+        AND (t.status NOT IN ('DONE','CANCELLED')
+             OR (t.status = 'DONE' AND t.completed_at >= $1))`,
     [filters.from, ...open.params],
   );
   return { days: rows, open_at_start: opening[0] ? opening[0].open_at_start : 0 };
@@ -2212,7 +2349,8 @@ async function analyticsComposition(client, { visibility, filters }) {
 
 module.exports = {
   visibleWhere,
-  listTasks, boardTasks, tasksInRange, subtasksInRange, dayTasks, daySubtasks, insertTask, findTask, updateTask, softDeleteTask,
+  listTasks, boardTasks, tasksInRange, subtasksInRange, dayTasks, daySubtasks, insertTask, findTask, updateTask, softDeleteTask, detachChildren,
+  listAssignees,
   listSubtasks, insertSubtask, updateSubtask, deleteSubtask,
   listWatchers, addWatcher, removeWatcher,
   listChildTasks, childCountsFor,

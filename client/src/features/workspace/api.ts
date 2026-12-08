@@ -242,6 +242,9 @@ export type BoardCompleteness = {
   shown: number;
   limit: number;
   truncated: boolean;
+  /** How far back the Done column reaches, by completion date. Optional: a
+   *  board cached before the window shipped has none. */
+  done_window_days?: number;
 };
 
 export type Participant = {
@@ -315,6 +318,12 @@ export type CalendarEvent = {
   participants?: Participant[];
   /** The event's up-to-three reminders, on the detail read. */
   reminders?: Reminder[];
+  /** Detail read only: may THIS reader change the event (organiser, or a
+   *  manager by the server's canManageEvent)? */
+  can_manage?: boolean;
+  /** Detail read only: may THIS reader delete it (organiser, or MOD-00A
+   *  delete plus the manager rule, D1)? */
+  can_delete?: boolean;
 };
 
 /** One row of the merged Today list. A discriminated union on `kind`, because
@@ -384,6 +393,14 @@ export type WorkspaceApproval = {
   entity_ref?: string | null;
   amount_xaf?: number | string | null;
   created_at?: string | null;
+  /** The same decoration the approvals queue reads (workflow.repo.listApprovals). */
+  workflow_name?: string | null;
+  leave_kind?: string | null;
+  leave_employee?: string | null;
+  leave_starts?: string | null;
+  leave_ends?: string | null;
+  /** The record's own number ("FAC-2026-0012"), when its kind has one. */
+  entity_label?: string | null;
 };
 
 export type WorkspaceAlert = {
@@ -393,6 +410,10 @@ export type WorkspaceAlert = {
   priority?: string | null;
   event_type_key?: string | null;
   created_at?: string | null;
+  /** Where the alert points (stamped at write time, 13793); the fallback is
+   *  resolved from `entity_ref` exactly as the bell does. */
+  link_url?: string | null;
+  entity_ref?: string | null;
 };
 
 export type TaskInput = {
@@ -568,6 +589,9 @@ export const listTasks = (
 /** The list's sort keys — the server's allow-list, so anything else is a 422. */
 export type TaskSort = "due_asc" | "due_desc" | "created_desc" | "priority_desc";
 
+/** The states an Analytics figure counts, as the list's `state` filter. */
+export type TaskListState = "open" | "overdue" | "blocked" | "completed";
+
 /** The paginated, filterable list the List view draws — the board's cap-proof twin. */
 export const listTasksPaged = (
   params: {
@@ -579,6 +603,13 @@ export const listTasksPaged = (
     /** Narrow to one operations file, or one stage of its chain (13920). */
     dossier_id?: string;
     milestone_instance_id?: string;
+    /** What an Analytics figure counted, so its drill-down opens those rows. */
+    state?: TaskListState;
+    /** Completed inside this window (instants, `to` exclusive). */
+    completed_from?: string;
+    completed_to?: string;
+    /** Linked to any operations file. */
+    has_file?: boolean;
     sort?: TaskSort;
     limit?: number;
     offset?: number;
@@ -599,8 +630,15 @@ export const getTask = (id: string, audience?: Audience) =>
 export const createTask = (input: TaskInput) =>
   tenant<Task>("/workspace/tasks", { method: "POST", body: input });
 
-export const updateTask = (id: string, input: Partial<TaskInput>) =>
-  tenant<Task>(`/workspace/tasks/${id}`, { method: "PATCH", body: input });
+/*
+ * Every write on one task carries the audience the task was READ at (B-03).
+ * The server resolves the task through the same visibility rule as the read,
+ * and without the parameter it defaults to "mine": a Team or Everyone task
+ * opened fine and then answered "Task not found" to Save, Delete, a step tick
+ * or a watcher. The value is a request, not a grant; the server narrows it.
+ */
+export const updateTask = (id: string, input: Partial<TaskInput>, audience?: Audience) =>
+  tenant<Task>(`/workspace/tasks/${id}${qs({ audience })}`, { method: "PATCH", body: input });
 
 /** Its own verb, not a field on update — the server treats a status change as a
  *  transition with consequences (completed_at, an event, the assignee's alert). */
@@ -619,11 +657,16 @@ export const moveTask = (id: string, status: TaskStatus, audience?: Audience) =>
     body: audience ? { status, audience } : { status },
   });
 
-export const deleteTask = (id: string) =>
-  tenant<void>(`/workspace/tasks/${id}`, { method: "DELETE" });
+export const deleteTask = (id: string, audience?: Audience) =>
+  tenant<void>(`/workspace/tasks/${id}${qs({ audience })}`, { method: "DELETE" });
 
-export const addSubtask = (taskId: string, title: string, due_at?: string | null) =>
-  tenant<Subtask>(`/workspace/tasks/${taskId}/subtasks`, {
+export const addSubtask = (
+  taskId: string,
+  title: string,
+  due_at?: string | null,
+  audience?: Audience,
+) =>
+  tenant<Subtask>(`/workspace/tasks/${taskId}/subtasks${qs({ audience })}`, {
     method: "POST",
     body: { title, due_at: due_at || null },
   });
@@ -633,26 +676,35 @@ export const patchSubtask = (
   taskId: string,
   subtaskId: string,
   patch: { is_done?: boolean; due_at?: string | null },
+  audience?: Audience,
 ) =>
-  tenant<Subtask>(`/workspace/tasks/${taskId}/subtasks/${subtaskId}`, {
+  tenant<Subtask>(`/workspace/tasks/${taskId}/subtasks/${subtaskId}${qs({ audience })}`, {
     method: "PATCH",
     body: patch,
   });
 
-export const toggleSubtask = (taskId: string, subtaskId: string, is_done: boolean) =>
-  patchSubtask(taskId, subtaskId, { is_done });
+export const toggleSubtask = (
+  taskId: string,
+  subtaskId: string,
+  is_done: boolean,
+  audience?: Audience,
+) => patchSubtask(taskId, subtaskId, { is_done }, audience);
 
-export const deleteSubtask = (taskId: string, subtaskId: string) =>
-  tenant<void>(`/workspace/tasks/${taskId}/subtasks/${subtaskId}`, { method: "DELETE" });
+export const deleteSubtask = (taskId: string, subtaskId: string, audience?: Audience) =>
+  tenant<void>(`/workspace/tasks/${taskId}/subtasks/${subtaskId}${qs({ audience })}`, {
+    method: "DELETE",
+  });
 
-export const addWatcher = (taskId: string, user_id: string) =>
-  tenant<Watcher>(`/workspace/tasks/${taskId}/watchers`, {
+export const addWatcher = (taskId: string, user_id: string, audience?: Audience) =>
+  tenant<Watcher>(`/workspace/tasks/${taskId}/watchers${qs({ audience })}`, {
     method: "POST",
     body: { user_id },
   });
 
-export const removeWatcher = (taskId: string, userId: string) =>
-  tenant<void>(`/workspace/tasks/${taskId}/watchers/${userId}`, { method: "DELETE" });
+export const removeWatcher = (taskId: string, userId: string, audience?: Audience) =>
+  tenant<void>(`/workspace/tasks/${taskId}/watchers/${userId}${qs({ audience })}`, {
+    method: "DELETE",
+  });
 
 /* ── hierarchy, dependencies, pings (PR 2) ────────────────────────────────── */
 
@@ -744,9 +796,9 @@ export type TaskBlockage = {
   resolved_at: string | null;
   resolved_by_name: string | null;
   resolve_note: string | null;
-  /** The due-date movement applied when this hold cleared, as an interval
-   *  string ("4 days"); null when nothing moved. */
-  due_shift: string | null;
+  /** The due-date movement applied when this hold cleared, in seconds; null
+   *  when nothing moved. */
+  due_shift_seconds: number | null;
 };
 
 export const raiseBlockage = (
@@ -829,6 +881,10 @@ export type AnalyticsResponse = {
     days: { day: string; created: number; completed: number; open: number }[];
   };
   composition: { status: TaskStatus; priority: TaskPriority; tasks: number }[];
+  /** Rows each capped panel had before its LIMIT (workload and by_file 25,
+   *  blocked 50), so a cut list can say so. Optional: a response cached by the
+   *  PWA before it shipped has none. */
+  totals?: { workload: number; blocked: number; by_file: number };
   /** Open work per operations file (13920). Linked work only — every task with
    *  no file would otherwise be one enormous row saying nothing. */
   by_file: {

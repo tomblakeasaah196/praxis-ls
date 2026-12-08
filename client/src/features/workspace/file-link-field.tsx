@@ -125,7 +125,7 @@ export function FileLinkField({
       */}
       <OperationsFilePicker
         id={`${idPrefix}-file`}
-        label="Operations file"
+        label="Operations File"
         value={dossierId}
         disabled={disabled}
         hint="Linking does not reassign it; it only makes it visible on the file."

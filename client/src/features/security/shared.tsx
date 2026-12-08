@@ -69,6 +69,12 @@ export type Session = {
   killed_at?: string | null;
   /** Never revoked, but past the two-hour ceiling or the idle window (/sessions/mine only). */
   expired?: boolean | null;
+  /** The name the person gave this device, when they gave one. */
+  device_label?: string | null;
+  /** The device in words, "Chrome on Windows" (/sessions/mine only). */
+  device?: string | null;
+  /** This row is the session making the request (/sessions/mine only). */
+  current?: boolean | null;
 };
 // (Corporate entities for the scope form now come from `/scopes/entities` and
 // carry their own type — `ScopeEntity` in lib/scope-api. The local shape here

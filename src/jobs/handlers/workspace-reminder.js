@@ -147,7 +147,9 @@ async function sweep(client, { notify, timeZone, now = new Date(), limit = BATCH
   }
 
   for (const row of await repo.dueEventReminders(client, nowIso, limit)) {
-    // The organiser plus everybody invited. A Set, because the organiser is
+    // The organiser plus everybody invited who has not declined (the repo
+    // leaves DECLINED guests out: "Coming up" to someone who said no is noise).
+    // A Set, because the organiser is
     // usually also a participant and should not be told twice — but the
     // dedupe per recipient is the load-bearing guard, since the same user
     // could arrive by ownership OR by invitation on two rows of one sweep.
@@ -163,7 +165,9 @@ async function sweep(client, { notify, timeZone, now = new Date(), limit = BATCH
           body: when ? `“${row.title}” starts ${when}${where}.` : `Reminder: “${row.title}”.`,
           entityRef: `calendar_event:${row.calendar_event_id}`,
           priority: "NORMAL",
-          url: linkFor(row.entity_type, row.entity_id),
+          // The event itself, always: the reminder is about the meeting, and
+          // a plain event has no linked record to fall back on (audit item 38).
+          url: `/workspace/calendar?event=${row.calendar_event_id}`,
           dedupeKey: `event-reminder:${row.workspace_reminder_id}:${userId}`,
           forceEmail: row.email === true,
         });

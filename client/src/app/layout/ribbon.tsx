@@ -273,7 +273,7 @@ function CommandCluster({
     <div className="flex flex-none items-center gap-1.5">
       {showLanding && (
         <Link to={landing} className="ribbon-item">
-          {area.area.label} overview
+          {area.area.label} Overview
         </Link>
       )}
       {commands.map((c) => (

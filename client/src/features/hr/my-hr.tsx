@@ -33,7 +33,7 @@ import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { ApiError, tenant, tenantDownload } from "@/lib/api-client";
-import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg, isFeatureDisabled } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ import { Panel } from "@/components/ui/panel";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { PageHeader } from "@/components/data-list";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { money, num, dateFmt, dateTimeFmt } from "@/lib/format";
 import * as hrApi from "@/lib/hr-api";
@@ -206,6 +207,11 @@ const ADVANCE_STATUS_LABEL: Record<string, string> = {
   SETTLED: "Repaid",
   WRITTEN_OFF: "Written Off",
 };
+// What an employee sees on their record: in force, or lifted (and so over).
+const SANCTION_STATUS_LABEL: Record<string, string> = {
+  ACTIVE: "In Force",
+  LIFTED: "Lifted",
+};
 const CONTRACT_STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft",
   ISSUED: "Issued",
@@ -274,7 +280,13 @@ function useMyHr() {
     status: "AWAITING_SIGNATURE",
   });
   const contracts = useResource<Contract[]>(() => tenant("/contracts/mine"), []);
-  return { queries, sanctions, reviews, balances, payslips, advances, requests, contracts };
+  /*
+   * Is this account linked to an employee record? A user with none (a system
+   * account, an auditor, someone HR has not linked yet) saw a new employee's
+   * page, and every button on it answered "No employee record on this account".
+   */
+  const me = useResource<{ linked?: boolean }>(() => tenant("/employees/mine"), []);
+  return { queries, sanctions, reviews, balances, payslips, advances, requests, contracts, me };
 }
 type MyHrData = ReturnType<typeof useMyHr>;
 
@@ -285,11 +297,11 @@ function List<T>({
   empty,
   children,
 }: {
-  res: { data?: T[] | null; error?: string | null; loading?: boolean };
+  res: { data?: T[] | null; error?: string | null; loading?: boolean; reload?: () => void };
   empty: string;
   children: (rows: T[]) => React.ReactNode;
 }) {
-  if (res.error) return <ErrorState message={res.error} />;
+  if (res.error) return res.reload ? <LoadError message={res.error} onRetry={res.reload} /> : <ErrorState message={res.error} />;
   const rows = res.data || [];
   if (!rows.length && !res.loading) return <EmptyState title={empty} />;
   return <div className="flex flex-col gap-2">{children(rows)}</div>;
@@ -307,6 +319,7 @@ function RespondModal({
   const [text, setText] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const toast = useToast();
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -316,6 +329,7 @@ function RespondModal({
         method: "POST",
         body: { response: text },
       });
+      toast.success(tr("Response sent to HR."));
       onDone();
       onClose();
     } catch (err) {
@@ -368,6 +382,7 @@ export function RequestLeaveForm({
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const toast = useToast();
   const chosen = balances.find((b) => b.leave_type_id === f.leave_type_id);
   const backwards = Boolean(f.starts_on && f.ends_on && f.ends_on < f.starts_on);
 
@@ -386,6 +401,7 @@ export function RequestLeaveForm({
           reason: f.reason.trim() || undefined,
         },
       });
+      toast.success(tr("Leave request sent to HR."));
       onSaved();
       onClose();
     } catch (err) {
@@ -439,8 +455,24 @@ export function RequestLeaveForm({
 
 /* ── Overview ─────────────────────────────────────────────────────────────── */
 
+/** A failed read, said as a failure with a way to try again. Never "nothing". */
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <ErrorState
+      message={message}
+      action={
+        <Button size="sm" variant="outline" onClick={onRetry}>
+          {tr("Retry")}
+        </Button>
+      }
+    />
+  );
+}
+
 function Overview({
   d,
+  canWrite,
+  reviewsOff,
   onTab,
   onAnswer,
   onRequestLeave,
@@ -448,6 +480,10 @@ function Overview({
   onSign,
 }: {
   d: MyHrData;
+  /** False when the account has no employee record: nothing here can be sent. */
+  canWrite: boolean;
+  /** The tenant has appraisals off: their read fails by design, not by fault. */
+  reviewsOff: boolean;
   onTab: (t: MyHrTab) => void;
   onAnswer: (q: Query) => void;
   onRequestLeave: () => void;
@@ -469,11 +505,32 @@ function Overview({
   const owed = (d.advances.rows || []).reduce((t, a) => t + n(a.outstanding), 0);
   const k = attendance.data?.kpis;
   const waitingLoaded = !d.queries.loading && !d.reviews.loading && !d.requests.loading;
+  /*
+   * A read that failed is not "nothing is waiting on you", and a failed read
+   * of the advances is not "0 owed" in green. Both used to be drawn exactly so,
+   * which is the one answer that must never be a guess.
+   */
+  const reviewsError = reviewsOff ? null : d.reviews.error;
+  const waitingError = d.queries.error || reviewsError || d.requests.error;
+  const retryWaiting = () => {
+    if (d.queries.error) d.queries.reload();
+    if (reviewsError) d.reviews.reload();
+    if (d.requests.error) d.requests.reload();
+  };
+  const figuresError = d.balances.error || d.payslips.error || d.advances.error || attendance.error;
+  const retryFigures = () => {
+    if (d.balances.error) d.balances.reload();
+    if (d.payslips.error) d.payslips.reload();
+    if (d.advances.error) d.advances.reload();
+    if (attendance.error) attendance.reload();
+  };
 
   return (
     <div className="space-y-6">
       <Panel title={tr("Waiting on You")}>
-        {openQueries.length === 0 && toAnswer.length === 0 && toSign.length === 0 ? (
+        {waitingError ? (
+          <LoadError message={waitingError} onRetry={retryWaiting} />
+        ) : openQueries.length === 0 && toAnswer.length === 0 && toSign.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {waitingLoaded ? tr("Nothing is waiting on you.") : tr("Loading…")}
           </p>
@@ -527,6 +584,7 @@ function Overview({
         )}
       </Panel>
 
+      {figuresError && <LoadError message={figuresError} onRetry={retryFigures} />}
       <KpiRow fit="content">
         <KpiTile
           label={tr("Leave Left")}
@@ -542,8 +600,8 @@ function Overview({
         />
         <KpiTile
           label={tr("Advance Owed")}
-          value={money(owed)}
-          tone={owed > 0 ? "warn" : "ok"}
+          value={d.advances.error ? "—" : money(owed)}
+          tone={d.advances.error ? "info" : owed > 0 ? "warn" : "ok"}
           onClick={() => onTab("pay")}
         />
         <KpiTile
@@ -554,12 +612,14 @@ function Overview({
         />
       </KpiRow>
 
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={onRequestLeave}>{tr("Request Leave")}</Button>
-        <Button variant="outline" onClick={onRequestAdvance}>
-          {tr("Request an Advance")}
-        </Button>
-      </div>
+      {canWrite && (
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onRequestLeave}>{tr("Request Leave")}</Button>
+          <Button variant="outline" onClick={onRequestAdvance}>
+            {tr("Request an Advance")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -576,7 +636,15 @@ function cancellable(l: Leave): boolean {
   return !ends || ends >= new Date().toISOString().slice(0, 10);
 }
 
-function LeaveTab({ onRequestLeave, balances }: { balances: MyHrData["balances"]; onRequestLeave: () => void }) {
+function LeaveTab({
+  onRequestLeave,
+  balances,
+  canWrite,
+}: {
+  balances: MyHrData["balances"];
+  onRequestLeave: () => void;
+  canWrite: boolean;
+}) {
   const [view, setView] = useView(LEAVE_TABS, "balance");
   const [prompt, promptDialog] = usePrompt();
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -616,11 +684,13 @@ function LeaveTab({ onRequestLeave, balances }: { balances: MyHrData["balances"]
       <SubTabs label={tr("Leave views")} views={LEAVE_TABS} value={view} onChange={setView} names={LEAVE_VIEW_LABEL} />
       {view === "balance" && (
         <>
-          <div className="mb-3 flex justify-end">
-            <Button size="sm" onClick={onRequestLeave}>
-              {tr("Request Leave")}
-            </Button>
-          </div>
+          {canWrite && (
+            <div className="mb-3 flex justify-end">
+              <Button size="sm" onClick={onRequestLeave}>
+                {tr("Request Leave")}
+              </Button>
+            </div>
+          )}
           <LeaveBalances balances={balances} />
         </>
       )}
@@ -632,9 +702,11 @@ function LeaveTab({ onRequestLeave, balances }: { balances: MyHrData["balances"]
           empty={tr("You have not asked for leave yet.")}
           emptyFiltered={tr("No leave request matches that.")}
           action={
-            <Button size="sm" onClick={onRequestLeave}>
-              {tr("Request Leave")}
-            </Button>
+            canWrite ? (
+              <Button size="sm" onClick={onRequestLeave}>
+                {tr("Request Leave")}
+              </Button>
+            ) : undefined
           }
         >
           {(rows) =>
@@ -721,10 +793,12 @@ function LeaveBalances({ balances: res }: { balances: MyHrData["balances"] }) {
 
 function PayTab({
   d,
+  canWrite,
   onRequestAdvance,
   onSign,
 }: {
   d: MyHrData;
+  canWrite: boolean;
   onRequestAdvance: () => void;
   onSign: (r: hrApi.AdvanceRequest) => void;
 }) {
@@ -890,9 +964,11 @@ function PayTab({
           empty={tr("You have not asked for an advance.")}
           emptyFiltered={tr("No advance request matches that.")}
           action={
-            <Button size="sm" onClick={onRequestAdvance}>
-              {tr("Request an Advance")}
-            </Button>
+            canWrite ? (
+              <Button size="sm" onClick={onRequestAdvance}>
+                {tr("Request an Advance")}
+              </Button>
+            ) : undefined
           }
         >
           {(rows) => (
@@ -1079,7 +1155,10 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
               <div key={s.hr_sanction_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Pill tone={s.status === "ACTIVE" ? "bad" : "mute"}>{humanize(s.type)}</Pill>
+                    <span className="text-sm font-semibold text-foreground">{humanize(s.type)}</span>
+                    {/* Lifted and in force looked the same (a pill of the type, only its
+                        colour differing). The state is said in words. */}
+                    <Pill tone={s.status === "ACTIVE" ? "bad" : "mute"}>{labelFor(SANCTION_STATUS_LABEL, s.status)}</Pill>
                     {s.amount_xaf ? <span className="num text-sm font-semibold">{money(s.amount_xaf)}</span> : null}
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">{s.reason}</p>
@@ -1153,6 +1232,11 @@ export function MyHrPage() {
     });
   const signAdvance = (r: hrApi.AdvanceRequest) => setAdvance({ existing: r });
 
+  // `linked: false` only: a read that failed or has not answered is not "unlinked".
+  const unlinked = d.me.data?.linked === false;
+  const canWrite = !unlinked;
+  // Appraisals switched off for the tenant: the tab goes, and a link to it says why.
+  const reviewsOff = isFeatureDisabled(d.reviews.errorCode);
   const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN").length;
   const toAnswer = (d.reviews.data || []).filter((r) => r.action).length;
   const toSign = (d.requests.rows || []).length;
@@ -1167,23 +1251,36 @@ export function MyHrPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
+        eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("My HR")}
         description={tr(
           "Your attendance, leave, pay, reviews, contracts and disciplinary record. Only you and HR see this page.",
         )}
       />
+      <HubTabs />
+      {unlinked && (
+        <div className="mb-4">
+          <Callout tone="warn">{tr("Your account is not linked to an employee record. Ask HR to link it.")}</Callout>
+        </div>
+      )}
       <div className="mb-4">
         <SectionTabs
           label={tr("My HR sections")}
           value={tab}
           onChange={setTab}
-          tabs={MY_HR_TABS.map((t) => ({ value: t, label: tr(TAB_LABEL[t]), count: count[t] }))}
+          tabs={MY_HR_TABS.filter((t) => !(reviewsOff && t === "reviews")).map((t) => ({
+            value: t,
+            label: tr(TAB_LABEL[t]),
+            count: count[t],
+          }))}
         />
       </div>
 
       {tab === "overview" && (
         <Overview
           d={d}
+          canWrite={canWrite}
+          reviewsOff={reviewsOff}
           onTab={setTab}
           onAnswer={setAnswering}
           onRequestLeave={() => setRequestingLeave(true)}
@@ -1192,9 +1289,16 @@ export function MyHrPage() {
         />
       )}
       {tab === "attendance" && <AttendanceHistory scope="self" />}
-      {tab === "leave" && <LeaveTab balances={d.balances} onRequestLeave={() => setRequestingLeave(true)} />}
-      {tab === "pay" && <PayTab d={d} onRequestAdvance={requestAdvance} onSign={signAdvance} />}
-      {tab === "reviews" && <ReviewsTab d={d} />}
+      {tab === "leave" && (
+        <LeaveTab balances={d.balances} canWrite={canWrite} onRequestLeave={() => setRequestingLeave(true)} />
+      )}
+      {tab === "pay" && <PayTab d={d} canWrite={canWrite} onRequestAdvance={requestAdvance} onSign={signAdvance} />}
+      {tab === "reviews" &&
+        (reviewsOff ? (
+          <Callout tone="info">{tr("Performance reviews are not turned on for your company.")}</Callout>
+        ) : (
+          <ReviewsTab d={d} />
+        ))}
       {tab === "contracts" && <ContractsTab d={d} />}
       {tab === "discipline" && <DisciplineTab d={d} onAnswer={setAnswering} />}
 

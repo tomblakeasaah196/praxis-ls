@@ -160,6 +160,8 @@ import { stageSummary } from "../file-link";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
+import { useCan } from "@/lib/route-access";
 import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
 import { INDEX_ROW_OPEN } from "@/components/ui/index-row";
 import { useToast } from "@/components/ui/toast";
@@ -269,6 +271,12 @@ export function TaskBoard({
   const move = useMoveTask();
   const navigate = useNavigate();
   const toast = useToast();
+  const can = useCan("MOD-00A");
+  // Moving a card is a status change, and `POST /tasks/:id/status` is guarded
+  // with `edit` (workspace.routes.js). A role without it gets a board it can
+  // read and open, with no Move menu and no drag: offering a gesture that can
+  // only end in a refusal teaches people the board is broken (audit item 24).
+  const mayMove = can("edit");
   const [activeId, setActiveId] = React.useState<string | null>(null);
 
   const sensors = useSensors(
@@ -293,6 +301,7 @@ export function TaskBoard({
 
   async function onDragEnd(e: DragEndEvent) {
     setActiveId(null);
+    if (!mayMove) return;
     const over = e.over?.id ? String(e.over.id) : null;
     const task = findTask(board, String(e.active.id));
     if (!task || !over || over === task.status) return;
@@ -335,30 +344,40 @@ export function TaskBoard({
       onDragEnd={onDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
+      {/* An empty board is ONE empty state (below), not four empty columns
+          each offering "add a task" above a fifth saying the same thing. */}
+      {total > 0 && (
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {BOARD_COLUMNS.map((column) => (
           <Column
             key={column}
             column={column}
+            doneWindowDays={completeness?.done_window_days}
+            mayCreate={can("create")}
             tasks={board?.[column] ?? []}
             selectedId={selectedId}
             onOpen={onOpen}
-            onMove={async (id, status) => {
-              const done = leadDoneUrl(findTask(board, id), status);
-              if (done) {
-                navigate(done);
-                return;
-              }
-              try {
-                await move.mutateAsync({ id, status, audience });
-              } catch (err) {
-                toast.error(errMsg(err));
-              }
-            }}
+            onMove={
+              mayMove
+                ? async (id, status) => {
+                    const done = leadDoneUrl(findTask(board, id), status);
+                    if (done) {
+                      navigate(done);
+                      return;
+                    }
+                    try {
+                      await move.mutateAsync({ id, status, audience });
+                    } catch (err) {
+                      toast.error(errMsg(err));
+                    }
+                  }
+                : undefined
+            }
             onCreate={onCreate}
           />
         ))}
       </div>
+      )}
 
       {/*
         THE BOARD SAYS HOW MUCH OF ITSELF IT IS.
@@ -372,7 +391,7 @@ export function TaskBoard({
       {completeness?.truncated && (
         <Callout tone="warn" className="mt-4">
           <span className="num">{completeness.shown}</span> of{" "}
-          <span className="num">{completeness.total}</span> open tasks fit on the
+          <span className="num">{completeness.total}</span> tasks fit on the
           board.{" "}
           {onShowList ? (
             <button type="button" className="underline" onClick={onShowList}>
@@ -392,16 +411,16 @@ export function TaskBoard({
       </DragOverlay>
 
       {total === 0 && (
-        <div className="mt-6">
+        <div>
           {query?.trim() ? (
             <EmptyState
               title={tr("No tasks match “{q}”").replace("{q}", query.trim())}
               hint={tr("Searches titles, notes, the file reference, its client and step titles.")}
               action={
                 onClearQuery ? (
-                  <button type="button" className="btn-primary" onClick={onClearQuery}>
-                    {tr("Show all tasks")}
-                  </button>
+                  <Button type="button" onClick={onClearQuery}>
+                    {tr("Show All Tasks")}
+                  </Button>
                 ) : undefined
               }
             />
@@ -410,9 +429,11 @@ export function TaskBoard({
               title="Nothing on the board"
               hint="Tasks you write or are assigned land here."
               action={
-                <button type="button" className="btn-primary" onClick={onCreate}>
-                  Add the first task
-                </button>
+                can("create") ? (
+                  <Button type="button" onClick={onCreate}>
+                    Add the First Task
+                  </Button>
+                ) : undefined
               }
             />
           )}
@@ -429,15 +450,20 @@ function Column({
   onOpen,
   onMove,
   onCreate,
+  mayCreate = true,
+  doneWindowDays,
 }: {
+  mayCreate?: boolean;
+  doneWindowDays?: number;
   column: BoardColumn;
   tasks: Task[];
   selectedId: string | null;
   onOpen: (id: string) => void;
-  onMove: (id: string, status: TaskStatus) => Promise<void>;
+  /** Absent for a role that may not move a task: the cards are read-only. */
+  onMove?: (id: string, status: TaskStatus) => Promise<void>;
   onCreate: () => void;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: column });
+  const { setNodeRef, isOver } = useDroppable({ id: column, disabled: !onMove });
   return (
     <section
       ref={setNodeRef}
@@ -453,7 +479,16 @@ function Column({
             and axe fails the screen on `heading-order`. The four columns and
             the open task's `<Panel>` are siblings in the outline — all of them
             are what the page is made of. */}
-        <h2 className="text-sm font-medium">{COLUMN_LABEL[column]}</h2>
+        <span className="flex items-center gap-1">
+          <h2 className="text-sm font-medium">{COLUMN_LABEL[column]}</h2>
+          {/* A sibling of the heading, never inside it, so the column is
+              announced as "Done" and not "Done About the Done column". */}
+          {column === "DONE" && doneWindowDays ? (
+            <InfoHint label="About the Done column">
+              {`Tasks finished in the last ${doneWindowDays} days. The List view has every finished task.`}
+            </InfoHint>
+          ) : null}
+        </span>
         <span className="micro num" aria-hidden>
           {tasks.length}
         </span>
@@ -471,15 +506,22 @@ function Column({
           />
         ))}
 
-        {tasks.length === 0 && (
-          <button
-            type="button"
-            onClick={onCreate}
-            className="rounded-md border border-dashed px-3 py-4 text-center micro transition-colors hover:border-primary hover:text-primary-ink"
-          >
-            Drop here, or add a task
-          </button>
-        )}
+        {/* An empty column offers what this reader can do with it, and only
+            that: "Drop here" is a promise to a role that cannot move a card. */}
+        {tasks.length === 0 &&
+          (mayCreate ? (
+            <button
+              type="button"
+              onClick={onCreate}
+              className="rounded-md border border-dashed px-3 py-4 text-center micro transition-colors hover:border-primary hover:text-primary-ink"
+            >
+              {onMove ? "Drop here, or add a task" : "Add a Task"}
+            </button>
+          ) : (
+            <p className="rounded-md border border-dashed px-3 py-4 text-center micro">
+              {onMove ? "Drop here" : "Nothing here"}
+            </p>
+          ))}
       </div>
     </section>
   );
@@ -736,7 +778,8 @@ function TaskCardFace({ task, hoverTitle }: { task: Task; hoverTitle: boolean })
             `childRollup` for why the two are never averaged together. */}
         {(task.child_count ?? 0) > 0 && (
           <span className="num text-xs text-muted-foreground">
-            {task.child_done_count ?? 0}/{task.child_count} child tasks
+            {task.child_done_count ?? 0} of {task.child_count} child{" "}
+            {task.child_count === 1 ? "task" : "tasks"} done
           </span>
         )}
         {/* Blocked is a STATE, so it wears a label and not only a colour. The

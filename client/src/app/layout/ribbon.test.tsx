@@ -517,7 +517,7 @@ describe("a screen's commands sit in row B, right-aligned", () => {
     access.current = TWO_TABS;
     renderRibbon("/wms/inventory");
     expect(
-      await screen.findByRole("link", { name: /Warehouse overview/ }),
+      await screen.findByRole("link", { name: /Warehouse Overview/ }),
     ).toBeInTheDocument();
   });
 

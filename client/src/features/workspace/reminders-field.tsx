@@ -69,7 +69,7 @@ export function RemindersField({
     <Field
       label="Reminders"
       htmlFor={`${idPrefix}-reminder-0`}
-      hint={`Up to ${MAX_REMINDERS} — before the date, or at a time you pick.`}
+      about={`Up to ${MAX_REMINDERS}: before the date, or at a time you pick.`}
     >
       <div className="space-y-2">
         {rows.map((row, i) => (
@@ -93,7 +93,7 @@ export function RemindersField({
                     {p.label}
                   </option>
                 ))}
-                <option value={CUSTOM}>At a time I pick…</option>
+                <option value={CUSTOM}>At a Time I Pick…</option>
               </NativeSelect>
               <Button
                 type="button"

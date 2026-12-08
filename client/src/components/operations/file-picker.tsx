@@ -425,7 +425,7 @@ export function OperationsFilePicker({
         ) : hits.length === 0 ? (
           tr("No matches")
         ) : maybeMore ? (
-          `${hits.length} ${tr("files — keep typing to narrow")}`
+          `${hits.length} ${tr("files: keep typing to narrow")}`
         ) : (
           `${hits.length} ${hits.length === 1 ? tr("file") : tr("files")}`
         )}

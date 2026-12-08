@@ -147,11 +147,24 @@ async function kill(client, sessionId, killedBy) {
 }
 
 
-/** Kill all live sessions for a user (revoke-all). Returns the killed session ids. */
-async function killAllForUser(client, userId, killedBy) {
+/**
+ * Kill all live sessions for a user (revoke-all). Returns the killed session ids.
+ *
+ * `except` is the session making the request. "Revoke All Others" on My
+ * Security passes it, so the person pressing the button is not signed out by
+ * it: the query used to take every live row, the current one included, and
+ * the confirm dialog's "This session stays" was untrue.
+ */
+async function killAllForUser(client, userId, killedBy, { except = null } = {}) {
+  const params = [userId, killedBy || null];
+  let keep = "";
+  if (except) {
+    params.push(except);
+    keep = " AND session_id <> $3";
+  }
   const { rows } = await client.query(
-    "UPDATE user_session SET killed_at = now(), killed_by = $2 WHERE user_id = $1 AND killed_at IS NULL RETURNING session_id",
-    [userId, killedBy || null],
+    `UPDATE user_session SET killed_at = now(), killed_by = $2 WHERE user_id = $1 AND killed_at IS NULL${keep} RETURNING session_id`,
+    params,
   );
   return rows.map((r) => r.session_id);
 }

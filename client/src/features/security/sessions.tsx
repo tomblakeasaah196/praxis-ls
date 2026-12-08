@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
 import { type Column } from "@/components/data-list";
 import { Pill } from "@/components/ui/pill";
-import { dateFmt } from "@/lib/format";
+import { dateTimeFmt } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
 import { useAction } from "@/lib/use-action";
 import { RowActions } from "@/components/ui/row-actions";
@@ -70,15 +70,17 @@ export function MySessions() {
   const error = kill.error || killAllMine.error;
 
   const baseCols: Column<Session>[] = [
+    // Date AND time: a person checking who else is in their account is
+    // asking "was that me at 14:10", and a bare day cannot answer it.
     {
       key: "created_at",
       label: "Started",
-      render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
+      render: (r) => <span className="num">{dateTimeFmt(r.created_at)}</span>,
     },
     {
       key: "last_seen_at",
       label: "Last Seen",
-      render: (r) => <span className="num">{dateFmt(r.last_seen_at)}</span>,
+      render: (r) => <span className="num">{dateTimeFmt(r.last_seen_at)}</span>,
     },
     {
       key: "ip",
@@ -90,9 +92,13 @@ export function MySessions() {
     {
       key: "user_agent",
       label: "Device",
+      // The name given to the device, else the server's reading of the user
+      // agent ("Chrome on Windows"). The raw string is the last resort, and it
+      // stays on hover for whoever needs it.
       render: (r) => (
-        <span className="text-muted-foreground">
-          {(r.user_agent || "—").slice(0, 48)}
+        <span className="inline-flex flex-wrap items-center gap-1.5 text-muted-foreground" title={r.user_agent || undefined}>
+          <span>{r.device_label || r.device || (r.user_agent || "—").slice(0, 48)}</span>
+          {r.current && <Pill tone="blue">{tr("This Device")}</Pill>}
         </span>
       ),
     },
@@ -116,7 +122,10 @@ export function MySessions() {
     {
       key: "_a",
       label: "",
-      render: (r) => (
+      // No Revoke on the session in use: revoking it from here signed the
+      // person out mid-click. Signing out is how this one ends.
+      render: (r) =>
+        r.current ? null : (
         <RowActions>
           <Button
             size="sm"
@@ -124,7 +133,7 @@ export function MySessions() {
             disabled={!!r.killed_at || !!r.expired || kill.busy}
             onClick={async () => {
               const ok = await confirm({
-                title: "Revoke This Session?",
+                title: "Revoke this session?",
                 body: "That sign-in stops working at once, and the next attempt to refresh it is rejected. Whoever is using it has to sign in again.",
                 confirmLabel: "Revoke Session",
                 destructive: true,
@@ -149,7 +158,7 @@ export function MySessions() {
           size="sm"
           onClick={async () => {
             const ok = await confirm({
-              title: "Revoke All Other Sessions?",
+              title: "Revoke all other sessions?",
               body: "Every other sign-in on your account stops working at once, on every device. This session stays.",
               confirmLabel: "Revoke All Others",
               destructive: true,

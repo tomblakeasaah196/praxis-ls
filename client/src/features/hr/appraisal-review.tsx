@@ -41,6 +41,16 @@ const STATUS_TONE: Record<string, Tone> = {
   FINALISED: "blue",
 };
 
+/** A review's state in words. The pill printed the stored code ("DISPUTED"). */
+const STATUS_LABEL: Record<string, string> = {
+  DRAFT: "Draft",
+  SUBMITTED: "Submitted",
+  ACKNOWLEDGED: "Acknowledged",
+  DISPUTED: "Disputed",
+  FINALISED: "Finalised",
+};
+const statusLabel = (s: string) => tr(STATUS_LABEL[s] || s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " "));
+
 const num = (v: unknown) => (v == null ? null : Number(v));
 
 /** Why a line has no evidence-derived rating — in words, never as a zero. */
@@ -263,7 +273,7 @@ export function AppraisalReviewModal({
       open
       onClose={onClose}
       title={r ? r.employee_name || "Review" : "Review"}
-      description={r ? `${r.cycle_name || r.cycle_code} · ${dateFmt(r.starts_on)} – ${dateFmt(r.ends_on)}` : ""}
+      description={r ? `${r.cycle_name || r.cycle_code} · ${dateFmt(r.starts_on)} to ${dateFmt(r.ends_on)}` : ""}
     >
       {promptDialog}
       {q.error ? (
@@ -273,12 +283,12 @@ export function AppraisalReviewModal({
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Pill tone={STATUS_TONE[r.status] || "mute"}>{r.status}</Pill>
+            <Pill tone={STATUS_TONE[r.status] || "mute"}>{statusLabel(r.status)}</Pill>
             {isOpen && <Pill tone="warn">{tr("Round open")}</Pill>}
             {r.overall_score != null && (
               <span className="text-sm text-muted-foreground">
                 Overall <span className="num font-semibold text-foreground">{r.overall_score}</span>
-                {r.band ? ` — ${r.band}` : ""}
+                {r.band ? `, ${r.band}` : ""}
               </span>
             )}
             {r.weights && !r.weights.balanced && (
@@ -373,7 +383,7 @@ export function AppraisalReviewModal({
             <div className="lux-card overflow-hidden">
               <div className="max-h-[46vh] overflow-y-auto">
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 z-10 bg-[rgb(var(--surface))]">
+                  <thead className="sticky top-0 z-10 bg-secondary">
                     <tr className="border-b text-left">
                       <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">Metric</th>
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Weight")}</th>
@@ -502,7 +512,7 @@ export function AppraisalReviewModal({
                               ) : l.is_calibrated ? (
                                 <button
                                   type="button"
-                                  title="Clear your rating — follow the evidence suggestion again"
+                                  title="Clear your rating and follow the evidence suggestion again"
                                   aria-label={`Clear your rating for ${l.metric || "this KPI"}`}
                                   className="text-xs text-muted-foreground hover:text-foreground"
                                   onClick={() => void rate(l, null)}
@@ -548,7 +558,7 @@ export function AppraisalReviewModal({
               />
               {r.ai_summary && (
                 <p className="text-[11px] text-muted-foreground">
-                  A draft narrative was written by {r.ai_model}. It is a suggestion —
+                  A draft narrative was written by {r.ai_model}. It is a suggestion:
                   the employee only ever sees what is in the box above.
                 </p>
               )}
@@ -679,7 +689,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-foreground">{review.cycle_name || review.cycle_code}</span>
           {shown && review.status !== "SUBMITTED" ? (
-            <Pill tone={STATUS_TONE[review.status] || "mute"}>{review.status}</Pill>
+            <Pill tone={STATUS_TONE[review.status] || "mute"}>{statusLabel(review.status)}</Pill>
           ) : shown ? (
             <Pill tone="warn">{tr("Needs Your Answer")}</Pill>
           ) : (
@@ -689,7 +699,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
         {shown && review.overall_score != null && (
           <span className="text-sm">
             <span className="num font-semibold text-foreground">{review.overall_score}</span>
-            {review.band ? <span className="text-muted-foreground"> — {review.band}</span> : null}
+            {review.band ? <span className="text-muted-foreground">, {review.band}</span> : null}
           </span>
         )}
       </div>
@@ -700,9 +710,12 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
       )}
 
       {review.lines.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead>
+        // On a phone the five columns scroll sideways inside their own box, with
+        // the metric frozen at the left (`table-frozen`, as `<Table
+        // freezeFirstColumn>` does), so a number is never read without its KPI.
+        <div className="table-frozen overflow-x-auto rounded-lg border bg-card">
+          <table className="w-full min-w-[32rem] text-sm">
+            <thead className="bg-secondary">
               <tr className="border-b text-left">
                 <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Metric")}</th>
                 <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Weight")}</th>
@@ -781,7 +794,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
         ) : (
           <div className="flex flex-col gap-2 border-t pt-3">
             <label className="text-xs text-muted-foreground" htmlFor={`resp-${review.appraisal_review_id}`}>
-              Your comments — required if you disagree.
+              {tr("Your comments, required if you disagree.")}
             </label>
             <Input
               id={`resp-${review.appraisal_review_id}`}
@@ -791,11 +804,20 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
             />
             {error && <ErrorState message={error} />}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button size="sm" variant="outline" loading={busy === "dispute"} onClick={() => respond(false)}>
-                I disagree
+              {/* A dispute is a record somebody reads later, so it carries a
+                  reason: the button waits for one rather than sending an empty
+                  dispute and printing the server's refusal. */}
+              <Button
+                size="sm"
+                variant="outline"
+                loading={busy === "dispute"}
+                disabled={!comment.trim() || !!busy}
+                onClick={() => respond(false)}
+              >
+                {tr("I Disagree")}
               </Button>
-              <Button size="sm" loading={busy === "agree"} onClick={() => respond(true)}>
-                I acknowledge this
+              <Button size="sm" loading={busy === "agree"} disabled={!!busy} onClick={() => respond(true)}>
+                {tr("I Acknowledge This")}
               </Button>
             </div>
           </div>

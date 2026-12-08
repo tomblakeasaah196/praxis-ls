@@ -122,6 +122,19 @@ export function parseRule(rule: string | null | undefined, dueIso: string | null
   return state;
 }
 
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st, 22nd, 23rd … 31st. */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
+/** The unit the Every box counts in, agreeing with its number. */
+export function intervalUnit(kind: RepeatKind, interval: number): string {
+  const unit = { none: "", daily: "day", weekly: "week", monthly: "month", yearly: "year" }[kind];
+  return unit && interval !== 1 ? `${unit}s` : unit;
+}
+
 /** A sentence for the card, the panel and the agenda. */
 export function describeRule(rule: string | null | undefined): string | null {
   if (!rule) return null;
@@ -129,16 +142,18 @@ export function describeRule(rule: string | null | undefined): string | null {
   const get = (k: string) => parts.find((p) => p.startsWith(`${k}=`))?.split("=")[1];
   const freq = get("FREQ");
   const interval = Number(get("INTERVAL") || "1");
-  const every = interval > 1 ? `every ${interval} ` : "every ";
+  // "every day", "every 2 days": the unit agrees with the number.
+  const every = (unit: string) =>
+    interval > 1 ? `every ${interval} ${unit}s` : `every ${unit}`;
   let core: string | null = null;
-  if (freq === "DAILY") core = `${every}day`;
+  if (freq === "DAILY") core = every("day");
   else if (freq === "WEEKLY") {
     const day = WEEKDAY_OPTIONS.find((w) => WEEKDAY_RRULE[w.value] === get("BYDAY"));
-    core = day ? `${every}week on ${day.label}` : `${every}week`;
+    core = day ? `${every("week")} on ${day.label}` : every("week");
   } else if (freq === "MONTHLY") {
-    const d = get("BYMONTHDAY");
-    core = d ? `${every}month on the ${d}` : `${every}month`;
-  } else if (freq === "YEARLY") core = `${every}year`;
+    const d = Number(get("BYMONTHDAY"));
+    core = Number.isInteger(d) && d >= 1 ? `${every("month")} on the ${ordinal(d)}` : every("month");
+  } else if (freq === "YEARLY") core = every("year");
   if (!core) return "Repeats";
   const until = get("UNTIL");
   if (until) {

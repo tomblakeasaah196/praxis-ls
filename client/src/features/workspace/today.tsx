@@ -32,13 +32,20 @@
 import { AccessLink } from "@/components/ui/access-link";
 import * as React from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { pageShell } from "@/lib/layout";
 import { PageHeader } from "@/components/data-list";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { dateFmt, humanizeRef, money, num } from "@/lib/format";
+import { tenant } from "@/lib/api-client";
+import { errMsg } from "@/lib/use-resource";
+import { useToast } from "@/components/ui/toast";
+import { notificationLink } from "@/lib/notification-link";
 import { RecentActivity } from "@/features/dashboard/components/recent-activity";
 import {
   useApprovals,
@@ -47,8 +54,8 @@ import {
   useUnreadAlerts,
   useWorkspaceContext,
 } from "./hooks";
-import type { ReceiptOwed, TimelineItem } from "./api";
-import { tenantDateTimeFmt } from "./time";
+import type { ReceiptOwed, TimelineItem, WorkspaceAlert, WorkspaceApproval } from "./api";
+import { addTenantDays, tenantDay, tenantTimeFmt, tenantToday } from "./time";
 import {
   PRIORITY_LABEL,
   PRIORITY_TONE,
@@ -58,7 +65,7 @@ import {
 } from "./labels";
 import { TaskDialog } from "./tasks/task-dialog";
 import { EventDialog } from "./calendar/event-dialog";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
 /* ── focused Today panel reads ──────────────────────────────────────────── */
 
@@ -70,17 +77,95 @@ import { useCan } from "@/lib/route-access";
 const prioTone = (p?: string | null): Tone =>
   String(p || "").toUpperCase() === "HIGH" ? "bad" : "mute";
 
-/** Deep link to the line modal on the reconciliation sheet. The sheet route
- *  reads `?line=` and opens the modal if present (the same convention every
- *  other deep link in the app uses). */
+/** The words for the two priorities a notification can carry. */
+const ALERT_PRIORITY_LABEL: Record<string, string> = {
+  HIGH: "High",
+  NORMAL: "Normal",
+};
+const alertPriority = (p?: string | null) =>
+  ALERT_PRIORITY_LABEL[String(p || "NORMAL").toUpperCase()] ?? ALERT_PRIORITY_LABEL.NORMAL;
+
+/** How many rows a Today panel shows before it says "and N more". */
+const PANEL_CAP = 8;
+
+/** Deep link to one budget line on the reconciliation sheet. The sheet reads
+ *  `?dossier=` to pick the file and `?line=` to open that line's modal. */
 const reconLineLink = (r: ReceiptOwed) =>
-  `/costing/reconciliation/${r.dossier_id}?line=${r.costing_line_id}`;
+  `/costing/reconciliation?dossier=${encodeURIComponent(r.dossier_id)}&line=${encodeURIComponent(r.costing_line_id)}`;
+
+const LEAVE_KIND: Record<string, string> = {
+  leave: "Leave",
+  salary_advance: "Salary Advance",
+  mission: "Mission",
+};
+
+/**
+ * What an approval row is called: the same words the approvals queue uses
+ * (a leave request names the person), else the record's own number with its
+ * kind, else the workflow. The humanised ref is the last resort, because the
+ * first eight characters of a UUID name nothing a person recognises.
+ */
+function approvalLabel(a: WorkspaceApproval): string {
+  if (a.leave_employee) {
+    return `${LEAVE_KIND[a.leave_kind || "leave"] || "Leave"} · ${a.leave_employee}`;
+  }
+  const kind = humanizeRef(a.entity_ref).split(" ")[0] || "";
+  if (a.entity_label) return kind ? `${kind} ${a.entity_label}` : a.entity_label;
+  if (a.workflow_name) return a.workflow_name;
+  return humanizeRef(a.entity_ref) || "Approval";
+}
+
+/** "05 Dec, 17:00": the day is named only when it is not the day shown. */
+function dayTimeFmt(at: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(at));
+}
+
+/** "and 4 more", linking to the screen that holds the rest. */
+function More({ count, to }: { count: number; to: string }) {
+  if (count <= 0) return null;
+  return (
+    <p className="mt-2 text-sm">
+      <AccessLink to={to} whenDenied="text" className="text-primary-ink hover:underline">
+        {`and ${num(count)} more`}
+      </AccessLink>
+    </p>
+  );
+}
 
 export function TodayPage() {
   const can = useCan("MOD-00A");
+  const canOpen = useCanOpenRoute();
   const navigate = useNavigate();
-  const q = useDay();
+  const queryClient = useQueryClient();
+
+  /*
+   * THE DAY THIS PAGE SHOWS, SENT RATHER THAN LEFT TO THE SERVER.
+   *
+   * With no window the server picks "today" from its own clock, while every
+   * other date on this page (and the Help Center's pictures, taken with the
+   * browser clock fixed) reads the browser's. Today is the tenant-local day
+   * that the browser clock falls in, in the zone `/workspace/context` names,
+   * sent as two bare dates: the server reads those on the tenant clock
+   * (00:00 to the next 00:00) and still carries in open work due before it.
+   * The read waits for the zone; if the context itself fails, the server's own
+   * default still answers.
+   */
+  const contextQ = useWorkspaceContext();
+  const contextZone = contextQ.data?.timeZone;
+  const day = contextZone ? tenantToday(contextZone) : "";
+  const q = useDay(
+    day ? { from: day, to: addTenantDays(day, 1) } : {},
+    { enabled: !contextQ.isLoading },
+  );
   const items = q.data?.items ?? [];
+  const tenantTimeZone = contextZone ?? q.data?.timezone ?? "Africa/Douala";
+  const shownDay = day || (q.data ? tenantToday(tenantTimeZone) : "");
 
   // Focused reads keep approvals and alerts independently retryable. The old
   // `/workspace` facade remains for compatibility, but Today does not depend on
@@ -89,9 +174,17 @@ export function TodayPage() {
   const alertsQ = useUnreadAlerts();
   const approvals = approvalsQ.data ?? [];
   const notes = alertsQ.data ?? [];
-  const contextQ = useWorkspaceContext();
-  const tenantTimeZone =
-    contextQ.data?.timeZone ?? q.data?.timezone ?? "Africa/Douala";
+
+  /*
+   * Awaiting Me is offered only to someone who can open the approvals queue.
+   * The server lists what the caller may APPROVE (by module), but acting
+   * happens in the queue, and the queue is MOD-67's. A role that may approve
+   * an invoice but not open the queue was shown rows it could do nothing
+   * with: plain text, no button, no way through. Leaving the panel out is
+   * the smallest correct answer; the notification that announced each
+   * approval still reaches them.
+   */
+  const showApprovals = canOpen("/governance/approvals");
 
   // "Cash to account for" (MOD-76, owner Q10) — its own fetch so it never gates
   // the day timeline, and its own panel below the day.
@@ -102,22 +195,84 @@ export function TodayPage() {
   const [taskOpen, setTaskOpen] = React.useState(false);
   const [eventOpen, setEventOpen] = React.useState(false);
 
+  /** Opening an alert reads it, as the bell does. The list is re-read either
+   *  way, so a failure leaves the alert where it was and says so. */
+  const toast = useToast();
+  const markRead = React.useCallback(
+    async (id: string) => {
+      try {
+        await tenant(`/notifications/${encodeURIComponent(id)}/read`, { method: "POST" });
+      } catch (err) {
+        toast.error(errMsg(err));
+      }
+      void queryClient.invalidateQueries({ queryKey: ["workspace", "alerts"] });
+    },
+    [queryClient, toast],
+  );
+
+  const alertsPanel = (
+    <Panel
+      title="Unread Alerts"
+      className="min-w-0"
+      action={
+        <Link
+          to="/workspace/notifications"
+          className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
+        >
+          All Notifications →
+        </Link>
+      }
+    >
+      {alertsQ.isLoading ? (
+        <LoadingRow label="Loading your alerts…" />
+      ) : alertsQ.error ? (
+        <ErrorState
+          message={alertsQ.error.message}
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void alertsQ.refetch()}
+            >
+              Retry
+            </Button>
+          }
+        />
+      ) : notes.length ? (
+        <>
+          <ul className="space-y-2">
+            {notes.slice(0, PANEL_CAP).map((n, i) => (
+              <li key={n.notification_id || n.id || i}>
+                <AlertRow n={n} canOpen={canOpen} onRead={markRead} />
+              </li>
+            ))}
+          </ul>
+          <More count={notes.length - PANEL_CAP} to="/workspace/notifications" />
+        </>
+      ) : (
+        <p className="micro">You're all caught up.</p>
+      )}
+    </Panel>
+  );
+
   return (
     <section className={pageShell.wide}>
       <PageHeader
+        eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title="Today"
         description="Everything that wants you today, in the order it wants you: tasks and appointments in one list."
         action={
           <div className="flex gap-2">
             {can("create") && (
               <Button variant="outline" onClick={() => setEventOpen(true)}>
-                New event
+                New Event
               </Button>
             )}
             {can("create") && <Button onClick={() => setTaskOpen(true)}>New Task</Button>}
           </div>
         }
       />
+      <HubTabs />
 
       <>
         {/*
@@ -130,137 +285,82 @@ export function TodayPage() {
           The inner fix is the `min-w-0` on the alert title below; this is the
           boundary that stops any future row doing the same thing to the pair.
         */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Panel
-            title="Awaiting Me"
-            className="min-w-0"
-            action={
-              <AccessLink
-                to="/governance/approvals"
-                className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
-              >
-                Open queue →
-              </AccessLink>
-            }
-          >
-            {approvalsQ.isLoading ? (
-              <LoadingRow label="Loading your queue…" />
-            ) : approvalsQ.error ? (
-              <ErrorState
-                message={approvalsQ.error.message}
-                action={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void approvalsQ.refetch()}
-                  >
-                    Retry
-                  </Button>
-                }
-              />
-            ) : approvals.length ? (
-              <ul className="space-y-2">
-                {approvals.slice(0, 8).map((a, i) => {
-                  // B-06: the row opens THIS approval (the queue, scrolled to
-                  // it and ringed, with its Approve and Reject beside it). It
-                  // used to be inert text: only "Open queue" went anywhere.
-                  const id = a.approval_task_id || a.id || "";
-                  const row = (
-                    <>
-                      <span className="min-w-0 flex-1 truncate">
-                        {humanizeRef(a.entity_ref) || "—"}
-                      </span>
-                      <span className="num shrink-0 text-muted-foreground">
-                        {money(a.amount_xaf)}
-                      </span>
-                    </>
-                  );
-                  return (
-                    <li key={id || i}>
-                      {id ? (
-                        <AccessLink
-                          to={{ pathname: "/governance/approvals", search: `?focus=${encodeURIComponent(id)}` }}
-                          whenDenied="text"
-                          className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {row}
-                        </AccessLink>
-                      ) : (
-                        <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
-                          {row}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="micro">
-                Nothing awaiting your validation or approval.
-              </p>
-            )}
-          </Panel>
+        <div className={`grid gap-4 ${showApprovals ? "lg:grid-cols-2" : ""}`}>
+          {showApprovals && (
+            <Panel
+              title="Awaiting Me"
+              className="min-w-0"
+              action={
+                <AccessLink
+                  to="/governance/approvals"
+                  className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
+                >
+                  Open Queue →
+                </AccessLink>
+              }
+            >
+              {approvalsQ.isLoading ? (
+                <LoadingRow label="Loading your queue…" />
+              ) : approvalsQ.error ? (
+                <ErrorState
+                  message={approvalsQ.error.message}
+                  action={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void approvalsQ.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  }
+                />
+              ) : approvals.length ? (
+                <>
+                  <ul className="space-y-2">
+                    {approvals.slice(0, PANEL_CAP).map((a, i) => {
+                      // B-06: the row opens THIS approval (the queue, scrolled
+                      // to it and ringed, with its Approve and Reject beside it).
+                      const id = a.approval_task_id || a.id || "";
+                      const row = (
+                        <>
+                          <span className="min-w-0 flex-1 truncate">
+                            {approvalLabel(a)}
+                          </span>
+                          <span className="num shrink-0 text-muted-foreground">
+                            {money(a.amount_xaf)}
+                          </span>
+                        </>
+                      );
+                      return (
+                        <li key={id || i}>
+                          {id ? (
+                            <AccessLink
+                              to={{ pathname: "/governance/approvals", search: `?focus=${encodeURIComponent(id)}` }}
+                              whenDenied="text"
+                              className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              {row}
+                            </AccessLink>
+                          ) : (
+                            <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
+                              {row}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <More count={approvals.length - PANEL_CAP} to="/governance/approvals" />
+                </>
+              ) : (
+                <p className="micro">
+                  Nothing awaiting your validation or approval.
+                </p>
+              )}
+            </Panel>
+          )}
 
-          <Panel
-            title="Unread Alerts"
-            className="min-w-0"
-            action={
-              <Link
-                to="/workspace/notifications"
-                className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
-              >
-                All notifications →
-              </Link>
-            }
-          >
-            {alertsQ.isLoading ? (
-              <LoadingRow label="Loading your alerts…" />
-            ) : alertsQ.error ? (
-              <ErrorState
-                message={alertsQ.error.message}
-                action={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void alertsQ.refetch()}
-                  >
-                    Retry
-                  </Button>
-                }
-              />
-            ) : notes.length ? (
-              <ul className="space-y-2">
-                {notes.slice(0, 8).map((n, i) => (
-                  <li
-                    key={n.notification_id || n.id || i}
-                    className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm"
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-2">
-                      <Pill tone={prioTone(n.priority)}>
-                        {n.priority || "NORMAL"}
-                      </Pill>
-                      {/* `min-w-0` beside `truncate`, because `truncate` is
-                          `white-space: nowrap` — which makes this span's
-                          min-content width the WHOLE title, and a flex item's
-                          default minimum is its min-content width. Without it
-                          the title cannot shrink, the ellipsis never appears,
-                          and the text is laid out past the panel's right edge
-                          and clipped by the shell. A long subject line is the
-                          normal case here, not an edge case. */}
-                      <span className="min-w-0 truncate">
-                        {n.title || n.event_type_key || "Notification"}
-                      </span>
-                    </span>
-                    <span className="micro num shrink-0">
-                      {dateFmt(n.created_at)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="micro">You're all caught up.</p>
-            )}
-          </Panel>
+          {alertsPanel}
         </div>
 
         <div className="mt-4 grid items-start gap-4 lg:grid-cols-3">
@@ -280,7 +380,7 @@ export function TodayPage() {
             }
             className="min-w-0 lg:col-span-2"
           >
-            {q.isLoading ? (
+            {q.isLoading || contextQ.isLoading ? (
               <LoadingRow label="Loading your day…" />
             ) : q.error ? (
               <ErrorState
@@ -298,9 +398,11 @@ export function TodayPage() {
             ) : items.length === 0 ? (
               <EmptyState
                 title="Nothing due today"
-                hint="Add a task with a date, or an appointment in the diary."
+                hint="Add a task with a date, or an event in the Calendar."
                 action={
-                  <Button onClick={() => setTaskOpen(true)}>New Task</Button>
+                  can("create") ? (
+                    <Button onClick={() => setTaskOpen(true)}>New Task</Button>
+                  ) : undefined
                 }
               />
             ) : (
@@ -311,6 +413,7 @@ export function TodayPage() {
                     item={item}
                     onOpen={navigate}
                     timeZone={tenantTimeZone}
+                    day={shownDay}
                   />
                 ))}
               </ul>
@@ -318,7 +421,15 @@ export function TodayPage() {
             {q.data?.truncated &&
               Object.values(q.data.truncated).some(Boolean) && (
                 <p className="mt-3 rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">
-                  Open Tasks or Calendar for the complete set.
+                  Open{" "}
+                  <Link to="/workspace/tasks" className="text-primary-ink hover:underline">
+                    Tasks
+                  </Link>{" "}
+                  or{" "}
+                  <Link to="/workspace/calendar" className="text-primary-ink hover:underline">
+                    Calendar
+                  </Link>{" "}
+                  for the complete set.
                 </p>
               )}
           </Panel>
@@ -335,9 +446,14 @@ export function TodayPage() {
         <Panel
           title="Cash to Account For"
           subtitle={
-            owedQ.isLoading
-              ? "Money you've received that still needs a receipt."
-              : `Money you've received that still needs a receipt · ${num(owed.count)} for ${money(owed.total_ttc)}.`
+            <span className="inline-flex items-center gap-1.5">
+              {!owedQ.isLoading && !owedQ.error && (
+                <span className="num">{`${num(owed.count)} for ${money(owed.total_ttc)}`}</span>
+              )}
+              <InfoHint label="About cash to account for">
+                Money you've received that still needs a receipt.
+              </InfoHint>
+            </span>
           }
           className="mt-4"
           action={
@@ -345,7 +461,7 @@ export function TodayPage() {
               to="/costing/reconciliation"
               className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
             >
-              Open sheets →
+              Open Sheets →
             </AccessLink>
           }
         >
@@ -365,33 +481,45 @@ export function TodayPage() {
               }
             />
           ) : owedItems.length ? (
-            <ul className="space-y-2">
-              {owedItems.slice(0, 8).map((it, i) => (
-                <li
-                  key={it.costing_line_id + "-" + i}
-                  className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
-                >
-                  <span className="min-w-0 truncate">
-                    <span className="font-medium">{it.dossier_ref || "—"}</span>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · {it.line_label || "—"}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-3">
-                    <Link
+            <>
+              <ul className="space-y-2">
+                {owedItems.slice(0, PANEL_CAP).map((it, i) => (
+                  <li
+                    key={it.costing_line_id + "-" + i}
+                    className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm"
+                  >
+                    {/* The line is named whatever the reader's access; it is a
+                        link only for someone who can open the sheet (MOD-76). */}
+                    <AccessLink
                       to={reconLineLink(it)}
-                      className="text-sm text-primary-ink transition-colors hover:underline"
+                      whenDenied="text"
+                      className="min-w-0 truncate hover:underline"
                     >
-                      Upload →
-                    </Link>
-                    <span className="num text-muted-foreground">
-                      {money(it.claimed_ttc)}
+                      <span className="font-medium">{it.dossier_ref || "File"}</span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {it.line_label || "Budget line"}
+                      </span>
+                    </AccessLink>
+                    <span className="flex shrink-0 items-center gap-3">
+                      <AccessLink
+                        to={reconLineLink(it)}
+                        className="text-sm text-primary-ink transition-colors hover:underline"
+                      >
+                        Upload →
+                      </AccessLink>
+                      <span className="num text-muted-foreground">
+                        {money(it.claimed_ttc)}
+                      </span>
                     </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+              <More
+                count={Math.max(owed.count, owedItems.length) - PANEL_CAP}
+                to="/costing/reconciliation"
+              />
+            </>
           ) : (
             <p className="micro">No receipts owed.</p>
           )}
@@ -404,33 +532,109 @@ export function TodayPage() {
   );
 }
 
+/**
+ * One unread alert, in the bell's three shapes (notification-bell.tsx): a link
+ * when it points somewhere the reader can open, which reads it on the way out;
+ * a button that reads it when it points nowhere they can go; never a row that
+ * looks clickable and does nothing.
+ */
+function AlertRow({
+  n,
+  canOpen,
+  onRead,
+}: {
+  n: WorkspaceAlert;
+  canOpen: (path: string) => boolean;
+  onRead: (id: string) => void;
+}) {
+  const id = n.notification_id || n.id || "";
+  const linked = notificationLink(n);
+  const target = linked && canOpen(linked.url) ? linked : null;
+  const shell =
+    "flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const content = (
+    <>
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <Pill tone={prioTone(n.priority)}>{alertPriority(n.priority)}</Pill>
+        {/* `min-w-0` beside `truncate`, because `truncate` is
+            `white-space: nowrap` — which makes this span's min-content width
+            the WHOLE title, and a flex item's default minimum is its
+            min-content width. Without it the title cannot shrink, the
+            ellipsis never appears, and the text is laid out past the panel's
+            right edge and clipped by the shell. A long subject line is the
+            normal case here, not an edge case. */}
+        <span className="min-w-0 truncate">
+          {n.title || n.event_type_key || "Notification"}
+        </span>
+      </span>
+      <span className="micro num shrink-0">{dateFmt(n.created_at)}</span>
+    </>
+  );
+  if (target) {
+    return (
+      <Link to={target.url} onClick={() => id && onRead(id)} className={shell}>
+        {content}
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => id && onRead(id)}
+      aria-label={`Mark read: ${n.title || "Notification"}`}
+      className={shell}
+    >
+      {content}
+    </button>
+  );
+}
+
 function TimelineRow({
   item,
   onOpen,
   timeZone,
+  day,
 }: {
   item: TimelineItem;
   onOpen: (path: string) => void;
   timeZone: string;
+  /** The tenant-local day the list is about, YYYY-MM-DD. */
+  day: string;
 }) {
+  // A row opens ITS OWN surface: the task, or the event. It used to open the
+  // linked record instead whenever there was one, so a task about a file
+  // could not be opened from Today at all. The record is the secondary link
+  // beside it, and only for someone who can open it.
   const open = () => {
-    // A record link goes to the record; otherwise the item opens in its own
-    // surface. A row with nowhere to go is still a row — it just is not a link.
-    if (item.link_url) onOpen(item.link_url);
-    else if (item.kind === "task") onOpen(`/workspace/tasks?task=${item.id}`);
+    if (item.kind === "task") onOpen(`/workspace/tasks?task=${item.id}`);
     else if (item.kind === "subtask")
       onOpen(`/workspace/tasks?task=${item.task_id}`);
     else onOpen(`/workspace/calendar?event=${item.id}`);
   };
 
-  const time = item.at ? tenantDateTimeFmt(item.at, timeZone) : "No deadline";
+  // The list is one day, so a row says the time and names the day only when
+  // it is not that day (overdue work carried in). An all-day event has no
+  // time, and printing 00:00 for it read as midnight.
+  const time =
+    item.kind === "event" && item.all_day
+      ? "All day"
+      : !item.at
+        ? "No deadline"
+        : day && tenantDay(item.at, timeZone) === day
+          ? tenantTimeFmt(item.at, timeZone)
+          : dayTimeFmt(item.at, timeZone);
+
+  // Title Case: it is the name on a link ("Open Operations File").
+  const recordType = item.entity_type
+    ? humanizeType(item.entity_type).replace(/\b\w/g, (c) => c.toUpperCase())
+    : "Record";
 
   return (
-    <li>
+    <li className="flex items-center gap-2">
       <button
         type="button"
         onClick={open}
-        className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-left transition-colors hover:bg-accent"
+        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-left transition-colors hover:bg-accent"
       >
         <span
           aria-hidden
@@ -443,7 +647,7 @@ function TimelineRow({
           }`}
         />
 
-        <span className="num w-32 shrink-0 text-sm text-muted-foreground">
+        <span className="num w-24 shrink-0 text-sm text-muted-foreground">
           {time}
         </span>
 
@@ -499,7 +703,6 @@ function TimelineRow({
           </span>
         ) : (
           <span className="flex shrink-0 items-center gap-2">
-            {item.all_day && <Pill tone="mute">All day</Pill>}
             {item.location && (
               <span className="hidden truncate text-xs text-muted-foreground sm:inline">
                 {item.location}
@@ -513,6 +716,15 @@ function TimelineRow({
           </span>
         )}
       </button>
+      {item.link_url && (
+        <AccessLink
+          to={item.link_url}
+          aria-label={`Open the linked ${recordType.toLowerCase()}: ${item.title}`}
+          className="shrink-0 text-xs text-primary-ink hover:underline"
+        >
+          {`Open ${recordType}`}
+        </AccessLink>
+      )}
     </li>
   );
 }

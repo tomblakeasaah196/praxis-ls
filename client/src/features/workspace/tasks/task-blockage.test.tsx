@@ -37,9 +37,19 @@ vi.mock("@/components/ui/toast", () => ({
 vi.mock("@/lib/smartcomm-api", () => ({
   listChannels: vi.fn(async () => []),
 }));
-vi.mock("@/components/employee-picker", () => ({
-  EmployeePicker: () => null,
-}));
+// The people picker is the assignee lookup (item 44). Stood in for by one
+// button that picks a fixed login, so the raise can be asserted to carry it.
+vi.mock("../assignee-picker", async () => {
+  const actual = await vi.importActual<typeof import("../assignee-picker")>("../assignee-picker");
+  return {
+    ...actual,
+    AssigneePicker:({ label, onPick }: { label: string; onPick: (a: { user_id: string; full_name: string | null }) => void }) => (
+      <button type="button" onClick={() => onPick({ user_id: "u-9", full_name: "Grace Hopper" })}>
+        {label}
+      </button>
+    ),
+  };
+});
 
 import { BlockageSection } from "./task-blockage";
 import type { Task } from "../api";
@@ -65,7 +75,7 @@ const hold = (over = {}) => ({
   resolved_at: null,
   resolved_by_name: null,
   resolve_note: null,
-  due_shift: null,
+  due_shift_seconds: null,
   ...over,
 });
 
@@ -80,25 +90,35 @@ beforeEach(() => {
 describe("a task with no hold", () => {
   it("shows only the add affordance — no empty chrome", () => {
     render(<BlockageSection task={task()} />);
-    expect(screen.getByRole("button", { name: /\+ Add Blockage/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Add Blockage$/i })).toBeTruthy();
     expect(screen.queryByText(/Past blockages/i)).toBe(null);
-    expect(screen.queryByRole("button", { name: /Resolve blockage/i })).toBe(null);
+    expect(screen.queryByRole("button", { name: /Resolve Blockage/i })).toBe(null);
   });
 
-  it("the ⓘ tap opens the explainer (the touch gesture)", async () => {
-    const user = userEvent.setup();
+  it("the explainer is behind one ⓘ, said once, and names a task with no file as a task", () => {
     render(<BlockageSection task={task()} />);
-    expect(screen.queryByRole("tooltip")).toBe(null);
-    await user.click(screen.getByRole("button", { name: /About blockages/i }));
-    expect(screen.getByRole("tooltip").textContent).toMatch(/performance review/i);
-    expect(screen.getByRole("tooltip").textContent).toMatch(/due date/i);
+    const about = screen.getByRole("button", { name: /About blockages/i });
+    const text = document.getElementById(about.getAttribute("aria-describedby") || "")?.textContent ?? "";
+    expect(text).toMatch(/performance review/i);
+    expect(text).toMatch(/this task\?/);
+    expect(screen.getAllByText(/performance review/i)).toHaveLength(1);
+  });
+
+  it("is headed Blockages, the name the Blocked callout sends the reader to", () => {
+    render(<BlockageSection task={task()} />);
+    expect(screen.getByRole("heading", { name: "Blockages" })).toBeTruthy();
+  });
+
+  it("offers nothing to write without the edit grant", () => {
+    render(<BlockageSection task={task({ blockage: hold() })} readOnly />);
+    expect(screen.queryByRole("button", { name: /Add Blockage/i })).toBe(null);
   });
 
   it("refuses to register a badge with no note behind it", async () => {
     const user = userEvent.setup();
     render(<BlockageSection task={task()} />);
-    await user.click(screen.getByRole("button", { name: /\+ Add Blockage/i }));
-    await user.click(screen.getByRole("button", { name: /Register blockage/i }));
+    await user.click(screen.getByRole("button", { name: /^Add Blockage$/i }));
+    await user.click(screen.getByRole("button", { name: /Register Blockage/i }));
     expect(raiseMock).not.toHaveBeenCalled();
     expect(mockToast).toHaveBeenCalled();
   });
@@ -106,13 +126,29 @@ describe("a task with no hold", () => {
   it("registers the note, the estimate and the fan-out", async () => {
     const user = userEvent.setup();
     render(<BlockageSection task={task()} />);
-    await user.click(screen.getByRole("button", { name: /\+ Add Blockage/i }));
+    await user.click(screen.getByRole("button", { name: /^Add Blockage$/i }));
     await user.type(screen.getByLabelText("Blockage note"), "held at customs — network down");
-    await user.click(screen.getByRole("button", { name: /Register blockage/i }));
+    await user.click(screen.getByRole("button", { name: /Register Blockage/i }));
     await waitFor(() => expect(raiseMock).toHaveBeenCalledTimes(1));
     const vars = raiseMock.mock.calls[0][0];
     expect(vars.note).toBe("held at customs — network down");
     expect(vars.taskId).toBe("t1");
+  });
+});
+
+describe("telling someone about a hold", () => {
+  it("picks from the assignee lookup and sends the login it returns", async () => {
+    const user = userEvent.setup();
+    render(<BlockageSection task={task()} />);
+    await user.click(screen.getByRole("button", { name: /^Add Blockage$/i }));
+    await user.type(screen.getByLabelText("Blockage note"), "held at customs");
+    await user.click(screen.getByRole("button", { name: "Add Person" }));
+    // Picked twice, listed once.
+    await user.click(screen.getByRole("button", { name: "Add Person" }));
+    expect(screen.getAllByText("Grace Hopper")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: /Register Blockage/i }));
+    await waitFor(() => expect(raiseMock).toHaveBeenCalledTimes(1));
+    expect(raiseMock.mock.calls[0][0].notifyUserIds).toEqual(["u-9"]);
   });
 });
 
@@ -122,19 +158,19 @@ describe("a task with a live hold", () => {
     render(<BlockageSection task={task({ blockage: hold() })} />);
     expect(screen.getByText("Held at customs — network down since Tuesday")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Blocked/i }).textContent).toMatch(/Expand/);
-    expect(screen.queryByRole("button", { name: /^Resolve blockage$/i })).toBe(null);
+    expect(screen.queryByRole("button", { name: /^Resolve Blockage$/i })).toBe(null);
     await user.click(screen.getByRole("button", { name: /Blocked/i }));
-    expect(screen.getByRole("button", { name: /Resolve blockage/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Resolve Blockage/i })).toBeTruthy();
   });
 
   it("resolve warns that the due date moves, then moves it", async () => {
     const user = userEvent.setup();
     render(<BlockageSection task={task({ blockage: hold() })} />);
     await user.click(screen.getByRole("button", { name: /Blocked/i }));
-    await user.click(screen.getByRole("button", { name: /Resolve blockage/i }));
+    await user.click(screen.getByRole("button", { name: /Resolve Blockage/i }));
     // The warning precedes the click, not the response.
     expect(screen.getByText(/moves the due date forward by the time you were blocked/i)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /^Resolve blockage$/i }));
+    await user.click(screen.getByRole("button", { name: /^Resolve Blockage$/i }));
     await waitFor(() => expect(resolveMock).toHaveBeenCalledTimes(1));
     expect(mockToast.mock.calls.some((c) => String(c[0]).match(/due date moved/i))).toBe(true);
   });
@@ -150,7 +186,7 @@ describe("history", () => {
               task_blockage_id: "b0",
               resolved_at: "2026-09-10T08:00:00.000Z",
               resolved_by_name: "Kofi",
-              due_shift: "2 days",
+              due_shift_seconds: 2 * 86400,
               note: "Port terminal on strike",
             }),
           ],
@@ -159,5 +195,7 @@ describe("history", () => {
     );
     const past = screen.getByText(/Past blockages \(1\)/i);
     expect(past).toBeTruthy();
+    // Seconds from the server, said as a person says it (was "[object Object]").
+    expect(screen.getByText(/due date moved by 2 days/)).toBeTruthy();
   });
 });

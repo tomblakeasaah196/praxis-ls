@@ -3,7 +3,7 @@
  *
  * ── HIDDEN UNTIL TRUE ──────────────────────────────────────────────────────
  *
- * A task with no hold shows ONE affordance: `+ Add Blockage`. Nothing about
+ * A task with no hold shows ONE affordance: `Add Blockage`. Nothing about
  * blockages occupies the panel until somebody has one, because a permanent
  * "blockage" chrome on every task teaches people to skip over it — the same
  * reason a fire extinguisher is behind a door and not on the table. With a
@@ -11,14 +11,13 @@
  * line + since when): the fact is visible at a glance, the detail is one tap
  * away, and a panel holding a five-line hold story still fits on a phone.
  *
- * ── THE EXPLAINER: HOVER ON DESKTOP, ⓘ ON TOUCH ────────────────────────────
+ * ── THE EXPLAINER IS SAID ONCE, BEHIND THE ⓘ ──────────────────────────────
  *
- * The coaching sentence ("register it — it counts for your review even when
- * the task is overdue, and the due date moves when you resolve it") is a
- * hover tooltip on desktop and a tap-popover behind an ⓘ icon on touch,
- * because hover does not exist on the phones this ERP is actually used on.
- * Both drive the same popover state, so there is one explainer, not two
- * copies that can drift.
+ * The coaching sentence (register it: it counts for your review even when
+ * the task is overdue, and the due date moves when you resolve it) sits
+ * behind the house `<InfoHint>` beside the Add Blockage button. It used to be
+ * a hand-rolled hover tooltip AND a paragraph printed again in the composer:
+ * the same words twice, one copy of which a phone could not reach.
  *
  * ── RESOLVE MOVES THE DUE DATE ─────────────────────────────────────────────
  *
@@ -29,27 +28,53 @@
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Pill } from "@/components/ui/pill";
 import { Input } from "@/components/ui/input";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { EmployeePicker } from "@/components/employee-picker";
+import { AssigneePicker } from "../assignee-picker";
+import { assigneeLabel } from "../assignees";
 import { errMsg } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
 import { listChannels, type Channel } from "@/lib/smartcomm-api";
 import type { Audience, Task } from "../api";
 import { useRaiseBlockage, useResolveBlockage } from "../hooks";
 
-const EXPLAINER =
-  "Are you blocked in the execution of this file? Register the blockage: it counts " +
-  "for your performance review even when the task is overdue, and resolving it moves " +
-  "the due date by the time you were blocked.";
+/** "this file" only when there IS a file: a task with none is not one. */
+const explainer = (onFile: boolean) =>
+  `Are you blocked in the execution of ${onFile ? "this file" : "this task"}? Register the ` +
+  "blockage: it counts for your performance review even when the task is overdue, and " +
+  "resolving it moves the due date by the time you were blocked.";
+
+/** "2 days 4 hours", "3 hours", "20 minutes": how long a hold moved the due date. */
+function humanDuration(seconds: number): string {
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.round((seconds % 3600) / 60);
+  if (days) return hours ? `${plural(days, "day")} ${plural(hours, "hour")}` : plural(days, "day");
+  if (hours) return minutes ? `${plural(hours, "hour")} ${plural(minutes, "minute")}` : plural(hours, "hour");
+  return plural(minutes, "minute");
+}
 
 type Person = { user_id: string; name: string };
 type ChannelPick = { group_id: string; name: string };
 
-export function BlockageSection({ task, audience }: { task: Task; audience?: Audience }) {
+export function BlockageSection({
+  task,
+  audience,
+  readOnly = false,
+  timeZone,
+}: {
+  task: Task;
+  audience?: Audience;
+  /** No `edit` grant: the hold is shown, the Add and Resolve buttons are not. */
+  readOnly?: boolean;
+  /** The tenant's clock, so every time here reads as the business reads it. */
+  timeZone?: string;
+}) {
   const toast = useToast();
   const raise = useRaiseBlockage();
   const resolve = useResolveBlockage();
@@ -61,43 +86,7 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
   const [composing, setComposing] = React.useState(false);
   const [expanded, setExpanded] = React.useState(false);
   const [resolving, setResolving] = React.useState(false);
-  // Hover (desktop) and the ⓘ pin (touch) are SEPARATE states composing one
-  // visible popover. Merging them into a single toggle breaks on touch: a tap
-  // synthesises a mouseenter before the click, so "hover opens, click toggles"
-  // closes the popover the finger just asked for.
-  const [tipHover, setTipHover] = React.useState(false);
-  const [tipPinned, setTipPinned] = React.useState(false);
-  const tipOpen = tipHover || tipPinned;
-  const tipWrapRef = React.useRef<HTMLSpanElement>(null);
-
-  // Pinned tooltip must dismiss on outside tap/click or Escape — otherwise it
-  // stays permanently after the ⓘ is tapped (bug report Sept 20 screenshot:
-  // the EXPLAINER popover covered the panel and could not be closed without
-  // tapping ⓘ again). Hover alone is fine; only the pinned (touch) path
-  // needs the outside handler. Also cleans up on unmount.
-  React.useEffect(() => {
-    if (!tipPinned) return;
-    const onDocDown = (e: MouseEvent | TouchEvent) => {
-      const target = e.target as Node;
-      if (tipWrapRef.current && !tipWrapRef.current.contains(target)) {
-        setTipPinned(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setTipPinned(false);
-        setTipHover(false);
-      }
-    };
-    document.addEventListener("mousedown", onDocDown as unknown as EventListener);
-    document.addEventListener("touchstart", onDocDown as unknown as EventListener);
-    document.addEventListener("keydown", onKey as unknown as EventListener);
-    return () => {
-      document.removeEventListener("mousedown", onDocDown as unknown as EventListener);
-      document.removeEventListener("touchstart", onDocDown as unknown as EventListener);
-      document.removeEventListener("keydown", onKey as unknown as EventListener);
-    };
-  }, [tipPinned]);
+  const fmt = (value: string | null | undefined) => dateTimeFmt(value, timeZone);
 
   const [note, setNote] = React.useState("");
   const [eta, setEta] = React.useState("");
@@ -132,7 +121,7 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
     };
   }, [composing]);
 
-  if (!active && history.length === 0 && closed) return null;
+  if (!active && history.length === 0 && (closed || readOnly)) return null;
 
   const submitRaise = async () => {
     const trimmed = note.trim();
@@ -151,7 +140,7 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
       });
       toast.success(
         res.notified > 0
-          ? `Blockage registered. ${res.notified} ${res.notified === 1 ? "person" : "people"} told by notification and SmartComm${res.channels_posted.length ? `, ${res.channels_posted.length} channel(s) posted` : ""}.`
+          ? `Blockage registered. ${res.notified} ${res.notified === 1 ? "person" : "people"} told by notification and SmartComm${res.channels_posted.length ? `, ${res.channels_posted.length} ${res.channels_posted.length === 1 ? "channel" : "channels"} posted` : ""}.`
           : "Blockage registered. The task now carries the hold.",
       );
       setComposing(false);
@@ -175,7 +164,7 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
       });
       toast.success(
         res.new_due_at
-          ? `Blockage resolved. The due date moved to ${dateTimeFmt(res.new_due_at)} by the blocked time.`
+          ? `Blockage resolved. The due date moved to ${fmt(res.new_due_at)} by the blocked time.`
           : "Blockage resolved. The task is unblocked.",
       );
       setResolving(false);
@@ -187,7 +176,17 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
   };
 
   return (
-    <section aria-label="Blockages" className="space-y-2 rounded-lg border border-border p-3">
+    <section aria-labelledby={`blockages-${task.task_id}`} className="space-y-2 rounded-lg border border-border p-3">
+      {/* A visible heading, because the Blocked callout above sends the reader
+          to "Blockages below": a section it names has to be findable by name. */}
+      <div className="flex items-center gap-1">
+        <h3 id={`blockages-${task.task_id}`} className="text-sm font-medium">
+          Blockages
+        </h3>
+        {!active && !closed && !readOnly && (
+          <InfoHint label="About blockages">{explainer(Boolean(task.dossier_id))}</InfoHint>
+        )}
+      </div>
       {active ? (
         <>
           {/* THE COLLAPSED HEADER: the fact at a glance, the story one tap away. */}
@@ -200,7 +199,7 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
             <Pill tone="warn">Blocked</Pill>
             <span className="min-w-0 flex-1 truncate text-sm">{active.note}</span>
             <span className="micro shrink-0 text-muted-foreground">
-              {expanded ? "Collapse" : "Expand"} · since {dateTimeFmt(active.raised_at)}
+              {expanded ? "Collapse" : "Expand"} · since {fmt(active.raised_at)}
             </span>
           </button>
 
@@ -208,22 +207,22 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
             <div className="space-y-3">
               <p className="whitespace-pre-wrap text-sm">{active.note}</p>
               <p className="micro text-muted-foreground">
-                Raised by {active.raised_by_name || "someone"} · {dateTimeFmt(active.raised_at)}
+                Raised by {active.raised_by_name || "someone"} · {fmt(active.raised_at)}
                 {active.estimated_resolve_at && (
                   <>
                     {" · expected to clear "}
-                    {dateTimeFmt(active.estimated_resolve_at)}
+                    {fmt(active.estimated_resolve_at)}
                     {new Date(active.estimated_resolve_at).getTime() < Date.now() && " (forecast passed)"}
                   </>
                 )}
               </p>
 
-              {!closed &&
+              {!closed && !readOnly &&
                 (resolving ? (
                   <div className="space-y-2 rounded-md border border-border p-2">
                     <p className="text-sm">
                       Resolving moves the due date forward by the time you were blocked
-                      (since {dateTimeFmt(active.raised_at)}).
+                      (since {fmt(active.raised_at)}).
                     </p>
                     <Input
                       value={resolveNote}
@@ -233,7 +232,7 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
                     />
                     <div className="flex gap-2">
                       <Button size="sm" onClick={submitResolve} disabled={resolve.isPending}>
-                        Resolve blockage
+                        Resolve Blockage
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setResolving(false)}>
                         Cancel
@@ -242,56 +241,22 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
                   </div>
                 ) : (
                   <Button size="sm" variant="outline" onClick={() => setResolving(true)}>
-                    Resolve blockage
+                    Resolve Blockage
                   </Button>
                 ))}
             </div>
           )}
         </>
       ) : (
-        !closed && (
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Hover (desktop) and the ⓘ tap (touch) drive ONE popover state —
-                see the header: one explainer, two gestures. The span only
-                watches the pointer to auto-open/close on desktop; the ACCESS
-                path is the ⓘ button beside it, which is a real button and
-                carries aria-expanded — hover is an enhancement, never the
-                only way in. */}
-            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-            <span
-              ref={tipWrapRef}
-              className="relative inline-flex"
-              onMouseEnter={() => setTipHover(true)}
-              onMouseLeave={() => setTipHover(false)}
-            >
-              <Button size="sm" variant="outline" onClick={() => setComposing((v) => !v)}>
-                + Add Blockage
-              </Button>
-              <button
-                type="button"
-                aria-label="About blockages"
-                aria-expanded={tipOpen}
-                className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-border text-xs text-muted-foreground"
-                onClick={() => setTipPinned((v) => !v)}
-              >
-                i
-              </button>
-              {tipOpen && (
-                <span
-                  role="tooltip"
-                  className="absolute left-0 top-full z-10 mt-1 w-64 rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-md"
-                >
-                  {EXPLAINER}
-                </span>
-              )}
-            </span>
-          </div>
+        !closed && !readOnly && !composing && (
+          <Button size="sm" variant="outline" onClick={() => setComposing(true)}>
+            Add Blockage
+          </Button>
         )
       )}
 
       {composing && !active && (
         <div className="space-y-2 rounded-md border border-border p-2">
-          <p className="text-xs text-muted-foreground">{EXPLAINER}</p>
           <Textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -310,19 +275,18 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
             <p className="micro text-muted-foreground">
               Tell someone (they get a forced notification and a SmartComm message):
             </p>
-            <EmployeePicker
-              requireAccount
+            {/* The assignee lookup (active logins), not `/employees`, which
+                needs HR's grant and answered 403 to Operations (item 44). */}
+            <AssigneePicker
+              id="blockage-notify"
               label="Add Person"
-              exclude={new Set(people.map((p) => p.user_id))}
-              onPick={(emp) => {
-                const id = emp.account_user_id;
-                if (!id) return;
+              onPick={(a) =>
                 setPeople((prev) =>
-                  prev.some((p) => p.user_id === id)
+                  prev.some((p) => p.user_id === a.user_id)
                     ? prev
-                    : [...prev, { user_id: id, name: emp.full_name || emp.email || "Someone" }],
-                );
-              }}
+                    : [...prev, { user_id: a.user_id, name: assigneeLabel(a) }],
+                )
+              }
             />
             {people.map((p) => (
               <span key={p.user_id} className="mr-1 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
@@ -361,7 +325,7 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
           )}
           <div className="flex gap-2">
             <Button size="sm" onClick={submitRaise} disabled={raise.isPending}>
-              Register blockage
+              Register Blockage
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setComposing(false)}>
               Cancel
@@ -380,8 +344,9 @@ export function BlockageSection({ task, audience }: { task: Task; audience?: Aud
               <li key={b.task_blockage_id} className="rounded-md border border-border p-2">
                 <p className="text-sm">{b.note}</p>
                 <p className="micro text-muted-foreground">
-                  {dateTimeFmt(b.raised_at)} → {b.resolved_at ? dateTimeFmt(b.resolved_at) : "—"}
-                  {b.due_shift ? ` · due date moved by ${b.due_shift}` : ""}
+                  {fmt(b.raised_at)}
+                  {b.resolved_at ? ` → ${fmt(b.resolved_at)}` : ""}
+                  {b.due_shift_seconds ? ` · due date moved by ${humanDuration(b.due_shift_seconds)}` : ""}
                   {b.resolved_by_name ? ` · resolved by ${b.resolved_by_name}` : ""}
                 </p>
                 {b.resolve_note && <p className="text-xs text-muted-foreground">{b.resolve_note}</p>}

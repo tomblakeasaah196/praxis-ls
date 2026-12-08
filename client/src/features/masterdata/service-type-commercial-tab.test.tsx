@@ -168,7 +168,7 @@ describe("ServiceTypeCommercialTab", () => {
     expect(await screen.findByText("DEV-0001")).toBeInTheDocument();
     expect(screen.getByText("Bolloré Logistics")).toBeInTheDocument();
     // The subtotal is the SERVER's figure, not a sum of the loaded page.
-    expect(screen.getByText(/Quoted 2,146,500\.00 XAF/)).toBeInTheDocument();
+    expect(screen.getByText(/Quoted 2,146,500 XAF/)).toBeInTheDocument();
   });
 
   it("a refused block says so instead of rendering an empty table", async () => {
@@ -208,7 +208,7 @@ describe("ServiceTypeCommercialTab", () => {
     expect(screen.getAllByText("Restricted").length).toBeGreaterThanOrEqual(2);
     // `getAllByText`: KpiTile renders its value and repeats it in a `title`
     // for the truncated case, so the figure is legitimately in the tree twice.
-    expect(screen.getAllByText("2,146,500.00 XAF").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2,146,500 XAF").length).toBeGreaterThan(0);
     expect(screen.getAllByText("67%").length).toBeGreaterThan(0);
   });
 });

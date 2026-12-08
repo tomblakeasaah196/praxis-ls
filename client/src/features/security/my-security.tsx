@@ -77,6 +77,7 @@ import { OtpInput } from "@/components/ui/otp-input";
 import { Segmented, type SegmentedOption } from "@/components/ui/segmented";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Pill } from "@/components/ui/pill";
+import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { MySessions } from "./sessions";
@@ -231,12 +232,15 @@ export function MySecurityPage() {
   const [mfaMsg, setMfaMsg] = React.useState<Msg>(null);
   const mfaOn = !!mfa?.is_2fa_enabled;
 
+  /* A read that failed is NOT "off". It used to be drawn as off, so a person
+     whose authenticator was on was offered to set one up, and nobody could
+     tell an outage from an unprotected account. It is an error with a Retry. */
+  const [mfaLoadError, setMfaLoadError] = React.useState<string | null>(null);
   const loadMfa = React.useCallback(() => {
+    setMfaLoadError(null);
     getMfa()
       .then(setMfa)
-      .catch(() =>
-        setMfa({ is_2fa_enabled: false, mfa_frequency: "always", recovery_codes_remaining: 0 }),
-      );
+      .catch((e) => setMfaLoadError(errText(e)));
   }, []);
   React.useEffect(() => loadMfa(), [loadMfa]);
 
@@ -439,10 +443,13 @@ export function MySecurityPage() {
     [patchUser, email],
   );
 
+  // Same rule as the authenticator: a failed read is an error, never "no PIN".
+  const [pinLoadError, setPinLoadError] = React.useState<string | null>(null);
   const loadPin = React.useCallback(() => {
+    setPinLoadError(null);
     getQuickPin()
       .then(setPinStatus)
-      .catch(() => setPinStatus({ enabled: false, created_at: null, updated_at: null, last_used_at: null }));
+      .catch((e) => setPinLoadError(errText(e)));
   }, []);
   React.useEffect(() => loadPin(), [loadPin]);
 
@@ -474,7 +481,7 @@ export function MySecurityPage() {
     const ok = await confirm({
       title: "Turn off your Quick PIN?",
       body: "It will stop signing you in on every device. Your passkeys and password still work, and you can set a new PIN any time.",
-      confirmLabel: "Turn off Quick PIN",
+      confirmLabel: "Turn Off Quick PIN",
       destructive: true,
     });
     if (!ok) return;
@@ -538,7 +545,11 @@ export function MySecurityPage() {
    * session) is forgotten here, so the sign-in and lock screens stop leading
    * with it.
    */
+  // A failed read is an error, never "No passkeys yet.": the device store is
+  // pruned against this list, so treating an outage as empty forgot them too.
+  const [pkLoadError, setPkLoadError] = React.useState<string | null>(null);
   const loadPasskeys = React.useCallback(() => {
+    setPkLoadError(null);
     listPasskeys()
       .then((list) => {
         setPasskeys(list);
@@ -548,7 +559,7 @@ export function MySecurityPage() {
         if (list.length === 0) passkeyDeviceStore.remove(email);
         bumpDevice();
       })
-      .catch(() => setPasskeys([]));
+      .catch((e) => setPkLoadError(errText(e)));
   }, [email]);
   React.useEffect(() => loadPasskeys(), [loadPasskeys]);
 
@@ -582,7 +593,7 @@ export function MySecurityPage() {
       body: here
         ? `${bio} will stop signing you in here. Your PIN and password still work, and you can set a passkey up again any time.`
         : "That device will no longer be able to sign you in with it. Do this for a device you've lost or no longer use.",
-      confirmLabel: "Remove passkey",
+      confirmLabel: "Remove Passkey",
       destructive: true,
     });
     if (!ok) return;
@@ -647,7 +658,7 @@ export function MySecurityPage() {
                 disabled={avatarBusy}
                 trigger={
                   <span className="inline-flex h-9 items-center rounded-lg border px-3 text-sm no-underline">
-                    {avatarBusy ? "Uploading…" : "Change picture"}
+                    {avatarBusy ? "Uploading…" : "Change Picture"}
                   </span>
                 }
                 onPick={(files) => {
@@ -716,7 +727,7 @@ export function MySecurityPage() {
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                     Set up {bio} on this device
-                    <span className="status st-ok !py-0.5 !text-[9px]">recommended</span>
+                    <span className="status st-ok !py-0.5 !text-[9px]">Recommended</span>
                   </p>
                   {/* @prose:keep says what the button beside it buys. */}
                   <p className="text-xs text-muted-foreground">
@@ -725,14 +736,19 @@ export function MySecurityPage() {
                   </p>
                 </div>
                 <Button onClick={() => void onRegisterPasskey()} loading={pkBusy}>
-                  Set up {bio === "your passkey" ? "a passkey" : bio}
+                  {bio === "your passkey" ? "Set Up a Passkey" : `Set Up ${bio}`}
                 </Button>
               </div>
             )}
 
             <div className="mt-5 border-t pt-4">
               <p className="micro mb-2">Your passkeys</p>
-              {passkeys === null ? (
+              {pkLoadError ? (
+                <ErrorState
+                  message={pkLoadError}
+                  action={<Button variant="outline" size="sm" onClick={loadPasskeys}>{tr("Retry")}</Button>}
+                />
+              ) : passkeys === null ? (
                 <p className="text-sm text-muted-foreground">{tr("Loading…")}</p>
               ) : passkeys.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No passkeys yet.</p>
@@ -747,8 +763,8 @@ export function MySecurityPage() {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                               <span className="truncate">{c.label || "Passkey"}</span>
-                              {here && <span className="status st-ok !py-0.5 !text-[9px]">this device</span>}
-                              {c.backed_up && <span className="status st-mute !py-0.5 !text-[9px]">synced</span>}
+                              {here && <span className="status st-ok !py-0.5 !text-[9px]">This Device</span>}
+                              {c.backed_up && <span className="status st-mute !py-0.5 !text-[9px]">Synced</span>}
                             </div>
                             <div className="text-xs text-muted-foreground">
                               Added {dateFmt(c.created_at)}
@@ -874,7 +890,12 @@ export function MySecurityPage() {
               </InfoHint>
             }
           >
-            {mfa === null ? (
+            {mfaLoadError ? (
+              <ErrorState
+                message={mfaLoadError}
+                action={<Button variant="outline" size="sm" onClick={loadMfa}>{tr("Retry")}</Button>}
+              />
+            ) : mfa === null ? (
               <p className="text-sm text-muted-foreground">{tr("Loading…")}</p>
             ) : mfaStage === "codes" && newCodes ? (
               /* Shown ONCE. Nothing re-reads them, so the card says so at the
@@ -976,7 +997,7 @@ export function MySecurityPage() {
                     <div className="flex items-center gap-2 text-sm font-medium">
                       {tr("Authenticator")}
                       <Pill tone="ok" className="!py-0.5 !text-[9px]">
-                        {tr("on")}
+                        {tr("On")}
                       </Pill>
                     </div>
                     <div className="text-xs text-muted-foreground">
@@ -1024,7 +1045,12 @@ export function MySecurityPage() {
               </Callout>
             }
           >
-            {pinStatus === null ? (
+            {pinLoadError ? (
+              <ErrorState
+                message={pinLoadError}
+                action={<Button variant="outline" size="sm" onClick={loadPin}>{tr("Retry")}</Button>}
+              />
+            ) : pinStatus === null ? (
               <p className="text-sm text-muted-foreground">{tr("Loading…")}</p>
             ) : (
               <>
@@ -1033,7 +1059,7 @@ export function MySecurityPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 text-sm font-medium">
                         Your Quick PIN
-                        <span className="status st-ok !py-0.5 !text-[9px]">on · every device</span>
+                        <span className="status st-ok !py-0.5 !text-[9px]">On Every Device</span>
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {pinStatus.updated_at ? `Set ${dateFmt(pinStatus.updated_at)}` : "Set"}
@@ -1041,7 +1067,7 @@ export function MySecurityPage() {
                       </div>
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => void onRemovePin()}>
-                      Turn off
+                      Turn Off
                     </Button>
                   </div>
                 )}
@@ -1074,7 +1100,7 @@ export function MySecurityPage() {
                   {!pinWeak && pinMismatch && <p className="text-xs text-[rgb(var(--bad))]">The two PINs don&apos;t match.</p>}
                   <div className="flex flex-wrap items-center gap-3">
                     <Button type="submit" loading={pinBusy} disabled={!pinReady}>
-                      {hasPin ? "Change Quick PIN" : "Set up Quick PIN"}
+                      {hasPin ? "Change Quick PIN" : "Set Up Quick PIN"}
                     </Button>
                     {hasPin && (
                       <span className="text-xs text-muted-foreground">The old PIN stops working on every device.</span>

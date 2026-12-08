@@ -97,7 +97,7 @@ const reviewRespond = z
   .object({ agree: z.boolean(), comment: z.string().max(8000).optional() })
   .refine((v) => v.agree || !!(v.comment && v.comment.trim()), {
     path: ["comment"],
-    message: "Say why you disagree — this is the part that gets read later.",
+    message: "Say why you disagree. This is the part that gets read later.",
   });
 
 const scoreRun = z.object({ employee_id: z.string().guid().optional() });

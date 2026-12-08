@@ -45,6 +45,7 @@ import { cn } from "@/lib/cn";
 import { pageShell } from "@/lib/layout";
 import { useIsWide } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
@@ -56,9 +57,65 @@ import type { Audience } from "../api";
 import { AUDIENCE_LABEL } from "../labels";
 import { TaskBoard } from "./task-board";
 import { TaskDialog } from "./task-dialog";
-import { TaskList } from "./task-list";
+import { NO_FILTERS, TaskList } from "./task-list";
+import type { TaskListFilters } from "./task-list";
+import { TASK_PRIORITIES, TASK_STATUSES } from "../api";
+import type { TaskListState, TaskPriority, TaskSort, TaskStatus } from "../api";
 import { TaskPanel } from "./task-panel";
 import { useCan } from "@/lib/route-access";
+
+/*
+ * The List's filters live in the URL, like every other narrowing on this page.
+ *
+ * An Analytics figure opens this list with the filters it was counted under
+ * (`status`, `priority`, `sort`, and `state` / `completed_from` /
+ * `completed_to` / `has_file` for what it counted). Held in component state,
+ * the list ignored all of them and "17 overdue" opened every task. A value the
+ * page does not know is dropped rather than sent: the server would 422 it.
+ */
+const SORTS: TaskSort[] = ["due_asc", "due_desc", "created_desc", "priority_desc"];
+const STATES: TaskListState[] = ["open", "overdue", "blocked", "completed"];
+
+function pick<T extends string>(value: string | null, allowed: readonly T[]): T | "" {
+  return value && (allowed as readonly string[]).includes(value) ? (value as T) : "";
+}
+
+function readListFilters(params: URLSearchParams): TaskListFilters {
+  return {
+    status: pick<TaskStatus>(params.get("status"), TASK_STATUSES),
+    priority: pick<TaskPriority>(params.get("priority"), TASK_PRIORITIES),
+    sort: pick<TaskSort>(params.get("sort"), SORTS) || NO_FILTERS.sort,
+    state: pick<TaskListState>(params.get("state"), STATES),
+    completedFrom: params.get("completed_from"),
+    completedTo: params.get("completed_to"),
+    hasFile: params.get("has_file") === "true",
+  };
+}
+
+const LIST_PARAM: Record<keyof TaskListFilters, string> = {
+  status: "status",
+  priority: "priority",
+  sort: "sort",
+  state: "state",
+  completedFrom: "completed_from",
+  completedTo: "completed_to",
+  hasFile: "has_file",
+};
+
+function writeListFilters(
+  prev: URLSearchParams,
+  patch: Partial<TaskListFilters>,
+): URLSearchParams {
+  const next = new URLSearchParams(prev);
+  for (const [key, value] of Object.entries(patch) as [keyof TaskListFilters, unknown][]) {
+    const name = LIST_PARAM[key];
+    // The defaults are not written: a clean URL is the unfiltered list.
+    const empty = value === "" || value === null || value === false || (key === "sort" && value === NO_FILTERS.sort);
+    if (empty) next.delete(name);
+    else next.set(name, value === true ? "true" : String(value));
+  }
+  return next;
+}
 
 export function TasksPage() {
   const can = useCan("MOD-00A");
@@ -86,6 +143,12 @@ export function TasksPage() {
   // The search, in the URL like every other narrowing: it is one box for both
   // views, and a link to "the tasks about Brasseries" should open on them.
   const search = params.get("q") ?? "";
+  const listFilters = React.useMemo(() => readListFilters(params), [params]);
+  const changeListFilters = React.useCallback(
+    (patch: Partial<TaskListFilters>) =>
+      setParams((prev) => writeListFilters(prev, patch), { replace: true }),
+    [setParams],
+  );
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
 
@@ -107,6 +170,16 @@ export function TasksPage() {
   // would run that effect on every render.
   const offered = React.useMemo<Audience[]>(() => q.data?.audiences ?? ["mine"], [q.data]);
   const effective = q.data?.audience ?? audience;
+  // The file's reference, from any card on it: the board is already narrowed
+  // to that file, so every card carries the same one.
+  const boardFileRef = React.useMemo(() => {
+    if (!dossierId || !q.data?.board) return null;
+    for (const column of Object.values(q.data.board)) {
+      const hit = (column ?? []).find((t) => t.dossier_id === dossierId && t.dossier_ref);
+      if (hit) return hit.dossier_ref;
+    }
+    return null;
+  }, [dossierId, q.data]);
 
   // A deep link (`?task=<id>`) opens the panel on arrival, then the parameter
   // is stripped so a refresh does not reopen what the user has since closed.
@@ -190,10 +263,12 @@ export function TasksPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
+        eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title="Tasks"
         description="What has to happen, in the order it has to happen in. Drag a card to move it, or use the Move menu."
         action={can("create") && <Button onClick={() => setCreateOpen(true)}>New Task</Button>}
       />
+      <HubTabs />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented
@@ -232,6 +307,32 @@ export function TasksPage() {
           className="ml-auto max-w-md"
         />
       </div>
+
+      {/* The board honours the file and person a drill-down arrived with, so
+          it says so (audit item 22): a narrowing the reader cannot see is a
+          board that looks wrong. The List view draws its own. */}
+      {view === "board" && (dossierId || assignedTo) && (
+        <ul className="mb-4 flex flex-wrap items-center gap-2" aria-label="Board narrowed to">
+          {dossierId && (
+            <li className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
+              <span className="micro">Operations File</span>
+              <span className="num">{boardFileRef ?? "Selected file"}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => chooseFile(null)}>
+                Clear
+              </Button>
+            </li>
+          )}
+          {assignedTo && (
+            <li className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
+              <span className="micro">Assigned To</span>
+              <span>{assignedTo === "me" ? "Me" : assigneeName || "Selected employee"}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={clearAssignee}>
+                Clear
+              </Button>
+            </li>
+          )}
+        </ul>
+      )}
 
       {q.error ? (
         <ScreenError message={q.error.message} what="Your tasks" onRetry={() => void q.refetch()} />
@@ -280,6 +381,8 @@ export function TasksPage() {
               assigneeName={assigneeName}
               onAssigneeClear={clearAssignee}
               onDossierChange={chooseFile}
+              filters={listFilters}
+              onFiltersChange={changeListFilters}
             />
           )}
 
@@ -296,7 +399,12 @@ export function TasksPage() {
               aria-label="Task"
               className="min-w-0 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto"
             >
-              <TaskPanel taskId={selectedId} onClose={closeTask} audience={effective} />
+              <TaskPanel
+                taskId={selectedId}
+                onClose={closeTask}
+                audience={effective}
+                onOpenChild={setSelectedId}
+              />
             </aside>
           )}
         </div>
@@ -317,7 +425,14 @@ export function TasksPage() {
           placement="right"
           bodyClassName="p-0"
         >
-          {selectedId && <TaskPanel taskId={selectedId} onClose={closeTask} audience={effective} />}
+          {selectedId && (
+            <TaskPanel
+              taskId={selectedId}
+              onClose={closeTask}
+              audience={effective}
+              onOpenChild={setSelectedId}
+            />
+          )}
         </Dialog>
       )}
 

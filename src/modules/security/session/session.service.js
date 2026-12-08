@@ -20,12 +20,36 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const repo = require("./session.repo");
 const events = require("./session.events");
+const { labelFromUserAgent } = require("../app_user/webauthn.service");
 
 const crud = makeService({ repo, moduleKey: events.MODULE, entity: "session", events });
 
-/** One page of the caller's own sessions: { rows, total }. */
-function mine(client, actor, query = {}) {
-  return repo.listForUser(client, actor.user_id, query);
+/**
+ * A device in words ("Chrome on Windows"), from the label the person gave it
+ * or else the user agent. Null when neither says anything, so the screen can
+ * fall back to the raw string rather than print a guess.
+ */
+function deviceOf(row) {
+  if (row.device_label) return row.device_label;
+  if (!row.user_agent) return null;
+  const label = labelFromUserAgent(row.user_agent);
+  return label === "This device" ? null : label;
+}
+
+/**
+ * One page of the caller's own sessions: { rows, total }.
+ *
+ * Each row says whether it is the session making this request (`current`), so
+ * My Security can mark "This Device" and not offer to revoke it: revoking your
+ * own session from the list signed you out mid-click.
+ */
+async function mine(client, actor, query = {}) {
+  const page = await repo.listForUser(client, actor.user_id, query);
+  const here = actor.session_id || null;
+  return {
+    ...page,
+    rows: page.rows.map((r) => ({ ...r, current: !!here && r.session_id === here, device: deviceOf(r) })),
+  };
 }
 
 async function kill(client, { id, actor }) {
@@ -74,7 +98,8 @@ async function kill(client, { id, actor }) {
 
 /** Revoke ALL of the caller's own sessions (log out everywhere). */
 async function killAllMine(client, actor) {
-  const ids = await repo.killAllForUser(client, actor.user_id, actor.user_id);
+  // The session pressing the button stays: "Revoke All Others" means others.
+  const ids = await repo.killAllForUser(client, actor.user_id, actor.user_id, { except: actor.session_id || null });
   for (const id of ids) {
     await sessionStore.removeSession(id, actor.user_id);
   }

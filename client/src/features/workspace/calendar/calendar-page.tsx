@@ -13,6 +13,7 @@
  * A month is the wrong zoom for "what am I doing this week". The view toggle
  * switches the same data between the month grid and a seven-day agenda, and the
  * navigation arrows move by whichever unit is showing — a month, or a week.
+ * Weeks run Monday to Sunday (D3), in the grid, the week view and the label.
  *
  * ── THE WINDOW FOLLOWS THE VIEW ────────────────────────────────────────────
  *
@@ -29,15 +30,14 @@ import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
-import { EmptyState, LoadingRow } from "@/components/ui/states";
+import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { ScreenError } from "@/components/connection/screen-error";
 import {
   useDeadlines,
-  useEvent,
   useEvents,
   useWorkspaceContext,
 } from "../hooks";
-import type { CalendarEvent } from "../api";
 import { SearchField } from "../search-field";
 import { tr } from "@/lib/i18n";
 import { matchesDeadline, matchesEvent } from "./search";
@@ -104,7 +104,12 @@ export function CalendarPage() {
     }
   }, [contextQ.data?.timeZone, cursor, dateParam]);
 
-  const [selected, setSelected] = React.useState<CalendarEvent | null>(null);
+  // The event the dialog shows, by id: the dialog reads its detail (guests,
+  // reminders, what this reader may do) rather than trusting a list row.
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const openEvent = React.useCallback((e: { calendar_event_id: string }) => {
+    setSelectedId(e.calendar_event_id);
+  }, []);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [defaultDay, setDefaultDay] = React.useState<string | null>(null);
   // The day's own sheet — what the tap on a cell means now, on every viewport:
@@ -150,21 +155,18 @@ export function CalendarPage() {
     return allDeadlines.filter((d) => matchesDeadline(d, needle));
   }, [allDeadlines, needle]);
 
-  // A deep link (`?event=<id>`) selects from the visible range or fetches the
-  // record directly when it is outside that range, then is stripped so a
-  // refresh does not reopen what the user has since closed.
+  // A deep link (`?event=<id>`, from Today, a notification or a reminder)
+  // opens that event whatever range is showing: the dialog reads it by id.
+  // The parameter is then stripped so a refresh does not reopen what the user
+  // has since closed.
   const deepEventId = params.get("event");
-  const listedEvent =
-    events.find((e) => e.calendar_event_id === deepEventId) ?? null;
-  const selectedQ = useEvent(deepEventId && !listedEvent ? deepEventId : null);
   React.useEffect(() => {
-    const hit = listedEvent ?? selectedQ.data;
-    if (!deepEventId || !hit) return;
-    setSelected(hit);
+    if (!deepEventId) return;
+    setSelectedId(deepEventId);
     const next = new URLSearchParams(params);
     next.delete("event");
     setParams(next, { replace: true });
-  }, [deepEventId, listedEvent, params, selectedQ.data, setParams]);
+  }, [deepEventId, params, setParams]);
 
   function chooseView(next: View) {
     if (next === "week") params.set("view", "week");
@@ -193,20 +195,23 @@ export function CalendarPage() {
 
   const label =
     view === "week"
-      ? `${week[0].getDate()} ${MON[week[0].getMonth()]} – ${week[6].getDate()} ${MON[week[6].getMonth()]} ${week[6].getFullYear()}`
+      ? `${week[0].getDate()} ${MON[week[0].getMonth()]} to ${week[6].getDate()} ${MON[week[6].getMonth()]} ${week[6].getFullYear()}`
       : `${MONTHS[month]} ${year}`;
 
+  const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const inMonth = (e: { start_at: string }) =>
+    tenantDay(e.start_at, timeZone).slice(0, 7) === monthKey;
   const monthEvents = events
-    .filter(
-      (e) =>
-        tenantDay(e.start_at, timeZone).slice(0, 7) ===
-        `${year}-${String(month + 1).padStart(2, "0")}`,
-    )
+    .filter(inMonth)
     .sort((a, b) => a.start_at.localeCompare(b.start_at));
+  // Whether the month holds anything BEFORE the filter: the grid's window
+  // spills into the neighbouring months, so "the window has events" is not
+  // "this month has events", and the empty agenda must say which it is.
+  const monthHasEvents = allEvents.some(inMonth);
 
   function openNew(day?: string) {
     setDefaultDay(day ?? tenantToday(timeZone));
-    setSelected(null);
+    setSelectedId(null);
     setDialogOpen(true);
   }
 
@@ -224,10 +229,12 @@ export function CalendarPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
+        eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title="Calendar"
         description="Appointments, deadlines and meetings: the dated half of your workspace."
-        action={can("create") && <Button onClick={() => openNew()}>New event</Button>}
+        action={can("create") && <Button onClick={() => openNew()}>New Event</Button>}
       />
+      <HubTabs />
 
       {contextQ.error && (
         <ScreenError
@@ -252,7 +259,9 @@ export function CalendarPage() {
       )}
       <>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          {/* Full width on a phone, so the label shrinks rather than pushing
+              the row past a 390px screen. */}
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
             <Button
               size="sm"
               variant="outline"
@@ -261,7 +270,7 @@ export function CalendarPage() {
             >
               ‹
             </Button>
-            <h2 className="min-w-[11rem] text-center text-sm font-medium">
+            <h2 className="min-w-0 flex-1 truncate text-center text-sm font-medium sm:min-w-[11rem] sm:flex-none">
               {label}
             </h2>
             <Button
@@ -280,10 +289,12 @@ export function CalendarPage() {
                 if (day) moveCursor(day);
               }}
             >
-              {view === "week" ? "This week" : "This month"}
+              {view === "week" ? "This Week" : "This Month"}
             </Button>
           </div>
-          <div className="flex items-center gap-2">
+          {/* Wraps on a phone: the match count drops under the box rather
+              than pushing the row past the screen's edge. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <SearchField
               id="calendar-filter"
               value={filter}
@@ -318,7 +329,7 @@ export function CalendarPage() {
             timeZone={timeZone}
             loading={q.isLoading || dq.isLoading}
             onSelectDay={openDayAgenda}
-            onSelectEvent={setSelected}
+            onSelectEvent={openEvent}
             onSelectDeadline={(d) =>
               navigate(`/workspace/tasks?task=${d.task_id}`)
             }
@@ -333,24 +344,44 @@ export function CalendarPage() {
               timeZone={timeZone}
               loading={q.isLoading || dq.isLoading}
               onSelectDay={openDayAgenda}
-              onSelectEvent={setSelected}
+              onSelectEvent={openEvent}
               onSelectDeadline={(d) =>
                 navigate(`/workspace/tasks?task=${d.task_id}`)
               }
             />
 
             <Panel
-              title={`${MONTHS[month]} agenda`}
+              title={`${MONTHS[month]} Agenda`}
               subtitle={`${monthEvents.length} event${monthEvents.length === 1 ? "" : "s"}`}
               className="mt-4"
             >
               {q.isLoading ? (
                 <LoadingRow label="Loading events…" />
+              ) : q.error ? (
+                // The read failed: "nothing booked" would be a claim about a
+                // diary nobody has read (audit item 36).
+                <ErrorState
+                  message="Your events could not be loaded, so this list may be missing some."
+                  action={
+                    <Button variant="outline" size="sm" onClick={() => void q.refetch()}>
+                      Retry
+                    </Button>
+                  }
+                />
+              ) : monthEvents.length === 0 && needle && monthHasEvents ? (
+                <EmptyState
+                  title="No events match the filter"
+                  action={
+                    <Button variant="outline" onClick={() => setFilter("")}>
+                      Clear Filter
+                    </Button>
+                  }
+                />
               ) : monthEvents.length === 0 ? (
                 <EmptyState
                   title="Nothing booked this month"
-                  hint="Click any day on the grid to put something in the diary."
-                  action={can("create") && <Button onClick={() => openNew()}>New event</Button>}
+                  hint={can("create") ? "Tap a day to see it, or press New Event." : "Tap a day to see it."}
+                  action={can("create") && <Button onClick={() => openNew()}>New Event</Button>}
                 />
               ) : (
                 <ul className="divide-y">
@@ -358,7 +389,7 @@ export function CalendarPage() {
                     <li key={e.calendar_event_id}>
                       <button
                         type="button"
-                        onClick={() => setSelected(e)}
+                        onClick={() => openEvent(e)}
                         className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left transition-colors hover:bg-accent"
                       >
                         <span className="num w-28 shrink-0 text-sm">
@@ -391,12 +422,12 @@ export function CalendarPage() {
       </>
 
       <EventDialog
-        open={dialogOpen || !!selected}
+        open={dialogOpen || !!selectedId}
         onClose={() => {
           setDialogOpen(false);
-          setSelected(null);
+          setSelectedId(null);
         }}
-        event={selected}
+        eventId={selectedId}
         defaultDay={defaultDay}
       />
 
@@ -406,9 +437,10 @@ export function CalendarPage() {
         events={events}
         deadlines={deadlines}
         timeZone={timeZone}
+        canCreate={Boolean(can("create"))}
         onOpenEvent={(e) => {
           setAgendaDay(null);
-          setSelected(e);
+          openEvent(e);
         }}
         onOpenDeadline={(d) => navigate(`/workspace/tasks?task=${d.task_id}`)}
         onNewEvent={(day) => {

@@ -224,7 +224,7 @@ export function RecentActivity({ tight = false }: { tight?: boolean }) {
     // `tight` drops the vertical rhythm this widget carries for the wide
     // Control-Tower layout, so it can sit flush in a narrower grid column
     // (My Workspace → Today) beside the day list without a stray top gap.
-    <section aria-label={tr("Recent activity")} className={tight ? "" : "mb-5"}>
+    <section aria-label={tr("Recent Activity")} className={tight ? "" : "mb-5"}>
       <div
         className={cn(
           "mb-3 flex items-baseline justify-between gap-3",
@@ -232,7 +232,7 @@ export function RecentActivity({ tight = false }: { tight?: boolean }) {
         )}
       >
         <h2 className="text-title font-semibold tracking-tight">
-          Recent activity
+          {tr("Recent Activity")}
         </h2>
         <span className="micro uppercase tracking-wide text-muted-foreground">
           {sectionMeta}

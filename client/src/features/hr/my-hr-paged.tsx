@@ -14,6 +14,7 @@
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
@@ -134,7 +135,14 @@ export function PagedView<T>({
       )}
 
       {list.error ? (
-        <ErrorState message={list.error} />
+        <ErrorState
+          message={list.error}
+          action={
+            <Button size="sm" variant="outline" onClick={list.reload}>
+              {tr("Retry")}
+            </Button>
+          }
+        />
       ) : !rows.length && !list.loading ? (
         <EmptyState title={filtered ? emptyFiltered : empty} />
       ) : (

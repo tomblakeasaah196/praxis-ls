@@ -161,7 +161,7 @@ function AttendanceKpis({ k }: { k: api.AttendanceTotals }) {
         tone={k.absent_days ? "bad" : "ok"}
       />
       <KpiTile
-        label={tr("On site")}
+        label={tr("On Site")}
         value={<Pct value={k.on_site_pct} />}
         /* A no-GPS punch is not counted as off-site — saying how many there
            were is the honest way to show the figure's own coverage. */
@@ -254,7 +254,7 @@ function Heatmap({ cells }: { cells: api.AttendanceHeatCell[] }) {
                   <span
                     key={di}
                     className={cn("h-3 w-3 rounded-[2px]", tone.cls)}
-                    title={`${c.date} — ${tone.label} · ${detail}`}
+                    title={`${c.date}: ${tone.label} · ${detail}`}
                   />
                 );
               })}
@@ -291,19 +291,26 @@ function DayTable({
 }) {
   return (
     <div className="lux-card overflow-hidden">
-      <div className="max-h-[52vh] overflow-auto">
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-[rgb(var(--surface))]">
+      {/* Seven columns do not fit a phone. They scroll sideways inside this
+          box, deliberately, with the date frozen at the left (`table-frozen`,
+          the same treatment `<Table freezeFirstColumn>` gives), so every row
+          keeps the day it belongs to while the times scroll past. The header
+          is `bg-secondary`, the colour the frozen header cell is given, so the
+          rows scroll under one solid band (it named `--surface`, which no
+          theme defines, and was see-through). */}
+      <div className="table-frozen max-h-[52vh] overflow-auto">
+        <table className="w-full min-w-[40rem] text-sm">
+          <thead className="sticky top-0 z-10 bg-secondary">
             <tr className="border-b text-left">
               <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Date")}</th>
               {showEmployee && (
                 <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Employee")}</th>
               )}
               <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Status")}</th>
-              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Clock in")}</th>
-              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Clock out")}</th>
+              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Clock In")}</th>
+              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Clock Out")}</th>
               <th className="whitespace-nowrap px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Late")}</th>
-              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("On site")}</th>
+              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("On Site")}</th>
               <th className="whitespace-nowrap px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Deduction")}</th>
               {canDecide && (
                 <th className="px-3 py-2">
@@ -395,9 +402,11 @@ function DayTable({
 
 function CompareTable({ rows }: { rows: api.AttendanceAnalytics["byEmployee"] }) {
   return (
-    <div className="lux-card overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
+    // Seven columns, like the day table: on a phone they scroll sideways with
+    // the person's name frozen at the left, so a figure keeps its owner.
+    <div className="lux-card table-frozen overflow-x-auto">
+      <table className="w-full min-w-[40rem] text-sm">
+        <thead className="bg-secondary">
           <tr className="border-b text-left">
             <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Employee")}</th>
             <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Department")}</th>

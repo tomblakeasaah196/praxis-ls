@@ -143,6 +143,15 @@ describe("FileLinkField — the stage set", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: "Milestones" })).toBeNull());
   });
 
+  it("labels the picker \"Operations File\", as the panel, list and board chip name it", async () => {
+    // Chrome is Title Case (rule six), and the same thing has one name across
+    // the area: the field read "Operations file" beside a panel that said
+    // "Operations File" (audit item 29).
+    render(<Harness initial={EMPTY_LINK} />);
+    expect(screen.getByText("Operations File")).toBeTruthy();
+    expect(screen.queryByText("Operations file")).toBeNull();
+  });
+
   it("a file with no chain offers no stage control", async () => {
     milestonesByDossier.mockResolvedValue([]);
     render(<Harness initial={LINKED} />);

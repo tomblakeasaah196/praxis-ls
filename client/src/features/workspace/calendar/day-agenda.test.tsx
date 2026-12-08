@@ -165,13 +165,20 @@ describe("DayAgenda — the tenant's day, not the server's", () => {
     view({ events: [], deadlines: [] });
     expect(screen.getByText("Nothing on this day yet")).toBeTruthy();
     expect(screen.getByLabelText("Quick add: an all-day event")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New event on this day" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New Event on This Day" })).toBeTruthy();
   });
 
   it("the New-event path is explicitly named and carries the day", () => {
     const { onNewEvent } = view();
-    fireEvent.click(screen.getByRole("button", { name: "New event on this day" }));
+    fireEvent.click(screen.getByRole("button", { name: "New Event on This Day" }));
     expect(onNewEvent).toHaveBeenCalledWith("2026-09-15");
+  });
+
+  it("offers no way to create to a reader without MOD-00A create (audit item 37)", () => {
+    view({ canCreate: false, events: [], deadlines: [] });
+    expect(screen.getByText("Nothing on this day yet")).toBeTruthy();
+    expect(screen.queryByLabelText("Quick add: an all-day event")).toBeNull();
+    expect(screen.queryByRole("button", { name: "New Event on This Day" })).toBeNull();
   });
 
   it("is axe-clean", async () => {

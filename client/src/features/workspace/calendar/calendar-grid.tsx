@@ -1,13 +1,13 @@
 /**
  * The month grid — one cell per day, the day's events as chips.
  *
- * ── WHY THE GRID IS BUILT FROM A SUNDAY-START 6×7 ──────────────────────────
+ * ── WHY THE GRID IS BUILT FROM A MONDAY-START 6×7 ──────────────────────────
  *
  * A month view that changes height between months makes the whole page jump
  * when you press "next", and a 5-row month leaves the layout a different size
  * from a 6-row one. Six weeks is always enough (a 31-day month starting on a
- * Saturday needs six) and always the same shape, so navigation moves the
- * contents and not the frame.
+ * Sunday needs six) and always the same shape, so navigation moves the
+ * contents and not the frame. Weeks start on Monday (D3).
  *
  * ── WHY AN EVENT APPEARS ON EVERY DAY IT SPANS ─────────────────────────────
  *
@@ -117,19 +117,26 @@ export function CalendarGrid({
             // that leaves a screen reader announcing "a day button" over the
             // guest list. The day button opens the day's own agenda;
             // everything inside the cell is one honest control at a time.
+            //
+            // On a phone the chips are hidden and the cell holds only dots,
+            // so the day button's ::after stretches over the whole cell: a tap
+            // anywhere in it opens the day, and it is still ONE button with
+            // nothing nested in it. From `sm` up the stretch is off and the
+            // chips are their own buttons again.
             <div
               key={iso}
               className={cn(
-                "min-h-[5.5rem] border-b border-r p-1.5 align-top transition-colors hover:bg-accent/40 sm:min-h-[7rem]",
+                "relative min-h-[5.5rem] border-b border-r p-1.5 align-top transition-colors hover:bg-accent/40 sm:min-h-[7rem]",
                 !inMonth && "bg-muted/20 opacity-50",
               )}
             >
               <button
                 type="button"
                 onClick={() => onSelectDay(iso)}
-                aria-label={`Open ${readableDay(date)} — ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}${dayDue.length ? `, ${dayDue.length} deadline${dayDue.length === 1 ? "" : "s"}` : ""}`}
+                aria-label={`Open ${readableDay(date)}: ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}${dayDue.length ? `, ${dayDue.length} deadline${dayDue.length === 1 ? "" : "s"}` : ""}`}
                 className={cn(
                   "num mb-1 inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "after:absolute after:inset-0 after:content-[''] sm:after:hidden",
                   isToday && "bg-primary font-semibold text-primary-foreground hover:bg-primary/90",
                 )}
               >

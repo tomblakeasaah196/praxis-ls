@@ -1865,7 +1865,9 @@
         "my_deadlines",
         "create_task",
         "update_task",
-        "change_task_status"
+        "change_task_status",
+        "delete_task",
+        "find_assignees"
       ],
       "title_fr": "Tâches"
     },
@@ -1884,7 +1886,8 @@
         "list_my_events",
         "get_my_event",
         "create_calendar_event",
-        "update_calendar_event"
+        "update_calendar_event",
+        "delete_calendar_event"
       ],
       "title_fr": "Calendrier"
     },

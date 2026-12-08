@@ -16,6 +16,7 @@
 const { asyncHandler } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 const service = require("./tasks.service");
+const { readPermissions } = require("../../../middleware/rbac");
 
 /**
  * Who is asking, and how far their reach goes.
@@ -55,6 +56,11 @@ const listTasks = asyncHandler(async (req, res) => {
       // 422: the answer looks complete.
       dossier_id: q.dossier_id,
       milestone_instance_id: q.milestone_instance_id,
+      // What an Analytics figure counted, so a drill-down opens those rows.
+      state: q.state,
+      completed_from: q.completed_from,
+      completed_to: q.completed_to,
+      has_file: q.has_file,
       entity: q.entity_type && q.entity_id ? { entity_type: q.entity_type, entity_id: q.entity_id } : null,
     }),
   );
@@ -99,6 +105,18 @@ const getDay = asyncHandler(async (req, res) => {
     data: await req.tenantDb((c) =>
       service.dayTimeline(c, ctxOf(req), { from, to, audience: req.query.audience }),
     ),
+  });
+});
+
+/**
+ * Who a task can be handed to (audit item 44): active logins, id and name.
+ * The task dialog's assignee picker and the Analytics employee filter read
+ * this rather than `/employees`, which needs the employee master's grant.
+ */
+const listAssignees = asyncHandler(async (req, res) => {
+  const q = req.query;
+  res.json({
+    data: await req.tenantDb((c) => service.listAssignees(c, { q: q.q, limit: q.limit, offset: q.offset })),
   });
 });
 
@@ -161,8 +179,16 @@ const changeStatus = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * Delete: the creator, or a holder of MOD-00A delete (D1). The route lets
+ * every `edit` holder through, so the real `delete` grant is read here and the
+ * service decides with the task in hand (`assertCanDeleteTask`).
+ */
 const deleteTask = asyncHandler(async (req, res) => {
-  await req.tenantDb((c) => service.deleteTask(c, ctxOf(req), req.params.id));
+  const [canDelete] = await readPermissions(req, [["MOD-00A", "delete"]]);
+  await req.tenantDb((c) =>
+    service.deleteTask(c, { ...ctxOf(req), can_delete: canDelete }, req.params.id),
+  );
   res.status(204).end();
 });
 
@@ -313,20 +339,39 @@ const listEvents = asyncHandler(async (req, res) => {
   res.json({ data: await req.tenantDb((c) => service.listEvents(c, ctxOf(req), { ...q, from, to })) });
 });
 
+/**
+ * The caller's context plus whether they hold MOD-00A `delete` (D1).
+ *
+ * The DELETE route is guarded with `edit` so an event's organiser reaches the
+ * service whatever their role; the service then lets the organiser through
+ * and asks everybody else for the delete grant itself, which
+ * `requirePermission` does not leave on `req`. The detail read carries the
+ * same answer as `can_delete`, so the dialog offers Delete only to someone
+ * the server will let use it.
+ */
+const eventCtxOf = async (req) => {
+  const [canDelete] = await readPermissions(req, [["MOD-00A", "delete"]]);
+  return { ...ctxOf(req), can_delete_events: canDelete === true };
+};
+
 const getEvent = asyncHandler(async (req, res) => {
-  res.json({ data: await req.tenantDb((c) => service.getEvent(c, ctxOf(req), req.params.id)) });
+  const ctx = await eventCtxOf(req);
+  res.json({ data: await req.tenantDb((c) => service.getEvent(c, ctx, req.params.id)) });
 });
 
 const createEvent = asyncHandler(async (req, res) => {
-  res.status(201).json({ data: await req.tenantDb((c) => service.createEvent(c, ctxOf(req), req.body)) });
+  const ctx = await eventCtxOf(req);
+  res.status(201).json({ data: await req.tenantDb((c) => service.createEvent(c, ctx, req.body)) });
 });
 
 const updateEvent = asyncHandler(async (req, res) => {
-  res.json({ data: await req.tenantDb((c) => service.updateEvent(c, ctxOf(req), req.params.id, req.body)) });
+  const ctx = await eventCtxOf(req);
+  res.json({ data: await req.tenantDb((c) => service.updateEvent(c, ctx, req.params.id, req.body)) });
 });
 
 const deleteEvent = asyncHandler(async (req, res) => {
-  await req.tenantDb((c) => service.deleteEvent(c, ctxOf(req), req.params.id));
+  const ctx = await eventCtxOf(req);
+  await req.tenantDb((c) => service.deleteEvent(c, ctx, req.params.id));
   res.status(204).end();
 });
 
@@ -406,6 +451,7 @@ async function tenantMonthWindow(client) {
 
 module.exports = {
   listTasks, getBoard, getDay, getDeadlines, getTask, createTask, updateTask, changeStatus, deleteTask,
+  listAssignees,
   addSubtask, patchSubtask, deleteSubtask, addWatcher, removeWatcher,
   addChildTask, addDependency, removeDependency, overrideDependency, pingTask,
   raiseBlockage, resolveBlockage, getAnalytics,

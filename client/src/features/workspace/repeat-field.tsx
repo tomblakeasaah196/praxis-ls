@@ -21,6 +21,7 @@ import {
   REPEAT_KINDS,
   WEEKDAY_OPTIONS,
   buildRule,
+  intervalUnit,
   parseRule,
   repeatStateFromDue,
   type RepeatState,
@@ -52,6 +53,19 @@ export function RepeatField({
     onChange(buildRule(next));
   }
 
+  // The two number boxes keep what is TYPED, so the box can be empty while a
+  // person replaces "1" with "12" (it used to snap back to 1 on the first
+  // backspace). The value is checked and committed on blur; a typed number in
+  // range is committed at once so the rule never lags the box.
+  const [intervalText, setIntervalText] = React.useState(String(state.interval));
+  const [monthDayText, setMonthDayText] = React.useState(String(state.monthDay ?? 1));
+  React.useEffect(() => setIntervalText(String(state.interval)), [state.interval]);
+  React.useEffect(() => setMonthDayText(String(state.monthDay ?? 1)), [state.monthDay]);
+  const inRange = (text: string, max: number) => {
+    const n = Number(text);
+    return text.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= max ? n : null;
+  };
+
   return (
     <div className="space-y-3">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -70,19 +84,32 @@ export function RepeatField({
         </Field>
 
         {state.kind !== "none" && (
-          <Field label="Every" htmlFor={`${idPrefix}-repeat-interval`} hint="How many apart.">
-            <Input
-              id={`${idPrefix}-repeat-interval`}
-              type="number"
-              min={1}
-              max={366}
-              value={String(state.interval)}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                update({ interval: Number.isInteger(n) && n >= 1 && n <= 366 ? n : 1 });
-              }}
-            />
-          </Field>
+          // The unit sits BESIDE the Field, not inside it: Field lends its id
+          // to its single child, so a wrapper there would carry the input's id.
+          <div className="flex items-end gap-2">
+            <Field label="Every" htmlFor={`${idPrefix}-repeat-interval`} className="min-w-0 flex-1">
+              <Input
+                id={`${idPrefix}-repeat-interval`}
+                type="number"
+                min={1}
+                max={366}
+                value={intervalText}
+                onChange={(e) => {
+                  setIntervalText(e.target.value);
+                  const n = inRange(e.target.value, 366);
+                  if (n !== null) update({ interval: n });
+                }}
+                onBlur={() => {
+                  const n = inRange(intervalText, 366);
+                  if (n === null) setIntervalText(String(state.interval));
+                }}
+              />
+            </Field>
+            {/* The unit, so "Every 2" reads as "Every 2 weeks". */}
+            <span className="shrink-0 pb-2 text-sm text-muted-foreground">
+              {intervalUnit(state.kind, inRange(intervalText, 366) ?? state.interval)}
+            </span>
+          </div>
         )}
       </div>
 
@@ -103,16 +130,20 @@ export function RepeatField({
       )}
 
       {state.kind === "monthly" && (
-        <Field label="On Day" htmlFor={`${idPrefix}-repeat-monthday`} hint="Months without that day are skipped.">
+        <Field label="On Day" htmlFor={`${idPrefix}-repeat-monthday`} about="Months without that day are skipped.">
           <Input
             id={`${idPrefix}-repeat-monthday`}
             type="number"
             min={1}
             max={31}
-            value={String(state.monthDay ?? 1)}
+            value={monthDayText}
             onChange={(e) => {
-              const n = Number(e.target.value);
-              update({ monthDay: Number.isInteger(n) && n >= 1 && n <= 31 ? n : 1 });
+              setMonthDayText(e.target.value);
+              const n = inRange(e.target.value, 31);
+              if (n !== null) update({ monthDay: n });
+            }}
+            onBlur={() => {
+              if (inRange(monthDayText, 31) === null) setMonthDayText(String(state.monthDay ?? 1));
             }}
           />
         </Field>
@@ -122,7 +153,7 @@ export function RepeatField({
         <Field
           label="Until"
           htmlFor={`${idPrefix}-repeat-until`}
-          hint="Leave empty to keep repeating until you stop it."
+          about="Leave empty to keep repeating until you stop it."
         >
           <DateField
             id={`${idPrefix}-repeat-until`}

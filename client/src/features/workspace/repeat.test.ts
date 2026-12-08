@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRule, describeRule, parseRule, repeatStateFromDue } from "./repeat";
+import { buildRule, describeRule, intervalUnit, ordinal, parseRule, repeatStateFromDue } from "./repeat";
 
 describe("repeat — build/parse round trip", () => {
   it("builds a monthly-on-the-14th rule", () => {
@@ -28,11 +28,36 @@ describe("repeat — build/parse round trip", () => {
 
 describe("repeat — describe", () => {
   it("says what a monthly rule means", () => {
-    expect(describeRule("FREQ=MONTHLY;BYMONTHDAY=14")).toBe("Repeats every month on the 14");
+    expect(describeRule("FREQ=MONTHLY;BYMONTHDAY=14")).toBe("Repeats every month on the 14th");
   });
 
   it("falls back to a neutral sentence for an unknown rule", () => {
     expect(describeRule("FREQ=HOURLY")).toBe("Repeats");
     expect(describeRule(null)).toBeNull();
+  });
+});
+
+describe("repeat — plurals and ordinals (audit item 25)", () => {
+  it("makes the unit agree with the number", () => {
+    expect(describeRule("FREQ=DAILY")).toBe("Repeats every day");
+    expect(describeRule("FREQ=DAILY;INTERVAL=2")).toBe("Repeats every 2 days");
+    expect(describeRule("FREQ=WEEKLY;INTERVAL=3;BYDAY=MO")).toBe("Repeats every 3 weeks on Monday");
+    expect(describeRule("FREQ=YEARLY;INTERVAL=2")).toBe("Repeats every 2 years");
+  });
+
+  it("says the day of the month as an ordinal", () => {
+    expect(describeRule("FREQ=MONTHLY;BYMONTHDAY=1")).toBe("Repeats every month on the 1st");
+    expect(describeRule("FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=22")).toBe("Repeats every 2 months on the 22nd");
+    expect(describeRule("FREQ=MONTHLY;BYMONTHDAY=3")).toBe("Repeats every month on the 3rd");
+    expect(describeRule("FREQ=MONTHLY;BYMONTHDAY=5")).toBe("Repeats every month on the 5th");
+    expect(describeRule("FREQ=MONTHLY;BYMONTHDAY=12")).toBe("Repeats every month on the 12th");
+  });
+
+  it("names the Every box's unit", () => {
+    expect(intervalUnit("weekly", 1)).toBe("week");
+    expect(intervalUnit("weekly", 2)).toBe("weeks");
+    expect(intervalUnit("daily", 10)).toBe("days");
+    expect(ordinal(11)).toBe("11th");
+    expect(ordinal(21)).toBe("21st");
   });
 });

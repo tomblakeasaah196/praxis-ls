@@ -88,7 +88,7 @@ describe("while the round is open", () => {
     expect(screen.getByLabelText("Note for Punctuality")).toBeInTheDocument();
     expect(screen.queryByText("Manager")).not.toBeInTheDocument();
     expect(screen.queryByText("Evidence")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "I disagree" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "I Disagree" })).not.toBeInTheDocument();
   });
 
   it("saves a rating when the box is left, with the note", async () => {
@@ -164,20 +164,43 @@ describe("once released", () => {
 
   it("acknowledges, or disputes with the reason typed", async () => {
     let user = show(RELEASED);
-    await user.click(screen.getByRole("button", { name: "I acknowledge this" }));
+    await user.click(screen.getByRole("button", { name: "I Acknowledge This" }));
     await vi.waitFor(() => expect(respondToReview).toHaveBeenCalledWith("r1", true, undefined));
 
     respondToReview.mockClear();
     document.body.innerHTML = "";
     user = show(RELEASED);
     await user.type(screen.getByLabelText(/Your comments/), "I covered for Paul in March");
-    await user.click(screen.getByRole("button", { name: "I disagree" }));
+    await user.click(screen.getByRole("button", { name: "I Disagree" }));
     await vi.waitFor(() => expect(respondToReview).toHaveBeenCalledWith("r1", false, "I covered for Paul in March"));
   });
 
   it("asks for nothing once the person has answered, and shows what they said", () => {
     show({ ...RELEASED, status: "ACKNOWLEDGED", action: null, employee_comment: "Fair." });
-    expect(screen.queryByRole("button", { name: "I disagree" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "I Disagree" })).not.toBeInTheDocument();
     expect(screen.getByText("Fair.")).toBeInTheDocument();
+  });
+
+  it("will not send a dispute until there is a reason", async () => {
+    const user = show(RELEASED);
+    const disagree = screen.getByRole("button", { name: "I Disagree" });
+    expect(disagree).toBeDisabled();
+    await user.type(screen.getByLabelText(/Your comments/), "   ");
+    expect(disagree).toBeDisabled();
+    await user.type(screen.getByLabelText(/Your comments/), "Not my shift");
+    expect(disagree).toBeEnabled();
+    // The label is one sentence with no dash in it.
+    expect(screen.getByText("Your comments, required if you disagree.")).toBeInTheDocument();
+  });
+
+  it("names the review's state in words, never the stored code", () => {
+    show({ ...RELEASED, status: "DISPUTED", action: null, employee_comment: "No." });
+    expect(screen.getByText("Disputed")).toBeInTheDocument();
+    expect(screen.queryByText("DISPUTED")).not.toBeInTheDocument();
+  });
+
+  it("keeps the metric in view when the KPI table scrolls sideways on a phone", () => {
+    show(RELEASED);
+    expect(screen.getByRole("table").parentElement).toHaveClass("table-frozen", "overflow-x-auto");
   });
 });

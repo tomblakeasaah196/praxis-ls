@@ -93,7 +93,7 @@ describe("Tasks — the shared search", () => {
 
     // An empty board under a search is "nothing matches", with a way out.
     expect(await screen.findByText("No tasks match “brasseries”")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show all tasks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show All Tasks" }));
     await waitFor(() => expect(screen.getByTestId("location").textContent).not.toContain("q="));
     expect(await screen.findByText("Nothing on the board")).toBeTruthy();
   });

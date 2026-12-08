@@ -86,7 +86,7 @@ describe("paging", () => {
     const user = userEvent.setup();
     show();
     await screen.findAllByText("Alert 25");
-    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await user.click(screen.getByRole("button", { name: "Load More" }));
     expect((await screen.findAllByText("Alert 50")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Alert 1").length).toBeGreaterThan(0);
     expect(screen.getByText("Showing 50 of 60")).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe("paging", () => {
     paged.mockResolvedValue(page(rows(1, 3), 3, 0, false));
     show();
     await screen.findAllByText("Alert 3");
-    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
     expect(screen.getByText("Showing 3 of 3")).toBeInTheDocument();
   });
 });
@@ -186,7 +186,7 @@ describe("filters are sent to the server", () => {
     await screen.findAllByText("Alert 3");
     await user.type(screen.getByRole("searchbox", { name: "Search notifications" }), "zzz");
     expect(await screen.findByText("No matching notifications")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await user.click(screen.getByRole("button", { name: "Clear Filters" }));
     expect((await screen.findAllByText("Alert 3")).length).toBeGreaterThan(0);
   });
 });

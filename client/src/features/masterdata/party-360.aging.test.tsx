@@ -155,9 +155,9 @@ describe("AgingCard · the phone layout", () => {
     // Precision is not lost — the title carries the full figure.
     expect(await tileFor("Current")).toHaveAttribute(
       "title",
-      "759,812.50 XAF",
+      "759,813 XAF",
     );
-    expect(await tileFor("31-60")).toHaveAttribute("title", "6,847,500.00 XAF");
+    expect(await tileFor("31-60")).toHaveAttribute("title", "6,847,500 XAF");
   });
 
   it("keeps five-across full-precision tiles from md up", async () => {
@@ -168,6 +168,6 @@ describe("AgingCard · the phone layout", () => {
     const grid = current.parentElement as HTMLElement;
     expect(grid.className).toContain("grid-cols-5");
     expect(current.className).not.toContain("col-span-2");
-    expect(within(grid).getByText("759,812.50 XAF")).toBeInTheDocument();
+    expect(within(grid).getByText("759,813 XAF")).toBeInTheDocument();
   });
 });
