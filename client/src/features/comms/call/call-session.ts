@@ -32,6 +32,8 @@ import { UploadOutbox, indexedDbStore, itemId, type OutboxItem } from "./call-up
 import i18n from "@/lib/i18n";
 import { getCommsSocket } from "@/lib/comms-socket";
 import { ApiError } from "@/lib/api-client";
+import { reportFailure } from "@/lib/fault-capture";
+import { reportClientError } from "@/lib/error-reporting";
 import { tr } from "@/lib/i18n";
 import { tokenStore } from "@/lib/token-store";
 import { activity } from "@/lib/activity";
@@ -224,10 +226,18 @@ function clearEndTimer() {
 }
 /** A 409 on a transition means the server already ended the call; the
  *  socket event carries the row. */
-function swallowServerEnded(_err: unknown): void {
-  /* @silent:teardown — the terminal socket event re-syncs this store; a
-     second transition for a call the row already closed is the race the
-     guarded UPDATE exists to lose. */
+function swallowServerEnded(err: unknown): void {
+  /* The terminal socket event re-syncs this store; a second transition for a
+     call the row already closed is the race the guarded UPDATE exists to lose
+     (a 409, which reportFailure leaves out as a server decision). Anything
+     else, a 5xx or a bug, was swallowed here too until 08/12/2026. */
+  reportFailure(err, { where: "call end", kind: "call" });
+}
+
+/** "NotReadableError: Could not start audio source", for the call's record. */
+function failureReason(err: unknown): string {
+  if (err instanceof Error) return `${err.name}: ${err.message}`.slice(0, 120);
+  return String(err ?? "unknown").slice(0, 120);
 }
 
 /** Local ring countdown; at zero the row is re-read. */
@@ -810,10 +820,14 @@ export async function answer(opts: { record?: boolean } = {}): Promise<void> {
     }
     // Listening now: the caller re-sends its offer if we never got it (E3).
     getCommsSocket().emit("call:ready", { callId: id });
-  } catch {
+  } catch (startErr) {
     stopEngine();
+    // A person refusing the microphone is their choice, not a fault.
+    if ((startErr as { name?: string } | null)?.name !== "NotAllowedError") {
+      reportFailure(startErr, { where: "call start", kind: "call", severity: "warning" });
+    }
     try {
-      const failed = await reportCallFailure(id);
+      const failed = await reportCallFailure(id, { reason: failureReason(startErr), stage: "start" });
       set({ phase: "ended", call: failed, endedReason: failed.end_reason ?? "ice_failed" });
     } catch (err) {
       swallowServerEnded(err);
@@ -968,13 +982,24 @@ function makeEngine(
         announceMute(callId);
         void refreshAudio();
       },
-      onFailed: () => {
+      onFailed: (reason?: string) => {
         void (async () => {
           if (state.call?.call_id !== callId) return;
           finishRecording();
           stopEngine();
+          // Media never connected (ICE exhausted). Often the network between
+          // the two people rather than our code, so recorded at notice: the
+          // count per day is what says whether TURN is doing its job.
+          reportClientError({
+            kind: "call",
+            name: "CallMediaFailed",
+            message: `Call media never connected: ${reason || "ice_failed"}`,
+            severity: "notice",
+            fatal: false,
+            detail: { reason: reason || "ice_failed" },
+          });
           try {
-            const row = await reportCallFailure(callId);
+            const row = await reportCallFailure(callId, { reason: reason || "ice_failed", stage: "media" });
             set({ phase: "ended", call: row, endedReason: row.end_reason ?? "ice_failed" });
           } catch (err) {
             swallowServerEnded(err);
