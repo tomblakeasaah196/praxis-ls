@@ -43,6 +43,7 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
               {tr("is calling")} · {tv("ringing {{time}}", { time: ringingFor(RING_WINDOW_S - call.ringSecondsLeft) })}
             </span>
           </p>
+          {/* @access:open declining a call that is ringing YOU: POST /calls/:id/decline needs only Calls view, and the ring reaches only someone who holds it. */}
           <Button variant="destructive" size="sm" onClick={() => void decline()} icon={<PhoneDownIcon width={14} height={14} />}>
             {tr("Decline")}
           </Button>

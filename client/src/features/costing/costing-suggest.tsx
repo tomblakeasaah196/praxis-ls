@@ -27,6 +27,7 @@ import { EmptyState } from "@/components/ui/states";
 import { ScreenError } from "@/components/connection/screen-error";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { useResource } from "@/lib/use-resource";
+import { useCan } from "@/lib/route-access";
 import { amount, dateFmt } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -197,6 +198,10 @@ export function SuggestDialog({
   onImport: (lines: api.SuggestedLine[]) => void;
   onClose: () => void;
 }) {
+  // Importing fills the sheet, which only saves with `edit` on MOD-46. The
+  // sheet opens this dialog only when it is editable; this asks again so the
+  // dialog never offers an import it could not keep.
+  const can = useCan("MOD-46");
   // Always the whole mapped set: CORE lines are offered ticked, everything else
   // sits unticked under "More charges" (meeting 5 — no Basic/Advanced/Full
   // choice to make before you can see anything).
@@ -541,17 +546,19 @@ export function SuggestDialog({
               <Button variant="outline" onClick={onClose}>
                 {tr("Cancel")}
               </Button>
-              <Button
-                disabled={!chosen.length}
-                onClick={() => {
-                  onImport(chosen);
-                  onClose();
-                }}
-              >
-                {chosen.length === 1
-                  ? tr("Import 1 line")
-                  : `${tr("Import")} ${chosen.length} ${tr("lines")}`}
-              </Button>
+              {can("edit") && (
+                <Button
+                  disabled={!chosen.length}
+                  onClick={() => {
+                    onImport(chosen);
+                    onClose();
+                  }}
+                >
+                  {chosen.length === 1
+                    ? tr("Import 1 line")
+                    : `${tr("Import")} ${chosen.length} ${tr("lines")}`}
+                </Button>
+              )}
             </div>
           </div>
         )}

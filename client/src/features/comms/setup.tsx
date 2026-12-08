@@ -33,6 +33,7 @@ import { Pill } from "@/components/ui/pill";
 import { Panel } from "@/components/ui/panel";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as scapi from "@/lib/smartcomm-api";
+import { useCan } from "@/lib/route-access";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { MailSetupWizard } from "./mail-setup-wizard";
 import { senderFieldsFrom } from "./system-email-sender";
@@ -119,6 +120,9 @@ export function SystemEmailSection() {
   const [guideOpen, setGuideOpen] = React.useState(false);
   const cfg = useResource(() => scapi.getCommsConfig(), []);
   const em = cfg.data?.email;
+  // Saving and testing the system SMTP login are `create` on Email Setup
+  // (MOD-64S, `PUT /smartcomm/config/email`, `POST …/email/test`).
+  const can = useCan("MOD-64S");
 
   // SMTP
   const [emF, setEmF] = React.useState<EmailForm>({
@@ -309,18 +313,22 @@ export function SystemEmailSection() {
         )}
         <div className="mt-3 flex items-center justify-end gap-3">
           <TestLine result={emTest} />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={testEm}
-            disabled={emBusy}
-          >
-            {tr("Test")}
-          </Button>
-          <Button type="submit" size="sm" loading={emBusy} disabled={emBusy}>
-            {tr("Save")}
-          </Button>
+          {can("create") && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={testEm}
+                disabled={emBusy}
+              >
+                {tr("Test")}
+              </Button>
+              <Button type="submit" size="sm" loading={emBusy} disabled={emBusy}>
+                {tr("Save")}
+              </Button>
+            </>
+          )}
         </div>
       </form>
 

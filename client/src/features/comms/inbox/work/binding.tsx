@@ -39,6 +39,7 @@ import { useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
 import { humanizeRef } from "@/lib/format";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 
 /**
@@ -88,6 +89,11 @@ export function BindingChip({
   const [busy, setBusy] = React.useState<string | null>(null);
   const [manual, setManual] = React.useState("");
   const [showManual, setShowManual] = React.useState(startOpen);
+  // Linking, unlinking, and accepting or refusing a suggested link are all
+  // MOD-72 `edit` (`/mail/threads/:id/bind`, `/suggestions/:sid/…`). Which
+  // record a thread is about stays readable for everyone.
+  const can = useCan("MOD-72");
+  const mayEdit = can("edit");
 
   const open = (suggestions.data || []).filter((s) => s.status === "SUGGESTED");
 
@@ -114,14 +120,16 @@ export function BindingChip({
           >
             {entityLabel || humanizeRef(entityRef)}
           </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy === "unbind"}
-            onClick={() => run("unbind", () => api.unbindThread(threadId))}
-          >
-            {tr("Not this one")}
-          </Button>
+          {mayEdit && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy === "unbind"}
+              onClick={() => run("unbind", () => api.unbindThread(threadId))}
+            >
+              {tr("Not this one")}
+            </Button>
+          )}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
@@ -129,9 +137,9 @@ export function BindingChip({
         </p>
       )}
 
-      {suggestions.loading && <LoadingRow label={tr("Looking for a match…")} />}
+      {suggestions.loading && mayEdit && <LoadingRow label={tr("Looking for a match…")} />}
 
-      {open.length > 0 && (
+      {open.length > 0 && mayEdit && (
         <ul className="space-y-1.5">
           {open.map((s) => {
             const band = confidenceBand(Number(s.confidence || 0));
@@ -187,7 +195,7 @@ export function BindingChip({
         </ul>
       )}
 
-      {showManual ? (
+      {mayEdit && (showManual ? (
         <div className="space-y-2">
           {/*
             THE FILE, PICKED RATHER THAN TYPED (13930).
@@ -244,7 +252,7 @@ export function BindingChip({
         <Button size="sm" variant="ghost" onClick={() => setShowManual(true)}>
           {entityRef ? tr("Link to something else") : tr("Link it myself")}
         </Button>
-      )}
+      ))}
     </section>
   );
 }

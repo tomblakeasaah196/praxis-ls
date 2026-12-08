@@ -46,6 +46,7 @@ import { Pill, StatusPill, type Tone } from "@/components/ui/pill";
 import { DictionaryFinder } from "@/components/dictionary-finder";
 import { listCurrencies } from "@/lib/masterdata-api";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { useCan } from "@/lib/route-access";
 import { withClears } from "@/lib/clear-on-edit";
 
 type MLine = {
@@ -206,6 +207,10 @@ function MarginSimForm({
    */
   editing?: Row | null;
 }) {
+  // MOD-27: POST is `create`, PATCH and submit are `edit`. The simulator
+  // itself previews with `view`, so only the saves ask.
+  const can = useCan("MOD-27");
+  const maySave = editing ? can("edit") : can("create");
   const [currency, setCurrency] = React.useState("XAF");
   // Currencies come from the live currency module (GET /currencies), not a
   // free-text box — the column is char(3) REFERENCES currency(code), so a
@@ -522,6 +527,7 @@ function MarginSimForm({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium">{tr("Lines")}</p>
+            {/* @access:open adds a blank line to the on-screen simulation, which previews with `view`; nothing is written until a Save, which asks. */}
             <Button
               size="sm"
               variant="ghost"
@@ -696,12 +702,16 @@ function MarginSimForm({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="outline" onClick={() => save(false)} loading={busy}>
-            {editing ? tr("Save changes") : tr("Save draft")}
-          </Button>
-          <Button onClick={() => save(true)} loading={busy}>
-            {tr("Save and submit")}
-          </Button>
+          {maySave && (
+            <Button variant="outline" onClick={() => save(false)} loading={busy}>
+              {editing ? tr("Save changes") : tr("Save draft")}
+            </Button>
+          )}
+          {maySave && can("edit") && (
+            <Button onClick={() => save(true)} loading={busy}>
+              {tr("Save and submit")}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>
@@ -749,6 +759,13 @@ function SimDetail({
   const [rejecting, setRejecting] = React.useState(false);
   const [prompt, promptDialog] = usePrompt();
   const s = sim.data;
+  // Each step asks for the grant its route checks on MOD-27: edit and submit
+  // are `edit`, approve and reject are `approve`, a quotation is `create`.
+  const can = useCan("MOD-27");
+  const mayEdit = !!s && (s.status === "DRAFT" || s.status === "REJECTED") && can("edit");
+  const maySubmit = !!s && s.status === "DRAFT" && can("edit");
+  const mayDecide = !!s && s.status === "SUBMITTED" && can("approve");
+  const mayQuote = !!s && s.status === "APPROVED" && !s.quotation_id && can("create");
 
   async function act(path: string, body?: Record<string, unknown>) {
     setBusy(true);
@@ -959,36 +976,38 @@ function SimDetail({
                 >
                   {tr("Cancel")}
                 </Button>
-                <Button
-                  loading={busy}
-                  disabled={rejectReason.trim().length < 3}
-                  onClick={() =>
-                    void act("reject", { reason: rejectReason }).then((ok) => {
-                      if (ok) setRejecting(false);
-                    })
-                  }
-                >
-                  {tr("Reject")}
-                </Button>
+                {mayDecide && (
+                  <Button
+                    loading={busy}
+                    disabled={rejectReason.trim().length < 3}
+                    onClick={() =>
+                      void act("reject", { reason: rejectReason }).then((ok) => {
+                        if (ok) setRejecting(false);
+                      })
+                    }
+                  >
+                    {tr("Reject")}
+                  </Button>
+                )}
               </div>
             </div>
-          ) : (
+          ) : (mayEdit || maySubmit || mayDecide || mayQuote) && (
             <div className="flex justify-end gap-2">
               {/* §2.4a — DRAFT and REJECTED are editable, matching the legacy
                   screen's isEditableStatus(). Editing a REJECTED simulation is
                   the ONLY way to act on the rejection: without it, REJECTED is
                   a terminal state and the document has to be rebuilt. */}
-              {(s.status === "DRAFT" || s.status === "REJECTED") && (
+              {mayEdit && (
                 <Button variant="outline" disabled={busy} onClick={() => onEdit(s)}>
                   {tr("Edit")}
                 </Button>
               )}
-              {s.status === "DRAFT" && (
+              {maySubmit && (
                 <Button loading={busy} onClick={() => void act("submit")}>
                   {tr("Submit")}
                 </Button>
               )}
-              {s.status === "SUBMITTED" && (
+              {mayDecide && (
                 <>
                   <Button loading={busy} onClick={() => void act("approve")}>
                     {tr("Approve")}
@@ -1002,7 +1021,7 @@ function SimDetail({
                   </Button>
                 </>
               )}
-              {s.status === "APPROVED" && !s.quotation_id && (
+              {mayQuote && (
                 <Button loading={busy} onClick={() => void act("quote")}>
                   {tr("Create quotation")}
                 </Button>
@@ -1113,6 +1132,7 @@ export function MarginSimulationsPage() {
           title: "No simulations yet",
           hint: "Run a margin simulation to price a service package before quoting.",
           action: (
+            // @access:open opens the simulator, which previews with `view` alone. Saving a simulation is the write, and it is inside.
             <Button onClick={() => setFormOpen(true)}>New simulation</Button>
           ),
         }}

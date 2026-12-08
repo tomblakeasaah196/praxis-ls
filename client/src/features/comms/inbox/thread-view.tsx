@@ -43,6 +43,7 @@ import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { dateTimeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { Dialog } from "@/components/ui/dialog";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -830,6 +831,9 @@ export function ThreadView({
   busy: boolean;
 }) {
   // Declared before the early returns below, because hooks cannot be conditional.
+  // MOD-72: a reply or forward is `create` (POST /mail/thread/:id/reply,
+  // /mail/send); deleting for ever is `delete` (DELETE /mail/threads/:id).
+  const can = useCan("MOD-72");
   const [replying, setReplying] = React.useState<null | "REPLY" | "REPLY_ALL" | "FORWARD">(null);
   React.useEffect(() => { setReplying(null); }, [thread?.email_thread_id]);
 
@@ -1012,6 +1016,8 @@ export function ThreadView({
             its name in `aria-label` and `title`, so it is never the glyph
             alone. */}
         <div className="mt-2 flex items-center gap-1.5">
+          {can("create") && (
+          <>
           <SplitButton
             label={tr("Reply")}
             icon={<ReplyIcon width={16} height={16} />}
@@ -1040,8 +1046,12 @@ export function ThreadView({
           </SplitButton>
 
           <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
+          </>
+          )}
 
-          {folder !== "ARCHIVE" && (
+          {/* Archive, Mark Read, Move, Label and Notices are POST
+              /mail/threads/:id/move|read|label|stream, all MOD-72 `edit`. */}
+          {can("edit") && folder !== "ARCHIVE" && (
             <StripIcon
               label={tr("Archive")}
               disabled={busy}
@@ -1050,15 +1060,17 @@ export function ThreadView({
               <ArchiveIcon width={18} height={18} />
             </StripIcon>
           )}
-          <StripIcon
-            label={thread.unread_count > 0 ? tr("Mark Read") : tr("Mark Unread")}
-            disabled={busy}
-            onClick={() => onToggleRead(thread.unread_count > 0)}
-          >
-            {thread.unread_count > 0
-              ? <MailOpenIcon width={18} height={18} />
-              : <MailIcon width={18} height={18} />}
-          </StripIcon>
+          {can("edit") && (
+            <StripIcon
+              label={thread.unread_count > 0 ? tr("Mark Read") : tr("Mark Unread")}
+              disabled={busy}
+              onClick={() => onToggleRead(thread.unread_count > 0)}
+            >
+              {thread.unread_count > 0
+                ? <MailOpenIcon width={18} height={18} />
+                : <MailIcon width={18} height={18} />}
+            </StripIcon>
+          )}
           <StripIcon
             label={tr("Summarise")}
             disabled={summarising}
@@ -1072,49 +1084,57 @@ export function ThreadView({
               rule. The two `<select>`s became real menu items: a placeholder
               option is not a label, and "Move to…" announced as the control's
               value rather than its purpose. */}
+          {(can("edit") || (!thread.entity_ref && can("create")) || (onDelete && can("delete"))) && (
           <MoreMenu label={tr("Conversation actions")} className="ml-auto" disabled={busy}>
-            {/* Archive has its own button on the strip, so it is not offered
-                a second time here. */}
-            {MOVE_TO.filter((f) => f !== folder && f !== "ARCHIVE").map((f) => (
-              <DropdownItem key={f} onSelect={() => onMove(f)}>
-                {`${tr("Move to")} ${tr(f.charAt(0) + f.slice(1).toLowerCase())}`}
-              </DropdownItem>
-            ))}
-            {labels.length > 0 && <DropdownSeparator />}
-            {labels.map((l) => (
-              <DropdownItem
-                key={l.email_label_id}
-                onSelect={() => onLabel(l.email_label_id)}
-              >
-                {`${tr("Label as")} ${l.name}`}
-              </DropdownItem>
-            ))}
-            <DropdownSeparator />
-            <DropdownItem
-              onSelect={() => onStream(thread.stream === "SYSTEM" ? "HUMAN" : "SYSTEM")}
-            >
-              {thread.stream === "SYSTEM"
-                ? tr("Not a notice: move to Inbox")
-                : tr("Move to Notices")}
-            </DropdownItem>
-            <DropdownSeparator />
-            <DropdownItem onSelect={() => setLinking(true)}>
-              {thread.entity_ref ? tr("Change the linked record") : tr("Link to a file or client")}
-            </DropdownItem>
-            {!thread.entity_ref && (
+            {can("edit") && (
+              <>
+                {/* Archive has its own button on the strip, so it is not offered
+                    a second time here. */}
+                {MOVE_TO.filter((f) => f !== folder && f !== "ARCHIVE").map((f) => (
+                  <DropdownItem key={f} onSelect={() => onMove(f)}>
+                    {`${tr("Move to")} ${tr(f.charAt(0) + f.slice(1).toLowerCase())}`}
+                  </DropdownItem>
+                ))}
+                {labels.length > 0 && <DropdownSeparator />}
+                {labels.map((l) => (
+                  <DropdownItem
+                    key={l.email_label_id}
+                    onSelect={() => onLabel(l.email_label_id)}
+                  >
+                    {`${tr("Label as")} ${l.name}`}
+                  </DropdownItem>
+                ))}
+                <DropdownSeparator />
+                <DropdownItem
+                  onSelect={() => onStream(thread.stream === "SYSTEM" ? "HUMAN" : "SYSTEM")}
+                >
+                  {thread.stream === "SYSTEM"
+                    ? tr("Not a notice: move to Inbox")
+                    : tr("Move to Notices")}
+                </DropdownItem>
+                {/* Linking is MOD-72 `edit`; turning a thread into a record starts
+                    with POST /mail/threads/:id/convert, MOD-72 `create`. */}
+                <DropdownSeparator />
+                <DropdownItem onSelect={() => setLinking(true)}>
+                  {thread.entity_ref ? tr("Change the linked record") : tr("Link to a file or client")}
+                </DropdownItem>
+              </>
+            )}
+            {!thread.entity_ref && can("create") && (
               <DropdownItem onSelect={() => setConverting(true)}>
                 {tr("Turn into a record")}
               </DropdownItem>
             )}
-            {onDelete && (
+            {onDelete && can("delete") && (
               <>
-                <DropdownSeparator />
+                {(can("edit") || (!thread.entity_ref && can("create"))) && <DropdownSeparator />}
                 <DropdownItem destructive onSelect={onDelete}>
                   {tr("Delete for ever")}
                 </DropdownItem>
               </>
             )}
           </MoreMenu>
+          )}
         </div>
 
         {/* WHY the classifier put this here, in words. A verdict without a
@@ -1159,7 +1179,7 @@ export function ThreadView({
             reaches every part of it at any window height. Loaded lazily:
             TipTap and ProseMirror are ~150 kB gzipped and most of the time
             somebody is reading, not writing (see vite.config.ts). */}
-        {replying && (
+        {replying && can("create") && (
           <div ref={composerRef} className="scroll-mt-3 pt-1">
             <React.Suspense fallback={<LoadingRow label={tr("Opening the composer…")} />}>
               <Composer

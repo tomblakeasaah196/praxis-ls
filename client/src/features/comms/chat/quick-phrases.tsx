@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/toast";
 import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/smartcomm-api";
+import { useCan } from "@/lib/route-access";
 
 export function QuickPhrases({
   onInsert,
@@ -23,6 +24,10 @@ export function QuickPhrases({
   const [busy, setBusy] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
+  // Adding, changing and deleting your own phrases are all `create` on MOD-64T
+  // (`/quick-replies`); reading and inserting them are `view`.
+  const can = useCan("MOD-64T");
+  const mayWrite = can("create");
   const load = React.useCallback(async () => {
     setLoading(true);
     setError("");
@@ -109,9 +114,11 @@ export function QuickPhrases({
     <div className="space-y-3 p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium">{tr("My quick phrases")}</span>
-        <Button size="sm" variant="ghost" onClick={() => setEditing({})}>
-          {tr("Add phrase")}
-        </Button>
+        {mayWrite && (
+          <Button size="sm" variant="ghost" onClick={() => setEditing({})}>
+            {tr("Add phrase")}
+          </Button>
+        )}
       </div>
       <Input
         aria-label={tr("Search phrases")}
@@ -151,24 +158,26 @@ export function QuickPhrases({
                     {r.body}
                   </span>
                 </button>
-                <div className="mt-1 flex justify-end gap-2">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => setEditing(r)}
-                  >
-                    {tr("Edit")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => setDeleting(r.quick_reply_id)}
-                  >
-                    {tr("Delete")}
-                  </Button>
-                </div>
+                {mayWrite && (
+                  <div className="mt-1 flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => setEditing(r)}
+                    >
+                      {tr("Edit")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => setDeleting(r.quick_reply_id)}
+                    >
+                      {tr("Delete")}
+                    </Button>
+                  </div>
+                )}
                 {deleting === r.quick_reply_id && (
                   <div className="mt-2 space-y-1 border-t border-border pt-2">
                     <p className="text-xs">{tr("Delete this saved phrase?")}</p>

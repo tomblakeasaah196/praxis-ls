@@ -15,6 +15,7 @@ import { Pill } from "@/components/ui/pill";
 import { FilePicker } from "@/components/ui/image-upload";
 import { compressImage } from "@/lib/image-compress";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import { PaperclipIcon } from "@/components/ui/icons";
 import type { AttachmentTray as Tray } from "@/lib/mail-api";
 
@@ -41,6 +42,8 @@ export function AttachmentTray({
   onSecureLink?: (a: { email_attachment_id: string; vault_id?: string | null; filename?: string | null }) => void;
   busy?: boolean;
 }) {
+  // A secure link is POST /mail/secure-links, `create` on MOD-72.
+  const can = useCan("MOD-72");
   if (!tray || tray.attachments.length === 0) return null;
   const pct = Math.min(100, Math.round((tray.total_bytes / tray.limit_bytes) * 100));
   // Inline images are referenced from the body by cid: and are not a separate
@@ -101,7 +104,7 @@ export function AttachmentTray({
           <p className="text-[0.6875rem] text-muted-foreground">
             {tr("Attachments this size are often rejected or filtered on the way in. A secure link expires, can be revoked, and tells you when it was opened.")}
           </p>
-          {onSecureLink && (
+          {onSecureLink && can("create") && (
             <div className="flex flex-wrap gap-1.5">
               {files
                 // Only a file already in the vault can be served by a link —
