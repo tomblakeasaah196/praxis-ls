@@ -55,18 +55,50 @@ async function embedBatch(client, texts, opts = {}) {
     return [];
   }
   if (!vendor) return [];
+  const health = require("../platform/service-health.service");
+  // Paused (out of credit, refused): answer from words, as with no vendor,
+  // and do not knock on a door that is shut (decision 4, audit 08/12).
+  if (await health.isPaused("embeddings")) return [];
   try {
-    const base = String(vendor.endpoint_url).replace(/\/$/, "");
-    const { data } = await axios.post(
-      `${base}/embeddings`,
-      { model: vendor.model || config.EMBEDDINGS_MODEL, input: texts.map(redactExternal) },
-      { headers: { Authorization: `Bearer ${vendor.api_key}`, "Content-Type": "application/json" }, timeout: opts.timeoutMs || 60000 },
-    );
-    return (data.data || []).map((d) => d.embedding);
+    const vectors = await callVendor(vendor, texts, opts.timeoutMs || 60000);
+    health.success("embeddings");
+    return vectors;
   } catch (err) {
     logger.warn({ err }, "embeddings call failed -> skipping vectors");
+    // Audit 08/12: this returned [] and nothing else, so knowledge-base
+    // grounding could be off for days unseen. A provider failure counts toward
+    // pausing it (one fault, one alert); our own bad request is a fault. A
+    // timeout inside a tight budget (the Help Center's 2 seconds) says the
+    // budget was tight, not that the provider is down, so it is not counted.
+    const tight = opts.timeoutMs && opts.timeoutMs < 10000 && health.classify(err) === "provider" && !(err.response && err.response.status);
+    if (!tight) health.failure("embeddings", err, { what: "embed" });
     return [];
   }
+}
+
+async function callVendor(vendor, texts, timeout) {
+  const base = String(vendor.endpoint_url).replace(/\/$/, "");
+  const { data } = await axios.post(
+    `${base}/embeddings`,
+    { model: vendor.model || config.EMBEDDINGS_MODEL, input: texts.map(redactExternal) },
+    { headers: { Authorization: `Bearer ${vendor.api_key}`, "Content-Type": "application/json" }, timeout },
+  );
+  return (data.data || []).map((d) => d.embedding);
+}
+
+/** The 15-minute re-test while embeddings are paused: one word. */
+async function probe() {
+  const vendor = await resolveVendor(null);
+  if (!vendor) return true;
+  await callVendor(vendor, ["ping"], 20000);
+  return true;
+}
+
+try {
+  require("../platform/service-health.service").registerProbe("embeddings", probe);
+} catch (err) {
+  // Without the probe, a real call still re-tests embeddings every 15 minutes.
+  logger.warn({ err }, "embeddings re-test probe not registered");
 }
 
 const embedOne = async (client, text, opts) => (await embedBatch(client, [text], opts))[0];

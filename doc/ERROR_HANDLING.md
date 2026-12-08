@@ -240,6 +240,33 @@ nothing else. Both are fire-and-forget and load the reporter lazily. A failure c
 we pay for or by a tenant's own settings follows the owner's decision 4 (one
 fault, an alert that says what to do), never one fault per attempt.
 
+**Paid services.** A call to a service we pay for reports to
+`src/services/platform/service-health.service.js` from its catch:
+`failure(service, err)` and, on an answer, `success(service)`. The service is
+one of `ai`, `embeddings`, `transcription`, `ocr`, `storage`, `email` (the
+Praxis sender only; a tenant's own mail server is the tenant's settings),
+`sms` and `push`. `classify(err)` sorts the error: the PROVIDER refused or did
+not answer (5xx, 401/403/429, timeouts, network) counts toward a pause; out of
+credit pauses at once; OUR request rejected (a 4xx) is a `ServiceCallFailed`
+fault for a code fix and never pauses; a missing file or a refused recipient
+is nothing. Three provider failures in 5 minutes pause the service
+(`platform.service_health`), with ONE `ServicePaused` fault at route
+`service/<name>` whose message says what to do, and one alert through
+`track()` (held 15 minutes, a reminder a day at most, an All Clear). While
+paused, AI, embeddings, transcription and OCR are held back: a request gets
+`SERVICE_PAUSED` (424, `Retry-After: 900`, `details: { service, retryable,
+retry_after_s, since }`), AI chat answers "Praxis AI is temporarily
+unavailable, we're on it", and embeddings fall back to words. Storage, email
+and push are never held back; for them a pause is the alert. The monitoring
+job's minute `sweep()` re-tests a paused service every 15 minutes (a probe
+where one is registered, otherwise one call let through as the trial). A job
+that throws `SERVICE_PAUSED` is parked in `platform.service_redo` by the worker
+when its queue is in `SAFE_REDO` (work that replaces its own result and sends
+nothing: transcripts, summaries, OCR, PDFs, syncs) and put back on its queue
+when the service answers; the fault then closes with `resolved_via =
+'service'`. Never add a queue that sends an email, a message or moves money to
+`SAFE_REDO`.
+
 **Tell the Tenant.** A failure caused by an organisation's OWN settings is a
 fault at `notice` whose `extra` carries `cause: "tenant"` and a `kind` (today
 `mailbox_signin`: a mailbox's password refused 3 times in a row, reported from

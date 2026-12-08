@@ -156,8 +156,15 @@ export type CommMessage = {
   reply_to_message_id?: string | null;
   edited_at?: string | null;
   deleted_at?: string | null;
+  /**
+   * The ticks on the reader's OWN messages, derived on the server from every
+   * other member's delivered and read watermarks (15030). Absent on other
+   * people's messages. A group is DELIVERED/READ only when every member is.
+   */
   delivery?: "SENT" | "DELIVERED" | "READ" | null;
   created_at?: string | null;
+  /** The sender's id for an optimistic send; a retry with it is the same message. */
+  client_ref?: string | null;
   /** Present on the thread read; absent on the bare row a post returns. */
   attachments?: CommAttachment[];
   reactions?: { emoji: string; count: number; users?: string[] }[];
@@ -173,6 +180,30 @@ export type CommMessage = {
   link_urls?: string[];
 };
 
+/** A call, as the chat list and the thread need it: who rang whom, and how it ended. */
+export type ChatCall = {
+  call_id: string;
+  caller_id: string;
+  callee_id: string;
+  status: "RINGING" | "IN_CALL" | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
+  duration_seconds?: number | null;
+  started_at: string;
+  connected_at?: string | null;
+  ended_at?: string | null;
+};
+
+/** Message Info: one other member's receipt for a message the reader sent. */
+export type MessageReceipt = {
+  user_id: string;
+  full_name?: string | null;
+  avatar_ref?: string | null;
+  delivered: boolean;
+  read: boolean;
+  /** Null with `delivered` true for a receipt from before times were kept. */
+  delivered_at?: string | null;
+  read_at?: string | null;
+};
+
 export type Channel = {
   group_id: string;
   name: string;
@@ -184,6 +215,13 @@ export type Channel = {
   unread?: number;
   member_count?: number;
   last_message?: CommMessage | null;
+  /** The newest call in this conversation, if any: the list previews it when
+   *  it is newer than the last message ("Missed voice call"). */
+  last_call?: ChatCall | null;
+  /** The newer of the last message and the last call: what the list sorts by. */
+  last_activity_at?: string | null;
+  /** Calls to the reader that nobody answered since they last read; also in `unread`. */
+  missed_calls?: number;
   /** The other member's user id — DIRECT channels only. The dial target key. */
   partner_user_id?: string | null;
   /** The other member's name — DIRECT channels only. What the conversation is
@@ -304,11 +342,13 @@ export const getThread = (id: string) =>
     /** The reader's own call-summary drafts in this conversation, newest
      *  first: pinned above the composer until sent or discarded. */
     pending_call_summaries?: PendingCallSummary[];
+    /** The calls inside this page, oldest first, for the thread's call lines. */
+    calls?: ChatCall[];
   }>(`/smartcomm/channels/${id}/messages`);
 export const postMessage = (
   id: string,
   body: string,
-  opts: { attachments?: PostedAttachment[]; reply_to?: string | null } = {},
+  opts: { attachments?: PostedAttachment[]; reply_to?: string | null; client_ref?: string | null } = {},
 ) =>
   tenant<CommMessage>(`/smartcomm/channels/${id}/messages`, {
     method: "POST",
@@ -316,8 +356,15 @@ export const postMessage = (
       body,
       ...(opts.attachments && opts.attachments.length ? { attachments: opts.attachments } : {}),
       ...(opts.reply_to ? { reply_to: opts.reply_to } : {}),
+      ...(opts.client_ref ? { client_ref: opts.client_ref } : {}),
     },
   });
+
+/** Message Info: who has a message the reader sent, and who has read it. */
+export const getMessageInfo = (messageId: string) =>
+  tenant<{ message_id: string; created_at: string; members: MessageReceipt[] }>(
+    `/smartcomm/messages/${messageId}/info`,
+  );
 
 export const editMessage = (messageId: string, body: string) =>
   tenant<CommMessage>(`/smartcomm/messages/${messageId}`, { method: "PATCH", body: { body } });

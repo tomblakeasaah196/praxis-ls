@@ -23,9 +23,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
 | `FORBIDDEN` | `PERMISSION_DENIED` | 7× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
-| `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
+| `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (808)
+## All codes (809)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -467,7 +467,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_TREASURY_CLASS` | 422 | 2× | — |
 | `NOT_VERIFIABLE` | 422 | 1× | — |
 | `NOT_VOIDABLE` | 409 | 1× | — |
-| `NOT_YOURS` | 403 | 2× | `PERMISSION_DENIED` |
+| `NOT_YOURS` | 403 | 3× | `PERMISSION_DENIED` |
 | `NOT_YOUR_SIDE` | 403 | 2× | — |
 | `NOT_YOUR_SIGNATURE` | 403 | 1× | — |
 | `NO_ACCEPTED_QUOTATION` | — | 1× | — |
@@ -713,6 +713,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SELF_SETTLE` | 422 | 1× | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | 2× | — |
 | `SEND_RATE_LIMIT` | — | 2× | — |
+| `SERVICE_PAUSED` | 424 | 1× | — |
 | `SERVICE_TYPE_INVALID` | 422 | 2× | — |
 | `SERVICE_TYPE_NOT_FOUND` | 422 | 1× | — |
 | `SESSION_EXPIRED` | 401 | 3× | — |
@@ -818,7 +819,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 355× | — |
+| `VALIDATION_ERROR` | 400, 422 | 356× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

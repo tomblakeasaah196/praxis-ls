@@ -1451,8 +1451,12 @@ async function persistAttachments(client, inboundId, list, ctx = {}) {
     } catch (err) {
       /* @silent:storage skip this attachment; bytes may exceed the vault limit or storage failed.
          Our code failing is a fault (audit 08/12); a storage outage is the
-         paid-service check's to report. */
+         paid-service check's to report: service-health counts a storage
+         failure toward pausing storage (one fault, one alert). */
       captureIfOurs(err, { route: "mail/sync/attachment" });
+      if (!require("../../../shared/observability/capture").isCodeFault(err)) {
+        require("../../../services/platform/service-health.service").failure("storage", err, { what: "mail-attachment" });
+      }
     }
   }
   return { saved, hashes };

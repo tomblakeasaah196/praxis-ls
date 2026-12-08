@@ -1,6 +1,22 @@
 /** Chat composer: one tools menu, list-aware editing, durable scheduling.
  * Uploads and unsent words are retained until a successful post. Draft writes
- * are serialized so a late autosave cannot resurrect a sent message. */
+ * are serialized so a late autosave cannot resurrect a sent message.
+ *
+ * ── SENDING LIKE WHATSAPP (owner decisions, 8 Dec 2026) ─────────────────────
+ *
+ * With `onQueue`, pressing Enter hands the message to the thread and is DONE:
+ * the box empties at once, the thread draws the bubble with a clock, and the
+ * reader is already typing the next one. The thread owns the send, its order,
+ * its retry and its failure (a "Not sent" bubble with Retry), so nothing here
+ * waits on the network and the editor is never disabled under the reader's
+ * fingers. The message carries a `client_ref`, so a retry of a send whose
+ * answer was lost is the same message, not a second one.
+ *
+ * And focus never leaves the box. The editor used to be disabled for the
+ * length of a send, which blurs it, and nothing gave focus back, so every
+ * message cost a click into the composer before the next. The Send button
+ * also refuses focus on press (`onMouseDown` preventDefault), so on a phone
+ * tapping it does not drop the keyboard just to raise it again. */
 import * as React from "react";
 import type { Editor } from "@tiptap/react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +42,27 @@ import { ComposerActions } from "./composer-actions";
 import { MessageEditor } from "./message-editor";
 import { LinkPreviewStrip } from "./link-card";
 
+/** What the composer hands the thread when the thread owns the send. */
+export type QueuedSend = {
+  client_ref: string;
+  body: string;
+  attachments: PostedAttachment[];
+  reply_to: string | null;
+};
+
+/** A v4 id for `client_ref`. `randomUUID` is missing on an insecure origin
+ *  (a LAN IP in development), and the server only needs it unique per sender. */
+export function newClientRef(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") crypto.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 const ACCEPT =
   "image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,application/pdf";
 
@@ -39,6 +76,7 @@ export function Composer({
   onCancelEdit,
   onEditLast,
   onBusyChange,
+  onQueue,
 }: {
   channelId: string;
   replyTo?: {
@@ -53,6 +91,9 @@ export function Composer({
   onCancelEdit?: () => void;
   onEditLast?: () => void;
   onBusyChange?: (busy: boolean) => void;
+  /** The thread sends it (instant bubble, ordered queue, retry). Without it,
+   *  the composer posts and waits, as it always did. */
+  onQueue?: (send: QueuedSend) => void;
 }) {
   const toast = useToast();
   const [text, setText] = React.useState("");
@@ -255,8 +296,35 @@ export function Composer({
       /* @silent:storage — successful send is authoritative */
     });
   }
+  /** Back into the box, at the end, after anything that took focus away. */
+  function refocus() {
+    requestAnimationFrame(() => editorRef.current?.commands.focus("end"));
+  }
   async function submit(): Promise<boolean> {
     if (!canSend || busyRef.current) return false;
+    if (!editingMessage && onQueue) {
+      const send: QueuedSend = {
+        client_ref: newClientRef(),
+        body: text.trim(),
+        attachments: attachments(),
+        reply_to: replyTo?.message_id || null,
+      };
+      // Empty the box FIRST, then hand over: the next keystroke must land in an
+      // empty composer, not race the send. The draft clear is serialised behind
+      // any autosave already in flight, like the posting path's.
+      untouched.current = false;
+      stopDraftTimer();
+      replaceText("");
+      setRecords([]);
+      upload.reset();
+      setLinkPreview(null);
+      previewFor.current = null;
+      onCancelReply?.();
+      void clearDraft();
+      onQueue(send);
+      refocus();
+      return true;
+    }
     busyRef.current = true;
     setBusy(true);
     stopDraftTimer();
@@ -288,6 +356,8 @@ export function Composer({
     } finally {
       busyRef.current = false;
       setBusy(false);
+      // The editor was disabled for the send, which blurred it.
+      refocus();
     }
   }
   async function sendVoiceNote(rec: Recording) {
@@ -496,6 +566,9 @@ export function Composer({
         uploading ? (
           <Button
             type="button"
+            // Keep the caret in the box: a pressed button takes focus, and on a
+            // phone that closes the keyboard only for refocus() to reopen it.
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               void submit();
             }}

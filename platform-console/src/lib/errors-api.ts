@@ -62,7 +62,7 @@ export type ErrorRow = {
   people?: number;
 };
 
-export type ResolvedVia = "hand" | "deploy" | "quiet";
+export type ResolvedVia = "hand" | "deploy" | "quiet" | "service";
 
 /** One time a fault was closed, and when it came back (platform.error_resolution). */
 export type Resolution = {
@@ -98,6 +98,7 @@ export function resolvedText(r: {
   resolved_by_name?: string | null;
 }): string {
   if (r.resolved_via === "quiet") return `No new occurrence for ${QUIET_DAYS} days`;
+  if (r.resolved_via === "service") return "The paid service answered again";
   if (r.resolved_via === "deploy") return r.resolved_pr ? `Fixed by PR #${r.resolved_pr}, on its deploy` : "Fixed on deploy";
   return r.resolved_by_name ? `By hand, by ${r.resolved_by_name}` : "By hand";
 }

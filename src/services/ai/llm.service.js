@@ -693,7 +693,9 @@ function failedText(failures) {
  * The vendor's own words are in the message, so the fault explains itself, and
  * the fingerprint folds repeats of the same refusal into one row with a count.
  */
-function reportFailures(failures, { answeredBy = null, streaming = false } = {}) {
+function reportFailures(failures, { answeredBy = null, streaming = false, probe = false } = {}) {
+  if (probe) return;
+  noteHealth(failures, answeredBy);
   if (!failures || !failures.length) return;
   try {
     const said = failures.map((f) => saidBy(f).replace(/[.\s]+$/, "")).join("; ");
@@ -713,6 +715,44 @@ function reportFailures(failures, { answeredBy = null, streaming = false } = {})
     });
   } catch (err) {
     logger.warn({ err }, "could not report the AI provider failure to the error monitor");
+  }
+}
+
+/**
+ * Tell the paid-service health (services/platform/service-health.service.js)
+ * what the chain did. An answer is a success, whoever gave it. A chain that
+ * gave none counts toward pausing Praxis AI only when the PROVIDERS were at
+ * fault (credit, a refused key, 5xx, timeouts); a request of ours they
+ * rejected is already the fault reported below, and never pauses anything.
+ */
+function noteHealth(failures, answeredBy) {
+  try {
+    const health = require("../platform/service-health.service");
+    if (answeredBy || !failures || !failures.length) {
+      health.success("ai");
+      return;
+    }
+    const last = failures[failures.length - 1] || {};
+    const err = new Error(failures.map((f) => saidBy(f)).join("; "));
+    if (typeof last.status === "number") err.status = last.status;
+    const kind = health.classify(err);
+    if (kind === "provider" || kind === "credit") health.failure("ai", err, { what: "chat" });
+  } catch (err) {
+    logger.debug({ err }, "AI service health not noted");
+  }
+}
+
+/** What a person reads while Praxis AI is paused (decision 4). */
+const PAUSED_TEXT = "Praxis AI is temporarily unavailable, we're on it. Please try again in a few minutes.";
+
+/** Paused, and this turn is not the 15-minute re-test: the calm answer. */
+async function pausedNow(probe) {
+  if (probe) return false;
+  try {
+    return await require("../platform/service-health.service").isPaused("ai");
+  } catch {
+    /* @silent:degraded-optional the health table unreadable means not paused: the call is made as before. */
+    return false;
   }
 }
 
@@ -777,7 +817,10 @@ const spentOf = (out) => ({ provider: out.provider, model: out.model, usage: out
  *   cacheTail   true when the caller will send this conversation again (a tool
  *               loop), so the growing tail is cached too.
  */
-async function chat({ client, messages, tools, temperature = 0.2, vendorName, fallbackVendor, responseFormat, maxTokens = config.AI_MAX_TOKENS, timeoutMs, singleVendor = false, effort, toolChoice, cacheTail = false }) {
+async function chat({ client, messages, tools, temperature = 0.2, vendorName, fallbackVendor, responseFormat, maxTokens = config.AI_MAX_TOKENS, timeoutMs, singleVendor = false, effort, toolChoice, cacheTail = false, probe = false }) {
+  // Praxis AI paused (out of credit, refused): the calm answer, no call made.
+  // `paused` lets a background job park itself to be redone (workers.js).
+  if (await pausedNow(probe)) return { ...STUB, text: PAUSED_TEXT, paused: "ai", health: [], spent: [] };
   // `singleVendor` drops the fallback hop. Only for calls that are OPTIONAL to
   // the turn (the summariser): trying a second vendor doubles the worst-case
   // wait for work whose failure costs nothing but a retry next turn.
@@ -819,7 +862,7 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
         events.push({ kind: KINDS.TRUNCATION, provider: vendor.vendor, model: out.model, detail: { max_tokens: maxTokens } });
       }
       vendorStatus.noteSuccess(vendor.vendor);
-      reportFailures(failures, { answeredBy: vendor.vendor });
+      reportFailures(failures, { answeredBy: vendor.vendor, probe });
       return { ...out, health: events, spent };
     } catch (err) {
       const kind = classifyVendorError(err);
@@ -852,7 +895,7 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
   // The whole chain is exhausted. If the failures were configuration errors, say
   // so in the stub rather than the generic "no provider configured" message.
   events.push({ kind: KINDS.PROVIDER_EXHAUSTED, detail: { chain, config_error: configError || null, last_error: lastError, failures } });
-  reportFailures(failures);
+  reportFailures(failures, { probe });
   if (configError) {
     return { ...STUB, provider: null, health: events, spent, text: `The AI providers are unavailable: the "${configError}" key was refused and no fallback answered. A Praxis administrator should check it in the admin console, under Integrations, AI providers.` };
   }
@@ -874,6 +917,10 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
  * about to start the answer again.
  */
 async function* chatStream({ client, messages, tools, temperature = 0.2, vendorName, onDelta, maxTokens = config.AI_MAX_TOKENS, effort, toolChoice, cacheTail = false }) {
+  if (await pausedNow(false)) {
+    yield { delta: PAUSED_TEXT, done: true, toolCalls: [], text: PAUSED_TEXT, usage: {}, provider: null, paused: "ai", health: [], spent: [] };
+    return;
+  }
   const { chain } = await resolveChain({ vendorName });
   let configError = null;
   // Audit H2 — same collect-here, record-there split as `chat`. The events ride
@@ -1037,7 +1084,32 @@ async function checkVendorHealth({ client } = {}) {
   return { ok: issues.length === 0, inconclusive, distinct, primary, fallback, chain, source, issues, checkedAt: new Date().toISOString() };
 }
 
+/**
+ * The 15-minute re-test while Praxis AI is paused: the smallest real request,
+ * because listing models succeeds on a key with no credit (4 Dec 2026).
+ */
+async function runProbe() {
+  const out = await chat({ client: null, messages: [{ role: "user", content: "Reply with the single word OK." }], maxTokens: 5, probe: true });
+  if (!out || !out.provider) {
+    const last = out && out.health && out.health.find((h) => h.kind === KINDS.PROVIDER_EXHAUSTED);
+    const err = new Error((last && last.detail && last.detail.last_error && last.detail.last_error.message) || "no AI provider answered");
+    const status = last && last.detail && last.detail.last_error && last.detail.last_error.status;
+    if (typeof status === "number") err.status = status;
+    throw err;
+  }
+  return true;
+}
+
+try {
+  require("../platform/service-health.service").registerProbe("ai", runProbe);
+} catch (err) {
+  // Without the probe, a real call still re-tests Praxis AI every 15 minutes.
+  logger.warn({ err }, "AI re-test probe not registered");
+}
+
 module.exports = {
+  probe: runProbe,
+  PAUSED_TEXT,
   chat,
   chatStream,
   // Test seams: the OpenAI-shaped transport on its own, so a suite can stand a

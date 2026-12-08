@@ -14,6 +14,9 @@
  *     the first answer as the baseline, so every page load popped the newest
  *     three unread up as if new (found on the live site, 04/12/2026).
  *
+ * One exception: a chat message in the conversation open on screen does not
+ * pop up, as in WhatsApp (lib/open-conversation.ts).
+ *
  * The pop-up is small, says what arrived, and opens it. Only an INTERRUPT also
  * makes a sound: that is the user's own per-category choice resolved on the
  * server (rules/notification-interrupt.js), not a judgement made here.
@@ -23,6 +26,7 @@ import { useToast } from "@/components/ui/toast";
 import { tenant } from "./api-client";
 import { tr } from "./i18n";
 import { notificationLink } from "./notification-link";
+import { isConversationOnScreen } from "./open-conversation";
 import { playOnce, tierFor } from "./notif-sound";
 import type { LiveNotification } from "./use-live-notifications";
 
@@ -56,6 +60,8 @@ export function useNotificationPopups(
       if (!id || seen.current.has(id)) return;
       if (seen.current.size >= SEEN_CAP) seen.current.delete(seen.current.values().next().value as string);
       seen.current.add(id);
+      // A message in the chat being read is already on screen (lib/open-conversation.ts).
+      if (isConversationOnScreen(n.link_url)) return;
       const tier = tierFor(n);
       playOnce(tier, id);
       // A preview, not the whole message: the pop-up points at the thing. A
