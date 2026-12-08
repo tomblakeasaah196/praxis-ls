@@ -29,6 +29,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
+import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -36,6 +37,19 @@ import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
 import { useCan } from "@/lib/route-access";
+import { stageLabel } from "@/lib/stage-name";
+import { CommittedDate } from "./committed-date";
+
+/**
+ * A stage's name in the reader's language.
+ *
+ * `label_fr` is an alias of `label`, the chain's French name (see
+ * milestone.repo listByDossier), and `label_en` its English one. This screen read
+ * `label_fr || label || code` everywhere, so an English reader saw "Ordre de
+ * transport reçu" beside a column of English everything else (08/12/2026).
+ */
+const nameOf = (m: Pick<api.MilestoneInstance, "label" | "label_fr" | "label_en" | "code">) =>
+  stageLabel(m.label_fr ?? m.label, m.label_en) || m.code || "";
 
 /** Whole days between two ISO dates — how a user reads a slip. */
 function dayGap(a?: string | null, b?: string | null) {
@@ -83,7 +97,7 @@ function ReopenDialog({
     <Modal
       open
       onClose={onClose}
-      title={`Reopen ${milestone.label_fr || milestone.label || milestone.code}`}
+      title={`Reopen ${nameOf(milestone)}`}
       description="Completing a stage freezes its dates and records how late it ran. Reopening discards that measurement and re-forecasts everything after it, so it is recorded with a reason."
       footer={
         <>
@@ -146,7 +160,7 @@ function PublicDetailsDialog({
     }
   }
 
-  const label = milestone.label_fr || milestone.label || milestone.code;
+  const label = nameOf(milestone);
   return (
     <Modal
       open
@@ -314,6 +328,13 @@ export function MilestoneChain({
   const [openQuestions, setOpenQuestions] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  // The committed-date strip re-reads whenever the chain does: an advance or a
+  // re-forecast can move the forecast it shows.
+  const [reloadKey, setReloadKey] = React.useState(0);
+  const reload = React.useCallback(() => {
+    chain.reload();
+    setReloadKey((k) => k + 1);
+  }, [chain]);
   const [reopening, setReopening] =
     React.useState<api.MilestoneInstance | null>(null);
   const [inserting, setInserting] =
@@ -332,7 +353,7 @@ export function MilestoneChain({
     setError(null);
     try {
       await api.advanceMilestone(m.milestone_instance_id, { to });
-      chain.reload();
+      reload();
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -345,7 +366,7 @@ export function MilestoneChain({
     setError(null);
     try {
       await api.recalculateMilestones(dossierId);
-      chain.reload();
+      reload();
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -371,6 +392,14 @@ export function MilestoneChain({
 
   return (
     <div className="space-y-3">
+      {!compact && (
+        <CommittedDate
+          dossierId={dossierId}
+          canEdit={can("edit")}
+          onChanged={chain.reload}
+          reloadKey={reloadKey}
+        />
+      )}
       {breaching && (
         <Callout tone="bad" title="Forecast to miss the committed date">
           What remains will not fit before the SLA date even at each
@@ -380,7 +409,7 @@ export function MilestoneChain({
       )}
       {provisional && !breaching && (
         <Callout tone="info" title="Schedule is provisional">
-          Dates after {anchor?.label_fr || anchor?.label || anchor?.code} are
+          Dates after {anchor ? nameOf(anchor) : ""} are
           estimates until it actually happens; the rest of the chain
           re-forecasts from the real event.
         </Callout>
@@ -391,20 +420,27 @@ export function MilestoneChain({
           {done} of {rows.length} complete
         </span>
         {!compact && can("edit") && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={recalc}
-            loading={busyId === "all"}
-          >
-            Re-forecast
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={recalc}
+              loading={busyId === "all"}
+            >
+              Re-forecast
+            </Button>
+            <InfoHint label="About Re-forecast">
+              Recalculates the forecast of every open stage from today&apos;s
+              real dates. It never changes the committed date; use Change Date
+              for that.
+            </InfoHint>
+          </div>
         )}
       </div>
 
       <ol className="space-y-1.5">
         {rows.map((m) => {
-          const label = m.label_fr || m.label || m.code;
+          const label = nameOf(m);
           const committed = m.planned_due || m.due_date;
           const forecast = m.forecast_due;
           const slip = dayGap(committed, forecast);
@@ -529,28 +565,23 @@ export function MilestoneChain({
         <ReopenDialog
           milestone={reopening}
           onClose={() => setReopening(null)}
-          onDone={chain.reload}
+          onDone={reload}
         />
       )}
       {editingPublic && (
         <PublicDetailsDialog
           milestone={editingPublic}
           onClose={() => setEditingPublic(null)}
-          onDone={chain.reload}
+          onDone={reload}
         />
       )}
       {inserting && (
         <InsertDialog
           dossierId={dossierId}
           afterSeq={Number(inserting.stage_seq || 0)}
-          afterLabel={
-            inserting.label_fr ||
-            inserting.label ||
-            inserting.code ||
-            "this stage"
-          }
+          afterLabel={nameOf(inserting) || "this stage"}
           onClose={() => setInserting(null)}
-          onDone={chain.reload}
+          onDone={reload}
         />
       )}
     </div>

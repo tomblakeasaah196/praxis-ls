@@ -44,6 +44,27 @@ const CHAIN = [
   },
 ];
 
+const COMMITMENT = {
+  dossier_id: "d-1",
+  ref: "SLAS-2026-0007",
+  committed_date: "2026-02-27",
+  forecast_date: "2026-02-27",
+  original_date: "2026-02-27",
+  stage: {
+    milestone_instance_id: "m-2",
+    code: "CUSTOMS",
+    label_fr: "Mainlevée douane",
+    label_en: "Customs release",
+    status: "IN_PROGRESS",
+  },
+  can_change: true,
+  blocked_by: null,
+  blocked_message: null,
+  opened_on: "2026-02-02",
+  client: null,
+  history: [],
+};
+
 const TICKETS = [
   {
     q_ticket_id: "q-1",
@@ -77,7 +98,11 @@ function shell(access: Partial<NavAccess>, ui: ReactElement) {
     </ShellContext.Provider>,
     {
       path: "/operations/files/d-1",
-      routes: { "/milestones/dossier/d-1": CHAIN, "/q-tickets": TICKETS },
+      routes: {
+        "/milestones/dossier/d-1": CHAIN,
+        "/milestones/dossier/d-1/commitment": COMMITMENT,
+        "/q-tickets": TICKETS,
+      },
     },
   );
 }
@@ -115,6 +140,41 @@ describe("Milestone chain: every change follows the edit grant", () => {
     shell({ isCeo: true, actions: {} }, <MilestoneChain dossierId="d-1" />);
     await chain();
     expect(btn("Reopen")).toBeInTheDocument();
+  });
+});
+
+describe("Committed delivery date: Change Date follows the edit grant", () => {
+  const strip = () => screen.findByText("Committed Delivery");
+
+  it("shows the date to a role that can only read, with no way to change it", async () => {
+    shell({ actions: {} }, <MilestoneChain dossierId="d-1" />);
+    await strip();
+    expect(screen.getByText("27 Feb 2026")).toBeInTheDocument();
+    expect(btn("Change Date")).not.toBeInTheDocument();
+  });
+
+  it("offers it to a role that may edit milestones", async () => {
+    shell({ actions: { "MOD-31": ["edit"] } }, <MilestoneChain dossierId="d-1" />);
+    await strip();
+    expect(btn("Change Date")).toBeInTheDocument();
+  });
+
+  it("is not satisfied by `edit` on the operations file itself", async () => {
+    shell({ actions: { "MOD-29": ["edit"] } }, <MilestoneChain dossierId="d-1" />);
+    await strip();
+    expect(btn("Change Date")).not.toBeInTheDocument();
+  });
+
+  it("is offered to the CEO, who holds everything", async () => {
+    shell({ isCeo: true, actions: {} }, <MilestoneChain dossierId="d-1" />);
+    await strip();
+    expect(btn("Change Date")).toBeInTheDocument();
+  });
+
+  it("is not on the compact chain used inside other screens", async () => {
+    shell({ actions: { "MOD-31": ["edit"] } }, <MilestoneChain dossierId="d-1" compact />);
+    await screen.findAllByText("Vessel arrival");
+    expect(screen.queryByText("Committed Delivery")).not.toBeInTheDocument();
   });
 });
 

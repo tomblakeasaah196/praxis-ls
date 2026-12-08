@@ -28,6 +28,11 @@ router.get("/dossier/:dossierId", requirePermission(MODULE, "view"), controller.
 router.post("/dossier/:dossierId/stages", requirePermission(MODULE, "edit"), validator.addStage, controller.addStage);
 // Force a re-baseline: used after a promised date changes, and by the SLA scan.
 router.post("/dossier/:dossierId/recalculate", requirePermission(MODULE, "edit"), validator.recalculate, controller.recalculate);
+// The committed delivery date: the strip's read, and the Change Date box's write.
+// `edit`, the same grant as every other chain control: a person who can move a
+// stage can move the promise it is measured against (owner, 08/12/2026).
+router.get("/dossier/:dossierId/commitment", requirePermission(MODULE, "view"), controller.commitment);
+router.put("/dossier/:dossierId/committed-date", requirePermission(MODULE, "edit"), validator.committedDate, controller.changeCommittedDate);
 // The shipped default chain, for the editor's drift indicator and its
 // "restore the default" action.
 // "Who is costing us time" — attribution rolled up by owner tier.

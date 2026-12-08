@@ -230,8 +230,13 @@ async function attributionByStage(client, { from = null, to = null, serviceTypeI
   if (serviceTypeId) { params.push(serviceTypeId); where.push("d.service_type_id = $" + params.length); }
   params.push(limit);
 
+  // `label_en` is an AGGREGATE, not a GROUP BY column: a stage whose English
+  // name is blank on some files and filled on others (15020 backfilled the
+  // blanks, but an ad-hoc stage added without one stays blank) would otherwise
+  // split into two lines for the same stage. The screen reads the reader's
+  // language (lib/stage-name.ts); the French `label` is still the grouping key.
   const { rows } = await client.query(
-    "SELECT mi.code, mi.label, mi.attributed_to AS owner_tier, " +
+    "SELECT mi.code, mi.label, MAX(mi.label_en) AS label_en, mi.attributed_to AS owner_tier, " +
       "       COALESCE(mo.name, mi.attributed_to) AS owner_name, mo.name_fr AS owner_name_fr, " +
       "       st.name_fr AS service_fr, st.name_en AS service_en, " +
       "       COUNT(*)::int AS slips, ROUND(AVG(mi.variance_hours)::numeric, 1)::float AS avg_hours, " +
@@ -327,7 +332,74 @@ async function renameOpenInstances(client, { serviceTypeId, code, labelFr, label
   return rowCount;
 }
 
+/* ── The committed delivery date ────────────────────────────────────────── */
+
+/**
+ * What the Change Date box needs to know about a file besides its chain: the
+ * reference, the client, the client's language, and the file's own promise.
+ *
+ * `dossier_visible`, not `dossier`: a DRAFT is wizard state with no chain on any
+ * screen. `COALESCE(name, legal_name)` because 0511 made both nullable-ish and a
+ * client with only a legal name must still be named in the email.
+ */
+async function commitmentContext(client, dossierId) {
+  const { rows } = await client.query(
+    "SELECT d.dossier_id, d.ref, d.client_id, d.status, d.created_at, d.promised_delivery_date, " +
+      "       COALESCE(c.name, c.legal_name) AS client_name, c.preferred_language AS client_language " +
+      "  FROM dossier_visible d LEFT JOIN client_master c ON c.client_id = d.client_id " +
+      " WHERE d.dossier_id = $1",
+    [dossierId],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * The client's people who can be written to. Only ACTIVE contacts with an
+ * address: a contact without an email is somebody the screen could offer and the
+ * mail could not reach.
+ */
+async function clientContacts(client, clientId) {
+  if (!clientId) return [];
+  const { rows } = await client.query(
+    "SELECT contact_id, name, email::text AS email, is_primary, language " +
+      "  FROM client_contact " +
+      " WHERE client_id = $1 AND is_active AND email IS NOT NULL AND email::text <> '' " +
+      " ORDER BY is_primary DESC, name",
+    [clientId],
+  );
+  return rows;
+}
+
+const insertCommitmentChange = (client, data) => insertOne(client, "milestone_commitment_change", data);
+
+/** Newest first. Bounded: the screen shows a handful and a file rarely has more. */
+async function commitmentHistory(client, dossierId, limit = 50) {
+  const { rows } = await client.query(
+    "SELECT milestone_commitment_change_id, occurred_at, old_date, new_date, reason, source, changed_by_name " +
+      "  FROM milestone_commitment_change WHERE dossier_id = $1 " +
+      " ORDER BY occurred_at DESC LIMIT $2",
+    [dossierId, limit],
+  );
+  return rows;
+}
+
+/**
+ * Write the file's own promise.
+ *
+ * Direct SQL on `dossier` rather than through operations_file.repo, on purpose:
+ * operations_file.service already imports milestone.service, so the milestone
+ * module importing operations_file back would be a require cycle. One column and
+ * a timestamp is a small price for keeping the dependency one-way.
+ */
+async function setPromisedDate(client, dossierId, date) {
+  await client.query(
+    "UPDATE dossier SET promised_delivery_date = $2, updated_at = now() WHERE dossier_id = $1",
+    [dossierId, date],
+  );
+}
+
 module.exports = {
+  commitmentContext, clientContacts, insertCommitmentChange, commitmentHistory, setPromisedDate,
   insertTemplate, insertStage, updateTemplate, nextVersion, activeTemplate, stages, deactivateOthers, getTemplate,
   stageWithTemplate, updateStage, renameOpenInstances,
   insertInstance, getInstance, updateInstance, listByDossier, existingInstances, listTemplates,
