@@ -22,6 +22,7 @@ const scheduleRun = require("../shared/observability/schedule-run");
 const requestContext = require("../config/request-context");
 const { report } = require("../shared/observability/error-reporter");
 const { initRedis, createConnection, closeRedis } = require("../config/redis");
+const stopping = require("./stopping");
 
 // name: BullMQ queue name; handler: async (job) => result; concurrency optional.
 const PROCESSORS = [
@@ -1223,9 +1224,43 @@ async function scheduleRecurring() {
   }
 }
 
-async function shutdown(sig) {
-  logger.info({ sig }, "worker shutting down");
-  await Promise.allSettled(workers.map((w) => w.close()));
+// How long the jobs in hand get to finish once a stop is asked for. Docker
+// kills the worker `stop_grace_period` (2 minutes, docker-compose.yml) after
+// the SIGTERM, and the telemetry flush below needs its 3 s before that, so
+// this stays well inside it. It was the bare 10 s Docker default with no
+// limit of our own: a deploy killed a mail sync mid-read, and the next worker
+// reported it stalled (fault c8cc52b5, 08/12/2026).
+const SHUTDOWN_WAIT_MS = 105000;
+let shuttingDown = null;
+
+/**
+ * Stop taking jobs, let the ones in hand finish (a long one reads
+ * `stopping.isStopping()` and ends early, keeping what it did), then exit.
+ * A job still running when the wait is over is left to be reported as
+ * stalled and run again: that is a real fault, and it is reported.
+ */
+function shutdown(sig, { waitMs = SHUTDOWN_WAIT_MS } = {}) {
+  if (!shuttingDown) shuttingDown = stopWorkers(sig, waitMs);
+  return shuttingDown;
+}
+
+async function stopWorkers(sig, waitMs) {
+  logger.info({ sig, wait_ms: waitMs }, "worker shutting down");
+  stopping.begin();
+  let timer;
+  const outOfTime = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(true), waitMs);
+    if (timer.unref) timer.unref();
+  });
+  const late = await Promise.race([
+    Promise.allSettled(workers.map((w) => w.close())).then(() => false),
+    outOfTime,
+  ]);
+  clearTimeout(timer);
+  if (late) {
+    logger.error({ sig, wait_ms: waitMs },
+      "worker shutdown: jobs were still running when the stop window closed; they will be reported as stalled and run again");
+  }
   // Faults and request stats still buffered are written before the exit
   // (audit 08/12), after the workers stop so their last failures are in it.
   await require("../shared/observability/shutdown-flush").flushTelemetry(3000);
@@ -1293,4 +1328,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { PROCESSORS, startWorkers, main };
+module.exports = { PROCESSORS, startWorkers, main, shutdown, SHUTDOWN_WAIT_MS };
