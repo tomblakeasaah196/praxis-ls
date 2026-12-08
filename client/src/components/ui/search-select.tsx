@@ -60,8 +60,11 @@
 import * as React from "react";
 import * as RadixPopover from "@radix-ui/react-popover";
 import { PopoverAnchor } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
 import { tenant } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
+import { tr } from "@/lib/i18n";
+import { errMsg } from "@/lib/use-resource";
 import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 
 export type Row = Record<string, unknown>;
@@ -121,6 +124,11 @@ export function SearchSelect({
   const [open, setOpen] = React.useState(false);
   const [rows, setRows] = React.useState<Row[] | null>(null);
   const [loading, setLoading] = React.useState(false);
+  // A failed read is NOT "No matches." (08/12/2026): a refusal or an outage
+  // shown as an empty list tells the person the thing they want does not
+  // exist. The reason is kept and shown, with a Retry.
+  const [failure, setFailure] = React.useState<string | null>(null);
+  const [attempt, setAttempt] = React.useState(0);
   const [active, setActive] = React.useState(0);
   const boxRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -129,6 +137,7 @@ export function SearchSelect({
     if (!open) return;
     let live = true;
     setLoading(true);
+    setFailure(null);
     const h = setTimeout(() => {
       const sep = path.includes("?") ? "&" : "?";
       // No search word, no `q` at all. `?q=&limit=20` on opening asked for
@@ -154,14 +163,18 @@ export function SearchSelect({
           );
           setActive(0);
         })
-        .catch(() => live && setRows([]))
+        .catch((e: unknown) => {
+          if (!live) return;
+          setRows(null);
+          setFailure(errMsg(e));
+        })
         .finally(() => live && setLoading(false));
     }, 250);
     return () => {
       live = false;
       clearTimeout(h);
     };
-  }, [term, open, path, queryParam, limit, getLabel, filter]);
+  }, [term, open, path, queryParam, limit, getLabel, filter, attempt]);
 
   const listRef = useScrollWhenLocked();
 
@@ -220,7 +233,9 @@ export function SearchSelect({
   /** Announced to screen readers as results arrive. */
   const status = loading
     ? "Searching…"
-    : rows === null
+    : failure
+      ? tr("Couldn't load the choices.")
+      : rows === null
       ? ""
       : rows.length === 0
         ? "No matches."
@@ -361,6 +376,21 @@ export function SearchSelect({
                 </li>
               ))}
           </ul>
+
+          {!loading && failure && (
+            <div className="px-3 py-2">
+              <p className="text-sm text-foreground">{tr("Couldn't load the choices.")}</p>
+              <p className="micro text-muted-foreground">{failure}</p>
+              <Button
+                variant="outline"
+                className="mt-2"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setAttempt((n) => n + 1)}
+              >
+                {tr("Retry")}
+              </Button>
+            </div>
+          )}
 
           {!loading &&
             rows &&

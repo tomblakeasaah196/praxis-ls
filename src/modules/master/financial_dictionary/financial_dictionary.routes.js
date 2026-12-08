@@ -5,6 +5,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
+const { pickList } = require("../../../middleware/pick-list");
 const c = require("./financial_dictionary.controller");
 const v = require("./financial_dictionary.validator");
 const validate = require("./financial_dictionary.posting.validator");
@@ -16,7 +17,10 @@ const router = express.Router();
 router.use(authMiddleware);
 
 // Registry (dropdown values) — declared before "/:id" so "refs" is not read as an id.
-router.get("/refs", requirePermission(MODULE, "view"), c.listRefs);
+// The four list reads a form picks from (a line, its sibling modes, a unit or
+// container type) answer anyone signed in with the picker fields; see
+// middleware/pick-list.js. Prices, postings and history stay MOD-05.
+router.get("/refs", pickList("dictionary-refs"), c.listRefs);
 router.post("/refs", requirePermission(MODULE, "create"), v.refCreate, c.createRef);
 router.patch("/refs/:id", requirePermission(MODULE, "edit"), v.refUpdate, c.updateRef);
 
@@ -30,10 +34,10 @@ router.post("/import/errors", requirePermission(MODULE, "view"), v.importErrors,
 // The shared finder, before "/:id" for the same reason as "refs": a literal
 // segment must not be read as an id. Only needs `view` — it is the read path
 // every other module's picker calls.
-router.get("/search", requirePermission(MODULE, "view"), v.searchQuery, c.search);
+router.get("/search", pickList("dictionary-lines"), v.searchQuery, c.search);
 // Siblings (14342, meeting 6 F2) — the line guard's lookup and "Lines to pair".
 // Literal segments, so before "/:id".
-router.get("/siblings", requirePermission(MODULE, "view"), v.siblingsQuery, c.siblings);
+router.get("/siblings", pickList("dictionary-siblings"), v.siblingsQuery, c.siblings);
 router.get("/siblings/unpaired", requirePermission(MODULE, "view"), c.unpaired);
 // The AI-suggested OHADA posting (meeting 6, F3). Anyone who may create OR
 // edit a line may ask — operations or finance alike; there is no
@@ -44,7 +48,7 @@ router.post("/posting-suggestion", requireAnyPermission([[MODULE, "create"], [MO
 router.get("/posting-review", requirePermission(MODULE, "view"), c.postingReview);
 router.post("/posting-review", requirePermission(MODULE, "edit"), c.startPostingReview);
 
-router.get("/", requirePermission(MODULE, "view"), c.list);
+router.get("/", pickList("dictionary-lines"), c.list);
 router.get("/:id/360", requirePermission(MODULE, "view"), c.dossier);
 router.get("/:id/spend", requirePermission(MODULE, "view"), v.spendQuery, c.spend);
 // The documents behind the Spend tab's tiles, a page at a time — the rows the

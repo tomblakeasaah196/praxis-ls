@@ -53,6 +53,7 @@ import { EquipmentStep, type EquipmentPick } from "@/components/equipment-step";
 import { SiblingGuard, SiblingQuestion } from "@/components/sibling-question";
 import { groupLabel } from "@/lib/dictionary-sibling";
 import { tr } from "@/lib/i18n";
+import { errMsg } from "@/lib/use-resource";
 import {
   searchDict,
   type DictSearchHit,
@@ -141,6 +142,10 @@ export function DictionaryFinder({
   const [q, setQ] = React.useState("");
   const [hits, setHits] = React.useState<DictSearchHit[]>([]);
   const [loading, setLoading] = React.useState(false);
+  // A failed search is not "No line matches" (08/12/2026): shown as an empty
+  // result it tells the person the line does not exist, when the truth is
+  // that the dictionary could not be read.
+  const [failure, setFailure] = React.useState<string | null>(null);
   // The charge whose equipment is being chosen. Non-null == the popover is
   // showing the second step rather than the search results.
   const [pending, setPending] = React.useState<DictSearchHit | null>(null);
@@ -159,11 +164,13 @@ export function DictionaryFinder({
     const term = q.trim();
     if (!open || term.length < 2) {
       setHits([]);
+      setFailure(null);
       setLoading(false);
       return;
     }
     let cancelled = false;
     setLoading(true);
+    setFailure(null);
     const t = setTimeout(() => {
       searchDict({
         q: term,
@@ -175,8 +182,10 @@ export function DictionaryFinder({
         .then((rows) => {
           if (!cancelled) setHits(rows);
         })
-        .catch(() => {
-          if (!cancelled) setHits([]);
+        .catch((e: unknown) => {
+          if (cancelled) return;
+          setHits([]);
+          setFailure(errMsg(e));
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -318,6 +327,11 @@ export function DictionaryFinder({
               ) : loading ? (
                 <div className="px-2 py-6 text-center text-sm text-muted-foreground">
                   Searching…
+                </div>
+              ) : failure ? (
+                <div role="alert" className="px-2 py-6 text-center">
+                  <p className="text-sm text-foreground">{tr("Couldn't load the dictionary.")}</p>
+                  <p className="micro text-muted-foreground">{failure}</p>
                 </div>
               ) : hits.length === 0 ? (
                 <div className="px-2 py-6 text-center text-sm text-muted-foreground">

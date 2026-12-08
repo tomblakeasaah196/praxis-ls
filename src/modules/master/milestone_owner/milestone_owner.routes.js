@@ -7,12 +7,15 @@
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
+const { pickList } = require("../../../middleware/pick-list");
 const { controller } = require("./milestone_owner.repo");
 
 const MODULE = "MOD-31";
 const router = express.Router();
 router.use(authMiddleware);
-router.get("/", requirePermission(MODULE, "view"), controller.list);
+// A file's milestone chain and a service template pick an owner from this
+// list; see middleware/pick-list.js.
+router.get("/", pickList("milestone-owners"), controller.list);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), controller.update);

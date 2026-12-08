@@ -9,6 +9,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
+const { pickList } = require("../../../middleware/pick-list");
 const controller = require("./app_user.controller");
 const validator = require("./app_user.validator");
 const accessValidator = require("./app_user-access.validator");
@@ -40,7 +41,10 @@ const {
 const MODULE = "MOD-67";
 const usersRouter = express.Router();
 usersRouter.use(authMiddleware);
-usersRouter.get("/", requirePermission(MODULE, "view"), controller.list);
+// A lead's owner, a meeting's attendees, a cash custodian: forms all over pick a
+// colleague from this list. Anyone signed in gets active logins with name and
+// address only; see middleware/pick-list.js. Everything else here stays MOD-67.
+usersRouter.get("/", pickList("users"), controller.list);
 // Live-schema employees for the user↔employee link picker (before /:id so
 // "employees" isn't captured as an :id). app_user + its FK live in the live
 // schema, so the picker must not offer sandbox employees.

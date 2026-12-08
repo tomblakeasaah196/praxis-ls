@@ -3,17 +3,20 @@
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
+const { pickList } = require("../../../middleware/pick-list");
 const controller = require("./tax_jurisdiction.controller");
 const validator = require("./tax_jurisdiction.validator");
 
 const MODULE = "MOD-07";
 const router = express.Router();
 router.use(authMiddleware);
-router.get("/", requirePermission(MODULE, "view"), controller.list);
+// A quotation or costing line picks its VAT code from these two lists; see
+// middleware/pick-list.js. Posting accounts and brackets stay MOD-07.
+router.get("/", pickList("tax-jurisdictions"), controller.list);
 // Before `/:id`, or "unmapped" is read as a jurisdiction id.
 router.get("/unmapped", requirePermission(MODULE, "view"), controller.unmapped);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
-router.get("/:id/codes", requirePermission(MODULE, "view"), controller.listCodes);
+router.get("/:id/codes", pickList("tax-codes"), controller.listCodes);
 router.get("/:id/effective", requirePermission(MODULE, "view"), controller.effective);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);

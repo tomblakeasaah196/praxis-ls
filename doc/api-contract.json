@@ -2,11 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2093,
+  "route_count": 2095,
   "tiers": {
     "public": 96,
     "self-scoped": 161,
-    "gated": 1836
+    "pick-list": 14,
+    "gated": 1824
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -994,6 +995,12 @@
       "tier": "gated"
     },
     "GET /api/platform/errors/:id/share": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/errors/:id/tell-tenant": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -2225,9 +2232,10 @@
     },
     "GET /api/tenant/currencies/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/currencies/:code/360": {
       "auth": true,
@@ -2567,15 +2575,17 @@
     },
     "GET /api/tenant/entities/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/entities/:id": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/entities/:id/360": {
       "auth": true,
@@ -2765,9 +2775,10 @@
     },
     "GET /api/tenant/financial-dictionary/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/financial-dictionary/:id": {
       "auth": true,
@@ -2819,21 +2830,24 @@
     },
     "GET /api/tenant/financial-dictionary/refs": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/financial-dictionary/search": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/financial-dictionary/siblings": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/financial-dictionary/siblings/unpaired": {
       "auth": true,
@@ -3743,9 +3757,10 @@
     },
     "GET /api/tenant/milestone-owners/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/milestone-owners/:id": {
       "auth": true,
@@ -3965,9 +3980,10 @@
     },
     "GET /api/tenant/party-document-types/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/party-document-types/:id": {
       "auth": true,
@@ -4985,9 +5001,10 @@
     },
     "GET /api/tenant/rate-providers/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/rate-providers/:id": {
       "auth": true,
@@ -5195,9 +5212,10 @@
     },
     "GET /api/tenant/service-types/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/service-types/:id": {
       "auth": true,
@@ -5909,9 +5927,10 @@
     },
     "GET /api/tenant/tax-jurisdictions/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/tax-jurisdictions/:id": {
       "auth": true,
@@ -5921,9 +5940,10 @@
     },
     "GET /api/tenant/tax-jurisdictions/:id/codes": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/tax-jurisdictions/:id/effective": {
       "auth": true,
@@ -6113,9 +6133,10 @@
     },
     "GET /api/tenant/users/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/users/:id": {
       "auth": true,
@@ -7366,6 +7387,12 @@
       "tier": "gated"
     },
     "POST /api/platform/errors/:id/resolve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/errors/:id/tell-tenant": {
       "auth": true,
       "rbac": true,
       "validated": false,

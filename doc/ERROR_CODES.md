@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (811)
+## All codes (812)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -83,7 +83,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ATTACHMENT_TOO_LARGE` | — | 1× | — |
 | `ATTENDEE_ATTENDED` | 409 | 1× | — |
 | `AUDIO_TOO_LARGE` | 413 | 1× | — |
-| `AUTH_REQUIRED` | 401 | 16× | — |
+| `AUTH_REQUIRED` | 401 | 17× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 16× | `INVALID_AMOUNT` |
@@ -538,7 +538,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SUMMARY` | 404 | 2× | — |
 | `NO_TARIFF` | 422 | 1× | — |
 | `NO_TEMPLATE` | 422 | 2× | — |
-| `NO_TENANT_CONTEXT` | 500 | 6× | — |
+| `NO_TENANT_CONTEXT` | 500 | 7× | — |
 | `NO_TREASURY_ACCOUNT` | 422 | 1× | — |
 | `NO_USER_ACCOUNT` | — | 2× | — |
 | `NO_VALIDATOR` | 422 | 1× | — |
@@ -592,6 +592,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PERMISSION_DENIED` | 403 | 15× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 4× | — |
+| `PICK_LIST_SHAPE` | 500 | 2× | — |
 | `PIN_EXPIRED` | 422 | 1× | — |
 | `PIN_LOGIN_UNAVAILABLE` | 401 | 1× | — |
 | `PLACE_NAME_TAKEN` | 409 | 1× | — |

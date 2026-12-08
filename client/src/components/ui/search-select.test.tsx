@@ -11,7 +11,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const tenantMock = vi.fn(async (_path: string) => [] as unknown[]);
-vi.mock("@/lib/api-client", () => ({ tenant: (path: string) => tenantMock(path) }));
+vi.mock("@/lib/api-client", async (importOriginal) => ({
+  // The real module for ApiError and friends, which the error wording reads.
+  ...(await importOriginal<typeof import("@/lib/api-client")>()),
+  tenant: (path: string) => tenantMock(path),
+}));
 
 import { SearchSelect } from "./search-select";
 import { Dialog } from "./dialog";
@@ -209,5 +213,42 @@ describe("SearchSelect list placement and dismissal", () => {
     await new Promise((r) => setTimeout(r, 5));
     expect(wheel.defaultPrevented).toBe(false);
     expect(top()).toBe(0);
+  });
+});
+
+/*
+ * A failed read is not "No matches." (08/12/2026). The users and dictionary
+ * pickers answered a person without the managing screen with a refusal, and
+ * this control showed it as an empty list: "the colleague you want does not
+ * exist". The reason is shown now, with a Retry.
+ */
+describe("SearchSelect when the list cannot be read", () => {
+  it("says it could not load, shows why, and never says No matches.", async () => {
+    const { ApiError } = await import("@/lib/api-client");
+    tenantMock.mockRejectedValueOnce(new ApiError("PERMISSION_DENIED", "No permission for MOD-67.view", 403));
+    render(<SearchSelect {...person} onSelect={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Assigned To" }));
+    // Once on screen and once in the polite status line a reader hears.
+    expect((await screen.findAllByText("Couldn't load the choices.")).length).toBeGreaterThan(0);
+    expect(screen.getByText("No permission for MOD-67.view")).toBeTruthy();
+    expect(screen.queryAllByText("No matches.")).toHaveLength(0);
+  });
+
+  it("asks again on Retry and shows the list it gets", async () => {
+    tenantMock.mockRejectedValueOnce(new Error("Network unavailable"));
+    tenantMock.mockResolvedValueOnce(PEOPLE);
+    render(<SearchSelect {...person} onSelect={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Assigned To" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("option", { name: "Ama Mensah" })).toBeTruthy();
+    expect(screen.queryAllByText("Couldn't load the choices.")).toHaveLength(0);
+  });
+
+  it("still says No matches. when the list really is empty", async () => {
+    tenantMock.mockResolvedValueOnce([]);
+    render(<SearchSelect {...person} onSelect={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Assigned To" }));
+    expect((await screen.findAllByText("No matches.")).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("Couldn't load the choices.")).toHaveLength(0);
   });
 });
