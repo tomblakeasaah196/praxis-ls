@@ -80,6 +80,7 @@ import {
   type PendingSend,
 } from "./chat/timeline";
 import { NEAR_BOTTOM_PX, startsNewDay, useLatestTracker } from "./chat/thread-days";
+import { markConversationOpen } from "@/lib/open-conversation";
 
 /* avatar colouring — a fixed per-person palette (pixie parity), not the brand accent */
 const AVATAR_COLOURS = [
@@ -933,6 +934,8 @@ function Thread({
   // for when the socket can't connect.
   const [typingName, setTypingName] = React.useState<string | null>(null);
   const typingTimer = React.useRef<number | null>(null);
+  // This conversation is on screen: its own messages do not pop up over it.
+  React.useEffect(() => (channelId ? markConversationOpen(channelId) : undefined), [channelId]);
   const { setTyping } = useCommsChannel(channelId, {
     "comms:message": () => {
       thread.reload();
