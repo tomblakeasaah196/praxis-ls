@@ -81,6 +81,46 @@ function reportValidation(req, fields, code) {
   }
 }
 
+/**
+ * The owner's decision 1 (audit 08/12/2026): a database constraint error
+ * answered as 400/409 is not a refusal, it is our code crashing. A form that
+ * sends a null into a NOT NULL column, a bad uuid, a foreign key to nothing, a
+ * duplicate the screen should have caught, a CHECK, a value too long or out of
+ * range: each is a bug a person met. They were logged at warn and nowhere else.
+ *
+ * Recorded at `notice` (counted on the Faults list, never emailed), with the
+ * frame set to the status code and the DECLARED route, as reportValidation
+ * does, so one broken form is one fault with a rising count. The real stack
+ * follows the synthetic frame, so "Where it threw" is still the repo line. The
+ * message names the table and column or constraint, never the value: Postgres
+ * puts the offending row in `detail`, and that stays out.
+ *
+ * Not 40001/40P01 (a retry the client already makes) and not P0001 (a business
+ * rule raised on purpose).
+ */
+const CONSTRAINT_BUGS = new Set(["23502", "22P02", "23503", "23505", "23514", "22001", "22003"]);
+
+function reportConstraint(req, err, status, code) {
+  try {
+    const where = [err.table, err.column || err.constraint].filter(Boolean).join(".") || "unknown";
+    const route = `${req.method} ${req.route ? req.baseUrl + req.route.path : req.path}`;
+    const e = new Error(`${err.code} ${code} on ${where}`);
+    e.name = "DatabaseConstraint";
+    const frames = String(err.stack || "").split("\n").slice(1).join("\n");
+    e.stack = `DatabaseConstraint: ${e.message}\n    at ${status} ${route}${frames ? "\n" + frames : ""}`;
+    report(e, {
+      origin: "server",
+      severity: "notice",
+      route: `${req.method} ${loggableUrl(req.originalUrl || req.path)}`,
+      request_id: req.request_id,
+      extra: { pg_code: err.code, status, table: err.table || null, column: err.column || null, constraint: err.constraint || null },
+    });
+  } catch (reportErr) {
+    // Recording it must never break the 4xx response; the log keeps the trace.
+    logger.warn({ err: reportErr, request_id: req.request_id }, "constraint report failed");
+  }
+}
+
 function errorHandler(err, req, res, _next) {
   const request_id = req.request_id;
 
@@ -164,6 +204,7 @@ function errorHandler(err, req, res, _next) {
         table: err.table,
         detail: err.detail,
       }, "pg error");
+      if (CONSTRAINT_BUGS.has(String(err.code))) reportConstraint(req, err, status, code);
     }
     // Name the column when Postgres names one, in the same `fields` shape a
     // validation error uses, so a form can mark the box instead of showing a

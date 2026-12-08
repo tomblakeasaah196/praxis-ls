@@ -249,7 +249,21 @@ async function get(id) {
   );
   const row = rows[0];
   if (!row) throw new AppError("NOT_FOUND", "Error not found", 404);
-  return { ...row, resolutions: await resolutions(id) };
+  return { ...row, resolutions: await resolutions(id), routes: await routes(id) };
+}
+
+/**
+ * Every route this fault hit and the count on each (0138), busiest first: one
+ * outage across thirty routes is one fault with thirty routes, not one named
+ * after whichever route happened last.
+ */
+async function routes(id) {
+  const { rows } = await db.query(
+    `SELECT route, occurrences, last_seen FROM platform.error_route
+      WHERE error_id = $1 ORDER BY occurrences DESC, last_seen DESC LIMIT 30`,
+    [id],
+  );
+  return rows;
 }
 
 /**
