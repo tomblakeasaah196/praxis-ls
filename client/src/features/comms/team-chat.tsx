@@ -49,7 +49,7 @@ import { useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
-import { ErrorState } from "@/components/ui/states";
+import { ErrorState, Spinner } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useAuth } from "@/app/auth/auth-context";
 import { cn } from "@/lib/cn";
@@ -81,6 +81,17 @@ import {
   type PendingSend,
 } from "./chat/timeline";
 import { NEAR_BOTTOM_PX, startsNewDay, useLatestTracker } from "./chat/thread-days";
+import {
+  LOAD_OLDER_PX,
+  absorbLatest,
+  addOlderPage,
+  patchHeld,
+  refreshHeld,
+  threadView,
+  type ThreadHistory,
+} from "./chat/thread-pages";
+import { LOAD_MORE_PX, useChannelPages } from "./channel-pages";
+import { useDebounced } from "@/lib/use-debounced";
 import { markConversationOpen } from "@/lib/open-conversation";
 
 /* avatar colouring — a fixed per-person palette (pixie parity), not the brand accent */
@@ -510,10 +521,19 @@ export function TeamChatPage() {
     "";
   const [params, setParams] = useSearchParams();
   const activeId = params.get("channel");
-  const channels = useResource(() => api.listChannels(), []);
   const colleagues = useResource(() => api.listColleagues(), []);
   const [creating, setCreating] = React.useState(false);
   const [q, setQ] = React.useState("");
+  /* The reader's conversations, a page at a time, and a search across all of
+     them rather than the ones on screen (channel-pages.ts, 8 Dec 2026). The
+     search waits for a pause in the typing; until it answers, the box filters
+     what is already loaded, so the list reacts on the first keystroke. */
+  const typed = q.trim();
+  const term = useDebounced(typed, 300);
+  const channels = useChannelPages("");
+  const found = useChannelPages(term, term !== "");
+  const searching = typed !== "";
+  const listing = searching ? found : channels;
   /** Chats the reader just sent into, with when: they move to the top at once,
    *  before the list's reload confirms it. */
   const [bumped, setBumped] = React.useState<Record<string, string>>({});
@@ -529,7 +549,7 @@ export function TeamChatPage() {
     return m;
   }, [colleagues.data]);
 
-  const all = React.useMemo(() => channels.data || [], [channels.data]);
+  const all = channels.rows;
   const unreadTotal = all.reduce((s, c) => s + (c.unread || 0), 0);
 
   /* ── LIVE UNREAD, AT THE LIST LEVEL ───────────────────────────────────────
@@ -547,7 +567,10 @@ export function TeamChatPage() {
    * array with the same membership, and re-joining every room on each of those
    * would churn the socket for nothing. */
   const reloadRef = React.useRef(() => {});
-  reloadRef.current = () => channels.reload();
+  reloadRef.current = () => {
+    channels.reload();
+    if (term) found.reload();
+  };
   const channelKey = all.map((c) => c.group_id).join(",");
   React.useEffect(() => {
     const ids = channelKey ? channelKey.split(",") : [];
@@ -584,14 +607,30 @@ export function TeamChatPage() {
       for (const e of CALL_EVENTS) s.off(e, onCall);
     };
   }, []);
-  const ordered = React.useMemo(() => orderChannels(all, bumped), [all, bumped]);
+  /* Everything held: the reader's pages and the search's, once each. The
+     thread header and the forward picker look conversations up in it, and a
+     search hit can be one nobody has scrolled to. */
+  const known = React.useMemo(() => {
+    const ids = new Set(all.map((c) => c.group_id));
+    return [...all, ...found.rows.filter((c) => !ids.has(c.group_id))];
+  }, [all, found.rows]);
+  const ordered = React.useMemo(() => orderChannels(known, bumped), [known, bumped]);
+  /* While a search is typed: what the server found for it, plus what already
+     matches on screen (the server matches names; the screen also matches the
+     last message's preview). The server's answer for an older term is not a
+     match for this one, so it counts only once the term has caught up. */
+  const hits = React.useMemo(
+    () => new Set(term === typed ? found.rows.map((c) => c.group_id) : []),
+    [found.rows, term, typed],
+  );
+  const mine = React.useMemo(() => new Set(all.map((c) => c.group_id)), [all]);
   const filtered = ordered.filter((c) => {
-    if (q.trim()) {
-      const hay = `${channelTitle(c)} ${channelPreview(c)}`.toLowerCase();
-      if (!hay.includes(q.trim().toLowerCase())) return false;
-    }
-    return true;
+    if (!searching) return mine.has(c.group_id);
+    if (hits.has(c.group_id)) return true;
+    const hay = `${channelTitle(c)} ${channelPreview(c)}`.toLowerCase();
+    return hay.includes(typed.toLowerCase());
   });
+  const stillSearching = searching && (term !== typed || found.loading);
 
   /* An open conversation on a phone takes the whole screen: the shell hides
      its chrome and this card loses its frame (lib/immersive.ts). The list
@@ -652,7 +691,16 @@ export function TeamChatPage() {
               placeholder={tr("Search conversations…")}
             />
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
+          <div
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3"
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              // Near the bottom: the next page, of the list or of the search.
+              if (el.scrollHeight - el.scrollTop - el.clientHeight < LOAD_MORE_PX && !listing.moreFailed) {
+                void listing.loadMore();
+              }
+            }}
+          >
             {channels.loading ? (
               <div className="space-y-1 p-2">
                 {Array.from({ length: 6 }).map((_, i) => (
@@ -684,6 +732,44 @@ export function TeamChatPage() {
                     />
                   );
                 })}
+                {/* More below. It loads on its own as the reader nears the
+                    end; the button is for a keyboard, a screen reader, and a
+                    load that failed. */}
+                {listing.hasMore && !stillSearching && (
+                  <div className="flex justify-center pt-2">
+                    {listing.loadingMore ? (
+                      <span role="status" className="inline-flex items-center gap-2 py-1 text-xs text-muted-foreground">
+                        <Spinner className="h-3.5 w-3.5" />
+                        {tr("Loading more conversations…")}
+                      </span>
+                    ) : (
+                      <span className="inline-flex flex-col items-center gap-1">
+                        {listing.moreFailed && (
+                          <span role="alert" className="text-xs text-muted-foreground">
+                            {tr("More conversations did not load.")}
+                          </span>
+                        )}
+                        <Button variant="ghost" size="sm" onClick={() => void listing.loadMore()}>
+                          {listing.moreFailed ? tr("Try Again") : tr("Load More Conversations")}
+                        </Button>
+                      </span>
+                    )}
+                  </div>
+                )}
+                {searching && found.error && (
+                  <div className="px-2 pt-2">
+                    <ErrorState message={found.error} />
+                  </div>
+                )}
+              </div>
+            ) : stillSearching ? (
+              <div role="status" className="flex items-center justify-center gap-2 px-4 py-12 micro">
+                <Spinner className="h-3.5 w-3.5" />
+                {tr("Searching…")}
+              </div>
+            ) : searching && found.error ? (
+              <div className="p-4">
+                <ErrorState message={found.error} />
               </div>
             ) : (
               <div className="space-y-2 px-4 py-12 text-center micro">
@@ -721,13 +807,13 @@ export function TeamChatPage() {
               channelId={activeId}
               meId={meId}
               nameOf={nameOf}
-              channels={all}
+              channels={known}
               onBack={() => {
                 const n = new URLSearchParams(params);
                 n.delete("channel");
                 setParams(n);
               }}
-              onSent={() => channels.reload()}
+              onSent={() => reloadRef.current()}
               onActivity={() =>
                 setBumped((b) => ({ ...b, [activeId]: new Date().toISOString() }))
               }
@@ -829,10 +915,100 @@ function Thread({
   const forceFollow = React.useRef(false);
   const scrollerRef = React.useRef<HTMLDivElement | null>(null);
   const contentRef = React.useRef<HTMLDivElement | null>(null);
-  // Memoised because `thread.data?.messages || []` is a fresh array on every
-  // render, which would make the reply-quote map below rebuild each time.
-  const msgs = React.useMemo(() => thread.data?.messages || [], [thread.data]);
-  const calls = React.useMemo(() => thread.data?.calls || [], [thread.data]);
+  /* ── OLDER MESSAGES (8 Dec 2026) ──────────────────────────────────────────
+   *
+   * `thread` is the latest page and stays exactly what it was: re-read on every
+   * event and on the poll. The pages before it, and anything a re-read pushed
+   * off it, are the history (chat/thread-pages.ts says why it is split).
+   *
+   * The history lives in a ref and is reconciled with each new latest page
+   * inside the memo, rather than in an effect, so a message a re-read pushes
+   * off the latest page is never missing from the screen for a frame: a frame
+   * without it is a scroll jump under somebody reading. The reconcile is
+   * idempotent, so a second run of the memo changes nothing. */
+  const historyRef = React.useRef<ThreadHistory | null>(null);
+  const seenLatest = React.useRef<api.ThreadPage | null>(null);
+  const [historyTick, setHistoryTick] = React.useState(0);
+  const view = React.useMemo(() => {
+    if (thread.data && thread.data !== seenLatest.current) {
+      historyRef.current = absorbLatest(historyRef.current, seenLatest.current, thread.data);
+      seenLatest.current = thread.data;
+    }
+    return threadView(historyRef.current, thread.data);
+    // `historyTick` is the signal that an older page joined the ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thread.data, historyTick]);
+  const msgs = view.messages;
+  const calls = view.calls;
+  const hasOlder = view.hasMore;
+  const [older, setOlder] = React.useState<"idle" | "loading" | "failed">("idle");
+  const olderBusy = React.useRef(false);
+  /** The oldest bubble on screen and where it stood, while an older page is
+   *  drawn above it: the layout effect below keeps it where the reader saw it. */
+  const anchor = React.useRef<{ el: Element; top: number } | null>(null);
+  const loadOlder = React.useCallback(async () => {
+    const oldest = msgs[0];
+    if (olderBusy.current || !hasOlder || !oldest) return;
+    olderBusy.current = true;
+    setOlder("loading");
+    try {
+      const page = await api.getThread(channelId, { beforeId: oldest.message_id });
+      // Measured now, after the wait, not before it: the reader may have
+      // scrolled while the page was on its way.
+      const bubble = contentRef.current?.querySelector("[data-message-bubble]");
+      anchor.current = bubble ? { el: bubble, top: bubble.getBoundingClientRect().top } : null;
+      historyRef.current = addOlderPage(historyRef.current, page);
+      setHistoryTick((n) => n + 1);
+      setOlder("idle");
+    } catch {
+      /* @silent:network — said above the thread: "Earlier messages did not load", with Try Again */
+      setOlder("failed");
+    } finally {
+      olderBusy.current = false;
+    }
+  }, [channelId, msgs, hasOlder]);
+  const loadOlderRef = React.useRef(loadOlder);
+  loadOlderRef.current = loadOlder;
+  const olderRef = React.useRef(older);
+  olderRef.current = older;
+  /* Keep the reader's place. Measured on the bubble, not on scrollHeight: a
+     browser with scroll anchoring has already moved the pane by the time this
+     runs, and one without has not, and the bubble's own position is right in
+     both (the difference is zero where the browser did it). */
+  React.useLayoutEffect(() => {
+    const a = anchor.current;
+    const el = scrollerRef.current;
+    anchor.current = null;
+    if (!a || !el || !a.el.isConnected) return;
+    const moved = a.el.getBoundingClientRect().top - a.top;
+    if (moved) el.scrollTop += moved;
+  }, [view]);
+  /** A change from the realtime payload, onto a message only the history holds. */
+  const patchHistory = React.useCallback((id: string | undefined, patch: Partial<api.CommMessage>) => {
+    const next = patchHeld(historyRef.current, id, patch);
+    if (next === historyRef.current) return;
+    historyRef.current = next;
+    setHistoryTick((n) => n + 1);
+  }, []);
+  /** The reader changed an older message: re-read the page that ends with it. */
+  const refreshAround = React.useCallback(
+    async (id: string) => {
+      if (!historyRef.current || thread.data?.messages.some((m) => m.message_id === id)) return;
+      const at = msgs.findIndex((m) => m.message_id === id);
+      const newer = at >= 0 ? msgs[at + 1] : undefined;
+      if (!newer) return;
+      try {
+        const page = await api.getThread(channelId, { beforeId: newer.message_id });
+        historyRef.current = refreshHeld(historyRef.current, page);
+        setHistoryTick((n) => n + 1);
+      } catch (err) {
+        // Class E (degraded read): the change itself landed, and the bubble
+        // shows it on the next open. Visible to us, not swallowed.
+        console.warn("[comms] older message refresh failed", err);
+      }
+    },
+    [channelId, msgs, thread.data],
+  );
 
   /* ── SENDING, WHATSAPP'S WAY ──────────────────────────────────────────────
    *
@@ -899,10 +1075,7 @@ function Thread({
   const timeline = React.useMemo(() => buildTimeline(msgs, calls, pending), [msgs, calls, pending]);
   const [infoFor, setInfoFor] = React.useState<api.CommMessage | null>(null);
   /** One card per distinct URL in this page, from the tenant's own preview cache. */
-  const linkPreviews = React.useMemo(
-    () => thread.data?.links || undefined,
-    [thread.data],
-  );
+  const linkPreviews = view.links;
 
   /**
    * Which message's action rail a touch device is currently showing.
@@ -945,15 +1118,29 @@ function Thread({
       thread.reload();
       onSent();
     },
-    "comms:message_edited": () => thread.reload(),
-    "comms:message_deleted": () => thread.reload(),
+    // An older message only the history holds is patched from the payload:
+    // the reload below re-reads the latest page and cannot see it.
+    "comms:message_edited": (p: { message?: api.CommMessage }) => {
+      if (p?.message) {
+        const { body, edited_at } = p.message;
+        patchHistory(p.message.message_id, { body, edited_at });
+      }
+      thread.reload();
+    },
+    "comms:message_deleted": (p: { message_id?: string }) => {
+      patchHistory(p?.message_id, { deleted_at: new Date().toISOString(), body: null });
+      thread.reload();
+    },
     // Someone's device received, or someone read: the ticks on what I sent move.
     // My own read changes nothing on my screen, so it is not a reason to reload.
     "comms:receipt": (p: { user_id?: string }) => {
       if (p?.user_id && p.user_id === meId) return;
       thread.reload();
     },
-    "comms:reaction": () => thread.reload(),
+    "comms:reaction": (p: { message_id?: string; reactions?: api.CommMessage["reactions"] }) => {
+      if (p?.reactions) patchHistory(p.message_id, { reactions: p.reactions });
+      thread.reload();
+    },
     // A voice note's transcript lands after the message it belongs to — the
     // clip is posted immediately and transcribed afterwards, deliberately.
     // This is what makes the words appear under a bubble somebody is already
@@ -1139,6 +1326,12 @@ function Thread({
           const el = event.currentTarget;
           nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
           latest.onScroll(el);
+          // Near the top: the page before. Not before the first follow to the
+          // bottom (the pane opens at scrollTop 0), and not again on its own
+          // after a failure, which Try Again answers instead.
+          if (el.scrollTop < LOAD_OLDER_PX && followedInitially.current && olderRef.current === "idle") {
+            void loadOlderRef.current();
+          }
         }}
         className={cn(
           "chat-thread-bg min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6",
@@ -1169,7 +1362,39 @@ function Thread({
         ) : thread.error && !pending.length ? (
           <ErrorState message={thread.error} />
         ) : timeline.length ? (
-          // One wrapper the tracker can watch grow (a photo filling in).
+          <>
+          {/* The way to what came before. It loads on its own as the reader
+              nears the top; the button is for a keyboard, a screen reader,
+              and a load that failed. */}
+          {hasOlder && (
+            <div className="flex justify-center">
+              {older === "loading" ? (
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-2 rounded-full bg-card/90 px-3 py-1 text-xs text-muted-foreground shadow-sm"
+                >
+                  <Spinner className="h-3.5 w-3.5" />
+                  {tr("Loading earlier messages…")}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-full bg-card/90 px-1 py-0.5 shadow-sm">
+                  {older === "failed" && (
+                    <span role="alert" className="pl-2 text-xs text-muted-foreground">
+                      {tr("Earlier messages did not load.")}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void loadOlder()}
+                    className="rounded-full px-3 py-1 text-xs font-medium text-primary-ink transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {older === "failed" ? tr("Try Again") : tr("Load Earlier Messages")}
+                  </button>
+                </span>
+              )}
+            </div>
+          )}
+          {/* One wrapper the tracker can watch grow (a photo filling in). */}
           <div ref={contentRef} className="space-y-2.5">
             {timeline.map((item, i) => (
               <React.Fragment key={item.key}>
@@ -1206,7 +1431,7 @@ function Thread({
                     onReply={(message) => { if (!composerBusy.current) setReplyTo(message); }}
                     onForward={setForwarding}
                     onInfo={setInfoFor}
-                    onChanged={() => { thread.reload(); onSent(); }}
+                    onChanged={() => { thread.reload(); onSent(); void refreshAround(item.message.message_id); }}
                     links={linkPreviews}
                     revealed={revealedId === item.message.message_id}
                     onToggleReveal={() =>
@@ -1218,6 +1443,7 @@ function Thread({
               </React.Fragment>
             ))}
           </div>
+          </>
         ) : (
           <div className="flex h-full items-center justify-center micro">
             {tr("No messages yet: say hello.")}

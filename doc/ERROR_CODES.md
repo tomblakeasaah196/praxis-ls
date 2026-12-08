@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (809)
+## All codes (810)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -330,6 +330,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_CODE` | — | 1× | — |
 | `INVALID_CREDENTIALS` | 401 | 3× | — |
 | `INVALID_CURRENT_PASSWORD` | 403 | 3× | — |
+| `INVALID_CURSOR` | 400 | 2× | — |
 | `INVALID_DATE` | 422 | 1× | — |
 | `INVALID_DAYS` | 422 | 1× | — |
 | `INVALID_FIELD` | — | 1× | — |

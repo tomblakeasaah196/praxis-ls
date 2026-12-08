@@ -68,7 +68,8 @@ module.exports = {
   thread: asyncHandler(async (req, res) => {
     const allow = await erpAllow(req);
     const data = await req.tenantDb((c) => service.thread(c, {
-      groupId: req.params.id, actor: actor(req), limit: req.query.limit, before: req.query.before, erpAllow: allow,
+      groupId: req.params.id, actor: actor(req), limit: req.query.limit, before: req.query.before,
+      beforeId: req.query.before_id, erpAllow: allow,
       tenantMeta: req.tenant, env: req.env,
     }));
     res.json({ data });
