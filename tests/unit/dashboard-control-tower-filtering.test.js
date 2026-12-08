@@ -360,3 +360,21 @@ describe("the rows the map draws", () => {
     expect(out.page.has_more).toBe(false);
   });
 });
+
+describe("the customer on each live shipment", () => {
+  // Support ticket 08/12: a Live Shipments row said which file but not whose
+  // cargo. The name rides on the page row; the counts never need it.
+  test("the page reads the customer's name and returns it on the row", async () => {
+    const c = fakeClient({ shipments: [row({ client_name: "Northwind Mining" })] });
+    const out = await repo.controlTower(c);
+    expect(pageSql(c)).toMatch(/client_master cm WHERE cm.client_id = d.client_id\) AS client_name/);
+    expect(countSql(c)).not.toMatch(/client_master/);
+    expect(out.live_shipments[0].client_name).toBe("Northwind Mining");
+  });
+
+  test("a file with no customer says null, not an empty string", async () => {
+    const c = fakeClient({ shipments: [row({ client_name: null })] });
+    const out = await repo.controlTower(c);
+    expect(out.live_shipments[0].client_name).toBeNull();
+  });
+});

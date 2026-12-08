@@ -196,7 +196,11 @@ async function controlTower(client, options = {}) {
       "AND mi.status IN ('IN_PROGRESS','PENDING') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone, " +
       // English name beside the French one (OUT-3): the screen picks the reader's language.
       "(SELECT mi.label_en FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id " +
-      "AND mi.status IN ('IN_PROGRESS','PENDING') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone_en " +
+      "AND mi.status IN ('IN_PROGRESS','PENDING') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone_en, " +
+      // The customer, so a row says whose cargo it is (support ticket 08/12).
+      // A correlated lookup rather than a join on TOWER_FROM: the counts share
+      // that FROM, and they have no use for it.
+      "(SELECT cm.name FROM client_master cm WHERE cm.client_id = d.client_id) AS client_name " +
       TOWER_FROM + " " +
       filter + " ORDER BY d.created_at DESC, d.dossier_id DESC LIMIT $" + (params.length + 1),
     [...params, pageLimit + 1],
@@ -231,6 +235,7 @@ async function controlTower(client, options = {}) {
       return {
         dossier_id: s.dossier_id,
         ref: s.ref, status: s.status, origin: s.origin || null, destination: s.destination || null,
+        client_name: s.client_name || null,
         vessel_flight: s.vessel_flight || null, eta: s.eta || null,
         promised_delivery_date: s.promised_delivery_date || null,
         service_key: s.service_key || null, service_name: s.service_name || null,
