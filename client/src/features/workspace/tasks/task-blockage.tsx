@@ -48,7 +48,7 @@ const explainer = (onFile: boolean) =>
   "resolving it moves the due date by the time you were blocked.";
 
 /** "2 days 4 hours", "3 hours", "20 minutes": how long a hold moved the due date. */
-export function humanDuration(seconds: number): string {
+function humanDuration(seconds: number): string {
   const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
