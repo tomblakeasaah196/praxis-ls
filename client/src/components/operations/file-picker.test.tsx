@@ -75,6 +75,23 @@ describe("OperationsFilePicker — choosing a file", () => {
     await user.click(screen.getByRole("combobox"));
     expect(await screen.findByText(/Brasseries du Cameroun/)).toBeInTheDocument();
   });
+
+  // Audit item 3 (08/12/2026): the full-page count read "15 files — keep
+  // typing to narrow". No em dash in tenant copy: a colon, since the second
+  // half explains the first.
+  it("says a full page may hold more, with no em dash", async () => {
+    const page = Array.from({ length: 15 }, (_, i) => ({
+      ...FILE,
+      dossier_id: `11111111-1111-1111-1111-1111111111${String(i).padStart(2, "0")}`,
+      ref: `SL-PAGE-${i}`,
+    }));
+    fixtures.current = { routes: { "/operations": page } };
+    const user = userEvent.setup();
+    renderPicker();
+    await user.click(screen.getByRole("combobox"));
+    const note = await screen.findByText("15 files: keep typing to narrow");
+    expect(note.textContent).not.toMatch(/—/);
+  });
 });
 
 describe("OperationsFilePicker — naming a value it was given", () => {
