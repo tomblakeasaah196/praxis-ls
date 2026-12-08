@@ -142,7 +142,7 @@ describe("ListPage — the documented example (F5)", () => {
   it("renders the rows, formatted", () => {
     render(<DocumentedListScreen rows={ROWS} />);
     expect(screen.getAllByText("INV-2026-0041").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("1,500,000.00 XAF").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("1,500,000 XAF").length).toBeGreaterThan(0);
     expect(screen.getAllByText("20 Apr 2026").length).toBeGreaterThan(0);
     // Status through the token system, not a raw palette class.
     expect(screen.getAllByText("Sent").length).toBeGreaterThan(0);

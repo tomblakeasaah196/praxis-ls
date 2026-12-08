@@ -267,9 +267,9 @@ describe("the costing worksheet", () => {
     // sheet was, what it became, and the movement between them. `450,000` alone
     // is ambiguous — the changed line also carries it as its old amount.
     expect(
-      screen.getByText("1,000,000.00 XAF → 1,450,000.00 XAF"),
+      screen.getByText("1,000,000 XAF → 1,450,000 XAF"),
     ).toBeInTheDocument();
-    expect(screen.getByText("+450,000.00 XAF (+45%)")).toBeInTheDocument();
+    expect(screen.getByText("+450,000 XAF (+45%)")).toBeInTheDocument();
     // The whole point is that it is SHORT: unchanged lines are counted.
     expect(screen.getByText(/12 line\(s\) unchanged/i)).toBeInTheDocument();
   });

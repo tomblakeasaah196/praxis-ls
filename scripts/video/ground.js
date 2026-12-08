@@ -307,4 +307,173 @@ async function freshCode(secret, margin = 14) {
   return codeFor(secret);
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+/**
+ * A working week in TEST for the cast, so My Workspace is not a page of empty states
+ * (doc/manual/my-workspace.md). Brice Mbarga is the person the pictures follow: his board has work in
+ * every column, a task that waits on another, a blocked one, steps with deadlines, a child task for
+ * Carine and a weekly one; his calendar has a meeting Nadège organised, a call of his own and a
+ * delivery; his bell has what those actions sent; My HR has leave, two payslips and November's
+ * attendance. Dates sit around 01/12/2026, the day every picture is taken on (scripts/guide/shoot.js).
+ *
+ * The tasks and events go through the product's own service, so the notifications and the audit trail
+ * are the ones a person's actions would leave. The HR rows are written as the TEST sample data writes
+ * them (scripts/tenant/seed-sandbox.sql): a payroll run or a month of attendance has no service a
+ * script can call without running the month. Loaded once: a TEST that has any of Brice's tasks is left
+ * alone, so a picture retaken tomorrow meets the same week. Nothing is mailed.
+ */
+async function ensureWorkspaceData(log = console.warn) {
+  const service = require("../../src/modules/dashboard/workspace/tasks.service");
+  const emailService = require("../../src/services/email.service");
+  const client = await tenantClient(SLUG, "sandbox");
+  const realSend = emailService.send;
+  emailService.send = async () => ({ suppressed: true });
+  try {
+    const people = {};
+    for (const key of Object.keys(CAST)) {
+      const { rows } = await client.query(
+        "SELECT user_id, email, full_name, employee_id FROM app_user WHERE lower(email::text) = lower($1)",
+        [emailOf(key)],
+      );
+      if (!rows[0]) throw new Error(`${emailOf(key)} is not in TEST: run the prepare step first.`);
+      people[key] = rows[0];
+    }
+    const { brice, nadege, carine, patrick } = people;
+    const seeded = await client.query("SELECT 1 FROM task WHERE created_by = $1 OR assigned_to = $1 LIMIT 1", [brice.user_id]);
+    if (seeded.rows[0]) return;
+    log("TEST data: a working week in My Workspace for the cast");
+
+    const ctx = (p) => ({
+      user: { user_id: p.user_id, email: p.email, display_name: p.full_name },
+      permission_scope: "all", scope_ids: null, audience: "all", can_delete_events: false,
+    });
+    const files = (await client.query("SELECT dossier_id, ref FROM dossier WHERE ref IS NOT NULL ORDER BY created_at LIMIT 2")).rows;
+    const file = files[0] || null;
+    const task = (by, input) => service.createTask(client, ctx(by), input);
+
+    // His board: one task in each column, one late, one waiting on another, one blocked.
+    const bl = await task(brice, {
+      title: "Chase the BL for the Kribi container", priority: "HIGH", status: "TO_DO",
+      due_at: "2026-12-01T11:30", assigned_to: brice.user_id,
+      description: "The shipping line promised the original bill of lading by Tuesday.",
+      ...(file ? { dossier_id: file.dossier_id } : {}),
+      subtasks: [
+        { title: "Call the shipping line", due_at: "2026-12-01T09:30" },
+        { title: "Send the telex release request", due_at: "2026-12-01T15:00" },
+        { title: "File the BL in the vault" },
+      ],
+      reminders: [{ reminder_minutes: 60 }],
+    });
+    const steps = (await client.query("SELECT task_subtask_id FROM task_subtask WHERE task_id = $1 ORDER BY display_order", [bl.task_id])).rows;
+    if (steps[0]) await service.patchSubtask(client, ctx(brice), bl.task_id, steps[0].task_subtask_id, { is_done: true });
+    const inspection = await task(nadege, {
+      title: "Book the customs inspection", priority: "URGENT", status: "IN_PROGRESS",
+      due_at: "2026-12-01T16:00", assigned_to: brice.user_id,
+      ...(file ? { dossier_id: file.dossier_id } : {}),
+    });
+    const notice = await task(brice, {
+      title: "Send the arrival notice to the client", priority: "NORMAL", status: "IN_REVIEW",
+      due_at: "2026-12-02T10:00", assigned_to: brice.user_id,
+    });
+    await service.addDependency(client, ctx(brice), notice.task_id, { depends_on_task_id: inspection.task_id }, "all");
+    await task(brice, { title: "Collect the delivery order", priority: "HIGH", due_at: "2026-11-28T17:00", assigned_to: brice.user_id });
+    const charges = await task(brice, { title: "Reconcile the port charges", priority: "NORMAL", due_at: "2026-11-30T17:00", assigned_to: brice.user_id });
+    await service.changeStatus(client, ctx(brice), charges.task_id, "DONE", "all");
+    const permit = await task(brice, { title: "Renew the port access badge", priority: "LOW", due_at: "2026-12-04T12:00", assigned_to: brice.user_id });
+    await service.raiseBlockage(client, ctx(brice), permit.task_id, {
+      note: "Waiting for the port authority to reopen the badge office.",
+      estimated_resolve_at: "2026-12-03T09:00",
+    }, "all");
+    await task(brice, {
+      title: "Send the weekly port status report", priority: "NORMAL", due_at: "2026-12-07T09:00",
+      assigned_to: brice.user_id, recurrence_rule: "FREQ=WEEKLY;BYDAY=MO",
+    });
+    // A file's work split between two people: Carine takes the export side.
+    const clear = await task(nadege, {
+      title: "Clear the December reefer shipment", priority: "HIGH", due_at: "2026-12-05T17:00", assigned_to: brice.user_id,
+      ...(files[1] ? { dossier_id: files[1].dossier_id } : {}),
+    });
+    await service.addChildTask(client, ctx(nadege), clear.task_id, {
+      title: "Prepare the export declaration", priority: "NORMAL", due_at: "2026-12-03T17:00", assigned_to: carine.user_id,
+    }, "all");
+    await service.addWatcher(client, ctx(brice), bl.task_id, nadege.user_id, "all");
+    await service.pingTask(client, ctx(nadege), inspection.task_id, { user_ids: [brice.user_id], message: "The inspector can come at 14:00." }, "all");
+
+    // His calendar: a meeting Nadège organised, a call of his own, a delivery later in the week.
+    const meeting = await service.createEvent(client, ctx(nadege), {
+      title: "Weekly operations meeting", event_type: "MEETING", location: "Douala office, meeting room",
+      start_at: "2026-12-01T14:00", end_at: "2026-12-01T15:00",
+      participants: [{ user_id: brice.user_id }, { user_id: carine.user_id }, { user_id: patrick.user_id }],
+      reminders: [{ reminder_minutes: 15 }],
+    });
+    const mine = (meeting.participants || []).find((p) => p.user_id === brice.user_id);
+    if (mine) await service.respondParticipant(client, ctx(brice), meeting.calendar_event_id, mine.calendar_participant_id || mine.participant_id, "ACCEPTED");
+    await service.createEvent(client, ctx(brice), {
+      title: "Call with the shipping line", event_type: "CALL",
+      start_at: "2026-12-01T11:00", end_at: "2026-12-01T11:30",
+    });
+    await service.createEvent(client, ctx(brice), {
+      title: "Container delivery to the client", event_type: "DELIVERY", location: "Bonabéri warehouse",
+      start_at: "2026-12-03T08:00", end_at: "2026-12-03T12:00",
+    });
+    await service.createEvent(client, ctx(brice), {
+      title: "Port authority audit", event_type: "VISIT", all_day: true,
+      start_at: "2026-12-10", end_at: "2026-12-10",
+    });
+
+    // What those actions sent arrived that morning, before the pictures' 10:00.
+    await client.query(
+      `UPDATE notification SET created_at = timestamptz '2026-12-01 08:05:00+01' + (random() * interval '100 minutes')
+        WHERE created_at > now() - interval '1 hour'`,
+    );
+
+    // My HR: the year's leave, two payslips, November's attendance.
+    if (brice.employee_id) {
+      const emp = (await client.query("SELECT entity_id FROM employee WHERE employee_id = $1", [brice.employee_id])).rows[0];
+      const annual = (await client.query("SELECT leave_type_id FROM leave_type WHERE code = 'ANNUAL'")).rows[0];
+      if (annual) {
+        for (let m = 1; m <= 11; m++) {
+          await client.query(
+            `INSERT INTO leave_ledger (employee_id, leave_type_id, period_year, period_month, kind, days, note)
+             VALUES ($1, $2, 2026, $3, 'ACCRUAL', 2.5, 'Monthly accrual') ON CONFLICT DO NOTHING`,
+            [brice.employee_id, annual.leave_type_id, m],
+          );
+        }
+        await client.query(
+          `INSERT INTO leave_request (employee_id, kind, leave_type_id, starts_on, ends_on, days, status, reason)
+           VALUES ($1, 'leave', $2, '2026-08-10', '2026-08-14', 5, 'TAKEN', 'Family visit in Bafoussam'),
+                  ($1, 'leave', $2, '2026-12-21', '2026-12-24', 4, 'REQUESTED', 'End of year')`,
+          [brice.employee_id, annual.leave_type_id],
+        );
+      }
+      for (const period of ["2026-10", "2026-11"]) {
+        const run = await client.query(
+          "INSERT INTO payroll_run (entity_id, period_code, status) VALUES ($1, $2, 'DISBURSED') RETURNING payroll_run_id",
+          [emp.entity_id, period],
+        );
+        await client.query(
+          `INSERT INTO payroll_run_item (payroll_run_id, employee_id, gross, net_pay, breakdown)
+           VALUES ($1, $2, 850000, 702400, '{"base":850000,"cnps_ee":35700,"irpp":111900}')`,
+          [run.rows[0].payroll_run_id, brice.employee_id],
+        );
+      }
+      await client.query(
+        `INSERT INTO attendance_day (employee_id, work_date, status, expected_start_time, grace_minutes, first_clock_in_at, last_clock_out_at, minutes_late)
+         SELECT $1, d::date,
+                CASE WHEN extract(day FROM d) IN (6, 19) THEN 'LATE' ELSE 'PRESENT' END,
+                '08:00', 10,
+                (d::date + time '07:52' + CASE WHEN extract(day FROM d) IN (6, 19) THEN interval '34 minutes' ELSE interval '0' END) AT TIME ZONE 'Africa/Douala',
+                (d::date + time '17:10') AT TIME ZONE 'Africa/Douala',
+                CASE WHEN extract(day FROM d) IN (6, 19) THEN 26 ELSE 0 END
+           FROM generate_series(date '2026-11-02', date '2026-11-30', interval '1 day') d
+          WHERE extract(isodow FROM d) < 6
+         ON CONFLICT DO NOTHING`,
+        [brice.employee_id],
+      );
+    }
+  } finally {
+    emailService.send = realSend;
+    await client.end();
+  }
+}
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

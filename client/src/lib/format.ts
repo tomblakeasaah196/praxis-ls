@@ -1,5 +1,5 @@
 import { currentLocale } from "./i18n";
-/** Display formatters. Money is grouped, 2dp, currency-suffixed (pair with the
+/** Display formatters. Money is grouped, currency-suffixed, whole for XAF and XOF and 2dp otherwise (pair with the
  *  `.num` tabular class); dates are short + unambiguous. */
 
 /**
@@ -21,8 +21,17 @@ export function money(amount: unknown, currency: unknown = "XAF"): string {
     currency === null || currency === undefined || currency === ""
       ? "XAF"
       : String(currency);
-  return `${n.toLocaleString(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`;
+  const dp = ZERO_DECIMAL.has(cur.toUpperCase()) ? 0 : 2;
+  return `${n.toLocaleString(currentLocale(), { minimumFractionDigits: dp, maximumFractionDigits: dp })} ${cur}`;
 }
+
+/**
+ * Currencies with no minor unit. The CFA francs have no cents, so
+ * "1,250,000.00 XAF" printed two digits that can never be anything but zero
+ * (owner decision, 08/12/2026: "1,250,000 XAF"). The documents already print
+ * them whole (`src/services/documents/templates/kit.js`).
+ */
+const ZERO_DECIMAL = new Set(["XAF", "XOF"]);
 
 /** Money for table columns whose HEADER carries the currency ("Costing · XAF"):
  *  grouped, no decimals, no suffix — "50,400,000". Zero/empty → "—" (in a list,
