@@ -678,7 +678,7 @@ async function removeLeg(client, dossierId, legId) {
 async function sync(client, dossierId) {
   try {
     const { legs, rows, storedIds } = await loadOne(client, dossierId);
-    const wire = (list) => JSON.stringify(list.map((l) => [
+    const wire = (some) => JSON.stringify(some.map((l) => [
       l.leg_type, l.mode, l.source, l.origin || null, l.destination || null,
       l.origin_place_id || null, l.destination_place_id || null,
     ]));
