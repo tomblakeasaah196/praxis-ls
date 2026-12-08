@@ -251,7 +251,7 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
   ('HINTERLAND','TRANSPORT',50,'entry_port','Port d''entrée','Port of entry','GEO_PLACE',false,'ROUTE_VIA','pod','HALF'),
   ('HINTERLAND','TRANSPORT',60,'eta','ETA au port d''entrée','ETA at port of entry','DATE',false,'ARRIVAL_DATE','eta','HALF'),
   ('HINTERLAND','TRANSPORT',70,'ata','ATA au port d''entrée','ATA at port of entry','DATE',false,'ARRIVAL_DATE','ata','HALF'),
-  ('HINTERLAND','ROAD',10,'final_destination','Destination finale','Final destination','TEXT',true,'DESTINATION','place_delivery','HALF'),
+  ('HINTERLAND','ROAD',10,'final_destination','Destination finale','Final destination','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
   ('HINTERLAND','ROAD',20,'border_post','Poste frontalier','Border post','TEXT',false,'ROUTE_VIA',NULL,'HALF'),
   ('HINTERLAND','ROAD',30,'truck_plate','Immatriculation camion','Truck plate','TEXT',false,NULL,NULL,'HALF'),
   ('HINTERLAND','ROAD',40,'transporter','Transporteur','Haulier','TEXT',false,NULL,NULL,'HALF'),
