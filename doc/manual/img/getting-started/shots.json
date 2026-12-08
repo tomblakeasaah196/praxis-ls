@@ -1,7 +1,7 @@
 {
   "gs-account-menu": {
     "spec": "8c3bee5d8912f612",
-    "source": "406712071e131a35",
+    "source": "da2ab2f949b39f0e",
     "devices": [
       "desktop",
       "phone"
@@ -9,14 +9,14 @@
   },
   "gs-find-your-way": {
     "spec": "9f4deb4ecf912c95",
-    "source": "55f525e2d4f58081",
+    "source": "fb05850c29e464b7",
     "devices": [
       "desktop"
     ]
   },
   "gs-find-your-way-phone": {
     "spec": "42b74d15a7184662",
-    "source": "b798ed960449ed5a",
+    "source": "3bc3e87946587dd4",
     "devices": [
       "phone"
     ]
@@ -63,7 +63,7 @@
   },
   "gs-notifications": {
     "spec": "c9356e724370bf78",
-    "source": "4d58fefca28a42df",
+    "source": "093e058a9309bea6",
     "devices": [
       "desktop",
       "phone"

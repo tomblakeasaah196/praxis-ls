@@ -2462,6 +2462,7 @@ do:
   - scroll: button "Set Up"
   - click: button "Set Up"
   - wait: img "Scan this with your authenticator app"
+  - phone scroll: button "Turn On"
 crop: .lux-card:has(h2:text-is("Authenticator App"))
 sources: client/src/components/settings/controls.tsx, client/src/components/ui/otp-input.tsx, client/src/components/ui/segmented.tsx
 marks:
@@ -2490,7 +2491,8 @@ marks:
 open: /workspace/my-security
 as: brice
 do:
-  - scroll: button "Revoke All Others"
+  - scroll: :text-is("This Device"):visible
+  - phone scroll: button "Revoke"
 crop: viewport
 sources: client/src/features/security/sessions.tsx, client/src/features/security/session-history.tsx, client/src/components/data-list.tsx
 marks:
