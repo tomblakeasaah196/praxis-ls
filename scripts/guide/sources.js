@@ -2,11 +2,14 @@
 /**
  * What a Help Center chapter and its pictures depend on (doc/HELP_CENTER.md §6.2, §12.1 rule 9).
  *
- * A picture goes stale when the screen it shows changes: the feature folder of the screen its spec
- * opens, plus the spec's own `sources`. A chapter's text goes stale the same way, over every screen
+ * A picture goes stale when the code that draws it changes: the feature files the component of the
+ * screen its spec opens imports, directly or through others (`screenCode`, one hub section at a
+ * time), plus the spec's own `sources`. Until 08/12/2026 it was the screen's whole feature folder,
+ * so a one-file fix to the Blockages card staled all 40 My Workspace pictures; where the import walk
+ * is not sure, it still is. A chapter's text (rule 9) is held to the feature folders of the screens
  * its sections name, its `covers` and its pictures' sources. `scripts/guide/shoot.js` writes these
  * hashes into `doc/manual/img/<chapter>/shots.json` when it takes a picture; `scripts/check-guide.js`
- * computes them again and fails a picture whose screen moved since.
+ * computes them again and fails a picture whose code moved since.
  *
  * Which code draws a route is read from `client/src/app/app.tsx` as source: its `<Route path
  * element>` pairs, and the import each element's component comes from. Routes there are flat under
@@ -41,15 +44,24 @@ function balanced(src, open) {
   return "";
 }
 
-/** `@/features/x/y` → the file on disk, or null. */
+const isFile = (p) => fs.existsSync(p) && fs.statSync(p).isFile();
+
+/** Is `spec` an import of this app's own code (`@/…` or relative), rather than a package? */
+const isLocal = (spec) => spec.startsWith("@/") || /^\.\.?\//.test(spec);
+
+/** `@/features/x/y` → the file on disk, or null. A `?raw` or `?url` suffix is the same file. */
 function resolveImport(spec, from = null) {
+  const bare = spec.split("?")[0];
   let base;
-  if (spec.startsWith("@/")) base = path.join(CLIENT_SRC, spec.slice(2));
-  else if (from && /^\.\.?\//.test(spec)) base = path.resolve(path.dirname(from), spec);
+  if (bare.startsWith("@/")) base = path.join(CLIENT_SRC, bare.slice(2));
+  else if (from && /^\.\.?\//.test(bare)) base = path.resolve(path.dirname(from), bare);
   else return null;
-  for (const c of [base, `${base}.tsx`, `${base}.ts`, path.join(base, "index.tsx"), path.join(base, "index.ts")]) {
-    if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
-  }
+  const tries = [base];
+  for (const ext of [".tsx", ".ts", ".jsx", ".js", ".mjs", ".json", ".css"]) tries.push(`${base}${ext}`);
+  for (const idx of ["index.tsx", "index.ts", "index.jsx", "index.js"]) tries.push(path.join(base, idx));
+  // `./x.js` naming a TypeScript file, as ESM style writes it.
+  if (/\.jsx?$/.test(base)) tries.push(base.replace(/\.js(x?)$/, ".ts$1"), base.replace(/\.jsx?$/, ".tsx"));
+  for (const c of tries) if (isFile(c)) return c;
   return null;
 }
 
@@ -96,16 +108,42 @@ function appRoutes() {
     // The element belongs to this Route only if no other tag opens before it.
     const between = src.slice(m.index + 6, el);
     if (/<Route\b/.test(between)) continue;
-    const body = balanced(src, el + "element=".length);
+    const open = el + "element=".length;
+    const body = balanced(src, open);
     const files = [];
+    const names = [];
     for (const c of body.matchAll(/<([A-Z]\w*)/g)) {
+      if (!names.includes(c[1])) names.push(c[1]);
       const file = imports.has(c[1]) ? resolveImport(imports.get(c[1])) : null;
       if (file && !files.includes(file)) files.push(file);
     }
-    out.push({ path: route, files });
+    out.push({ path: route, files, names, at: [open, open + body.length + 2] });
   }
   routesCache = out;
   return out;
+}
+
+let frameCache = null;
+
+/**
+ * The feature files the app draws AROUND every routed screen: what main.tsx and app.tsx mount
+ * outside a `<Route path>` (the shell, the lock screen, the call overlays in comms-live.tsx).
+ * A routed page's own component is left out, so this is the frame, not every screen.
+ */
+function frameCode() {
+  if (frameCache) return frameCache;
+  const text = stripComments(fs.readFileSync(APP_FILE, "utf8"));
+  const routes = appRoutes();
+  const inRoute = (i) => routes.some((r) => i >= r.at[0] && i < r.at[1]);
+  const routed = new Set();
+  for (const name of new Set(routes.flatMap((r) => r.names))) {
+    const at = [...text.matchAll(new RegExp(`<${name}\\b`, "g"))].map((m) => m.index);
+    if (at.length && at.every(inRoute)) routed.add(name);
+  }
+  const main = path.join(CLIENT_SRC, "main.tsx");
+  const g = importGraph([isFile(main) ? main : APP_FILE], new Map([[APP_FILE, routed]]));
+  frameCache = g.files.map(rel).filter((f) => f.startsWith(FEATURES) && COUNTED(f));
+  return frameCache;
 }
 
 const segments = (p) => p.split("?")[0].split("#")[0].replace(/\/+$/, "").split("/").filter(Boolean);
@@ -171,9 +209,233 @@ function sectionFiles(r, url) {
   return out;
 }
 
-/** What a picture depends on: its screen's code and its spec's `sources`. */
+/* ── the code a picture shows: the import graph ──────────────────────────── */
+
+const FEATURES = `${rel(path.join(CLIENT_SRC, "features"))}/`;
+
+/**
+ * The local names a static import clause binds, or null when it binds only types (the build
+ * drops it, so it draws nothing). `Default, { a as b, type C }` → ["Default", "b"].
+ */
+function bindings(clause, typeKeyword) {
+  if (typeKeyword) return null;
+  const names = [];
+  let types = 0;
+  const braces = clause.match(/\{([^}]*)\}/);
+  for (const head of clause.replace(/\{[^}]*\}/, "").split(",").map((s) => s.trim()).filter(Boolean)) {
+    const ns = head.match(/^\*\s*as\s+([\w$]+)$/);
+    names.push(ns ? ns[1] : head);
+  }
+  if (braces) {
+    for (const part of braces[1].split(",").map((s) => s.trim()).filter(Boolean)) {
+      if (/^type\s/.test(part)) { types += 1; continue; }
+      names.push(part.split(/\s+as\s+/).pop().trim());
+    }
+  }
+  return !names.length && types ? null : names;
+}
+
+/**
+ * Every module a source file imports: { spec, names } (names null when unknown: a side-effect
+ * import, a re-export, a dynamic import with nothing to call it), and `unsure` for an import whose
+ * target cannot be read off the text (a template string, a variable, `import.meta.glob`).
+ *
+ * Read twice and kept both ways: from the RAW text, and with comments stripped. A comment inside
+ * an import's braces (`// Human Capital (PR-4)`, found in use-control-tower.ts) hides it from the
+ * raw reading; a string the comment stripper misreads can hide one from the other. A commented-out
+ * import read by the raw pass can only ADD a file, which is the safe way to be wrong.
+ */
+function importsOf(text) {
+  const out = [];
+  const unsure = [];
+  let m;
+  for (const t of [text, stripComments(text)]) {
+    const stat = /(?<![\w$.])import\s+(type\s+)?([^"'`;()]*?)\s*from\s*["']([^"'\n]+)["']/g;
+    while ((m = stat.exec(t))) {
+      const names = bindings(m[2], m[1]);
+      if (names) out.push({ spec: m[3], names });
+    }
+    const bare = /(?<![\w$.])import\s*["']([^"'\n]+)["']/g;
+    while ((m = bare.exec(t))) out.push({ spec: m[1], names: null });
+    const reexport = /(?<![\w$.])export\s+(type\s+)?(?:\*(?:\s*as\s+[\w$]+)?|\{[^}]*\})\s*from\s*["']([^"'\n]+)["']/g;
+    while ((m = reexport.exec(t))) if (!m[1]) out.push({ spec: m[2], names: null });
+  }
+  const dyn = /(?<![\w$.])(import|require)\s*\(\s*(?:\/\*[\s\S]*?\*\/\s*)*(?:(["'])([^"'\n]+)\2\s*[,)]|(\S))/g;
+  while ((m = dyn.exec(text))) {
+    if (m[3] === undefined) {
+      // `import()` and `import(...)` are prose in a comment (neither is valid code). Anything
+      // else that is not a plain string is a template or a variable: no file can be named.
+      if (/^[).…]$/.test(m[4])) continue;
+      if (m[1] === "import" || /^[`\w$]/.test(m[4])) unsure.push(`${m[1]}(${m[4]}…)`);
+      continue;
+    }
+    const before = text.slice(Math.max(0, m.index - 200), m.index);
+    // `const X = lazy(() => import("…"))`: the name the module is drawn by.
+    const named = before.match(/(?:const|let|var)\s+([\w$]+)\s*=(?!>)(?:[^;=]|=>)*$/);
+    out.push({ spec: m[3], names: named ? [named[1]] : null });
+  }
+  if (/import\.meta\.glob/.test(text)) unsure.push("import.meta.glob");
+  return { imports: out, unsure };
+}
+
+/**
+ * The components a hub draws for OTHER sections than `key`, which this URL does not mount.
+ * `tabs={hubTabs("/workspace", { today: TodayPage, tasks: TasksPage, … })}` with key "tasks" →
+ * TodayPage and the rest. Null when there is no map with `key` in it, or when the hub switches
+ * tabs without changing the URL (`inPlace`): then nothing can be left out.
+ *
+ * A component named anywhere else in the file (outside its import and its map entry) is drawn
+ * some other way too and is never left out.
+ */
+function otherSections(text, key) {
+  if (/\binPlace\b/.test(text)) return null;
+  const k = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const entry = new RegExp(`(?:["']${k}["']|(?<![\\w$-])${k}(?![\\w$-]))\\s*:\\s*([A-Z][\\w$]*)\\b`);
+  const hit = entry.exec(text);
+  if (!hit) return null;
+  // The innermost object literal around the entry.
+  let body = null;
+  for (let i = hit.index; i >= 0 && body === null; i--) {
+    if (text[i] !== "{") continue;
+    const inner = balanced(text, i);
+    if (i + inner.length + 1 >= hit.index + hit[0].length) body = inner;
+  }
+  if (body === null) return null;
+  const others = new Set();
+  for (const e of body.matchAll(/(?:["']([\w-]+)["']|(?<![\w$-])([A-Za-z_$][\w$-]*))\s*:\s*([A-Z][\w$]*)\b/g)) {
+    if ((e[1] || e[2]) !== key) others.add(e[3]);
+  }
+  others.delete(hit[1]);
+  for (const name of [...others]) {
+    const uses = text.match(new RegExp(`(?<![\\w$])${name.replace(/\$/g, "\\$")}(?![\\w$])`, "g")) || [];
+    if (uses.length > 2) others.delete(name);
+  }
+  return others;
+}
+
+const readCache = new Map();
+const readFile = (file) => {
+  if (!readCache.has(file)) readCache.set(file, fs.readFileSync(file, "utf8"));
+  return readCache.get(file);
+};
+
+/**
+ * Every file of this app reachable by import from `starts`, and where an import could not be
+ * followed. `skip` maps a file to the local names whose imports are not followed from it (a hub's
+ * other sections); an import that binds anything else is followed. The walk goes through shared
+ * code too (a component can render a feature's file), but stays in client/src: a package or
+ * `@shared` is not this app's screen code.
+ */
+function importGraph(starts, skip = new Map()) {
+  const seen = new Set();
+  const unsure = [];
+  const queue = [...starts];
+  while (queue.length) {
+    const file = queue.shift();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
+    const { imports, unsure: why } = importsOf(readFile(file));
+    for (const w of why) unsure.push({ file: rel(file), why: w });
+    const skipped = skip.get(file);
+    for (const { spec, names } of imports) {
+      if (!isLocal(spec)) continue;
+      if (skipped && names && names.length && names.every((n) => skipped.has(n))) continue;
+      const target = resolveImport(spec, file);
+      if (!target) { unsure.push({ file: rel(file), why: `${spec} does not resolve` }); continue; }
+      if (!target.startsWith(CLIENT_SRC + path.sep)) continue;
+      if (!seen.has(target)) queue.push(target);
+    }
+  }
+  return { files: [...seen], unsure };
+}
+
+const graphCache = new Map();
+
+/**
+ * The code that draws the screen a picture opens: every file under client/src/features/ the
+ * route's component imports, directly or through others, repo-relative and sorted. For a hub
+ * (`workspace/:section`) the walk starts from the section the URL names and leaves out the hub's
+ * other sections, which are not mounted.
+ *
+ * Shared code (components/ui, lib, app) is walked through but not counted, as before: a change
+ * there is not a change to one screen, and a picture that depends on one names it in `sources`.
+ *
+ * When the walk meets an import it cannot follow, it does not guess: the picture counts the whole
+ * feature folder of its screen and of every file where that happened, as the rule before did.
+ * A URL no route draws has no code.
+ */
+function screenCode(url) {
+  const key = url.split("#")[0];
+  if (graphCache.has(key)) return graphCache.get(key);
+  const r = routeFor(url);
+  let out = { files: [], unsure: [] };
+  if (r) {
+    const want = segments(url);
+    const params = segments(r.path).map((seg, i) => (seg.startsWith(":") ? want[i] : null)).filter(Boolean);
+    const skip = new Map();
+    for (const file of r.files) {
+      const text = readFile(file);
+      for (const p of params) {
+        const others = otherSections(text, p);
+        if (others && others.size) skip.set(file, new Set([...(skip.get(file) || []), ...others]));
+      }
+    }
+    const g = importGraph(r.files, skip);
+    const folders = screenSources(url);
+    let files = g.files.map(rel).filter((f) => f.startsWith(FEATURES) && COUNTED(f));
+    // The frame draws around this screen too. Its files in this screen's own feature folders were
+    // counted before, so they still are; the frame's other files were not, and are not.
+    files.push(...frameCode().filter((f) => under(f, folders)));
+    if (g.unsure.length) {
+      const whole = [...folders, ...g.unsure.map((u) => folderOf(path.join(ROOT, u.file))).filter((f) => f.startsWith(FEATURES))];
+      files = [...files.filter((f) => !under(f, whole)), ...whole];
+    }
+    out = { files: [...new Set(files)].sort(), unsure: g.unsure };
+  }
+  graphCache.set(key, out);
+  return out;
+}
+
+/** Is `file` under one of `paths` (a folder or a file)? */
+const under = (file, paths) => paths.some((p) => file === p || file.startsWith(`${p.replace(/\/+$/, "")}/`));
+
+/** What a picture depends on: the code that draws its screen, and its spec's `sources`. */
 function pictureSources(spec) {
-  return [...new Set([...screenSources(spec.open || "/"), ...(spec.sources || [])])].sort();
+  return [...new Set([...screenCode(spec.open || "/").files, ...(spec.sources || [])])].sort();
+}
+
+/**
+ * A picture is taken after its `do` steps, so it can end on another screen than the one it opens:
+ * a click on a link or another section's tab. Its sources would then be the wrong screen's code.
+ * Says why, or null when the screen it ends on (`endUrl`) draws nothing its sources do not count.
+ * `scripts/guide/shoot.js` asks this before it saves a picture.
+ */
+function endsElsewhere(spec, endUrl) {
+  const need = screenCode(endUrl).files;
+  const have = pictureSources(spec);
+  const missing = need.filter((f) => !under(f, have));
+  if (!missing.length) return null;
+  return (
+    `it opens ${spec.open} but ends on ${endUrl.split("?")[0]}, whose code it does not count (${missing.slice(0, 3).join(", ")}` +
+    `${missing.length > 3 ? `, and ${missing.length - 3} more` : ""}). Open the screen the picture shows, or name its folder in sources:`
+  );
+}
+
+/**
+ * A picture's sources as a person reads them: a whole folder as itself, one file as itself, and
+ * several files of one feature as "client/src/features/workspace (31 files)".
+ */
+function describeSources(paths) {
+  const by = new Map();
+  for (const p of paths) {
+    const f = folderOf(path.join(ROOT, p));
+    if (!by.has(f)) by.set(f, []);
+    by.get(f).push(p);
+  }
+  return [...by]
+    .map(([f, ps]) => (ps.includes(f) ? f : ps.length === 1 ? ps[0] : `${f} (${ps.length} files)`))
+    .join(", ");
 }
 
 /** What a chapter's text depends on: its sections' screens, its `covers`, its pictures' sources. */
@@ -257,7 +519,7 @@ function staleness(slug, spec, shots, dir = MANUAL_DIR) {
   const rec = shots[spec.id];
   if (!rec) return "never taken";
   if (rec.spec !== hashSpec(spec)) return "its spec changed";
-  if (rec.source !== hashSources(pictureSources(spec))) return `its screen changed (${pictureSources(spec).join(", ") || "no source"})`;
+  if (rec.source !== hashSources(pictureSources(spec))) return `its screen changed (${describeSources(pictureSources(spec)) || "no source"})`;
   const missing = devicesOf(spec).filter((d) => !fs.existsSync(pictureFile(slug, spec.id, d, dir)));
   if (missing.length) return `no ${missing.join(" or ")} picture`;
   return null;
@@ -269,7 +531,15 @@ module.exports = {
   appRoutes,
   routeFor,
   screenSources,
+  screenCode,
+  frameCode,
+  importsOf,
+  importGraph,
+  resolveImport,
+  otherSections,
   pictureSources,
+  endsElsewhere,
+  describeSources,
   chapterSources,
   filesUnder,
   hashSources,
