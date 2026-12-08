@@ -165,14 +165,14 @@ describe("one status path", () => {
     // The closed picker reads the SERVER's task from the moment it renders —
     // never a placeholder or a local guess.
     const trigger = await screen.findByRole("combobox", { name: "Status" });
-    await waitFor(() => expect(trigger).toHaveTextContent("In progress"));
+    await waitFor(() => expect(trigger).toHaveTextContent("In Progress"));
 
     await pickStatus(user, "Done");
     // The value is the SERVER's task, never a local optimistic guess, so a
     // refused transition cannot leave the screen claiming a state the database
     // does not hold.
     await waitFor(() => expect(paths().some((p) => p.endsWith("/tasks/t-1/status"))).toBe(true));
-    expect(trigger).toHaveTextContent("In progress");
+    expect(trigger).toHaveTextContent("In Progress");
   });
 });
 
@@ -413,7 +413,14 @@ describe("watchers and pings", () => {
   it("lists who is following and lets them be removed", async () => {
     show(watched);
     expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Stop watching/ })).toBeInTheDocument();
+    // Someone else is "Remove"d; "Stop Watching" is only ever yourself (item 27).
+    expect(screen.getByRole("button", { name: "Remove Ada Lovelace" })).toHaveTextContent("Remove");
+    expect(screen.queryByRole("button", { name: /Stop Watching/ })).toBeNull();
+  });
+
+  it("calls it Stop Watching when the watcher is you", async () => {
+    show(task({ watchers: [{ user_id: "u-test", full_name: "Test Operator", email: "t@example.test" }] }));
+    expect(await screen.findByRole("button", { name: "Stop Watching" })).toBeInTheDocument();
   });
 
   it("says nobody is following rather than rendering an empty list", async () => {
@@ -441,9 +448,9 @@ describe("watchers and pings", () => {
     // same roles the server's own recipient rule uses.
     const list = await screen.findByLabelText("Who the ping will reach");
     expect(list).toHaveTextContent("JBS Praxis");
-    expect(list).toHaveTextContent(/author, assignee/);
+    expect(list).toHaveTextContent(/Creator, Assignee/);
     expect(list).toHaveTextContent("Ada Lovelace");
-    expect(list).toHaveTextContent(/watching/);
+    expect(list).toHaveTextContent(/Watcher/);
     // u-test is the reader: a ping never goes to the person who sends it.
     expect(list).not.toHaveTextContent("Test Operator");
   });

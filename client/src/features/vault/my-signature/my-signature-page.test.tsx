@@ -17,7 +17,7 @@ vi.mock("@/app/auth/auth-context", () => ({
 
 const overview = vi.fn();
 const history = vi.fn();
-const removeMark = vi.fn(async () => ({}));
+const removeMark = vi.fn(async (..._a: unknown[]) => ({}));
 const proof = vi.fn(async () => ({ method: "password", token: "t" }));
 vi.mock("@/components/signing/use-signing-proof", () => ({
   useSigningProof: () => [proof, null],

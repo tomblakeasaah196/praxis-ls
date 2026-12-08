@@ -181,7 +181,7 @@ describe("Task list — the row", () => {
     const list = screen.getByRole("list");
     const recurrence = await within(list).findByText(/Repeats every day until/);
     const priority = within(list).getByText("High");
-    const status = within(list).getByText("In review");
+    const status = within(list).getByText("In Review");
     const move = within(list).getByRole("button", { name: /^Move “Prepare the quarterly/ });
 
     // ONE container — not three siblings negotiating a 360px width.
@@ -216,7 +216,7 @@ describe("Task list — the row", () => {
 
     const move = await screen.findByRole("button", { name: /^Move “Prepare the quarterly/ });
     await user.click(move);
-    await user.click(await screen.findByRole("menuitem", { name: "In progress" }));
+    await user.click(await screen.findByRole("menuitem", { name: "In Progress" }));
 
     await waitFor(() => expect(statusHits).toBe(1));
   });
@@ -254,7 +254,7 @@ describe("Task list — reach, a file's own tab, and a failed read", () => {
     );
 
     await user.click(await screen.findByRole("button", { name: /^Move “Prepare the quarterly/ }));
-    await user.click(await screen.findByRole("menuitem", { name: "In progress" }));
+    await user.click(await screen.findByRole("menuitem", { name: "In Progress" }));
 
     await waitFor(() => {
       const call = spy.mock.calls.find(([p]) => String(p) === "/workspace/tasks/t-1/status");
@@ -286,7 +286,7 @@ describe("Task list — reach, a file's own tab, and a failed read", () => {
 
     expect(await screen.findByText("No tasks on this file yet")).toBeInTheDocument();
     expect(screen.queryByText(/Clear a filter/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Add the first task" }));
+    await user.click(screen.getByRole("button", { name: "Add the First Task" }));
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
 

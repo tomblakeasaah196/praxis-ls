@@ -10,7 +10,6 @@
  *   65  The description does not name an internal subsystem, and the
  *       preferences grid uses the Checkbox primitive.
  */
-import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
