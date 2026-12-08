@@ -1036,6 +1036,19 @@ async function finaliseCall({
   const drafted = status === null || status === "PENDING_REVIEW"
     ? await draftSummary({ call, names, rows, parts, language, verdict })
     : null;
+  if (drafted && drafted.paused && tenantMeta) {
+    // The real summary is redone once Praxis AI answers (decision 4). It
+    // rewrites a draft still pending review and sends nothing to anyone.
+    await require("../../services/platform/service-health.service")
+      .deferRedo("ai", {
+        queue: "call-summary-regenerate",
+        jobName: "regenerate",
+        data: { callId, language, tenantMeta, env, force: true },
+        key: `call-summary:${tenantMeta.slug}:${env}:${callId}`,
+        tenant: tenantMeta.slug,
+      })
+      .catch((err) => logger.warn({ err, callId }, "call: summary redo not booked"));
+  }
 
   return withDb(async (c) => {
     await repo.setTranscriptionState(c, {
@@ -1209,6 +1222,9 @@ async function draftSummary({ call, names, rows, parts, language, verdict, diagn
   // `llm.chat` degrades to a stub with `provider: null` when every vendor is
   // down; a reply that does not parse is the same for our purposes.
   const parsed = out && out.provider && out.text ? callSummary.sanitise(out.text) : null;
+  // Praxis AI paused (decision 4): the transcript-only draft below stands for
+  // now, and the caller books the real summary for when it answers again.
+  const paused = !!(out && out.paused);
   if (parsed) {
     return {
       provenance: provenanceOf({ llmOk: true, rows }),
@@ -1227,6 +1243,7 @@ async function draftSummary({ call, names, rows, parts, language, verdict, diagn
     key_points: [],
     follow_ups: [],
     llm: null,
+    ...(paused ? { paused: true } : {}),
   };
 }
 
@@ -1698,12 +1715,14 @@ async function requestRegenerate(client, { callId, actor, language, tenantMeta =
  * connection held (D3), then write through the guarded upsert (B6) and tell
  * the caller's open screens.
  */
-async function regenerateSummaryJob({ withDb, callId, language, userId, tenantMeta = null, env = "live" }) {
+async function regenerateSummaryJob({ withDb, callId, language, userId, tenantMeta = null, env = "live", force = false }) {
   const read = await withDb(async (c) => {
     const call = await repo.findCall(c, callId);
     const summary = await repo.getSummary(c, callId);
     if (!call || !summary || summary.draft_status !== "PENDING_REVIEW") return { skipped: "not_pending" };
-    if (summary.language === language) return { skipped: "same_language" };
+    // `force`: the redo of a draft written while Praxis AI was paused, in the
+    // same language, which is the point of it.
+    if (summary.language === language && !force) return { skipped: "same_language" };
     return {
       call,
       names: await participantNames(c, call),
@@ -1714,6 +1733,8 @@ async function regenerateSummaryJob({ withDb, callId, language, userId, tenantMe
   if (!read.call) return read;
   const { call, names, rows, parts } = read;
   const drafted = await draftSummary({ call, names, rows, parts, language });
+  // Still paused: keep the draft there is, and park this job (workers.js).
+  if (drafted.paused) throw require("../../services/platform/service-health.service").pausedError("ai");
 
   const stored = await withDb(async (c) => {
     const row = await repo.upsertSummaryDraft(c, {

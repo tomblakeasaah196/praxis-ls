@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (807)
+## All codes (808)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -712,6 +712,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SELF_SETTLE` | 422 | 1× | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | 2× | — |
 | `SEND_RATE_LIMIT` | — | 2× | — |
+| `SERVICE_PAUSED` | 424 | 1× | — |
 | `SERVICE_TYPE_INVALID` | 422 | 2× | — |
 | `SERVICE_TYPE_NOT_FOUND` | 422 | 1× | — |
 | `SESSION_EXPIRED` | 401 | 3× | — |

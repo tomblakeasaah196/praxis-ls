@@ -406,6 +406,12 @@ async function send(client, { to, cc = null, subject, html, text, from, replyTo,
     entity_ref: entityRef || null,
     document_vault_id: documentVaultId || null,
   };
+  // The Praxis sender (the deploy-wide relay) is a paid service: when IT
+  // refuses, every organisation without mail of its own is affected, which is
+  // the owner's to fix (decision 4, service-health.service.js). A tenant's own
+  // server refusing is that tenant's settings, and is not counted here.
+  const platformTier = !tx && (cfg.sender_source === "fallback" || cfg.sender_source === "env");
+  let handedOver = false;
   try {
     // No From on the tenant's own server (MAIL_FROM_MISSING, see resolveMail).
     // Inside the try so the catch records it in email_send_log like any other
@@ -431,7 +437,9 @@ async function send(client, { to, cc = null, subject, html, text, from, replyTo,
     // steady state; silent on UNKNOWN, so an unproven suspicion never blocks
     // mail; skipped for an injected test transport, which has no real relay.
     if (!tx && cfg.smtp_host) await routeCheck.assertRoutable({ smtpHost: cfg.smtp_host, to });
+    handedOver = true;
     const info = await mailer.sendMail(payload);
+    if (platformTier) require("./platform/service-health.service").success("email");
     if (client) {
       await emailRepo.recordSend(client, {
         ...logBase,
@@ -482,6 +490,9 @@ async function send(client, { to, cc = null, subject, html, text, from, replyTo,
       await emailRepo.recordSend(client, { ...logBase, status: "FAILED", provider_message_id: null, error: err && err.message })
         .catch(() => { /* log write is best-effort */ });
     }
+    // Only the relay's own answer counts: a recipient proven unreachable
+    // before the handoff is that address's problem. Never re-sent by itself.
+    if (platformTier && handedOver) require("./platform/service-health.service").failure("email", err, { what: purpose || "send" });
     throw err;
   }
 }
