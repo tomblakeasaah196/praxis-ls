@@ -1,0 +1,719 @@
+PASS tests/unit/smartcomm-call-records.test.js
+FAIL tests/unit/smartcomm-calls.test.js
+  ● hang-up and decline › a call in progress ends with a measured duration
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:371:21)
+
+  ● hang-up and decline › a client-claimed max_duration after 10 s records 10 s, not the 30-minute cap (B10)
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:386:21)
+
+  ● the safety sweep › a call older than 30 minutes ends at the cap, duration pinned to 1800
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at sweepOne (src/modules/smartcomm/smartcomm.call.service.js:575:5)
+      at Object.sweep (src/modules/smartcomm/smartcomm.call.service.js:555:20)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:443:23)
+
+  ● rings on every device (PR-4) › the cancel push (A7, E8) › an in-call hang-up has no ring to cancel
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:665:7)
+
+  ● call liveness — the row's fourth way to end (FN-1) › a call whose both devices have been gone the full window ends itself, reason disconnected
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at endDisconnected (src/modules/smartcomm/smartcomm.call.service.js:708:5)
+      at Object.sweep (src/modules/smartcomm/smartcomm.call.service.js:565:25)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:788:23)
+
+  ● call liveness — the row's fourth way to end (FN-1) › a crashed replica's socket stops counting once its 90 s lapse (B3)
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at endDisconnected (src/modules/smartcomm/smartcomm.call.service.js:708:5)
+      at Object.sweep (src/modules/smartcomm/smartcomm.call.service.js:565:25)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:824:23)
+
+  ● call liveness — the row's fourth way to end (FN-1) › the liveness job ends a call both sides left longer than the window ago
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at endDisconnected (src/modules/smartcomm/smartcomm.call.service.js:708:5)
+      at Object.checkLiveness (src/modules/smartcomm/smartcomm.call.service.js:735:37)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:872:17)
+
+  ● per-call clocks (D1) › hanging up forgets the live call
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:940:5)
+
+  ● per-call clocks (D1) › the cap job ends a call at 30 minutes with 1800 s recorded
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at sweepOne (src/modules/smartcomm/smartcomm.call.service.js:575:5)
+      at Object.capCall (src/modules/smartcomm/smartcomm.call.service.js:614:19)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:981:17)
+
+  ● day counters at each transition (audit D4) › dial, answer and hang-up count what the metrics screen shows
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.call.service.js
+      tests/unit/smartcomm-calls.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (src/modules/smartcomm/smartcomm.call.service.js:518:11)
+      at Object.<anonymous> (tests/unit/smartcomm-calls.test.js:1056:5)
+
+PASS tests/unit/entity-tax-obligations.test.js
+PASS tests/unit/mail-service.test.js
+PASS tests/unit/mail-outbox.test.js
+(node:31716) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS tests/unit/tenant-provisioning.test.js
+PASS tests/unit/wms-inventory.test.js
+PASS tests/unit/portal-notify.test.js
+PASS tests/unit/pwa-design.test.js (9.97 s)
+PASS tests/unit/budget-reconciliation-service.test.js
+PASS tests/unit/site-public-redaction.test.js
+PASS tests/unit/portal-auth.test.js
+PASS tests/unit/error-monitor.test.js
+PASS tests/unit/media-attachment-outbox.test.js
+PASS tests/unit/entity-tax-boundary.test.js
+PASS tests/unit/help-search.test.js (6.049 s)
+PASS tests/unit/site-media.test.js
+FAIL tests/unit/smartcomm-call-hardening.test.js
+  ● Test suite failed to run
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      tests/unit/smartcomm-call-hardening.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at require (tests/unit/smartcomm-call-hardening.test.js:369:20)
+      at Object.describe (tests/unit/smartcomm-call-hardening.test.js:368:1)
+
+(node:31716) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+FAIL tests/unit/error-monitor-flows.test.js
+  ● §12.3 share flow — router → controller → service → payload › returns all three channels plus the LLM-friendly block
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/platform/error-explain.service.js
+      src/modules/platform/errors/errors.controller.js
+      src/modules/platform/errors/errors.routes.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/platform/error-explain.service.js:50:13)
+      at Object.require (src/modules/platform/errors/errors.controller.js:9:19)
+      at Object.require (src/modules/platform/errors/errors.routes.js:26:11)
+      at require (tests/unit/error-monitor-flows.test.js:125:5)
+      at Object.buildApp (tests/unit/error-monitor-flows.test.js:386:17)
+
+  ● §12.3 share flow — router → controller → service → payload › writes an audit row — §11's requirement, and the LAST chance to record a share
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/platform/error-explain.service.js
+      src/modules/platform/errors/errors.controller.js
+      src/modules/platform/errors/errors.routes.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/platform/error-explain.service.js:50:13)
+      at Object.require (src/modules/platform/errors/errors.controller.js:9:19)
+      at Object.require (src/modules/platform/errors/errors.routes.js:26:11)
+      at require (tests/unit/error-monitor-flows.test.js:125:5)
+      at Object.buildApp (tests/unit/error-monitor-flows.test.js:410:17)
+
+  ● §12.3 share flow — router → controller → service → payload › in-house send rebuilds the text server-side and ignores a client-supplied title
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/platform/error-explain.service.js
+      src/modules/platform/errors/errors.controller.js
+      src/modules/platform/errors/errors.routes.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/platform/error-explain.service.js:50:13)
+      at Object.require (src/modules/platform/errors/errors.controller.js:9:19)
+      at Object.require (src/modules/platform/errors/errors.routes.js:26:11)
+      at require (tests/unit/error-monitor-flows.test.js:125:5)
+      at Object.buildApp (tests/unit/error-monitor-flows.test.js:431:17)
+
+  ● §12.3 share flow — router → controller → service → payload › rejects a send with no recipient
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/platform/error-explain.service.js
+      src/modules/platform/errors/errors.controller.js
+      src/modules/platform/errors/errors.routes.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/platform/error-explain.service.js:50:13)
+      at Object.require (src/modules/platform/errors/errors.controller.js:9:19)
+      at Object.require (src/modules/platform/errors/errors.routes.js:26:11)
+      at require (tests/unit/error-monitor-flows.test.js:125:5)
+      at Object.buildApp (tests/unit/error-monitor-flows.test.js:468:17)
+
+  ● §12.3 share flow — router → controller → service → payload › sending is capability-gated even though reading is not
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/platform/error-explain.service.js
+      src/modules/platform/errors/errors.controller.js
+      src/modules/platform/errors/errors.routes.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/platform/error-explain.service.js:50:13)
+      at Object.require (src/modules/platform/errors/errors.controller.js:9:19)
+      at Object.require (src/modules/platform/errors/errors.routes.js:26:11)
+      at require (tests/unit/error-monitor-flows.test.js:125:5)
+      at Object.buildApp (tests/unit/error-monitor-flows.test.js:476:17)
+
+PASS tests/unit/geo-place-search.test.js
+FAIL tests/unit/candidate-workspace.test.js
+  ● Test suite failed to run
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/modules/hr/vacancy/vacancy.scoring.js
+      src/modules/hr/vacancy/vacancy.service.js
+      tests/unit/candidate-workspace.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/modules/hr/vacancy/vacancy.scoring.js:42:13)
+      at Object.require (src/modules/hr/vacancy/vacancy.service.js:9:17)
+      at Object.require (tests/unit/candidate-workspace.test.js:46:24)
+
+PASS tests/unit/mail-compose.test.js
+PASS tests/unit/middleware-chain.test.js
+PASS tests/unit/quote-engine.test.js (6.501 s)
+PASS tests/unit/help-video.test.js
+PASS tests/unit/mail-oauth-shared-mailbox.test.js
+PASS tests/unit/transit-order-document.test.js
+PASS tests/unit/delivery-note-document.test.js
+PASS tests/unit/cash-request-document.test.js
+PASS tests/integration/mail-ai-draft.test.js
+PASS tests/unit/smartcomm-links.test.js
+PASS tests/unit/backup-alerts.test.js
+FAIL tests/unit/appraisal-round.test.js
+  ● Test suite failed to run
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/modules/hr/appraisal/appraisal.review.js
+      tests/unit/appraisal-round.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/modules/hr/appraisal/appraisal.review.js:37:13)
+      at Object.require (tests/unit/appraisal-round.test.js:24:16)
+
+(node:31716) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+FAIL tests/unit/smartcomm-rich-messages.test.js
+  ● certified export — a voice note is its words, not '(media)' › writes the spoken words into the hashed transcript
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.service.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at Object.require (src/modules/smartcomm/smartcomm.service.js:20:18)
+      at require (tests/unit/smartcomm-rich-messages.test.js:425:23)
+      at Object.loadService (tests/unit/smartcomm-rich-messages.test.js:433:36)
+
+  ● certified export — a voice note is its words, not '(media)' › still says (media) for a clip with no transcript, and (deleted) for a removed message
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.service.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at Object.require (src/modules/smartcomm/smartcomm.service.js:20:18)
+      at require (tests/unit/smartcomm-rich-messages.test.js:425:23)
+      at Object.loadService (tests/unit/smartcomm-rich-messages.test.js:452:25)
+
+  ● certified export — a voice note is its words, not '(media)' › produces a DIFFERENT hash once a transcript lands
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.service.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at Object.require (src/modules/smartcomm/smartcomm.service.js:20:18)
+      at require (tests/unit/smartcomm-rich-messages.test.js:425:23)
+      at Object.loadService (tests/unit/smartcomm-rich-messages.test.js:472:18)
+
+  ● CodeQL findings — a URL is not a trusted lookup key › measures the CHARACTERS of a search term, not the number of parameters
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/ai/gemini-transcription.service.js
+      src/modules/smartcomm/smartcomm.call.pipeline.service.js
+      src/modules/smartcomm/smartcomm.service.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/ai/gemini-transcription.service.js:29:27)
+      at Object.require (src/modules/smartcomm/smartcomm.call.pipeline.service.js:34:29)
+      at Object.require (src/modules/smartcomm/smartcomm.service.js:20:18)
+      at Object.require (tests/unit/smartcomm-rich-messages.test.js:543:21)
+
+PASS tests/unit/transit-order-lifecycle.test.js
+PASS tests/unit/support-thread.test.js
+PASS tests/unit/spreadsheet.test.js
+PASS tests/unit/portal-chat.test.js
+PASS tests/unit/insight-article.test.js
+PASS tests/security/mail-client-api-wiring.test.js
+PASS tests/unit/auth-refresh-flow.test.js
+PASS tests/unit/attendance-clock-in.test.js
+PASS tests/unit/itinerary-validation.test.js
+PASS tests/unit/quote-request-pr2.test.js
+PASS tests/unit/letterhead-blocks.test.js
+PASS tests/unit/attendance-weekly.test.js
+PASS tests/unit/workspace-task-file-link.test.js
+PASS tests/unit/cash-request-budget.test.js
+PASS tests/unit/platform-alert-mail-layout.test.js
+PASS tests/unit/attendance-endpoints.test.js
+PASS tests/unit/costing-foundation.test.js
+PASS tests/unit/workspace-tasks-sql.test.js
+PASS tests/unit/call-diagnostics.test.js
+PASS tests/unit/regie-retirement.test.js
+PASS tests/unit/mfa-frequency-and-recovery.test.js
+PASS tests/unit/milestone-engine.test.js
+PASS tests/unit/mail-zoho-and-several-mailboxes.test.js
+PASS tests/unit/mail-ocr-extract.test.js
+PASS tests/unit/site-content-blocks.test.js
+PASS tests/unit/mail-smtp-credentials-service.test.js
+PASS tests/unit/contract-engine.test.js
+PASS tests/unit/ops-routes.test.js
+PASS tests/unit/corporate-entity-letterhead.test.js
+FAIL tests/unit/platform-quick-pin.test.js
+  ● Test suite failed to run
+
+    Cannot find module '@anthropic-ai/sdk' from 'src/services/ai/claude.provider.js'
+
+    Require stack:
+      src/services/ai/claude.provider.js
+      src/services/ai/llm.service.js
+      src/services/platform/error-explain.service.js
+      src/modules/platform/errors/errors.controller.js
+      src/modules/platform/errors/errors.routes.js
+      src/modules/platform/platform.routes.js
+      tests/unit/platform-quick-pin.test.js
+
+    [0m [90m 44 |[39m
+     [90m 45 |[39m [36mconst[39m crypto [33m=[39m require([32m"crypto"[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 46 |[39m [36mconst[39m [33mAnthropic[39m [33m=[39m require([32m"@anthropic-ai/sdk"[39m)[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 47 |[39m [36mconst[39m { config } [33m=[39m require([32m"../../config/env"[39m)[33m;[39m
+     [90m 48 |[39m [36mconst[39m pricing [33m=[39m require([32m"./claude-pricing"[39m)[33m;[39m
+     [90m 49 |[39m[0m
+
+      at Resolver._throwModNotFoundError (../../../node_modules/jest-resolve/build/resolver.js:427:11)
+      at Object.require (src/services/ai/claude.provider.js:46:19)
+      at Object.require (src/services/ai/llm.service.js:25:16)
+      at Object.require (src/services/platform/error-explain.service.js:50:13)
+      at Object.require (src/modules/platform/errors/errors.controller.js:9:19)
+      at Object.require (src/modules/platform/errors/errors.routes.js:26:11)
+      at Object.require (src/modules/platform/platform.routes.js:42:17)
+      at require (tests/unit/platform-quick-pin.test.js:390:18)
+      at Object.describe (tests/unit/platform-quick-pin.test.js:389:1)
+
+PASS tests/unit/corporate-entity.test.js
+PASS tests/unit/guide-engine.test.js

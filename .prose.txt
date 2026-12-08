@@ -1,0 +1,5 @@
+
+> praxis-ls-client@0.1.0 check:prose
+> node scripts/check-prose.mjs
+
+check:prose (client) clean: 227 files carry visible prose, all within budget.

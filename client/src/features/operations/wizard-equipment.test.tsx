@@ -6,7 +6,6 @@
  * file. The owner's decision: a count by size first ("3 containers: 2 × 40'
  * High Cube, 1 × 20' Dry"), then each container number and seal underneath.
  */
-import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -32,7 +31,8 @@ vi.mock("./container-editor", () => ({
   ),
 }));
 
-import { WizardEquipment, containerHeadline } from "./wizard-equipment";
+import { WizardEquipment } from "./wizard-equipment";
+import { containerHeadline } from "./container-headline";
 
 const EMPTY = { enabled: true, mode: "PER_BOX", lines: [] };
 const SAVED = {

@@ -1,0 +1,5 @@
+
+> praxis-ls-client@0.1.0 check:access
+> node scripts/check-access-links.mjs
+
+check:access clean: 49 links into another area and 84 page-header write buttons, every one asks before it is offered.

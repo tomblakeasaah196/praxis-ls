@@ -105,7 +105,6 @@ export function DossierWizard({
   /** The draft, once step 1 has been confirmed. Null until then. */
   const [draftId, setDraftId] = React.useState<string | null>(null);
   const [attached, setAttached] = React.useState<AttachedDoc[]>([]);
-  const [containersOpen, setContainersOpen] = React.useState(false);
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
