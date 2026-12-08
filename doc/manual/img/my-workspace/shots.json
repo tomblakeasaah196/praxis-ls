@@ -1,8 +1,130 @@
 {
+  "ws-analytics": {
+    "spec": "08e762ac3db5116f",
+    "source": "f630ab9dc98db60c",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ws-calendar-answer": {
+    "spec": "f3e6783318e55fcf",
+    "source": "00dcfd561d882248",
+    "devices": [
+      "desktop"
+    ]
+  },
   "ws-calendar-phone": {
     "spec": "9904f4a76d668649",
     "source": "b5f08c9d1b8d8bb4",
     "devices": [
+      "phone"
+    ]
+  },
+  "ws-draw-signature": {
+    "spec": "9513d8b7c565c448",
+    "source": "a84b871edc493e86",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-my-hr": {
+    "spec": "4ac3513feb07f703",
+    "source": "59c8f56da7d0d586",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-my-hr-attendance": {
+    "spec": "cdd9ac05894db188",
+    "source": "430e478f829a4612",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ws-my-hr-leave": {
+    "spec": "9ea261330875db8e",
+    "source": "c95421261641761d",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-my-hr-leave-requests": {
+    "spec": "9171c4b6cb6f422e",
+    "source": "c95421261641761d",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-my-hr-pay": {
+    "spec": "f56bd8da229653d7",
+    "source": "8abeefc701305ecb",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-notifications": {
+    "spec": "62125b32e4cce23c",
+    "source": "b983f8bacf478c52",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ws-notifications-phone": {
+    "spec": "4dafd0f988f384ab",
+    "source": "6e4fc2d4bc188386",
+    "devices": [
+      "phone"
+    ]
+  },
+  "ws-notifications-preferences": {
+    "spec": "42b3d239e9da7acf",
+    "source": "065ab147402e9969",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ws-request-advance": {
+    "spec": "cc89a832928b445e",
+    "source": "00ceb0e2543b99e5",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-request-leave": {
+    "spec": "b1ae47d3737d0875",
+    "source": "430fd6dd16dfd815",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-security-authenticator": {
+    "spec": "b4c11942b9b03447",
+    "source": "58c140bd69428016",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-security-password": {
+    "spec": "01fb3e8fa4afb411",
+    "source": "8c1317aef97829f2",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-security-quick-pin": {
+    "spec": "29ac93d0badf759d",
+    "source": "e29e93c189fcd387",
+    "devices": [
+      "desktop",
       "phone"
     ]
   },
