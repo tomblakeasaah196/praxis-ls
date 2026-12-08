@@ -180,7 +180,7 @@ export function ContainerSummary({ block }: { block: api.ContainerBlock }) {
       </ul>
       {block.mode === "PER_BOX" && !anyUnits ? (
         <p className="micro text-muted-foreground">
-          Container numbers appear here once the Bill of Lading arrives — open
+          Container numbers appear here once the Bill of Lading arrives. Open
           Edit containers to add them.
         </p>
       ) : null}
@@ -340,7 +340,7 @@ export function ShipmentDetailsPanel({
         <p className="micro text-muted-foreground">
           {data.field_set
             ? "No details captured on this file yet."
-            : "This service type has no detail form yet — add one under Service types → Details."}
+            : "This service type has no detail form yet: add one under Service types → Details."}
         </p>
       )}
 
@@ -361,7 +361,7 @@ export function ShipmentDetailsPanel({
       title={title || data.dossier.service_type_name || "Shipment details"}
       subtitle={
         data.field_set?.is_stale
-          ? `Captured with form v${data.field_set.version} — no longer the live version`
+          ? `Captured with form v${data.field_set.version}, no longer the live version`
           : undefined
       }
       action={

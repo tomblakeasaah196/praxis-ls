@@ -213,7 +213,7 @@ export function DossierWizard({
       onClose={onClose}
       size="lg"
       title="New Operations File"
-      description="An operations file is the anchor everything — costing, transit, invoicing — tags."
+      description="Everything about a shipment hangs off its operations file: costing, transit and invoicing."
     >
       {/* Progress, and where they are in it. `aria-current` is what makes this
           a step indicator rather than three decorative words. */}
@@ -326,12 +326,12 @@ export function DossierWizard({
 
           <Field
             label={tr("Title")}
-            hint="Optional — a short name people will recognise the file by."
+            hint="Optional: a short name people will recognise the file by."
           >
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Bolloré — coffee export"
+              placeholder="Coffee export to Rotterdam"
             />
           </Field>
 

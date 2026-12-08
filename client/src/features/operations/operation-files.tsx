@@ -262,7 +262,7 @@ export function OperationsFilesPage() {
     <ListPage<api.Dossier>
       eyebrow={<HubCrumb area="Operations" to="/operations" />}
       title="Operations files"
-      description="The operations file is the centre of gravity — route, milestones, costing, money and documents in one 360° view."
+      description="The operations file is the centre of gravity: route, milestones, costing, money and documents in one 360° view."
       action={can("create") && <Button onClick={() => setEditing("new")}>New file</Button>}
       tabs={<HubTabs />}
       toolbar={
@@ -313,7 +313,7 @@ export function OperationsFilesPage() {
       highlightRowKey={focusId}
       empty={{
         title: "No operations files yet",
-        hint: "Open a file to start moving a shipment — route, milestones, costing and invoicing all hang off it.",
+        hint: "Open a file to start moving a shipment: route, milestones, costing and invoicing all hang off it.",
         action: can("create") ? <Button onClick={() => setEditing("new")}>New file</Button> : undefined,
       }}
       filtered={filtered}

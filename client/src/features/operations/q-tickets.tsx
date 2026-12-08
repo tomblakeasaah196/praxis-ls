@@ -170,7 +170,7 @@ function TicketThread({
               <p className="micro mb-1 flex items-center gap-2">
                 {r.is_from_client ? "Client" : r.author_label || "Our team"}
                 {r.is_internal && (
-                  <Pill tone="mute">internal — not shown to the client</Pill>
+                  <Pill tone="mute">internal: not shown to the client</Pill>
                 )}
                 <span className="ml-auto">{dateTimeFmt(r.created_at)}</span>
               </p>
@@ -183,13 +183,13 @@ function TicketThread({
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={3}
-              placeholder="Chasing the inspector now — expect release tomorrow."
+              placeholder="Chasing the inspector now: expect release tomorrow."
             />
           </Field>
           <Checkbox
             checked={internal}
             onCheckedChange={setInternal}
-            label="Internal note — keep this off the client's portal"
+            label="Internal note: keep this off the client's portal"
           />
           {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
         </div>
@@ -239,7 +239,7 @@ function RaiseDialog({
       open
       onClose={onClose}
       title="Log a client query"
-      description="For a question that arrived by phone or email — it belongs on the file, where the next person to open it will see it."
+      description="For a question that arrived by phone or email: it belongs on the file, where the next person to open it will see it."
       footer={
         <>
           <Button variant="outline" onClick={onClose}>

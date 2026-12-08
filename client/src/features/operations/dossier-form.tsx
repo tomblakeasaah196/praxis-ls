@@ -245,7 +245,7 @@ export function DossierForm({
             </Select>
             {!(serviceTypes || []).length && (
               <p className="micro mt-1">
-                No service types yet — add them under Operations → Service
+                No service types yet. Add them under Operations → Service
                 types. Without one, a file gets no milestone chain and no
                 detail form.
               </p>
@@ -256,7 +256,7 @@ export function DossierForm({
         {switched && (
           <Callout tone="warn" title="Service type changed">
             The details below belong to the new service type. Anything captured
-            under the previous one has been cleared — a warehouse location has
+            under the previous one has been cleared: a warehouse location has
             no meaning on a sea file.
           </Callout>
         )}

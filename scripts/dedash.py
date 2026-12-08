@@ -43,14 +43,11 @@ APPLY = "--apply" in sys.argv
 #   round 1 (master data): features/masterdata/*.tsx, portal/account-manager.tsx
 #   round 2 (Smart Mail + My Workspace): comms/inbox/**, workspace/tasks/*
 #   round 3 (the whole Monitor family): dashboard, workspace, ai, comms, support
-#   round 4 (the six Configure hubs): below
+#   round 4 (the six Configure hubs): vault, security, governance, ai-control,
+#                                       settings, godmode
+#   round 5 (Operations, live QA 08/12/2026 OUT-1): below
 files = subprocess.run(["git","ls-files",
-                        "client/src/features/vault",
-                        "client/src/features/security",
-                        "client/src/features/governance",
-                        "client/src/features/ai-control",
-                        "client/src/features/settings",
-                        "client/src/features/godmode"],
+                        "client/src/features/operations"],
                        capture_output=True, text=True, check=True).stdout.split()
 files = [f for f in files if f.endswith((".ts", ".tsx"))]
 files = [f for f in files if ".test." not in f]
