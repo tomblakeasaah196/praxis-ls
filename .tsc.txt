@@ -1,5 +1,0 @@
-src/components/geo-map/geo-map-view.tsx(21,15): error TS2307: Cannot find module 'leaflet' or its corresponding type declarations.
-src/features/operations/dossier-wizard.tsx(108,10): error TS6133: 'containersOpen' is declared but its value is never read.
-src/features/operations/dossier-wizard.tsx(108,26): error TS6133: 'setContainersOpen' is declared but its value is never read.
-src/features/operations/wizard-equipment.test.tsx(9,1): error TS6133: 'React' is declared but its value is never read.
-tsc exit 2
