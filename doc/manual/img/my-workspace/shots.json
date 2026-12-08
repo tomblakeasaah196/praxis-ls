@@ -1,4 +1,35 @@
 {
+  "ws-calendar-phone": {
+    "spec": "9904f4a76d668649",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "phone"
+    ]
+  },
+  "ws-task-blockage": {
+    "spec": "e7512ce64545d354",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-task-delete": {
+    "spec": "307ba16767574804",
+    "source": "350628d4ce41b73b",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-task-dependency": {
+    "spec": "fcecfecfb8ff3a51",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
   "ws-tasks-list": {
     "spec": "140709a18f6818f1",
     "source": "865e8f51d3a4baca",
