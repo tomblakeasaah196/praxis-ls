@@ -47,8 +47,10 @@ function fakeClient({
   template = [],
   failOnInsertSeq = null,
   known = CATALOGUE,
+  dossier = null,
+  rows = [],
 } = {}) {
-  const state = { sql: [], inserted: [], deleted: 0, tx: [], rows: [] };
+  const state = { sql: [], inserted: [], deleted: 0, tx: [], rows: [...rows] };
   return {
     state,
     async query(sql, params = []) {
@@ -73,8 +75,29 @@ function fakeClient({
             })),
         };
       }
+      if (/FROM geo_place WHERE geo_place_id = ANY/i.test(s)) {
+        return {
+          rows: params[0]
+            .filter((id) => known.has(String(id).replace(/^gp-/, "")))
+            .map((id) => ({
+              geo_place_id: id,
+              name: known.get(String(id).replace(/^gp-/, "")),
+              latitude: "4.0",
+              longitude: "9.7",
+              verified_at: "2026-01-01T00:00:00.000Z",
+            })),
+        };
+      }
       if (/itinerary_template FROM dossier/i.test(s)) {
-        return { rows: [{ itinerary_template: template }] };
+        // Without a `dossier` the row carries no id, so no base is derived and
+        // the write path is exercised on exactly the legs the test sends.
+        return {
+          rows: [
+            dossier
+              ? { dossier_id: "d-1", ...dossier, itinerary_template: template }
+              : { itinerary_template: template },
+          ],
+        };
       }
       if (/^DELETE FROM dossier_itinerary_leg/i.test(s)) {
         state.deleted += 1;
@@ -98,10 +121,12 @@ function fakeClient({
           destination: params[5],
           origin_place_id: params[6],
           destination_place_id: params[7],
+          status: params[12],
           source: params[16],
+          itinerary_leg_id: params[18],
         });
         state.rows.push({
-          itinerary_leg_id: `l-${seq}`,
+          itinerary_leg_id: params[18] || `l-${seq}`,
           dossier_id: params[0],
           seq,
           leg_type: params[2],
@@ -110,7 +135,12 @@ function fakeClient({
           destination: params[5],
           origin_place_id: params[6],
           destination_place_id: params[7],
+          planned_departure: params[8],
+          planned_arrival: params[9],
+          actual_departure: params[10],
+          actual_arrival: params[11],
           status: params[12],
+          notes: params[14],
           source: params[16],
           is_optional: params[15],
         });
@@ -245,54 +275,49 @@ describe("dates", () => {
   });
 });
 
-describe("the service type's structural legs", () => {
-  const SEA_TEMPLATE = [
+describe("the base route cannot be saved away (08/12/2026)", () => {
+  const SEA_IMPORT = [
     { leg_type: "MAIN_CARRIAGE", mode: "SEA" },
     { leg_type: "CUSTOMS", mode: "OTHER", is_optional: true },
+    { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true },
   ];
+  const FILE = { pol: "Shanghai", pod: "Douala", pol_place_id: "gp-shanghai", pod_place_id: "gp-douala" };
 
-  test("a required leg cannot be removed, and the message says which", async () => {
-    const c = fakeClient({ template: SEA_TEMPLATE });
-    const err = await itinerary
-      .replace(c, "d-1", [
-        leg({
-          leg_type: "FINAL_DELIVERY",
-          mode: "LAND",
-          origin: "Douala",
-          destination: "Yaoundé",
-        }),
-      ])
-      .catch((e) => e);
-    expect(err.code).toBe("ITINERARY_LEG_REQUIRED");
-    expect(err.message).toContain("Main carriage");
-    // Keyed on `legs`, not a row: the row it is about has been deleted, so there
-    // is nowhere to put a field error.
-    expect(err.details.legs[0]).toContain("Main carriage");
-  });
-
-  test("an OPTIONAL leg can be removed without argument", async () => {
-    const c = fakeClient({ template: SEA_TEMPLATE });
-    await itinerary.replace(c, "d-1", [leg()]);
-    expect(c.state.inserted).toHaveLength(1);
-  });
-
-  test("a service type with no template constrains nothing", async () => {
-    // Project Cargo is configurable by design; Business Representation has no
-    // route at all. Insisting on a shape neither declares would be us deciding.
-    const c = fakeClient({ template: [] });
+  test("a PUT carrying only the added leg keeps the main carriage", async () => {
+    // The defect, exactly: a file with no stored legs, an editor holding one new
+    // delivery leg, and a save that replaced the whole itinerary with it.
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE });
     await itinerary.replace(c, "d-1", [
-      leg({
-        leg_type: "OTHER",
-        mode: "OTHER",
-        origin: null,
-        destination: null,
-      }),
+      leg({ leg_type: "FINAL_DELIVERY", mode: "LAND", origin: "Douala", destination: "Yaoundé" }),
+    ]);
+    expect(c.state.inserted.map((l) => `${l.leg_type}: ${l.origin} → ${l.destination || "-"}`)).toEqual([
+      "MAIN_CARRIAGE: Shanghai → Douala",
+      "CUSTOMS: Douala → -",
+      "FINAL_DELIVERY: Douala → Yaoundé",
+    ]);
+    expect(c.state.inserted[0]).toMatchObject({ source: "TEMPLATE", origin_place_id: "gp-shanghai" });
+    expect(c.state.inserted[2].source).toBe("MANUAL");
+  });
+
+  test("a file with no stored legs still READS its route", async () => {
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE });
+    const legs = await itinerary.list(c, "d-1");
+    expect(legs.map((l) => l.leg_type)).toEqual(["MAIN_CARRIAGE", "CUSTOMS"]);
+    expect(legs[0].plottable).toBe(true);
+    // Nothing written on a read.
+    expect(c.state.inserted).toEqual([]);
+  });
+
+  test("a service type with no template has no base, and the legs are kept as sent", async () => {
+    const c = fakeClient({ template: [], dossier: {} });
+    await itinerary.replace(c, "d-1", [
+      leg({ leg_type: "OTHER", mode: "OTHER", origin: null, destination: null }),
     ]);
     expect(c.state.inserted).toHaveLength(1);
   });
 
   test("an unreadable template does not block the edit", async () => {
-    const c = fakeClient({ template: SEA_TEMPLATE });
+    const c = fakeClient({ template: SEA_IMPORT });
     const original = c.query.bind(c);
     c.query = async (sql, params) => {
       if (/itinerary_template/i.test(String(sql)))
@@ -300,6 +325,158 @@ describe("the service type's structural legs", () => {
       return original(sql, params);
     };
     await expect(itinerary.replace(c, "d-1", [leg()])).resolves.toBeTruthy();
+  });
+});
+
+describe("reconcile: the file's base and the legs added to it", () => {
+  const base = (over) => ({ source: "TEMPLATE", mode: "SEA", status: "PLANNED", ...over });
+  const added = (over) => ({ source: "MANUAL", leg_type: "FINAL_DELIVERY", mode: "LAND", ...over });
+  const plan = (pod = "Douala", podId = "gp-douala") => [
+    { leg_type: "MAIN_CARRIAGE", mode: "SEA", source: "TEMPLATE", origin: "Shanghai", destination: pod, origin_place_id: "gp-shanghai", destination_place_id: podId },
+    { leg_type: "FINAL_DELIVERY", mode: "LAND", source: "TEMPLATE", is_optional: true, origin: null, destination: null },
+  ];
+  const route = (legs) => legs.map((l) => `${l.origin} → ${l.destination}`);
+
+  test("a blank template leg is not drawn", () => {
+    expect(route(itinerary.reconcile([], plan()))).toEqual(["Shanghai → Douala"]);
+  });
+
+  test("status and dates survive a recompute; places come from the file", () => {
+    const stored = [base({ itinerary_leg_id: "l-1", leg_type: "MAIN_CARRIAGE", origin: "Shanghai", destination: "Douala", status: "IN_PROGRESS", actual_departure: "2026-11-02" })];
+    const [main] = itinerary.reconcile(stored, plan("Kribi", "gp-kribi"));
+    expect(main).toMatchObject({ itinerary_leg_id: "l-1", status: "IN_PROGRESS", actual_departure: "2026-11-02", destination: "Kribi" });
+  });
+
+  test("when the POD moves, a leg that started at the old POD moves with it", () => {
+    const stored = [
+      base({ leg_type: "MAIN_CARRIAGE", origin: "Shanghai", destination: "Douala", origin_place_id: "gp-shanghai", destination_place_id: "gp-douala" }),
+      added({ origin: "Douala", origin_place_id: "gp-douala", destination: "Bertoua" }),
+      added({ origin: "Bertoua", destination: "Garoua-Boulaï" }),
+      added({ origin: "Yaoundé", destination: "Ebolowa" }),
+    ];
+    expect(route(itinerary.reconcile(stored, plan("Kribi", "gp-kribi")))).toEqual([
+      "Shanghai → Kribi",
+      "Kribi → Bertoua",
+      // Chained onward from a place the operator chose: left alone.
+      "Bertoua → Garoua-Boulaï",
+      // Pointed somewhere else on purpose: left alone.
+      "Yaoundé → Ebolowa",
+    ]);
+  });
+
+  test("a file that never had a stored base gets it back, with its added leg after it", () => {
+    // The two files from the 08/12 report: one manual leg, no main carriage.
+    const stored = [added({ origin: "Douala", destination: "Garoua-Boulaï", is_optional: true })];
+    expect(route(itinerary.reconcile(stored, plan()))).toEqual([
+      "Shanghai → Douala",
+      "Douala → Garoua-Boulaï",
+    ]);
+  });
+
+  test("an added pickup goes before the base", () => {
+    const stored = [added({ leg_type: "PICKUP", origin: "Ningbo", destination: "Shanghai" })];
+    expect(route(itinerary.reconcile(stored, plan()))).toEqual(["Ningbo → Shanghai", "Shanghai → Douala"]);
+  });
+
+  test("a template leg an operator filled by hand is kept as an added leg, not dropped", () => {
+    const stored = [
+      base({ leg_type: "MAIN_CARRIAGE", origin: "Shanghai", destination: "Douala" }),
+      base({ leg_type: "FINAL_DELIVERY", mode: "LAND", origin: "Douala", destination: "Yaoundé" }),
+    ];
+    const out = itinerary.reconcile(stored, plan());
+    expect(route(out)).toEqual(["Shanghai → Douala", "Douala → Yaoundé"]);
+    expect(out[1].source).toBe("MANUAL");
+  });
+
+  test("the operator's mode on a base leg is kept", () => {
+    const stored = [base({ leg_type: "MAIN_CARRIAGE", mode: "AIR", origin: "Shanghai", destination: "Douala" })];
+    expect(itinerary.reconcile(stored, plan())[0].mode).toBe("AIR");
+  });
+});
+
+describe("adding, editing and removing one leg", () => {
+  const SEA_IMPORT = [{ leg_type: "MAIN_CARRIAGE", mode: "SEA" }];
+  const FILE = { pol: "Shanghai", pod: "Douala", pol_place_id: "gp-shanghai", pod_place_id: "gp-douala" };
+  const stored = (over = {}) => ({
+    itinerary_leg_id: "11111111-1111-4111-8111-111111111111",
+    dossier_id: "d-1",
+    seq: 1,
+    leg_type: "MAIN_CARRIAGE",
+    mode: "SEA",
+    status: "PLANNED",
+    source: "TEMPLATE",
+    origin: "Shanghai",
+    destination: "Douala",
+    origin_place_id: "gp-shanghai",
+    destination_place_id: "gp-douala",
+    ...over,
+  });
+
+  test("a leg added after the route is appended, and the route is kept", async () => {
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored()] });
+    await itinerary.addLeg(c, "d-1", { origin: "Douala", destination: "Yaoundé", planned_departure: "2026-12-11" });
+    expect(c.state.inserted.map((l) => `${l.leg_type}: ${l.origin} → ${l.destination}`)).toEqual([
+      "MAIN_CARRIAGE: Shanghai → Douala",
+      "FINAL_DELIVERY: Douala → Yaoundé",
+    ]);
+    // The base leg keeps its identity across the save.
+    expect(c.state.inserted[0].itinerary_leg_id).toBe("11111111-1111-4111-8111-111111111111");
+  });
+
+  test("a leg added before the route is a pickup at the front", async () => {
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored()] });
+    await itinerary.addLeg(c, "d-1", { position: "before", origin: "Yaoundé", destination: "Shanghai" });
+    expect(c.state.inserted.map((l) => l.leg_type)).toEqual(["PICKUP", "MAIN_CARRIAGE"]);
+  });
+
+  test("both ends are required, and the error is keyed to the form's own fields", async () => {
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored()] });
+    const err = await itinerary.addLeg(c, "d-1", { origin: "Douala" }).catch((e) => e);
+    expect(err.code).toBe("ITINERARY_INVALID");
+    expect(Object.keys(err.details)).toEqual(["destination"]);
+  });
+
+  test("a place not in the catalogue is refused on the field, not on legs.N", async () => {
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored()] });
+    const err = await itinerary.addLeg(c, "d-1", { origin: "Douala", destination: "Nowhere" }).catch((e) => e);
+    expect(Object.keys(err.details)).toEqual(["destination"]);
+    expect(c.state.inserted).toEqual([]);
+  });
+
+  test("an older leg with legacy text does not block adding a new one", async () => {
+    const legacy = stored({ itinerary_leg_id: "22222222-2222-4222-8222-222222222222", seq: 2, source: "MANUAL", leg_type: "FINAL_DELIVERY", mode: "LAND", origin: "Douala", destination: "Old Depot", destination_place_id: null });
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored(), legacy] });
+    await itinerary.addLeg(c, "d-1", { origin: "Douala", destination: "Yaoundé" });
+    expect(c.state.inserted).toHaveLength(3);
+  });
+
+  test("an added leg's dates and status can change", async () => {
+    const mine = stored({ itinerary_leg_id: "33333333-3333-4333-8333-333333333333", seq: 2, source: "MANUAL", leg_type: "FINAL_DELIVERY", mode: "LAND", origin: "Douala", destination: "Yaoundé", destination_place_id: "gp-yaounde" });
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored(), mine] });
+    await itinerary.updateLeg(c, "d-1", mine.itinerary_leg_id, { status: "IN_PROGRESS", actual_departure: "2026-12-09", origin: "Kribi" });
+    expect(c.state.inserted[1]).toMatchObject({ status: "IN_PROGRESS", origin: "Douala" });
+  });
+
+  test("a base leg is locked, and says where it is changed", async () => {
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored()] });
+    const err = await itinerary.updateLeg(c, "d-1", stored().itinerary_leg_id, { status: "COMPLETED" }).catch((e) => e);
+    expect(err.code).toBe("ITINERARY_LEG_LOCKED");
+    expect(err.message).toMatch(/Details/);
+    const gone = await itinerary.removeLeg(c, "d-1", stored().itinerary_leg_id).catch((e) => e);
+    expect(gone.code).toBe("ITINERARY_LEG_LOCKED");
+  });
+
+  test("removing an added leg keeps the route", async () => {
+    const mine = stored({ itinerary_leg_id: "33333333-3333-4333-8333-333333333333", seq: 2, source: "MANUAL", leg_type: "FINAL_DELIVERY", mode: "LAND", origin: "Douala", destination: "Yaoundé" });
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored(), mine] });
+    await itinerary.removeLeg(c, "d-1", mine.itinerary_leg_id);
+    expect(c.state.inserted.map((l) => l.leg_type)).toEqual(["MAIN_CARRIAGE"]);
+  });
+
+  test("an unknown leg id is a 404", async () => {
+    const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored()] });
+    const err = await itinerary.removeLeg(c, "d-1", "nope").catch((e) => e);
+    expect(err.status).toBe(404);
   });
 });
 
@@ -492,6 +669,17 @@ describe("legsFromTemplate builds the journey from the file's own places", () =>
       destination: "Douala",
       source: "TEMPLATE",
     });
+  });
+
+  test("the file's place references ride with the names, so seeding cannot fail on a spelling", () => {
+    const legs = itinerary.legsFromTemplate(SEA_IMPORT, {
+      pol: "Nhava Sheva",
+      pod: "Douala",
+      pol_place_id: "gp-nhava",
+      pod_place_id: "gp-douala",
+    });
+    expect(legs[0]).toMatchObject({ origin_place_id: "gp-nhava", destination_place_id: "gp-douala" });
+    expect(legs[1]).toMatchObject({ leg_type: "CUSTOMS", origin_place_id: "gp-douala" });
   });
 
   test("a sea import's delivery leg runs from the port to the place of delivery", () => {
