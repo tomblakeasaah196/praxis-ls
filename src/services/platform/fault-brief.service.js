@@ -33,6 +33,8 @@ const ONE_PR_MAX = 5;
 const MAX_FAULTS = 20;
 const MAX_STACK_LINES = 40;
 const MAX_HOURS = 72;
+/** Routes listed per fault, busiest first (platform.error_route). */
+const MAX_ROUTES = 30;
 
 /* ── Redaction ──────────────────────────────────────────────────────────── */
 
@@ -207,7 +209,7 @@ async function gather(ids) {
     const row = byId.get(id);
     const parts = signatureParts(row.signature);
 
-    const [hours, orgs, history, related] = await Promise.all([
+    const [hours, orgs, history, related, routes] = await Promise.all([
       db.query(
         `SELECT hour, occurrences FROM platform.error_hour
           WHERE error_id = $1 AND occurrences > 0 ORDER BY hour DESC LIMIT $2`,
@@ -249,6 +251,13 @@ async function gather(ids) {
           LIMIT 10`,
         [row.signature, parts.name, parts.message, parts.frame, row.file_path, row.line_number],
       ),
+      // Every route it hit and the count on each (0138), so one outage across
+      // thirty routes reads as one fault with thirty routes.
+      db.query(
+        `SELECT route, occurrences, last_seen FROM platform.error_route
+          WHERE error_id = $1 ORDER BY occurrences DESC, last_seen DESC LIMIT $2`,
+        [id, MAX_ROUTES],
+      ),
     ]);
 
     faults.push({
@@ -257,6 +266,7 @@ async function gather(ids) {
       orgs: orgs.rows,
       history: history.rows,
       related: related.rows,
+      routes: routes.rows,
     });
   }
   return faults;
@@ -337,6 +347,18 @@ function renderFault(f, n, { redact, redactObject }) {
     }
   } else {
     lines.push("- None: platform-wide (it happened outside any organisation).");
+  }
+  lines.push("");
+
+  lines.push("### Routes it happened on", "");
+  if (f.routes && f.routes.length) {
+    lines.push("| Route | Occurrences | Last seen |", "| --- | --- | --- |");
+    for (const r of f.routes) {
+      lines.push(`| \`${cell(redact(r.route))}\` | ${Number(r.occurrences).toLocaleString("en-GB")} | ${when(r.last_seen)} |`);
+    }
+    if (f.routes.length === MAX_ROUTES) lines.push("", `(The ${MAX_ROUTES} busiest routes; others are not listed.)`);
+  } else {
+    lines.push("No per-route record (recorded before routes were counted): the Route above is the latest one.");
   }
   lines.push("");
 

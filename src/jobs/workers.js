@@ -379,6 +379,20 @@ function startWorkers() {
     worker.on("error", (err) => {
       metrics.inc("praxis_worker_errors_total", { queue: p.name }, 1, "Worker-level errors by queue.");
       logger.error({ queue: p.name, err }, "worker error");
+      // Audit 08/12: logged only. One fault per cause, counted; the reporter
+      // dedupes the notification.
+      report(err, { origin: "worker", severity: "error", route: `job/${p.name}/worker-error`, extra: { queue: p.name } });
+    });
+    // Audit 08/12: no `stalled` listener. A stalled job is one whose worker
+    // died or blocked its event loop past the lock (an OOM kill, a crash, a
+    // synchronous loop), and BullMQ quietly put it back on the queue. That is
+    // a fault in our code or our sizing, never in the job's input.
+    worker.on("stalled", (jobId, prev) => {
+      metrics.inc("praxis_jobs_stalled_total", { queue: p.name }, 1, "Jobs abandoned mid-run, by queue.");
+      logger.error({ queue: p.name, id: jobId, prev }, "job stalled: its worker stopped mid-run");
+      const err = new Error(`A ${p.name} job was abandoned mid-run (its worker died or blocked) and was put back on the queue`);
+      err.name = "JobStalled";
+      report(err, { origin: "worker", severity: "error", route: `job/${p.name}/stalled`, extra: { queue: p.name, job_id: jobId, prev } });
     });
     // OBS-A5: the worker had no healthcheck and nothing tracked its liveness.
     // A heartbeat makes "the worker is alive" a fact rather than an assumption —
@@ -1212,6 +1226,9 @@ async function scheduleRecurring() {
 async function shutdown(sig) {
   logger.info({ sig }, "worker shutting down");
   await Promise.allSettled(workers.map((w) => w.close()));
+  // Faults and request stats still buffered are written before the exit
+  // (audit 08/12), after the workers stop so their last failures are in it.
+  await require("../shared/observability/shutdown-flush").flushTelemetry(3000);
   await closeRedis();
   process.exit(0);
 }
@@ -1256,6 +1273,8 @@ async function main() {
   // on whichever server is active, never on both.
   await require("../services/platform/standby/role-guard").gate("worker");
 
+  // Faults the previous process could not write before it ended.
+  require("../shared/observability/error-store").replaySpill();
   await initRedis();
   startWorkers();
   // Monitoring: the Worker check on Status reads this beat.

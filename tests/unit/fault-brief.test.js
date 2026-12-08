@@ -150,6 +150,29 @@ describe("a fault that came back", () => {
   });
 });
 
+describe("routes (audit 08/12: one outage across thirty routes is one fault with thirty routes)", () => {
+  it("lists every route it hit with the count on each, busiest first", () => {
+    const text = brief.render(
+      [
+        fault({
+          routes: [
+            { route: "GET /api/tenant/invoices/:id", occurrences: 21, last_seen: "2026-12-07T22:53:00Z" },
+            { route: "GET /api/tenant/public/site/social", occurrences: 12, last_seen: "2026-12-07T22:50:00Z" },
+          ],
+        }),
+      ],
+      { now: NOW },
+    );
+    expect(text).toMatch(/### Routes it happened on/);
+    expect(text).toMatch(/\| `GET \/api\/tenant\/invoices\/:id` \| 21 \| 07\/12\/2026 22:53 UTC \|/);
+    expect(text).toMatch(/\| `GET \/api\/tenant\/public\/site\/social` \| 12 \|/);
+  });
+
+  it("says so when a fault predates route counting", () => {
+    expect(brief.render([fault()], { now: NOW })).toMatch(/No per-route record/);
+  });
+});
+
 describe("grouping", () => {
   it("asks whether to split many faults across unrelated areas", () => {
     const many = ["a", "b", "c", "d", "e", "f"].map((m, i) =>

@@ -397,7 +397,7 @@ describe("error-store — coalescing", () => {
   it("does not let one failing row discard the rest of the batch", async () => {
     const seen = [];
     store.__setQuery(async (_q, p) => {
-      if (p[SIG_PARAM] === "E|bad") throw new Error("constraint violation");
+      if (p[SIG_PARAM] === "E|bad") throw Object.assign(new Error("constraint violation"), { code: "23514" });
       seen.push(p[SIG_PARAM]);
       return { rows: [] };
     });

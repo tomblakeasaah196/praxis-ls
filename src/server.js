@@ -857,7 +857,12 @@ function installProcessGuards() {
     // most important thing to hear about, and it is the one case where the
     // process will not be around to retry.
     report(err, { origin: "server", severity: "fatal", route: "uncaughtException" });
-    setTimeout(() => process.exit(1), 750).unref();
+    // Write the crash (and anything else buffered) before exiting; the timer is
+    // the backstop if the database does not answer.
+    require("./shared/observability/shutdown-flush")
+      .flushTelemetry(1500)
+      .finally(() => process.exit(1));
+    setTimeout(() => process.exit(1), 2500).unref();
   });
 }
 
@@ -1073,9 +1078,22 @@ function start() {
   if (!config.STANDBY_MODE) require("./shared/observability/process-beat").start("api");
   // Real-time layer (Smart Comms) attaches to the same HTTP server.
   require("./realtime").initSocket(server);
+  // Faults the previous process could not write before it ended (audit 08/12).
+  if (!config.STANDBY_MODE) require("./shared/observability/error-store").replaySpill();
   const shutdown = (sig) => {
     logger.info({ sig }, "shutting down");
-    server.close(() => process.exit(0));
+    // Faults and request stats still buffered are written before the exit
+    // (audit 08/12): the minute around a restart was lost every time.
+    const { flushTelemetry } = require("./shared/observability/shutdown-flush");
+    let exiting = false;
+    const done = () => {
+      if (exiting) return;
+      exiting = true;
+      flushTelemetry(3000).finally(() => process.exit(0));
+    };
+    server.close(done);
+    // Docker kills at 10 s; open sockets (socket.io) can hold close() past it.
+    setTimeout(done, 6000).unref();
   };
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));

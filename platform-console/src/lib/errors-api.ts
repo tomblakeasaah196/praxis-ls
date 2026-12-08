@@ -102,8 +102,12 @@ export function resolvedText(r: {
   return r.resolved_by_name ? `By hand, by ${r.resolved_by_name}` : "By hand";
 }
 
+/** One route a fault hit, and how often (platform.error_route). */
+export type FaultRoute = { route: string; occurrences: number; last_seen: string };
+
 export type ErrorDetail = ErrorRow & {
   resolutions?: Resolution[];
+  routes?: FaultRoute[];
   stack_trace: StackFrame[];
   raw_stack: string | null;
   context: Record<string, unknown>;
