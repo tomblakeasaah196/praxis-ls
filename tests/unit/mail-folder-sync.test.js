@@ -220,3 +220,58 @@ test.each(["ARCHIVED", "DISABLED"])("does not sync a %s mailbox", async (status)
   expect(mockListFolders).not.toHaveBeenCalled();
   expect(mockFetchSince).not.toHaveBeenCalled();
 });
+
+/*
+ * Fault c8cc52b5 (08/12/2026): a deploy restarted the worker while Smart LS's
+ * mail sync was reading, the process was killed, and the next worker reported
+ * the job stalled. The worker now says it is stopping (`ctx.stopRequested`),
+ * and the sync ends after the message in hand. What it stored is kept; the
+ * folder it was cut in keeps its old position, so the next sync reads the
+ * rest and skips what is already stored.
+ */
+describe("a sync asked to stop ends cleanly, and the next one carries on", () => {
+  const msg = (uid) => ({
+    uid, messageId: `<m${uid}@example.cm>`, from: "client@example.cm", to: ["ops@smartlogistics.cm"],
+    subject: `Message ${uid}`, bodyText: "hello", date: new Date("2026-12-08T12:30:00Z"), attachments: [],
+  });
+
+  test("stops after the message in hand, keeps it, and does not move that folder's position", async () => {
+    mockFetchSince.mockImplementation(async (_cursor, path) => ({
+      messages: path === "INBOX" ? [msg(4001), msg(4002), msg(4003)] : [],
+      nextCursor: { uidvalidity: 10, last_uid: 4003 },
+    }));
+    let asked = 0;
+    // Not stopping for the folder check and the first message; stopping from then on.
+    const stopRequested = () => { asked += 1; return asked > 2; };
+
+    const res = await service.syncConnection(DB, "conn-1", { stopRequested });
+
+    expect(res.paused).toBe(true);
+    expect(threads.insertMessage).toHaveBeenCalledTimes(1);
+    // The position is not advanced past mail that was never read...
+    expect(threads.setFolderCursor).not.toHaveBeenCalled();
+    // ...and no folder after the cut one is started.
+    expect(mockFetchSince.mock.calls.map((c) => c[1])).toEqual(["INBOX"]);
+    expect(res.folders).toEqual([{ folder: "INBOX", fetched: 3, paused: true }]);
+    // A pause is not a failure: the mailbox is not marked broken.
+    expect(res.error).toBeUndefined();
+  });
+
+  test("asked to stop before it starts, it reads nothing", async () => {
+    const res = await service.syncConnection(DB, "conn-1", { stopRequested: () => true });
+    expect(res.paused).toBe(true);
+    expect(mockFetchSince).not.toHaveBeenCalled();
+    expect(threads.setFolderCursor).not.toHaveBeenCalled();
+  });
+
+  test("never asked to stop (Sync Now, Test), it reads every folder to the end", async () => {
+    mockFetchSince.mockImplementation(async (_cursor, path) => ({
+      messages: path === "INBOX" ? [msg(4001), msg(4002)] : [],
+      nextCursor: { uidvalidity: 10, last_uid: 4002 },
+    }));
+    const res = await service.syncConnection(DB, "conn-1", {});
+    expect(res.paused).toBeUndefined();
+    expect(threads.insertMessage).toHaveBeenCalledTimes(2);
+    expect(threads.setFolderCursor).toHaveBeenCalledTimes(3);
+  });
+});

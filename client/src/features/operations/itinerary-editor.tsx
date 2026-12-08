@@ -261,7 +261,7 @@ export function ItineraryEditor({ dossierId }: { dossierId: string }) {
       {legs.length === 0 && (
         <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
           No structured itinerary yet. Add a leg to record where this
-          file&apos;s cargo actually goes — the Control Tower map draws one
+          file&apos;s cargo actually goes. The Control Tower map draws one
           segment per leg.
         </div>
       )}
@@ -376,7 +376,7 @@ export function ItineraryEditor({ dossierId }: { dossierId: string }) {
 
               <Field
                 label={tr("Carrier")}
-                hint="The provider moving this leg — often not the one on the file."
+                hint="The provider moving this leg: often not the one on the file."
               >
                 <SearchSelect
                   path="/rate-providers?active=true"

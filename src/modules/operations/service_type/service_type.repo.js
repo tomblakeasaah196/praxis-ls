@@ -141,7 +141,11 @@ async function dossiersFor(client, serviceTypeId, { limit = 25 } = {}) {
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status = 'DONE') AS milestone_done, " +
       "(SELECT mi.label FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id " +
       "   AND mi.status IN ('IN_PROGRESS','PENDING') " +
-      "   ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone " +
+      "   ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone, " +
+      // English name beside the French one (OUT-3): the screen picks the reader's language.
+      "(SELECT mi.label_en FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id " +
+      "   AND mi.status IN ('IN_PROGRESS','PENDING') " +
+      "   ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone_en " +
       "FROM dossier_visible d LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
       "WHERE d.service_type_id = $1 ORDER BY d.created_at DESC LIMIT $2",
     [serviceTypeId, limit],

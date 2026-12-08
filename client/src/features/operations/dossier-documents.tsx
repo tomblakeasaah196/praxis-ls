@@ -106,7 +106,7 @@ export function DossierDocuments({
   const fileError = !file
     ? null
     : file.size > MAX_BYTES
-      ? `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB — the limit is 5 MB.`
+      ? `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 5 MB.`
       : file.type && !ACCEPTED_TYPES.includes(file.type)
         ? "Only PDF, PNG and JPG can be attached to a file."
         : null;
@@ -126,7 +126,7 @@ export function DossierDocuments({
       await types.reload();
       setTypeId(row.ref_id);
       setNewType(null);
-      toast.success("Document type added — it is available on every file now");
+      toast.success("Document type added. It is available on every file now");
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -167,7 +167,7 @@ export function DossierDocuments({
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           label={tr("Document Type")}
-          hint="Not listed? Add it — it stays available on every file."
+          hint="Not listed? Add it. It stays available on every file."
         >
           <div className="flex gap-2">
             <Select
@@ -199,7 +199,7 @@ export function DossierDocuments({
           }
           accept={ACCEPT}
           label={tr("File")}
-          hint="PDF, PNG or JPG — up to 5 MB."
+          hint="PDF, PNG or JPG: up to 5 MB."
           error={fileError}
         />
       </div>

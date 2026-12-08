@@ -355,7 +355,7 @@ export function MilestoneChain({
     return (
       <EmptyState
         title="No milestone chain yet"
-        hint="A chain is seeded from the service type's active template when the file is opened — this file has no service type, or that type has no template."
+        hint="A chain is seeded from the service type's active template when the file is opened. This file has no service type, or that type has no template."
       />
     );
   }
@@ -370,7 +370,7 @@ export function MilestoneChain({
       {breaching && (
         <Callout tone="bad" title="Forecast to miss the committed date">
           What remains will not fit before the SLA date even at each
-          stage&apos;s minimum duration. The commitment is unchanged — this is
+          stage&apos;s minimum duration. The commitment is unchanged. This is
           the warning that it is now at risk.
         </Callout>
       )}

@@ -79,7 +79,7 @@ export function FileTasksTab({ fileId }: { fileId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="micro">
           Work people have undertaken on this file. Completing a task never moves a
-          milestone — the chain is what was promised a client.
+          milestone: the chain is what was promised a client.
         </p>
         <Button size="sm" onClick={() => setCreateOpen(true)}>
           New task on this file

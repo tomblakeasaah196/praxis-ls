@@ -11,6 +11,8 @@ import * as React from "react";
 import { cn } from "@/lib/cn";
 import { useConnection } from "@/lib/connection";
 import { ConnectionLost } from "@/components/connection/connection-lost";
+import { SERVICE_PAUSED_MESSAGE } from "@/lib/fault-capture";
+import { tr } from "@/lib/i18n";
 
 // `role="img"` because axe (rule aria-prohibited-attr) refuses aria-label on a
 // bare <span> — a span defaults to role "generic", which does not permit a
@@ -129,6 +131,20 @@ export const ErrorState = ({
   // can be mounted behind tabs, and each would refetch on the same signal).
   if (status === "unreachable")
     return <ConnectionLost autoRetry={false} what="This screen" />;
+  // A paid service the server has paused (owner's decision 4, 08/12/2026):
+  // calm and on this feature only, not a red failure. errMsg() returns exactly
+  // this sentence for SERVICE_PAUSED, so every screen gets it without edits.
+  // No retry button: the server re-tests every 15 minutes and finishes the
+  // safe work by itself, so pressing retry could only fail again.
+  if (message === SERVICE_PAUSED_MESSAGE)
+    return (
+      <div
+        role="status"
+        className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-foreground"
+      >
+        <p>{tr(SERVICE_PAUSED_MESSAGE)}</p>
+      </div>
+    );
   return (
     <div
       role="alert"

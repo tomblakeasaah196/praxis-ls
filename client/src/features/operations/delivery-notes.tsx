@@ -141,7 +141,7 @@ export function DeliveryNotesPage() {
     <ListPage<api.DeliveryNote>
       eyebrow={<HubCrumb area="Operations" to="/operations" />}
       title={tr("Delivery notes")}
-      description="Proof that goods reached the consignee — and who signed for them."
+      description="Proof that goods reached the consignee, and who signed for them."
       action={can("create") && <Button onClick={() => setOpen(true)}>New note</Button>}
       tabs={<HubTabs />}
       kpis={
@@ -170,7 +170,7 @@ export function DeliveryNotesPage() {
       onRowClick={openRecord}
       empty={{
         title: "No delivery notes",
-        hint: "Raise one when goods go out — it is the record of what the client accepted.",
+        hint: "Raise one when goods go out. It is the record of what the client accepted.",
         action: can("create") ? <Button onClick={() => setOpen(true)}>New note</Button> : undefined,
       }}
     >

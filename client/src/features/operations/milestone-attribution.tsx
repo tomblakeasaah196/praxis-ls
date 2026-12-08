@@ -96,7 +96,7 @@ export function MilestoneAttribution() {
     <div className="space-y-4">
       <p className="micro max-w-3xl">
         Every completed stage that ran past its commitment is charged to the
-        tier that owns it — the one that actually slipped, not the one whose
+        tier that owns it: the one that actually slipped, not the one whose
         dates moved as a result. Hours are working hours.
       </p>
 
@@ -136,7 +136,7 @@ export function MilestoneAttribution() {
               <TD className="num text-right">{asDuration(t.avg_hours)}</TD>
               <TD className="num text-right">
                 {t.excused > 0 ? (
-                  <span title="Force majeure — recorded alongside the measured delay, never subtracted from it">
+                  <span title="Force majeure: recorded alongside the measured delay, never subtracted from it">
                     {asDuration(t.excused_hours)} ({t.excused})
                   </span>
                 ) : (

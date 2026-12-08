@@ -175,7 +175,7 @@ describe("Transit order 360 · the page", () => {
     // The callout is on the Cargo tab, one click away. The KPI strip is on
     // every tab — so the discrepancy is visible before anyone goes looking.
     const tile = await screen.findByRole("button", {
-      name: /Cargo total — open the Cargo tab/,
+      name: /Cargo total: open the Cargo tab/,
     });
     expect(tile).toHaveTextContent("does not reconcile");
   });
@@ -186,7 +186,7 @@ describe("Transit order 360 · the page", () => {
 
     await user.click(
       await screen.findByRole("button", {
-        name: /Cargo total — open the Cargo tab/,
+        name: /Cargo total: open the Cargo tab/,
       }),
     );
 

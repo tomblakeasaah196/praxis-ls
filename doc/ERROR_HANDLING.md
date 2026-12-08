@@ -193,10 +193,42 @@ one `ErrorStoreOverflow` fault, and on SIGTERM drains what is buffered
 (`shutdown-flush.js`). What the database still cannot take goes to
 `logs/faults-pending.jsonl`, replayed by the next process at boot.
 
+**Deploys.** A stopping api drains (`src/shared/http/drain.js`): what is
+running finishes, a new request is answered 503 `RESTARTING` before any of our
+code runs, and nginx sends it to the standby (`ops/nginx/praxis-proxy-retry.conf`,
+`non_idempotent` on a reset or a 503 only, two tries, never after 10 s). A deploy that fails is
+announced by its EXIT trap with the step it was on and its last lines of
+output, and every deploy writes one `platform.deploy_event` row
+(`scripts/ops/deploy-event.js`); a failed migration is also a fault at
+`notice`. The api and the worker log to `logs/<name>.log` as well as stdout,
+so the log outlives the container (`src/shared/observability/log-file.js`).
+
 **One fault, every route.** The signature is the error, its message with ids
 folded, and the first frame of OUR code (a frame inside `pg` is not where the
 bug is). The routes it hit are counted per declared route in
 `platform.error_route`, shown in the fault drawer and the Fix Brief.
+
+**What only the host sees.** The host collector counts nginx's answers each
+minute from its access log (`scripts/ops/edge-log.js`) and reads each
+container's restarts, OOM kills and health (`scripts/ops/container-state.js`).
+The worker keeps them in `perf_sample` (`edge`, `containers`, `planned`) and
+`edge-watch.service.js` makes faults: `EdgeGatewayErrors` (3 or more
+502/503/504 in a minute), `ContainerRestarted`, `ContainerRestartLoop` (3 in 15
+minutes, fatal), `ContainerOutOfMemory`, `ContainerUnhealthy`. Planned work is
+announced with `scripts/ops/planned-work.sh` (deploy roll, rollback, the
+post-deploy watch's restart) or a fleet-wide maintenance window, and stays in
+Monitoring; an OOM kill is a fault even then.
+
+**The ops server.** Faults are for the main server's code; the ops server's
+agents tell by email with the same rules (nothing for 3 minutes, one email, one
+reminder a day, an All clear). The standby agent now emails its own failures
+too (`plan.healthProblems`: its check or the switch check failing, a switch
+step failing, switching disarmed, a failed app build, the app not answering),
+writes them for `/watch/standby` (204 well, 200 unwell and emailing, 503 not
+checking in, which the outside probe watches), and retries a reverse sync that
+shows nothing copying after 15 minutes. The outside watcher appends every
+outage, however short, to `outages.jsonl` (shown by the watch service) and
+keeps its own mail and round failures in its status.
 
 **Reporting from a catch.** A catch that turns a failure of our code into a
 log line, a FAILED row or an `{error}` handed to someone else must also report it, through `src/shared/observability/capture.js`:

@@ -64,6 +64,10 @@ function targets(env = process.env) {
     // watcher has stopped. Plain HTTP by address on purpose: it needs no
     // certificate and no DNS, so it says the same before and after the move.
     list.push({ key: "ops-watch", name: "Ops Watcher", shown: "the ops server's watcher", kind: "http", url: `http://${env.OPS_SERVER_HOST}/watch/health`, status: 204 });
+    // The standby agent itself (audit 08/12, Infra 4): 503 when it has
+    // stopped checking in, which it cannot email about. A 200 means it is
+    // checking and has found something, which it emails itself.
+    list.push({ key: "standby", name: "Standby Agent", shown: "the standby agent on the ops server", kind: "http", url: `http://${env.OPS_SERVER_HOST}/watch/standby`, status: 204, alsoOk: [200] });
   }
   return list;
 }

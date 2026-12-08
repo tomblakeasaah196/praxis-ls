@@ -149,7 +149,7 @@ function ContainerPicker({
   if (!dossierId) {
     return (
       <Callout tone="info" title="Pick a file first">
-        The containers come from the operations file — choose one above and its
+        The containers come from the operations file. Choose one above and its
         boxes appear here.
       </Callout>
     );
@@ -183,7 +183,7 @@ function ContainerPicker({
       {!loading && !containerless && !rows.length && (
         <Callout tone="info" title="No containers captured on this file">
           Nothing to tick yet. The service moves containers, but the B/L has not
-          landed — you can still type a number below.
+          landed. You can still type a number below.
         </Callout>
       )}
 
@@ -218,7 +218,7 @@ function ContainerPicker({
                       {u.container_type_code ? (
                         <span className="num text-muted"> · {u.container_type_code}</span>
                       ) : null}
-                      <span className="text-muted"> — no numbers yet</span>
+                      <span className="text-muted"> · no numbers yet</span>
                     </span>
                   ) : (
                     <>
@@ -273,7 +273,7 @@ function ContainerPicker({
           <Field
             label="Container Not on the File"
             className="flex-1"
-            hint="Only for a box that never made it onto the file — otherwise tick it above."
+            hint="Only for a box that never made it onto the file. Otherwise tick it above."
           >
             <Input
               value={manual}
@@ -594,7 +594,7 @@ export function DeliveryForm({
         {!editing && (
           <Callout tone="info" title="No number yet">
             The note is saved as a draft. Its number is allocated when you issue
-            it — so an abandoned draft never burns one.
+            it, so an abandoned draft never burns one.
           </Callout>
         )}
 
@@ -635,7 +635,7 @@ export function DeliveryForm({
             label={tr("Consignee")}
             className="sm:col-span-2"
             hint={suggested.has("consignee")
-              ? "From the file's client — change it if somebody else receives the goods."
+              ? "From the file's client. Change it if somebody else receives the goods."
               : undefined}
           >
             <Input
@@ -656,7 +656,7 @@ export function DeliveryForm({
            */}
           <Field
             label="City / Zone"
-            hint="Search the verified place catalogue — the address below follows from it."
+            hint="Search the verified place catalogue: the address below follows from it."
           >
             <PlacePicker
               value={f.city_zone || null}
@@ -686,7 +686,7 @@ export function DeliveryForm({
           <Field
             label="Delivery Address"
             className="sm:col-span-2"
-            hint="Filled from the place above — refine the gate or building, but keep it consistent with the keyed-in location."
+            hint="Filled from the place above: refine the gate or building, but keep it consistent with the keyed-in location."
           >
             <Input
               value={f.address}
@@ -769,7 +769,7 @@ export function DeliveryForm({
           title={file?.captures_containers ? tr("Other cargo") : tr("Packages")}
           subtitle={file?.captures_containers
             ? "Anything travelling alongside the containers."
-            : "What is being handed over — description, count, weight and marks."}
+            : "What is being handed over: description, count, weight and marks."}
           action={
             <Button
               type="button"
@@ -844,7 +844,7 @@ export function DeliveryForm({
               </div>
             ))}
             <p className="text-xs text-muted">
-              A line needs a description or a stock item — hand-typed cargo is
+              A line needs a description or a stock item. Hand-typed cargo is
               kept, not silently dropped.
             </p>
           </div>

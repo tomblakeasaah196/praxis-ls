@@ -242,7 +242,7 @@ router.post("/calls/:id/accept", view, callsOn, v.callAccept, c.acceptCall);
 router.post("/calls/:id/decline", view, callsOn, c.declineCall);
 router.post("/calls/:id/hangup", view, callsOn, v.callHangup, c.hangupCall);
 // ICE exhausted — the engine gives up before the call ever connected.
-router.post("/calls/:id/fail", view, callsOn, c.callFailed);
+router.post("/calls/:id/fail", view, callsOn, v.callFailed, c.callFailed);
 // FN-2. Deliberately NOT a socket event: this is what a browser sends when
 // its socket is the thing that died.
 router.post("/calls/:id/alive", view, callsOn, aliveLimiter, c.callAlive);

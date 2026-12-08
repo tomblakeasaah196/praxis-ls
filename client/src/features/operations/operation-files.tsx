@@ -29,7 +29,7 @@ import { ListPage } from "@/components/list-page";
 import type { Column } from "@/components/data-list";
 import { Pill } from "@/components/ui/pill";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
-import { useList, useListPaged } from "@/lib/use-resource";
+import { useList, useListPaged, useRefreshList } from "@/lib/use-resource";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import { useRecordOpener } from "@/lib/record-360";
@@ -142,6 +142,9 @@ export function OperationsFilesPage() {
     status: "COMPLETED",
     pageSize: 1,
   });
+  // A write refreshes the table AND every chip: each count is its own request,
+  // and reloading only the table left the chips one step behind (OUT-2).
+  const refreshFiles = useRefreshList("/operations");
   const counts: Record<string, number> = {
     ALL: countAll.total,
     OPEN: countOpen.total,
@@ -165,7 +168,7 @@ export function OperationsFilesPage() {
     setActionError(null);
     try {
       await api.transitionDossier(d.dossier_id, next);
-      list.reload();
+      refreshFiles();
     } catch (e) {
       setActionError(errMsg(e));
     } finally {
@@ -259,7 +262,7 @@ export function OperationsFilesPage() {
     <ListPage<api.Dossier>
       eyebrow={<HubCrumb area="Operations" to="/operations" />}
       title="Operations files"
-      description="The operations file is the centre of gravity — route, milestones, costing, money and documents in one 360° view."
+      description="The operations file is the centre of gravity: route, milestones, costing, money and documents in one 360° view."
       action={can("create") && <Button onClick={() => setEditing("new")}>New file</Button>}
       tabs={<HubTabs />}
       toolbar={
@@ -310,7 +313,7 @@ export function OperationsFilesPage() {
       highlightRowKey={focusId}
       empty={{
         title: "No operations files yet",
-        hint: "Open a file to start moving a shipment — route, milestones, costing and invoicing all hang off it.",
+        hint: "Open a file to start moving a shipment: route, milestones, costing and invoicing all hang off it.",
         action: can("create") ? <Button onClick={() => setEditing("new")}>New file</Button> : undefined,
       }}
       filtered={filtered}
@@ -345,14 +348,14 @@ export function OperationsFilesPage() {
       {editing === "new" && (
         <DossierWizard
           onClose={() => setEditing(null)}
-          onCreated={list.reload}
+          onCreated={refreshFiles}
         />
       )}
       {editing !== null && editing !== "new" && (
         <DossierForm
           row={editing}
           onClose={() => setEditing(null)}
-          onSaved={list.reload}
+          onSaved={refreshFiles}
         />
       )}
       {/* Phone only — a desktop `?focus=` was exchanged for the route above. */}
@@ -362,7 +365,7 @@ export function OperationsFilesPage() {
           clientLabel={clientOf(view)}
           onClose={closeFile}
           onEdit={() => setEditing(view)}
-          onChanged={list.reload}
+          onChanged={refreshFiles}
         />
       )}
     </ListPage>

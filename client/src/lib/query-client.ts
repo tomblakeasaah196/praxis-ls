@@ -33,12 +33,37 @@
  *                          the real server message still reaches the user fast
  *                          (which is the whole point of the F12 fix).
  */
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { ApiError } from "./api-client";
+import { reportFailure } from "./fault-capture";
 import { tokenStore } from "./token-store";
+
+/** The path a query key names, for the report: `[tenant, env, path]` → path. */
+function keyLabel(key: readonly unknown[]): string {
+  const path = key.find((k) => typeof k === "string" && k.startsWith("/"));
+  return String(path ?? key[0] ?? "query").slice(0, 80);
+}
 
 export function makeQueryClient(): QueryClient {
   return new QueryClient({
+    /**
+     * Every query and mutation failure passes through here, which is what lets
+     * 565 hook calls in 184 files report without each being edited (audit
+     * 08/12/2026: none of them reported). `reportFailure` keeps only what is
+     * ours: a bug in a queryFn or `select`, an unreadable answer, a 5xx. A
+     * refusal, a validation error, a cancel or an offline device stays out, and
+     * an error the api client already reported is not sent twice.
+     */
+    queryCache: new QueryCache({
+      onError: (error, query) =>
+        reportFailure(error, { where: `query ${keyLabel(query.queryKey)}` }),
+    }),
+    mutationCache: new MutationCache({
+      onError: (error, _vars, _ctx, mutation) =>
+        reportFailure(error, {
+          where: `mutation ${mutation.options.mutationKey ? keyLabel(mutation.options.mutationKey) : ""}`.trim(),
+        }),
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,

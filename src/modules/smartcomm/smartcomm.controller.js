@@ -341,9 +341,23 @@ module.exports = {
   hangupCall: A((c, req) => calls.hangup(c, {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: req.env,
   })),
-  callFailed: A((c, req) => calls.reportFailure(c, {
-    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: req.env,
-  })),
+  // The device says WHY (audit 08/12/2026: this was sent with no body, so a
+  // failed call was always "ice_failed" whatever actually broke). Logged with
+  // the call id; the row's end_reason stays the one value the screens know.
+  callFailed: A((c, req) => {
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    const clip = (v, n) => (typeof v === "string" ? v.slice(0, n) : undefined);
+    const reason = clip(b.reason, 120);
+    if (reason) {
+      require("../../config/logger").logger.warn(
+        { call_id: req.params.id, device_reason: reason, stage: clip(b.stage, 40), detail: clip(b.detail, 300) },
+        "call failed on the device",
+      );
+    }
+    return calls.reportFailure(c, {
+      id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: req.env,
+    });
+  }),
   // FN-2: "my audio is still up", over HTTP because the socket may not be.
   callAlive: A((c, req) => calls.recordMediaBeat(c, {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: req.env,

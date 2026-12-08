@@ -47,7 +47,7 @@ import {
   type DetailDisplays,
 } from "./detail-fields";
 import { CarrierQuickAdd } from "./carrier-quick-add";
-import { ContainerEditor } from "./container-editor";
+import { WizardEquipment } from "./wizard-equipment";
 import { DossierDocuments, type AttachedDoc } from "./dossier-documents";
 
 const STEPS = ["Who & what", "The details", "Cargo & documents"] as const;
@@ -105,7 +105,6 @@ export function DossierWizard({
   /** The draft, once step 1 has been confirmed. Null until then. */
   const [draftId, setDraftId] = React.useState<string | null>(null);
   const [attached, setAttached] = React.useState<AttachedDoc[]>([]);
-  const [containersOpen, setContainersOpen] = React.useState(false);
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -213,7 +212,7 @@ export function DossierWizard({
       onClose={onClose}
       size="lg"
       title="New Operations File"
-      description="An operations file is the anchor everything — costing, transit, invoicing — tags."
+      description="Everything about a shipment hangs off its operations file: costing, transit and invoicing."
     >
       {/* Progress, and where they are in it. `aria-current` is what makes this
           a step indicator rather than three decorative words. */}
@@ -326,12 +325,12 @@ export function DossierWizard({
 
           <Field
             label={tr("Title")}
-            hint="Optional — a short name people will recognise the file by."
+            hint="Optional: a short name people will recognise the file by."
           >
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Bolloré — coffee export"
+              placeholder="Coffee export to Rotterdam"
             />
           </Field>
 
@@ -381,21 +380,10 @@ export function DossierWizard({
       {step === 2 && draftId && (
         <div className="space-y-5">
           {capturesContainers ? (
-            <section className="space-y-2">
-              <h3 className="text-sm font-medium text-foreground">{tr("Equipment")}</h3>
-              <p className="micro text-muted-foreground">
-                What is moving, by type and count. Marks &amp; numbers are
-                generated from this.
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setContainersOpen(true)}
-              >
-                Containers on this file
-              </Button>
-            </section>
+            <WizardEquipment
+              dossierId={draftId}
+              mode={form.data?.containers?.mode || "GROUPED"}
+            />
           ) : (
             <p className="micro text-muted-foreground">
               This service type does not track containers, so there is no
@@ -477,13 +465,6 @@ export function DossierWizard({
         />
       )}
 
-      {containersOpen && draftId && (
-        <ContainerEditor
-          dossierId={draftId}
-          mode={form.data?.containers?.mode || "GROUPED"}
-          onClose={() => setContainersOpen(false)}
-        />
-      )}
     </Dialog>
   );
 }

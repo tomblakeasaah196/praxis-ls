@@ -16,6 +16,7 @@
 import { useEffect, useState } from "react";
 import { registerSW } from "virtual:pwa-register";
 import { api, session } from "@/lib/api";
+import { reportCaught } from "./error-reporting";
 
 /* ── Service worker and updates ─────────────────────────────────────────── */
 
@@ -40,6 +41,11 @@ export function startPwa() {
     onRegisteredSW(_url, reg) {
       // A console left open for days still learns about a deploy: check hourly.
       if (reg) setInterval(() => void reg.update().catch(() => undefined), 60 * 60 * 1000);
+    },
+    // Reported since 08/12/2026: no worker means no alerts on this device.
+    onRegisterError(err) {
+      if ((err as { name?: string } | null)?.name === "SecurityError") return;
+      reportCaught(err instanceof Error ? err : new Error(String(err)), "service worker registration");
     },
   });
   window.addEventListener("beforeinstallprompt", (e) => {
@@ -154,5 +160,9 @@ export async function resyncAlerts() {
   const sub = await currentSubscription().catch(() => null);
   if (!sub) return;
   const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-  await api("/push/subscribe", { method: "POST", body: { endpoint: json.endpoint, keys: json.keys } }).catch(() => undefined);
+  // A failed resync means this device silently stops getting alerts, so a
+  // failure on our side is reported (refusals and offline are left out).
+  await api("/push/subscribe", { method: "POST", body: { endpoint: json.endpoint, keys: json.keys } }).catch((e) =>
+    reportCaught(e, "push resync"),
+  );
 }

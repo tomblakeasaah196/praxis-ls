@@ -194,8 +194,24 @@ const KB = (n) => (n / 1024).toFixed(1) + " kB";
  * and its five Title Case label keys in `label-keys.generated.ts`. Measured
  * 108 bytes over 131.8 (131.905 kB). Nothing else on the first paint moved,
  * and the careers chunk went DOWN (16.5 → 16.0 kB) in the same change.
+ *
+ * ── A FIFTH TIME, 132.0 → 132.2, SO A STRANGER'S FAILURE IS HEARD ──────────────
+ *
+ * Until 08/12/2026 the public site and the portal reported nothing: no window
+ * listeners, a crash screen that only wrote to the console, no stale-chunk
+ * recovery, so a visitor who hit a white page after a deploy was a lost
+ * enquiry nobody heard about (the fault audit of that day). The reporter in the
+ * entry measured 1.4 kB over 132.0 against 109 bytes of headroom.
+ *
+ * What was moved out first: the whole reporter (lib/error-reporting.ts, 1.8 kB)
+ * is a chunk of its own, fetched after first paint, and so is the stale-chunk
+ * recovery and every report's wording. What the entry keeps is lib/report.ts:
+ * one lazy import and three one-line hand-offs (a caught failure, the crash
+ * screen, a lazy route's loader), plus the chunk's name in Vite's preload list.
+ * Measured 127 bytes over 132.0 (132.124 kB). Two tenths, so the next shared
+ * change still has to say why.
  */
-const FIRST_PAINT_BUDGET_KB = 132.0;
+const FIRST_PAINT_BUDGET_KB = 132.2;
 
 /**
  * The DEFERRED budget — §5.6, and the thing that keeps a WebGL set piece honest
@@ -237,8 +253,18 @@ const FIRST_PAINT_BUDGET_KB = 132.0;
  * (the page and its own `documents-copy.ts`); nothing else deferred moved, and
  * the careers chunk shrank because that copy was taken out of it. Sized to the
  * measured total plus two tenths, so the next feature still has to say why.
+ *
+ * ── 224.2 → 226.2, FOR THE REPORTER THAT LEFT THE ENTRY ─────────────────────
+ *
+ * The other half of the fifth first-paint raise above: the public reporter is
+ * 1.8 kB gzipped and was moved OUT of the entry into a chunk of its own, so it
+ * lands here instead. It is fetched at boot rather than on the first failure on
+ * purpose: after a deploy the old chunk names are gone, and a reporter requested
+ * only then would be gone with them. The portal's guarded parses (a proxy page
+ * where JSON should be is a named, reported error rather than "Unexpected token
+ * '<'" in the visitor's face) are the rest. Measured 226.0; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 224.2;
+const DEFERRED_BUDGET_KB = 226.2;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

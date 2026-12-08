@@ -1,3 +1,5 @@
+import { reportClientError } from "./error-reporting";
+
 /**
  * Recover from a stale build's chunk references.
  *
@@ -25,8 +27,22 @@
  * missing — and the error must reach the boundary where a human can see it. A
  * naive version of this is an infinite refresh loop on an offline device, which
  * is far worse than the error it replaces.
+ *
+ * THE LOOP IT HAD ANYWAY (audit 08/12/2026). main.tsx cleared the flag at BOOT,
+ * before any lazy route had loaded. So a tab whose service worker kept serving
+ * a stale index.html reloaded, booted, cleared the flag, failed the same chunk,
+ * reloaded again: an endless loop, reported nowhere. Clearing on the next good
+ * load does not help either, since a stale shell still loads the chunks it has
+ * cached and would clear the flag between every failure.
+ *
+ * So the flag is a TIME, not a yes/no: one automatic reload per
+ * `RETRY_WINDOW_MS`. A second stale chunk inside the window is not a stale
+ * build any more and goes to the error boundary (which reports it); the next
+ * deploy, hours later, recovers by itself again. Each reload is reported first,
+ * at `notice`, so a deploy that strands people is visible as a count.
  */
 const FLAG = "praxis.chunk-reloaded";
+const RETRY_WINDOW_MS = 10 * 60_000;
 
 /** Vite/browser wording for a chunk that will not load. Matched loosely because
  *  the phrasing differs across Chromium, Firefox and Safari, and a missed match
@@ -42,9 +58,11 @@ function isStaleChunkError(err: unknown): boolean {
   );
 }
 
-function alreadyTried(): boolean {
+function alreadyTried(now = Date.now()): boolean {
   try {
-    return sessionStorage.getItem(FLAG) === "1";
+    const at = Number(sessionStorage.getItem(FLAG));
+    // An old "1" from a build before this change reads as long ago.
+    return Number.isFinite(at) && at > 1 && now - at < RETRY_WINDOW_MS;
   } catch {
     // Private mode: no way to remember, so never reload — an unrecoverable
     // error screen beats a refresh loop the user cannot escape.
@@ -52,13 +70,14 @@ function alreadyTried(): boolean {
   }
 }
 
-/** Called once the app has rendered successfully, so the NEXT deploy can
- *  recover too rather than being locked out by a flag from this one. */
+/** Forget the last automatic reload. Not called at boot (see the header): the
+ *  window expiring is what lets the next deploy recover. Kept for tests and
+ *  for an explicit "Reload the page" a person clicks. */
 export function clearChunkReloadFlag() {
   try {
     sessionStorage.removeItem(FLAG);
   } catch {
-    /* nothing to clear */
+    /* @silent:storage — nothing to clear */
   }
 }
 
@@ -69,12 +88,35 @@ export function clearChunkReloadFlag() {
 export function withChunkReload<T>(load: () => Promise<T>): () => Promise<T> {
   return () =>
     load().catch((err) => {
-      if (!isStaleChunkError(err) || alreadyTried()) throw err;
+      if (!isStaleChunkError(err)) throw err;
+      const message = err instanceof Error ? err.message : String(err);
+      if (alreadyTried()) {
+        // Reloading did not fix it: not a stale build. The boundary shows it
+        // and reports the render; this says WHY the reload was not tried.
+        reportClientError({
+          kind: "chunk",
+          name: "ChunkLoadFailed",
+          message: "A screen's code would not load, even after a reload",
+          severity: "error",
+          fatal: false,
+          detail: { error: message.slice(0, 200), online: navigator.onLine },
+        });
+        throw err;
+      }
       try {
-        sessionStorage.setItem(FLAG, "1");
+        sessionStorage.setItem(FLAG, String(Date.now()));
       } catch {
         throw err;
       }
+      // Sent before the reload: sendBeacon survives the page going away.
+      reportClientError({
+        kind: "chunk",
+        name: "StaleChunk",
+        message: "Stale build after a deploy: reloading to fetch the new one",
+        severity: "notice",
+        fatal: false,
+        detail: { error: message.slice(0, 200) },
+      });
       window.location.reload();
       // Never settles: the page is going away. Resolving or rejecting here would
       // let React render either the screen or the error boundary in the moments

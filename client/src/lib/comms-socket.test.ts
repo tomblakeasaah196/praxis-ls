@@ -42,6 +42,8 @@ vi.mock("socket.io-client", () => ({
 
 const tryRefresh = vi.fn(async () => true);
 vi.mock("./api-client", () => ({ tryRefresh: () => tryRefresh() }));
+const reportMock = vi.fn();
+vi.mock("./error-reporting", () => ({ reportClientError: (r: unknown) => reportMock(r) }));
 
 import { getCommsSocket, disconnectCommsSocket } from "./comms-socket";
 import { tokenStore } from "./token-store";
@@ -101,5 +103,32 @@ describe("comms socket", () => {
     s.fire("connect_error", new Error("INVALID_TOKEN"));
     await vi.advanceTimersByTimeAsync(70_000);
     expect(tryRefresh).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Audit 08/12/2026: a non-auth connect error was ignored, so a proxy refusing
+ * the websocket upgrade left live notifications and rings dead for everyone,
+ * with nothing anywhere saying so. Reported once per page, after a few in a row.
+ */
+describe("a live connection that keeps failing to connect", () => {
+  beforeEach(() => {
+    reportMock.mockClear();
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+  });
+
+  it("is reported once, with socket.io's own reason, and not for an auth refusal", () => {
+    getCommsSocket();
+    const s = sockets[0];
+    s.fire("connect_error", new Error("INVALID_TOKEN"));
+    s.fire("connect_error", Object.assign(new Error("websocket error"), { type: "TransportError" }));
+    s.fire("connect_error", new Error("websocket error"));
+    expect(reportMock).not.toHaveBeenCalled();
+    s.fire("connect_error", new Error("websocket error"));
+    for (let i = 0; i < 5; i++) s.fire("connect_error", new Error("websocket error"));
+    expect(reportMock).toHaveBeenCalledTimes(1);
+    expect(reportMock).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "socket", message: "Live connection could not connect: websocket error" }),
+    );
   });
 });

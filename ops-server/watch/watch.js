@@ -64,6 +64,8 @@ const VERSION = "1.0.0";
 const CFG = {
   port: Number(process.env.WATCH_PORT || 8090),
   watcherFile: process.env.WATCHER_STATUS || "/watcher/status.json",
+  // Every outage the watcher saw, however short (watcher.js recordOutage).
+  outagesFile: process.env.WATCHER_OUTAGES || "/watcher/outages.jsonl",
   agentState: process.env.AGENT_STATE || "/backups/state/state.json",
   // The live copy's standby agent (doc/STANDBY.md), every ten seconds, and
   // its signed note of which server is in charge.
@@ -215,6 +217,20 @@ function testSummary(t) {
 const STANDBY_FRESH_MS = 2 * 60_000;
 
 /**
+ * Is the standby well? Its agent's status must be fresh and carry no health
+ * problem (plan.healthProblems, written as `health`). Reasons are the agent's
+ * own sentences, never a setting or an address.
+ */
+function standbyVerdict(standby, now = Date.now()) {
+  if (!standby || !standby.doc) return { ok: false, checking: false, problems: ["The standby agent has not written its status."] };
+  const problems = [];
+  const checking = now - standby.mtimeMs < STANDBY_FRESH_MS;
+  if (!checking) problems.push("The standby agent has not checked in for over two minutes.");
+  for (const h of Array.isArray(standby.doc.health) ? standby.doc.health : []) problems.push(String(h).slice(0, 300));
+  return { ok: problems.length === 0, checking, problems: problems.slice(0, 10) };
+}
+
+/**
  * The live copy, as the console shows it (doc/STANDBY.md): which server is
  * active, each database's copy and its lag, the app's build, and the last
  * switches. Only what the console needs; never a setting or an address.
@@ -276,7 +292,36 @@ function switchShape(w) {
  * What the console shows. Pure apart from the reads above, so the shape is
  * the same in the tests as on the server.
  */
-function shape({ watcher, agent, sets, documents, free, standby = null, now = Date.now() }) {
+/** The last `n` outages from the watcher's file, newest first. Never throws. */
+async function recentOutages(file = CFG.outagesFile, n = 20) {
+  try {
+    const fh = await fsp.open(file, "r");
+    try {
+      const { size } = await fh.stat();
+      const len = Math.min(size, 64 * 1024);
+      const buf = Buffer.alloc(len);
+      await fh.read(buf, 0, len, size - len);
+      const out = [];
+      for (const l of buf.toString("utf8").split(String.fromCharCode(10)).reverse()) {
+        if (out.length >= n) break;
+        try {
+          const o = JSON.parse(l);
+          out.push({ key: String(o.key || ""), name: String(o.name || ""), from: o.from || null, to: o.to || null, fails: Number(o.fails) || 0, announced: !!o.announced, detail: o.detail ? String(o.detail).slice(0, 200) : null });
+        } catch {
+          // @silent:parse — the first line of the window may be cut in half.
+        }
+      }
+      return out;
+    } finally {
+      await fh.close();
+    }
+  } catch {
+    // @silent:storage — no outage recorded yet.
+    return [];
+  }
+}
+
+function shape({ watcher, agent, sets, documents, free, standby = null, outages = [], now = Date.now() }) {
   const w = watcher && watcher.doc;
   const a = agent && agent.doc;
   // The newer of the two: the test reported to the main server, or the one
@@ -297,6 +342,9 @@ function shape({ watcher, agent, sets, documents, free, standby = null, now = Da
             detail: t.detail || null,
             down_since: t.down_since || null,
           })),
+          // Audit 08/12, Infra 6: short outages and the watcher's own mail failure.
+          recent_outages: outages,
+          mail_error: w.mail_error ? { at: w.mail_error.at || null, alert: String(w.mail_error.alert || ""), error: String(w.mail_error.error || "").slice(0, 300) } : null,
         }
       : null,
     backups: {
@@ -326,10 +374,10 @@ function shape({ watcher, agent, sets, documents, free, standby = null, now = Da
 }
 
 async function overview() {
-  const [watcher, agent, standby] = await Promise.all([readJson(CFG.watcherFile), readJson(CFG.agentState), readJson(CFG.standbyStatus)]);
+  const [watcher, agent, standby, outages] = await Promise.all([readJson(CFG.watcherFile), readJson(CFG.agentState), readJson(CFG.standbyStatus), recentOutages()]);
   const sets = await heldSets().catch(() => null);
   const documents = await heldDocuments().catch(() => null);
-  return shape({ watcher, agent, sets, documents, standby, free: await freeBytes() });
+  return shape({ watcher, agent, sets, documents, standby, outages, free: await freeBytes() });
 }
 
 /**
@@ -488,6 +536,20 @@ async function handle(req, res) {
   if (p === "/watch/health" && (req.method === "GET" || req.method === "HEAD")) {
     const w = await readJson(CFG.watcherFile);
     return send(res, w && Date.now() - w.mtimeMs < WATCHER_FRESH_MS ? 204 : 503);
+  }
+
+  // The standby itself (audit of 08/12/2026, Infra 4):
+  //   204  its agent checked in within two minutes and found nothing wrong
+  //   200  it is checking, and lists what is wrong; the agent emails that
+  //        itself (healthAlerts in agent.js), so the outside probe takes a
+  //        200 as up and nobody gets the same news twice
+  //   503  its agent has stopped checking in: the one thing it cannot email
+  // Kept apart from /watch/health (the outside watcher), so neither hides the
+  // other. The outside probe watches it (scripts/ops/outside-probe.js).
+  if (p === "/watch/standby" && (req.method === "GET" || req.method === "HEAD")) {
+    const v = standbyVerdict(await readJson(CFG.standbyStatus));
+    if (v.ok) return send(res, 204);
+    return send(res, v.checking ? 200 : 503, { ok: false, checking: v.checking, problems: v.problems });
   }
 
   // Which server is in charge (src/services/platform/standby/role.js): the
@@ -682,4 +744,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { revoke, revoked, revocations, shape, standbyShape, switchRequest, performanceView, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS, STANDBY_FRESH_MS };
+module.exports = { recentOutages, revoke, revoked, revocations, shape, standbyShape, standbyVerdict, switchRequest, performanceView, testSummary, setTime, makeLink, handle, clientIp, limited, failed, CFG, WATCHER_FRESH_MS, AGENT_FRESH_MS, STANDBY_FRESH_MS };

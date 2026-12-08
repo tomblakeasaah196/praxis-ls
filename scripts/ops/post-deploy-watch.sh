@@ -31,6 +31,8 @@
 # build that is current. Only one watch runs at a time.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
+# shellcheck source=scripts/ops/planned-work.sh
+. scripts/ops/planned-work.sh 2>/dev/null || planned_work() { :; }
 
 BUILD_SHA="${1:?build sha}"
 PREVIOUS_SHA="${2:-unknown}"
@@ -95,8 +97,13 @@ check() {
 }
 
 restart_api() {
+  # A restart we start is planned work, not a fault (scripts/ops/planned-work.sh).
+  planned_work start "restart after deploy ${BUILD_SHA:0:8}"
   # shellcheck disable=SC2086
   $COMPOSE restart api-standby && $COMPOSE restart api
+  local rc=$?
+  planned_work end
+  return $rc
 }
 
 say "watching ${BUILD_SHA:0:8} for ${DURATION}s, every ${INTERVAL}s"

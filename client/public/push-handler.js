@@ -565,6 +565,40 @@ function writeRotationToken(token) {
  * cannot cover — no token stored, IndexedDB unavailable, the device offline at
  * the moment it rotated.
  */
+/**
+ * Report a failure from inside the service worker.
+ *
+ * The page's reporter (src/lib/error-reporting.ts) cannot run here: a worker
+ * has no window and may be alive while no tab is open. Same endpoint, same
+ * body shape, `surface: "service-worker"`. Best-effort and never throws, and
+ * a device that is offline (the usual reason a refresh failed) sends nothing.
+ */
+function reportFromWorker(err, where) {
+  try {
+    if (self.navigator && self.navigator.onLine === false) return;
+    const e = err || {};
+    fetch("/api/client-errors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        kind: "worker",
+        surface: "service-worker",
+        severity: "warning",
+        name: String(e.name || "Error").slice(0, 100),
+        message: String(e.message || e).slice(0, 500),
+        stack: e.stack ? String(e.stack).slice(0, 4000) : undefined,
+        route: where,
+        detail: { where: where },
+      }),
+    }).catch(() => {
+      /* @silent:teardown — a report that cannot be sent has nowhere to go */
+    });
+  } catch (_ignored) {
+    /* @silent:teardown — reporting must never fail the worker */
+  }
+}
+
 self.addEventListener("pushsubscriptionchange", (event) => {
   event.waitUntil(
     (async () => {
@@ -617,9 +651,11 @@ self.addEventListener("pushsubscriptionchange", (event) => {
             oldEndpoint: old ? old.endpoint : null,
           });
         }
-      } catch (_e) {
-        /* Nothing useful to do here — the boot-time sync in the client is the
-           backstop, and it runs regardless of whether this succeeded. */
+      } catch (e) {
+        /* The boot-time sync in the client is the backstop, and it runs
+           regardless. But the device may not be opened for days, so the
+           failure is reported from here (audit 08/12/2026). */
+        reportFromWorker(e, "push subscription refresh");
       }
     })(),
   );

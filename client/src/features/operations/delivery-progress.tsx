@@ -70,7 +70,7 @@ export function DeliveryProgressPanel({
   return (
     <Panel
       title={tr("Delivery Progress")}
-      subtitle="Across every live note on this file — counted from the notes themselves."
+      subtitle="Across every live note on this file: counted from the notes themselves."
       action={
         /*
           * "0 still to go" while four boxes are on a truck is the exact
