@@ -53,6 +53,7 @@ import {
   type QuoteServiceOption,
 } from "@/lib/quote-request-api";
 import { withClears } from "@/lib/clear-on-edit";
+import { useCan } from "@/lib/route-access";
 
 /**
  * What an edit may empty: the boxes the form shows, every one a nullable
@@ -340,6 +341,7 @@ export function QuoteRequestForm({
                 />
               </div>
               {clientId && relinkable ? (
+                // @access:open clears the Client field of this form; nothing is written until the form is saved
                 <Button
                   variant="ghost"
                   size="sm"
@@ -490,6 +492,8 @@ const ATTACH_MAX_BYTES = 10 * 1024 * 1024;
 const ATTACH_ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
 
 export function AttachmentsPanel({ requestId }: { requestId: string }) {
+  // POST and DELETE /quote-requests/:id/attachments are MOD-20 `edit`.
+  const can = useCan("MOD-20");
   const [rows, setRows] = React.useState<Row[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -563,6 +567,7 @@ export function AttachmentsPanel({ requestId }: { requestId: string }) {
     <div className="mt-5 border-t pt-4">
       <div className="flex items-center justify-between">
         <p className="micro">{tr("Attachments")}</p>
+        {can("edit") && (
         <div className="flex items-center gap-2">
           <FilePicker
             variant="inline"
@@ -579,6 +584,7 @@ export function AttachmentsPanel({ requestId }: { requestId: string }) {
             }}
           />
         </div>
+        )}
       </div>
 
       {item && item.state !== "idle" && (
@@ -628,9 +634,11 @@ export function AttachmentsPanel({ requestId }: { requestId: string }) {
                 {r.document_kind ? <Pill tone="mute" className="ml-2">{documentKindLabel(String(r.document_kind))}</Pill> : null}
                 {String(r.kind) === "PRIMARY" ? <span className="micro ml-2">{tr("primary")}</span> : null}
               </button>
-              <Button variant="ghost" onClick={() => setPendingRemove(r)}>
-                Detach
-              </Button>
+              {can("edit") && (
+                <Button variant="ghost" onClick={() => setPendingRemove(r)}>
+                  Detach
+                </Button>
+              )}
             </li>
           ))}
         </ul>
