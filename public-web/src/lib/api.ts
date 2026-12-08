@@ -26,7 +26,7 @@
 
 import { tStatic } from "./i18n";
 import { HUMAN_HEADER, takeHumanToken, type HumanAction } from "./human-check";
-import { reportFailure } from "./error-reporting";
+import { reportLater } from "./report";
 
 export type FieldErrors = Record<string, string[] | string>;
 
@@ -190,7 +190,7 @@ export async function publicApi<T = unknown>(
         undefined,
         requestId,
       );
-      reportFailure(bad, { where: `api ${path.split("?")[0]}`.slice(0, 80) });
+      reportLater(bad, `api ${path.split("?")[0]}`.slice(0, 80));
       throw bad;
     }
   }
@@ -242,7 +242,7 @@ export const publicGet = <T>(
 export function messageFor(e: unknown, fallback?: string): string {
   // The single hook for every page that prints a failure (audit 08/12/2026):
   // reported when the cause is ours, once per error, refusals and offline out.
-  reportFailure(e, { where: "messageFor" });
+  reportLater(e, "messageFor");
   if (e instanceof PublicApiError) {
     if (e.isPublicMessage && e.message) return e.message;
     console.warn("[public-web] read failed", e.code, e.status, e.message);

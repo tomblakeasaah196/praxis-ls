@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { p, BASE_IS_DEFAULT, IS_ROOT, LEGACY_BASE } from "@/lib/base-path";
 import { OpenInBrowserBar } from "@/components/site/open-in-browser-bar";
 import { useSiteSwitches, type SiteSwitches } from "@/lib/site-switches";
-import { withChunkReload } from "@/lib/error-reporting";
+import { withChunkReload } from "@/lib/report";
 
 /**
  * The route table for the stranger-facing app.
@@ -68,7 +68,7 @@ const lazy = (
   name: string,
 ) =>
   // withChunkReload: a visitor holding a tab across a deploy gets one automatic
-  // reload instead of the crash screen, reported (lib/error-reporting.ts).
+  // reload instead of the crash screen, reported (lib/report.ts).
   React.lazy(() => withChunkReload(factory)().then((m) => ({ default: m[name] })));
 
 const Marketing = lazy(

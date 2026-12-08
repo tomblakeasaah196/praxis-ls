@@ -2,7 +2,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { p } from "@/lib/base-path";
-import { reportClientError } from "@/lib/error-reporting";
+import { withReporter } from "@/lib/report";
 
 /**
  * The crash boundary.
@@ -42,14 +42,7 @@ export class AppErrorBoundary extends React.Component<
     console.error("[public-web] render throw", error, info.componentStack);
     // Until 08/12/2026 this was console-only: a visitor on the crash screen was
     // a lost enquiry with no record anywhere.
-    reportClientError({
-      kind: "render",
-      message: error.message,
-      name: error.name,
-      stack: error.stack,
-      componentStack: info.componentStack ?? undefined,
-      fatal: true,
-    });
+    withReporter((m) => m.reportRender(error, info.componentStack));
   }
 
   render(): React.ReactNode {

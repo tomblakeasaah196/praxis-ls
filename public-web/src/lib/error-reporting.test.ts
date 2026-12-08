@@ -9,11 +9,17 @@ import {
   faultSeverity,
   reportClientError,
   reportFailure,
-  withChunkReload,
   installGlobalErrorReporting,
   __resetClientErrorReporting,
 } from "./error-reporting";
+import { loadReporter, reportLater, withChunkReload } from "./report";
 import { PublicApiError, publicGet, messageFor } from "./api";
+
+/** Reports through lib/report.ts arrive once the reporter's chunk is in: wait for it. */
+async function settle(): Promise<void> {
+  await loadReporter();
+  await new Promise((done) => setTimeout(done, 0));
+}
 
 const beacon = vi.fn((_url: string, _body?: BodyInit | null) => true);
 
@@ -74,6 +80,7 @@ describe("messageFor, the single hook every page prints through", () => {
   it("reports a 5xx it is asked to word, and not a refusal", async () => {
     messageFor(new PublicApiError("ERROR", "db down", 500));
     messageFor(new PublicApiError("NOT_FOUND", "gone", 404));
+    await settle();
     const out = await sent();
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ severity: "notice", detail: { status: 500, where: "messageFor" } });
@@ -93,6 +100,7 @@ describe("an HTML page where the public API should answer JSON", () => {
     );
     const err = await publicGet("/public/site/pages/home").then(() => null, (e) => e);
     expect(err.code).toBe("BAD_RESPONSE");
+    await settle();
     const out = await sent();
     expect(out[0]).toMatchObject({ severity: "error", detail: { code: "BAD_RESPONSE" } });
   });
@@ -106,10 +114,27 @@ describe("a stale chunk after a deploy", () => {
     Object.defineProperty(window, "location", { value: { ...window.location, reload }, writable: true });
     for (let boot = 0; boot < 4; boot++) {
       withChunkReload(() => Promise.reject(STALE))().catch(() => undefined /* @silent:teardown — asserted below */);
-      await Promise.resolve();
+      await settle();
     }
     expect(reload).toHaveBeenCalledTimes(1);
     const out = await sent();
     expect(out.map((r) => r.name)).toEqual(expect.arrayContaining(["StaleChunk", "ChunkLoadFailed"]));
+  });
+});
+
+describe("the first-paint half (lib/report.ts)", () => {
+  it("hands a caught failure to the reporter once its chunk is in", async () => {
+    reportLater(new TypeError("handed over"), "a page");
+    expect(beacon).not.toHaveBeenCalled(); // nothing is sent from the entry itself
+    await settle();
+    expect((await sent())[0]).toMatchObject({ message: "handed over", detail: { where: "a page" } });
+  });
+
+  it("lets a lazy route's ordinary failure through untouched", async () => {
+    const reload = vi.fn();
+    Object.defineProperty(window, "location", { value: { ...window.location, reload }, writable: true });
+    const boom = new TypeError("not a chunk problem");
+    await expect(withChunkReload(() => Promise.reject(boom))()).rejects.toBe(boom);
+    expect(reload).not.toHaveBeenCalled();
   });
 });

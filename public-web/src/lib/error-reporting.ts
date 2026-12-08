@@ -7,6 +7,8 @@
  * into a quote form was a lost enquiry nobody ever heard about.
  *
  * KEPT IN STEP WITH client/src/lib/error-reporting.ts and fault-capture.ts.
+ * Its first-paint half (the stale-chunk reload, the hand-offs) is lib/report.ts;
+ * this file is a chunk of its own, fetched at boot.
  * This app installs only its own dependencies in CI and cannot import from
  * client/ (CLAUDE.md, the uploads rule says the same of the upload engine), so
  * this is a copy of the same rules, smaller. Change one, change the other.
@@ -172,6 +174,18 @@ export function reportFailure(
   }
 }
 
+/** The crash screen: a render throw the error boundary caught (fatal, the visitor is stuck). */
+export function reportRender(error: Error, componentStack?: string | null): void {
+  reportClientError({
+    kind: "render",
+    message: error.message,
+    name: error.name,
+    stack: error.stack,
+    componentStack: componentStack ?? undefined,
+    fatal: true,
+  });
+}
+
 /** Browser warnings that are not failures. Same list as the tenant app. */
 const BROWSER_NOISE = /^(uncaught )?(error: )?resizeobserver loop (completed with undelivered notifications|limit exceeded)\.?$/i;
 
@@ -206,56 +220,55 @@ export function installGlobalErrorReporting(): void {
  * Same recovery as client/src/lib/chunk-reload.ts. Every page here is lazy, and
  * a visitor holding a tab across a deploy otherwise lands on the crash screen.
  * One automatic reload per window (a timestamp, never cleared at boot, so a
- * stale shell cannot loop), reported before it happens.
+ * stale shell cannot loop), reported before it happens. Reached through
+ * lib/report.ts's withChunkReload, which wraps every lazy route.
  */
 const CHUNK_FLAG = "praxis.public.chunk-reloaded";
 const CHUNK_RETRY_WINDOW_MS = 10 * 60_000;
+const STALE = /dynamically imported module|Importing a module script failed|'text\/html' is not a valid JavaScript MIME type/i;
 
-function isStaleChunkError(err: unknown): boolean {
-  const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-  return (
-    /Failed to fetch dynamically imported module/i.test(msg) ||
-    /error loading dynamically imported module/i.test(msg) ||
-    /Importing a module script failed/i.test(msg) ||
-    /'text\/html' is not a valid JavaScript MIME type/i.test(msg)
-  );
+/** A lazy route failed to load: reload once if it is a stale chunk, else rethrow. */
+export function recoverChunk<T>(err: unknown): Promise<T> {
+  if (!STALE.test(err instanceof Error ? `${err.name}: ${err.message}` : String(err))) return Promise.reject(err);
+  let tried = true;
+  try {
+    const at = Number(sessionStorage.getItem(CHUNK_FLAG));
+    tried = at > 1 && Date.now() - at < CHUNK_RETRY_WINDOW_MS;
+    if (!tried) sessionStorage.setItem(CHUNK_FLAG, String(Date.now()));
+  } catch {
+    /* @silent:storage — no storage: never reload, a loop is worse than the crash screen */
+  }
+  reportChunk(err, tried);
+  if (tried) return Promise.reject(err);
+  window.location.reload();
+  return new Promise<T>(() => {});
 }
 
-export function withChunkReload<T>(load: () => Promise<T>): () => Promise<T> {
-  return () =>
-    load().catch((err) => {
-      if (!isStaleChunkError(err)) throw err;
-      const message = err instanceof Error ? err.message : String(err);
-      let tried = true;
-      try {
-        const at = Number(sessionStorage.getItem(CHUNK_FLAG));
-        tried = Number.isFinite(at) && at > 1 && Date.now() - at < CHUNK_RETRY_WINDOW_MS;
-        if (!tried) sessionStorage.setItem(CHUNK_FLAG, String(Date.now()));
-      } catch {
-        tried = true; // no storage: never reload, a loop is worse than the crash screen
-      }
-      if (tried) {
-        reportClientError({
+/**
+ * `tried`: a reload inside the window already happened and the code still would
+ * not load, so the visitor is on the crash screen.
+ */
+function reportChunk(err: unknown, tried: boolean): void {
+  const detail = { error: (err instanceof Error ? err.message : String(err)).slice(0, 200) };
+  reportClientError(
+    tried
+      ? {
           kind: "chunk",
           name: "ChunkLoadFailed",
           message: "A page's code would not load, even after a reload",
           severity: "error",
           fatal: false,
-          detail: { error: message.slice(0, 200) },
-        });
-        throw err;
-      }
-      reportClientError({
-        kind: "chunk",
-        name: "StaleChunk",
-        message: "Stale build after a deploy: reloading to fetch the new one",
-        severity: "notice",
-        fatal: false,
-        detail: { error: message.slice(0, 200) },
-      });
-      window.location.reload();
-      return new Promise<T>(() => {});
-    });
+          detail,
+        }
+      : {
+          kind: "chunk",
+          name: "StaleChunk",
+          message: "Stale build after a deploy: reloading to fetch the new one",
+          severity: "notice",
+          fatal: false,
+          detail,
+        },
+  );
 }
 
 /** Test seam. */
