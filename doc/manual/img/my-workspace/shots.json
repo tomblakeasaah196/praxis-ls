@@ -79,7 +79,7 @@
   },
   "ws-draw-signature": {
     "spec": "9513d8b7c565c448",
-    "source": "6b62416f862963a4",
+    "source": "c26d16debe901f7c",
     "devices": [
       "desktop",
       "phone"
@@ -94,7 +94,7 @@
   },
   "ws-my-hr": {
     "spec": "4ac3513feb07f703",
-    "source": "c6101f254b257fb3",
+    "source": "5231ee757e59bfdc",
     "devices": [
       "desktop",
       "phone"
@@ -102,14 +102,14 @@
   },
   "ws-my-hr-attendance": {
     "spec": "cdd9ac05894db188",
-    "source": "885a9ead825abac4",
+    "source": "304a39dcd1c5ab66",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-leave": {
     "spec": "9ea261330875db8e",
-    "source": "964ae8d64dce71e8",
+    "source": "139af7096b593611",
     "devices": [
       "desktop",
       "phone"
@@ -117,7 +117,7 @@
   },
   "ws-my-hr-leave-requests": {
     "spec": "9171c4b6cb6f422e",
-    "source": "964ae8d64dce71e8",
+    "source": "139af7096b593611",
     "devices": [
       "desktop",
       "phone"
@@ -125,7 +125,7 @@
   },
   "ws-my-hr-pay": {
     "spec": "f56bd8da229653d7",
-    "source": "18faf884b7f3a7dc",
+    "source": "6f3583e4ec2c587c",
     "devices": [
       "desktop",
       "phone"
@@ -133,7 +133,7 @@
   },
   "ws-my-security": {
     "spec": "fd054c68477884fb",
-    "source": "29bdbc3d148f98df",
+    "source": "07377a09c503a3d8",
     "devices": [
       "desktop",
       "phone"
@@ -141,7 +141,7 @@
   },
   "ws-my-signature": {
     "spec": "781422f1785bf4f2",
-    "source": "9a55b16a0ac9142b",
+    "source": "1642542f7d3dd718",
     "devices": [
       "desktop",
       "phone"
@@ -170,7 +170,7 @@
   },
   "ws-request-advance": {
     "spec": "cc89a832928b445e",
-    "source": "ef1241f6ecb68e0d",
+    "source": "e45eb67ea0c8f9c7",
     "devices": [
       "desktop",
       "phone"
@@ -178,23 +178,23 @@
   },
   "ws-request-leave": {
     "spec": "b1ae47d3737d0875",
-    "source": "49972d549bf5692b",
+    "source": "8ef65cfa7dee3f83",
     "devices": [
       "desktop",
       "phone"
     ]
   },
   "ws-security-authenticator": {
-    "spec": "b4c11942b9b03447",
-    "source": "c387dd41f1e8f30b",
+    "spec": "043e783fb468384b",
+    "source": "1ed9a3ac2c9f9839",
     "devices": [
       "desktop",
       "phone"
     ]
   },
   "ws-security-password": {
-    "spec": "01fb3e8fa4afb411",
-    "source": "8ef4b928c3ec3955",
+    "spec": "3222beb0980a3604",
+    "source": "ebb384212b98949a",
     "devices": [
       "desktop",
       "phone"
@@ -202,15 +202,15 @@
   },
   "ws-security-quick-pin": {
     "spec": "29ac93d0badf759d",
-    "source": "461088c590df9e8b",
+    "source": "24db2857de35360d",
     "devices": [
       "desktop",
       "phone"
     ]
   },
   "ws-security-sessions": {
-    "spec": "e0da4488528baea7",
-    "source": "58ae38dd6bf0f2e7",
+    "spec": "3b8d7edb6d6876ce",
+    "source": "b2fc56252a477688",
     "devices": [
       "desktop",
       "phone"
