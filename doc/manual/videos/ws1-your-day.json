@@ -1,0 +1,936 @@
+{
+  "schema": 1,
+  "slug": "ws1-your-day",
+  "title": {
+    "fr": "Mon espace, partie 1 : votre journée et votre travail",
+    "en": "My Workspace, Part 1: Your Day and Your Work"
+  },
+  "series": "My Workspace",
+  "part": 1,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 554.28,
+  "file": "Praxis-LS-03-Mon-Espace-1-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-03-Mon-Espace-1-FR-EN.en.vtt",
+    "fr": "Praxis-LS-03-Mon-Espace-1-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-03-Mon-Espace-1-FR-EN.jpg",
+  "routes": [
+    "/",
+    "/workspace",
+    "/workspace/tasks",
+    "/workspace/today",
+    "/workspace/calendar",
+    "/workspace/analytics"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 37.87
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Votre journée",
+        "en": "Your day"
+      },
+      "start": 37.87,
+      "end": 114.92
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Le tableau des tâches",
+        "en": "The task board"
+      },
+      "start": 114.92,
+      "end": 170.07
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Une nouvelle tâche",
+        "en": "A new task"
+      },
+      "start": 170.07,
+      "end": 239.83
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Faire avancer le travail",
+        "en": "Moving the work forward"
+      },
+      "start": 239.83,
+      "end": 335.53
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Le calendrier",
+        "en": "The calendar"
+      },
+      "start": 335.53,
+      "end": 428.62
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Les analyses",
+        "en": "Analytics"
+      },
+      "start": 428.62,
+      "end": 480.03
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On the phone"
+      },
+      "start": 480.03,
+      "end": 520.44
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 520.44,
+      "end": 554.28
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 6.78,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la première vidéo consacrée à «My Workspace», votre espace personnel dans «Praxis LS».",
+      "en": "Welcome to the first video about My Workspace, your personal space in Praxis LS."
+    },
+    {
+      "start": 7.48,
+      "end": 12.72,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous y voyons quatre sections : «Today», «Tasks», «Calendar» et «Analytics».",
+      "en": "We look at four sections: Today, Tasks, Calendar and Analytics."
+    },
+    {
+      "start": 13.42,
+      "end": 19.9,
+      "chapter": 1,
+      "route": null,
+      "fr": "Votre journée, les tâches que vous partagez avec vos collègues, vos rendez-vous, et la façon dont le travail avance.",
+      "en": "Your day, the tasks you share with your colleagues, your appointments, and how the work is moving."
+    },
+    {
+      "start": 20.6,
+      "end": 26.41,
+      "chapter": 1,
+      "route": null,
+      "fr": "Comme dans les vidéos précédentes, l'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "As in the previous videos, the application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 27.11,
+      "end": 34.62,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Brice Mbarga, responsable des opérations d'import. Nadège Tchouameni et Patrick Etoundi le rejoignent en chemin.",
+      "en": "We follow Brice Mbarga, the Import Operations Lead. Nadège Tchouameni and Patrick Etoundi join him along the way."
+    },
+    {
+      "start": 35.32,
+      "end": 37.42,
+      "chapter": 1,
+      "route": null,
+      "fr": "Les personnes et les données sont fictives.",
+      "en": "The people and data are fictional."
+    },
+    {
+      "start": 38.22,
+      "end": 42.8,
+      "chapter": 2,
+      "route": "/",
+      "fr": "Brice commence sa journée. Sous «Monitor», il appuie sur «My Workspace».",
+      "en": "Brice starts his day. Under “Monitor”, he presses “My Workspace”."
+    },
+    {
+      "start": 43.5,
+      "end": 47.24,
+      "chapter": 2,
+      "route": "/workspace",
+      "fr": "La page s'ouvre sur «Today» : votre journée en une seule liste.",
+      "en": "The page opens on “Today”: your day in one list."
+    },
+    {
+      "start": 47.94,
+      "end": 53.14,
+      "chapter": 2,
+      "route": "/workspace",
+      "fr": "«The Day» rassemble vos tâches, leurs étapes et vos rendez-vous du jour, dans l'ordre de l'heure.",
+      "en": "“The Day” gathers your tasks, their steps and today's events, in time order."
+    },
+    {
+      "start": 53.84,
+      "end": 60.54,
+      "chapter": 2,
+      "route": "/workspace",
+      "fr": "Un point rouge signale un retard. Le travail en retard des jours précédents remonte en haut, pour que rien ne se perde.",
+      "en": "A red dot means late. Late work from earlier days comes to the top, so nothing gets lost."
+    },
+    {
+      "start": 61.24,
+      "end": 67.68,
+      "chapter": 2,
+      "route": "/workspace",
+      "fr": "Chaque ligne donne l'heure, la priorité et l'état. Une étape porte la mention «Step», suivie du nom de sa tâche.",
+      "en": "Each row gives the time, the priority and the status. A step is marked “Step”, followed by its task's name."
+    },
+    {
+      "start": 68.38,
+      "end": 71.82,
+      "chapter": 2,
+      "route": "/workspace",
+      "fr": "Un rendez-vous affiche son type, son lieu, et le nombre d'invités.",
+      "en": "An event shows its type, its place, and how many are invited."
+    },
+    {
+      "start": 72.52,
+      "end": 77.32,
+      "chapter": 2,
+      "route": "/workspace",
+      "fr": "En haut, «Unread Alerts» : ce qui vous est arrivé et que vous n'avez pas encore lu.",
+      "en": "At the top, “Unread Alerts”: what arrived for you that you have not read yet."
+    },
+    {
+      "start": 78.02,
+      "end": 83.06,
+      "chapter": 2,
+      "route": "/workspace",
+      "fr": "Nadège l'a relancé sur une tâche. Une alerte ouvre ce qu'elle concerne, et passe en lu.",
+      "en": "Nadège pinged him about a task. An alert opens what it is about, and is marked read."
+    },
+    {
+      "start": 83.76,
+      "end": 87.76,
+      "chapter": 2,
+      "route": "/workspace/tasks",
+      "fr": "La tâche s'ouvre à côté de ses autres tâches. Il revient sur «Today».",
+      "en": "The task opens beside his other tasks. He goes back to “Today”."
+    },
+    {
+      "start": 88.46,
+      "end": 94.04,
+      "chapter": 2,
+      "route": "/workspace/today",
+      "fr": "À droite, «Recent Activity» : ce que vous avez fait vous-même, du plus récent au plus ancien.",
+      "en": "On the right, “Recent Activity”: what you did yourself, newest first."
+    },
+    {
+      "start": 94.74,
+      "end": 100.3,
+      "chapter": 2,
+      "route": "/workspace/today",
+      "fr": "En bas, «Cash to Account For» : l'argent reçu pour un dossier, dont le reçu reste à remettre.",
+      "en": "At the bottom, “Cash to Account For”: money received for a file whose receipt is still owed."
+    },
+    {
+      "start": 101,
+      "end": 107.56,
+      "chapter": 2,
+      "route": "/workspace/today",
+      "fr": "Brice a reçu de quoi payer la manutention d'un dossier. La ligne reste là jusqu'à ce que le reçu soit déposé.",
+      "en": "Brice received cash for a file's handling charges. The line stays until the receipt is in."
+    },
+    {
+      "start": 108.26,
+      "end": 114.47,
+      "chapter": 2,
+      "route": "/workspace/today",
+      "fr": "En haut à droite, «New Task» et «New Event» ajoutent une tâche ou un rendez-vous, sans quitter la page.",
+      "en": "Top right, “New Task” and “New Event” add a task or an event, without leaving the page."
+    },
+    {
+      "start": 115.27,
+      "end": 122.04,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "Passons à «Tasks». Le tableau a une colonne par état : «To Do», «In Progress», «In Review» et «Done».",
+      "en": "On to “Tasks”. The board has one column per status: “To Do”, “In Progress”, “In Review” and “Done”."
+    },
+    {
+      "start": 122.74,
+      "end": 128.27,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "Une carte donne le titre, la priorité, l'échéance, les étapes cochées, la personne et le dossier.",
+      "en": "A card gives the title, the priority, the due date, the steps ticked, the person and the file."
+    },
+    {
+      "start": 128.97,
+      "end": 131.88,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "En rouge, «Overdue» : l'échéance est passée.",
+      "en": "In red, “Overdue”: the due date has passed."
+    },
+    {
+      "start": 132.58,
+      "end": 139.31,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "Brice a commencé à récupérer le bon de livraison. Il appuie sur «Move» sous la carte, puis sur «In Progress».",
+      "en": "Brice has started collecting the delivery order. He presses “Move” under the card, then “In Progress”."
+    },
+    {
+      "start": 140.01,
+      "end": 144.57,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "La carte change de colonne aussitôt, et les personnes qui suivent la tâche sont prévenues.",
+      "en": "The card changes column at once, and the people following the task are told."
+    },
+    {
+      "start": 145.27,
+      "end": 148.75,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "«Done» garde les tâches terminées des quatorze derniers jours.",
+      "en": "“Done” keeps the tasks finished in the last fourteen days."
+    },
+    {
+      "start": 149.45,
+      "end": 153.63,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "«List» montre les mêmes tâches en liste, les plus anciennes comprises.",
+      "en": "“List” shows the same tasks as a list, older ones included."
+    },
+    {
+      "start": 154.33,
+      "end": 160.83,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "Filtrez par «Status», «Priority» ou dossier, et triez avec «Sort». Ici, les tâches «To Do».",
+      "en": "Filter by “Status”, “Priority” or file, and sort with “Sort”. Here, the “To Do” tasks."
+    },
+    {
+      "start": 161.53,
+      "end": 167.24,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "«My work» montre vos propres tâches. «Everyone», celles de toute l'entreprise, selon votre accès.",
+      "en": "“My work” shows your own tasks. “Everyone”, the whole company's, as your access allows."
+    },
+    {
+      "start": 167.94,
+      "end": 169.62,
+      "chapter": 3,
+      "route": "/workspace/tasks",
+      "fr": "«Board» ramène le tableau.",
+      "en": "“Board” brings the board back."
+    },
+    {
+      "start": 170.42,
+      "end": 175.36,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Chaque vendredi, Brice met à jour le suivi des arrivées. Il appuie sur «New Task».",
+      "en": "Every Friday, Brice updates the arrivals tracker. He presses “New Task”."
+    },
+    {
+      "start": 176.06,
+      "end": 179.62,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Dans «Title», commencez par le verbe : ce qu'il faut faire.",
+      "en": "In “Title”, start with the verb: what has to happen."
+    },
+    {
+      "start": 180.32,
+      "end": 183.67,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Dans «Due», le jour puis l'heure : vendredi, seize heures.",
+      "en": "In “Due”, the day then the time: Friday, four in the afternoon."
+    },
+    {
+      "start": 184.37,
+      "end": 190.26,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Sous «Reminders», «Add a reminder» ajoute un rappel. Brice choisit «1 Hour Before».",
+      "en": "Under “Reminders”, “Add a reminder” adds a reminder. Brice chooses “1 Hour Before”."
+    },
+    {
+      "start": 190.96,
+      "end": 195.96,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Le rappel arrive en notification. «Also send by email» l'envoie aussi par e-mail.",
+      "en": "The reminder arrives as a notification. “Also send by email” sends it by email too."
+    },
+    {
+      "start": 196.66,
+      "end": 201.76,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Dans «Repeats», il choisit «Weekly», puis le jour dans «On» : «Friday».",
+      "en": "In “Repeats”, he chooses “Weekly”, then the day in “On”: “Friday”."
+    },
+    {
+      "start": 202.46,
+      "end": 207.45,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Sans date dans «Until», la tâche revient chaque semaine, jusqu'à ce que vous l'arrêtiez.",
+      "en": "With no date in “Until”, the task comes back every week, until you stop it."
+    },
+    {
+      "start": 208.15,
+      "end": 213.68,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "«Assigned To» reste vide : la tâche est sur sa propre liste. Il appuie sur «Add Task».",
+      "en": "“Assigned To” stays empty: the task is on his own list. He presses “Add Task”."
+    },
+    {
+      "start": 214.38,
+      "end": 218.75,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "La carte arrive dans «To Do», avec sa règle : chaque semaine, le vendredi.",
+      "en": "The card lands in “To Do”, with its rule: every week, on Friday."
+    },
+    {
+      "start": 219.45,
+      "end": 222.56,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Il l'ouvre. Le panneau de la tâche s'ouvre à côté du tableau.",
+      "en": "He opens it. The task's panel opens beside the board."
+    },
+    {
+      "start": 223.26,
+      "end": 227.13,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Sous «Steps», il écrit une étape, puis appuie sur «Add».",
+      "en": "Under “Steps”, he types a step, then presses “Add”."
+    },
+    {
+      "start": 229.18,
+      "end": 235.78,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Une étape peut avoir sa propre échéance, à la minute près. Elle s'affiche alors sur «Today» et dans le calendrier.",
+      "en": "A step can have its own deadline, to the minute. It then shows on “Today” and in the calendar."
+    },
+    {
+      "start": 236.48,
+      "end": 239.38,
+      "chapter": 4,
+      "route": "/workspace/tasks",
+      "fr": "Cochez une étape quand elle est faite : le compteur avance.",
+      "en": "Tick a step when it is done: the count goes up."
+    },
+    {
+      "start": 240.18,
+      "end": 246.95,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Le connaissement du conteneur de Kribi n'arrive pas : le bureau de la compagnie maritime est fermé. Brice ouvre la tâche.",
+      "en": "The bill of lading for the Kribi container is not coming: the shipping line's office is closed. Brice opens the task."
+    },
+    {
+      "start": 247.65,
+      "end": 251.08,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Sous «Blockages», il appuie sur «Add Blockage».",
+      "en": "Under “Blockages”, he presses “Add Blockage”."
+    },
+    {
+      "start": 251.78,
+      "end": 253.65,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Il écrit ce qui bloque le travail.",
+      "en": "He writes what is blocking the work."
+    },
+    {
+      "start": 254.85,
+      "end": 258.57,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Dans «Add Person», il ajoute qui doit le savoir : Nadège.",
+      "en": "In “Add Person”, he adds who needs to know: Nadège."
+    },
+    {
+      "start": 259.27,
+      "end": 264.34,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Il appuie sur «Register Blockage». La tâche porte maintenant la mention «Blocked».",
+      "en": "He presses “Register Blockage”. The task now shows “Blocked”."
+    },
+    {
+      "start": 265.04,
+      "end": 271.79,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Déclarez un blocage dès qu'il arrive. Il compte pour votre évaluation, et sa levée décale l'échéance du temps perdu.",
+      "en": "Register a blockage as soon as it happens. It counts for your review, and resolving it moves the due date by the time lost."
+    },
+    {
+      "start": 272.49,
+      "end": 277.1,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Autre tâche : le dédouanement des conteneurs frigorifiques attend l'inspection des douanes.",
+      "en": "Another task: clearing the reefer containers waits on the customs inspection."
+    },
+    {
+      "start": 277.8,
+      "end": 282.95,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Sous «Waiting On», il appuie sur «Add a dependency», et cherche la tâche.",
+      "en": "Under “Waiting On”, he presses “Add a dependency”, and searches for the task."
+    },
+    {
+      "start": 283.65,
+      "end": 289.66,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Il choisit «Book the customs inspection». Tant qu'elle n'est pas finie, cette tâche ne peut pas passer à «Done».",
+      "en": "He chooses “Book the customs inspection”. Until it is finished, this task cannot move to “Done”."
+    },
+    {
+      "start": 290.36,
+      "end": 295.43,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Une partie du travail revient à Carine. Sous «Child Tasks», il écrit la tâche enfant.",
+      "en": "Part of the work belongs to Carine. Under “Child Tasks”, he types the child task."
+    },
+    {
+      "start": 296.13,
+      "end": 300.71,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Il donne une date, choisit Carine dans «Assigned To», et appuie sur «Add».",
+      "en": "He gives a date, picks Carine in “Assigned To”, and presses “Add”."
+    },
+    {
+      "start": 301.41,
+      "end": 306.88,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Carine la reçoit sur sa propre liste. Le compteur dit combien de tâches enfants sont terminées.",
+      "en": "Carine gets it on her own list. The count says how many child tasks are finished."
+    },
+    {
+      "start": 307.57,
+      "end": 311.38,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Pour relancer tout le monde, il appuie sur «Ping everyone on this task».",
+      "en": "To nudge everyone, he presses “Ping everyone on this task”."
+    },
+    {
+      "start": 312.08,
+      "end": 316.67,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "«The ping goes to» dit qui la reçoit, et pourquoi : Nadège, qui a créé la tâche.",
+      "en": "“The ping goes to” says who gets it, and why: Nadège, who created the task."
+    },
+    {
+      "start": 317.37,
+      "end": 321.92,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "Il écrit un message, ce n'est pas obligatoire, puis appuie sur «Send the ping».",
+      "en": "He types a message, which is optional, then presses “Send the ping”."
+    },
+    {
+      "start": 322.73,
+      "end": 326.52,
+      "chapter": 5,
+      "route": "/workspace/today",
+      "fr": "Chez Nadège, la cloche en haut à droite compte la relance de Brice.",
+      "en": "At Nadège's desk, the bell at the top right counts Brice's ping."
+    },
+    {
+      "start": 327.22,
+      "end": 330.49,
+      "chapter": 5,
+      "route": "/workspace/today",
+      "fr": "Elle appuie dessus : la tâche s'ouvre, et elle lit son message.",
+      "en": "She presses it: the task opens, and she reads his message."
+    },
+    {
+      "start": 331.18,
+      "end": 335.08,
+      "chapter": 5,
+      "route": "/workspace/tasks",
+      "fr": "L'attente de l'inspection et la tâche de Carine sont au même endroit.",
+      "en": "The wait for the inspection and Carine's task are in the same place."
+    },
+    {
+      "start": 335.88,
+      "end": 340.34,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Passons à «Calendar». Il montre le mois, et chaque semaine commence le lundi.",
+      "en": "On to “Calendar”. It shows the month, and each week starts on Monday."
+    },
+    {
+      "start": 341.04,
+      "end": 346.31,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Vos rendez-vous y sont avec leur type, et les échéances de vos tâches avec la mention «Due».",
+      "en": "Your events are there with their type, and your tasks' deadlines marked “Due”."
+    },
+    {
+      "start": 347.01,
+      "end": 350.65,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Sous la grille, l'agenda du mois reprend chaque rendez-vous, dans l'ordre.",
+      "en": "Under the grid, the month's agenda lists every event, in order."
+    },
+    {
+      "start": 351.35,
+      "end": 354.3,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Appuyez sur le numéro d'un jour pour ouvrir cette journée.",
+      "en": "Press a day's number to open that day."
+    },
+    {
+      "start": 355,
+      "end": 359.71,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Chaque rendez-vous avec son heure et son lieu, puis chaque échéance avec la mention «Due».",
+      "en": "Each event with its time and place, then each deadline marked “Due”."
+    },
+    {
+      "start": 360.41,
+      "end": 363.67,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "«Week» montre les sept jours de la semaine, l'un sous l'autre.",
+      "en": "“Week” shows the seven days of the week, one under the other."
+    },
+    {
+      "start": 364.37,
+      "end": 368.14,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Brice prépare un point sur les douanes. Il appuie sur «New Event».",
+      "en": "Brice is setting up a customs briefing. He presses “New Event”."
+    },
+    {
+      "start": 368.84,
+      "end": 373.32,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Il donne un titre, garde le type «Meeting», et indique la salle dans «Where».",
+      "en": "He gives a title, keeps the type “Meeting”, and puts the room in “Where”."
+    },
+    {
+      "start": 374.02,
+      "end": 380.24,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Dans «Starts» et «Ends», le jour et l'heure : aujourd'hui, de quatorze heures trente à quinze heures trente.",
+      "en": "In “Starts” and “Ends”, the day and the time: today, from half past two to half past three."
+    },
+    {
+      "start": 380.94,
+      "end": 382.85,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Il appuie sur «Add Event».",
+      "en": "He presses “Add Event”."
+    },
+    {
+      "start": 383.56,
+      "end": 388.62,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "La salle est déjà prise : «Something is already booked» montre ce qui s'y tient à cette heure.",
+      "en": "The room is already taken: “Something is already booked” shows what is on there at that time."
+    },
+    {
+      "start": 389.32,
+      "end": 393.85,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Changez le lieu ou l'heure. Ou, pour garder les deux, appuyez sur «Book it anyway».",
+      "en": "Change the place or the time. Or, to keep both, press “Book it anyway”."
+    },
+    {
+      "start": 394.55,
+      "end": 399.57,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Brice organise ce rendez-vous : en l'ouvrant, il obtient «Edit Event», pour le modifier.",
+      "en": "Brice organises this event: opening it, he gets “Edit Event”, to change it."
+    },
+    {
+      "start": 400.27,
+      "end": 404.36,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Il ajoute une note pour les participants, puis appuie sur «Save Changes».",
+      "en": "He adds a note for the people attending, then presses “Save Changes”."
+    },
+    {
+      "start": 405.22,
+      "end": 411.32,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Patrick Etoundi, le directeur général, ouvre la réunion hebdomadaire. C'est Nadège qui l'organise.",
+      "en": "Patrick Etoundi, the Managing Director, opens the weekly meeting. Nadège organises it."
+    },
+    {
+      "start": 412.02,
+      "end": 417.89,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Son rôle lui donne accès aux rendez-vous de tous, et le droit de les supprimer : il voit donc «Edit Event».",
+      "en": "His role gives him everyone's events, and the right to delete them: so he sees “Edit Event”."
+    },
+    {
+      "start": 418.59,
+      "end": 424.47,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Il déplace la réunion dans la grande salle, pour laisser la sienne à Brice, et appuie sur «Save Changes».",
+      "en": "He moves the meeting to the boardroom, to leave the room to Brice, and presses “Save Changes”."
+    },
+    {
+      "start": 425.17,
+      "end": 428.17,
+      "chapter": 6,
+      "route": "/workspace/calendar",
+      "fr": "Les invités voient le nouveau lieu dans leur calendrier.",
+      "en": "The guests see the new place in their calendar."
+    },
+    {
+      "start": 428.97,
+      "end": 436.07,
+      "chapter": 7,
+      "route": "/workspace/analytics",
+      "fr": "Passons à «Analytics». La page compte le travail sur vos tâches : ce qui est ouvert, en retard, bloqué ou terminé.",
+      "en": "On to “Analytics”. The page counts the work on your tasks: what is open, late, blocked or finished."
+    },
+    {
+      "start": 436.77,
+      "end": 440.46,
+      "chapter": 7,
+      "route": "/workspace/analytics",
+      "fr": "«Period» choisit les jours comptés. Par défaut, les trente derniers.",
+      "en": "“Period” chooses the days counted. By default, the last thirty."
+    },
+    {
+      "start": 441.16,
+      "end": 444.8,
+      "chapter": 7,
+      "route": "/workspace/analytics",
+      "fr": "Chacun des quatre chiffres du haut ouvre la liste des tâches qu'il compte.",
+      "en": "Each of the four figures at the top opens the list of tasks it counts."
+    },
+    {
+      "start": 445.5,
+      "end": 451.32,
+      "chapter": 7,
+      "route": "/workspace/analytics",
+      "fr": "En dessous, un graphique par question : le rythme, les retards, la charge de chacun, le temps de traitement.",
+      "en": "Below, one chart per question: the pace, the delays, each person's load, the time things take."
+    },
+    {
+      "start": 452.02,
+      "end": 456.29,
+      "chapter": 7,
+      "route": "/workspace/analytics",
+      "fr": "Ce sont des chiffres sur le travail qui avance, pas une note sur les personnes.",
+      "en": "These are figures about work moving, not a rating of people."
+    },
+    {
+      "start": 457.09,
+      "end": 461.34,
+      "chapter": 7,
+      "route": "/workspace/analytics",
+      "fr": "Patrick voit le travail de toute l'entreprise. Il appuie sur «Everyone».",
+      "en": "Patrick sees the whole company's work. He presses “Everyone”."
+    },
+    {
+      "start": 462.04,
+      "end": 465.61,
+      "chapter": 7,
+      "route": "/workspace/analytics",
+      "fr": "«Workload» montre les tâches ouvertes sur le bureau de chacun.",
+      "en": "“Workload” shows the open tasks on each person's desk."
+    },
+    {
+      "start": 466.31,
+      "end": 469.42,
+      "chapter": 7,
+      "route": "/workspace/analytics",
+      "fr": "Dans «Blocked Work», il appuie sur le nom de Brice.",
+      "en": "In “Blocked Work”, he presses Brice's name."
+    },
+    {
+      "start": 470.12,
+      "end": 474.23,
+      "chapter": 7,
+      "route": "/workspace/analytics",
+      "fr": "Chaque tâche bloquée dit depuis quand, ce qu'elle attend, et la note du blocage.",
+      "en": "Each blocked task says since when, what it is waiting on, and the blockage note."
+    },
+    {
+      "start": 474.93,
+      "end": 479.59,
+      "chapter": 7,
+      "route": "/workspace/tasks",
+      "fr": "«Open Task» ouvre la tâche elle-même, pour agir sans rien demander à personne.",
+      "en": "“Open Task” opens the task itself, to act without having to ask anyone."
+    },
+    {
+      "start": 480.38,
+      "end": 485.68,
+      "chapter": 8,
+      "route": "/workspace/calendar",
+      "fr": "Sur son téléphone, Brice ouvre «Calendar». Les onglets de la section sont en haut de la page.",
+      "en": "On his phone, Brice opens “Calendar”. The section's tabs are at the top of the page."
+    },
+    {
+      "start": 486.39,
+      "end": 490.98,
+      "chapter": 8,
+      "route": "/workspace/calendar",
+      "fr": "Les jours du mois portent des points au lieu des titres : un point par rendez-vous ou échéance.",
+      "en": "The days of the month carry dots instead of titles: one dot per event or deadline."
+    },
+    {
+      "start": 491.67,
+      "end": 494.1,
+      "chapter": 8,
+      "route": "/workspace/calendar",
+      "fr": "Un point rouge est une échéance en retard.",
+      "en": "A red dot is a deadline that is late."
+    },
+    {
+      "start": 494.8,
+      "end": 499.33,
+      "chapter": 8,
+      "route": "/workspace/calendar",
+      "fr": "Il touche un jour pour l'ouvrir : chaque rendez-vous avec son heure, puis les échéances.",
+      "en": "He taps a day to open it: each event with its time, then the deadlines."
+    },
+    {
+      "start": 500.03,
+      "end": 503.28,
+      "chapter": 8,
+      "route": "/workspace/analytics",
+      "fr": "Dans «Analytics», les chiffres du haut viennent en premier.",
+      "en": "In “Analytics”, the headline figures come first."
+    },
+    {
+      "start": 503.98,
+      "end": 508.14,
+      "chapter": 8,
+      "route": "/workspace/analytics",
+      "fr": "Puis les graphiques, un par un. «Chart 1 of 7» dit lequel est à l'écran.",
+      "en": "Then the charts, one at a time. “Chart 1 of 7” says which one is on screen."
+    },
+    {
+      "start": 508.84,
+      "end": 511.53,
+      "chapter": 8,
+      "route": "/workspace/analytics",
+      "fr": "«Next» passe au suivant : les retards, par âge.",
+      "en": "“Next” moves to the next one: the delays, by age."
+    },
+    {
+      "start": 512.23,
+      "end": 514.33,
+      "chapter": 8,
+      "route": "/workspace/analytics",
+      "fr": "Encore une fois : la charge de chacun.",
+      "en": "Once more: each person's load."
+    },
+    {
+      "start": 515.03,
+      "end": 519.99,
+      "chapter": 8,
+      "route": "/workspace/analytics",
+      "fr": "«Previous» revient en arrière, et un point mène droit à un graphique : ici, «Blocked Work».",
+      "en": "“Previous” goes back, and a dot goes straight to a chart: here, “Blocked Work”."
+    },
+    {
+      "start": 520.79,
+      "end": 523.62,
+      "chapter": 9,
+      "route": null,
+      "fr": "Voilà pour la première partie de «My Workspace».",
+      "en": "That wraps up the first part of My Workspace."
+    },
+    {
+      "start": 524.32,
+      "end": 530.51,
+      "chapter": 9,
+      "route": null,
+      "fr": "Vous savez lire votre journée dans «Today», tenir vos tâches, et réserver vos rendez-vous sans conflit de salle.",
+      "en": "You can read your day in Today, keep your tasks moving, and book your events without a room clash."
+    },
+    {
+      "start": 531.21,
+      "end": 537.19,
+      "chapter": 9,
+      "route": null,
+      "fr": "Vous savez aussi signaler un blocage, faire attendre une tâche, la partager, et relancer vos collègues.",
+      "en": "You can also report a blockage, make a task wait, share it out, and nudge your colleagues."
+    },
+    {
+      "start": 537.89,
+      "end": 542.22,
+      "chapter": 9,
+      "route": null,
+      "fr": "«Analytics» vous montre, à vous et à votre équipe, comment le travail avance.",
+      "en": "Analytics shows you and your team how the work is moving."
+    },
+    {
+      "start": 542.92,
+      "end": 551.67,
+      "chapter": 9,
+      "route": null,
+      "fr": "La deuxième partie présente «My HR», «My Signature» et «Notifications» : vos congés, votre paie, votre signature et vos alertes.",
+      "en": "Part two covers My HR, My Signature and Notifications: your leave, your pay, your signature and your alerts."
+    },
+    {
+      "start": 552.37,
+      "end": 553.83,
+      "chapter": 9,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}
