@@ -23,13 +23,18 @@
  */
 
 let mockGrants = {};
+let mockAuthUser = null;
 
 jest.mock("../../src/shared/cache/identity-cache", () => ({
+  getAuthUser: async () => mockAuthUser,
   getGrants: async (_client, { module }) => mockGrants[module] || [],
   getUserScopeClosure: async () => [],
   getUserCapabilities: async () => ({ capabilities: [], is_line_manager: false }),
 }));
 
+const jwt = require("jsonwebtoken");
+const { config } = require("../../src/config/env");
+const { authMiddleware } = require("../../src/middleware/auth");
 const { discover } = require("../../src/shared/http/module-loader");
 const { PICK_LISTS, cutBody, VIEW_COLUMN } = require("../../src/middleware/pick-list");
 const { ACTION_COLUMN } = require("../../src/middleware/rbac");
@@ -200,7 +205,7 @@ describe("the pick-list registry", () => {
   });
 
   it("never lets a price, a secret, a balance or a status into a picker", () => {
-    const BANNED = /price|cost|amount|rate_id|salary|wage|password|hash|token|secret|iban|bank|account|balance|usage|posts_|bracket|capital|niu|rccm|phone|login|mfa|role|^status$/i;
+    const BANNED = /price|cost|amount|rate_id|salary|wage|password|hash|token|secret|iban|bank|account|balance|usage|posts_|bracket|capital|niu|rccm|phone|email|login|mfa|role|^status$/i;
     const fields = (shape) => shape.flatMap((f) => (typeof f === "string" ? [f] : Object.entries(f).flatMap(([k, s]) => [k, ...fields(s)])));
     for (const [name, spec] of Object.entries(PICK_LISTS)) {
       const bad = fields(spec.shape).filter((f) => BANNED.test(f));
@@ -311,6 +316,82 @@ describe.each([
     const screen = ROUTES.filter((r) => / \/currencies(\/|$)/.test(r.key) && !pickOf(r))
       .map((r) => r.key);
     expect([...screen].sort()).toEqual([...CURRENCIES_SCREEN].sort());
+  });
+});
+
+/**
+ * "Every other signed-in caller" means a STAFF login. A client portal contact,
+ * investor or auditor signs in through portal_auth, whose token is signed with
+ * the same JWT_ACCESS_SECRET but carries `typ: "portal"` and a portal_user id.
+ * The staff `authMiddleware` refuses it twice over (wrong `typ`, and an id that
+ * is not in app_user), and every pick-list route sits behind that middleware.
+ */
+describe("only a staff login reaches a pick-list", () => {
+  /** Each route in the router's own order, with whether authMiddleware ran before it. */
+  function authOrder(router, authed, out, prefix) {
+    for (const layer of router.stack || []) {
+      if (layer.route) {
+        for (const method of Object.keys(layer.route.methods)) {
+          const full = `${prefix}${layer.route.path}`.replace(/\/+$/, "") || "/";
+          out.push({ key: `${method.toUpperCase()} ${full}`, authed, pick: layer.route.stack.some((h) => typeof h.handle.pickList === "string") });
+        }
+      } else if (layer.handle === authMiddleware) {
+        authed = true;
+      } else if (layer.handle && layer.handle.stack) {
+        authOrder(layer.handle, authed, out, prefix + mountPathOf(layer));
+      }
+    }
+    return out;
+  }
+
+  it("every pick-list route runs authMiddleware before the gate", () => {
+    const files = new Set(ROUTES.filter(pickOf).map((r) => r.file));
+    const seen = [];
+    for (const file of files) {
+      const def = require(file);
+      authOrder(def.router, false, seen, def.basePath === "/" ? "" : def.basePath || "");
+    }
+    const picks = seen.filter((r) => r.pick);
+    expect(picks.map((r) => r.key).sort()).toEqual(ROUTES.filter(pickOf).map((r) => r.key).sort());
+    expect(picks.filter((r) => !r.authed).map((r) => r.key)).toEqual([]);
+  });
+
+  async function authenticate(claims) {
+    const token = jwt.sign(claims, config.JWT_ACCESS_SECRET, { expiresIn: "5m" });
+    const req = { headers: { authorization: `Bearer ${token}` }, identityDb: (fn) => fn({}) };
+    let nexted = false;
+    let error = null;
+    try {
+      await authMiddleware(req, {}, () => { nexted = true; });
+    } catch (err) {
+      error = err;
+    }
+    return { req, nexted, error };
+  }
+
+  beforeEach(() => {
+    mockAuthUser = null;
+  });
+
+  it("refuses a client portal token, though it is signed with the same secret", async () => {
+    mockAuthUser = { user_id: "pu-1", status: "ACTIVE", role_ids: [] };
+    const { nexted, error } = await authenticate({ sub: "pu-1", email: "contact@client.test", typ: "portal" });
+    expect(nexted).toBe(false);
+    expect(error && [error.status, error.code]).toEqual([401, "INVALID_TOKEN"]);
+  });
+
+  it("refuses an access token whose id is not a staff login", async () => {
+    const { nexted, error } = await authenticate({ sub: "pu-1", typ: "access" });
+    expect(nexted).toBe(false);
+    expect(error && [error.status, error.code]).toEqual([401, "USER_INACTIVE"]);
+  });
+
+  it("lets an active staff login through to the gate", async () => {
+    mockAuthUser = { user_id: "u-1", email: "staff@tenant.test", status: "ACTIVE", role_ids: ["r-1"] };
+    const { nexted, error, req } = await authenticate({ sub: "u-1", typ: "access" });
+    expect(error).toBeNull();
+    expect(nexted).toBe(true);
+    expect(req.user.user_id).toBe("u-1");
   });
 });
 

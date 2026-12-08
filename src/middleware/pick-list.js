@@ -39,6 +39,15 @@
  * lacks stays hidden everywhere. This only decides what a dropdown inside a
  * form they CAN open is allowed to show.
  *
+ * ── STAFF ONLY ───────────────────────────────────────────────────────────────
+ *
+ * "Signed in" means a staff login: every router carrying this gate runs
+ * `authMiddleware` first, which refuses any token that is not a staff access
+ * token (`typ` must be "access", so a portal token, `typ: "portal"`, is a 401)
+ * and resolves `sub` against `app_user` only (a portal_user id is not there,
+ * so it is a 401 too). External accounts never reach this function; the test
+ * pins both refusals and that each pick-list route sits behind the middleware.
+ *
  * ── A REFUSAL IS NEVER AN EMPTY LIST ─────────────────────────────────────────
  *
  * An answer that is not a list (or a single row) is not quietly turned into
@@ -159,11 +168,12 @@ const PICK_LISTS = Object.freeze({
   users: {
     module: "MOD-67",
     routes: ["GET /users"],
-    // A colleague to pick: who they are and the address they are known by.
-    // Not their status, roles, sign-in history or anything else the Users
-    // screen holds, and only ACTIVE logins, so the list cannot be read as
-    // "who was switched off".
-    shape: ["user_id", "full_name", "email"],
+    // A colleague to pick: who they are, and nothing else. Not their email
+    // (every picker labels a person by full_name, which is NOT NULL; email was
+    // only ever a fallback that cannot fire), status, roles, sign-in history or
+    // anything else the Users screen holds, and only ACTIVE logins, so the list
+    // cannot be read as "who was switched off".
+    shape: ["user_id", "full_name"],
     query: (q) => {
       for (const k of Object.keys(q)) if (!["q", "limit", "offset"].includes(k)) delete q[k];
       q.status = "ACTIVE";
