@@ -94,6 +94,10 @@ type SpecialText =
     });
 
 const SPECIALS: Record<string, SpecialText> = {
+  // ── operations (live QA, 08/12/2026) ──────────────────────────────────
+  // A single past participle the generic layer cannot place: Today read
+  // "You did instantiated on an operations file".
+  "milestone.instantiated": { text: "You set up an operations file's milestones", kind: "create" },
   // ── auth ──────────────────────────────────────────────────────────────
   // `auth.token_refreshed` is deliberately absent — the emit was removed on
   // the server (see src/modules/security/app_user/app_user.service.js) and
@@ -568,6 +572,29 @@ export function humanize(row: AuditFeedRow): {
       text: changedNoun
         ? `You changed ${changedNoun}'s ${field}`
         : `You changed the ${field}`,
+      kind: "update",
+      sensitive: false,
+    };
+  }
+
+  // 3c. "<object>_<past verb>" — e.g. "task.blockage_raised",
+  // "dossier.containers_replaced", "dossier.draft_started". The whole last
+  // segment is not a verb VERBS knows, so these fell to the generic layer and
+  // Today read "You did blockage raised on a task" (live QA, 08/12/2026).
+  // Split the object back out: "You raised a blockage on a task". A plural
+  // object takes "the" ("You replaced the containers on an operations file").
+  // Only with a domain segment: a bare unknown key stays on the generic layer.
+  const objectVerb = midSeg ? /^([a-z][a-z_]*?)_([a-z]+ed)$/.exec(lastSeg.toLowerCase()) : null;
+  if (objectVerb) {
+    const object = objectVerb[1].replace(/_/g, " ");
+    const pastVerb = objectVerb[2];
+    const objectPhrase = object.endsWith("s") ? `the ${object}` : `${ARTICLE_FOR(object)} ${object}`;
+    const onNoun =
+      nounFromRef(row.entity_ref) ||
+      (midSeg ? NOUN_ARTICLE[midSeg.toLowerCase()] : null) ||
+      (midSeg ? `${ARTICLE_FOR(midSeg)} ${midSeg.replace(/_/g, " ")}` : null);
+    return {
+      text: onNoun ? `You ${pastVerb} ${objectPhrase} on ${onNoun}` : `You ${pastVerb} ${objectPhrase}`,
       kind: "update",
       sensitive: false,
     };

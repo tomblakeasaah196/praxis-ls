@@ -25,6 +25,24 @@ function row(action: string, entity_ref: string | null = null): AuditFeedRow {
 }
 
 describe("humanize", () => {
+  // Live QA, 08/12/2026: Today's Recent Activity read "You did blockage raised
+  // on a task", "You did containers replaced on an operations file", "You did
+  // draft started on an operations file" and "You did instantiated on an
+  // operations file".
+  it("splits an <object>_<verb> action into a sentence", () => {
+    expect(humanize(row("task.blockage_raised", "task:t1")).text).toBe("You raised a blockage on a task");
+    expect(humanize(row("task.blockage_resolved", "task:t1")).text).toBe("You resolved a blockage on a task");
+    expect(humanize(row("dossier.containers_replaced", "dossier:d1")).text).toBe(
+      "You replaced the containers on an operations file",
+    );
+    expect(humanize(row("dossier.draft_started", "dossier:d1")).text).toBe("You started a draft on an operations file");
+    expect(humanize(row("task.blockage_raised")).text).toBe("You raised a blockage on a task");
+  });
+
+  it("names setting up a file's milestones in words", () => {
+    expect(humanize(row("milestone.instantiated", "dossier:d1")).text).toBe("You set up an operations file's milestones");
+  });
+
   it("reads a vacancy applicant update as a sentence, not 'You did applicant updated on a vacancy'", () => {
     expect(humanize(row("vacancy.applicant_updated", "vacancy:v1")).text).toBe(
       "You updated an applicant",

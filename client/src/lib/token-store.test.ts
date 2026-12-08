@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tokenStore } from "./token-store";
+import { ENV_ELSEWHERE_EVENT, tokenStore } from "./token-store";
 
 /**
  * The refresh token is the one value every tab of the workspace listens to.
@@ -54,5 +54,66 @@ describe("the shared refresh token", () => {
   it("still clears the token an older build left in this tab's own storage", () => {
     tokenStore.setRefresh("rotated");
     expect(sessionStorage.removeItem).toHaveBeenCalledWith(KEY);
+  });
+});
+
+/**
+ * Live QA-7, 08/12/2026: TEST or LIVE is one key shared by every window of the
+ * origin, the installed app included. The owner switched the app to LIVE while
+ * a Chrome tab sat on TEST; the tab kept its TEST banner and sent everything to
+ * LIVE. A window must keep sending the environment its banner shows.
+ */
+describe("TEST or LIVE switched in another window", () => {
+  function otherWindowSwitches(from: string | null, to: string) {
+    localStorage.setItem("praxis.env", to);
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "praxis.env", oldValue: from, newValue: to, storageArea: localStorage }),
+    );
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    tokenStore.setEnv("sandbox");
+  });
+  afterEach(() => {
+    tokenStore.setEnv("live");
+    localStorage.clear();
+  });
+
+  it("keeps sending this window's environment, not the other window's", () => {
+    expect(tokenStore.getEnv()).toBe("sandbox");
+    otherWindowSwitches("sandbox", "live");
+    expect(localStorage.getItem("praxis.env")).toBe("live");
+    expect(tokenStore.getEnv()).toBe("sandbox");
+  });
+
+  it("says so, naming both environments", () => {
+    const heard: Array<{ ours: string; theirs: string }> = [];
+    const on = (e: Event) => heard.push((e as CustomEvent).detail);
+    window.addEventListener(ENV_ELSEWHERE_EVENT, on);
+    otherWindowSwitches("sandbox", "live");
+    window.removeEventListener(ENV_ELSEWHERE_EVENT, on);
+    expect(heard).toEqual([{ ours: "sandbox", theirs: "live" }]);
+  });
+
+  it("stays pinned through a second switch elsewhere", () => {
+    otherWindowSwitches("sandbox", "live");
+    otherWindowSwitches("live", "sandbox");
+    otherWindowSwitches("sandbox", "live");
+    expect(tokenStore.getEnv()).toBe("sandbox");
+  });
+
+  it("follows this window's own switch", () => {
+    otherWindowSwitches("sandbox", "live");
+    tokenStore.setEnv("live");
+    expect(tokenStore.getEnv()).toBe("live");
+  });
+
+  it("ignores other keys", () => {
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "praxis.refresh", oldValue: "a", newValue: "b", storageArea: localStorage }),
+    );
+    localStorage.setItem("praxis.env", "live");
+    expect(tokenStore.getEnv()).toBe("live");
   });
 });
