@@ -19,9 +19,19 @@
  * other people since, the WhatsApp shape. It also keeps the bottom pinned
  * when the pane shrinks (the on-screen keyboard opening), because a reader at
  * the latest message who taps the composer expects to still see it.
+ *
+ * ── CALL LINES ──────────────────────────────────────────────────────────────
+ *
+ * A call is part of the conversation (owner decision, 8 Dec 2026): it sits in
+ * the thread at the moment it happened, "Missed voice call 11:42", the way
+ * WhatsApp shows it. A centred line rather than a bubble, because nobody
+ * WROTE it, and so it carries none of a message's actions.
  */
 import { tr, tv } from "@/lib/i18n";
-import { ChevronIcon } from "@/components/ui/icons";
+import { cn } from "@/lib/cn";
+import { ChevronIcon, PhoneIcon } from "@/components/ui/icons";
+import type { ChatCall } from "@/lib/smartcomm-api";
+import { chatCallLabel } from "../call/call-labels";
 import { dayLabel } from "./thread-days";
 
 /**
@@ -93,5 +103,39 @@ export function JumpToLatest({
         )}
       </button>
     </div>
+  );
+}
+
+/**
+ * One call, between the messages, at the time it rang. A missed call is the
+ * destructive tone, because it is the one a reader has to do something about.
+ */
+export function CallLine({
+  call,
+  meId,
+  time,
+  as = "div",
+}: {
+  call: ChatCall;
+  meId: string | null;
+  /** The call's time, already formatted the way the bubbles format theirs. */
+  time: string;
+  as?: "div" | "li";
+}) {
+  const { text, missed } = chatCallLabel(call, meId);
+  const Tag = as;
+  return (
+    <Tag className="flex justify-center py-1" data-call-line={call.status}>
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[11.5px] shadow-sm",
+          missed ? "font-medium text-destructive" : "text-muted-foreground",
+        )}
+      >
+        <PhoneIcon width={12} height={12} aria-hidden />
+        <span>{text}</span>
+        <span className="text-[10px] text-muted-foreground">{time}</span>
+      </span>
+    </Tag>
   );
 }

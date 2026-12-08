@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import type { Channel, ChatCall, CommMessage } from "@/lib/smartcomm-api";
+import { buildTimeline, orderChannels, pendingAsMessage, type PendingSend } from "./timeline";
+import { chatCallLabel, callLengthWords } from "../call/call-labels";
+
+const t = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 8, h, m)).toISOString();
+
+describe("orderChannels: the list goes by the newest activity", () => {
+  const ch = (group_id: string, over: Partial<Channel> = {}): Channel => ({ group_id, name: group_id, ...over });
+
+  it("pinned first, then the newer of the last message and the last call", () => {
+    const out = orderChannels([
+      ch("test", { last_message: { message_id: "a", group_id: "test", created_at: t(1) } }),
+      ch("timothee", { last_message: { message_id: "b", group_id: "timothee", created_at: t(0) }, last_call: { call_id: "c", caller_id: "x", callee_id: "me", status: "NO_ANSWER", started_at: t(3) } }),
+      ch("pinned", { is_pinned: true, last_activity_at: t(0) }),
+    ]);
+    expect(out.map((c) => c.group_id)).toEqual(["pinned", "timothee", "test"]);
+  });
+
+  it("a chat you just sent into moves before the server has answered", () => {
+    const list = [
+      ch("a", { last_activity_at: t(5) }),
+      ch("b", { last_activity_at: t(1) }),
+    ];
+    expect(orderChannels(list, { b: t(6) }).map((c) => c.group_id)).toEqual(["b", "a"]);
+  });
+
+  it("keeps the server's order between chats with nothing to tell them apart", () => {
+    expect(orderChannels([ch("x"), ch("y"), ch("z")]).map((c) => c.group_id)).toEqual(["x", "y", "z"]);
+  });
+});
+
+describe("buildTimeline: messages and calls as they happened, sending at the bottom", () => {
+  const msg = (id: string, h: number, over: Partial<CommMessage> = {}): CommMessage => ({ message_id: id, group_id: "g", created_at: t(h), ...over });
+  const call = (id: string, h: number): ChatCall => ({ call_id: id, caller_id: "a", callee_id: "b", status: "ENDED", started_at: t(h) });
+  const pend = (ref: string, over: Partial<PendingSend> = {}): PendingSend => ({ client_ref: ref, body: "x", attachments: [], reply_to: null, created_at: t(23), state: "SENDING", ...over });
+
+  it("lays each call between the messages around it", () => {
+    const keys = buildTimeline([msg("m1", 9), msg("m2", 11)], [call("c2", 12), call("c1", 10)], []).map((i) => i.key);
+    expect(keys).toEqual(["m1", "call:c1", "m2", "call:c2"]);
+  });
+
+  it("puts what is still sending last, and drops it once the stored copy is on the page", () => {
+    const pending = [pend("r1"), pend("r2")];
+    expect(buildTimeline([msg("m1", 9)], [], pending).map((i) => i.key)).toEqual(["m1", "pending:r1", "pending:r2"]);
+    const stored = buildTimeline([msg("m1", 9), msg("s1", 10, { client_ref: "r1" })], [], pending).map((i) => i.key);
+    expect(stored).toEqual(["m1", "s1", "pending:r2"]);
+  });
+
+  it("a pending send draws as the reader's own message, attachments included", () => {
+    const m = pendingAsMessage(
+      pend("r1", { body: "See photo", attachments: [{ attachment_kind: "MEDIA", media_id: "md1", kind: "IMAGE", width: 10, height: 10 }] }),
+      "me",
+      "g",
+    );
+    expect(m).toMatchObject({ message_id: "pending:r1", sender_user_id: "me", body: "See photo", client_ref: "r1" });
+    expect(m.attachments?.[0]).toMatchObject({ attachment_kind: "MEDIA", media_id: "md1", media_kind: "IMAGE" });
+  });
+});
+
+describe("chatCallLabel: a call, from the reader's side", () => {
+  const c = (status: ChatCall["status"], caller = "them", duration_seconds: number | null = null) => ({
+    caller_id: caller, callee_id: caller === "me" ? "them" : "me", status, duration_seconds,
+  });
+
+  it("is missed for the person it rang, and not for the person who rang", () => {
+    expect(chatCallLabel(c("NO_ANSWER"), "me")).toEqual({ text: "Missed voice call", missed: true, outgoing: false });
+    expect(chatCallLabel(c("CANCELLED"), "me")).toMatchObject({ text: "Missed voice call", missed: true });
+    expect(chatCallLabel(c("NO_ANSWER", "me"), "me")).toMatchObject({ text: "Voice call, no answer", missed: false });
+  });
+
+  it("a declined call is a choice, not a missed one", () => {
+    expect(chatCallLabel(c("DECLINED"), "me")).toMatchObject({ text: "Declined voice call", missed: false });
+    expect(chatCallLabel(c("DECLINED", "me"), "me")).toMatchObject({ text: "Voice call declined", missed: false });
+  });
+
+  it("an answered call says which way and how long, with no dash in it", () => {
+    expect(chatCallLabel(c("ENDED", "me", 185), "me").text).toBe("Outgoing voice call, 3 min");
+    expect(chatCallLabel(c("ENDED", "them", 40), "me").text).toBe("Incoming voice call, 40 sec");
+    expect(callLengthWords(0)).toBeNull();
+  });
+});

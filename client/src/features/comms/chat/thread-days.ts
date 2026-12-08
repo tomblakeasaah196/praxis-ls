@@ -49,12 +49,19 @@ export function startsNewDay(
  * sent, because your own message is never news to you. `resetKey` names the
  * conversation: when it changes, the next page is a new baseline rather than
  * a burst of arrivals.
+ *
+ * `contentRef`, when given, is the element that holds the messages. A reader at
+ * the bottom stays at the bottom when it GROWS, not only when the pane shrinks:
+ * a photo or a link card fills in after its message has landed and been
+ * followed, and without this the newest message slid under the composer by the
+ * height of the picture, so the next one looked like it had not auto-scrolled.
  */
 export function useLatestTracker<T extends { message_id: string }>(
   scrollerRef: React.RefObject<HTMLElement | null>,
   messages: T[],
   isMine: (m: T) => boolean,
   resetKey?: string | null,
+  contentRef?: React.RefObject<HTMLElement | null>,
 ) {
   const [atBottom, setAtBottom] = React.useState(true);
   const [unseen, setUnseen] = React.useState(0);
@@ -110,6 +117,30 @@ export function useLatestTracker<T extends { message_id: string }>(
     return () => ro.disconnect();
   }, [scrollerRef]);
 
+  const hasContent = messages.length > 0;
+  React.useEffect(() => {
+    const el = scrollerRef.current;
+    const content = contentRef?.current;
+    if (!el || !content || typeof ResizeObserver === "undefined") return undefined;
+    let last = content.scrollHeight;
+    const ro = new ResizeObserver(() => {
+      const h = content.scrollHeight;
+      if (h > last && atBottomRef.current) el.scrollTop = el.scrollHeight;
+      last = h;
+    });
+    ro.observe(content);
+    return () => ro.disconnect();
+    // `hasContent`: the wrapper is not rendered while the first page loads, so
+    // the observer is attached once there is something to watch.
+  }, [scrollerRef, contentRef, hasContent]);
+
+  /** The thread moved the reader to the bottom itself (a follow, a send). */
+  const pinned = React.useCallback(() => {
+    atBottomRef.current = true;
+    setAtBottom(true);
+    setUnseen(0);
+  }, []);
+
   const jump = React.useCallback(() => {
     const el = scrollerRef.current;
     if (!el) return;
@@ -126,5 +157,5 @@ export function useLatestTracker<T extends { message_id: string }>(
     setUnseen(0);
   }, [scrollerRef, reduced]);
 
-  return { atBottom, unseen, onScroll, jump };
+  return { atBottom, unseen, onScroll, jump, pinned };
 }

@@ -67,7 +67,7 @@ const schemas = {
   emailTestSend: z.object({ to: z.string().trim().email().max(254), purpose: z.string().trim().min(1).max(64).optional() }).strict(),
   channel: z.object({ name: z.string().min(1), kind: z.enum(["DEPARTMENT", "PROJECT", "DOSSIER", "DIRECT", "CLIENT"]).optional(), dossier_id: z.string().guid().optional().nullable(), client_id: z.string().guid().optional().nullable(), topic: z.string().optional(), member_ids: z.array(z.string().guid()).optional() }),
   member: z.object({ user_id: z.string().guid(), member_role: z.enum(["OWNER", "ADMIN", "MEMBER"]).optional() }),
-  message: z.object({ body: z.string().optional(), media_vault_id: z.string().guid().optional().nullable(), reply_to: z.string().guid().optional().nullable(), attachments: z.array(postedAttachment).optional() }),
+  message: z.object({ body: z.string().optional(), media_vault_id: z.string().guid().optional().nullable(), reply_to: z.string().guid().optional().nullable(), attachments: z.array(postedAttachment).optional(), client_ref: z.string().guid().optional().nullable() }),
   scheduled: z.object({ request_id: z.string().guid(), body: z.string().max(10000).default(""), attachments: z.array(scheduledAttachment).max(20).default([]), reply_to: z.string().guid().nullable().optional(), send_at: z.string().datetime({ offset: true }), timezone: z.string().min(1).max(100) }).strict(),
   reschedule: z.object({ send_at: z.string().datetime({ offset: true }), timezone: z.string().min(1).max(100) }).strict(),
   // An edit changes the words only; attachments are never edited (C4).
