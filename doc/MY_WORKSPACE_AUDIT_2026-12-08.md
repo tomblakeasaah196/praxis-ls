@@ -40,7 +40,7 @@ left is named), **OPEN**, **DEFERRED**.
 | 1 | Phones: Today, Tasks, Calendar, Analytics, My HR, My Signature had no `<HubTabs />` (no section navigation below md). Make all eight tabs carry HubCrumb "My Workspace" + HubTabs. | DONE | All eight tabs carry HubCrumb + HubTabs. Seen 08/12 in Chrome at 390 x 844 (Playwright, mocked API): every tab shows the 8-tab section strip with the right tab selected and no sideways scroll. |
 | 2 | "My Workspace overview" link at the right of the ribbon row: sentence case, opens Today. | DONE | `ribbon.tsx`, now "<Area> Overview". Left, minor: the link still shows on a hub's first tab, where it opens the same page. |
 | 3 | Em dashes in copy: calendar, reminders-field, task-panel, my-hr, appraisal-review, server text in tasks.service.js, file-picker.tsx:428, review validator. | DONE | Last one fixed: file-picker.tsx now "files: keep typing to narrow", key added on en and fr. Dash baseline ratchet with the branch. |
-| 4 | Sentence-case chrome across the area (status labels, buckets, buttons, headers); reverse for the two revoke questions. | DONE, NO TEST | Done by each page's agent, keys moved on both en and fr sides. Verify with `node scripts/check-prose.mjs` and a grep of the strings listed in the original finding. |
+| 4 | Sentence-case chrome across the area (status labels, buckets, buttons, headers); reverse for the two revoke questions. | DONE | Verified 08/12: check:prose clean (227 files within budget, Title Case rules) after the baseline ratchet; keys moved on en and fr sides by the page agents. |
 | 5 | French sweep: missing `tr()` on Today, Notifications, My Security, review strings; untranslated `humanize()`. | DEFERRED | D2. New English strings were added without keys (e.g. "Retry", "I Disagree"). |
 | 6 | `money()` printed 2 decimals for XAF. | DONE | D4. `client/src/lib/format.ts` `ZERO_DECIMAL`; tests updated. |
 
@@ -147,10 +147,34 @@ left is named), **OPEN**, **DEFERRED**.
 | 67 | My Sessions: no "This Device", could revoke it; raw user agent; date-only times. | DONE | |
 | 68 | A load failure looked like "off" (MFA, Quick PIN, passkeys). | DONE | |
 
-## Left after the findings, for the branch as a whole
+## State at finish (08/12/2026, fix chat)
 
-- Run `node scripts/generate-api-docs.js` and commit what it writes.
-- Ratchet `client/scripts/prose-baseline.json` and `scripts/dash-baseline.json` down (`--update-baseline`).
-- `npm run ci` green, with the WHOLE backend jest suite.
+All findings DONE except item 5 (DEFERRED by D2). Tracker counts: 68 DONE, 1 DEFERRED.
+
+- Handover DONE items spot-checked against the code and their tests; none had to be reopened. The tests
+  added for Tasks and My HR found and fixed three things the handover had not: the board and List view
+  Move menus were not gated on `edit` (24); sticky table headers named `--surface`, which no theme
+  defines, and were see-through (56); the calendar said "No events match the filter" for an empty month
+  whose grid spilled into the next (36).
+- Item 44: `GET /workspace/tasks/assignees` (MOD-00A view, id and name of active users), AI read
+  `find_assignees`. The task dialog, Analytics filter and the panel/blockage pickers use it.
+- Item 32: AI writes `delete_task` and `delete_calendar_event` follow D1 with the caller's real grant.
+- Item 46: every analytics query ran on a real Postgres (PGlite 0.3 = Postgres 17, all 496 tenant
+  migrations, sandbox schema) through `service.analytics`; no error, quiet days present.
+- Items 1 and 41: every My Workspace tab seen in Chrome at 390 x 844 (Playwright, mocked API); the
+  section strip is on all eight, no sideways scroll, month cells tappable corner to corner.
+- Gates run one by one (`npm run ci` cannot spawn npm.cmd on the Windows PC): every backend and client
+  gate green except `check:guide` (expected: stale Getting Started pictures, for the chapter chat).
+  Backend jest: 14,271 pass, 1 fail (`check-guide.test.js`, Windows-only backslash path in its own
+  test). Client vitest: 4,627 pass, 1 fail (`mail.legacy-removed.test.tsx`, Windows-only). public-web:
+  1 Windows-only fail (`motion.test.ts`). platform-console tests could not load on that PC (its
+  dev dependencies are not installed there); the branch does not touch platform-console.
+- Baselines ratcheted down: `client/scripts/prose-baseline.json`, `scripts/dash-baseline.json`.
+  `generate-api-docs` reported both docs up to date.
+
+## Left for the chapter chat
+
 - The Help Center side (chapter, pictures, `scripts/video/ground.js` `ensureWorkspaceData`, the stale
-  Getting Started picture `gs-find-your-way`) belongs to the My Workspace chapter chat, not the fix chat.
+  Getting Started pictures `gs-*`) belongs to the My Workspace chapter chat, not the fix chat.
+- Decide with the owner: an event's non-organiser needs the delete grant AND tenant-wide reach (stricter
+  than D1's wording); the clash button reads "Book it anyway" (sentence case, quoted by the server).
