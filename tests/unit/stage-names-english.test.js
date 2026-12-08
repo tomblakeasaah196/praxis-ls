@@ -65,6 +65,21 @@ describe("English stage names (OUT-3)", () => {
     expect(portal.sql.some((q) => /mi\.label_en AS milestone_label_en/.test(q))).toBe(true);
   });
 
+  it("Milestones attribution: each slow stage carries label_en without splitting the stage", async () => {
+    // The Delay Attribution table on /operations/milestones showed the French name
+    // to English readers: the API sent only `label`. `label_en` is an AGGREGATE, not
+    // a GROUP BY column, because a stage whose English name is blank on some files
+    // and filled on others would otherwise become two lines for the same stage.
+    const repo = require("../../src/modules/operations/milestone/milestone.repo");
+    const c = fakeClient([]);
+    await repo.attributionByStage(c, {});
+    const stmt = c.sql.find((q) => /FROM milestone_instance mi/.test(q));
+    expect(stmt).toMatch(/MAX\(mi\.label_en\) AS label_en/);
+    const groupBy = stmt.slice(stmt.indexOf("GROUP BY"), stmt.indexOf("ORDER BY"));
+    expect(groupBy).toMatch(/mi\.code, mi\.label,/);
+    expect(groupBy).not.toMatch(/label_en/);
+  });
+
   it("Client 360: the Operations tab's files carry current_milestone_en", () => {
     // clientDossier runs a dozen reads through other services; the one that
     // matters here is its dossiers statement, so it is read from the source.

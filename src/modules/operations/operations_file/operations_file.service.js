@@ -407,11 +407,35 @@ const sameDay = (a, b) => {
  * press of Recalculate — whereas a rejected save loses the correction the
  * operator just made. Logged with the dossier ref so a persistent failure is
  * findable rather than silent.
+ *
+ * ── THE PROMISE MOVES THE SLA STAGE, THE ETA DOES NOT ───────────────────────
+ *
+ * Re-planning alone was not enough for the PROMISE. The SLA stage's own
+ * `planned_due` is stamped from the file's date when the chain opens, and the
+ * scheduler takes that stamped date over the file's new one (`lockedStage
+ * .plannedDue || targetDate`), so a corrected delivery date saved on the file
+ * moved nothing on the chain: the screen kept showing the old commitment. A
+ * moved promise therefore goes through `milestones.moveCommitment`, which moves
+ * the SLA stage, keeps the history and re-plans.
+ *
+ * An ETA is the carrier's estimate and is deliberately NOT a commitment. Moving
+ * the SLA stage for a late vessel would turn the carrier's delay into ours
+ * (0679), so an ETA-only change keeps the plain re-plan. So does CLEARING the
+ * promise: there is no new date to pin the stage to.
  */
 async function rescheduleOnTargetChange(client, { before, after, actor }) {
   const moved = TARGET_DATES.filter((k) => !sameDay(before[k], after[k]));
   if (!moved.length) return;
   try {
+    if (moved.includes("promised_delivery_date") && after.promised_delivery_date) {
+      await milestones.moveCommitment(client, {
+        dossierId: after.dossier_id,
+        date: new Date(after.promised_delivery_date).toISOString().slice(0, 10),
+        source: "FILE_FORM",
+        actor,
+      });
+      return;
+    }
     await milestones.recalculate(client, {
       dossierId: after.dossier_id,
       trigger: "TARGET_CHANGED",

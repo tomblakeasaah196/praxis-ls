@@ -119,6 +119,17 @@ const saveAssumptions = z.object({ assumptions: z.array(assumption).max(40) });
 
 const recalculate = z.object({ trigger: z.enum(["MANUAL", "TARGET_CHANGED"]).optional() });
 
+/**
+ * Moving the delivery promise (15060). The reason is required and trimmed: a
+ * promise made to a client does not move without somebody saying why, and
+ * "  " must not count. 500 matches `reopen` and the cause note beside it.
+ * `.strict()` so a stray field (a client email, say) is refused, not ignored.
+ */
+const committedDate = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "enter a date as YYYY-MM-DD"),
+  reason: z.string().trim().min(3, "say why the date is moving").max(500),
+}).strict();
+
 // F14: these are intentionally separate from operational cause/health fields.
 // Empty strings are accepted so staff can clear previously published copy.
 const publicDetails = z.object({
@@ -129,7 +140,8 @@ const publicDetails = z.object({
 
 // AI-facing: the stage instance is in the URL for HTTP, in the payload for the copilot.
 const aiAdvance = advance.extend({ milestone_instance_id: z.string().guid() });
-const schemas = { publishTemplate, instantiate, advance, aiAdvance, reopen, addStage, renameStage, recalculate, saveAssumptions, publicDetails };
+const aiCommittedDate = committedDate.extend({ dossier_id: z.string().guid() });
+const schemas = { publishTemplate, instantiate, advance, aiAdvance, reopen, addStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
 module.exports = {
   publishTemplate: mw("publishTemplate"),
@@ -139,6 +151,7 @@ module.exports = {
   addStage: mw("addStage"),
   renameStage: mw("renameStage"),
   recalculate: mw("recalculate"),
+  committedDate: mw("committedDate"),
   saveAssumptions: mw("saveAssumptions"),
   publicDetails: mw("publicDetails"),
   schemas,

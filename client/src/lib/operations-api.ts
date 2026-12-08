@@ -1523,6 +1523,67 @@ export const listMilestoneTemplates = () =>
   tenant<MilestoneTemplate[]>("/milestones/templates");
 export const milestonesByDossier = (dossierId: string) =>
   tenant<MilestoneInstance[]>(`/milestones/dossier/${dossierId}`);
+
+/**
+ * The committed delivery date of a file, with everything the Change Date box
+ * needs: whether it can be changed, who the client is and who in the client can
+ * be written to, and the history of every change.
+ *
+ * `committed_date` is the SLA stage's own date (what the client was promised),
+ * `original_date` the first promise (never moves), `forecast_date` what the
+ * engine now expects. `blocked_by` names why a change is refused: a chain with
+ * no SLA stage or with two of them, or a delivery already complete.
+ */
+export type MilestoneCommitment = {
+  dossier_id: string;
+  ref: string;
+  committed_date: string | null;
+  forecast_date: string | null;
+  original_date: string | null;
+  stage: {
+    milestone_instance_id: string;
+    code: string;
+    label_fr: string | null;
+    label_en: string | null;
+    status: string;
+  } | null;
+  can_change: boolean;
+  blocked_by: "NO_CHAIN" | "NO_SLA_STAGE" | "SEVERAL_SLA_STAGES" | "DELIVERED" | null;
+  blocked_message: string | null;
+  opened_on: string | null;
+  client: {
+    client_id: string;
+    name: string | null;
+    language: "en" | "fr" | null;
+    contacts: {
+      contact_id: string;
+      name: string;
+      email: string;
+      is_primary: boolean;
+      language: string | null;
+    }[];
+  } | null;
+  history: {
+    id: string;
+    occurred_at: string;
+    old_date: string | null;
+    new_date: string;
+    reason: string | null;
+    source: "MILESTONES" | "FILE_FORM" | "AI";
+    changed_by_name: string | null;
+  }[];
+};
+export const milestoneCommitment = (dossierId: string) =>
+  tenant<MilestoneCommitment>(`/milestones/dossier/${dossierId}/commitment`);
+/** Move the committed delivery date. The reason is required and is never sent to the client. */
+export const changeCommittedDate = (
+  dossierId: string,
+  body: { date: string; reason: string },
+) =>
+  tenant<MilestoneCommitment>(`/milestones/dossier/${dossierId}/committed-date`, {
+    method: "PUT",
+    body,
+  });
 export type MilestoneStatus = "PENDING" | "IN_PROGRESS" | "DONE" | "BLOCKED";
 
 /**

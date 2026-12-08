@@ -28,6 +28,7 @@ import { num } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
 import * as api from "@/lib/operations-api";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
+import { stageLabel } from "@/lib/stage-name";
 
 type TierRow = {
   owner_tier: api.OwnerTier;
@@ -46,7 +47,9 @@ type TierRow = {
 };
 type StageRow = {
   code: string;
+  /** The stage's French name; `label_en` is its English one. */
   label?: string | null;
+  label_en?: string | null;
   owner_tier: api.OwnerTier;
   owner_name?: string | null;
   owner_name_fr?: string | null;
@@ -170,7 +173,7 @@ export function MilestoneAttribution() {
           <TBody>
             {stages.map((s) => (
               <TR key={s.code + s.owner_tier + (s.service_en || "")}>
-                <TD>{s.label || s.code}</TD>
+                <TD>{stageLabel(s.label, s.label_en) || s.code}</TD>
                 <TD className="micro">{s.service_en || s.service_fr || "—"}</TD>
                 <TD className="micro">
                   {s.owner_name || owners.label(s.owner_tier)}

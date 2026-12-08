@@ -23,11 +23,13 @@
 "use strict";
 
 const mockRecalculate = jest.fn();
+const mockMoveCommitment = jest.fn();
 const mockApplyValues = jest.fn();
 const mockResolveMany = jest.fn();
 
 jest.mock("../../src/modules/operations/milestone/milestone.service", () => ({
   recalculate: (...a) => mockRecalculate(...a),
+  moveCommitment: (...a) => mockMoveCommitment(...a),
   instantiate: jest.fn(),
 }));
 jest.mock(
@@ -77,26 +79,48 @@ async function update(patch, after = {}) {
 beforeEach(() => {
   jest.restoreAllMocks();
   mockRecalculate.mockReset().mockResolvedValue({ changed: 3 });
+  mockMoveCommitment.mockReset().mockResolvedValue({ moved: true, changed: 3 });
   mockApplyValues.mockReset().mockResolvedValue({ patch: {} });
   mockResolveMany.mockReset().mockResolvedValue(new Map());
 });
 
 describe("moving the target date re-plans the chain", () => {
-  test("a new promised delivery date fires TARGET_CHANGED", async () => {
+  test("a new promised delivery date moves the commitment, which re-plans", async () => {
+    // Re-planning alone left the SLA stage on its stamped date (the scheduler
+    // takes that over the file's new one), so the screen kept the old
+    // commitment. The promise now goes through moveCommitment, which moves the
+    // stage, writes the history row and re-plans in one step.
     await update({ promised_delivery_date: "2026-09-25" });
-    expect(mockRecalculate).toHaveBeenCalledTimes(1);
-    expect(mockRecalculate.mock.calls[0][1]).toMatchObject({
+    expect(mockMoveCommitment).toHaveBeenCalledTimes(1);
+    expect(mockMoveCommitment.mock.calls[0][1]).toMatchObject({
       dossierId: "d-1",
-      trigger: "TARGET_CHANGED",
+      date: "2026-09-25",
+      source: "FILE_FORM",
     });
+    // No second, separate re-plan on top: moveCommitment does it.
+    expect(mockRecalculate).not.toHaveBeenCalled();
   });
 
-  test("so does a new ETA — it is rule 2 of the same cascade", async () => {
+  test("the file's form never supplies a reason, so none is invented", async () => {
+    await update({ promised_delivery_date: "2026-09-25" });
+    expect(mockMoveCommitment.mock.calls[0][1].reason).toBeUndefined();
+  });
+
+  test("a new ETA re-plans but does NOT move the commitment", async () => {
     // The engine falls back to the carrier's estimate when there is no promise, so
-    // an ETA correction moves the horizon on exactly those files.
+    // an ETA correction moves the horizon on exactly those files. It is not the
+    // client's promise: moving the SLA stage for a late vessel would turn the
+    // carrier's delay into ours (0679).
     await update({ eta: "2026-09-06" });
     expect(mockRecalculate).toHaveBeenCalledTimes(1);
     expect(mockRecalculate.mock.calls[0][1].trigger).toBe("TARGET_CHANGED");
+    expect(mockMoveCommitment).not.toHaveBeenCalled();
+  });
+
+  test("an ETA edit alongside the promise still moves the commitment once", async () => {
+    await update({ promised_delivery_date: "2026-09-25", eta: "2026-09-06" });
+    expect(mockMoveCommitment).toHaveBeenCalledTimes(1);
+    expect(mockRecalculate).not.toHaveBeenCalled();
   });
 
   test("setting a promise for the first time counts as a move", async () => {
@@ -111,10 +135,11 @@ describe("moving the target date re-plans the chain", () => {
       { id: "d-1", patch: { promised_delivery_date: "2026-09-25" }, actor: {} },
     );
     // This is the case the new field creates: files that have never had one.
-    expect(mockRecalculate).toHaveBeenCalledTimes(1);
+    expect(mockMoveCommitment).toHaveBeenCalledTimes(1);
+    expect(mockMoveCommitment.mock.calls[0][1].date).toBe("2026-09-25");
   });
 
-  test("clearing it counts too — the horizon falls back to the ETA", async () => {
+  test("clearing it re-plans only: there is no new date to pin the stage to", async () => {
     jest.spyOn(repo, "get").mockResolvedValue({ ...DOSSIER });
     jest
       .spyOn(repo, "update")
@@ -124,11 +149,12 @@ describe("moving the target date re-plans the chain", () => {
       { id: "d-1", patch: { promised_delivery_date: null }, actor: {} },
     );
     expect(mockRecalculate).toHaveBeenCalledTimes(1);
+    expect(mockMoveCommitment).not.toHaveBeenCalled();
   });
 
   test("the actor travels, so the rebaseline log names who moved the date", async () => {
     await update({ promised_delivery_date: "2026-09-25" });
-    expect(mockRecalculate.mock.calls[0][1].actor).toEqual({ user_id: "u-1" });
+    expect(mockMoveCommitment.mock.calls[0][1].actor).toEqual({ user_id: "u-1" });
   });
 });
 
@@ -139,6 +165,7 @@ describe("what does NOT trigger a re-plan", () => {
     // was shown.
     await update({ vessel_flight: "MSC ARUSHI" });
     expect(mockRecalculate).not.toHaveBeenCalled();
+    expect(mockMoveCommitment).not.toHaveBeenCalled();
   });
 
   test("the same date sent again in a different shape", async () => {
@@ -147,6 +174,7 @@ describe("what does NOT trigger a re-plan", () => {
     // untouched form would look like a change.
     await update({ promised_delivery_date: new Date("2026-09-10T00:00:00Z") });
     expect(mockRecalculate).not.toHaveBeenCalled();
+    expect(mockMoveCommitment).not.toHaveBeenCalled();
   });
 
   test("a timestamp on the same day", async () => {
@@ -161,7 +189,7 @@ describe("a chain that cannot be re-planned does not fail the save", () => {
     // the next advance or a press of Recalculate fixes them — whereas a rejected
     // save loses the correction the operator just made.
     const warn = jest.spyOn(logger, "warn").mockImplementation(() => {});
-    mockRecalculate.mockRejectedValue(new Error("scheduler unavailable"));
+    mockMoveCommitment.mockRejectedValue(new Error("scheduler unavailable"));
 
     const row = await update({ promised_delivery_date: "2026-09-25" });
 

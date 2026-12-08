@@ -658,8 +658,192 @@ async function updatePublicDetails(client, { instanceId, details, actor = {} }) 
 /** The shipped default chain for a service type — drift comparison + restore. */
 const listSystemDefault = (client, serviceTypeId) => repo.systemDefaultStages(client, serviceTypeId);
 
+/* ── The committed delivery date ────────────────────────────────────────── */
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The ONE stage the client's promise is pinned to.
+ *
+ * A chain with exactly one SLA stage has an unambiguous committed date. Two
+ * (WAREHOUSING and BUSINESS_REPRESENTATION carry two) means "the delivery date"
+ * is not a single thing, and moving one while leaving the other would invent a
+ * rule nobody agreed. Those chains are refused rather than guessed at.
+ */
+function soleLock(rows) {
+  const locks = rows.filter((r) => r.is_target_lock);
+  return locks.length === 1 ? locks[0] : null;
+}
+
+/** Why the date cannot be changed here, or null when it can. */
+function commitmentBlock(rows, lock) {
+  if (!rows.length) return "NO_CHAIN";
+  if (!lock) return rows.some((r) => r.is_target_lock) ? "SEVERAL_SLA_STAGES" : "NO_SLA_STAGE";
+  if (lock.status === "DONE") return "DELIVERED";
+  return null;
+}
+
+const BLOCK_MESSAGE = {
+  NO_CHAIN: "This file has no milestones yet, so there is no committed date to change.",
+  NO_SLA_STAGE: "This file's milestones have no delivery commitment to change.",
+  SEVERAL_SLA_STAGES: "This file has more than one commitment stage, so its date cannot be changed from here.",
+  DELIVERED: "The delivery stage is already complete, so its date can no longer be changed.",
+};
+
+/**
+ * Everything the Milestones screen's committed-date strip and its Change Date box
+ * need, in one read: the date, whether it can be changed, who the client is and
+ * who in the client can be written to, and the history.
+ *
+ * Returns null for a file that does not exist (the controller answers 404).
+ */
+async function commitment(client, { dossierId }) {
+  const ctx = await repo.commitmentContext(client, dossierId);
+  if (!ctx) return null;
+  const rows = await repo.listByDossier(client, dossierId);
+  const lock = soleLock(rows);
+  const block = commitmentBlock(rows, lock);
+  const [contacts, history] = await Promise.all([
+    repo.clientContacts(client, ctx.client_id),
+    repo.commitmentHistory(client, dossierId),
+  ]);
+  return {
+    dossier_id: ctx.dossier_id,
+    ref: ctx.ref,
+    committed_date: lock ? isoDate(lock.planned_due) : isoDate(ctx.promised_delivery_date),
+    forecast_date: lock ? isoDate(lock.forecast_due) : null,
+    original_date: lock ? isoDate(lock.baseline_due) : null,
+    stage: lock
+      ? {
+        milestone_instance_id: lock.milestone_instance_id, code: lock.code,
+        label_fr: lock.label, label_en: lock.label_en || null, status: lock.status,
+      }
+      : null,
+    can_change: block === null,
+    blocked_by: block,
+    blocked_message: block ? BLOCK_MESSAGE[block] : null,
+    opened_on: isoDate(ctx.created_at),
+    client: ctx.client_id
+      ? {
+        client_id: ctx.client_id,
+        name: ctx.client_name || null,
+        language: ctx.client_language === "fr" ? "fr" : ctx.client_language === "en" ? "en" : null,
+        contacts,
+      }
+      : null,
+    history: history.map((h) => ({
+      id: h.milestone_commitment_change_id,
+      occurred_at: h.occurred_at,
+      old_date: isoDate(h.old_date),
+      new_date: isoDate(h.new_date),
+      reason: h.reason || null,
+      source: h.source,
+      changed_by_name: h.changed_by_name || null,
+    })),
+  };
+}
+
+/**
+ * Move the delivery commitment and re-forecast the chain behind it.
+ *
+ * The SLA stage's `planned_due` IS the commitment (`resolveTarget` and the
+ * scheduler both take it over the file's own date once it is stamped), so moving
+ * the commitment means moving that row, not only the file's field. That is why
+ * editing the date on the file's form used to change nothing on the chain.
+ *
+ * `baseline_due` is deliberately untouched: it is the first promise, and the
+ * history table keeps every date after it. `recalculate` then judges the
+ * delivery stage against the NEW date (owner, 08/12/2026), so a file moved
+ * later stops being "at risk" and one moved earlier can become so.
+ *
+ * Quiet when there is nothing to pin (no chain, not exactly one SLA stage, or the
+ * stage is already DONE): the file's form saves its date whatever the chain looks
+ * like, so this falls back to the ordinary re-forecast instead of failing a save
+ * that was valid. `changeCommittedDate` is the strict caller.
+ */
+async function moveCommitment(client, { dossierId, date, reason = null, source = "FILE_FORM", actor = {} }) {
+  const rows = await repo.listByDossier(client, dossierId);
+  const lock = soleLock(rows);
+  const old = lock ? isoDate(lock.planned_due) : null;
+  if (!lock || lock.status === "DONE" || !ISO_DAY.test(String(date || "")) || old === date) {
+    const r = await recalculate(client, { dossierId, trigger: "TARGET_CHANGED", actor });
+    return { moved: false, changed: r.changed, meta: r.meta };
+  }
+
+  return atomically(client, async () => {
+    await repo.updateInstance(client, lock.milestone_instance_id, { planned_due: date, due_date: date });
+    const who = actor.user_id ? await resolveActorId(client, actor.user_id) : null;
+    const name = actor.display_name || actor.email || null;
+    await repo.insertCommitmentChange(client, {
+      dossier_id: dossierId,
+      milestone_instance_id: lock.milestone_instance_id,
+      old_date: old,
+      new_date: date,
+      reason: reason ? String(reason).trim() : null,
+      source,
+      changed_by: who,
+      changed_by_name: name,
+    });
+    const r = await recalculate(client, { dossierId, trigger: "TARGET_CHANGED", actor });
+    const entityRef = "dossier:" + dossierId;
+    // The reason is in the audit row (a reviewer asks "why") and in the history
+    // table, and in NEITHER the event nor anything a client can read.
+    await emitEvent(client, {
+      eventTypeKey: events.COMMITTED_DATE_CHANGED, moduleKey: events.MODULE,
+      entityRef, actorUserId: actor.user_id || null,
+      payload: { old_date: old, new_date: date, source },
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.COMMITTED_DATE_CHANGED,
+      moduleKey: events.MODULE, entityRef,
+      before: { committed_date: old }, after: { committed_date: date, reason: reason ? String(reason).trim() : null, source },
+    });
+    return { moved: true, old_date: old, new_date: date, changed: r.changed, meta: r.meta };
+  });
+}
+
+/**
+ * Change a file's committed delivery date from the Milestones screen (or Praxis
+ * AI, after the person confirmed). Strict: it refuses, with a reason a person can
+ * act on, whenever it cannot move the commitment.
+ *
+ * A reason is required: moving a promise made to a client is a decision somebody
+ * may later ask about. There is no approval step (owner, 08/12/2026); the history
+ * and the audit row are what answer for it.
+ */
+async function changeCommittedDate(client, { dossierId, date, reason, source = "MILESTONES", actor = {} }) {
+  if (!ISO_DAY.test(String(date || "")) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+    throw new AppError("VALIDATION_ERROR", "Enter the new delivery date as a real date.", 422, { date: ["invalid"] });
+  }
+  const why = String(reason || "").trim();
+  if (why.length < 3) {
+    throw new AppError("REASON_REQUIRED", "Say why the delivery date is moving.", 422, { reason: ["required"] });
+  }
+  const ctx = await repo.commitmentContext(client, dossierId);
+  if (!ctx) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+
+  const rows = await repo.listByDossier(client, dossierId);
+  const lock = soleLock(rows);
+  const block = commitmentBlock(rows, lock);
+  if (block) throw new AppError(block, BLOCK_MESSAGE[block], 422);
+
+  if (isoDate(lock.planned_due) === date) {
+    throw new AppError("SAME_DATE", "That is already the committed delivery date.", 422, { date: ["unchanged"] });
+  }
+  if (date < isoDate(ctx.created_at)) {
+    throw new AppError("DATE_BEFORE_OPENING", "The delivery date cannot be before the file was opened.", 422, { date: ["too early"] });
+  }
+
+  return atomically(client, async () => {
+    await repo.setPromisedDate(client, dossierId, date);
+    await moveCommitment(client, { dossierId, date, reason: why, source, actor });
+    return commitment(client, { dossierId });
+  });
+}
+
 module.exports = {
   publishTemplate, activateTemplate, instantiate, advance, reopen, addStage, renameStage, recalculate, updatePublicDetails,
+  commitment, changeCommittedDate, moveCommitment,
   getTemplate, listTemplates, listByDossier, listAssumptions, listSystemDefault, saveAssumptions, attribution,
   resolveTarget, resolveCalendar, resolvePolicy,
   MIN_STAGES, MAX_STAGES,

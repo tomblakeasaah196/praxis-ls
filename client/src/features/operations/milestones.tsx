@@ -36,6 +36,7 @@ import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { num, dateTimeFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
+import { stageLabel } from "@/lib/stage-name";
 import { MilestoneOwnersDialog } from "@/features/masterdata/milestone-owners-dialog";
 import { MilestoneChain } from "./milestone-chain";
 import { MilestoneAttribution } from "./milestone-attribution";
@@ -52,9 +53,16 @@ const TAB_ITEMS: TabItem[] = [
 
 /* ── The template register ──────────────────────────────────────────────── */
 
+/** The stage's name in the language the reader is NOT using, or "" when there is
+ *  only one name. Shown beneath the main one so both stay findable. */
+function otherName(s: api.MilestoneStage): string {
+  const main = stageLabel(s.label_fr, s.label_en);
+  return [s.label_fr, s.label_en].find((v) => v && v !== main) || "";
+}
+
 /** One stage row, rendered with a plain-English gloss per field — the part
  *  that turns the register from an id list into something readable. */
-function StageRows({ stages }: { stages: api.MilestoneStage[] }) {
+export function StageRows({ stages }: { stages: api.MilestoneStage[] }) {
   // The tenant's owner registry (14400), so this register reads the party's name
   // and not the stored code.
   const owners = useMilestoneOwners();
@@ -81,9 +89,12 @@ function StageRows({ stages }: { stages: api.MilestoneStage[] }) {
               <td className="num px-3 py-1.5 text-muted-foreground">{s.stage_seq ?? i + 1}</td>
               <td className="num px-3 py-1.5 font-medium">{s.code}</td>
               <td className="px-3 py-1.5">
-                {s.label_fr || s.label_en || "—"}
-                {s.label_en && s.label_en !== s.label_fr && (
-                  <span className="block text-[11px] text-muted-foreground">{s.label_en}</span>
+                {/* The reader's language first, the other beneath it when it
+                    differs (08/12/2026: this register put French first for
+                    everyone). */}
+                {stageLabel(s.label_fr, s.label_en) || "—"}
+                {otherName(s) && (
+                  <span className="block text-[11px] text-muted-foreground">{otherName(s)}</span>
                 )}
               </td>
               {/* Offset: how many days after the previous stage the due date
