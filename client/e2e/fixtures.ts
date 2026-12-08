@@ -92,7 +92,10 @@ function threads(n: number) {
  */
 const NAV_ACCESS = (() => {
   const byGroup: Record<string, string[]> = {
-    monitor: ["MOD-00A", "MOD-64", "MOD-74", "MOD-78"],
+    // Smart Comms is one switch per tab since 08/12/2026: Chat 64T, Calls 64V,
+    // Email Setup 64S, Client Inbox 64C, Mail 72. MOD-64 is the Vault's
+    // Documents & Signatures and sits in configure, as the catalogue files it.
+    monitor: ["MOD-00A", "MOD-64T", "MOD-64V", "MOD-64S", "MOD-64C", "MOD-72", "MOD-74", "MOD-78"],
     engage: [
       "MOD-20",
       "MOD-21",
@@ -143,6 +146,7 @@ const NAV_ACCESS = (() => {
       "MOD-09",
       "MOD-10",
       "MOD-63",
+      "MOD-64",
       "MOD-65",
       "MOD-66",
       "MOD-67",
