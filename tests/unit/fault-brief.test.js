@@ -128,7 +128,7 @@ describe("a fault that came back", () => {
               resolved_pr: 721,
               resolved_pr_url: "https://github.com/o/r/pull/721",
               resolved_commit: "abcdef0123456789",
-              resolved_release: "abcdef0123456789",
+              resolved_release: "25c421d03ec9aaaa",
               reopened_at: "2026-12-07T22:46:45Z",
               reopened_release: "e9854c01762d",
               reopened_how: "occurrence",
@@ -143,6 +143,10 @@ describe("a fault that came back", () => {
     expect(text).toMatch(/add a test that fails on main as it is and would have caught the return/);
     expect(text).toContain("Resolved when PR #721 was deployed (https://github.com/o/r/pull/721, commit abcdef012345)");
     expect(text).toContain("Came back 07/12/2026 22:46 UTC on build e9854c01762d");
+    // The history's release is the build the fault was last seen on, never the fix's
+    // build: the live brief of 08/12 called it "running", which read as the deployed fix.
+    expect(text).toContain("commit abcdef012345), last seen on build 25c421d03ec9.");
+    expect(text).not.toMatch(/running/);
   });
 });
 
