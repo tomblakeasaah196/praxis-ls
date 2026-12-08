@@ -29,7 +29,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { dateFmt } from "@/lib/format";
+import { dateFmt, num as figure } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 
@@ -287,7 +287,7 @@ export function AppraisalReviewModal({
             {isOpen && <Pill tone="warn">{tr("Round open")}</Pill>}
             {r.overall_score != null && (
               <span className="text-sm text-muted-foreground">
-                Overall <span className="num font-semibold text-foreground">{r.overall_score}</span>
+                Overall <span className="num font-semibold text-foreground">{figure(r.overall_score)}</span>
                 {r.band ? `, ${r.band}` : ""}
               </span>
             )}
@@ -431,7 +431,7 @@ export function AppraisalReviewModal({
                               onBlur={(e) => void setWeight(l, e.target.value)}
                             />
                           ) : l.weight != null ? (
-                            `${l.weight}%`
+                            `${figure(l.weight)}%`
                           ) : (
                             "—"
                           )}
@@ -439,7 +439,7 @@ export function AppraisalReviewModal({
                         <td className="num px-3 py-1.5 text-right">
                           {num(l.self_rating) !== null ? (
                             <span className="text-foreground" title={l.self_note || undefined}>
-                              {l.self_rating}
+                              {figure(l.self_rating)}
                             </span>
                           ) : (
                             <span className="text-[11px] text-muted-foreground">{tr("Not yet")}</span>
@@ -452,7 +452,7 @@ export function AppraisalReviewModal({
                         </td>
                         <td className="num px-3 py-1.5 text-right">
                           {num(l.ai_rating) !== null ? (
-                            <span className="text-muted-foreground">{l.ai_rating}</span>
+                            <span className="text-muted-foreground">{figure(l.ai_rating)}</span>
                           ) : (
                             // In words. A zero here would read as failure.
                             <span className="text-[11px] text-muted-foreground">{reasonOf(l)}</span>
@@ -462,7 +462,7 @@ export function AppraisalReviewModal({
                           {locked ? (
                             <>
                               <span className={cn(num(l.rating) !== null ? "num font-semibold text-foreground" : "num text-muted-foreground")}>
-                                {num(l.rating) !== null ? l.rating : "—"}
+                                {figure(l.rating)}
                               </span>
                               {l.is_calibrated && (
                                 <span className="ml-1 text-[10px] text-muted-foreground" title="Set by a person">
@@ -698,7 +698,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
         </div>
         {shown && review.overall_score != null && (
           <span className="text-sm">
-            <span className="num font-semibold text-foreground">{review.overall_score}</span>
+            <span className="num font-semibold text-foreground">{figure(review.overall_score)}</span>
             {review.band ? <span className="text-muted-foreground">, {review.band}</span> : null}
           </span>
         )}
@@ -735,18 +735,18 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
                     <span className="font-medium text-foreground">{l.metric || "—"}</span>
                     {l.target_value != null && (
                       <span className="block text-[11px] text-muted-foreground">
-                        {tr("Target")} {l.target_value}
+                        {tr("Target")} {figure(l.target_value)}
                       </span>
                     )}
                     {shown && l.comments && <span className="block text-[11px] text-muted-foreground">{l.comments}</span>}
                   </td>
-                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{l.weight != null ? `${l.weight}%` : "—"}</td>
+                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{l.weight != null ? `${figure(l.weight)}%` : "—"}</td>
                   <td className="px-3 py-1.5 text-right">
                     {open ? (
                       <SelfRow line={l} onSaved={onSaved} />
                     ) : (
                       <>
-                        <span className="num text-foreground">{num(l.self_rating) !== null ? l.self_rating : "—"}</span>
+                        <span className="num text-foreground">{figure(l.self_rating)}</span>
                         {l.self_note && <span className="block text-[11px] text-muted-foreground">{l.self_note}</span>}
                       </>
                     )}
@@ -754,10 +754,10 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
                   {shown && (
                     <>
                       <td className="num px-3 py-1.5 text-right font-semibold text-foreground">
-                        {num(l.rating) !== null ? l.rating : "—"}
+                        {figure(l.rating)}
                       </td>
                       <td className="num px-3 py-1.5 text-right text-muted-foreground">
-                        {num(l.evidence_rating) !== null ? l.evidence_rating : <span className="text-[11px]">—</span>}
+                        {num(l.evidence_rating) !== null ? figure(l.evidence_rating) : <span className="text-[11px]">—</span>}
                         {workingOf({ ai_evidence: l.evidence } as api.ReviewLine) && (
                           <span className="block text-[11px]">{workingOf({ ai_evidence: l.evidence } as api.ReviewLine)}</span>
                         )}

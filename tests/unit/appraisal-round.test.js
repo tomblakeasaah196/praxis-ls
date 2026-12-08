@@ -427,6 +427,23 @@ describe("rateLine", () => {
     await review.rateLine(client, { reviewId: "r-1", appraisalId: "a-1", rating: null, actor: {} });
     expect(update(client).params[6]).toBeNull();
   });
+
+  /*
+   * Found filming My Workspace part 2 (doc/TRAINING_VIDEOS.md §7): the update also set `updated_at`, which
+   * `appraisal` has never had, so every rating a manager gave failed with "column does not exist". The fake
+   * client answers any SQL, and the column gate reads only `alias.column`, so neither saw it. This reads the
+   * SET list against the table as the migrations build it.
+   */
+  it("sets only columns the appraisal table has", async () => {
+    const { buildCatalogue } = require("../../scripts/db/check-query-columns");
+    const columns = buildCatalogue().tables.get("appraisal");
+    const client = clientFor(LINE());
+    await review.rateLine(client, { reviewId: "r-1", appraisalId: "a-1", rating: 4, actor: {} });
+    const set = /\bSET\b([\s\S]*?)\bWHERE\b/.exec(update(client).sql)[1];
+    const targets = [...set.matchAll(/(\w+)\s*=/g)].map((m) => m[1]);
+    expect(targets.length).toBeGreaterThan(3);
+    for (const col of targets) expect([...columns]).toContain(col);
+  });
 });
 
 /* ── Three stages, released together ─────────────────────────────────────── */
