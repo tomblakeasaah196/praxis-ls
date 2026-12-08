@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (812)
+## All codes (813)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
