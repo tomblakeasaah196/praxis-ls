@@ -13,6 +13,7 @@
 import { useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
+import { stageLabel } from "@/lib/stage-name";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -2788,7 +2789,7 @@ export function PartyDossier({
                       <div className="min-w-[8rem] space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="micro">
-                            {ds.current_milestone || "—"}
+                            {stageLabel(ds.current_milestone, ds.current_milestone_en) || "—"}
                           </span>
                           <span className="micro">
                             {done}/{total}

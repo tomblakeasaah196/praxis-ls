@@ -25,6 +25,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
+import { stageLabel } from "@/lib/stage-name";
 import { tenant } from "@/lib/api-client";
 
 export type QTicket = {
@@ -32,6 +33,7 @@ export type QTicket = {
   dossier_id: string;
   dossier_ref?: string | null;
   milestone_label?: string | null;
+  milestone_label_en?: string | null;
   milestone_code?: string | null;
   subject: string;
   body?: string | null;
@@ -125,7 +127,7 @@ function TicketThread({
       title={t?.subject || "Query"}
       description={
         t
-          ? `${t.dossier_ref || "File"}${t.milestone_label ? ` · ${t.milestone_label}` : ""} · raised ${dateTimeFmt(t.created_at)}${t.raised_by ? ` by ${t.raised_by}` : ""}`
+          ? `${t.dossier_ref || "File"}${stageLabel(t.milestone_label, t.milestone_label_en) ? ` · ${stageLabel(t.milestone_label, t.milestone_label_en)}` : ""} · raised ${dateTimeFmt(t.created_at)}${t.raised_by ? ` by ${t.raised_by}` : ""}`
           : undefined
       }
       headerRight={
@@ -316,7 +318,9 @@ export function QTickets({ dossierId }: { dossierId?: string }) {
                   <p className="text-sm text-foreground">{t.subject}</p>
                   <p className="micro">
                     {t.dossier_ref || "—"}
-                    {t.milestone_label ? ` · ${t.milestone_label}` : ""}
+                    {stageLabel(t.milestone_label, t.milestone_label_en)
+                      ? ` · ${stageLabel(t.milestone_label, t.milestone_label_en)}`
+                      : ""}
                     {t.raised_by ? ` · ${t.raised_by}` : ""}
                   </p>
                 </div>

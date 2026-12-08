@@ -2447,6 +2447,7 @@ export type Client360 = {
     milestone_total?: number | null;
     milestone_done?: number | null;
     current_milestone?: string | null;
+    current_milestone_en?: string | null;
   }[];
   invoices: {
     invoice_id: string;
