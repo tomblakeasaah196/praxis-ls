@@ -22,8 +22,9 @@
  * a real case. The Vault's overview, documents and signatures are all gated on
  * MOD-64 — one module, three screens — while verification, compliance flags and
  * reports are MOD-66, MOD-65 and MOD-63. Counting screens makes that 3–3, and
- * the tie hands the whole Vault to `monitor`, because MOD-64 is catalogued as
- * Smart Comms. Counting modules makes it 1–3 for `configure`, which is where a
+ * the tie hands the whole Vault to `monitor`, because MOD-64 was catalogued as
+ * Smart Comms (until 08/12/2026, when each Smart Comms tab got its own key and
+ * MOD-64 moved to `configure`). Counting modules makes it 1–3 for `configure`, which is where a
  * document vault belongs. Screens are a UI decision about how to split a
  * module; modules are the authorisation surface, and that is the thing the
  * ribbon is partitioning.

@@ -1,5 +1,5 @@
 /**
- * Mail AI action catalogue (MOD-64). Declares which mail operations the copilot
+ * Mail AI action catalogue (MOD-72, the Mail tab of Smart Comms). Declares which mail operations the copilot
  * may invoke; synced into ai_action_catalogue (scripts/ai/sync-actions.js) and
  * surfaced only when AI is enabled for the tenant (EMV gate). Drafting and
  * summarizing are the copilot composing over these reads/writes: it reads a
@@ -11,7 +11,7 @@ const validator = require("./mail.validator");
 
 module.exports = {
   entity: "email_message",
-  module_key: "MOD-64",
+  module_key: "MOD-72",
   screens: [],
   reads: [
     // Scoped to the person asking, exactly as GET /mail/connections is. A

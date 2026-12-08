@@ -50,8 +50,10 @@ describe("the modules view", () => {
   it("sets one level on several modules from different families", async () => {
     const onSet = setup();
     await userEvent.click(screen.getByRole("radio", { name: "Modules" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Final Invoice" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Dossier" }));
+    // The rows read the menu's own names (packages/shared/data/modules.js),
+    // not the catalogue's internal ones.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Finance: Invoices" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Operations: Files" }));
     await userEvent.selectOptions(
       screen.getByRole("combobox", { name: "Level for the selected modules" }),
       "full",
@@ -63,7 +65,16 @@ describe("the modules view", () => {
   it("names a Custom module's ticks behind its ⓘ", async () => {
     setup();
     await userEvent.click(screen.getByRole("radio", { name: "Modules" }));
-    expect(screen.getByRole("button", { name: "About Transit Order" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Custom: Operations: Transit Orders" })).toBeInTheDocument();
+  });
+
+  it("explains every row behind an ⓘ beside it, never inside its label (owner, 08/12/2026)", async () => {
+    setup();
+    await userEvent.click(screen.getByRole("radio", { name: "Modules" }));
+    const about = screen.getByRole("button", { name: "About Finance: Invoices" });
+    // A sibling of the checkbox's label, so the label still reads as the name alone.
+    expect(about.closest("label")).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Finance: Invoices" })).toBeInTheDocument();
   });
 });
 

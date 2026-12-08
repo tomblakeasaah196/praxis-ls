@@ -54,6 +54,8 @@ function app(tenant = "acme") {
     req.tenant = { slug: tenant };
     req.env = "live";
     req.tenantDb = (fn) => fn({ query: async () => ({ rows: [] }) });
+    // Calls are live in both modes (smartcomm.env.js): the handlers use this one.
+    req.identityDb = req.tenantDb;
     next();
   });
   a.use(router);
@@ -236,6 +238,7 @@ describe("GET /calls/capabilities (audit F10)", () => {
           return { rows: [] };
         },
       });
+      req.identityDb = req.tenantDb;
       next();
     });
     a.use(router);
@@ -243,6 +246,6 @@ describe("GET /calls/capabilities (audit F10)", () => {
     const res = await request(a).get("/calls/capabilities");
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ calls: true, can_dial: true, recording: true, settings_admin: false, can_test: false });
-    expect(rbac.readPermissions.mock.calls[0][1]).toEqual([["MOD-64", "create"], ["MOD-70", "edit"], ["MOD-64", "test"]]);
+    expect(rbac.readPermissions.mock.calls[0][1]).toEqual([["MOD-64V", "create"], ["MOD-70", "edit"], ["MOD-64V", "test"]]);
   });
 });

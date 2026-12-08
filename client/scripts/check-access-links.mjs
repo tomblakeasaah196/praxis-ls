@@ -21,6 +21,19 @@
  * Shared components (`src/components`) and the shell (`src/app`) belong to no
  * area, so there every gated destination must ask.
  *
+ * A link INSIDE the area is held too, since 08/12/2026, when the target is
+ * another module the file never names. An area is not one permission: Smart
+ * Comms is five (Chat, Mail, Client Inbox, Calls, Email Setup), Costing is
+ * costings, cash requests and reconciliation. "Same area" let a call record
+ * offer Chat and a reconciliation offer the costing to people who held neither
+ * (owner: "he should not even see the module at all"). A file that names the
+ * module (`useCan("MOD-29")`, `useCanUseModule("MOD-64T")`) is working in it
+ * and is trusted to know; any other must ask about the route.
+ *
+ * The destinations read: `navigate("/x")` and `to=` / `href=` / `route=`,
+ * written on one line or wrapped onto the next by the formatter, and
+ * `window.location.href = "/x"` / `.assign("/x")` / `.replace("/x")`.
+ *
  * ── WHAT COUNTS AS ASKING ───────────────────────────────────────────────────
  *
  * Any of these, in the same file:
@@ -121,6 +134,15 @@ function gateFor(path) {
   return null;
 }
 
+/** The distinct modules gating an area's registered screens (ungated ones aside). */
+function areaModules(base) {
+  return new Set(
+    screens
+      .filter((s) => s.module_key && (s.route === base || s.route.startsWith(base + "/")))
+      .map((s) => s.module_key),
+  );
+}
+
 /** Own-account pages every signed-in person may open (lib/route-access.ts). */
 const OWN_ACCOUNT = ["/security/my-security", "/notifications"];
 const isOwn = (p) => OWN_ACCOUNT.some((o) => clean(p) === o || clean(p).startsWith(o + "/"));
@@ -139,17 +161,24 @@ function walk(dir, out = []) {
  * `to: "/x"`, `href="/x"`, and the static head of a template literal
  * (`` `/operations/files/${id}` `` reads as `/operations/files`).
  */
-const LINK = /(navigate\(\s*|\bto=\{?\s*|\bto:\s*|\bhref=\{?\s*|\broute=\{?\s*|\broute:\s*)(["'`])(\/[^"'`]*)\2?/g;
+const LINK = /(navigate\(\s*|\bto=\{?\s*|\bto:\s*|\bhref=\{?\s*|\broute=\{?\s*|\broute:\s*|location\.href\s*=\s*|location\.(?:assign|replace)\(\s*)(["'`])(\/[^"'`]*)\2?/g;
+/** `navigate(` or `to={` at the END of a line: the formatter wrapped the
+ *  destination onto the next one, which the per-line read never saw. */
+const WRAPPED = /(navigate\(|\bto=\{|\bhref=\{|location\.(?:assign|replace)\()\s*$/;
 
 function linksIn(text) {
   const out = [];
   const lines = text.split("\n");
-  lines.forEach((line, i) => {
+  lines.forEach((raw, i) => {
+    // Join a wrapped destination back onto its call, so it reads as one line.
+    const next = lines[i + 1];
+    const line = WRAPPED.test(raw) && next !== undefined ? raw.replace(/\s*$/, "") + next.trim() : raw;
     for (const m of line.matchAll(LINK)) {
       const how = m[1].trim();
       // A destination handed to something else as data, as opposed to a
       // `navigate()` call or a `<Link to>` written out in place.
-      const asData = !/^navigate\(/.test(how) && !/<Link\b[^>]*$/.test(line.slice(0, m.index));
+      const asData =
+        !/^(navigate\(|location\.)/.test(how) && !/<Link\b[^>]*$/.test(line.slice(0, m.index));
       // The components that ask for themselves.
       if (/<(?:AccessLink|HubCrumb)\b[^>]*$/.test(line.slice(0, m.index))) continue;
       let target = m[3];
@@ -214,7 +243,13 @@ for (const { file, inFeatures } of files) {
     if (isOwn(link.target)) continue;
     const gate = gateFor(link.target);
     if (!gate) continue; // nothing gates it
-    if (home && firstSegment(link.target) === home) continue; // same area
+    // Same area, a module the file already works in: nothing to ask. Same
+    // area, a module the file never names: it asks like any other link.
+    // An area that is ONE permission (Your Workspace is MOD-00A throughout)
+    // has nothing to ask between its own screens.
+    const sameArea = home && firstSegment(link.target) === home;
+    if (sameArea && text.includes(`"${gate}"`)) continue;
+    if (sameArea && areaModules(home).size === 1) continue;
     const guarded =
       asked.some((a) => link.target === a || link.target.startsWith(a + "/") || a.startsWith(link.target + "/")) ||
       (link.asData && asksVariable) ||

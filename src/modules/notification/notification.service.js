@@ -37,7 +37,7 @@ function dayStart(value, tz, field) {
  * a half-open window of instants on the WORKPLACE clock, so "today" means the
  * tenant's today, not UTC's (a Lagos 00:30 notification is still today there).
  */
-async function mine(client, actor, q = {}) {
+async function mine(client, actor, q = {}, gate = null) {
   const query = { ...q };
   if (q.from || q.to) {
     const tz = await timezoneOf(client);
@@ -50,9 +50,10 @@ async function mine(client, actor, q = {}) {
         { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() }, tz);
     }
   }
-  return repo.mine(client, actor.user_id, query);
+  return repo.mine(client, actor.user_id, query, gate);
 }
-const summary = (client, actor) => repo.summary(client, actor.user_id);
+// `gate`: what this reader may not see (notification.access.js), or null.
+const summary = (client, actor, gate = null) => repo.summary(client, actor.user_id, gate);
 
 /**
  * Minimal branded HTML for a notification email.
@@ -483,12 +484,18 @@ function announce(recipients, notification, inserted) {
   try {
     const slug = requestContext.getTenant();
     // The row lives in this env's schema, so only this env's tabs hear it.
+    // Except Smart Comms: chat and calls are live in both modes, so a colleague's
+    // message is heard by a tab in TEST as well (smartcomm/smartcomm.env.js).
     const env = requestContext.getEnv();
-    if (!slug || !env || !inserted || !inserted.length) return;
+    const comms = notification.category === "comms";
+    if (!slug || (!env && !comms) || !inserted || !inserted.length) return;
+    const send = comms
+      ? (userId, payload) => realtime.publishToCommsUser(slug, userId, "notification:new", payload)
+      : (userId, payload) => realtime.publishToUser(slug, env, userId, "notification:new", payload);
     const byUser = new Map(recipients.map((r) => [r.userId, r]));
     for (const row of inserted) {
       const r = byUser.get(row.user_id);
-      realtime.publishToUser(slug, env, row.user_id, "notification:new", {
+      send(row.user_id, {
         notification_id: row.notification_id,
         title: notification.title,
         body: notification.body ?? null,
@@ -783,7 +790,7 @@ async function notify(client, {
 
 /** The category catalog for the Preferences UI (label + which are locked-on). */
 const listCategories = () => CATEGORIES;
-const unreadCount = async (client, actor) => ({ unread: await repo.unreadCount(client, actor.user_id) });
+const unreadCount = async (client, actor, gate = null) => ({ unread: await repo.unreadCount(client, actor.user_id, gate) });
 async function markRead(client, { id, actor }) {
   const r = await repo.markRead(client, id, actor.user_id);
   if (!r) throw new AppError("NOT_FOUND", "Notification not found or not yours", 404);

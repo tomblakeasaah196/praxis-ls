@@ -4,7 +4,8 @@
  * (access), so a family that reads "Work" here is the same set of ticks the
  * server writes for "Work" and `requirePermission` reads back.
  */
-import { access, type AccessFamily, type AccessLevel, type AccessFlags } from "@praxis/shared";
+import { access, moduleNames, type AccessFamily, type AccessLevel, type AccessFlags } from "@praxis/shared";
+import { currentLocale, tr } from "./i18n";
 import { tenant } from "./api-client";
 import { FAMILY_LABEL } from "@/app/layout/ribbon-model";
 import { fetchModules, fetchPermissions, type Grant, type Module } from "./rbac";
@@ -161,4 +162,34 @@ export function familyLevel(rows: AccessRow[], pick: (r: AccessRow) => LevelOrCu
   if (!rows.length) return "none";
   const first = pick(rows[0]);
   return rows.every((r) => pick(r) === first) ? first : "mixed";
+}
+
+/**
+ * What a permission is called, in the reader's language: the name the menu
+ * gives the screen it opens ("Smart Comms: Chat"). The words live in
+ * `@praxis/shared` (moduleNames), which the server also lays over the
+ * catalogue, so the editor and the API cannot name a row two ways. A key the
+ * shared list does not know shows the server's own name.
+ */
+export function moduleName(key: string, fallback: string): string {
+  const text = moduleNames.moduleText(key);
+  if (!text) return fallback;
+  return currentLocale().startsWith("fr") ? text.name_fr : text.name;
+}
+
+/**
+ * The ⓘ on a permission row: one sentence on what it opens, then what each
+ * level allows on it. A level the row says nothing special about reads the
+ * product-wide meaning (`LEVEL_ABOUT`), translated like every other string.
+ */
+export function moduleAbout(key: string): string {
+  const text = moduleNames.moduleText(key);
+  const fr = currentLocale().startsWith("fr");
+  const opens = text ? (fr ? text.about_fr : text.about) : "";
+  const lines = LEVELS.filter((l) => l !== "none").map((l) => {
+    const own = text?.levels[l];
+    const words = own ? (fr ? own.fr : own.en) : tr(LEVEL_ABOUT[l]);
+    return `${tr(LEVEL_LABEL[l])}: ${words}`;
+  });
+  return [opens, ...lines].filter(Boolean).join(" ");
 }

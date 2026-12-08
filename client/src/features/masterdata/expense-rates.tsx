@@ -54,6 +54,7 @@ import * as api from "@/lib/masterdata-api";
 import { vatBasisLine } from "@/lib/vat-basis";
 import { shell } from "./shared";
 import { SetRateModal, ApplyToCarriersModal } from "./rate-modals";
+import { useCanOpenRoute } from "@/lib/route-access";
 
 const DIR_TONE: Record<string, React.ComponentProps<typeof Pill>["tone"]> = {
   REVENUE: "ok",
@@ -553,6 +554,8 @@ function RateDossier({
 }) {
   const id = item.dictionary_item_id;
   const hist = useResource(() => api.dictRateHistory(id), [id]);
+  // The simulator is Commercial's (MOD-28): offered only to its holders.
+  const canOpen = useCanOpenRoute();
   const providersRes = useResource(
     () => api.listRateProviders({ active: true }),
     [],
@@ -622,17 +625,19 @@ function RateDossier({
           the real calculation lives in the Extra Charges Simulation module. The
           rate below is a reference / starting figure that still resolves for
           costing when the simulator has not been run.
-          <div className="mt-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                window.location.href = "/commercial/extra-charge-simulation";
-              }}
-            >
-              Open Extra Charges Simulation →
-            </Button>
-          </div>
+          {canOpen("/commercial/extra-charge-simulation") && (
+            <div className="mt-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  window.location.href = "/commercial/extra-charge-simulation";
+                }}
+              >
+                Open Extra Charges Simulation →
+              </Button>
+            </div>
+          )}
         </Callout>
       )}
 

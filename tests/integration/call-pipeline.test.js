@@ -68,7 +68,8 @@ jest.mock("../../src/services/tenant/registry.service", () => ({
     }
   },
 }));
-jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(), publish: jest.fn() }));
+// Calls ring the comms room (live in both modes), so the stand-in needs it too.
+jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(), publishToCommsUser: jest.fn(), publish: jest.fn() }));
 jest.mock("../../src/services/platform/ai-vendor.service", () => ({ getConfig: async () => null }));
 jest.mock("../../src/services/platform/alert-routing.service", () => ({ raise: jest.fn(async () => {}) }));
 jest.mock("../../src/modules/ai/governance/governance.service", () => ({
@@ -237,6 +238,10 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
           c.release();
         }
       };
+      // Chat and Calls run on the live schema in both modes (smartcomm.env.js),
+      // through the request's live lease. This harness has one schema, so the
+      // two are the same pool.
+      req.identityDb = req.tenantDb;
       next();
     });
     app.use(require("../../src/modules/smartcomm/smartcomm.routes").router);

@@ -2442,7 +2442,8 @@ marks:
 open: /workspace/my-security
 as: brice
 do:
-  - scroll: label "Current Password"
+  - desktop scroll: form ul
+  - phone scroll: label "Current Password"
   - fill: label "New Password" = Kribi#Port2026
   - fill: label "Confirm New Password" = Kribi#Port2026
 crop: .lux-card:has(h2:text-is("Password"))

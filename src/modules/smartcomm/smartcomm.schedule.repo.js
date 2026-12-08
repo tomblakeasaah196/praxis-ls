@@ -22,7 +22,7 @@ const sender = async (c, id, groupId) => (await c.query(`SELECT u.user_id, u.ful
  JOIN comms_group g ON g.group_id = m.group_id AND g.status = 'ACTIVE'
  WHERE u.user_id = $1 AND u.status = 'ACTIVE' AND EXISTS (
  SELECT 1 FROM user_role ur JOIN role r ON r.role_id = ur.role_id
- LEFT JOIN permission p ON p.role_id = r.role_id AND p.module_key = 'MOD-64'
+ LEFT JOIN permission p ON p.role_id = r.role_id AND p.module_key = 'MOD-64T'
  WHERE ur.user_id = u.user_id AND (r.code = 'CEO' OR p.can_create = true))`, [id, groupId])).rows[0];
 const mediaAllowed = async (c, id, groupId) => (await c.query("SELECT media_id FROM comms_media WHERE media_id = $1 AND group_id = $2", [id, groupId])).rowCount > 0;
 const vaultAllowed = async (c, id, groupId) => (await c.query("SELECT doc_id FROM document_vault WHERE doc_id = $1 AND entity_ref = $2", [id, `comms_group:${groupId}`])).rowCount > 0;

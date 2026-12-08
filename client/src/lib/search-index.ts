@@ -35,6 +35,9 @@ type RegTab = {
   title_fr: string;
   record_types: string[];
   synonyms?: string[];
+  /** The module(s) the tab shows, when it is not the host record's own: the
+   *  client 360's Messages is the Client Inbox (MOD-64C). Any one is enough. */
+  module_key?: string | string[];
 };
 
 export type PageEntry = Searchable & {
@@ -55,6 +58,8 @@ export type TabEntry = Searchable & {
   titleFr: string;
   /** The record types this tab is a tab OF — what "which one?" searches. */
   recordTypes: string[];
+  /** Offered only to a reader holding one of these (owner, 08/12/2026). */
+  modules?: string[];
 };
 
 /**
@@ -142,6 +147,7 @@ export function tabEntries(): TabEntry[] {
     title: t.title,
     titleFr: t.title_fr,
     recordTypes: t.record_types,
+    ...(t.module_key ? { modules: ([] as string[]).concat(t.module_key) } : {}),
     ...searchable(
       [t.title, t.title_fr, ...(t.synonyms ?? [])],
       t.record_types.map((r) => `${TYPE_LABEL[r]?.en ?? r} ${TYPE_LABEL[r]?.fr ?? ""}`).join(" "),

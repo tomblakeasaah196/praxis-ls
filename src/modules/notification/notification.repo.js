@@ -2,6 +2,23 @@
  *  user only ever reads/marks their OWN notifications. All SQL lives here. */
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../shared/db/query-helpers");
+const { predicate } = require("./notification.access");
+const { isSandboxClient, LIVE_SCHEMA } = require("../smartcomm/smartcomm.env");
+
+/**
+ * The bell's rows. In TEST that is the TEST rows PLUS the person's chat and
+ * call rows from LIVE, because Chat and Calls are real in both modes (owner
+ * decision, 08/12/2026, smartcomm.env.js): a colleague's message rings the bell
+ * whichever mode is on screen. Everything else in TEST stays TEST.
+ *
+ * Both schemas sit in the same database and the request's one connection can
+ * read both, so the merge is one UNION ALL and the paging, filters and totals
+ * below stay exact. The two tables are built by the same migrations, so `*`
+ * lines up column for column.
+ */
+const bellSource = (client) => (isSandboxClient(client)
+  ? `(SELECT * FROM notification UNION ALL SELECT * FROM ${LIVE_SCHEMA}.notification WHERE category = 'comms') notification`
+  : "notification");
 
 /** Escape LIKE metacharacters so a search for "100%" or "a_b" matches literally. */
 const likeEscape = (v) => String(v).replace(/[\\%_]/g, (c) => "\\" + c);
@@ -19,10 +36,13 @@ const likeEscape = (v) => String(v).replace(/[\\%_]/g, (c) => "\\" + c);
  * clamps every list to 50 rows, and a screen that counts what it was handed is
  * counting a prefix.
  */
-async function mine(client, userId, q = {}) {
+async function mine(client, userId, q = {}, gate = null) {
   const { limit, offset } = page(q);
   const params = [userId, limit, offset];
   const wh = ["user_id = $1"];
+  // Rows about a module the reader can no longer open (notification.access.js).
+  const visible = predicate(gate, params);
+  if (visible) wh.push(visible);
   const add = (sql, value) => { params.push(value); wh.push(sql.replace("?", "$" + params.length)); };
   if (q.unread === "true" || q.unread === true) wh.push("read_at IS NULL");
   if (q.channel) add("channel = ?", q.channel);
@@ -41,7 +61,7 @@ async function mine(client, userId, q = {}) {
     );
   }
   const { rows } = await client.query(
-    `SELECT *, ${TOTAL_COL} FROM notification WHERE ${wh.join(" AND ")} ORDER BY created_at DESC, notification_id DESC LIMIT $2 OFFSET $3`,
+    `SELECT *, ${TOTAL_COL} FROM ${bellSource(client)} WHERE ${wh.join(" AND ")} ORDER BY created_at DESC, notification_id DESC LIMIT $2 OFFSET $3`,
     params,
   );
   const split = splitTotal(rows);
@@ -51,13 +71,15 @@ async function mine(client, userId, q = {}) {
 }
 
 /** The three figures above the inbox, in one pass: whole inbox, never the filter. */
-async function summary(client, userId) {
+async function summary(client, userId, gate = null) {
+  const params = [userId];
+  const visible = predicate(gate, params);
   const { rows } = await client.query(
     `SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE read_at IS NULL)::int AS unread,
             COUNT(*) FILTER (WHERE priority = 'HIGH')::int AS high
-       FROM notification WHERE user_id = $1`,
-    [userId],
+       FROM ${bellSource(client)} WHERE user_id = $1${visible ? ` AND ${visible}` : ""}`,
+    params,
   );
   return rows[0];
 }
@@ -79,17 +101,34 @@ async function insertForUser(client, { userId, eventTypeKey = null, title, body 
   return rows[0];
 }
 
-async function unreadCount(client, userId) {
-  const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM notification WHERE user_id = $1 AND read_at IS NULL", [userId]);
+async function unreadCount(client, userId, gate = null) {
+  const params = [userId];
+  const visible = predicate(gate, params);
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS n FROM ${bellSource(client)} WHERE user_id = $1 AND read_at IS NULL${visible ? ` AND ${visible}` : ""}`,
+    params,
+  );
   return rows[0].n;
 }
+/** In TEST a row the bell showed may be a LIVE chat row (bellSource), so a
+ *  miss in TEST tries that one, and only a chat or call row, in LIVE. */
 async function markRead(client, id, userId) {
   const { rows } = await client.query("UPDATE notification SET read_at = now() WHERE notification_id = $1 AND user_id = $2 AND read_at IS NULL RETURNING notification_id", [id, userId]);
-  return rows[0] || null;
+  if (rows[0] || !isSandboxClient(client)) return rows[0] || null;
+  const live = await client.query(
+    `UPDATE ${LIVE_SCHEMA}.notification SET read_at = now() WHERE notification_id = $1 AND user_id = $2 AND category = 'comms' AND read_at IS NULL RETURNING notification_id`,
+    [id, userId],
+  );
+  return live.rows[0] || null;
 }
 async function markAllRead(client, userId) {
   const { rowCount } = await client.query("UPDATE notification SET read_at = now() WHERE user_id = $1 AND read_at IS NULL", [userId]);
-  return rowCount;
+  if (!isSandboxClient(client)) return rowCount;
+  const live = await client.query(
+    `UPDATE ${LIVE_SCHEMA}.notification SET read_at = now() WHERE user_id = $1 AND category = 'comms' AND read_at IS NULL`,
+    [userId],
+  );
+  return rowCount + live.rowCount;
 }
 
 // ── Preferences (1.2) — a user manages their own opt-outs. Missing row = enabled. ──

@@ -19,7 +19,9 @@
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -516,6 +518,7 @@ export function ReconciliationPage() {
   const [sendOpen, setSendOpen] = React.useState(false);
   const toast = useToast();
   const navigate = useNavigate();
+  const canOpen = useCanOpenRoute();
 
   /**
    * Local edits, keyed by budget line.
@@ -703,9 +706,11 @@ export function ReconciliationPage() {
           title={tr("No approved budget on this file")}
           hint={s.blocked_reason ?? ""}
           action={
-            <Button variant="outline" onClick={() => navigate("/costing/costing")}>
-              {tr("Open the costing")}
-            </Button>
+            canOpen("/costing/costing") && (
+              <Button variant="outline" onClick={() => navigate("/costing/costing")}>
+                {tr("Open the costing")}
+              </Button>
+            )
           }
         />
       ) : (
@@ -959,9 +964,9 @@ export function ReconciliationPage() {
             */}
             <p className="micro mt-3">
               {tr("Missing a line? The costing is the budget — request an unlock, add it there and re-approve, and it appears here.")}{" "}
-              <Link to="/costing/costing" className="text-primary-ink underline">
+              <AccessLink to="/costing/costing" className="text-primary-ink underline">
                 {tr("Open the costing")}
-              </Link>
+              </AccessLink>
             </p>
           </Panel>
         </div>

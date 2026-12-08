@@ -1,19 +1,28 @@
 // search:none — notifications are the person's own bell, not records to look up.
 "use strict";
 const service = require("./notification.service");
+// A row about a module the reader cannot open is not theirs to see (08/12/2026).
+const { readerGate } = require("./notification.access");
 const { asyncHandler } = require("../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
   mine: asyncHandler(async (req, res) => {
-    const rows = await req.tenantDb((c) => service.mine(c, actor(req), req.query));
+    const gate = await readerGate(req);
+    const rows = await req.tenantDb((c) => service.mine(c, actor(req), req.query, gate));
     // `data` stays a bare array (the bell and the AI read it that way); the true
     // match count rides in `meta` so a client can page instead of counting a prefix.
     const { limit, offset } = rows._page || { limit: rows.length, offset: 0 };
     const total = rows._total ?? rows.length;
     res.json({ data: rows, meta: { total, limit, offset, has_more: offset + rows.length < total } });
   }),
-  summary: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.summary(c, actor(req))) })),
-  unreadCount: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.unreadCount(c, actor(req))) })),
+  summary: asyncHandler(async (req, res) => {
+    const gate = await readerGate(req);
+    res.json({ data: await req.tenantDb((c) => service.summary(c, actor(req), gate)) });
+  }),
+  unreadCount: asyncHandler(async (req, res) => {
+    const gate = await readerGate(req);
+    res.json({ data: await req.tenantDb((c) => service.unreadCount(c, actor(req), gate)) });
+  }),
   markRead: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.markRead(c, { id: req.params.id, actor: actor(req) })) })),
   markAllRead: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.markAllRead(c, actor(req))) })),
   categories: asyncHandler(async (_req, res) => res.json({ data: service.listCategories() })),

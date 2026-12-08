@@ -27,10 +27,11 @@ jest.mock("../../src/config/redis", () => ({
 const CALL = "55555555-5555-5555-5555-555555555555";
 const U1 = "11111111-1111-1111-1111-111111111111";
 const U2 = "22222222-2222-2222-2222-222222222222";
-const mockDb = { call: null, connections: 0 };
+const mockDb = { call: null, connections: 0, envs: [] };
 jest.mock("../../src/services/tenant/registry.service", () => ({
-  withTenantConnection: async (_tenant, _env, fn) => {
+  withTenantConnection: async (_tenant, env, fn) => {
     mockDb.connections += 1;
+    mockDb.envs.push(env);
     return fn({
       query: async (sql, params) => {
         const c = mockDb.call;
@@ -57,14 +58,34 @@ function fakeSocket() {
   return s;
 }
 const flush = () => new Promise((r) => setImmediate(r));
-const offersTo = (uid) => mockEmits.filter((e) => e.room === `t:acme:live:u:${uid}` && e.event === "call:offer");
-const icesTo = (uid) => mockEmits.filter((e) => e.room === `t:acme:live:u:${uid}` && e.event === "call:ice");
+const offersTo = (uid) => mockEmits.filter((e) => e.room === `t:acme:comms:u:${uid}` && e.event === "call:offer");
+const icesTo = (uid) => mockEmits.filter((e) => e.room === `t:acme:comms:u:${uid}` && e.event === "call:ice");
 
 beforeEach(() => {
   mockEmits.length = 0;
   mockDb.connections = 0;
+  mockDb.envs = [];
   mockDb.call = { call_id: CALL, caller_id: U1, callee_id: U2, status: "IN_CALL" };
   realtime.resetEmitterForTests();
+});
+
+/*
+ * Calls are live in both modes (owner decision 08/12/2026, smartcomm.env.js).
+ * A socket opened in TEST must find the call in LIVE and reach the other person
+ * in their comms room, which their LIVE and TEST tabs both join.
+ */
+describe("a socket opened in TEST signals a live call", () => {
+  test("the call is looked up in LIVE and the offer reaches the other person's comms room", async () => {
+    const s = fakeSocket();
+    s.data.env = "sandbox";
+    realtime.attachCallSignals(s);
+    s.emit("call:offer", { callId: CALL, sdp: "v=0" });
+    await flush();
+    await flush();
+    expect(mockDb.envs).toEqual(["live"]);
+    expect(offersTo(U2)).toHaveLength(1);
+    expect(mockEmits.some((e) => /:sandbox:/.test(e.room))).toBe(false);
+  });
 });
 
 describe("C5: only a live call is relayed", () => {
@@ -173,7 +194,7 @@ describe("PR-4: the callee's `call:ready` (E3)", () => {
     realtime.attachCallSignals(s);
     s.emit("call:ready", { callId: CALL, sdp: "smuggled" });
     await flush();
-    const ready = mockEmits.filter((e) => e.room === `t:acme:live:u:${U1}` && e.event === "call:ready");
+    const ready = mockEmits.filter((e) => e.room === `t:acme:comms:u:${U1}` && e.event === "call:ready");
     expect(ready).toHaveLength(1);
     expect(ready[0].payload).toEqual({ call_id: CALL });
   });
@@ -191,7 +212,7 @@ describe("PR-4: the callee's `call:ready` (E3)", () => {
 
 describe("`call:mute`: the other party's microphone state", () => {
   const U3 = "33333333-3333-3333-3333-333333333333";
-  const mutesTo = (uid) => mockEmits.filter((e) => e.room === `t:acme:live:u:${uid}` && e.event === "call:mute");
+  const mutesTo = (uid) => mockEmits.filter((e) => e.room === `t:acme:comms:u:${uid}` && e.event === "call:mute");
 
   test("is relayed to the other participant only, with the call id and the boolean and nothing else", async () => {
     const s = fakeSocket();
@@ -301,4 +322,3 @@ describe("a malformed event cannot take the process down", () => {
     expect(mockDb.connections).toBe(0);
   });
 });
-

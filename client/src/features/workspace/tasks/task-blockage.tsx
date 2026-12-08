@@ -152,7 +152,10 @@ export function BlockageSection({
         audience,
       });
       toast.success(
-        res.notified > 0
+        res.chat_posted === false
+          ? // Chat is real in both modes, so a TEST blockage posts nothing to it.
+            "Blockage registered. In TEST, people are told by notification and nothing is posted to chat."
+          : res.notified > 0
           ? `Blockage registered. ${res.notified} ${res.notified === 1 ? "person" : "people"} told by notification and SmartComm${res.channels_posted.length ? `, ${res.channels_posted.length} ${res.channels_posted.length === 1 ? "channel" : "channels"} posted` : ""}.`
           : "Blockage registered. The task now carries the hold.",
       );

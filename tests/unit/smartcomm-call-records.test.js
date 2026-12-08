@@ -312,7 +312,7 @@ jest.mock("../../src/config/redis", () => {
 });
 jest.mock("../../src/services/platform/alert-routing.service", () => ({ raise: jest.fn(async () => {}) }));
 jest.mock("../../src/services/platform/ai-vendor.service", () => ({ getConfig: jest.fn(async () => null) }));
-jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(() => {}) }));
+jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(() => {}), publishToCommsUser: jest.fn(() => {}) }));
 jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async () => ({ id: "job-1" })) }));
 jest.mock("../../src/modules/smartcomm/smartcomm.service", () => ({
   writeMessage: jest.fn(async () => ({ message_id: "msg-1" })),
@@ -478,9 +478,10 @@ beforeEach(() => {
   enqueue.mockResolvedValue({ id: "job-1" });
 });
 
-// publishToUser(slug, env, userId, event, payload)
+// publishToCommsUser(slug, userId, event, payload): calls are live in both
+// modes, so their events go to the person's comms room (smartcomm.env.js).
 const rtTo = (userId, event) =>
-  realtime.publishToUser.mock.calls.filter((c) => c[2] === userId && c[3] === event);
+  realtime.publishToCommsUser.mock.calls.filter((c) => c[1] === userId && c[2] === event);
 const jobs = (queue) => enqueue.mock.calls.filter((c) => c[0] === queue);
 const llmReply = (body) => llm.chat.mockResolvedValue({ provider: "gemini", text: JSON.stringify(body) });
 
@@ -1028,7 +1029,7 @@ describe("finaliseCall — the draft, once every part has a result", () => {
     expect(out.state).toBe("TRANSCRIPTION_FAILED");
     expect(alerts.raise).not.toHaveBeenCalled();
     const failed = rtTo(U1, "call:transcription_failed");
-    expect(failed[0][4]).toEqual(expect.objectContaining({ reason: "OVER_BUDGET" }));
+    expect(failed[0][3]).toEqual(expect.objectContaining({ reason: "OVER_BUDGET" }));
     const fake = require("../../src/config/redis").__fake;
     const day = new Date(mockStore.current.calls.get(CALL).started_at).toISOString().slice(0, 10);
     expect(await fake.get(`praxis:callm:${day}:acme:live:transcription_failed`)).toBe("1");
@@ -1092,7 +1093,7 @@ describe("finaliseCall — the draft, once every part has a result", () => {
     expect(out.state).toBe("CERTIFIED");
     expect(mockStore.current.summaries.get(CALL).provenance).toBe("gemini");
     expect(notifications.notifyMany).toHaveBeenCalledTimes(1);
-    expect(rtTo(U1, "call:summary_ready").at(-1)[4]).toEqual(expect.objectContaining({ redraft: true }));
+    expect(rtTo(U1, "call:summary_ready").at(-1)[3]).toEqual(expect.objectContaining({ redraft: true }));
   });
 
   test("not ready and not the deadline: it waits, and asks the LLM nothing", async () => {
@@ -1202,12 +1203,17 @@ describe("notify once, never from the sweep (A4, A9)", () => {
     expect(mockStore.current.summaries.get(CALL)).toBeTruthy();
     expect(notifications.notifyMany).not.toHaveBeenCalled();
     expect(realtime.publishToUser).not.toHaveBeenCalled();
+    expect(realtime.publishToCommsUser).not.toHaveBeenCalled();
     expect(mockStore.current.summaries.get(CALL).notified_at).toBeNull();
   });
 
-  test("a sandbox call's events go to the sandbox rooms only", async () => {
-    await pipeline.finaliseCall({ withDb: db().withDb, callId: CALL, tenantMeta, env: "sandbox", origin: "complete" });
-    expect(realtime.publishToUser.mock.calls.every((c) => c[0] === "acme" && c[1] === "sandbox")).toBe(true);
+  // A9 superseded on 08/12/2026: calls are live in both modes, so a call's
+  // events go to the person's comms room, which their LIVE and TEST tabs share.
+  test("a call's events go to the person's comms room, never an env-named one", async () => {
+    await pipeline.finaliseCall({ withDb: db().withDb, callId: CALL, tenantMeta, env: "live", origin: "complete" });
+    expect(realtime.publishToCommsUser).toHaveBeenCalled();
+    expect(realtime.publishToCommsUser.mock.calls.every((c) => c[0] === "acme")).toBe(true);
+    expect(realtime.publishToUser).not.toHaveBeenCalled();
   });
 
   test("the ops alert is raised on a call's first failure only", async () => {
@@ -1488,7 +1494,7 @@ describe("regenerate — the EN/FR toggle is a queued job (C8)", () => {
     expect(row.regenerate_count).toBe(1);
     // D3: no tenant connection is held while the model works.
     expect(openDuringLlm).toBe(0);
-    expect(rtTo(U1, "call:summary_ready")[0][4]).toEqual(expect.objectContaining({ call_id: CALL, redraft: true, language: "fr" }));
+    expect(rtTo(U1, "call:summary_ready")[0][3]).toEqual(expect.objectContaining({ call_id: CALL, redraft: true, language: "fr" }));
     expect(smartcomm.writeMessage).not.toHaveBeenCalled();
   });
 

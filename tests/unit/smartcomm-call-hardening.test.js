@@ -125,7 +125,9 @@ const inTenant = (fn, env = "live") => requestContext.run({ tenant: "acme", user
 let publishSpy;
 beforeEach(() => {
   mockCounters.clear();
-  publishSpy = jest.spyOn(realtime, "publishToUser").mockImplementation(() => {});
+  // Call events go to the person's comms room (calls are live in both modes):
+  // (slug, userId, event, payload).
+  publishSpy = jest.spyOn(realtime, "publishToCommsUser").mockImplementation(() => {});
 });
 afterEach(() => publishSpy.mockRestore());
 
@@ -468,7 +470,7 @@ describe("B9: the recorded end reason is the server's", () => {
     const spy = jest.spyOn(service, "hangup").mockResolvedValue({ ok: true });
     const req = {
       params: { id: CALL }, body: { reason: "max_duration" }, user: { user_id: U1 }, tenant: { slug: "acme" }, env: "live",
-      tenantDb: (fn) => fn({}),
+      tenantDb: (fn) => fn({}), identityDb: (fn) => fn({}),
     };
     const res = { json: jest.fn(), status: jest.fn(() => res) };
     await new Promise((resolve) => { res.json.mockImplementation(resolve); controller.hangupCall(req, res, resolve); });
@@ -492,7 +494,7 @@ describe("C6: dial limits and an ACTIVE callee", () => {
     await expect(inTenant(() => service.createCall(db, { groupId: G1, actor: { user_id: U1 } })))
       .rejects.toMatchObject({ status: 422 });
     expect(db.state.call).toBeNull();
-    expect(publishSpy.mock.calls.filter((c) => c[3] === "call:ringing")).toHaveLength(0);
+    expect(publishSpy.mock.calls.filter((c) => c[2] === "call:ringing")).toHaveLength(0);
   });
 
   test("one person rung too often in a minute: the next dial is 429 and rings nobody", async () => {

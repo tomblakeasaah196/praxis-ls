@@ -455,10 +455,12 @@ function withNote(text, note) {
 }
 
 /* ── Realtime (best-effort) ─────────────────────────────────────────────── */
-function rtToUser(userId, event, payload, { slug = null, env = null } = {}) {
+function rtToUser(userId, event, payload, { slug = null } = {}) {
+  // The person's COMMS room, which every socket of theirs joins in LIVE and in
+  // TEST alike: a call rings whichever mode they have on screen, because calls
+  // are live in both (smartcomm.env.js). `env` is no longer read here.
   const tenant = slug || requestContext.getTenant();
-  const scope = env || requestContext.getEnv();
-  if (tenant && userId) realtime.publishToUser(tenant, scope, userId, event, payload);
+  if (tenant && userId) realtime.publishToCommsUser(tenant, userId, event, payload);
 }
 
 /** The tenant's recording switch: the one helper, failing closed (B14). */

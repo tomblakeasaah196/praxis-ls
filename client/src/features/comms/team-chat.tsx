@@ -45,6 +45,7 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Link, useSearchParams } from "react-router-dom";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
@@ -62,6 +63,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useBranding } from "@/app/branding/branding-context";
 import * as api from "@/lib/smartcomm-api";
 import { channelTitle } from "./channel-title";
+import { isRefusedChannel } from "./refused-channel";
+import { useToast } from "@/components/ui/toast";
 import { getCommsSocket, useCommsChannel } from "@/lib/comms-socket";
 import { useOnline, lastSeenText } from "./presence";
 import { dial, useCall } from "./call/call-session";
@@ -498,6 +501,9 @@ export function TeamChatPage() {
      Appearance control; that control left with the clean-up, so the chat wears
      the tenant's brand and nothing else. */
   const { branding } = useBranding();
+  // The "where is my email?" pointer is offered only to someone who has Mail.
+  const canOpen = useCanOpenRoute();
+  const canOpenMail = canOpen("/comms/mail");
   const wallpaper = branding?.hero?.imageUrl || null;
   const { user } = useAuth();
   const meId =
@@ -600,6 +606,21 @@ export function TeamChatPage() {
     setParams(n);
   };
 
+  /* The open conversation was refused (see refused-channel.ts): leave it,
+     reload the list so a group this person was removed from goes too, and say
+     what happened. `replace`, so Back does not walk into the refusal again. */
+  const toast = useToast();
+  const leaveRefused = () => {
+    setParams((prev) => {
+      const n = new URLSearchParams(prev);
+      n.delete("channel");
+      n.delete("summary");
+      return n;
+    }, { replace: true });
+    channels.reload();
+    toast.info(tr("That conversation is not open to you. You may have been removed from it."));
+  };
+
   return (
     <section className="animate-fade-in flex min-h-0 flex-1 flex-col">
       {/* Size from the shell's remaining space, never from a guessed viewport offset. */}
@@ -689,11 +710,11 @@ export function TeamChatPage() {
                 {/* The question this answers is "where is my email?", and it is
                     asked here because the header says Inbox. One sentence and a
                     link beats the chip that used to sit above and go nowhere. */}
-                {!q && (
+                {!q && canOpenMail && (
                   <p>
                     {tr("This is in-house chat.")}{" "}
                     <Link to="/comms/mail" className="font-medium text-foreground underline underline-offset-2">
-                      {tr("Your email is in Mailbox.")}
+                      {tr("Your email is in Mail.")}
                     </Link>
                   </p>
                 )}
@@ -728,6 +749,7 @@ export function TeamChatPage() {
                 setBumped((b) => ({ ...b, [activeId]: new Date().toISOString() }))
               }
               callTick={callTick}
+              onRefused={leaveRefused}
               wallpaper={wallpaper}
             />
           ) : (
@@ -762,6 +784,7 @@ function Thread({
   onSent,
   onActivity,
   callTick = 0,
+  onRefused,
   wallpaper,
 }: {
   channelId: string;
@@ -775,6 +798,8 @@ function Thread({
   onActivity?: () => void;
   /** Moves when a call starts or ends anywhere: reload for the call line. */
   callTick?: number;
+  /** The server will never show this person this conversation. */
+  onRefused: () => void;
   /** The tenant's hero image, when their branding has one. */
   wallpaper?: string | null;
 }) {
@@ -796,6 +821,15 @@ function Thread({
   );
   const ch = { data: detail.data && detail.data.kind ? detail.data : fromList };
   const thread = useResource(() => api.getThread(channelId), [channelId]);
+  /* A refusal is final for this conversation: stop asking, and hand it up so
+     the page leaves it. Through a ref so the parent's inline arrow does not
+     re-fire the effect on every render. */
+  const refused = isRefusedChannel(thread.errorCode) || isRefusedChannel(detail.errorCode);
+  const onRefusedRef = React.useRef(onRefused);
+  onRefusedRef.current = onRefused;
+  React.useEffect(() => {
+    if (refused) onRefusedRef.current();
+  }, [refused]);
   // The phone icon only where calls are on and this person may dial (F10).
   const canDial = useCallCapabilities()?.can_dial === true;
   // The caller's call-summary drafts for this conversation, pinned above the
@@ -997,10 +1031,14 @@ function Thread({
     }
   }, [lastKey]);
 
+  // The fallback poll, while the conversation is one this person may read.
+  // Never after a refusal: that was the 1,091-request loop (refused-channel.ts).
+  const reloadThread8s = thread.reload;
   React.useEffect(() => {
-    const t = window.setInterval(() => thread.reload(), 8000);
+    if (refused) return undefined;
+    const t = window.setInterval(() => reloadThread8s(), 8000);
     return () => window.clearInterval(t);
-  }, [thread]);
+  }, [reloadThread8s, refused]);
 
   // Reply quotes resolve against the page the reader has. A reply to something
   // older than the loaded window renders without its quote rather than
@@ -1035,7 +1073,11 @@ function Thread({
   const serverItems = timeline.filter((i) => i.kind !== "pending");
   const lastServerKey = serverItems.length ? serverItems[serverItems.length - 1].key : "none";
   const markedFor = React.useRef<string | null>(null);
+  // Only once the thread has answered: marking a conversation read that this
+  // person cannot open is one more refused request, for nothing.
+  const loaded = !!thread.data;
   const tryMarkRead = React.useCallback(() => {
+    if (!loaded) return;
     if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
     if (!nearBottom.current) return;
     if (markedFor.current === lastServerKey) return;
@@ -1051,7 +1093,7 @@ function Thread({
            the next open, never a message */
         markedFor.current = null;
       });
-  }, [channelId, lastServerKey]);
+  }, [channelId, lastServerKey, loaded]);
   React.useEffect(() => {
     if (thread.loading && !msgs.length) return;
     tryMarkRead();

@@ -367,8 +367,21 @@ async function ensureWorkspaceData(log = console.warn, { day = WORKSPACE_DAY } =
       people[key] = rows[0];
     }
     const { brice, nadege, carine, patrick } = people;
+    // The holds on his board date from the pictures' 10:00, not from the moment this ran. "Blocked since" (the
+    // blockage's raised_at, a dependency's created_at) is otherwise the real time of the first prepare, and a
+    // picture of 01/12 said a task was blocked on 08/12. Run on every prepare, so a copy seeded before this
+    // line was added is put right too; only holds on his tasks that are later than that 10:00 move.
+    const pinHolds = async () => {
+      const ten = "($1::date + time '10:00') AT TIME ZONE 'Africa/Douala'";
+      const his = "SELECT task_id FROM task WHERE created_by = $2 OR assigned_to = $2";
+      await client.query(`UPDATE task_blockage SET raised_at = ${ten} WHERE raised_at > ${ten} AND task_id IN (${his})`, [day, brice.user_id]);
+      await client.query(`UPDATE task_dependency SET created_at = ${ten} WHERE created_at > ${ten} AND task_id IN (${his})`, [day, brice.user_id]);
+    };
     const seeded = await client.query("SELECT 1 FROM task WHERE created_by = $1 OR assigned_to = $1 LIMIT 1", [brice.user_id]);
-    if (seeded.rows[0]) return;
+    if (seeded.rows[0]) {
+      await pinHolds();
+      return;
+    }
     log("TEST data: a working week in My Workspace for the cast");
 
     const ctx = (p) => ({
@@ -492,6 +505,7 @@ async function ensureWorkspaceData(log = console.warn, { day = WORKSPACE_DAY } =
       [day],
     );
     await client.query(`UPDATE task SET created_at = ${ago(6)}, completed_at = ${ago(1)} + interval '8 hours' WHERE task_id = $2`, [day, charges.task_id]);
+    await pinHolds();
 
     // What those actions sent arrived that morning, before the pictures' 10:00.
     await client.query(
