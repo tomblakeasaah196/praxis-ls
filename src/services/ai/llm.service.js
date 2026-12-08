@@ -1088,7 +1088,7 @@ async function checkVendorHealth({ client } = {}) {
  * The 15-minute re-test while Praxis AI is paused: the smallest real request,
  * because listing models succeeds on a key with no credit (4 Dec 2026).
  */
-async function probe() {
+async function runProbe() {
   const out = await chat({ client: null, messages: [{ role: "user", content: "Reply with the single word OK." }], maxTokens: 5, probe: true });
   if (!out || !out.provider) {
     const last = out && out.health && out.health.find((h) => h.kind === KINDS.PROVIDER_EXHAUSTED);
@@ -1101,14 +1101,14 @@ async function probe() {
 }
 
 try {
-  require("../platform/service-health.service").registerProbe("ai", probe);
+  require("../platform/service-health.service").registerProbe("ai", runProbe);
 } catch (err) {
   // Without the probe, a real call still re-tests Praxis AI every 15 minutes.
   logger.warn({ err }, "AI re-test probe not registered");
 }
 
 module.exports = {
-  probe,
+  probe: runProbe,
   PAUSED_TEXT,
   chat,
   chatStream,
