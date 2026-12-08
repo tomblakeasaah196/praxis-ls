@@ -58,7 +58,7 @@ const { router } = require("../../src/modules/mail/triage/triage.routes");
  *     as two winners instead of one;
  *   · assign / status / visibility apply unconditionally, as their SQL does.
  */
-function sharedClient({ visibleTo = new Set(["u-owner"]) } = {}) {
+function sharedClient({ visibleTo = new Set(["u-owner"]), kind = "SHARED" } = {}) {
   const calls = [];
   const assigned = new Map();
   const threads = new Map([
@@ -86,6 +86,9 @@ function sharedClient({ visibleTo = new Set(["u-owner"]) } = {}) {
             owner_user_id: "u-owner",
           }],
         };
+      }
+      if (/^SELECT c\.kind FROM email_thread t/.test(sql)) {
+        return threads.has(params[0]) ? { rows: [{ kind }] } : { rows: [] };
       }
       if (/FROM email_message m/.test(sql)) return { rows: [] };
       if (/SELECT user_id, full_name, email FROM app_user/.test(sql)) {
@@ -240,5 +243,31 @@ describe("the triage writes that RETURN the thread are visibility-gated", () => 
     const yes = await as(client, "u-owner").patch("/threads/t-private/visibility").send({ visibility: "TEAM" });
     expect(yes.status).toBe(200);
     expect(yes.body.data.visibility).toBe("TEAM");
+  });
+});
+
+/* ── A shared mailbox has no Private mail (owner decision 08/12/2026) ─────── */
+
+describe("a thread in a shared mailbox cannot be made Private", () => {
+  test("the request is refused by name and nothing is written", async () => {
+    const client = sharedClient({ visibleTo: new Set(["u-owner", "u-joel"]) });
+    const res = await as(client, "u-owner").patch("/threads/t-1/visibility").send({ visibility: "PRIVATE" });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("SHARED_MAILBOX_NOT_PRIVATE");
+    expect(client.written(/UPDATE email_thread t SET visibility=/)).toHaveLength(0);
+  });
+
+  test("the UPDATE itself refuses PRIVATE on a team mailbox, should the check be skipped", async () => {
+    const client = sharedClient({ visibleTo: new Set(["u-owner"]) });
+    await as(client, "u-owner").patch("/threads/t-1/visibility").send({ visibility: "COMPANY" });
+    const sql = client.written(/UPDATE email_thread t SET visibility=/)[0].text;
+    expect(sql).toMatch(/NOT \(\$2 = 'PRIVATE' AND c\.kind IN \('SHARED','DELEGATED'\)\)/);
+  });
+
+  test("a personal mailbox's thread can still be made Private", async () => {
+    const client = sharedClient({ kind: "PERSONAL" });
+    const res = await as(client, "u-owner").patch("/threads/t-1/visibility").send({ visibility: "PRIVATE" });
+    expect(res.status).toBe(200);
+    expect(res.body.data.visibility).toBe("PRIVATE");
   });
 });

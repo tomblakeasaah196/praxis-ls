@@ -38,6 +38,7 @@ jest.mock("../../src/modules/mail/mail/mailbox.repo", () => ({
     email_connection_id: id,
     ...p,
   })),
+  openThreadsToTeam: jest.fn(async () => 0),
   personalAllFor: jest.fn(async () => []),
   connectionForCatalogue: jest.fn(async () => null),
   listMembers: jest.fn(async () => []),
@@ -178,6 +179,21 @@ describe("classify", () => {
       expect.objectContaining({ visibility: "COMPANY" }),
     );
   });
+
+  test("a policy cannot make a shared mailbox private (owner decision 08/12/2026)", async () => {
+    mockGetSetting.mockResolvedValue({ shared_default_visibility: "PRIVATE" });
+    repo.getConnection.mockResolvedValue({
+      email_connection_id: "c2",
+      kind: "SHARED",
+      status: "CONNECTED",
+    });
+    await mailbox.classify(C, "c2", { kind: "SHARED", actor: {} });
+    expect(repo.updateConnection).toHaveBeenCalledWith(
+      C,
+      "c2",
+      expect.objectContaining({ visibility: "TEAM" }),
+    );
+  });
 });
 
 describe("archive", () => {
@@ -291,6 +307,8 @@ describe("handover", () => {
       "c1",
       expect.objectContaining({ kind: "SHARED", catalogue_key: "SUPPORT" }),
     );
+    // The successor has to read the backlog: its Private threads become the team's.
+    expect(repo.openThreadsToTeam).toHaveBeenCalledWith(C, "c1", "TEAM");
     expect(repo.recordAccessAudit).toHaveBeenCalledWith(
       C,
       expect.objectContaining({

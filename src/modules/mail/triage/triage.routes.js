@@ -398,10 +398,30 @@ router.patch("/threads/:id/visibility", requireFeature("mail.archive"), requireP
       // Changing visibility also RETURNS the thread, and widening a PRIVATE
       // thread you could not see to TEAM would be the shortest route into it —
       // so the caller must already be able to read it.
+      //
+      // A shared mailbox has no Private mail (owner decision 08/12/2026, see
+      // visibility.js), so narrowing one of its threads is refused by name. The
+      // caller can already see the thread, so saying why discloses nothing.
+      if (req.body.visibility === "PRIVATE") {
+        const { rows: kind } = await c.query(
+          `SELECT c.kind FROM email_thread t
+             JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+            WHERE t.email_thread_id = $1`,
+          [req.params.id],
+        );
+        if (kind[0] && vis.isTeamMailbox(kind[0].kind)) {
+          throw new AppError(
+            "SHARED_MAILBOX_NOT_PRIVATE",
+            "Mail in a shared mailbox is seen by everyone who has access to it, so it cannot be made private.",
+            422,
+          );
+        }
+      }
       const { rows } = await c.query(
         `UPDATE email_thread t SET visibility=$2
            FROM email_connection c
           WHERE t.email_thread_id=$1 AND t.email_connection_id=c.email_connection_id
+            AND NOT ($2 = 'PRIVATE' AND c.kind IN ('SHARED','DELEGATED'))
             AND (${vis.clause("$3")})
           RETURNING t.*, t.participants::text[] AS participants`,
         [req.params.id, req.body.visibility, actor(req).user_id],
