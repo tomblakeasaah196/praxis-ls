@@ -22,10 +22,20 @@
  * header, and an installed app's identity is not a thing anyone should be able
  * to change from a sandbox experiment.
  *
- * All three routes are PUBLIC and never throw: an unknown/platform host, an
- * unconfigured tenant, or an unreadable icon all fall back to generic Praxis
- * defaults so "Add to home screen" always works. Icons are cached in-process
- * (rendered PNG, keyed by the full transform) and via Cache-Control.
+ * All three routes are PUBLIC. An unknown/platform host, an unconfigured
+ * tenant, or an unreadable icon fall back to generic Praxis defaults so "Add to
+ * home screen" always works. Icons are cached in-process (rendered PNG, keyed
+ * by the full transform) and via Cache-Control.
+ *
+ * A TENANT WHOSE SETTINGS CANNOT BE READ NEVER GETS THE GENERIC IDENTITY
+ * (incident 2026-12-07). When SmartLS's database connections were all held,
+ * the manifest fell back to the slug ("smartls") and an orange "S" monogram.
+ * Chrome compares an installed app's manifest on every launch, saw a new name
+ * and icon, and asked the CEO to "Review logo and name updates", offering to
+ * replace the SMART LS icon with the fallback. A transient failure now serves
+ * the LAST GOOD identity this process read for that tenant, and with none (the
+ * first request after a restart) answers 503, which a browser treats as "no
+ * update" and keeps the installed name and icon.
  */
 "use strict";
 
@@ -40,6 +50,39 @@ const storage = require("../services/storage.service");
 const brandingService = require("../modules/branding/branding.service");
 
 const DEFAULTS = { name: "Praxis LS", primary: "#F5821F" };
+
+/**
+ * The last settings read for each tenant, so a failed read serves what the
+ * tenant really looks like rather than a stranger's defaults. Raw settings, not
+ * the resolved config, so the theme a page asks for still applies. Bounded and
+ * keyed by slug: one tenant's identity is never served under another's origin.
+ */
+const LAST_GOOD = new Map();
+const LAST_GOOD_MAX = 256;
+function rememberGood(slug, value) {
+  LAST_GOOD.delete(slug);
+  if (LAST_GOOD.size >= LAST_GOOD_MAX) LAST_GOOD.delete(LAST_GOOD.keys().next().value);
+  LAST_GOOD.set(slug, value);
+}
+
+/** A tenant's settings could not be read and nothing good is remembered. */
+class BrandingUnavailable extends Error {
+  constructor(cause) {
+    super("This workspace's app settings could not be read just now");
+    this.name = "BrandingUnavailable";
+    this.cause = cause;
+  }
+}
+
+/**
+ * Answer 503 so the browser keeps the installed app's identity. no-store, so
+ * neither the service worker nor a CDN holds on to the failure.
+ */
+function sendUnavailable(res) {
+  res.set("Cache-Control", "no-store");
+  res.set("Retry-After", "30");
+  res.status(503).type("text/plain").send("Temporarily unavailable");
+}
 
 // Small bounded in-process cache for rendered icons (keyed by tenant + variant +
 // the whole transform, so a slider move invalidates it).
@@ -56,6 +99,7 @@ function iconCacheSet(key, buf) {
  *  one case's render into the next. */
 function clearIconCache() {
   ICON_CACHE.clear();
+  LAST_GOOD.clear();
 }
 
 /**
@@ -101,21 +145,40 @@ async function resolvePwaConfig(req, themeOverride) {
     };
   };
   if (!req.tenant) return fallback();
+  let settings;
   try {
-    const { brand, pwa } = await registry.withTenantConnection(req.tenant, "live", async (c) => ({
+    settings = await registry.withTenantConnection(req.tenant, "live", async (c) => ({
       brand: await brandingService.getBranding(c),
       pwa: await brandingService.getPwa(c),
     }));
-    // `brandTheme` rides along so the manifest can resolve the title bar for
-    // the theme the page asked for — or the tenant's default when it did not.
-    const theme = themeOf(brand.theme);
-    return {
-      slug,
-      brandTheme: theme,
-      ...brandingService.effectivePwa(pwa, { ...brand, name: brand.name || slug, theme }),
-    };
-  } catch {
-    return fallback();
+    rememberGood(slug, settings);
+  } catch (err) {
+    // Never the generic identity for a real tenant: the last good one, or a
+    // refusal the browser reads as "nothing changed" (see the header).
+    settings = LAST_GOOD.get(slug);
+    if (!settings) throw new BrandingUnavailable(err);
+  }
+  const { brand, pwa } = settings;
+  // `brandTheme` rides along so the manifest can resolve the title bar for
+  // the theme the page asked for — or the tenant's default when it did not.
+  const theme = themeOf(brand.theme);
+  return {
+    slug,
+    brandTheme: theme,
+    ...brandingService.effectivePwa(pwa, { ...brand, name: brand.name || slug, theme }),
+  };
+}
+
+/** resolvePwaConfig for a route: null (and a 503 sent) when it is unavailable. */
+async function configOr503(req, res, themeOverride) {
+  try {
+    return await resolvePwaConfig(req, themeOverride);
+  } catch (err) {
+    if (err instanceof BrandingUnavailable) {
+      sendUnavailable(res);
+      return null;
+    }
+    throw err;
   }
 }
 
@@ -265,7 +328,8 @@ function iconCacheKey(cfg, size, maskable) {
 }
 
 async function iconHandler(req, res, size, maskable) {
-  const cfg = await resolvePwaConfig(req);
+  const cfg = await configOr503(req, res);
+  if (!cfg) return;
   const key = iconCacheKey(cfg, size, maskable);
   let png = iconCacheGet(key);
   if (!png) {
@@ -304,7 +368,8 @@ router.get(
   "/manifest.webmanifest",
   hostTenantResolver,
   asyncHandler(async (req, res) => {
-    const cfg = await resolvePwaConfig(req, themeHint(req));
+    const cfg = await configOr503(req, res, themeHint(req));
+    if (!cfg) return;
     const v = iconVersion(cfg);
     const titlebar = brandingService.resolveTitlebar(cfg, cfg.brandTheme);
     const manifest = {
@@ -414,7 +479,8 @@ router.get(
   hostTenantResolver,
   asyncHandler(async (req, res) => {
     const theme = themeHint(req) || "light";
-    const cfg = await resolvePwaConfig(req, theme);
+    const cfg = await configOr503(req, res, theme);
+    if (!cfg) return;
     const v = iconVersion(cfg);
     const fr = req.query && req.query.lang === "fr";
     const dark = theme === "dark";
@@ -480,4 +546,4 @@ router.get(
   }),
 );
 
-module.exports = { router, resolvePwaConfig, renderIcon, clearIconCache, iconVersion };
+module.exports = { router, resolvePwaConfig, renderIcon, clearIconCache, iconVersion, BrandingUnavailable };

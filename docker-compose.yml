@@ -538,10 +538,18 @@ services:
       # STORAGE_LOCAL_PATH=./data/vault — the document vault MUST persist across
       # container rebuilds or every uploaded/rendered document is lost.
       - ./data:/app/data
+    # INCIDENT 2026-12-07: SmartLS's connections were all held for 20 minutes
+    # while /api/health said fine. This asks every organisation's own pool for a
+    # connection (a SELECT 1 each, cached 30 s) and fails ONLY when this
+    # process's pool refuses one, the failure a restart cures; an organisation
+    # whose database is down for its own reasons does not fail it. It is also
+    # the deploy's gate: `up --wait` waits for it. The pool resets itself first
+    # (registry.service.js resetPool) and the process restarts itself if that
+    # does not hold, so this is what the deploy and `docker ps` see.
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health/tenants?only=exhausted"]
       interval: 10s
-      timeout: 5s
+      timeout: 10s
       retries: 5
       start_period: 25s
 
@@ -594,10 +602,18 @@ services:
       - ./uploads:/app/uploads
       - ./logs:/app/logs
       - ./data:/app/data
+    # INCIDENT 2026-12-07: SmartLS's connections were all held for 20 minutes
+    # while /api/health said fine. This asks every organisation's own pool for a
+    # connection (a SELECT 1 each, cached 30 s) and fails ONLY when this
+    # process's pool refuses one, the failure a restart cures; an organisation
+    # whose database is down for its own reasons does not fail it. It is also
+    # the deploy's gate: `up --wait` waits for it. The pool resets itself first
+    # (registry.service.js resetPool) and the process restarts itself if that
+    # does not hold, so this is what the deploy and `docker ps` see.
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health/tenants?only=exhausted"]
       interval: 10s
-      timeout: 5s
+      timeout: 10s
       retries: 5
       start_period: 25s
 

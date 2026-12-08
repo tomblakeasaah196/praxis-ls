@@ -232,6 +232,112 @@ function lagosTime(at) {
 const gb = (mb) => `${Math.round((Number(mb) || 0) / 102.4) / 10} GB`;
 
 /**
+ * INCIDENT 2026-12-07. SmartLS's database connections were all held by
+ * requests that would never give them back, and for 20 minutes every SmartLS
+ * request failed while Postgres sat at 28 of 300 connections and the app
+ * answered its ready check. Nobody was told.
+ *
+ * The tenant registry reports two faults per organisation, by fixed names
+ * (registry.service.js): `TenantPoolExhausted` for each refused checkout, and
+ * `TenantPoolReset` when the pool healed itself by closing every connection
+ * and starting again. Either, recently, is this condition: one alert per
+ * organisation, which says which it was, and one All Clear.
+ */
+const POOL_KEY = "tenant.pool:";
+/** Refusals that make a burst, and how recent the last one must be. */
+const POOL_BURST = 3;
+const POOL_RECENT_MIN = 5;
+/** How long a reset keeps the condition open: long enough to see it held. */
+const POOL_RESET_MIN = 10;
+
+/**
+ * Organisations whose database connections ran out just now, or were reset.
+ * @returns {Promise<Array<{slug, display_name, recent: number, reset: boolean}>>}
+ */
+async function tenantPoolExhausted({ burst = POOL_BURST, minutes = POOL_RECENT_MIN, resetMinutes = POOL_RESET_MIN } = {}) {
+  const { rows } = await read(
+    `SELECT t.slug, t.display_name, e.name, max(e.last_seen) AS last_seen,
+            COALESCE(sum(h.occurrences), 0)::int AS recent
+       FROM platform.error_event e
+       JOIN platform.tenant t ON t.tenant_id = e.tenant_id
+       LEFT JOIN platform.error_hour h
+              ON h.error_id = e.error_id AND h.hour >= date_trunc('hour', now() - interval '1 hour')
+      WHERE (e.name = 'TenantPoolExhausted' AND e.last_seen > now() - make_interval(mins => $1::int))
+         OR (e.name = 'TenantPoolReset' AND e.last_seen > now() - make_interval(mins => $2::int))
+      GROUP BY t.slug, t.display_name, e.name`,
+    [minutes, resetMinutes],
+  );
+  const by = new Map();
+  for (const r of rows) {
+    const o = by.get(r.slug) || { slug: r.slug, display_name: r.display_name, recent: 0, reset: false };
+    if (r.name === "TenantPoolReset") o.reset = true;
+    else o.recent += Number(r.recent) || 0;
+    by.set(r.slug, o);
+  }
+  return [...by.values()].filter((o) => o.reset || o.recent >= burst);
+}
+
+const RESET_SUFFIX = "'s database connections were reset automatically";
+const DOWN_SUFFIX = " cannot reach its database";
+/** The organisation's name back out of a stored title, for its All Clear. */
+const nameInTitle = (title) => String(title || "").replace(RESET_SUFFIX, "").replace(DOWN_SUFFIX, "");
+
+/** Raise, repeat and clear the per organisation connection alerts. */
+async function tenantPoolAlerts() {
+  const sent = [];
+  const now = await tenantPoolExhausted();
+  const live = new Set();
+  for (const r of now) {
+    const key = `${POOL_KEY}${r.slug}`.slice(0, 200);
+    const name = r.display_name || r.slug;
+    live.add(key);
+    const step = await track({
+      key,
+      kind: "tenant.pool",
+      active: true,
+      title: r.reset ? `${name}${RESET_SUFFIX}` : `${name}${DOWN_SUFFIX}`,
+      cleared: `${name} is answering normally again`,
+      detail: (r.reset
+        ? [
+            `All of ${name}'s database connections were held and none was coming back, so Praxis LS closed them and opened fresh ones. Nobody had to do anything.`,
+            "If it happens again within 10 minutes, the app restarts itself. The other organisations were not affected.",
+          ]
+        : [
+            `Every request from ${name} is failing, sign-in and Quick PIN included: all of its database connections are in use and none is coming back.`,
+            "Praxis LS resets them by itself within about a minute. The other organisations are not affected.",
+          ]
+      )
+        .concat(r.recent ? [`Refused in the last hour: ${r.recent}.`] : [])
+        .join("\n"),
+      path: "/#/error-center",
+      actionLabel: "Open Faults",
+    });
+    if (step) sent.push([key, step]);
+  }
+  // Every open one that is no longer happening: the All Clears. Only reached
+  // when the read above succeeded, so a failed query is never good news.
+  const { rows: open } = await read(
+    `SELECT alert_key, title FROM platform.monitor_alert
+      WHERE alert_key LIKE $1 AND cleared_at IS NULL AND NOT one_shot`,
+    [`${POOL_KEY}%`],
+  );
+  for (const row of open) {
+    if (live.has(row.alert_key)) continue;
+    const step = await track({
+      key: row.alert_key,
+      kind: "tenant.pool",
+      active: false,
+      title: row.title,
+      cleared: `${nameInTitle(row.title)} is answering normally again`,
+      path: "/#/error-center",
+      actionLabel: "Open Faults",
+    });
+    if (step) sent.push([row.alert_key, step]);
+  }
+  return sent;
+}
+
+/**
  * The urgent alerts. Called by the minute sample with what it just measured.
  * Never throws.
  */
@@ -319,6 +425,16 @@ async function evaluate({ sample } = {}) {
     }
   } catch (err) {
     logger.warn({ err: err.message }, "disk, memory and processor checks not evaluated");
+  }
+
+  // An organisation whose database connections have run out (incident
+  // 2026-12-07): every request it makes waits 5 s and fails, sign-in included,
+  // while the rest of the platform looks healthy. One condition per
+  // organisation, cleared when the refusals stop.
+  try {
+    sent.push(...(await tenantPoolAlerts()));
+  } catch (err) {
+    logger.warn({ err: err.message }, "organisation connection checks not evaluated");
   }
 
   // A new serious (fatal) fault from the server: once per SIGNATURE, naming
@@ -669,4 +785,4 @@ async function purge({ days = 90 } = {}) {
   return { alerts: a.rowCount || 0, digests: d.rowCount || 0 };
 }
 
-module.exports = { BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, driveSection, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS, lagosTime };
+module.exports = { tenantPoolExhausted, tenantPoolAlerts, BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, driveSection, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS, lagosTime };

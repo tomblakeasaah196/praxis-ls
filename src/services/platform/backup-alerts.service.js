@@ -49,6 +49,20 @@ const ACTION = "Open Backups";
  */
 const REPEAT_MS = 55 * 60_000;
 
+/**
+ * A failing restore test reminds ONCE A DAY, not hourly (the owner's decision,
+ * 7 Dec 2026). The test runs once a night, so an hourly "Still happening"
+ * repeated the same result 23 times before anything could have changed: the
+ * 6 Dec failure piled about 40 of them into the console's notifications. The
+ * All Clear is unchanged and still comes the moment a test passes. Five
+ * minutes short of the day, for the same reason as REPEAT_MS.
+ */
+const DAILY_REPEAT_MS = 24 * 60 * 60_000 - 5 * 60_000;
+const DAILY_EVENTS = new Set(["restore.test.failed"]);
+
+/** How often an open condition of this kind repeats. */
+const repeatFor = (event) => (DAILY_EVENTS.has(event) ? DAILY_REPEAT_MS : REPEAT_MS);
+
 /** Which condition a problem is. Numbers are ignored: "9 hours" and "10 hours" are one problem. */
 function keyOf(p) {
   const name = p.id ? `${p.event}:${p.id}` : `${p.event}:${String(p.subject).replace(/\d+(?:\.\d+)?/g, "#")}`;
@@ -146,7 +160,7 @@ function trackOne(p, ctx) {
     clearedDetail: (row) => clearedDetail(row, ctx),
     path: PATH,
     actionLabel: ACTION,
-    repeatMs: REPEAT_MS,
+    repeatMs: repeatFor(p.event),
   });
 }
 
@@ -264,4 +278,4 @@ async function evaluate() {
   return sent;
 }
 
-module.exports = { evaluate, sweep, reportFailure, keyOf, clearedTitle, clearedDetail, lasted, detailText, REPEAT_MS, SET_PREFIX, TENANT_KEY };
+module.exports = { evaluate, sweep, reportFailure, keyOf, clearedTitle, clearedDetail, lasted, detailText, REPEAT_MS, DAILY_REPEAT_MS, repeatFor, SET_PREFIX, TENANT_KEY };

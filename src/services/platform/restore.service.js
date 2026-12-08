@@ -139,7 +139,11 @@ async function runPgRestore(dumpPath, targetDb, at = {}) {
   ];
 
   const child = spawn(config.PG_RESTORE_BIN, args, {
-    env: { ...process.env, PGPASSWORD: config.TENANT_DB_SUPERUSER_PASSWORD },
+    // PGOPTIONS: enough memory for the index builds. A pgvector IVFFlat index
+    // refuses to build under Postgres's default 64 MB once its lists outgrow
+    // it, which failed the ops server's restore test on 6 Dec 2026 (see
+    // ops-server/backup-agent/agent.js restoreSessionOptions). Per session only.
+    env: { ...process.env, PGPASSWORD: config.TENANT_DB_SUPERUSER_PASSWORD, PGOPTIONS: "-c maintenance_work_mem=512MB" },
     stdio: ["ignore", "ignore", "pipe"],
   });
 

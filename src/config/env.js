@@ -260,6 +260,25 @@ const Schema = z.object({
   TENANT_POOL_CACHE_MAX: int(12),
   TENANT_POOL_IDLE_MS: int(10_000),
   TENANT_POOL_ACQUIRE_TIMEOUT_MS: int(5_000),
+  // INCIDENT 2026-12-07. How long one request may hold its tenant connection
+  // before tenant-context reports it as a fault naming the route. A request
+  // holds one for milliseconds; a streaming export gives it back early with
+  // req.releaseDb(). A connection held past this is one the pool may never see
+  // again, and ten of them took SmartLS down for 20 minutes.
+  TENANT_LEASE_WATCH_MS: int(120_000),
+  // INCIDENT 2026-12-07. A tenant pool heals itself (registry.service.js
+  // noteTimeout): this many refused checkouts inside the window, with nothing
+  // returned to the pool for STUCK_MS, and the pool is torn down and rebuilt.
+  // A busy pool keeps returning clients, so it is never mistaken for a stuck one.
+  TENANT_POOL_HEAL_TIMEOUTS: int(5),
+  TENANT_POOL_HEAL_WINDOW_MS: int(60_000),
+  TENANT_POOL_HEAL_STUCK_MS: int(30_000),
+  // A second reset of one organisation inside this window means resets are not
+  // holding, and the process restarts itself (gracefully; Docker starts it
+  // again and nginx serves from the standby). Never in a process younger than
+  // the window. SELF_RESTART=false keeps the resets and drops the restart.
+  TENANT_POOL_RESTART_WINDOW_MS: int(600_000),
+  TENANT_POOL_SELF_RESTART: bool(true),
 
   // PERF S1 seam. doc/DB_ARCHITECTURE.md:46 anticipates "PgBouncer at 10+
   // tenants"; the ladder was documented but the code had nowhere to put it.

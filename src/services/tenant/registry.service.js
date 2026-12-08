@@ -407,28 +407,222 @@ async function createPool(meta) {
     // (`ALTER ROLE ... IN DATABASE ... SET search_path`, set by
     // `ensureTenantRole()`), which the pooler cannot strip.
     ...(POOLED ? {} : { options: `-c search_path=${schema},public` }),
-  });
-  pool.on("connect", async (c) => {
-    // Mirror the startup parameter so acquire() knows it need not re-SET.
+
+    // INCIDENT 2026-12-07 — PREPARE THE CONNECTION BEFORE IT IS HANDED OUT.
     //
-    // Only valid when we actually sent one. Under a pooler the schema is a role
-    // default: still correct, still not something this connection set — but the
-    // FIRST checkout must not assume it, because a tenant whose role predates the
-    // ALTER ROLE would then silently run on `public`. `acquire()` verifies once
-    // per connection instead.
-    c[SCHEMA] = POOLED ? null : schema;
-    try {
-      await registerType(c);
-    } catch {
-      /* @silent:storage|parse|teardown — pgvector optional in some envs */
-    }
+    // This was `pool.on("connect", async (c) => registerType(c))`. pg-pool
+    // emits 'connect' and does NOT await the listener, so the pgvector type
+    // lookup (a `pg_type` query) was still running when the caller issued its
+    // first query on the same client. The log said so: "Calling client.query()
+    // when the client is already executing a query". It also meant the vector
+    // parser could be missing for that first query, so an embedding could come
+    // back as a string.
+    //
+    // `onConnect` is awaited: pg-pool hands the client out only once it has
+    // resolved. A failure is swallowed below, as before, so a tenant without
+    // the extension still connects.
+    onConnect: async (c) => {
+      // Mirror the startup parameter so acquire() knows it need not re-SET.
+      //
+      // Only valid when we actually sent one. Under a pooler the schema is a role
+      // default: still correct, still not something this connection set — but the
+      // FIRST checkout must not assume it, because a tenant whose role predates the
+      // ALTER ROLE would then silently run on `public`. `acquire()` verifies once
+      // per connection instead.
+      c[SCHEMA] = POOLED ? null : schema;
+      try {
+        await registerType(c);
+      } catch {
+        /* @silent:storage|parse|teardown — pgvector optional in some envs */
+      }
+    },
   });
   pool.on("error", (err) =>
     logger.error({ err, db: meta.db_name }, "tenant pool error"),
   );
+  // Self-healing (noteTimeout, resetPool): every client this pool opened,
+  // checked out or not, and when one last came back.
+  const h = { createdAt: Date.now(), lastReleaseAt: 0, timeouts: [], clients: new Set(), resetAt: null };
+  pool[HEAL] = h;
+  pool.on("connect", (c) => h.clients.add(c));
+  pool.on("remove", (c) => h.clients.delete(c));
+  pool.on("release", () => {
+    h.lastReleaseAt = Date.now();
+  });
   pools.set(meta.db_name, pool);
   evictIfNeeded();
   return pool;
+}
+
+/**
+ * INCIDENT 2026-12-07 — POOL EXHAUSTION MUST BE SEEN.
+ *
+ * SmartLS's pool was full for 20 minutes and nobody was told: each refused
+ * request reported a fault under its OWN route, so the Faults screen showed a
+ * scatter of unrelated-looking errors and no alert named the organisation.
+ *
+ * A checkout that times out now ALSO reports one fault per organisation, under
+ * a fixed name and message, so every refusal for that organisation counts
+ * against one row whatever route it came from, and whether or not the handler
+ * caught it (the PWA branding route did). The monitoring worker reads that row
+ * (monitoring-alerts `tenantPoolExhausted`) and raises an urgent alert naming
+ * the organisation, with an All Clear when the refusals stop.
+ */
+const POOL_EXHAUSTED_NAME = "TenantPoolExhausted";
+const isAcquireTimeout = (err) => /timeout exceeded when trying to connect/i.test(String((err && err.message) || ""));
+
+function reportPoolExhausted(meta, pool) {
+  try {
+    const slug = meta.slug || meta.db_name;
+    const max = (pool && pool.options && pool.options.max) || meta.pool_max || config.TENANT_POOL_MAX;
+    const err = new Error(`${slug} could not get a database connection: all ${max} were in use`);
+    err.name = POOL_EXHAUSTED_NAME;
+    err.stack = `${POOL_EXHAUSTED_NAME}: ${err.message}\n    at registry.acquire (${slug})`;
+    const stats = pool ? { total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount } : {};
+    logger.error({ tenant: slug, db: meta.db_name, max, ...stats }, err.message);
+    require("../../shared/observability/error-reporter").report(err, {
+      origin: "server",
+      tenant: slug,
+      route: `tenant pool ${slug}`,
+      extra: { max, ...stats },
+    });
+  } catch {
+    /* @silent:teardown — reporting a full pool must never mask the timeout itself */
+  }
+}
+
+/**
+ * INCIDENT 2026-12-07 — THE POOL HEALS ITSELF.
+ *
+ * The owner's requirement after SmartLS was down for 20 minutes: it is
+ * "avoided automatically, without me having to do anything". The leak that
+ * caused it is fixed in tenant-context, and this is the layer that holds
+ * whatever leaks next.
+ *
+ * A pool is STUCK when checkouts keep timing out AND nothing has come back to
+ * it for a while: every client is held and none is being returned. That is the
+ * signature of a leak, and it is different from a busy pool, whose clients
+ * come back all the time (a busy pool times out too, but it releases). A stuck
+ * pool is torn down: every client it opened is closed, the leaked ones
+ * included, which gives their connections back to Postgres, and the next
+ * request builds a fresh pool. The organisation recovers in seconds, with no
+ * restart and nobody involved.
+ *
+ * A request still holding one of the closed clients gets an error on its next
+ * query; a leaked client has no such request, which is the point. Each reset is
+ * reported as a `TenantPoolReset` fault naming the organisation, and the
+ * monitoring worker turns it into one alert with an All Clear
+ * (monitoring-alerts `tenantPoolAlerts`).
+ *
+ * If resets do not hold (a second one for the same organisation within
+ * TENANT_POOL_RESTART_WINDOW_MS), this process asks to be restarted: it sends
+ * itself SIGTERM, shuts down gracefully, Docker's `restart: unless-stopped`
+ * starts it again, and nginx serves from the standby meanwhile. Never in a
+ * process younger than the window, so it cannot loop.
+ */
+const POOL_RESET_NAME = "TenantPoolReset";
+const HEAL = Symbol.for("praxis.pool.heal");
+const healCfg = () => ({
+  timeouts: Number(config.TENANT_POOL_HEAL_TIMEOUTS) || 5,
+  windowMs: Number(config.TENANT_POOL_HEAL_WINDOW_MS) || 60_000,
+  stuckMs: Number(config.TENANT_POOL_HEAL_STUCK_MS) || 30_000,
+  restartWindowMs: Number(config.TENANT_POOL_RESTART_WINDOW_MS) || 10 * 60_000,
+});
+/** slug -> times this process reset that organisation's pool. */
+const resets = new Map();
+
+/** Count one refused checkout; reset the pool when it is stuck. */
+function noteTimeout(meta, pool, now = Date.now()) {
+  const h = pool && pool[HEAL];
+  if (!h || h.resetAt) return false;
+  const c = healCfg();
+  h.timeouts = h.timeouts.filter((t) => now - t < c.windowMs);
+  h.timeouts.push(now);
+  const quietFor = now - Math.max(h.lastReleaseAt, h.createdAt);
+  if (h.timeouts.length < c.timeouts || quietFor < c.stuckMs) return false;
+  const reason = `${h.timeouts.length} refused checkouts in ${Math.round(c.windowMs / 1000)} s and none returned for ${Math.round(quietFor / 1000)} s`;
+  resetPool(meta, pool, { now, reason });
+  return true;
+}
+
+/**
+ * Tear one organisation's pool down and close every client it opened. Never
+ * throws. Also callable by hand with just the tenant's meta.
+ */
+function resetPool(meta, pool = pools.get(meta.db_name), { now = Date.now(), reason = "reset on request" } = {}) {
+  if (!pool) return false;
+  const h = pool[HEAL] || { clients: new Set() };
+  if (h.resetAt) return false;
+  h.resetAt = now;
+  const slug = meta.slug || meta.db_name;
+  if (pools.get(meta.db_name) === pool) pools.delete(meta.db_name);
+  const held = [...h.clients];
+  // Not awaited: pool.end() waits for checked-out clients, and a leaked one
+  // never comes back. Closing the clients below is what frees them.
+  try {
+    Promise.resolve(pool.end()).catch(() => {});
+  } catch {
+    /* @silent:teardown — the pool is being discarded either way */
+  }
+  for (const client of held) {
+    try {
+      Promise.resolve(client.end()).catch(() => {});
+    } catch {
+      /* @silent:teardown — a client already closed is the outcome we want */
+    }
+  }
+  const list = (resets.get(slug) || []).filter((t) => now - t < healCfg().restartWindowMs);
+  list.push(now);
+  resets.set(slug, list);
+  reportPoolReset(meta, held.length, reason);
+  if (list.length >= 2) restartProcess(slug);
+  return true;
+}
+
+function reportPoolReset(meta, closed, reason) {
+  try {
+    const slug = meta.slug || meta.db_name;
+    const err = new Error(`${slug}'s database connections were reset automatically: ${closed} closed (${reason})`);
+    err.name = POOL_RESET_NAME;
+    err.stack = `${POOL_RESET_NAME}: ${err.message}\n    at registry.resetPool (${slug})`;
+    logger.error({ tenant: slug, db: meta.db_name, closed, reason }, err.message);
+    require("../../shared/observability/error-reporter").report(err, {
+      origin: "server",
+      tenant: slug,
+      route: `tenant pool ${slug}`,
+      extra: { closed, reason },
+    });
+  } catch {
+    /* @silent:teardown — the reset itself has happened; reporting it must not undo that */
+  }
+}
+
+/**
+ * Resets have not held: ask for a fresh process. Graceful (SIGTERM runs the
+ * server's own shutdown), and never in a process younger than the restart
+ * window, so a fault that survives restarts cannot turn into a restart loop.
+ */
+let restarting = false;
+function restartProcess(slug) {
+  if (restarting) return;
+  if (config.NODE_ENV === "test" || String(config.TENANT_POOL_SELF_RESTART) === "false") return;
+  if (process.uptime() * 1000 < healCfg().restartWindowMs) {
+    logger.error({ tenant: slug }, "tenant pool reset twice, but this process is too young to restart itself");
+    return;
+  }
+  restarting = true;
+  logger.error({ tenant: slug }, "tenant pool resets did not hold; restarting this process");
+  // A moment for the fault report to be written first.
+  setTimeout(() => process.kill(process.pid, "SIGTERM"), 3_000).unref();
+}
+
+/** What the healer has done in this process, for /api/health/ready and tests. */
+function healStats() {
+  const out = {};
+  for (const [slug, list] of resets) {
+    out[slug] = { resets: list.length, last_reset_at: new Date(list[list.length - 1]).toISOString() };
+  }
+  return out;
 }
 
 /**
@@ -464,7 +658,17 @@ async function createPool(meta) {
  */
 async function acquire(meta, env) {
   const schema = schemaFor(meta, env);
-  const client = await (await poolFor(meta)).connect();
+  const pool = await poolFor(meta);
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (err) {
+    if (isAcquireTimeout(err)) {
+      reportPoolExhausted(meta, pool);
+      noteTimeout(meta, pool);
+    }
+    throw err;
+  }
 
   // WS-S3 — stamp the tenant before anything can use the connection, and on
   // BOTH paths below. See the TENANT_ID comment: enforcement gates downstream
@@ -785,4 +989,8 @@ module.exports = {
   TENANT_ID,
   ENV,
   tenantIdOf,
+  POOL_EXHAUSTED_NAME,
+  POOL_RESET_NAME,
+  resetPool,
+  healStats,
 };

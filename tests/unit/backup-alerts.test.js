@@ -176,6 +176,41 @@ describe("a stored condition: told once, repeated hourly, ended by an All Clear"
   });
 });
 
+describe("a failing restore test reminds once a day (owner's decision, 7 Dec 2026)", () => {
+  const failedTest = {
+    event: "restore.test.failed",
+    subject: "The latest restore test (backup 20261206T0100Z) failed",
+    detail: "pg_restore reported 1 error(s)",
+  };
+
+  test("swept every 30 minutes for two days: one urgent, then one reminder a day", async () => {
+    const alerts = restart();
+    await alerts.sweep([failedTest]);
+    for (let i = 1; i <= 96; i += 1) {
+      later(30 * MIN);
+      await alerts.sweep([failedTest]);
+    }
+    // t=0 urgent, t=24h still, t=48h still. Not the 47 "Still happening" of an hourly repeat.
+    expect(sentSteps()).toEqual(["urgent", "still", "still"]);
+  });
+
+  test("the All Clear still comes the moment a test passes", async () => {
+    const alerts = restart();
+    await alerts.sweep([failedTest]);
+    later(30 * MIN);
+    await alerts.sweep([], { context: { test: { set_id: "20261207T0100Z" } } });
+    expect(sentSteps()).toEqual(["urgent", "clear"]);
+    expect(mockRaise.mock.calls[1][0].detail).toMatch(/The restore test of backup 20261207T0100Z passed./);
+  });
+
+  test("other backup problems still repeat hourly", () => {
+    const alerts = restart();
+    expect(alerts.repeatFor("restore.test.failed")).toBe(alerts.DAILY_REPEAT_MS);
+    expect(alerts.repeatFor("backup.stale")).toBe(alerts.REPEAT_MS);
+    expect(alerts.repeatFor("backup.failed")).toBe(alerts.REPEAT_MS);
+  });
+});
+
 describe("a restart does not forget or re-send", () => {
   test("an open alert told before the restart is not told again", async () => {
     let alerts = restart();

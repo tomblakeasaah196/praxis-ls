@@ -10,9 +10,12 @@
  * (nothing on the ops server is public yet): Docker's health check marks a
  * stopped watcher unhealthy, and PR 3 adds the outside check of it.
  *
- *   App, Monitoring, Admin Console,    the main server, by its public names;
- *   Main Server                        Monitoring is /api/health/monitor, which
- *                                      fails when the worker inside stops
+ *   App, Monitoring, Organisation      the main server, by its public names;
+ *   Databases, Admin Console,          Monitoring is /api/health/monitor, which
+ *   Main Server                        fails when the worker inside stops;
+ *                                      Organisation Databases is
+ *                                      /api/health/tenants, which fails when any
+ *                                      organisation cannot get a connection
  *   Ops Server                         its SSH port answers; the address comes
  *                                      from the OPS_SERVER_HOST secret, so it
  *                                      is not in this public repository and the
@@ -39,6 +42,11 @@ function targets(env = process.env) {
     { key: "app", name: "App", shown: "praxisls.com", kind: "http", url: "https://praxisls.com/api/health/ready" },
     // A 404 is this release not deployed yet, not an outage.
     { key: "monitor", name: "Monitoring", shown: "praxisls.com monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
+    // Every organisation can reach its own database (incident 2026-12-07: one
+    // could not for 20 minutes while the app answered ready). The answer is a
+    // count, never a name, so nothing private reaches the public issue. A 404
+    // is this release not deployed yet.
+    { key: "tenants", name: "Organisation Databases", shown: "praxisls.com organisations", kind: "http", url: "https://praxisls.com/api/health/tenants", alsoOk: [404] },
     { key: "admin", name: "Admin Console", shown: "admin.praxisls.com", kind: "http", url: "https://admin.praxisls.com/" },
     // The machine itself, by a name that always points straight at it. Since
     // the cutover of 4 Dec 2026, praxisls.com and *.praxisls.com go through

@@ -26,8 +26,14 @@
  *
  * 3. NOTHING MAY MAKE THE APP UNINSTALLABLE. The editor warns rather than
  *    blocks, so the safety net has to be real: an unconfigured tenant, an
- *    unknown host, a broken storage read and a database that throws must all
- *    still produce a valid manifest and a valid icon.
+ *    unknown host and a broken storage read must all still produce a valid
+ *    manifest and a valid icon.
+ *
+ * 4. NOTHING MAY REPLACE AN INSTALLED APP'S IDENTITY (incident 2026-12-07). A
+ *    tenant database that throws used to produce the generic manifest: the
+ *    slug and an orange monogram. Chrome compared it with the installed app
+ *    and asked SmartLS's CEO to "Review logo and name updates". A failed read
+ *    now serves the last good identity, or 503 so the browser keeps its own.
  */
 
 const express = require("express");
@@ -733,8 +739,10 @@ describe("GET /manifest.webmanifest and /icons — resolved by Host, never cross
     expect((await sharp(res.body).metadata()).width).toBe(192); // the monogram
   });
 
-  it("still produces a manifest when the tenant database throws", async () => {
+  /** An app whose tenant database answers `up()` times, then throws. */
+  function flakyApp(up) {
     jest.resetModules();
+    let calls = 0;
     jest.doMock("../../src/middleware/host-tenent-resolver", () => ({
       hostTenantResolver: (req, _res, next) => {
         req.tenant = { slug: "acme" };
@@ -742,19 +750,47 @@ describe("GET /manifest.webmanifest and /icons — resolved by Host, never cross
       },
     }));
     jest.doMock("../../src/services/tenant/registry.service", () => ({
-      withTenantConnection: () =>
-        Promise.reject(new Error("connection terminated")),
+      withTenantConnection: (t, e, fn) => {
+        calls += 1;
+        return calls <= up() ? fn({ __slug: "acme" }) : Promise.reject(new Error("timeout exceeded when trying to connect"));
+      },
     }));
-
+    jest.doMock("../../src/modules/branding/branding.service", () => {
+      const real = jest.requireActual("../../src/modules/branding/branding.service");
+      return {
+        ...real,
+        getBranding: () => Promise.resolve(DATA.acme.brand),
+        getPwa: () => Promise.resolve(DATA.acme.pwa),
+      };
+    });
     const { router } = require("../../src/routes/pwa");
-    const down = express();
-    down.use("/", router);
+    const a = express();
+    a.use("/", router);
+    return a;
+  }
 
-    const res = await request(down)
-      .get("/manifest.webmanifest")
-      .set("Host", "acme.praxis.test");
+  it("answers 503, never the generic identity, when the tenant database throws and nothing good is remembered", async () => {
+    const down = flakyApp(() => 0);
+    const res = await request(down).get("/manifest.webmanifest").set("Host", "acme.praxis.test");
+    // A failed manifest fetch is "no update": the installed name and icon stay.
+    expect(res.status).toBe(503);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.text).not.toMatch(/"name"/);
+
+    const icon = await request(down).get("/icons/app-icon-192.png").set("Host", "acme.praxis.test");
+    expect(icon.status).toBe(503); // not a monogram that would replace the real icon
+  });
+
+  it("serves the last good identity when a read that once worked now throws", async () => {
+    const flaky = flakyApp(() => 1);
+    const good = await request(flaky).get("/manifest.webmanifest").set("Host", "acme.praxis.test");
+    expect(good.status).toBe(200);
+
+    const res = await request(flaky).get("/manifest.webmanifest").set("Host", "acme.praxis.test");
     expect(res.status).toBe(200);
-    expect(res.body.name).toBe("acme"); // the slug, so "Add to home screen" still works
+    expect(res.body.name).toBe(good.body.name);
+    expect(res.body.name).not.toBe("acme");
+    expect(res.body.icons).toEqual(good.body.icons); // same ?v=, so the icon is not "updated" either
   });
 });
 
