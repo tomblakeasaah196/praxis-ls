@@ -38,6 +38,8 @@ bar at the bottom, then the area you want ([On a Phone](#gs-find-your-way-phone)
 > **Tip:** **My security** is also under your name at the top right, and **View all notifications**
 > at the bottom of the bell opens [Notifications](#ws-notifications).
 
+[Watch: opening My Workspace](video:ws1-your-day@00:38)
+
 ## Today {#ws-today screen=/workspace/today}
 
 Today is your day in one list: the tasks due today, the steps due today and the events booked today,
@@ -78,6 +80,8 @@ drops off the list.
 
 On a phone, a row leaves out the event's place and the task's assignee to keep the title readable.
 
+[Watch: a tour of Today](video:ws1-your-day@00:43)
+
 ### Open Something on Your Day {#ws-today-open}
 
 1. Open [My Workspace · Today](/workspace/today).
@@ -86,6 +90,8 @@ On a phone, a row leaves out the event's place and the task's assignee to keep t
    [My Workspace · Calendar](/workspace/calendar).
 3. To go straight to the record a task is about, press the Open link at the end of its row instead.
 
+[Watch: reading your day](video:ws1-your-day@00:47)
+
 ### Read an Alert or an Approval {#ws-today-alerts}
 
 1. In **Unread Alerts**, press an alert. It opens what it is about and is marked read. An alert that
@@ -93,6 +99,8 @@ On a phone, a row leaves out the event's place and the task's assignee to keep t
 2. In **Awaiting Me**, press a row. The approvals queue opens on that approval, with its approve and
    reject buttons beside it.
 3. When a panel holds more than eight, press the line under it, such as and 4 more, to see the rest.
+
+[Watch: an unread alert](video:ws1-your-day@01:12)
 
 ### Add a Task or an Event From Today {#ws-today-new needs="MOD-00A create"}
 
@@ -104,6 +112,8 @@ On a phone, a row leaves out the event's place and the task's assignee to keep t
 
 A task due today appears in **The Day** as soon as it is saved.
 
+[Watch: adding a task or an event from Today](video:ws1-your-day@01:48)
+
 ### Account for Cash You Received {#ws-today-cash}
 
 1. In **Cash to Account For**, find the file and budget line, such as *SBX-2026-0001 · Transport*.
@@ -113,11 +123,15 @@ A task due today appears in **The Day** as soon as it is saved.
 The line and its amount show to everyone who has cash to account for. The link works only if you can open
 [Costing · Reconciliation](/costing/reconciliation); otherwise the line is plain text.
 
+[Watch: cash to account for](video:ws1-your-day@01:34)
+
 ### See What You Did {#ws-today-activity}
 
 1. In **Recent Activity**, press a row. Its details open: **Area**, **Entity**, **Actor**, **When**, and
    what changed under **Before** and **After**. A row marked **Sensitive** touched something private.
 2. Press **Prev** or **Next** to page through older actions.
+
+[Watch: what you did](video:ws1-your-day@01:28)
 
 #### Messages You May See
 
@@ -170,6 +184,8 @@ Beside the switch, Showing my team or Showing everyone reminds you that you are 
 list. A **Personal Task** is never shown to anyone but the person who wrote it and the person it is
 assigned to, whichever choice they make.
 
+[Watch: whose work you see](video:ws1-your-day@02:41)
+
 ### The Board {#ws-tasks-board}
 
 | Column | What it holds |
@@ -203,6 +219,8 @@ The open task's card is marked with a bar on its left.
 The board holds up to 200 tasks. When there are more, a note under it says how many fit, such as 200 of 230
 tasks fit on the board, with a link to **Open the List view**.
 
+[Watch: the board](video:ws1-your-day@01:55)
+
 ### Move a Task to Another Column {#ws-tasks-move needs="MOD-00A edit"}
 
 1. Open [My Workspace · Tasks](/workspace/tasks).
@@ -218,6 +236,8 @@ waits on something cannot be moved to **Done**: the messages at the end of this 
 > which asks what happened and what comes next.
 
 Without the edit permission, the board can be read and opened but has no **Move** and no dragging.
+
+[Watch: moving a task to another column](video:ws1-your-day@02:12)
 
 ### Use the List View {#ws-tasks-list}
 
@@ -247,6 +267,8 @@ With the edit permission, **Move** on a row works as on the board.
 When you arrive from [My Workspace · Analytics](/workspace/analytics), the list is already narrowed to what
 the figure counted, and says so: **Assigned To**, **Milestone** or **Showing** (such as *Overdue*, or
 *Completed* between two days), each with **Clear**.
+
+[Watch: the list view](video:ws1-your-day@02:29)
 
 #### Messages You May See
 
@@ -327,6 +349,8 @@ Without the edit permission you can read all of it, but the buttons that change 
 The person you assign it to is told, and it appears under their **My work**. A task due today also appears
 on their [Today](#ws-today).
 
+[Watch: adding a task](video:ws1-your-day@02:50)
+
 ### Edit a Task {#ws-task-edit needs="MOD-00A edit"}
 
 1. Open the task ([The Task Panel](#ws-task)).
@@ -364,6 +388,8 @@ Steps are the task's checklist. A step can have its own deadline, to the minute;
 
 A step that is late shows **Overdue** on its row.
 
+[Watch: steps](video:ws1-your-day@03:43)
+
 ### Set Reminders {#ws-task-reminders needs="MOD-00A create or MOD-00A edit"}
 
 A reminder is a notification, Task reminder, sent to the person the task is assigned to, or to you when it
@@ -383,6 +409,8 @@ is assigned to nobody. You set reminders in the task's form, when you add or edi
 A reminder set before the due time moves with the due date when you change it. One set at a time you
 picked stays where it is. A reminder that has gone off already says **Already sent for this date**.
 
+[Watch: setting a reminder](video:ws1-your-day@03:04)
+
 ### Make a Task Repeat {#ws-task-repeat needs="MOD-00A create or MOD-00A edit"}
 
 A repeating task comes back on its own, such as a report every Monday. It needs a due date to repeat from.
@@ -398,6 +426,8 @@ A repeating task comes back on its own, such as a report every Monday. It needs 
 The card shows the rule, such as *Repeats every week on Monday*. When the due date passes, the next one
 appears with the same steps, whether or not this one was finished. To stop a series, edit it, choose
 **Does Not Repeat** and **This and future occurrences**. A child task cannot repeat.
+
+[Watch: a task that repeats every week](video:ws1-your-day@03:16)
 
 ### Add a Watcher {#ws-task-watchers needs="MOD-00A edit"}
 
@@ -423,6 +453,8 @@ and its watchers. It never goes to you, and never to anyone else.
 
 When nobody else is on the task, the button cannot be pressed: assign the task or add a watcher first.
 
+[Watch: pinging the people on a task](video:ws1-your-day@05:07)
+
 ### Register a Blockage {#ws-task-blockage needs="MOD-00A edit"}
 
 A blockage is something outside the task that stops the work, such as an office that is closed. Register it
@@ -441,6 +473,8 @@ moves the due date forward by the time you were blocked. The ⓘ beside **Blocka
 7. Press **Register Blockage**. The task shows **Blocked**, and the board card shows the note.
 
 A task can carry one blockage at a time. A finished or cancelled task cannot be blocked.
+
+[Watch: registering a blockage](video:ws1-your-day@04:00)
 
 ### Resolve a Blockage {#ws-task-blockage-resolve needs="MOD-00A edit"}
 
@@ -478,6 +512,8 @@ shows *Blocked by 1*.
 | **Overridden** | Someone let the work go ahead. Their name follows |
 | A task you cannot view | It waits on a task you are not allowed to open. You still see whether it is finished |
 
+[Watch: making a task wait for another](video:ws1-your-day@04:32)
+
 ### Split a Task Into Child Tasks {#ws-task-children needs="MOD-00A create"}
 
 A child task is a piece of a task given to someone else, with its own owner and due date, such as
@@ -497,6 +533,8 @@ you change it.
 
 The count beside **Child Tasks**, such as `1/3`, is how many are finished, with how many were cancelled.
 Press a child's title to open it. A child task cannot have children of its own: add a step instead.
+
+[Watch: splitting a task into child tasks](video:ws1-your-day@04:50)
 
 ### Delete a Task {#ws-task-delete}
 
@@ -589,6 +627,8 @@ The types are **Meeting**, **Call**, **Appointment**, **Delivery**, **Pickup**, 
 
 An event that lasts several days shows on every day it covers.
 
+[Watch: a tour of the Calendar](video:ws1-your-day@05:35)
+
 ### On a Phone {#ws-calendar-phone}
 
 On a phone the section tabs sit at the top of the page. Each day of the month shows dots instead of
@@ -596,6 +636,8 @@ titles: one dot per event or deadline, red for a deadline that is late. Tap anyw
 that day.
 
 ![The month on a phone](shot:ws-calendar-phone)
+
+[Watch: the calendar on a phone](video:ws1-your-day@08:00)
 
 ### See One Day {#ws-calendar-day}
 
@@ -608,6 +650,8 @@ that day.
 
 **Nothing on this day yet** shows when the day is empty.
 
+[Watch: opening one day](video:ws1-your-day@05:51)
+
 ### See One Week {#ws-calendar-week}
 
 1. Open [My Workspace · Calendar](/workspace/calendar).
@@ -616,6 +660,8 @@ that day.
 3. Press an event or a deadline to open it. Press a day's name to open that day.
 4. On an empty day, press **Nothing yet: open the day** to open it.
 5. Press **Month** to go back to the month grid.
+
+[Watch: the week](video:ws1-your-day@06:00)
 
 ### Book an Event {#ws-calendar-new needs="MOD-00A create"}
 
@@ -644,6 +690,8 @@ To invite people, open the event once it is booked: see [Invite People](#ws-cale
 > day, and press **Add**. It is booked as an all-day event of type **Other**. **Added: all day. Open it to
 > set a time.** shows.
 
+[Watch: booking an event](video:ws1-your-day@06:04)
+
 ### Book Over a Clash {#ws-calendar-clash needs="MOD-00A create"}
 
 When an event is booked at a place that is already taken at that time, Praxis shows what is there before
@@ -654,6 +702,8 @@ it saves.
    and time, its title and its place. An event you cannot see shows as **Busy**, with its time only.
    ![What is already booked at that place](shot:ws-calendar-clash)
 3. Change **Where**, **Starts** or **Ends** and save again. Or, to keep both, press **Book it anyway**.
+
+[Watch: booking over a clash](video:ws1-your-day@06:23)
 
 ### Remind Yourself {#ws-calendar-reminders needs="MOD-00A create"}
 
@@ -698,6 +748,8 @@ with your own answer if you are invited.
 
 > **Tip:** An event someone sends you a link to, or a notification or reminder about, opens straight
 > away, wherever the calendar is.
+
+[Watch: changing an event](video:ws1-your-day@06:34)
 
 ### Invite People {#ws-calendar-invite needs="MOD-00A edit"}
 
@@ -814,12 +866,16 @@ receives it, counted on what they may see.
 A panel shows the first 25 people or files, and **Blocked Work** the first 50 tasks. When there are more,
 Showing 25 of 31 shows under it, with **Open the List** to see them all in Tasks.
 
+[Watch: a tour of Analytics](video:ws1-your-day@07:08)
+
 ### On a Phone {#ws-analytics-phone}
 
 On a phone the section tabs sit at the top of the page, and the panels come one at a time. Chart 1 of
 7 names the one on screen. Press **Next** or **Previous**, or a dot, to change panel.
 
 ![One panel at a time on a phone](shot:ws-analytics-phone)
+
+[Watch: Analytics on a phone](video:ws1-your-day@08:20)
 
 ### Check a Figure in Tasks {#ws-analytics-drill}
 
@@ -831,6 +887,8 @@ On a phone the section tabs sit at the top of the page, and the panels come one 
    people, file, status and priority, and a filter naming what was counted, such as *Completed
    02/11/2026 to 01/12/2026*. The list has as many tasks as the figure said.
 
+[Watch: checking a figure in Tasks](video:ws1-your-day@07:21)
+
 ### Read Why Work Is Blocked {#ws-analytics-blocked}
 
 1. Open [My Workspace · Analytics](/workspace/analytics).
@@ -840,6 +898,8 @@ On a phone the section tabs sit at the top of the page, and the panels come one 
 4. Read each task: **Blocked since** when, **Waiting on** how many tasks, its **Blockage Note**, and the
    **Expected release** when one was given.
 5. Press **Open Task** to open the task. Press **Clear**, or the button again, to close the list.
+
+[Watch: reading why work is blocked](video:ws1-your-day@07:46)
 
 ### Count One Person's Work {#ws-analytics-person}
 
@@ -2402,6 +2462,7 @@ do:
   - scroll: button "Set Up"
   - click: button "Set Up"
   - wait: img "Scan this with your authenticator app"
+  - phone scroll: button "Turn On"
 crop: .lux-card:has(h2:text-is("Authenticator App"))
 sources: client/src/components/settings/controls.tsx, client/src/components/ui/otp-input.tsx, client/src/components/ui/segmented.tsx
 marks:
@@ -2430,7 +2491,8 @@ marks:
 open: /workspace/my-security
 as: brice
 do:
-  - scroll: button "Revoke All Others"
+  - scroll: :text-is("This Device"):visible
+  - phone scroll: button "Revoke"
 crop: viewport
 sources: client/src/features/security/sessions.tsx, client/src/features/security/session-history.tsx, client/src/components/data-list.tsx
 marks:

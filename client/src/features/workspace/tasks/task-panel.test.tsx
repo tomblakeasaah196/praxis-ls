@@ -369,6 +369,17 @@ describe("children and the roll-up", () => {
     expect(screen.getByText(/1 more, counted above but not yours to view/)).toBeInTheDocument();
   });
 
+  it("does not say there are no child tasks when the only ones are not the reader's to view", async () => {
+    show({
+      ...parent, children: [], hidden_child_count: 1, rollup: {
+        child_count: 1, child_done_count: 0, child_cancelled_count: 0, step_count: 0, step_done_count: 0,
+        progress_done: 0, progress_total: 1, progress_ratio: 0,
+      },
+    });
+    expect(await screen.findByText("1 child task, counted above but not yours to view.")).toBeInTheDocument();
+    expect(screen.queryByText("No child tasks yet.")).not.toBeInTheDocument();
+  });
+
   it("gives a child's title its own line, with status, owner and due under it (QA-4)", async () => {
     show(parent);
     const title = await screen.findByRole("button", { name: "Pay the duty" });

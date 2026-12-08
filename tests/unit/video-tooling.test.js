@@ -143,6 +143,33 @@ describe("a two-step code typed on camera", () => {
   });
 });
 
+describe("the workspace week, built around the filming day", () => {
+  // ensureWorkspaceData was written for 01/12/2026, and its task dates went stale a week later: "Overdue"
+  // everywhere and an empty Day. It now moves every date to the day it is told is today.
+  const { WORKSPACE_DAY, shiftDay, byDay, monthBefore } = require("../../scripts/video/ground");
+
+  it("moves a date, and a date with a time, by the days between two todays", () => {
+    expect(shiftDay("2026-12-05T17:00", WORKSPACE_DAY, "2026-12-08")).toBe("2026-12-12T17:00");
+    expect(shiftDay("2026-12-03", WORKSPACE_DAY, "2026-12-08")).toBe("2026-12-10");
+    expect(shiftDay("2026-12-05T17:00", WORKSPACE_DAY, WORKSPACE_DAY)).toBe("2026-12-05T17:00");
+  });
+
+  it("crosses a month and a year", () => {
+    expect(shiftDay("2026-12-30", WORKSPACE_DAY, "2026-12-08")).toBe("2027-01-06");
+    expect(shiftDay("2026-12-01T09:00", WORKSPACE_DAY, "2026-11-20")).toBe("2026-11-20T09:00");
+  });
+
+  it("names a weekly repeat's day as RRULE does", () => {
+    expect(byDay("2026-12-07")).toBe("MO");
+    expect(byDay("2026-12-11T16:00")).toBe("FR");
+  });
+
+  it("counts payroll months back from the filming day", () => {
+    expect(monthBefore("2026-12-08", 1)).toBe("2026-11");
+    expect(monthBefore("2026-01-15", 2)).toBe("2025-11");
+  });
+});
+
 describe("every scene", () => {
   const files = fs.readdirSync(SCENES).filter((f) => f.endsWith(".js"));
 

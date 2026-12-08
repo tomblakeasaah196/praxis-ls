@@ -73,7 +73,7 @@ function Node({
       <div
         className={`flex items-center gap-2 rounded-lg border px-3 py-2 transition-colors ${
           selected
-            ? "border-[rgb(var(--primary))] bg-primary/10"
+            ? "border-primary bg-primary/10"
             : "border-border hover:bg-accent"
         }`}
       >

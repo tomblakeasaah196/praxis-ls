@@ -298,7 +298,7 @@ function Sparkline({
             cy={xy(active, points[active].value).y}
             r={4.5}
             fill="none"
-            stroke="rgb(var(--primary))"
+            stroke="var(--primary)"
             strokeWidth={1.5}
             style={{ pointerEvents: "none" }}
           />

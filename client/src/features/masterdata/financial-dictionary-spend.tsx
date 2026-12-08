@@ -139,10 +139,10 @@ const LENSES: { key: api.SpendLens; label: string; stroke: string }[] = [
   {
     key: "estimated",
     label: "Estimated",
-    stroke: "rgb(var(--muted-foreground))",
+    stroke: "var(--muted-foreground)",
   },
   { key: "committed", label: "Committed", stroke: "rgb(var(--warn))" },
-  { key: "actual", label: "Actual", stroke: "rgb(var(--primary))" },
+  { key: "actual", label: "Actual", stroke: "var(--primary)" },
 ];
 
 /**
@@ -197,7 +197,7 @@ function SpendChart({
         y1={padT + plotH}
         x2={w - padL}
         y2={padT + plotH}
-        stroke="rgb(var(--border))"
+        stroke="var(--border)"
         strokeWidth="1"
       />
       <line
@@ -205,7 +205,7 @@ function SpendChart({
         y1={padT + plotH / 2}
         x2={w - padL}
         y2={padT + plotH / 2}
-        stroke="rgb(var(--border))"
+        stroke="var(--border)"
         strokeWidth="0.5"
         strokeDasharray="3 3"
       />
@@ -236,7 +236,7 @@ function SpendChart({
                 y={h - 8}
                 textAnchor="middle"
                 fontSize="9"
-                fill="rgb(var(--muted-foreground))"
+                fill="var(--muted-foreground)"
               >
                 {m.month.slice(2)}
               </text>
@@ -790,7 +790,7 @@ function RateStepLine({
           cy={y(vals[i])}
           r={p.in_force ? 3 : 1.8}
           fill={
-            p.in_force ? "rgb(var(--primary))" : "rgb(var(--muted-foreground))"
+            p.in_force ? "var(--primary)" : "var(--muted-foreground)"
           }
         />
       ))}

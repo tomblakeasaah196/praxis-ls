@@ -203,6 +203,26 @@ async function step(page, s, { phone, fillIn }) {
       break;
     case "scroll":
       await visible();
+      // On a phone the page scrolls BEHIND the bottom navigation, so a target can sit inside the
+      // viewport and still be covered: scrollIntoViewIfNeeded calls that visible and does nothing,
+      // and the mark is drawn over the nav instead (ws-security-authenticator, seen 08/12/2026).
+      // Lift it just clear of whatever covers it, moving the scroller as little as possible, and
+      // again if what it lands under is the next floating thing up (the Quick actions button).
+      await at.evaluate((el) => {
+        let n = el.parentElement;
+        while (n && !(n.scrollHeight > n.clientHeight + 2 && /(auto|scroll)/.test(window.getComputedStyle(n).overflowY))) n = n.parentElement;
+        const scroller = n || document.scrollingElement;
+        for (let i = 0; i < 4; i++) {
+          const r = el.getBoundingClientRect();
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          if (!top || el === top || el.contains(top)) return;
+          const lift = r.bottom - top.getBoundingClientRect().top + 16;
+          if (lift <= 0) return;
+          const before = scroller.scrollTop;
+          scroller.scrollBy(0, lift);
+          if (scroller.scrollTop === before) return;
+        }
+      });
       break;
     default:
       throw new Error(`Unknown step ${s.verb}`);
