@@ -537,7 +537,6 @@ export function AnalyticsPage() {
     // reference itself, so a drill-down cannot hand it a stale label.
     if (dossierId) search.set("dossier_id", dossierId);
     for (const [k, v] of Object.entries(extra)) search.set(k, v);
-    // @access:open this page is itself Your Workspace (MOD-00A), the module the task list is gated by.
     navigate(`/workspace/tasks?${search.toString()}`);
   }
 

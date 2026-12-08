@@ -134,6 +134,15 @@ function gateFor(path) {
   return null;
 }
 
+/** The distinct modules gating an area's registered screens (ungated ones aside). */
+function areaModules(base) {
+  return new Set(
+    screens
+      .filter((s) => s.module_key && (s.route === base || s.route.startsWith(base + "/")))
+      .map((s) => s.module_key),
+  );
+}
+
 /** Own-account pages every signed-in person may open (lib/route-access.ts). */
 const OWN_ACCOUNT = ["/security/my-security", "/notifications"];
 const isOwn = (p) => OWN_ACCOUNT.some((o) => clean(p) === o || clean(p).startsWith(o + "/"));
@@ -236,8 +245,11 @@ for (const { file, inFeatures } of files) {
     if (!gate) continue; // nothing gates it
     // Same area, a module the file already works in: nothing to ask. Same
     // area, a module the file never names: it asks like any other link.
+    // An area that is ONE permission (Your Workspace is MOD-00A throughout)
+    // has nothing to ask between its own screens.
     const sameArea = home && firstSegment(link.target) === home;
     if (sameArea && text.includes(`"${gate}"`)) continue;
+    if (sameArea && areaModules(home).size === 1) continue;
     const guarded =
       asked.some((a) => link.target === a || link.target.startsWith(a + "/") || a.startsWith(link.target + "/")) ||
       (link.asData && asksVariable) ||
