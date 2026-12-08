@@ -777,7 +777,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Area (`areas.ts`) | Chapter | Pictures | Video | Chat |
 |---|---|---|---|---|
 | Getting Started | PR 1 | PR 1 | `p1-first-steps`, `p2-secure-sign-in` (re-filmed 07/12/2026, moments added) | |
-| My Workspace | | | | |
+| My Workspace | PR 761 | PR 761 | to come: Part 1 (Today, Tasks, Calendar, Analytics), Part 2 (My HR, My Signature, Notifications); My Security links `p2-secure-sign-in` | 08/12/2026 |
 | Sales & CRM | | | | |
 | Commercial | | | | |
 | Procurement | | | | |
@@ -886,3 +886,12 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   carries its moments for the right rail. `gs-help` retaken to show **Ask** and **Video Moments**; the
   moment in it comes from an invented video made on the local filming copy only, never committed or
   uploaded, with the assistant on there, so the picture is close to the product without being real.
+- 08/12/2026 · JBS Praxis with the My Workspace chat · My Workspace written and pictured
+  (`doc/manual/my-workspace.md`), opening with the Monitor family. Audit in
+  `doc/MY_WORKSPACE_AUDIT_2026-12-08.md`, fixes in PR 754 and PR 761: seed `90993` gives MOD-00A its write
+  grants on tenants created after 13820; an event is changed or deleted by its organiser, or by someone
+  with the delete grant and everyone's events; weeks start on Monday; step deadlines take a time.
+  `scripts/guide/sources.js` follows a hub's section map to the page's own folder, so a `?tab=` on
+  `/workspace/my-hr` is checked against My HR's tabs. `GUIDE_DEBUG=<dir>` keeps the screen of a picture
+  that failed. The sessions picture shows the real day, not 01/12/2026: the server's own clock is not
+  the browser's. Its videos are the next two chats.

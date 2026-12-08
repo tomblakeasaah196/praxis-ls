@@ -6,6 +6,20 @@
       "desktop"
     ]
   },
+  "ws-analytics-blocked": {
+    "spec": "6a03b4d9d73a758a",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ws-analytics-phone": {
+    "spec": "8a643fda24835b69",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "phone"
+    ]
+  },
   "ws-calendar": {
     "spec": "d3e163357548398f",
     "source": "b5f08c9d1b8d8bb4",
@@ -20,9 +34,31 @@
       "desktop"
     ]
   },
+  "ws-calendar-clash": {
+    "spec": "67280ca93a5103ad",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ws-calendar-day": {
+    "spec": "5a03cc0a3fc6371f",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
   "ws-calendar-edit": {
     "spec": "15190fcc7f149196",
     "source": "00dcfd561d882248",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ws-calendar-new": {
+    "spec": "38112ff83bcffd8e",
+    "source": "602a8c4b390640b9",
     "devices": [
       "desktop"
     ]
@@ -32,6 +68,13 @@
     "source": "b5f08c9d1b8d8bb4",
     "devices": [
       "phone"
+    ]
+  },
+  "ws-calendar-week": {
+    "spec": "bb9bfd078510ca3d",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop"
     ]
   },
   "ws-draw-signature": {
@@ -165,6 +208,22 @@
       "phone"
     ]
   },
+  "ws-security-sessions": {
+    "spec": "e0da4488528baea7",
+    "source": "59a114b5c4aafe73",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-task": {
+    "spec": "922f2050f40231ef",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
   "ws-task-blockage": {
     "spec": "e7512ce64545d354",
     "source": "b5f08c9d1b8d8bb4",
@@ -213,6 +272,13 @@
       "phone"
     ]
   },
+  "ws-task-new": {
+    "spec": "314a9e4127599f5d",
+    "source": "24a5fdf5ca19b4cd",
+    "devices": [
+      "desktop"
+    ]
+  },
   "ws-task-ping": {
     "spec": "4345bd76903618f2",
     "source": "b5f08c9d1b8d8bb4",
@@ -222,11 +288,18 @@
     ]
   },
   "ws-task-repeat": {
-    "spec": "ba808601e8d34375",
+    "spec": "a791fba020f631f4",
     "source": "6b5f5abed45678e2",
     "devices": [
       "desktop",
       "phone"
+    ]
+  },
+  "ws-tasks": {
+    "spec": "8aa6c81d35ad5425",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop"
     ]
   },
   "ws-tasks-list": {
@@ -235,6 +308,13 @@
     "devices": [
       "desktop",
       "phone"
+    ]
+  },
+  "ws-today": {
+    "spec": "b359c523b21cb0ab",
+    "source": "255263d898076da9",
+    "devices": [
+      "desktop"
     ]
   }
 }

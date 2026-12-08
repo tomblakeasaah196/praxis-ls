@@ -245,7 +245,7 @@ A row shows the title, the due day, the assignee, the operations file, and the r
 With the edit permission, **Move** on a row works as on the board.
 
 When you arrive from [My Workspace · Analytics](/workspace/analytics), the list is already narrowed to what
-the figure counted, and says so: **Assigned to**, **Milestone** or **Showing** (such as *Overdue*, or
+the figure counted, and says so: **Assigned To**, **Milestone** or **Showing** (such as *Overdue*, or
 *Completed* between two days), each with **Clear**.
 
 #### Messages You May See
@@ -2116,7 +2116,7 @@ do:
   - wait: button "Book it anyway"
 crop: modal
 marks:
-  1: dialog [role="status"] | Something is already booked there
+  1: [role="dialog"] [role="status"] | Something is already booked there
   2: button "Book it anyway" | Keeps both
   3: label "Where" | Or choose another place
 ```
