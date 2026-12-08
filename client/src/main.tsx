@@ -16,6 +16,7 @@ import "@praxis/shared/zod-messages";
 import { queryClient } from "@/lib/query-client";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ToastProvider } from "@/components/ui/toast";
+import { EnvElsewhereNotice } from "@/components/env-elsewhere-notice";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { App } from "@/app/app";
 // Self-hosted variable Inter. Imported here (not via a CDN <link> in index.html)
@@ -83,6 +84,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <ErrorBoundary name="Praxis LS">
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
+          <EnvElsewhereNotice />
           <TooltipProvider>
             {/* v7_startTransition: routes are lazy (app/app.tsx), and without
                 this every navigation would unmount the current screen and paint

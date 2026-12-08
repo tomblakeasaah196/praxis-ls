@@ -18,10 +18,22 @@
  * (ops/monitoring/watcher) and the GitHub probe, which do not depend on this
  * server being alive to say it is not.
  *
- * A condition repeats at most hourly while it lasts, then sends an All Clear.
+ * THE OWNER'S RULE FOR EVERY ALERT (8 Dec 2026). One email when a problem
+ * starts, at most ONE reminder a day while it lasts, and one All Clear when it
+ * ends. The bell keeps ONE line per problem, updated in place ("Still
+ * happening, 2 days") and closed by its All Clear, never a new line per
+ * reminder. Why: the nightly restore test failed on 6 Dec and its hourly
+ * "Still happening" reached both platform users for 2.5 days, 108 bell lines
+ * and 55 emails each, while the servers were fine throughout.
+ *
+ * A condition may also be HELD (`holdMs`): it is noted when it starts and only
+ * told once it has lasted that long. One that ends inside its hold fixed
+ * itself before anyone could act, so nobody is emailed or belled; it is listed
+ * in the 8am summary under Fixed Themselves (a row with sends = 0).
+ *
  * A new fatal fault is an event, not a condition: it is sent once, never
  * repeated, never cleared. State lives in platform.monitor_alert, so a worker
- * restart neither re-sends nor forgets.
+ * restart or a deploy neither re-sends nor forgets.
  *
  * WHERE THEY GO. Email through alert-routing.raise(), which PR 1 extends to
  * every recipient in decision 7 (this module deliberately does not edit that
@@ -38,7 +50,13 @@ const hostPerf = require("./host-perf");
 const read = (t, p) => _db.query(t, p);
 const write = (t, p) => (_db.opsQuery || _db.query)(t, p);
 
-const REPEAT_MS = 60 * 60_000;
+/**
+ * At most one reminder a day while a problem lasts (owner, 8 Dec 2026). Five
+ * minutes short of the day: the sweeps that call `track` run every minute or
+ * every 30 minutes, and a reminder must not slip a whole sweep because one
+ * started a few seconds early.
+ */
+const REPEAT_MS = 24 * 60 * 60_000 - 5 * 60_000;
 /** The host collector silent this long: monitoring is blind. */
 const BLIND_AFTER_S = 10 * 60;
 /** Urgent fault alerts in a rolling hour, the "more" alert included. */
@@ -48,25 +66,81 @@ const CONSOLE = "/#/ops";
 /* ── Deciding ────────────────────────────────────────────────────────────── */
 
 /**
- * What to send for one condition, given its stored row and whether it holds
+ * What to do for one condition, given its stored row and whether it holds
  * now. Pure, for the tests.
- * @returns {"urgent"|"still"|"clear"|null}
+ *
+ *   "noted"     it has just started and is held: remember it, tell nobody yet
+ *   "urgent"    tell everyone it has started (at once, or once held long enough)
+ *   "still"     the daily reminder
+ *   "clear"     it has ended and people were told: the All Clear
+ *   "settled"   it ended inside its hold: it fixed itself, tell nobody
+ *
+ * A row with sends = 0 is a noted condition nobody has been told about yet.
+ * @returns {"noted"|"urgent"|"still"|"clear"|"settled"|null}
  */
-function decide(row, active, now = Date.now(), repeatMs = REPEAT_MS) {
+function decide(row, active, now = Date.now(), repeatMs = REPEAT_MS, holdMs = 0) {
   const open = row && !row.cleared_at;
-  if (active && !open) return "urgent";
-  if (active && open) {
+  const told = open && Number(row.sends) > 0;
+  if (active && !open) return holdMs > 0 ? "noted" : "urgent";
+  if (active && !told) {
+    const since = row.first_at ? new Date(row.first_at).getTime() : now;
+    return now - since >= holdMs ? "urgent" : null;
+  }
+  if (active) {
     const last = row.last_sent_at ? new Date(row.last_sent_at).getTime() : 0;
     return now - last >= repeatMs ? "still" : null;
   }
-  if (!active && open) return "clear";
+  if (told) return "clear";
+  if (open) return "settled";
   return null;
 }
 
 const WORD = { urgent: "Urgent", still: "Still happening", clear: "All clear" };
 
-/** Email and push one alert. Never throws: a failed delivery is logged, the state still moves. */
-async function deliver({ step, kind, title, detail, path = CONSOLE, event = null, actionLabel = null }) {
+/** "35 minutes", "14 hours 20 minutes", "2 days 3 hours". */
+function lasted(from, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((new Date(now).getTime() - new Date(from).getTime()) / 60_000));
+  const unit = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (minutes < 60) return unit(Math.max(minutes, 1), "minute");
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) {
+    const m = minutes % 60;
+    return m ? `${unit(hours, "hour")} ${unit(m, "minute")}` : unit(hours, "hour");
+  }
+  const days = Math.floor(hours / 24);
+  const h = hours % 24;
+  return h ? `${unit(days, "day")} ${unit(h, "hour")}` : unit(days, "day");
+}
+
+/**
+ * How long a problem has lasted, as the bell line says it: "2 days". Whole
+ * days once it is close to one, because a reminder comes once a day and
+ * "23 hours 55 minutes" reads as a fault in the clock.
+ */
+function forHowLong(from, now = Date.now()) {
+  const ms = new Date(now).getTime() - new Date(from).getTime();
+  if (ms < 20 * 3_600_000) return lasted(from, now);
+  const days = Math.max(1, Math.round(ms / 86_400_000));
+  return `${days} day${days === 1 ? "" : "s"}`;
+}
+
+/**
+ * The bell's words for one step. The line is the same row from Urgent to All
+ * Clear (notifications.alertLine), so its title says where the problem stands.
+ */
+function bellTitle(step, title, firstAt, now = Date.now()) {
+  if (step === "still" && firstAt) return `Still happening, ${forHowLong(firstAt, now)}: ${title}`;
+  return `${WORD[step]}: ${title}`;
+}
+
+/**
+ * Email and push one alert. Never throws: a failed delivery is logged, the state still moves.
+ *
+ * `alertKey` and `firstAt` name the problem and this time it happened. With
+ * them, the bell keeps one line for it, rewritten at each step; without them
+ * (a one-shot fault) each alert is a line of its own.
+ */
+async function deliver({ step, kind, title, detail, path = CONSOLE, event = null, actionLabel = null, alertKey = null, firstAt = null }) {
   const subject = `${WORD[step]}: ${title}`;
   const out = { email: false, push: 0 };
   try {
@@ -88,6 +162,10 @@ async function deliver({ step, kind, title, detail, path = CONSOLE, event = null
       tone: step,
       headline: title,
       action: { label: actionLabel || (path.startsWith("/#/error-center") ? "Open Faults" : "Open Status"), url },
+      // This caller keeps its own state (platform.monitor_alert) and has
+      // already decided a person must hear this now: raise() must neither
+      // fold it into the summary nor hold it back as a repeat.
+      stateful: true,
     });
     out.email = Boolean(r && r.delivered);
   } catch (err) {
@@ -96,15 +174,16 @@ async function deliver({ step, kind, title, detail, path = CONSOLE, event = null
   try {
     const notifications = require("./notifications.service");
     const ids = await notifications.capableUserIds("ops.read");
+    const line = {
+      type: "system",
+      title: bellTitle(step, title, firstAt),
+      body: detail || title,
+      metadata: { path, alert_kind: kind, step },
+    };
     for (const id of ids) {
-      await notifications
-        .create({
-          toUserId: id,
-          type: "system",
-          title: subject,
-          body: detail || title,
-          metadata: { path, alert_kind: kind, step },
-        })
+      await (alertKey && firstAt
+        ? notifications.alertLine({ ...line, toUserId: id, alertKey, episode: episodeOf(firstAt) })
+        : notifications.create({ ...line, toUserId: id }))
         .then(() => {
           out.push += 1;
         })
@@ -118,6 +197,32 @@ async function deliver({ step, kind, title, detail, path = CONSOLE, event = null
 
 /** Did at least one channel take the alert? */
 const delivered = (out) => Boolean(out && (out.email || out.push > 0));
+
+/**
+ * The bell lines the hourly reminders left behind are merged before this
+ * process sends its first step (notifications.mergeAlertRepeats), so an open
+ * problem's next reminder or All Clear rewrites its one merged line instead of
+ * adding another. Once per process; a failure is logged and tried again next
+ * time, and never stops an alert.
+ */
+let merged = null;
+function mergedOnce() {
+  if (!merged) {
+    merged = require("./notifications.service")
+      .mergeAlertRepeats()
+      .then((r) => {
+        if (r.merged || r.removed) logger.info(r, "bell: repeated alert lines merged");
+      })
+      .catch((err) => {
+        merged = null;
+        logger.warn({ err: err.message }, "bell: repeated alert lines not merged; tried again next time");
+      });
+  }
+  return merged;
+}
+
+/** One time a problem happened, as the bell line stores it: when it started (to the second). */
+const episodeOf = (firstAt) => `${new Date(firstAt).toISOString().slice(0, 19)}Z`;
 
 /**
  * When delivery of an alert last failed, per key, in this worker. A failed
@@ -136,13 +241,44 @@ function mayAttempt(key, now = Date.now()) {
  * Move one condition's state and send what it calls for. The state moves only
  * once the alert was DELIVERED (email or a phone took it), so a send nobody
  * received is tried again rather than recorded as told.
+ *
+ * The row is opened (sends = 0) BEFORE the first send: its first_at is the
+ * moment the problem began, which the bell line is keyed by and the reminder
+ * and All Clear quote, and a held condition needs it to know when its hold
+ * is over. A send that reached nobody leaves the row at sends = 0, so the next
+ * sweep tries the Urgent again; one that ends before anyone was told settles
+ * quietly, exactly like a held one that fixed itself.
+ *
+ * @param {number} [opts.holdMs]   tell nobody until it has lasted this long
  * @returns {Promise<string|null>} the step sent, if any
  */
-async function track({ key, kind, active, title, detail, cleared, clearedDetail, event, path, actionLabel, repeatMs }) {
+async function track({ key, kind, active, title, detail, cleared, clearedDetail, event, path, actionLabel, repeatMs, holdMs = 0 }) {
+  await mergedOnce();
   const { rows } = await write(`SELECT * FROM platform.monitor_alert WHERE alert_key = $1`, [key]);
-  const row = rows[0] || null;
-  const step = decide(row, active, Date.now(), repeatMs);
-  if (!step || !mayAttempt(key)) return null;
+  let row = rows[0] || null;
+  const step = decide(row, active, Date.now(), repeatMs, holdMs);
+  if (!step) return null;
+  if (step === "settled") {
+    // It ended before anyone was told: the 8am summary lists it, nobody else.
+    await write(`UPDATE platform.monitor_alert SET cleared_at = now(), updated_at = now() WHERE alert_key = $1 AND cleared_at IS NULL`, [key]);
+    return null;
+  }
+  if (!row || row.cleared_at) {
+    // A new time this problem happened. Only a CLEARED row is reopened, so a
+    // second process racing this one cannot restart a problem already open.
+    const { rows: opened } = await write(
+      `INSERT INTO platform.monitor_alert (alert_key, kind, title, detail, first_at, last_sent_at, sends, cleared_at)
+       VALUES ($1, $2, $3, $4, now(), NULL, 0, NULL)
+       ON CONFLICT (alert_key) DO UPDATE SET kind = EXCLUDED.kind, title = EXCLUDED.title, detail = EXCLUDED.detail,
+         first_at = now(), last_sent_at = NULL, sends = 0, cleared_at = NULL, updated_at = now()
+       WHERE platform.monitor_alert.cleared_at IS NOT NULL
+       RETURNING *`,
+      [key, kind, title, detail || null],
+    );
+    row = opened[0] || (await write(`SELECT * FROM platform.monitor_alert WHERE alert_key = $1`, [key])).rows[0] || null;
+    if (step === "noted") return null;
+  }
+  if (!mayAttempt(key)) return null;
   // The All Clear names the good news ("answering again"), not the old trouble.
   // `cleared` and `clearedDetail` may be functions of the stored row, for a
   // caller whose good news depends on how the trouble began (the backup alerts).
@@ -159,6 +295,8 @@ async function track({ key, kind, active, title, detail, cleared, clearedDetail,
     event,
     path,
     actionLabel,
+    alertKey: key,
+    firstAt: row && row.first_at,
   });
   if (!delivered(out)) {
     failedAt.set(key, Date.now());
@@ -166,21 +304,14 @@ async function track({ key, kind, active, title, detail, cleared, clearedDetail,
     return null;
   }
   failedAt.delete(key);
-  if (step === "urgent") {
+  if (step === "urgent" || step === "still") {
     await write(
-      `INSERT INTO platform.monitor_alert (alert_key, kind, title, detail, first_at, last_sent_at, sends, cleared_at)
-       VALUES ($1, $2, $3, $4, now(), now(), 1, NULL)
-       ON CONFLICT (alert_key) DO UPDATE SET kind = EXCLUDED.kind, title = EXCLUDED.title, detail = EXCLUDED.detail,
-         first_at = now(), last_sent_at = now(), sends = 1, cleared_at = NULL`,
-      [key, kind, title, detail || null],
-    );
-  } else if (step === "still") {
-    await write(
-      `UPDATE platform.monitor_alert SET title = $2, detail = $3, last_sent_at = now(), sends = sends + 1 WHERE alert_key = $1`,
+      `UPDATE platform.monitor_alert SET title = $2, detail = $3, last_sent_at = now(), sends = sends + 1, updated_at = now()
+        WHERE alert_key = $1`,
       [key, title, detail || null],
     );
   } else {
-    await write(`UPDATE platform.monitor_alert SET cleared_at = now() WHERE alert_key = $1`, [key]);
+    await write(`UPDATE platform.monitor_alert SET cleared_at = now(), updated_at = now() WHERE alert_key = $1`, [key]);
   }
   return step;
 }
@@ -249,6 +380,14 @@ const POOL_BURST = 3;
 const POOL_RECENT_MIN = 5;
 /** How long a reset keeps the condition open: long enough to see it held. */
 const POOL_RESET_MIN = 10;
+/**
+ * How long it may last before anyone is told (owner, 8 Dec 2026: what fixes
+ * itself before anyone acts goes to the 8am summary only). The pool resets
+ * itself within about a minute and the app restarts itself if that does not
+ * hold, so a burst that has ended by now FIXED ITSELF; one still going is told.
+ * Longer than POOL_RESET_MIN, so a reset that held always settles first.
+ */
+const POOL_HOLD_MIN = 15;
 
 /**
  * Organisations whose database connections ran out just now, or were reset.
@@ -291,20 +430,27 @@ async function tenantPoolAlerts() {
     const key = `${POOL_KEY}${r.slug}`.slice(0, 200);
     const name = r.display_name || r.slug;
     live.add(key);
+    // Told only once it has outlasted the hold, so by then a reset that is
+    // still in the window and refusals still coming mean the reset did NOT fix
+    // it. A reset alone that is still open is the summary's "fixed itself".
+    const failing = r.recent > 0 || !r.reset;
     const step = await track({
       key,
       kind: "tenant.pool",
       active: true,
-      title: r.reset ? `${name}${RESET_SUFFIX}` : `${name}${DOWN_SUFFIX}`,
+      holdMs: POOL_HOLD_MIN * 60_000,
+      title: failing ? `${name}${DOWN_SUFFIX}` : `${name}${RESET_SUFFIX}`,
       cleared: `${name} is answering normally again`,
-      detail: (r.reset
+      detail: (failing
         ? [
-            `All of ${name}'s database connections were held and none was coming back, so Praxis LS closed them and opened fresh ones. Nobody had to do anything.`,
-            "If it happens again within 10 minutes, the app restarts itself. The other organisations were not affected.",
+            `Every request from ${name} is failing, sign-in and Quick PIN included: all of its database connections are in use and none is coming back.`,
+            r.reset
+              ? "Praxis LS has already reset its connections automatically, and that did not fix it. The other organisations are not affected."
+              : "Praxis LS did not manage to reset them by itself. The other organisations are not affected.",
           ]
         : [
-            `Every request from ${name} is failing, sign-in and Quick PIN included: all of its database connections are in use and none is coming back.`,
-            "Praxis LS resets them by itself within about a minute. The other organisations are not affected.",
+            `All of ${name}'s database connections were held and none was coming back, so Praxis LS closed them and opened fresh ones. Nobody had to do anything.`,
+            "If it happens again within 10 minutes, the app restarts itself. The other organisations were not affected.",
           ]
       )
         .concat(r.recent ? [`Refused in the last hour: ${r.recent}.`] : [])
@@ -507,14 +653,23 @@ async function gather() {
   const checks = require("./monitoring-checks.service");
   const performance = require("./monitoring-performance.service");
   const faults = require("./monitoring-faults.service");
-  const [status, perf, lastDay, alerts, drive] = await Promise.all([
+  const [status, perf, lastDay, alerts, fixed, notes, drive] = await Promise.all([
     checks.status(),
     performance.performance({ window: "day" }).catch(() => null),
     faults.lastDay().catch(() => ({ new: [], came_back: [], spiking: [] })),
+    // What people were told: sends > 0. A held problem nobody was told about
+    // yet is not an urgent alert, and one that fixed itself is listed below.
     read(
       `SELECT kind, title, first_at, cleared_at, sends FROM platform.monitor_alert
-        WHERE first_at > now() - interval '24 hours' OR cleared_at > now() - interval '24 hours'
-           OR cleared_at IS NULL
+        WHERE sends > 0
+          AND (first_at > now() - interval '24 hours' OR cleared_at > now() - interval '24 hours'
+               OR cleared_at IS NULL)
+        ORDER BY first_at DESC LIMIT 30`,
+    ).then((r) => r.rows).catch(() => []),
+    fixedThemselves().catch(() => []),
+    read(
+      `SELECT kind, title, detail, first_at FROM platform.monitor_alert
+        WHERE alert_key LIKE 'note:%' AND first_at > now() - interval '24 hours'
         ORDER BY first_at DESC LIMIT 30`,
     ).then((r) => r.rows).catch(() => []),
     // Google Drive, the backups' third copy: what it holds and its last daily
@@ -523,7 +678,48 @@ async function gather() {
       .then((r) => r.rows[0] || null)
       .catch(() => null),
   ]);
-  return { status, perf, lastDay, alerts, drive };
+  return { status, perf, lastDay, alerts, fixed, notes, drive };
+}
+
+/**
+ * Problems that ended in the last 24 hours before anyone was told: a held
+ * condition that cleared inside its hold (sends = 0, not a one-shot fault).
+ * The owner's rule: these reach the 8am summary and nothing else.
+ */
+async function fixedThemselves() {
+  const { rows } = await read(
+    `SELECT kind, title, first_at, cleared_at FROM platform.monitor_alert
+      WHERE NOT one_shot AND sends = 0 AND cleared_at IS NOT NULL
+        AND cleared_at > now() - interval '24 hours' AND alert_key NOT LIKE 'note:%'
+      ORDER BY cleared_at DESC LIMIT 30`,
+  );
+  return rows;
+}
+
+/**
+ * A notice for the 8am summary, and nowhere else (alert-routing.raise() sends
+ * every `notify` event here): the calls check, a soft plan limit, a degraded
+ * organisation. One per event and subject a Lagos day, numbers ignored, so a
+ * notice raised every 30 minutes is listed once. Never throws.
+ * @returns {Promise<boolean>} true when it is new today
+ */
+async function note({ event, subject, detail = null, tenant = null }) {
+  try {
+    const words = `${tenant ? `${tenant} ` : ""}${String(subject || "")}`.replace(/\d+(?:\.\d+)?/g, "#").slice(0, 150);
+    const key = `note:${lagosDay()}:${event}:${words}`.slice(0, 200);
+    const text = detail === null || detail === undefined ? null : typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2000);
+    const { rows } = await write(
+      `INSERT INTO platform.monitor_alert (alert_key, kind, title, detail, one_shot, first_at, last_sent_at, sends, cleared_at)
+       VALUES ($1, $2, $3, $4, true, now(), NULL, 0, now())
+       ON CONFLICT (alert_key) DO UPDATE SET title = EXCLUDED.title, detail = EXCLUDED.detail, updated_at = now()
+       RETURNING (xmax = 0) AS fresh`,
+      [key, String(event), `${String(subject || event).slice(0, 280)}${tenant ? ` (${tenant})` : ""}`, text],
+    );
+    return Boolean(rows[0] && rows[0].fresh);
+  } catch (err) {
+    logger.warn({ err: err.message, event }, "summary notice not recorded");
+    return false;
+  }
 }
 
 /** The morning summary's Google Drive section, or null when Drive is not set up. */
@@ -551,7 +747,7 @@ const pctOr = (n, digits = 2) => (n === null || n === undefined ? "not measured"
  * The summary as plain text. Pure, for the tests and for the brief. Plain words,
  * no dashes as punctuation: it is read by a person on a phone.
  */
-function render({ status, perf, lastDay, alerts }, { heading }) {
+function render({ status, perf, lastDay, alerts, fixed = [], notes = [] }, { heading }) {
   const lines = [];
   const notUp = status.checks.filter((c) => c.state !== "up");
   const overall = status.checks_down ? `${status.checks_down} down` : notUp.length ? `${notUp.length} need attention` : "All up";
@@ -604,6 +800,16 @@ function render({ status, perf, lastDay, alerts }, { heading }) {
   for (const a of alerts) {
     lines.push(`${a.cleared_at ? "Over" : "Still on"}: ${a.title} (from ${lagosTime(a.first_at)}${a.cleared_at ? ` to ${lagosTime(a.cleared_at)}` : ""})`);
   }
+  if (fixed.length) {
+    lines.push("");
+    lines.push("FIXED THEMSELVES");
+    for (const a of fixed) lines.push(`${a.title} (from ${lagosTime(a.first_at)} to ${lagosTime(a.cleared_at)})`);
+  }
+  if (notes.length) {
+    lines.push("");
+    lines.push("NOTICES");
+    for (const n of notes) lines.push(`${n.title} (${lagosTime(n.first_at)})`);
+  }
   return lines.join("\n");
 }
 
@@ -615,7 +821,7 @@ const LEVEL_TONE = { fatal: "bad", error: "bad", warn: "warn", warning: "warn", 
  * same facts as render(), as headed sections with coloured tags. Pure, for
  * the tests. `render()` stays the Download Brief's plain text.
  */
-function summaryMail({ status, perf, lastDay, alerts, drive = null }, { day, consoleUrl }) {
+function summaryMail({ status, perf, lastDay, alerts, fixed = [], notes = [], drive = null }, { day, consoleUrl }) {
   const notUp = status.checks.filter((c) => c.state !== "up");
   const sections = [];
 
@@ -670,6 +876,25 @@ function summaryMail({ status, perf, lastDay, alerts, drive = null }, { day, con
       text: `${a.title} (from ${lagosTime(a.first_at)}${a.cleared_at ? ` to ${lagosTime(a.cleared_at)}` : ""})`,
     })),
   });
+
+  // What went wrong and came right again before anyone had to act: told here
+  // only, never by email or the bell (owner, 8 Dec 2026).
+  if (fixed.length) {
+    sections.push({
+      title: "Fixed Themselves",
+      items: fixed.map((a) => ({
+        tag: "Fixed",
+        tone: "ok",
+        text: `${a.title} (from ${lagosTime(a.first_at)} to ${lagosTime(a.cleared_at)})`,
+      })),
+    });
+  }
+  if (notes.length) {
+    sections.push({
+      title: "Notices",
+      items: notes.map((n) => ({ tag: "Notice", tone: "info", text: `${n.title} (${lagosTime(n.first_at)})` })),
+    });
+  }
 
   const ds = driveSection(drive);
   if (ds) sections.push(ds);
@@ -785,4 +1010,4 @@ async function purge({ days = 90 } = {}) {
   return { alerts: a.rowCount || 0, digests: d.rowCount || 0 };
 }
 
-module.exports = { tenantPoolExhausted, tenantPoolAlerts, BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, driveSection, decide, track, once, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS, lagosTime };
+module.exports = { tenantPoolExhausted, tenantPoolAlerts, POOL_HOLD_MIN, BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, driveSection, decide, track, once, note, fixedThemselves, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS, lagosTime, lasted, forHowLong, bellTitle };

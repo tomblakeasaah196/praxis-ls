@@ -59,26 +59,54 @@ server" is sent.
 
 | When | What is sent | Repeats | Ends with |
 | --- | --- | --- | --- |
-| The app fails its ready check two minutes running | Urgent email and phone push | Hourly while it lasts | All clear |
-| The disk passes its alert target (85%) | Urgent email and phone push | Hourly while it lasts | All clear |
-| Memory over its High target (90%) for 5 minutes running | Urgent email and phone push | Hourly while it lasts | All clear, after 5 minutes under |
-| The processor over its High target (85%) for 15 minutes running | Urgent email and phone push | Hourly while it lasts | All clear, after 5 minutes under |
-| The same three about the OPS server, and its collector silent for 10 minutes ("Monitoring cannot see the ops server") | Urgent email from the outside watcher, through the ops server's own mail settings and brake | Hourly | All clear |
-| The host collector silent for 10 minutes ("Monitoring cannot see the main server": no disk alert is possible meanwhile) | Urgent email and phone push | Hourly while it lasts | All clear |
-| An organisation cannot get a database connection: 3 or more refused checkouts (`TenantPoolExhausted` faults) with the last in 5 minutes. Named in the alert | Urgent email and phone push | Hourly while it lasts | All clear, once 5 minutes pass with none refused |
-| An organisation's connections were reset automatically: 5 refused checkouts in a minute while none came back for 30 s, so the api closed that pool (leaked connections included) and opened a fresh one (`TenantPoolReset`). A second reset within 10 minutes restarts the api process | One urgent email and phone push that says it healed itself, in place of the alert above | Hourly while it lasts | All clear, 10 minutes after the reset |
+| The app fails its ready check two minutes running | Urgent email and phone push | Once a day while it lasts | All clear |
+| The disk passes its alert target (85%) | Urgent email and phone push | Once a day while it lasts | All clear |
+| Memory over its High target (90%) for 5 minutes running | Urgent email and phone push | Once a day while it lasts | All clear, after 5 minutes under |
+| The processor over its High target (85%) for 15 minutes running | Urgent email and phone push | Once a day while it lasts | All clear, after 5 minutes under |
+| The same three about the OPS server, and its collector silent for 10 minutes ("Monitoring cannot see the ops server") | Urgent email from the outside watcher, through the ops server's own mail settings and brake | Once a day | All clear |
+| The host collector silent for 10 minutes ("Monitoring cannot see the main server": no disk alert is possible meanwhile) | Urgent email and phone push | Once a day while it lasts | All clear |
+| An organisation cannot get a database connection: 3 or more refused checkouts (`TenantPoolExhausted` faults) with the last in 5 minutes, still happening after 15 minutes. Named in the alert, which says whether the automatic reset already tried | Urgent email and phone push | Once a day while it lasts | All clear, once 5 minutes pass with none refused |
+| An organisation's connections were reset automatically: 5 refused checkouts in a minute while none came back for 30 s, so the api closed that pool (leaked connections included) and opened a fresh one (`TenantPoolReset`). A second reset within 10 minutes restarts the api process | Nothing when it held: it fixed itself, so the 08:00 summary lists it under Fixed Themselves | | |
 | The 10 minutes after a deploy (`scripts/ops/post-deploy-watch.sh`): every 30 s, `/api/health/tenants`. Three failures running restart the api, standby first; three more roll back to the previous build (`POST_DEPLOY_ROLLBACK=0` stops at the restart; rollback.sh refuses destructive migrations on its own) | Urgent email for the restart and for the rollback | Never | All clear when the restart cured it |
 | A fatal fault is seen for the first time | Urgent email and phone push, ONE per fault however many organisations it hit (they are listed). At most 3 a minute; the rest as one "N more" alert, at most hourly | Never | (nothing) |
-| The worker inside stops (no sample or worker beat for 5 minutes): `/api/health/monitor` answers 503 | Urgent email from the outside watcher, and a GitHub issue | Hourly | All clear |
-| An organisation's database stops answering: `/api/health/tenants` answers 503 (a count, never a name, because it is public) | Urgent email from the outside watcher, and a GitHub issue | Hourly | All clear |
-| The main server, app or admin console stops answering (outside watcher) | Urgent email from the ops server | Hourly | All clear |
-| Either server stops answering (GitHub probe) | A GitHub issue, which emails the owner. The repository is public, so the issue says only what is down and when | Hourly comment | Issue closed |
+| The worker inside stops (no sample or worker beat for 5 minutes): `/api/health/monitor` answers 503 | Urgent email from the outside watcher, and a GitHub issue | Once a day | All clear |
+| An organisation's database stops answering: `/api/health/tenants` answers 503 (a count, never a name, because it is public) | Urgent email from the outside watcher, and a GitHub issue | Once a day | All clear |
+| The main server, app or admin console stops answering (outside watcher) | Urgent email from the ops server | Once a day | All clear |
+| Either server stops answering (GitHub probe) | A GitHub issue, which emails the owner. The repository is public, so the issue says only what is down and when | One comment a day | Issue closed |
 | Everything else | The 08:00 Lagos summary | Daily | |
 
 Backup failures, late backups and failed restore tests are raised by PR 1. They
-keep the same stored state (`platform.monitor_alert`), repeat hourly (a failed
-restore test once a day) and end in
+keep the same stored state (`platform.monitor_alert`), remind once a day and end in
 an All clear that names the backup set that fixed it (see `OPS_BACKUPS.md`).
+
+**The owner's rule for every alert (8 Dec 2026).** One email when a problem
+starts, at most ONE reminder a day, one All clear. It holds for every source:
+the main server (`monitoring-alerts.track`, `backup-alerts`, `alert-routing.raise`),
+the outside watcher, the backup agent, the standby agent and the GitHub probe.
+"A day" is 23 hours 55 minutes, so a check that runs once a day never slips to
+the next. Why: from 6 Dec the restore test failed on a 64 MB memory limit and an
+hourly "Still happening" reached two people by email and as a new bell entry for
+two and a half days (55 emails each, 108 bell entries) while the servers were fine.
+
+- **The bell keeps ONE line per problem.** Its reminder and its All clear rewrite
+  that line in place (`notifications.alertLine`, keyed by the alert and the time
+  the problem began), so it reads "Still happening, 2 days: ..." and then
+  "All clear: ...". A new time the problem happens is a new line. The lines the
+  hourly reminders left behind are merged once at start and with the daily purge
+  (`notifications.mergeAlertRepeats`); nothing but monitoring's own alert lines is
+  ever touched. A fault escalation keeps one line per fault the same way.
+- **Only what needs action reaches the inbox.** A `notify` event raised without
+  a memory of its own (the calls check, a soft plan limit) is kept for the 08:00
+  summary (`monitoring-alerts.note`); webhooks still receive it. A `page` event
+  without a memory is emailed at most once a day for the same words, numbers
+  ignored (`alert-routing.toldToday`); a send that reached nobody is tried again.
+- **What fixes itself is not emailed.** A problem with a hold (a copy that catches
+  up within 4 hours, Drive refusing uploads for under 6 hours, a connection pool
+  that reset itself within 15 minutes) is noted when it starts and told only if it
+  outlasts its hold, counted from when it began. One that ends first is listed in
+  the 08:00 summary under **Fixed Themselves**, beside the summary's **Notices**.
+- An organisation failing its health checks (RED) is one condition per
+  organisation (`tenant.red:<slug>`), not an alert on every 30 minute sweep.
 
 **Recipients.** Email goes through `alert-routing.service.js`, which PR 1 extends
 to the recipients configured in Console → Integrations → Ops alerts (and

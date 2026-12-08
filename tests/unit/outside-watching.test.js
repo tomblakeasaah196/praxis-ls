@@ -13,21 +13,38 @@ const fail = { ok: false, detail: "ECONNREFUSED" };
 const ok = { ok: true, detail: "answered 200" };
 
 describe("outside watcher", () => {
-  test("down only after two failed checks, then urgent, hourly, and an All Clear", () => {
+  test("down only after two failed checks, then urgent, one reminder a day, and an All Clear (owner, 8 Dec 2026)", () => {
+    const MIN = 60_000;
+    const DAY = 24 * 60 * MIN;
     let r = watcher.step(null, fail, T0);
     expect(r.send).toBeNull();
-    r = watcher.step(r.state, fail, T0 + 60_000);
+    r = watcher.step(r.state, fail, T0 + MIN);
     expect(r.send).toBe("urgent");
     expect(r.state.down_since).toBe(new Date(T0).toISOString());
-    r.state = watcher.sent(r.state, T0 + 60_000);
-    r = watcher.step(r.state, fail, T0 + 30 * 60_000);
-    expect(r.send).toBeNull();
-    r = watcher.step(r.state, fail, T0 + 62 * 60_000);
+    r.state = watcher.sent(r.state, T0 + MIN);
+    // Checked every minute for most of a day: not one more email.
+    let sends = 0;
+    for (let m = 2; m < 24 * 60 - 10; m += 1) {
+      r = watcher.step(r.state, fail, T0 + m * MIN);
+      if (r.send) sends += 1;
+    }
+    expect(sends).toBe(0);
+    r = watcher.step(r.state, fail, T0 + MIN + DAY);
     expect(r.send).toBe("still");
-    r.state = watcher.sent(r.state, T0 + 62 * 60_000);
-    r = watcher.step(r.state, ok, T0 + 70 * 60_000);
+    r.state = watcher.sent(r.state, T0 + MIN + DAY);
+    r = watcher.step(r.state, fail, T0 + 2 * MIN + DAY);
+    expect(r.send).toBeNull();
+    r = watcher.step(r.state, ok, T0 + 70 * MIN + DAY);
     expect(r.send).toBe("clear");
     expect(r.state.down_since).toBeNull();
+    expect(watcher.REPEAT_MS).toBe(DAY - 5 * MIN);
+  });
+
+  test("the All Clear says how long it was down", () => {
+    let r = watcher.step(null, fail, T0);
+    r = watcher.step(r.state, fail, T0 + 60_000);
+    r.state = watcher.sent(r.state, T0 + 60_000);
+    r = watcher.step(r.state, ok, T0 + 70 * 60_000);
     const mail = watcher.message({ key: "app", name: "App", url: "https://praxisls.com/api/health/ready" }, "clear", r.state, T0 + 70 * 60_000);
     expect(mail.subject).toBe("All clear: App is back");
     expect(mail.text).toMatch(/down for about 70 minutes/);
@@ -218,11 +235,15 @@ describe("GitHub probe", () => {
     }
   });
 
-  test("opens an issue, comments at most hourly, closes on recovery", () => {
+  test("opens an issue, comments at most once a day, closes on recovery (owner, 8 Dec 2026)", () => {
     expect(probe.decide(fail, null, T0)).toBe("open");
     const issue = { created_at: new Date(T0).toISOString(), last_comment_at: null };
     expect(probe.decide(fail, issue, T0 + 30 * 60_000)).toBeNull();
-    expect(probe.decide(fail, issue, T0 + 61 * 60_000)).toBe("comment");
+    expect(probe.decide(fail, issue, T0 + 61 * 60_000)).toBeNull();
+    expect(probe.decide(fail, issue, T0 + 23 * 3_600_000)).toBeNull();
+    expect(probe.decide(fail, issue, T0 + 24 * 3_600_000)).toBe("comment");
+    const commented = { ...issue, last_comment_at: new Date(T0 + 24 * 3_600_000).toISOString() };
+    expect(probe.decide(fail, commented, T0 + 30 * 3_600_000)).toBeNull();
     expect(probe.decide(ok, issue, T0 + 70 * 60_000)).toBe("close");
     expect(probe.decide(ok, null, T0)).toBeNull();
   });

@@ -75,6 +75,12 @@ const SELECT_COLUMNS = `
   e.resolved_at,
   e.resolved_by,
   u.full_name           AS resolved_by_name,
+  -- How it closed (0137): 'hand', 'deploy' (with its PR) or 'quiet'.
+  e.resolved_via,
+  e.resolved_pr,
+  e.resolved_pr_url,
+  e.resolved_commit,
+  e.first_release,
   -- Monitoring · Faults (0130): Came Back, Spiking, Today and People.
   e.regressions,
   e.returned_at,
@@ -243,7 +249,27 @@ async function get(id) {
   );
   const row = rows[0];
   if (!row) throw new AppError("NOT_FOUND", "Error not found", 404);
-  return row;
+  return { ...row, resolutions: await resolutions(id) };
+}
+
+/**
+ * Every time this fault was closed and, if it came back, when (0137's
+ * platform.error_resolution, newest first). What a fault that "came back"
+ * needs: which fix did not hold.
+ */
+async function resolutions(id) {
+  const { rows } = await db.query(
+    `SELECT r.resolved_at, r.resolved_via, r.resolved_pr, r.resolved_pr_url, r.resolved_commit,
+            r.resolved_release, r.reopened_at, r.reopened_release, r.reopened_how,
+            u.full_name AS resolved_by_name
+       FROM platform.error_resolution r
+       LEFT JOIN platform.platform_user u ON u.platform_user_id = r.resolved_by
+      WHERE r.error_id = $1
+      ORDER BY r.resolved_at DESC
+      LIMIT 20`,
+    [id],
+  );
+  return rows;
 }
 
 /**
@@ -356,9 +382,10 @@ async function resolve(id, actorId) {
   const { rows } = await db.query(
     `UPDATE platform.error_event
         SET resolved_at = COALESCE(resolved_at, now()),
-            resolved_by = COALESCE(resolved_by, $2)
+            resolved_by = COALESCE(resolved_by, $2),
+            resolved_via = COALESCE(resolved_via, 'hand')
       WHERE error_id = $1
-      RETURNING error_id AS id, signature, resolved_at, resolved_by`,
+      RETURNING error_id AS id, signature, resolved_at, resolved_by, resolved_via`,
     [id, actorId],
   );
   if (!rows[0]) throw new AppError("NOT_FOUND", "Error not found", 404);
@@ -370,7 +397,8 @@ async function resolve(id, actorId) {
 async function reopen(id, actorId) {
   const { rows } = await db.query(
     `UPDATE platform.error_event
-        SET resolved_at = NULL, resolved_by = NULL
+        SET resolved_at = NULL, resolved_by = NULL,
+            resolved_via = NULL, resolved_pr = NULL, resolved_pr_url = NULL, resolved_commit = NULL
       WHERE error_id = $1
       RETURNING error_id AS id, signature`,
     [id],
@@ -426,6 +454,7 @@ module.exports = {
   list,
   recent,
   get,
+  resolutions,
   stats,
   trends,
   resolve,

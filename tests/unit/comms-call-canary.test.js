@@ -2,9 +2,8 @@
 /**
  * The daily platform call check (calls audit PR-7, O5): it writes one run to
  * the platform table, turns red on each shared failure and on a stuck tenant,
- * and rings the console bell once when it starts failing and once when it
- * recovers — not every day of the same outage. Nothing here touches a tenant
- * app.
+ * and tells the 8am summary (never the bell or the inbox) each failing day
+ * and once when it recovers. Nothing here touches a tenant app.
  */
 jest.mock("../../src/services/platform/turn-probe", () => ({ allocate: jest.fn() }));
 jest.mock("../../src/config/env", () => {
@@ -129,26 +128,32 @@ describe("a run", () => {
     expect(d.raise).not.toHaveBeenCalled();
   });
 
-  test("a failing provider after a green day: FAILED, one bell and one notify-level alert naming it", async () => {
+  // Owner, 8 Dec 2026: the calls check never rings the bell or emails. Its
+  // notice (severity notify) is kept for the 8am summary by alert routing.
+  test("a failing provider after a green day: FAILED, a summary notice naming it, no bell", async () => {
     const d = deps({ providers: async () => (await okProviders()).map((c) => (c.key === "gemini_summary" ? { ...c, ok: false, error: "403 API key not valid" } : c)) });
     const out = await canary.run(d);
     expect(out.status).toBe("FAILED");
-    expect(d.notify).toHaveBeenCalledTimes(1);
-    expect(d.notify.mock.calls[0][0]).toMatchObject({ title: "Calls pipeline check failed", body: expect.stringMatching(/Summary via Gemini: 403/) });
-    expect(d.raise).toHaveBeenCalledWith(expect.objectContaining({ event: "comms.call_canary", severity: "notify" }));
+    expect(d.notify).not.toHaveBeenCalled();
+    expect(d.raise).toHaveBeenCalledTimes(1);
+    expect(d.raise).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "comms.call_canary", severity: "notify", subject: "Calls pipeline check failed", detail: expect.stringMatching(/Summary via Gemini: 403/) }),
+    );
   });
 
-  test("a second failing day stays quiet on the bell", async () => {
+  test("a second failing day is in that morning's summary too, still without a bell", async () => {
     const d = deps({ previous: "FAILED", relay: async () => ({ ok: false, error: "no answer" }) });
     expect((await canary.run(d)).status).toBe("FAILED");
     expect(d.notify).not.toHaveBeenCalled();
+    expect(d.raise).toHaveBeenCalledWith(expect.objectContaining({ severity: "notify", subject: "Calls pipeline check failed" }));
   });
 
-  test("the first green day after a failure rings once to say it recovered", async () => {
+  test("the first green day after a failure is one summary notice that it recovered", async () => {
     const d = deps({ previous: "FAILED" });
     expect((await canary.run(d)).status).toBe("PASSED");
-    expect(d.notify).toHaveBeenCalledTimes(1);
-    expect(d.notify.mock.calls[0][0].title).toBe("Calls pipeline check recovered");
+    expect(d.notify).not.toHaveBeenCalled();
+    expect(d.raise).toHaveBeenCalledTimes(1);
+    expect(d.raise.mock.calls[0][0]).toMatchObject({ severity: "notify", subject: "Calls pipeline check recovered" });
   });
 
   test("a tenant with a call stuck past its deadline, or a database that does not answer, fails the run", async () => {

@@ -48,6 +48,12 @@ export type ErrorRow = {
   resolved_at: string | null;
   resolved_by: string | null;
   resolved_by_name: string | null;
+  // How it closed (migration 0137): by hand, by the deploy of a PR, or quiet.
+  resolved_via?: ResolvedVia | null;
+  resolved_pr?: number | null;
+  resolved_pr_url?: string | null;
+  resolved_commit?: string | null;
+  first_release?: string | null;
   // Monitoring · Faults (migration 0130).
   regressions?: number;
   returned_at?: string | null;
@@ -56,7 +62,48 @@ export type ErrorRow = {
   people?: number;
 };
 
+export type ResolvedVia = "hand" | "deploy" | "quiet";
+
+/** One time a fault was closed, and when it came back (platform.error_resolution). */
+export type Resolution = {
+  resolved_at: string;
+  resolved_via: ResolvedVia;
+  resolved_pr: number | null;
+  resolved_pr_url: string | null;
+  resolved_commit: string | null;
+  resolved_release: string | null;
+  reopened_at: string | null;
+  reopened_release: string | null;
+  reopened_how: "occurrence" | "hand" | null;
+  resolved_by_name: string | null;
+};
+
+/** Save a downloaded file under its own name. */
+export function saveFile(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Days without an occurrence before a fault closes itself (fault-resolve.service.js). */
+export const QUIET_DAYS = 3;
+
+/** How a person reads the way a fault closed. */
+export function resolvedText(r: {
+  resolved_via?: ResolvedVia | null;
+  resolved_pr?: number | null;
+  resolved_by_name?: string | null;
+}): string {
+  if (r.resolved_via === "quiet") return `No new occurrence for ${QUIET_DAYS} days`;
+  if (r.resolved_via === "deploy") return r.resolved_pr ? `Fixed by PR #${r.resolved_pr}, on its deploy` : "Fixed on deploy";
+  return r.resolved_by_name ? `By hand, by ${r.resolved_by_name}` : "By hand";
+}
+
 export type ErrorDetail = ErrorRow & {
+  resolutions?: Resolution[];
   stack_trace: StackFrame[];
   raw_stack: string | null;
   context: Record<string, unknown>;
@@ -287,6 +334,33 @@ export const errorsApi = {
     });
     if (!res.ok) throw new Error(`Export failed (${res.status})`);
     return res.blob();
+  },
+
+  /**
+   * Download Fix Brief: the faults ticked, as one Markdown file for a Claude
+   * Code chat. A file, so it carries the token itself, as export does.
+   */
+  fixBrief: async (ids: string[]) => {
+    const res = await fetch(session.base + "/errors/brief", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(session.token ? { Authorization: "Bearer " + session.token } : {}),
+      },
+      body: JSON.stringify({ ids }),
+    });
+    if (!res.ok) {
+      let message = `The Fix Brief could not be made (${res.status})`;
+      try {
+        const body = await res.json();
+        if (body && body.error && body.error.message) message = body.error.message;
+      } catch {
+        // The body was not JSON: the status line above says what happened.
+      }
+      throw new Error(message);
+    }
+    const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "praxis-fix-brief.md";
+    return { blob: await res.blob(), name };
   },
 
   rules: () => api<EscalationRule[]>("/escalation/rules"),

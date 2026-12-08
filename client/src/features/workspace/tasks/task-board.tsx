@@ -156,7 +156,7 @@ import {
 import { cn } from "@/lib/cn";
 import { Pill } from "@/components/ui/pill";
 import { tr } from "@/lib/i18n";
-import { stageSummary } from "../file-link";
+import { stageNames, stageSummary } from "../file-link";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { Button } from "@/components/ui/button";
@@ -172,7 +172,7 @@ import type { Audience, BoardColumn, BoardCompleteness, Task, TaskBoard, TaskSta
 import { useMoveTask } from "../hooks";
 import { leadDoneUrl } from "../lead-step";
 import { useNavigate } from "react-router-dom";
-import { COLUMN_LABEL, PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL } from "../labels";
+import { COLUMN_LABEL, PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, stageName } from "../labels";
 import { describeRule } from "../repeat";
 
 /**
@@ -831,9 +831,9 @@ function TaskCardFace({ task, hoverTitle }: { task: Task; hoverTitle: boolean })
               // itself names the first and counts the rest.
               title={
                 task.milestones?.length
-                  ? `${task.dossier_ref} · ${task.milestones.map((m) => m.label).filter(Boolean).join(" · ")}`
+                  ? `${task.dossier_ref} · ${stageNames(task).join(" · ")}`
                   : task.milestone_label
-                    ? `${task.dossier_ref} · ${task.milestone_label}`
+                    ? `${task.dossier_ref} · ${stageName(task.milestone_label, task.milestone_label_en)}`
                     : task.dossier_ref
               }
             >

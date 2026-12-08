@@ -22,11 +22,9 @@
  * the database answers; no call is still ringing past its ring window or live
  * past its cap; no transcript has sat in PROCESSING for over an hour.
  *
- * A failure, and the first pass after one, raise ONE bell notification each
- * (`notifications.notifyCapable`) and an `alerts.raise` at severity `notify`.
- * A second failing day in a row stays quiet on the bell: the console already
- * shows it red, and a bell that rings daily for one outage stops meaning
- * anything.
+ * A failing run, and the first pass after one, are an `alerts.raise` at
+ * severity `notify`: a notice in the 8am summary, never an email or a bell
+ * line (owner, 8 Dec 2026). The Calls screen shows the run red meanwhile.
  */
 "use strict";
 
@@ -238,7 +236,8 @@ async function run({
   relay = relayCheck,
   listTenants = null,
   withTenant = null,
-  notify = null,
+  // The bell is no longer rung for this check; accepted and ignored so older callers still work.
+  notify: _notify = null,
   raise = null,
 } = {}) {
   const started = new Date(now);
@@ -271,21 +270,19 @@ async function run({
     [started.toISOString(), status, JSON.stringify(checks), JSON.stringify(tenants), summary],
   );
 
-  // One bell on a failure that was not already failing, one on the recovery.
+  // The 8am summary, and nothing else (owner, 8 Dec 2026): a calls check that
+  // fails and passes again by itself is not something a person must act on,
+  // and it used to ring the bell and email each time. Every failing day is
+  // listed in that morning's summary, and the recovery once. The console's
+  // Calls screen shows it red meanwhile.
   const turned = status === "FAILED" ? before !== "FAILED" : before === "FAILED";
-  if (turned) {
+  if (status === "FAILED" || turned) {
     const title = status === "FAILED" ? "Calls pipeline check failed" : "Calls pipeline check recovered";
-    const bell = notify || ((n) => require("./notifications.service").notifyCapable(n));
     const alert = raise || ((a) => require("./alert-routing.service").raise(a));
-    try {
-      await bell({ title, body: summary.slice(0, 1500), metadata: { kind: EVENT, run_id: rows[0].run_id, status } });
-    } catch (err) {
-      logger.warn({ err }, "call canary: the bell notification failed");
-    }
     try {
       await alert({ event: EVENT, severity: "notify", subject: title, detail: summary });
     } catch (err) {
-      logger.warn({ err }, "call canary: the alert failed");
+      logger.warn({ err }, "call canary: the summary notice failed");
     }
   }
   logger.info({ status, failed: checks.filter((c) => !c.ok).map((c) => c.key) }, "call canary finished");

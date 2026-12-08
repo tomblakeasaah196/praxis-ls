@@ -22,6 +22,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fixtures, apiClientMock } from "@/test/screen-harness";
 import { OperationsFilePicker } from "./file-picker";
+import { Dialog } from "@/components/ui/dialog";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 
@@ -120,5 +121,41 @@ describe("OperationsFilePicker — naming a value it was given", () => {
     renderPicker({ value: FILE.dossier_id });
     await screen.findByText(FILE.ref);
     expect(screen.queryByRole("button", { name: /change/i })).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * Owner report, 08/12/2026: inside a dialog the list could not be scrolled
+ * with the mouse wheel. The panel is portaled outside the dialog's content,
+ * where a modal Dialog's scroll lock cancels every wheel; the list now replays
+ * a cancelled wheel itself.
+ */
+describe("OperationsFilePicker in a Dialog", () => {
+  it("still scrolls its list with the wheel", async () => {
+    const user = userEvent.setup();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Dialog open onClose={() => {}} title="New Invoice">
+          <OperationsFilePicker onSelect={vi.fn()} />
+        </Dialog>
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole("combobox"));
+    const option = await screen.findByRole("option", { name: /SL-7Z3K9QW2M4XB-SM/ });
+    const list = screen.getByRole("listbox");
+    expect(screen.getByRole("dialog", { name: "New Invoice" }).contains(list)).toBe(false);
+    let top = 0;
+    Object.defineProperty(list, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (v: number) => {
+        top = v;
+      },
+    });
+    const wheel = new WheelEvent("wheel", { deltaY: 40, bubbles: true, cancelable: true });
+    option.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    await waitFor(() => expect(top).toBe(40));
   });
 });

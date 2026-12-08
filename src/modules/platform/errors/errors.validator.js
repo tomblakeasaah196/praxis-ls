@@ -79,6 +79,8 @@ const QUERY_SCHEMAS = {
 
 const BODY_SCHEMAS = {
   explain: z.object({ force: z.boolean().optional() }).default({}),
+  // Download Fix Brief: the faults ticked on Faults, in the order shown.
+  fixBrief: z.object({ ids: z.array(uuid).min(1).max(20) }).strict(),
   ruleCreate: z.object({
     tenant: z.string().max(64).nullish(),
     name: z.string().min(2).max(100),

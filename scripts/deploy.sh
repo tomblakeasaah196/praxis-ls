@@ -1015,6 +1015,34 @@ fi
 
 announce "Deploy ✓ ${HOSTNAME_S}: now running ${BUILD_SHA:0:8} (was ${PREVIOUS_SHA:0:8}), by ${DEPLOYER}"
 
+# ---------------------------------------------------------------------------
+# Faults close themselves on the deploy that fixes them (owner, 8 Dec 2026).
+#
+# Every commit between the build this replaced and this one, read here on the
+# host because the container has no git history, is handed to
+# scripts/ops/faults-deployed.js, which marks each `Fixes-Fault: <error_id>`
+# it finds (in a commit, or in the body of the PR a squash commit names)
+# Resolved by that PR. The token is passed by NAME, so its value is never on a
+# command line; GitHub is optional while the repository is public, and the
+# commit messages are read either way.
+#
+# Best effort, like `announce`: the build is already live and recorded above,
+# so a failure here prints a line and the deploy is still a success.
+# ---------------------------------------------------------------------------
+echo "── closing the faults this deploy fixes"
+if [ "$PREVIOUS_SHA" != "unknown" ] && [ "$PREVIOUS_SHA" != "$BUILD_SHA" ] \
+   && git cat-file -e "${PREVIOUS_SHA}^{commit}" 2>/dev/null \
+   && git merge-base --is-ancestor "$PREVIOUS_SHA" "$BUILD_SHA" 2>/dev/null; then
+  FAULTS_REPO="$(git remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##')"
+  if ! git log --format='%H%x1f%s%x1f%b%x1e' "${PREVIOUS_SHA}..${BUILD_SHA}" \
+      | FAULTS_GITHUB_TOKEN="${DEPLOY_GIT_TOKEN:-}" timeout 120 docker compose exec -T -e FAULTS_GITHUB_TOKEN api \
+          node scripts/ops/faults-deployed.js --repo="$FAULTS_REPO"; then
+    echo "   ! could not close the fixed faults; they stay open until closed by hand or 3 quiet days"
+  fi
+else
+  echo "   skipped: ${PREVIOUS_SHA:0:8} is not an ancestor of ${BUILD_SHA:0:8} (first deploy, or a rollback)"
+fi
+
 # TC-R3 — close the record. The EXIT trap only fires on a non-zero status, so a
 # success needs saying explicitly; then disarm it so the trap cannot append a
 # second, contradictory line during normal shutdown.

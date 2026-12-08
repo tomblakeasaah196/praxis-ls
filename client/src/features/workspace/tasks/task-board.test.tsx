@@ -86,6 +86,7 @@ vi.mock("@/lib/api-client", async () => {
 import { BOARD_COLUMNS } from "../api";
 import type { BoardColumn, Task } from "../api";
 import { COLUMN_LABEL } from "../labels";
+import i18n from "@/lib/i18n";
 import { LONG_PRESS_MS, TaskBoard } from "./task-board";
 
 const TASK: Task = {
@@ -677,5 +678,79 @@ describe("TaskBoard — the board's parts", () => {
       "title",
       "SL3213P44RG55ZSM · Pré-alerte et ordre de travail · Documents d'expédition vérifiés · Déclaration en douane déposée",
     );
+  });
+});
+
+/**
+ * Live QA-3 (08/12/2026): the card printed `milestone_instance.label`, the
+ * chain's French name, in the English app, while the New Task dialog beside
+ * it said "Pre-alert & work order". The row carries both names now and the
+ * card picks the reader's.
+ */
+describe("the card's stage, in the reader's language (QA-3)", () => {
+  const linked = {
+    ...TASK,
+    dossier_id: "d-1",
+    dossier_ref: "SL3213P44RG55ZSM",
+    milestone_instance_id: "m-1",
+    milestone_label: "Pré-alerte et ordre de travail",
+    milestone_label_en: "Pre-alert & work order",
+    milestone_instance_ids: ["m-1", "m-2"],
+    milestones: [
+      { milestone_instance_id: "m-1", label: "Pré-alerte et ordre de travail", label_en: "Pre-alert & work order", stage_seq: 1, status: "DONE" },
+      { milestone_instance_id: "m-2", label: "Déclaration en douane déposée", label_en: "Customs declaration filed", stage_seq: 7, status: "PENDING" },
+    ],
+  };
+  const show = () =>
+    renderScreen(
+      <TaskBoard
+        board={{ ...BOARD, TO_DO: [linked] }}
+        loading={false}
+        selectedId={null}
+        onOpen={() => {}}
+        onCreate={() => {}}
+      />,
+    );
+
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  it("names the stage in English for an English reader", async () => {
+    await i18n.changeLanguage("en");
+    show();
+    const label = screen.getByText("SL3213P44RG55ZSM · Pre-alert & work order +1");
+    expect(label).toHaveAttribute(
+      "title",
+      "SL3213P44RG55ZSM · Pre-alert & work order · Customs declaration filed",
+    );
+    expect(screen.queryByText(/Pré-alerte/)).toBeNull();
+  });
+
+  it("keeps the French name for a French reader", async () => {
+    await i18n.changeLanguage("fr");
+    show();
+    const label = screen.getByText("SL3213P44RG55ZSM · Pré-alerte et ordre de travail +1");
+    expect(label).toHaveAttribute(
+      "title",
+      "SL3213P44RG55ZSM · Pré-alerte et ordre de travail · Déclaration en douane déposée",
+    );
+  });
+
+  it("falls back to the French name when a stage has no English one", async () => {
+    await i18n.changeLanguage("en");
+    renderScreen(
+      <TaskBoard
+        board={{
+          ...BOARD,
+          TO_DO: [{ ...TASK, dossier_ref: "SL1", milestone_label: "Étape maison", milestone_label_en: null }],
+        }}
+        loading={false}
+        selectedId={null}
+        onOpen={() => {}}
+        onCreate={() => {}}
+      />,
+    );
+    expect(screen.getByText("SL1 · Étape maison")).toHaveAttribute("title", "SL1 · Étape maison");
   });
 });

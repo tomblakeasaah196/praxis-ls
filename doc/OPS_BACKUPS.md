@@ -114,8 +114,8 @@ checked" and changes nothing. Only one backup cycle runs at a time
 
 Each one is a stored condition (`src/services/platform/backup-alerts.service.js`,
 rows in `platform.monitor_alert`, the same table and `track` the monitoring
-alerts use): one Urgent email when it starts, a "Still happening" email hourly
-while it lasts, and one **All clear** when it ends, naming the backup set that
+alerts use): one Urgent email when it starts, a "Still happening" email once a
+day while it lasts, and one **All clear** when it ends, naming the backup set that
 fixed it and how long it lasted. The state is in the database, so a restart or
 a deploy neither repeats an alert already sent nor forgets one still open.
 `backup.failed` holds while the newest finished set is failed or incomplete, or
@@ -123,24 +123,42 @@ a set the cloud refused has not yet been copied; the next good set ends it. The
 sweep runs every 30 minutes and straight after each backup cycle, so the All
 clear follows the good set within minutes.
 
-A failed restore test reminds **once a day**, not hourly (owner decision,
-7 Dec 2026): the test runs once a night, so an hourly reminder repeated one
-result 23 times and the 6 Dec failure piled about 40 "Still happening"
-notifications into the console. Its All clear still comes as soon as a test
-passes.
-
-The restore test runs `pg_restore` with `PGOPTIONS=-c maintenance_work_mem=512MB`
-(`RESTORE_MAINTENANCE_WORK_MEM` on the ops server changes it). A pgvector IVFFlat
-index refuses to build in less memory than its lists need, and on 6 Dec 2026
-SmartLS's needed 65 MB against Postgres's default of 64 MB. A real recovery
-needs the same setting; the in-app restore drill (`restore.service.js`) passes it
-too. A send nobody received is not
+Every backup problem reminds **once a day**, not hourly (owner decisions of 7
+and 8 Dec 2026; the rule for every alert is in `OPS_MONITORING.md`). A place
+that is behind or could not be checked is held for 4 hours first: a copy that
+catches up by then fixed itself and is listed in the 08:00 summary, not
+emailed. The restore test's All clear still comes as soon as a test passes,
+and the ops server's report hands its result straight to these alerts; it no
+longer sends an email of its own beside them. A send nobody received is not
 recorded, so it is tried again.
+
+**The restore test sizes its own memory** (owner, 8 Dec 2026). A pgvector IVFFlat
+index refuses to build in less memory than its lists need: on 6 Dec 2026
+SmartLS's needed 65 MB against Postgres's default of 64 MB, and every test failed.
+While it dumps a database the backup measures its biggest index and biggest
+table (`backup-set.service` `largestRelations`) and writes what a restore needs
+into the manifest, per database (`restore_memory`, the rule is in
+`src/services/platform/restore-memory.js`): the biggest index plus a quarter, or
+the biggest table if larger, rounded up to 64 MB, at least 512 MB and at most
+4 GB (`RESTORE_MEMORY_CAP_MB` on the ops server), so the live copy beside it is
+never starved. The agent restores each database with that figure through
+`PGOPTIONS` (`-c maintenance_work_mem=... -c max_parallel_maintenance_workers=0`:
+one process builds each index, so Docker's 64 MB shared memory is never the
+limit); an older backup with no measurement is sized from its dump. If Postgres
+still asks for more ("memory required is N MB"), the agent tries once more with
+what it asked for, up to the cap.
+
+A company whose biggest index needs more than the cap is said BEFORE the test
+meets it: `restore.memory`, "(company) needs more restore memory than the ops
+server gives", naming the database, table and index. A failed test says which
+company, which table and why (`backup-overview` `testFailure`), from pg_restore's
+error paired with the command it was running. A real recovery needs the same
+setting; the in-app restore drill (`restore.service.js`) passes it too.
 
 They are emailed to every address in Integrations → Ops alerts (the owner
 enters the recipients of decision 7 there; nothing is seeded, the repository is
 public), **one message to all of them** so each alert is
-one sign-in, at most hourly per problem. A refused sign-in holds alert email
+one sign-in, at most once a day per problem. A refused sign-in holds alert email
 after 3 tries until the Mail fallback settings change (the mail host bans an
 address after repeated failed sign-ins); other failures back off. "Not set up
 yet" states are shown on the Backups screen and never emailed.

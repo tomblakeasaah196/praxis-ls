@@ -13,12 +13,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Search, Share2, Sparkles } from "lucide-react";
+import { Check, Copy, FileDown, Search, Share2, Sparkles } from "lucide-react";
 import { KpiTile } from "@/components/blocks";
 import { fmtDateTime } from "@/lib/format";
 import { useSearchParams } from "react-router-dom";
 import {
-  errorsApi, LEVELS, LEVEL_STYLE, ago, duration,
+  errorsApi, LEVELS, LEVEL_STYLE, ago, duration, resolvedText, saveFile,
   type ErrorLevel, type ErrorQuery, type ErrorRow, type ErrorStats, type Trends,
 } from "@/lib/errors-api";
 import { platform, can } from "@/lib/api";
@@ -271,6 +271,29 @@ export function ErrorCenter() {
     }
   };
 
+  /**
+   * Download Fix Brief (owner, 8 Dec 2026): the ticked faults as ONE Markdown
+   * file to upload to a Claude Code chat, with every piece of evidence and the
+   * instructions for fixing them. In the order they are shown.
+   */
+  const [briefing, setBriefing] = useState(false);
+  const downloadFixBrief = async () => {
+    const ids = rows.filter((r) => selected.has(r.id)).map((r) => r.id);
+    // A fault ticked on another page is still ticked: keep it, after these.
+    for (const id of selected) if (!ids.includes(id)) ids.push(id);
+    if (!ids.length) return;
+    setBriefing(true);
+    try {
+      const { blob, name } = await errorsApi.fixBrief(ids);
+      saveFile(blob, name);
+      toast(`Fix Brief downloaded for ${ids.length} fault${ids.length === 1 ? "" : "s"}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "The Fix Brief could not be made");
+    } finally {
+      setBriefing(false);
+    }
+  };
+
   const doExport = async () => {
     try {
       const blob = await errorsApi.exportUrl({ ...query, format: "csv" });
@@ -425,10 +448,29 @@ export function ErrorCenter() {
               <span style={{ fontSize: 12.5, fontWeight: 600 }}>
                 {selected.size} selected
               </span>
-              <div className="row" style={{ gap: 8 }}>
-                <Button size="sm" variant="primary" onClick={() => void copySelected()}>
+              <div className="row wrap" style={{ gap: 8 }}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  loading={briefing}
+                  disabled={selected.size > 20}
+                  title={selected.size > 20 ? "At most 20 faults in one brief" : "One file to upload to a Claude Code chat"}
+                  onClick={() => void downloadFixBrief()}
+                >
+                  <FileDown size={16} aria-hidden="true" />Download Fix Brief
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void copySelected()}>
                   Copy {selected.size}
                 </Button>
+                {rows.some((r) => !selected.has(r.id)) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setSelected((cur) => new Set([...cur, ...rows.map((r) => r.id)]))}
+                  >
+                    Select Page
+                  </Button>
+                )}
                 <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
               </div>
             </div>
@@ -597,7 +639,11 @@ function ErrorCard({
             <span className="mono muted" style={{ fontSize: 11.5 }}>
               {row.file_path || "—"}{row.line_number ? `:${row.line_number}` : ""}
             </span>
-            {row.resolved_at && <Pill tone="ok">Resolved</Pill>}
+            {row.resolved_at && (
+              <span title={`Resolved ${ago(row.resolved_at)}`}>
+                <Pill tone="ok">{resolvedText(row)}</Pill>
+              </span>
+            )}
             {!row.resolved_at && row.returned_at && (
               <Pill tone="bad" dot>Came Back{row.regressions && row.regressions > 1 ? ` ×${row.regressions}` : ""}</Pill>
             )}

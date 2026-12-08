@@ -192,15 +192,44 @@ describe("performance", () => {
 describe("alerts", () => {
   const now = Date.parse("2026-12-03T10:00:00Z");
 
-  test("a condition alerts once, repeats at most hourly, then sends an All Clear", () => {
+  test("a condition alerts once, reminds once a day, then sends an All Clear (owner, 8 Dec 2026)", () => {
+    const ago = (min) => new Date(now - min * 60_000).toISOString();
     expect(alerts.decide(null, true, now)).toBe("urgent");
-    const open = { cleared_at: null, last_sent_at: new Date(now - 10 * 60_000).toISOString() };
+    const open = { cleared_at: null, first_at: ago(10), last_sent_at: ago(10), sends: 1 };
     expect(alerts.decide(open, true, now)).toBeNull();
-    expect(alerts.decide({ ...open, last_sent_at: new Date(now - 61 * 60_000).toISOString() }, true, now)).toBe("still");
+    // An hour, twelve hours, a day less ten minutes: still quiet.
+    for (const min of [61, 12 * 60, 24 * 60 - 10]) {
+      expect(alerts.decide({ ...open, last_sent_at: ago(min) }, true, now)).toBeNull();
+    }
+    expect(alerts.decide({ ...open, last_sent_at: ago(24 * 60) }, true, now)).toBe("still");
     expect(alerts.decide(open, false, now)).toBe("clear");
     expect(alerts.decide({ cleared_at: new Date(now).toISOString() }, false, now)).toBeNull();
     // Cleared and back again is a new urgent alert, not silence.
     expect(alerts.decide({ cleared_at: new Date(now).toISOString() }, true, now)).toBe("urgent");
+    expect(alerts.REPEAT_MS).toBe(24 * 60 * 60_000 - 5 * 60_000);
+  });
+
+  test("a problem that may fix itself is noted, told only once its hold is up, and settles quietly", () => {
+    const HOLD = 4 * 60 * 60_000;
+    const ago = (min) => new Date(now - min * 60_000).toISOString();
+    expect(alerts.decide(null, true, now, alerts.REPEAT_MS, HOLD)).toBe("noted");
+    const noted = { cleared_at: null, first_at: ago(60), last_sent_at: null, sends: 0 };
+    expect(alerts.decide(noted, true, now, alerts.REPEAT_MS, HOLD)).toBeNull();
+    // Gone before anyone was told: settled, for the morning summary only.
+    expect(alerts.decide(noted, false, now, alerts.REPEAT_MS, HOLD)).toBe("settled");
+    // Still there after its hold: told, counted from when it began.
+    expect(alerts.decide({ ...noted, first_at: ago(4 * 60) }, true, now, alerts.REPEAT_MS, HOLD)).toBe("urgent");
+    // A send that never landed leaves sends = 0: tried again, never an All Clear for silence.
+    expect(alerts.decide({ ...noted, first_at: ago(1) }, true, now)).toBe("urgent");
+    expect(alerts.decide({ ...noted, first_at: ago(1) }, false, now)).toBe("settled");
+  });
+
+  test("the bell line says how long it has been going on, in whole days once it is a day", () => {
+    const at = (h) => new Date(now - h * 3_600_000).toISOString();
+    expect(alerts.bellTitle("urgent", "Backups failed", at(0), now)).toBe("Urgent: Backups failed");
+    expect(alerts.bellTitle("still", "Backups failed", at(26), now)).toBe("Still happening, 1 day: Backups failed");
+    expect(alerts.bellTitle("still", "Backups failed", at(50), now)).toBe("Still happening, 2 days: Backups failed");
+    expect(alerts.bellTitle("clear", "Backups are working again", at(50), now)).toBe("All clear: Backups are working again");
   });
 
   test("the morning summary's day is Lagos time", () => {

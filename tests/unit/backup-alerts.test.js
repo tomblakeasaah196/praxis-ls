@@ -30,9 +30,14 @@ const mockQuery = async (sql, params) => {
     return { rows: r ? [{ ...r }] : [] };
   }
   if (/^INSERT INTO platform\.monitor_alert/.test(s)) {
+    // track() opens a row (sends = 0) before its first send, and only ever
+    // reopens a CLEARED one: ON CONFLICT ... WHERE cleared_at IS NOT NULL.
     const [alert_key, kind, title, detail] = params;
-    mockStore.rows.set(alert_key, { alert_key, kind, title, detail, one_shot: false, first_at: mockIso(), last_sent_at: mockIso(), sends: 1, cleared_at: null });
-    return { rows: [] };
+    const had = mockStore.rows.get(alert_key);
+    if (had && !had.cleared_at) return { rows: [] };
+    const row = { alert_key, kind, title, detail, one_shot: false, first_at: mockIso(), last_sent_at: null, sends: 0, cleared_at: null };
+    mockStore.rows.set(alert_key, row);
+    return { rows: [{ ...row }] };
   }
   if (/SET title = \$2, detail = \$3, last_sent_at = now\(\), sends = sends \+ 1/.test(s)) {
     const r = mockStore.rows.get(params[0]);
@@ -40,7 +45,8 @@ const mockQuery = async (sql, params) => {
     return { rows: [] };
   }
   if (/SET cleared_at = now\(\)/.test(s)) {
-    mockStore.rows.get(params[0]).cleared_at = mockIso();
+    const r = mockStore.rows.get(params[0]);
+    if (r && !r.cleared_at) r.cleared_at = mockIso();
     return { rows: [] };
   }
   throw new Error(`unexpected statement: ${s}`);
@@ -56,7 +62,10 @@ jest.mock("../../src/services/platform/alert-routing.service", () => ({
   raise: (...a) => mockRaise(...a),
   consoleUrl: () => "https://admin.praxisls.com",
 }));
-jest.mock("../../src/services/platform/notifications.service", () => ({ capableUserIds: async () => [] }));
+jest.mock("../../src/services/platform/notifications.service", () => ({
+  capableUserIds: async () => [],
+  mergeAlertRepeats: async () => ({ merged: 0, removed: 0 }),
+}));
 
 const mockOverview = jest.fn();
 jest.mock("../../src/services/platform/backup-overview.service", () => {
@@ -82,10 +91,13 @@ const stale = (h) => ({
   detail: { last_good_set: "20261203T2000Z", finished_at: "2026-12-03T20:39:00Z" },
 });
 const GOOD = { set_id: "20261204T0700Z", finished_at: "2026-12-04T10:39:00Z" };
+const DAY = 24 * HOUR;
 const later = (ms) => {
   mockStore.now += ms;
 };
 const sentSteps = () => mockRaise.mock.calls.map(([a]) => a.tone);
+/** The rows people were told about: a held or undelivered problem has sends = 0. */
+const told = () => [...mockStore.rows.values()].filter((r) => r.sends > 0);
 
 beforeEach(() => {
   mockStore.rows.clear();
@@ -97,7 +109,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-describe("a stored condition: told once, repeated hourly, ended by an All Clear", () => {
+describe("a stored condition: told once, reminded once a day, ended by an All Clear (owner, 8 Dec 2026)", () => {
   test("it starts with one urgent email that names the event and opens the Backups screen", async () => {
     const alerts = restart();
     await alerts.sweep([stale(9)]);
@@ -109,20 +121,20 @@ describe("a stored condition: told once, repeated hourly, ended by an All Clear"
     expect([...mockStore.rows.values()]).toHaveLength(1);
   });
 
-  test("a sweep every 30 minutes repeats it hourly, not every time", async () => {
+  test("a sweep every 30 minutes for two days: one urgent, then one reminder a day", async () => {
     const alerts = restart();
     await alerts.sweep([stale(9)]);
-    for (let i = 1; i <= 4; i += 1) {
+    for (let i = 1; i <= 96; i += 1) {
       later(30 * MIN);
-      await alerts.sweep([stale(9 + i / 2)]);
+      await alerts.sweep([stale(9 + Math.floor(i / 2))]);
     }
-    // t=0 urgent, t=30m nothing, t=60m still, t=90m nothing, t=120m still.
+    // t=0 urgent, t=24h still, t=48h still: 3 emails in two days, not 49.
     expect(sentSteps()).toEqual(["urgent", "still", "still"]);
     const row = [...mockStore.rows.values()][0];
     expect(row.sends).toBe(3);
-    // Numbers are not part of the identity: one row for "9 hours" and "11 hours".
+    // Numbers are not part of the identity: one row for "9 hours" and "57 hours".
     expect(mockStore.rows.size).toBe(1);
-    expect(row.title).toBe("No backup has been made for 11 hours");
+    expect(row.title).toBe("No backup has been made for 57 hours");
   });
 
   test("it ends with one All Clear that names the set that fixed it and how long it lasted", async () => {
@@ -203,11 +215,60 @@ describe("a failing restore test reminds once a day (owner's decision, 7 Dec 202
     expect(mockRaise.mock.calls[1][0].detail).toMatch(/The restore test of backup 20261207T0100Z passed./);
   });
 
-  test("other backup problems still repeat hourly", () => {
+  test("every backup problem now reminds once a day, the restore test like the rest", () => {
     const alerts = restart();
-    expect(alerts.repeatFor("restore.test.failed")).toBe(alerts.DAILY_REPEAT_MS);
-    expect(alerts.repeatFor("backup.stale")).toBe(alerts.REPEAT_MS);
-    expect(alerts.repeatFor("backup.failed")).toBe(alerts.REPEAT_MS);
+    for (const e of ["restore.test.failed", "backup.stale", "backup.failed", "restore.memory"]) {
+      expect(alerts.repeatFor(e)).toBe(alerts.REPEAT_MS);
+    }
+    expect(alerts.REPEAT_MS).toBe(DAY - 5 * MIN);
+    expect(alerts.DAILY_REPEAT_MS).toBe(alerts.REPEAT_MS);
+  });
+});
+
+describe("a copy that catches up by itself is never emailed (owner, 8 Dec 2026)", () => {
+  const behind = { event: "backup.stale", subject: "Google Drive does not have the latest backup (20261204T0700Z)", detail: null, holdHours: 4 };
+
+  test("behind for 3 hours, then caught up: no email, no bell, kept for the summary as fixed itself", async () => {
+    const alerts = restart();
+    await alerts.sweep([behind]);
+    later(3 * HOUR);
+    await alerts.sweep([behind]);
+    later(30 * MIN);
+    await alerts.sweep([], { context: { fixedBy: GOOD } });
+    expect(mockRaise).not.toHaveBeenCalled();
+    const row = [...mockStore.rows.values()][0];
+    // sends = 0 and cleared: what monitoring.fixedThemselves() lists at 8am.
+    expect(row).toMatchObject({ sends: 0, one_shot: false });
+    expect(row.cleared_at).not.toBeNull();
+  });
+
+  test("still behind after its hold: one urgent email, counted from when it began", async () => {
+    const alerts = restart();
+    await alerts.sweep([behind]);
+    for (let i = 1; i <= 8; i += 1) {
+      later(30 * MIN);
+      await alerts.sweep([behind]);
+    }
+    expect(sentSteps()).toEqual(["urgent"]);
+    later(DAY);
+    await alerts.sweep([], { context: { fixedBy: GOOD } });
+    expect(sentSteps()).toEqual(["urgent", "clear"]);
+    expect(mockRaise.mock.calls[1][0].headline).toBe("Google Drive has the latest backup again");
+    // The All Clear counts from the start of the trouble, hold included.
+    expect(mockRaise.mock.calls[1][0].detail).toMatch(/It lasted 28 hours./);
+  });
+
+  test("a restart in the middle of the hold neither forgets it nor tells it early", async () => {
+    let alerts = restart();
+    await alerts.sweep([behind]);
+    later(2 * HOUR);
+    alerts = restart();
+    await alerts.sweep([behind]);
+    expect(mockRaise).not.toHaveBeenCalled();
+    later(2 * HOUR);
+    alerts = restart();
+    await alerts.sweep([behind]);
+    expect(sentSteps()).toEqual(["urgent"]);
   });
 });
 
@@ -233,15 +294,18 @@ describe("a restart does not forget or re-send", () => {
     expect(sentSteps()).toEqual(["urgent", "clear"]);
   });
 
-  test("the hourly repeat is counted from the last email, across restarts", async () => {
+  test("the daily reminder is counted from the last email, across restarts and deploys", async () => {
     let alerts = restart();
     await alerts.sweep([stale(9)]);
-    later(30 * MIN);
+    for (let h = 1; h <= 23; h += 1) {
+      later(HOUR);
+      alerts = restart();
+      await alerts.sweep([stale(9 + h)]);
+    }
+    expect(sentSteps()).toEqual(["urgent"]);
+    later(HOUR);
     alerts = restart();
-    await alerts.sweep([stale(9)]);
-    later(30 * MIN);
-    alerts = restart();
-    await alerts.sweep([stale(10)]);
+    await alerts.sweep([stale(33)]);
     expect(sentSteps()).toEqual(["urgent", "still"]);
   });
 });
@@ -251,7 +315,8 @@ describe("a send nobody received is not recorded as told", () => {
     const alerts = restart();
     mockRaise.mockResolvedValue({ delivered: false });
     await alerts.sweep([stale(9)]);
-    expect(mockStore.rows.size).toBe(0);
+    // The problem is noted (it began now) but nobody was told: sends = 0.
+    expect(told()).toHaveLength(0);
     // Not knocked on again straight away.
     later(2 * MIN);
     await alerts.sweep([stale(9)]);
@@ -260,7 +325,8 @@ describe("a send nobody received is not recorded as told", () => {
     later(10 * MIN);
     await alerts.sweep([stale(9)]);
     expect(mockRaise).toHaveBeenCalledTimes(2);
-    expect(mockStore.rows.size).toBe(1);
+    expect(told()).toHaveLength(1);
+    expect(mockRaise.mock.calls[1][0].tone).toBe("urgent");
   });
 });
 
@@ -278,12 +344,12 @@ describe("backup.failed is a condition too", () => {
     expect(mockStore.rows.size).toBe(1);
   });
 
-  test("it repeats hourly while the newest set is still failed, then clears when a good set follows", async () => {
+  test("it reminds once a day while the newest set is still failed, then clears when a good set follows", async () => {
     const alerts = restart();
     await alerts.reportFailure({ id: "set-failed", subject: FAILED.subject, detail: FAILED.detail });
     later(30 * MIN);
     await alerts.sweep([FAILED]);
-    later(30 * MIN);
+    later(DAY);
     await alerts.sweep([FAILED]);
     later(5 * HOUR);
     await alerts.sweep([], { context: { fixedBy: GOOD } });
@@ -291,7 +357,7 @@ describe("backup.failed is a condition too", () => {
     const c = mockRaise.mock.calls[2][0];
     expect(c).toMatchObject({ event: "backup.failed", severity: "notify", headline: "Backups are working again" });
     expect(c.detail).toMatch(/Backup 20261204T0700Z/);
-    expect(c.detail).toMatch(/It lasted 6 hours/);
+    expect(c.detail).toMatch(/It lasted 29 hours 30 minutes/);
   });
 
   test("a failure report the facts do not back up is closed by the next sweep", async () => {
@@ -447,5 +513,60 @@ describe("overview.problems() derives the failure conditions from the facts", ()
     expect(p).toEqual([
       { event: "backup.failed", id: "cloud-copy-failed", subject: "Backup 20261204T0700Z was not copied to the cloud", detail: "no route to host" },
     ]);
+  });
+
+  test("a company that will outgrow the restore memory is named before the test meets it (owner, 8 Dec 2026)", () => {
+    const p = problems(
+      base({
+        company_names: { smartls: "Smart Logistics & Services Ltd" },
+        restore_memory_over: [{ database: "smartls", table: "public.ai_chunk", index: "ai_chunk_embedding_idx", need_mb: 5000, cap_mb: 4096 }],
+      }),
+      now,
+    );
+    expect(p).toEqual([
+      {
+        event: "restore.memory",
+        id: "over-cap:smartls",
+        subject: "Smart Logistics & Services Ltd needs more restore memory than the ops server gives",
+        detail: {
+          company: "Smart Logistics & Services Ltd",
+          database: "smartls",
+          table: "public.ai_chunk",
+          index: "ai_chunk_embedding_idx",
+          needs: "5 GB to rebuild this index",
+          cap: "4 GB, so the live copy beside it is never starved",
+        },
+      },
+    ]);
+  });
+
+  test("a failed restore test names the company, the table and the cause", () => {
+    const t = {
+      ok: false,
+      set_id: "20261206T0100Z",
+      finished_at: "2026-12-04T11:00:00Z",
+      error: "pg_restore reported 1 error(s). First: database smartls, table public.ai_chunk: memory required is 65 MB, maintenance_work_mem is 64 MB",
+      mismatches: [],
+      detail: {
+        restore_errors: [{ database: "smartls", table: "public.ai_chunk", error: "memory required is 65 MB, maintenance_work_mem is 64 MB" }],
+        memory: ["smartls: 512 MB, sized from the backup"],
+      },
+    };
+    const p = problems(base({ last_test: t, company_names: { smartls: "Smart Logistics & Services Ltd" } }), now);
+    const failed = p.find((x) => x.event === "restore.test.failed");
+    expect(failed.detail).toMatchObject({
+      company: "Smart Logistics & Services Ltd",
+      database: "smartls",
+      table: "public.ai_chunk",
+      cause: "memory required is 65 MB, maintenance_work_mem is 64 MB",
+      memory: ["smartls: 512 MB, sized from the backup"],
+    });
+  });
+
+  test("a row count that came back wrong names its table too; the platform database is said as such", () => {
+    const { testFailure, companyOf } = jest.requireActual("../../src/services/platform/backup-overview.service");
+    const f = testFailure({ ok: false, error: "1 table(s) came back with a different row count", mismatches: [{ database: "platform", table: "public.tenant", expected: 3, got: 2 }], detail: {} });
+    expect(f).toMatchObject({ company: "The platform database", database: "platform", table: "public.tenant", cause: "1 table(s) came back with a different row count" });
+    expect(companyOf("acme", {})).toBe("acme");
   });
 });

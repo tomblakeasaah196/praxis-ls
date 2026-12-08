@@ -176,6 +176,13 @@ async function previewMatches(body = {}) {
   });
 }
 
+/**
+ * The shortest repeat any rule gets, whatever it is set to: one a day (owner,
+ * 8 Dec 2026, for every alert the platform sends). A rule set to repeat
+ * hourly emailed the same fault 24 times a day; a longer setting is kept.
+ */
+const MIN_REPEAT_MINUTES = 24 * 60;
+
 /** Has this rule already DELIVERED for this signature inside its repeat interval? */
 async function recentlyFired(rule, signature) {
   if (!rule.repeat_interval_minutes) {
@@ -191,7 +198,7 @@ async function recentlyFired(rule, signature) {
       WHERE rule_id = $1 AND signature = $2 AND ${DELIVERED}
         AND triggered_at > now() - make_interval(mins => $3::int)
       LIMIT 1`,
-    [rule.id, signature, rule.repeat_interval_minutes],
+    [rule.id, signature, Math.max(Number(rule.repeat_interval_minutes) || 0, MIN_REPEAT_MINUTES)],
   );
   return rows.length > 0;
 }

@@ -26,6 +26,11 @@ const LIMITS = {
   copyHours: { cloud: 2, ops: 3, drive: 4 },
   // The restore test runs every Sunday; a missed Sunday is a problem.
   testDays: 8,
+  // A copy that is late may catch up by itself (Drive slow, R2 retrying, the
+  // ops server between pulls). It is told only once it has stayed behind this
+  // much longer; one that catches up first goes to the 8am summary as fixed
+  // itself (owner, 8 Dec 2026), never to the inbox or the bell.
+  catchUpHoldHours: 4,
 };
 
 const PLACES = [
@@ -91,7 +96,7 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
   );
   const { rows: tests } = await platformDb.query(
     `SELECT test_id, place, set_id, ok, started_at, finished_at, databases, tables, rows_checked,
-            mismatches, error
+            mismatches, error, detail
        FROM platform.backup_test
       ORDER BY finished_at DESC
       LIMIT 5`,
@@ -101,6 +106,11 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
             (SELECT min(started_at) FROM platform.backup_set) AS first_set_at
        FROM platform.backup_document`,
   );
+
+  // Company names, so an alert about a database says whose it is.
+  const { rows: names } = await platformDb
+    .query(`SELECT slug, display_name FROM platform.tenant`)
+    .catch(() => ({ rows: [] }));
 
   const good = goodRows[0] || null;
   const mainDetail = (placeRows.find((r) => r.place === "main") || {}).detail || {};
@@ -143,6 +153,10 @@ async function overview({ now = new Date(), recent = 20 } = {}) {
     settings_captured_at: mainDetail.settings_captured_at || null,
     legacy: mainDetail.legacy || null,
     lost_document_chunks: Object.fromEntries(lostRows.map((r) => [r.place, r.n])),
+    // Databases whose biggest index needs more restore memory than the cap
+    // (restore-memory.js), from the newest set that dumped any.
+    restore_memory_over: Array.isArray(mainDetail.restore_memory_over) ? mainDetail.restore_memory_over : [],
+    company_names: Object.fromEntries(names.map((r) => [r.slug, r.display_name || r.slug])),
     cloud_copy_failures: cloudFailed,
     documents: { files: docs[0].files, bytes: Number(docs[0].bytes) },
     recent_sets: recentSets,
@@ -251,6 +265,7 @@ function problems(o, now = new Date()) {
         event: "backup.stale",
         subject: `${p.label} could not be checked`,
         detail: p.listing_error,
+        holdHours: LIMITS.catchUpHoldHours,
       });
     }
     const due = ageH(good.finished_at) > LIMITS.copyHours[p.place];
@@ -260,8 +275,28 @@ function problems(o, now = new Date()) {
         event: "backup.stale",
         subject: `${p.label} does not have the latest backup (${good.set_id})`,
         detail: { has: p.last_good_set, latest: good.set_id, error: p.error },
+        holdHours: LIMITS.catchUpHoldHours,
       });
     }
+  }
+
+  // A company that will need more restore memory than the cap: said BEFORE
+  // the restore test meets it, by name, rather than found when it fails.
+  for (const over of o.restore_memory_over || []) {
+    const who = companyOf(over.database, o.company_names);
+    out.push({
+      event: "restore.memory",
+      id: `over-cap:${over.database}`,
+      subject: `${who} needs more restore memory than the ops server gives`,
+      detail: {
+        company: who,
+        database: over.database,
+        table: over.table,
+        index: over.index,
+        needs: `${Math.ceil(over.need_mb / 1024)} GB to rebuild this index`,
+        cap: `${Math.round(over.cap_mb / 1024)} GB, so the live copy beside it is never starved`,
+      },
+    });
   }
 
   const t = o.last_test;
@@ -269,7 +304,7 @@ function problems(o, now = new Date()) {
     out.push({
       event: "restore.test.failed",
       subject: `The latest restore test (backup ${t.set_id}) failed`,
-      detail: { error: t.error, mismatches: (t.mismatches || []).slice(0, 10) },
+      detail: testFailure(t, o.company_names),
     });
   } else {
     const ops = o.places.find((p) => p.place === "ops");
@@ -286,4 +321,29 @@ function problems(o, now = new Date()) {
   return out;
 }
 
-module.exports = { overview, problems, LIMITS };
+/** "SmartLS" for the database "smartls"; the platform's own database by its role. */
+function companyOf(database, names = {}) {
+  if (database === "platform") return "The platform database";
+  return (names && names[database]) || database;
+}
+
+/**
+ * What a failed restore test says: which company, which table, and why, in
+ * that order, from the first thing that went wrong (the agent pairs each
+ * pg_restore error with the command it ran, so the table is known).
+ */
+function testFailure(t, names = {}) {
+  const d = t.detail || {};
+  const first = (Array.isArray(d.restore_errors) && d.restore_errors[0]) || null;
+  const mismatch = (t.mismatches || [])[0] || null;
+  const where = first || mismatch;
+  return {
+    ...(where && where.database ? { company: companyOf(where.database, names), database: where.database } : {}),
+    ...(where && where.table ? { table: where.table } : {}),
+    cause: first ? first.error : t.error || "the restore did not complete",
+    ...(d.memory ? { memory: d.memory } : {}),
+    mismatches: (t.mismatches || []).slice(0, 10),
+  };
+}
+
+module.exports = { overview, problems, LIMITS, companyOf, testFailure };

@@ -138,6 +138,9 @@ function tenantContext(req, res, next) {
   // no lease awaits this same promise, so two concurrent calls share a client
   // rather than each checking one out and the second overwriting the first.
   let acquiring = null;
+  // How many `withPinned` calls are running on the lease right now. The lease
+  // goes back to the pool only when this is 0 (see `giveBack`).
+  let inUse = 0;
 
   // The watchdog on the held lease. Started when a client is adopted, stopped
   // when it is given back. The timer is unref'd so it never keeps a process up.
@@ -276,27 +279,66 @@ function tenantContext(req, res, next) {
       return lateClient(wantEnv, fn);
     }
     const outerEnv = lease ? leaseEnv : null;
-    if (!(await pin(wantEnv))) return lateClient(wantEnv, fn, true);
-    const client = lease;
+    inUse += 1;
+    let pinned = false;
     try {
-      return await fn(client);
+      pinned = await pin(wantEnv);
     } finally {
-      // Only when this call actually moved the pin, and only while the lease is
-      // still ours — a handler that released mid-flight has nothing to restore.
-      if (outerEnv && outerEnv !== wantEnv && !released && lease === client) {
-        await pin(outerEnv);
+      if (!pinned) {
+        inUse -= 1;
+        if (released && inUse === 0) giveBack();
       }
+    }
+    if (!pinned) return lateClient(wantEnv, fn, true);
+    try {
+      const client = lease;
+      try {
+        return await fn(client);
+      } finally {
+        // Only when this call actually moved the pin, and only while the lease is
+        // still ours — a handler that released mid-flight has nothing to restore.
+        if (outerEnv && outerEnv !== wantEnv && !released && lease === client) {
+          await pin(outerEnv);
+        }
+      }
+    } finally {
+      inUse -= 1;
+      // The request ended while this call was still working: it was the last
+      // one on the connection, so the connection goes back now.
+      if (released && inUse === 0) giveBack();
     }
   }
 
+  function giveBack() {
+    if (!lease) return;
+    const client = lease;
+    lease = null;
+    leaseWatch.stop();
+    client.release();
+  }
+
+  /**
+   * FAULT 2026-12-07 22:46 UTC — "SAVEPOINT can only be used in transaction
+   * blocks" on GET /api/tenant/search, 33 times in seven minutes.
+   *
+   * This used to give the client back the moment the request ended, even with
+   * a handler still running queries on it. ⌘K cancels its previous request on
+   * every keystroke, so the browser aborted searches mid-transaction all the
+   * time: 'close' handed the connection to the pool while search A was inside
+   * its BEGIN, the next search B checked out THE SAME connection, saw A's open
+   * transaction (or A's depth counter) and skipped its own BEGIN, and when A
+   * committed, B's next SAVEPOINT ran outside any transaction and failed. Two
+   * requests sharing one connection is worse than that error, too: they can
+   * move each other's search_path between LIVE and TEST.
+   *
+   * So the end of a request only MARKS the lease released; the connection
+   * goes back when the last call running on it finishes (in `withPinned`).
+   * No new call ever starts on it: one that begins after the end takes a
+   * checkout of its own (`lateClient`).
+   */
   req.releaseDb = () => {
     released = true;
-    if (lease) {
-      const client = lease;
-      lease = null;
-      leaseWatch.stop();
-      client.release();
-    }
+    if (inUse === 0) giveBack();
   };
   // 'close' as well as 'finish': an aborted connection never fires 'finish',
   // and a leaked pooled client is how a pool dies.

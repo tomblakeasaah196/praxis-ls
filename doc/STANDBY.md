@@ -165,8 +165,8 @@ Every ten seconds the standby agent writes a heartbeat on the main server and ti
 how long it takes to reach the copy: the lag, measured end to end, which is the
 number the promise is about. **Ops Server** in the admin console shows, per database:
 in step, behind, stopped or being copied for the first time, and the app's version.
-The agent emails when a copy has been behind or stopped for 3 minutes, again hourly
-while it lasts, and an all clear (the ops server's mail file and brake, as for the
+The agent emails when a copy has been behind or stopped for 3 minutes, again once a
+day while it lasts, and an all clear (the ops server's mail file and brake, as for the
 other ops components).
 
 Commands, on the ops server:

@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2089 |
+| Routes | 2092 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2089 mounted routes, grouped by path prefix.
+All 2092 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -97,6 +97,7 @@ All 2089 mounted routes, grouped by path prefix.
 | POST | `/api/platform/errors/:id/reopen` | — |
 | POST | `/api/platform/errors/:id/resolve` | — |
 | GET | `/api/platform/errors/:id/share` | — |
+| POST | `/api/platform/errors/brief` | — |
 | GET | `/api/platform/errors/export` | — |
 | GET | `/api/platform/errors/modules` | — |
 | GET | `/api/platform/errors/recent` | — |
@@ -1136,6 +1137,7 @@ All 2089 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/help/` | — |
+| POST | `/api/tenant/help/answer` | — |
 | GET | `/api/tenant/help/chapters/:slug` | — |
 | GET | `/api/tenant/help/for-screen` | — |
 | GET | `/api/tenant/help/images/:chapter/:file` | — |
@@ -2862,5 +2864,6 @@ All 2089 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/workspace/tasks/:id/subtasks/:subtaskId` | — |
 | POST | `/api/tenant/workspace/tasks/:id/watchers` | — |
 | DELETE | `/api/tenant/workspace/tasks/:id/watchers/:userId` | — |
+| GET | `/api/tenant/workspace/tasks/assignees` | — |
 | GET | `/api/tenant/workspace/tasks/board` | — |
 

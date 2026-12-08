@@ -10,6 +10,12 @@
  *   39. the week view names its days day-first (CLAUDE.md rule two);
  *   40. weeks start on Monday (D3): month grid, week view and the phone's
  *       column letters.
+ *
+ * Live QA of 08/12/2026:
+ *
+ *   QA-5. the week view gives every event its time on the tenant's clock,
+ *         "16:00 to 18:00" or "All day", in start order, and a deadline its
+ *         time when somebody chose one.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
@@ -45,7 +51,7 @@ vi.mock("@/components/tabbed-hub", async () => {
   };
 });
 
-import type { CalendarEvent } from "../api";
+import type { CalendarEvent, Deadline } from "../api";
 import { CalendarPage } from "./calendar-page";
 
 const TZ = "Africa/Douala";
@@ -80,14 +86,14 @@ function eventFixture(over: Partial<CalendarEvent> = {}): CalendarEvent {
 }
 
 /** The events read answers `events`, or fails when `events` is an Error. */
-function answer(events: CalendarEvent[] | Error) {
+function answer(events: CalendarEvent[] | Error, deadlines: Deadline[] = []) {
   tenant.mockImplementation((url: string, opts?: { method?: string }) => {
     if (url.startsWith("/workspace/context")) return Promise.resolve({ timeZone: TZ });
     if (url.startsWith("/workspace/events") && !opts?.method) {
       return events instanceof Error ? Promise.reject(events) : Promise.resolve(events);
     }
     if (url.startsWith("/workspace/deadlines")) {
-      return Promise.resolve({ items: [], audience: "mine", audiences: ["mine"] });
+      return Promise.resolve({ items: deadlines, audience: "mine", audiences: ["mine"] });
     }
     return Promise.resolve({});
   });
@@ -259,5 +265,106 @@ describe("Calendar: the week view is day-first and starts on Monday (items 39, 4
     expect(heads.map((h) => h.querySelector(".sm\\:hidden")?.textContent)).toEqual([
       "M", "T", "W", "T", "F", "S", "S",
     ]);
+  });
+});
+
+describe("Calendar: the week view says when each thing is (QA-5)", () => {
+  const due = (over: Partial<Deadline>): Deadline => ({
+    kind: "task",
+    task_id: "t-1",
+    subtask_id: null,
+    title: "Lodge the manifest",
+    task_title: null,
+    at: "2026-09-17T13:30:00.000Z",
+    status: "TO_DO",
+    priority: "NORMAL",
+    is_done: false,
+    is_overdue: false,
+    ...over,
+  });
+
+  /** Thursday 17 September 2026's row of the week. */
+  async function thursday() {
+    const day = await screen.findByRole(
+      "button",
+      { name: /^Open the agenda for Thursday,? 17 September 2026$/ },
+      { timeout: 4000 },
+    );
+    return day.parentElement as HTMLElement;
+  }
+
+  it("prints each event's span on the tenant's clock, in start order", async () => {
+    // Served out of order, as the read may: the row sorts them by start.
+    answer([
+      eventFixture({
+        calendar_event_id: "e-late",
+        title: "Board review",
+        location: null,
+        start_at: "2026-09-17T15:00:00.000Z",
+        end_at: "2026-09-17T17:00:00.000Z",
+      }),
+      eventFixture({
+        calendar_event_id: "e-early",
+        title: "Morning call",
+        location: null,
+        start_at: "2026-09-17T07:00:00.000Z",
+        end_at: "2026-09-17T08:00:00.000Z",
+      }),
+      eventFixture({
+        calendar_event_id: "e-allday",
+        title: "Port holiday",
+        location: null,
+        all_day: true,
+        start_at: "2026-09-16T23:00:00.000Z",
+        end_at: "2026-09-17T22:59:00.000Z",
+      }),
+    ]);
+    view("/workspace/calendar?view=week&date=2026-09-17");
+    const row = await thursday();
+    await within(row).findByRole("button", { name: /Board review/ }, { timeout: 4000 });
+    // Douala is UTC+1: 15:00Z is 16:00 on the tenant's clock, never the laptop's.
+    expect(within(row).getByRole("button", { name: /Board review/ })).toHaveTextContent(
+      "16:00 to 18:00",
+    );
+    expect(within(row).getByRole("button", { name: /Morning call/ })).toHaveTextContent(
+      "08:00 to 09:00",
+    );
+    expect(within(row).getByRole("button", { name: /Port holiday/ })).toHaveTextContent("All day");
+    expect(within(row).getByRole("button", { name: /Port holiday/ })).not.toHaveTextContent(
+      "00:00",
+    );
+    const order = within(row)
+      .getAllByRole("button", { name: /Board review|Morning call|Port holiday/ })
+      .map((b) => b.textContent);
+    expect(order.map((t) => t?.match(/Board review|Morning call|Port holiday/)?.[0])).toEqual([
+      "Port holiday",
+      "Morning call",
+      "Board review",
+    ]);
+    // The day-first aria-label of the day itself is untouched (item 39).
+    expect(
+      screen.getAllByRole("button", { name: /^Open the agenda for / }),
+    ).toHaveLength(7);
+  });
+
+  it("gives a deadline its time when one was chosen, and none for the day's default", async () => {
+    answer(
+      [],
+      [
+        due({ task_id: "t-chosen", title: "Lodge the manifest", at: "2026-09-17T13:30:00.000Z" }),
+        // A date-only due lands at 17:00 on the tenant's clock: no time to say.
+        due({ task_id: "t-default", title: "Pay the duty", at: "2026-09-17T16:00:00.000Z" }),
+      ],
+    );
+    view("/workspace/calendar?view=week&date=2026-09-17");
+    const row = await thursday();
+    const chosen = await within(row).findByRole(
+      "button",
+      { name: /Lodge the manifest/ },
+      { timeout: 4000 },
+    );
+    expect(chosen).toHaveTextContent("14:30");
+    const fallback = within(row).getByRole("button", { name: /Pay the duty/ });
+    expect(fallback).not.toHaveTextContent(/\d{2}:\d{2}/);
   });
 });
