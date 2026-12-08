@@ -65,14 +65,19 @@ server" is sent.
 | The processor over its High target (85%) for 15 minutes running | Urgent email and phone push | Hourly while it lasts | All clear, after 5 minutes under |
 | The same three about the OPS server, and its collector silent for 10 minutes ("Monitoring cannot see the ops server") | Urgent email from the outside watcher, through the ops server's own mail settings and brake | Hourly | All clear |
 | The host collector silent for 10 minutes ("Monitoring cannot see the main server": no disk alert is possible meanwhile) | Urgent email and phone push | Hourly while it lasts | All clear |
+| An organisation cannot get a database connection: 3 or more refused checkouts (`TenantPoolExhausted` faults) with the last in 5 minutes. Named in the alert | Urgent email and phone push | Hourly while it lasts | All clear, once 5 minutes pass with none refused |
+| An organisation's connections were reset automatically: 5 refused checkouts in a minute while none came back for 30 s, so the api closed that pool (leaked connections included) and opened a fresh one (`TenantPoolReset`). A second reset within 10 minutes restarts the api process | One urgent email and phone push that says it healed itself, in place of the alert above | Hourly while it lasts | All clear, 10 minutes after the reset |
+| The 10 minutes after a deploy (`scripts/ops/post-deploy-watch.sh`): every 30 s, `/api/health/tenants`. Three failures running restart the api, standby first; three more roll back to the previous build (`POST_DEPLOY_ROLLBACK=0` stops at the restart; rollback.sh refuses destructive migrations on its own) | Urgent email for the restart and for the rollback | Never | All clear when the restart cured it |
 | A fatal fault is seen for the first time | Urgent email and phone push, ONE per fault however many organisations it hit (they are listed). At most 3 a minute; the rest as one "N more" alert, at most hourly | Never | (nothing) |
 | The worker inside stops (no sample or worker beat for 5 minutes): `/api/health/monitor` answers 503 | Urgent email from the outside watcher, and a GitHub issue | Hourly | All clear |
+| An organisation's database stops answering: `/api/health/tenants` answers 503 (a count, never a name, because it is public) | Urgent email from the outside watcher, and a GitHub issue | Hourly | All clear |
 | The main server, app or admin console stops answering (outside watcher) | Urgent email from the ops server | Hourly | All clear |
 | Either server stops answering (GitHub probe) | A GitHub issue, which emails the owner. The repository is public, so the issue says only what is down and when | Hourly comment | Issue closed |
 | Everything else | The 08:00 Lagos summary | Daily | |
 
 Backup failures, late backups and failed restore tests are raised by PR 1. They
-keep the same stored state (`platform.monitor_alert`), repeat hourly and end in
+keep the same stored state (`platform.monitor_alert`), repeat hourly (a failed
+restore test once a day) and end in
 an All clear that names the backup set that fixed it (see `OPS_BACKUPS.md`).
 
 **Recipients.** Email goes through `alert-routing.service.js`, which PR 1 extends
@@ -184,3 +189,23 @@ count as `(other)`.
 `perf_sample`, `request_stat`, `route_stat` and `disk_use`: 35 days.
 `error_hour`: 30 days, like `error_event`. Cleared alerts and summaries: 90 days.
 Process rows silent for 7 days are removed. All at 02:15 UTC (`monitoring:purge`).
+
+### Organisation connections heal themselves (incident 2026-12-07)
+
+On 7 Dec a request closed while it waited for a database connection left that
+connection checked out for good; ten of them filled SmartLS's pool and sign-in
+failed for twenty minutes until a person restarted the api. The leak is fixed
+in `src/middleware/tenant-context.js`, and three layers now hold whatever leaks
+next, with nobody having to act:
+
+1. **The pool resets itself** (`resetPool` in `src/services/tenant/registry.service.js`):
+   repeated refused checkouts with nothing coming back closes every connection
+   that pool ever opened and starts a fresh one. A second reset inside
+   `TENANT_POOL_RESTART_WINDOW_MS` restarts the process, which Docker brings
+   back. A connection one request holds for over two minutes is a fault naming
+   the route (`TenantConnectionHeld`).
+2. **The container healthcheck asks the pools** (`/api/health/tenants?only=exhausted`),
+   so `up --wait` in a deploy fails on a build whose pools run out, and
+   `docker ps` shows it unhealthy. It ignores an organisation whose own database
+   is down, which a restart would not cure.
+3. **The post-deploy watch** above, for the first ten minutes of real traffic.

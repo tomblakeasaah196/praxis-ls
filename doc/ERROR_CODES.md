@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 2× |
 
-## All codes (806)
+## All codes (807)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -178,6 +178,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CERTIFIED_NOT_AVAILABLE` | — | 2× | — |
 | `CLASH_DETECTED` | 409 | 2× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
+| `CLIENT_CLOSED_REQUEST` | 499 | 1× | — |
 | `CLIENT_HAS_HISTORY` | — | 1× | — |
 | `CLIENT_NOT_DRAFT` | 409 | 2× | — |
 | `CLIENT_NOT_FOUND` | 422 | 2× | — |

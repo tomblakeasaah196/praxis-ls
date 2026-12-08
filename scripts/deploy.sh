@@ -1021,6 +1021,23 @@ announce "Deploy ✓ ${HOSTNAME_S}: now running ${BUILD_SHA:0:8} (was ${PREVIOUS
 record_deploy "succeeded"
 trap - EXIT
 
+# ---------------------------------------------------------------------------
+# Post-deploy watch (incident 2026-12-07). Every gate above passed on 7 Dec and
+# the SmartLS connections were all gone six minutes later, in the reload burst a
+# new build causes. scripts/ops/post-deploy-watch.sh checks the organisation
+# databases every 30 s for ten minutes; on repeated failure it restarts the api
+# once, then rolls back to $PREVIOUS_SHA, and emails either way.
+#
+# Detached (setsid, every stream redirected) so this ssh session can end, and
+# without the deploy credentials in its environment.
+# ---------------------------------------------------------------------------
+if [ -f scripts/ops/post-deploy-watch.sh ] && [ "${POST_DEPLOY_WATCH:-1}" = "1" ]; then
+  setsid env -u DEPLOY_GIT_TOKEN -u DEPLOY_REGISTRY_TOKEN -u GIT_ASKPASS \
+    nohup bash scripts/ops/post-deploy-watch.sh "$BUILD_SHA" "$PREVIOUS_SHA" \
+    > "$STATE_DIR/post-deploy-watch.log" 2>&1 < /dev/null &
+  echo "── watching ${BUILD_SHA:0:8} for ten minutes (log: $STATE_DIR/post-deploy-watch.log)"
+fi
+
 echo
 echo "deploy ✓  ${BUILD_SHA:0:8}"
 echo "   rollback:  bash scripts/rollback.sh $PREVIOUS_SHA"

@@ -275,6 +275,87 @@ router.get("/health/ready", async (_req, res) => {
 });
 
 /**
+ * Can every organisation reach its own database? (Incident 2026-12-07.)
+ *
+ * SmartLS's connections were all held for 20 minutes while /health/ready
+ * answered 200: Postgres was fine, and ready asks Postgres, not each
+ * organisation's pool. This checks out one connection from EACH active
+ * organisation's pool in this process, the exact path a sign-in takes, and
+ * answers 503 when any of them cannot.
+ *
+ * Polled by the GitHub probe and the ops server's outside watcher. It is
+ * unauthenticated and the repository and its probe logs are public, so it says
+ * HOW MANY organisations failed, never which: the monitoring worker's alert
+ * names the organisation, privately (monitoring-alerts `tenantPoolAlerts`).
+ *
+ * The answer is cached for TENANT_CHECK_CACHE_MS and concurrent calls share one
+ * check, so hammering this cannot cost more than one connection per
+ * organisation every half minute.
+ */
+const TENANT_CHECK_TIMEOUT_MS = 7_000; // past the pool's own 5 s checkout timeout
+const TENANT_CHECK_CACHE_MS = 30_000;
+let tenantCheck = null; // { at, promise }
+
+async function checkTenantDatabases() {
+  const registry = require("../services/tenant/registry.service");
+  const tenants = await withTimeout(registry.listActiveTenants(), PROBE_TIMEOUT_MS, "tenant list");
+  const results = await Promise.all(
+    tenants.map((meta) =>
+      withTimeout(
+        registry.withTenantConnection(meta, "live", (c) => c.query("SELECT 1")),
+        TENANT_CHECK_TIMEOUT_MS,
+        "tenant database",
+      ).then(
+        () => "ok",
+        // EXHAUSTED is this process's own pool refusing a checkout: the one
+        // failure a restart of this process fixes. Anything else (a database
+        // that is down, a password that changed) a restart would not.
+        (err) => (/timeout exceeded when trying to connect/i.test(String(err && err.message)) ? "exhausted" : "failing"),
+      ),
+    ),
+  );
+  const failing = results.filter((r) => r !== "ok").length;
+  const exhausted = results.filter((r) => r === "exhausted").length;
+  return { tenants: tenants.length, failing, exhausted };
+}
+
+/**
+ * `?only=exhausted` is the CONTAINER's healthcheck (docker-compose.yml) and
+ * so the deploy's `up --wait` gate: it fails only on exhaustion, the failure
+ * this process can cure by restarting, so one organisation's database being
+ * down for its own reasons cannot block every deploy or mark the API unhealthy.
+ * Without the parameter, any organisation failing is a 503: the outside
+ * watchers want to know about both.
+ */
+router.get("/health/tenants", async (req, res) => {
+  const onlyExhausted = req.query && req.query.only === "exhausted";
+  const now = Date.now();
+  if (!tenantCheck || now - tenantCheck.at > TENANT_CHECK_CACHE_MS) {
+    tenantCheck = { at: now, promise: checkTenantDatabases() };
+    // A failed census must not be served from the cache for half a minute.
+    tenantCheck.promise.catch(() => {
+      tenantCheck = null;
+    });
+  }
+  try {
+    const { tenants, failing, exhausted } = await tenantCheck.promise;
+    const bad = onlyExhausted ? exhausted > 0 : failing > 0;
+    res.status(bad ? 503 : 200).json({
+      ok: !bad,
+      status: exhausted ? "exhausted" : failing ? "failing" : "answering",
+      organisations: tenants,
+      failing,
+      exhausted,
+    });
+  } catch {
+    // The platform database did not list the organisations: /health/ready
+    // says that one. This check cannot tell, so it does not claim either way;
+    // the container healthcheck passes, because a restart would not help.
+    res.status(onlyExhausted ? 200 : 503).json({ ok: onlyExhausted, status: "unknown" });
+  }
+});
+
+/**
  * Is anything watching from inside? (Monitoring, doc/OPS_MONITORING.md.)
  *
  * The minute sample, the urgent alerts and the 8am summary all run in the

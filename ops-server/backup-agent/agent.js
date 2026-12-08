@@ -85,7 +85,29 @@ const CFG = {
     user: process.env.SCRATCH_USER || "postgres",
     password: process.env.SCRATCH_PASSWORD || "",
   },
+  // Memory for the index builds pg_restore runs (see restoreSessionOptions).
+  restoreMaintenanceWorkMem: process.env.RESTORE_MAINTENANCE_WORK_MEM || "512MB",
 };
+
+/**
+ * The restore's own session settings, passed to pg_restore through PGOPTIONS.
+ *
+ * WHY (6 Dec 2026). Every restore test from set 20261206T0100Z failed with
+ * "memory required is 65 MB, maintenance_work_mem is 64 MB": rebuilding a
+ * pgvector IVFFlat index on SmartLS's embeddings, which refuses to build in
+ * less memory than its lists need. The scratch database runs Postgres's
+ * default of 64 MB. The backup was fine; the test could not prove it. A real
+ * recovery would have hit the same wall at the same index, so the setting
+ * belongs to the restore, not to the server: it is per session and is gone
+ * when pg_restore exits.
+ *
+ * A value Postgres would refuse is replaced by the default rather than passed
+ * through, so a typo in the environment cannot fail every test.
+ */
+function restoreSessionOptions(value = CFG.restoreMaintenanceWorkMem) {
+  const mem = /^[0-9]{1,6}(kB|MB|GB)$/.test(String(value)) ? value : "512MB";
+  return `-c maintenance_work_mem=${mem}`;
+}
 
 /* ── small helpers ───────────────────────────────────────────────────────── */
 
@@ -1109,7 +1131,7 @@ async function restoreTest(identity, set, chunks) {
       const restored = await run(
         "pg_restore",
         ["--no-owner", "--no-acl", "-h", s.host, "-p", String(s.port), "-U", s.user, "-d", scratch, dump],
-        { env: { PGPASSWORD: s.password } },
+        { env: { PGPASSWORD: s.password, PGOPTIONS: restoreSessionOptions() } },
       );
       await fsp.rm(dump, { force: true });
 
@@ -1574,4 +1596,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { agentToken, lagosNow, readKey, restoreErrors, fetchFile, plainReason, acquireLock, releaseLock, ensureRcloneConf, driveAnswer, isDriveFull, parseAbout, driveAlert, mailAboutDrive, driveCopyArgs, driveRetentionPlan, drivePath, setsDriveDoesNotKeep, retentionReport, monthsBefore, CFG };
+module.exports = { agentToken, lagosNow, readKey, restoreErrors, restoreSessionOptions, fetchFile, plainReason, acquireLock, releaseLock, ensureRcloneConf, driveAnswer, isDriveFull, parseAbout, driveAlert, mailAboutDrive, driveCopyArgs, driveRetentionPlan, drivePath, setsDriveDoesNotKeep, retentionReport, monthsBefore, CFG };

@@ -9,6 +9,38 @@
 const requestContext = require("../config/request-context");
 const registry = require("../services/tenant/registry.service");
 const { AppError } = require("../utils/errors");
+const { config } = require("../config/env");
+const { logger } = require("../config/logger");
+
+/**
+ * How long one request may hold its tenant connection before it is reported as
+ * a fault. Generous on purpose: an ordinary request holds it for milliseconds,
+ * and a handler with long work after its last query (a streaming export) hands
+ * it back early with `req.releaseDb()`. Past this, something is holding a
+ * connection it will never give back, and a pool of 10 can afford few of those.
+ */
+const LEASE_WATCH_MS = () => Number(config.TENANT_LEASE_WATCH_MS) || 120_000;
+
+/** Report a connection one request has held too long. Never throws. */
+function reportLongLease(req, heldMs) {
+  try {
+    const route = `${req.method} ${req.originalUrl || req.path || ""}`.trim();
+    const minutes = Math.round(heldMs / 60_000);
+    const err = new Error(
+      `A request held a database connection of ${req.tenant.slug} for over ${minutes} minute(s): ${route}`,
+    );
+    err.name = "TenantConnectionHeld";
+    // The route IS the location for this class; the timer's own stack is noise.
+    err.stack = `TenantConnectionHeld: ${err.message}\n    at ${route}`;
+    logger.error({ tenant: req.tenant.slug, route, held_ms: heldMs, request_id: req.request_id }, err.message);
+    // Required here, not at the top: this middleware is loaded by half the
+    // codebase, and the reporter pulls in the scrubber, which suites that mock
+    // the logger cannot load. Same pattern as registry.service.js.
+    require("../shared/observability/error-reporter").report(err, { origin: "server", route, request_id: req.request_id, tenant: req.tenant.slug });
+  } catch {
+    /* @silent:teardown the watchdog must never be the thing that breaks a request */
+  }
+}
 
 /**
  * Which schema a request works in: the sandbox when it asks for it, live
@@ -96,28 +128,122 @@ function tenantContext(req, res, next) {
    * `req.releaseDb()` is the escape hatch for a handler that is done with the
    * database and still has work to do — streaming a large export, say.
    */
-  let lease = null; // { client, schema }
+  let lease = null; // the request's one pooled client, once it is held
   let leaseEnv = null;
   let released = false;
+  // The response ended without finishing ('close' with no 'finish'): the
+  // browser gave up, so nobody will read what a late query returns.
+  let aborted = false;
+  // The ONE acquire this request may have in flight. Every caller that finds
+  // no lease awaits this same promise, so two concurrent calls share a client
+  // rather than each checking one out and the second overwriting the first.
+  let acquiring = null;
+
+  // The watchdog on the held lease. Started when a client is adopted, stopped
+  // when it is given back. The timer is unref'd so it never keeps a process up.
+  let watchTimer = null;
+  const leaseWatch = {
+    start() {
+      const startedAt = Date.now();
+      watchTimer = setTimeout(() => {
+        watchTimer = null;
+        if (lease) reportLongLease(req, Date.now() - startedAt);
+      }, LEASE_WATCH_MS());
+      if (watchTimer.unref) watchTimer.unref();
+    },
+    stop() {
+      if (watchTimer) clearTimeout(watchTimer);
+      watchTimer = null;
+    },
+  };
+
+  /**
+   * INCIDENT 2026-12-07 — HOW A WHOLE TENANT WENT DARK.
+   *
+   * This used to read `lease = await registry.acquire(...)`. A deploy restarts
+   * the API, every open tab reloads through its service worker, and the browser
+   * ABORTS the requests it had in flight. The abort fires 'close' while that
+   * `await` is still pending: `releaseDb` found no lease, set `released`, and
+   * released nothing. The acquire then resolved, assigned `lease`, the handler
+   * ran its query, and no listener was left to give the client back.
+   *
+   * Ten of those in seven seconds filled SmartLS's pool (TENANT_POOL_MAX = 10).
+   * From then on every SmartLS request waited 5 s and failed with "timeout
+   * exceeded when trying to connect", sign-in and Quick PIN included, for 20
+   * minutes, until the API was restarted. Postgres was fine throughout.
+   *
+   * So the client is adopted ONLY if the request is still alive when the
+   * acquire resolves. If it is not, the client goes straight back to the pool
+   * and the caller is told why (see `lateClient`). It is never overwritten
+   * and never left behind.
+   */
+  function acquireLease(wantEnv) {
+    if (lease) return Promise.resolve(lease);
+    if (!acquiring) {
+      acquiring = registry
+        .acquire(req.tenant, wantEnv)
+        .then((client) => {
+          if (released) {
+            client.release();
+            return null;
+          }
+          lease = client;
+          leaseEnv = wantEnv;
+          leaseWatch.start();
+          return client;
+        })
+        .finally(() => {
+          acquiring = null;
+        });
+    }
+    return acquiring;
+  }
 
   /** Point the shared lease at an environment's schema, acquiring it first
    *  time. `registry.acquire` owns the SET on checkout, so a later switch is
-   *  the one place that repeats it. */
+   *  the one place that repeats it. Resolves false when the request ended
+   *  before a client could be held. */
   async function pin(wantEnv) {
     if (!lease) {
-      lease = await registry.acquire(req.tenant, wantEnv);
-      leaseEnv = wantEnv;
-      return;
+      const client = await acquireLease(wantEnv);
+      if (!client) return false;
     }
-    if (leaseEnv === wantEnv) return;
+    if (leaseEnv === wantEnv) return true;
+    const client = lease;
     const schema =
       wantEnv === "sandbox"
         ? req.tenant.sandbox_schema || "sandbox"
         : req.tenant.live_schema || "live";
-    await lease.query(`SET search_path = ${schema}, public`);
-    lease[registry.SCHEMA] = schema;
-    lease[registry.ENV] = wantEnv;
-    leaseEnv = wantEnv;
+    await client.query(`SET search_path = ${schema}, public`);
+    client[registry.SCHEMA] = schema;
+    client[registry.ENV] = wantEnv;
+    if (lease === client) leaseEnv = wantEnv;
+    return true;
+  }
+
+  /**
+   * A call made once this request's lease is gone, on a checkout of its own
+   * that releases itself.
+   *
+   * `raced` is the case of the incident: the request ended WHILE this call
+   * waited for its connection, and that client has already gone back to the
+   * pool. Only the request's first database work can be in that position (a
+   * held lease is never re-acquired), so if the browser ABORTED, failing it
+   * cleanly cannot leave anything half written, and running it (a session
+   * refresh, a device touch) would only spend a connection on an answer nobody
+   * reads. A request that FINISHED normally keeps the old contract for late
+   * work (an audit write fired just before the response).
+   *
+   * A call that STARTS after the lease is gone keeps the old contract too,
+   * aborted or not: it may be the second half of something the handler began.
+   */
+  function lateClient(wantEnv, fn, raced = false) {
+    if (raced && aborted) {
+      return Promise.reject(
+        new AppError("CLIENT_CLOSED_REQUEST", "The request was closed before its database connection was ready", 499),
+      );
+    }
+    return registry.withTenantConnection(req.tenant, wantEnv, fn);
   }
 
   /**
@@ -147,16 +273,17 @@ function tenantContext(req, res, next) {
       // Called after releaseDb() or after the response finished. Fall back to
       // a plain checkout rather than throwing: a late audit or metrics write
       // failing is worse than one extra connection.
-      return registry.withTenantConnection(req.tenant, wantEnv, fn);
+      return lateClient(wantEnv, fn);
     }
     const outerEnv = lease ? leaseEnv : null;
-    await pin(wantEnv);
+    if (!(await pin(wantEnv))) return lateClient(wantEnv, fn, true);
+    const client = lease;
     try {
-      return await fn(lease);
+      return await fn(client);
     } finally {
       // Only when this call actually moved the pin, and only while the lease is
       // still ours — a handler that released mid-flight has nothing to restore.
-      if (outerEnv && outerEnv !== wantEnv && !released && lease) {
+      if (outerEnv && outerEnv !== wantEnv && !released && lease === client) {
         await pin(outerEnv);
       }
     }
@@ -165,14 +292,19 @@ function tenantContext(req, res, next) {
   req.releaseDb = () => {
     released = true;
     if (lease) {
-      lease.release();
+      const client = lease;
       lease = null;
+      leaseWatch.stop();
+      client.release();
     }
   };
   // 'close' as well as 'finish': an aborted connection never fires 'finish',
   // and a leaked pooled client is how a pool dies.
   res.on("finish", req.releaseDb);
-  res.on("close", req.releaseDb);
+  res.on("close", () => {
+    if (!res.writableFinished) aborted = true;
+    req.releaseDb();
+  });
 
   req.tenantDb = (fn) => withPinned(env, fn);
   // Identity is env-independent ("same you, sandbox data"): auth, sessions,

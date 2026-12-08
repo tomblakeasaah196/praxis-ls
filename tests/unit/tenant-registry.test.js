@@ -73,9 +73,10 @@ class mockFakePool {
         pool.free.push(this);
       },
     };
-    // `connect` fires once per NEW connection, which is where the pool records
-    // the startup search_path.
-    if (this.handlers.connect) await this.handlers.connect(client);
+    // `onConnect` runs once per NEW connection, and is awaited before the
+    // client is handed out, which is where the pool records the startup
+    // search_path (and registers the pgvector type).
+    if (this.opts.onConnect) await this.opts.onConnect(client);
     this.connections.push(client);
     return client;
   }
@@ -98,7 +99,22 @@ jest.mock("pg", () => ({
   Pool: mockFakePool,
   types: { setTypeParser: () => {} },
 }));
-jest.mock("pgvector/pg", () => ({ registerType: async () => {} }));
+// Slow on purpose, and recorded on the client: the type lookup must have
+// FINISHED before the caller's first query (incident 2026-12-07).
+jest.mock("pgvector/pg", () => ({
+  registerType: async (c) => {
+    await new Promise((r) => setTimeout(r, 5));
+    c.typesReady = true;
+  },
+}));
+
+const mockReports = [];
+jest.mock("../../src/shared/observability/error-reporter", () => ({
+  report: (err, meta) => {
+    mockReports.push({ err, meta });
+    return Promise.resolve({ reported: true });
+  },
+}));
 
 const SCHEMA = Symbol.for("praxis.conn.schema");
 
@@ -163,6 +179,50 @@ describe("tenant registry — isolation (TC-C1)", () => {
       expect(alpha.pool.opts.database).toBe("tenant_alpha");
       expect(beta.pool.opts.database).toBe("tenant_beta");
       expect(alpha.pool).not.toBe(beta.pool);
+    });
+  });
+
+  describe("connection preparation (incident 2026-12-07)", () => {
+    it("registers the pgvector type before the client is handed out", async () => {
+      const client = await registry.acquire(meta("alpha"), "live");
+      // Ready the moment the caller has it, before its first query.
+      expect(client.typesReady).toBe(true);
+      client.release();
+    });
+
+    it("prepares in an awaited hook, not a 'connect' listener pg-pool ignores", async () => {
+      const pool = await registry.poolFor(meta("alpha"));
+      expect(typeof pool.opts.onConnect).toBe("function");
+      // The 'connect' listener that remains only records the client for the
+      // self-healer; it must not be where the types are registered.
+      const c = { queries: [] };
+      if (pool.handlers.connect) await pool.handlers.connect(c);
+      expect(c.typesReady).toBeUndefined();
+    });
+  });
+
+  describe("a full pool is reported per organisation (incident 2026-12-07)", () => {
+    it("reports TenantPoolExhausted, naming the organisation, when a checkout times out", async () => {
+      mockReports.length = 0;
+      const pool = await registry.poolFor(meta("alpha"));
+      pool.connect = async () => {
+        throw new Error("timeout exceeded when trying to connect");
+      };
+      await expect(registry.acquire(meta("alpha"), "live")).rejects.toThrow(/timeout exceeded/);
+      expect(mockReports).toHaveLength(1);
+      expect(mockReports[0].err.name).toBe(registry.POOL_EXHAUSTED_NAME);
+      expect(mockReports[0].err.message).toMatch(/^alpha could not get a database connection/);
+      expect(mockReports[0].meta.tenant).toBe("alpha");
+    });
+
+    it("does not report other connection failures as a full pool", async () => {
+      mockReports.length = 0;
+      const pool = await registry.poolFor(meta("alpha"));
+      pool.connect = async () => {
+        throw new Error("connect ECONNREFUSED 10.0.0.1:5432");
+      };
+      await expect(registry.acquire(meta("alpha"), "live")).rejects.toThrow(/ECONNREFUSED/);
+      expect(mockReports).toHaveLength(0);
     });
   });
 

@@ -14,6 +14,9 @@
  *                  worker inside is still sampling, so the urgent alerts and
  *                  the 8am summary can still be sent (a 404 means this
  *                  release is not deployed yet, and is not an outage)
+ *   Organisation   https://praxisls.com/api/health/tenants answers 200: every
+ *   Databases      organisation gets a connection from its own pool (7 Dec
+ *                  2026: one could not for 20 minutes while ready said 200)
  *   Admin Console  https://admin.praxisls.com/ answers 200
  *   Main Server    its SSH port (WATCH_SERVER_HOST, praxisls.com by default)
  *                  accepts a connection and says SSH
@@ -97,6 +100,9 @@ const MAIL_DEADLINE_MS = 60_000;
 const DEFAULT_TARGETS = [
   { key: "app", name: "App", kind: "http", url: "https://praxisls.com/api/health/ready" },
   { key: "monitor", name: "Monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
+  // Every organisation can reach its own database: /health/ready asks Postgres,
+  // which was fine on 7 Dec 2026 while SmartLS's connections were all held.
+  { key: "tenants", name: "Organisation Databases", kind: "http", url: "https://praxisls.com/api/health/tenants", alsoOk: [404] },
   { key: "admin", name: "Admin Console", kind: "http", url: "https://admin.praxisls.com/" },
   // The main server's own address (WATCH_SERVER_HOST): once praxisls.com goes
   // through Cloudflare's proxy, the name no longer reaches the server itself.

@@ -121,7 +121,20 @@ a deploy neither repeats an alert already sent nor forgets one still open.
 `backup.failed` holds while the newest finished set is failed or incomplete, or
 a set the cloud refused has not yet been copied; the next good set ends it. The
 sweep runs every 30 minutes and straight after each backup cycle, so the All
-clear follows the good set within minutes. A send nobody received is not
+clear follows the good set within minutes.
+
+A failed restore test reminds **once a day**, not hourly (owner decision,
+7 Dec 2026): the test runs once a night, so an hourly reminder repeated one
+result 23 times and the 6 Dec failure piled about 40 "Still happening"
+notifications into the console. Its All clear still comes as soon as a test
+passes.
+
+The restore test runs `pg_restore` with `PGOPTIONS=-c maintenance_work_mem=512MB`
+(`RESTORE_MAINTENANCE_WORK_MEM` on the ops server changes it). A pgvector IVFFlat
+index refuses to build in less memory than its lists need, and on 6 Dec 2026
+SmartLS's needed 65 MB against Postgres's default of 64 MB. A real recovery
+needs the same setting; the in-app restore drill (`restore.service.js`) passes it
+too. A send nobody received is not
 recorded, so it is tried again.
 
 They are emailed to every address in Integrations → Ops alerts (the owner
