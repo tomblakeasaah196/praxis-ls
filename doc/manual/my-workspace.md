@@ -686,8 +686,9 @@ When you change one occurrence of a series, **Apply Changes To** asks which: **J
 
 ### Change an Event {#ws-calendar-edit needs="MOD-00A edit"}
 
-The organiser of an event can change it, and so can anyone whose access covers everyone's events. For
-them the event opens as **Edit Event**.
+The organiser of an event can change it. Someone else can only with the permission to delete events and
+access to everyone's events. For them the event opens as **Edit Event**; for anyone else it opens to read,
+with your own answer if you are invited.
 
 1. Open [My Workspace · Calendar](/workspace/calendar).
 2. Press the event. **Edit Event** opens with its details, its guests under Who's Coming and its
@@ -1013,8 +1014,8 @@ form says **This leave needs a document. HR will ask you for it.**
 | Message | What it means | What to do |
 |---|---|---|
 | The leave ends before it starts. | **To** is before **From**. | Change one of the dates. |
-| A message starting Overlaps, naming the other request's dates | You already asked for, or were given, leave on some of these days. | Change the dates, or withdraw the other request first ([Withdraw or Cancel Leave](#ws-cancel-leave)). |
-| A message naming the days available, such as 27.5 day(s) available for 2026. | You asked for more days than you have left of that type. | Ask for fewer days, or choose another type. |
+| Overlaps leave already requested from 21/12/2026 to 24/12/2026. | You already asked for, or were given, leave on some of these days. | Change the dates, or withdraw the other request first ([Withdraw or Cancel Leave](#ws-cancel-leave)). |
+| Only 27.5 days of annual leave are left for 2026. | You asked for more days than you have left of that type. | Ask for fewer days, or choose another type. |
 | A message saying the dates hold only weekends and public holidays | Every day you chose is a weekend or a holiday. | Check the dates. |
 | No employee record on this account | Your account is not linked to an employee. | Ask HR to link it. |
 
@@ -1158,8 +1159,8 @@ open at a time.
 | Message | What it means | What to do |
 |---|---|---|
 | You have not asked for an advance. | There is no request on file. | Press **Request an Advance** to ask for one. |
-| Choose this month or a later one. | **First Deduction** is a month that has passed. | Choose this month or later. |
-| Choose fewer months. | The amount is too small to split over that many months. | Choose fewer months, or a larger amount. |
+| The first deduction cannot be in a month that has passed. Choose this month or a later one. | **First Deduction** is a month that has passed. | Choose this month or later. |
+| This amount is too small to spread over that many months. Choose fewer months. | The amount is too small to split over that many months. | Choose fewer months, or a larger amount. |
 | Add your signature first. | You have no saved signature, and it is what signs the agreement. | Press **Open My Signature**, add it, then press **Sign** on the request. |
 | You already have an advance request waiting for your signature. Sign it or withdraw it first. | One request is open already. | Sign it, or withdraw it. |
 | You already have an advance request waiting for HR. Withdraw it first to ask for a different amount. | HR has not decided your last request. | Wait for HR, or withdraw it. |
