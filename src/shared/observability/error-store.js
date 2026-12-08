@@ -35,6 +35,8 @@
 
 "use strict";
 
+const fs = require("fs");
+const path = require("path");
 const { logger } = require("../../config/logger");
 const { parseStack } = require("./stack-parse");
 
@@ -69,8 +71,31 @@ const FLUSH_MS = 2000;
  * Budget: 250ms + one UPSERT round trip, comfortably inside 500ms.
  */
 const LEADING_MS = 250;
-/** Ceiling on distinct signatures held in the buffer between flushes. */
+/** Distinct signatures in the buffer that trigger an early flush. */
 const MAX_BUFFERED = 200;
+/**
+ * HARD ceiling on distinct signatures held. MAX_BUFFERED only asks for an early
+ * flush, and while a flush is running (or the database is down and rows are
+ * being re-queued) the buffer kept growing past it without bound. Past this
+ * ceiling a NEW signature is not held: it is counted into one overflow fault,
+ * so the loss is itself on the Faults list rather than silent.
+ */
+const HARD_MAX = 1000;
+/** Routes remembered per fault per flush (platform.error_route). */
+const MAX_ROUTES = 50;
+/**
+ * Retry backoff after a failed write: 2 s doubling to 60 s. A row that could
+ * not be written goes back in the buffer, never dropped (audit 08/12: "the
+ * buffer is cleared before the write and a failed upsert is gone").
+ */
+const RETRY_MAX_MS = 60_000;
+/**
+ * A row the database refuses for its CONTENT (a SQL error, not a lost
+ * connection) will not succeed on retry. After this many tries it goes to the
+ * spill file, which keeps it for a person to read, instead of looping forever.
+ */
+const MAX_CONTENT_FAILURES = 3;
+const OVERFLOW_SIG = "ErrorStoreOverflow|fault reports dropped while the fault store was full|error-store";
 
 /** signature -> pending row */
 const buffer = new Map();
@@ -81,6 +106,8 @@ let lastFlushAt = 0;
 let flushing = false;
 /** Set by realtime wiring; called with each persisted row. Optional. */
 let onPersist = null;
+/** Consecutive failed flushes, for the retry backoff. */
+let failures = 0;
 
 /** Injection seam so tests and the worker can supply their own query fn. */
 let queryFn = null;
@@ -89,10 +116,60 @@ function db() {
     // Required lazily: the platform pool must not be constructed at import time,
     // because this module is pulled in by the error path of every process,
     // including ones that never touch the platform DB.
-     
-    queryFn = require("../../services/platform/db").query;
+    //
+    // The OPS pool, not the serving one (audit 08/12). A fault is most likely
+    // exactly when the serving pool is exhausted, and writing it through that
+    // pool waited 10 s per row and then lost it. The ops pool is the background
+    // pool that requests never queue on.
+    const platformDb = require("../../services/platform/db");
+    queryFn = (text, params) => (platformDb.opsQuery || platformDb.query)(text, params);
   }
   return queryFn;
+}
+
+/**
+ * Where faults go when the database cannot take them before the process ends
+ * (a SIGTERM during an outage). One JSON line per buffered group, replayed into
+ * the buffer by the next process that boots (replaySpill). Under /app/logs in
+ * the container, a mounted volume, so it survives the restart.
+ */
+function spillFile() {
+  return process.env.ERROR_SPILL_FILE || path.join(process.cwd(), "logs", "faults-pending.jsonl");
+}
+
+const UUID_SEG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The route a fault is counted under: the DECLARED route, not the URL. Query
+ * strings go, and ids (uuids, numbers, long hex) fold to `:id`, so a fault that
+ * hit 3,000 invoices counts on one `GET /api/tenant/invoices/:id` line rather
+ * than 3,000 lines of one each.
+ */
+function routeKey(route) {
+  const raw = String(route || "").trim();
+  if (!raw) return "(no route)";
+  const parts = raw.split(" ");
+  const hasMethod = parts.length > 1 && /^[A-Z]+$/.test(parts[0]);
+  const urlPart = (hasMethod ? parts.slice(1).join(" ") : raw).split("?")[0].split("#")[0];
+  const folded = urlPart
+    .split("/")
+    .map((seg) => (UUID_SEG.test(seg) || /^\d+$/.test(seg) || /^[0-9a-f]{16,}$/i.test(seg) ? ":id" : seg))
+    .join("/");
+  return ((hasMethod ? `${parts[0]} ` : "") + folded).slice(0, 300);
+}
+
+function addRoute(entry, payload) {
+  const key = routeKey(payload.route);
+  const at = payload.ts || new Date().toISOString();
+  const hit = entry.routes.get(key);
+  if (hit) {
+    hit.count += 1;
+    hit.last_seen = at;
+    if (payload.request_id) hit.request_id = payload.request_id;
+    return;
+  }
+  if (entry.routes.size >= MAX_ROUTES) return;
+  entry.routes.set(key, { count: 1, first_seen: at, last_seen: at, request_id: payload.request_id || null });
 }
 
 /**
@@ -200,12 +277,21 @@ function persist(payload) {
       // People affected (Monitoring · Faults): every distinct person in the
       // burst, not only the last one, capped so a storm cannot grow the set.
       if (payload.user_id && existing.users.size < 200) existing.users.add(String(payload.user_id));
+      addRoute(existing, payload);
       // A repeat is already on screen; only its count is moving. It rides the
       // long window, which is what keeps a hot loop to one statement.
       return;
     }
 
-    // Buffer full: flush early rather than grow without bound or drop.
+    // Hard ceiling: count the report into one overflow fault rather than grow
+    // without bound (a flush in progress or a database outage keeps the buffer
+    // from draining).
+    if (buffer.size >= HARD_MAX) {
+      overflow(payload);
+      return;
+    }
+
+    // Buffer full: flush early.
     if (buffer.size >= MAX_BUFFERED) schedule(0);
 
     const { frames, primary } = parseStack(payload.stack);
@@ -236,7 +322,10 @@ function persist(payload) {
       },
       last_seen: payload.ts || new Date().toISOString(),
       users: new Set(payload.user_id ? [String(payload.user_id)] : []),
+      routes: new Map(),
+      content_failures: 0,
     });
+    addRoute(buffer.get(key), payload);
 
     // FIRST SIGHTING — leading edge, so spec §10's 500ms is met. See LEADING_MS.
     // The floor is measured from the last flush, not from now, so a burst of
@@ -250,6 +339,80 @@ function persist(payload) {
       /* @silent:teardown nothing left to do: the logger itself failed */
     }
   }
+}
+
+/** One fault that counts every report the full buffer could not hold. */
+function overflow(payload) {
+  const key = `|${OVERFLOW_SIG}`;
+  const at = payload.ts || new Date().toISOString();
+  const hit = buffer.get(key);
+  if (hit) {
+    hit.count += 1;
+    hit.last_seen = at;
+    addRoute(hit, payload);
+    return;
+  }
+  const entry = {
+    count: 1,
+    signature: OVERFLOW_SIG,
+    tenant_slug: null,
+    level: "error",
+    origin: "server",
+    message: "Fault reports were dropped because the fault store was full (the platform database was not taking writes fast enough)",
+    name: "ErrorStoreOverflow",
+    frames: [],
+    raw_stack: null,
+    module: "observability",
+    route: null,
+    file_path: "src/shared/observability/error-store.js",
+    line_number: null,
+    release: payload.release || null,
+    env: payload.env || null,
+    context: { first_dropped: String(payload.message || "").slice(0, 300) },
+    last_seen: at,
+    users: new Set(),
+    routes: new Map(),
+    content_failures: 0,
+  };
+  buffer.set(key, entry);
+  addRoute(entry, payload);
+}
+
+/**
+ * Put a row that could not be written back into the buffer, merged with
+ * anything that arrived for the same group meanwhile. Nothing is dropped.
+ */
+function requeue(r) {
+  const key = `${r.tenant_slug || ""}|${r.signature}`;
+  const now = buffer.get(key);
+  if (!now) {
+    buffer.set(key, r);
+    return;
+  }
+  now.count += r.count;
+  if (String(r.last_seen) > String(now.last_seen)) now.last_seen = r.last_seen;
+  for (const u of r.users || []) if (now.users.size < 200) now.users.add(u);
+  for (const [route, hit] of r.routes || []) {
+    const mine = now.routes.get(route);
+    if (mine) {
+      mine.count += hit.count;
+      if (String(hit.first_seen) < String(mine.first_seen)) mine.first_seen = hit.first_seen;
+    } else if (now.routes.size < MAX_ROUTES) {
+      now.routes.set(route, hit);
+    }
+  }
+  now.content_failures = Math.max(now.content_failures || 0, r.content_failures || 0);
+}
+
+/**
+ * A lost connection, a pool timeout, a database that is down: retry later. A
+ * SQL error with a server code (a bad value in THIS row) is a content failure.
+ * Classes 08 (connection), 53 (resources), 57 (operator intervention) and 58
+ * (system) are the database being unwell, not the row being wrong.
+ */
+function isContentFailure(err) {
+  const code = err && err.code;
+  return typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) && !/^(08|53|57|58)/.test(code);
 }
 
 /**
@@ -362,6 +525,22 @@ ON CONFLICT (error_id, hour) DO UPDATE SET
              FROM (SELECT unnest(platform.error_hour.users || EXCLUDED.users) AS u LIMIT 400) x
             WHERE u IS NOT NULL)`;
 
+/**
+ * Per-route counts (platform.error_route, 0138): which routes a fault hit and
+ * how often, so one pool outage across 30 routes reads as one fault WITH its 30
+ * routes, not one fault named after whichever flushed last.
+ */
+const ROUTE_UPSERT = `
+INSERT INTO platform.error_route (error_id, route, occurrences, first_seen, last_seen, last_request_id)
+SELECT $1, r.route, r.n, r.first_seen, r.last_seen, r.request_id
+  FROM jsonb_to_recordset($2::jsonb)
+       AS r(route text, n integer, first_seen timestamptz, last_seen timestamptz, request_id text)
+ON CONFLICT (error_id, route) DO UPDATE SET
+  occurrences     = platform.error_route.occurrences + EXCLUDED.occurrences,
+  first_seen      = LEAST(platform.error_route.first_seen, EXCLUDED.first_seen),
+  last_seen       = GREATEST(platform.error_route.last_seen, EXCLUDED.last_seen),
+  last_request_id = COALESCE(EXCLUDED.last_request_id, platform.error_route.last_request_id)`;
+
 async function flush() {
   if (flushing || buffer.size === 0) return;
   flushing = true;
@@ -391,12 +570,22 @@ async function flush() {
 
   const batch = [...buffer.values()];
   buffer.clear();
+  let unreachable = false;
 
   try {
     const query = db();
-    for (const r of batch) {
+    for (let i = 0; i < batch.length; i += 1) {
+      const r = batch[i];
+      // The database stopped answering on an earlier row: every row after it
+      // would wait out its own connection timeout and fail the same way. Put
+      // them back and try again after the backoff.
+      if (unreachable) {
+        requeue(r);
+        continue;
+      }
+      let rows;
       try {
-        const { rows } = await query(UPSERT, [
+        ({ rows } = await query(UPSERT, [
           r.tenant_slug,
           r.signature,
           r.level,
@@ -414,31 +603,184 @@ async function flush() {
           JSON.stringify(r.context),
           r.last_seen,
           r.count,
-        ]);
-        if (rows[0]) {
-          try {
-            await query(HOUR_UPSERT, [rows[0].error_id, r.last_seen, r.count, [...(r.users || [])].slice(0, 200)]);
-          } catch (err) {
-            logger.debug({ err: err.message }, "error-store: hourly count not written");
-          }
-        }
-        if (rows[0] && typeof onPersist === "function") {
-          try {
-            onPersist(rows[0]);
-          } catch {
-            /* @silent:teardown a realtime listener must not break persistence */
-          }
-        }
+        ]));
       } catch (err) {
-        // One bad row must not discard the rest of the batch.
-        logger.warn({ err, signature: r.signature }, "error-store: upsert failed");
+        if (isContentFailure(err)) {
+          // One bad row must not discard the rest of the batch.
+          r.content_failures = (r.content_failures || 0) + 1;
+          if (r.content_failures >= MAX_CONTENT_FAILURES) {
+            logger.error({ err, signature: r.signature }, "error-store: fault refused by the database, kept in the spill file");
+            spill([r]);
+          } else {
+            logger.warn({ err, signature: r.signature }, "error-store: upsert failed, will retry");
+            requeue(r);
+          }
+        } else {
+          logger.warn(
+            { err, signature: r.signature, pending: batch.length - i },
+            "error-store: platform database unreachable, faults kept for retry",
+          );
+          unreachable = true;
+          requeue(r);
+        }
+        continue;
+      }
+      const row = rows && rows[0];
+      if (!row) continue;
+      try {
+        await query(HOUR_UPSERT, [row.error_id, r.last_seen, r.count, [...(r.users || [])].slice(0, 200)]);
+      } catch (err) {
+        logger.debug({ err: err.message }, "error-store: hourly count not written");
+      }
+      if (r.routes && r.routes.size) {
+        try {
+          await query(ROUTE_UPSERT, [row.error_id, JSON.stringify(routeRows(r))]);
+        } catch (err) {
+          // Loses one flush's per-route breakdown, not the fault.
+          logger.warn({ err: err.message }, "error-store: per-route counts not written");
+        }
+      }
+      if (typeof onPersist === "function") {
+        try {
+          onPersist(row);
+        } catch {
+          /* @silent:teardown a realtime listener must not break persistence */
+        }
       }
     }
+  } catch (err) {
+    // db() itself failed (the platform pool could not be built). Nothing was
+    // written, so every row goes back.
+    logger.warn({ err }, "error-store: flush failed before writing, faults kept for retry");
+    unreachable = true;
+    for (const r of batch) requeue(r);
   } finally {
     flushing = false;
-    // Anything that arrived mid-flush needs its own window.
-    if (buffer.size > 0) schedule(FLUSH_MS);
+    if (unreachable) {
+      failures += 1;
+      schedule(Math.min(FLUSH_MS * 2 ** (failures - 1), RETRY_MAX_MS));
+    } else {
+      failures = 0;
+      // Anything that arrived mid-flush needs its own window.
+      if (buffer.size > 0) schedule(FLUSH_MS);
+    }
   }
+}
+
+function routeRows(r) {
+  return [...r.routes].map(([route, h]) => ({
+    route,
+    n: h.count,
+    first_seen: h.first_seen,
+    last_seen: h.last_seen,
+    request_id: h.request_id || null,
+  }));
+}
+
+/* ── Shutdown and the spill file ─────────────────────────────────────────── */
+
+function toLine(r) {
+  return JSON.stringify({ ...r, users: [...(r.users || [])], routes: [...(r.routes || [])] });
+}
+
+function fromLine(line) {
+  const r = JSON.parse(line);
+  if (!r || !r.signature) return null;
+  return {
+    ...r,
+    count: Number(r.count) || 1,
+    users: new Set(Array.isArray(r.users) ? r.users : []),
+    routes: new Map(Array.isArray(r.routes) ? r.routes : []),
+    content_failures: 0,
+  };
+}
+
+/** Append rows to the spill file. Synchronous: it runs as the process ends. */
+function spill(rows) {
+  if (!rows.length) return 0;
+  try {
+    const file = spillFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, rows.map(toLine).join("\n") + "\n");
+    return rows.length;
+  } catch (err) {
+    logger.error({ err, lost: rows.length }, "error-store: could not write the spill file, faults lost");
+    return 0;
+  }
+}
+
+/**
+ * Write everything still buffered before the process ends (SIGTERM). Flushes
+ * until the buffer is empty or `timeoutMs` passes; whatever the database could
+ * not take goes to the spill file for the next process to replay. Never throws.
+ *
+ * @returns {Promise<{written: boolean, spilled: number}>}
+ */
+async function drain(timeoutMs = 3000) {
+  const until = Date.now() + timeoutMs;
+  try {
+    while (buffer.size > 0 && Date.now() < until) {
+      if (flushing) {
+        await new Promise((r) => setTimeout(r, 25));
+        continue;
+      }
+      const before = failures;
+      await flush();
+      // The database is not answering: no point waiting out the backoff.
+      if (failures > before) break;
+    }
+  } catch (err) {
+    logger.warn({ err }, "error-store: drain failed");
+  }
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+    timerDueAt = 0;
+  }
+  const left = [...buffer.values()];
+  buffer.clear();
+  const spilled = spill(left);
+  if (spilled) logger.warn({ spilled, file: spillFile() }, "error-store: faults kept in the spill file for the next start");
+  return { written: left.length === 0, spilled };
+}
+
+/**
+ * Load faults a previous process could not write (drain's spill file) back
+ * into the buffer. Called once at boot. The file is renamed before it is read,
+ * so two processes starting together cannot both replay it.
+ */
+function replaySpill() {
+  const file = spillFile();
+  const claimed = `${file}.${process.pid}.replay`;
+  try {
+    fs.renameSync(file, claimed);
+  } catch {
+    // @silent:expected — no spill file is the normal case.
+    return 0;
+  }
+  let n = 0;
+  try {
+    for (const line of fs.readFileSync(claimed, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        const r = fromLine(line);
+        if (r) {
+          requeue(r);
+          n += 1;
+        }
+      } catch {
+        // @silent:parse — a half-written last line from a killed process.
+      }
+    }
+    fs.unlinkSync(claimed);
+  } catch (err) {
+    logger.warn({ err, file: claimed }, "error-store: spill file could not be replayed");
+  }
+  if (n) {
+    logger.info({ replayed: n }, "error-store: replaying faults kept by the previous process");
+    schedule(0);
+  }
+  return n;
 }
 
 /** Register the realtime broadcaster. Called once, from the realtime layer. */
@@ -459,7 +801,12 @@ function __reset() {
   // must take the leading edge, exactly as a freshly booted process does.
   lastFlushAt = 0;
   flushing = false;
+  failures = 0;
   onPersist = null;
 }
 
-module.exports = { persist, flush, setListener, __setQuery, __reset, FLUSH_MS, LEADING_MS };
+module.exports = {
+  persist, flush, drain, replaySpill, routeKey, setListener, __setQuery, __reset,
+  size: () => buffer.size,
+  FLUSH_MS, LEADING_MS, HARD_MAX, OVERFLOW_SIG,
+};

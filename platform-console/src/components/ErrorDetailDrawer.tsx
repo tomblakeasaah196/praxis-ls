@@ -188,6 +188,14 @@ export function ErrorDetailDrawer({
                 <Row label="Release" value={row.release || "—"} mono />
               </Section>
 
+              {row.routes && row.routes.length > 1 && (
+                <Section title={`Routes (${row.routes.length})`}>
+                  {row.routes.map((r) => (
+                    <Row key={r.route} label={String(r.occurrences)} value={r.route} mono />
+                  ))}
+                </Section>
+              )}
+
               <Section title="Stack Trace">
                 {row.stack_trace?.length ? (
                   <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>

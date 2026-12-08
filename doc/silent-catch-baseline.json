@@ -116,10 +116,6 @@
     {
       "file": "src/shared/db/tx.js",
       "line": 105
-    },
-    {
-      "file": "src/shared/observability/error-reporter.js",
-      "line": 289
     }
   ]
 }

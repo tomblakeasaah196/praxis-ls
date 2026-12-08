@@ -169,6 +169,42 @@ The client's `<ConfigMissingCallout>` renders any `CONFIG_MISSING` with a
 working link to `settings_route`. New integrations inherit the behaviour with
 no UI work.
 
+## Server: what reaches Faults (owner's decisions, 08/12/2026)
+
+The Faults list (`platform.error_event`, admin console Monitoring > Faults) is
+for problems fixed in CODE. The owner's rule: no failure that needs a code fix
+goes unrecorded. The split:
+
+| What happened | Where it goes | Level |
+| --- | --- | --- |
+| A 5xx, a crash, a job that gave up, a stalled job | Faults | `error` / `fatal` |
+| A database constraint answered as 400/409 (23502, 22P02, 23503, 23505, 23514, 22001, 22003) | Faults, one per route | `notice` |
+| `VALIDATION_ERROR` (a person's bad input) | Faults, one per route and field set | `notice` |
+| A refusal: 401, 403, 404, 429, a business-rule 4xx, `CONFIG_MISSING` | nowhere | |
+
+`notice` is counted on the list and never emails. When unsure, record at
+`notice` and let the escalation rules decide: the 55-alert flood of 08/12 is
+what the alert rules (PR #757) exist to prevent.
+
+**Never lose a fault.** `error-store.js` writes through the OPS pool (requests
+never queue on it), puts a row back in the buffer when the database does not
+answer and retries with a backoff, counts reports past its hard ceiling into
+one `ErrorStoreOverflow` fault, and on SIGTERM drains what is buffered
+(`shutdown-flush.js`). What the database still cannot take goes to
+`logs/faults-pending.jsonl`, replayed by the next process at boot.
+
+**One fault, every route.** The signature is the error, its message with ids
+folded, and the first frame of OUR code (a frame inside `pg` is not where the
+bug is). The routes it hit are counted per declared route in
+`platform.error_route`, shown in the fault drawer and the Fix Brief.
+
+**Reporting from a catch.** A catch that turns a failure of our code into a
+log line, a FAILED row or an `{error}` handed to someone else must also call
+`report(err, { origin, severity, route })` from
+`src/shared/observability/error-reporter.js`. A failure caused by a service
+we pay for or by a tenant's own settings follows the owner's decision 4 (one
+fault, an alert that says what to do), never one fault per attempt.
+
 ## Enforcement
 
 Three ESLint rules land as `"warn"` with a baseline so the CI ratchet works

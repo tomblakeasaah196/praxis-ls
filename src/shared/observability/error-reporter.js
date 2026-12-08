@@ -81,6 +81,9 @@ const seen = new Map();
 let windowStart = Date.now();
 let sentThisWindow = 0;
 
+/** A frame inside a dependency or Node itself: not where our bug is. */
+const VENDOR_FRAME = /node_modules|\(node:|^at node:|\(internal\/|^at internal\//;
+
 /**
  * Collapse an error to a stable key. The top stack frame is included so the
  * same message thrown from two places stays two problems.
@@ -97,14 +100,25 @@ function fingerprint(err, extra = {}) {
   // the same error becomes a NEW problem the moment an unrelated edit shifts
   // its line number — dedupe silently stops working and the channel floods on
   // the next deploy. The function and file are what identify the site.
+  //
+  // The FIRST FRAME OF OUR OWN CODE, not the first frame (audit 08/12). Every
+  // Postgres error's first frame is inside the pg driver, so the same message
+  // from thirty different repos collapsed onto one signature and one fault,
+  // named after whichever route flushed last. The driver frame is only used
+  // when the stack has nothing of ours (an error raised entirely in a library).
+  const lines = String((err && err.stack) || "")
+    .split("\n")
+    .slice(1)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const own = lines.find((l) => l.startsWith("at ") && !VENDOR_FRAME.test(l));
   const frame =
-    String((err && err.stack) || "")
-      .split("\n")[1]
-      ?.trim()
+    (own || lines[0] || "")
       .replace(/:\d+:\d+\)?$/, ")")
       .slice(0, 120) || extra.source || "";
   return `${name}|${msg}|${frame}`;
 }
+
 
 /**
  * Make a message safe to put in a log LINE.
@@ -287,7 +301,7 @@ function report(err, meta = {}) {
     try {
       logger.error({ err: selfErr }, "error-reporter itself failed");
     } catch {
-      /* nothing left to do */
+      /* @silent:teardown nothing left to do: the logger itself failed */
     }
     return Promise.resolve({ reported: false, reason: "reporter_failed" });
   }
