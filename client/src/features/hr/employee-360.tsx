@@ -179,7 +179,8 @@ function ReadinessPanel({
   onFix,
 }: {
   readiness: api.EmployeeReadiness | null;
-  onFix: () => void;
+  /** Absent for a role without `edit` on employees: the button opens the edit form. */
+  onFix?: () => void;
 }) {
   if (!readiness) return null;
   const { ready, percent, missing } = readiness;
@@ -200,7 +201,7 @@ function ReadinessPanel({
                 )}
           </p>
         </div>
-        {!ready && (
+        {!ready && onFix && (
           <Button size="sm" variant="outline" onClick={onFix}>
             Fill them in
           </Button>
@@ -417,6 +418,8 @@ function DocumentsPanel({
   const [confirm, confirmDialog] = useConfirm();
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
   const types = useResource(() => api.employeeDocumentTypes(), []);
+  // Adding and removing a staff document is `edit` on employees (MOD-02).
+  const can = useCan("MOD-02");
 
   const held = new Set(docs.map((d) => d.document_type_code).filter(Boolean));
   const gaps = WIZARD_DOC_SLOTS.filter((s) => !held.has(s.code));
@@ -548,9 +551,11 @@ function DocumentsPanel({
                     {tr("Open")}
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" onClick={() => remove(d)}>
-                  Remove
-                </Button>
+                {can("edit") && (
+                  <Button size="sm" variant="ghost" onClick={() => remove(d)}>
+                    Remove
+                  </Button>
+                )}
               </span>
             </Td>
           </tr>
@@ -563,68 +568,70 @@ function DocumentsPanel({
         </Callout>
       )}
 
-      <div className="rounded-xl border bg-card p-4">
-        <h4 className="mb-3 text-sm font-semibold text-foreground">
-          {tr("Add a document")}
-        </h4>
-        <div className="flex flex-wrap gap-2">
-          {(types.data || []).map((t) => (
-            <Button
-              key={t.document_type_id}
-              size="sm"
-              variant={adding === t.code ? "default" : "outline"}
-              onClick={() => (adding === t.code ? reset() : setAdding(t.code))}
-            >
-              {t.name}
-            </Button>
-          ))}
-        </div>
-        {adding && (
-          <div className="mt-4 space-y-3">
-            <FileDrop
-              file={file}
-              uploadProgress={docProgress}
-              uploadSuccess={docDone}
-              onPick={(picked) => {
-                setDocProgress(null);
-                setDocDone(false);
-                setFile(picked);
-              }}
-              accept="image/png,image/jpeg,image/webp,application/pdf"
-              hint={tr(
-                "PNG, JPG, WebP or PDF, up to 6 MB — or leave it and record the paper reference.",
-              )}
-              error={fileTooLarge(file)}
-            />
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label={tr("Number")}>
-                <Input
-                  value={number}
-                  onChange={(e) => setNumber(e.target.value)}
-                />
-              </Field>
-              <Field label={tr("Issued On")}>
-                <DateField value={issued} onChange={setIssued} />
-              </Field>
-              <Field label={tr("Expires On")}>
-                <DateField value={expires} onChange={setExpires} />
-              </Field>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={reset} disabled={busy}>
-                Cancel
-              </Button>
+      {can("edit") && (
+        <div className="rounded-xl border bg-card p-4">
+          <h4 className="mb-3 text-sm font-semibold text-foreground">
+            {tr("Add a document")}
+          </h4>
+          <div className="flex flex-wrap gap-2">
+            {(types.data || []).map((t) => (
               <Button
-                loading={busy}
-                disabled={busy || Boolean(fileTooLarge(file))}
-                onClick={() => save(adding)}
+                key={t.document_type_id}
+                size="sm"
+                variant={adding === t.code ? "default" : "outline"}
+                onClick={() => (adding === t.code ? reset() : setAdding(t.code))}
               >
-                Add to file
+                {t.name}
               </Button>
-            </div>
+            ))}
           </div>
-        )}
-      </div>
+          {adding && (
+            <div className="mt-4 space-y-3">
+              <FileDrop
+                file={file}
+                uploadProgress={docProgress}
+                uploadSuccess={docDone}
+                onPick={(picked) => {
+                  setDocProgress(null);
+                  setDocDone(false);
+                  setFile(picked);
+                }}
+                accept="image/png,image/jpeg,image/webp,application/pdf"
+                hint={tr(
+                  "PNG, JPG, WebP or PDF, up to 6 MB — or leave it and record the paper reference.",
+                )}
+                error={fileTooLarge(file)}
+              />
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label={tr("Number")}>
+                  <Input
+                    value={number}
+                    onChange={(e) => setNumber(e.target.value)}
+                  />
+                </Field>
+                <Field label={tr("Issued On")}>
+                  <DateField value={issued} onChange={setIssued} />
+                </Field>
+                <Field label={tr("Expires On")}>
+                  <DateField value={expires} onChange={setExpires} />
+                </Field>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={reset} disabled={busy}>
+                  Cancel
+                </Button>
+                <Button
+                  loading={busy}
+                  disabled={busy || Boolean(fileTooLarge(file))}
+                  onClick={() => save(adding)}
+                >
+                  Add to file
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {confirmDialog}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
@@ -657,6 +664,9 @@ function PayPanel({
   const [taxable, setTaxable] = React.useState(true);
   const [cnps, setCnps] = React.useState(true);
   const [confirm, confirmDialog] = useConfirm();
+  // Adding and removing a standing pay line is `edit` on employees (MOD-02).
+  const can = useCan("MOD-02");
+  const canEdit = can("edit");
 
   async function add() {
     setBusy(true);
@@ -715,7 +725,7 @@ function PayPanel({
             <Th>{tr("Line")}</Th>
             <Th>{tr("Kind")}</Th>
             <Th r>{tr("Monthly")}</Th>
-            <Th></Th>
+            {canEdit && <Th></Th>}
           </>
         }
       >
@@ -727,7 +737,7 @@ function PayPanel({
           </Td>
           <Td>—</Td>
           <Td r>{money(pay?.base_salary ?? null)}</Td>
-          <Td></Td>
+          {canEdit && <Td></Td>}
         </tr>
         {lines.map((a) => (
           <tr key={a.employee_allowance_id}>
@@ -740,11 +750,13 @@ function PayPanel({
             </Td>
             <Td>{enumLabel(a.kind || "")}</Td>
             <Td r>{money(a.amount)}</Td>
-            <Td r>
-              <Button size="sm" variant="ghost" onClick={() => remove(a)}>
-                Remove
-              </Button>
-            </Td>
+            {canEdit && (
+              <Td r>
+                <Button size="sm" variant="ghost" onClick={() => remove(a)}>
+                  Remove
+                </Button>
+              </Td>
+            )}
           </tr>
         ))}
         <tr className="bg-muted/50">
@@ -757,86 +769,87 @@ function PayPanel({
           <Td r>
             <span className="font-semibold">{money(pay?.monthly_gross ?? null)}</span>
           </Td>
-          <Td></Td>
+          {canEdit && <Td></Td>}
         </tr>
       </MiniTable>
 
-      {adding ? (
-        <div className="space-y-3 rounded-xl border bg-card p-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label={tr("Label")}>
-              <Input
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                placeholder={tr("Prime de responsabilité")}
+      {canEdit &&
+        (adding ? (
+          <div className="space-y-3 rounded-xl border bg-card p-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label={tr("Label")}>
+                <Input
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  placeholder={tr("Prime de responsabilité")}
+                />
+              </Field>
+              <Field label={tr("Kind")}>
+                <Select
+                  value={kind}
+                  onChange={(e) => {
+                    setKind(e.target.value);
+                    // Same rule as the wizard: a benefit in kind is taxed but not
+                    // paid in cash, so it must not inflate the printed gross.
+                    setInGross(e.target.value !== "BENEFIT_IN_KIND");
+                  }}
+                >
+                  {ALLOWANCE_KINDS.map((k) => (
+                    <option key={k.value} value={k.value}>
+                      {tr(k.label)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={tr("Monthly Amount")}>
+                <Input
+                  type="number"
+                  min={0}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              </Field>
+            </div>
+            <div className="flex flex-wrap gap-4">
+              <Checkbox
+                checked={taxable}
+                onCheckedChange={setTaxable}
+                label={tr("Taxable")}
               />
-            </Field>
-            <Field label={tr("Kind")}>
-              <Select
-                value={kind}
-                onChange={(e) => {
-                  setKind(e.target.value);
-                  // Same rule as the wizard: a benefit in kind is taxed but not
-                  // paid in cash, so it must not inflate the printed gross.
-                  setInGross(e.target.value !== "BENEFIT_IN_KIND");
-                }}
+              <Checkbox
+                checked={cnps}
+                onCheckedChange={setCnps}
+                label={tr("In CNPS base")}
+              />
+              <Checkbox
+                checked={inGross}
+                onCheckedChange={setInGross}
+                label={tr("Paid in cash")}
+                hint={tr("Clear this for a benefit in kind.")}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setAdding(false)}
+                disabled={busy}
               >
-                {ALLOWANCE_KINDS.map((k) => (
-                  <option key={k.value} value={k.value}>
-                    {tr(k.label)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={tr("Monthly Amount")}>
-              <Input
-                type="number"
-                min={0}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </Field>
+                Cancel
+              </Button>
+              <Button
+                loading={busy}
+                disabled={!label.trim() || !amount || busy}
+                onClick={add}
+              >
+                Add allowance
+              </Button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-4">
-            <Checkbox
-              checked={taxable}
-              onCheckedChange={setTaxable}
-              label={tr("Taxable")}
-            />
-            <Checkbox
-              checked={cnps}
-              onCheckedChange={setCnps}
-              label={tr("In CNPS base")}
-            />
-            <Checkbox
-              checked={inGross}
-              onCheckedChange={setInGross}
-              label={tr("Paid in cash")}
-              hint={tr("Clear this for a benefit in kind.")}
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setAdding(false)}
-              disabled={busy}
-            >
-              Cancel
-            </Button>
-            <Button
-              loading={busy}
-              disabled={!label.trim() || !amount || busy}
-              onClick={add}
-            >
-              Add allowance
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button variant="outline" onClick={() => setAdding(true)}>
-          Add an allowance
-        </Button>
-      )}
+        ) : (
+          <Button variant="outline" onClick={() => setAdding(true)}>
+            Add an allowance
+          </Button>
+        ))}
       {confirmDialog}
     </div>
   );
@@ -1723,6 +1736,9 @@ function EmployeeDetail({
   // Compose is a send on Mail: POST /mail/send asks MOD-72 `create`.
   const mayMail = useCan("MOD-72");
   const canMail = useCanUseModule("MOD-72") && mayMail("create");
+  // Edit, Suspend / Activate and "Fill them in" write the employee record:
+  // PATCH /employees/:id and POST /employees/:id/active, both `edit` on MOD-02.
+  const canEmployee = useCan("MOD-02");
   /*
    * ── WHAT LOADS EAGERLY, AND WHAT WAITS ─────────────────────────────────
    *
@@ -1906,21 +1922,25 @@ function EmployeeDetail({
                 className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               />
             )}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setEditing(true)}
-            >
-              Edit
-            </Button>
-            <Button
-              size="sm"
-              variant={active ? "outline" : "default"}
-              loading={busy}
-              onClick={toggleActive}
-            >
-              {active ? "Suspend" : "Activate"}
-            </Button>
+            {canEmployee("edit") && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setEditing(true)}
+                >
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant={active ? "outline" : "default"}
+                  loading={busy}
+                  onClick={toggleActive}
+                >
+                  {active ? "Suspend" : "Activate"}
+                </Button>
+              </>
+            )}
             {/* ── THE DEEP LINK ───────────────────────────────────────────
                 Straight to Users with this person's details filled in, or to
                 the login they already have. Only the employee id travels in
@@ -1986,7 +2006,7 @@ function EmployeeDetail({
       {readiness.data && !readiness.data.ready && (
         <ReadinessPanel
           readiness={readiness.data}
-          onFix={() => setEditing(true)}
+          onFix={canEmployee("edit") ? () => setEditing(true) : undefined}
         />
       )}
 
@@ -2007,7 +2027,7 @@ function EmployeeDetail({
           {readiness.data && readiness.data.ready && (
             <ReadinessPanel
               readiness={readiness.data}
-              onFix={() => setEditing(true)}
+              onFix={canEmployee("edit") ? () => setEditing(true) : undefined}
             />
           )}
           <ProfilePanel e={employee} />

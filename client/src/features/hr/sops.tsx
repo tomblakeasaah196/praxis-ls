@@ -44,6 +44,7 @@ import { JobTitleSelect } from "@/components/job-title-select";
 import { type TrainingView } from "./section-views";
 import { TrainingViews } from "./section-view-switch";
 import * as api from "@/lib/hr-api";
+import { useCan } from "@/lib/route-access";
 
 export const READINESS: { value: string; label: string; tone: Tone }[] = [
   { value: "ready_now", label: "Ready now", tone: "ok" },
@@ -295,6 +296,9 @@ function SopDocumentModal({
   onClose: () => void;
 }) {
   const q = useResource(() => api.getSop(sopId), [sopId]);
+  // On MOD-16: the text and the AI draft are `edit` (PATCH /sops/:id, POST
+  // /sops/:id/draft); rendering the PDF is `approve` (POST /sops/:id/render).
+  const can = useCan("MOD-16");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState(false);
@@ -413,19 +417,23 @@ function SopDocumentModal({
         ) : (
           <div className="rounded-lg border border-dashed px-4 py-8 text-center">
             <p className="text-sm text-foreground">No document yet.</p>
-            <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-              State the purpose and the steps the company already knows, and the
-              AI writes the professional document around them. Or paste the
-              text you have with “Write text”.
-            </p>
-            <div className="mt-3 flex justify-center gap-2">
-              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                Write text
-              </Button>
-              <Button size="sm" onClick={() => setFactsOpen(true)}>
-                Draft with AI
-              </Button>
-            </div>
+            {can("edit") && (
+              <>
+                <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
+                  State the purpose and the steps the company already knows, and the
+                  AI writes the professional document around them. Or paste the
+                  text you have with “Write text”.
+                </p>
+                <div className="mt-3 flex justify-center gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                    Write text
+                  </Button>
+                  <Button size="sm" onClick={() => setFactsOpen(true)}>
+                    Draft with AI
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -466,12 +474,12 @@ function SopDocumentModal({
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
-          {hasBody && !editing && (
+          {hasBody && !editing && can("edit") && (
             <Button variant="outline" onClick={() => setEditing(true)}>
               Edit text
             </Button>
           )}
-          {hasBody && !editing && (
+          {hasBody && !editing && can("edit") && (
             <Button
               variant="outline"
               loading={busy === "facts"}
@@ -480,7 +488,7 @@ function SopDocumentModal({
               Drafting input
             </Button>
           )}
-          {hasBody && !sop.pdf_vault_id && (
+          {hasBody && !sop.pdf_vault_id && can("approve") && (
             <Button
               variant="outline"
               loading={busy === "render"}
@@ -516,6 +524,8 @@ function ProceduresView() {
   /* A page at a time, searched and filtered by category on the server: the
      register was the first fifty procedures, silently, and the figures and the
      category chips were counted from them. They come from `/sops/summary` now. */
+  // A new procedure is POST /sops, `create` on MOD-16.
+  const can = useCan("MOD-16");
   const [creating, setCreating] = React.useState(false);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [cat, setCat] = React.useState("ALL");
@@ -624,7 +634,7 @@ function ProceduresView() {
         ) : (
           <span />
         )}
-        <Button onClick={() => setCreating(true)}>New SOP</Button>
+        {can("create") && <Button onClick={() => setCreating(true)}>New SOP</Button>}
       </div>
       <div className="mb-3">
         <Input

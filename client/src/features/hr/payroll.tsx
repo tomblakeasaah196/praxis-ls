@@ -125,6 +125,8 @@ function EntityCard({
 }
 
 function CurrentRun({ onCreate }: { onCreate: () => void }) {
+  // Starting a run is POST /payroll, `create` on MOD-17.
+  const can = useCan("MOD-17");
   const runs = useResource(() => api.listPayrollRuns(), []);
   const { rows: entities, loading: entitiesLoading } = useList<Entity>("/entities");
   const [starting, setStarting] = React.useState<string | null>(null);
@@ -183,9 +185,11 @@ function CurrentRun({ onCreate }: { onCreate: () => void }) {
     return (
       <Card className="flex flex-col items-start gap-3 p-6">
         <p className="text-sm text-muted-foreground">{tr("No entity to run payroll for yet.")}</p>
-        <Button variant="outline" onClick={onCreate}>
-          {tr("New Run")}
-        </Button>
+        {can("create") && (
+          <Button variant="outline" onClick={onCreate}>
+            {tr("New Run")}
+          </Button>
+        )}
       </Card>
     );
   }

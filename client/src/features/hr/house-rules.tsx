@@ -608,19 +608,22 @@ export function HouseRulesView() {
                   <Pill tone={KIND_TONE[r.kind] || "mute"}>{KIND_LABEL[r.kind] || r.kind}</Pill>
                   <Pill tone={r.is_active ? "ok" : "mute"}>{r.is_active ? "On" : "Off"}</Pill>
                 </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setEditing(r)}>
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={r.is_active ? "outline" : "default"}
-                    loading={busy === r.hr_rule_id}
-                    onClick={() => toggle(r)}
-                  >
-                    {r.is_active ? "Turn off" : "Turn on"}
-                  </Button>
-                </div>
+                {/* PATCH /sops/rules/:id, for an edit or the switch, is `approve` on MOD-16. */}
+                {can("approve") && (
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setEditing(r)}>
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={r.is_active ? "outline" : "default"}
+                      loading={busy === r.hr_rule_id}
+                      onClick={() => toggle(r)}
+                    >
+                      {r.is_active ? "Turn off" : "Turn on"}
+                    </Button>
+                  </div>
+                )}
               </div>
               {r.description && <p className="text-xs text-muted-foreground">{r.description}</p>}
               <p className="text-xs text-foreground">{effectLine(r)}</p>

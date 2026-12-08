@@ -186,6 +186,9 @@ function ChecklistDrawer({
   onChanged: () => void;
 }) {
   const detail = useResource(() => api.getChecklist(id), [id]);
+  // Ticking, adding, rescheduling and completing are all `edit` on MOD-16.
+  const can = useCan("MOD-16");
+  const canEdit = can("edit");
   const [newItem, setNewItem] = React.useState("");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -251,7 +254,7 @@ function ChecklistDrawer({
                     className="mt-1"
                     checked={!!item.is_done}
                     aria-label={item.label}
-                    disabled={busy === item.onboarding_item_id || c.status === "COMPLETED"}
+                    disabled={!canEdit || busy === item.onboarding_item_id || c.status === "COMPLETED"}
                     onChange={() =>
                       run(item.onboarding_item_id, () =>
                         api.updateChecklistItem(item.onboarding_item_id, { is_done: !item.is_done }),
@@ -283,7 +286,7 @@ function ChecklistDrawer({
             )}
           </div>
 
-          {c.status !== "COMPLETED" && (
+          {c.status !== "COMPLETED" && canEdit && (
             <form
               className="flex gap-2"
               onSubmit={(e) => {
@@ -307,7 +310,7 @@ function ChecklistDrawer({
             <Pill tone={c.status === "COMPLETED" ? "ok" : "warn"}>
               {c.status === "COMPLETED" ? "Completed" : "In progress"}
             </Pill>
-            {c.status !== "COMPLETED" && (
+            {c.status !== "COMPLETED" && canEdit && (
               <div className="flex gap-2">
                 {/* Rescheduling is an ACT: silently re-dating a checklist
                     somebody is working through turns a task they did yesterday
@@ -362,6 +365,9 @@ function ChecklistDrawer({
 
 function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const detail = useResource(() => api.getOnboardingTemplate(id), [id]);
+  // Every template write (switch, steps) is `approve` on MOD-16.
+  const can = useCan("MOD-16");
+  const canApprove = can("approve");
   const [f, setF] = React.useState({ label: "", due_days: "0", owner_role: "", is_mandatory: false });
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -405,16 +411,18 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
               it on once the owner roles match your own org chart.
             </Callout>
           )}
-          <div className="flex justify-end">
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busy === "toggle"}
-              onClick={() => run("toggle", () => api.updateOnboardingTemplate(id, { is_active: !t.is_active }))}
-            >
-              {t.is_active ? "Deactivate" : "Activate"}
-            </Button>
-          </div>
+          {canApprove && (
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                variant="outline"
+                loading={busy === "toggle"}
+                onClick={() => run("toggle", () => api.updateOnboardingTemplate(id, { is_active: !t.is_active }))}
+              >
+                {t.is_active ? "Deactivate" : "Activate"}
+              </Button>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             {t.items.length === 0 ? (
@@ -433,71 +441,75 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
                       {i.sop_title ? ` · ${i.sop_title}` : ""}
                     </p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    loading={busy === i.onboarding_template_item_id}
-                    onClick={() =>
-                      run(i.onboarding_template_item_id, () =>
-                        api.removeOnboardingTemplateItem(i.onboarding_template_item_id),
-                      )
-                    }
-                  >
-                    Remove
-                  </Button>
+                  {canApprove && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      loading={busy === i.onboarding_template_item_id}
+                      onClick={() =>
+                        run(i.onboarding_template_item_id, () =>
+                          api.removeOnboardingTemplateItem(i.onboarding_template_item_id),
+                        )
+                      }
+                    >
+                      Remove
+                    </Button>
+                  )}
                 </div>
               ))
             )}
           </div>
 
-          <form
-            className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[1fr_7rem_9rem_auto] sm:items-end"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!f.label.trim()) return;
-              run("add", async () => {
-                await api.addOnboardingTemplateItem(id, {
-                  label: f.label.trim(),
-                  due_days: Number(f.due_days) || 0,
-                  owner_role: f.owner_role || null,
-                  is_mandatory: f.is_mandatory,
+          {canApprove && (
+            <form
+              className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[1fr_7rem_9rem_auto] sm:items-end"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!f.label.trim()) return;
+                run("add", async () => {
+                  await api.addOnboardingTemplateItem(id, {
+                    label: f.label.trim(),
+                    due_days: Number(f.due_days) || 0,
+                    owner_role: f.owner_role || null,
+                    is_mandatory: f.is_mandatory,
+                  });
+                  setF({ label: "", due_days: "0", owner_role: "", is_mandatory: false });
                 });
-                setF({ label: "", due_days: "0", owner_role: "", is_mandatory: false });
-              });
-            }}
-          >
-            <Field label="Step">
-              <Input value={f.label} onChange={(e) => setF((s) => ({ ...s, label: e.target.value }))} />
-            </Field>
-            <Field label="Day" hint="Negative = before">
-              <Input
-                type="number"
-                className="num text-right"
-                value={f.due_days}
-                onChange={(e) => setF((s) => ({ ...s, due_days: e.target.value }))}
-              />
-            </Field>
-            <Field label="Owner Role">
-              <Input
-                value={f.owner_role}
-                placeholder="HR, IT, Finance…"
-                onChange={(e) => setF((s) => ({ ...s, owner_role: e.target.value }))}
-              />
-            </Field>
-            <div className="flex items-center gap-3 pb-2">
-              <label className="flex items-center gap-1.5 text-xs">
-                <input
-                  type="checkbox"
-                  checked={f.is_mandatory}
-                  onChange={(e) => setF((s) => ({ ...s, is_mandatory: e.target.checked }))}
+              }}
+            >
+              <Field label="Step">
+                <Input value={f.label} onChange={(e) => setF((s) => ({ ...s, label: e.target.value }))} />
+              </Field>
+              <Field label="Day" hint="Negative = before">
+                <Input
+                  type="number"
+                  className="num text-right"
+                  value={f.due_days}
+                  onChange={(e) => setF((s) => ({ ...s, due_days: e.target.value }))}
                 />
-                Required
-              </label>
-              <Button type="submit" size="sm" loading={busy === "add"} disabled={!f.label.trim()}>
-                Add
-              </Button>
-            </div>
-          </form>
+              </Field>
+              <Field label="Owner Role">
+                <Input
+                  value={f.owner_role}
+                  placeholder="HR, IT, Finance…"
+                  onChange={(e) => setF((s) => ({ ...s, owner_role: e.target.value }))}
+                />
+              </Field>
+              <div className="flex items-center gap-3 pb-2">
+                <label className="flex items-center gap-1.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={f.is_mandatory}
+                    onChange={(e) => setF((s) => ({ ...s, is_mandatory: e.target.checked }))}
+                  />
+                  Required
+                </label>
+                <Button type="submit" size="sm" loading={busy === "add"} disabled={!f.label.trim()}>
+                  Add
+                </Button>
+              </div>
+            </form>
+          )}
           {error && <ErrorState message={error} />}
         </div>
       )}

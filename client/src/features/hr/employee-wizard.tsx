@@ -716,6 +716,7 @@ function EmploymentStep({
             <span className="text-sm font-medium text-foreground">
               {tr("Standing allowances")}
             </span>
+            {/* @access:open adds a row to the wizard's own unsaved state, not a record: the wizard is opened by New Employee, which asks MOD-02 create */}
             <Button
               type="button"
               size="sm"
@@ -789,6 +790,7 @@ function EmploymentStep({
                     />
                   </Field>
                   <div className="flex items-end sm:col-span-2">
+                    {/* @access:open removes a row from the wizard's own unsaved state, not a record: the wizard is opened by New Employee, which asks MOD-02 create */}
                     <Button
                       type="button"
                       size="sm"

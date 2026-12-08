@@ -20,6 +20,7 @@ import { StatusPill } from "@/components/ui/pill";
 import { DataView } from "@/components/ui/data-view";
 import { Segmented } from "@/components/ui/segmented";
 import { isGated } from "./shared";
+import { useCan } from "@/lib/route-access";
 
 /* ═══════════════════════════════════ REPORTS ═══════════════════════════════════ */
 
@@ -49,6 +50,8 @@ function RunReportModal({
   const [saveName, setSaveName] = React.useState("");
   const [shared, setShared] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  // Saving a report is POST /reports/saved, `create` on MOD-63.
+  const can = useCan("MOD-63");
 
   React.useEffect(() => {
     if (!report) return;
@@ -164,31 +167,33 @@ function RunReportModal({
               emptyTitle="This report returned no rows"
               emptyHint="Adjust the parameters above and run it again."
             />
-            <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-              <Field label="Save As" className="flex-1">
-                <Input
-                  value={saveName}
-                  onChange={(e) => setSaveName(e.target.value)}
-                  placeholder="My Q1 income statement"
-                />
-              </Field>
-              <label className="flex items-center gap-2 pb-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={shared}
-                  onChange={(e) => setShared(e.target.checked)}
-                />
-                Share with team
-              </label>
-              <Button
-                variant="outline"
-                onClick={save}
-                loading={saving}
-                disabled={saving}
-              >
-                Save report
-              </Button>
-            </div>
+            {can("create") && (
+              <div className="flex flex-wrap items-end gap-2 border-t pt-3">
+                <Field label="Save As" className="flex-1">
+                  <Input
+                    value={saveName}
+                    onChange={(e) => setSaveName(e.target.value)}
+                    placeholder="My Q1 income statement"
+                  />
+                </Field>
+                <label className="flex items-center gap-2 pb-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={shared}
+                    onChange={(e) => setShared(e.target.checked)}
+                  />
+                  Share with team
+                </label>
+                <Button
+                  variant="outline"
+                  onClick={save}
+                  loading={saving}
+                  disabled={saving}
+                >
+                  Save report
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -259,6 +264,8 @@ function ResultModal({
 }
 
 export function ReportsPage() {
+  // Deleting a saved report is DELETE /reports/saved/:id, `delete` on MOD-63.
+  const can = useCan("MOD-63");
   const [tab, setTab] = React.useState<"catalogue" | "saved" | "tiles">(
     "catalogue",
   );
@@ -486,13 +493,15 @@ export function ReportsPage() {
               >
                 Run
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => del(String(s.saved_report_id))}
-              >
-                Delete
-              </Button>
+              {can("delete") && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => del(String(s.saved_report_id))}
+                >
+                  Delete
+                </Button>
+              )}
             </div>
           ))}
         </div>

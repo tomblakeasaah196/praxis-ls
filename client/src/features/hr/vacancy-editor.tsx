@@ -49,6 +49,7 @@ import { fetchObjectUrl } from "@/lib/api-client";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
+import { useCan } from "@/lib/route-access";
 import { VACANCY_CLEARABLE } from "./clear-on-edit";
 import { withClears } from "@/lib/clear-on-edit";
 
@@ -101,6 +102,9 @@ function CoverPhoto({
   const [err, setErr] = React.useState<string | null>(null);
   const [confirm, confirmEl] = useConfirm();
   const provId = React.useId();
+  // Uploading and removing the photo are `edit` on recruitment (MOD-11):
+  // POST and DELETE /vacancies/:id/cover.
+  const can = useCan("MOD-11");
 
   React.useEffect(() => {
     setThumb(null);
@@ -169,7 +173,7 @@ function CoverPhoto({
             </div>
           )}
         </div>
-        {coverId && (
+        {coverId && can("edit") && (
           <Button
             size="sm"
             variant="outline"
@@ -181,48 +185,50 @@ function CoverPhoto({
         )}
       </div>
 
-      <div className="min-w-0 space-y-3">
-        <Field
-          label={tr("Where This Photo Came From")}
-          htmlFor={provId}
-          about={tr("Shown behind the role's title on the careers page, on the role's own page and when its link is shared. Nothing is public until the role is open and published.")}
-        >
-          <NativeSelect
-            id={provId}
-            value={provenance}
-            disabled={busy}
-            onChange={(e) => setProvenance(e.target.value as api.CoverProvenance)}
+      {can("edit") && (
+        <div className="min-w-0 space-y-3">
+          <Field
+            label={tr("Where This Photo Came From")}
+            htmlFor={provId}
+            about={tr("Shown behind the role's title on the careers page, on the role's own page and when its link is shared. Nothing is public until the role is open and published.")}
           >
-            <option value="owned">{tr("Ours: we took it")}</option>
-            <option value="licensed">{tr("Licensed: we have the right to use it")}</option>
-            <option value="generated">{tr("Generated: an illustration of the scene")}</option>
-          </NativeSelect>
-        </Field>
-        <ImageUpload<{ cover_vault_id: string }>
-          profile="photo"
-          accept="image/png,image/jpeg,image/webp"
-          maxBytes={api.VACANCY_COVER_LIMITS.maxBytes}
-          disabled={busy}
-          label={coverId ? tr("Replace Photo") : tr("Upload Photo")}
-          hint={`JPEG, PNG or WebP · 16:9 · ${api.VACANCY_COVER_LIMITS.minWidth} px wide or more · ${mb} MB`}
-          send={async (file, ctx) =>
-            api.uploadVacancyCover(
-              vacancyId,
-              {
-                provenance,
-                data_url: await fileToDataUrl(file),
-                original_name: file.name,
-              },
-              ctx.onProgress,
-            )
-          }
-          onAllComplete={(done) => {
-            const last = done[done.length - 1];
-            if (last) onChanged(last.cover_vault_id);
-          }}
-        />
-        {err && <ErrorState message={err} />}
-      </div>
+            <NativeSelect
+              id={provId}
+              value={provenance}
+              disabled={busy}
+              onChange={(e) => setProvenance(e.target.value as api.CoverProvenance)}
+            >
+              <option value="owned">{tr("Ours: we took it")}</option>
+              <option value="licensed">{tr("Licensed: we have the right to use it")}</option>
+              <option value="generated">{tr("Generated: an illustration of the scene")}</option>
+            </NativeSelect>
+          </Field>
+          <ImageUpload<{ cover_vault_id: string }>
+            profile="photo"
+            accept="image/png,image/jpeg,image/webp"
+            maxBytes={api.VACANCY_COVER_LIMITS.maxBytes}
+            disabled={busy}
+            label={coverId ? tr("Replace Photo") : tr("Upload Photo")}
+            hint={`JPEG, PNG or WebP · 16:9 · ${api.VACANCY_COVER_LIMITS.minWidth} px wide or more · ${mb} MB`}
+            send={async (file, ctx) =>
+              api.uploadVacancyCover(
+                vacancyId,
+                {
+                  provenance,
+                  data_url: await fileToDataUrl(file),
+                  original_name: file.name,
+                },
+                ctx.onProgress,
+              )
+            }
+            onAllComplete={(done) => {
+              const last = done[done.length - 1];
+              if (last) onChanged(last.cover_vault_id);
+            }}
+          />
+          {err && <ErrorState message={err} />}
+        </div>
+      )}
       {confirmEl}
     </fieldset>
   );
@@ -362,10 +368,14 @@ function CityFinder({
 
 export function VacancyEditor({
   vacancy,
+  readOnly = false,
   onClose,
   onSaved,
 }: {
   vacancy: api.Vacancy;
+  /** A role that may read vacancies and not edit them: every field is shown
+   *  and nothing can be changed or saved. */
+  readOnly?: boolean;
   onClose: () => void;
   onSaved: (v: api.Vacancy) => void;
 }) {
@@ -418,7 +428,7 @@ export function VacancyEditor({
   const [coverId, setCoverId] = React.useState<string | null>(
     vacancy.cover_vault_id || null,
   );
-  const [preview, setPreview] = React.useState(false);
+  const [preview, setPreview] = React.useState(readOnly);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -485,7 +495,7 @@ export function VacancyEditor({
     <Modal
       open
       onClose={onClose}
-      title={drafted ? "Review the draft" : "Edit Vacancy"}
+      title={readOnly ? "Vacancy Advert" : drafted ? "Review the draft" : "Edit Vacancy"}
       description="Nothing is public until you open the role and publish it to the careers page."
       size="xl"
       headerRight={
@@ -502,17 +512,20 @@ export function VacancyEditor({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             Close
           </Button>
-          <Button
-            loading={busy}
-            disabled={!f.title.trim() || bandInverted || busy}
-            onClick={() => void save()}
-          >
-            Save
-          </Button>
+          {!readOnly && (
+            <Button
+              loading={busy}
+              disabled={!f.title.trim() || bandInverted || busy}
+              onClick={() => void save()}
+            >
+              Save
+            </Button>
+          )}
         </>
       }
     >
-      <div className="space-y-4">
+      {/* `disabled` on the fieldset freezes every field inside it for a reader. */}
+      <fieldset disabled={readOnly} className="min-w-0 space-y-4">
         {/* A template draft is real, editable content — but it says less than a
             model would, and the person reading it should know which they have. */}
         {drafted === "template" && (
@@ -777,13 +790,16 @@ export function VacancyEditor({
             >
               The advert
             </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setPreview((p) => !p)}
-            >
-              {preview ? "Edit" : "Preview"}
-            </Button>
+            {/* @access:open switches the advert box between preview and typing; it writes nothing (Save does, and Save is drawn only for MOD-11 edit) */}
+            {!readOnly && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setPreview((p) => !p)}
+              >
+                {preview ? "Edit" : "Preview"}
+              </Button>
+            )}
           </div>
           {preview ? (
             <div className="rounded-[10px] border bg-muted/20 p-4">
@@ -809,7 +825,7 @@ export function VacancyEditor({
         </div>
 
         {error && <ErrorState message={error} />}
-      </div>
+      </fieldset>
     </Modal>
   );
 }
