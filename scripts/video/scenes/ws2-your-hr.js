@@ -55,7 +55,11 @@ const ANSWER = "The Bonabéri bridge was closed after an accident, and the traff
 const section = (s, name, nav = "My HR sections") =>
   s.page.getByRole("navigation", { name: nav }).getByRole("button", { name: new RegExp(`^${name}`) }).first();
 /** A section of My Workspace, from the bar under the area's name. */
-const area = (s, name) => s.page.getByRole("link", { name: new RegExp(`^${name}$`) }).first();
+const area = (s, name) => {
+  const named = new RegExp(`^${name}$`);
+  // A computer draws them as links, a phone as tabs (§6.28).
+  return s.page.getByRole("link", { name: named }).or(s.page.getByRole("tab", { name: named })).first();
+};
 /** A row of Waiting on You, by its words. */
 const waiting = (s, words) => s.page.locator("li, div").filter({ hasText: words }).filter({ has: s.page.getByRole("button") }).last();
 /** Bring something into view, gliding (helpers.bring). */
@@ -517,6 +521,8 @@ module.exports = {
       en: "On the phone",
       shots: [{
         kind: "phone", as: "brice", start: "/workspace/my-hr", env: "sandbox",
+        // A retake of this shot alone: the request an earlier take sent would overlap the one it types.
+        ground: () => ground.forgetLeaveRequests([PHONE_LEAVE.reason]),
         label: { eyebrow: "Sur téléphone · On the phone", title: "Brice Mbarga", subtitle: "Mes RH et les notifications" },
         lines: [
           { fr: "Sur son téléphone, «My HR» présente la même page, en une colonne.",
@@ -525,10 +531,11 @@ module.exports = {
           { fr: "Les onglets défilent sur le côté, du doigt.",
             en: "The tabs scroll sideways, with a finger.",
             do: async (s) => {
-              const nav = s.page.getByRole("navigation", { name: "My HR sections" });
-              await nav.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: "smooth" }));
-              await s.wait(1.2);
-              await nav.evaluate((el) => el.scrollTo({ left: 0, behavior: "smooth" }));
+              // The strip inside the navigation is what scrolls, not the navigation itself.
+              const strip = s.page.getByRole("navigation", { name: "My HR sections" }).locator(".scroll-strip").first();
+              await strip.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: "smooth" }));
+              await s.wait(1.6);
+              await strip.evaluate((el) => el.scrollTo({ left: 0, behavior: "smooth" }));
             } },
           { fr: "Il demande deux jours en janvier, pour un mariage. Il touche «Request Leave».",
             en: "He asks for two days in January, for a wedding. He taps “Request Leave”.",

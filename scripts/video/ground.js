@@ -823,6 +823,20 @@ async function ensureMyHrData(log = console.warn, { day = WORKSPACE_DAY } = {}) 
 /** The reasons the part 2 video types on Brice's leave requests: a retake removes the requests it made, and only those. */
 const MY_HR_LEAVE_REASONS = ["End of year with the family", "A wedding in Kribi"];
 
+/** Take away Brice's leave requests with these reasons, and only those: a retake of one shot that types one. */
+async function forgetLeaveRequests(reasons) {
+  const client = await tenantClient(SLUG, "sandbox");
+  try {
+    await client.query(
+      `DELETE FROM leave_request WHERE reason = ANY($2)
+          AND employee_id = (SELECT employee_id FROM app_user WHERE lower(email::text) = lower($1))`,
+      [emailOf("brice"), reasons],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
 /**
  * Put back what a take of My Workspace part 2 changed for Brice, so the next take starts where the first did:
  * no signature and no name stamp (kept in LIVE, with the person), nothing signed, no proof window open, the query unanswered, no advance request
@@ -873,4 +887,4 @@ async function resetMyHrTakes(log = console.warn, { day = WORKSPACE_DAY } = {}) 
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureMyHrData, resetMyHrTakes, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

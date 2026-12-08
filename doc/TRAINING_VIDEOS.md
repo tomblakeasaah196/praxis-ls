@@ -15,6 +15,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Introduction, part 1: Premiers pas (sign-in and the shell, desktop and phone, Getting Help) | `p1-first-steps.js` | Re-filmed 07/12/2026, 9:13, 11 chapters; manifest in `doc/manual/videos/`, sent to JBS Praxis to upload in Help Videos (§5) |
 | Introduction, part 2: Se connecter en toute sécurité (passkey, Quick PIN, lock screen, two-step) | `p2-secure-sign-in.js` | Re-filmed 07/12/2026, 5:46, 9 chapters; manifest in `doc/manual/videos/`, sent to JBS Praxis to upload in Help Videos (§5) |
 | My Workspace, part 1: Votre journée et votre travail (Today, Tasks, Calendar, Analytics) | `ws1-your-day.js` | Filmed 08/12/2026, 9:14, 9 chapters; manifest in `doc/manual/videos/`, 30 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
+| My Workspace, part 2: Vos RH, votre signature et vos notifications (My HR, My Signature, Notifications) | `ws2-your-hr.js` | Filmed 08/12/2026, 9:35, 10 chapters; manifest in `doc/manual/videos/`, 34 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -46,7 +47,8 @@ The repository and **Node 20** (`npm ci` in the root and in `client/`), **ffmpeg
    install the model itself, with `uv pip install` outside the venv.
 4. **Network.** Kokoro downloads its model from `huggingface.co` the first time. A cloud environment on
    limited network access refuses it (`CONNECT tunnel failed, response 403`): allow `huggingface.co`
-   and `cdn-lfs.huggingface.co`, or use full access while narrating.
+   and `cdn-lfs.huggingface.co`, or use full access while narrating. Since December 2026 the files come from
+   Hugging Face's Xet store as well: allow `us.aws.cdn.hf.co` (`HF_HUB_DISABLE_XET=1` does not avoid it).
 5. **Chromium and Playwright.** Playwright is found on the module path, else in `client/node_modules`;
    Chromium is `PRAXIS_CHROMIUM`, else `CHROME_BIN`, else `/opt/pw-browsers/chromium`. Never
    Playwright's own download.
@@ -303,6 +305,24 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
 27. **On a phone, move between screens as a person does.** `s.go()` reloads the page, which stalls the phone's camera
     for seconds; the route it records arrives late, and the Help Center then ties the line to the screen before.
     Tap the section tab, a link or a button instead.
+28. **On a phone, a workspace's sections are tabs.** On a desktop My Workspace's sections are links; on a phone
+    the same names are `tab`s, so a scene that asks for a link finds nothing. `ws2-your-hr.js` has `area()`, a link
+    or a tab by exact name. A strip of tabs too wide for the phone scrolls inside its `.scroll-strip`, not the
+    `navigation` around it.
+29. **A file picker opens from its label.** `<FilePicker>`'s inline trigger is a `<label>` around the hidden input:
+    press it inside `page.waitForEvent("filechooser")` and answer with `setFiles`. A button beside it opened nothing
+    on the phone.
+30. **Signature marks live in LIVE, signatures in TEST.** `signature_mark` (your signature and name stamp) is identity
+    and sits in the tenant's live schema; `document_signature` and `signing_window` follow the mode. The sandbox
+    holds an empty `signature_mark` of its own, so a reset through the sandbox client deletes nothing and the next
+    take opens on last take's signature.
+31. **Confirming it's you, without a passkey.** Headless Chromium has no platform authenticator, so **Confirm It's
+    You** offers **Sign with your phone**; the scene presses **Use My Password**. A signature then opens a five-minute
+    signing window in which the next signature asks nothing, so order the takes with that in mind. A change on My
+    Signature asks every time.
+32. **A take that writes is undone before the next.** Answering a query, acknowledging a review, a leave request,
+    an advance, a signature, read notifications and saved preferences all stay. `resetMyHrTakes` puts them back,
+    from the ground hook of the first shot that changes them, so a single shot can be filmed again on its own.
 
 ## 7 · Bugs found while filming
 
@@ -406,6 +426,34 @@ the child-task contradiction, the end of a phone page under **Quick actions**), 
 tooling; §6.23 to §6.27 are new. The task-panel fix touched every My Workspace picture's sources, so all 44 were
 retaken.
 
+**08/12/2026 · My Workspace, part 2** (`ws2-your-hr.js`), on a fresh local copy with its own dependencies, filmed on
+the day's own date. Decided by JBS Praxis (four questions asked first): about twelve minutes (the script came to
+nine and a half, which covers the chapter without padding); **Vos RH, votre signature et vos notifications**, part 2
+of 2; Brice Mbarga throughout, with a seeded HR history (a work week and its punches, a leave balance and a request
+at the end of December, two payslips, an advance being repaid, a released review, a contract and its amendment, an
+open query); the extras **Confirm Receipt**, answering a query, **Preferences** and a name stamp upload; on the
+phone, My HR with its tabs scrolling and a leave request with day-first dates, then Notifications. Praxis AI stays
+off: nothing in the video needs it. Brice holds every module the video opens; no screen or tab was missing (#769).
+
+My HR (**Waiting on You** and **Answer** on the query, the four figures, the two buttons); **Attendance** (the
+figures, the days, **This Quarter**, **CSV** and **Excel**); **Leave** (**Leave Balance**, **My Requests**, a request
+refused because it overlaps the one in December, the message under **From**, and the same request from the 28th);
+**Pay** (**Download PDF**, **Confirm Receipt**), **Advances and Deductions** and a new advance up to **Sign the
+Agreement**, which waits for a signature; **Reviews** with **I Acknowledge This**, **Contracts**, **Discipline**;
+My Signature (**Draw**, **Save Signature**, **Use My Password**, a name stamp uploaded with its preview), then
+signing the advance with **Add My Name Stamp**, the five-minute **Signing unlocked** window and **End now**, a
+payslip's receipt confirmed inside it, **Signing History** and **That Wasn't Me**; Notifications (the bell, **View
+all notifications**, the three figures, the filters, **Category**, **Mark Read**, an alert opening its review,
+**Mark All Read**, **Preferences** and **Save Preferences** with tasks' email unticked); the phone; Wrapping Up,
+recalling part 1 and where help lives.
+
+96 lines of narration (1,387 French words), 9 filmed shots and two cards, 9 minutes 35 seconds, 1920 × 1080,
+-16.2 LUFS, 10 chapters, 23 MB, with its manifest, two VTT files and a poster; 34 moments in My Workspace's
+chapter. Filming took about ten minutes. Four defects in the product were fixed on the branch (§7: a review
+could not be scored, a review's figures at the database's scale, a leave overlap worded for HR with its dated
+message dropped, and a task alert that printed status codes), each with a test, and two in the ground. §6.28 to §6.32 are new. The My HR fixes touched `client/src/features/hr`, so the chapter's seven My HR
+pictures were retaken.
+
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
 - [x] 07/12/2026 · Help Center PR 2: the tooling writes the manifest, VTT captions and a poster; both
@@ -422,7 +470,7 @@ retaken.
   `app-shell.tsx`). Seen while filming, left for its own PR: both videos and Getting Started say these names,
   so the rename re-films the shots that show the menu and moves the chapter with it.
 - [x] 08/12/2026 · My Workspace, part 1 (`ws1-your-day.js`), with its manifest and the chapter's `video:` moments.
-- [ ] My Workspace, part 2: My HR, My Signature and Notifications, as part 1's closing card promises.
+- [x] 08/12/2026 · My Workspace, part 2 (`ws2-your-hr.js`), with its manifest and the chapter's `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

@@ -956,6 +956,10 @@ waiting on you there. **Reviews** is not shown when your company does not use pe
 On a phone, the My Workspace sections sit in a strip at the top of the page, and the My HR tabs under the
 title scroll sideways.
 
+[Watch: a tour of My HR](video:ws2-your-hr@00:34)
+
+[Watch: My HR on a phone](video:ws2-your-hr@08:17)
+
 ### Act on What Is Waiting on You {#ws-my-hr-waiting}
 
 1. Open [My Workspace · My HR](/workspace/my-hr).
@@ -967,6 +971,8 @@ title scroll sideways.
    - **Advance**: an advance you asked for is not signed yet, so HR cannot see it. Press **Sign** and see
      [Request an Advance](#ws-request-advance).
 3. When it is done, it leaves the list.
+
+[Watch: what is waiting on you](video:ws2-your-hr@00:41)
 
 ### If Your Account Has No Employee Record {#ws-my-hr-unlinked}
 
@@ -1023,12 +1029,16 @@ The table's columns:
 
 The table shows 25 days at a time. Press **Next** and **Previous** to move through it.
 
+[Watch: your attendance](video:ws2-your-hr@01:41)
+
 ### Look at Another Period {#ws-my-hr-attendance-period}
 
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Attendance**.
 2. Press a period, such as **This Quarter**. The figures, the squares and the table change to it.
 3. For dates of your own, press **Custom**, then set **From** and **To**.
 4. To keep a copy, press **CSV** or **Excel**. The file downloads.
+
+[Watch: another period, and the downloads](video:ws2-your-hr@02:00)
 
 #### Messages You May See
 
@@ -1050,6 +1060,8 @@ took this year, such as *27.5 earned, 5 taken, 2026*, and on the right the days 
 cancelled leave are counted as returned. A balance of zero or less is in red. A type you have no days in is
 not shown.
 
+[Watch: your leave balance](video:ws2-your-hr@02:08)
+
 ### Request Leave {#ws-request-leave}
 
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Leave**.
@@ -1068,6 +1080,10 @@ not shown.
 
 Weekends and public holidays inside the dates are not counted. When a type of leave needs a document, the
 form says **This leave needs a document. HR will ask you for it.**
+
+[Watch: requesting leave, and a request that overlaps](video:ws2-your-hr@02:21)
+
+[Watch: requesting leave on a phone](video:ws2-your-hr@08:25)
 
 #### Messages You May See
 
@@ -1095,6 +1111,8 @@ form says **This leave needs a document. HR will ask you for it.**
 | **Withdraw Request** | On a request HR has not answered yet |
 | **Cancel Leave** | On approved leave whose last day has not passed |
 
+[Watch: your leave requests](video:ws2-your-hr@02:15)
+
 ### Withdraw or Cancel Leave {#ws-cancel-leave}
 
 1. Open [My Workspace · My HR](/workspace/my-hr), press **Leave**, then **My Requests**.
@@ -1104,6 +1122,8 @@ form says **This leave needs a document. HR will ask you for it.**
 4. Press **Withdraw Request** or **Cancel Leave**. **Request withdrawn** or **Leave cancelled** shows. The
    days of a cancelled leave go back to your balance, and HR is told. Press **Keep Leave** to change
    nothing.
+
+[Watch: withdrawing or cancelling leave](video:ws2-your-hr@02:48)
 
 #### Messages You May See
 
@@ -1133,11 +1153,15 @@ Pay has three views: **Payslips**, **Advance Requests** and **Advances and Deduc
 
 The list shows 25 payslips at a time. Press **Next** and **Previous** to move through them.
 
+[Watch: your payslips](video:ws2-your-hr@02:56)
+
 ### Download a Payslip {#ws-download-payslip}
 
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Pay**.
 2. Find the month. Type in **Search**, or pick a year in **All Years**.
 3. Press **Download PDF** on its row. The PDF downloads.
+
+[Watch: downloading a payslip](video:ws2-your-hr@03:02)
 
 ### Confirm You Received Your Pay {#ws-confirm-receipt}
 
@@ -1152,6 +1176,8 @@ Confirming receipt puts your saved signature in the employee's box of the paysli
 
 When your payslip email's link brings you here, a window asking you to confirm receipt of that month's
 payslip opens by itself. Press **Apply My Signature** to confirm, or **Not Now** to do it later.
+
+[Watch: confirming receipt of a payslip](video:ws2-your-hr@06:26)
 
 #### Messages You May See
 
@@ -1207,6 +1233,10 @@ open at a time.
 > **Tip:** Press **Later** to sign another time. The request waits under **Waiting on You** on Overview, as
 > **Awaiting Your Signature**, and **Request an Advance** opens it again at the signature.
 
+[Watch: requesting an advance](video:ws2-your-hr@03:21)
+
+[Watch: signing the advance agreement](video:ws2-your-hr@05:47)
+
 ### Withdraw an Advance Request {#ws-withdraw-advance}
 
 1. Open [My Workspace · My HR](/workspace/my-hr), press **Pay**, then **Advance Requests**.
@@ -1244,6 +1274,8 @@ loan or another deduction HR set up.
 **Nothing is being taken from your pay.** shows when there is none, and **No deduction matches that.**
 when nothing matches **Search**.
 
+[Watch: what is taken from your pay](video:ws2-your-hr@03:10)
+
 ## Reviews {#ws-my-hr-reviews screen=/workspace/my-hr?tab=reviews}
 
 Reviews holds your performance reviews, one card for each appraisal round. You rate yourself while the
@@ -1263,6 +1295,8 @@ round is open, read your manager's ratings once they are released, and answer th
 
 **Search** and **All Years** find a review. **No review yet. One appears when an appraisal round opens for
 you.** shows when you have none.
+
+[Watch: your review](video:ws2-your-hr@04:00)
 
 ### Rate Yourself {#ws-rate-yourself}
 
@@ -1284,6 +1318,8 @@ Your manager sees your ratings once scoring starts. From then, they are locked.
 5. The review shows **Acknowledged** or **Disputed**, and what you said. HR reads it.
 
 > **Important:** You answer a review once. Your answer cannot be changed afterwards.
+
+[Watch: acknowledging your review](video:ws2-your-hr@04:05)
 
 #### Messages You May See
 
@@ -1310,6 +1346,8 @@ each one here, and sign the one HR has sent you.
 | **Read** | Opens any other contract to read |
 
 **No contract on file yet.** shows when HR has none for you.
+
+[Watch: your contracts](video:ws2-your-hr@04:18)
 
 ### Sign Your Contract {#ws-sign-contract}
 
@@ -1349,6 +1387,8 @@ ones waiting for your answer.
 
 **No query on file.** shows when there is none.
 
+[Watch: your queries and sanctions](video:ws2-your-hr@04:30)
+
 ### Answer a Query {#ws-answer-query}
 
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Discipline**. The query is also under
@@ -1358,6 +1398,8 @@ ones waiting for your answer.
 4. Press **Send Response**. **Response sent to HR.** shows. The query shows **Answered**, and HR is told.
 
 > **Important:** You answer a query once. Answer before the deadline it shows.
+
+[Watch: answering a query](video:ws2-your-hr@00:47)
 
 #### Messages You May See
 
@@ -1397,6 +1439,8 @@ also open it from your name at the top right, **My Signature**.
 
 On a phone, the cards sit one under the other.
 
+[Watch: a tour of My Signature](video:ws2-your-hr@04:40)
+
 ### Draw Your Signature {#ws-draw-signature}
 
 1. Open [My Workspace · My Signature](/workspace/my-signature).
@@ -1408,6 +1452,8 @@ On a phone, the cards sit one under the other.
    An email tells you of the change.
 
 Press **Cancel** to leave without saving.
+
+[Watch: drawing your signature](video:ws2-your-hr@04:52)
 
 ### Upload Your Signature or Name Stamp {#ws-upload-mark}
 
@@ -1422,6 +1468,8 @@ It prints exactly as it looks.
    ([Confirm It's You](#ws-confirm-its-you)).
 5. The upload goes up to **Upload complete**, then **Your signature is saved.** or **Your name stamp is
    saved.** shows. An email tells you of the change.
+
+[Watch: uploading your name stamp](video:ws2-your-hr@05:25)
 
 ### Remove Your Signature or Name Stamp {#ws-remove-mark}
 
@@ -1447,6 +1495,10 @@ document, one confirmation covers your next signatures for five minutes.
    and press **Confirm**.
 4. Without your password, press **Email me a code**. **Enter the code** opens. Type the six-digit code
    from the email and press **Sign**. Press **Resend** for a new code.
+
+[Watch: confirming it's you with your password](video:ws2-your-hr@05:05)
+
+[Watch: the five-minute signing window](video:ws2-your-hr@06:16)
 
 #### Messages You May See
 
@@ -1475,6 +1527,8 @@ document, one confirmation covers your next signatures for five minutes.
 
 It shows 25 signatures at first. Press **Load More** at the bottom for the next 25.
 
+[Watch: your signing history](video:ws2-your-hr@06:40)
+
 ### Report a Signature That Was Not You {#ws-report-signature}
 
 1. Open [My Workspace · My Signature](/workspace/my-signature).
@@ -1486,6 +1540,8 @@ It shows 25 signatures at first. Press **Load More** at the bottom for the next 
 
 > **Important:** Reporting a signature signs you out everywhere at once, this device too, and you must set a
 > new password before you sign in again.
+
+[Watch: a signature that was not you](video:ws2-your-hr@06:48)
 
 #### Messages You May See
 
@@ -1570,6 +1626,10 @@ filters to reach them.
 
 ![Notifications on a phone](shot:ws-notifications-phone)
 
+[Watch: the bell and the Notifications list](video:ws2-your-hr@06:55)
+
+[Watch: Notifications on a phone](video:ws2-your-hr@08:37)
+
 ### Open a Notification {#ws-notifications-open}
 
 1. Open [My Workspace · Notifications](/workspace/notifications), or press **View all notifications**
@@ -1580,12 +1640,16 @@ filters to reach them.
 A title that is plain text has nowhere to go: the message is the whole notification. A title is also
 plain text when it is about a screen your access does not include.
 
+[Watch: opening a notification](video:ws2-your-hr@07:35)
+
 ### Mark Notifications Read {#ws-notifications-mark-read}
 
 1. Open [My Workspace · Notifications](/workspace/notifications).
 2. To mark one, press **Mark Read** on its row. **Read** takes the button's place.
 3. To mark them all, press **Mark All Read** at the top right. The button goes once nothing is unread,
    and the bell's count clears.
+
+[Watch: marking notifications read](video:ws2-your-hr@07:30)
 
 ### Find a Notification {#ws-notifications-find}
 
@@ -1595,6 +1659,8 @@ plain text when it is about a screen your access does not include.
 3. To narrow it further, pick a **Priority** or a **Category**, or set **From** and **To**.
 4. Press **Clear Filters** when **No matching notifications** shows, or press **Total**, to see
    everything again.
+
+[Watch: the figures and the filters](video:ws2-your-hr@07:05)
 
 ### Choose How Notifications Reach You {#ws-notifications-preferences}
 
@@ -1622,6 +1688,8 @@ you sign in. On a phone, the table scrolls sideways to show every column.
 
 To stop push alerts on this device, press **Turn off**. If this device stopped receiving them by itself,
 press **Reconnect**.
+
+[Watch: choosing what you receive](video:ws2-your-hr@07:51)
 
 #### Messages You May See
 
