@@ -1091,7 +1091,7 @@ form says **This leave needs a document. HR will ask you for it.**
 |---|---|---|
 | The leave ends before it starts. | **To** is before **From**. | Change one of the dates. |
 | Overlaps leave already requested from 21/12/2026 to 24/12/2026. | You already asked for, or were given, leave on some of these days. | Change the dates, or withdraw the other request first ([Withdraw or Cancel Leave](#ws-cancel-leave)). |
-| Only 27.5 days of annual leave are left for 2026. | You asked for more days than you have left of that type. | Ask for fewer days, or choose another type. |
+| Only 22.5 days of annual leave are left for 2026. | You asked for more days than you have left of that type. | Ask for fewer days, or choose another type. |
 | A message saying the dates hold only weekends and public holidays | Every day you chose is a weekend or a holiday. | Check the dates. |
 | No employee record on this account | Your account is not linked to an employee. | Ask HR to link it. |
 
