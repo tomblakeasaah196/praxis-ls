@@ -269,7 +269,7 @@ describe("deployed together", () => {
 
   test("the bundle carries the collector and the shared rules beside the watcher and the watch service", () => {
     const b = read("ops-server/deploy/bundle.sh");
-    expect(b).toMatch(/"\$ROOT\/scripts\/ops\/host-collector\.js" "\$ROOT\/src\/services\/platform\/host-perf\.js" "\$STAGE\/watcher\/"/);
+    expect(b).toMatch(/"\$ROOT\/scripts\/ops\/host-collector\.js" "\$ROOT\/src\/services\/platform\/host-perf\.js"[^\n]* "\$STAGE\/watcher\/"/);
     expect(b).toMatch(/"\$ROOT\/src\/services\/platform\/host-perf\.js" "\$STAGE\/watch\/"/);
     // Plain Node and no packages: the shared file requires nothing.
     expect(read("src/services/platform/host-perf.js")).not.toMatch(/require\(/);

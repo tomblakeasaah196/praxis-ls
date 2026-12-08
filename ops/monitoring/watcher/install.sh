@@ -23,14 +23,22 @@ if [ -f "$SRC/alert-mail.js" ]; then
 else
   install -m 644 "$SRC/../../../src/services/platform/alert-mail.js" "$DEST/alert-mail.js"
 fi
-# The collector both servers run, and the levels and alert rules both share:
+# The collector both servers run, the two readers it requires (nginx's log and
+# the containers' state, #772), and the levels and alert rules both share:
 # beside the watcher in a bundle, in their places in a copy of the repository.
 # Installed before compose starts, for the same reason as the layout above.
+# tests/unit/ops-bundle-requires.test.js fails when a file one of these
+# requires is not installed here, mounted and bundled (08/12/2026: the
+# collector restarted in a loop on "Cannot find module './edge-log'").
 if [ -f "$SRC/host-collector.js" ]; then
   install -m 644 "$SRC/host-collector.js" "$DEST/host-collector.js"
+  install -m 644 "$SRC/edge-log.js" "$DEST/edge-log.js"
+  install -m 644 "$SRC/container-state.js" "$DEST/container-state.js"
   install -m 644 "$SRC/host-perf.js" "$DEST/host-perf.js"
 else
   install -m 644 "$SRC/../../../scripts/ops/host-collector.js" "$DEST/host-collector.js"
+  install -m 644 "$SRC/../../../scripts/ops/edge-log.js" "$DEST/edge-log.js"
+  install -m 644 "$SRC/../../../scripts/ops/container-state.js" "$DEST/container-state.js"
   install -m 644 "$SRC/../../../src/services/platform/host-perf.js" "$DEST/host-perf.js"
 fi
 # The collector writes here (root); the watcher and the watch service read it.
