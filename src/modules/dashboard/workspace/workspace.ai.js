@@ -48,10 +48,10 @@
  * else needs MOD-00A `delete`. `delete_task` and `delete_calendar_event` are
  * declared `edit`, as their routes are, and carry the caller's real delete
  * grant into the service (`deleteCtx`), which decides with the row in hand.
- * With no `permission_scope` on this path, a non-organiser is refused an
- * event delete even with the grant: the service also asks for the tenant-wide
- * manager reach every other event write needs, and the assistant never has it.
- * That is narrower than the screen, which is the safe direction.
+ * With no `permission_scope` on this path, a non-organiser is refused any
+ * event write (change, invite, remove a guest, delete) even with both grants:
+ * managing an event asks for `delete` AND tenant-wide reach, and the assistant
+ * never has the reach. That is narrower than the screen, the safe direction.
  */
 "use strict";
 
@@ -70,7 +70,7 @@ const MOD = "MOD-00A";
 const ctx = (caller) => ({ user: caller || {}, permission_scope: null, scope_ids: null, audience: "mine" });
 
 /**
- * Whether the caller holds MOD-00A `delete` (D1, 08/12/2026).
+ * Whether the caller holds MOD-00A `edit` and `delete` (D1, 08/12/2026).
  *
  * The HTTP routes for deleting a task or an event are guarded with `edit`, so
  * a task's creator or an event's organiser reaches the service whatever their
@@ -83,24 +83,32 @@ const ctx = (caller) => ({ user: caller || {}, permission_scope: null, scope_ids
  * A failed read is NOT turned into "no": it propagates, so a database fault
  * reads as a fault rather than as a permissions refusal nobody can explain.
  */
-async function holdsDelete(client, caller) {
-  if (!caller) return false;
-  if (caller.is_ceo === true) return true;
+async function holdsGrants(client, caller) {
+  if (!caller) return { edit: false, del: false };
+  if (caller.is_ceo === true) return { edit: true, del: true };
   const grants = await identityCache.getGrants(client, { role_ids: caller.role_ids || [], module: MOD });
-  return grants.some((g) => g.can_delete === true);
+  return {
+    edit: grants.some((g) => g.can_update === true),
+    del: grants.some((g) => g.can_delete === true),
+  };
 }
 
 /**
- * `ctx(caller)` plus the caller's real delete grant, under both names the
- * service reads: `can_delete` for a task (`assertCanDeleteTask`) and
- * `can_delete_events` for an event (`canDeleteEvent`). The HTTP controller
- * builds the event context this way for every event read and write
- * (`eventCtxOf`), so an event read here says `can_delete` exactly as the
- * screen's does.
+ * `ctx(caller)` plus the caller's real grants, under the names the service
+ * reads: `can_delete` for a task (`assertCanDeleteTask`), and
+ * `can_edit_events` / `can_delete_events` for an event (`canManageEvent`,
+ * `canDeleteEvent`). The HTTP controller builds the event context this way for
+ * every event read and write (`eventCtxOf`), so an event read here says
+ * `can_manage` and `can_delete` exactly as the screen's does.
+ *
+ * Managing an event follows the delete rule (owner decision, 08/12/2026): the
+ * organiser, or someone with `delete` AND tenant-wide reach. With no
+ * `permission_scope` on this path, the assistant changes, invites to and
+ * deletes only events the caller organises, whatever their grants.
  */
 async function deleteCtx(client, caller) {
-  const canDelete = await holdsDelete(client, caller);
-  return { ...ctx(caller), can_delete: canDelete, can_delete_events: canDelete };
+  const { edit, del } = await holdsGrants(client, caller);
+  return { ...ctx(caller), can_delete: del, can_edit_events: edit, can_delete_events: del };
 }
 
 module.exports = {
@@ -161,7 +169,7 @@ module.exports = {
       schema: validator.schemas.aiEventUpdate,
       permission: { module: MOD, action: "edit" },
       confirm: true,
-      describe: "Move or amend a calendar event by id. `series` decides whether one occurrence or the whole recurrence changes.",
+      describe: "Move or amend a calendar event the caller organises, by id. Only its organiser may change it; an invitee answers through their own response. `series` decides whether one occurrence or the whole recurrence changes.",
     },
     /*
      * The two deletes follow D1 exactly as the HTTP routes do: declared `edit`,

@@ -340,18 +340,20 @@ const listEvents = asyncHandler(async (req, res) => {
 });
 
 /**
- * The caller's context plus whether they hold MOD-00A `delete` (D1).
+ * The caller's context plus whether they hold MOD-00A `edit` and `delete`.
  *
- * The DELETE route is guarded with `edit` so an event's organiser reaches the
- * service whatever their role; the service then lets the organiser through
- * and asks everybody else for the delete grant itself, which
- * `requirePermission` does not leave on `req`. The detail read carries the
- * same answer as `can_delete`, so the dialog offers Delete only to someone
- * the server will let use it.
+ * Who may change, invite to, remove a guest from or delete an event is one
+ * rule (owner decision, 08/12/2026): the organiser, or someone holding
+ * `delete` AND tenant-wide reach, and never a non-organiser without `edit`.
+ * The write routes are guarded with `edit` so an organiser reaches the
+ * service whatever their delete grant; `requirePermission` does not leave the
+ * grants on `req`, so both are read here. The detail read is guarded with
+ * `view` only, which is why `edit` is read too: its `can_manage` and
+ * `can_delete` must refuse what the write routes will refuse.
  */
 const eventCtxOf = async (req) => {
-  const [canDelete] = await readPermissions(req, [["MOD-00A", "delete"]]);
-  return { ...ctxOf(req), can_delete_events: canDelete === true };
+  const [canEdit, canDelete] = await readPermissions(req, [["MOD-00A", "edit"], ["MOD-00A", "delete"]]);
+  return { ...ctxOf(req), can_edit_events: canEdit === true, can_delete_events: canDelete === true };
 };
 
 const getEvent = asyncHandler(async (req, res) => {
@@ -378,21 +380,24 @@ const deleteEvent = asyncHandler(async (req, res) => {
 /* ── participants ───────────────────────────────────────────────────────── */
 
 const addParticipant = asyncHandler(async (req, res) => {
+  const ctx = await eventCtxOf(req);
   res.status(201).json({
-    data: await req.tenantDb((c) => service.addParticipant(c, ctxOf(req), req.params.id, req.body)),
+    data: await req.tenantDb((c) => service.addParticipant(c, ctx, req.params.id, req.body)),
   });
 });
 
 const respondParticipant = asyncHandler(async (req, res) => {
+  const ctx = await eventCtxOf(req);
   res.json({
     data: await req.tenantDb((c) =>
-      service.respondParticipant(c, ctxOf(req), req.params.id, req.params.participantId, req.body.status),
+      service.respondParticipant(c, ctx, req.params.id, req.params.participantId, req.body.status),
     ),
   });
 });
 
 const removeParticipant = asyncHandler(async (req, res) => {
-  await req.tenantDb((c) => service.removeParticipant(c, ctxOf(req), req.params.id, req.params.participantId));
+  const ctx = await eventCtxOf(req);
+  await req.tenantDb((c) => service.removeParticipant(c, ctx, req.params.id, req.params.participantId));
   res.status(204).end();
 });
 

@@ -287,9 +287,9 @@ describe("the leave queue", () => {
     decideLeave.mockRejectedValue(
       new ApiError(
         "INSUFFICIENT_LEAVE",
-        "Not enough annual leave: 2 day(s) available, 5 requested",
+        "Not enough annual leave: 2 days available, 5 days requested",
         422,
-        { days: ["2 day(s) available for 2026."] },
+        { days: ["Only 2 days of annual leave are left for 2026."] },
       ),
     );
     renderScreen(<LeavePage />, {});
@@ -297,6 +297,6 @@ describe("the leave queue", () => {
     const row = await rowFor("Ada Mbarga");
     await userEvent.click(row.getByRole("button", { name: /approve/i }));
 
-    expect(await screen.findByText(/2 day\(s\) available for 2026/i)).toBeInTheDocument();
+    expect(await screen.findByText("Only 2 days of annual leave are left for 2026.")).toBeInTheDocument();
   });
 });

@@ -91,7 +91,7 @@ describe("deleting an event (D1)", () => {
   it("lets a tenant-wide manager with the delete grant delete", async () => {
     const c = mockClient();
     await expect(
-      service.deleteEvent(c, as(MANAGER, { permission_scope: "all", scope_ids: null, audience: "all", can_delete_events: true }), "e1"),
+      service.deleteEvent(c, as(MANAGER, { permission_scope: "all", scope_ids: null, audience: "all", can_edit_events: true, can_delete_events: true }), "e1"),
     ).resolves.toEqual({ deleted: true });
   });
 
@@ -113,6 +113,85 @@ describe("the detail read says what this reader may do", () => {
     const out = await service.getEvent(mockClient(), as(GUEST, { can_delete_events: true }), "e1");
     expect(out).toMatchObject({ can_manage: false, can_delete: false });
     expect(out.participants.map((p) => p.user_id)).toContain(GUEST);
+  });
+});
+
+/*
+ * Owner decision, 08/12/2026: changing an event, inviting to it and removing
+ * a guest follow the delete rule. `requirePermission` gives
+ * `permission_scope: "all"` to anybody with no scope assignment, so on a
+ * workspace without organigramme scopes every invitee arrived "tenant-wide"
+ * and got Edit Event, Save Changes, Invite and Remove on the organiser's
+ * meeting. That is the case pinned first here.
+ */
+describe("who may manage an event: the organiser, or delete AND tenant-wide reach", () => {
+  // An invitee on a workspace with no scopes, holding the routes' `edit`.
+  const unscopedGuest = (over = {}) =>
+    as(GUEST, { permission_scope: "all", scope_ids: null, can_edit_events: true, can_delete_events: false, ...over });
+  const updates = (c) => c.statements.filter((s) => /UPDATE calendar_event\s+SET/.test(s.sql) && !/is_deleted = true/.test(s.sql));
+  const inserts = (c) => c.statements.filter((s) => /INSERT INTO calendar_participant/.test(s.sql));
+  const removals = (c) => c.statements.filter((s) => /DELETE FROM calendar_participant/.test(s.sql));
+
+  it("an unscoped invitee reads the event but may not manage or delete it", async () => {
+    const out = await service.getEvent(mockClient(), unscopedGuest(), "e1");
+    expect(out).toMatchObject({ can_manage: false, can_delete: false });
+  });
+
+  it("an unscoped invitee is refused a change, an invite and a guest removal", async () => {
+    const c = mockClient();
+    await expect(service.updateEvent(c, unscopedGuest(), "e1", { title: "Mine now" }))
+      .rejects.toMatchObject({ code: "EVENT_FORBIDDEN", status: 403 });
+    await expect(service.addParticipant(c, unscopedGuest(), "e1", { user_id: "u-friend" }))
+      .rejects.toMatchObject({ code: "EVENT_FORBIDDEN", status: 403 });
+    await expect(service.removeParticipant(c, unscopedGuest(), "e1", "p-org"))
+      .rejects.toMatchObject({ code: "EVENT_FORBIDDEN", status: 403 });
+    expect(updates(c)).toHaveLength(0);
+    expect(inserts(c)).toHaveLength(0);
+    expect(removals(c)).toHaveLength(0);
+  });
+
+  it("an invitee still answers their own invitation, and only their own", async () => {
+    const base = mockClient();
+    const c = {
+      statements: base.statements,
+      query: async (sql, params = []) => (/UPDATE calendar_participant SET response_status/.test(sql)
+        ? { rows: [{ ...PARTICIPANTS[1], response_status: params[1] }], rowCount: 1 }
+        : base.query(sql, params)),
+    };
+    await expect(service.respondParticipant(c, unscopedGuest(), "e1", "p-guest", "ACCEPTED"))
+      .resolves.toMatchObject({ user_id: GUEST, response_status: "ACCEPTED" });
+    await expect(service.respondParticipant(c, unscopedGuest(), "e1", "p-org", "DECLINED"))
+      .rejects.toMatchObject({ code: "PARTICIPANT_FORBIDDEN" });
+  });
+
+  it("a scoped holder of delete is not tenant-wide, so does not manage", async () => {
+    const out = await service.getEvent(mockClient(), as(GUEST, { can_edit_events: true, can_delete_events: true }), "e1");
+    expect(out).toMatchObject({ can_manage: false, can_delete: false });
+  });
+
+  it("a tenant-wide holder of delete without edit never manages", async () => {
+    const out = await service.getEvent(
+      mockClient(),
+      as(MANAGER, { permission_scope: "all", scope_ids: null, audience: "all", can_edit_events: false, can_delete_events: true }),
+      "e1",
+    );
+    expect(out).toMatchObject({ can_manage: false, can_delete: false });
+  });
+
+  it("a tenant-wide holder of edit and delete manages and deletes", async () => {
+    const mgr = as(MANAGER, { permission_scope: "all", scope_ids: null, audience: "all", can_edit_events: true, can_delete_events: true });
+    expect(await service.getEvent(mockClient(), mgr, "e1")).toMatchObject({ can_manage: true, can_delete: true });
+    const c = mockClient();
+    await expect(service.removeParticipant(c, mgr, "e1", "p-guest")).resolves.toEqual({ deleted: true });
+    expect(removals(c)).toHaveLength(1);
+  });
+
+  it("the organiser manages whatever their delete grant, but not without edit", async () => {
+    expect(await service.getEvent(mockClient(), as(ORGANISER, { can_edit_events: true, can_delete_events: false }), "e1"))
+      .toMatchObject({ can_manage: true, can_delete: true });
+    // The write routes are guarded with `edit`: offering Save would offer a 403.
+    expect(await service.getEvent(mockClient(), as(ORGANISER, { can_edit_events: false }), "e1"))
+      .toMatchObject({ can_manage: false, can_delete: false });
   });
 });
 

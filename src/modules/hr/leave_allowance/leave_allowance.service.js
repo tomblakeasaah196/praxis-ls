@@ -74,6 +74,19 @@ async function calendar(client) {
 
 const isLeave = (kind) => (kind || "leave") === "leave";
 
+/** What the clash is, in words: "a requested request" said nothing. */
+const CLASH_STATE = { REQUESTED: "requested", APPROVED: "approved", TAKEN: "taken" };
+
+/**
+ * The refusal for a request that overlaps live leave, read as a sentence:
+ * "Overlaps leave already requested from 21/12/2026 to 24/12/2026." Dates are
+ * day-first because the dialog prints this as it is.
+ */
+function overlapMessage(clash) {
+  const state = CLASH_STATE[clash.status] || "booked";
+  return `Overlaps leave already ${state} from ${rules.dayFirst(clash.starts_on)} to ${rules.dayFirst(clash.ends_on)}.`;
+}
+
 /**
  * Price a request: how many days it consumes, refusing rather than guessing.
  * Returns the day count; throws with the offending field named.
@@ -98,7 +111,7 @@ async function priceRequest(client, data, type) {
     // Every day in the span is a weekend or a public holiday. Approving it
     // would charge nothing and mean nothing, and it is nearly always a typo.
     throw new AppError("VALIDATION_ERROR", "That span contains no working days", 422, {
-      starts_on: ["Weekends and public holidays only — check the dates."],
+      starts_on: ["Every day in that span is a weekend or a public holiday. Check the dates."],
     });
   }
   return days;
@@ -259,7 +272,7 @@ module.exports = {
     const clash = existing.find((r) => rules.overlaps(r, data));
     if (clash) {
       throw new AppError("LEAVE_OVERLAP", "This overlaps leave already booked for that person", 409, {
-        starts_on: [`Overlaps a ${String(clash.status).toLowerCase()} request from ${clash.starts_on} to ${clash.ends_on}.`],
+        starts_on: [overlapMessage(clash)],
       });
     }
 
@@ -290,7 +303,7 @@ module.exports = {
     const clash = existing.find((r) => rules.overlaps(r, merged));
     if (clash) {
       throw new AppError("LEAVE_OVERLAP", "This overlaps leave already booked for that person", 409, {
-        starts_on: [`Overlaps a ${String(clash.status).toLowerCase()} request from ${clash.starts_on} to ${clash.ends_on}.`],
+        starts_on: [overlapMessage(clash)],
       });
     }
     return base.update(client, { id, patch: { ...patch, days }, actor });
@@ -427,7 +440,7 @@ async function chargeEntitlement(client, request, actor) {
   if (!(days > 0)) {
     // A pre-0696 row, or one whose dates were never priced. Priced now rather
     // than charged as zero, which would consume nothing and read as approved.
-    throw new AppError("VALIDATION_ERROR", "This request has no day count — reopen and re-save it", 422);
+    throw new AppError("VALIDATION_ERROR", "This request has no day count. Reopen it and save it again.", 422);
   }
   const year = yearOf(request.starts_on);
 
@@ -436,9 +449,9 @@ async function chargeEntitlement(client, request, actor) {
     if (bal.balance < days) {
       throw new AppError(
         "INSUFFICIENT_LEAVE",
-        `Not enough ${type.name.toLowerCase()}: ${bal.balance} day(s) available, ${days} requested`,
+        `Not enough ${type.name.toLowerCase()}: ${rules.dayCount(bal.balance)} available, ${rules.dayCount(days)} requested`,
         422,
-        { days: [`${bal.balance} day(s) available for ${year}.`] },
+        { days: [`Only ${rules.dayCount(bal.balance)} of ${type.name.toLowerCase()} ${Number(bal.balance) === 1 ? "is" : "are"} left for ${year}.`] },
       );
     }
   }

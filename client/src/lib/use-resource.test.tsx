@@ -81,7 +81,52 @@ describe("errMsg (F12 — the double-wrap defect)", () => {
       amount: ["must be positive"],
       date: "required",
     });
-    expect(errMsg(e)).toBe("amount: must be positive; date: required");
+    expect(errMsg(e)).toBe("Amount must be positive. Date is required.");
+  });
+
+  /**
+   * My HR printed the API's column names in its dialogs: "days: 27.5 day(s)
+   * available for 2026.", "starts_on: Overlaps a requested request…",
+   * "instalments: Choose fewer months.". A sentence the server wrote stands on
+   * its own; the key is a column name nobody reading the dialog has seen.
+   */
+  it("prints a 422's field messages as sentences, never as `key: message`", () => {
+    const e = new ApiError("INSUFFICIENT_LEAVE", "Not enough annual leave", 422, {
+      days: ["27.5 days available for 2026."],
+      starts_on: ["Overlaps a requested request from 21/12/2026 to 24/12/2026."],
+      first_period_code: "Choose a month that has not been paid yet",
+      instalments: ["Choose fewer months."],
+    });
+    const text = errMsg(e);
+    expect(text).toBe(
+      "27.5 days available for 2026. Overlaps a requested request from 21/12/2026 to 24/12/2026. " +
+        "Choose a month that has not been paid yet. Choose fewer months.",
+    );
+    for (const key of ["days:", "starts_on", "first_period_code", "instalments"]) {
+      expect(text).not.toContain(key);
+    }
+  });
+
+  it("names the field in words when the message is a bare validator fragment", () => {
+    expect(
+      errMsg(
+        new ApiError("VALIDATION_ERROR", "Invalid body", 422, {
+          "lines.0.unit_price": ["Expected number, received string"],
+          client_id: ["Invalid uuid"],
+        }),
+      ),
+    ).toBe("Unit price: expected number, received string. Client: invalid uuid.");
+  });
+
+  it("says one repeated message once", () => {
+    expect(
+      errMsg(
+        new ApiError("VALIDATION_ERROR", "Invalid body", 422, {
+          ends_on: ["Pick an end date after the start."],
+          starts_on: ["Pick an end date after the start."],
+        }),
+      ),
+    ).toBe("Pick an end date after the start.");
   });
 
   /**

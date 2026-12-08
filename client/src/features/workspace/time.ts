@@ -132,6 +132,22 @@ export function tenantTimeFmt(
   }).format(date);
 }
 
+/** Just the day, on the tenant's zone: "15 Sept 2026", for an all-day event. */
+export function tenantDateFmt(
+  value: string | Date | null | undefined,
+  timeZone: string,
+): string {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
 export function tenantDateTimeFmt(
   value: string | Date | null | undefined,
   timeZone: string,

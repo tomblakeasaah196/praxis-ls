@@ -125,8 +125,23 @@ describe("asking (requestMine)", () => {
   });
 
   it("refuses a first month that has passed", async () => {
-    expect(await codeOf(service.requestMine(client, { data: { ...data, first_period_code: "2000-01" }, actor: employee })))
-      .toBe("VALIDATION_ERROR");
+    const err = await service.requestMine(client, { data: { ...data, first_period_code: "2000-01" }, actor: employee })
+      .catch((e) => e);
+    expect(err.code).toBe("VALIDATION_ERROR");
+    // My HR prints the field message alone, so it says why as well as what to do.
+    expect(err.details).toEqual({
+      first_period_code: ["The first deduction cannot be in a month that has passed. Choose this month or a later one."],
+    });
+  });
+
+  it("refuses more months than the amount can be spread over, and says why", async () => {
+    const err = await service.requestMine(client, { data: { ...data, amount: 3, instalments: 12 }, actor: employee })
+      .catch((e) => e);
+    expect(err.code).toBe("VALIDATION_ERROR");
+    expect(err.details).toEqual({
+      instalments: ["This amount is too small to spread over that many months. Choose fewer months."],
+    });
+    expect(repo.insert).not.toHaveBeenCalled();
   });
 
   it("refuses a second request while one is in flight", async () => {

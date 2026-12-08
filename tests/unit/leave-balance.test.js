@@ -85,8 +85,11 @@ describe("approving leave", () => {
     jest.spyOn(repo, "findById").mockResolvedValue(REQUEST);
     const posted = withLedger([{ kind: "ACCRUAL", days: 3 }]);
 
-    await expect(service.decide(db, { id: "req-1", status: "APPROVED", actor: {} }))
-      .rejects.toMatchObject({ code: "INSUFFICIENT_LEAVE", status: 422 });
+    const err = await service.decide(db, { id: "req-1", status: "APPROVED", actor: {} }).catch((e) => e);
+    expect(err).toMatchObject({ code: "INSUFFICIENT_LEAVE", status: 422 });
+    // A plural, not "3 day(s)": the field message is what the dialog prints.
+    expect(err.message).toBe("Not enough annual leave: 3 days available, 5 days requested");
+    expect(err.details).toEqual({ days: ["Only 3 days of annual leave are left for 2026."] });
 
     // The check runs BEFORE the status moves, in the caller's transaction — a
     // refusal must leave neither a ledger entry nor an approved request.
@@ -267,11 +270,45 @@ describe("raising a request", () => {
     })).rejects.toMatchObject({ code: "LEAVE_OVERLAP", status: 409 });
   });
 
+  /**
+   * My HR prints this sentence as it is. It used to read "Overlaps a requested
+   * request from 2026-12-21 to 2026-12-24.": the status as an adjective on its
+   * own noun, and the dates month-ambiguous ISO in a corridor that reads
+   * day-first.
+   */
+  it("says what the clash is and when, day-first", async () => {
+    jest.spyOn(repo, "overlappingRequests").mockResolvedValue([
+      { leave_request_id: "other", starts_on: "2026-12-21", ends_on: "2026-12-24", status: "REQUESTED" },
+    ]);
+
+    const err = await service.create(db, {
+      data: { employee_id: "e1", kind: "leave", starts_on: "2026-12-22", ends_on: "2026-12-23" }, actor: {},
+    }).catch((e) => e);
+    expect(err.details).toEqual({
+      starts_on: ["Overlaps leave already requested from 21/12/2026 to 24/12/2026."],
+    });
+  });
+
+  it("says an approved clash is approved, on edit as well as on create", async () => {
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, starts_on: "2026-08-03", ends_on: "2026-08-04" });
+    jest.spyOn(repo, "overlappingRequests").mockResolvedValue([
+      { leave_request_id: "other", starts_on: "2026-08-05", ends_on: "2026-08-12", status: "APPROVED" },
+    ]);
+
+    const err = await service.update(db, { id: "req-1", patch: { ends_on: "2026-08-07" }, actor: {} }).catch((e) => e);
+    expect(err.details.starts_on).toEqual(["Overlaps leave already approved from 05/08/2026 to 12/08/2026."]);
+  });
+
   it("refuses a span with no working days in it", async () => {
     // Sat + Sun. Nearly always a typo, and an approval would charge nothing.
-    await expect(service.create(db, {
+    const err = await service.create(db, {
       data: { employee_id: "e1", kind: "leave", starts_on: "2026-08-01", ends_on: "2026-08-02" }, actor: {},
-    })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    }).catch((e) => e);
+    expect(err).toMatchObject({ code: "VALIDATION_ERROR" });
+    // A sentence, and no dash: My HR prints it as it is.
+    expect(err.details.starts_on).toEqual([
+      "Every day in that span is a weekend or a public holiday. Check the dates.",
+    ]);
   });
 
   it("refuses a type that demands evidence when none is attached", async () => {

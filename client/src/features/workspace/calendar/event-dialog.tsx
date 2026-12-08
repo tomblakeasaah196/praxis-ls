@@ -32,6 +32,12 @@
  * the event (an invitee, a colleague who sees it by scope) reads it, and
  * answers their invitation; they are not handed a form the server would
  * refuse on Save (D1).
+ *
+ * Managing follows the delete rule (owner decision, 08/12/2026): the
+ * organiser, or someone with MOD-00A delete AND tenant-wide reach. The server
+ * decides that and says so; the dialog adds only what the routes add, that
+ * every event write is guarded with MOD-00A `edit`, so a reader without it is
+ * never handed the form, whatever an older server's detail read claims.
  */
 import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
@@ -49,6 +55,7 @@ import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useAuth } from "@/app/auth/auth-context";
+import { useCan } from "@/lib/route-access";
 import type { CalendarEvent, EventInput, RepeatScope } from "../api";
 import {
   useCreateEvent,
@@ -151,8 +158,10 @@ export function EventDialog({
   // The row the caller passed carries none of them, so the form waits for it.
   const detailQ = useEvent(open && eventId ? eventId : null);
   const source = editing ? (detailQ.data ?? null) : null;
-  const mayManage = !editing || (source ? (source.can_manage ?? isOrganiser(source, me)) : false);
-  const mayDelete = Boolean(source && (source.can_delete ?? isOrganiser(source, me)));
+  const can = useCan("MOD-00A");
+  const mayEdit = can("edit");
+  const mayManage = !editing || (mayEdit && (source ? (source.can_manage ?? isOrganiser(source, me)) : false));
+  const mayDelete = mayEdit && Boolean(source && (source.can_delete ?? isOrganiser(source, me)));
   const readOnly = editing && Boolean(source) && !mayManage;
 
   const [title, setTitle] = React.useState("");
