@@ -18,9 +18,21 @@
  *  non-CEO user (the MOD-29 lesson, session 17).
  *
  *  Action mapping: reads → view; sending, replying and linking a thread to a record
- *  → create (they produce correspondence); marking read → edit; mailbox connection
- *  management → edit, because a connection holds credentials and rebinding one
- *  redirects the company's mail. */
+ *  → create (they produce correspondence); marking read → edit; connecting,
+ *  testing, syncing and disconnecting YOUR OWN mailbox → edit (ownership is
+ *  checked again inside).
+ *
+ *  ── COMPANY MAIL ADMINISTRATION IS `approve` (8 Dec 2026) ───────────────────
+ *
+ *  Everything that administers the COMPANY's mail rather than the caller's own
+ *  (every mailbox and who may work it, shared and handed-over mailboxes, send
+ *  points, system email identities, the undo window, the shared-mailbox
+ *  catalogue, the access log) needs MOD-72 at **approve**. That is the owner's
+ *  decision, and only the IT Specialist role will hold it. Work (view + create +
+ *  update) is for working mail: it used to be enough to administer, so every Work
+ *  role saw Company Mail and could hand over, archive or re-limit any mailbox by
+ *  id. `ADMIN` below is the one place that says so, and `GET /mail/me` reports
+ *  `can_administer` from the same column, so the screen cannot drift from it. */
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
@@ -39,6 +51,9 @@ const {
 const { requireBulkOpPermission } = require("./bulk-permission");
 
 const M = "MOD-72";
+/** The right to administer company mail (see the header). One constant, so a route
+ *  cannot be gated on "edit" by accident when it belongs here. */
+const ADMIN = "approve";
 const router = express.Router();
 
 /**
@@ -96,23 +111,25 @@ router.use(authMiddleware);
 // OAuth connect (user-initiated from Settings). Starting a consent flow binds a
 // mailbox to the tenant, so it is a connection write, not a read.
 //
-// The `/shared` variant is gated on **create**, not edit, and that is the whole
-// reason it is a second route rather than a `kind` query parameter on the first.
-// Connecting your OWN mailbox and minting a TEAM address the company sends from
-// are different rights — `POST /mailboxes/shared` below already draws exactly
-// that line — and a single route reading the kind off the query would have let
-// anyone who may connect their own mailbox stand up `operations@` as well.
+// The `/shared` variant is gated on **approve** (company mail administration),
+// not edit, and that is the whole reason it is a second route rather than a
+// `kind` query parameter on the first. Connecting your OWN mailbox and minting a
+// TEAM address the company sends from are different rights — `POST
+// /mailboxes/shared` below draws exactly that line — and a single route reading
+// the kind off the query would have let anyone who may connect their own mailbox
+// stand up `operations@` as well.
 router.get("/oauth/microsoft/start", requirePermission(M, "edit"), c.msOAuthStart);
-router.get("/oauth/microsoft/start/shared", requirePermission(M, "create"), c.msOAuthStartShared);
+router.get("/oauth/microsoft/start/shared", requirePermission(M, ADMIN), c.msOAuthStartShared);
 // Mint the admin-consent URL after an MS_CONSENT_REQUIRED refusal: whoever was
 // refused may fetch the link to hand to their M365 administrator, so `edit`
 // like the connect it rescues — the consent itself is given in Entra, not here.
 router.get("/oauth/microsoft/admin-consent", requirePermission(M, "edit"), c.msAdminConsentStart);
 router.get("/oauth/google/start", requirePermission(M, "edit"), c.ggOAuthStart);
-router.get("/oauth/google/start/shared", requirePermission(M, "create"), c.ggOAuthStartShared);
+router.get("/oauth/google/start/shared", requirePermission(M, ADMIN), c.ggOAuthStartShared);
 
 // Read-only view (original)
-router.get("/senders", requirePermission(M, "view"), c.senders);
+// System email identities (Company Mail → System Email): administration, read and write.
+router.get("/senders", requirePermission(M, ADMIN), c.senders);
 router.get("/sent", core, requirePermission(M, "view"), c.sent);
 /* C-3. Still mounted, now scoped. `mail.repo.listInbox` applies `accessible` +
  * the §9.5 predicate and computes `is_read` per caller; before that it was
@@ -120,8 +137,8 @@ router.get("/sent", core, requirePermission(M, "view"), c.sent);
  * message in the tenant to any mail user and the live "Message log" tab
  * rendered it. The endpoint's response shape is unchanged. */
 router.get("/inbox", core, requirePermission(M, "view"), c.inbox);
-router.patch("/senders/:id", requirePermission(M, "edit"), v.senderPatch, c.updateSender);
-router.post("/senders", requirePermission(M, "create"), v.sender, c.upsertSender);
+router.patch("/senders/:id", requirePermission(M, ADMIN), v.senderPatch, c.updateSender);
+router.post("/senders", requirePermission(M, ADMIN), v.sender, c.upsertSender);
 /* POST /senders/:id/archive was removed with the Section-senders table
  * (review #25). The Send points tab binds and unbinds identities but never
  * archives one, so the route had no reachable caller — and a mounted route no
@@ -159,13 +176,13 @@ router.get("/recipients", requirePermission(M, "view"), c.recipients);
  * Action mapping, stated so the permission matrix tells the truth (the same
  * discipline the header above sets out for the engine routes):
  *
- *   view    listing mailboxes, the catalogue, send points, members, the access
- *           log, and the cPanel preset. All reads.
- *   create  standing up a NEW shared mailbox — it holds credentials and becomes
- *           an address the company sends from.
- *   edit    everything else that changes configuration: granting and revoking
- *           access, binding a send point, archiving, handover, limits. These are
- *           writes to shared state even when they touch one row.
+ *   view    the caller's OWN mailboxes, the connect presets and the undo window
+ *           (one number every sender needs). Reads that disclose nothing beyond
+ *           what the caller's grants already allow.
+ *   approve COMPANY MAIL ADMINISTRATION (see the header): the inventory of every
+ *           mailbox, the catalogue, members, the access log and send points
+ *           (reads), and standing up, archiving, handing over, limiting,
+ *           granting access to and re-pointing the company's mailboxes (writes).
  *
  * `/mailboxes/mine` is the one route deliberately gated only on `view`: it
  * returns the caller's OWN mailbox and the ones they have been granted, so it
@@ -180,33 +197,37 @@ router.get("/me", requirePermission(M, "view"), c.me);
 
 // Mailbox inventory
 router.get("/mailboxes/mine", requirePermission(M, "view"), c.myMailboxes);
+/* Still `view`, but the controller scopes the answer: an administrator gets every
+ * mailbox, anyone else only the ones they own or hold a grant on. */
 router.get("/mailboxes", requirePermission(M, "view"), c.allMailboxes);
-router.post("/mailboxes/shared", requirePermission(M, "create"), v.sharedMailbox, c.createShared);
-router.post("/mailboxes/:id/archive", requirePermission(M, "edit"), c.archiveMailbox);
-router.post("/mailboxes/:id/handover", requirePermission(M, "edit"), v.handover, c.handoverMailbox);
-router.patch("/mailboxes/:id/limits", requirePermission(M, "edit"), v.mailboxLimits, c.setMailboxLimits);
+router.post("/mailboxes/shared", requirePermission(M, ADMIN), v.sharedMailbox, c.createShared);
+router.post("/mailboxes/:id/archive", requirePermission(M, ADMIN), c.archiveMailbox);
+router.post("/mailboxes/:id/handover", requirePermission(M, ADMIN), v.handover, c.handoverMailbox);
+router.patch("/mailboxes/:id/limits", requirePermission(M, ADMIN), v.mailboxLimits, c.setMailboxLimits);
 router.get("/mailboxes/:id/allowance", requirePermission(M, "view"), c.sendAllowance);
 
 // Shared-mailbox catalogue
-router.get("/catalogue", requirePermission(M, "view"), c.catalogue);
-router.post("/catalogue", requirePermission(M, "create"), v.catalogueEntry, c.addCatalogueEntry);
-router.patch("/catalogue/:key", requirePermission(M, "edit"), v.catalogueToggle, c.toggleCatalogueEntry);
+router.get("/catalogue", requirePermission(M, ADMIN), c.catalogue);
+router.post("/catalogue", requirePermission(M, ADMIN), v.catalogueEntry, c.addCatalogueEntry);
+router.patch("/catalogue/:key", requirePermission(M, ADMIN), v.catalogueToggle, c.toggleCatalogueEntry);
 
-// Access grants
-router.get("/mailboxes/:id/members", requirePermission(M, "view"), c.members);
-router.post("/mailboxes/:id/members", requirePermission(M, "edit"), v.memberGrant, c.grantMember);
-router.delete("/mailboxes/:id/members/:userId", requirePermission(M, "edit"), c.revokeMember);
-router.get("/access-log", requirePermission(M, "view"), c.accessAudit);
+// Access grants. `assertCanManage` inside the controller still applies to a grant
+// or a revoke (the caller must also manage THAT mailbox), so this is a second
+// lock and not a replacement for it.
+router.get("/mailboxes/:id/members", requirePermission(M, ADMIN), c.members);
+router.post("/mailboxes/:id/members", requirePermission(M, ADMIN), v.memberGrant, c.grantMember);
+router.delete("/mailboxes/:id/members/:userId", requirePermission(M, ADMIN), c.revokeMember);
+router.get("/access-log", requirePermission(M, ADMIN), c.accessAudit);
 
-// The company's undo window. Reading it is everyone's who can see mail setup;
-// changing it changes Send for the whole company, so it is an admin's.
+// The company's undo window. Reading it is everyone's who sends mail (a single
+// number); changing it changes Send for the whole company, so it is an admin's.
 router.get("/settings/undo-window", requirePermission(M, "view"), c.undoWindow);
-router.put("/settings/undo-window", requirePermission(M, "edit"), v.undoWindow, c.saveUndoWindow);
+router.put("/settings/undo-window", requirePermission(M, ADMIN), v.undoWindow, c.saveUndoWindow);
 
 // Send-point routing
-router.get("/send-points", requirePermission(M, "view"), c.sendPoints);
-router.put("/send-points/:key", requirePermission(M, "edit"), v.sendPointBinding, c.bindSendPoint);
-router.delete("/send-points/:key", requirePermission(M, "edit"), c.unbindSendPoint);
+router.get("/send-points", requirePermission(M, ADMIN), c.sendPoints);
+router.put("/send-points/:key", requirePermission(M, ADMIN), v.sendPointBinding, c.bindSendPoint);
+router.delete("/send-points/:key", requirePermission(M, ADMIN), c.unbindSendPoint);
 
 // cPanel preset — a read that touches nothing; the first tenant runs cPanel and
 // this turns a five-field form into a two-field one.

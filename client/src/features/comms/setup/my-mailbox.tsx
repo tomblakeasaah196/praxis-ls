@@ -547,6 +547,9 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
   const can = useCan("MOD-72");
   const mayConnect = can("create") || can("edit");
   const mayEdit = can("edit");
+  /* Managing a team mailbox's people is company mail administration (MOD-72
+   * `approve`), not something Work does, even for a mailbox it can work. */
+  const mayAdminister = can("approve");
 
   /**
    * The sentence is the feature (see the header) — which is why it is no longer
@@ -664,7 +667,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
                 {m.is_default && <Pill tone="mute">{tr("Default")}</Pill>}
                 {mayEdit && (
                 <span className="ml-auto flex items-center gap-2">
-                  {m.access_role === "MANAGER" && (
+                  {m.access_role === "MANAGER" && mayAdminister && (
                     <Button size="sm" variant="outline" onClick={() => setManagedMailbox(m)}>
                       {tr("Manage members")}
                     </Button>

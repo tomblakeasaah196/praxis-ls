@@ -332,7 +332,7 @@ export const startMicrosoft = (opts: { display_name?: string; make_default?: boo
 
 /**
  * Consent for a TEAM address. A separate endpoint, not a flag on the one above,
- * because it is gated on MOD-72 `create` rather than `edit` — standing up an
+ * because it is gated on MOD-72 `approve` rather than `edit` — standing up an
  * address the whole company sends from is a different right from connecting
  * your own mailbox.
  *
@@ -352,7 +352,7 @@ export const startMicrosoftShared = (opts: {
 export const startGoogle = (opts: { display_name?: string; make_default?: boolean } = {}) =>
   tenant<{ url: string }>(`/mail/oauth/google/start${qs(opts)}`);
 
-/** Consent for a TEAM address over Google. MOD-72 `create` — see startMicrosoftShared. */
+/** Consent for a TEAM address over Google. MOD-72 `approve` — see startMicrosoftShared. */
 export const startGoogleShared = (opts: {
   catalogue_key?: string | null;
   department?: string | null;

@@ -304,14 +304,34 @@ describe("assertCanOperate", () => {
     ).resolves.toBeTruthy();
   });
 
-  test("a SHARED mailbox stays with the administrator gate on the route", async () => {
+  test("a SHARED mailbox belongs to a company mail administrator (Approve)", async () => {
     // billing@ is company infrastructure, and the Mailboxes screen is
     // admin-only so an administrator can look after it. Requiring MANAGER here
     // would lock a second administrator out of a mailbox the first one made.
     repo.getConnection.mockResolvedValueOnce({ ...SHARED });
     await expect(
-      access.assertCanOperate(C, "c-shared", { user_id: "not-a-member" }),
+      access.assertCanOperate(C, "c-shared", { user_id: "not-a-member" }, { administrator: true }),
     ).resolves.toBeTruthy();
+  });
+
+  test("a SHARED mailbox is refused to anyone who is not an administrator, member or not", async () => {
+    // Work (edit) used to be enough: a Work-level user could disconnect billing@
+    // by id, which archives it and wipes its stored credential.
+    repo.getConnection.mockResolvedValueOnce({ ...SHARED });
+    await expect(
+      access.assertCanOperate(C, "c-shared", { user_id: "not-a-member" }),
+    ).rejects.toMatchObject({ code: "MAILBOX_FORBIDDEN", status: 403 });
+    repo.getConnection.mockResolvedValueOnce({ ...SHARED });
+    await expect(
+      access.assertCanOperate(C, "c-shared", { user_id: "not-a-member" }, { administrator: false }),
+    ).rejects.toMatchObject({ code: "MAILBOX_FORBIDDEN", status: 403 });
+  });
+
+  test("being an administrator does not open somebody else's PERSONAL mailbox", async () => {
+    repo.getConnection.mockResolvedValueOnce({ ...PERSONAL });
+    await expect(
+      access.assertCanOperate(C, "c-mine", { user_id: "admin" }, { administrator: true }),
+    ).rejects.toMatchObject({ code: "MAILBOX_FORBIDDEN", status: 403 });
   });
 
   test("an unknown id is a 404, not a 403 — it says nothing about who owns it", async () => {

@@ -10,7 +10,9 @@
  *   My Mailbox     everyone. Your own address: connect it, test it, sync it,
  *                  disconnect it, the shared mailboxes you can work, and your
  *                  own signature.
- *   Company Mail   administrators. Every mailbox and who can work it, which
+ *   Company Mail   administrators only: MOD-72 at Approve (owner's decision, 8 Dec
+ *                  2026), which the IT Specialist role holds and Work does not.
+ *                  Every mailbox and who can work it, which
  *                  address each part of the product sends from, the system
  *                  email login, and the signature templates. One page, four
  *                  sections.
@@ -41,6 +43,7 @@ import * as React from "react";
 import { cn } from "@/lib/cn";
 import { Callout } from "@/components/ui/callout";
 import { useResource } from "@/lib/use-resource";
+import { useCan } from "@/lib/route-access";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 import { MyMailboxTab } from "./my-mailbox";
@@ -60,17 +63,20 @@ const TABS: { key: TabKey; label: string; adminOnly: boolean }[] = [
 
 export function CommsSetupPage() {
   const caps = useResource(() => api.mailCapabilities(), []);
+  const can = useCan("MOD-72");
   // Until the answer arrives, offer only the tab everyone has. Over-offering for
   // a frame and then retracting is worse than a tab appearing a moment later.
-  const isAdmin = caps.data?.can_administer === true;
+  // The server's answer is Approve on Mail; the shell's own grant is asked as
+  // well, so neither alone draws the tab. Work (view, create, edit) does not.
+  const isAdmin = caps.data?.can_administer === true && can("approve");
   const visible = TABS.filter((t) => !t.adminOnly || isAdmin);
 
   /**
-   * Creating a shared mailbox is MOD-72 **create**, which is a different right
-   * from the `can_administer` (= edit) that decides whether the tab is offered
-   * at all.
+   * Creating a shared mailbox is company administration, so MOD-72 **approve**
+   * (the same right that offers the tab). It is asked separately only so the
+   * button follows the call it makes.
    */
-  const canCreate = caps.data?.can_create === true;
+  const canCreate = caps.data?.can_administer === true;
 
   const [tab, setTab] = React.useState<TabKey>("mine");
   React.useEffect(() => {

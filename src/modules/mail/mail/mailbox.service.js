@@ -106,12 +106,24 @@ async function setCatalogueEnabled(client, key, isEnabled, actor = {}) {
 
 /* ── Listing ─────────────────────────────────────────────────────────────── */
 
-/** The administration inventory: every mailbox, with health resolved. */
-async function listAll(client, q = {}) {
-  const [rows, defaults] = await Promise.all([
+/**
+ * The administration inventory: every mailbox, with health resolved.
+ *
+ * Only for a company mail ADMINISTRATOR (MOD-72 Approve). Anyone else is narrowed to
+ * the mailboxes they own or hold a live grant on, so the list can never disclose a
+ * company address they could not otherwise open. Fails closed: the default is NOT
+ * administrator, and no user id means nothing.
+ */
+async function listAll(client, q = {}, { administrator = false, userId = null } = {}) {
+  const [all, defaults] = await Promise.all([
     repo.listAll(client, { kind: q.kind || null, includeArchived: q.include_archived === true || q.include_archived === "true" }),
     tenantLimits(client),
   ]);
+  let rows = all;
+  if (administrator !== true) {
+    const mine = userId ? new Set((await repo.listForUser(client, userId)).map((m) => m.email_connection_id)) : new Set();
+    rows = all.filter((r) => mine.has(r.email_connection_id));
+  }
   return rows.map((r) => ({
     ...r,
     health: limits.health(r),
