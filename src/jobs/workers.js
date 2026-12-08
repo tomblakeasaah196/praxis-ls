@@ -17,6 +17,13 @@
 const { Worker } = require("bullmq");
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
+// The same boot check as the server (shared/boot/shared-package-check.js).
+require("../shared/boot/shared-package-check").checkSharedPackage({
+  nodeEnv: config.NODE_ENV,
+  logger,
+  origin: "worker",
+  report: (...a) => require("../shared/observability/error-reporter").report(...a),
+});
 const metrics = require("../shared/observability/metrics");
 const scheduleRun = require("../shared/observability/schedule-run");
 const requestContext = require("../config/request-context");

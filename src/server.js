@@ -17,6 +17,14 @@ const path = require("path");
 const fs = require("fs");
 const { config } = require("./config/env");
 const { logger } = require("./config/logger");
+// Before anything that loads @praxis/shared: a worktree that fell through to
+// its parent checkout's copy is refused here, by name, instead of failing later
+// on an export that is not there (shared/boot/shared-package-check.js).
+require("./shared/boot/shared-package-check").checkSharedPackage({
+  nodeEnv: config.NODE_ENV,
+  logger,
+  report: (...a) => require("./shared/observability/error-reporter").report(...a),
+});
 const { initRedis } = require("./config/redis");
 const routes = require("./routes");
 const { apiVersionHeaders, CURRENT: API_VERSION } = require("./middleware/api-version");
