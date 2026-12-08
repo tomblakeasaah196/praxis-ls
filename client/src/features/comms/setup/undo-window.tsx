@@ -14,7 +14,6 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { reportActionError } from "@/lib/action-error";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -35,7 +34,7 @@ export function UndoWindowSection() {
       toast.success(tr("Undo window updated"));
       reload();
     } catch (err) {
-      reportActionError(err);
+      // Said once (audit S16): it was this toast AND the shell's banner.
       toast.error(errMsg(err));
     } finally {
       setBusy(false);

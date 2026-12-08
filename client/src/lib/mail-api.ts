@@ -517,6 +517,8 @@ export type MailCapabilities = {
   can_edit: boolean;
   can_administer: boolean;
   is_ceo: boolean;
+  /** The tenant's `mail.ai` switch. Off: Summarise, Write With AI and Dictate are not drawn. */
+  mail_ai?: boolean;
 };
 
 export type Mailbox = {
@@ -816,14 +818,6 @@ export type Folder = {
   unread_count: number;
 };
 
-export type Label = {
-  email_label_id: string;
-  owner_user_id: string;
-  name: string;
-  colour?: string | null;
-  thread_count: number;
-};
-
 export type Thread = {
   email_thread_id: string;
   email_connection_id: string;
@@ -937,8 +931,6 @@ export type BulkOp =
   | "star"
   | "unstar"
   | "move"
-  | "label"
-  | "unlabel"
   /**
    * Permanent, retention-aware deletion.
    *
@@ -952,6 +944,9 @@ export type BulkResult = {
   op: BulkOp;
   succeeded: number;
   failed: { email_thread_id: string; error: string }[];
+  /** `delete` only: messages removed, and messages kept because they are sealed into the compliance archive. */
+  deleted_messages?: number;
+  retained_archived?: number;
 };
 
 export type ThreadQuery = {
@@ -960,7 +955,6 @@ export type ThreadQuery = {
   connection_id?: string;
   folder?: MailFolder;
   stream?: MailStream;
-  label?: string;
   entity_ref?: string;
   /** One address on the thread, exactly: a candidate's mail trail (14760). */
   participant?: string;
@@ -1041,16 +1035,10 @@ export const setThreadStream = (id: string, stream: MailStream) =>
     method: "POST",
     body: { stream },
   });
-export const setThreadLabel = (id: string, labelId: string, on = true) =>
-  tenant<{ email_thread_id: string; email_label_id: string; applied: boolean }>(
-    `/mail/threads/${id}/label`,
-    { method: "POST", body: { label_id: labelId, on } },
-  );
 export const bulkThreads = (body: {
   ids: string[];
   op: BulkOp;
   folder?: MailFolder;
-  label_id?: string;
 }) =>
   tenant<BulkResult>("/mail/threads/bulk", {
     method: "POST",
@@ -1083,14 +1071,24 @@ export const deleteThread = (id: string) =>
 
 export type FolderEmptied = {
   folder: MailFolder;
+  connection_id?: string;
   threads: number;
+  /** Conversations removed whole. `deleted` and `retained_archived` count MESSAGES. */
+  threads_deleted?: number;
   deleted: number;
   retained_archived: number;
   failed: { email_thread_id: string; error: string }[];
 };
-/** TRASH and SPAM only — the server refuses anything else by name. */
-export const emptyFolder = (folder: "TRASH" | "SPAM") =>
-  tenant<FolderEmptied>("/mail/folders/empty", { method: "POST", body: { folder } });
+/**
+ * TRASH and SPAM only, the server refuses anything else by name, and only in
+ * ONE mailbox: the one on screen (audit M1). Without `connection_id` this used
+ * to empty the folder in every mailbox the person could open, shared ones too.
+ */
+export const emptyFolder = (folder: "TRASH" | "SPAM", connectionId: string) =>
+  tenant<FolderEmptied>("/mail/folders/empty", {
+    method: "POST",
+    body: { folder, connection_id: connectionId },
+  });
 
 /**
  * The rail, in one call: folders with the CALLER's unread counts, plus the two
@@ -1110,13 +1108,6 @@ export type FolderRailData = {
 };
 export const listFolders = (connectionId?: string) =>
   tenant<FolderRailData>(`/mail/folders${qs({ connection_id: connectionId })}`);
-export const listLabels = () => tenant<Label[]>("/mail/labels");
-export const createLabel = (body: { name: string; colour?: string }) =>
-  tenant<Label>("/mail/labels", { method: "POST", body: body });
-export const deleteLabel = (id: string) =>
-  tenant<{ email_label_id: string } | null>(`/mail/labels/${id}`, {
-    method: "DELETE",
-  });
 
 /* ── PR-1B: composing ──────────────────────────────────────────────────────
  *

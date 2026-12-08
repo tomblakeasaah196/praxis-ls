@@ -381,7 +381,7 @@ export function AssistToolbar({
               })().then(() => setDictation(""))
             }
           >
-            {busy === "voice" ? tr("Turning it into an email…") : tr("Make it an email")}
+            {busy === "voice" ? tr("Turning it into an email…") : tr("Make It an Email")}
           </Button>
         </div>
       )}
@@ -422,6 +422,9 @@ export function ThreadSummary({
 }) {
   const [data, setData] = React.useState<api.ThreadSummary | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // Read through a ref so a new `onClose` each render does not re-run the load.
+  const closeRef = React.useRef(onClose);
+  closeRef.current = onClose;
 
   const load = React.useCallback(async (force: boolean) => {
     setBusy(true);
@@ -429,6 +432,10 @@ export function ThreadSummary({
       setData(await api.assistSummary({ thread_id: threadId, force }));
     } catch (err) {
       reportActionError(err);
+      // A first read that failed leaves nothing to show: put the summary away,
+      // so **Summarise** can be pressed again (audit M4). A failed REWRITE
+      // keeps the summary already on screen.
+      if (!force) closeRef.current();
     } finally {
       setBusy(false);
     }
@@ -457,7 +464,7 @@ export function ThreadSummary({
         <span className="ml-auto flex items-center gap-1">
           {!data.not_needed && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => load(true)}>
-              {busy ? tr("Rewriting…") : tr("Rewrite it")}
+              {busy ? tr("Rewriting…") : tr("Rewrite It")}
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={onClose}>

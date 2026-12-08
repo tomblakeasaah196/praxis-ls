@@ -18,6 +18,8 @@ import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { ThreadList } from "./thread-list";
 import { ThreadView } from "./thread-view";
+import { resetMailAiForTests } from "./use-mail-ai";
+import { deletionNote } from "./deletion-note";
 import { FolderRail, type RailSelection } from "./folder-rail";
 import { renderScreen } from "@/test/screen-harness";
 import type { Folder, Mailbox, Thread, ThreadDetail } from "@/lib/mail-api";
@@ -375,7 +377,7 @@ describe("deleting for ever", () => {
     render(<ListHarness threads={[thread()]} folder="INBOX" />);
     await userEvent.click(screen.getByLabelText("Select all conversations"));
     expect(screen.queryByRole("button", { name: "Delete for ever" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Trash" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Move to Trash" })).toBeInTheDocument();
   });
 
   it("asks the server for the delete verb the validator has always accepted", async () => {
@@ -386,18 +388,18 @@ describe("deleting for ever", () => {
     expect(onBulk).toHaveBeenCalledWith("delete");
   });
 
-  it("offers Empty the bin only in Trash, and only when there is something in it", () => {
+  it("offers Empty Trash only in Trash, and only when there is something in it", () => {
     const onEmpty = vi.fn();
     const { rerender } = render(
       <ListHarness threads={[thread()]} folder="TRASH" onEmptyFolder={onEmpty} />,
     );
-    expect(screen.getByRole("button", { name: "Empty the bin" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Empty Trash" })).toBeInTheDocument();
 
     rerender(<ListHarness threads={[]} folder="TRASH" onEmptyFolder={onEmpty} />);
-    expect(screen.queryByRole("button", { name: "Empty the bin" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Empty Trash" })).toBeNull();
 
     rerender(<ListHarness threads={[thread()]} folder="INBOX" onEmptyFolder={onEmpty} />);
-    expect(screen.queryByRole("button", { name: "Empty the bin" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Empty Trash" })).toBeNull();
   });
 });
 
@@ -416,11 +418,9 @@ describe("the conversation view", () => {
 
   const props = {
     loading: false,
-    labels: [],
     busy: false,
     onMove: vi.fn(),
     onStream: vi.fn(),
-    onLabel: vi.fn(),
     onToggleRead: vi.fn(),
     onClose: vi.fn(),
   };
@@ -609,8 +609,11 @@ describe("the conversation view", () => {
     });
 
     it("summarises ONLY when asked, and can be put away again", async () => {
+      resetMailAiForTests();
       renderScreen(<ThreadView thread={detail()} {...props} />, {
         routes: {
+          // Mail AI on for the tenant (audit M4): Summarise is drawn.
+          "/mail/me": { can_view: true, mail_ai: true },
           "/mail/assist/summary": {
             email_thread_id: "t1", summary: "Maersk wants the demurrage waived.",
             language: "en", cached: false, message_count: 6,
@@ -621,7 +624,7 @@ describe("the conversation view", () => {
       // be on screen by now if anything had asked for it.
       await screen.findByText("The latest reply.");
       expect(screen.queryByText("Maersk wants the demurrage waived.")).toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: "Summarise" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Summarise" }));
       expect(await screen.findByText("Maersk wants the demurrage waived.")).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Hide" }));
       expect(screen.queryByText("Maersk wants the demurrage waived.")).toBeNull();
@@ -630,16 +633,16 @@ describe("the conversation view", () => {
     it("offers linking as TWO PLAIN ITEMS on a conversation that is not linked", async () => {
       renderView(<ThreadView thread={detail({ entity_ref: null })} {...props} />);
       await openMoreMenu();
-      expect(screen.getByRole("menuitem", { name: "Link to a file or client" })).toBeInTheDocument();
-      expect(screen.getByRole("menuitem", { name: "Turn into a record" })).toBeInTheDocument();
+      expect(screen.getByRole("menuitem", { name: "Link to a File or Client" })).toBeInTheDocument();
+      expect(screen.getByRole("menuitem", { name: "Turn Into a Record" })).toBeInTheDocument();
     });
 
     it("opens the link dialog on the picker, not on a button that reveals it", async () => {
       renderView(<ThreadView thread={detail({ entity_ref: null })} {...props} />);
       await openMoreMenu();
-      await userEvent.click(screen.getByRole("menuitem", { name: "Link to a file or client" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Link to a File or Client" }));
       const dialog = await screen.findByRole("dialog", { name: "Link to a File or Client" });
-      expect(within(dialog).getByLabelText("Record reference")).toBeInTheDocument();
+      expect(within(dialog).getByLabelText("Other Record")).toBeInTheDocument();
     });
 
     it("a linked conversation offers to change the link, and not to become a second record", async () => {
@@ -649,8 +652,8 @@ describe("the conversation view", () => {
       // What it is linked to stays on the header, where it always was.
       expect(screen.getByText("Maersk Cameroun")).toBeInTheDocument();
       await openMoreMenu();
-      expect(screen.getByRole("menuitem", { name: "Change the linked record" })).toBeInTheDocument();
-      expect(screen.queryByRole("menuitem", { name: "Turn into a record" })).toBeNull();
+      expect(screen.getByRole("menuitem", { name: "Change the Linked Record" })).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Turn Into a Record" })).toBeNull();
     });
 
     it("does not offer Archive twice", async () => {
@@ -684,11 +687,9 @@ describe("the reading pane draws the sender's email", () => {
 
   const props = {
     loading: false,
-    labels: [],
     busy: false,
     onMove: vi.fn(),
     onStream: vi.fn(),
-    onLabel: vi.fn(),
     onToggleRead: vi.fn(),
     onClose: vi.fn(),
   };
@@ -940,7 +941,8 @@ describe("the folder rail", () => {
 
   it("A MAILBOX WITH NO FOLDERS EXPLAINS ITSELF RATHER THAN LEAVING A GAP", () => {
     render(<RailHarness folders={[]} />);
-    expect(screen.getByText(/sync the mailbox to discover them/i)).toBeInTheDocument();
+    // No "sync the mailbox": there is no sync button on Mail (audit M15).
+    expect(screen.getByText(/appear after the mailbox's first sync/i)).toBeInTheDocument();
   });
 
   it("surfaces a folder the server refused, rather than leaving the list quietly short", () => {
@@ -979,5 +981,118 @@ describe("the folder rail", () => {
   it("has no accessibility violations", async () => {
     const { container } = render(<RailHarness folders={[folder()]} />);
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/* ── Smart Comms audit, 09/12/2026 ─────────────────────────────────────────── */
+
+describe("Mail AI off (M4)", () => {
+  const props = {
+    loading: false,
+    busy: false,
+    onMove: vi.fn(),
+    onStream: vi.fn(),
+    onToggleRead: vi.fn(),
+    onClose: vi.fn(),
+  };
+
+  it("does not draw Summarise, and says nothing about AI being missing", async () => {
+    resetMailAiForTests();
+    renderScreen(<ThreadView thread={detail()} {...props} />, {
+      routes: { "/mail/me": { can_view: true, mail_ai: false } },
+    });
+    await screen.findByText("The latest reply.");
+    // Give the capability read a chance to land before asserting the absence.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole("button", { name: "Summarise" })).toBeNull();
+    expect(screen.queryByText(/mail\.ai|AI is off|Feature/i)).toBeNull();
+  });
+
+  it("draws Summarise when it is on", async () => {
+    resetMailAiForTests();
+    renderScreen(<ThreadView thread={detail()} {...props} />, {
+      routes: { "/mail/me": { can_view: true, mail_ai: true } },
+    });
+    expect(await screen.findByRole("button", { name: "Summarise" })).toBeInTheDocument();
+  });
+
+  it("A FAILED SUMMARY can be asked for again: the button does not stay grey", async () => {
+    resetMailAiForTests();
+    renderScreen(<ThreadView thread={detail()} {...props} />, {
+      routes: {
+        "/mail/me": { can_view: true, mail_ai: true },
+        "/mail/assist/summary": { __error: { status: 503, message: "The model is busy." } },
+      },
+    });
+    const button = await screen.findByRole("button", { name: "Summarise" });
+    await userEvent.click(button);
+    await waitForEnabled(() => screen.getByRole("button", { name: "Summarise" }));
+    expect(screen.getByRole("button", { name: "Summarise" })).toBeEnabled();
+  });
+});
+
+/** Poll until the element is enabled, or give up after a second. */
+async function waitForEnabled(get: () => HTMLElement) {
+  for (let i = 0; i < 50; i += 1) {
+    if (!(get() as HTMLButtonElement).disabled) return;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+describe("the bulk verbs are verbs (M13)", () => {
+  it.each(["SPAM", "TRASH"] as const)("offers Move to Inbox while reading %s", async (folder) => {
+    const onBulk = vi.fn();
+    render(<ListHarness threads={[thread()]} folder={folder} onBulk={onBulk} />);
+    await userEvent.click(screen.getByLabelText("Select all conversations"));
+    await userEvent.click(screen.getByRole("button", { name: "Move to Inbox" }));
+    expect(onBulk).toHaveBeenCalledWith("move", "INBOX");
+  });
+
+  it("offers Move to Spam and Move to Trash in the Inbox, and no Move to Inbox there", async () => {
+    render(<ListHarness threads={[thread()]} folder="INBOX" />);
+    await userEvent.click(screen.getByLabelText("Select all conversations"));
+    expect(screen.getByRole("button", { name: "Move to Spam" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Move to Trash" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Move to Inbox" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Spam" })).toBeNull();
+  });
+});
+
+describe("a partial bulk result (M11)", () => {
+  it("says each reason once, however many conversations it refused", () => {
+    render(
+      <ListHarness
+        threads={[thread()]}
+        bulkFailures={[
+          { email_thread_id: "a", error: "This conversation is no longer here." },
+          { email_thread_id: "b", error: "This conversation is no longer here." },
+        ]}
+      />,
+    );
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("2 conversations could not be updated: This conversation is no longer here.");
+    expect(status.textContent?.match(/no longer here/g)).toHaveLength(1);
+  });
+});
+
+describe("what a deletion reports (M8)", () => {
+  it("names what it counted", () => {
+    expect(deletionNote({ conversations: 3 })).toBe("3 conversations deleted.");
+    expect(deletionNote({ conversations: 1 })).toBe("1 conversation deleted.");
+    expect(deletionNote({ conversations: 2, kept: 2 })).toBe(
+      "2 conversations deleted. 2 messages kept in the compliance archive.",
+    );
+    expect(deletionNote({ messages: 4, kept: 1 })).toBe(
+      "4 messages deleted. 1 message kept in the compliance archive.",
+    );
+  });
+});
+
+describe("labels are gone (M7)", () => {
+  it("the empty reading pane does not mention them", () => {
+    renderScreen(
+      <ThreadView thread={null} loading={false} busy={false} onMove={vi.fn()} onStream={vi.fn()} onToggleRead={vi.fn()} />,
+    );
+    expect(screen.queryByText(/label/i)).toBeNull();
   });
 });

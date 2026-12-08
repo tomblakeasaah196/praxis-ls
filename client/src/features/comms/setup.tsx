@@ -34,6 +34,7 @@ import { Panel } from "@/components/ui/panel";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as scapi from "@/lib/smartcomm-api";
 import { useCan } from "@/lib/route-access";
+import { useToast } from "@/components/ui/toast";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { MailSetupWizard } from "./mail-setup-wizard";
 import { senderFieldsFrom } from "./system-email-sender";
@@ -123,6 +124,7 @@ export function SystemEmailSection() {
   // Saving and testing the system SMTP login are `create` on Email Setup
   // (MOD-64S, `PUT /smartcomm/config/email`, `POST …/email/test`).
   const can = useCan("MOD-64S");
+  const toast = useToast();
 
   // SMTP
   const [emF, setEmF] = React.useState<EmailForm>({
@@ -141,20 +143,30 @@ export function SystemEmailSection() {
   const [emBusy, setEmBusy] = React.useState(false);
   const [emTest, setEmTest] = React.useState<scapi.TestResult | null>(null);
   const [emErr, setEmErr] = React.useState<unknown>(null);
+  /**
+   * The form as the saved config fills it. Test tests what is SAVED
+   * (`POST …/email/test` reads the stored login), so while the form differs
+   * from this, Test waits for Save (audit S7): it used to test the old login
+   * and report on settings nobody was looking at.
+   */
+  const [loaded, setLoaded] = React.useState<EmailForm | null>(null);
   React.useEffect(() => {
     if (!em) return;
     const sender = senderFieldsFrom(em);
-    setEmF((s) => ({
-      ...s,
+    const next: EmailForm = {
       smtp_host: em.smtp_host || "",
       smtp_port: em.smtp_port ? String(em.smtp_port) : "",
       smtp_user: em.smtp_user || "",
+      smtp_pass: "",
       from: sender.from,
       from_name: sender.from_name,
       reply_to: sender.reply_to,
-    }));
+    };
+    setEmF(next);
+    setLoaded(next);
     setFromFollowsUser(sender.fromFollowsUser);
   }, [em]);
+  const unsaved = !!loaded && (Object.keys(loaded) as (keyof EmailForm)[]).some((k) => emF[k] !== loaded[k]);
   const fromError =
     addressError(emF.from) ??
     (systemEmail.fromRequired(emF.smtp_host, emF.smtp_user, emF.from)
@@ -171,6 +183,9 @@ export function SystemEmailSection() {
     try {
       await scapi.setEmailConfig(emailConfigBody(emF, em));
       setEmF((s) => ({ ...s, smtp_pass: "" }));
+      // What was saved is what the form now holds, so Test may run on it.
+      setLoaded({ ...emF, smtp_pass: "" });
+      toast.success(tr("System email saved."));
       cfg.reload();
     } catch (err) {
       setEmErr(err);
@@ -196,9 +211,14 @@ export function SystemEmailSection() {
           <Pill tone={em?.pass_set ? "ok" : "warn"}>
             {em?.pass_set ? tr("Password Set") : tr("Not Set")}
           </Pill>
-          <Button size="sm" variant="outline" onClick={() => setGuideOpen(true)}>
-            {tr("Setup Guide")}
-          </Button>
+          {/* The guide verifies and sends through this login, which is
+              `create` here: offered only to a role that can finish it
+              (audit S5). Without it, it dead-ended at step 3. */}
+          {can("create") && (
+            <Button size="sm" variant="outline" onClick={() => setGuideOpen(true)}>
+              {tr("Setup Guide")}
+            </Button>
+          )}
         </span>
       }
     >
@@ -312,7 +332,12 @@ export function SystemEmailSection() {
           <SmtpErrorGuide code={emTest.code} message={emTest.error} />
         )}
         <div className="mt-3 flex items-center justify-end gap-3">
-          <TestLine result={emTest} />
+          {unsaved && can("create") ? (
+            // @prose:keep the reason Test is greyed, said beside it while it is
+            <span className="micro text-muted-foreground">{tr("Save first, then test.")}</span>
+          ) : (
+            <TestLine result={emTest} />
+          )}
           {can("create") && (
             <>
               <Button
@@ -320,7 +345,7 @@ export function SystemEmailSection() {
                 size="sm"
                 variant="outline"
                 onClick={testEm}
-                disabled={emBusy}
+                disabled={emBusy || unsaved}
               >
                 {tr("Test")}
               </Button>

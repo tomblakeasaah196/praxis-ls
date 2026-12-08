@@ -52,7 +52,7 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
           </Button>
           {call.recordingEnabled && (
             <Button variant="outline" size="sm" onClick={() => void answer({ record: false })} icon={null}>
-              {tr("Answer without recording")}
+              {tr("Answer Without Recording")}
             </Button>
           )}
         </div>
@@ -68,7 +68,7 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
     : call.phase === "connecting" ? tr("Connecting…") : tr("Calling…");
   return (
     <section
-      aria-label={`${tr("Voice call")} — ${who}`}
+      aria-label={tv("Voice call with {{name}}", { name: who })}
       data-call-surface="thread-live"
       className="flex flex-col border-b border-border bg-card px-4 py-2"
     >
@@ -89,11 +89,11 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
           </Button>
         )}
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCallView("full")}
-          aria-label={tr("Open the call")} icon={null}>
+          aria-label={tr("Open the Call")} icon={null}>
           <ExpandIcon width={15} height={15} />
         </Button>
         <Button variant="destructive" size="sm" onClick={() => void hangup()} icon={<PhoneDownIcon width={14} height={14} />}>
-          {tr("End call")}
+          {tr("End Call")}
         </Button>
       </div>
       {/* Under the row, in the flow: the other side's microphone. The name is

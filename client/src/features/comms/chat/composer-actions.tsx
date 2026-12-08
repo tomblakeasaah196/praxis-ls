@@ -55,7 +55,7 @@ export function ComposerActions({
         <button
           type="button"
           disabled={disabled}
-          aria-label={tr("Add to message")}
+          aria-label={tr("Add to Message")}
           title={tr("Add to Message")}
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         >
@@ -66,7 +66,7 @@ export function ComposerActions({
       {panel !== "menu" && (
         <div className="border-b border-border px-2 py-1">
           <Button size="sm" variant="ghost" onClick={() => setPanel("menu")}>
-            {tr("Back to tools")}
+            {tr("Back to Tools")}
           </Button>
         </div>
       )}

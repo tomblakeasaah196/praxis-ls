@@ -119,7 +119,7 @@ describe("the company's signature is one layout and one motto", () => {
     expect(await screen.findByText("Moving cargo. Moving Africa.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Edit Motto" }));
     // It edits the motto of the layout in force, which is the company's.
-    await screen.findByRole("dialog", { name: "Motto" });
+    await screen.findByRole("dialog", { name: "Edit Motto" });
     expect(getMotto).toHaveBeenCalledWith("t-card");
   });
 
@@ -131,7 +131,7 @@ describe("the company's signature is one layout and one motto", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(/Compact/);
     expect(dialog).toHaveTextContent(/Everyone's signature changes/);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Use this layout" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Use This Layout" }));
     expect(update).toHaveBeenCalledWith("t-compact", { is_default: true });
   });
 
@@ -139,7 +139,7 @@ describe("the company's signature is one layout and one motto", () => {
     renderScreen(<TemplatesTab />);
     await userEvent.selectOptions(await screen.findByLabelText("Layout"), "t-compact");
     const dialog = await screen.findByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Keep the current one" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Keep the Current One" }));
     expect(update).not.toHaveBeenCalled();
   });
 });
@@ -148,7 +148,7 @@ describe("the notices and the addresses under the company's signature", () => {
   it("edits the notices one language at a time and saves both", async () => {
     renderScreen(<TemplatesTab />);
     await userEvent.click(await screen.findByRole("button", { name: "Edit Notices" }));
-    const dialog = await screen.findByRole("dialog", { name: "Notices" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit Notices" });
     expect(getNotices).toHaveBeenCalledWith("t-card");
     const notice = within(dialog).getByLabelText("Notice");
     await userEvent.type(notice, "New domain: we have moved.");
@@ -162,7 +162,7 @@ describe("the notices and the addresses under the company's signature", () => {
   it("A LABEL IS ASKED FOR ONLY ONCE THERE IS A SECOND ADDRESS, and every row is saved", async () => {
     renderScreen(<TemplatesTab />);
     await userEvent.click(await screen.findByRole("button", { name: "Choose Addresses" }));
-    const dialog = await screen.findByRole("dialog", { name: "Signature Addresses" });
+    const dialog = await screen.findByRole("dialog", { name: "Choose Addresses" });
     await within(dialog).findByText(/Rheingoldstr/);
     // One address ticked: it needs no name.
     expect(within(dialog).queryByLabelText("Label (EN)")).toBeNull();

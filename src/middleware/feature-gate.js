@@ -15,6 +15,21 @@
 
 const { AppError } = require("../utils/errors");
 
+/**
+ * What a person reads when a feature is off (Smart Comms audit C15). The
+ * message reaches a screen as it is (a call link opened with calls off showed
+ * "Feature 'calls' is off for this tenant"), so it is written for the reader,
+ * not the log. The code stays FEATURE_DISABLED for anything that branches on it.
+ */
+const OFF_MESSAGES = Object.freeze({
+  calls: "Calls are switched off for your company.",
+  call_recording: "Call recording is switched off for your company.",
+});
+
+function offMessage(featureKey) {
+  return OFF_MESSAGES[featureKey] || "This is switched off for your company.";
+}
+
 function requireFeature(featureKey) {
   return async function gate(req, _res, next) {
     if (!req.tenantDb) {
@@ -29,7 +44,9 @@ function requireFeature(featureKey) {
         return rows[0] && rows[0].state === "on";
       });
       if (!on) {
-        return next(new AppError("FEATURE_DISABLED", `Feature '${featureKey}' is off for this tenant`, 403));
+        // The key travels in `details`, which is where a caller or a test
+        // tells one gate from another; the message is for the person.
+        return next(new AppError("FEATURE_DISABLED", offMessage(featureKey), 403, { feature: featureKey }));
       }
       return next();
     } catch (err) {
@@ -38,4 +55,4 @@ function requireFeature(featureKey) {
   };
 }
 
-module.exports = { requireFeature };
+module.exports = { requireFeature, offMessage };

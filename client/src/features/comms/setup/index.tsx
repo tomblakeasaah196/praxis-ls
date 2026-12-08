@@ -43,8 +43,8 @@ import * as React from "react";
 import { cn } from "@/lib/cn";
 import { Callout } from "@/components/ui/callout";
 import { useResource } from "@/lib/use-resource";
-import { useCan } from "@/lib/route-access";
-import { tr } from "@/lib/i18n";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 import { MyMailboxTab } from "./my-mailbox";
 import { MailboxesTab } from "./mailboxes";
@@ -62,13 +62,23 @@ const TABS: { key: TabKey; label: string; adminOnly: boolean }[] = [
 ];
 
 export function CommsSetupPage() {
-  const caps = useResource(() => api.mailCapabilities(), []);
+  /*
+   * WITHOUT MAIL, ONLY MY SIGNATURE (owner, 09/12/2026, audit S1). Email Setup
+   * is gated on MOD-64S and Mail on MOD-72, and Operations and Finance hold the
+   * first and not the second: the tab opened on "No permission for
+   * MOD-72.view" over a mailbox they could not connect. The mailbox part
+   * (connect, test, sync, shared mailboxes, trusted senders) and Company Mail
+   * are for people with Mail; nothing of it is drawn, or asked of the server,
+   * for anybody else, and nothing says it is missing.
+   */
+  const hasMail = useCanOpenRoute()("/comms/mail");
+  const caps = useResource(() => (hasMail ? api.mailCapabilities() : Promise.resolve(null)), [hasMail]);
   const can = useCan("MOD-72");
   // Until the answer arrives, offer only the tab everyone has. Over-offering for
   // a frame and then retracting is worse than a tab appearing a moment later.
   // The server's answer is Approve on Mail; the shell's own grant is asked as
   // well, so neither alone draws the tab. Work (view, create, edit) does not.
-  const isAdmin = caps.data?.can_administer === true && can("approve");
+  const isAdmin = hasMail && caps.data?.can_administer === true && can("approve");
   const visible = TABS.filter((t) => !t.adminOnly || isAdmin);
 
   /**
@@ -124,7 +134,9 @@ export function CommsSetupPage() {
       const email = p.get("email");
       setOauthNote({
         ok: true,
-        text: `${tr("Connected to")} ${who}${email ? ` — ${email}` : ""}. ${tr("Mail starts arriving within a minute or two.")}`,
+        text: email
+          ? tv("Connected to {{provider}}: {{email}}. Mail starts arriving within a minute or two.", { provider: who, email })
+          : tv("Connected to {{provider}}. Mail starts arriving within a minute or two.", { provider: who }),
       });
     } else if (consent === "granted") {
       // The administrator pressed Accept in Entra: consent is recorded in
@@ -151,10 +163,10 @@ export function CommsSetupPage() {
             : tr("The connection was cancelled at Microsoft's sign-in screen. Nothing was changed: try again whenever you are ready."),
         },
         GOOGLE_BAD_CLIENT: {
-          text: tr("Google rejected the platform's OAuth client: the client ID or secret is wrong. This is not something retrying fixes: an administrator needs to check Platform Console → Integrations → Google Workspace / Gmail."),
+          text: tr("Google rejected the sign-in set up for your company: its client ID or secret is wrong. Trying again will not fix it. Ask your provider to check the Google sign-in, which is set up outside the app."),
         },
         GOOGLE_REDIRECT_MISMATCH: {
-          text: tr("Google rejected the return address for this sign-in. An administrator needs to check that the redirect URI on the Google OAuth client matches Platform Console → Integrations → Google Workspace / Gmail."),
+          text: tr("Google rejected the return address for this sign-in. Ask your provider to check the Google sign-in, which is set up outside the app."),
         },
         GOOGLE_GRANT_EXPIRED: {
           tone: "warn",
@@ -168,10 +180,10 @@ export function CommsSetupPage() {
           text: tr("Your organisation requires an administrator's approval before anyone may connect a mailbox. Ask your Microsoft 365 administrator to open the consent link below (or grant it in Entra → Enterprise applications → Permissions), then connect again."),
         },
         MS_BAD_SECRET: {
-          text: tr("Microsoft rejected the platform's app credentials: the client secret is wrong or has expired. This is not something retrying fixes: an administrator needs to check Platform Console → Integrations → Microsoft 365."),
+          text: tr("Microsoft rejected the sign-in set up for your company: its secret is wrong or has expired. Trying again will not fix it. Ask your provider to renew the Microsoft 365 sign-in, which is set up outside the app."),
         },
         MS_REDIRECT_MISMATCH: {
-          text: tr("Microsoft rejected the return address for this sign-in. An administrator needs to check that the Redirect URI registered on the Entra app matches Platform Console → Integrations → Microsoft 365."),
+          text: tr("Microsoft rejected the return address for this sign-in. Ask your provider to check the Microsoft 365 sign-in, which is set up outside the app."),
         },
         MS_AUTH_FAILED: {
           text: tr("Microsoft refused the sign-in. Try again; if it keeps failing, note the time and ask an administrator to check the mail logs."),
@@ -184,7 +196,7 @@ export function CommsSetupPage() {
         code: bad,
         text: g
           ? g.text
-          : `${who} ${tr("did not connect the mailbox")} (${bad}). ${tr("Nothing was changed: try again, or connect it with its own server settings instead.")}`,
+          : tv("{{provider}} did not connect the mailbox ({{code}}). Nothing was changed: try again, or connect it with its own server settings instead.", { provider: who, code: bad || "" }),
       });
     }
     // The server still says "mailboxes" for a team address: that is the name
@@ -258,7 +270,7 @@ export function CommsSetupPage() {
               disabled={consentBusy}
               onClick={openAdminConsent}
             >
-              {consentBusy ? tr("Opening…") : tr("Open admin consent")}
+              {consentBusy ? tr("Opening…") : tr("Open Admin Consent")}
             </button>
           )}
           <button
@@ -303,7 +315,7 @@ export function CommsSetupPage() {
 
       {tab === "mine" && (
         <div className="space-y-6">
-          <MyMailboxTab notice={notice} />
+          {hasMail && <MyMailboxTab notice={notice} />}
           <section aria-labelledby="my-signature-heading" className="space-y-3">
             <h2 id="my-signature-heading" className="text-title font-semibold leading-tight tracking-tight">
               {tr("My Signature")}

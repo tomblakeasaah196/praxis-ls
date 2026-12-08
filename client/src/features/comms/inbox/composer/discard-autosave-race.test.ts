@@ -66,7 +66,7 @@ describe("discard() and the autosave timer", () => {
   it("still asks before deleting, and names the action", () => {
     const body = discardBody();
     expect(body).toContain("destructive: true");
-    expect(body).toContain('confirmLabel: tr("Discard draft")');
+    expect(body).toContain('confirmLabel: tr("Discard Draft")');
     // Never the browser's own box — that is the whole point of the change.
     expect(body).not.toMatch(/window\.confirm|(?<![.\w])confirm\("/);
   });

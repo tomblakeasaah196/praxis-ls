@@ -62,7 +62,7 @@ describe("the thread strip", () => {
   it("rings in its own conversation, with the recording choice", async () => {
     render(<ThreadCallStrip groupId="g1" />);
     expect(screen.getByText(/is calling/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Answer without recording" }));
+    await userEvent.click(screen.getByRole("button", { name: "Answer Without Recording" }));
     expect(S.answer).toHaveBeenCalledWith({ record: false });
     await userEvent.click(screen.getByRole("button", { name: "Answer" }));
     expect(S.answer).toHaveBeenLastCalledWith(undefined);
@@ -78,7 +78,7 @@ describe("the thread strip", () => {
     S.state.elapsedS = 75;
     render(<ThreadCallStrip groupId="g1" />);
     expect(screen.getByText("1:15")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "End call" }));
+    await userEvent.click(screen.getByRole("button", { name: "End Call" }));
     expect(S.hangup).toHaveBeenCalled();
   });
 
@@ -124,10 +124,10 @@ describe("CommsLive places the call once (O4)", () => {
     S.state.phase = "in_call";
     live("/wms");
     expect(document.querySelector("[data-call-surface='screen']")).not.toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Minimise call" }));
+    await userEvent.click(screen.getByRole("button", { name: "Minimise Call" }));
     expect(document.querySelector("[data-call-surface='screen']")).toBeNull();
     expect(document.querySelector("[data-call-surface='bar']")).not.toBeNull();
-    await userEvent.click(screen.getAllByRole("button", { name: "Open the call" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: "Open the Call" })[0]);
     expect(document.querySelector("[data-call-surface='screen']")).not.toBeNull();
   });
 
@@ -144,12 +144,12 @@ describe("CommsLive places the call once (O4)", () => {
     expect(document.querySelector("[data-call-surface='thread-live']")).not.toBeNull();
     expect(document.querySelector("[data-call-surface='screen']")).toBeNull();
     expect(document.querySelector("[data-call-surface='bar']")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Open the call" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open the Call" }));
     expect(document.querySelector("[data-call-surface='screen']")).not.toBeNull();
     expect(document.querySelector("[data-call-surface='thread-live']")).toBeNull();
-    expect(screen.getAllByRole("button", { name: "End call" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "End Call" })).toHaveLength(1);
     // Minimised again: back to the strip, and no docked bar in the thread.
-    await userEvent.click(screen.getByRole("button", { name: "Minimise call" }));
+    await userEvent.click(screen.getByRole("button", { name: "Minimise Call" }));
     expect(document.querySelector("[data-call-surface='thread-live']")).not.toBeNull();
     expect(document.querySelector("[data-call-surface='bar']")).toBeNull();
   });

@@ -31,6 +31,8 @@
  */
 import * as React from "react";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
+import { SearchSelect } from "@/components/ui/search-select";
+import { Field } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Input } from "@/components/ui/input";
@@ -39,7 +41,7 @@ import { useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
 import { humanizeRef } from "@/lib/format";
 import { tr } from "@/lib/i18n";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 
 /**
@@ -94,6 +96,18 @@ export function BindingChip({
   // record a thread is about stays readable for everyone.
   const can = useCan("MOD-72");
   const mayEdit = can("edit");
+  // The client search reads GET /clients, which asks for Clients (MOD-03)
+  // `view`: the grant that opens the Clients screen. Without it the search is
+  // not drawn rather than drawn and refused.
+  const canOpen = useCanOpenRoute();
+  const mayFindClient = canOpen("/master/clients");
+
+  /** Link to a record and put the pickers away. */
+  const link = (ref: string) =>
+    run("manual", () => api.bindThread(threadId, ref)).then(() => {
+      setManual("");
+      setShowManual(false);
+    });
 
   const open = (suggestions.data || []).filter((s) => s.status === "SUGGESTED");
 
@@ -127,7 +141,7 @@ export function BindingChip({
               disabled={busy === "unbind"}
               onClick={() => run("unbind", () => api.unbindThread(threadId))}
             >
-              {tr("Not this one")}
+              {tr("Unlink")}
             </Button>
           )}
         </div>
@@ -161,7 +175,7 @@ export function BindingChip({
                   {tr("Matched on")} {signalText(s.signal)}
                   {s.matched_text ? (
                     <>
-                      {" — "}
+                      {": "}
                       <span className="num">{s.matched_text}</span>
                     </>
                   ) : null}
@@ -175,7 +189,7 @@ export function BindingChip({
                         api.acceptSuggestion(threadId, s.email_binding_suggestion_id))
                     }
                   >
-                    {tr("Link it")}
+                    {tr("Link It")}
                   </Button>
                   <Button
                     size="sm"
@@ -186,7 +200,7 @@ export function BindingChip({
                         api.rejectSuggestion(threadId, s.email_binding_suggestion_id))
                     }
                   >
-                    {tr("No")}
+                    {tr("Not a Match")}
                   </Button>
                 </div>
               </li>
@@ -203,43 +217,49 @@ export function BindingChip({
             and `dossier:<uuid>` is not something a person can type — they
             would have to find the file on another screen and copy its id.
             The picker searches by reference, client, B/L or AWB and binds the
-            id itself. The free-text box below stays because a thread can also
-            be bound to a client or any other record the ref vocabulary
-            covers, which one picker cannot express.
+            id itself.
+
+            THE CLIENT, PICKED BY NAME TOO (Smart Comms audit M6). A client
+            could only be linked by typing `client:<id>`, which nobody can.
+            The free-text box stays for any other record the ref vocabulary
+            covers, which no picker here expresses.
           */}
           <OperationsFilePicker
             label={tr("Operations file")}
             placeholder={tr("Search by reference, client, B/L or AWB…")}
             disabled={busy === "manual"}
-            onSelect={(file) =>
-              void run("manual", () =>
-                api.bindThread(threadId, `dossier:${file.dossier_id}`),
-              ).then(() => {
-                setManual("");
-                setShowManual(false);
-              })
-            }
+            onSelect={(file) => void link(`dossier:${file.dossier_id}`)}
           />
-          <p className="micro">{tr("Or paste a reference for another kind of record:")}</p>
+          {mayFindClient && (
+            <Field label={tr("Client")}>
+              <SearchSelect
+                path="/clients"
+                label={tr("Client")}
+                placeholder={tr("Search clients by name…")}
+                disabled={busy === "manual"}
+                getLabel={(r) => String(r.name ?? r.client_id)}
+                getKey={(r) => String(r.client_id)}
+                onSelect={(r) => void link(`client:${String(r.client_id)}`)}
+              />
+            </Field>
+          )}
         <form
-          className="flex items-center gap-2"
+          className="flex items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             const ref = manual.trim();
             if (!ref) return;
-            run("manual", () => api.bindThread(threadId, ref)).then(() => {
-              setManual("");
-              setShowManual(false);
-            });
+            void link(ref);
           }}
         >
-          <Input
-            value={manual}
-            onChange={(e) => setManual(e.target.value)}
-            placeholder="client:… or dossier:…"
-            aria-label={tr("Record reference")}
-            className="h-8 text-xs"
-          />
+          <Field label={tr("Other Record")} className="min-w-0 flex-1">
+            <Input
+              value={manual}
+              onChange={(e) => setManual(e.target.value)}
+              placeholder="client:… or dossier:…"
+              className="h-8 text-xs"
+            />
+          </Field>
           <Button size="sm" type="submit" disabled={busy === "manual" || !manual.trim()}>
             {tr("Link")}
           </Button>
@@ -250,7 +270,7 @@ export function BindingChip({
         </div>
       ) : (
         <Button size="sm" variant="ghost" onClick={() => setShowManual(true)}>
-          {entityRef ? tr("Link to something else") : tr("Link it myself")}
+          {entityRef ? tr("Link to Something Else") : tr("Link It Myself")}
         </Button>
       ))}
     </section>

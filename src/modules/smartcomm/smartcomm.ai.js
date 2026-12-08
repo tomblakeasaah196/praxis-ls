@@ -1,6 +1,7 @@
 "use strict";
 const service = require("./smartcomm.service");
 const validator = require("./smartcomm.validator");
+const { z } = require("zod");
 const pipeline = require("./smartcomm.call.pipeline.service");
 const calls = require("./smartcomm.call.service");
 const { AppError } = require("../../utils/errors");
@@ -53,5 +54,8 @@ module.exports = {
   writes: [
     { key: "create_comms_channel", service: (c, p, actor) => onLive(c, (lc) => service.createChannel(lc, { data: p, actor })), schema: validator.schemas.channel, permission: { module: "MOD-64T", action: "create" }, confirm: true, describe: "Create a channel (department/project/file/direct/client)." },
     { key: "post_comms_message", service: (c, p, actor) => onLive(c, (lc) => service.postMessage(lc, { groupId: p.group_id, body: p.body, actor })), schema: validator.schemas.message, permission: { module: "MOD-64T", action: "create" }, confirm: true, describe: "Post a message to a channel." },
+    // The conversation menu (owner decision, 09/12/2026, audit K4): the group's creator renames it; anyone leaves.
+    { key: "rename_comms_group", service: (c, p, actor) => onLive(c, (lc) => service.renameChannel(lc, { id: p.group_id, name: p.name, actor })), schema: z.object({ group_id: z.string().uuid(), name: z.string().trim().min(1).max(120) }).strict(), permission: { module: "MOD-64T", action: "edit" }, confirm: true, describe: "Rename a group conversation. Only the person who created the group may." },
+    { key: "leave_comms_group", service: (c, p, actor) => onLive(c, (lc) => service.leaveChannel(lc, { groupId: p.group_id, actor })), schema: z.object({ group_id: z.string().uuid() }).strict(), permission: { module: "MOD-64T", action: "view" }, confirm: true, describe: "Leave a group conversation: it stops appearing in the user's chats." },
   ],
 };

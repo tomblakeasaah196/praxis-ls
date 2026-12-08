@@ -85,26 +85,26 @@ export function CallRingPrompt({ callsAvailable }: { callsAvailable: boolean | n
   return (
     <div
       role="region"
-      aria-label={tr("Allow this device to ring for calls")}
+      aria-label={tr("Allow This Device to Ring for Calls")}
       className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md rounded-xl border border-border bg-card p-3 shadow-lg sm:inset-x-auto sm:right-4"
     >
-      <p className="text-sm font-semibold text-foreground">{tr("Allow this device to ring for calls")}</p>
+      <p className="text-sm font-semibold text-foreground">{tr("Allow This Device to Ring for Calls")}</p>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {install
           ? tr("On iPhone and iPad, calls ring only in the installed app: tap Share, then Add to Home Screen, and open Praxis from the new icon.")
           : tr("Without this, a call rings here only while the app is open on screen.")}{" "}
         <AccessLink to="/settings/calls" className="text-primary-ink underline-offset-2 hover:underline">
-          {tr("Check this device")}
+          {tr("Check This Device")}
         </AccessLink>
       </p>
       <div className="mt-2.5 flex items-center gap-2">
         {!install && (
           <Button size="sm" onClick={() => void allow()} loading={busy} icon={null}>
-            {tr("Allow calls to ring here")}
+            {tr("Allow Calls to Ring Here")}
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={close} icon={null}>
-          {tr("Not now")}
+          {tr("Not Now")}
         </Button>
       </div>
     </div>

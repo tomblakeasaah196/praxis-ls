@@ -56,7 +56,7 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { pasteFileFromEvent } from "@/components/ui/upload-paste";
 import { useToast } from "@/components/ui/toast";
-import { useCanUseModule } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 import { useRefreshEvent } from "@/lib/open-in-app";
 import { quotationHref } from "@/lib/quotation-api";
 import { VoiceRecorder, type Recording } from "@/features/comms/chat/voice-recorder";
@@ -93,7 +93,7 @@ export type Message = {
   delivery?: DeliveryPerson[];
 };
 type Reference = { kind: "quotation" | "proposal"; id: string; label: string | null };
-type Page = { thread: string; dossier_ref: string | null; has_more: boolean; messages: Message[] };
+type Page = { thread: string; dossier_ref: string | null; client_name?: string | null; has_more: boolean; messages: Message[] };
 type Thread = { dossier_id: string | null; dossier_ref: string | null; last_at: string; unread: number };
 
 const POLL_MS = 15_000;
@@ -118,7 +118,7 @@ function ReferenceChip({ r }: { r: Reference }) {
       <Link
         to={href}
         className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-medium text-primary-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={r.kind === "quotation" ? tv("About quotation {{ref}} — open it", { ref: label }) : tv("About proposal {{ref}} — open it", { ref: label })}
+        aria-label={r.kind === "quotation" ? tv("About quotation {{ref}}: open it", { ref: label }) : tv("About proposal {{ref}}: open it", { ref: label })}
       >
         <span className="truncate">{r.kind === "quotation" ? tv("About quotation {{ref}}", { ref: label }) : tv("About proposal {{ref}}", { ref: label })}</span>
       </Link>
@@ -127,10 +127,32 @@ function ReferenceChip({ r }: { r: Reference }) {
 }
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp";
 
-/** A photo from the chat — fetched with the session, since an <img> cannot send it. */
+/**
+ * A photo from the chat, fetched with the session since an <img> cannot send
+ * it. A press OPENS it, full size, with Download beside it: it used to
+ * download the original on a press, so looking at a photo filled the
+ * Downloads folder (audit I5, 09/12/2026).
+ */
 function ChatPhoto({ att }: { att: Attachment }) {
   const [url, setUrl] = React.useState<string | null>(null);
   const [failed, setFailed] = React.useState(false);
+  const [viewing, setViewing] = React.useState(false);
+  const [full, setFull] = React.useState<string | null>(null);
+  const [fullFailed, setFullFailed] = React.useState(false);
+  // The original is fetched once, the first time the photo is opened.
+  React.useEffect(() => {
+    if (!viewing || full) return;
+    const ctl = new AbortController();
+    tenantObjectUrl(`/portal/chat/attachments/${att.attachment_id}`, ctl.signal)
+      .then(setFull)
+      .catch(() => {
+        if (!ctl.signal.aborted) setFullFailed(true);
+      });
+    return () => ctl.abort();
+  }, [viewing, full, att.attachment_id]);
+  React.useEffect(() => () => {
+    if (full) URL.revokeObjectURL(full);
+  }, [full]);
   React.useEffect(() => {
     const ctl = new AbortController();
     let made: string | null = null;
@@ -148,22 +170,51 @@ function ChatPhoto({ att }: { att: Attachment }) {
     };
   }, [att.attachment_id]);
   const ratio = att.width && att.height ? Math.min(Math.max(att.width / att.height, 0.66), 1.8) : 4 / 3;
+  const shown = full || url;
   return (
-    <button
-      type="button"
-      className="block w-64 max-w-full overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      style={{ aspectRatio: String(ratio) }}
-      title={tr("Download the Original")}
-      onClick={() => void tenantDownload(`/portal/chat/attachments/${att.attachment_id}`, att.name || "photo.jpg")}
-    >
-      {url ? (
-        <img src={url} alt={att.name || ""} className="h-full w-full object-cover" />
-      ) : (
-        <span className="grid h-full w-full place-items-center text-xs text-muted-foreground">
-          {failed ? tr("Photo unavailable") : "…"}
-        </span>
-      )}
-    </button>
+    <>
+      <button
+        type="button"
+        className="block w-64 max-w-full overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        style={{ aspectRatio: String(ratio) }}
+        aria-label={tr("Open Photo")}
+        title={tr("Open Photo")}
+        onClick={() => setViewing(true)}
+      >
+        {url ? (
+          <img src={url} alt={att.name || ""} className="h-full w-full object-cover" />
+        ) : (
+          <span className="grid h-full w-full place-items-center text-xs text-muted-foreground">
+            {failed ? tr("Photo unavailable") : "…"}
+          </span>
+        )}
+      </button>
+      {viewing ? (
+        <Dialog
+          open
+          onClose={() => setViewing(false)}
+          title={att.name || tr("Photo")}
+          size="wide"
+          bodyClassName="p-0"
+          footer={
+            <Button
+              size="sm"
+              variant="outline"
+              icon={null}
+              onClick={() => void tenantDownload(`/portal/chat/attachments/${att.attachment_id}`, att.name || "photo.jpg")}
+            >
+              {tr("Download")}
+            </Button>
+          }
+        >
+          {shown ? (
+            <img src={shown} alt={att.name || tr("Photo")} className="max-h-[75vh] w-full object-contain" />
+          ) : (
+            <p className="p-6 text-center text-sm text-muted-foreground">{fullFailed ? tr("Photo unavailable") : tr("Loading…")}</p>
+          )}
+        </Dialog>
+      ) : null}
+    </>
   );
 }
 
@@ -274,8 +325,8 @@ export function Bubble({
               pointer that hovers, the message's ⋯ menu on a touch screen. */}
           <button
             type="button"
-            title={tr("Send by email")}
-            aria-label={tr("Send by email")}
+            title={tr("Send by Email")}
+            aria-label={tr("Send by Email")}
             onClick={() => onEmail?.(m)}
             className={cn(
               RAIL_BUTTON,
@@ -285,7 +336,7 @@ export function Bubble({
             <MailIcon width={14} height={14} />
           </button>
           <MoreMenu label={tr("Message actions")} className="mt-1 h-8 w-8 border-0 [@media(hover:hover)]:hidden">
-            <DropdownItem onSelect={() => onEmail?.(m)}>{tr("Send by email")}</DropdownItem>
+            <DropdownItem onSelect={() => onEmail?.(m)}>{tr("Send by Email")}</DropdownItem>
           </MoreMenu>
         </>
       ) : null}
@@ -340,6 +391,7 @@ export function ClientChatPanel({
   thread: threadProp,
   onThreadChange,
   onActivity,
+  onClientName,
   header,
   fill = false,
   infoBeside = false,
@@ -361,6 +413,11 @@ export function ClientChatPanel({
    * re-reads its rows.
    */
   onActivity?: () => void;
+  /**
+   * The client's name, as the conversation itself gives it. The Client inbox
+   * names a client opened by a link that is not in the list it read (I4).
+   */
+  onClientName?: (name: string | null) => void;
   /**
    * Who the conversation is with, drawn above the tabs. The Client inbox
    * passes the client's avatar and name; a client's own Messages tab passes
@@ -401,10 +458,15 @@ export function ClientChatPanel({
   const [busy, setBusy] = React.useState(false);
   const [placing, setPlacing] = React.useState(false);
   const [pasteNote, setPasteNote] = React.useState<string | null>(null);
-  // "Send by email" (D8) — the same grant as replying: the Client inbox
-  // (MOD-64C). The route checks `edit`, exactly as it does for a reply.
+  // Replying and "Send by email" (D8) are `edit` on the Client inbox
+  // (MOD-64C): `POST /portal/chat/messages` and `…/:id/email` both ask for it
+  // (portal_auth.routes.js). A role holding the inbox at view reads the
+  // conversation and is offered neither (audit I2, 09/12/2026): it used to be
+  // given the reply box and the envelope, and then refused.
   const [emailing, setEmailing] = React.useState<Message | null>(null);
-  const canEmail = useCanUseModule("MOD-64C");
+  const can = useCan("MOD-64C");
+  const canReply = can("edit");
+  const canEmail = canReply;
   const scroller = React.useRef<HTMLDivElement>(null);
   const box = React.useRef<HTMLTextAreaElement>(null);
   const fileOpen = React.useRef<(() => void) | null>(null);
@@ -412,14 +474,18 @@ export function ClientChatPanel({
   const sending = React.useRef(false);
   // Quick replies are Smart Comms Chat's (MOD-64T); the tools offer them to its holders.
   const phrasesOn = useCanUseModule("MOD-64T");
-  // Filing a file on a quote request is the intake register's (MOD-20).
-  const canFileOnRequest = useCanUseModule("MOD-20");
+  // Filing a file on a quote request is `edit` on the intake register
+  // (MOD-20, `POST /quote-requests/:id/attachments/from-chat`). Holding Sales
+  // at view was enough to be offered it, and then refused (audit I3).
+  const canFileOnRequest = can("edit", "MOD-20");
   const [filing, setFiling] = React.useState<ChatFile | null>(null);
   // Held in a ref: a parent passing an inline arrow must not change `load`'s
   // identity on every render — that would restart the poll, re-read, notify
   // the parent, re-render it, and go round again.
   const activity = React.useRef(onActivity);
   activity.current = onActivity;
+  const named = React.useRef(onClientName);
+  named.current = onClientName;
 
   const q = `client_id=${encodeURIComponent(clientId)}`;
 
@@ -435,6 +501,7 @@ export function ClientChatPanel({
         const p = await tenant<Page>(`/portal/chat/messages?${q}&thread=${encodeURIComponent(thread)}`);
         setPage(p);
         setError(null);
+        named.current?.(p.client_name ?? null);
         // Reading the conversation is what the client sees as "seen".
         if (markRead && p.messages.some((m) => m.direction === "CLIENT")) {
           await tenant(`/portal/chat/read`, { method: "POST", body: { client_id: clientId, thread } });
@@ -735,6 +802,7 @@ export function ClientChatPanel({
             <JumpToLatest show={!latest.atBottom && !!page?.messages.length} unseen={latest.unseen} onJump={latest.jump} />
           </TabsContent>
         </TabsRoot>
+        {canReply ? (
         <div ref={composer} data-composer className="relative max-h-[50%] shrink-0 overflow-y-auto border-t border-border bg-card">
           {upload.items.length ? (
             <div className="border-b border-border px-3 py-2">
@@ -761,7 +829,7 @@ export function ClientChatPanel({
                 openRef={fileOpen}
                 accept={ACCEPT}
                 onPaste={false}
-                label={tr("Photo or document")}
+                label={tr("Photo or Document")}
                 disabled={busy}
                 onPick={(files) => void upload.pick(files)}
               />
@@ -824,6 +892,7 @@ export function ClientChatPanel({
             </p>
           ) : null}
         </div>
+        ) : null}
       </div>
       {infoBeside && infoOpen ? (
         <aside
@@ -845,8 +914,8 @@ export function ClientChatPanel({
           {info}
         </Dialog>
       )}
-      <ShareLocationDialog open={placing} onClose={() => setPlacing(false)} onSend={(p) => void sendPlace(p)} busy={busy} />
-      <SendByEmailDialog message={emailing} onClose={() => setEmailing(null)} onSent={() => void load(false)} />
+      {canReply ? <ShareLocationDialog open={placing} onClose={() => setPlacing(false)} onSend={(p) => void sendPlace(p)} busy={busy} /> : null}
+      {canEmail ? <SendByEmailDialog message={emailing} onClose={() => setEmailing(null)} onSent={() => void load(false)} /> : null}
       {canFileOnRequest ? <FileOnQuoteRequestDialog clientId={clientId} file={filing} onClose={() => setFiling(null)} /> : null}
     </div>
   );

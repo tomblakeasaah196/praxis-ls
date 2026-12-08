@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { FilePicker } from "@/components/ui/image-upload";
 import { compressImage } from "@/lib/image-compress";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { InfoHint } from "@/components/ui/info-hint";
 import { useCan } from "@/lib/route-access";
 import { PaperclipIcon } from "@/components/ui/icons";
 import type { AttachmentTray as Tray } from "@/lib/mail-api";
@@ -101,8 +102,12 @@ export function AttachmentTray({
           the 18 MB PDF anyway. */}
       {tray.offer_secure_link && (
         <div className="mt-1 space-y-1">
-          <p className="text-[0.6875rem] text-muted-foreground">
-            {tr("Attachments this size are often rejected or filtered on the way in. A secure link expires, can be revoked, and tells you when it was opened.")}
+          {/* The fact on the page, the why behind the ⓘ (audit M16). */}
+          <p className="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
+            {tr("Large attachments are often refused.")}
+            <InfoHint label={tr("About sending a link")}>
+              {tr("Attachments this size are often rejected or filtered on the way in. A secure link expires, can be revoked, and tells you when it was opened.")}
+            </InfoHint>
           </p>
           {onSecureLink && can("create") && (
             <div className="flex flex-wrap gap-1.5">
@@ -118,7 +123,7 @@ export function AttachmentTray({
                     disabled={busy}
                     onClick={() => onSecureLink(a)}
                   >
-                    {tr("Send")} {a.filename || tr("this")} {tr("as a link")}
+                    {tv("Send {{file}} as a Link", { file: a.filename || tr("this") })}
                   </Button>
                 ))}
             </div>

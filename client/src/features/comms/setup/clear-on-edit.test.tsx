@@ -106,7 +106,7 @@ describe("Edit Mailbox Settings", () => {
     return user;
   }
   const save = (user: ReturnType<typeof userEvent.setup>) =>
-    user.click(screen.getByRole("button", { name: /save & test/i }));
+    user.click(screen.getByRole("button", { name: /save and test/i }));
 
   it("sends null for a display name the operator emptied", async () => {
     const user = await open(CONN);
@@ -114,6 +114,29 @@ describe("Edit Mailbox Settings", () => {
     await save(user);
     await waitFor(() => expect(updateImapConnection).toHaveBeenCalled());
     expect(updateImapConnection.mock.calls[0][1]).toMatchObject({ display_name: null });
+  });
+
+  it("STAYS OPEN on a failed test, saying why, and closes on a pass (audit S3)", async () => {
+    const closed = vi.fn();
+    const done = vi.fn();
+    updateImapConnection.mockResolvedValueOnce({
+      status: "ERROR",
+      test: { ok: false, error: "535 Authentication failed" },
+    } as never);
+    const user = userEvent.setup();
+    renderScreen(
+      <EditMailboxSettings connectionId="c-1" onClose={closed} onDone={done} />,
+      { routes: { "/mail/connections": [CONN] } },
+    );
+    await screen.findAllByDisplayValue("ops@jbspraxis.com");
+    await save(user);
+    expect(await screen.findByText(/535 Authentication failed/)).toBeInTheDocument();
+    // Saved, so the list behind is refreshed; but the dialog is still up.
+    expect(done).toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
+
+    await save(user);
+    await waitFor(() => expect(closed).toHaveBeenCalled());
   });
 
   it("does not send a name for a mailbox that never had one", async () => {

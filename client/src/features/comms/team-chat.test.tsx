@@ -266,7 +266,7 @@ describe("the chat page is a list and a conversation", () => {
     render(chat());
     await screen.findByText("Message composer");
     expect(screen.getByPlaceholderText("Search conversations…")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "New conversation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New Conversation" })).toBeInTheDocument();
     for (const gone of ["All", "Unread", "In-house", "Groups"]) {
       expect(screen.queryByRole("button", { name: gone })).not.toBeInTheDocument();
     }
@@ -286,7 +286,7 @@ describe("New is one dialog: pick people", () => {
     people();
     const user = userEvent.setup();
     render(chat());
-    await user.click(screen.getByRole("button", { name: "New conversation" }));
+    await user.click(screen.getByRole("button", { name: "New Conversation" }));
     const dialog = await screen.findByRole("dialog", { name: "New Conversation" });
     expect(within(dialog).getByRole("checkbox", { name: /Awa Ndiaye/ })).toBeInTheDocument();
     expect(within(dialog).queryByText("Email")).not.toBeInTheDocument();
@@ -298,11 +298,11 @@ describe("New is one dialog: pick people", () => {
     people();
     const user = userEvent.setup();
     render(chat());
-    await user.click(screen.getByRole("button", { name: "New conversation" }));
+    await user.click(screen.getByRole("button", { name: "New Conversation" }));
     const dialog = await screen.findByRole("dialog", { name: "New Conversation" });
     await user.click(within(dialog).getByRole("checkbox", { name: /Awa Ndiaye/ }));
     expect(within(dialog).queryByLabelText(/Group Name/)).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Start chat" }));
+    await user.click(within(dialog).getByRole("button", { name: "Start Chat" }));
     await waitFor(() => expect(fixture.created).toHaveLength(1));
     expect(fixture.created[0]).toEqual({ name: "Awa Ndiaye", kind: "DIRECT", member_ids: ["u1"] });
   });
@@ -311,12 +311,12 @@ describe("New is one dialog: pick people", () => {
     people();
     const user = userEvent.setup();
     render(chat());
-    await user.click(screen.getByRole("button", { name: "New conversation" }));
+    await user.click(screen.getByRole("button", { name: "New Conversation" }));
     const dialog = await screen.findByRole("dialog", { name: "New Conversation" });
     await user.click(within(dialog).getByRole("checkbox", { name: /Awa Ndiaye/ }));
     await user.click(within(dialog).getByRole("checkbox", { name: /Paul Mbarga/ }));
     // The name field arrives with the second tick, and nothing is sent without it.
-    const start = within(dialog).getByRole("button", { name: "Start group" });
+    const start = within(dialog).getByRole("button", { name: "Start Group" });
     expect(start).toBeDisabled();
     await user.type(within(dialog).getByLabelText(/Group Name/), "Douala corridor");
     await user.click(start);

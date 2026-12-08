@@ -10,9 +10,9 @@
  * "these are filters, right? The most important thing is just the folders."
  *
  * So the rail holds PLACES and only places. Unread, Starred and With
- * Attachments are filters, and so are labels: they live behind the one Filter
- * control above the conversation list (`thread-filter.tsx`) and narrow whatever
- * folder is open.
+ * Attachments are filters: they live behind the one Filter control above the
+ * conversation list (`thread-filter.tsx`) and narrow whatever folder is open.
+ * Labels were removed from Mail altogether (owner, 09/12/2026, audit M7).
  *
  * ── WHY NOTICES IS A ROW AND NOT A FILTER ───────────────────────────────────
  *
@@ -55,11 +55,10 @@ export type RailSelection = {
   folder: MailFolder;
   stream?: MailStream;
   /**
-   * The Filter control's two axes (`thread-filter.tsx`). Neither is drawn by
-   * the rail, and choosing a rail row clears both: a filter left on from the
-   * last folder hides mail from somebody who has forgotten it is there.
+   * The Filter control's choice (`thread-filter.tsx`). Not drawn by the rail,
+   * and choosing a rail row clears it: a filter left on from the last folder
+   * hides mail from somebody who has forgotten it is there.
    */
-  label?: string;
   view?: "STARRED" | "UNREAD" | "ATTACHMENT";
   /**
    * The two lists that are not conversations: mail that has not gone anywhere.
@@ -165,7 +164,6 @@ export function FolderRail({
       stream: undefined,
       pending: undefined,
       view: undefined,
-      label: undefined,
       ...patch,
     });
 
@@ -225,7 +223,7 @@ export function FolderRail({
         // has no folders" is a claim, and for the half-second before the
         // mailbox list arrives there is no mailbox to make it about.
         <p className="px-2.5 pt-2 text-xs text-muted-foreground">
-          {tr("No folders yet: sync the mailbox to discover them.")}
+          {tr("No folders yet. They appear after the mailbox's first sync.")}
         </p>
       )}
 

@@ -65,6 +65,39 @@ export function endReasonSentence(call: Pick<Call, "status" | "end_reason">): st
   }
 }
 
+/**
+ * The one line for a call that never connected (audit C1): nothing was
+ * recorded, so there is no summary to wait for and no transcript to open.
+ * Null for a call that connected, or one still ringing or under way.
+ *
+ * `connected_at` decides, not the status alone: the server finalises a record
+ * only for a call that connected (smartcomm.call.service, the terminal
+ * transition), so a missed or declined call would otherwise read
+ * "Transcribing the call…" for ever.
+ */
+export function notConnectedSentence(
+  call: Pick<Call, "status" | "connected_at">,
+  isCaller: boolean,
+): string | null {
+  if (call.connected_at) return null;
+  switch (call.status) {
+    case "NO_ANSWER":
+      return isCaller ? tr("Nobody answered, so nothing was recorded.") : tr("You missed this call, so nothing was recorded.");
+    case "CANCELLED":
+      return isCaller
+        ? tr("You cancelled the call before it was answered, so nothing was recorded.")
+        : tr("You missed this call, so nothing was recorded.");
+    case "DECLINED":
+      return isCaller ? tr("The call was declined, so nothing was recorded.") : tr("You declined this call, so nothing was recorded.");
+    case "BUSY":
+      return tr("The line was busy, so nothing was recorded.");
+    case "FAILED":
+      return tr("The call could not connect, so nothing was recorded.");
+    default:
+      return null;
+  }
+}
+
 /** The record pipeline's state as a label and a tone, or null when there is nothing to say. */
 export function stateBadge(state?: CallTranscriptState | null): { label: string; tone: Tone } | null {
   switch (state) {
@@ -102,7 +135,7 @@ export function gapsSentence(gaps: CallTranscriptGap[]): string {
       from: clockOf(g.from_s), to: clockOf(g.to_s),
     }))
     .join(", ");
-  return tv("Not transcribed: {{spans}}. The draft says so; an administrator can re-run those minutes from the call record.", { spans });
+  return tv("Not transcribed: {{spans}}. The draft says so. A settings administrator who was on this call can re-run those minutes from the call record.", { spans });
 }
 
 /**

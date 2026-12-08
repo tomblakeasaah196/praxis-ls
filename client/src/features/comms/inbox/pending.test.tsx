@@ -104,10 +104,10 @@ describe("Drafts", () => {
     ).toBeInTheDocument();
     // Named actions, not OK/Cancel.
     expect(
-      within(dialog).getByRole("button", { name: "Discard draft" }),
+      within(dialog).getByRole("button", { name: "Discard Draft" }),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("button", { name: "Keep editing" }),
+      within(dialog).getByRole("button", { name: "Keep It" }),
     ).toBeInTheDocument();
   });
 
@@ -120,7 +120,7 @@ describe("Drafts", () => {
     await userEvent.click(screen.getByRole("button", { name: "Discard" }));
     await userEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
-        name: "Keep editing",
+        name: "Keep It",
       }),
     );
     expect(del).not.toHaveBeenCalled();
@@ -235,7 +235,7 @@ describe("Outbox", () => {
       },
     });
     await screen.findByText("Did Not Send");
-    await userEvent.click(screen.getByRole("button", { name: "Send again" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send Again" }));
     expect(await screen.findByText(/Queued again/)).toBeInTheDocument();
   });
 
@@ -255,7 +255,7 @@ describe("Outbox", () => {
       },
     });
     await screen.findByText("Did Not Send");
-    expect(screen.getByRole("button", { name: "Send again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send Again" })).toBeInTheDocument();
   });
 
   it("OFFERS IT ONLY ON A FAILED ROW — the only status the server accepts", async () => {
@@ -271,7 +271,7 @@ describe("Outbox", () => {
       },
     });
     await screen.findByText("Going Out");
-    expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send Again" })).toBeNull();
   });
 
   it("a 409 is the honest answer, not an apology", async () => {
@@ -286,7 +286,7 @@ describe("Outbox", () => {
       },
     });
     await screen.findByText("Did Not Send");
-    await userEvent.click(screen.getByRole("button", { name: "Send again" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send Again" }));
     expect(await screen.findByText("That message is already on its way.")).toBeInTheDocument();
   });
 

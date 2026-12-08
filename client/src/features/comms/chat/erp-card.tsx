@@ -23,7 +23,7 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
-import { money, dateDmy } from "@/lib/format";
+import { money, dateDmy, enumLabel } from "@/lib/format";
 import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
 
 const KIND_LABEL: Record<ErpKind, string> = {
@@ -105,7 +105,9 @@ export function ErpCardView({
         </span>
         {card.status && !card.redacted && (
           <span className={cn("ml-auto rounded-full border px-2 py-0.5 text-[10px] font-medium leading-none", statusTone(card.status))}>
-            {card.status.replace(/_/g, " ").toLowerCase()}
+            {/* The status in words, translated (audit K10): it read
+                "partially paid", lowercase and English only. */}
+            {tr(enumLabel(card.status))}
           </span>
         )}
       </div>

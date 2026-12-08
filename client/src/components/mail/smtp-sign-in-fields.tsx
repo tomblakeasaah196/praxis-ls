@@ -67,9 +67,9 @@ export function SmtpSignInFields({
             },
             {
               value: "separate",
-              label: tr("Use different credentials"),
+              label: tr("Use Different Credentials"),
               hint: tr(
-                "The outgoing server has its own login — a relay such as SMTP2GO, SES or SendGrid.",
+                "The outgoing server has its own login: a relay such as SMTP2GO, SES or SendGrid.",
               ),
             },
           ]}
@@ -80,7 +80,7 @@ export function SmtpSignInFields({
           <Field
             label={tr("SMTP Username")}
             required
-            hint={tr("The relay's own username — often not an email address.")}
+            about={tr("The relay's own username, often not an email address.")}
           >
             <Input
               value={value.smtp_user}

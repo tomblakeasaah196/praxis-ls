@@ -109,7 +109,7 @@ export function SendByEmailDialog({
     <Modal
       open
       onClose={onClose}
-      title={tr("Send this message by email")}
+      title={tr("Send by Email")}
       description={tr("Sent now, as a branded email with your signature and its files attached. A reply comes back to you.")}
       footer={
         <div className="flex gap-2">
@@ -117,7 +117,7 @@ export function SendByEmailDialog({
             {tr("Cancel")}
           </Button>
           <Button loading={busy} disabled={!picked.size || recipients.loading} onClick={() => void send()}>
-            {tr("Send email")}
+            {tr("Send Email")}
           </Button>
         </div>
       }
@@ -130,14 +130,14 @@ export function SendByEmailDialog({
         {recipients.loading ? <LoadingRow /> : null}
         {recipients.error ? <ErrorState message={recipients.error} /> : null}
         {!recipients.loading && !list.length && !recipients.error ? (
-          <p className="text-sm text-muted-foreground">{tr("Nobody at the client can see this conversation yet — give them portal access first.")}</p>
+          <p className="text-sm text-muted-foreground">{tr("Nobody at the client can see this conversation yet: give them portal access first.")}</p>
         ) : null}
         <ul className="grid gap-2" aria-label={tr("Recipients")}>
           {list.map((r) => {
             const k = r.email.toLowerCase();
             const notes = [
               !r.signed_in ? tr("has not signed in yet") : null,
-              r.emails_off ? tr("switched message emails off — this one still goes") : null,
+              r.emails_off ? tr("switched message emails off but this one still goes") : null,
             ].filter(Boolean) as string[];
             return (
               <li key={k}>

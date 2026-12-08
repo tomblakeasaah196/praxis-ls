@@ -42,7 +42,11 @@ import type { Folder, Mailbox } from "@/lib/mail-api";
  * `vi.hoisted` because `vi.mock` factories are lifted above the imports: a
  * plain `const` above would not exist yet when the factory runs.
  */
-const { asked } = vi.hoisted(() => ({ asked: [] as string[] }));
+const { asked, sent } = vi.hoisted(() => ({
+  asked: [] as string[],
+  /** Every request that carried a body, with it: what a write actually said. */
+  sent: [] as { path: string; body: unknown }[],
+}));
 
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
@@ -51,6 +55,8 @@ vi.mock("@/lib/api-client", async () => {
     ...mock,
     tenant: (path: string, ...rest: unknown[]) => {
       asked.push(path);
+      const opts = rest[0] as { body?: unknown } | undefined;
+      if (opts && opts.body !== undefined) sent.push({ path, body: opts.body });
       return (mock.tenant as (p: string, ...r: unknown[]) => unknown)(path, ...rest);
     },
   };
@@ -91,7 +97,6 @@ function renderInbox(mailboxes: Mailbox[]) {
     routes: {
       "/mail/mailboxes/mine": mailboxes,
       "/mail/folders": { folders: [inboxFolder], streams: { HUMAN: 3, SYSTEM: 0 } },
-      "/mail/labels": [],
       "/mail/threads": [],
     },
   });
@@ -105,6 +110,7 @@ const askedFor = (endpoint: string) => {
 
 beforeEach(() => {
   asked.length = 0;
+  sent.length = 0;
 });
 
 describe("the inbox is always pointed at a mailbox", () => {
@@ -177,5 +183,47 @@ describe("the inbox is always pointed at a mailbox", () => {
   it("lists the conversations OF THAT MAILBOX — the rail's counts describe the rows beside them", async () => {
     renderInbox([mailbox()]);
     await waitFor(() => expect(askedFor("/mail/threads")).toBe("c1"));
+  });
+});
+
+/* ── Empty Trash empties the mailbox on screen (Smart Comms audit M1) ──────────
+ *
+ * The request carried only `{ folder }`, and the server emptied that folder in
+ * every mailbox the person could open, shared ones too, while the screen showed
+ * one. The question now names the mailbox and the request carries it. */
+describe("Empty Trash", () => {
+  const trashFolder: Folder = { ...inboxFolder, email_folder_id: "f9", canonical: "TRASH", provider_path: "Trash", display_name: "Trash" };
+  const trashed = {
+    email_thread_id: "t1", email_connection_id: "c2", thread_key: "<r>", subject: "Old", participants: ["a@b.cm"],
+    message_count: 1, has_attachment: false, stream: "HUMAN", is_vip: false, entity_ref: null,
+    last_message_at: new Date().toISOString(), mailbox_address: "billing@company.cm", unread_count: 0, is_starred: false,
+  };
+
+  it("names the mailbox in the question and sends it with the request", async () => {
+    renderScreen(<InboxPage />, {
+      routes: {
+        "/mail/mailboxes/mine": [
+          mailbox({ email_connection_id: "c1", email_address: "ops@company.cm", is_default: true }),
+          mailbox({ email_connection_id: "c2", email_address: "billing@company.cm", kind: "SHARED" }),
+        ],
+        "/mail/folders": { folders: [inboxFolder, trashFolder], streams: { HUMAN: 0, SYSTEM: 0 } },
+        "/mail/threads": [trashed],
+        "/mail/folders/empty": { folder: "TRASH", connection_id: "c2", threads: 1, threads_deleted: 1, deleted: 1, retained_archived: 0, failed: [] },
+      },
+    });
+    await userEvent.selectOptions(await screen.findByLabelText("Mailbox"), "c2");
+    // The rail is a dropdown below `lg` and a list of buttons above it.
+    await screen.findByRole("navigation", { name: "Mail folders" });
+    const folderPicker = screen.queryByLabelText("Folder");
+    if (folderPicker) await userEvent.selectOptions(folderPicker, "f9");
+    else await userEvent.click(await screen.findByRole("button", { name: /^Trash/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Empty Trash" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Empty Trash for billing@company.cm?");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Empty Trash" }));
+    await waitFor(() =>
+      expect(sent.find((r) => r.path === "/mail/folders/empty")?.body).toEqual({ folder: "TRASH", connection_id: "c2" }),
+    );
+    expect(await screen.findByText("1 conversation deleted.")).toBeInTheDocument();
   });
 });

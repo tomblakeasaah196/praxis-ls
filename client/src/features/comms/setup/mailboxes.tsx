@@ -37,7 +37,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, Modal, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
 import { DataList, type Column } from "@/components/data-list";
 import { Panel } from "@/components/ui/panel";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -47,8 +47,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { EmployeePicker } from "@/components/employee-picker";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
-import { tr } from "@/lib/i18n";
-import { reportActionError } from "@/lib/action-error";
+import { tr, tv } from "@/lib/i18n";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { SmtpSignInFields } from "@/components/mail/smtp-sign-in-fields";
 import { ConnectMethodModal } from "@/components/mail/connect-method-modal";
@@ -62,8 +61,8 @@ import {
   type SmtpSignInValue,
 } from "@/lib/smtp-sign-in";
 import * as api from "@/lib/mail-api";
-import { HealthPill } from "./health-pill";
-import { useMailboxOps } from "./use-mailbox-ops";
+import { HealthPill, StatusPill } from "./health-pill";
+import { localLabel, useMailboxOps } from "./use-mailbox-ops";
 
 const ROLE_LABEL: Record<api.MemberRole, string> = {
   VIEWER: "Read only",
@@ -74,14 +73,6 @@ const ROLE_HINT: Record<api.MemberRole, string> = {
   VIEWER: "Reads the mailbox. Cannot send as it.",
   AGENT: "Reads and sends as the mailbox.",
   MANAGER: "Sends, and manages members and settings.",
-};
-
-const statusTone = (s?: string | null): Tone => {
-  const u = String(s || "").toUpperCase();
-  if (u === "CONNECTED") return "ok";
-  if (u === "PENDING") return "warn";
-  if (u === "ARCHIVED" || u === "DISABLED") return "mute";
-  return "bad";
 };
 
 /* ── Create a shared mailbox from a catalogue slot ───────────────────────── */
@@ -148,7 +139,7 @@ function CreateSharedModal({
         ...smtpSignInBody(smtpAuth),
       });
       onDone(); onClose();
-    } catch (err) { setError(err); reportActionError(err); }
+    } catch (err) { setError(err); }
     finally { setBusy(false); }
   }
 
@@ -157,14 +148,13 @@ function CreateSharedModal({
       open
       onClose={onClose}
       size="lg"
-      title={slot ? `${tr("Set up")} ${slot.label_en}` : tr("Set up a shared mailbox")}
+      title={slot ? tv("Set Up {{name}}", { name: localLabel(slot) }) : tr("New Shared Mailbox")}
       description={slot?.description_en || tr("A team address several people work together.")}
     >
       <form className="space-y-3" onSubmit={submit}>
         <Field
           label={tr("Address")}
           required
-          hint={slot ? `${tr("Usually")} ${slot.suggested_local_part}@yourcompany.cm` : undefined}
         >
           <div className="flex gap-2">
             <Input
@@ -174,7 +164,7 @@ function CreateSharedModal({
               type="email"
             />
             <Button type="button" variant="outline" onClick={preset} disabled={!f.email_address || busy}>
-              {tr("cPanel settings")}
+              {tr("cPanel Settings")}
             </Button>
           </div>
         </Field>
@@ -193,7 +183,7 @@ function CreateSharedModal({
         {error != null && (<><ErrorState message={errMsg(error)} /><SmtpErrorGuide err={error} /></>)}
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>{tr("Cancel")}</Button>
-          <Button type="submit" loading={busy} disabled={busy || !smtpSignInReady(smtpAuth)}>{tr("Create and test")}</Button>
+          <Button type="submit" loading={busy} disabled={busy || !smtpSignInReady(smtpAuth)}>{tr("Create and Test")}</Button>
         </div>
       </form>
     </Modal>
@@ -210,6 +200,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
   // Who may work a mailbox, and changing it, are company mail administration:
   // MOD-72 `approve` (the list is administration too, so it is not offered below it).
   const can = useCan("MOD-72");
+  const [confirm, confirmDialog] = useConfirm();
 
   const chosen = new Set((members.data || []).map((m) => m.user_id));
 
@@ -222,7 +213,18 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
     finally { setBusy(false); }
   }
 
-  async function remove(userId: string) {
+  /* Ask first (audit S18): one press took somebody's access to a team's mail
+   * away, with nothing to say whose or what it meant. */
+  async function remove(m: api.MailboxMember) {
+    const ok = await confirm({
+      title: tv("Remove {{name}} from {{address}}?", { name: m.full_name || m.email || tr("this person"), address: mailbox.email_address }),
+      body: tr("They stop seeing this mailbox and can no longer send from it. Their mail already sent stays. You can add them again later."),
+      confirmLabel: tr("Remove Access"),
+      cancelLabel: tr("Keep Access"),
+      destructive: true,
+    });
+    if (!ok) return;
+    const userId = m.user_id;
     setBusy(true); setError(null);
     try {
       await api.revokeMember(mailbox.email_connection_id, userId);
@@ -236,9 +238,10 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
       open
       onClose={onClose}
       size="lg"
-      title={`${tr("Who Can Work")} ${mailbox.email_address}`}
+      title={tv("People: {{address}}", { address: mailbox.email_address })}
       description={tr("Reading a team's mail and sending as it are different rights.")}
     >
+      {confirmDialog}
       <div className="space-y-4">
         {can("approve") && (
           <>
@@ -251,7 +254,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
             </Field>
 
             <EmployeePicker
-              label={tr("Add someone")}
+              label={tr("Add Someone")}
               placeholder={tr("Search by name or job title…")}
               exclude={chosen}
               requireAccount
@@ -266,8 +269,9 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
 
         <div>
           <div className="micro mb-1">
-            {(members.data || []).length}{" "}
-            {(members.data || []).length === 1 ? tr("person") : tr("people")} {tr("with access")}
+            {(members.data || []).length === 1
+              ? tr("1 person with access")
+              : tv("{{n}} people with access", { n: (members.data || []).length })}
           </div>
           <ul className="divide-y divide-border rounded-lg border border-border">
             {(members.data || []).map((m) => (
@@ -281,7 +285,7 @@ export function MembersModal({ mailbox, onClose }: { mailbox: api.Mailbox; onClo
                 <div className="flex items-center gap-2">
                   <Pill tone={m.member_role === "VIEWER" ? "mute" : "blue"}>{tr(ROLE_LABEL[m.member_role])}</Pill>
                   {can("approve") && (
-                    <Button type="button" variant="outline" onClick={() => remove(m.user_id)} disabled={busy}>
+                    <Button type="button" variant="outline" onClick={() => void remove(m)} disabled={busy}>
                       {tr("Remove")}
                     </Button>
                   )}
@@ -332,25 +336,28 @@ function LimitsModal({ mailbox, onClose, onDone }: { mailbox: api.Mailbox; onClo
     <Modal
       open
       onClose={onClose}
-      title={`${tr("Limits for")} ${mailbox.email_address}`}
+      title={tv("Limits: {{address}}", { address: mailbox.email_address })}
       description={tr("Leave a field empty to use the company default.")}
     >
       <form className="space-y-3" onSubmit={submit}>
-        <div className="rounded-lg border border-border bg-card/40 px-3 py-2 text-sm">
-          {tr("Most shared hosts, cPanel included,")} <strong>{tr("suspend")}</strong>{" "}
-          {tr("a mailbox that sends more than its hourly allowance. Praxis holds anything over the limit for the next hour and tells the sender when it will go, rather than letting the host cut the mailbox off.")}
+        <div className="flex items-center gap-1.5">
+          <span className="micro">{tr("Sending Limits")}</span>
+          {/* Behind the ⓘ (audit S15): why the limit exists is wanted once. */}
+          <InfoHint label={tr("About sending limits")}>
+            {tr("Most shared hosts, cPanel included, suspend a mailbox that sends more than its hourly allowance. Anything over the limit is held for the next hour and the sender is told when it will go, rather than letting the host cut the mailbox off.")}
+          </InfoHint>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={tr("Per Hour")} hint={eff ? `${tr("Company default")} ${eff.send_limit_hourly}` : undefined}>
-            <Input value={String(f.send_limit_hourly)} inputMode="numeric"
+          <Field label={tr("Per Hour")}>
+            <Input value={String(f.send_limit_hourly)} inputMode="numeric" placeholder={eff ? String(eff.send_limit_hourly) : undefined}
               onChange={(e) => setF((s) => ({ ...s, send_limit_hourly: e.target.value }))} />
           </Field>
-          <Field label={tr("Per Day")} hint={eff ? `${tr("Company default")} ${eff.send_limit_daily}` : undefined}>
-            <Input value={String(f.send_limit_daily)} inputMode="numeric"
+          <Field label={tr("Per Day")}>
+            <Input value={String(f.send_limit_daily)} inputMode="numeric" placeholder={eff ? String(eff.send_limit_daily) : undefined}
               onChange={(e) => setF((s) => ({ ...s, send_limit_daily: e.target.value }))} />
           </Field>
-          <Field label={tr("History to Sync (Days)")} hint={eff ? `${tr("Company default")} ${eff.sync_depth_days}` : undefined}>
-            <Input value={String(f.sync_depth_days)} inputMode="numeric"
+          <Field label={tr("History to Sync (Days)")}>
+            <Input value={String(f.sync_depth_days)} inputMode="numeric" placeholder={eff ? String(eff.sync_depth_days) : undefined}
               onChange={(e) => setF((s) => ({ ...s, sync_depth_days: e.target.value }))} />
           </Field>
         </div>
@@ -385,12 +392,13 @@ function HandoverModal({
   }
 
   return (
-    <Modal open onClose={onClose} title={`${tr("Hand over")} ${mailbox.email_address}`}
+    <Modal open onClose={onClose} title={tv("Hand Over {{address}}", { address: mailbox.email_address })}
       description={tr("Turns one person's mailbox into a team one.")}>
       <form className="space-y-3" onSubmit={submit}>
         <div className="rounded-lg border border-[rgb(var(--warn))]/40 bg-[rgb(var(--warn))]/5 px-3 py-2 text-sm">
-          {tr("This takes")} <strong>{mailbox.owner_name || tr("one person")}</strong>&apos;s{" "}
-          {tr("correspondence and makes it visible to a team. It is the right thing when somebody leaves and a colleague has to answer their clients, and the wrong thing to do by accident, so it is recorded on the audit trail with your name against it.")}
+          {mailbox.owner_name
+            ? tv("This makes {{name}}'s correspondence visible to a team. It is right when somebody leaves and a colleague has to answer their clients, and wrong to do by accident, so it is recorded on the audit trail with your name against it.", { name: mailbox.owner_name })
+            : tr("This makes one person's correspondence visible to a team. It is right when somebody leaves and a colleague has to answer their clients, and wrong to do by accident, so it is recorded on the audit trail with your name against it.")}
         </div>
         <Field
           label={tr("Team Address It Becomes")}
@@ -398,14 +406,14 @@ function HandoverModal({
           aboutLabel={tr("About the team address")}
         >
           <Select value={key} onChange={(e) => setKey(e.target.value)}>
-            <option value="">{tr("— none —")}</option>
-            {free.map((c) => <option key={c.catalogue_key} value={c.catalogue_key}>{c.label_en}</option>)}
+            <option value="">{tr("None")}</option>
+            {free.map((c) => <option key={c.catalogue_key} value={c.catalogue_key}>{localLabel(c)}</option>)}
           </Select>
         </Field>
         {error != null && <ErrorState message={errMsg(error)} />}
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>{tr("Cancel")}</Button>
-          <Button type="submit" loading={busy} disabled={busy}>{tr("Hand it over")}</Button>
+          <Button type="submit" loading={busy} disabled={busy}>{tr("Hand Over")}</Button>
         </div>
       </form>
     </Modal>
@@ -470,16 +478,18 @@ export function MailboxesTab({
    * used to fire on one click of a button sitting beside three harmless ones. */
   async function archive(m: api.Mailbox) {
     const ok = await confirm({
-      title: `${tr("Retire")} ${m.email_address}?`,
+      title: tv("Retire {{address}}?", { address: m.email_address }),
       body: tr("It stops syncing and nobody can send from it. The mail already here stays."),
-      confirmLabel: tr("Retire mailbox"),
-      cancelLabel: tr("Keep it"),
+      confirmLabel: tr("Retire Mailbox"),
+      cancelLabel: tr("Keep It"),
       destructive: true,
     });
     if (!ok) return;
     setError(null);
     try { await api.archiveMailbox(m.email_connection_id); reload(); }
-    catch (err) { setError(err); reportActionError(err); }
+    // Said once, in the section (audit S16): it was the banner here AND the
+    // shell's banner at the top of the page.
+    catch (err) { setError(err); }
   }
 
   const canEdit = (m: api.Mailbox) =>
@@ -508,7 +518,7 @@ export function MailboxesTab({
       render: (m) =>
         m.status === "CONNECTED"
           ? <HealthPill health={m.health} showReason />
-          : <Pill tone={statusTone(m.status)}>{m.status}</Pill>,
+          : <StatusPill status={m.status} />,
     },
     {
       key: "member_count", label: tr("People"),
@@ -579,7 +589,7 @@ export function MailboxesTab({
                   title={c.description_en || undefined}
                   className="rounded-lg border border-dashed border-border px-3 py-2 text-left text-sm transition-colors hover:border-primary hover:bg-accent"
                 >
-                  <div className="font-medium">{c.label_en}</div>
+                  <div className="font-medium">{localLabel(c)}</div>
                   <div className="micro text-muted-foreground">{c.suggested_local_part}@…</div>
                 </button>
               ))}
@@ -613,7 +623,7 @@ export function MailboxesTab({
             department: choosing?.department ?? null,
             label: choosing?.label_en ?? null,
           }}
-          title={choosing ? `${tr("Set up")} ${choosing.label_en}` : tr("New Shared Mailbox")}
+          title={choosing ? tv("Set Up {{name}}", { name: localLabel(choosing) }) : tr("New Shared Mailbox")}
           description={choosing?.description_en || tr("A team address several people work together. First: where does this company's email live?")}
           onClose={() => setChoosing(undefined)}
           onChooseSmtp={() => { setCreating(choosing ?? null); setChoosing(undefined); }}
@@ -636,7 +646,7 @@ export function MailboxesTab({
             department: zoho.slot?.department ?? null,
             label: zoho.slot?.label_en ?? null,
           }}
-          title={zoho.slot ? `${tr("Set up")} ${zoho.slot.label_en}` : undefined}
+          title={zoho.slot ? tv("Set Up {{name}}", { name: localLabel(zoho.slot) }) : undefined}
           initialEmail={zoho.email}
           initialDisplayName={zoho.displayName}
           onClose={() => setZoho(null)}
@@ -703,7 +713,12 @@ function MailboxSettingsForm({
   onDone,
 }: {
   existing: api.Connection;
-  onDone: () => void;
+  /**
+   * Saved. `ok` is the test's verdict: the dialog closes on a pass and STAYS
+   * OPEN on a failure (audit S3), because the server saves and answers the
+   * failed test without throwing, and the dialog closed before it was read.
+   */
+  onDone: (ok: boolean) => void;
 }) {
   const [f, setF] = React.useState({
     email_address: existing?.email_address || "",
@@ -742,8 +757,10 @@ function MailboxSettingsForm({
       }));
       setHint(
         cfg.oauth_hint
-          ? `${cfg.oauth_hint === "google_gmail" ? "Google" : "Microsoft"}: ${tr("this address signs in with its provider, not a password.")}`
-          : `${tr("Settings from")} ${cfg.source}.`,
+          ? cfg.oauth_hint === "google_gmail"
+            ? tr("Google: this address signs in with Google, not a password.")
+            : tr("Microsoft: this address signs in with Microsoft, not a password.")
+          : tv("Settings from {{source}}.", { source: cfg.source }),
       );
     } catch (err) {
       setError(err);
@@ -773,8 +790,9 @@ function MailboxSettingsForm({
         ...smtpSignInBody(smtpAuth),
       };
       const r = await api.updateImapConnection(existing.email_connection_id, body);
-      setResult(r.test || { ok: r.status === "CONNECTED" });
-      onDone();
+      const test = r.test || { ok: r.status === "CONNECTED" };
+      setResult(test);
+      onDone(test.ok === true);
     } catch (err) {
       setError(err);
     } finally {
@@ -871,8 +889,8 @@ function MailboxSettingsForm({
           {result.ok ? (
             <span className="text-[rgb(var(--ok))]">✓ {tr("Connected")}</span>
           ) : (
-            <span className="text-[rgb(var(--bad))]">
-              ✗ {String(result.error || "Failed").slice(0, 90)}
+            <span className="text-[rgb(var(--bad))]" role="alert">
+              ✗ {tr("Saved, but the test failed:")} {String(result.error || tr("no reason was given")).slice(0, 160)}
             </span>
           )}
         </div>
@@ -903,7 +921,7 @@ function MailboxSettingsForm({
             !smtpSignInReady(smtpAuth, storedSmtpPassword)
           }
         >
-          {tr("Save & test")}
+          {tr("Save and Test")}
         </Button>
       </div>
     </form>
@@ -941,7 +959,10 @@ export function EditMailboxSettings({
         <MailboxSettingsForm
           key={existing.email_connection_id}
           existing={existing}
-          onDone={() => { onDone(); onClose(); }}
+          onDone={(ok) => {
+            onDone();
+            if (ok) onClose();
+          }}
         />
       )}
     </Modal>

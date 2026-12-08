@@ -22,10 +22,10 @@ const TONE: Record<string, Tone> = {
 
 const LABEL: Record<string, string> = {
   OK: "Healthy",
-  WARN: "Needs a look",
-  DOWN: "Not working",
-  PENDING: "Not verified",
-  SYNCING: "Waiting for first sync",
+  WARN: "Needs a Look",
+  DOWN: "Not Working",
+  PENDING: "Not Verified",
+  SYNCING: "Waiting for First Sync",
   OFF: "Paused",
   ARCHIVED: "Retired",
 };
@@ -62,4 +62,30 @@ export function HealthPill({
       <span className="micro text-muted-foreground">{health.reason}</span>
     </span>
   );
+}
+
+const STATUS_TONE: Record<string, Tone> = {
+  CONNECTED: "ok",
+  PENDING: "warn",
+  ERROR: "bad",
+  DISABLED: "mute",
+  ARCHIVED: "mute",
+};
+
+/**
+ * A connection's stored status in words (audit S8, 09/12/2026). "PENDING",
+ * "ERROR" and "ARCHIVED" were printed as the database spells them. The words
+ * are HealthPill's own, so a mailbox reads the same in both pills.
+ */
+const STATUS_LABEL: Record<string, string> = {
+  CONNECTED: "Connected",
+  PENDING: "Not Verified",
+  ERROR: "Not Working",
+  DISABLED: "Paused",
+  ARCHIVED: "Retired",
+};
+
+export function StatusPill({ status }: { status?: string | null }) {
+  const key = String(status || "").toUpperCase();
+  return <Pill tone={STATUS_TONE[key] || "bad"}>{tr(STATUS_LABEL[key] || "Not Working")}</Pill>;
 }

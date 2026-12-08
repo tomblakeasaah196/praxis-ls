@@ -385,7 +385,7 @@ test("dial → the offer goes out → real media connects → hang-up closes it"
   await page.getByRole("button", { name: "Start a voice call" }).first().click();
   // PR-6 (O4): in the call's own conversation the call is the thread strip;
   // the full call screen (timer, quality, microphone) is one tap away.
-  await page.getByRole("button", { name: "Open the call" }).click();
+  await page.getByRole("button", { name: "Open the Call" }).click();
   await expect(page.getByText("Calling…")).toBeVisible();
   await expect(page.getByText(PARTNER.name).first()).toBeVisible();
 
@@ -420,7 +420,7 @@ test("dial → the offer goes out → real media connects → hang-up closes it"
   await expect(page.getByText("Your microphone is on")).toBeVisible();
 
   // Hang up: server row first, overlay gone after.
-  await page.getByRole("button", { name: "End call" }).click();
+  await page.getByRole("button", { name: "End Call" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 10_000 });
   expect(comms.sawHangup()).toBe(true);
 });
@@ -480,7 +480,7 @@ test("a call survives the tab going to the background and coming back", async ({
   await page.getByRole("button", { name: "Start a voice call" }).first().click();
   // PR-6 (O4): in the call's own conversation the call is the thread strip;
   // the full call screen (timer, quality, microphone) is one tap away.
-  await page.getByRole("button", { name: "Open the call" }).click();
+  await page.getByRole("button", { name: "Open the Call" }).click();
   const offer = (await comms.next("call:offer")) as { callId: string; sdp: string };
   const answerSdp = await createCallee(page, offer.sdp);
   comms.tell("call:accepted", { call_id: "call-e2e-1", by: { user_id: PARTNER.user_id } });
@@ -515,7 +515,7 @@ test("a call survives the tab going to the background and coming back", async ({
   await expect(page.getByText("Your microphone is on")).toBeVisible();
 
   // And it still ends the normal way.
-  await page.getByRole("button", { name: "End call" }).click();
+  await page.getByRole("button", { name: "End Call" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 10_000 });
   expect(comms.sawHangup()).toBe(true);
 });
@@ -555,7 +555,7 @@ test("an expired push opens the redial path, not a ring for a call that is over"
   await expect(page.getByText("That call has already ended")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Call again" }).click();
+  await page.getByRole("button", { name: "Call Again" }).click();
   await expect(page.getByText("Calling…")).toBeVisible({ timeout: 10_000 });
   const offer = (await comms.next("call:offer")) as { sdp: string };
   expect(offer.sdp).toContain("v=0");
@@ -597,7 +597,7 @@ test("every recorded part decodes on its own (audit A3)", async ({ page }) => {
   await page.getByRole("button", { name: "Start a voice call" }).first().click();
   // PR-6 (O4): in the call's own conversation the call is the thread strip;
   // the full call screen (timer, quality, microphone) is one tap away.
-  await page.getByRole("button", { name: "Open the call" }).click();
+  await page.getByRole("button", { name: "Open the Call" }).click();
   const offer = (await comms.next("call:offer")) as { callId: string; sdp: string };
   const answerSdp = await createCallee(page, offer.sdp);
   comms.tell("call:accepted", { call_id: "call-e2e-1", by: { user_id: PARTNER.user_id } });
@@ -620,7 +620,7 @@ test("every recorded part decodes on its own (audit A3)", async ({ page }) => {
     await expect.poll(() => comms.recordedParts().length, { timeout: 10_000 }).toBe(i);
   }
   await page.waitForTimeout(1500);
-  await page.getByRole("button", { name: "End call" }).click();
+  await page.getByRole("button", { name: "End Call" }).click();
   await expect.poll(() => comms.completes().length, { timeout: 15_000 }).toBe(1);
 
   const parts = comms.recordedParts();
@@ -649,10 +649,10 @@ test("the summary link opens the conversation with the draft pinned above the co
 
   await page.goto("/comms?channel=ch-e2e-1&summary=call-e2e-1");
 
-  const pinned = page.getByRole("region", { name: "Call summary: Review & send" });
+  const pinned = page.getByRole("region", { name: "Call Summary: Review & Send" });
   await expect(pinned).toBeVisible();
   await expect(pinned.getByLabel("Summary", { exact: true })).toHaveValue("We agreed the Friday delivery.");
-  await expect(pinned.getByRole("button", { name: /Send to conversation/ })).toBeVisible();
+  await expect(pinned.getByRole("button", { name: /Send to Conversation/ })).toBeVisible();
   await expect(pinned.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-expanded", "true");
 
   // Above the composer, not over the thread or in a floating panel, and the
@@ -666,7 +666,7 @@ test("the summary link opens the conversation with the draft pinned above the co
 
   // Collapsing keeps it pinned, and takes ?summary= off the address.
   await pinned.getByRole("button", { name: "Hide" }).click();
-  await expect(pinned.getByRole("button", { name: "Review & send" })).toBeVisible();
+  await expect(pinned.getByRole("button", { name: "Review & Send" })).toBeVisible();
   await expect(page).not.toHaveURL(/summary=/);
 });
 
@@ -722,7 +722,7 @@ async function connectTwo(d: Awaited<ReturnType<typeof twoDevices>>) {
   await d.callee.goto("/comms");
   await d.caller.getByRole("button", { name: "Start a voice call" }).first().click();
   await expect(d.caller.getByText("Calling…")).toBeVisible();
-  await d.caller.getByRole("button", { name: "Open the call" }).click();
+  await d.caller.getByRole("button", { name: "Open the Call" }).click();
   // The caller's offer (and its candidates) reach the callee while it rings.
   await d.a.next("call:offer");
   d.b.tell("call:ringing", { call_id: "call-e2e-1", group_id: CHANNEL.group_id, from: { user_id: "u-1", name: "Ops Lead" }, ring_timeout_s: 60 });
@@ -743,7 +743,7 @@ test("two devices: a call connects with the real app on both ends (E1–E3)", as
     await expect(d.caller.getByText("Your microphone is on")).toBeVisible();
     await expect(d.callee.getByText("Your microphone is on")).toBeVisible();
 
-    await d.caller.getByRole("button", { name: "End call" }).click();
+    await d.caller.getByRole("button", { name: "End Call" }).click();
     d.b.tell("call:ended", { call_id: "call-e2e-1", status: "ENDED", reason: "hangup" });
     await expect(d.caller.getByRole("dialog")).toHaveCount(0, { timeout: 10_000 });
     await expect(d.callee.getByRole("dialog")).toHaveCount(0, { timeout: 10_000 });
@@ -766,7 +766,7 @@ test("two devices: the callee's network drops for a few seconds and the call car
     await expect(d.callee.getByText("Could not connect the call")).toHaveCount(0);
     await expect(d.callee.getByText("The call was lost: the connection ended")).toHaveCount(0);
     await expect(d.callee.getByText("Reconnecting…")).toHaveCount(0, { timeout: 25_000 });
-    await d.callee.getByRole("button", { name: "End call" }).click();
+    await d.callee.getByRole("button", { name: "End Call" }).click();
     await expect(d.callee.getByRole("dialog")).toHaveCount(0, { timeout: 10_000 });
     expect(d.b.sawHangup()).toBe(true);
   } finally {

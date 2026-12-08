@@ -81,7 +81,7 @@ describe("the choice is on the admin mailbox form", () => {
     await openEditor(CONN);
     expect(await screen.findByText("Sending (SMTP) Sign-in")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Same as IMAP/ })).toBeChecked();
-    expect(screen.getByRole("radio", { name: /Use different credentials/ })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: /Use Different Credentials/ })).not.toBeChecked();
   });
 
   it("keeps the credential fields out of the way until they are chosen", async () => {
@@ -97,7 +97,7 @@ describe("the choice is on the admin mailbox form", () => {
   it("reveals the username and password when different credentials are chosen", async () => {
     const user = await openEditor(CONN);
     await screen.findByText("Sending (SMTP) Sign-in");
-    await user.click(screen.getByRole("radio", { name: /Use different credentials/ }));
+    await user.click(screen.getByRole("radio", { name: /Use Different Credentials/ }));
     expect(await screen.findByText("SMTP Username")).toBeInTheDocument();
     expect(screen.getByText("SMTP Password")).toBeInTheDocument();
   });
@@ -108,7 +108,7 @@ describe("the choice is on the admin mailbox form", () => {
     const user = await openEditor(CONN);
     await screen.findByText("Sending (SMTP) Sign-in");
     expect(firstByText("SMTP Host")).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: /Use different credentials/ }));
+    await user.click(screen.getByRole("radio", { name: /Use Different Credentials/ }));
     expect(firstByText("SMTP Host")).toBeInTheDocument();
     expect(firstByText("SMTP Port")).toBeInTheDocument();
   });
@@ -116,8 +116,8 @@ describe("the choice is on the admin mailbox form", () => {
   it("will not submit a separate sign-in that is missing half of itself", async () => {
     const user = await openEditor(CONN);
     await screen.findByText("Sending (SMTP) Sign-in");
-    await user.click(screen.getByRole("radio", { name: /Use different credentials/ }));
-    expect(screen.getByRole("button", { name: /Save & test/ })).toBeDisabled();
+    await user.click(screen.getByRole("radio", { name: /Use Different Credentials/ }));
+    expect(screen.getByRole("button", { name: /Save and Test/ })).toBeDisabled();
   });
 });
 
@@ -127,7 +127,7 @@ describe("reopening a mailbox that already sends through a relay", () => {
   it("comes back in separate mode with the username filled in", async () => {
     await openEditor(RELAY_CONN);
     expect(await screen.findByText("Sending (SMTP) Sign-in")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Use different credentials/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Use Different Credentials/ })).toBeChecked();
     expect(await screen.findByDisplayValue("smtp2go-user")).toBeInTheDocument();
   });
 
@@ -138,7 +138,7 @@ describe("reopening a mailbox that already sends through a relay", () => {
     await openEditor(RELAY_CONN);
     expect(await screen.findByText("Leave blank to keep the current SMTP password."))
       .toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Save & test/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Save and Test/ })).toBeEnabled();
   });
 
   it("a mailbox with only the presence boolean still reopens in the right mode", async () => {
@@ -147,7 +147,7 @@ describe("reopening a mailbox that already sends through a relay", () => {
     // that would offer to delete a working credential.
     await openEditor({ ...CONN, has_smtp_credentials: true, smtp_user: "smtp2go-user" });
     await screen.findByText("Sending (SMTP) Sign-in");
-    expect(screen.getByRole("radio", { name: /Use different credentials/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Use Different Credentials/ })).toBeChecked();
   });
 
   it("switching back to Same as IMAP hides the fields and is submittable at once", async () => {
@@ -156,7 +156,7 @@ describe("reopening a mailbox that already sends through a relay", () => {
     await screen.findByText("Sending (SMTP) Sign-in");
     await user.click(screen.getByRole("radio", { name: /Same as IMAP/ }));
     expect(screen.queryByText("SMTP Username")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Save & test/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Save and Test/ })).toBeEnabled();
   });
 });
 
@@ -183,7 +183,7 @@ describe("the personal connect wizard", () => {
       },
     });
     await user.click(await screen.findByRole("button", { name: /Connect my mailbox/i }));
-    await user.click(await screen.findByRole("button", { name: /Use a custom domain \(SMTP\)/i }));
+    await user.click(await screen.findByRole("button", { name: /Use Your Own Mail Server/i }));
     await user.type(screen.getByPlaceholderText("you@yourcompany.cm"), "ops@jbspraxis.com");
     await user.click(screen.getByRole("button", { name: /I will type the settings/i }));
     return user;
@@ -200,11 +200,11 @@ describe("the personal connect wizard", () => {
   it("reveals the relay credentials and blocks the step until both are given", async () => {
     const user = await openWizardStepTwo();
     await screen.findByText("Sending (SMTP) Sign-in");
-    await user.click(screen.getByRole("radio", { name: /Use different credentials/ }));
+    await user.click(screen.getByRole("radio", { name: /Use Different Credentials/ }));
     expect(await screen.findByText("SMTP Username")).toBeInTheDocument();
     // On a CREATE there is no stored password to keep, so a blank one is a real
     // gap rather than a convention.
-    expect(screen.getByRole("button", { name: /Connect and test/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Connect and Test/ })).toBeDisabled();
   });
 });
 

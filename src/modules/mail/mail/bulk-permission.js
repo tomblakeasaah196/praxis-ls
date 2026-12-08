@@ -37,8 +37,6 @@ const BULK_OP_ACTION = Object.freeze({
   star: "edit",
   unstar: "edit",
   move: "edit",
-  label: "edit",
-  unlabel: "edit",
   delete: "delete",
 });
 

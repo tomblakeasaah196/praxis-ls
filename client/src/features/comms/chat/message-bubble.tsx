@@ -55,12 +55,8 @@ import { MessageText } from "./message-text";
 import { LinkCards } from "./link-card";
 import type { LinkPreview } from "@/lib/smartcomm-api";
 import { useCan } from "@/lib/route-access";
-
-
-function timeShort(iso?: string | null) {
-  if (!iso) return "";
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
+// "14:02", en-GB and 24 hours, the same as the call lines (audit K15).
+import { timeShort } from "./timeline";
 
 /** Where a message of the reader's own stands. `SENDING`/`FAILED` are local:
  *  the server has not answered yet, or answered with an error. */
@@ -166,7 +162,7 @@ export function MessageBubble({
    * A message the server has not confirmed yet: drawn from the thread's local
    * copy, with no actions, and with Retry and Delete once it has failed.
    */
-  pending?: { state: "SENDING" | "FAILED"; onRetry: () => void; onDiscard: () => void } | null;
+  pending?: { state: "SENDING" | "FAILED"; reason?: string; onRetry: () => void; onDiscard: () => void } | null;
 }) {
   const toast = useToast();
   const [confirm, confirmElement] = useConfirm();
@@ -196,9 +192,11 @@ export function MessageBubble({
   async function remove() {
     const ok = await confirm({
       title: tr("Delete this message for everyone?"),
-      body: tr("It will be replaced by “This message was deleted” in the conversation. Certified exports of this channel keep a record that a message was here."),
-      confirmLabel: tr("Delete message"),
-      cancelLabel: tr("Keep it"),
+      // Plain words (audit K17): it used to name "certified exports of this
+      // channel", which no screen offers.
+      body: tr("Everyone in the conversation will see “This message was deleted” in its place."),
+      confirmLabel: tr("Delete Message"),
+      cancelLabel: tr("Keep It"),
       destructive: true,
     });
     if (!ok) return;
@@ -226,15 +224,16 @@ export function MessageBubble({
       // Chat is real in both modes, so its files go to the LIVE vault even from
       // TEST (smartcomm.env.js). Said so in TEST, where a person would otherwise
       // look for the file in the TEST vault and not find it.
+      // One name for it everywhere (audit K19): the Vault.
       const inTest = tokenStore.getEnv() === "sandbox";
       toast.success(
         res.already
-          ? inTest ? tr("Already in LIVE documents.") : tr("Already in the vault.")
-          : inTest ? tr("Saved to LIVE documents.") : tr("Saved to the document vault."),
+          ? inTest ? tr("Already in the LIVE Vault.") : tr("Already in the Vault.")
+          : inTest ? tr("Saved to the LIVE Vault.") : tr("Saved to the Vault."),
       );
       onChanged();
     } catch (e) {
-      toast.error(errMsg(e) || tr("Couldn't save that to the vault."));
+      toast.error(errMsg(e) || tr("Couldn't save that to the Vault."));
     }
   }
 
@@ -368,7 +367,7 @@ export function MessageBubble({
               )}
               {/* @access:open a star is the reader's own bookmark: POST /messages/:id/star needs only Chat view. */}
               <DropdownItem onSelect={toggleStar}>
-                {message.starred_by_me ? tr("Remove star") : tr("Star")}
+                {message.starred_by_me ? tr("Remove Star") : tr("Star")}
               </DropdownItem>
               {mine && onInfo && (
                 <DropdownItem onSelect={() => onInfo(message)}>{tr("Message Info")}</DropdownItem>
@@ -416,7 +415,7 @@ export function MessageBubble({
               <span className="line-clamp-2 break-words">
                 {repliedTo.deleted_at
                   ? tr("This message was deleted")
-                  : repliedTo.body || tr("(attachment)")}
+                  : repliedTo.body || tr("Attachment")}
               </span>
             </div>
           )}
@@ -429,7 +428,9 @@ export function MessageBubble({
                 <div className={cn(message.body && "mb-1.5")}>
                   <Attachments
                     attachments={attachments}
-                    onPromote={promote}
+                    // Save to Vault files the photo as a document everyone with
+                    // the Vault sees: `edit` on Chat, as the route asks (K5).
+                    onPromote={can("edit") ? promote : undefined}
                     // Both bubbles are now a tint of the accent over the theme's
                     // base surface (see .msg-bubble--mine/--theirs), so children
                     // read on a SURFACE in both cases — which also retires the old
@@ -465,6 +466,9 @@ export function MessageBubble({
         {pending?.state === "FAILED" && (
           <div className="mt-1 flex items-center gap-2 text-[11px]" role="status">
             <span className="font-medium text-destructive">{tr("Not sent")}</span>
+            {/* Why, in the server's words (audit K18): a refusal is not a
+                dropped network, and Retry will not fix it. */}
+            {pending.reason && <span className="text-muted-foreground">{pending.reason}</span>}
             <button
               type="button"
               onClick={pending.onRetry}

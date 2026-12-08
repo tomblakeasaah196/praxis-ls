@@ -161,6 +161,33 @@ describe("tab gating", () => {
     expect(screen.getByText("signature templates")).toBeInTheDocument();
   });
 
+  test("WITHOUT MAIL, ONLY MY SIGNATURE: no mailbox, no Company Mail, and nothing asked of Mail (owner, 09/12/2026)", async () => {
+    // Operations and Finance hold Email Setup (MOD-64S) and not Mail (MOD-72):
+    // the tab opened on "No permission for MOD-72.view".
+    caps.mockResolvedValue({ can_view: true, can_create: true, can_edit: true, can_administer: true, is_ceo: false });
+    render(
+      <ShellContext.Provider
+        value={{
+          access: { modules: ["MOD-64S"], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-64S": ["view", "create"] } },
+          ready: true,
+          resolved: true,
+          prefs: EMPTY_SHELL_PREFS,
+          setPrefs: () => {},
+          grantNotice: null,
+          dismissGrantNotice: () => {},
+        }}
+      >
+        <CommsSetupPage />
+      </ShellContext.Provider>,
+    );
+    expect(await screen.findByRole("heading", { name: "My Signature" })).toBeInTheDocument();
+    expect(screen.getByText("my signature card")).toBeInTheDocument();
+    expect(screen.queryByText("My mailbox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Company Mail")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: /email setup sections/i })).not.toBeInTheDocument();
+    expect(caps).not.toHaveBeenCalled();
+  });
+
   test("while capabilities are unknown, nothing admin-only is offered", () => {
     // Over-offering for a frame and then retracting is worse than a tab
     // appearing a moment later.

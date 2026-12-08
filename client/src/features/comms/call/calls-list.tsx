@@ -68,7 +68,7 @@ export function CallsListPage() {
       description={tr("Your calls, newest first. Open one to review its summary and transcript.")}
       action={
         <AccessLink to="/settings/calls" className="text-sm text-primary-ink hover:underline">
-          {tr("Call settings")}
+          {tr("Call Settings")}
         </AccessLink>
       }
       columns={columns}

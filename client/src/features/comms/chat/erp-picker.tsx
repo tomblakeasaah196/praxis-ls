@@ -18,10 +18,12 @@ import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
-import { money, dateDmy } from "@/lib/format";
+import { money, dateDmy, enumLabel } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
+import { useHoldsModule } from "@/lib/route-access";
 import * as api from "@/lib/smartcomm-api";
 import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
 
@@ -43,12 +45,15 @@ function useFocusOnMount<T extends HTMLElement>() {
   return ref;
 }
 
-const KINDS: { key: ErpKind; label: string }[] = [
-  { key: "INVOICE", label: "Invoices" },
-  { key: "DOSSIER", label: "Files" },
-  { key: "CLIENT", label: "Clients" },
-  { key: "PURCHASE_ORDER", label: "Purchase Orders" },
-  { key: "SUPPLIER_INVOICE", label: "Supplier Invoices" },
+/** Each kind and the module that gates it on the server
+ *  (smartcomm.erp.service.js MODULE_FOR). An invoice is either kind of
+ *  invoice: final (MOD-51) or proforma (MOD-50). */
+const KINDS: { key: ErpKind; label: string; modules: string[] }[] = [
+  { key: "INVOICE", label: "Invoices", modules: ["MOD-51", "MOD-50"] },
+  { key: "DOSSIER", label: "Files", modules: ["MOD-29"] },
+  { key: "CLIENT", label: "Clients", modules: ["MOD-03"] },
+  { key: "PURCHASE_ORDER", label: "Purchase Orders", modules: ["MOD-60"] },
+  { key: "SUPPLIER_INVOICE", label: "Supplier Invoices", modules: ["MOD-61"] },
 ];
 
 export function ErpPicker({
@@ -68,6 +73,10 @@ export function ErpPicker({
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const searchRef = useFocusOnMount<HTMLInputElement>();
+  // Only the kinds this reader may open (audit K20): a chip for invoices to a
+  // role without invoices filtered to nothing, forever.
+  const holds = useHoldsModule();
+  const offered = KINDS.filter((k) => k.modules.some(holds));
 
   // Debounced, and the in-flight request is abandoned when a newer one starts:
   // without that, a fast typist gets results for "SLA" arriving after results
@@ -121,8 +130,8 @@ export function ErpPicker({
           ref={searchRef}
         />
 
-        <div className="flex flex-wrap gap-1.5">
-          {KINDS.map((k) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {offered.map((k) => (
             <button
               key={k.key}
               type="button"
@@ -138,6 +147,10 @@ export function ErpPicker({
               {tr(k.label)}
             </button>
           ))}
+          {/* Behind the ⓘ (audit K9), a sibling of the chips it explains. */}
+          <InfoHint label={tr("About record cards")} className="ml-auto">
+            {tr("The card reads live: whoever you send it to sees the record as it stands when they open it, and only if they have access to it.")}
+          </InfoHint>
         </div>
 
         <div className="max-h-[320px] min-h-[160px] overflow-y-auto rounded-lg border border-border">
@@ -169,7 +182,8 @@ export function ErpPicker({
                         {c.title || c.ref}
                       </span>
                       <span className="block truncate text-micro text-muted-foreground">
-                        {[c.subtitle, c.status ? c.status.replace(/_/g, " ").toLowerCase() : null]
+                        {/* The status in words, translated (audit K10). */}
+                        {[c.subtitle, c.status ? tr(enumLabel(c.status)) : null]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
@@ -190,10 +204,6 @@ export function ErpPicker({
             </ul>
           )}
         </div>
-
-        <p className="text-micro text-muted-foreground">
-          {tr("The card reads live: whoever you send it to sees the record as it stands when they open it, and only if they have access to it.")}
-        </p>
       </div>
 
       <div className="mt-4 flex justify-end">
@@ -201,5 +211,5 @@ export function ErpPicker({
       </div>
     </>
   );
-  return embedded ? content : <Dialog open={open} onClose={onClose} title={tr("Attach a record")} size="md">{content}</Dialog>;
+  return embedded ? content : <Dialog open={open} onClose={onClose} title={tr("Attach Record")} size="md">{content}</Dialog>;
 }

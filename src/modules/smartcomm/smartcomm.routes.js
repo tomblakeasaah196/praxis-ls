@@ -81,10 +81,18 @@ const edit = requirePermission(M, "edit");
 router.get("/channels", view, c.listChannels);
 router.post("/channels", create, v.channel, c.createChannel);
 router.get("/channels/:id", view, c.getChannel);
+// Changing a group is `edit` AND, in the service, being the person who made it
+// (owner decision, 09/12/2026): rename, archive, add or remove people.
+router.patch("/channels/:id", edit, v.rename, c.rename);
 router.post("/channels/:id/archive", edit, v.flag, c.archive);
 router.get("/channels/:id/members", view, c.members);
 router.post("/channels/:id/members", edit, v.member, c.addMember);
 router.delete("/channels/:id/members/:userId", edit, c.removeMember);
+// Leaving is `view`, like the pin and the mute below: it ends only the
+// caller's OWN place in the group, and anyone may leave (owner decision,
+// 09/12/2026). Asking for a write grant would keep a read-only role in a group
+// it wants out of.
+router.post("/channels/:id/leave", view, c.leave);
 // Own-preference writes: per-user rows keyed on the caller. See the note above.
 router.post("/channels/:id/pin", view, v.flag, c.pin);
 router.post("/channels/:id/mute", view, v.flag, c.mute);
@@ -109,6 +117,11 @@ router.post("/channels/:id/media", create, singleFile("file"), v.mediaUpload, c.
 // Reading one attachment is a read of the conversation it belongs to. NOT the
 // unauthenticated /media/<key> static mount — see the controller.
 router.get("/media/:mediaId", view, c.mediaBytes);
+// A document sent in chat (a PDF, a spreadsheet: they are kept in the Vault).
+// Anyone in a conversation that carries it may download it, Vault or not
+// (owner decision, 09/12/2026, audit K1); the service checks the conversation.
+// The Vault stays closed to them otherwise.
+router.get("/files/:vaultId", view, c.chatFile);
 // "Save to vault" files a chat image as a real document, which is a write other
 // people see: it appears in the document register for everyone with vault
 // rights, and it is meant to.

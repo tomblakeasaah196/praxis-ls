@@ -47,7 +47,7 @@ export function GapsPanel({ gaps }: { gaps: SignatureGap[] }) {
               <span className="font-medium">{tr(g.label)}</span>
             )}
             <span className="text-muted-foreground">
-              {" — "}
+              {": "}
               {g.actionable
                 ? tr(g.hint)
                 : tr("Ask {owner}.").replace("{owner}", tr(g.owner))}

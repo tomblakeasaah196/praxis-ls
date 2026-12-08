@@ -354,8 +354,45 @@ describe("the search mini-language", () => {
 
   test("an unknown operator falls through to plain text", () => {
     const { filters, terms } = search.parseQuery("priority:high");
-    expect(filters.label).toBeNull();
+    expect(filters.client).toBeNull();
     expect(terms).toEqual(["priority:high"]);
+  });
+
+  test("label: is not an operator now that Mail has no labels (audit M7)", () => {
+    const { filters, terms } = search.parseQuery("label:urgent");
+    expect(filters).not.toHaveProperty("label");
+    expect(terms).toEqual(["label:urgent"]);
+  });
+
+  describe("dates are day first, or ISO, and nothing else (audit M2)", () => {
+    const day = (d) => d && d.toISOString().slice(0, 10);
+
+    test("after:03/07/2026 is the 3rd of July, not the 7th of March", () => {
+      expect(day(search.parseQuery("after:03/07/2026").filters.after)).toBe("2026-07-03");
+    });
+
+    test("before:13/07/2026 is a date, not a word", () => {
+      const { filters, terms } = search.parseQuery("before:13/07/2026");
+      expect(day(filters.before)).toBe("2026-07-13");
+      expect(terms).toEqual([]);
+    });
+
+    test("a single-digit day and month are read day first", () => {
+      expect(day(search.parseQuery("after:3/7/2026").filters.after)).toBe("2026-07-03");
+    });
+
+    test("ISO is accepted as it is", () => {
+      expect(day(search.parseQuery("after:2026-07-03").filters.after)).toBe("2026-07-03");
+    });
+
+    test.each(["07/31/2026", "31/02/2026", "2026/07/03", "July-3-2026", "2026-07-03T10:00", "3.7.2026"])(
+      "%s is not a date, so it is searched as text",
+      (v) => {
+        const { filters, terms } = search.parseQuery(`before:${v}`);
+        expect(filters.before).toBeNull();
+        expect(terms).toEqual([`before:${v}`]);
+      },
+    );
   });
 
   test("relative and absolute dates", () => {

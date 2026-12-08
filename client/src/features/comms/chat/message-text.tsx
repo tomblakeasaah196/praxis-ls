@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/react";
-import { Link } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { linkDetect } from "@praxis/shared";
 import { tr } from "@/lib/i18n";
 import { parseMessage } from "./message-format";
@@ -88,12 +89,21 @@ function MailLink({ link, mine }: { link: DetectedLink; mine: boolean }) {
 
 /** An in-app destination, as a chip. `label` is English surface copy from
  *  `linkDetect.APP_LABEL` and goes through `tr()` here, at the only place in the
- *  product that shows it. */
+ *  product that shows it.
+ *
+ *  A link only for a reader who can open it (rule seven, audit K6): for anyone
+ *  else the words stay, as plain text, and nothing promises a screen that
+ *  would answer "not part of your access". */
 function AppLink({ link, mine }: { link: DetectedLink; mine: boolean }) {
   const label = link.label ? tr(link.label) : null;
+  const canOpen = useCanOpenRoute();
+  // Denied: what the sender typed, with no chip, arrow or "opens in the app"
+  // (which AccessLink's own text fallback would keep, being our children).
+  if (!canOpen(link.href)) return <span className="break-all">{link.raw}</span>;
   return (
-    <Link
+    <AccessLink
       to={link.href}
+      whenDenied="text"
       onClick={(e) => e.stopPropagation()}
       className={
         mine
@@ -110,8 +120,8 @@ function AppLink({ link, mine }: { link: DetectedLink; mine: boolean }) {
       ) : (
         <span className="truncate break-all">{link.raw}</span>
       )}
-      {!label && <span className="sr-only">{tr("Open in Praxis")}</span>}
-    </Link>
+      {!label && <span className="sr-only">{tr("Opens in the app")}</span>}
+    </AccessLink>
   );
 }
 

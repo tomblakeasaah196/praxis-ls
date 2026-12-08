@@ -39,9 +39,10 @@ import { ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { tr } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
+import { InfoHint } from "@/components/ui/info-hint";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
-import { reportActionError } from "@/lib/action-error";
 
 /**
  * The brand colours, in words.
@@ -141,6 +142,9 @@ export function AccentRoles({
   onSaved?: () => void;
 }) {
   const toast = useToast();
+  // Reading the palette is MOD-70 `view`; saving it is `edit`
+  // (`PUT /mail/signature/templates/:id/palette`). Audit S4: offered, then refused.
+  const mayEdit = useCan("MOD-70")("edit");
   const { data, error, reload } = useResource(() => api.getSignaturePalette(), []);
   const [busy, setBusy] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -195,7 +199,6 @@ export function AccentRoles({
       reload();
       onSaved?.();
     } catch (err) {
-      reportActionError(err);
       setSaveError(errMsg(err));
     } finally {
       setBusy(false);
@@ -229,13 +232,15 @@ export function AccentRoles({
   return (
     <div className="lux-card space-y-4 p-4">
       <div>
-        <h2 className="text-sm font-semibold">{tr("Card colours")}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {tr("A brand colour from Appearance, or a custom colour for the signature alone.")}{" "}
-          <AccessLink className="underline" to="/settings/appearance">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <h2 className="text-sm font-semibold">{tr("Card Colours")}</h2>
+          <InfoHint label={tr("About card colours")}>
+            {tr("A brand colour from Appearance, or a custom colour for the signature alone.")}
+          </InfoHint>
+          <AccessLink className="ml-auto text-sm underline" to="/settings/appearance">
             {tr("Open Appearance")}
           </AccessLink>
-        </p>
+        </div>
       </div>
 
       {saveError && <ErrorState message={saveError} />}
@@ -279,7 +284,7 @@ export function AccentRoles({
                 layout="inline"
                 aria-label={tr(copy ? copy.title : r.role)}
                 value={chosen}
-                disabled={busy}
+                disabled={busy || !mayEdit}
                 onValueChange={(v) => setDraft((d) => ({ ...d, [r.role]: v as Choice }))}
                 options={options}
               />
@@ -315,14 +320,16 @@ export function AccentRoles({
             "Applies to everyone whose signature uses “{name}”.",
           ).replace("{name}", template.name)}
         </p>
-        {repointed.length > 0 && (
+        {mayEdit && repointed.length > 0 && (
           <Button size="sm" variant="outline" disabled={busy} onClick={resetAll}>
-            {tr("Back to brand defaults")}
+            {tr("Back to Brand Defaults")}
           </Button>
         )}
-        <Button size="sm" loading={busy} disabled={busy || !dirty} onClick={() => save(changes)}>
-          {tr("Save colours")}
-        </Button>
+        {mayEdit && (
+          <Button size="sm" loading={busy} disabled={busy || !dirty} onClick={() => save(changes)}>
+            {tr("Save Colours")}
+          </Button>
+        )}
       </div>
     </div>
   );

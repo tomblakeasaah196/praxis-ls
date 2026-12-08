@@ -75,6 +75,8 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
+import { errMsg } from "@/lib/use-resource";
+import { ApiError } from "@/lib/api-client";
 import * as api from "@/lib/smartcomm-api";
 import type { CommAttachment, TranscriptStatus } from "@/lib/smartcomm-api";
 import { useClip, describeClip, isAudioContainer } from "./clip-source";
@@ -591,6 +593,8 @@ function Transcript({
   /** What the server last said, once this reader has asked. Null until then,
    *  so the row the thread arrived with is what shows. */
   const [server, setServer] = React.useState<Known | null>(null);
+  /** Why the request itself failed, in the server's words (audit K18). */
+  const [refusal, setRefusal] = React.useState<string | null>(null);
   const [lang, setLang] = React.useState<SpeechLang>(defaultSpeechLang);
   const listener = useClipListener();
 
@@ -605,13 +609,16 @@ function Transcript({
     // row and there is nothing to pay for.
     if (known.status === "DONE" || !mediaId) return;
     setAsking(true);
+    setRefusal(null);
     try {
       const row = await api.transcribeMedia(mediaId, lang === "fr-FR" ? "fr" : "en");
       setServer({ status: row.transcript_status, text: row.transcript });
-    } catch {
-      // The call itself did not land — a network drop, a 403. That is not the
-      // same as a provider that answered badly, but it needs the same sentence
-      // and the same next step from the reader: press it again.
+    } catch (e) {
+      // The call itself did not land. A REFUSAL is said in the server's words
+      // (audit K18): "this one couldn't be transcribed" after a 403 sends the
+      // reader to press it again for nothing. A dropped network keeps the
+      // sentence, because pressing again is then the right next step.
+      setRefusal(e instanceof ApiError && e.status >= 400 && e.status < 500 ? errMsg(e) : null);
       setServer({ status: "FAILED", text: null });
     } finally {
       setAsking(false);
@@ -677,7 +684,7 @@ function Transcript({
           <span aria-hidden className="text-[11px] leading-none">
             {known.status === "DONE" ? "≡" : "✦"}
           </span>
-          {known.status === "DONE" ? tr("Show transcript") : tr("Transcribe")}
+          {known.status === "DONE" ? tr("Show Transcript") : tr("Transcribe")}
         </button>
         {langChip}
       </div>
@@ -697,7 +704,7 @@ function Transcript({
         <p className={cn("text-micro italic", meta)}>{tr("No speech was found in this clip.")}</p>
       )}
       {!pending && known.status === "FAILED" && (
-        <p className={cn("text-micro italic", meta)}>{tr("This one couldn't be transcribed.")}</p>
+        <p className={cn("text-micro italic", meta)}>{refusal || tr("This one couldn't be transcribed.")}</p>
       )}
 
       {/*

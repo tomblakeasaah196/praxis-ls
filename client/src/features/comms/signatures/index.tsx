@@ -31,6 +31,7 @@ import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { Panel } from "@/components/ui/panel";
 import { tr } from "@/lib/i18n";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 import { AccentRoles } from "./accent-roles";
 import { BatchTab } from "./batch-tab";
 import { DeliveryTab } from "./delivery-tab";
@@ -40,15 +41,27 @@ export function SignaturesSection() {
   const [batch, setBatch] = React.useState(false);
   const [check, setCheck] = React.useState(false);
   const [colours, setColours] = React.useState(false);
+  /*
+   * The signature templates are Settings (MOD-70), not Mail: every route under
+   * `/mail/signature/templates`, `/staff`, `/palette`, `/diagnose` and `/batch`
+   * asks for it (signature.routes.js). Company Mail is MOD-72, so a mail
+   * administrator without Settings was offered all of this and refused (audit
+   * S4). Reading is `view`; generating the ZIP for staff is `edit`.
+   */
+  const can = useCan("MOD-70");
+  const mayRead = useCanUseModule("MOD-70");
+  if (!mayRead) return null;
 
   return (
     <Panel
       title={tr("Signatures")}
       action={
         <span className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setBatch(true)}>
-            {tr("Generate for Staff")}
-          </Button>
+          {can("edit") && (
+            <Button size="sm" variant="outline" onClick={() => setBatch(true)}>
+              {tr("Generate for Staff")}
+            </Button>
+          )}
           <MoreMenu label={tr("Signature actions")}>
             <DropdownItem onSelect={() => setColours(true)}>{tr("Card Colours")}</DropdownItem>
             <DropdownItem onSelect={() => setCheck(true)}>{tr("Delivery Check")}</DropdownItem>
@@ -62,7 +75,7 @@ export function SignaturesSection() {
         <Dialog
           open
           onClose={() => setBatch(false)}
-          title={tr("Generate Signatures for Staff")}
+          title={tr("Generate for Staff")}
           size="xl"
         >
           <BatchTab />

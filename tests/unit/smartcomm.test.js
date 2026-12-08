@@ -21,7 +21,7 @@ describe("Smart Comms authorization + guards (MOD-64)", () => {
         body: "hi",
         actor,
       }),
-    ).rejects.toThrow(/not a member/i);
+    ).rejects.toThrow(/not in this conversation/i);
   });
   test("member cannot post an empty message", async () => {
     await expect(
@@ -29,16 +29,16 @@ describe("Smart Comms authorization + guards (MOD-64)", () => {
         makeClient({ member: { group_id: "g1", user_id: "u1" } }),
         { groupId: "g1", actor },
       ),
-    ).rejects.toThrow(/needs a body or media/i);
+    ).rejects.toThrow(/write a message or attach a file/i);
   });
   test("non-member cannot read a thread", async () => {
     await expect(
       service.thread(makeClient({ member: null }), { groupId: "g1", actor }),
-    ).rejects.toThrow(/not a member/i);
+    ).rejects.toThrow(/not in this conversation/i);
   });
   test("search rejects too-short terms", async () => {
     await expect(
       service.search(makeClient({ member: {} }), { actor, term: "a" }),
-    ).rejects.toThrow(/too short/i);
+    ).rejects.toThrow(/at least two letters/i);
   });
 });

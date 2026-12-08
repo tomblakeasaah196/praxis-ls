@@ -66,7 +66,7 @@ describe("the incoming call card", () => {
 
   it("offers Answer without recording when the call would be recorded (G5)", async () => {
     const h = ring();
-    await userEvent.click(screen.getByRole("button", { name: "Answer without recording" }));
+    await userEvent.click(screen.getByRole("button", { name: "Answer Without Recording" }));
     expect(h.onAcceptWithoutRecording).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Answer" }));
     expect(h.onAccept).toHaveBeenCalled();
@@ -77,7 +77,7 @@ describe("the incoming call card", () => {
   it("says nothing about recording, and offers no such choice, when nothing is recorded", () => {
     ring({ recordingEnabled: false });
     expect(screen.queryByText(/recorded/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Answer without recording" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Answer Without Recording" })).not.toBeInTheDocument();
   });
 
   it("uses the destructive and ok token pairs, with no pulsing (F2, F9)", () => {
@@ -94,7 +94,7 @@ describe("the incoming call card", () => {
 
   it("opens to a full solid screen on a phone", async () => {
     const { view } = ring();
-    await userEvent.click(screen.getByRole("button", { name: "Full screen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Full Screen" }));
     const card = view.container.querySelector("[data-call-surface='ring']") as HTMLElement;
     expect(card.className).toMatch(/(^|\s)inset-0(\s|$)/);
     expect(card.getAttribute("aria-modal")).toBe("true");
@@ -148,15 +148,15 @@ describe("the call screen", () => {
 
   it("minimises, mutes and hangs up; the noise switch is the house checkbox (F5)", async () => {
     const h = screenFor();
-    await userEvent.click(screen.getByRole("button", { name: "Minimise call" }));
+    await userEvent.click(screen.getByRole("button", { name: "Minimise Call" }));
     expect(h.onMinimise).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Mute" }));
     expect(h.onMute).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "End call" }));
+    await userEvent.click(screen.getByRole("button", { name: "End Call" }));
     expect(h.onHangup).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("checkbox", { name: "Yard noise filter" }));
     expect(h.onToggleNoise).toHaveBeenCalledWith(false);
-    expect(screen.getByRole("button", { name: "End call" }).className).toMatch(/bg-destructive/);
+    expect(screen.getByRole("button", { name: "End Call" }).className).toMatch(/bg-destructive/);
   });
 
   it("passes axe", async () => {
@@ -411,8 +411,8 @@ describe("the docked in-call bar (F4)", () => {
     expect(screen.getByText("1:05")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Unmute" }));
     await userEvent.click(screen.getByRole("button", { name: "Conversation" }));
-    await userEvent.click(screen.getAllByRole("button", { name: "Open the call" })[0]);
-    await userEvent.click(screen.getByRole("button", { name: "End call" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Open the Call" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "End Call" }));
     expect(h.onMute).toHaveBeenCalled();
     expect(h.onOpenConversation).toHaveBeenCalled();
     expect(h.onExpand).toHaveBeenCalled();

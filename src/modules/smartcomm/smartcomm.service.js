@@ -42,9 +42,11 @@ function rtPublish(groupId, event, payload) {
 
 async function assertMember(client, groupId, userId) {
   const m = await repo.findMember(client, groupId, userId);
-  if (!m) throw new AppError("NOT_A_MEMBER", "You are not a member of this channel", 403);
+  if (!m) throw new AppError("NOT_A_MEMBER", NOT_IN_IT, 403);
   return m;
 }
+/** What a person reads when a conversation is not theirs (audit K18). */
+const NOT_IN_IT = "You are not in this conversation.";
 
 // ── Channels ──
 const listChannels = (client, actor, q) => repo.listChannelsForUser(client, actor.user_id, q);
@@ -90,19 +92,80 @@ async function forgetContacts(userIds) {
     /* @silent:storage — the cached lists expire within 5 minutes. */
   }
 }
+/**
+ * The group, for a change only the person who made it may make (owner
+ * decision, 09/12/2026, audit K4): rename it, add or remove people, archive it.
+ *
+ * Asserted here and not only in the menu, because a hidden button is not a
+ * permission. These routes used to check membership alone, so any member could
+ * archive a group for everyone or remove anyone from it.
+ *
+ * A DIRECT conversation is two people and nothing else: it has no name of its
+ * own (each side sees the other's) and adding a third would turn it into a
+ * group that the "reuse the existing DM" lookup would then stop finding.
+ */
+async function assertManager(client, groupId, actor) {
+  const me = await assertMember(client, groupId, actor.user_id);
+  const g = await repo.getChannel(client, groupId);
+  if (!g) throw new AppError("NOT_A_MEMBER", NOT_IN_IT, 403);
+  if (g.kind === "DIRECT") throw new AppError("DIRECT_CONVERSATION", "A direct conversation has only its two people and no name of its own.", 422);
+  if (!repo.isManager(g, me)) throw new AppError("NOT_GROUP_OWNER", "Only the person who made this group can change it.", 403);
+  return g;
+}
+async function membershipAudit(client, { groupId, actor, action, after }) {
+  await audit(client, { actorUserId: actor.user_id || null, action, moduleKey: events.MODULE, entityRef: gref(groupId), after });
+}
+
 async function setArchived(client, { id, archived, actor }) {
-  await assertMember(client, id, actor.user_id);
+  await assertManager(client, id, actor);
   return repo.updateChannel(client, id, { status: archived ? "ARCHIVED" : "ACTIVE" });
+}
+async function renameChannel(client, { id, name, actor }) {
+  await assertManager(client, id, actor);
+  const clean = String(name || "").trim();
+  if (!clean) throw new AppError("VALIDATION_ERROR", "Give the group a name.", 422);
+  const g = await repo.updateChannel(client, id, { name: clean.slice(0, 120) });
+  await membershipAudit(client, { groupId: id, actor, action: "comms.channel_renamed", after: { name: g.name } });
+  rtPublish(id, "comms:channel_updated", { group_id: id });
+  return g;
 }
 
 // ── Members ──
 async function addMember(client, { groupId, userId, memberRole, actor }) {
-  await assertMember(client, groupId, actor.user_id);
-  return repo.addMember(client, { groupId, userId, memberRole });
+  await assertManager(client, groupId, actor);
+  // Adding someone who is already here changes nothing: the repo's upsert would
+  // otherwise turn the group's owner into a MEMBER when re-added without a role.
+  const already = await repo.findMember(client, groupId, userId);
+  if (already && !memberRole) return already;
+  const row = await repo.addMember(client, { groupId, userId, memberRole: memberRole || "MEMBER" });
+  await membershipAudit(client, { groupId, actor, action: "comms.member_added", after: { user_id: userId } });
+  rtPublish(groupId, "comms:channel_updated", { group_id: groupId });
+  return row;
 }
 async function removeMember(client, { groupId, userId, actor }) {
+  // Taking yourself out is leaving, which anyone may do (see `leaveChannel`).
+  if (userId === actor.user_id) return leaveChannel(client, { groupId, actor });
+  await assertManager(client, groupId, actor);
+  const removed = await repo.removeMember(client, groupId, userId);
+  if (removed) {
+    await membershipAudit(client, { groupId, actor, action: "comms.member_removed", after: { user_id: userId } });
+    rtPublish(groupId, "comms:channel_updated", { group_id: groupId });
+  }
+  return { removed };
+}
+/** Anyone may leave a group (owner decision, 09/12/2026). Not a direct one:
+ *  the other person would be left talking to nobody, in a conversation that
+ *  "message them" would then open again. */
+async function leaveChannel(client, { groupId, actor }) {
   await assertMember(client, groupId, actor.user_id);
-  return { removed: await repo.removeMember(client, groupId, userId) };
+  const g = await repo.getChannel(client, groupId);
+  if (g && g.kind === "DIRECT") throw new AppError("DIRECT_CONVERSATION", "A direct conversation cannot be left.", 422);
+  const removed = await repo.removeMember(client, groupId, actor.user_id);
+  if (removed) {
+    await membershipAudit(client, { groupId, actor, action: "comms.member_left", after: { user_id: actor.user_id } });
+    rtPublish(groupId, "comms:channel_updated", { group_id: groupId });
+  }
+  return { left: removed };
 }
 /**
  * API F-22: this had no membership assert, so `GET /channels/:id/members`
@@ -189,8 +252,24 @@ function attachmentSummary(attachments) {
  * "new message in Smart Comms". The chat card is still posted and still shows
  * up in the channel; only the duplicate notification is skipped.
  */
-async function postMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, notifyMembers = true, scheduleId = null, tenantMeta = null, env = "live", clientRef = null }) {
+async function postMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, notifyMembers = true, scheduleId = null, tenantMeta = null, env = "live", clientRef = null, fromPerson = false }) {
   assertNotSandbox(client);
+  // A file a PERSON attaches must be one chat already showed them (audit K1).
+  // Members download a conversation's files without the Vault, so a message
+  // naming any document id would otherwise be a way to read any document in
+  // the Vault: post it, then download it. System producers (the reconciliation
+  // statement) attach their own documents and do not come through here.
+  if (fromPerson) {
+    const files = [
+      ...(attachments || []).filter((a) => a && (!a.attachment_kind || a.attachment_kind === "VAULT")).map((a) => a.vault_id),
+      ...(mediaVaultId ? [mediaVaultId] : []),
+    ];
+    for (const id of files) {
+      if (!id || !(await repo.chatFileFor(client, id, actor.user_id))) {
+        throw new AppError("VALIDATION_ERROR", "That file is not in a conversation you are in.", 422);
+      }
+    }
+  }
   // An optimistic send retried after its answer was lost (15030): the bubble
   // already exists on the sender's screen, and a second row would be the same
   // message twice for everyone else. The stored message is the answer.
@@ -209,7 +288,7 @@ async function postMessage(client, { groupId, body = null, mediaVaultId = null, 
       if (!queued) { await client.query("COMMIT"); return null; }
       groupId = queued.group_id;
       actor = await scheduled.sender(client, queued.sender_user_id, groupId);
-      if (!actor) throw new AppError("NOT_A_MEMBER", "Sender no longer has permission to send", 403);
+      if (!actor) throw new AppError("NOT_A_MEMBER", "The sender can no longer post in this conversation.", 403);
       body = queued.body; attachments = queued.attachments; replyTo = queued.reply_to;
       await require("./smartcomm.schedule.service").validateAttachments(client, groupId, attachments, replyTo);
     }
@@ -239,7 +318,7 @@ async function postMessage(client, { groupId, body = null, mediaVaultId = null, 
 async function writeMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, clientRef = null }) {
   assertNotSandbox(client);
   await assertMember(client, groupId, actor.user_id);
-  if (!body && !mediaVaultId && (!attachments || !attachments.length)) throw new AppError("EMPTY_MESSAGE", "a message needs a body or media", 422);
+  if (!body && !mediaVaultId && (!attachments || !attachments.length)) throw new AppError("EMPTY_MESSAGE", "Write a message or attach a file.", 422);
   const row = { group_id: groupId, sender_user_id: actor.user_id || null, body, media_vault_id: mediaVaultId, reply_to_message_id: replyTo };
   if (clientRef) row.client_ref = clientRef;
   const m = await repo.insertMessage(client, row);
@@ -285,7 +364,11 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
   // failure must never fail the message itself. The sender is excluded — you
   // already know you wrote it.
   try {
-    const others = notifyMembers ? await repo.memberUserIds(client, groupId, actor.user_id || null) : [];
+    // Not the members who muted this conversation: Mute is the conversation
+    // menu's promise to stop telling them (audit K4).
+    const others = notifyMembers
+      ? await repo.memberUserIds(client, groupId, actor.user_id || null, { unmutedOnly: true })
+      : [];
     if (others.length) {
       // `../notification/…`, NOT `../../`. This file sits at
       // src/modules/smartcomm/ — one level shallower than every OTHER
@@ -533,6 +616,9 @@ async function thread(client, { groupId, actor, limit, before, beforeId, erpAllo
     }),
   ]);
   const withTicks = receipts.deriveDelivery(messages, members, actor.user_id);
+  // Every sender on the page, named from the payload (audit K2): the client's
+  // colleague list is one page of fifty and read "Someone" past it.
+  const names = await repo.namesFor(client, messages.map((m) => m.sender_user_id));
 
   return {
     group_id: groupId,
@@ -543,6 +629,7 @@ async function thread(client, { groupId, actor, limit, before, beforeId, erpAllo
     calls,
     messages: withTicks.map((m) => ({
       ...m,
+      sender_name: m.sender_user_id ? names.get(m.sender_user_id) || null : null,
       attachments: byMessage.get(m.message_id)?.attachments || [],
       reactions: byMessage.get(m.message_id)?.reactions || [],
       starred_by_me: starSet.has(m.message_id),
@@ -576,7 +663,7 @@ async function assertMessageMember(client, messageId, userId) {
   const msg = await repo.getMessage(client, messageId);
   // Same error as a non-member on a channel: not disclosing whether the message
   // id exists is the point.
-  if (!msg) throw new AppError("NOT_A_MEMBER", "You are not a member of this channel", 403);
+  if (!msg) throw new AppError("NOT_A_MEMBER", NOT_IN_IT, 403);
   await assertMember(client, msg.group_id, userId);
   return msg;
 }
@@ -610,7 +697,7 @@ const starred = (client, actor) => repo.listStarredForUser(client, actor.user_id
  */
 async function search(client, { actor, term }) {
   const q = (Array.isArray(term) ? term.join(",") : String(term ?? "")).trim();
-  if (q.length < 2) throw new AppError("BAD_SEARCH", "search term too short", 422);
+  if (q.length < 2) throw new AppError("BAD_SEARCH", "Type at least two letters to search.", 422);
   return repo.searchMessages(client, actor.user_id, q);
 }
 
@@ -724,6 +811,18 @@ async function transcribeVoiceNote(client, { mediaId, language, actor }) {
 }
 
 const mediaBytes = (client, { mediaId, actor }) => media.bytes(client, { mediaId, assertMember, actor });
+/**
+ * A document sent in chat, for anyone in a conversation that carries it,
+ * whether or not they hold the Vault (audit K1, owner decision 09/12/2026).
+ * The same "not yours" answer for a file that does not exist and one that is
+ * not reachable, so an id's existence is not disclosed.
+ */
+async function chatFile(client, { vaultId, actor }) {
+  const reach = await repo.chatFileFor(client, vaultId, actor.user_id);
+  if (!reach) throw new AppError("NOT_FOUND", "That file is not in a conversation you are in.", 404);
+  const { doc, buffer } = await require("../vault/document_vault/document_vault.service").fetchBytes(client, vaultId);
+  return { doc, buffer, filename: reach.filename || doc.original_name || null };
+}
 const promoteMedia = (client, { mediaId, actor, slug, docType, entityRef }) =>
   media.promote(client, { mediaId, assertMember, actor, slug, docType, entityRef });
 
@@ -731,7 +830,7 @@ const erpSearch = (client, { term, allow, kinds, limit }) => erp.search(client, 
 const erpCard = (client, { kind, id, allow }) => erp.resolve(client, { kind, id, allow });
 
 // ── Directory + certified export ──
-const colleagues = (client, q) => repo.listColleagues(client, q);
+const colleagues = (client, q, actor = {}) => repo.listColleagues(client, q, { excludeUserId: actor.user_id || null });
 async function certifiedExport(client, { groupId, actor = {} }) {
   await assertMember(client, groupId, actor.user_id);
   const messages = await repo.listMessages(client, groupId, { limit: 200 });
@@ -762,12 +861,12 @@ const findDossierChannel = (client, { dossierId }) => repo.findDossierChannel(cl
 
 module.exports = {
   listChannels, getChannel, createChannel, setArchived, findDossierChannel,
-  addMember, removeMember, listMembers, setPinned, setMuted,
+  addMember, removeMember, leaveChannel, renameChannel, listMembers, setPinned, setMuted,
   postMessage, writeMessage, announceMessage, editMessage, deleteMessage, thread,
   react, star, starred, search, markRead, messageInfo, unread,
   getDraft, saveDraft, clearDraft,
   listQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply,
   colleagues, certifiedExport, acknowledge,
-  uploadMedia, mediaBytes, promoteMedia, transcribeVoiceNote,
+  uploadMedia, mediaBytes, chatFile, promoteMedia, transcribeVoiceNote,
   erpSearch, erpCard,
 };

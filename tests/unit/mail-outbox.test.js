@@ -110,7 +110,7 @@ describe("send() queues rather than sending", () => {
     const res = await outbox.send({}, ME, { ...BASE, environment: "sandbox", send_at: new Date(Date.now() + 60000).toISOString() });
     expect(repo.enqueue.mock.calls[0][1].payload.testMode).toBe(true);
     expect(res).toMatchObject({ test_mode: true });
-    expect(res.test_note).toMatch(/never to the listed recipients/i);
+    expect(res.test_note).toMatch(/not delivered to anyone on it/i);
   });
 
   test("the response says when the message will actually go", async () => {
@@ -193,7 +193,7 @@ describe("send() queues rather than sending", () => {
   test.each([
     [{ to: [] }, /recipient/i],
     [{ connectionId: undefined }, /mailbox/i],
-    [{ body_json: undefined, html: undefined, text: undefined }, /body/i],
+    [{ body_json: undefined, html: undefined, text: undefined }, /write something/i],
   ])("refuses an incomplete message: %p", async (patch, message) => {
     await expect(outbox.send({}, ME, { ...BASE, ...patch }))
       .rejects.toMatchObject({ status: 422, message: expect.stringMatching(message) });
@@ -211,14 +211,14 @@ describe("send() queues rather than sending", () => {
       // all, but no content" (2026-08-25, cPanel mailbox, new inbox
       // composer: canSend checked sender + recipient but not the body).
       await expect(outbox.send({}, ME, { ...BASE, body_json: EMPTY_DOC }))
-        .rejects.toMatchObject({ status: 422, message: expect.stringMatching(/body/i) });
+        .rejects.toMatchObject({ status: 422, message: expect.stringMatching(/write something/i) });
       expect(repo.enqueue).not.toHaveBeenCalled();
     });
 
     test("whitespace-only text is refused the same way", async () => {
       await expect(outbox.send({}, ME, {
         connectionId: "conn-1", to: ["x@y.cm"], text: "   \n\t  ",
-      })).rejects.toMatchObject({ status: 422, message: expect.stringMatching(/body/i) });
+      })).rejects.toMatchObject({ status: 422, message: expect.stringMatching(/write something/i) });
       expect(repo.enqueue).not.toHaveBeenCalled();
     });
 
@@ -237,7 +237,7 @@ describe("send() queues rather than sending", () => {
     test("a body of ONLY a style block is refused — CSS is not content", async () => {
       await expect(outbox.send({}, ME, {
         connectionId: "conn-1", to: ["x@y.cm"], html: "<style>body{margin:0}</style>",
-      })).rejects.toMatchObject({ status: 422, message: expect.stringMatching(/body/i) });
+      })).rejects.toMatchObject({ status: 422, message: expect.stringMatching(/write something/i) });
       expect(repo.enqueue).not.toHaveBeenCalled();
     });
 
@@ -576,7 +576,7 @@ describe("flushing", () => {
     expect(mailbox.recordSent).not.toHaveBeenCalled();
     expect(d.recordOutbound).toHaveBeenCalledWith({}, expect.anything(), expect.objectContaining({
       externalMessageId: "sandbox-sink:q-1",
-      subject: expect.stringMatching(/^\[TEST — NOT DELIVERED\]/),
+      subject: expect.stringMatching(/^\[TEST: NOT DELIVERED\]/),
     }));
     expect(res).toMatchObject({ status: "SENT", test_mode: true });
   });

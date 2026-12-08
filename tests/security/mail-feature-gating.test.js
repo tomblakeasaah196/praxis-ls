@@ -44,10 +44,10 @@ function declarations(src) {
 describe("mail.core gates the conversation surface", () => {
   const decls = declarations(routes("mail/mail.routes.js"));
   const CORE_PATHS = [
-    "/folders", "/labels", "/labels/:id",
+    "/folders",
     "/threads", "/threads/bulk", "/threads/:id",
     "/threads/:id/read", "/threads/:id/star", "/threads/:id/move",
-    "/threads/:id/stream", "/threads/:id/label",
+    "/threads/:id/stream",
     "/thread", "/thread/:id", "/thread/:id/attachments",
     "/client/:id/timeline", "/thread/:id/link", "/thread/:id/read",
     "/sent", "/inbox",

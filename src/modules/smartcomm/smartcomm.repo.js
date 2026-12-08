@@ -138,7 +138,11 @@ async function listChannelsForUser(client, userId, q = {}) {
       "     (SELECT COALESCE(BOOL_OR(a.attachment_kind = 'ERP'), false) FROM comms_attachment a " +
       "       WHERE a.message_id = x.message_id) AS has_erp, " +
       "     (SELECT m.kind FROM comms_attachment a JOIN comms_media m ON m.media_id = a.media_id " +
-      "       WHERE a.message_id = x.message_id ORDER BY a.created_at LIMIT 1) AS first_media_kind " +
+      "       WHERE a.message_id = x.message_id ORDER BY a.created_at LIMIT 1) AS first_media_kind, " +
+      // Who said it, for a group row's "Name: preview" (audit K2). From the row
+      // itself: the client's colleague list is one page and cannot name
+      // everyone who has ever spoken in a group.
+      "     (SELECT su.full_name FROM app_user su WHERE su.user_id = x.sender_user_id) AS sender_name " +
       "     FROM comms_message x " +
       "     WHERE x.group_id = g.group_id AND x.deleted_at IS NULL " +
       "     ORDER BY x.created_at DESC LIMIT 1) lm) AS last_message " +
@@ -178,7 +182,29 @@ async function getChannelEnriched(client, id, viewerId = null) {
     );
     if (rows[0]) partner = rows[0];
   }
-  return { ...g, member_count: members, message_count: messages, last_message: last, ...partner };
+  // The viewer's own row: their pin and mute for the conversation menu, and
+  // whether they may manage the group (audit K4). `can_manage` is worked out
+  // here by the rule the writes enforce, so the menu and the server cannot
+  // disagree about who may rename a group or change who is in it.
+  const mine = viewerId ? await findMember(client, id, viewerId) : null;
+  const own = {
+    is_pinned: !!(mine && mine.is_pinned),
+    is_muted: !!(mine && mine.is_muted),
+    my_role: mine ? mine.member_role : null,
+    can_manage: !!mine && g.kind !== "DIRECT" && isManager(g, mine),
+  };
+  return { ...g, member_count: members, message_count: messages, last_message: last, ...partner, ...own };
+}
+/**
+ * Who may rename a group and change who is in it: the person who made it
+ * (owner decision, 09/12/2026). `created_by` names them; `member_role` OWNER is
+ * the same fact for a group whose creator could not be recorded (a group the
+ * system opened on someone's behalf adds that person as OWNER).
+ */
+function isManager(group, member) {
+  if (!group || !member) return false;
+  if (group.created_by && group.created_by === member.user_id) return true;
+  return member.member_role === "OWNER";
 }
 async function findDirectChannel(client, userA, userB) {
   const { rows } = await client.query(
@@ -242,9 +268,12 @@ const insertMessage = (client, data) => insertOne(client, "comms_message", data)
 const getMessage = (client, id) => getById(client, "comms_message", "message_id", id);
 
 /** G22 — the user_ids of every member of a group except `excludeUserId`. */
-async function memberUserIds(client, groupId, excludeUserId) {
+async function memberUserIds(client, groupId, excludeUserId, { unmutedOnly = false } = {}) {
+  // `unmutedOnly` is for the notification (audit K4): a member who muted the
+  // conversation still receives its messages, and is not told about each one.
   const { rows } = await client.query(
-    "SELECT user_id FROM comms_member WHERE group_id = $1 AND user_id <> $2",
+    "SELECT user_id FROM comms_member WHERE group_id = $1 AND user_id <> $2" +
+      (unmutedOnly ? " AND is_muted IS NOT TRUE" : ""),
     [groupId, excludeUserId],
   );
   return rows.map((r) => r.user_id);
@@ -631,8 +660,24 @@ async function deleteQuickReply(client, id, userId) {
  *  is the presence table's honest floor (guide §4.11): the LIVE dot is the
  *  socket, and when the socket is gone this column says when they were last
  *  here — day-first in the client, never invented. */
-async function listColleagues(client, q = {}) {
+async function listColleagues(client, q = {}, { excludeUserId = null } = {}) {
   const { limit, offset } = page(q);
+  const params = [limit, offset];
+  let where = "u.status = 'ACTIVE'";
+  // The reader is not in their own People list (audit K3): a chat with
+  // yourself is not a conversation.
+  if (excludeUserId) {
+    params.push(excludeUserId);
+    where += ` AND u.user_id <> $${params.length}`;
+  }
+  // Searched here, across everyone (audit K2). The list is a page, and a
+  // filter in the browser over the first fifty cannot find the fifty-first.
+  const term = String(firstOf(q.q) ?? "").trim().slice(0, 100);
+  if (term) {
+    params.push(`%${escapeLike(term)}%`);
+    const n = params.length;
+    where += ` AND (search_fold(u.full_name) LIKE search_fold($${n}) OR search_fold(u.email) LIKE search_fold($${n}))`;
+  }
   return (await client.query(
     `SELECT u.user_id, u.full_name, u.email, u.status, u.avatar_ref,
             CASE WHEN EXISTS (SELECT 1 FROM live.user_preference hp WHERE hp.user_id = u.user_id
@@ -641,10 +686,62 @@ async function listColleagues(client, q = {}) {
                  THEN NULL ELSE p.last_seen_at END AS last_seen_at
        FROM app_user u
        LEFT JOIN comms_user_presence p ON p.user_id = u.user_id
-      WHERE u.status = 'ACTIVE'
-      ORDER BY u.full_name LIMIT $1 OFFSET $2`,
-    [limit, offset],
+      WHERE ${where}
+      ORDER BY u.full_name, u.user_id LIMIT $1 OFFSET $2`,
+    params,
   )).rows;
+}
+
+/** Display names for a set of users, keyed by id: the senders on one page of a
+ *  thread (audit K2). One query for the page, not one per bubble. */
+async function namesFor(client, userIds) {
+  const ids = [...new Set((userIds || []).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { rows } = await client.query(
+    "SELECT user_id, full_name, email FROM app_user WHERE user_id = ANY($1::uuid[])", [ids]);
+  return new Map(rows.map((r) => [r.user_id, r.full_name || r.email || null]));
+}
+
+/**
+ * A chat FILE (a document in the Vault) as one person may reach it from chat,
+ * or null (audit K1; owner decision 09/12/2026: anyone in the conversation can
+ * download its files, whether or not they hold the Vault).
+ *
+ * Reachable means one of two things, and nothing else:
+ *   - a message that is not deleted carries it, in a conversation the person
+ *     is in (the one it was sent to, or one it was forwarded to);
+ *   - it was uploaded INTO a conversation the person is in
+ *     (`entity_ref = comms_group:<id>`): a file uploaded and not yet sent, and
+ *     the conversation's certified export.
+ *
+ * The Vault's own rules are not loosened: this answers only for a file a
+ * conversation already showed this person.
+ */
+async function chatFileFor(client, vaultId, userId) {
+  if (!vaultId || !userId) return null;
+  const { rows } = await client.query(
+    `SELECT d.doc_id,
+            (SELECT a.filename FROM comms_attachment a
+               JOIN comms_message m ON m.message_id = a.message_id AND m.deleted_at IS NULL
+               JOIN comms_member cm ON cm.group_id = m.group_id AND cm.user_id = $2
+              WHERE a.vault_id = d.doc_id AND a.filename IS NOT NULL
+              ORDER BY a.created_at LIMIT 1) AS filename
+       FROM document_vault d
+      WHERE d.doc_id = $1
+        AND (
+          EXISTS (SELECT 1 FROM comms_attachment a
+                    JOIN comms_message m ON m.message_id = a.message_id AND m.deleted_at IS NULL
+                    JOIN comms_member cm ON cm.group_id = m.group_id AND cm.user_id = $2
+                   WHERE a.vault_id = d.doc_id)
+          OR EXISTS (SELECT 1 FROM comms_message m
+                       JOIN comms_member cm ON cm.group_id = m.group_id AND cm.user_id = $2
+                      WHERE m.media_vault_id = d.doc_id AND m.deleted_at IS NULL)
+          OR EXISTS (SELECT 1 FROM comms_member cm
+                      WHERE cm.user_id = $2 AND d.entity_ref = 'comms_group:' || cm.group_id::text)
+        )`,
+    [vaultId, userId],
+  );
+  return rows[0] || null;
 }
 
 module.exports = {
@@ -659,7 +756,7 @@ module.exports = {
   insertMedia, getMedia, setMediaTranscript, setMediaPromoted, voiceTranscriptsForGroup,
   getDraft, upsertDraft, deleteDraft,
   listQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply,
-  listColleagues,
+  listColleagues, namesFor, chatFileFor, isManager,
 
   // ── G22: notifications + acknowledgements ────────────────────────────────
 

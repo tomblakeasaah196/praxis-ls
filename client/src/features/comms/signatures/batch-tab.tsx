@@ -24,11 +24,10 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
-import { reportActionError } from "@/lib/action-error";
 import { copyRich } from "@/lib/copy-rich";
 
 type Lang = "en" | "fr";
@@ -57,7 +56,7 @@ export function BatchTab() {
       if (!(await copyRich(sig.html, sig.text))) throw new Error(tr("The browser refused to copy"));
       toast.success(tr("{name}'s signature copied").replace("{name}", s.full_name));
     } catch (err) {
-      reportActionError(err);
+      // Said once (audit S16): it was this toast AND the shell's banner.
       toast.error(errMsg(err));
     } finally {
       setRowBusy(null);
@@ -69,9 +68,8 @@ export function BatchTab() {
     setRowBusy(s.user_id);
     try {
       const out = await api.sendSignatureToStaff(s.user_id, lang);
-      toast.success(tr("Signature sent to {email}").replace("{email}", out.to));
+      toast.success(tv("Signature sent to {{email}}", { email: out.to }));
     } catch (err) {
-      reportActionError(err);
       toast.error(errMsg(err));
     } finally {
       setRowBusy(null);
@@ -121,7 +119,6 @@ export function BatchTab() {
         tr("Exported {n} signatures").replace("{n}", String(ids.length)),
       );
     } catch (err) {
-      reportActionError(err);
       toast.error(errMsg(err));
     } finally {
       setBusy(false);
@@ -202,7 +199,7 @@ export function BatchTab() {
               <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
                 <th scope="col" className="w-10 p-3" />
                 <th scope="col" className="p-3">{tr("Name")}</th>
-                <th scope="col" className="p-3">{tr("Job title")}</th>
+                <th scope="col" className="p-3">{tr("Job Title")}</th>
                 <th scope="col" className="p-3">{tr("Department")}</th>
                 <th scope="col" className="p-3">
                   <span className="sr-only">{tr("Actions")}</span>
@@ -252,7 +249,7 @@ export function BatchTab() {
                           aria-label={tr("Send {name} their signature").replace("{name}", s.full_name)}
                           onClick={() => void sendTo(s)}
                         >
-                          {tr("Send to Them")}
+                          {tr("Email Signature")}
                         </Button>
                       )}
                     </span>

@@ -59,6 +59,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { MailIcon, KeyIcon, ArrowRightIcon } from "@/components/ui/icons";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { tr } from "@/lib/i18n";
+import { InfoHint } from "@/components/ui/info-hint";
 import * as api from "@/lib/mail-api";
 
 /**
@@ -79,9 +80,11 @@ export type ConnectScope =
 
 /** One of the two answers, drawn as a card rather than a radio: they are routes, not settings. */
 function MethodCard({
-  title, lede, detail, icon, onClick, disabled, busy, footnote,
+  title, lede, detail, detailLabel, icon, onClick, disabled, busy, footnote,
 }: {
   title: string;
+  /** The ⓘ's name. Not the title: the card's button already carries that. */
+  detailLabel: string;
   lede: string;
   detail: string;
   icon: React.ReactNode;
@@ -95,9 +98,13 @@ function MethodCard({
       <div className="flex items-start gap-3">
         <span className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden>{icon}</span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium">{title}</div>
+          {/* The ⓘ is a sibling of the title, never inside it. The detail is
+              behind it (audit S15): the chooser printed eight paragraphs. */}
+          <div className="flex items-center gap-1.5">
+            <div className="text-sm font-medium">{title}</div>
+            <InfoHint label={detailLabel}>{detail}</InfoHint>
+          </div>
           <p className="micro mt-0.5 text-muted-foreground">{lede}</p>
-          <p className="micro mt-2 text-muted-foreground">{detail}</p>
           {footnote}
         </div>
       </div>
@@ -194,7 +201,7 @@ export function ConnectMethodModal({
       open={open}
       onClose={onClose}
       size="lg"
-      title={title || (shared ? tr("Set up a team address") : tr("Connect your mailbox"))}
+      title={title || (shared ? tr("Set Up a Team Address") : tr("Connect My Mailbox"))}
       description={
         description
         || tr("Pick the one that matches where this company's email actually lives.")
@@ -222,11 +229,12 @@ export function ConnectMethodModal({
             ends in an authentication failure they cannot fix. */}
         <MethodCard
           icon={<MailIcon />}
-          title={tr("Sign in with Microsoft")}
+          title={tr("Sign In with Microsoft")}
+          detailLabel={tr("About Microsoft 365")}
           lede={tr("The company's email is on Microsoft 365 / Outlook, including a custom domain hosted there.")}
           detail={
             shared
-              ? tr("Sign in AS the team address. Microsoft connects whichever mailbox signs in, and this fills the slot with it — no password is stored here.")
+              ? tr("Sign in AS the team address. Microsoft connects whichever mailbox signs in, and this fills the slot with it. No password is stored here.")
               : tr("Microsoft asks you to sign in and approve; nothing is typed here and no password is stored.")
           }
           onClick={() => void chooseProvider("microsoft")}
@@ -236,13 +244,16 @@ export function ConnectMethodModal({
             ms && !ms.available ? (
               <Callout tone="warn" className="mt-2">
                 {ms.reason === "NOT_ENABLED"
-                  ? tr("Microsoft 365 mailboxes are not switched on for this company yet. An administrator enables them in the Platform Console; until then this route is closed.")
-                  : tr("Microsoft sign-in is not set up on this deployment yet — it needs an Entra app registration, and its client secret expires. Whoever runs the server sets it in Platform Console → Integrations.")}
+                  ? tr("Microsoft 365 mailboxes are not switched on for your company yet. Ask your provider to switch them on: until then this route is closed.")
+                  : tr("Microsoft sign-in is not set up yet. Your provider sets it up outside the app: until then this route is closed.")}
               </Callout>
             ) : shared && ms?.available ? (
-              <p className="micro mt-2 text-muted-foreground">
-                {tr("This connects a mailbox that can sign in. A Microsoft 365 shared mailbox — the unlicensed kind reached by delegation — cannot, so give it a licence or use the address's own sign-in.")}
-              </p>
+              <div className="mt-2 flex items-center gap-1.5">
+                <span className="micro text-muted-foreground">{tr("Licensed mailboxes only")}</span>
+                <InfoHint label={tr("About Microsoft 365 shared mailboxes")}>
+                  {tr("This connects a mailbox that can sign in. A Microsoft 365 shared mailbox, the unlicensed kind reached by delegation, cannot: give it a licence or use the address's own sign-in.")}
+                </InfoHint>
+              </div>
             ) : undefined
           }
         />
@@ -250,7 +261,8 @@ export function ConnectMethodModal({
         {showGoogle && (
           <MethodCard
             icon={<MailIcon />}
-            title={tr("Sign in with Google")}
+            title={tr("Sign In with Google")}
+            detailLabel={tr("About Google Workspace")}
             lede={tr("The company's email is on Gmail or Google Workspace, including a custom domain hosted there.")}
             detail={
               shared
@@ -263,7 +275,7 @@ export function ConnectMethodModal({
             footnote={
               gg && !gg.available ? (
                 <Callout tone="warn" className="mt-2">
-                  {tr("Google sign-in is not set up on this deployment yet. Whoever runs the server adds the Google OAuth client in Platform Console → Integrations.")}
+                  {tr("Google sign-in is not set up yet. Your provider sets it up outside the app: until then this route is closed.")}
                 </Callout>
               ) : undefined
             }
@@ -272,7 +284,8 @@ export function ConnectMethodModal({
 
         <MethodCard
           icon={<MailIcon />}
-          title={tr("Sign in with Zoho")}
+          title={tr("Sign In with Zoho")}
+          detailLabel={tr("About Zoho Mail")}
           lede={tr("The company's email is on Zoho Mail, including a custom domain hosted there.")}
           detail={tr("You give the address and its password. The server settings are filled in for you.")}
           onClick={() => onChooseZoho(askDefault && makeDefault)}
@@ -281,8 +294,9 @@ export function ConnectMethodModal({
 
         <MethodCard
           icon={<KeyIcon />}
-          title={tr("Use a custom domain (SMTP)")}
-          lede={tr("The company runs its own mail server — cPanel, a host, or an SMTP relay.")}
+          title={tr("Use Your Own Mail Server")}
+          detailLabel={tr("About your own mail server")}
+          lede={tr("The company runs its own mail server: cPanel, a host, or an SMTP relay.")}
           detail={tr("You give the incoming and outgoing servers and the mailbox password. If the server runs cPanel, the settings are filled in for you.")}
           onClick={() => onChooseSmtp(askDefault && makeDefault)}
           disabled={busy}

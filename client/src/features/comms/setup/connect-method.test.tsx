@@ -76,7 +76,7 @@ afterEach(() => {
 });
 
 const CHOOSER_MS = /Sign in with Microsoft/i;
-const CHOOSER_SMTP = /Use a custom domain \(SMTP\)/i;
+const CHOOSER_SMTP = /Use Your Own Mail Server/i;
 
 /* ── The three doors ──────────────────────────────────────────────────────── */
 
@@ -193,7 +193,7 @@ describe("when Microsoft cannot be used", () => {
 
     await user.click(await screen.findByRole("button", { name: /new shared mailbox/i }));
 
-    expect(await screen.findByText(/not switched on for this company/i)).toBeInTheDocument();
+    expect(await screen.findByText(/not switched on for your company/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: CHOOSER_MS })).toBeDisabled();
   });
 
@@ -205,7 +205,7 @@ describe("when Microsoft cannot be used", () => {
 
     await user.click(await screen.findByRole("button", { name: /new shared mailbox/i }));
 
-    expect(await screen.findByText(/Entra app registration/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Microsoft sign-in is not set up yet/i)).toBeInTheDocument();
   });
 
   /* The password route is never withheld: it is the one that needs no
@@ -390,7 +390,7 @@ describe("choosing Google", () => {
     await user.click(await screen.findByRole("button", { name: /Connect my mailbox/i }));
 
     expect(await screen.findByRole("button", { name: CHOOSER_GG })).toBeDisabled();
-    expect(screen.getByText(/Platform Console → Integrations/)).toBeInTheDocument();
+    expect(screen.getByText(/Google sign-in is not set up yet\. Your provider/)).toBeInTheDocument();
   });
 });
 

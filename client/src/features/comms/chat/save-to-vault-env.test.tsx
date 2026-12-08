@@ -50,7 +50,7 @@ async function save() {
       <MessageBubble message={message} mine={false} meId="u2" onReply={() => undefined} onForward={() => undefined} onChanged={() => undefined} />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Save to vault" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save to Vault" }));
   await waitFor(() => expect(fixture.toasts).toHaveLength(1));
   return fixture.toasts[0];
 }
@@ -62,19 +62,19 @@ afterEach(() => {
 });
 
 describe("saving a chat file to the vault", () => {
-  it("in TEST says it went to LIVE documents", async () => {
+  it("in TEST says it went to the LIVE Vault", async () => {
     tokenStore.setEnv("sandbox");
-    expect(await save()).toBe("Saved to LIVE documents.");
+    expect(await save()).toBe("Saved to the LIVE Vault.");
   });
 
-  it("in TEST, a file already there is already in LIVE documents", async () => {
+  it("in TEST, a file already there is already in the LIVE Vault", async () => {
     tokenStore.setEnv("sandbox");
     fixture.already = true;
-    expect(await save()).toBe("Already in LIVE documents.");
+    expect(await save()).toBe("Already in the LIVE Vault.");
   });
 
-  it("in LIVE says what it always said", async () => {
+  it("in LIVE says the Vault, one name for it (K19)", async () => {
     tokenStore.setEnv("live");
-    expect(await save()).toBe("Saved to the document vault.");
+    expect(await save()).toBe("Saved to the Vault.");
   });
 });

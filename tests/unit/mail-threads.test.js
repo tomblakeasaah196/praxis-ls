@@ -67,7 +67,6 @@ beforeEach(() => {
   repo.updateThread.mockResolvedValue({ email_thread_id: "thr-1", stream: "HUMAN" });
   repo.syncableFolders.mockResolvedValue([{ canonical: "ARCHIVE", provider_path: "Archive" }]);
   repo.ensureCanonicalFolder.mockResolvedValue({ email_folder_id: "fold-ARCHIVE", canonical: "ARCHIVE" });
-  repo.applyLabel.mockResolvedValue(true);
   repo.listThreads.mockResolvedValue([]);
   repo.listFolders.mockResolvedValue([]);
   repo.streamUnread.mockResolvedValue({ HUMAN: 0, SYSTEM: 0 });
@@ -238,7 +237,7 @@ describe("bulk", () => {
     repo.getThread.mockImplementation(async (_c, _u, id) => (id === "bad" ? null : { ...THREAD, email_thread_id: id }));
     const res = await service.bulk({}, ME, { ids: ["thr-1", "bad", "thr-2"], op: "read" });
     expect(res).toMatchObject({ op: "read", succeeded: 2 });
-    expect(res.failed).toEqual([{ email_thread_id: "bad", error: expect.stringMatching(/not found/i) }]);
+    expect(res.failed).toEqual([{ email_thread_id: "bad", error: expect.stringMatching(/no longer here/i) }]);
   });
 
   test("an unknown op is rejected per id rather than silently doing nothing", async () => {
@@ -257,11 +256,9 @@ describe("bulk", () => {
     assertion();
   });
 
-  test("label and unlabel route through the owner-scoped repo call", async () => {
-    await service.bulk({}, ME, { ids: ["thr-1"], op: "label", label_id: "lab-1" });
-    expect(repo.applyLabel).toHaveBeenCalledWith({}, "user-1", "thr-1", "lab-1", true);
-    await service.bulk({}, ME, { ids: ["thr-1"], op: "unlabel", label_id: "lab-1" });
-    expect(repo.applyLabel).toHaveBeenCalledWith({}, "user-1", "thr-1", "lab-1", false);
+  test("label and unlabel are gone with the labels (audit M7)", async () => {
+    const res = await service.bulk({}, ME, { ids: ["thr-1"], op: "label" });
+    expect(res.succeeded).toBe(0);
   });
 });
 
@@ -284,42 +281,6 @@ describe("setStream", () => {
   test("a conversation that does not exist is a 404", async () => {
     repo.getThreadById.mockResolvedValue(null);
     await expect(service.setStream({}, ME, "thr-x", "SYSTEM")).rejects.toMatchObject({ status: 404 });
-  });
-});
-
-/* ── labels ───────────────────────────────────────────────────────────────── */
-
-describe("labels", () => {
-  test("applying a label goes through the owner-scoped repo call", async () => {
-    const res = await service.applyLabel({}, ME, "thr-1", "lab-1", true);
-    expect(repo.applyLabel).toHaveBeenCalledWith({}, "user-1", "thr-1", "lab-1", true);
-    expect(res).toMatchObject({ applied: true });
-  });
-
-  test("SOMEONE ELSE'S LABEL LOOKS LIKE A MISSING ONE — the response does not confirm it exists", async () => {
-    repo.applyLabel.mockResolvedValue(false);
-    await expect(service.applyLabel({}, ME, "thr-1", "not-mine", true)).rejects.toMatchObject({ status: 404 });
-  });
-
-  test("removing a label that was not there is not an error", async () => {
-    repo.applyLabel.mockResolvedValue(false);
-    await expect(service.applyLabel({}, ME, "thr-1", "lab-1", false)).resolves.toMatchObject({ applied: false });
-  });
-
-  test("a missing label_id is a validation error, not a silent no-op", async () => {
-    await expect(service.applyLabel({}, ME, "thr-1", null, true)).rejects.toMatchObject({ status: 422 });
-  });
-
-  test("label CRUD is scoped to the caller", async () => {
-    repo.listLabels.mockResolvedValue([]);
-    repo.createLabel.mockResolvedValue({ email_label_id: "lab-2" });
-    repo.deleteLabel.mockResolvedValue({ email_label_id: "lab-2" });
-    await service.labels({}, ME);
-    await service.createLabel({}, ME, { name: "Urgent" });
-    await service.deleteLabel({}, ME, "lab-2");
-    expect(repo.listLabels).toHaveBeenCalledWith({}, "user-1");
-    expect(repo.createLabel).toHaveBeenCalledWith({}, "user-1", { name: "Urgent" });
-    expect(repo.deleteLabel).toHaveBeenCalledWith({}, "user-1", "lab-2");
   });
 });
 

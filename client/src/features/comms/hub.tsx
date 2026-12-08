@@ -160,7 +160,7 @@ export function CommsHub() {
           "mb-4 flex shrink-0 items-end gap-1 overflow-x-auto border-b border-border whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           immersive && "max-md:hidden",
         )}
-        aria-label="Comms sections"
+        aria-label={tr("Comms sections")}
       >
         {tabs.map((t) => (
           <NavLink

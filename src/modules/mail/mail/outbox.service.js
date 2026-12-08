@@ -112,7 +112,7 @@ async function setUndoWindow(client, seconds, actor = {}) {
  * a dialog at the moment of sending.
  */
 async function saveDraft(client, actor, input = {}) {
-  if (!actor.user_id) throw new AppError("VALIDATION_ERROR", "a draft needs an author", 422);
+  if (!actor.user_id) throw new AppError("VALIDATION_ERROR", "Sign in again to save this draft.", 422);
 
   // The rendered parts are added ONLY when a document came with this save. The
   // repo reads `undefined` as "not provided" and `null` as "clear it", so
@@ -161,7 +161,7 @@ const listDrafts = (client, actor, q = {}) =>
 
 async function discardDraft(client, actor, id) {
   const gone = await repo.deleteDraft(client, actor.user_id, id);
-  if (!gone) throw new AppError("NOT_FOUND", "draft not found", 404);
+  if (!gone) throw new AppError("NOT_FOUND", "This draft is no longer here.", 404);
   return { email_draft_id: id, discarded: true };
 }
 
@@ -281,11 +281,11 @@ function stripTags(src) {
  */
 async function validateSend(client, actor, input) {
   const to = [].concat(input.to || []).map((a) => String(a || "").trim()).filter(Boolean);
-  if (!to.length) throw new AppError("VALIDATION_ERROR", "a message needs at least one recipient", 422);
-  if (!input.connectionId) throw new AppError("VALIDATION_ERROR", "a message needs a mailbox to send from", 422);
+  if (!to.length) throw new AppError("VALIDATION_ERROR", "Add at least one recipient.", 422);
+  if (!input.connectionId) throw new AppError("VALIDATION_ERROR", "Choose the mailbox to send from.", 422);
 
   const conn = await mailRepo.getConnection(client, input.connectionId);
-  if (!conn) throw new AppError("NOT_FOUND", "mailbox not found", 404);
+  if (!conn) throw new AppError("NOT_FOUND", "That mailbox is no longer connected.", 404);
   if (conn.status === "ARCHIVED") {
     throw new AppError("MAILBOX_ARCHIVED", `${conn.email_address} has been retired and cannot send.`, 422);
   }
@@ -344,7 +344,7 @@ async function send(client, actor, input = {}) {
     .replace(/\s+/g, " ")
     .trim();
   if (!String(text || "").trim() && !visible && !/<img\b/.test(String(html || ""))) {
-    throw new AppError("VALIDATION_ERROR", "a message needs a body", 422);
+    throw new AppError("VALIDATION_ERROR", "Write something before you send.", 422);
   }
 
   // Signature is baked into the FROZEN payload here, not at flush. A promotion
@@ -453,7 +453,7 @@ async function send(client, actor, input = {}) {
     status: row.status,
     test_mode: input.environment === "sandbox",
     test_note: input.environment === "sandbox"
-      ? "TEST — this scheduled message will be recorded in Sent but delivered only to the sandbox sink, never to the listed recipients."
+      ? "Test mode: this message is kept in Sent and is not delivered to anyone on it."
       : null,
     warnings,
     // Surfaced so the composer can say "sent, and the ledger has your reason"
@@ -474,12 +474,12 @@ async function cancel(client, actor, id) {
   const row = await repo.cancel(client, actor.user_id || null, id);
   if (!row) {
     const existing = await repo.getQueued(client, actor.user_id || null, id);
-    if (!existing) throw new AppError("NOT_FOUND", "no such queued message", 404);
+    if (!existing) throw new AppError("NOT_FOUND", "That message is no longer in the Outbox.", 404);
     throw new AppError(
       "ALREADY_SENT",
       existing.status === "CANCELLED"
         ? "That message was already cancelled."
-        : "Too late — that message has already left.",
+        : "Too late: that message has already left.",
       409,
       { status: existing.status },
     );
@@ -533,12 +533,12 @@ const listQueued = (client, actor, q = {}) => repo.listQueued(client, actor.user
  */
 async function retry(client, actor, id) {
   const existing = await repo.getQueued(client, actor.user_id || null, id);
-  if (!existing) throw new AppError("NOT_FOUND", "no such queued message", 404);
+  if (!existing) throw new AppError("NOT_FOUND", "That message is no longer in the Outbox.", 404);
   if (existing.status !== "FAILED") {
     throw new AppError(
       "BAD_STATE",
       existing.status === "SENT"
-        ? "That message did send — there is nothing to retry."
+        ? "That message was sent. There is nothing to send again."
         : "That message is already on its way. Only a message that did not send can be sent again.",
       409,
       { status: existing.status },
@@ -549,7 +549,7 @@ async function retry(client, actor, id) {
   // have changed in the time the row spent failed, and this is the one moment a
   // person is watching and can be told.
   const conn = await mailRepo.getConnection(client, existing.email_connection_id);
-  if (!conn) throw new AppError("NOT_FOUND", "the mailbox this was sent from no longer exists", 404);
+  if (!conn) throw new AppError("NOT_FOUND", "The mailbox this was sent from is no longer connected.", 404);
   if (conn.status === "ARCHIVED") {
     throw new AppError("MAILBOX_ARCHIVED", `${conn.email_address} has been retired and cannot send.`, 422);
   }
@@ -698,7 +698,7 @@ async function flushOne(client, row, deps = {}) {
     const message = await recordOutbound(client, conn, {
       ...res,
       to: p.to,
-      subject: p.testMode ? `[TEST — NOT DELIVERED] ${p.subject || "(no subject)"}` : p.subject,
+      subject: p.testMode ? `[TEST: NOT DELIVERED] ${p.subject || "(no subject)"}` : p.subject,
       html: p.testMode
         ? `<p><strong>TEST MODE:</strong> No message was delivered to these recipients. This is a sandbox sink record.</p>${p.html || ""}`
         : p.html,

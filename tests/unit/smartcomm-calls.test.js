@@ -712,6 +712,8 @@ describe("rings on every device (PR-4)", () => {
       await service.ringCancel(makeClient({ store }), { callId: call.call_id, outcome: "missed" });
       const payload = push().mock.calls[0][1];
       expect(payload.title).toMatch(/^Missed call/);
+      // A colon, not a dash: a lock screen reads the title aloud (audit C10).
+      expect(payload.title).not.toMatch(/—/);
       expect(payload.ttl).toBeGreaterThanOrEqual(3600);
     });
   });

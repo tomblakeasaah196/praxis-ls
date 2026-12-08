@@ -36,7 +36,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { fmtRelative } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useCan } from "@/lib/route-access";
 import type { BulkOp, MailFolder, Thread } from "@/lib/mail-api";
@@ -169,7 +169,9 @@ export function ThreadRow({
   /** Does the list's roving tabindex rest on this row? See `ThreadList`. */
   focused: boolean;
   onOpen: () => void;
-  onSelect: (on: boolean) => void;
+  /** Absent for a role without MOD-72 `edit`: every bulk verb asks for it, so
+   *  a reader is not handed a checkbox with nothing to do (audit M12). */
+  onSelect?: (on: boolean) => void;
   /** Absent for a role without MOD-72 `edit`: starring is POST
    *  /mail/threads/:id/star, which asks for it, so no star is drawn. */
   onStar?: (on: boolean) => void;
@@ -194,7 +196,7 @@ export function ThreadRow({
     if (press.current && !press.current.fired) press.current = null;
   };
   React.useEffect(() => () => cancelPress(), []);
-  const pressHandlers = touchSelect
+  const pressHandlers = touchSelect && onSelect
     ? {
         onPointerDown: (e: React.PointerEvent) => {
           // A touch and a primary mouse button are 0; a right or middle
@@ -228,7 +230,7 @@ export function ThreadRow({
       press.current = null;
       return;
     }
-    if (touchSelect && selecting) onSelect(!selected);
+    if (touchSelect && selecting && onSelect) onSelect(!selected);
     else onOpen();
   };
   const showCheckbox = !touchSelect || selecting;
@@ -275,6 +277,7 @@ export function ThreadRow({
         {/* tabIndex -1 on both: the list is ONE tab stop (see `ThreadList`),
             and `x` and `s` reach these from the keyboard. Three focusables per
             row made a fifty-row list 150 presses deep. */}
+        {onSelect && (
         <span className={showCheckbox ? "contents" : "sr-only"}>
           <Checkbox
             checked={selected}
@@ -287,6 +290,7 @@ export function ThreadRow({
             }
           />
         </span>
+        )}
         {onStar && (
           <Star
             on={thread.is_starred}
@@ -365,12 +369,19 @@ export function ThreadRow({
   );
 }
 
-const BULK: { op: BulkOp; label: string; folder?: MailFolder }[] = [
+/**
+ * The bulk verbs, each a verb (audit M13): "Spam" and "Trash" were nouns, and
+ * the conversation's own menu already says **Move to Spam**. **Move to Inbox**
+ * is offered only where a conversation can be brought back from: Spam, Trash
+ * and Archive. `only` limits a verb to those folders.
+ */
+const BULK: { op: BulkOp; label: string; folder?: MailFolder; only?: MailFolder[] }[] = [
   { op: "read", label: "Mark Read" },
   { op: "unread", label: "Mark Unread" },
+  { op: "move", label: "Move to Inbox", folder: "INBOX", only: ["SPAM", "TRASH", "ARCHIVE"] },
   { op: "move", label: "Archive", folder: "ARCHIVE" },
-  { op: "move", label: "Spam", folder: "SPAM" },
-  { op: "move", label: "Trash", folder: "TRASH" },
+  { op: "move", label: "Move to Spam", folder: "SPAM" },
+  { op: "move", label: "Move to Trash", folder: "TRASH" },
 ];
 
 /**
@@ -504,7 +515,7 @@ export function ThreadList({
         e.preventDefault();
         return onOpen(row);
       case "x":
-        if (!row) return;
+        if (!row || !can("edit")) return;
         e.preventDefault();
         return toggleOne(row.email_thread_id, !selected.has(row.email_thread_id));
       case "s":
@@ -523,15 +534,18 @@ export function ThreadList({
        `height: 100%` resolves to `auto` and the page scrolls as before. */
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <Checkbox
-          checked={
-            allSelected ? true : selected.size > 0 ? "indeterminate" : false
-          }
-          onCheckedChange={toggleAll}
-          label={
-            <span className="sr-only">{tr("Select all conversations")}</span>
-          }
-        />
+        {/* Selecting is for the bulk verbs, every one of which is `edit`. */}
+        {can("edit") && (
+          <Checkbox
+            checked={
+              allSelected ? true : selected.size > 0 ? "indeterminate" : false
+            }
+            onCheckedChange={toggleAll}
+            label={
+              <span className="sr-only">{tr("Select all conversations")}</span>
+            }
+          />
+        )}
         {selected.size > 0 ? (
           <>
             <span className="num text-xs text-muted-foreground">
@@ -541,6 +555,7 @@ export function ThreadList({
               // "Move to Trash" while reading Trash is a no-op dressed as an
               // action; the same for Spam.
               .filter((b) => !(b.op === "move" && b.folder === folder))
+              .filter((b) => !b.only || (folder !== undefined && b.only.includes(folder)))
               .map((b) => (
                 <Button
                   key={b.label}
@@ -582,7 +597,7 @@ export function ThreadList({
                   disabled={bulkBusy}
                   onClick={onEmptyFolder}
                 >
-                  {folder === "TRASH" ? tr("Empty the bin") : tr("Empty spam")}
+                  {folder === "TRASH" ? tr("Empty Trash") : tr("Empty Spam")}
                 </Button>
               )}
             {filter && <span className="ml-auto flex items-center">{filter}</span>}
@@ -590,16 +605,18 @@ export function ThreadList({
         )}
       </div>
 
-      {/* A partial bulk result is stated, not swallowed. */}
+      {/* A partial bulk result is stated, not swallowed. Each reason once:
+          ten conversations refused for one reason is one sentence, not the
+          same words ten times over (audit M11). */}
       {bulkFailures.length > 0 && (
         <div
           role="status"
           className="border-b border-border bg-warning/10 px-3 py-2 text-xs text-foreground"
         >
-          {bulkFailures.length}{" "}
-          {bulkFailures.length === 1 ? tr("conversation") : tr("conversations")}{" "}
-          {tr("could not be updated:")}{" "}
-          {bulkFailures.map((f) => f.error).join("; ")}
+          {bulkFailures.length === 1
+            ? tr("1 conversation could not be updated:")
+            : tv("{{n}} conversations could not be updated:", { n: bulkFailures.length })}{" "}
+          {[...new Set(bulkFailures.map((f) => f.error))].join(" ")}
         </div>
       )}
 
@@ -621,7 +638,7 @@ export function ThreadList({
             focused={i === at}
             onFocus={() => setCursor(i)}
             onOpen={() => onOpen(t)}
-            onSelect={(on) => toggleOne(t.email_thread_id, on)}
+            onSelect={can("edit") ? (on) => toggleOne(t.email_thread_id, on) : undefined}
             onStar={can("edit") ? (on) => onStar(t, on) : undefined}
             touchSelect={touchSelect}
             selecting={selected.size > 0}
@@ -636,7 +653,7 @@ export function ThreadList({
         {hasMore && !loading && (
           <li className="p-3 text-center">
             <Button size="sm" variant="outline" onClick={onLoadMore}>
-              {tr("Load older")}
+              {tr("Load Older")}
             </Button>
           </li>
         )}

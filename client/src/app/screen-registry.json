@@ -1995,7 +1995,7 @@
       "route": "/comms/clients",
       "area": "comms",
       "module_key": "MOD-64C",
-      "purpose": "Every client's portal conversations in one list — General and one per shipment — those waiting for an answer first, with who looks after each client. Filter to what is waiting or to your own clients and files, open a conversation and reply with text or a file.",
+      "purpose": "Every client's portal conversations in one list, General and one per shipment, with the clients waiting for an answer first: a client is waiting when they wrote last and nobody on the team has replied yet. Filter to what is waiting or to your own clients and files, open a conversation and reply with text or a file.",
       "actions": [
         "list_client_inbox",
         "list_client_conversations",

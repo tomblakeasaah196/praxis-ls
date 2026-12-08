@@ -22,10 +22,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_STATE` | `BAD_STATUS` | 37× |
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
 | `FORBIDDEN` | `PERMISSION_DENIED` | 7× |
-| `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
+| `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (816)
+## All codes (818)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -219,6 +219,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DIAGNOSTICS_DAILY_CAP` | 429 | 1× | — |
 | `DIAGNOSTICS_RUN_CLOSED` | 409 | 1× | — |
 | `DIRECTION_MISMATCH` | 422 | 1× | — |
+| `DIRECT_CONVERSATION` | 422 | 2× | — |
 | `DOCUMENT_AMENDED` | 409 | 3× | — |
 | `DOCUMENT_NOT_YOURS` | 422 | 1× | — |
 | `DOCUMENT_UNREADABLE` | — | 1× | — |
@@ -432,7 +433,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_DIRECT_CHANNEL` | 422 | 1× | — |
 | `NOT_A_DOCUMENT` | 422 | 1× | — |
 | `NOT_A_DRAFT` | 422 | 1× | — |
-| `NOT_A_MEMBER` | 403 | 6× | `PERMISSION_DENIED` |
+| `NOT_A_MEMBER` | 403 | 7× | `PERMISSION_DENIED` |
 | `NOT_A_VOICE_NOTE` | 422 | 1× | — |
 | `NOT_BINDABLE` | 409 | 1× | — |
 | `NOT_CALLER` | 403 | 1× | — |
@@ -448,6 +449,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
 | `NOT_FOUND` | 404, 422 | 860× | — |
+| `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -826,7 +828,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 358× | — |
+| `VALIDATION_ERROR` | 400, 422 | 360× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

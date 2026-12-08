@@ -104,7 +104,7 @@ describe("deliverability off — own surface refused", () => {
     const res = method === "POST" ? await reqMethod.send({}) : await reqMethod;
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("FEATURE_DISABLED");
-    expect(res.body.error.message).toContain("mail.deliverability");
+    expect(res.body.error.details.feature).toBe("mail.deliverability");
   });
 });
 
@@ -148,7 +148,7 @@ describe("signature off — own surface refused", () => {
     const res = method === "GET" ? await reqMethod : await reqMethod.send({});
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("FEATURE_DISABLED");
-    expect(res.body.error.message).toContain("mail.signatures");
+    expect(res.body.error.details.feature).toBe("mail.signatures");
   });
 });
 
@@ -173,14 +173,14 @@ describe("both off — worst case", () => {
     const res = await request(app).get("/mail/deliverability");
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("FEATURE_DISABLED");
-    expect(res.body.error.message).toContain("mail.deliverability");
+    expect(res.body.error.details.feature).toBe("mail.deliverability");
   });
 
   test("signature route is refused by its own gate", async () => {
     const res = await request(app).get("/mail/signature");
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("FEATURE_DISABLED");
-    expect(res.body.error.message).toContain("mail.signatures");
+    expect(res.body.error.details.feature).toBe("mail.signatures");
   });
 });
 

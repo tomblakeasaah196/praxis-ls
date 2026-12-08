@@ -20,8 +20,11 @@ import type {
   CallTranscriptGap,
   CallTranscriptReason,
 } from "@/lib/smartcomm-api";
+import { ApiError } from "@/lib/api-client";
 
-export type DraftStatus = "waiting" | "ready" | "sending" | "sent" | "discarded" | "error";
+/** `failed`: the draft could not be read at all (a refusal, a server error),
+ *  which used to read "Transcribing the call…" for ever (audit C6). */
+export type DraftStatus = "waiting" | "ready" | "sending" | "sent" | "discarded" | "error" | "failed";
 
 export type DraftState = {
   status: DraftStatus;
@@ -30,6 +33,9 @@ export type DraftState = {
   points: CallSummaryKeyPoint[];
   followUps: CallSummaryFollowUp[];
   provenance: CallProvenance;
+  /** The server has a draft, so `provenance` describes real words. The empty
+   *  state's provenance is a placeholder and is never shown (audit C6). */
+  hasDraft: boolean;
   /** A later, better record is available and the caller may post an update. */
   updateAvailable: boolean;
   /** Stretches of the call with no transcript (named in the draft too). */
@@ -53,6 +59,7 @@ export const EMPTY: DraftState = {
   points: [],
   followUps: [],
   provenance: "groq",
+  hasDraft: false,
   updateAvailable: false,
   gaps: [],
   reason: null,
@@ -71,7 +78,8 @@ export type DraftAction =
   | { type: "sent"; isUpdate: boolean }
   | { type: "discard" }
   | { type: "discarded" }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "loadFailed"; message: string };
 
 export const summaryDraftReducer = (state: DraftState, action: DraftAction): DraftState => {
   switch (action.type) {
@@ -102,6 +110,7 @@ export const summaryDraftReducer = (state: DraftState, action: DraftAction): Dra
           points: s.key_points || [],
           followUps: s.follow_ups || [],
           provenance: s.provenance,
+          hasDraft: true,
         };
       }
       return {
@@ -112,6 +121,7 @@ export const summaryDraftReducer = (state: DraftState, action: DraftAction): Dra
         points: s.key_points || [],
         followUps: s.follow_ups || [],
         provenance: s.provenance,
+        hasDraft: true,
         updateAvailable: s.draft_status === "SENT" && s.update_available === true,
         dirty: false,
         regenerating: false,
@@ -134,20 +144,29 @@ export const summaryDraftReducer = (state: DraftState, action: DraftAction): Dra
       };
     }
     case "regenerate": {
-      // PENDING_REVIEW only — the same rule the API enforces, stated here so a
-      // button press cannot produce a 409 the caller has to read.
-      if (state.status !== "ready" || state.regenerating) return state;
-      return { ...state, regenerating: true, languageBefore: state.language, language: action.language, error: null };
+      // PENDING_REVIEW only, the same rule the API enforces, stated here so a
+      // button press cannot produce a 409 the caller has to read. From an
+      // error too: a rewrite asked for after a failed send was refused here
+      // while the request still went out, so it never showed (audit C6).
+      if (!isEditable(state) || state.regenerating) return state;
+      return {
+        ...state,
+        status: "ready",
+        regenerating: true,
+        languageBefore: state.language,
+        language: action.language,
+        error: null,
+      };
     }
     case "send": {
-      if (state.status !== "ready" || state.regenerating) return state;
+      if (!isEditable(state) || state.regenerating) return state;
       if (!state.text.trim()) return state;
       return { ...state, status: "sending", error: null };
     }
     case "sent":
       return { ...state, status: "sent", dirty: false, updateAvailable: false };
     case "discard":
-      if (state.status !== "ready") return state;
+      if (!isEditable(state)) return state;
       return { ...state, status: "sending" };
     case "discarded":
       return { ...state, status: "discarded" };
@@ -163,12 +182,44 @@ export const summaryDraftReducer = (state: DraftState, action: DraftAction): Dra
         languageBefore: null,
         error: action.message,
       };
+    case "loadFailed":
+      // Only over the empty state: a refresh that fails while the caller is
+      // editing must not take the draft away from them.
+      if (state.status !== "waiting" && state.status !== "failed") return state;
+      return { ...state, status: "failed", error: action.message };
     default:
       return state;
   }
 };
 
+/** A draft the caller can act on: ready, or back from a failed attempt. */
+export function isEditable(state: DraftState): boolean {
+  return state.status === "ready" || state.status === "error";
+}
+
+/**
+ * Key points and follow-ups the caller emptied are left out rather than
+ * holding **Send** back with no reason given (audit C5): an emptied row reads
+ * as removed.
+ */
+export function sendablePayload(state: Pick<DraftState, "text" | "points" | "followUps">) {
+  return {
+    summary: state.text,
+    key_points: state.points.filter((p) => p.text.trim()),
+    follow_ups: state.followUps.filter((f) => f.text.trim()),
+  };
+}
+
 function emptyLanguage(view: CallSummaryView): "en" | "fr" {
   return view.summary?.language === "fr" ? "fr" : "en";
 }
 
+/**
+ * The server's own reason when it gave one a person can act on ("already
+ * sent", "rewritten six times"), else the fallback (audit C4). A 5xx or a
+ * network failure keeps the fallback: its message is for the log.
+ */
+export function reasonOf(e: unknown, fallback: string): string {
+  if (e instanceof ApiError && e.status < 500 && e.message) return e.message;
+  return fallback;
+}

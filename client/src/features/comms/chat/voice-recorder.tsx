@@ -232,7 +232,8 @@ export function VoiceRecorder({
       <button
         type="button"
         onClick={stop}
-        aria-label={tr("Stop and attach the recording")}
+        aria-label={tr("Stop and send")}
+        title={tr("Stop and send")}
         className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
       >
         <span aria-hidden>✓</span>

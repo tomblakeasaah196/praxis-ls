@@ -30,8 +30,10 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
 import * as api from "@/lib/smartcomm-api";
 import { channelTitle } from "../channel-title";
 import type { Channel, CommMessage } from "@/lib/smartcomm-api";
@@ -73,6 +75,25 @@ export function ForwardDialog({
   const [selected, setSelected] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
   const searchRef = useFocusOnMount<HTMLInputElement>();
+  /* A search goes to the server, across every conversation the reader is in
+     (audit K7): the list on screen is a page, and a conversation nobody has
+     scrolled to could not be forwarded to. Until it answers, the box filters
+     what is already loaded. */
+  const typed = term.trim();
+  const q = useDebounced(typed, 300);
+  const [found, setFound] = React.useState<{ q: string; rows: Channel[] } | null>(null);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
+  /** Every conversation shown so far, so a failure can still name it. */
+  const seen = React.useRef(new Map<string, Channel>());
+  React.useEffect(() => {
+    if (!message || !q) { setFound(null); setSearchError(null); return undefined; }
+    let alive = true;
+    api
+      .listChannels({ q })
+      .then((rows) => { if (alive) { setFound({ q, rows }); setSearchError(null); } })
+      .catch((e) => { if (alive) setSearchError(errMsg(e)); });
+    return () => { alive = false; };
+  }, [q, message]);
 
   React.useEffect(() => {
     if (message) { setTerm(""); setSelected([]); }
@@ -80,9 +101,13 @@ export function ForwardDialog({
 
   if (!message) return null;
 
-  const options = channels
-    .filter((c) => c.group_id !== currentChannelId)
-    .filter((c) => !term.trim() || channelTitle(c).toLowerCase().includes(term.trim().toLowerCase()));
+  const matches = (c: Channel) => !typed || channelTitle(c).toLowerCase().includes(typed.toLowerCase());
+  const pool = new Map<string, Channel>();
+  for (const c of channels) if (matches(c)) pool.set(c.group_id, c);
+  if (found && found.q === typed) for (const c of found.rows) pool.set(c.group_id, c);
+  for (const c of pool.values()) seen.current.set(c.group_id, c);
+  const options = [...pool.values()].filter((c) => c.group_id !== currentChannelId);
+  const searching = !!typed && (q !== typed || !found || found.q !== typed) && !searchError;
 
   const attachments = forwardableAttachments(message);
   const body = message.body
@@ -106,18 +131,17 @@ export function ForwardDialog({
         await api.postMessage(groupId, body, { attachments });
       } catch {
         /* @silent:network — collected and reported together below */
-        failures.push(channelTitle(channels.find((c) => c.group_id === groupId)) || groupId);
+        failures.push(channelTitle(seen.current.get(groupId)) || groupId);
       }
     }
     setBusy(false);
+    // Whole sentences through tv(), so French keeps its own word order (K14).
     if (failures.length) {
-      toast.error(
-        tr("Couldn't forward to") + " " + failures.join(", "),
-      );
+      toast.error(tv("Couldn't forward to {{names}}.", { names: failures.join(", ") }));
     } else {
       toast.success(
         selected.length > 1
-          ? `${tr("Forwarded to")} ${selected.length} ${tr("conversations")}`
+          ? tv("Forwarded to {{n}} conversations.", { n: selected.length })
           : tr("Forwarded"),
       );
     }
@@ -130,12 +154,14 @@ export function ForwardDialog({
       open
       onClose={onClose}
       title={tr("Forward to")}
+      // Behind the ⓘ (audit K9): wanted by one reader in ten, at most.
+      description={tr("Attachments are forwarded as references: the file itself is not copied, and a record card still checks the reader's own access.")}
       size="md"
       footer={
         <>
           <Button variant="ghost" icon={null} onClick={onClose}>{tr("Cancel")}</Button>
           <Button onClick={forward} loading={busy} disabled={!selected.length} icon={null}>
-            {selected.length > 1 ? `${tr("Forward to")} ${selected.length}` : tr("Forward")}
+            {selected.length > 1 ? tv("Forward to {{n}}", { n: selected.length }) : tr("Forward")}
           </Button>
         </>
       }
@@ -150,8 +176,14 @@ export function ForwardDialog({
         />
         <div className="max-h-[300px] overflow-y-auto rounded-lg border border-border">
           {options.length === 0 ? (
-            <p className="p-4 text-center text-sm text-muted-foreground">
-              {tr("No other conversations to forward to.")}
+            <p role="status" className="p-4 text-center text-sm text-muted-foreground">
+              {searchError
+                ? searchError
+                : searching
+                  ? tr("Searching…")
+                  : typed
+                    ? tr("No conversations match.")
+                    : tr("No other conversations to forward to.")}
             </p>
           ) : (
             <ul className="divide-y divide-border">
@@ -174,9 +206,11 @@ export function ForwardDialog({
                     >
                       <span aria-hidden className="w-4 shrink-0">{on ? "✓" : ""}</span>
                       <span className="min-w-0 flex-1 truncate">{channelTitle(c)}</span>
+                      {/* Words, not the stored kind (audit K8): "department"
+                          was a database value. */}
                       {c.kind && (
                         <span className="shrink-0 text-micro text-muted-foreground">
-                          {c.kind.toLowerCase()}
+                          {c.kind === "DIRECT" ? tr("Direct") : tr("Group")}
                         </span>
                       )}
                     </button>
@@ -186,9 +220,6 @@ export function ForwardDialog({
             </ul>
           )}
         </div>
-        <p className="text-micro text-muted-foreground">
-          {tr("Attachments are forwarded as references: the file itself is not copied, and a record card still checks the reader's own access.")}
-        </p>
       </div>
     </Dialog>
   );

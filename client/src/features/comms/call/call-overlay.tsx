@@ -14,7 +14,7 @@
  * The 29:00 line is the UX half of the 30-minute cap; the call's own clock
  * job ends it at the cap regardless.
  */
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -75,7 +75,7 @@ export function CallOverlay({
     <section
       role="dialog"
       aria-modal="false"
-      aria-label={`${tr("Voice call")} — ${who}`}
+      aria-label={tv("Voice call with {{name}}", { name: who })}
       data-call-surface="screen"
       className="fixed inset-0 z-[70] flex flex-col gap-4 overflow-y-auto bg-background p-6 text-foreground md:inset-auto md:bottom-4 md:right-4 md:max-h-[calc(100vh-2rem)] md:w-[380px] md:rounded-2xl md:border md:border-border md:p-4 md:shadow-[var(--shadow-l)]"
     >
@@ -92,7 +92,7 @@ export function CallOverlay({
           )}
         </div>
         {onMinimise && (
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onMinimise} aria-label={tr("Minimise call")} icon={null}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
             <MinimizeIcon width={16} height={16} />
           </Button>
         )}
@@ -117,7 +117,7 @@ export function CallOverlay({
         )}
         {audioBlocked && (
           <Button size="sm" onClick={onTapToHear} icon={null} className="self-start">
-            {tr("Tap to hear")}
+            {tr("Tap to Hear")}
           </Button>
         )}
         {quality && phase === "in_call" && <QualityLine quality={quality} />}
@@ -164,7 +164,7 @@ export function CallOverlay({
           </Button>
         )}
         <Button variant="destructive" onClick={onHangup} className="flex-1" icon={<PhoneDownIcon width={16} height={16} />}>
-          {tr("End call")}
+          {tr("End Call")}
         </Button>
       </div>
     </section>

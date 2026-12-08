@@ -84,9 +84,10 @@ describe("the search mini-language parses", () => {
     expect(search.parseQuery("folder:promotions").tsquery).toBe("folder & promotions:*");
   });
 
-  test("client:, label:, stream:, is:, has:, before:, after: parse", () => {
+  test("client:, stream:, is:, has:, before:, after: parse", () => {
     expect(search.parseQuery("client:MAERSK").filters.client).toBe("MAERSK");
-    expect(search.parseQuery("label:urgent").filters.label).toBe("urgent");
+    // Labels were removed from Mail (Smart Comms audit M7): `label:` is text now.
+    expect(search.parseQuery("label:urgent").filters.label).toBeUndefined();
     expect(search.parseQuery("stream:human").filters.stream).toBe("HUMAN");
     const is = search.parseQuery("is:unread").filters;
     expect(is.unread).toBe(true);
@@ -178,18 +179,17 @@ describe("the search box reaches the list query (§5.9)", () => {
     expect(sql).not.toMatch(/m3\.from_address/);
   });
 
-  test("unread, starred, label, before and after reach the query", async () => {
+  test("unread, starred, before and after reach the query", async () => {
     const c = recorder();
     await threads.list(c, ACTOR, {
-      q: "is:unread is:starred label:urgent before:2026-08-19 after:2026-08-01",
+      q: "is:unread is:starred before:2026-08-19 after:2026-08-01",
     });
     const sql = c.sql();
     expect(sql).toMatch(/NOT EXISTS \(SELECT 1 FROM email_message_state s6/);
     expect(sql).toMatch(/s8\.is_starred/);
-    expect(sql).toMatch(/l\.name = \$\d+/);
     expect(sql).toMatch(/t\.last_message_at < \$\d+/);
     expect(sql).toMatch(/t\.last_message_at > \$\d+/);
-    expect(c.last().params).toContain("urgent");
+    expect(sql).not.toMatch(/email_label/);
   });
 
   test("subject: goes to the thread subject, and entity_ref stays a URL filter", async () => {

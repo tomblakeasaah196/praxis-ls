@@ -69,8 +69,14 @@ type Inbox = { filter: Filter; counts: Record<Filter, number>; items: InboxItem[
 const POLL_MS = 30_000;
 
 const FILTERS: Filter[] = ["waiting", "mine", "all"];
+/*
+ * Waiting is "the client spoke last" (owner, 09/12/2026): a client message
+ * that came after the team's last reply. Opening the conversation does not
+ * take it off the list, a reply does, so "every client has an answer" is true
+ * when Waiting is empty. The unread count on a row is a separate thing.
+ */
 const KEEP: Record<Filter, (row: ClientRow) => boolean> = {
-  waiting: (row) => row.unread > 0,
+  waiting: (row) => row.waiting > 0,
   mine: (row) => row.mine,
   all: () => true,
 };
@@ -88,6 +94,8 @@ export function ClientInboxPage() {
   // A link to one conversation shows every client, so its row is in the list.
   const [filter, setFilter] = React.useState<Filter>(() => (params.get("client") ? "all" : "waiting"));
   const [infoOpen, setInfoOpen] = React.useState(false);
+  /** The open client's name from the conversation itself, for one not in the list (a link past its end). */
+  const [linked, setLinked] = React.useState<{ id: string; name: string | null } | null>(null);
   const inbox = useResource(() => tenant<Inbox>("/portal/chat/inbox?filter=all"), [], { fresh: true });
 
   /*
@@ -115,6 +123,7 @@ export function ClientInboxPage() {
   const rows = React.useMemo(() => groupByClient(inbox.data?.items || []), [inbox.data]);
   const shown = rows.filter(KEEP[filter]);
   const open = openClient ? rows.find((row) => row.client_id === openClient) || null : null;
+  const openName = open ? open.client_name : linked && linked.id === openClient ? linked.name : null;
   const unreadTotal = rows.reduce((sum, row) => sum + row.unread, 0);
 
   const options = FILTERS.map((f) => ({
@@ -236,6 +245,7 @@ export function ClientInboxPage() {
                 setParams(next, { replace: true });
               }}
               onActivity={reload}
+              onClientName={(name) => setLinked({ id: openClient, name })}
               fill
               infoBeside={isDesktop}
               infoOpen={infoOpen}
@@ -256,9 +266,9 @@ export function ClientInboxPage() {
                   >
                     <ArrowLeftIcon width={20} height={20} />
                   </button>
-                  <ChatAvatar name={open?.client_name} size="sm" />
+                  <ChatAvatar name={openName} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-sm font-semibold">{open ? open.client_name : tr("Conversation")}</h2>
+                    <h2 className="truncate text-sm font-semibold">{openName || tr("Client")}</h2>
                     {/* Who looks after this client, where Chat says who is
                         online: the one fact about them worth a glance without
                         opening the panel. */}
@@ -272,7 +282,7 @@ export function ClientInboxPage() {
               }
             />
           ) : (
-            <div className="flex flex-1 items-center justify-center p-6 text-center micro">{tr("Pick a conversation to start.")}</div>
+            <div className="flex flex-1 items-center justify-center p-6 text-center micro">{tr("Pick a client to open their conversation.")}</div>
           )}
         </div>
       </div>
