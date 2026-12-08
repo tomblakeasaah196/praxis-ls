@@ -48,7 +48,7 @@ const W = vi.hoisted(() => {
   };
   const completes: Array<[string, unknown]> = [];
   const hits: Record<string, number> = {};
-  return { ME, THEM, ICE, handlers, calls, socket, row, api, completes, hits, acceptOpts: undefined as unknown };
+  return { ME, THEM, ICE, handlers, calls, socket, row, api, completes, hits, acceptOpts: undefined as unknown, failure: undefined as unknown };
 });
 
 vi.mock("@/lib/comms-socket", () => ({
@@ -63,7 +63,11 @@ vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
   acceptCall: (id: string, opts?: unknown) => ((W.hits.acceptCall = (W.hits.acceptCall || 0) + 1), (W.acceptOpts = opts), W.api.acceptCall(id)),
   declineCall: (id: string) => ((W.hits.declineCall = (W.hits.declineCall || 0) + 1), W.api.declineCall(id)),
   hangupCall: (id: string) => ((W.hits.hangupCall = (W.hits.hangupCall || 0) + 1), W.api.hangupCall(id)),
-  reportCallFailure: (id: string) => ((W.hits.reportCallFailure = (W.hits.reportCallFailure || 0) + 1), W.api.reportCallFailure(id)),
+  reportCallFailure: (id: string, failure?: unknown) => (
+    (W.hits.reportCallFailure = (W.hits.reportCallFailure || 0) + 1),
+    (W.failure = failure),
+    W.api.reportCallFailure(id)
+  ),
   getCall: (id: string) => W.api.getCall(id),
   getRingingCalls: () => W.api.getRingingCalls(),
   getCallTurn: (id: string) => W.api.getCallTurn(id),
@@ -719,6 +723,22 @@ describe("dial and answer open the mic first, and a double tap is one call (E6, 
     expect(W.hits.acceptCall).toBe(1);
     expect(W.hits.reportCallFailure).toBe(1);
     expect(result.current.phase).toBe("ended");
+  });
+
+  it("tells the server WHY the start failed, not a guessed ice_failed (08/12/2026)", async () => {
+    const mod = await fresh();
+    act(() => mod.wireCallSocket());
+    renderHook(() => mod.useCall());
+    await ringIn();
+    vi.stubGlobal("RTCPeerConnection", class {
+      constructor() {
+        throw new Error("no WebRTC here");
+      }
+    });
+    await act(async () => {
+      await mod.answer();
+    });
+    expect(W.failure).toEqual({ reason: "Error: no WebRTC here", stage: "start" });
   });
 });
 
