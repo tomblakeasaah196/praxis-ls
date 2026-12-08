@@ -208,6 +208,17 @@ folded, and the first frame of OUR code (a frame inside `pg` is not where the
 bug is). The routes it hit are counted per declared route in
 `platform.error_route`, shown in the fault drawer and the Fix Brief.
 
+**What only the host sees.** The host collector counts nginx's answers each
+minute from its access log (`scripts/ops/edge-log.js`) and reads each
+container's restarts, OOM kills and health (`scripts/ops/container-state.js`).
+The worker keeps them in `perf_sample` (`edge`, `containers`, `planned`) and
+`edge-watch.service.js` makes faults: `EdgeGatewayErrors` (3 or more
+502/503/504 in a minute), `ContainerRestarted`, `ContainerRestartLoop` (3 in 15
+minutes, fatal), `ContainerOutOfMemory`, `ContainerUnhealthy`. Planned work is
+announced with `scripts/ops/planned-work.sh` (deploy roll, rollback, the
+post-deploy watch's restart) or a fleet-wide maintenance window, and stays in
+Monitoring; an OOM kill is a fault even then.
+
 **Reporting from a catch.** A catch that turns a failure of our code into a
 log line, a FAILED row or an `{error}` handed to someone else must also report it, through `src/shared/observability/capture.js`:
 `capture(err, { route })` when the catch knows it is a fault, or

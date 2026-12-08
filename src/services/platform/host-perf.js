@@ -154,6 +154,10 @@ function rowOf(minute, stats, apiUp) {
     network_out_kb: v(h.network_out_kb),
     tcp_connections: v(h.tcp),
     services: (stats.fresh && stats.doc && stats.doc.services) || {},
+    // nginx's answers this minute and each service's restarts/OOM/health
+    // (audit 08/12, Infra 1 and 2); null when the collector has none.
+    edge: (stats.fresh && stats.doc && stats.doc.edge) || null,
+    containers: (stats.fresh && stats.doc && stats.doc.containers) || null,
     collector_age_s: stats.age_s,
     api_up: apiUp,
   };
