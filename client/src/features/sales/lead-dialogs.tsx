@@ -48,6 +48,7 @@ import {
   type RequestCard,
 } from "@/lib/lead-api";
 import { CLIENT_TYPE_LABEL } from "./lead-capture";
+import { useCan } from "@/lib/route-access";
 
 type Kind = (typeof ACTIVITY_KINDS)[number];
 const KIND_OPTIONS = ACTIVITY_KINDS.map((k) => ({ value: k as Kind, label: activityKindLabel(k) }));
@@ -120,6 +121,8 @@ export function DoneDialog({
   onSaved: () => void;
   onArchive: () => void;
 }) {
+  // POST /leads/:id/archive is MOD-20 `approve`.
+  const can = useCan("MOD-20");
   const [kind, setKind] = React.useState<Kind>("CALL");
   const [body, setBody] = React.useState("");
   const [action, setAction] = React.useState("");
@@ -181,9 +184,11 @@ export function DoneDialog({
           <legend className="text-sm font-medium">{tr("What's Next?")}</legend>
           <StepFields action={action} dueAt={dueAt} onAction={setAction} onDue={setDueAt} disabled={nothingNext} />
           {nextStepRequired ? (
-            <Button variant="ghost" size="sm" onClick={onArchive}>
-              {tr("Archive Instead")}
-            </Button>
+            can("approve") ? (
+              <Button variant="ghost" size="sm" onClick={onArchive}>
+                {tr("Archive Instead")}
+              </Button>
+            ) : null
           ) : (
             <Checkbox checked={nothingNext} onCheckedChange={(v) => setNothingNext(v === true)} label={tr("Nothing next for now")} />
           )}

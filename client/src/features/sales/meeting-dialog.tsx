@@ -24,8 +24,11 @@ import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { DiscoveryCapture } from "./meeting-discovery";
+import { useCan } from "@/lib/route-access";
 
 export function MeetingDialog({ meetingId, onClose, onChanged }: { meetingId: string | null; onClose: () => void; onChanged?: () => void }) {
+  // POST /meetings/:id/notes is MOD-21 `edit`.
+  const can = useCan("MOD-21");
   const [data, setData] = React.useState<Row | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [body, setBody] = React.useState("");
@@ -92,17 +95,19 @@ export function MeetingDialog({ meetingId, onClose, onChanged }: { meetingId: st
           ))}
         </ul>
       )}
-      <div className="space-y-2 border-t pt-4">
-        <Field label={tr("Add Note")}>
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} />
-        </Field>
-        <Checkbox checked={isMinutes} onCheckedChange={(v) => setIsMinutes(v === true)} label={tr("Mark as Minutes")} />
-        <div className="flex justify-end">
-          <Button onClick={() => void addNote()} loading={busy} disabled={!body.trim() || busy}>
-            {tr("Add Note")}
-          </Button>
+      {can("edit") ? (
+        <div className="space-y-2 border-t pt-4">
+          <Field label={tr("Add Note")}>
+            <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} />
+          </Field>
+          <Checkbox checked={isMinutes} onCheckedChange={(v) => setIsMinutes(v === true)} label={tr("Mark as Minutes")} />
+          <div className="flex justify-end">
+            <Button onClick={() => void addNote()} loading={busy} disabled={!body.trim() || busy}>
+              {tr("Add Note")}
+            </Button>
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 
