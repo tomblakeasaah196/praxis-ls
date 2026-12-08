@@ -2127,10 +2127,48 @@ export type ItineraryLeg = {
 };
 export const getItinerary = (dossierId: string) =>
   tenant<ItineraryLeg[]>(`/operations/${dossierId}/itinerary`);
-export const replaceItinerary = (dossierId: string, legs: ItineraryLeg[]) =>
-  tenant<ItineraryLeg[]>(`/operations/${dossierId}/itinerary`, {
-    method: "PUT",
-    body: { legs },
+/** A leg added before or after the file's base route. The server fills nothing
+ *  in: the form sends both ends, with the joining end pre-filled. */
+export type NewItineraryLeg = {
+  position: "before" | "after";
+  origin: string;
+  origin_place_id: string | null;
+  destination: string;
+  destination_place_id: string | null;
+  mode: LegMode;
+  planned_departure?: string | null;
+};
+/** What an added leg may change. Its places are not here: a wrong place is
+ *  removed and added again. */
+export type ItineraryLegPatch = Partial<
+  Pick<
+    ItineraryLeg,
+    | "status"
+    | "planned_departure"
+    | "planned_arrival"
+    | "actual_departure"
+    | "actual_arrival"
+    | "provider_id"
+    | "notes"
+  >
+>;
+export const addItineraryLeg = (dossierId: string, leg: NewItineraryLeg) =>
+  tenant<ItineraryLeg[]>(`/operations/${dossierId}/itinerary/legs`, {
+    method: "POST",
+    body: leg,
+  });
+export const updateItineraryLeg = (
+  dossierId: string,
+  legId: string,
+  patch: ItineraryLegPatch,
+) =>
+  tenant<ItineraryLeg[]>(`/operations/${dossierId}/itinerary/legs/${legId}`, {
+    method: "PATCH",
+    body: patch,
+  });
+export const removeItineraryLeg = (dossierId: string, legId: string) =>
+  tenant<ItineraryLeg[]>(`/operations/${dossierId}/itinerary/legs/${legId}`, {
+    method: "DELETE",
   });
 
 export const getShipmentDetails = (dossierId: string, lang?: string) =>

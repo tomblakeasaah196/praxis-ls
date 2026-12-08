@@ -60,4 +60,48 @@ const replace = (req, _res, next) => {
   return next();
 };
 
-module.exports = { replace, schemas: { leg, replaceBody } };
+/**
+ * One leg added before or after the route. Both ends are asked for because a
+ * leg we add is a movement; the form fills the end that joins the route, and the
+ * operator can change it (Douala → Bertoua, then Bertoua → Garoua-Boulaï, or a
+ * split delivery back from Douala).
+ */
+const addLegBody = z.object({
+  position: z.enum(["before", "after"]).default("after"),
+  origin: z.string().trim().max(500).optional().nullable(),
+  origin_place_id: z.string().guid().optional().nullable(),
+  destination: z.string().trim().max(500).optional().nullable(),
+  destination_place_id: z.string().guid().optional().nullable(),
+  mode: z.enum(["AIR", "SEA", "LAND", "RAIL", "OTHER"]).default("LAND"),
+  planned_departure: dateish,
+  planned_arrival: dateish,
+  provider_id: z.string().guid().optional().nullable(),
+  notes: z.string().max(2000).optional().nullable(),
+});
+
+/** What an added leg may change after the fact. Places are not in it: a wrong
+ *  place is removed and added again. */
+const updateLegBody = z.object({
+  status: z.enum(["PLANNED", "IN_PROGRESS", "COMPLETED", "BLOCKED", "CANCELLED"]).optional(),
+  mode: z.enum(["AIR", "SEA", "LAND", "RAIL", "OTHER"]).optional(),
+  planned_departure: dateish,
+  planned_arrival: dateish,
+  actual_departure: dateish,
+  actual_arrival: dateish,
+  provider_id: z.string().guid().optional().nullable(),
+  notes: z.string().max(2000).optional().nullable(),
+});
+
+const body = (schema, message) => (req, _res, next) => {
+  const parsed = schema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return next(new AppError("VALIDATION_ERROR", message, 422, parsed.error.flatten().fieldErrors));
+  }
+  req.body = parsed.data;
+  return next();
+};
+
+const addLeg = body(addLegBody, "Invalid itinerary leg");
+const updateLeg = body(updateLegBody, "Invalid itinerary leg");
+
+module.exports = { replace, addLeg, updateLeg, schemas: { leg, replaceBody, addLegBody, updateLegBody } };
