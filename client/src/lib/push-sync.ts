@@ -234,7 +234,7 @@ export function explainPushFailure(r: PushTestResult): string {
     return "This device was registered against an older signing key and has been reconnected. Send the test again.";
   }
   if (r.reason === "no registered devices" || r.devices === 0) {
-    return "No device is registered for your account. Turn notifications on above — on iPhone, install the app to the Home Screen first.";
+    return "No device is registered for your account. Turn notifications on above. On iPhone, install the app to the Home Screen first.";
   }
   if (r.failed > 0) {
     return "Your device is registered, but the push service refused the message. If it keeps happening, your administrator can check the notification logs.";

@@ -219,11 +219,11 @@ export function PushOptIn() {
         </p>
         <p className="text-[13px] text-muted-foreground">
           {unavailable
-            ? "Not available yet — your administrator hasn't configured push delivery."
+            ? "Not available yet: your administrator hasn't configured push delivery."
             : denied
               ? "Blocked in your browser settings. Allow notifications for this site to enable."
               : lapsed
-                ? "This device stopped receiving notifications — browsers do this on their own from time to time. Reconnect it to start getting alerts again."
+                ? "This device stopped receiving notifications. Browsers do this on their own from time to time. Reconnect it to start getting alerts again."
                 : subscribed
                   ? "You'll get alerts here even when the app is closed."
                   : "Get alerts on this device even when the app is closed."}
@@ -240,7 +240,7 @@ export function PushOptIn() {
             }
           >
             {testResult.ok
-              ? "Sent — it should appear on this device within a few seconds. If it doesn't, check that notifications are allowed for this app in your phone's settings."
+              ? "Sent. It should appear on this device within a few seconds. If it doesn't, check that notifications are allowed for this app in your phone's settings."
               : testResult.message}
           </p>
         )}

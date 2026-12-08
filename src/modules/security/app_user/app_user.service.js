@@ -1743,7 +1743,7 @@ async function pinLogin(client, { email, pin, ip, userAgent, environment, device
     throw new AppError(
       lockedOut ? "PIN_LOCKED" : "INVALID_PIN",
       lockedOut
-        ? "Too many wrong PINs — your Quick PIN is now off. Sign in with your password, then set a new one."
+        ? "Too many wrong PINs: your Quick PIN is now off. Sign in with your password, then set a new one."
         : `That PIN isn't right. ${left} attempt${left === 1 ? "" : "s"} left before your Quick PIN is switched off.`,
       401,
       lockedOut ? null : { attempts_left: left },

@@ -21,7 +21,7 @@ import { SearchField } from "@/features/workspace/search-field";
 import { Field } from "@/components/ui/modal";
 import { NativeSelect } from "@/components/ui/select";
 import { DateField } from "@/components/ui/date-field";
-import { num, dateFmt } from "@/lib/format";
+import { num, dateTimeFmt } from "@/lib/format";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { PushOptIn } from "@/components/pwa/push-opt-in";
@@ -502,7 +502,7 @@ export function NotificationsPage() {
     {
       key: "created_at",
       label: "When",
-      render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
+      render: (r) => <span className="num">{dateTimeFmt(r.created_at)}</span>,
     },
     {
       key: "_a",

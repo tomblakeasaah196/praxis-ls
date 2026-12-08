@@ -317,7 +317,7 @@ describe("SignInPanel — each route runs the right ceremony", () => {
     const user = userEvent.setup();
     withPin();
     pinLoginMock.mockImplementationOnce(async () => {
-      throw new ApiError("PIN_LOCKED", "Too many wrong PINs — your Quick PIN is now off. Sign in with your password, then set a new one.", 401);
+      throw new ApiError("PIN_LOCKED", "Too many wrong PINs: your Quick PIN is now off. Sign in with your password, then set a new one.", 401);
     });
     renderModal();
 

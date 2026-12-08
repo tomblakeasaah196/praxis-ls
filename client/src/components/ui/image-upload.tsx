@@ -192,8 +192,8 @@ function pasteControlCopy(
         : tr(imageOnly ? "Paste an image" : "Paste a file"),
     empty: tr(
       imageOnly
-        ? "No image on the clipboard — copy one with Ctrl+C first, or choose a file."
-        : "No file on the clipboard — copy one with Ctrl+C first, or choose a file.",
+        ? "No image on the clipboard. Copy one with Ctrl+C first, or choose a file."
+        : "No file on the clipboard. Copy one with Ctrl+C first, or choose a file.",
     ),
   };
 }
