@@ -120,11 +120,12 @@ describe("Infra 3: a failed deploy is announced with its step and recorded", () 
   test("the record keeps the last lines, scrubbed", () => {
     const row = parse(
       ["--sha=abcdef1234", "--previous=0011223344", "--outcome=failed", "--step=running migrations (platform + all tenants)", "--rc=1"],
-      "error: relation already exists\npostgres://praxis:s3cretpass@db:5432/praxis",
+      "error: relation already exists\npostgres://praxis:__pw__@db:5432/praxis",
     );
     expect(row).toMatchObject({ build_sha: "abcdef1234", outcome: "failed", exit_code: 1 });
     expect(row.detail).toContain("relation already exists");
-    expect(row.detail).not.toContain("s3cretpass");
+    expect(row.detail).not.toContain("__pw__");
+    expect(row.detail).toContain("<credentials>");
     expect(() => parse(["--outcome=maybe"], "")).toThrow(/unknown outcome/);
   });
 
