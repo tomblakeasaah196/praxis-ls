@@ -11,7 +11,6 @@ const registry = require("../services/tenant/registry.service");
 const { AppError } = require("../utils/errors");
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
-const { report } = require("../shared/observability/error-reporter");
 
 /**
  * How long one request may hold its tenant connection before it is reported as
@@ -34,7 +33,10 @@ function reportLongLease(req, heldMs) {
     // The route IS the location for this class; the timer's own stack is noise.
     err.stack = `TenantConnectionHeld: ${err.message}\n    at ${route}`;
     logger.error({ tenant: req.tenant.slug, route, held_ms: heldMs, request_id: req.request_id }, err.message);
-    report(err, { origin: "server", route, request_id: req.request_id, tenant: req.tenant.slug });
+    // Required here, not at the top: this middleware is loaded by half the
+    // codebase, and the reporter pulls in the scrubber, which suites that mock
+    // the logger cannot load. Same pattern as registry.service.js.
+    require("../shared/observability/error-reporter").report(err, { origin: "server", route, request_id: req.request_id, tenant: req.tenant.slug });
   } catch {
     /* @silent:teardown the watchdog must never be the thing that breaks a request */
   }
