@@ -698,6 +698,7 @@ describe("what is not on the map", () => {
 const SHIPMENT: LiveShipment = {
   dossierId: "d-1",
   ref: "REF-1",
+  clientName: "Northwind Mining",
   serviceName: "Sea freight import",
   isMovement: true,
   needsLocation: false,

@@ -168,6 +168,7 @@ const SHIPMENTS: LiveShipment[] = [
   {
     dossierId: "d-142",
     ref: "SBX-OPS-2026-0142",
+    clientName: "Northwind Mining",
     serviceName: "Sea freight import",
     isMovement: true,
     needsLocation: false,
@@ -183,6 +184,7 @@ const SHIPMENTS: LiveShipment[] = [
   {
     dossierId: "d-137",
     ref: "SBX-OPS-2026-0137",
+    clientName: "",
     serviceName: "Hinterland transit",
     isMovement: true,
     needsLocation: false,
@@ -509,6 +511,18 @@ describe("LiveShipments", () => {
     expect(
       screen.getByRole("button", { name: /SBX-OPS-2026-0137/ }),
     ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("names the customer on its own line under the reference, and only when known", () => {
+    // Support ticket 08/12: the row said which file but not whose cargo. Its
+    // own line, not brackets after the ref: a long ref already fills the line
+    // and the name would be the part that got cut off.
+    wrap(<LiveShipments shipments={SHIPMENTS} />);
+    const row = screen.getByRole("button", { name: /SBX-OPS-2026-0142/ });
+    expect(within(row).getByText("Northwind Mining")).toBeInTheDocument();
+    const bare = screen.getByRole("button", { name: /SBX-OPS-2026-0137/ });
+    expect(bare.textContent).not.toMatch(/\(\s*\)/);
+    expect(bare.querySelector("[data-client]")).toBeNull();
   });
 
   it("draws a progress bar only for dossiers that have milestones", () => {

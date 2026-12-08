@@ -107,6 +107,8 @@ export type LiveShipment = {
    *  the same way, and the previous tower keyed its deep links on it. */
   dossierId: string;
   ref: string;
+  /** The customer whose cargo this is, or "" when the file names none. */
+  clientName: string;
   /** The service type's own name, for the activity list and the hover card. */
   serviceName: string;
   /** Does this file MOVE something, or record work at a place? Server-derived. */
@@ -163,6 +165,7 @@ export function toLiveShipment(s: Row): LiveShipment {
   return {
     dossierId: str(s.dossier_id) || str(s.ref) || "",
     ref: str(s.ref ?? s.dossier_ref ?? s.reference) || "—",
+    clientName: str(s.client_name),
     serviceName:
       str(s.service_name) || enumLabel(str(s.service_key)) || "Operations file",
     isMovement: s.is_movement !== false,

@@ -78,6 +78,16 @@ function ShipmentRow({
             </span>
             <Pill tone={s.tone}>{s.status}</Pill>
           </span>
+          {/* Whose cargo it is, on its own line: a long ref already fills the
+              line above, so brackets after it would cut off the name. */}
+          {s.clientName && (
+            <span
+              data-client
+              className="mt-0.5 block truncate text-label font-semibold text-foreground"
+            >
+              {s.clientName}
+            </span>
+          )}
           {/* Hide the whole line when neither end is known, rather than drawing
               a lone arrow pointing at nothing — which is what shipped before. */}
           {hasRoute && (
