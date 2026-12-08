@@ -23,7 +23,7 @@ module.exports = {
    * without a new version. Audit-only (no event_type row): nothing subscribes
    * to a typo fix, and the audit trail is what a reviewer asks for. */
   STAGE_RENAMED: "milestone.stage_renamed",
-  /* 15060 — a PERSON moved the delivery promise (the Milestones screen, the
+  /* 15070 — a PERSON moved the delivery promise (the Milestones screen, the
    * file's form, or Praxis AI). Not REBASELINED: that is the engine re-forecasting
    * on its own. The payload carries the two dates and the source, never the
    * reason, so nothing subscribed to it can leak the internal why to a client. */
