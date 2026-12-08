@@ -36,6 +36,7 @@ const {
   requireVisibleMessage,
   requireVisibleAttachment,
 } = require("./visible");
+const { requireBulkOpPermission } = require("./bulk-permission");
 
 const M = "MOD-72";
 const router = express.Router();
@@ -225,6 +226,8 @@ router.get("/zoho-preset", requirePermission(M, "view"), c.zoho);
  *   edit    read state, stars, moves, stream corrections, labelling, and bulk
  *           forms of all of those. They change how mail is organised, not what
  *           correspondence exists.
+ *   delete  removing correspondence for good: one conversation, a folder, or the
+ *           bulk `delete` op, which needs `edit` as well (see /threads/bulk).
  *   create  making a label — it is a new object the user owns.
  *
  * Read state, stars and labels are PER USER, so every handler takes the actor.
@@ -259,13 +262,19 @@ router.post("/image-trust", core, requirePermission(M, "edit"), v.imageTrust, c.
 router.delete("/image-trust/:id", core, requirePermission(M, "edit"), c.imageTrustRemove);
 
 router.get("/threads", core, requirePermission(M, "view"), c.threads);
-router.post("/threads/bulk", core, requirePermission(M, "edit"), v.threadBulk, c.threadBulk);
+/* Bulk is eight verbs behind one path, so its grant is chosen by `op`: `edit`
+ * for the ones that organise mail and `delete` for the one that destroys it
+ * (bulk-permission.js). `edit` stays the floor, asked before the body is parsed,
+ * so a caller with no mail edit right never reaches the validator. */
+router.post("/threads/bulk", core, requirePermission(M, "edit"), v.threadBulk,
+  requireBulkOpPermission(M), c.threadBulk);
 
 /* ── Deletion (H-1) ───────────────────────────────────────────────────────
  *
  * `delete` rather than `edit`: removing correspondence is not a state change on
- * it. Both routes refuse anything sealed into the archive chain and ledger the
- * attempt — see thread.service.remove for why the refusal is the feature. */
+ * it. Both routes below, and the bulk `delete` op above, refuse anything sealed
+ * into the archive chain and ledger the attempt — see thread.service.remove for
+ * why the refusal is the feature. */
 router.delete("/threads/:id", core, requirePermission(M, "delete"), requireVisibleThread(), c.threadDelete);
 router.post("/folders/empty", core, requirePermission(M, "delete"), v.folderEmpty, c.folderEmpty);
 
