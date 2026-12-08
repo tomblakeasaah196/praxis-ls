@@ -447,7 +447,7 @@ describe("Analytics — the window it actually answered", () => {
 
   it("names the clock the figures were counted on", async () => {
     renderScreen(<AnalyticsPage />, at());
-    expect(await screen.findByText(/Counted in Africa\/Lagos/)).toBeInTheDocument();
+    expect(await screen.findByText("Counted on Lagos time, 20/08/2026 to 18/09/2026.")).toBeInTheDocument();
   });
 });
 

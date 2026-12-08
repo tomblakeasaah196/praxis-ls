@@ -92,6 +92,7 @@ type FieldKey = "title" | "type" | "location" | "start" | "end" | "description";
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
 /** The API's field names, as the 422 `fields` map keys them. */
+// @prose:keep identifiers mapping API field names to form keys; nothing here is rendered
 const SERVER_FIELD: Record<string, FieldKey> = {
   title: "title",
   event_type: "type",
