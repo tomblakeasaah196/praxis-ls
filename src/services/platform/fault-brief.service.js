@@ -277,7 +277,9 @@ function historyLines(f, redact) {
         ? `Resolved when ${h.resolved_pr ? `PR #${h.resolved_pr}` : "a fix"} was deployed` +
           `${h.resolved_pr_url || h.resolved_commit ? ` (${[h.resolved_pr_url, h.resolved_commit ? `commit ${short(h.resolved_commit)}` : null].filter(Boolean).join(", ")})` : ""}`
         : faultResolve.resolutionText(h) || "Resolved";
-    const rel = h.resolved_release ? `, build ${short(h.resolved_release)} running` : "";
+    // resolved_release is the build the fault was LAST SEEN on (the trigger copies
+    // error_event.release), not the build that fixed it: a deploy names its commit above.
+    const rel = h.resolved_release ? `, last seen on build ${short(h.resolved_release)}` : "";
     const back = h.reopened_at
       ? ` Came back ${when(h.reopened_at)}${h.reopened_release ? ` on build ${short(h.reopened_release)}` : ""}${h.reopened_how === "hand" ? " (reopened by hand)" : ""}.`
       : "";
