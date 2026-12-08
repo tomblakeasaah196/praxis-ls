@@ -307,10 +307,45 @@ the backend already depends on, so a chapter of thirty pictures stays a few mega
 
 ### 6.2 Staleness
 
-`shots.json` keeps, per picture, the hash of its spec and of the source it depends on (the feature
-folder of its route's screen, plus the spec's `sources`). A picture whose screen changed after it was
-taken is **stale** and fails the gate until retaken (`--stale`). A picture file with no spec is an
-orphan and fails too.
+`shots.json` keeps, per picture, the hash of its spec and of the code it depends on. A picture whose
+code changed after it was taken is **stale** and fails the gate until retaken (`--stale`). There is no
+way to accept a stale picture. A picture file with no spec is an orphan and fails too.
+
+**What a picture counts** (`scripts/guide/sources.js`, since 08/12/2026):
+
+- **The files that draw its screen.** The gate starts from the component of the route the spec opens
+  (read from `app.tsx`) and follows its imports, and their imports, to every file under
+  `client/src/features/` they reach. Those files count. A file in the same feature folder that the
+  screen never imports does not.
+- **One section of a hub.** For a hub such as `/workspace/:section`, the walk starts from the section
+  the spec's `open:` names, found in the hub's own tab map (`tasks: TasksPage`). The hub's other
+  sections are not drawn, so they are not counted. The hub's own file is.
+- **Across features.** An import into another feature is followed and counted. New Task From Mail
+  opens a Smart Comms page that draws the workspace's task dialog, so it counts both.
+- **Not shared code.** The walk goes through `components/`, `lib/` and `app/` to reach feature files
+  but does not count them, as before. A picture that shows the shell or a shared control names it in
+  `sources:`.
+- **The frame.** What the app draws around every screen (the shell, the lock screen, the call
+  overlays) counts for a screen of the same feature, as before, and not for others.
+- **The spec's `sources:`**, as written.
+
+**When the gate is not sure, it counts more, never less.** If the walk meets an import whose file
+cannot be read off the code (a template string, a variable, `import.meta.glob`), the picture counts the
+whole feature folder of its screen and of that file, which was the rule before 08/12/2026. A hub that
+switches tabs without changing the address (`inPlace`: Warehouse, Fleet) counts all its sections. A
+type-only import is not followed: the build drops it, so it draws nothing.
+
+**A picture ends on the screen it opens.** The code counted is the opened screen's, so
+`npm run guide:shots` refuses a picture whose steps end on another screen (a link, another section's
+tab, a redirect) unless its `sources:` count that screen's code. The message names the missing files.
+
+What the gate cannot see is whether a part of the screen is open in the picture. The Tasks board
+picture counts the task panel and its Blockages card, because the page can open them, though the
+picture shows the panel closed. Counting more is the safe side.
+
+On 08/12/2026 the Blockages header fix changed one file, `tasks/task-blockage.tsx`. Under the folder
+rule it staled all 40 My Workspace pictures and cost a whole chapter retake. Under this rule it stales
+the 11 pictures of the Tasks section.
 
 ### 6.3 Smart LS, silently
 
@@ -600,11 +635,12 @@ checks again before merging.
   4. every `needs` names a real `MOD-xx` and action;
   5. every **bold** name is found in `client/src` (whitespace folded), so a renamed button fails its
      chapter;
-  6. every `shot:` has its spec and its files, and is not stale; no orphan pictures;
+  6. every `shot:` has its spec and its files, and is not stale (its spec, the code that draws its
+     screen or its `sources` changed, §6.2); no orphan pictures;
   7. every `video:` link names a committed manifest and a time inside it;
   8. no em dash, no double dash, no `Smart LS` in a chapter or a manifest's text (§6.3);
-  9. **on a change**: a PR that changes a screen a chapter covers (its route's feature folder, its
-     `covers`, its pictures' `sources`) changes that chapter or retakes its pictures, or says
+  9. **on a change**: a PR that changes a screen a chapter covers (its sections' feature folders, its
+     `covers`, the code its pictures count) changes that chapter or retakes its pictures, or says
      `Help-unchanged: <reason>` in the PR body or a commit message. Until an area has a chapter, its
      screens are not held to this.
 - `doc/manual/getting-started.md`, written and pictured to the standard of §13, as the model chapter
@@ -620,10 +656,12 @@ rediscover it:
   over every registered route and seven roles. One difference is deliberate and pinned there: with no
   action list, the client OFFERS a write button (access unknown, §3.19 of the frontend guide) and the
   server WITHHOLDS a step (a step is never sent on a guess).
-- **Pictures go stale** on their spec, on their screen's feature folder (read from `app.tsx`), and on
-  their `sources:`. A picture of the shell (`open: /` with the ribbon, the palette, a menu) names the
-  shell files it shows in `sources:`, or a change to them would not reach it. There is no way to accept
-  a stale picture: it is retaken (decision of 07/12/2026, PR 1's questions).
+- **Pictures go stale** on their spec, on the code that draws their screen, and on their `sources:`.
+  Until 08/12/2026 that code was the screen's whole feature folder; it is now the files the screen's
+  component imports, one hub section at a time (§6.2). A picture of the shell (`open: /` with the
+  ribbon, the palette, a menu) names the shell files it shows in `sources:`, or a change to them would
+  not reach it. There is no way to accept a stale picture: it is retaken (decision of 07/12/2026, PR 1's
+  questions).
 - **`ground:`** lets a signed-out picture stand on a real state of the filming copy: `invite <who>` (a
   fresh invitation link), `authenticator <who>` (an account with two-step on, turned off after), `person
   <who>` (types that person's `{email}` and `{password}`). `doc/manual/README.md` §4.8.
@@ -895,3 +933,10 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   `/workspace/my-hr` is checked against My HR's tabs. `GUIDE_DEBUG=<dir>` keeps the screen of a picture
   that failed. The sessions picture shows the real day, not 01/12/2026: the server's own clock is not
   the browser's. Its videos are the next two chats.
+- 08/12/2026 · JBS Praxis with the lead chat · A picture counts the code that draws it, not its screen's
+  whole feature folder (§6.2): the import graph from the route's component, one hub section at a time,
+  with the whole folder again wherever an import cannot be followed. Asked after three PRs that day each
+  needed a whole-chapter retake for a small change. Measured over the last ten PRs that touched
+  `client/src/features`: the Blockages fix would have staled 11 pictures instead of 40, PR 759 24 instead
+  of 40, PR 779 23 instead of 44. `guide:shots` now refuses a picture that ends on another screen than it
+  opens. Every `shots.json` was rehashed in the same PR, with no picture retaken: no screen changed.

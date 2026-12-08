@@ -10,6 +10,8 @@
  * live hold, the section becomes a COLLAPSED header (pill + the note's first
  * line + since when): the fact is visible at a glance, the detail is one tap
  * away, and a panel holding a five-line hold story still fits on a phone.
+ * Opened, the header drops the note and the date, because both are printed in
+ * full right under it: the same words twice read as a glitch, not a summary.
  *
  * ── THE EXPLAINER IS SAID ONCE, BEHIND THE ⓘ ──────────────────────────────
  *
@@ -38,6 +40,7 @@ import { Field } from "@/components/ui/modal";
 import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { useAuth } from "@/app/auth/auth-context";
 import { ASSIGNEES_PATH, assigneeLabel, toAssignee } from "../assignees";
+import { cn } from "@/lib/cn";
 import { errMsg } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
 import { listChannels, type Channel } from "@/lib/smartcomm-api";
@@ -205,17 +208,23 @@ export function BlockageSection({
       </div>
       {active ? (
         <>
-          {/* THE COLLAPSED HEADER: the fact at a glance, the story one tap away. */}
+          {/* THE COLLAPSED HEADER: the fact at a glance, the story one tap away.
+              The note asks for 10rem before it shares its line, so in a narrow
+              panel the caption wraps under it instead of starving it to "W."
+              (08/12/2026). Opened, the header is only the pill and Collapse:
+              the note and the date are printed in full just below it. */}
           <button
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
-            className="flex w-full items-center gap-2 text-left"
+            className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-left"
           >
-            <Pill tone="warn">Blocked</Pill>
-            <span className="min-w-0 flex-1 truncate text-sm">{active.note}</span>
-            <span className="micro shrink-0 text-muted-foreground">
-              {expanded ? "Collapse" : "Expand"} · since {fmt(active.raised_at)}
+            <Pill tone="warn" className="shrink-0">
+              Blocked
+            </Pill>
+            {!expanded && <span className="min-w-0 grow basis-40 truncate text-sm">{active.note}</span>}
+            <span className={cn("micro shrink-0 text-muted-foreground", expanded && "ml-auto")}>
+              {expanded ? "Collapse" : `Expand · since ${fmt(active.raised_at)}`}
             </span>
           </button>
 

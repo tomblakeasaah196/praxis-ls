@@ -18,13 +18,13 @@
  *   4. a `needs` naming a module no code knows;
  *   5. a **bold** name not found in client/src (whitespace folded), so a renamed button fails
  *      its chapter;
- *   6. a picture with no spec, no file, or a stale file (its spec or its screen changed since it
- *      was taken: retake it with `npm run guide:shots -- --stale`); a spec no chapter shows; a
- *      picture file nothing shows;
+ *   6. a picture with no spec, no file, or a stale file (its spec, the code that draws its screen
+ *      or its `sources` changed since it was taken, doc/HELP_CENTER.md §6.2: retake it with
+ *      `npm run guide:shots -- --stale`); a spec no chapter shows; a picture file nothing shows;
  *   7. a `video:` moment with no committed manifest, or past its end;
  *   8. an em dash, a double dash or a tenant's name in a chapter or a manifest's text (§6.3);
- *   9. ON A CHANGE: a branch that changes code a chapter covers (its screens' feature folders, its
- *      `covers`, its pictures' sources) without touching that chapter or its pictures, unless the
+ *   9. ON A CHANGE: a branch that changes code a chapter covers (its sections' feature folders, its
+ *      `covers`, the code its pictures count) without touching that chapter or its pictures, unless the
  *      PR body or a commit message says `Help-unchanged: <reason>`. Until an area has a chapter,
  *      its screens are not held to this.
  *

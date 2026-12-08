@@ -11,7 +11,8 @@
  *    for your review; the due date moves when you resolve") cannot drift
  *    between a phone and a desk.
  * 3. A LIVE HOLD IS COLLAPSED BY DEFAULT: pill + first line + since-when at a
- *    glance, the story and the Resolve button one expansion away.
+ *    glance, the story and the Resolve button one expansion away. Opened, the
+ *    header stops repeating the note and the date the body prints in full.
  * 4. RESOLVE SAYS THE DUE DATE MOVES BEFORE THE CLICK. A deadline that shifts
  *    without warning is a surprise, and in a logistics ERP a surprise is a
  *    phone call — so the confirmation copy is asserted, not just the mutation.
@@ -201,6 +202,32 @@ describe("a task with a live hold", () => {
     expect(screen.queryByRole("button", { name: /^Resolve Blockage$/i })).toBe(null);
     await user.click(screen.getByRole("button", { name: /Blocked/i }));
     expect(screen.getByRole("button", { name: /Resolve Blockage/i })).toBeTruthy();
+  });
+
+  it("closed, the header carries the note itself and since when", () => {
+    render(<BlockageSection task={task({ blockage: hold() })} />);
+    const header = screen.getByRole("button", { name: /Blocked/i });
+    expect(header.getAttribute("aria-expanded")).toBe("false");
+    // The whole note, in the header: the width decides how much shows, and a
+    // narrow panel wraps the caption under it rather than cutting it to "H."
+    expect(within(header).getByText("Held at customs — network down since Tuesday")).toBeTruthy();
+    expect(header.textContent).toMatch(/Expand · since /);
+  });
+
+  it("open, the header does not repeat the note or the date printed under it", async () => {
+    const user = userEvent.setup();
+    render(<BlockageSection task={task({ blockage: hold() })} />);
+    const header = screen.getByRole("button", { name: /Blocked/i });
+    await user.click(header);
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+    expect(header.textContent).toBe("BlockedCollapse");
+    // Said once, in full, below the header.
+    expect(screen.getAllByText("Held at customs — network down since Tuesday")).toHaveLength(1);
+    expect(within(header).queryByText(/Held at customs/)).toBe(null);
+    expect(screen.getByText(/Raised by Ada/)).toBeTruthy();
+    // And closing it again brings the summary back.
+    await user.click(header);
+    expect(within(header).getByText(/Held at customs/)).toBeTruthy();
   });
 
   it("resolve warns that the due date moves, then moves it", async () => {

@@ -85,9 +85,17 @@ export function useLatestTracker<T extends { message_id: string }>(
       seen.current = new Set(messages.map((m) => m.message_id));
       return;
     }
+    /* Only what lands BELOW something already seen is an arrival. An older
+       page loaded above the thread (scrolling up) is history: without this the
+       ⌄ button counted fifty "new" messages each time a page came in. */
+    const firstKnown = messages.findIndex((m) => seen.current!.has(m.message_id));
     let fresh = 0;
-    for (const m of messages) {
+    for (const [i, m] of messages.entries()) {
       if (seen.current.has(m.message_id)) continue;
+      if (i < firstKnown) {
+        seen.current.add(m.message_id);
+        continue;
+      }
       seen.current.add(m.message_id);
       if (!isMineRef.current(m)) fresh += 1;
     }

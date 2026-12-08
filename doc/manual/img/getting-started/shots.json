@@ -1,7 +1,7 @@
 {
   "gs-account-menu": {
     "spec": "8c3bee5d8912f612",
-    "source": "8d8f920da8f05f6f",
+    "source": "2696625eb4e2e55c",
     "devices": [
       "desktop",
       "phone"
@@ -9,21 +9,21 @@
   },
   "gs-find-your-way": {
     "spec": "9f4deb4ecf912c95",
-    "source": "5866d6e6636a1414",
+    "source": "35e674501138935f",
     "devices": [
       "desktop"
     ]
   },
   "gs-find-your-way-phone": {
     "spec": "42b74d15a7184662",
-    "source": "f49183ae821cd06f",
+    "source": "9f12640cf251b9c2",
     "devices": [
       "phone"
     ]
   },
   "gs-forgotten-password": {
     "spec": "9407f724f43cba70",
-    "source": "c04bf98be7e02858",
+    "source": "0f1e3c43cbe9d58e",
     "devices": [
       "desktop",
       "phone"
@@ -31,7 +31,7 @@
   },
   "gs-help": {
     "spec": "4808aaac768e4dcc",
-    "source": "410fbcb14f3a181f",
+    "source": "58ca2151ac1d3658",
     "devices": [
       "desktop",
       "phone"
@@ -39,7 +39,7 @@
   },
   "gs-invitation": {
     "spec": "eb8fbe0849495b45",
-    "source": "204ea5144dfc2216",
+    "source": "fd5580aec0481e74",
     "devices": [
       "desktop",
       "phone"
@@ -47,7 +47,7 @@
   },
   "gs-live-test": {
     "spec": "4bd0598ea08ea749",
-    "source": "563a341fe98c11a6",
+    "source": "2e7e49b1e9f063a5",
     "devices": [
       "desktop",
       "phone"
@@ -55,7 +55,7 @@
   },
   "gs-lock-screen": {
     "spec": "2ab6d8a2ed7b4368",
-    "source": "b959fc69e14d0c3a",
+    "source": "2eda1a6840369d18",
     "devices": [
       "desktop",
       "phone"
@@ -63,7 +63,7 @@
   },
   "gs-notifications": {
     "spec": "c9356e724370bf78",
-    "source": "faecd15d9a908db3",
+    "source": "43ad16b73406368c",
     "devices": [
       "desktop",
       "phone"
@@ -71,7 +71,7 @@
   },
   "gs-search": {
     "spec": "6e0181e732c986f4",
-    "source": "96f23165a4f491c3",
+    "source": "f8f6a51ea5c2cea1",
     "devices": [
       "desktop",
       "phone"
@@ -79,7 +79,7 @@
   },
   "gs-sign-in": {
     "spec": "516cfb0c5bd9ea69",
-    "source": "c04bf98be7e02858",
+    "source": "0f1e3c43cbe9d58e",
     "devices": [
       "desktop",
       "phone"
@@ -87,7 +87,7 @@
   },
   "gs-two-step": {
     "spec": "adc9915de1964621",
-    "source": "c04bf98be7e02858",
+    "source": "0f1e3c43cbe9d58e",
     "devices": [
       "desktop",
       "phone"
