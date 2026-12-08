@@ -73,4 +73,51 @@ export function seriesLine(v: { series: string | null; part: number | null; part
   return lang === "fr" ? `${v.series}, partie ${v.part} sur ${v.parts}` : `${v.series}, Part ${v.part} of ${v.parts}`;
 }
 
+/**
+ * Captions start OFF (support ticket, 8 Dec 2026). The video already prints
+ * its English line in the bar along its bottom edge, so a browser caption on
+ * top of it said everything twice. A reader who turns captions on, in either
+ * language, keeps that choice on this device for the next video, and one who
+ * turns them off again keeps that too.
+ */
+export type CaptionChoice = Lang | "off";
+export const CAPTIONS_KEY = "praxis.help.captions";
+
+export function savedCaptions(): CaptionChoice {
+  try {
+    const v = window.localStorage.getItem(CAPTIONS_KEY);
+    return v === "en" || v === "fr" ? v : "off";
+  } catch {
+    /* @silent:storage: no storage (a private window), so captions start off, which is the default anyway */
+    return "off";
+  }
+}
+
+export function saveCaptions(choice: CaptionChoice): void {
+  try {
+    if (choice === "off") window.localStorage.removeItem(CAPTIONS_KEY);
+    else window.localStorage.setItem(CAPTIONS_KEY, choice);
+  } catch {
+    /* @silent:storage: no storage, so the choice lasts for this video only */
+  }
+}
+
+/** The slice of a TextTrack the player reads and writes; jsdom has no TextTrack. */
+export type CaptionTrack = { kind: string; language: string; mode: string };
+
+/** Show the chosen language's captions and hide the others. */
+export function applyCaptions(tracks: ArrayLike<CaptionTrack>, choice: CaptionChoice): void {
+  for (const t of Array.from(tracks)) {
+    if (t.kind !== "subtitles" && t.kind !== "captions") continue;
+    const want = choice !== "off" && t.language === choice ? "showing" : "disabled";
+    if (t.mode !== want) t.mode = want;
+  }
+}
+
+/** What the reader picked in the player's own captions menu. */
+export function shownCaptions(tracks: ArrayLike<CaptionTrack>): CaptionChoice {
+  const on = Array.from(tracks).find((t) => (t.kind === "subtitles" || t.kind === "captions") && t.mode === "showing");
+  return on && (on.language === "en" || on.language === "fr") ? on.language : "off";
+}
+
 export { formatMoment };

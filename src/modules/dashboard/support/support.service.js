@@ -30,6 +30,9 @@ const crypto = require("node:crypto");
 const path = require("node:path");
 const platformDb = require("../../../services/platform/db");
 const storage = require("../../../services/storage.service");
+// The one platform-side call this module makes: tell Praxis's people a ticket
+// or a reply arrived (bell, phone, and email for a new ticket). It never throws.
+const supportAlerts = require("../../../services/platform/support-alerts.service");
 
 const KINDS = ["SUPPORT", "BUG", "FEATURE", "BILLING", "SECURITY", "DATA", "COMMS", "URGENT", "REQUEST"];
 const RESOLVED = ["SHIPPED", "DECLINED"];
@@ -93,6 +96,9 @@ async function create(tenantId, email, { kind, title, body, context, attachmentI
   );
   const ticket = rows[0];
   await linkAttachments({ tenantId, ticketId: ticket.ticket_id, ids: attachmentIds });
+  // Not awaited: the ticket is saved, and the organisation is not kept waiting
+  // on an email server.
+  void supportAlerts.newTicket(ticket);
   return ticket;
 }
 
@@ -166,13 +172,15 @@ async function reply(tenantId, email, ticketId, { body, attachmentIds }) {
   await linkAttachments({ tenantId, ticketId, replyId: row.reply_id, ids: attachmentIds });
 
   let status = ticket.status;
-  if (RESOLVED.includes(ticket.status)) {
+  const reopened = RESOLVED.includes(ticket.status);
+  if (reopened) {
     status = "NEW";
     await platformDb.query(
       "UPDATE platform.support_ticket SET status='NEW' WHERE ticket_id=$1",
       [ticketId],
     );
   }
+  void supportAlerts.tenantReply(ticket, { body, reopened });
   return { ...row, status, attachments: [] };
 }
 
