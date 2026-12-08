@@ -342,12 +342,13 @@ describe("Task list: the Move menu asks for edit (item 24)", () => {
 });
 
 describe("Task list: the pager and the empty list (item 29)", () => {
-  it("counts the rows it shows", async () => {
+  it("counts the rows it shows, with a plain hyphen and no dash", async () => {
     await renderRow();
-    expect(screen.getByText("1–1 of 1")).toBeInTheDocument();
+    expect(screen.getByText("1-1 of 1")).toBeInTheDocument();
+    expect(screen.queryByText(/\u2013|\u2014/)).toBeNull();
   });
 
-  it("draws no \"0–0 of 0\" under an empty list", async () => {
+  it("draws no \"0-0 of 0\" under an empty list", async () => {
     renderScreen(<TaskList audience="mine" selectedId={null} onOpen={vi.fn()} onCreate={() => {}} />, {
       routes: { "/workspace/tasks": [] },
     });
@@ -379,5 +380,25 @@ describe("Task list: the pager and the empty list (item 29)", () => {
     });
     expect(await screen.findByText("Nothing on your list")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add the First Task" })).toBeNull();
+  });
+});
+
+describe("Task list: the person chip reads Assigned To, as the board and the forms do", () => {
+  it("is chrome, so Title Case", async () => {
+    renderScreen(
+      <TaskList
+        audience="team"
+        selectedId={null}
+        onOpen={vi.fn()}
+        onCreate={() => {}}
+        assignedTo="u-7"
+        assigneeName="Awa Ndiaye"
+        onAssigneeClear={() => {}}
+      />,
+      { routes: { "/workspace/tasks": [ROW] } },
+    );
+    expect(await screen.findByText("Assigned To")).toBeInTheDocument();
+    expect(screen.queryByText("Assigned to")).toBeNull();
+    expect(screen.getByText("Awa Ndiaye")).toBeInTheDocument();
   });
 });

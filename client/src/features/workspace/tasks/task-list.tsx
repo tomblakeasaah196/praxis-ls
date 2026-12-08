@@ -337,7 +337,7 @@ export function TaskList({
         {assignedTo && onAssigneeClear && (
           <div className="min-w-[12rem]">
             <label className="micro mb-1 block" htmlFor="task-list-assignee">
-              Assigned to
+              Assigned To
             </label>
             <div
               id="task-list-assignee"
@@ -476,12 +476,13 @@ export function TaskList({
         </ul>
       )}
 
-      {/* No pager under an error, a spinner or an empty list: "0–0 of 0"
-          beneath "could not load" reads as a second, contradicting answer. */}
+      {/* No pager under an error, a spinner or an empty list: "0-0 of 0"
+          beneath "could not load" reads as a second, contradicting answer.
+          A plain hyphen, "1-25 of 60": no dash a tenant reads (CLAUDE.md). */}
       {!query.isLoading && !query.error && rows.length > 0 && (
       <div className="flex items-center justify-between gap-3">
         <span className="micro num text-muted-foreground">
-          {from}–{to} of {total}
+          {from}-{to} of {total}
         </span>
         <div className="flex gap-2">
           <Button

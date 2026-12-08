@@ -150,7 +150,7 @@ export function ConnectionLost({
           ) : (
             <>
               {what ? `${what} couldn't load` : "This screen couldn't load"}{" "}
-              because your device isn't reaching Praxis — offline for {elapsed}.
+              because your device isn't reaching Praxis: offline for {elapsed}.
               We're checking for you.
             </>
           )}

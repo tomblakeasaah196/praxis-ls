@@ -99,7 +99,11 @@ describe("G1 — the phone first, on a computer without fingerprint or face", ()
     const onResult = vi.fn();
     render(<Harness onResult={onResult} />);
     await user.click(screen.getByRole("button", { name: "Approve" }));
-    expect(await screen.findByRole("dialog", { name: "Sign with your phone" })).toBeInTheDocument();
+    const sheet = await screen.findByRole("dialog", { name: "Sign with your phone" });
+    expect(sheet).toBeInTheDocument();
+    // Its ⓘ explains the phone in two sentences, with no em dash between them.
+    expect(sheet.textContent).toContain("Scan a QR code with your phone and confirm there. Set it up once.");
+    expect(sheet.textContent).not.toMatch(/\u2014/);
     expect(screen.getByRole("button", { name: "Use My Password" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Use my phone" }));
     await waitFor(() => expect(onResult).toHaveBeenCalledWith({ passkey: PASSKEY }));

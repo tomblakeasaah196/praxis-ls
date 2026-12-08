@@ -42,7 +42,7 @@ vi.mock("@/lib/hr-api", async () => {
 
 import { AttendanceHistory } from "./attendance-history";
 import { periodRange } from "./attendance-period";
-import type { AttendanceAnalytics, AttendanceDay, AttendanceTotals } from "@/lib/hr-api";
+import type { AttendanceAnalytics, AttendanceDay, AttendanceHeatCell, AttendanceTotals } from "@/lib/hr-api";
 
 const totals = (over: Partial<AttendanceTotals> = {}): AttendanceTotals => ({
   employees: 1,
@@ -419,7 +419,7 @@ describe("on a phone, the wide tables keep the row's name in view", () => {
 /* ── The heatmap's weeks ───────────────────────────────────────────────── */
 
 describe("the heatmap", () => {
-  const cell = (date: string, weekday: number) => ({
+  const cell = (date: string, weekday: number): AttendanceHeatCell => ({
     date, weekday, expected: 1, reconciled: 1, present: 1, late: 0, absent: 0, on_leave: 0, holiday: 0,
     off: 0, minutes_late: 0, hours_worked: 8, status: "PRESENT",
   });
