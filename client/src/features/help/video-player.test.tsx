@@ -16,7 +16,17 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { VideoPlayerPage } from "./video-player";
 import { VideoLibrary, VideoLibraryPage } from "./video-library";
-import { cueIndexAt, momentFromQuery, momentLink, seriesLine } from "./video-api";
+import {
+  CAPTIONS_KEY,
+  applyCaptions,
+  cueIndexAt,
+  momentFromQuery,
+  momentLink,
+  saveCaptions,
+  savedCaptions,
+  seriesLine,
+  shownCaptions,
+} from "./video-api";
 
 const VIDEO = {
   slug: "p1-first-steps",
@@ -75,6 +85,40 @@ describe("the player's arithmetic", () => {
   });
 });
 
+describe("the player's captions", () => {
+  const tracks = () => [
+    { kind: "subtitles", language: "en", mode: "disabled" },
+    { kind: "subtitles", language: "fr", mode: "disabled" },
+  ];
+  afterEach(() => window.localStorage.removeItem(CAPTIONS_KEY));
+
+  it("start off for a reader who never turned them on", () => {
+    expect(savedCaptions()).toBe("off");
+    const list = tracks();
+    applyCaptions(list, savedCaptions());
+    expect(list.map((t) => t.mode)).toEqual(["disabled", "disabled"]);
+  });
+
+  it("remember the language a reader turned on, and that they turned them off again", () => {
+    const list = tracks();
+    list[1].mode = "showing"; // the reader picks Français in the video's menu
+    saveCaptions(shownCaptions(list));
+    expect(savedCaptions()).toBe("fr");
+    const next = tracks();
+    applyCaptions(next, savedCaptions());
+    expect(next.map((t) => t.mode)).toEqual(["disabled", "showing"]);
+
+    next[1].mode = "disabled";
+    saveCaptions(shownCaptions(next));
+    expect(savedCaptions()).toBe("off");
+  });
+
+  it("treat a stored value they do not know as off", () => {
+    window.localStorage.setItem(CAPTIONS_KEY, "de");
+    expect(savedCaptions()).toBe("off");
+  });
+});
+
 describe("the player", () => {
   it("shows the video with both caption tracks and its transcript", async () => {
     const { container } = open();
@@ -84,6 +128,8 @@ describe("the player", () => {
     expect(video.getAttribute("poster")).toBe(VIDEO.media.poster);
     const tracks = [...container.querySelectorAll("track")].map((t) => [t.getAttribute("srclang"), t.getAttribute("src")]);
     expect(tracks).toEqual([["en", VIDEO.media.captions.en], ["fr", VIDEO.media.captions.fr]]);
+    // Captions start off (support ticket, 8 Dec 2026): no track is the default one.
+    expect([...container.querySelectorAll("track")].some((t) => t.hasAttribute("default"))).toBe(false);
     expect(screen.getByRole("button", { name: /Open Help\./ })).toBeInTheDocument();
   });
 

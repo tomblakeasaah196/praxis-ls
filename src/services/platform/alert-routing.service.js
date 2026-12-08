@@ -269,6 +269,7 @@ function consolePathFor(event) {
   if (/^comms\./.test(e)) return { path: "/#/ops/comms", label: "Open Calls" };
   if (/^(tenant|entitlement)\./.test(e)) return { path: "/#/tenants", label: "Open Organisations" };
   if (/^integrity\./.test(e)) return { path: "/#/error-center", label: "Open Faults" };
+  if (/^support\./.test(e)) return { path: "/#/support", label: "Open Support" };
   return { path: "/#/ops", label: "Open Status" };
 }
 

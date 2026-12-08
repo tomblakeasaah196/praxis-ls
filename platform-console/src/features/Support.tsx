@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { platform, can, fetchSupportAttachmentUrl } from "@/lib/api";
 import { ops, type SupportContext } from "@/lib/ops-api";
 import type { SupportAttachment, SupportTicket, TicketKind, TicketStatus } from "@/lib/types";
@@ -30,8 +31,25 @@ export function Support() {
   const [kind, setKind] = useState<string>("");
   const [q, setQ] = useState("");
   const [active, setActive] = useState<SupportTicket | null>(null);
+  // ?id=<ticket> opens that ticket: the bell line, the phone alert and the
+  // email for a new ticket all link here (support-alerts.service.js).
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("id");
 
   const tickets = data || [];
+  useEffect(() => {
+    if (!wanted || !data) return;
+    const hit = data.find((t) => t.ticket_id === wanted);
+    if (hit) setActive(hit);
+  }, [wanted, data]);
+  const close = () => {
+    setActive(null);
+    if (wanted) {
+      const next = new URLSearchParams(params);
+      next.delete("id");
+      setParams(next, { replace: true });
+    }
+  };
   const filtered = useMemo(() => {
     const f = q.trim().toLowerCase();
     return tickets.filter((t) =>
@@ -94,7 +112,7 @@ export function Support() {
         </>
       )}
 
-      {active && <TicketModal ticket={active} onClose={() => setActive(null)} onChanged={() => { setActive(null); reload(); }} />}
+      {active && <TicketModal ticket={active} onClose={close} onChanged={() => { close(); reload(); }} />}
     </>
   );
 }

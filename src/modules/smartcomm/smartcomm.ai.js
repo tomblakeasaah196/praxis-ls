@@ -24,7 +24,7 @@ async function requireFeature(client, key) {
 module.exports = {
   entity: "comms_group", module_key: "MOD-64T", screens: [],
   reads: [
-    { key: "list_comms_channels", service: (c, p, caller) => onLive(c, (lc) => service.listChannels(lc, caller, p)), permission: { module: "MOD-64T", action: "view" }, describe: "Channels the user belongs to (with unread counts)." },
+    { key: "list_comms_channels", service: (c, p, caller) => onLive(c, (lc) => service.listChannels(lc, caller, p)), permission: { module: "MOD-64T", action: "view" }, describe: "Channels the user belongs to (with unread counts), newest activity first, 50 at a time. `q` finds a channel by its name or the other person's name; `after` is the last row's list_cursor, for the next 50." },
     { key: "comms_unread", service: (c, p, caller) => onLive(c, (lc) => service.unread(lc, caller)), permission: { module: "MOD-64T", action: "view" }, describe: "Per-channel unread counts for the user." },
     { key: "search_comms", service: (c, p, caller) => onLive(c, (lc) => service.search(lc, { actor: caller, term: p.q })), permission: { module: "MOD-64T", action: "view" }, describe: "Search messages across the user's channels." },
     // The call record half (PR-2), READ-ONLY on purpose. The assistant may read

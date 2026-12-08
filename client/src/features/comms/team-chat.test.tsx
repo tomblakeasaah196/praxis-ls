@@ -29,6 +29,15 @@ const fixture = vi.hoisted(() => ({
   post: (..._args: unknown[]): Promise<unknown> => new Promise(() => {}),
   /** Extra channels for the list-order tests. */
   more: [] as Record<string, unknown>[],
+  /** Whether the latest page says an older one exists. */
+  hasMore: false,
+  /** What `getThread(id, { beforeId })` answers: the page before that message. */
+  older: (_beforeId: string): unknown => ({ messages: [], calls: [], has_more: false }),
+  /** Every older-page read, by the message it was read before. */
+  olderReads: [] as string[],
+  /** What a page of the list answers, by its query; every read recorded. */
+  listFor: (_opts: { q?: string; after?: string | null }): unknown => [],
+  listReads: [] as { q?: string; after?: string | null }[],
 }));
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 const socket = vi.hoisted(() => ({
@@ -51,9 +60,19 @@ vi.mock("@/lib/comms-socket", () => ({
   }),
 }));
 vi.mock("@/lib/smartcomm-api", () => ({
-  listChannels: () => [fixture.channel, ...fixture.more], listColleagues: () => fixture.colleagues,
+  listChannels: (opts: { q?: string; after?: string | null } = {}) => {
+    fixture.listReads.push(opts);
+    return opts.q || opts.after ? fixture.listFor(opts) : [fixture.channel, ...fixture.more];
+  },
+  listColleagues: () => fixture.colleagues,
   createChannel: async (body: unknown) => { fixture.created.push(body); return { group_id: "new" }; },
-  getChannel: () => (fixture.detail === undefined ? fixture.channel : fixture.detail), getThread: () => ({ messages: fixture.messages, links: fixture.links, calls: fixture.calls }),
+  getChannel: () => (fixture.detail === undefined ? fixture.channel : fixture.detail), getThread: (_id: string, opts: { beforeId?: string } = {}) => {
+    if (opts.beforeId) {
+      fixture.olderReads.push(opts.beforeId);
+      return fixture.older(opts.beforeId);
+    }
+    return { messages: fixture.messages, links: fixture.links, calls: fixture.calls, has_more: fixture.hasMore };
+  },
   markRead: (id: string) => { fixture.reads.push(id); return Promise.resolve(); },
   postMessage: (...args: unknown[]) => fixture.post(...args),
   fetchCallCapabilities: async () => fixture.caps,
@@ -130,6 +149,11 @@ beforeEach(async () => {
   fixture.reads = [];
   fixture.calls = [];
   fixture.more = [];
+  fixture.hasMore = false;
+  fixture.older = () => ({ messages: [], calls: [], has_more: false });
+  fixture.olderReads = [];
+  fixture.listFor = () => [];
+  fixture.listReads = [];
   fixture.post = () => new Promise(() => {});
   socket.handlers.clear();
   socket.channel = {};
@@ -658,5 +682,133 @@ describe("the list goes by the newest activity", () => {
     expect(rows[1]).toMatch(/Timothee Massomba/);
     expect(rows[1]).toMatch(/Missed voice call/);
     expect(rows[2]).toContain("Test");
+  });
+});
+
+/*
+ * Paging (8 Dec 2026). A chat showed its latest 50 messages and nothing before
+ * them; the list showed 50 conversations and its search filtered only those.
+ */
+describe("older messages", () => {
+  const at = (n: number) => new Date(Date.UTC(2026, 11, 8, 9, 0, n)).toISOString();
+  const msgs = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({
+      message_id: `m${from + i}`, body: `Message ${from + i}`, sender_user_id: "them", created_at: at(from + i),
+    }));
+
+  it("offers nothing when the conversation has no older page", () => {
+    render(chat());
+    expect(screen.queryByRole("button", { name: "Load Earlier Messages" })).not.toBeInTheDocument();
+  });
+
+  it("loads the page before the oldest message held, and draws it above", async () => {
+    fixture.messages = msgs(51, 100);
+    fixture.hasMore = true;
+    fixture.older = () => ({ messages: msgs(1, 50), calls: [], has_more: false });
+    render(chat());
+    fireEvent.click(screen.getByRole("button", { name: "Load Earlier Messages" }));
+    await screen.findByText("Message 1");
+    expect(fixture.olderReads).toEqual(["m51"]);
+    const bodies = Array.from(document.querySelectorAll("[data-message-bubble]")).map((b) => b.textContent);
+    expect(bodies[0]).toBe("Message 1");
+    expect(bodies[49]).toBe("Message 50");
+    expect(bodies[50]).toBe("Message 51");
+    expect(bodies).toHaveLength(100);
+    // That was the first message: nothing more to offer.
+    expect(screen.queryByRole("button", { name: "Load Earlier Messages" })).not.toBeInTheDocument();
+  });
+
+  it("loads on its own as the reader scrolls near the top", async () => {
+    fixture.messages = msgs(51, 100);
+    fixture.hasMore = true;
+    fixture.older = () => ({ messages: msgs(1, 50), calls: [], has_more: true });
+    render(chat());
+    const pane = paneOf("Message 51");
+    pane.scrollTop = 10;
+    fireEvent.scroll(pane);
+    await screen.findByText("Message 1");
+    expect(fixture.olderReads).toEqual(["m51"]);
+    // And the next page is read before the new oldest.
+    expect(screen.getByRole("button", { name: "Load Earlier Messages" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load Earlier Messages" }));
+    await waitFor(() => expect(fixture.olderReads).toEqual(["m51", "m1"]));
+  });
+
+  it("keeps the older pages when a new message slides the latest page", async () => {
+    fixture.messages = msgs(51, 100);
+    fixture.hasMore = true;
+    fixture.older = () => ({ messages: msgs(1, 50), calls: [], has_more: false });
+    const view = render(chat());
+    fireEvent.click(screen.getByRole("button", { name: "Load Earlier Messages" }));
+    await screen.findByText("Message 1");
+    // Message 101 arrives: the latest page is now 52..101, and 51 has left it.
+    fixture.messages = msgs(52, 101);
+    view.rerender(chat());
+    for (const n of [1, 50, 51, 101]) expect(screen.getByText(`Message ${n}`)).toBeInTheDocument();
+    expect(document.querySelectorAll("[data-message-bubble]")).toHaveLength(101);
+  });
+
+  it("says so when the older page does not load, and Try Again reads it again", async () => {
+    fixture.messages = msgs(51, 100);
+    fixture.hasMore = true;
+    let fail = true;
+    fixture.older = () => (fail ? Promise.reject(new Error("offline")) : { messages: msgs(1, 50), calls: [], has_more: false });
+    render(chat());
+    fireEvent.click(screen.getByRole("button", { name: "Load Earlier Messages" }));
+    expect(await screen.findByText("Earlier messages did not load.")).toBeInTheDocument();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    await screen.findByText("Message 1");
+  });
+
+  it("an older page is history, not news: the unseen count does not move", async () => {
+    fixture.messages = msgs(51, 100);
+    fixture.hasMore = true;
+    fixture.older = () => ({ messages: msgs(1, 50), calls: [], has_more: false });
+    render(chat());
+    const pane = paneOf("Message 51");
+    Object.defineProperties(pane, { scrollHeight: { configurable: true, value: 5000 }, clientHeight: { value: 400 } });
+    pane.scrollTop = 1000;
+    fireEvent.scroll(pane);
+    fireEvent.click(screen.getByRole("button", { name: "Load Earlier Messages" }));
+    await screen.findByText("Message 1");
+    expect(screen.queryByText(/new message/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("more conversations", () => {
+  const row = (n: number) => ({
+    group_id: `g${n}`, name: `Group ${n}`, kind: "GROUP", unread: 0,
+    last_activity_at: new Date(Date.UTC(2026, 11, 8, 9, 0, 0) - n * 60000).toISOString(),
+    list_cursor: `0|2026-12-08T08:${String(59 - (n % 60)).padStart(2, "0")}:00.000000|g${n}`,
+  });
+
+  it("offers the next page under a full one, and reads it after the last row", async () => {
+    fixture.channel = row(1);
+    fixture.more = Array.from({ length: 49 }, (_, i) => row(i + 2));
+    fixture.listFor = (o) => (o.after ? [row(51), row(52)] : []);
+    render(chat());
+    fireEvent.click(screen.getByRole("button", { name: "Load More Conversations" }));
+    expect(await screen.findByText("Group 52")).toBeInTheDocument();
+    expect(fixture.listReads.find((r) => r.after)?.after).toBe(row(50).list_cursor);
+    // Two rows is the last page.
+    expect(screen.queryByRole("button", { name: "Load More Conversations" })).not.toBeInTheDocument();
+  });
+
+  it("offers nothing under a list shorter than a page", () => {
+    render(chat());
+    expect(screen.queryByRole("button", { name: "Load More Conversations" })).not.toBeInTheDocument();
+  });
+
+  it("a search asks the server, so it finds a conversation nobody scrolled to", async () => {
+    fixture.listFor = (o) => (o.q === "timothee" ? [{ group_id: "far", name: "Timothée Massomba", kind: "DIRECT", partner_name: "Timothée Massomba" }] : []);
+    // No conversation open, so the only "Operations" on screen is its list row.
+    render(<MemoryRouter initialEntries={["/comms"]}><TeamChatPage /></MemoryRouter>);
+    expect(screen.getByText("Operations")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("Search conversations…"), { target: { value: "timothee" } });
+    expect(await screen.findByText("Timothée Massomba", {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(fixture.listReads.some((r) => r.q === "timothee")).toBe(true);
+    // The conversation that does not match is not drawn.
+    expect(screen.queryByText("Operations")).not.toBeInTheDocument();
   });
 });

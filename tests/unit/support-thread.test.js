@@ -232,6 +232,12 @@ jest.mock("../../src/services/tenant/registry.service", () => ({
 jest.mock("../../src/modules/notification/notification.service", () => ({
   notify: jest.fn(async () => ({ notification_id: "n1" })),
 }));
+// Telling Praxis's people (bell, phone, email) has its own suite,
+// support-ops-alerts.test.js; here it is only WHEN the tenant side calls it.
+jest.mock("../../src/services/platform/support-alerts.service", () => ({
+  newTicket: jest.fn(async () => ({ bell: 1, email: true })),
+  tenantReply: jest.fn(async () => ({ bell: 1 })),
+}));
 
 const db = require("../../src/services/platform/db");
 const storage = require("../../src/services/storage.service");
@@ -239,6 +245,7 @@ const registry = require("../../src/services/tenant/registry.service");
 const notifications = require("../../src/modules/notification/notification.service");
 const tenantSvc = require("../../src/modules/dashboard/support/support.service");
 const platformSvc = require("../../src/services/platform/support.service");
+const supportAlerts = require("../../src/services/platform/support-alerts.service");
 // The WIRE seam: the real Zod validators and the real controllers, so a test
 // exercises the same key spellings an HTTP request does. Every other test in
 // this file calls the services directly, which is exactly why the
@@ -278,6 +285,42 @@ beforeEach(() => {
   registry.resolveBySlug.mockClear();
   registry.withTenantConnection.mockClear();
   notifications.notify.mockClear();
+  supportAlerts.newTicket.mockClear();
+  supportAlerts.tenantReply.mockClear();
+});
+
+describe("tenant side: Praxis's people are told", () => {
+  test("a new ticket is announced once, after it is saved", async () => {
+    const ticket = await tenantSvc.create(TENANT_A, "ops@alpha.com", {
+      kind: "SUPPORT", title: "Captions off", body: "Please", context: {},
+    });
+    expect(supportAlerts.newTicket).toHaveBeenCalledTimes(1);
+    expect(supportAlerts.newTicket.mock.calls[0][0]).toMatchObject({ ticket_id: ticket.ticket_id, tenant_id: TENANT_A });
+  });
+
+  test("a reply is announced, and says when it reopened the ticket", async () => {
+    const open = seedTicket({ status: "IN_PROGRESS" });
+    await tenantSvc.reply(TENANT_A, "ops@alpha.com", open.ticket_id, { body: "any news?" });
+    expect(supportAlerts.tenantReply).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ticket_id: open.ticket_id }),
+      { body: "any news?", reopened: false },
+    );
+    const shipped = seedTicket({ status: "SHIPPED" });
+    await tenantSvc.reply(TENANT_A, "ops@alpha.com", shipped.ticket_id, { body: "broken again" });
+    expect(supportAlerts.tenantReply).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ticket_id: shipped.ticket_id }),
+      { body: "broken again", reopened: true },
+    );
+  });
+
+  test("a ticket whose screenshots cannot be linked is not announced", async () => {
+    await expect(
+      tenantSvc.create(TENANT_A, "ops@alpha.com", {
+        kind: "BUG", title: "x", body: "", context: {}, attachmentIds: ["00000000-0000-4000-8000-000000000999"],
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+    expect(supportAlerts.newTicket).not.toHaveBeenCalled();
+  });
 });
 
 describe("tenant side — replies reopen, attachments link", () => {
