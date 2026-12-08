@@ -1,0 +1,156 @@
+# My Workspace audit, 08/12/2026
+
+The audit behind the My Workspace Help Center chapter (`doc/HELP_CENTER.md` §13). 68 findings, met as a
+user would meet the area, on a computer and on a phone. Branch `claude/confident-meitner-ds57j8`, draft
+PR tomblakeasaah196/praxis-ls#754.
+
+The tracker for these findings is `doc/MY_WORKSPACE_AUDIT_TRACKER_2026-12-08.xlsx`. This file is its
+source and the record of the decisions.
+
+## Decisions (JBS Praxis, 08/12/2026, binding)
+
+- **D1 Delete.** The creator of a task, or the organiser of an event, may delete it. Anyone else needs
+  MOD-00A delete. The button shows only to those who may use it, and the server enforces the same.
+- **D2 Scope.** Fix everything below EXCEPT the French translation sweep (item 5). Step deadlines DO get
+  a time of day (item 21), so the video is accurate.
+- **D3** Calendar weeks start on Monday (month grid, week view, phone letters).
+- **D4** XAF and XOF print with no decimals everywhere (the shared `money()` formatter).
+
+## State at handover (08/12/2026, 07:00 UTC)
+
+Five fix agents worked the list and were stopped at a clean point. Measured at commit `022568b`:
+
+- `tsc` clean.
+- Client vitest across workspace, hr, vault, governance, security, costing, app/layout, dashboard and lib:
+  167 files, 1879 tests, all pass.
+- Backend jest `tests/unit/workspace*`, `session*`, `appraisal*`, `notif*`: 42 suites, 672 tests, all pass.
+- `check:dashes` and `check:prose` clean (baselines not yet ratcheted down).
+- NOT yet run: the full `npm run ci`, the whole backend jest suite, `check:search`, `check:access`,
+  `generate-api-docs --check`, and anything against a real Postgres.
+
+Status words: **DONE** (code and a test), **DONE, NO TEST** (code in, test owed), **PARTIAL** (what is
+left is named), **OPEN**, **DEFERRED**.
+
+## Findings
+
+### Across My Workspace
+
+| # | Finding | Status | Note |
+|---|---|---|---|
+| 1 | Phones: Today, Tasks, Calendar, Analytics, My HR, My Signature had no `<HubTabs />` (no section navigation below md). Make all eight tabs carry HubCrumb "My Workspace" + HubTabs. | PARTIAL | In all six pages. Tests exist for Today and My Signature only; owed for Tasks, Calendar, Analytics, My HR. Not yet seen at 390px in a browser. |
+| 2 | "My Workspace overview" link at the right of the ribbon row: sentence case, opens Today. | DONE | `ribbon.tsx`, now "<Area> Overview". Left, minor: the link still shows on a hub's first tab, where it opens the same page. |
+| 3 | Em dashes in copy: calendar, reminders-field, task-panel, my-hr, appraisal-review, server text in tasks.service.js, file-picker.tsx:428, review validator. | PARTIAL | All gone except `client/src/components/operations/file-picker.tsx:428` "files — keep typing to narrow" (and its dictionary key). Then ratchet `scripts/dash-baseline.json` down. |
+| 4 | Sentence-case chrome across the area (status labels, buckets, buttons, headers); reverse for the two revoke questions. | DONE, NO TEST | Done by each page's agent, keys moved on both en and fr sides. Verify with `node scripts/check-prose.mjs` and a grep of the strings listed in the original finding. |
+| 5 | French sweep: missing `tr()` on Today, Notifications, My Security, review strings; untranslated `humanize()`. | DEFERRED | D2. New English strings were added without keys (e.g. "Retry", "I Disagree"). |
+| 6 | `money()` printed 2 decimals for XAF. | DONE | D4. `client/src/lib/format.ts` `ZERO_DECIMAL`; tests updated. |
+
+### Today (`client/src/features/workspace/today.tsx`)
+
+| # | Finding | Status | Note |
+|---|---|---|---|
+| 7 | "Upload →" in Cash to Account For linked a route that does not exist. | DONE | Reconciliation honours `?dossier=&line=`; AccessLink. |
+| 8 | Rows with a linked record opened the record, never the task or event; not access-checked. | DONE | Row opens its task/event; separate "Open <Type>" AccessLink. |
+| 9 | Empty-state "New Task" not gated on create. | DONE | |
+| 10 | Alert pill raw HIGH/NORMAL; alert rows not clickable; approvals read "Invoice 3fa85f64". | DONE | Backend names approvals (`workspace.repo.js`); `tests/unit/workspace-today.test.js`. |
+| 11 | Cash subtitle on error said "0 for 0.00 XAF"; sentence in a caption slot. | DONE | |
+| 12 | All-day items showed 00:00; every row repeated the full date. | DONE | |
+| 13 | Cap note not a link; panels cut at 8 silently. | DONE | "and N more". |
+| 14 | Awaiting Me listed approvals a role without MOD-67 cannot act on. | DONE | Shown only to who can open the approvals queue. Out of scope, noted: approvals with no module are listed to anyone. |
+| 15 | Empty hint said "diary". | DONE | |
+| — | Today asked for the server's day, not the tenant's local day. | DONE | Sends tenant-local `from`/`to`. |
+
+### Tasks (`client/src/features/workspace/tasks/*`, `src/modules/dashboard/workspace/tasks.*`)
+
+| # | Finding | Status | Note |
+|---|---|---|---|
+| 16 | Delete shown to all; only CEO/Super Admin held delete. | DONE | D1. `tests/unit/workspace-task-delete.test.js`. |
+| 17 | Task mutations sent no `audience`: "Task not found" from Team/Everyone. | DONE, NO TEST | Owed: a test that a Team task can be edited, stepped and watched. |
+| 18 | Due time read in the browser's zone, posted as tenant wall time. | DONE, NO TEST | `tenantWallInput`. |
+| 19 | Board kept every Done task; cap notice counted Done as open. | DONE, NO TEST | Done = last 14 days. Owed: repo test. |
+| 20 | Past blockages "due date moved by [object Object]". | DONE | `due_shift_seconds`. |
+| 21 | Step deadlines date-only. | DONE, NO TEST | D2: DateTimeField in tenant zone. |
+| 22 | Board narrowed by file/assignee showed no chip. | PARTIAL | Chips with Clear in. Owed: test. |
+| 23 | Opening a child/parent reset view, search and audience. | DONE, NO TEST | `onOpenChild`. |
+| 24 | Write controls not gated; file picker needs MOD-29 view. | PARTIAL | Panel gated. Left: the board's Move menu and drag are not gated on `edit` (`task-board.tsx`); tests. |
+| 25 | Repeat wording plurals/ordinals; Every box snapped to 1 while typing; no unit. | DONE | `repeat.test.ts`; empty-box behaviour untested. |
+| 26 | Blocked callout and blockage composer wording. | DONE | `task-blockage.test.tsx`. |
+| 27 | "Stop watching" for removing someone else; raw role tokens. | DONE | |
+| 28 | Empty board: two empty states; unstyled button. | DONE, NO TEST | |
+| 29 | Assorted wording ("1/1 child tasks", Assign To, "0–0 of 0", /tasks/new double title…). | PARTIAL | Left: `file-link-field.tsx` label still "Operations file"; tests. |
+| 30 | Deleting a parent left children half-orphaned; confirm silent. | DONE | `repo.detachChildren`. |
+
+### Calendar (`client/src/features/workspace/calendar/*`, event backend)
+
+| # | Finding | Status | Note |
+|---|---|---|---|
+| 31 | Event opened from a list lacked participants and reminders; invitee never got Accept/Decline/Maybe; Save dropped reminders 2+. | DONE | Opens by id; `event-dialog.test.tsx`. |
+| 32 | Delete and Save offered to all; organiser refused Delete. | DONE | D1, `can_manage`/`can_delete`. Left: the AI manifest has no event delete and its ctx has no `can_delete_events` (check `workspace.ai.js`). |
+| 33 | Clash message pointed at the wrong button. | DONE | |
+| 34 | Clash list showed titles of events the caller cannot see. | DONE | Shown as "Busy". |
+| 35 | `removeParticipant` deleted by participant id only. | DONE | |
+| 36 | Load error and no filter match both read "Nothing booked this month". | DONE, NO TEST | |
+| 37 | Day sheet quick add not gated on create. | DONE | |
+| 38 | Reminders sent to declined guests; "Coming up" link null. | DONE | |
+| 39 | Week-view aria-label month-first. | DONE, NO TEST | |
+| 40 | Week started Sunday. | DONE | D3. |
+| 41 | Phone: only the day number tappable; toolbar too wide. | DONE, NO TEST | Not yet seen at 390px in a browser. |
+| 42 | Unticking All day left 00:00 to 23:59; server errors showed field keys. | DONE | |
+| 43 | Printed hints in the event dialog; wrong empty hint. | DONE | |
+
+### Analytics (`analytics-page.tsx`, `tasks.repo.js` analytics)
+
+| # | Finding | Status | Note |
+|---|---|---|---|
+| 44 | Employee filter called `/employees` (403 for Operations). | PARTIAL | Filter fixed. Left: tests; and the Tasks dialog's assignee picker still calls `/employees` (403 for Operations, no assignee endpoint exists). |
+| 45 | Drill-downs opened an unfiltered list. | DONE | `tests/unit/workspace-analytics-drilldown.test.js`. Owed: client test of the drill URLs. |
+| 46 | ISO dates on charts; quiet days missing. | PARTIAL | Code in. Left: the `generate_series` queries have NEVER run against a real Postgres; run them. Client test owed. |
+| 47 | Burn-down counted cancelled as open. | DONE | |
+| 48 | Blocked "Open Task" lacked audience. | DONE, NO TEST | |
+| 49 | "Last 7 Days" covered 8; footer printed raw "Africa/Douala". | PARTIAL | Fixed. Owed: window-length test. |
+| 50 | Panels capped without saying. | PARTIAL | "Showing N of M". Owed: client test. |
+
+### My HR
+
+| # | Finding | Status | Note |
+|---|---|---|---|
+| 51 | No employee record: page looked like a new employee's; buttons failed. | PARTIAL | Code in. Owed: test in `my-hr.test.tsx` (`/employees/mine` → `{ linked: false }`). |
+| 52 | Read errors shown as "Nothing is waiting on you"; advances error showed 0. | PARTIAL | Code in. Owed: test. |
+| 53 | Reviews: raw status; empty "I disagree" returned raw error. | DONE | |
+| 54 | Lifted sanction looked active (status pill); untranslated kinds. | PARTIAL | Pill in, test owed. Translation DEFERRED (item 5). |
+| 55 | No toast after a leave request or query answer. | PARTIAL | Code in. Owed: test. |
+| 56 | Wide tables scrolled sideways on a phone. | PARTIAL | Frozen first column. Owed: test in `attendance-history.test.tsx`. |
+| 57 | Appraisals off: Reviews tab showed raw "Feature … is off". | PARTIAL | Code in. Owed: test (`apiError(403, "...", "FEATURE_DISABLED")`). |
+
+### My Signature
+
+| # | Finding | Status | Note |
+|---|---|---|---|
+| 58 | Draw a button, Upload a link. | DONE | |
+| 59 | Signing History capped at 200, no pager; raw doc_type. | DONE | |
+| 60 | No toast on removal; "Set {date}" concatenated. | DONE | |
+| 61 | Signatures off: raw "Feature … is off". | DONE | |
+
+### Notifications
+
+| # | Finding | Status | Note |
+|---|---|---|---|
+| 62 | Target links not access-checked. | DONE | |
+| 63 | Raw HIGH, category key, "Hr query.responded". | DONE | Event column dropped. |
+| 64 | SMS preference column that nothing sends. | DONE | |
+| 65 | Description named Watch-the-Watcher; native checkboxes. | DONE | |
+
+### My Security
+
+| # | Finding | Status | Note |
+|---|---|---|---|
+| 66 | Revoke All Others killed the current session too. | DONE | `tests/unit/session-revoke-others.test.js`. |
+| 67 | My Sessions: no "This Device", could revoke it; raw user agent; date-only times. | DONE | |
+| 68 | A load failure looked like "off" (MFA, Quick PIN, passkeys). | DONE | |
+
+## Left after the findings, for the branch as a whole
+
+- Run `node scripts/generate-api-docs.js` and commit what it writes.
+- Ratchet `client/scripts/prose-baseline.json` and `scripts/dash-baseline.json` down (`--update-baseline`).
+- `npm run ci` green, with the WHOLE backend jest suite.
+- The Help Center side (chapter, pictures, `scripts/video/ground.js` `ensureWorkspaceData`, the stale
+  Getting Started picture `gs-find-your-way`) belongs to the My Workspace chapter chat, not the fix chat.
