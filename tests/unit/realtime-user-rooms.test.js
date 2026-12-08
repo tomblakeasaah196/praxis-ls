@@ -69,13 +69,31 @@ describe("the user room carries the environment (A9)", () => {
     const joined = [];
     const live = { data: { tenantSlug: "acme", env: "live", userId: U1 }, join: (r) => joined.push(r) };
     realtime.joinPersonalRooms(live);
-    expect(joined).toEqual(["t:acme:live:mail", `t:acme:live:u:${U1}`]);
+    expect(joined).toEqual(["t:acme:live:mail", `t:acme:live:u:${U1}`, `t:acme:comms:u:${U1}`]);
 
     joined.length = 0;
     const sandbox = { data: { tenantSlug: "acme", env: "sandbox", userId: U1 }, join: (r) => joined.push(r) };
     realtime.joinPersonalRooms(sandbox);
     expect(joined).toContain(`t:acme:sandbox:u:${U1}`);
+    // Business notifications stay per env: a TEST tab never hears LIVE's.
     expect(joined).not.toContain(`t:acme:live:u:${U1}`);
+  });
+
+  /*
+   * Owner decision 08/12/2026: Chat, Calls and Mail are real in both modes
+   * (smartcomm/smartcomm.env.js). A tab in TEST must ring for a colleague's
+   * call and hear new mail exactly as a LIVE tab does.
+   */
+  test("a TEST socket also joins the person's comms room and the LIVE mail room", () => {
+    const joined = [];
+    const sandbox = { data: { tenantSlug: "acme", env: "sandbox", userId: U1 }, join: (r) => joined.push(r) };
+    realtime.joinPersonalRooms(sandbox);
+    expect(joined).toEqual([
+      "t:acme:sandbox:mail",
+      "t:acme:live:mail",
+      `t:acme:sandbox:u:${U1}`,
+      `t:acme:comms:u:${U1}`,
+    ]);
   });
 
   test("a publish with no valid env goes nowhere rather than to the live room", () => {
@@ -129,6 +147,16 @@ describe("a worker-side publish reaches the right sockets (A6 + A9)", () => {
     realtime.publishToUser("acme", "sandbox", U1, "call:ringing", { call_id: "c2" });
     await new Promise((r) => setImmediate(r));
     expect(delivered).toEqual([{ event: "call:ringing", payload: { call_id: "c2" }, sids: ["sid-sandbox"] }]);
+  });
+
+  test("a comms publish reaches the person's LIVE tab and TEST tab alike", async () => {
+    adapter.addAll("sid-live", new Set([`t:acme:comms:u:${U1}`]));
+    adapter.addAll("sid-sandbox", new Set([`t:acme:comms:u:${U1}`]));
+    realtime.publishToCommsUser("acme", U1, "call:ringing", { call_id: "c4" });
+    await new Promise((r) => setImmediate(r));
+    expect(mockBus.current.published[0].channel).toBe(`socket.io#/#t:acme:comms:u:${U1}#`);
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0].sids.sort()).toEqual(["sid-live", "sid-sandbox"]);
   });
 
   test("a publish for another tenant's user room is not delivered here at all", async () => {

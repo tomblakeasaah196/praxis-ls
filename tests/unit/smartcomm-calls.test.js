@@ -192,16 +192,22 @@ let thisSkipActiveLookup = 0;
 const MEMBER1 = { group_id: G1, user_id: U1 };
 const TENANT = { slug: "acme", db_name: "tenant_acme" };
 let publishSpy;
+let commsSpy;
 
 beforeEach(() => {
   thisSkipActiveLookup = 0;
   mockRedis._reset();
-  publishSpy = jest.spyOn(realtime, "publishToUser").mockImplementation(() => {});
+  // Call events go to the person's COMMS room since 08/12/2026 (calls are live
+  // in both modes). Recorded in the old (slug, room, user, event, payload)
+  // shape, with "comms" where the env used to be, so every index below holds.
+  publishSpy = jest.fn();
+  commsSpy = jest.spyOn(realtime, "publishToCommsUser")
+    .mockImplementation((slug, uid, event, payload) => publishSpy(slug, "comms", uid, event, payload));
   require("../../src/jobs/queue-producer").enqueue.mockClear();
   require("../../src/shared/push/push.service").sendToUser.mockClear();
 });
 afterEach(() => {
-  publishSpy.mockRestore();
+  commsSpy.mockRestore();
 });
 
 const inTenant = (fn) => requestContext.run({ tenant: "acme", userId: U1 }, fn);
@@ -264,31 +270,40 @@ describe("dial (createCall)", () => {
     const toCallee = publishSpy.mock.calls.find((c) => c[2] === U2 && c[3] === "call:ringing");
     expect(toCallee).toBeTruthy();
     expect(toCallee[0]).toBe("acme");
-    expect(toCallee[1]).toBe("live");
+    expect(toCallee[1]).toBe("comms");
     expect(toCallee[4].call_id).toBe(result.call_id);
     const toCaller = publishSpy.mock.calls.find((c) => c[2] === U1 && c[3] === "call:ringing_sent");
     expect(toCaller).toBeTruthy();
   });
 });
 
-describe("sandbox calls stay in the sandbox (A9)", () => {
-  test("a sandbox dial rings only the callee's sandbox room", async () => {
+/*
+ * A9 was "a sandbox call rang live devices". Since 08/12/2026 there is no
+ * sandbox call: calls are live in both modes (smartcomm.env.js), and a call
+ * must ring the person whichever mode they have on screen. So the room has no
+ * env in its name at all, and nothing about the request's env reaches it.
+ */
+describe("a call rings the person in LIVE and in TEST alike (A9 superseded, 08/12/2026)", () => {
+  test("a dial made from a TEST screen rings the callee's comms room, and nothing env-named", async () => {
     const store = makeStore();
+    const toEnvRoom = jest.spyOn(realtime, "publishToUser").mockImplementation(() => {});
     await requestContext.run({ tenant: "acme", userId: U1, env: "sandbox" }, () =>
-      service.createCall(makeClient({ store, members: [MEMBER1] }), { groupId: G1, actor: { user_id: U1 }, env: "sandbox" }),
+      service.createCall(makeClient({ store, members: [MEMBER1] }), { groupId: G1, actor: { user_id: U1 }, env: "live" }),
     );
     const rings = publishSpy.mock.calls.filter((c) => c[3] === "call:ringing");
     expect(rings).toHaveLength(1);
-    expect(rings[0].slice(0, 3)).toEqual(["acme", "sandbox", U2]);
+    expect(rings[0].slice(0, 3)).toEqual(["acme", "comms", U2]);
+    expect(toEnvRoom).not.toHaveBeenCalled();
+    toEnvRoom.mockRestore();
   });
 
-  test("the worker's sweep ends a sandbox call in the sandbox rooms", async () => {
+  test("the worker's sweep ends a call in both people's comms rooms", async () => {
     const store = makeStore();
     const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
     call.started_at = new Date(Date.now() - 61_000).toISOString();
-    await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "sandbox" });
+    await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "live" });
     const ends = publishSpy.mock.calls.filter((c) => c[3] === "call:no_answer");
-    expect(ends.map((c) => c[1])).toEqual(["sandbox", "sandbox"]);
+    expect(ends.map((c) => [c[1], c[2]]).sort()).toEqual([["comms", U1], ["comms", U2]].sort());
   });
 });
 

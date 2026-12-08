@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 6× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (809)
+## All codes (810)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -189,6 +189,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CODE_RESERVED` | 422 | 1× | — |
 | `CODE_TAKEN` | 409 | 2× | — |
 | `COLUMN_TAKEN` | 422 | 1× | — |
+| `COMMS_LIVE_ONLY` | — | 2× | — |
 | `COMPLIANCE_BLOCKED` | 409 | 4× | — |
 | `CONFIG_MISSING` | 424 | 1× | — |
 | `CONFLICT` | 409 | 3× | — |

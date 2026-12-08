@@ -27,6 +27,7 @@ const { emitEvent, audit, resolveActorId } = require("../../shared/events/emit")
 const { AppError } = require("../../utils/errors");
 const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
+const { COMMS_ENV, assertNotSandbox } = require("./smartcomm.env");
 
 const gref = (id) => "comms_group:" + id;
 
@@ -34,7 +35,9 @@ const gref = (id) => "comms_group:" + id;
  *  socket server isn't running). Scoped to the ambient request's tenant. */
 function rtPublish(groupId, event, payload) {
   const slug = requestContext.getTenant();
-  if (slug) realtime.publish(slug, requestContext.getEnv(), groupId, event, payload);
+  // Always the live room: a channel is the same channel in both modes, and the
+  // sockets of people in TEST join it there too (realtime/index.js).
+  if (slug) realtime.publish(slug, COMMS_ENV, groupId, event, payload);
 }
 
 async function assertMember(client, groupId, userId) {
@@ -51,6 +54,7 @@ async function getChannel(client, { id, actor }) {
   return repo.getChannelEnriched(client, id, actor.user_id);
 }
 async function createChannel(client, { data, actor = {} }) {
+  assertNotSandbox(client);
   await client.query("BEGIN");
   try {
     // Direct-channel dedupe: reuse an existing DM instead of making duplicates.
@@ -80,7 +84,7 @@ async function forgetContacts(userIds) {
   if (!slug) return;
   try {
     await require("./smartcomm.presence").dropContacts(require("../../config/redis").getClient(), {
-      slug, env: requestContext.getEnv(), userIds,
+      slug, env: COMMS_ENV, userIds,
     });
   } catch {
     /* @silent:storage — the cached lists expire within 5 minutes. */
@@ -186,6 +190,7 @@ function attachmentSummary(attachments) {
  * up in the channel; only the duplicate notification is skipped.
  */
 async function postMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, notifyMembers = true, scheduleId = null, tenantMeta = null, env = "live", clientRef = null }) {
+  assertNotSandbox(client);
   // An optimistic send retried after its answer was lost (15030): the bubble
   // already exists on the sender's screen, and a second row would be the same
   // message twice for everyone else. The stored message is the answer.
@@ -232,6 +237,7 @@ async function postMessage(client, { groupId, body = null, mediaVaultId = null, 
  * database. `announceMessage` does that, after the commit.
  */
 async function writeMessage(client, { groupId, body = null, mediaVaultId = null, replyTo = null, attachments = [], actor = {}, clientRef = null }) {
+  assertNotSandbox(client);
   await assertMember(client, groupId, actor.user_id);
   if (!body && !mediaVaultId && (!attachments || !attachments.length)) throw new AppError("EMPTY_MESSAGE", "a message needs a body or media", 422);
   const row = { group_id: groupId, sender_user_id: actor.user_id || null, body, media_vault_id: mediaVaultId, reply_to_message_id: replyTo };
@@ -410,7 +416,7 @@ async function deleteMessage(client, { messageId, actor }) {
  * bubbles used to be one query because a bubble was a line of text; the cost of
  * making them rich is paid once per page, not once per bubble.
  */
-async function thread(client, { groupId, actor, limit, before, erpAllow = new Set(), tenantMeta = null, env = "live" }) {
+async function thread(client, { groupId, actor, limit, before, erpAllow = new Set(), tenantMeta = null, env = "live", erpDb = null }) {
   await assertMember(client, groupId, actor.user_id);
   await repo.touchPresence(client, groupId, actor.user_id);
   // `before` is a query-string value and can arrive as an array (`?before=x&
@@ -436,7 +442,17 @@ async function thread(client, { groupId, actor, limit, before, erpAllow = new Se
     const key = `${r.erp_kind}:${r.erp_id}`;
     if (!seen.has(key)) seen.set(key, r);
   }
-  const cards = await erp.resolveMany(client, [...seen.values()], erpAllow);
+  // `erpDb` is the reader's environment (the controller passes `tenantDb`): a
+  // chat is live, a record is business data. A record the reader's side does not
+  // hold resolves to the redacted card, never an error, so a message that names
+  // a TEST-only file still renders in LIVE. Awaited on its own, before anything
+  // else reads `client`: the nested call moves the shared connection while it runs.
+  const refList = [...seen.values()];
+  const cards = !refList.length
+    ? []
+    : erpDb
+      ? await erpDb((envClient) => erp.resolveMany(envClient, refList, erpAllow))
+      : await erp.resolveMany(client, refList, erpAllow);
   const cardByKey = new Map([...seen.keys()].map((k, i) => [k, cards[i]]));
 
   // Call summary cards (PR-2), resolved the same way and for the same reason:

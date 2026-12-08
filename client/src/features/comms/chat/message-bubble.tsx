@@ -48,6 +48,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/smartcomm-api";
+import { tokenStore } from "@/lib/token-store";
 import type { CommMessage, CommAttachment } from "@/lib/smartcomm-api";
 import { Attachments } from "./attachments";
 import { MessageText } from "./message-text";
@@ -218,7 +219,15 @@ export function MessageBubble({
     if (!attachment.media_id) return;
     try {
       const res = await api.promoteMedia(attachment.media_id);
-      toast.success(res.already ? tr("Already in the vault.") : tr("Saved to the document vault."));
+      // Chat is real in both modes, so its files go to the LIVE vault even from
+      // TEST (smartcomm.env.js). Said so in TEST, where a person would otherwise
+      // look for the file in the TEST vault and not find it.
+      const inTest = tokenStore.getEnv() === "sandbox";
+      toast.success(
+        res.already
+          ? inTest ? tr("Already in LIVE documents.") : tr("Already in the vault.")
+          : inTest ? tr("Saved to LIVE documents.") : tr("Saved to the document vault."),
+      );
       onChanged();
     } catch (e) {
       toast.error(errMsg(e) || tr("Couldn't save that to the vault."));

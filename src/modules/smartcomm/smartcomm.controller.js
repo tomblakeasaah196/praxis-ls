@@ -10,6 +10,7 @@ const links = require("./smartcomm.links.service");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { readPermissions } = require("../../middleware/rbac");
+const { commsDb, COMMS_ENV } = require("./smartcomm.env");
 const actor = (req) => req.user || { user_id: null };
 const diagnostics = require("./smartcomm.diagnostics.service");
 /** Where a Test calls run's progress is emitted: the runner's own room. */
@@ -29,22 +30,29 @@ async function erpAllow(req) {
   const results = await readPermissions(req, specs);
   return new Set(erp.ALL_MODULES.filter((_, i) => results[i]));
 }
-const A = (fn) => asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => fn(c, req)) }));
-const C = (fn) => asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => fn(c, req)) }));
+/**
+ * Chat and Calls run on the LIVE schema in both modes (owner decision,
+ * 08/12/2026; the full why is in smartcomm.env.js). `A` and `C` are the
+ * handlers for them. `ENV_A` is for the few reads and writes that are about the
+ * environment itself and so follow the chip: Comms Setup's provider settings.
+ */
+const A = (fn) => asyncHandler(async (req, res) => res.json({ data: await commsDb(req, (c) => fn(c, req)) }));
+const C = (fn) => asyncHandler(async (req, res) => res.status(201).json({ data: await commsDb(req, (c) => fn(c, req)) }));
+const ENV_A = (fn) => asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => fn(c, req)) }));
 module.exports = {
   scheduled: A((c, req) => schedule.list(c, { groupId: req.params.id, actor: actor(req) })),
-  schedule: C((c, req) => schedule.create(c, { groupId: req.params.id, actor: actor(req), data: req.body, env: req.env })),
+  schedule: C((c, req) => schedule.create(c, { groupId: req.params.id, actor: actor(req), data: req.body, env: COMMS_ENV })),
   reschedule: A((c, req) => schedule.change(c, { id: req.params.id, actor: actor(req), data: req.body })),
   cancelScheduled: A((c, req) => schedule.change(c, { id: req.params.id, actor: actor(req), data: { cancel: true } })),
   // ── Channel provider config (WhatsApp / email) ──
-  getCommsConfig: A((c) => cfg.getConfig(c)),
-  setWhatsapp: A((c, req) => cfg.setWhatsapp(c, { ...req.body, actor: actor(req) })),
-  setEmail: A((c, req) => cfg.setEmail(c, { ...req.body, actor: actor(req) })),
-  testWhatsapp: A((c) => cfg.testWhatsapp(c)),
-  testEmail: A((c, req) => cfg.testEmail(c, { purpose: req.body && req.body.purpose })),
+  getCommsConfig: ENV_A((c) => cfg.getConfig(c)),
+  setWhatsapp: ENV_A((c, req) => cfg.setWhatsapp(c, { ...req.body, actor: actor(req) })),
+  setEmail: ENV_A((c, req) => cfg.setEmail(c, { ...req.body, actor: actor(req) })),
+  testWhatsapp: ENV_A((c) => cfg.testWhatsapp(c)),
+  testEmail: ENV_A((c, req) => cfg.testEmail(c, { purpose: req.body && req.body.purpose })),
   // Mail-setup wizard probes.
-  dnsCheck: A((c, req) => cfg.dnsCheck(c, { domain: req.body.domain })),
-  testSend: A((c, req) => cfg.testSend(c, { to: req.body.to, purpose: req.body.purpose })),
+  dnsCheck: ENV_A((c, req) => cfg.dnsCheck(c, { domain: req.body.domain })),
+  testSend: ENV_A((c, req) => cfg.testSend(c, { to: req.body.to, purpose: req.body.purpose })),
   listChannels: A((c, req) => service.listChannels(c, actor(req), req.query)),
   createChannel: C((c, req) => service.createChannel(c, { data: req.body, actor: actor(req) })),
   getChannel: A((c, req) => service.getChannel(c, { id: req.params.id, actor: actor(req) })),
@@ -67,9 +75,13 @@ module.exports = {
    */
   thread: asyncHandler(async (req, res) => {
     const allow = await erpAllow(req);
-    const data = await req.tenantDb((c) => service.thread(c, {
+    const data = await commsDb(req, (c) => service.thread(c, {
       groupId: req.params.id, actor: actor(req), limit: req.query.limit, before: req.query.before, erpAllow: allow,
-      tenantMeta: req.tenant, env: req.env,
+      tenantMeta: req.tenant, env: COMMS_ENV,
+      // The thread is live; the records its cards name are business data, so
+      // they are looked up in the environment the READER is in. A nested
+      // `tenantDb` puts the shared connection back on live when it returns.
+      erpDb: (fn) => req.tenantDb(fn),
     }));
     res.json({ data });
   }),
@@ -95,7 +107,7 @@ module.exports = {
    * fetch, and why there is no allowlist here — the allowlist is the cache.
    */
   linkImage: asyncHandler(async (req, res) => {
-    const found = await req.tenantDb((c) => links.imageFor(c, req.query.link, req.query.part === "icon" ? "icon" : "image"));
+    const found = await commsDb(req, (c) => links.imageFor(c, req.query.link, req.query.part === "icon" ? "icon" : "image"));
     if (!found) {
       // A 404 rather than a placeholder: the bubble already knows how to draw a
       // card with no image, and inventing one here would mean a graphic that
@@ -125,7 +137,7 @@ module.exports = {
     // message (the task-blockage DM, a mail mention, an import) does not pass
     // this, and nothing is lost by it: their links are found at read time like
     // any other, one page view later.
-    tenantMeta: req.tenant, env: req.env,
+    tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   edit: A((c, req) => service.editMessage(c, { messageId: req.params.messageId, body: req.body.body, actor: actor(req) })),
   del: A((c, req) => service.deleteMessage(c, { messageId: req.params.messageId, actor: actor(req) })),
@@ -166,7 +178,7 @@ module.exports = {
     // `waveform` from its JSON-string form into an array — see `mediaUpload`.
     const body = req.body || {};
     const isVoiceNote = body.is_voice_note === true || body.is_voice_note === "true";
-    const data = await req.tenantDb((c) => service.uploadMedia(c, {
+    const data = await commsDb(req, (c) => service.uploadMedia(c, {
       groupId: req.params.id,
       file,
       isVoiceNote,
@@ -192,7 +204,7 @@ module.exports = {
    * what Whisper does with the wrong one.
    */
   transcribeMedia: asyncHandler(async (req, res) => {
-    const data = await req.tenantDb((c) => service.transcribeVoiceNote(c, {
+    const data = await commsDb(req, (c) => service.transcribeVoiceNote(c, {
       mediaId: req.params.mediaId,
       language: (req.body && req.body.language) || null,
       actor: actor(req),
@@ -208,7 +220,7 @@ module.exports = {
   uploadCallRecording: asyncHandler(async (req, res) => {
     const file = readUpload(req);
     const body = req.body || {};
-    const data = await req.tenantDb((c) => callRecords.registerPart(c, {
+    const data = await commsDb(req, (c) => callRecords.registerPart(c, {
       callId: req.params.id,
       actor: actor(req),
       side: body.side,
@@ -219,7 +231,7 @@ module.exports = {
       file,
       slug: req.tenant.slug,
       tenantMeta: req.tenant,
-      env: req.env,
+      env: COMMS_ENV,
     }));
     res.status(201).json({ data });
   }),
@@ -231,7 +243,7 @@ module.exports = {
     side: req.body.side,
     parts: req.body.parts,
     tenantMeta: req.tenant,
-    env: req.env,
+    env: COMMS_ENV,
   })),
 
   /** An admin re-runs a part that failed on both providers (never automatic). */
@@ -241,7 +253,7 @@ module.exports = {
     side: req.params.side,
     partIndex: Number(req.params.part),
     tenantMeta: req.tenant,
-    env: req.env,
+    env: COMMS_ENV,
   })),
 
   getCallTranscript: A((c, req) => callRecords.getTranscript(c, {
@@ -257,19 +269,19 @@ module.exports = {
     keyPoints: req.body.key_points,
     followUps: req.body.follow_ups,
     tenantMeta: req.tenant,
-    env: req.env,
+    env: COMMS_ENV,
   })),
   discardCallSummary: A((c, req) => callRecords.discardSummary(c, {
     callId: req.params.id, actor: actor(req),
   })),
   // 202: the rewrite is a job; `call:summary_ready` (redraft) says it is done.
   regenerateCallSummary: asyncHandler(async (req, res) => {
-    const data = await req.tenantDb((c) => callRecords.requestRegenerate(c, {
+    const data = await commsDb(req, (c) => callRecords.requestRegenerate(c, {
       callId: req.params.id,
       actor: actor(req),
       language: req.body.language,
       tenantMeta: req.tenant,
-      env: req.env,
+      env: COMMS_ENV,
     }));
     res.status(202).json({ data });
   }),
@@ -289,7 +301,7 @@ module.exports = {
    * times. Private keeps it out of any shared cache on the way.
    */
   mediaBytes: asyncHandler(async (req, res) => {
-    const { media, buffer } = await req.tenantDb((c) => service.mediaBytes(c, {
+    const { media, buffer } = await commsDb(req, (c) => service.mediaBytes(c, {
       mediaId: req.params.mediaId, actor: actor(req),
     }));
     res.setHeader("Content-Type", media.content_type);
@@ -306,6 +318,8 @@ module.exports = {
   })),
 
   // ── ERP references ──
+  // These two stay on `req.tenantDb`: the composer's record picker and a card
+  // are about business records, and those follow the LIVE/TEST chip.
   erpSearch: asyncHandler(async (req, res) => {
     const allow = await erpAllow(req);
     const kinds = req.query.kinds ? String(req.query.kinds).split(",").map((k) => k.trim()).filter(Boolean) : null;
@@ -328,18 +342,18 @@ module.exports = {
   // authorisation); the state machine is server-authoritative there too, so
   // the handlers stay thin.
   createCall: C((c, req) => calls.createCall(c, {
-    groupId: req.body.group_id, actor: actor(req), tenantMeta: req.tenant, env: req.env,
+    groupId: req.body.group_id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   acceptCall: A((c, req) => calls.acceptCall(c, {
-    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: req.env,
+    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
     record: !(req.body && req.body.record === false),
   })),
   declineCall: A((c, req) => calls.declineCall(c, {
-    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: req.env,
+    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   // The body's `reason` is ignored: the server decides it (audit B9).
   hangupCall: A((c, req) => calls.hangup(c, {
-    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: req.env,
+    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   // The device says WHY (audit 08/12/2026: this was sent with no body, so a
   // failed call was always "ice_failed" whatever actually broke). Logged with
@@ -355,12 +369,12 @@ module.exports = {
       );
     }
     return calls.reportFailure(c, {
-      id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: req.env,
+      id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
     });
   }),
   // FN-2: "my audio is still up", over HTTP because the socket may not be.
   callAlive: A((c, req) => calls.recordMediaBeat(c, {
-    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: req.env,
+    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   listCalls: A((c, req) => calls.listCalls(c, actor(req))),
   callProcessing: A((c) => calls.processingDisclosure(c)),
@@ -368,7 +382,7 @@ module.exports = {
     const [canDial, settingsAdmin, canTest] = await require("../../middleware/rbac").readPermissions(req, [
       ["MOD-64V", "create"], ["MOD-70", "edit"], ["MOD-64V", "test"],
     ]);
-    const data = await req.tenantDb(async (c) => {
+    const data = await commsDb(req, async (c) => {
       const { rows } = await c.query("SELECT state FROM feature_state WHERE feature_key = $1", ["calls"]);
       const on = !!rows[0] && rows[0].state === "on";
       return {

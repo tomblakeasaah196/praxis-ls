@@ -21,6 +21,7 @@ const { emitEvent, audit, resolveActorId } = require("../../shared/events/emit")
 const { AppError } = require("../../utils/errors");
 const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
+const { COMMS_ENV } = require("./smartcomm.env");
 const { logger } = require("../../config/logger");
 
 const clock = require("./smartcomm.call.clock");
@@ -61,13 +62,15 @@ function countCall(call, field, { slug = null, env = "live", by = 1 } = {}) {
   });
 }
 
-/** Push to ONE user's room for the call's env, on every replica
- *  (best-effort; the row is already committed). Callers pass the env the call
- *  lives in; a request or job context supplies it otherwise (audit A9). */
-function rtToUser(userId, event, payload, { slug = null, env = null } = {}) {
+/** Push to ONE user's comms room, on every replica (best-effort; the row is
+ *  already committed). Audit A9's sandbox call that rang live devices cannot
+ *  recur: there is no sandbox call any more, every call is a live one. */
+function rtToUser(userId, event, payload, { slug = null } = {}) {
+  // The person's COMMS room, which every socket of theirs joins in LIVE and in
+  // TEST alike: a call rings whichever mode they have on screen, because calls
+  // are live in both (smartcomm.env.js). `env` is no longer read here.
   const tenant = slug || requestContext.getTenant();
-  const scope = env || requestContext.getEnv();
-  if (tenant && userId) realtime.publishToUser(tenant, scope, userId, event, payload);
+  if (tenant && userId) realtime.publishToCommsUser(tenant, userId, event, payload);
 }
 
 /**
@@ -875,7 +878,7 @@ async function ackRing(client, { id, actor, channel = "socket" }) {
   const updated = await repo.markRingAck(client, { callId: id, channel: safeChannel });
   if (updated) {
     logger.info({ callId: id, channel: safeChannel }, "call: ring acked");
-    await countCall(updated, `ring_${safeChannel}`, { env: requestContext.getEnv() });
+    await countCall(updated, `ring_${safeChannel}`, { env: COMMS_ENV });
   }
   return updated;
 }

@@ -88,7 +88,9 @@ module.exports = {
     const userIds = cards.filter((c) => c.user_id && !c.presence_hidden).map((c) => c.user_id);
     const online = await orgchart.onlineNow({
       slug: req.tenant && req.tenant.slug,
-      env: req.env || "live",
+      // Presence is Smart Comms', which is live in both modes: one person is
+      // online once, whichever chip their colleague has on screen.
+      env: require("../../smartcomm/smartcomm.env").COMMS_ENV,
       userIds,
     });
     res.json({ data: { online } });
