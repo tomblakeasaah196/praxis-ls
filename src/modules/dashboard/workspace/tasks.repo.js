@@ -956,7 +956,7 @@ const BLOCKAGE_SELECT = `
   SELECT b.*, u.full_name AS raised_by_name, r.full_name AS resolved_by_name,
          -- Seconds, not the interval: node-postgres parses an interval into an
          -- object, and the panel printed it as "[object Object]".
-         EXTRACT(EPOCH FROM b.due_shift)::bigint AS due_shift_seconds
+         date_part('epoch', b.due_shift)::bigint AS due_shift_seconds
     FROM task_blockage b
     LEFT JOIN app_user u ON u.user_id = b.raised_by
     LEFT JOIN app_user r ON r.user_id = b.resolved_by`;
@@ -1890,21 +1890,23 @@ async function analyticsSummary(client, { visibility, filters, nowIso }) {
  * week, and the table skips the quiet days the reader is looking for.
  * `$1`/`$2` are the window, `$3` the zone; `to` is exclusive, so the last day
  * is the one the instant before it falls on.
+ *
+ * The body only: each query writes `days AS (${WINDOW_DAYS_SELECT})` itself,
+ * so the CTE's name sits in the same string as the `FROM days` that reads it
+ * (scripts/check-response-contract.js reads one string at a time).
  */
-const WINDOW_DAYS_SQL = `
-     days AS (
+const WINDOW_DAYS_SELECT = `
        SELECT to_char(d, 'YYYY-MM-DD') AS day
          FROM generate_series(
                 date_trunc('day', $1::timestamptz AT TIME ZONE $3),
                 date_trunc('day', ($2::timestamptz - interval '1 second') AT TIME ZONE $3),
-                interval '1 day') AS d
-     )`;
+                interval '1 day') AS d`;
 
 async function analyticsThroughput(client, { visibility, filters, timeZone }) {
   const s = analyticsScope(visibility, filters, 4);
   const params = [filters.from, filters.to, timeZone, ...s.params];
   const { rows } = await client.query(
-    `WITH ${WINDOW_DAYS_SQL},
+    `WITH days AS (${WINDOW_DAYS_SELECT}),
      done AS (
        SELECT to_char(date_trunc('day', t.completed_at AT TIME ZONE $3), 'YYYY-MM-DD') AS day,
               count(*)::int AS completed
@@ -2292,7 +2294,7 @@ async function analyticsBurndown(client, { visibility, filters, timeZone }) {
          FROM scoped
         WHERE status = 'DONE' AND completed_at >= $1 AND completed_at < $2 GROUP BY 1
      ),
-     ${WINDOW_DAYS_SQL}
+     days AS (${WINDOW_DAYS_SELECT})
      SELECT days.day,
             COALESCE(created.n, 0)::int AS created,
             COALESCE(closed.n, 0)::int  AS completed

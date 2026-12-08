@@ -41,7 +41,7 @@ function tenantDay(instant, timeZone = ZONE) {
 }
 
 /**
- * The days `WINDOW_DAYS_SQL` generates for a window, computed the way the SQL
+ * The days `WINDOW_DAYS_SELECT` generates for a window, computed the way the SQL
  * bounds it: from the tenant day of `$1` to the tenant day of `$2 - 1 second`.
  */
 function seriesDays(from, to) {
