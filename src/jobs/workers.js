@@ -597,6 +597,15 @@ async function scheduleRecurring() {
   });
   logger.info("error retention purge registered (02:00 UTC daily)");
 
+  // Faults close themselves after 3 days with no occurrence (owner, 8 Dec
+  // 2026). Hourly, so a fault closes within the hour it turns three days quiet.
+  await enqueue("error-maintenance", "quiet", {}, {
+    repeat: { pattern: "17 * * * *", tz: "UTC" },
+    removeOnComplete: true,
+    removeOnFail: 20,
+  });
+  logger.info("quiet fault sweep registered (hourly)");
+
   const escalateEvery = config.ERROR_ESCALATION_INTERVAL_MS;
   if (!escalateEvery || escalateEvery <= 0) {
     logger.info("error escalation evaluator disabled (ERROR_ESCALATION_INTERVAL_MS=0)");

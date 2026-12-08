@@ -12,7 +12,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { errorsApi, LEVEL_STYLE, ago, type ErrorDetail, type TrendPoint } from "@/lib/errors-api";
+import {
+  errorsApi, LEVEL_STYLE, ago, resolvedText, saveFile, type ErrorDetail, type Resolution, type TrendPoint,
+} from "@/lib/errors-api";
 import { can } from "@/lib/api";
 import { fmtDateDmy, fmtDateTime } from "@/lib/format";
 import { Button, Loading, Pill } from "@/components/ui";
@@ -108,6 +110,20 @@ export function ErrorDetailDrawer({
     }
   };
 
+  const [briefing, setBriefing] = useState(false);
+  const downloadFixBrief = async () => {
+    setBriefing(true);
+    try {
+      const { blob, name } = await errorsApi.fixBrief([errorId]);
+      saveFile(blob, name);
+      toast("Fix Brief downloaded");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "The Fix Brief could not be made");
+    } finally {
+      setBriefing(false);
+    }
+  };
+
   const copy = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -155,7 +171,7 @@ export function ErrorDetailDrawer({
                 </span>
                 {row.resolved_at && (
                   <span style={{ marginLeft: 8 }}>
-                    <Pill tone="ok">Resolved by {row.resolved_by_name || "—"}</Pill>
+                    <Pill tone="ok">Resolved: {resolvedText(row)}</Pill>
                   </span>
                 )}
                 <h2 style={{ fontSize: 16, marginTop: 10, lineHeight: 1.35 }}>
@@ -236,6 +252,30 @@ export function ErrorDetailDrawer({
                 {row.resolved_at && <Row label="Resolved" value={fmtDateTime(row.resolved_at)} />}
               </Section>
 
+              {(row.resolved_at || (row.resolutions && row.resolutions.length > 0)) && (
+                <Section title="Resolution">
+                  {row.resolved_at && (
+                    <>
+                      <Row label="How" value={resolvedText(row)} />
+                      {row.resolved_via === "deploy" && (
+                        <div className="row" style={{ gap: 10, fontSize: 12, padding: "3px 0", alignItems: "baseline" }}>
+                          <span className="muted" style={{ minWidth: 72, flexShrink: 0 }}>Fix</span>
+                          <span>
+                            {row.resolved_pr_url ? (
+                              <a href={row.resolved_pr_url} target="_blank" rel="noreferrer">PR #{row.resolved_pr}</a>
+                            ) : row.resolved_pr ? `PR #${row.resolved_pr}` : "Unknown PR"}
+                            {row.resolved_commit && <span className="mono muted"> {row.resolved_commit.slice(0, 8)}</span>}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {row.resolutions && row.resolutions.some((r) => r.reopened_at) && (
+                    <ResolutionHistory items={row.resolutions} />
+                  )}
+                </Section>
+              )}
+
               <Section title="Raw Fault Sample">
                 <pre
                   className="mono"
@@ -266,6 +306,15 @@ export function ErrorDetailDrawer({
                   Download Trace
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => onShare(row.id)}>Share</Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  loading={briefing}
+                  onClick={() => void downloadFixBrief()}
+                  title="One file to upload to a Claude Code chat"
+                >
+                  Download Fix Brief
+                </Button>
               </div>
             </>
           )}
@@ -284,6 +333,31 @@ function Section({ title, actions, children }: { title: string; actions?: React.
       </div>
       {children}
     </section>
+  );
+}
+
+/** Each time this fault was closed and came back: which fix did not hold. */
+function ResolutionHistory({ items }: { items: Resolution[] }) {
+  return (
+    <ol style={{ margin: "8px 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
+      {items.map((r) => (
+        <li key={r.resolved_at} style={{ fontSize: 12, padding: "5px 8px", borderRadius: 6, background: "var(--sunk)" }}>
+          {fmtDateTime(r.resolved_at)}: {resolvedText(r)}
+          {r.resolved_pr_url && (
+            <>
+              {" "}
+              <a href={r.resolved_pr_url} target="_blank" rel="noreferrer">Open PR</a>
+            </>
+          )}
+          {r.reopened_at && (
+            <span className="muted">
+              {". "}
+              {r.reopened_how === "hand" ? "Reopened by hand" : "Came back"} {fmtDateTime(r.reopened_at)}
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
 

@@ -44,6 +44,14 @@ class FakeClient extends EventEmitter {
   async query(sql) {
     this.queries.push(sql);
     await new Promise((r) => setImmediate(r));
+    // Just enough of Postgres' transaction state for the search fault below.
+    if (sql === "BEGIN") this.inTx = true;
+    else if (sql === "COMMIT" || sql === "ROLLBACK") this.inTx = false;
+    else if (/^SAVEPOINT /.test(sql) && !this.inTx) {
+      const err = new Error("SAVEPOINT can only be used in transaction blocks");
+      err.code = "25P01";
+      throw err;
+    }
     return { rows: [] };
   }
   end(cb) {
@@ -280,6 +288,91 @@ describe("tenant-context lease (incident 2026-12-07)", () => {
 
       expect(mockReports).toHaveLength(0);
       finish(res);
+    });
+  });
+
+  /**
+   * FAULT 2026-12-07 22:46 UTC, GET /api/tenant/search, 33 times: "SAVEPOINT
+   * can only be used in transaction blocks". ⌘K cancels the previous search on
+   * every keystroke. The abort gave search A's connection back to the pool
+   * while A was still inside its transaction; search B checked out the same
+   * connection, joined A's transaction instead of opening its own, and failed
+   * on its next SAVEPOINT once A committed.
+   */
+  describe("a request aborted in the middle of its work (the ⌘K search fault)", () => {
+    const { atomically } = require("../../src/shared/db/tx");
+    let gateA;
+    let gateB;
+    const opened = () => {
+      let open;
+      const p = new Promise((r) => (open = r));
+      return { p, open };
+    };
+
+    /** search.service's shape: one transaction, a SAVEPOINT per provider. */
+    const search = (c, wait, inside = () => {}) =>
+      atomically(c, async () => {
+        await c.query("SAVEPOINT praxis_search");
+        await c.query("RELEASE SAVEPOINT praxis_search");
+        inside(c);
+        await wait;
+        await c.query("SAVEPOINT praxis_search");
+        await c.query("RELEASE SAVEPOINT praxis_search");
+        return "answered";
+      });
+
+    beforeEach(() => {
+      // One connection, so a connection handed back early is the one B gets.
+      mockPool = new Pool({ Client: FakeClient, max: 1, connectionTimeoutMillis: 500, idleTimeoutMillis: 0 });
+      gateA = opened();
+      gateB = opened();
+    });
+
+    it("keeps the connection until the aborted search has finished, so the next search gets its own transaction", async () => {
+      const a = makeReq();
+      await bind(a.req, a.res);
+      let aClient = null;
+      const searchA = a.req.tenantDb((c) => search(c, gateA.p, (held) => (aClient = held)));
+      await settle(30);
+      // A is inside its transaction, between two providers.
+      expect(aClient && aClient.inTx).toBe(true);
+
+      // The next keystroke: the browser cancels A and asks again.
+      abort(a.res);
+      const b = makeReq();
+      await bind(b.req, b.res);
+      const usedByB = [];
+      const searchB = b.req.tenantDb((c) => {
+        usedByB.push(c);
+        return search(c, gateB.p);
+      });
+      await settle(10);
+
+      // A is still working, so its connection is not B's yet.
+      expect(usedByB).toHaveLength(0);
+      expect(checkedOut()).toBe(1);
+
+      gateA.open();
+      await expect(searchA).resolves.toBe("answered");
+      gateB.open();
+      await expect(searchB).resolves.toBe("answered");
+
+      finish(b.res);
+      await settle();
+      expect(checkedOut()).toBe(0);
+    });
+
+    it("gives the connection back once the aborted request's last call ends", async () => {
+      const a = makeReq();
+      await bind(a.req, a.res);
+      const searchA = a.req.tenantDb((c) => search(c, gateA.p));
+      await settle(10);
+      abort(a.res);
+      expect(checkedOut()).toBe(1);
+      gateA.open();
+      await searchA;
+      await settle();
+      expect(checkedOut()).toBe(0);
     });
   });
 });

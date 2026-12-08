@@ -9,6 +9,7 @@ const errors = require("../../../services/platform/errors.service");
 const explainer = require("../../../services/platform/error-explain.service");
 const escalation = require("../../../services/platform/error-escalation.service");
 const share = require("../../../services/platform/error-share.service");
+const fixBrief = require("../../../services/platform/fault-brief.service");
 const notifications = require("../../../services/platform/notifications.service");
 const health = require("../../../services/platform/health.service");
 const platformNs = require("../../../realtime/platform-ns");
@@ -75,6 +76,22 @@ const shareTargets = asyncHandler(async (req, res) => {
   // stack trace out of the console" can be recorded at all.
   await errors.audit(actor(req), "error.shared", row.signature, { error_id: row.id, tenant: row.tenant_slug || null });
   res.json({ data: share.build(row, { baseUrl: share.consoleBaseUrl(req) }) });
+});
+
+/**
+ * POST /errors/brief — Download Fix Brief: one Markdown file for a Claude
+ * Code chat, with every piece of evidence for the faults ticked and the
+ * instructions for fixing them (fault-brief.service.js). Audited like a
+ * share, since it is one: it takes stack traces out of the console.
+ */
+const brief = asyncHandler(async (req, res) => {
+  const now = new Date();
+  const out = await fixBrief.build(req.body.ids, { now });
+  await errors.audit(actor(req), "error.brief", `${out.count} fault(s)`, { error_ids: req.body.ids });
+  res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${fixBrief.fileName(now)}"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(out.text);
 });
 
 /**
@@ -229,6 +246,7 @@ const healthSummary = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  brief,
   list, recent, stats, trends, modules, get, resolve, reopen,
   explain, shareTargets, exportErrors,
   rulesList, ruleCreate, ruleUpdate, ruleDelete, ruleLog, rulePreview,

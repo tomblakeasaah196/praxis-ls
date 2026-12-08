@@ -312,6 +312,7 @@ All under `/api/platform`, `Authorization: Bearer <platform token>`, envelope
 | GET                       | `/errors/export?format=csv\|json` | `errors.read`                      |
 | GET                       | `/errors/:id`                     | `errors.read`                      |
 | GET                       | `/errors/:id/share`               | `errors.read`                      |
+| POST                      | `/errors/brief` `{ ids }` (1 to 20) | `errors.read` (Fix Brief, `.md`)  |
 | POST                      | `/errors/:id/explain`             | `errors.read` + 10/min limit       |
 | POST                      | `/errors/:id/resolve` · `/reopen` | `errors.resolve`                   |
 | GET/POST/PATCH/PUT/DELETE | `/escalation/rules[/:id]`         | `errors.read` / `errors.configure` |
