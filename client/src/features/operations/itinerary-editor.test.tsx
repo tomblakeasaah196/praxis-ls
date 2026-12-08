@@ -130,6 +130,12 @@ describe("reading an itinerary", () => {
       screen.getByRole("button", { name: /save itinerary/i }),
     ).toBeDisabled();
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+    // A grey button says why, beside it. Support ticket 08/12 read a saved
+    // itinerary as "stuck on a greyed button, no success no failure".
+    const button = screen.getByRole("button", { name: /save itinerary/i });
+    expect(
+      within(button.parentElement as HTMLElement).getByText("All changes saved"),
+    ).toBeInTheDocument();
   });
 });
 
@@ -301,6 +307,13 @@ describe("saving", () => {
     // confirmed rather than trusting its own draft.
     expect(await screen.findByText("Saved")).toBeInTheDocument();
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+    // Beside the button that was pressed, not at the top of the card where a
+    // long itinerary had scrolled it out of view; and as a toast as well.
+    const button = screen.getByRole("button", { name: /save itinerary/i });
+    expect(
+      within(button.parentElement as HTMLElement).getByText("Saved"),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Itinerary saved")).toBeInTheDocument();
   });
 
   it("puts a per-leg error on the leg it belongs to", async () => {

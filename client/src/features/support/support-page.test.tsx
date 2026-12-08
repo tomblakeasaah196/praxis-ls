@@ -1,0 +1,122 @@
+/**
+ * Support & Feedback: the status cards filter the list, and a search finds a
+ * ticket by its words.
+ *
+ * Support ticket 08/12 asked for exactly this: "please let us filter", by open
+ * and shipped, "probably using KPI cards", plus a search by name. The cards
+ * partition the list (Open + Shipped + Declined = Total), so a card's figure is
+ * always the number of rows it leaves on screen.
+ */
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe } from "jest-axe";
+
+import {
+  apiClientMock,
+  authContextMock,
+  fixtures,
+  renderScreen,
+} from "@/test/screen-harness";
+
+vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+import { SupportPage } from "./support-page";
+
+const ticket = (id: string, title: string, status: string, kind = "BUG") => ({
+  ticket_id: id,
+  kind,
+  title,
+  body: null,
+  status,
+  csat: null,
+  created_at: "2026-12-08T10:00:00.000Z",
+});
+
+const TICKETS = [
+  ticket("t1", "Mails not sending from info", "SHIPPED"),
+  ticket("t2", "Leg stays on a greyed button", "NEW"),
+  ticket("t3", "Customer name on the Control Tower", "IN_PROGRESS", "FEATURE"),
+  ticket("t4", "Facturé twice", "DECLINED", "BILLING"),
+];
+
+function renderPage() {
+  return renderScreen(<SupportPage />, {
+    routes: { "/support/tickets": TICKETS },
+  });
+}
+
+/** The ticket titles the list is showing, in order. */
+const titles = () =>
+  within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((r) => within(r).queryAllByRole("button")[0]?.textContent ?? "");
+
+beforeEach(() => {
+  fixtures.current = {};
+});
+
+describe("SupportPage filters", () => {
+  it("counts each status on its card, and the cards add up to the total", async () => {
+    renderPage();
+    await screen.findAllByText("Mails not sending from info");
+    const total = screen.getByRole("button", { name: "Show all tickets" });
+    expect(total).toHaveTextContent("4");
+    expect(screen.getByRole("button", { name: "Show open tickets" })).toHaveTextContent("2");
+    expect(screen.getByRole("button", { name: "Show shipped tickets" })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: "Show declined tickets" })).toHaveTextContent("1");
+    expect(total).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("a card narrows the list, and pressing it again clears it", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findAllByText("Mails not sending from info");
+
+    const open = screen.getByRole("button", { name: "Show open tickets" });
+    await user.click(open);
+    expect(open).toHaveAttribute("aria-pressed", "true");
+    // In progress is still open: Praxis has not closed it.
+    expect(titles()).toEqual([
+      expect.stringContaining("Leg stays on a greyed button"),
+      expect.stringContaining("Customer name on the Control Tower"),
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Show shipped tickets" }));
+    expect(titles()).toEqual([expect.stringContaining("Mails not sending from info")]);
+
+    await user.click(screen.getByRole("button", { name: "Show shipped tickets" }));
+    expect(titles()).toHaveLength(4);
+  });
+
+  it("search finds a ticket by its words, accents and case ignored", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findAllByText("Mails not sending from info");
+
+    await user.type(screen.getByRole("searchbox", { name: "Search tickets" }), "FACTURE");
+    expect(titles()).toEqual([expect.stringContaining("Facturé twice")]);
+  });
+
+  it("says nothing matched and offers the way back", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findAllByText("Mails not sending from info");
+
+    await user.click(screen.getByRole("button", { name: "Show declined tickets" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search tickets" }), "mails");
+    expect((await screen.findAllByText("No ticket matches that")).length).toBeGreaterThan(0);
+
+    await user.click(screen.getAllByRole("button", { name: "Clear Filters" })[0]);
+    expect(titles()).toHaveLength(4);
+    expect(screen.getByRole("searchbox", { name: "Search tickets" })).toHaveValue("");
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Mails not sending from info");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

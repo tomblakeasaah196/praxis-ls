@@ -4875,6 +4875,14 @@ export const en = {
        in lib/i18n.ts: `strings."Open"` has to stay the verb, because that is
        what every button rendering it means. */
     "Open_state": "Open",
+    "Total Tickets": "Total Tickets",
+    "Search tickets": "Search tickets",
+    "Show all tickets": "Show all tickets",
+    "Show open tickets": "Show open tickets",
+    "Show shipped tickets": "Show shipped tickets",
+    "Show declined tickets": "Show declined tickets",
+    "No ticket matches that": "No ticket matches that",
+    "Itinerary saved": "Itinerary saved",
     /* The mailbox's sr-only page name (comms/inbox/index.tsx). Same word as
        screen-registry.json's `comms_mail`, so ⌘K and the heading agree. */
     "Mail": "Mail",
@@ -10810,6 +10818,14 @@ export const fr: Dict = {
        in lib/i18n.ts: `strings."Open"` has to stay the verb, because that is
        what every button rendering it means. */
     "Open_state": "Ouvert",
+    "Total Tickets": "Total des tickets",
+    "Search tickets": "Rechercher un ticket",
+    "Show all tickets": "Afficher tous les tickets",
+    "Show open tickets": "Afficher les tickets ouverts",
+    "Show shipped tickets": "Afficher les tickets livrés",
+    "Show declined tickets": "Afficher les tickets refusés",
+    "No ticket matches that": "Aucun ticket ne correspond",
+    "Itinerary saved": "Itinéraire enregistré",
     /* The mailbox's sr-only page name (comms/inbox/index.tsx). Same word as
        screen-registry.json's `comms_mail`, so ⌘K and the heading agree. */
     "Mail": "Messagerie",

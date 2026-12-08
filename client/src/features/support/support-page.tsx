@@ -13,10 +13,11 @@
  * and is then stripped, the same shape the mail inbox uses for `?thread=`.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -25,6 +26,7 @@ import { Pill } from "@/components/ui/pill";
 import { RowActions } from "@/components/ui/row-actions";
 import { useList, errMsg } from "@/lib/use-resource";
 import { num, dateFmt } from "@/lib/format";
+import { fold } from "@/lib/search-match";
 import {
   postCsat,
   KIND_LABEL,
@@ -107,6 +109,22 @@ function CsatModal({
   );
 }
 
+/**
+ * What the status cards filter to. They partition the list, so Open, Shipped
+ * and Declined add up to the total: "open" is everything Praxis has not closed
+ * yet, In Progress included (support ticket 08/12, "let us filter").
+ */
+type StatusFilter = "ALL" | "OPEN" | "SHIPPED" | "DECLINED";
+
+const inFilter = (t: Ticket, f: StatusFilter) =>
+  f === "ALL" ||
+  (f === "OPEN" ? !isResolved(t.status) : t.status === f);
+
+/** Title, details and type, folded so "facture" finds "Facturé". */
+const matches = (t: Ticket, q: string) =>
+  !q ||
+  fold([t.title, t.body, KIND_LABEL[t.kind] || t.kind].join(" ")).includes(q);
+
 export function SupportPage() {
   const { rows, error, loading, reload } = useList<Ticket>("/support/tickets");
   const [rating, setRating] = React.useState<Ticket | null>(null);
@@ -114,8 +132,17 @@ export function SupportPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const list = rows || [];
 
-  const open = list.filter((t) => !isResolved(t.status)).length;
-  const resolved = list.filter((t) => isResolved(t.status)).length;
+  const [status, setStatus] = React.useState<StatusFilter>("ALL");
+  const [term, setTerm] = React.useState("");
+  const q = fold(term.trim());
+
+  const count = (f: StatusFilter) => list.filter((t) => inFilter(t, f)).length;
+  const shown = rows
+    ? rows.filter((t) => inFilter(t, status) && matches(t, q))
+    : rows;
+  const filtering = status !== "ALL" || !!q;
+  /** A card is a toggle: press it to narrow the list, press it again to clear. */
+  const pick = (f: StatusFilter) => setStatus((cur) => (cur === f ? "ALL" : f));
 
   // A notification's deep link: /support?ticket=<id>. Consume it once, then
   // strip it so a refresh does not re-open the thread (the mail inbox does
@@ -146,21 +173,18 @@ export function SupportPage() {
     {
       key: "title",
       label: "Ticket",
+      // Plain content: the list's own row activator wraps this cell in the
+      // button that opens the thread (`onRowClick`), and a second button inside
+      // it was a nested control that screen readers announce twice.
       render: (r) => (
-        <button
-          type="button"
-          onClick={() => setThread(r.ticket_id)}
-          className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-        >
-          <div className="font-medium text-foreground hover:underline">
-            {r.title}
-          </div>
+        <span className="block">
+          <span className="block font-medium text-foreground">{r.title}</span>
           {r.body ? (
-            <div className="micro line-clamp-1 max-w-md text-muted-foreground">
+            <span className="micro line-clamp-1 block max-w-md text-muted-foreground">
               {r.body}
-            </div>
+            </span>
           ) : null}
-        </button>
+        </span>
       ),
     },
     {
@@ -223,21 +247,76 @@ export function SupportPage() {
         }
       />
       <KpiRow>
-        <KpiTile label="Total tickets" value={num(list.length)} />
-        <KpiTile label={tr("Open")} value={num(open)} />
-        <KpiTile label="Resolved" value={num(resolved)} />
+        <KpiTile
+          label={tr("Total Tickets")}
+          value={num(list.length)}
+          active={status === "ALL"}
+          onClick={() => setStatus("ALL")}
+          ariaLabel={tr("Show all tickets")}
+        />
+        <KpiTile
+          label={trc("Open", "state")}
+          value={num(count("OPEN"))}
+          tone={status === "OPEN" ? "warn" : "accent"}
+          active={status === "OPEN"}
+          onClick={() => pick("OPEN")}
+          ariaLabel={tr("Show open tickets")}
+        />
+        <KpiTile
+          label={tr("Shipped")}
+          value={num(count("SHIPPED"))}
+          tone={status === "SHIPPED" ? "ok" : "accent"}
+          active={status === "SHIPPED"}
+          onClick={() => pick("SHIPPED")}
+          ariaLabel={tr("Show shipped tickets")}
+        />
+        <KpiTile
+          label={tr("Declined")}
+          value={num(count("DECLINED"))}
+          tone={status === "DECLINED" ? "bad" : "accent"}
+          active={status === "DECLINED"}
+          onClick={() => pick("DECLINED")}
+          ariaLabel={tr("Show declined tickets")}
+        />
       </KpiRow>
+      <div className="mb-3">
+        <Input
+          type="search"
+          className="max-w-xs"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder={tr("Search tickets")}
+          aria-label={tr("Search tickets")}
+        />
+      </div>
       <DataList
         columns={columns}
-        rows={rows}
+        rows={shown}
         error={error}
         loading={loading}
         rowKey={(r) => r.ticket_id}
         onRowClick={(r) => setThread(r.ticket_id)}
-        empty={{
-          title: "No tickets yet",
-          hint: "Raise a ticket to reach the Praxis team: support, a bug, a feature request, or anything in between.",
-        }}
+        empty={
+          filtering
+            ? {
+                title: "No ticket matches that",
+                action: (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setStatus("ALL");
+                      setTerm("");
+                    }}
+                  >
+                    {tr("Clear Filters")}
+                  </Button>
+                ),
+              }
+            : {
+                title: "No tickets yet",
+                hint: "Raise a ticket to reach the Praxis team: support, a bug, a feature request, or anything in between.",
+              }
+        }
       />
       {thread && (
         <TicketThreadModal
