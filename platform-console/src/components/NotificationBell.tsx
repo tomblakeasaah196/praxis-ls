@@ -130,10 +130,11 @@ export function NotificationBell() {
   };
 
   /**
-   * Opening a notification marks it read and navigates to the error it is
-   * about. Marking read on CLICK rather than on panel-open is the difference
-   * between "I have seen this" and "I have dismissed twelve things I did not
-   * read" — the second makes the unread count worthless within a week.
+   * Opening a notification marks it read and navigates to what it is about:
+   * the fault, or the page its metadata names. Marking read on CLICK rather
+   * than on panel-open is the difference between "I have seen this" and "I
+   * have dismissed twelve things I did not read" — the second makes the unread
+   * count worthless within a week.
    */
   const openNotification = async (n: Notification) => {
     setOpen(false);
@@ -146,7 +147,12 @@ export function NotificationBell() {
       }
     }
     const errorId = n.metadata && (n.metadata.error_id as string | undefined);
+    // Any other line names the console page it is about (a new ticket, a
+    // monitoring alert). Only a console hash path is followed, the same rule
+    // the phone alert applies (notifications.service.js consolePath).
+    const path = n.metadata && (n.metadata.path as string | undefined);
     if (errorId) nav(`/error-center?id=${encodeURIComponent(errorId)}`);
+    else if (typeof path === "string" && /^\/#\/[\w\-/?=&%.]*$/.test(path)) nav(path.slice(2));
   };
 
   const markAll = async () => {

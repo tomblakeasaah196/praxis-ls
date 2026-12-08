@@ -12,8 +12,9 @@
  * header) that the server issued after checking this reader; the ticket names
  * the file's revision, so a link copied before the files were replaced loads
  * the new ones on reload. The voice is French and the captions are a <track>
- * in each language, English shown first, as the house pattern is French voice
- * with English subtitles (TRAINING_VIDEOS.md).
+ * in each language. They start OFF: the video already prints its English line
+ * in the bar along its bottom (TRAINING_VIDEOS.md), and a reader who turns
+ * them on keeps that choice for the next video (savedCaptions).
  */
 import * as React from "react";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -29,12 +30,16 @@ import { AccessLink } from "@/components/ui/access-link";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import {
+  applyCaptions,
   cueIndexAt,
   fetchVideo,
   formatMoment,
   momentFromQuery,
   momentLink,
+  saveCaptions,
+  savedCaptions,
   seriesLine,
+  shownCaptions,
   type Lang,
   type PlayerVideo,
 } from "./video-api";
@@ -103,6 +108,20 @@ function Player({ video }: { video: PlayerVideo }) {
     }
   };
 
+  // Captions: off unless this reader turned them on before, and whatever they
+  // pick in the video's own menu is remembered for the next video. No track is
+  // `default`, so nothing flashes on before this runs.
+  React.useEffect(() => {
+    const tracks = ref.current?.textTracks;
+    if (!tracks) return;
+    applyCaptions(tracks, savedCaptions());
+    // jsdom's track list carries no events; every browser's does.
+    if (typeof tracks.addEventListener !== "function") return;
+    const onChange = () => saveCaptions(shownCaptions(tracks));
+    tracks.addEventListener("change", onChange);
+    return () => tracks.removeEventListener("change", onChange);
+  }, []);
+
   // Keep the spoken line in view inside the transcript, without moving the page.
   React.useEffect(() => {
     const list = transcript.current;
@@ -153,7 +172,7 @@ function Player({ video }: { video: PlayerVideo }) {
             className="aspect-video w-full rounded-lg border bg-foreground"
             aria-label={video.title[lang]}
           >
-            <track kind="subtitles" srcLang="en" label="English" src={video.media.captions.en} default />
+            <track kind="subtitles" srcLang="en" label="English" src={video.media.captions.en} />
             <track kind="subtitles" srcLang="fr" label="Français" src={video.media.captions.fr} />
           </video>
 
