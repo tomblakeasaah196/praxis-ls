@@ -32,6 +32,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { dateFmt, num as figure } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
+import { useCan } from "@/lib/route-access";
 
 const STATUS_TONE: Record<string, Tone> = {
   DRAFT: "mute",
@@ -91,6 +92,10 @@ export function AppraisalReviewModal({
   onSaved: () => void;
 }) {
   const q = useResource(() => api.getReview(reviewId), [reviewId]);
+  // Every write on a review (targets, ratings, the narrative, Submit) is `edit`
+  // on appraisals (MOD-13). A role that can only read sees the review, frozen.
+  const can = useCan("MOD-13");
+  const canEdit = can("edit");
   const [comment, setComment] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -266,7 +271,7 @@ export function AppraisalReviewModal({
     }
   }
 
-  const locked = !!r && r.status !== "DRAFT";
+  const locked = (!!r && r.status !== "DRAFT") || !canEdit;
 
   return (
     <Modal
@@ -321,7 +326,7 @@ export function AppraisalReviewModal({
             </Callout>
           )}
 
-          {isOpen && (
+          {isOpen && canEdit && (
             <div className="rounded-lg border p-3">
               {adding ? (
                 <form className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_4.5rem_minmax(0,9rem)_auto]" onSubmit={addKpi}>
@@ -403,7 +408,7 @@ export function AppraisalReviewModal({
                       <tr key={l.appraisal_id} className="border-b last:border-0 align-top">
                         <td className="px-3 py-1.5">
                           <span className="font-medium text-foreground">{l.metric || "—"}</span>
-                          {isOpen && l.kpi_target_id && (
+                          {isOpen && canEdit && l.kpi_target_id && (
                             <button
                               type="button"
                               className="ml-2 text-xs text-muted-foreground hover:text-foreground"
@@ -419,7 +424,7 @@ export function AppraisalReviewModal({
                           )}
                         </td>
                         <td className="num px-3 py-1.5 text-right text-muted-foreground">
-                          {isOpen && l.kpi_target_id ? (
+                          {isOpen && canEdit && l.kpi_target_id ? (
                             <input
                               type="number"
                               min={0}
@@ -541,9 +546,11 @@ export function AppraisalReviewModal({
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="micro">Manager's comments</p>
-                <Button size="sm" variant="outline" loading={busy === "narrate"} disabled={locked} onClick={narrate}>
-                  Draft with AI
-                </Button>
+                {canEdit && (
+                  <Button size="sm" variant="outline" loading={busy === "narrate"} disabled={locked} onClick={narrate}>
+                    Draft with AI
+                  </Button>
+                )}
               </div>
               <label className="sr-only" htmlFor="review-comment">
                 Manager&apos;s comments
@@ -570,7 +577,7 @@ export function AppraisalReviewModal({
             <Button variant="outline" onClick={onClose} disabled={!!busy}>
               Close
             </Button>
-            {!locked && (
+            {canEdit && !locked && (
               <Button loading={busy === "submit"} onClick={submit}>
                 Submit review
               </Button>
