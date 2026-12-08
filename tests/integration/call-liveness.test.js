@@ -21,7 +21,8 @@ jest.mock("../../src/config/redis", () => {
 });
 const mockRedis = require("../../src/config/redis").__fake;
 jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async () => null) }));
-jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(), publish: jest.fn() }));
+// Calls ring the comms room (live in both modes), so the stand-in needs it too.
+jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(), publishToCommsUser: jest.fn(), publish: jest.fn() }));
 
 const hasDb = !!process.env.DATABASE_URL;
 const d = hasDb ? describe : describe.skip;

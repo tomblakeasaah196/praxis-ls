@@ -15,7 +15,7 @@ jest.mock("../../src/jobs/queue-producer", () => ({
   enqueue: jest.fn(async () => ({})),
   getQueue: () => ({ getRepeatableJobs: async () => [{ key: "k", pattern: "0 10 * * *", tz: "Africa/Douala", next: Date.now() + 3600e3 }] }),
 }));
-jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn() }));
+jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(), publishToCommsUser: jest.fn() }));
 
 const hasDb = !!process.env.DATABASE_URL;
 const d = hasDb ? describe : describe.skip;

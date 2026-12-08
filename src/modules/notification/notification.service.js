@@ -484,12 +484,18 @@ function announce(recipients, notification, inserted) {
   try {
     const slug = requestContext.getTenant();
     // The row lives in this env's schema, so only this env's tabs hear it.
+    // Except Smart Comms: chat and calls are live in both modes, so a colleague's
+    // message is heard by a tab in TEST as well (smartcomm/smartcomm.env.js).
     const env = requestContext.getEnv();
-    if (!slug || !env || !inserted || !inserted.length) return;
+    const comms = notification.category === "comms";
+    if (!slug || (!env && !comms) || !inserted || !inserted.length) return;
+    const send = comms
+      ? (userId, payload) => realtime.publishToCommsUser(slug, userId, "notification:new", payload)
+      : (userId, payload) => realtime.publishToUser(slug, env, userId, "notification:new", payload);
     const byUser = new Map(recipients.map((r) => [r.userId, r]));
     for (const row of inserted) {
       const r = byUser.get(row.user_id);
-      realtime.publishToUser(slug, env, row.user_id, "notification:new", {
+      send(row.user_id, {
         notification_id: row.notification_id,
         title: notification.title,
         body: notification.body ?? null,

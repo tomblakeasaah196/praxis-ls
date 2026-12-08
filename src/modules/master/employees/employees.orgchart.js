@@ -83,7 +83,8 @@ async function cardRows(client) {
             p.last_seen_at
        FROM employee e
        LEFT JOIN app_user au ON au.employee_id = e.employee_id AND au.status = 'ACTIVE'
-       LEFT JOIN comms_user_presence p ON p.user_id = au.user_id
+       -- live.: last seen is Smart Comms', and Smart Comms is live in both modes.
+       LEFT JOIN live.comms_user_presence p ON p.user_id = au.user_id
       WHERE e.status <> 'TERMINATED'
       ORDER BY e.employee_id, au.user_id`,
   );

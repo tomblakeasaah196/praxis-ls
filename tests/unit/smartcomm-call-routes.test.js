@@ -54,6 +54,8 @@ function app(tenant = "acme") {
     req.tenant = { slug: tenant };
     req.env = "live";
     req.tenantDb = (fn) => fn({ query: async () => ({ rows: [] }) });
+    // Calls are live in both modes (smartcomm.env.js): the handlers use this one.
+    req.identityDb = req.tenantDb;
     next();
   });
   a.use(router);
@@ -236,6 +238,7 @@ describe("GET /calls/capabilities (audit F10)", () => {
           return { rows: [] };
         },
       });
+      req.identityDb = req.tenantDb;
       next();
     });
     a.use(router);

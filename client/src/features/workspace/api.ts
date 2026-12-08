@@ -817,7 +817,7 @@ export const raiseBlockage = (
   },
   audience?: Audience,
 ) =>
-  tenant<{ blockage: TaskBlockage; notified: number; channels_posted: string[] }>(
+  tenant<{ blockage: TaskBlockage; notified: number; channels_posted: string[]; chat_posted?: boolean }>(
     `/workspace/tasks/${taskId}/blockages${qs({ audience })}`,
     { method: "POST", body },
   );
