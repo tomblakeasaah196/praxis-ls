@@ -6,8 +6,22 @@
       "desktop"
     ]
   },
+  "ws-calendar": {
+    "spec": "d3e163357548398f",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop"
+    ]
+  },
   "ws-calendar-answer": {
     "spec": "f3e6783318e55fcf",
+    "source": "00dcfd561d882248",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ws-calendar-edit": {
+    "spec": "15190fcc7f149196",
     "source": "00dcfd561d882248",
     "devices": [
       "desktop"
@@ -26,6 +40,13 @@
     "devices": [
       "desktop",
       "phone"
+    ]
+  },
+  "ws-monitor": {
+    "spec": "9e378a083f28a8a2",
+    "source": "55d095fdda0531ee",
+    "devices": [
+      "desktop"
     ]
   },
   "ws-my-hr": {
@@ -62,6 +83,22 @@
   "ws-my-hr-pay": {
     "spec": "f56bd8da229653d7",
     "source": "8abeefc701305ecb",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-my-security": {
+    "spec": "fd054c68477884fb",
+    "source": "53aeca130638f242",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-my-signature": {
+    "spec": "781422f1785bf4f2",
+    "source": "57af369fc69159a3",
     "devices": [
       "desktop",
       "phone"
@@ -136,6 +173,22 @@
       "phone"
     ]
   },
+  "ws-task-blockage-add": {
+    "spec": "c1548b969f80fa30",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-task-children": {
+    "spec": "c6ea077abdd930ab",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
   "ws-task-delete": {
     "spec": "307ba16767574804",
     "source": "350628d4ce41b73b",
@@ -147,6 +200,30 @@
   "ws-task-dependency": {
     "spec": "fcecfecfb8ff3a51",
     "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-task-from-mail": {
+    "spec": "0823d35f2f5c4cbe",
+    "source": "4f240c7b4b595b5c",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-task-ping": {
+    "spec": "4345bd76903618f2",
+    "source": "b5f08c9d1b8d8bb4",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ws-task-repeat": {
+    "spec": "ba808601e8d34375",
+    "source": "6b5f5abed45678e2",
     "devices": [
       "desktop",
       "phone"

@@ -1848,6 +1848,7 @@ marks:
 ```shot ws-today
 open: /workspace/today
 as: brice
+device: desktop
 sources: client/src/features/dashboard/components/recent-activity.tsx
 marks:
   1: button "New Task" | Adds a task
@@ -1859,6 +1860,7 @@ marks:
 ```shot ws-tasks
 open: /workspace/tasks
 as: brice
+device: desktop
 marks:
   1: button "New Task" | Adds a task
   2: [role="radiogroup"][aria-label="Tasks layout"] | Board or List
@@ -1890,13 +1892,13 @@ marks:
   1: button "Edit" | Opens the task's form
   2: combobox "Status" | Changes the status
   3: region "Steps" | The checklist
-  4: textbox "New step" | Adds a step
-  5: button "Close task" | Closes the task
+  4: button "Close task" | Closes the task
 ```
 
 ```shot ws-task-new
 open: /workspace/tasks
 as: brice
+device: desktop
 do:
   - click: button "New Task"
   - wait: dialog "New Task"
@@ -1905,7 +1907,7 @@ sources: client/src/features/workspace/assignee-picker.tsx, client/src/features/
 marks:
   1: textbox "Title" | What has to happen
   2: label "Due" | The day and time it is due
-  3: label "Repeats" | How often it comes back
+  3: combobox "Repeats" | How often it comes back
   4: label "Assigned To" | Who does it
   5: button "Add Task" | Saves it
 ```
@@ -1916,7 +1918,7 @@ as: brice
 do:
   - click: button "New Task"
   - wait: dialog "New Task"
-  - select: label "Repeats" = Weekly
+  - select: combobox "Repeats" = Weekly
   - click: button "Add a reminder"
   - scroll: label "Until"
 crop: modal
@@ -2063,12 +2065,13 @@ do:
 crop: modal
 marks:
   1: [role="dialog"] button:has-text("Weekly operations meeting") | An event, with its time and place
-  2: dialog button[title^="Due: Chase the BL for the Kribi container ·"] | A step of a task, due that day
+  2: [role="dialog"] button:has-text("Chase the BL for the Kribi container") | A step of a task, due that day
 ```
 
 ```shot ws-calendar-week
 open: /workspace/calendar?view=week&date=2026-12-01
 as: brice
+device: desktop
 crop: viewport
 marks:
   1: button "Previous week" | Back one week
@@ -2086,15 +2089,15 @@ do:
   - wait: dialog "New Event"
   - fill: textbox "Title" = Visit to the Kribi terminal
   - click: button "Add a reminder"
-  - select: label "Repeats" = Weekly
+  - select: combobox "Repeats" = Weekly
 crop: modal
 sources: client/src/features/workspace/reminders-field.tsx, client/src/features/workspace/repeat-field.tsx, client/src/features/workspace/repeat.ts
 marks:
   1: textbox "Title" | What it is
   2: label "Where" | The place: a clash is shown before saving
-  3: label "Starts" | Day and time, day first
+  3: textbox "Starts" | Day and time, day first
   4: [aria-label="Reminder 1"] | A reminder: when, and by email too
-  5: label "Repeats" | How often it comes back
+  5: combobox "Repeats" | How often it comes back
   6: button "Add Event" | Books it
 ```
 
@@ -2107,8 +2110,8 @@ do:
   - wait: dialog "New Event"
   - fill: textbox "Title" = Customs briefing
   - fill: label "Where" = Douala office, meeting room
-  - fill: label "Starts" = 01/12/2026 14:30
-  - fill: label "Ends" = 01/12/2026 15:30
+  - fill: textbox "Starts" = 01/12/2026 14:30
+  - fill: textbox "Ends" = 01/12/2026 15:30
   - click: button "Add Event"
   - wait: button "Book it anyway"
 crop: modal
@@ -2170,10 +2173,12 @@ marks:
 open: /workspace/analytics
 as: brice
 device: phone
-crop: section[aria-label="Analytics charts"]
+do:
+  - scroll: navigation "Analytics chart pages"
+crop: viewport
 marks:
-  1: [data-testid="active-analytics-card"] | The panel on screen
-  2: button "Next" | The next panel
+  1: heading "Throughput" | The panel on screen
+  2: navigation "Analytics chart pages" | The next panel, or the one before
 ```
 
 ```shot ws-analytics-blocked
@@ -2183,6 +2188,7 @@ device: desktop
 do:
   - click: [aria-label="Read blockage notes, by assignee"] button >> nth=0
   - wait: region "Blockage details for Brice Mbarga"
+  - scroll: [aria-label="Blockage details for Brice Mbarga"] button:has-text("Open Task") >> nth=0
 crop: viewport
 marks:
   1: [aria-label="Read blockage notes, by assignee"] button >> nth=0 | One person's blocked tasks
@@ -2431,6 +2437,5 @@ marks:
   1: button "Revoke All Others" | Ends every sign-in but this one
   2: searchbox "Search sessions" | An IP, a device or a date
   3: [role="radiogroup"][aria-label="Session state"] | Active, Ended or Revoked
-  4: row "This Device" | The session you are using
-  5: button "Revoke" | Ends that one sign-in
+  4: button "Revoke" | Ends that one sign-in
 ```
