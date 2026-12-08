@@ -122,6 +122,41 @@ describe("what a mismatch does", () => {
     expect(report).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ origin: "worker", severity: "error" }));
   });
 
+  it("in production, a check that BREAKS (a module fails to load) still lets the process start", () => {
+    const logger = { error: jest.fn() };
+    const report = jest.fn();
+    const root = checkout("app", ["access", "moduleNames"]);
+    const copy = path.join(root, "node_modules", "@praxis", "shared", "index.js");
+    const load = () => {
+      throw new SyntaxError("Unexpected token in a copied package");
+    };
+    let r;
+    expect(() => {
+      r = checkSharedPackage({ nodeEnv: "production", logger, report, root, resolve: () => copy, load });
+    }).not.toThrow();
+    expect(r).toMatchObject({ ok: false, reason: "the check itself failed" });
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ code: CODE, err: expect.any(SyntaxError) }), expect.any(String));
+    // Outside production the same breakage stops the boot, as a mismatch does.
+    expect(() => checkSharedPackage({ nodeEnv: "development", logger, report, root, resolve: () => copy, load })).toThrow(SyntaxError);
+  });
+
+  it("in production, a report that THROWS is logged, and the process still starts", () => {
+    const logger = { error: jest.fn() };
+    const report = jest.fn(() => {
+      throw new Error("error-reporter failed to load");
+    });
+    const at = stale();
+    fs.mkdirSync(at.root);
+    let r;
+    expect(() => {
+      r = checkSharedPackage({ nodeEnv: "production", logger, report, ...at });
+    }).not.toThrow();
+    expect(r.ok).toBe(false);
+    expect(report).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledTimes(2);
+    expect(logger.error).toHaveBeenLastCalledWith(expect.objectContaining({ code: CODE, err: expect.any(Error) }), expect.stringContaining("could not be recorded"));
+  });
+
   it("does nothing at all when the package is this checkout's", () => {
     const logger = { error: jest.fn() };
     const report = jest.fn();

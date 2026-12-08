@@ -83,16 +83,37 @@ function inspect({ root = ROOT, resolve, load = require } = {}) {
  * Run the check for a process about to start. Throws outside production, so
  * the process stops before it serves anything; logs and records a fault in
  * production, and returns.
+ *
+ * IN PRODUCTION THIS NEVER THROWS, not even when the check itself breaks. The
+ * inspection loads modules (a copied install is compared export by export) and
+ * the report runs before anything else is up; either can throw, and a throw
+ * here is a boot that never finishes. Each is caught on its own, logged under
+ * SHARED_PACKAGE_MISMATCH, and the process goes on starting.
  */
 function checkSharedPackage({ nodeEnv, logger, report, origin = "server", ...opts }) {
-  const r = inspect(opts);
+  const production = nodeEnv === "production";
+  let r;
+  if (production) {
+    try {
+      r = inspect(opts);
+    } catch (err) {
+      logger.error({ err, code: CODE }, "@praxis/shared could not be checked at boot; starting anyway");
+      return { ok: false, found: null, expected: null, reason: "the check itself failed" };
+    }
+  } else {
+    r = inspect(opts);
+  }
   if (r.ok) return r;
   const message =
     `@praxis/shared resolves to ${r.found || "nothing"}, and ${r.reason}. ` +
     `This checkout's own is ${r.expected}. Run \`npm ci\` in this checkout so it links its own package.`;
-  if (nodeEnv === "production") {
+  if (production) {
     logger.error({ code: CODE, found: r.found, expected: r.expected }, message);
-    report(new Error(message), { origin, severity: "error", extra: { code: CODE, found: r.found, expected: r.expected } });
+    try {
+      report(new Error(message), { origin, severity: "error", extra: { code: CODE, found: r.found, expected: r.expected } });
+    } catch (err) {
+      logger.error({ err, code: CODE }, "the @praxis/shared mismatch could not be recorded as a fault; starting anyway");
+    }
     return r;
   }
   const err = new Error(message);
