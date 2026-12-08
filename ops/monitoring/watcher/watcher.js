@@ -12,8 +12,8 @@
  *   App            https://praxisls.com/api/health/ready answers 200
  *   Monitoring     https://praxisls.com/api/health/monitor answers 200: the
  *                  worker inside is still sampling, so the urgent alerts and
- *                  the 8am summary can still be sent (a 404 means this
- *                  release is not deployed yet, and is not an outage)
+ *                  the 8am summary can still be sent (a 404 is a failure:
+ *                  it was accepted only until the route shipped, 03/12/2026)
  *   Organisation   https://praxisls.com/api/health/tenants answers 200: every
  *   Databases      organisation gets a connection from its own pool (7 Dec
  *                  2026: one could not for 20 minutes while ready said 200)
@@ -104,10 +104,10 @@ const MAIL_DEADLINE_MS = 60_000;
 
 const DEFAULT_TARGETS = [
   { key: "app", name: "App", kind: "http", url: "https://praxisls.com/api/health/ready" },
-  { key: "monitor", name: "Monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor", alsoOk: [404] },
+  { key: "monitor", name: "Monitoring", kind: "http", url: "https://praxisls.com/api/health/monitor" },
   // Every organisation can reach its own database: /health/ready asks Postgres,
   // which was fine on 7 Dec 2026 while SmartLS's connections were all held.
-  { key: "tenants", name: "Organisation Databases", kind: "http", url: "https://praxisls.com/api/health/tenants", alsoOk: [404] },
+  { key: "tenants", name: "Organisation Databases", kind: "http", url: "https://praxisls.com/api/health/tenants" },
   { key: "admin", name: "Admin Console", kind: "http", url: "https://admin.praxisls.com/" },
   // The main server's own address (WATCH_SERVER_HOST): once praxisls.com goes
   // through Cloudflare's proxy, the name no longer reaches the server itself.

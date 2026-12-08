@@ -398,6 +398,15 @@ function buildApp() {
   // status, or how long it took — and no log line anywhere carried a tenant.
   // Mounted after requestIdMiddleware so every line shares that correlation id.
   app.use(buildAccessLog());
+  // The platform's own hosts (apex, www, api.*) no longer serve the staff app,
+  // which could only fail there with WRONG_HOST (audit 08/12, Q8). /api/* is
+  // untouched on every host. See shared/http/platform-host.js.
+  app.use(
+    require("./shared/http/platform-host").platformHostGate({
+      baseDomain: config.APP_BASE_DOMAIN,
+      consoleHost: config.PLATFORM_CONSOLE_HOST,
+    }),
+  );
   /**
    * The `verify` callback stashes the UNTOUCHED bytes before body-parser
    * parses them. Some routes need the raw text rather than the object:
@@ -1068,6 +1077,8 @@ function start() {
     const workers = require("./jobs/workers");
     workers.main().catch((err) => {
       logger.error({ err }, "in-process worker failed to start");
+      // Audit 08/12: a log line only, so no job ran and nobody was told.
+      report(err, { origin: "worker", severity: "fatal", route: "boot/worker" });
     });
   }
 

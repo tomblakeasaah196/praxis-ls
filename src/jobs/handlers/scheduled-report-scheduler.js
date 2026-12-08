@@ -47,6 +47,7 @@
 const registry = require("../../services/tenant/registry.service");
 const { enqueue } = require("../queue-producer");
 const { logger } = require("../../config/logger");
+const { captureIfOurs } = require("../../shared/observability/capture");
 
 /** `YYYY-MM-DDTHH` — the tick's own hour, for the dedupe key. */
 const hourStamp = () => new Date().toISOString().slice(0, 13);
@@ -83,6 +84,7 @@ module.exports = async function scheduledReportScheduler() {
       // One unreachable tenant must not stop the fan-out for the rest — the
       // whole point of a per-tenant job is isolation.
       logger.warn({ err, tenant: meta.db_name }, "[reports] scheduler could not enqueue tenant");
+      captureIfOurs(err, { origin: "worker", route: "job/scheduled-report-scheduler" });
       skipped += 1;
     }
   }

@@ -26,6 +26,7 @@
  */
 "use strict";
 const { logger } = require("../../../config/logger");
+const { capture, captureIfOurs } = require("../../../shared/observability/capture");
 
 const MONTHS = {
   fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
@@ -114,6 +115,9 @@ async function deliverRun(client, { runId, origin = null, env = "live" }, deps =
       out.no_email += 1;
       continue;
     }
+    // Which half failed decides whether it is a fault: a render that throws is
+    // our code (or our PDF engine); a send refused by the mail server is not.
+    let stage = "render";
     try {
       const rendered = await templateSvc.generate(client, { docType: "PAYSLIP", recordId: id, actor: {}, origin, env });
       const { buffer } = await vault.fetchBytes(client, rendered.doc_id);
@@ -123,6 +127,7 @@ async function deliverRun(client, { runId, origin = null, env = "live" }, deps =
       const { subject, html } = compose({
         lang, name: it.full_name, period: it.period_code, employer: it.legal_name, link: acknowledgeLink(origin, id),
       });
+      stage = "send";
       const sent = await email.send(client, {
         to: it.email,
         subject,
@@ -144,7 +149,12 @@ async function deliverRun(client, { runId, origin = null, env = "live" }, deps =
       out.sent += 1;
     } catch (err) {
       out.failed += 1;
-      logger.warn({ err: err && err.message, payroll_run_item_id: id }, "[payroll] payslip email failed; it can be sent again from the run page");
+      logger.warn({ err: err && err.message, payroll_run_item_id: id, stage }, "[payroll] payslip email failed; it can be sent again from the run page");
+      // Audit 08/12: only stamped on the row and warned. A failed render is a
+      // fault; a send failure is one only when our code is what failed.
+      const meta = { route: `payroll/payslip/${stage}`, extra: { payroll_run_item_id: id } };
+      if (stage === "render") capture(err, meta);
+      else captureIfOurs(err, meta);
       await stamp(client, id, (err && err.code) || "SEND_FAILED");
     }
   }

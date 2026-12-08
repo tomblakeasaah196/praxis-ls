@@ -47,6 +47,7 @@ const vacancyRepo = require("../../modules/hr/vacancy/vacancy.repo");
 const { careersUrl } = require("../../modules/hr/careers/careers.link");
 const email = require("../../services/email.service");
 const { logger } = require("../../config/logger");
+const { captureIfOurs } = require("../../shared/observability/capture");
 
 /** Per tick, per tenant. A ceiling rather than a target — it exists so one
  *  tenant with a large list cannot hold the queue for every other tenant. */
@@ -229,6 +230,7 @@ module.exports = async function careersAlerts(job) {
         // One bad address must not cost the rest of the list their digest, and
         // the watermark stays put so the next tick tries them again.
         logger.warn({ err, alertId: sub.careers_alert_id }, "[careers] alert send failed");
+        captureIfOurs(err, { origin: "worker", route: "job/careers-alerts/send" });
       }
     }
 

@@ -31,6 +31,7 @@
 const registry = require("../../services/tenant/registry.service");
 const { enqueue } = require("../queue-producer");
 const { logger } = require("../../config/logger");
+const { captureIfOurs } = require("../../shared/observability/capture");
 
 /**
  * `YYYYMMDDHHMM` — the tick's own thirty-minute slot, for the dedupe key.
@@ -68,6 +69,7 @@ module.exports = async function qesPollScheduler() {
     } catch (err) {
       // One unreachable tenant must not stop the fan-out for the rest.
       logger.warn({ err, tenant: meta.db_name }, "[qes] poll scheduler could not enqueue tenant");
+      captureIfOurs(err, { origin: "worker", route: "job/qes-poll-scheduler" });
       skipped += 1;
     }
   }

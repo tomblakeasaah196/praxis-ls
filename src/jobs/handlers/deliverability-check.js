@@ -17,6 +17,7 @@ const registry = require("../../services/tenant/registry.service");
 const service = require("../../modules/mail/deliverability/deliverability.service");
 const mailboxRepo = require("../../modules/mail/mail/mailbox.repo");
 const { logger } = require("../../config/logger");
+const { captureIfOurs } = require("../../shared/observability/capture");
 
 module.exports = async function deliverabilityCheck(job) {
   const { tenantMeta, env = "live" } = job.data || {};
@@ -38,6 +39,7 @@ module.exports = async function deliverabilityCheck(job) {
       sweptWindows = (r && r.rowCount) || 0;
     } catch (err) {
       logger.warn({ err, tenant: tenantMeta.db_name }, "[mail] send-window sweep skipped");
+      captureIfOurs(err, { origin: "worker", route: "job/deliverability-check/send-windows" });
     }
 
     // The health check's failure is re-thrown AFTER retention, so BullMQ still

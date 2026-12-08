@@ -17,6 +17,7 @@
 const registry = require("../../services/tenant/registry.service");
 const sessionRepo = require("../../modules/security/session/session.repo");
 const { logger } = require("../../config/logger");
+const { captureIfOurs } = require("../../shared/observability/capture");
 
 module.exports = async function sessionRetention() {
   const tenants = await registry.listActiveTenants();
@@ -34,6 +35,7 @@ module.exports = async function sessionRetention() {
     } catch (err) {
       failed += 1;
       logger.error({ err, tenant: tenantMeta.slug }, "session history retention failed for a tenant");
+      captureIfOurs(err, { origin: "worker", route: "job/session-retention", tenant: tenantMeta.slug });
     }
   }
   return { tenants: tenants.length, deleted, failed };
