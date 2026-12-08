@@ -1,0 +1,17 @@
+{
+  "src/features/hr/applicant-drawer.tsx": 1,
+  "src/features/hr/appraisal-review.tsx": 2,
+  "src/features/hr/appraisal-round.tsx": 3,
+  "src/features/hr/attendance.tsx": 7,
+  "src/features/hr/contracts.tsx": 1,
+  "src/features/hr/employee-360.tsx": 7,
+  "src/features/hr/employee-wizard.tsx": 2,
+  "src/features/hr/house-rules.tsx": 1,
+  "src/features/hr/leave.tsx": 2,
+  "src/features/hr/onboarding.tsx": 3,
+  "src/features/hr/organisation.tsx": 1,
+  "src/features/hr/payroll.tsx": 1,
+  "src/features/hr/sops.tsx": 2,
+  "src/features/hr/vacancy-editor.tsx": 2,
+  "src/features/hr/vacancy.tsx": 4
+}

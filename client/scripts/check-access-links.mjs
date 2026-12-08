@@ -67,9 +67,33 @@
  *                                  signed-in person may use
  *
  * It reads the page header because that is where a screen's primary write
- * lives and where a label is a reliable signal. Row actions, form footers and
- * the buttons inside a 360 are not read: there a label is not enough to know a
- * write from a read, and a gate that guesses gets switched off.
+ * lives and where a label is a reliable signal. Row actions, menus and the
+ * buttons inside a 360 are read by the third half below, from the syntax tree.
+ *
+ * ── THE THIRD HALF: EVERY OTHER WRITE CONTROL ASKS TOO ─────────────────────
+ *
+ * Since 08/12/2026 the rest of a screen is read as well: a row's Edit and
+ * Deactivate, a 360's Approve, a tab's New, a menu's Delete, a dialog's Send.
+ * The page header was not where the View role met them: the Financial
+ * Dictionary drew Edit and Deactivate on every row, Smart Comms drew New Shared
+ * Mailbox, and the person found out on Save. `access-writes.mjs` reads the
+ * syntax tree, so "is this button inside a `can(…) &&`?" has an answer; its
+ * header says what a write control is, what counts as asking, and what it
+ * cannot see.
+ *
+ * It RATCHETS. The controls that did not ask when it landed are listed per
+ * area in `scripts/access-baseline/<area>.json`, as a count per file. A file
+ * may not grow past its count, and a file that is not listed may have none:
+ *
+ *     node scripts/check-access-links.mjs --writes            # every one, open or not
+ *     node scripts/check-access-links.mjs --update-baseline   # after a sweep
+ *
+ * The sweep shrinks those files to nothing. A count that is higher than what
+ * is left is reported, not failed, so a change in another area never breaks
+ * on it; `--update-baseline` takes it down. Areas whose writes are a person's
+ * OWN (`OWN_AREAS`: their workspace, their AI conversations, the portal's
+ * own sign-in) are not read, and `OWN_CONTROLS` names the few own-account
+ * controls that sit on other areas' screens (My Security, My HR).
  *
  * ── ITS LIMITS, SAID PLAINLY ────────────────────────────────────────────────
  *
@@ -80,9 +104,10 @@
  * about the right path, not that the answer is wired to the right element: a
  * `canOpen` call that guards nothing would pass. It is a floor, not a proof.
  */
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeControls } from "./access-writes.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const client = join(here, "..");
@@ -320,6 +345,106 @@ for (const { file } of files.filter((f) => f.inFeatures)) {
   }
 }
 
+/* ── The third half: every other write control asks too ──────────────────── */
+
+/** Areas where every write is the person's own, or where no module gates the
+ *  screen at all. Your Workspace is one grant every role holds (MOD-00A) and
+ *  its writes are your calendar, your tasks, your reminders; the AI's history
+ *  is your conversations; the portal is a client's own sign-in, outside the
+ *  ERP's roles. Nothing here is a module a View role could be shown. */
+const OWN_AREAS = new Set(["ai", "workspace", "portal", "auth", "help", "landing", "legal", "public", "scaffold"]);
+
+/**
+ * The person's OWN account, named control by control, with the route that
+ * makes it theirs. The same idea as `OWN_ACCOUNT` above and in
+ * lib/route-access.ts: these writes need a session and nothing else, so no
+ * role can be refused them. They live here rather than as `@access:open` in
+ * the screens because those screens are pictured in the Help Center, and a
+ * picture goes stale on any edit to its source, a comment included.
+ * Keyed by file, then by the control's words.
+ */
+const OWN_CONTROLS = {
+  "src/features/comms/call/incoming-ring.tsx": {
+    Decline: "a call ringing YOU: POST /calls/:id/decline needs only Calls view, and only a holder is rung",
+  },
+  "src/features/governance/notifications.tsx": {
+    "Mark Read": "your own notification: POST /notifications/:id/read has no module guard",
+    "Mark All Read": "your own inbox: POST /notifications/read-all has no module guard",
+  },
+  "src/features/hr/advance-request.tsx": {
+    Sign: "your own advance: POST /payroll/advance-requests/mine/:id/sign has no module guard",
+    Withdraw: "your own advance: POST /payroll/advance-requests/mine/:id/cancel has no module guard",
+  },
+  "src/features/hr/my-hr.tsx": {
+    Sign: "your own advance: POST /payroll/advance-requests/mine/:id/sign has no module guard",
+    "Withdraw Request": "your own leave: POST /leave/mine/:id/cancel has no module guard",
+  },
+  "src/features/security/my-security.tsx": {
+    "Set Up a Passkey": "your own passkey: /auth/passkey/register needs only a fresh session",
+    Remove: "your own passkey: DELETE /auth/passkey/credentials/:id is scoped to the caller",
+    "Set Up": "your own two-factor: /auth/2fa/setup needs only your password",
+  },
+  "src/features/security/sessions.tsx": {
+    Revoke: "your own session: the screen lists /sessions/mine and the kill is scoped to the caller",
+    "Revoke All Others": "your own sessions: POST /sessions/mine/revoke-all",
+  },
+  "src/features/vault/my-signature/my-signature-page.tsx": {
+    Remove: "your own signature or stamp: POST /my-signature/marks/:kind/remove has no module guard",
+  },
+};
+
+const BASELINE_DIR = join(here, "access-baseline");
+const areaOf = (rel) => rel.split("/")[2]; // src/features/<area>/…
+
+const controls = [];
+for (const { file } of files.filter((f) => f.inFeatures)) {
+  const rel = relative(client, file).split(sep).join("/");
+  if (OWN_AREAS.has(areaOf(rel))) continue;
+  const own = OWN_CONTROLS[rel] || {};
+  for (const c of writeControls(readFileSync(file, "utf8"), rel))
+    controls.push(own[c.label] ? { ...c, asks: true, own: own[c.label] } : c);
+}
+const openControls = controls.filter((c) => !c.asks);
+
+/** What the baseline allows, per file, read from every area's file. */
+function readBaseline() {
+  const allowed = {};
+  if (!existsSync(BASELINE_DIR)) return allowed;
+  for (const name of readdirSync(BASELINE_DIR).filter((n) => n.endsWith(".json")))
+    Object.assign(allowed, JSON.parse(readFileSync(join(BASELINE_DIR, name), "utf8")));
+  return allowed;
+}
+
+const openByFile = {};
+for (const c of openControls) openByFile[c.file] = (openByFile[c.file] || 0) + 1;
+
+if (process.argv.includes("--update-baseline")) {
+  const byArea = {};
+  for (const [f, n] of Object.entries(openByFile).sort()) (byArea[areaOf(f)] ||= {})[f] = n;
+  mkdirSync(BASELINE_DIR, { recursive: true });
+  for (const name of readdirSync(BASELINE_DIR).filter((n) => n.endsWith(".json")))
+    if (!byArea[name.replace(/\.json$/, "")]) rmSync(join(BASELINE_DIR, name));
+  for (const [area, counts] of Object.entries(byArea))
+    writeFileSync(join(BASELINE_DIR, `${area}.json`), `${JSON.stringify(counts, null, 2)}
+`);
+  console.log(
+    `access-baseline written: ${openControls.length} write controls that do not ask, in ${Object.keys(openByFile).length} files and ${Object.keys(byArea).length} areas.`,
+  );
+  process.exit(0);
+}
+
+const allowance = readBaseline();
+const grown = Object.entries(openByFile).filter(([f, n]) => n > (allowance[f] || 0));
+const shrunk = Object.entries(allowance).filter(([f, n]) => (openByFile[f] || 0) < n);
+
+if (process.argv.includes("--writes")) {
+  for (const c of controls)
+    console.log(`${c.asks ? "ok  " : "OPEN"}  ${c.file}:${c.line}  ${c.label}${c.own ? `  (own: ${c.own})` : ""}`);
+  console.log(`
+${controls.length} write controls, ${controls.length - openControls.length} ask, ${openControls.length} do not.`);
+  process.exit(0);
+}
+
 const list = process.argv.includes("--list");
 const open = found.filter((f) => !f.guarded);
 const openWrites = writes.filter((w) => !w.guarded);
@@ -362,6 +487,35 @@ if (openWrites.length) {
   process.exit(1);
 }
 
+if (grown.length) {
+  console.error(`
+✗ ${grown.length} file(s) draw a write control that does not ask whether the reader holds the grant:
+`);
+  for (const [f, n] of grown) {
+    console.error(`    ${f}  (${n} open, ${allowance[f] || 0} allowed)`);
+    for (const c of openControls.filter((x) => x.file === f)) console.error(`        :${c.line}  ${c.label}`);
+  }
+  console.error(
+    `
+  Ask first: const can = useCan("MOD-xx"); … {can("edit") && <Button…>Edit</Button>},` +
+      `
+  with the module and action the ROUTE is guarded with (requirePermission in its routes file).` +
+      `
+  Something every signed-in person may do takes // @access:open <reason> on the line above.` +
+      `
+  doc/FRONTEND_GUIDE.md §3.19.
+`,
+  );
+  process.exit(1);
+}
+
+if (shrunk.length)
+  console.log(
+    `check:access: ${shrunk.length} file(s) in scripts/access-baseline now have fewer open write controls than listed.` +
+      ` Run \`node scripts/check-access-links.mjs --update-baseline\` so the ratchet holds.`,
+  );
+
 console.log(
-  `check:access clean: ${found.length} links into another area and ${writes.length} page-header write buttons, every one asks before it is offered.`,
+  `check:access clean: ${found.length} links into another area, ${writes.length} page-header write buttons and ` +
+    `${controls.length} other write controls; ${openControls.length} of those are in the baseline and none is new.`,
 );
