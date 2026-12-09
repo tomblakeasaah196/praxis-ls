@@ -348,3 +348,16 @@ describe("the ask path honours ownership and the delete (J1)", () => {
     expect(c.queries.some((q) => q.sql.includes("SELECT 1 FROM ai_conversation"))).toBe(false);
   });
 });
+
+// Help Center audit, 09/12/2026: a long first question titled its thread
+// "…at 8 500 XAF a roll for th". The fallback title is cut at a whole word and
+// says it was cut. (Checked against Postgres on the filming copy; this pins the SQL.)
+describe("the fallback title", () => {
+  it("is cut at the last whole word within 80 characters, with an ellipsis", async () => {
+    const c = fakeClient();
+    await repo.listConversations(c, USER, {});
+    const sql = sqlOf(c);
+    expect(sql).toContain("length(m2.content) <= 80 THEN m2.content");
+    expect(sql).toContain("regexp_replace(LEFT(m2.content, 80), '[[:space:]]+[^[:space:]]*$', '') || '…'");
+  });
+});

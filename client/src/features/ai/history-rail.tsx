@@ -333,7 +333,7 @@ export function AiHistoryRail({
               }
             >
               <PinIcon width={14} height={14} />
-              {pinned ? "Unpin" : "Pin to top"}
+              {pinned ? "Unpin" : "Pin to Top"}
             </DropdownItem>
             <DropdownItem onSelect={() => rename(c)}>
               <PencilIcon width={14} height={14} />
@@ -374,7 +374,7 @@ export function AiHistoryRail({
           className="btn-primary flex h-9 w-full items-center justify-center gap-2 rounded-md text-[13px] font-medium disabled:opacity-50"
         >
           <NewChatIcon width={15} height={15} />
-          New conversation
+          New Conversation
         </button>
         <div className="relative">
           <SearchIcon

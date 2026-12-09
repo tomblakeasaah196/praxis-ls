@@ -214,18 +214,64 @@ async function getGrants(client, { role_ids, module }) {
     if (cached) return JSON.parse(cached);
   }
 
-  const { rows } = await client.query(
-    `SELECT can_create, can_read, can_update, can_delete, can_approve,
-            can_export, can_validate, can_disburse, can_test
-     FROM permission
-     WHERE role_id = ANY($1::uuid[]) AND module_key = $2`,
-    [role_ids, module],
+  const rows = await onIdentity(client, (c) =>
+    c.query(
+      `SELECT can_create, can_read, can_update, can_delete, can_approve,
+              can_export, can_validate, can_disburse, can_test
+       FROM permission
+       WHERE role_id = ANY($1::uuid[]) AND module_key = $2`,
+      [role_ids, module],
+    ).then((r) => r.rows),
   );
+  // Nothing read means nothing known: an unresolvable TEST connection answers
+  // "no grant" for this call and is never cached as one (see onIdentity).
+  if (rows === null) return [];
 
   if (key) {
     await redis.set(key, JSON.stringify(rows), "EX", GRANTS_TTL_S).catch(() => {});
   }
   return rows;
+}
+
+/**
+ * Run `fn` against the IDENTITY (LIVE) schema, whatever environment `client`
+ * is in.
+ *
+ * WHY (Help Center audit, 09/12/2026). RBAC is identity data: roles, their
+ * grants and who holds them live in LIVE, and a person's `role_ids` are LIVE
+ * ids. The sandbox has its own copy of the role table under DIFFERENT ids, so
+ * a grant looked up through a TEST business connection matched nothing. Every
+ * caller that passed `req.tenantDb`'s client (Praxis AI's reads and its Open
+ * buttons, Workspace's assistant reads, several Mail checks) therefore refused
+ * everyone but the CEO in TEST, with "requires MOD-52 view".
+ *
+ * And it did worse than refuse. The cache key above names the roles and the
+ * module, not the schema, so a TEST lookup cached its empty answer for 30
+ * seconds and the ordinary permission check then refused the same person in
+ * LIVE as well. Reading LIVE here makes the cached value correct for both.
+ *
+ * A LIVE client is used as it is. A TEST client gets a second, short-lived
+ * connection to the same tenant's LIVE schema, exactly as the AI ledger does
+ * (`governance.onLedger`). When the tenant cannot be resolved, the answer is
+ * null: refused for this call, logged, and NOT cached, because a wrong "no"
+ * written to the shared cache is what reached LIVE.
+ */
+async function onIdentity(client, fn) {
+  const registry = require("../../services/tenant/registry.service");
+  if (!client || client[registry.ENV] !== "sandbox") return fn(client);
+  let meta = null;
+  try {
+    const tenantId = registry.tenantIdOf(client);
+    meta = tenantId ? await registry.resolveById(tenantId) : null;
+  } catch (err) {
+    logger.warn({ err }, "[rbac] the LIVE schema could not be reached from TEST: grants refused for this call");
+    return null;
+  }
+  if (!meta) {
+    logger.warn("[rbac] a TEST connection carries no tenant: grants refused for this call");
+    return null;
+  }
+  return registry.withTenantConnection(meta, "live", fn);
 }
 
 /**
@@ -362,7 +408,10 @@ async function getUserScopeClosure(client, userId) {
     }
   }
 
-  const { rows } = await client.query(
+  // Identity data, read from LIVE even through a TEST connection (see
+  // onIdentity). Unreachable is an error here, never an empty list: an empty
+  // closure means UNRESTRICTED, so guessing it would widen what a person sees.
+  const rows = await onIdentity(client, (c) => c.query(
     `WITH RECURSIVE mine AS (
        SELECT s.scope_id, 0 AS depth
          FROM scope s
@@ -376,7 +425,8 @@ async function getUserScopeClosure(client, userId) {
      )
      SELECT scope_id FROM mine`,
     [userId],
-  );
+  ).then((r) => r.rows));
+  if (rows === null) throw new Error("This person's organisational scope could not be checked, so nothing was shown.");
   const ids = rows.map((r) => r.scope_id);
   // Same 30 s TTL as the other identity entries. The TTL is the backstop; the
   // version counter is the real invalidation.

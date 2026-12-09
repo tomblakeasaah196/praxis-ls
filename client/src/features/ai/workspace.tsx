@@ -80,17 +80,27 @@ import { AiRightPane, EMPTY_PANE, type PaneState } from "./right-pane";
 /** Rail/pane open state, remembered — a layout you chose should stay chosen. */
 const LAYOUT_KEY = "praxis.ai.workspace.panes";
 
+/** Whether the rails sit beside the thread (from `lg`) or over it. */
+function railsBeside(): boolean {
+  return typeof window === "undefined" || typeof window.matchMedia !== "function"
+    ? true
+    : window.matchMedia("(min-width: 1024px)").matches;
+}
+
 function storedLayout(): { left: boolean; right: boolean } {
-  try {
-    const raw = localStorage.getItem(LAYOUT_KEY);
-    if (raw)
-      return { left: true, right: false, ...(JSON.parse(raw) as object) };
-  } catch {
-    /* private mode — defaults are fine */
-  }
   // Right starts CLOSED: it has nothing in it until an answer puts something
   // there, and a pane that opens empty teaches the user it is usually empty.
-  return { left: true, right: false };
+  let layout = { left: true, right: false };
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    if (raw) layout = { ...layout, ...(JSON.parse(raw) as object) };
+  } catch {
+    /* @silent:storage private mode; the defaults are fine */
+  }
+  // Below `lg` the rail is an overlay, and an overlay open on arrival covers
+  // the page someone came to read (audit A8). It starts closed there, whatever
+  // was remembered from a wide screen.
+  return railsBeside() ? layout : { ...layout, left: false };
 }
 
 export function AiWorkspace() {
@@ -341,7 +351,13 @@ export function AiWorkspace() {
   const empty =
     thread.turns.length === 0 && !thread.busy && !thread.loadingHistory;
   const activeScope = scopeByKey(scopes, composer.scope);
-  const title = thread.turns.find((t) => t.role === "user")?.text;
+  // The conversation's own title, as the rail shows it, so a rename is seen
+  // here too; the first question only while the rail has not loaded it. This
+  // used to be the first question alone, cut at 80 characters mid-word, and a
+  // renamed conversation kept its old name above the thread (audit, 09/12/2026).
+  const title =
+    thread.conversations.find((c) => c.conversation_id === thread.conversationId)?.title ||
+    thread.turns.find((t) => t.role === "user")?.text;
 
   return (
     /*
@@ -423,6 +439,9 @@ export function AiWorkspace() {
                 onOpen={(id) => {
                   thread.openConversation(id);
                   setPane(EMPTY_PANE);
+                  // Over the page, the rail has done its job once a
+                  // conversation is picked: get out of the way of it.
+                  if (!railsBeside()) setLayout((l) => ({ ...l, left: false }));
                   setPinned(null);
                 }}
                 onNew={() => {
@@ -450,8 +469,8 @@ export function AiWorkspace() {
             </PaneToggle>
 
             <div className="min-w-0 flex-1 text-center">
-              <span className="truncate text-label font-medium text-muted-foreground">
-                {title ? title.slice(0, 80) : "New conversation"}
+              <span className="inline-block max-w-full truncate align-middle text-label font-medium text-muted-foreground">
+                {title || "New Conversation"}
               </span>
               {activeScope.key !== "all" && (
                 <span className="micro ml-2 rounded-full bg-primary/12 px-2 py-0.5 text-primary-ink">
@@ -472,7 +491,7 @@ export function AiWorkspace() {
               controls the user has already learned. A lone unlabelled `+` in a
               page header would be a guess.
             */}
-            <Tooltip content="New conversation">
+            <Tooltip content="New Conversation">
               <button
                 type="button"
                 onClick={() => {
@@ -705,7 +724,7 @@ function Landing({
         </div>
 
         <p className="micro mt-5 text-center text-muted-foreground">
-          Praxis acts with your permissions only. Writes always ask first.
+          Praxis acts with your permissions only. Changes always ask first.
         </p>
       </div>
     </div>

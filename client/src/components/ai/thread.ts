@@ -44,7 +44,9 @@ import {
   type AiVisuals,
 } from "@/lib/ai-api";
 import { errMsg } from "@/lib/use-resource";
+import { reportClientError } from "@/lib/error-reporting";
 import type { AiMode } from "./context";
+import type { AskScreen } from "@/lib/ai-api";
 
 export type AiTurn = {
   /** Stable across re-renders. Keys the list and anchors the hover toolbar. */
@@ -65,6 +67,12 @@ export type AiTurn = {
   visuals?: AiVisuals;
   /** The stored answer's id: what a table's Excel download is asked for by. */
   messageId?: string | null;
+  /**
+   * The thread an answer belongs to and the question it answered. Feedback is
+   * filed against both, so a "Bad answer" can be traced to what was asked.
+   */
+  conversationId?: string | null;
+  question?: string;
   /**
    * What the assistant is doing RIGHT NOW, while it is doing it.
    *
@@ -96,13 +104,17 @@ const nextId = () => `t${++seq}`;
 
 export type ThreadStart = "fresh" | "restore";
 
+/** What a question is asked with: the Space, the mode, and (from the drawer,
+ *  while its "Viewing" chip is on) the screen behind it. */
+export type SendOptions = { scope?: string; mode?: AiMode; screen?: AskScreen };
+
 export type UseAiThread = {
   turns: AiTurn[];
   busy: boolean;
   /** True while a stored transcript is being fetched. */
   loadingHistory: boolean;
   conversationId: string | null;
-  send: (text: string, opts?: { scope?: string; mode?: AiMode }) => void;
+  send: (text: string, opts?: SendOptions) => void;
   /** Re-send the question that produced `turn`, replacing its answer. */
   retry: (turn: AiTurn) => void;
   newThread: () => void;
@@ -149,11 +161,28 @@ export function useAiThread(
   );
 
   // The last thing asked, so `retry` can re-ask it without the caller holding it.
-  const lastAsk = React.useRef<{
-    text: string;
-    scope?: string;
-    mode?: AiMode;
-  } | null>(null);
+  const lastAsk = React.useRef<({ text: string } & SendOptions) | null>(null);
+
+  /** Whether anything shows the conversations list (the drawer does not). */
+  const listed = React.useRef(false);
+  /** Whether the rail is showing archived threads; see `loadConversations`. */
+  const withArchived = React.useRef(false);
+
+  /** Re-read the list quietly, with no loading state: the rail is on screen. */
+  const refreshConversations = React.useCallback(() => {
+    listAiConversations({ includeArchived: withArchived.current })
+      .then(setConversations)
+      // Class D, best-effort background: the rail keeps the list it had and
+      // the next open re-reads it, so nobody is interrupted, but it is filed.
+      .catch((e) =>
+        reportClientError({
+          kind: "diagnostic",
+          name: "AiConversationsRefresh",
+          message: `Could not refresh the conversations list: ${errMsg(e)}`,
+          severity: "notice",
+        }),
+      );
+  }, []);
 
   /** Load a stored transcript into the thread. Shared by restore and switch. */
   const load = React.useCallback((id?: string) => {
@@ -167,22 +196,45 @@ export function useAiThread(
         // every trace disclosure from answers that visibly had both minutes
         // earlier. `?? undefined` because the columns are null for anything
         // stored before the migration, and the renderers test presence.
+        let asked: string | undefined;
         setTurns(
-          (h.messages || []).map((m) => ({
-            id: m.ai_message_id || nextId(),
-            role: m.role === "user" ? "user" : "assistant",
-            text: m.content,
-            sources: m.sources ?? undefined,
-            trace: m.trace ?? undefined,
-            visuals: m.visuals ?? undefined,
-            messageId: m.role === "assistant" ? m.ai_message_id : null,
-          })),
+          (h.messages || []).map((m) => {
+            if (m.role === "user") asked = m.content;
+            return {
+              id: m.ai_message_id || nextId(),
+              role: m.role === "user" ? "user" : "assistant",
+              text: m.content,
+              sources: m.sources ?? undefined,
+              trace: m.trace ?? undefined,
+              visuals: m.visuals ?? undefined,
+              // A change still waiting comes back with its card, or a person
+              // who left and returned could never confirm it.
+              actions: m.actions?.length ? m.actions : undefined,
+              batchId: m.batch_id ?? undefined,
+              messageId: m.role === "assistant" ? m.ai_message_id : null,
+              conversationId: h.conversation_id,
+              question: m.role === "assistant" ? asked : undefined,
+            };
+          }),
         );
       })
-      // Silent. An assistant that cannot recall is still an assistant; greeting
-      // someone with an error because the history read blinked is worse than
-      // starting them on an empty thread they can immediately use.
-      .catch(() => {})
+      .catch((e) => {
+        // Restoring the last thread on arrival stays quiet: an assistant that
+        // cannot recall is still an assistant, and greeting someone with an
+        // error because the history read blinked is worse than an empty
+        // thread they can use at once. Opening one by NAME is different: the
+        // person clicked a conversation and must be told why it did not open
+        // (audit A5), or the click looks ignored.
+        if (id)
+          setTurns([
+            {
+              id: nextId(),
+              role: "assistant",
+              text: `Could not open that conversation. ${errMsg(e)}`,
+              failed: true,
+            },
+          ]);
+      })
       .finally(() => setLoadingHistory(false));
   }, []);
 
@@ -218,7 +270,7 @@ export function useAiThread(
    * `answer` event — the rendering is identical, just not incremental.
    */
   const send = React.useCallback(
-    (text: string, opts?: { scope?: string; mode?: AiMode }) => {
+    (text: string, opts?: SendOptions) => {
       const q = text.trim();
       if (!q || busy) return;
       lastAsk.current = { text: q, ...opts };
@@ -240,7 +292,7 @@ export function useAiThread(
           scope: opts?.scope,
           mode: opts?.mode,
         },
-        { id: assistantTurnId, role: "assistant", text: "" },
+        { id: assistantTurnId, role: "assistant", text: "", question: q },
       ]);
       setBusy(true);
 
@@ -256,7 +308,7 @@ export function useAiThread(
           for await (const event of askPraxisStream(
             q,
             conversationId || undefined,
-            { scope: opts?.scope, mode: opts?.mode },
+            { scope: opts?.scope, mode: opts?.mode, screen: opts?.screen },
             abort.signal,
           )) {
             if (abort.signal.aborted) return;
@@ -340,8 +392,19 @@ export function useAiThread(
                 ),
               );
             } else if (event.type === "done") {
-              if (event.conversation_id)
-                setConversationId(event.conversation_id);
+              if (event.conversation_id) {
+                const cid = event.conversation_id;
+                setConversationId(cid);
+                setTurns((t) =>
+                  t.map((x) =>
+                    x.id === assistantTurnId ? { ...x, conversationId: cid } : x,
+                  ),
+                );
+              }
+              // The rail learns of the thread now, not at the next reload
+              // (audit A4): a first question creates it, and any question
+              // moves it to the top.
+              if (listed.current) refreshConversations();
               // A completed turn that names no vendor is the provider chain
               // exhausted (audit B2/G4). It arrives looking like a perfectly
               // good answer — prose explaining the problem — so until now
@@ -408,7 +471,7 @@ export function useAiThread(
         }
       })();
     },
-    [busy, conversationId],
+    [busy, conversationId, refreshConversations],
   );
 
   /**
@@ -425,10 +488,10 @@ export function useAiThread(
         const i = t.findIndex((x) => x.id === turn.id);
         return i === -1 ? t : t.slice(0, i);
       });
-      const { text, scope, mode } = lastAsk.current;
+      const { text, scope, mode, screen } = lastAsk.current;
       // Deferred a tick so the removal above has committed before the re-ask
       // appends the user turn again.
-      setTimeout(() => send(text, { scope, mode }), 0);
+      setTimeout(() => send(text, { scope, mode, screen }), 0);
     },
     [busy, send],
   );
@@ -465,13 +528,12 @@ export function useAiThread(
    * looking at. Putting it in state would re-render every consumer of this hook
    * to change a query string.
    */
-  const withArchived = React.useRef(false);
-
   const loadConversations = React.useCallback(
     (opts?: { includeArchived?: boolean }) => {
       if (opts?.includeArchived !== undefined) {
         withArchived.current = opts.includeArchived;
       }
+      listed.current = true;
       setLoadingConversations(true);
       listAiConversations({ includeArchived: withArchived.current })
         .then(setConversations)
@@ -607,7 +669,7 @@ export function useAiThread(
  * PINNED IS A GROUP, NOT A MARKER ON A ROW (audit J2). A pin's whole job is
  * that the thread stops moving — leaving pinned rows inside the time buckets
  * and drawing an icon on them would mean the thread you pinned still slid from
- * "Today" to "Previous 7 days" and then out of the visible list, which is the
+ * "Today" to "Previous 7 Days" and then out of the visible list, which is the
  * problem the pin was pressed to solve. Its own section at the top is the only
  * shape that holds.
  *
@@ -634,8 +696,8 @@ export function groupConversations(
   }[] = [
     { heading: "Today", max: DAY, items: [] },
     { heading: "Yesterday", max: 2 * DAY, items: [] },
-    { heading: "Previous 7 days", max: 7 * DAY, items: [] },
-    { heading: "Previous 30 days", max: 30 * DAY, items: [] },
+    { heading: "Previous 7 Days", max: 7 * DAY, items: [] },
+    { heading: "Previous 30 Days", max: 30 * DAY, items: [] },
     { heading: "Older", max: Infinity, items: [] },
   ];
   for (const c of list

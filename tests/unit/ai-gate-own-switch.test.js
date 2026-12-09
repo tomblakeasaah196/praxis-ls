@@ -54,7 +54,7 @@ describe("canUseFeature — whose switch", () => {
     async (featureKey) => {
       const out = await governance.canUseFeature({}, { userId: null, featureKey });
       expect(out.allowed).toBe(false);
-      expect(out.reason).toBe("feature disabled for this tenant");
+      expect(out.reason).toBe("it is switched off for your company");
       expect(repo.featureStateOn).toHaveBeenLastCalledWith({}, "ai.assistant.backend");
       expect(governance.tenantSwitchFor(featureKey)).toBe("ai.assistant.backend");
     },

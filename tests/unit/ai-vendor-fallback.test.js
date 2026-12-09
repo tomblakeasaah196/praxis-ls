@@ -121,7 +121,8 @@ test("when BOTH vendors have a config error the stub names the configuration pro
   const res = await llm.chat({ client: {}, messages: [{ role: "user", content: "hi" }] });
 
   expect(res.provider).toBeNull();
-  expect(res.text).toMatch(/key was refused/i);
+  expect(res.text).toMatch(/key is missing or was refused/i);
+  expect(res.text).not.toMatch(/anthropic|openai/); // a vendor by its name, never its code
 });
 
 test("a transient primary error still falls back (unchanged), and the fallback answers", async () => {

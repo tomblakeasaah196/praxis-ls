@@ -119,6 +119,13 @@ Nadège is the newest colleague (hired 02/11/2026): she is invited, not given a 
 show her accepting the invitation. Everyone else has the filming password (`VIDEO_PASSWORD`, default in
 `ground.js`).
 
+**Praxis AI's answers.** The filming copy has no AI provider, and a live model would answer differently at
+every take. `scripts/video/ai-ground.js` asks Serge's questions through the real assistant in TEST with
+only the model's choices scripted: the reads, the figures, the charts, the stored conversation and the
+prepared change are the product's own, and each answer's words are built from the numbers the reads
+returned. It stops if the TEST receivables no longer match the scenes. `npm run guide:shots` runs it before
+the Praxis AI pictures.
+
 ## 4 · Filming
 
 ### 4.1 · A database to film on

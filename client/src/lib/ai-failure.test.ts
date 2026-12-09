@@ -24,8 +24,10 @@ describe("classifyAiFailure", () => {
     expect(f?.kind).toBe("provider");
     // The message has to point somewhere actionable: nobody staring at this can
     // fix a credential from the chat, and "something went wrong" tells them
-    // nothing about who can.
-    expect(f?.message).toMatch(/AI Control/);
+    // nothing about who can. A company has no "AI Control → Vendors" (audit
+    // A13, 09/12/2026): the providers are set in the admin console.
+    expect(f?.message).toMatch(/admin console, under Integrations, AI providers/);
+    expect(f?.message).not.toMatch(/AI Control|—/);
   });
 
   it("an undefined provider on a completed turn counts the same as null", () => {

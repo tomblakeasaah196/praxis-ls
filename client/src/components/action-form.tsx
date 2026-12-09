@@ -129,7 +129,7 @@ function Field({
           id={id}
           value={str}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="No options found — enter a value"
+          placeholder="No options found: type a value"
           className={inputCls}
         />
       </div>
@@ -309,9 +309,8 @@ export function ActionForm({
 
   return (
     <div className="mt-2 space-y-2 border-t border-border pt-2">
-      <div className="micro text-muted-foreground">
-        {action.action_key.replace(/_/g, " ")}
-      </div>
+      {/* No title line: the card around the form already says "Praxis wants
+          to …", and the same words twice read as two actions (audit A20). */}
       {fields.map((f) => {
         const m = meta[f];
         if (m.widget === "array") {

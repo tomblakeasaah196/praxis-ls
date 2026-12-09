@@ -71,7 +71,7 @@ describe("the digest: what the model is shown of a read", () => {
     const rows = staff(40).map((r) => ({ ...r, base_salary: null, bank_block: null })); // what maskData leaves
     const view = JSON.parse(data.ingest({ source: "list_employees", label: "Employees", data: rows }).text);
     expect(view.columns.find((c) => c.name === "base_salary")).toEqual({ name: "base_salary", type: "text", hidden: true });
-    expect(view.hidden_for_this_user).toEqual(expect.arrayContaining(["Base salary", "Bank block"]));
+    expect(view.hidden_for_this_user).toEqual(expect.arrayContaining(["Base Salary", "Bank Block"]));
     expect(JSON.stringify(view.sample)).not.toContain("base_salary");
     const agg = JSON.parse(runDataTool(data, { function: { name: "aggregate_data", arguments: JSON.stringify({ dataset: "d1", group_by: null, date_bucket: null, metrics: [{ op: "sum", column: "base_salary" }], filters: null, sort_by: null, descending: null, limit: null }) } }));
     expect(agg.error).toMatch(/hidden for this user/);
@@ -221,4 +221,17 @@ describe("Claude's strict-schema budget", () => {
     expect(q.matched).toBe(staff(40).filter((r) => r.is_active).length);
     expect(q.returned).toBe(Math.min(50, q.matched));
   });
+});
+
+// Help Center audit, 09/12/2026: AI answer tables headed "Total ttc", "Vat
+// total" and "Payment due on". A column header is chrome: Title Case, with the
+// product's abbreviations in capitals.
+test("column labels are Title Case, with abbreviations kept in capitals", () => {
+  const { labelOf } = require("../../src/services/ai/datasets");
+  expect(labelOf("total_ttc")).toBe("Total TTC");
+  expect(labelOf("vat_total")).toBe("VAT Total");
+  expect(labelOf("service_ht")).toBe("Service HT");
+  expect(labelOf("payment_due_on")).toBe("Payment Due On");
+  expect(labelOf("days_in_transit")).toBe("Days in Transit");
+  expect(labelOf("niu")).toBe("NIU");
 });
