@@ -409,7 +409,7 @@ function ReceivedRow({
     const reason = await prompt({
       title: tv("Send {{file}} back?", { file: filename }),
       description: tr("They get a reply in the same email thread with your reason, and the request stays open."),
-      label: tr("What is wrong with it"),
+      label: tr("Problem"),
       multiline: true,
       confirmLabel: tr("Send Back"),
       validate: (v) => (v.trim().length < 3 ? tr("Say what is wrong, in a few words.") : null),
