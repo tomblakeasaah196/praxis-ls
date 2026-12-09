@@ -1,0 +1,547 @@
+{
+  "schema": 1,
+  "slug": "sc1-chat-and-calls",
+  "title": {
+    "fr": "Smart Comms, partie 1 : discuter et appeler vos collègues",
+    "en": "Smart Comms, Part 1: Chat and Calls"
+  },
+  "series": "Smart Comms",
+  "part": 1,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 324.23,
+  "file": "Praxis-LS-05-Smart-Comms-1-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-05-Smart-Comms-1-FR-EN.en.vtt",
+    "fr": "Praxis-LS-05-Smart-Comms-1-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-05-Smart-Comms-1-FR-EN.jpg",
+  "routes": [
+    "/comms",
+    "/comms/calls"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 29.37
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Vos conversations",
+        "en": "Your conversations"
+      },
+      "start": 29.37,
+      "end": 79.97
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Un groupe",
+        "en": "A group"
+      },
+      "start": 79.97,
+      "end": 148.07
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Nouvelle conversation",
+        "en": "A new conversation"
+      },
+      "start": 148.07,
+      "end": 177.66
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Appels et résumés",
+        "en": "Calls and summaries"
+      },
+      "start": 177.66,
+      "end": 235.73
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "La liste des appels",
+        "en": "The calls list"
+      },
+      "start": 235.73,
+      "end": 271.02
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On the phone"
+      },
+      "start": 271.02,
+      "end": 288.43
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 288.43,
+      "end": 324.23
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 5.55,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la première vidéo sur «Smart Comms», l'espace où votre entreprise communique.",
+      "en": "Welcome to the first video about Smart Comms, where your company talks."
+    },
+    {
+      "start": 6.25,
+      "end": 11.17,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous y voyons «Chat», pour écrire à vos collègues, et «Calls», pour les appeler.",
+      "en": "We look at Chat, to write to your colleagues, and Calls, to call them."
+    },
+    {
+      "start": 11.87,
+      "end": 17.18,
+      "chapter": 1,
+      "route": null,
+      "fr": "La deuxième partie présente «Mail», le «Client Inbox» et «Email Setup».",
+      "en": "Part two covers Mail, the Client Inbox and Email Setup."
+    },
+    {
+      "start": 17.88,
+      "end": 21.95,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 22.65,
+      "end": 28.92,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Brice Mbarga, responsable des opérations d'import. Les personnes et les données sont fictives.",
+      "en": "We follow Brice Mbarga, the Import Operations Lead. The people and data are fictional."
+    },
+    {
+      "start": 29.72,
+      "end": 33.83,
+      "chapter": 2,
+      "route": "/comms",
+      "fr": "«Smart Comms» est dans «Monitor». Brice est sur l'onglet «Chat».",
+      "en": "Smart Comms is under Monitor. Brice is on the Chat tab."
+    },
+    {
+      "start": 34.55,
+      "end": 39.6,
+      "chapter": 2,
+      "route": "/comms",
+      "fr": "Les onglets du haut sont ceux que votre rôle peut ouvrir. Vous n'en avez peut-être pas cinq.",
+      "en": "The tabs at the top are the ones your role can open. You may not have all five."
+    },
+    {
+      "start": 40.3,
+      "end": 46.22,
+      "chapter": 2,
+      "route": "/comms",
+      "fr": "À gauche, «Chats» : ses conversations, la plus récente en haut. Le chiffre compte celles qu'il n'a pas lues.",
+      "en": "On the left, Chats: his conversations, newest first. The number counts the ones he has not read."
+    },
+    {
+      "start": 46.93,
+      "end": 51.78,
+      "chapter": 2,
+      "route": "/comms",
+      "fr": "Chaque ligne donne le nom, l'heure du dernier message, ses premiers mots, et ce qui reste à lire.",
+      "en": "Each row gives the name, the time of the last message, its first words, and what is left to read."
+    },
+    {
+      "start": 52.49,
+      "end": 58.79,
+      "chapter": 2,
+      "route": "/comms",
+      "fr": "Le groupe «Kribi Imports» est épinglé en haut. Un point avant un nom veut dire que la personne est en ligne.",
+      "en": "The Kribi Imports group is pinned at the top. A dot before a name means the person is online."
+    },
+    {
+      "start": 59.51,
+      "end": 63.43,
+      "chapter": 2,
+      "route": "/comms",
+      "fr": "«Missed voice call» : Carine l'a appelé hier, et personne n'a répondu.",
+      "en": "“Missed voice call”: Carine called him yesterday, and nobody answered."
+    },
+    {
+      "start": 64.13,
+      "end": 69.17,
+      "chapter": 2,
+      "route": "/comms",
+      "fr": "Il ouvre la conversation avec Serge. Elle s'affiche à côté de la liste, et passe en lue.",
+      "en": "He opens the conversation with Serge. It shows beside the list, and is marked read."
+    },
+    {
+      "start": 69.88,
+      "end": 75.26,
+      "chapter": 2,
+      "route": "/comms",
+      "fr": "Serge confirme que l'acompte est payé. Brice répond dans «Write a message», et appuie sur Entrée.",
+      "en": "Serge confirms the deposit is paid. Brice answers in “Write a message”, and presses Enter."
+    },
+    {
+      "start": 75.96,
+      "end": 79.51,
+      "chapter": 2,
+      "route": "/comms",
+      "fr": "Une coche : envoyé. Deux coches : reçu. Deux coches de couleur : lu.",
+      "en": "One tick: sent. Two ticks: delivered. Two coloured ticks: read."
+    },
+    {
+      "start": 80.32,
+      "end": 84.66,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "Dans le groupe «Kribi Imports», toute l'équipe suit le conteneur de Kribi.",
+      "en": "In the Kribi Imports group, the whole team follows the Kribi container."
+    },
+    {
+      "start": 85.38,
+      "end": 91.81,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "Chaque message porte le nom de qui l'a écrit. Nadège a répondu à un message de Serge : il est cité au-dessus.",
+      "en": "Each message carries its writer's name. Nadège answered one of Serge's messages: it is quoted above hers."
+    },
+    {
+      "start": 92.52,
+      "end": 98.46,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "Brice veut répondre à cette question-là. Il pointe le message, et appuie sur «Reply to this message».",
+      "en": "Brice wants to answer that question. He points at the message, and presses “Reply to this message”."
+    },
+    {
+      "start": 99.16,
+      "end": 102.88,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "La question s'affiche au-dessus de sa réponse. Il écrit, et envoie.",
+      "en": "The question shows above his answer. He writes, and sends."
+    },
+    {
+      "start": 103.59,
+      "end": 109.75,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "Pour réagir, il pointe un message, et choisit l'un des six visages. Un second clic retire la réaction.",
+      "en": "To react, he points at a message, and picks one of the six faces. A second click takes it back."
+    },
+    {
+      "start": 110.45,
+      "end": 119.07,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "«Message actions», les trois points, propose «Forward», «Star», «Message Info», et pour ses propres messages, «Edit» et «Delete».",
+      "en": "“Message actions”, the three dots, offers Forward, Star, Message Info, and for his own messages, Edit and Delete."
+    },
+    {
+      "start": 119.78,
+      "end": 125.32,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "«Add to Message», le plus, joint un fichier, une fiche de Praxis comme une facture, ou un emoji.",
+      "en": "“Add to Message”, the plus, attaches a file, a Praxis record such as an invoice, or an emoji."
+    },
+    {
+      "start": 126.02,
+      "end": 131.68,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "Le micro enregistre une note vocale. Tous les membres de la conversation peuvent ouvrir ses fichiers.",
+      "en": "The microphone records a voice note. Everyone in the conversation can open its files."
+    },
+    {
+      "start": 132.39,
+      "end": 135.02,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "En haut à droite, «Conversation Options».",
+      "en": "At the top right, “Conversation Options”."
+    },
+    {
+      "start": 135.73,
+      "end": 141.93,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "Tout le monde peut épingler, couper les notifications avec «Mute», ou quitter le groupe avec «Leave Group».",
+      "en": "Everyone can pin, silence notifications with Mute, or leave the group with “Leave Group”."
+    },
+    {
+      "start": 142.63,
+      "end": 147.61,
+      "chapter": 3,
+      "route": "/comms",
+      "fr": "Brice a créé ce groupe : lui seul peut le renommer, et ajouter ou retirer des personnes.",
+      "en": "Brice created this group: only he can rename it, and add or remove people."
+    },
+    {
+      "start": 148.43,
+      "end": 153.77,
+      "chapter": 4,
+      "route": "/comms",
+      "fr": "Brice n'a encore jamais écrit à Patrick, le directeur général. Il appuie sur «New».",
+      "en": "Brice has never written to Patrick, the managing director. He presses “New”."
+    },
+    {
+      "start": 154.47,
+      "end": 156.88,
+      "chapter": 4,
+      "route": "/comms",
+      "fr": "Il cherche un collègue par son nom, et le coche.",
+      "en": "He searches for a colleague by name, and ticks him."
+    },
+    {
+      "start": 157.59,
+      "end": 165.98,
+      "chapter": 4,
+      "route": "/comms",
+      "fr": "Une seule personne : «Start Chat» ouvre une conversation directe. Avec plusieurs, on donne un nom au groupe et on appuie sur «Start Group».",
+      "en": "One person: “Start Chat” opens a direct conversation. With several, you name the group and press “Start Group”."
+    },
+    {
+      "start": 166.69,
+      "end": 169.96,
+      "chapter": 4,
+      "route": "/comms",
+      "fr": "La conversation est vide. Il écrit le premier message.",
+      "en": "The conversation is empty. He writes the first message."
+    },
+    {
+      "start": 171.09,
+      "end": 177.2,
+      "chapter": 4,
+      "route": "/comms",
+      "fr": "Si une conversation existe déjà avec cette personne, «Start Chat» l'ouvre, sans en créer une seconde.",
+      "en": "If a conversation with that person already exists, “Start Chat” opens it, without making a second one."
+    },
+    {
+      "start": 178.02,
+      "end": 183.24,
+      "chapter": 5,
+      "route": "/comms",
+      "fr": "Dans une conversation directe, «Start a voice call», en haut, appelle le collègue par Internet.",
+      "en": "In a direct conversation, “Start a voice call”, at the top, calls the colleague over the internet."
+    },
+    {
+      "start": 183.94,
+      "end": 192.61,
+      "chapter": 5,
+      "route": "/comms",
+      "fr": "Pendant l'appel : «Mute» pour couper le micro, un filtre contre le bruit du parc, «Minimise Call» pour continuer à travailler, et «End Call».",
+      "en": "During the call: Mute for the microphone, a filter for yard noise, “Minimise Call” to keep working, and “End Call”."
+    },
+    {
+      "start": 193.32,
+      "end": 198.04,
+      "chapter": 5,
+      "route": "/comms",
+      "fr": "Brice a appelé Nadège tout à l'heure. L'appel est dans la conversation, avec sa durée.",
+      "en": "Brice called Nadège a little earlier. The call is in the conversation, with its length."
+    },
+    {
+      "start": 198.74,
+      "end": 205.57,
+      "chapter": 5,
+      "route": "/comms",
+      "fr": "L'appel était enregistré. Praxis en a tiré un résumé, que Brice doit relire avant qu'il parte : «Review & Send».",
+      "en": "The call was recorded. Praxis wrote a summary from it, which Brice reviews before it goes: “Review & Send”."
+    },
+    {
+      "start": 206.28,
+      "end": 212.25,
+      "chapter": 5,
+      "route": "/comms",
+      "fr": "«Summary» : ce qui a été dit, qu'il peut corriger. «English» ou «French» le réécrit dans l'autre langue.",
+      "en": "“Summary”: what was said, which he can correct. English or French rewrites it in the other language."
+    },
+    {
+      "start": 212.96,
+      "end": 217.84,
+      "chapter": 5,
+      "route": "/comms",
+      "fr": "«Key Points» : les phrases importantes, citées telles qu'elles ont été dites, jamais traduites.",
+      "en": "“Key Points”: the sentences that matter, quoted as spoken, never translated."
+    },
+    {
+      "start": 218.55,
+      "end": 225.04,
+      "chapter": 5,
+      "route": "/comms",
+      "fr": "«Follow-Ups» : qui fait quoi, et pour quand. La deuxième tâche n'a pas de date : il tape celle de demain, jour d'abord.",
+      "en": "“Follow-Ups”: who does what, and by when. The second one has no date: he types tomorrow's, day first."
+    },
+    {
+      "start": 225.75,
+      "end": 230.19,
+      "chapter": 5,
+      "route": "/comms",
+      "fr": "Il appuie sur «Send to Conversation». Le résumé est publié pour eux deux.",
+      "en": "He presses “Send to Conversation”. The summary is posted for them both."
+    },
+    {
+      "start": 230.89,
+      "end": 235.28,
+      "chapter": 5,
+      "route": "/comms",
+      "fr": "Rien ne part sans lui : «Discard» l'aurait abandonné, après confirmation.",
+      "en": "Nothing leaves without him: Discard would have dropped it, after he confirmed."
+    },
+    {
+      "start": 236.08,
+      "end": 239.53,
+      "chapter": 6,
+      "route": "/comms/calls",
+      "fr": "L'onglet «Calls» liste tous ses appels, passés et reçus.",
+      "en": "The Calls tab lists all his calls, made and received."
+    },
+    {
+      "start": 240.25,
+      "end": 243.8,
+      "chapter": 6,
+      "route": "/comms/calls",
+      "fr": "Pour chacun : avec qui, quand, la durée, l'issue, et où en est le résumé.",
+      "en": "For each: who with, when, how long, the outcome, and where the summary stands."
+    },
+    {
+      "start": 248.9,
+      "end": 254.21,
+      "chapter": 6,
+      "route": "/comms/calls",
+      "fr": "«Summary to Review» : un résumé attend Brice. «Missed» : un appel sans réponse, sans durée.",
+      "en": "“Summary to Review”: a summary is waiting for Brice. “Missed”: a call nobody answered, with no length."
+    },
+    {
+      "start": 254.91,
+      "end": 259.06,
+      "chapter": 6,
+      "route": "/comms/calls",
+      "fr": "Le nom ouvre la fiche de l'appel, avec son résumé et sa transcription.",
+      "en": "The name opens the call's record, with its summary and its transcript."
+    },
+    {
+      "start": 259.77,
+      "end": 263.29,
+      "chapter": 6,
+      "route": "/comms/calls",
+      "fr": "«Show Transcript» montre chaque mot de l'appel, côte à côte.",
+      "en": "“Show Transcript” shows every word of the call, side by side."
+    },
+    {
+      "start": 264,
+      "end": 270.56,
+      "chapter": 6,
+      "route": "/comms/calls",
+      "fr": "De retour sur «Calls», «Call Settings» permet à cet appareil de sonner même quand Praxis n'est pas à l'écran.",
+      "en": "Back on Calls, “Call Settings” lets this device ring even when Praxis is not on screen."
+    },
+    {
+      "start": 271.38,
+      "end": 274.89,
+      "chapter": 7,
+      "route": "/comms",
+      "fr": "Sur son téléphone, la liste des conversations remplit l'écran.",
+      "en": "On his phone, the list of conversations fills the screen."
+    },
+    {
+      "start": 275.59,
+      "end": 278,
+      "chapter": 7,
+      "route": "/comms",
+      "fr": "Il touche le groupe «Kribi Imports».",
+      "en": "He taps the Kribi Imports group."
+    },
+    {
+      "start": 278.71,
+      "end": 280.14,
+      "chapter": 7,
+      "route": "/comms",
+      "fr": "Il écrit, et touche Entrée.",
+      "en": "He writes, and taps Enter."
+    },
+    {
+      "start": 281.14,
+      "end": 284.77,
+      "chapter": 7,
+      "route": "/comms",
+      "fr": "Sur téléphone, on garde le doigt sur un message pour ses actions.",
+      "en": "On a phone, you press and hold a message for its actions."
+    },
+    {
+      "start": 285.47,
+      "end": 287.97,
+      "chapter": 7,
+      "route": "/comms",
+      "fr": "«Back to chats», en haut, revient à la liste.",
+      "en": "“Back to chats”, at the top, goes back to the list."
+    },
+    {
+      "start": 288.78,
+      "end": 291.62,
+      "chapter": 8,
+      "route": null,
+      "fr": "Voilà pour la première partie de «Smart Comms».",
+      "en": "That wraps up part one of Smart Comms."
+    },
+    {
+      "start": 292.32,
+      "end": 299.81,
+      "chapter": 8,
+      "route": null,
+      "fr": "Dans «Chat», vous écrivez à un collègue ou à un groupe, vous répondez à un message précis, et vous partagez fichiers et fiches.",
+      "en": "In Chat, you write to a colleague or a group, answer one message in particular, and share files and records."
+    },
+    {
+      "start": 300.51,
+      "end": 305.72,
+      "chapter": 8,
+      "route": null,
+      "fr": "Un appel enregistré vous laisse un résumé à relire, que vous envoyez dans la conversation.",
+      "en": "A recorded call leaves you a summary to review, which you send to the conversation."
+    },
+    {
+      "start": 306.42,
+      "end": 311.75,
+      "chapter": 8,
+      "route": null,
+      "fr": "La deuxième partie présente «Mail», le «Client Inbox» et «Email Setup».",
+      "en": "Part two covers Mail, the Client Inbox and Email Setup."
+    },
+    {
+      "start": 312.45,
+      "end": 321.62,
+      "chapter": 8,
+      "route": null,
+      "fr": "Une question ? «Help», en bas à gauche, la recherche avec Contrôle et K, et le «Help Center» vous répondent, avec le passage de la vidéo qui le montre.",
+      "en": "A question? Help, bottom left, search with Control and K, and the Help Center answer you, with the moment of the video that shows it."
+    },
+    {
+      "start": 322.32,
+      "end": 323.78,
+      "chapter": 8,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}
