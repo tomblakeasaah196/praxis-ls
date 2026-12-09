@@ -16,7 +16,7 @@
  * so those two are tolerant and resolve to null on failure.
  */
 import * as React from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenant } from "@/lib/api-client";
 import { tenantKey } from "@/lib/query-client";
 import { errMsg, useList, useListPaged } from "@/lib/use-resource";
@@ -117,7 +117,13 @@ export type ControlTowerData = {
   legs: Record<string, ItineraryLeg[]>;
   /** Files by dossier id, for the map's hover card and the panel header. */
   byId: Record<string, LiveShipment>;
+  /** Open files under the filters in force (meeting view's tiles). */
   activeFiles: number;
+  /** Every open file, whatever the filters: the hero and the briefing. */
+  totalActiveFiles: number;
+  /** True while the next filter or page is on its way and the previous
+   *  answer is still painted. */
+  refreshing: boolean;
   /** Server-side counts over the WHOLE filtered set, not the visible page. */
   movementFiles: number;
   activityFiles: number;
@@ -216,6 +222,10 @@ export function useControlTower(filters: ControlTowerFilters = EMPTY_FILTERS): {
   const tower = useQuery({
     queryKey: tenantKey(towerPath),
     queryFn: () => tenant<Row>(towerPath),
+    // Keep the previous answer painted while the next filter or page loads.
+    // Without it every Apply, Next page and First page dropped the whole home
+    // screen to a skeleton, map, band and all (found writing the Help chapter).
+    placeholderData: keepPreviousData,
   });
   const kpis = useQuery(tolerant<Row>("/dashboard/kpis"));
   // Receivables' own figure: not asked for by someone who cannot open it.
@@ -256,6 +266,9 @@ export function useControlTower(filters: ControlTowerFilters = EMPTY_FILTERS): {
       activeFiles:
         Number(files.active ?? files.open ?? shipments.length) ||
         shipments.length,
+      totalActiveFiles:
+        Number(files.total_active ?? files.active ?? shipments.length) || 0,
+      refreshing: tower.isPlaceholderData,
       movementFiles: Number(files.movement ?? 0) || 0,
       activityFiles: Number(files.activity ?? 0) || 0,
       needsLocation: Number(files.needs_location ?? 0) || 0,
@@ -284,7 +297,7 @@ export function useControlTower(filters: ControlTowerFilters = EMPTY_FILTERS): {
       },
       band: parseBand(k.band),
     };
-  }, [tower.data, kpis.data, overdue.data]);
+  }, [tower.data, tower.isPlaceholderData, kpis.data, overdue.data]);
 
   const refresh = React.useCallback(() => {
     // Invalidate rather than refetch by key: the tower path changes with every

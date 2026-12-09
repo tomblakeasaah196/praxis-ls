@@ -1,6 +1,7 @@
 // search:none — Control Tower widgets are computed views, not records.
 "use strict";
 const service = require("./dashboard.service");
+const identityCache = require("../../../shared/cache/identity-cache");
 const { asyncHandler } = require("../../../utils/errors");
 
 /**
@@ -49,7 +50,19 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.gettingStarted(c)) });
   }),
   controlTower: asyncHandler(async (req, res) => {
-    const options = service.controlTowerOptions(req.query || {});
+    // The reader, so the approvals count is theirs and not the company's
+    // (owner, 09/12/2026). Resolved the way My Workspace resolves it.
+    const user = req.user || {};
+    const viewer = {
+      userId: user.user_id || null,
+      roleIds: user.role_ids || [],
+      isCeo: user.is_ceo === true,
+      moduleKeys:
+        user.user_id && user.is_ceo !== true && req.identityDb
+          ? await req.identityDb((c) => identityCache.getApprovableModules(c, user.role_ids || []))
+          : [],
+    };
+    const options = { ...service.controlTowerOptions(req.query || {}), viewer };
     res.json({ data: await req.tenantDb((c) => service.controlTower(c, options)) });
   }),
 };

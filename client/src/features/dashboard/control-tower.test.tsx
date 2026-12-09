@@ -286,7 +286,7 @@ describe("TowerHero", () => {
     expect(screen.queryByText(/operations file/)).not.toBeInTheDocument();
     expect(screen.queryByText(/awaiting your approval/)).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "New operations file" }),
+      screen.queryByRole("button", { name: "Operations Files" }),
     ).not.toBeInTheDocument();
   });
 
@@ -542,7 +542,7 @@ describe("LiveShipments", () => {
   it("offers a real empty state with a next step", () => {
     wrap(<LiveShipments shipments={[]} />);
     expect(screen.getByText("No live shipments")).toBeInTheDocument();
-    expect(screen.getByText(/Create an operations file/)).toBeInTheDocument();
+    expect(screen.getByText(/Open operations files appear here/)).toBeInTheDocument();
   });
 
   it("has no axe violations", async () => {
@@ -639,7 +639,7 @@ describe("Briefing", () => {
         isTest
       />,
     );
-    expect(screen.getByText(/Sandbox data/)).toBeInTheDocument();
+    expect(screen.getByText(/Test data: the Control Tower is in TEST/)).toBeInTheDocument();
   });
 
   it("has no axe violations", async () => {
@@ -768,7 +768,7 @@ describe("ShipmentMap", () => {
   it("explains itself rather than drawing an empty ocean", () => {
     wrap(<ShipmentMap lanes={[]} selected={null} onSelect={noop} />);
     expect(
-      screen.getByText(/need a verified origin and destination/),
+      screen.getByText(/needs a verified origin and destination/),
     ).toBeInTheDocument();
     expect(screen.getByText("No routes to plot")).toBeInTheDocument();
   });

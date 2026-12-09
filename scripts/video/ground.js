@@ -1377,4 +1377,114 @@ async function steady({ day = WORKSPACE_DAY, anchor = new Date(`${day}T10:00:00+
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+/**
+ * Support & Feedback's sample tickets (doc/manual/support-feedback.md, the Monitor videos). Tickets live
+ * in the platform database, not the tenant's, so they are the same in LIVE and TEST, as a tenant's are.
+ * Every ticket the cast raised is put back to this set, and the notifications a take's answer left are
+ * taken away, so each picture and each take starts from the same list: one of each status, a thread
+ * with both sides in it, a resolved ticket waiting for its rating and two already rated.
+ */
+const SUPPORT_TICKETS = [
+  { who: "brice", kind: "BUG", status: "SHIPPED", at: -6, title: "The proforma PDF prints the wrong due date",
+    body: "On a proforma, the PDF shows a due date one month later than the screen. The client noticed it before we did.",
+    replies: [
+      { side: "PRAXIS", at: -5.9, body: "Thank you, Brice. We can see it on our side: the PDF used the wrong date. We are fixing it now." },
+      { side: "TENANT", who: "brice", at: -5, body: "Thank you. It is on every proforma, not only that one." },
+      { side: "PRAXIS", at: -2, body: "Fixed. Every proforma now prints the due date the screen shows. Tell us here if you still see it." },
+    ] },
+  { who: "carine", kind: "SUPPORT", status: "IN_PROGRESS", at: -2, title: "How do I add a second consignee to an export file?",
+    body: "A client ships one container to two consignees in Douala. Where do I add the second one?",
+    replies: [{ side: "PRAXIS", at: -1, body: "Good question, Carine. We are checking the best way for export files and will answer you today." }] },
+  { who: "nadege", kind: "FEATURE", status: "TRIAGED", at: -3, title: "Show the vessel's arrival time on Live Shipments",
+    body: "In the morning meeting we look for the vessel's arrival time first. It would help to see it on each row." },
+  { who: "serge", kind: "DATA", status: "NEW", at: -0.04, title: "The bank statement import stops at line 40",
+    body: "The November statement has 112 lines. The import stops at line 40 without a message." },
+  { who: "patrick", kind: "FEATURE", status: "DECLINED", at: -12, csat: 4, title: "Send the KPI band to Excel every Monday",
+    body: "I would like the four figures of the Control Tower in my mailbox every Monday.",
+    replies: [{ side: "PRAXIS", at: -10, body: "Thank you, Patrick. We are not planning a weekly email of the band. Meeting View shows the same figures live, and each figure opens its list, which exports to Excel." }] },
+  { who: "nadege", kind: "SUPPORT", status: "SHIPPED", at: -20, csat: 5, title: "Where do I find the signed delivery note?",
+    body: "The driver says the client signed, but I cannot see the note on the file.",
+    replies: [{ side: "PRAXIS", at: -19.8, body: "It is on the file's Documents tab, under Proof of Delivery. It appears there once the driver's phone is back online." }] },
+];
+
+async function platformClient() {
+  guard();
+  const c = config();
+  const platform = new Client({ host: c.DB_HOST, port: c.DB_PORT, database: c.DB_NAME, user: c.DB_USER, password: c.DB_PASSWORD });
+  await platform.connect();
+  return platform;
+}
+
+async function ensureSupportData(log = console.warn, { day = WORKSPACE_DAY, anchor = new Date(`${day}T10:00:00+01:00`), extra = [] } = {}) {
+  const when = (d) => new Date(anchor.getTime() + d * 86400 * 1000).toISOString();
+  const emails = ["patrick", "nadege", "brice", "carine", "serge"].map(emailOf);
+  const platform = await platformClient();
+  try {
+    const tenant = (await platform.query("SELECT tenant_id FROM platform.tenant WHERE slug = $1", [SLUG])).rows[0];
+    if (!tenant) throw new Error(`No tenant '${SLUG}': provision it first (doc/TRAINING_VIDEOS.md §4.1).`);
+    await platform.query("BEGIN");
+    await platform.query(
+      "DELETE FROM platform.support_ticket WHERE tenant_id = $1 AND lower(raised_by_email::text) = ANY($2)",
+      [tenant.tenant_id, emails.map((e) => e.toLowerCase())],
+    );
+    for (const t of [...SUPPORT_TICKETS, ...extra]) {
+      const { rows } = await platform.query(
+        `INSERT INTO platform.support_ticket (tenant_id, raised_by_email, kind, title, body, status, csat, context, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ticket_id`,
+        [tenant.tenant_id, emailOf(t.who), t.kind, t.title, t.body, t.status, t.csat || null,
+          JSON.stringify({ route: "/", captured_at: when(t.at) }), when(t.at),
+          when(t.replies && t.replies.length ? t.replies[t.replies.length - 1].at : t.at)],
+      );
+      for (const r of t.replies || [])
+        await platform.query(
+          `INSERT INTO platform.support_ticket_reply (ticket_id, author_side, author_label, body, created_at)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [rows[0].ticket_id, r.side, r.side === "PRAXIS" ? "support@praxisls.test" : emailOf(r.who), r.body, when(r.at)],
+        );
+    }
+    await platform.query("COMMIT");
+  } catch (e) {
+    await platform.query("ROLLBACK").catch(() => null);
+    throw e;
+  } finally {
+    await platform.end();
+  }
+  const live = await tenantClient(SLUG, "live");
+  try {
+    // What a take's answer rang: the morning's bell has none of it.
+    await live.query(
+      `DELETE FROM notification WHERE entity_ref LIKE 'support_ticket:%'
+          AND user_id IN (SELECT user_id FROM app_user WHERE lower(email::text) = ANY($1))`,
+      [emails.map((e) => e.toLowerCase())],
+    );
+  } finally {
+    await live.end();
+  }
+  log(`support: ${SUPPORT_TICKETS.length + extra.length} sample tickets`);
+}
+
+/**
+ * The Praxis team answering on camera, through the platform's own service, so the raiser's bell rings
+ * as it does for a real answer: a reply, and a status when one is given.
+ */
+async function praxisAnswers(title, { body, status } = {}) {
+  guard();
+  const support = require("../../src/services/platform/support.service");
+  const platform = await platformClient();
+  let ticket;
+  try {
+    ticket = (await platform.query(
+      `SELECT st.ticket_id FROM platform.support_ticket st JOIN platform.tenant t ON t.tenant_id = st.tenant_id
+        WHERE t.slug = $1 AND st.title = $2 ORDER BY st.created_at DESC LIMIT 1`,
+      [SLUG, title],
+    )).rows[0];
+  } finally {
+    await platform.end();
+  }
+  if (!ticket) throw new Error(`No ticket titled "${title}" on the filming copy.`);
+  if (body) await support.reply(ticket.ticket_id, { body, authorLabel: "support@praxisls.test" }, null);
+  if (status) await support.setStatus(ticket.ticket_id, status, null);
+  return ticket.ticket_id;
+}
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

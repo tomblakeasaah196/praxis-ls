@@ -129,7 +129,7 @@ describe("filters reach the database", () => {
     });
     const sql = pageSql(c);
     expect(sql).not.toContain("DROP TABLE");
-    expect(sql).toContain("st.territory = $");
+    expect(sql).toContain("upper(trim(st.territory)) = upper(trim($");
     // The hostile string travels as a parameter value, which is inert.
     expect(
       c.state.params.some((p) => p.includes("CM'; DROP TABLE dossier; --")),
@@ -232,7 +232,7 @@ describe("the counts describe the same set as the list", () => {
     const page = pageSql(c);
     const count = countSql(c);
     for (const fragment of [
-      "st.territory = $",
+      "upper(trim(st.territory)) = upper(trim($",
       "l.leg_type = 'MAIN_CARRIAGE'",
       "verified_at IS NULL",
       "d.pol IS NOT NULL",
@@ -269,7 +269,30 @@ describe("pagination", () => {
   test("the cursor is the last row's (created_at, id) — stable under inserts", async () => {
     const c = fakeClient({ shipments: [row(), row({ dossier_id: "d-2" })] });
     const out = await repo.controlTower(c, { limit: 1 });
-    expect(out.page.next_cursor).toBe("2026-08-01T00:00:00.000Z.d-1");
+    expect(out.page.next_cursor).toBe("2026-08-01T00:00:00.000Z~d-1");
+  });
+
+  test("a created_at that pg hands back as a Date still makes a usable cursor", async () => {
+    // pg returns timestamptz as a JS Date. The cursor used to be built with a
+    // template string, so it read "Sat Aug 01 2026 ... (Coordinated Universal
+    // Time)", Postgres refused it, the error was swallowed, and Next page drew
+    // an empty tower with every count at 0 (found writing the Help chapter).
+    const at = new Date("2026-08-01T00:00:00.000Z");
+    const c = fakeClient({ shipments: [row({ created_at: at }), row({ dossier_id: "d-2" })] });
+    const out = await repo.controlTower(c, { limit: 1 });
+    expect(out.page.next_cursor).toBe("2026-08-01T00:00:00.000Z~d-1");
+
+    const next = fakeClient();
+    await repo.controlTower(next, { cursor: out.page.next_cursor });
+    expect(pageSql(next)).toContain("(d.created_at, d.dossier_id) < ($");
+    const bound = next.state.params[next.state.sql.indexOf(pageSql(next))];
+    expect(bound).toEqual(expect.arrayContaining(["2026-08-01T00:00:00.000Z", "d-1"]));
+  });
+
+  test("paging moves the list, not the counts", async () => {
+    const c = fakeClient();
+    await repo.controlTower(c, { cursor: "2026-08-01T00:00:00.000Z~d-1" });
+    expect(countSql(c)).not.toContain("(d.created_at, d.dossier_id) <");
   });
 
   test("no next cursor on the last page", async () => {
@@ -281,7 +304,7 @@ describe("pagination", () => {
 
   test("a cursor is applied as a row-value comparison, both parts bound", async () => {
     const c = fakeClient();
-    await repo.controlTower(c, { cursor: "2026-08-01T00:00:00.000Z.d-1" });
+    await repo.controlTower(c, { cursor: "2026-08-01T00:00:00.000Z~d-1" });
     expect(pageSql(c)).toContain("(d.created_at, d.dossier_id) < ($");
   });
 
@@ -386,5 +409,35 @@ describe("the customer on each live shipment", () => {
     const c = fakeClient({ shipments: [row({ client_name: null })] });
     const out = await repo.controlTower(c);
     expect(out.live_shipments[0].client_name).toBeNull();
+  });
+});
+
+describe("the hero's approvals are the reader's own (owner, 09/12/2026)", () => {
+  const approvalSql = (c) => c.state.sql.find((s) => /FROM approval_task/i.test(s));
+
+  test("a reader's count holds only tasks for their roles, themselves and their modules", async () => {
+    const c = fakeClient();
+    await repo.controlTower(c, { viewer: { userId: "u-1", roleIds: ["r-1"], moduleKeys: ["MOD-55"], isCeo: false } });
+    const sql = approvalSql(c);
+    expect(sql).toContain("at.assigned_role_id = ANY($1::uuid[])");
+    expect(sql).toContain("at.assigned_user_id = $2");
+    expect(sql).toContain("at.module_key = ANY($3::citext[])");
+    expect(c.state.params[c.state.sql.indexOf(sql)]).toEqual([["r-1"], "u-1", ["MOD-55"]]);
+  });
+
+  test("the CEO, and a read with no reader, count every pending task", async () => {
+    for (const viewer of [{ isCeo: true }, null]) {
+      const c = fakeClient();
+      await repo.controlTower(c, { viewer });
+      expect(approvalSql(c)).not.toContain("assigned_role_id");
+    }
+  });
+
+  test("the hero's total ignores the filter", async () => {
+    const c = fakeClient();
+    await repo.controlTower(c, { mode: "AIR" });
+    const total = c.state.sql.find((s) => /SELECT COUNT\(\*\)::int AS active FROM dossier_visible d WHERE/i.test(s));
+    expect(total).toBeTruthy();
+    expect(total).not.toContain("MAIN_CARRIAGE");
   });
 });

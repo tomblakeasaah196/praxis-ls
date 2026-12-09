@@ -69,7 +69,7 @@ describe("the quick-actions menu", () => {
     // The top bar's bell is the one door to notifications.
     expect(screen.queryByRole("button", { name: /Notifications/ })).toBeNull();
     // Both moved to the account menu.
-    expect(screen.queryByRole("button", { name: /Feedback/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Report a Problem/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Reload/ })).toBeNull();
   });
 

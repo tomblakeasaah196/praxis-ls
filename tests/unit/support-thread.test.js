@@ -66,7 +66,14 @@ jest.mock("../../src/services/platform/db", () => {
       t.csat = params[2];
       return { rows: [t] };
     }
-    if (sql.startsWith("UPDATE platform.support_ticket SET status = $2 WHERE ticket_id=$1")) {
+    if (sql.startsWith("SELECT status FROM platform.support_ticket WHERE ticket_id = $1")) {
+      const t = tickets.get(params[0]);
+      return { rows: t ? [{ status: t.status }] : [] };
+    }
+    if (
+      sql.startsWith("UPDATE platform.support_ticket SET status = $2 WHERE ticket_id=$1") ||
+      sql.startsWith("UPDATE platform.support_ticket SET status = $2 WHERE ticket_id = $1")
+    ) {
       const t = tickets.get(params[0]);
       if (t) t.status = params[1];
       return { rows: [t].filter(Boolean) };
@@ -431,6 +438,42 @@ describe("platform side — the answer, the note, the notification", () => {
     );
   });
 
+  const tenantUserFound = () => {
+    registry.resolveBySlug.mockResolvedValue({ tenant_id: TENANT_A, slug: "alpha" });
+    registry.withTenantConnection.mockImplementation(async (_meta, _env, fn) =>
+      fn({
+        query: jest.fn(async (sql) =>
+          sql.includes("FROM app_user") ? { rows: [{ user_id: "u1", full_name: "Ops Person" }] } : { rows: [] },
+        ),
+      }),
+    );
+  };
+
+  test.each([
+    ["IN_PROGRESS", "Praxis is working on your ticket"],
+    ["SHIPPED", "Your ticket is resolved"],
+    ["DECLINED", "Your ticket was declined"],
+  ])("moving a ticket to %s tells its raiser (owner, 09/12/2026)", async (status, title) => {
+    const t = seedTicket({ email: "ops@alpha.com" });
+    tenantUserFound();
+    await platformSvc.setStatus(t.ticket_id, status, "actor_1");
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+    expect(notifications.notify).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ userId: "u1", title, entityRef: `support_ticket:${t.ticket_id}` }),
+    );
+  });
+
+  test("Praxis's own sorting (Triaged) and a status set twice stay quiet", async () => {
+    const t = seedTicket({ email: "ops@alpha.com" });
+    tenantUserFound();
+    await platformSvc.setStatus(t.ticket_id, "TRIAGED", "actor_1");
+    expect(notifications.notify).not.toHaveBeenCalled();
+    await platformSvc.setStatus(t.ticket_id, "SHIPPED", "actor_1");
+    await platformSvc.setStatus(t.ticket_id, "SHIPPED", "actor_1");
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+  });
+
   test("an internal note never notifies", async () => {
     const t = seedTicket();
     await platformSvc.reply(t.ticket_id, { body: "broker says red channel", isInternal: true }, "actor_1");
@@ -541,6 +584,39 @@ describe("the wire seam — validator and controller key mapping", () => {
     expect(res.statusCode).toBe(201);
     const ticketId = res.body.data.ticket_id;
     expect(db.__attachments.get(up.attachment_id).ticket_id).toBe(ticketId);
+  });
+
+  test("tenant list and thread name who wrote, read from the organisation's own people", async () => {
+    const t = seedTicket({ email: "Ops@Alpha.com" });
+    await tenantSvc.reply(TENANT_A, "finance@alpha.com", t.ticket_id, { body: "Same here" });
+    await tenantSvc.reply(TENANT_A, "gone@alpha.com", t.ticket_id, { body: "And me" });
+    const identityDb = async (fn) =>
+      fn({
+        query: async (_sql, [emails]) => ({
+          rows: [
+            { email: "ops@alpha.com", full_name: "Brice Ngono" },
+            { email: "finance@alpha.com", full_name: "Serge Mbida" },
+          ].filter((r) => emails.includes(r.email)),
+        }),
+      });
+    const base = { tenant: { tenant_id: TENANT_A }, user: { email: "ops@alpha.com" }, identityDb, query: {} };
+
+    const list = await callTenant(tenantCtrl.list, { ...base });
+    expect(list.body.data.find((r) => r.ticket_id === t.ticket_id).raised_by_name).toBe("Brice Ngono");
+
+    const one = await callTenant(tenantCtrl.get, { ...base, params: { id: t.ticket_id } });
+    expect(one.body.data.raised_by_name).toBe("Brice Ngono");
+    expect(one.body.data.replies.map((r) => r.author_name)).toEqual(["Serge Mbida", null]);
+  });
+
+  test("a name that cannot be read costs the name, never the ticket", async () => {
+    const t = seedTicket();
+    const identityDb = async () => { throw new Error("identity schema down"); };
+    const res = await callTenant(tenantCtrl.get, {
+      tenant: { tenant_id: TENANT_A }, user: { email: "ops@alpha.com" }, identityDb, params: { id: t.ticket_id },
+    });
+    expect(res.body.data.ticket_id).toBe(t.ticket_id);
+    expect(res.body.data.raised_by_name).toBeNull();
   });
 
   test("tenant reply: `attachment_ids` off the wire links to the reply", async () => {

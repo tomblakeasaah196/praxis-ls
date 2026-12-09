@@ -323,10 +323,10 @@ describe("title bar strip", () => {
    * (owner's decision, 28 Nov 2026): things a person does now and then, not
    * daily. They must still be reachable, so their new home is pinned.
    */
-  it("carries Send Feedback and Reload App in the account menu", async () => {
+  it("carries Report a Problem and Reload App in the account menu", async () => {
     renderShell();
     await userEvent.click(screen.getByRole("button", { name: /^Account:/ }));
-    expect(await screen.findByRole("menuitem", { name: /Send Feedback/ })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: /Report a Problem/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Reload App/ })).toBeInTheDocument();
   });
 

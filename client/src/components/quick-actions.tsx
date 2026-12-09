@@ -114,7 +114,9 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
     // ungated entry here is the honest shape.
     list.push({
       key: "feedback",
-      label: "Feedback",
+      // One name on every door to Praxis (owner, 09/12/2026): "Feedback" did
+      // not read as the way to report something broken.
+      label: "Report a Problem",
       Icon: FeedbackIcon,
       onSelect: () => {
         openRaiseTicket();
