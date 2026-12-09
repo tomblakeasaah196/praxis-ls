@@ -31,7 +31,6 @@ import { useToast } from "@/components/ui/toast";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 import { errMsg } from "@/lib/use-resource";
-import { reportActionError } from "@/lib/action-error";
 
 /** Plain-language names, so the row reads as a sentence about the product
  *  rather than as an internal step id. */
@@ -89,7 +88,6 @@ export function DeliveryTab() {
       setReport(data);
       if (data.ok) toast.success(tr("Every step passed"));
     } catch (err) {
-      reportActionError(err);
       setError(errMsg(err));
     } finally {
       setBusy(false);

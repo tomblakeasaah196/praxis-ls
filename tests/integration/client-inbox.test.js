@@ -102,6 +102,7 @@ d("Client inbox and account manager (real Postgres)", () => {
     await client("Bois"); // nobody looks after it
     await client("Cacao"); // answered long ago
     await client("Delta"); // answered today
+    await client("Echo"); // opened by the team, never answered
   });
 
   afterAll(async () => {
@@ -160,6 +161,7 @@ d("Client inbox and account manager (real Postgres)", () => {
       await message("Cacao", { direction: "STAFF", body: "You're welcome", ageMin: 199 * DAY });
       await message("Delta", { direction: "CLIENT", body: "Received, thank you", ageMin: 10, read: true });
       await message("Delta", { direction: "STAFF", body: "Invoice attached", ageMin: 5 });
+      await message("Echo", { direction: "CLIENT", body: "Any news on the truck?", ageMin: 30, read: true });
     });
 
     const mine = (rows) => rows.filter((r) => Object.values(cl).includes(r.client_id));
@@ -173,11 +175,21 @@ d("Client inbox and account manager (real Postgres)", () => {
 
     it("puts what is waiting first, with its count and the manager's name", async () => {
       const rows = mine(await repo.inbox(c));
-      expect(rows.map((r) => r.client_id)).toEqual([cl.Acme, cl.Bois, cl.Delta]);
+      expect(rows.map((r) => r.client_id)).toEqual([cl.Acme, cl.Bois, cl.Echo, cl.Delta]);
       expect(rows[0]).toMatchObject({ unread: 1, direction: "CLIENT", manager_user_id: u.am, manager_name: "Awa Ndiaye", dossier_id: null });
       expect(rows[1]).toMatchObject({ unread: 1, manager_user_id: null });
       expect(new Date(rows[1].waiting_since).getTime()).toBeLessThan(Date.now() - 190 * 86400e3);
-      expect(rows[2]).toMatchObject({ unread: 0, direction: "STAFF", body: "Invoice attached" });
+      expect(rows[3]).toMatchObject({ unread: 0, waiting: 0, direction: "STAFF", body: "Invoice attached" });
+    });
+
+    it("keeps a question waiting once it is opened, until the team replies (owner, 09/12/2026)", async () => {
+      const rows = mine(await repo.inbox(c));
+      const echo = rows.find((r) => r.client_id === cl.Echo);
+      expect(echo).toMatchObject({ unread: 0, waiting: 1, direction: "CLIENT" });
+      expect(rows.find((r) => r.client_id === cl.Bois)).toMatchObject({ unread: 1, waiting: 1 });
+      await message("Echo", { direction: "STAFF", body: "Leaving Douala tonight", ageMin: 1 });
+      const after = mine(await repo.inbox(c)).find((r) => r.client_id === cl.Echo);
+      expect(after).toMatchObject({ waiting: 0, waiting_since: null, direction: "STAFF" });
     });
 
     it("makes the manager's clients theirs in the service's Mine", async () => {

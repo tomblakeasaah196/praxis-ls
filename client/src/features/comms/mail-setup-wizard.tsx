@@ -16,7 +16,8 @@
  * fix list the rest of the mail surfaces show.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Modal, Field } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,7 +71,7 @@ function CopyRow({ value }: { value: string }) {
         {value}
       </code>
       <Button type="button" size="sm" variant="ghost" onClick={copy}>
-        {copied ? "✓ Copied" : "Copy"}
+        {copied ? `✓ ${tr("Copied")}` : tr("Copy")}
       </Button>
     </div>
   );
@@ -91,7 +92,7 @@ function DnsRow({
   if (!check) return null;
   const tone = check.ok === true ? "ok" : check.ok === false ? "bad" : "warn";
   const status =
-    check.ok === true ? "OK" : check.ok === false ? "Missing" : "Unchecked";
+    check.ok === true ? tr("OK") : check.ok === false ? tr("Missing") : tr("Unchecked");
   return (
     <div className="rounded-xl border border-border bg-card p-3.5">
       <div className="flex items-center justify-between gap-3">
@@ -105,7 +106,7 @@ function DnsRow({
               <div key={`${r.host}:${r.priority}`} className="num">
                 {r.host}{" "}
                 <span className="text-muted-foreground/70">
-                  · priority {r.priority}
+                  · {tv("priority {{n}}", { n: r.priority })}
                 </span>
               </div>
             ))}
@@ -114,14 +115,14 @@ function DnsRow({
         {check.ok === true && check.record && <CopyRow value={check.record} />}
         {check.ok === true && check.selector && (
           <div>
-            Selector: <span className="num">{check.selector}</span>
+            {tr("Selector:")} <span className="num">{check.selector}</span>
           </div>
         )}
         {check.ok === true && check.note && <div>{check.note}</div>}
         {check.ok === false && check.suggest && check.suggest.length > 0 && (
           <div className="space-y-1">
             <div className="text-foreground">
-              Add one of these TXT records to the domain:
+              {tr("Add one of these TXT records to the domain:")}
             </div>
             {check.suggest.map((s) => (
               <CopyRow key={s} value={s} />
@@ -130,14 +131,13 @@ function DnsRow({
         )}
         {check.hint && <div>{check.hint}</div>}
         {check.ok === null && (
-          <label className="flex cursor-pointer items-center gap-2 pt-1 text-foreground">
-            <input
-              type="checkbox"
+          <div className="pt-1 text-foreground">
+            <Checkbox
               checked={manual}
-              onChange={(e) => onManual(e.target.checked)}
+              onCheckedChange={onManual}
+              label={tr("I have set this up: count it as done")}
             />
-            I've set this up — count it as done
-          </label>
+          </div>
         )}
       </div>
     </div>
@@ -278,11 +278,11 @@ export function MailSetupWizard({
       open={open}
       onClose={onClose}
       size="xl"
-      title={summary ? "Mail Setup: Complete" : "Mail Setup Guide"}
+      title={summary ? tr("Setup Guide: Complete") : tr("Setup Guide")}
       description={
         summary
-          ? "Your outbound email is verified and working."
-          : "Four steps to verified outbound email. Each check runs against your real configuration."
+          ? tr("Your outbound email is verified and working.")
+          : tr("Four steps to verified outbound email. Each check runs against your real configuration.")
       }
       footer={
         summary ? (
@@ -293,7 +293,7 @@ export function MailSetupWizard({
               onDone?.();
             }}
           >
-            Done
+            {tr("Done")}
           </Button>
         ) : (
           <>
@@ -303,11 +303,11 @@ export function MailSetupWizard({
                 variant="outline"
                 onClick={() => setStep(step - 1)}
               >
-                Back
+                {tr("Back")}
               </Button>
             )}
             <Button size="sm" onClick={continue_} disabled={continueDisabled}>
-              {step === STEPS.length - 1 ? "Finish" : "Continue"}
+              {step === STEPS.length - 1 ? tr("Finish") : tr("Continue")}
             </Button>
           </>
         )
@@ -351,9 +351,9 @@ export function MailSetupWizard({
                     {done ? "✓" : i + 1}
                   </span>
                   <span className="min-w-0">
-                    <span className="block font-medium">{s.title}</span>
+                    <span className="block font-medium">{tr(s.title)}</span>
                     <span className="block truncate text-muted-foreground">
-                      {s.sub}
+                      {tr(s.sub)}
                     </span>
                   </span>
                 </button>
@@ -392,7 +392,7 @@ export function MailSetupWizard({
                 </div>
               ))}
               <p className="micro">
-                Email goes out from the first active sender.
+                {tr("Email goes out from the first active sender.")}
               </p>
             </div>
           )}
@@ -405,31 +405,29 @@ export function MailSetupWizard({
         <div className="space-y-3">
           <div className="flex items-center gap-1.5">
             <p className="micro">
-              Checking <span className="num text-foreground">{domain}</span>, the
-              domain of your From address.
+              {tv("Checking {{domain}}, the domain of your From address.", { domain })}
             </p>
-            <InfoHint label="About this step">
-              This is the step that fixes 550 Sender verify failed: the domain
-              must look like a real mail domain to receiving servers.
+            <InfoHint label={tr("About this step")}>
+              {tr("This is the step that fixes 550 Sender verify failed: the domain must look like a real mail domain to receiving servers.")}
             </InfoHint>
           </div>
           {dnsErr != null && <ErrorState message={errMsg(dnsErr)} />}
           {dns && (
             <div className="space-y-2">
               <DnsRow
-                label="MX: mail exchange"
+                label={tr("MX: mail exchange")}
                 check={dns.mx}
                 manual={manual.mx}
                 onManual={(v) => setManual((m) => ({ ...m, mx: v }))}
               />
               <DnsRow
-                label="SPF: sender policy framework"
+                label={tr("SPF: sender policy framework")}
                 check={dns.spf}
                 manual={manual.spf}
                 onManual={(v) => setManual((m) => ({ ...m, spf: v }))}
               />
               <DnsRow
-                label="DKIM: signing key"
+                label={tr("DKIM: signing key")}
                 check={dns.dkim}
                 manual={manual.dkim}
                 onManual={(v) => setManual((m) => ({ ...m, dkim: v }))}
@@ -444,7 +442,7 @@ export function MailSetupWizard({
               loading={dnsBusy}
               disabled={dnsBusy || !domain}
             >
-              {dns ? "Verify again" : "Verify now"}
+              {dns ? tr("Verify Again") : tr("Verify Now")}
             </Button>
           </div>
         </div>
@@ -454,16 +452,16 @@ export function MailSetupWizard({
       {step === 2 && (
         <div className="space-y-3">
           <p className="micro">
-            We connect and authenticate. No message is sent.
+            {tr("We connect and authenticate. No message is sent.")}
           </p>
           {smtpBusy && !smtp && (
-            <p className="micro">Testing…</p>
+            <p className="micro">{tr("Testing…")}</p>
           )}
           {smtp && smtp.ok && (
             <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-3">
               <span className="text-[rgb(var(--ok))]">✓</span>
               <span className="text-sm">
-                SMTP connection accepted
+                {tr("SMTP connection accepted")}
                 {typeof smtp.smtp_host === "string" ? (
                   <span className="num"> · {smtp.smtp_host}</span>
                 ) : null}
@@ -472,11 +470,10 @@ export function MailSetupWizard({
           )}
           {smtp && !smtp.ok && (
             <div>
-              <ErrorState message={String(smtp.error || "SMTP test failed")} />
+              <ErrorState message={String(smtp.error || tr("The SMTP test failed."))} />
               {smtpUnconfigured && (
                 <p className="micro mt-2">
-                  No SMTP host yet. Fill in <strong>Shared SMTP login</strong>{" "}
-                  below, save, then test again.
+                  {tr("No SMTP host yet. Close this guide, fill in System Email, save, then test again.")}
                 </p>
               )}
               <SmtpErrorGuide code={smtp.code} message={smtp.error} />
@@ -491,7 +488,7 @@ export function MailSetupWizard({
                 loading={smtpBusy}
                 disabled={smtpBusy}
               >
-                Run test again
+                {tr("Run the Test Again")}
               </Button>
             </div>
           )}
@@ -502,12 +499,12 @@ export function MailSetupWizard({
       {step === 3 && (
         <div className="space-y-3">
           <p className="micro">
-            Send it to an inbox you can check.
+            {tr("Send it to an inbox you can check.")}
           </p>
           {mayTest && (
           <div className="flex items-end gap-2">
             <div className="flex-1">
-              <Field label="Send the Test To" required>
+              <Field label={tr("Send the Test To")} required>
                 <Input
                   type="email"
                   value={to}
@@ -522,24 +519,23 @@ export function MailSetupWizard({
               loading={sendBusy}
               disabled={sendBusy || !to.trim()}
             >
-              Send test email
+              {tr("Send Test Email")}
             </Button>
           </div>
           )}
           {send && send.ok && (
             <div className="rounded-xl border border-border bg-card p-3 text-sm">
               <div className="text-[rgb(var(--ok))]">
-                ✓ Sent to {to}. Check the inbox{" "}
-                <strong>and the spam folder</strong>.
+                ✓ {tv("Sent to {{to}}. Check the inbox and the spam folder.", { to })}
               </div>
               <p className="micro mt-1">
-                If it lands in spam, mark it “not spam” and revisit step 1.
+                {tr("If it lands in spam, mark it “not spam” and revisit step 2.")}
               </p>
             </div>
           )}
           {send && !send.ok && (
             <div>
-              <ErrorState message={String(send.error || "Test send failed")} />
+              <ErrorState message={String(send.error || tr("The test email was not sent."))} />
               <SmtpErrorGuide code={send.code} message={send.error} />
             </div>
           )}
@@ -556,15 +552,15 @@ export function MailSetupWizard({
             >
               <div>
                 <div className="text-sm font-medium text-foreground">
-                  {s.title}
+                  {tr(s.title)}
                 </div>
-                <div className="micro">{s.sub}</div>
+                <div className="micro">{tr(s.sub)}</div>
               </div>
-              <Pill tone="ok">✓ Verified</Pill>
+              <Pill tone="ok">✓ {tr("Verified")}</Pill>
             </div>
           ))}
           <p className="micro pt-1">
-            Outbound email is configured and verified.
+            {tr("Outbound email is configured and verified.")}
           </p>
         </div>
       )}
@@ -610,7 +606,7 @@ function AddSenderInline({ onAdded }: { onAdded: () => void }) {
         variant="outline"
         onClick={() => setOpen(true)}
       >
-        + Add sender
+        {tr("Add Sender")}
       </Button>
     );
   }
@@ -621,13 +617,13 @@ function AddSenderInline({ onAdded }: { onAdded: () => void }) {
           <Input
             value={f.purpose}
             onChange={(e) => setF((s) => ({ ...s, purpose: e.target.value }))}
-            placeholder="e.g. Billing"
+            placeholder={tr("Billing")}
           />
         </Field>
         <Field
-          label="From Address"
+          label={tr("From Address")}
           required
-          hint="Must be a real mailbox on your domain."
+          about={tr("Must be a real mailbox on your domain.")}
         >
           <Input
             type="email"
@@ -636,7 +632,7 @@ function AddSenderInline({ onAdded }: { onAdded: () => void }) {
             placeholder="billing@yourco.cm"
           />
         </Field>
-        <Field label="From Name" required>
+        <Field label={tr("From Name")} required>
           <Input
             value={f.name}
             onChange={(e) => setF((s) => ({ ...s, name: e.target.value }))}
@@ -657,7 +653,7 @@ function AddSenderInline({ onAdded }: { onAdded: () => void }) {
           variant="outline"
           onClick={() => setOpen(false)}
         >
-          Cancel
+          {tr("Cancel")}
         </Button>
         <Button
           type="button"
@@ -668,7 +664,7 @@ function AddSenderInline({ onAdded }: { onAdded: () => void }) {
           }
           onClick={add}
         >
-          Add sender
+          {tr("Add Sender")}
         </Button>
       </div>
     </div>

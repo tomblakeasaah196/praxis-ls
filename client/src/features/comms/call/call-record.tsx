@@ -18,7 +18,7 @@ import { Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { useToast } from "@/components/ui/toast";
-import { useCanUseModule } from "@/lib/route-access";
+import { useCan } from "@/lib/route-access";
 import { LoadingRow } from "@/components/ui/states";
 import { ScreenError } from "@/components/connection/screen-error";
 import { Record360Header, Record360Page } from "@/components/record-360";
@@ -26,7 +26,9 @@ import * as api from "@/lib/smartcomm-api";
 import type { Call, CallRecordSide, CallTranscriptView } from "@/lib/smartcomm-api";
 import { myUserId } from "./call-session";
 import { CallSummaryEditor } from "./summary-draft";
-import { callDuration, callOutcome, clockOf, endReasonSentence, isConversation, peerOf } from "./call-labels";
+import {
+  callDuration, callOutcome, clockOf, endReasonSentence, isConversation, notConnectedSentence, peerOf,
+} from "./call-labels";
 import { CallStatePill } from "./call-state-pill";
 import { TranscriptConversation } from "./transcript-conversation";
 
@@ -35,15 +37,20 @@ export const CALLS_PATH = "/comms/calls";
 /**
  * The minutes with no transcript. A part that failed on both providers is
  * never retried automatically (owner decision O1); a settings administrator
- * can run it once more from here.
+ * who was on the call can run it once more from here. That is the server's
+ * rule (`POST …/rerun` needs MOD-70 edit and a participant, audit C2), so the
+ * button is drawn on the same two conditions and not for a reader of Settings.
  */
-function MissingMinutes({ callId, view, onRerun }: {
+function MissingMinutes({ callId, view, onCall, onRerun }: {
   callId: string;
   view: CallTranscriptView;
+  /** The reader is the caller or the person called. */
+  onCall: boolean;
   onRerun: () => void;
 }) {
   const toast = useToast();
-  const canRerun = useCanUseModule("MOD-70");
+  const can = useCan("MOD-70");
+  const canRerun = onCall && can("edit");
   const [queued, setQueued] = React.useState<string[]>([]);
   const gaps = view.gaps || [];
   if (!gaps.length) return null;
@@ -66,7 +73,7 @@ function MissingMinutes({ callId, view, onRerun }: {
         {gaps.map((g) => (
           <li key={`${g.side}-${g.from_s}`} className="flex flex-wrap items-center gap-2">
             <span>
-              {g.side === "caller" ? tr("Caller") : tr("Callee")} · {clockOf(g.from_s)}–{clockOf(g.to_s)}
+              {g.side === "caller" ? tr("Caller") : tr("Person Called")} · {clockOf(g.from_s)}–{clockOf(g.to_s)}
             </span>
             {canRerun && g.parts.map((n) => {
               const p = partOf(g.side, n);
@@ -75,7 +82,7 @@ function MissingMinutes({ callId, view, onRerun }: {
               return (
                 <Button key={n} size="sm" variant="outline" icon={null} disabled={done}
                   onClick={() => void rerun(g.side, n)}>
-                  {done ? tr("Queued") : tv("Re-run part {{n}}", { n })}
+                  {done ? tr("Queued") : tv("Re-run Part {{n}}", { n })}
                 </Button>
               );
             })}
@@ -87,7 +94,7 @@ function MissingMinutes({ callId, view, onRerun }: {
 }
 
 /** The attributed transcript, loaded when asked for. */
-function TranscriptSection({ callId }: { callId: string }) {
+function TranscriptSection({ callId, onCall }: { callId: string; onCall: boolean }) {
   const [open, setOpen] = React.useState(false);
   const [view, setView] = React.useState<CallTranscriptView | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -108,14 +115,13 @@ function TranscriptSection({ callId }: { callId: string }) {
       title={tr("Transcript")}
       action={
         <Button variant="outline" size="sm" icon={null} onClick={() => setOpen((o) => !o)}>
-          {open ? tr("Hide transcript") : tr("Show transcript")}
+          {open ? tr("Hide Transcript") : tr("Show Transcript")}
         </Button>
       }
     >
-      {!open && <p className="text-sm text-muted-foreground">{tr("Transcripts are long; open it when you need it.")}</p>}
       {open && error && <ScreenError message={error} what={tr("Transcript")} onRetry={load} />}
       {open && !error && !view && <LoadingRow />}
-      {open && view && <div className="mb-3"><MissingMinutes callId={callId} view={view} onRerun={load} /></div>}
+      {open && view && <div className="mb-3"><MissingMinutes callId={callId} view={view} onCall={onCall} onRerun={load} /></div>}
       {open && view && (
         view.sides.every((s) => !s.parts.length) ? (
           <p className="text-sm text-muted-foreground">{tr("No words were transcribed for this call.")}</p>
@@ -128,7 +134,7 @@ function TranscriptSection({ callId }: { callId: string }) {
             {view.sides.filter((s) => s.parts.length).map((s) => (
               <section key={s.side}>
                 <h3 className="text-sm font-semibold text-foreground">
-                  {s.side === "caller" ? tr("Caller") : tr("Callee")}
+                  {s.side === "caller" ? tr("Caller") : tr("Person Called")}
                   {s.name ? ` · ${s.name}` : ""}
                 </h3>
                 <div className="mt-1 space-y-1">
@@ -151,6 +157,13 @@ function TranscriptSection({ callId }: { callId: string }) {
   );
 }
 
+/** What the person called reads about the caller's summary (C8). */
+function calleeSummaryLine(status: Call["draft_status"]): string {
+  if (status === "SENT") return tr("The summary was sent to your conversation.");
+  if (status === "DISCARDED") return tr("The caller chose not to send a summary.");
+  return tr("The caller reviews and sends the summary; it appears in your conversation when they do.");
+}
+
 export function CallRecord({ callId, variant }: { callId: string; variant: "page" | "modal" }) {
   const [call, setCall] = React.useState<Call | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -171,7 +184,11 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
 
   const me = myUserId();
   const isCaller = call.caller_id === me;
+  const onCall = isCaller || call.callee_id === me;
   const peer = peerOf(call, me) || tr("Unknown");
+  // A call nobody answered has nothing to summarise or transcribe (C1): one
+  // line, no transcript, and no editor polling for a draft that never comes.
+  const notConnected = notConnectedSentence(call, isCaller);
   // A draft is shown whenever one exists: an old call whose only words came
   // from the retired browser capture is NO_RECORDING now, and still has one.
   const hasDraft = !!call.draft_status;
@@ -180,20 +197,28 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
   // Why the call ended, when nobody chose it (FN-2). Null for a hang-up.
   const endedSentence = endReasonSentence(call);
   const failedWithoutDraft = !hasDraft && call.transcription_state === "TRANSCRIPTION_FAILED";
+  const meta = [
+    dateTimeFmt(call.started_at),
+    callDuration(call.duration_seconds),
+    callOutcome(call, isCaller),
+    isCaller ? tr("You called") : tr("They called you"),
+  ];
 
   return (
     <div className="space-y-4">
-      {variant === "page" && (
+      {variant === "page" ? (
         <Record360Header
           title={tv("Call with {{name}}", { name: peer })}
-          pills={<CallStatePill state={call.transcription_state} />}
-          meta={[
-            dateTimeFmt(call.started_at),
-            callDuration(call.duration_seconds),
-            callOutcome(call, isCaller),
-            isCaller ? tr("You called") : tr("They called you"),
-          ]}
+          pills={notConnected ? null : <CallStatePill state={call.transcription_state} />}
+          meta={meta}
         />
+      ) : (
+        // The phone sheet's title is the name; the line under it is the same
+        // date, length and outcome the page's header carries (C8).
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm text-muted-foreground">{meta.filter(Boolean).join(" · ")}</p>
+          {!notConnected && <CallStatePill state={call.transcription_state} />}
+        </div>
       )}
       {endedSentence && <Callout tone="info">{endedSentence}</Callout>}
       <p className="text-sm">
@@ -201,11 +226,13 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
           to={`/comms?channel=${call.group_id}${isCaller && call.draft_status === "PENDING_REVIEW" ? `&summary=${call.call_id}` : ""}`}
           className="text-primary-ink hover:underline"
         >
-          {tr("Open the conversation")}
+          {tr("Open the Conversation")}
         </AccessLink>
       </p>
       <Panel title={tr("Call Summary")}>
-        {!recorded ? (
+        {notConnected ? (
+          <p className="text-sm text-muted-foreground">{notConnected}</p>
+        ) : !recorded ? (
           <p className="text-sm text-muted-foreground">
             {call.recording_declined_at
               ? tr("This call was answered without recording, so there is no summary.")
@@ -218,12 +245,10 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
         ) : isCaller ? (
           <CallSummaryEditor callId={callId} onChanged={load} />
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {tr("The caller reviews and sends the summary; it appears in your conversation when they do.")}
-          </p>
+          <p className="text-sm text-muted-foreground">{calleeSummaryLine(call.draft_status)}</p>
         )}
       </Panel>
-      {recorded && <TranscriptSection callId={callId} />}
+      {recorded && !notConnected && <TranscriptSection callId={callId} onCall={onCall} />}
     </div>
   );
 }

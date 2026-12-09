@@ -53,19 +53,19 @@ describe("the 'Allow this device to ring' prompt", () => {
   it("asks a person who can take calls on a device that cannot ring closed, and the button asks the browser", async () => {
     M.status = status({ permission: "default", subscribed: false, endpoint: null });
     await renderPrompt(true);
-    const allow = await screen.findByRole("button", { name: "Allow calls to ring here" });
+    const allow = await screen.findByRole("button", { name: "Allow Calls to Ring Here" });
     await act(async () => {
       fireEvent.click(allow);
     });
     expect(M.enable).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Allow this device to ring for calls" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Allow This Device to Ring for Calls" })).toBeNull());
   });
 
   it("on an iPhone in the browser it explains Add to Home Screen instead of a button that cannot work", async () => {
     M.status = status({ permission: "unsupported", subscribed: null, endpoint: null, ios: true });
     await renderPrompt(true);
     expect(await screen.findByText(/Add to Home Screen/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Allow calls to ring here" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Allow Calls to Ring Here" })).toBeNull();
   });
 
   it("says nothing to someone who cannot take calls, or on a device that already rings", async () => {
@@ -85,7 +85,7 @@ describe("the 'Allow this device to ring' prompt", () => {
   it("'Not now' is remembered on this device", async () => {
     M.status = status({ permission: "default", subscribed: false, endpoint: null });
     await renderPrompt(true);
-    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not Now" }));
     expect(localStorage.getItem("praxis.call-ring-prompt-dismissed")).toBe("1");
   });
 });
@@ -132,7 +132,7 @@ describe("This Device (Settings → Calls)", () => {
     expect(screen.getByText("Not allowed yet")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
     expect(screen.getByText("Silent until you tap the page")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Tap to enable ring sound" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tap to Enable Ring Sound" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Send a test ring" }) as HTMLButtonElement).disabled).toBe(true);
   });
 

@@ -18,7 +18,7 @@
 
 jest.mock("../../src/middleware/feature-gate", () => ({
   ...jest.requireActual("../../src/middleware/feature-gate"),
-  // The flag is somebody else's gate (mail-feature-gating.test.js pins that the
+  // The flag is somebody else's gate (mail-feature-gating.test.js pins it on
   // route carries it); here it only has to let the request through.
   requireFeature: () => (_req, _res, next) => next(),
 }));
@@ -33,7 +33,6 @@ const { BULK_OP_ACTION, FALLBACK, bulkOpAction } = require("../../src/modules/ma
 const { ACTION_COLUMN } = require("../../src/middleware/rbac");
 
 const THREAD = "11111111-1111-4111-8111-111111111111";
-const LABEL = "22222222-2222-4222-8222-222222222222";
 
 /** A `permission` row for MOD-72 with exactly these columns on. */
 const grant = (cols) => ({
@@ -50,7 +49,6 @@ const body = (op) => ({
   ids: [THREAD],
   op,
   ...(op === "move" ? { folder: "ARCHIVE" } : {}),
-  ...(op === "label" || op === "unlabel" ? { label_id: LABEL } : {}),
 });
 
 const route = router.stack.find((l) => l.route && l.route.path === "/threads/bulk" && l.route.methods.post).route;
@@ -94,7 +92,8 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-const ORGANISING_OPS = ["read", "unread", "star", "unstar", "move", "label", "unlabel"];
+// Labels were removed from Mail (Smart Comms audit M7), so their two verbs went too.
+const ORGANISING_OPS = ["read", "unread", "star", "unstar", "move"];
 
 describe("a role with edit and no delete", () => {
   it("is refused a bulk delete for ever", async () => {
@@ -191,7 +190,7 @@ describe("the op-to-grant map", () => {
 
   it("reads the verbs the validator accepts, or this suite proves nothing", () => {
     expect(VALIDATOR_OPS).toContain("delete");
-    expect(VALIDATOR_OPS.length).toBeGreaterThanOrEqual(8);
+    expect(VALIDATOR_OPS.length).toBeGreaterThanOrEqual(6);
   });
 
   it("classifies every verb the validator accepts, so none reaches the fallback unseen", () => {

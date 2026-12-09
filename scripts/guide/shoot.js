@@ -380,6 +380,7 @@ async function prepareGround(spec, ctx) {
 async function takeOne(browser, ctx, item, spec, device) {
   const phone = device === "phone";
   const prepared = await prepareGround(spec, ctx);
+  await ctx.ground.steady();
   const context = await browser.newContext({
     ...DEVICES[device],
     userAgent: UA[device],
@@ -496,6 +497,7 @@ async function main() {
     await ground.ensureCast({ log: console.warn });
     await ground.ensureSandboxData(console.warn);
     await ground.ensureWorkspaceData(console.warn);
+    await ground.ensureCommsData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

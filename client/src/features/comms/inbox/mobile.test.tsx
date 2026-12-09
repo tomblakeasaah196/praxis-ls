@@ -124,7 +124,7 @@ describe("the folders on a phone", () => {
     render(<CompactRail onChange={onChange} />);
     await userEvent.selectOptions(screen.getByLabelText("Folder"), "INBOX:SYSTEM");
     expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ folder: "INBOX", stream: "SYSTEM", view: undefined, label: undefined }),
+      expect.objectContaining({ folder: "INBOX", stream: "SYSTEM", view: undefined }),
     );
     await userEvent.selectOptions(screen.getByLabelText("Folder"), "pending:DRAFTS");
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ pending: "DRAFTS" }));

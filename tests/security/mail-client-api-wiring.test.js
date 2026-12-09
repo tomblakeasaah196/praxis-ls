@@ -69,7 +69,6 @@ const GRANDFATHERED = new Map(
     /* Endpoints ahead of their screen. */
     getDraft:
       "the Drafts list opens the row it already has, so nothing re-fetches by id",
-    deleteLabel: "labels can be created and listed; no delete affordance yet",
     updateSender: "the senders tab is read-only today",
     addCatalogueEntry: "the mailbox catalogue is read-only today",
     toggleCatalogueEntry: "the mailbox catalogue is read-only today",

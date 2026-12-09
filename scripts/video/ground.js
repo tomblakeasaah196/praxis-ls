@@ -889,4 +889,489 @@ async function resetMyHrTakes(log = console.warn, { day = WORKSPACE_DAY } = {}) 
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+/**
+ * Smart Comms for the cast (Smart Comms chapter and videos, 09/12/2026): what a working morning leaves
+ * in Chat, Calls, Mail, the Client Inbox and Email Setup, dated around the pictures' 01/12/2026 10:00.
+ *
+ * Chat, Calls and Mail are the LIVE ones in LIVE and TEST alike (owner, 08/12/2026), so they are written
+ * on the live side; the Client Inbox follows the mode, so its messages are written in TEST. Written as
+ * rows, not through the services: the services tell people (push, email, the bell) and nothing may leave
+ * this machine. Nothing here signs in to a mail server: the mailboxes are marked connected and their
+ * mail is laid down as if a sync had brought it. Loaded once: a live side that already has the
+ * "Kribi Imports" group is left alone.
+ *
+ * Josiane, the administrator, is given Approve on Mail, edit on Settings and create on Email Setup as
+ * her own extra access, as a tenant would for the person who runs its mail.
+ */
+const TRUCK_CALL_ID = "5c0a11ed-7e1e-4c00-8a11-0000000c0101";
+/** The truck call's summary as the transcription wrote it: what a take that edits and sends it is put back to. */
+const TRUCK_SUMMARY = {
+  text: "The telex release for the Kribi container has arrived. A truck is booked for Thursday at 07:00, and the client is to be told the time.",
+  keyPoints: [
+    { text: "I have a truck from Transports Wouri for Thursday at seven.", raised_by: "caller" },
+    { text: "Make sure the driver has the delivery order.", raised_by: "callee" },
+  ],
+  followUps: (day) => [
+    { text: "I will send the client the time this morning.", owner: "caller", due: day },
+    { text: "Ask Serge to confirm the deposit is in before the truck leaves.", owner: "caller", due: null },
+  ],
+};
+
+/**
+ * The moment the comms morning is "now" for: 10:00 on the day it was loaded for, or wherever a video moved it.
+ * The Kribi group is made at 08:30 three days before, so the anchor is read back from it.
+ */
+async function commsAnchor(c) {
+  const { rows } = await c.query(
+    "SELECT created_at + interval '3 days 1 hour 30 minutes' AS at FROM comms_group WHERE name = 'Kribi Imports' LIMIT 1",
+  );
+  return rows[0] ? new Date(rows[0].at) : null;
+}
+
+/** The sample conversations of the comms morning: the Kribi group and the five direct ones. */
+async function commsGroups(live, people) {
+  const { brice, nadege, carine, serge, patrick } = people;
+  return (await live.query(
+    `SELECT g.group_id FROM comms_group g WHERE g.name = 'Kribi Imports'
+     UNION
+     SELECT g.group_id FROM comms_group g
+       JOIN comms_member x ON x.group_id = g.group_id JOIN comms_member y ON y.group_id = g.group_id
+      WHERE g.kind = 'DIRECT' AND (x.user_id, y.user_id) IN (($1::uuid, $2::uuid), ($3::uuid, $1::uuid), ($4::uuid, $1::uuid), ($5::uuid, $2::uuid))`,
+    [brice.user_id, nadege.user_id, carine.user_id, serge.user_id, patrick.user_id],
+  )).rows.map((r) => r.group_id);
+}
+
+/**
+ * Move every time of the comms morning (live chat, calls and mail; TEST client messages) so that its
+ * 10:00 falls on `anchor`. A picture puts it on 01/12/2026; a video, filmed on the real clock, on a few
+ * minutes ago, so "12m" in a list and the times in a conversation agree with the clock on screen.
+ */
+async function moveCommsMorning(live, people, anchor) {
+  const from = await commsAnchor(live);
+  if (!from) return;
+  const secs = Math.round((anchor.getTime() - from.getTime()) / 1000);
+  if (Math.abs(secs) < 30) return;
+  const by = (col) => `${col} = ${col} + make_interval(secs => $2)`;
+  const groups = await commsGroups(live, people);
+  const calls = "SELECT call_id FROM comms_call WHERE group_id = ANY($1)";
+  const mail = "SELECT email_connection_id FROM email_connection WHERE imap_host = 'mail.smartls.test'";
+  await live.query(`UPDATE comms_group SET ${by("created_at")}, ${by("updated_at")} WHERE group_id = ANY($1)`, [groups, secs]);
+  await live.query(`UPDATE comms_member SET ${by("joined_at")}, ${by("last_read_at")}, ${by("last_delivered_at")} WHERE group_id = ANY($1)`, [groups, secs]);
+  await live.query(`UPDATE comms_message SET ${by("created_at")} WHERE group_id = ANY($1)`, [groups, secs]);
+  await live.query(
+    `UPDATE comms_call SET ${["started_at", "connected_at", "ended_at", "created_at", "updated_at", "finalised_at"].map(by).join(", ")} WHERE group_id = ANY($1)`,
+    [groups, secs],
+  );
+  await live.query(`UPDATE comms_call_summary SET ${by("created_at")}, ${by("updated_at")} WHERE call_id IN (${calls})`, [groups, secs]);
+  await live.query(`UPDATE comms_call_transcript SET ${by("created_at")} WHERE call_id IN (${calls})`, [groups, secs]);
+  // The follow-up due "this morning" is due on the anchor's day.
+  await live.query(
+    `UPDATE comms_call_summary SET follow_ups = jsonb_set(follow_ups, '{0,due}', to_jsonb(to_char($2::timestamptz AT TIME ZONE 'Africa/Douala', 'YYYY-MM-DD')))
+      WHERE call_id = $1 AND jsonb_array_length(follow_ups) > 0`,
+    [TRUCK_CALL_ID, anchor.toISOString()],
+  );
+  await live.query(
+    `UPDATE email_thread SET ${["first_message_at", "last_message_at", "created_at", "updated_at"].map(by).join(", ")}
+      WHERE email_connection_id IN (${mail}) AND $1::int IS NOT NULL`,
+    [0, secs],
+  );
+  await live.query(`UPDATE email_message SET ${by("received_at")}, ${by("created_at")} WHERE email_connection_id IN (${mail}) AND $1::int IS NOT NULL`, [0, secs]);
+  await live.query(
+    `UPDATE email_message_state SET ${by("read_at")}
+      WHERE email_message_id IN (SELECT email_message_id FROM email_message WHERE email_connection_id IN (${mail})) AND $1::int IS NOT NULL`,
+    [0, secs],
+  );
+  const test = await tenantClient(SLUG, "sandbox");
+  try {
+    await test.query(
+      `UPDATE client_message SET ${by("created_at")}, ${by("staff_read_at")}
+        WHERE created_at >= $1::timestamptz - interval '3 days' AND created_at <= $1::timestamptz AND author_email::text LIKE '%.test'`,
+      [from.toISOString(), secs],
+    );
+  } finally {
+    await test.end();
+  }
+}
+
+/**
+ * Take away what a video's takes did to the comms morning, before it is moved again: every message sent
+ * after the morning's 10:00 in its conversations (a reply, the posted call summary), a direct
+ * conversation Brice opened with Patrick, the call summary back to waiting for review, and the TEST
+ * client replies. Mail is read-only in the takes and comes back unread through ensureCommsData.
+ */
+async function resetCommsTakes(log = console.warn) {
+  const live = await tenantClient(SLUG, "live");
+  let from = null;
+  try {
+    const people = {};
+    for (const key of ["brice", "nadege", "carine", "serge", "patrick"])
+      people[key] = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = lower($1)", [emailOf(key)])).rows[0];
+    from = await commsAnchor(live);
+    if (!from) return;
+    const groups = await commsGroups(live, people);
+    await live.query("BEGIN");
+    await live.query(
+      `UPDATE comms_call_summary SET draft_status = 'PENDING_REVIEW', sent_message_id = NULL, update_message_id = NULL, update_available = false,
+              summary_text = $2, key_points = $3, follow_ups = $4, language = 'en'
+        WHERE call_id = $1`,
+      [TRUCK_CALL_ID, TRUCK_SUMMARY.text, JSON.stringify(TRUCK_SUMMARY.keyPoints),
+        JSON.stringify(TRUCK_SUMMARY.followUps(new Date(from.getTime() + 3600 * 1000).toISOString().slice(0, 10)))],
+    );
+    const gone = await live.query("DELETE FROM comms_message WHERE group_id = ANY($1) AND created_at > $2", [groups, from.toISOString()]);
+    // Brice and Patrick have no conversation in the morning: one a take started goes, with what is in it.
+    const opened = (await live.query(
+      `SELECT g.group_id FROM comms_group g
+         JOIN comms_member x ON x.group_id = g.group_id AND x.user_id = $1
+         JOIN comms_member y ON y.group_id = g.group_id AND y.user_id = $2
+        WHERE g.kind = 'DIRECT'`,
+      [people.brice.user_id, people.patrick.user_id],
+    )).rows.map((r) => r.group_id);
+    if (opened.length) {
+      await live.query("DELETE FROM comms_message WHERE group_id = ANY($1)", [opened]);
+      await live.query("DELETE FROM comms_member WHERE group_id = ANY($1)", [opened]);
+      await live.query("DELETE FROM comms_group WHERE group_id = ANY($1)", [opened]);
+    }
+    await live.query("UPDATE comms_member SET is_muted = false WHERE group_id = ANY($1)", [groups]);
+    await live.query("DELETE FROM comms_reaction WHERE message_id IN (SELECT message_id FROM comms_message WHERE group_id = ANY($1))", [groups]);
+    // A reply typed and closed is kept as a draft: the morning has none.
+    await live.query("DELETE FROM email_draft WHERE email_connection_id IN (SELECT email_connection_id FROM email_connection WHERE imap_host = 'mail.smartls.test')");
+    await live.query("COMMIT");
+    log(`comms takes undone: ${gone.rowCount} message(s), ${opened.length} conversation(s)`);
+  } catch (e) {
+    await live.query("ROLLBACK").catch(() => null);
+    throw e;
+  } finally {
+    await live.end();
+  }
+  const test = await tenantClient(SLUG, "sandbox");
+  try {
+    // An answer typed in a take: the morning's own answer is the day before its 10:00.
+    // A reply sent from the screen carries its author's user, not an address.
+    await test.query("DELETE FROM client_message WHERE direction = 'STAFF' AND created_at > $1", [from.toISOString()]);
+  } finally {
+    await test.end();
+  }
+}
+
+async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY, anchor = new Date(`${day}T10:00:00+01:00`) } = {}) {
+  // A time of the morning, `hhmm` on the anchor's day (10:00 is the anchor), `offset` days before or after.
+  const at = (hhmm, offset = 0) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return new Date(anchor.getTime() + ((h * 60 + m - 600) * 60 + offset * 86400) * 1000).toISOString();
+  };
+  day = new Date(anchor.getTime() + 3600 * 1000).toISOString().slice(0, 10);
+  const live = await tenantClient(SLUG, "live");
+  const people = {};
+  try {
+    for (const key of Object.keys(CAST)) {
+      const { rows } = await live.query("SELECT user_id, full_name FROM app_user WHERE lower(email::text) = lower($1)", [emailOf(key)]);
+      if (!rows[0]) throw new Error(`${emailOf(key)} has no login: run the prepare step first.`);
+      people[key] = rows[0];
+    }
+    const { brice, nadege, carine, serge, patrick, josiane } = people;
+
+    // Josiane's own extra access, on both sides (Email Setup follows the mode).
+    for (const schema of ["live", "sandbox"]) {
+      await live.query(`SET search_path = ${schema}, public`);
+      let role = (await live.query("SELECT role_id FROM role WHERE personal_user_id = $1", [josiane.user_id])).rows[0];
+      if (!role) {
+        role = (await live.query(
+          `INSERT INTO role (code, name, description, is_system, personal_user_id) VALUES ($1, $2, $3, false, $4) RETURNING role_id`,
+          [`PERSONAL_${josiane.user_id.replace(/-/g, "").slice(0, 16).toUpperCase()}`, `Own access: ${josiane.full_name}`,
+            "Access given to this one person on top of their roles.", josiane.user_id],
+        )).rows[0];
+      }
+      await live.query("INSERT INTO user_role (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [josiane.user_id, role.role_id]);
+      for (const [mod, flags] of [["MOD-72", "can_read, can_create, can_update, can_approve"], ["MOD-70", "can_read, can_update"], ["MOD-64S", "can_read, can_create, can_update"]]) {
+        const cols = flags.split(", ");
+        await live.query(
+          `INSERT INTO permission (role_id, module_key, ${flags}) VALUES ($1, $2, ${cols.map(() => "true").join(", ")})
+           ON CONFLICT (role_id, module_key) DO UPDATE SET ${cols.map((c) => `${c} = true`).join(", ")}`,
+          [role.role_id, mod],
+        );
+      }
+    }
+    await live.query("SET search_path = live, public");
+
+    const seeded = await live.query("SELECT 1 FROM comms_group WHERE name = 'Kribi Imports' LIMIT 1");
+    // Loaded for another moment (pictures are 10:00 on 01/12/2026, a video is filmed on the real clock):
+    // move the whole morning, every time in it, so its 10:00 is the anchor asked for.
+    if (seeded.rows[0]) await moveCommsMorning(live, people, anchor);
+    if (!seeded.rows[0]) {
+    log("LIVE data: a morning of chat, calls and mail for the cast");
+    await live.query("BEGIN"); // all of it or none, so a failed load is simply run again
+
+    // ── Chat ──
+    const group = async (kind, name, creator, members, created) => {
+      const g = (await live.query(
+        `INSERT INTO comms_group (name, kind, created_by, created_at, updated_at) VALUES ($1, $2, $3, $4, $4) RETURNING group_id`,
+        [name, kind, creator.user_id, created],
+      )).rows[0];
+      for (const m of members)
+        await live.query(
+          `INSERT INTO comms_member (group_id, user_id, member_role, joined_at, last_read_at, last_delivered_at)
+           VALUES ($1, $2, $3, $4, $4, $4)`,
+          [g.group_id, m.user_id, m === creator ? "OWNER" : "MEMBER", created],
+        );
+      return g.group_id;
+    };
+    const say = async (groupId, who, when, body, replyTo = null) => (await live.query(
+      `INSERT INTO comms_message (group_id, sender_user_id, body, created_at, reply_to_message_id, delivery)
+       VALUES ($1, $2, $3, $4, $5, 'READ') RETURNING message_id`,
+      [groupId, who.user_id, body, when, replyTo],
+    )).rows[0].message_id;
+    // Everyone has read up to `when`, except who is named in `unreadFor`.
+    const readUpTo = async (groupId, when, unreadFor = []) => {
+      await live.query("UPDATE comms_member SET last_read_at = $2, last_delivered_at = $2 WHERE group_id = $1", [groupId, when]);
+      for (const p of unreadFor) await live.query("UPDATE comms_member SET last_read_at = $3 WHERE group_id = $1 AND user_id = $2", [groupId, p.user_id, at("08:00", -1)]);
+    };
+
+    const kribi = await group("DEPARTMENT", "Kribi Imports", brice, [brice, nadege, carine, serge], at("08:30", -3));
+    await say(kribi, brice, at("08:05"), "Morning all. Kribi container for today: customs inspection, duties, then the truck.");
+    await say(kribi, carine, at("08:12"), "The customs inspection is booked for 11:00 at the terminal.");
+    const duty = await say(kribi, serge, at("09:20"), "Duties are paid. The receipt is in the file.");
+    await say(kribi, nadege, at("09:41"), "Thanks Serge. Brice, can we deliver on Thursday?", duty);
+    await say(kribi, carine, at("09:48"), "If the inspection is clear by noon, yes.");
+    await readUpTo(kribi, at("09:48"), [brice]);
+    await live.query("UPDATE comms_member SET last_read_at = $3 WHERE group_id = $1 AND user_id = $2", [kribi, brice.user_id, at("09:30")]);
+    await live.query("UPDATE comms_member SET is_pinned = true WHERE group_id = $1 AND user_id = $2", [kribi, brice.user_id]);
+
+    const withNadege = await group("DIRECT", "Direct", brice, [brice, nadege], at("09:00", -20));
+    await say(withNadege, nadege, at("17:40", -1), "Brice, has the shipping line sent the telex release for the Kribi container?");
+    await say(withNadege, brice, at("17:52", -1), "Not yet. I chased them this afternoon, they promise it tomorrow morning.");
+    await say(withNadege, nadege, at("08:47"), "Any news on the telex release?");
+    await say(withNadege, brice, at("09:05"), "It came in at 9:00. I am booking the truck for Thursday morning.");
+    await say(withNadege, nadege, at("09:06"), "Perfect, thank you. Call me when you have the truck.");
+    await readUpTo(withNadege, at("09:06"));
+
+    const withCarine = await group("DIRECT", "Direct", carine, [carine, brice], at("09:00", -30));
+    await say(withCarine, carine, at("14:10", -1), "Can I take your forklift slot at 15:00? Mine moved to tomorrow.");
+    await say(withCarine, brice, at("14:12", -1), "Yes, take it.");
+    await readUpTo(withCarine, at("14:12", -1));
+
+    const withSerge = await group("DIRECT", "Direct", serge, [serge, brice], at("09:00", -40));
+    await say(withSerge, serge, at("09:25"), "The deposit for the Kribi file is paid. You can release the delivery order.");
+    await readUpTo(withSerge, at("09:25"), [brice]);
+
+    const withPatrick = await group("DIRECT", "Direct", patrick, [patrick, nadege], at("09:00", -50));
+    await say(withPatrick, patrick, at("07:58"), "Nadège, please send me the week's arrivals before the 10:00 meeting.");
+    await say(withPatrick, nadege, at("08:20"), "Sent to your mail just now.");
+    await readUpTo(withPatrick, at("08:20"));
+
+    // ── Calls ──
+    const call = (groupId, caller, callee, status, start, seconds, extra = {}) => live.query(
+      `INSERT INTO comms_call (call_id, group_id, caller_id, callee_id, status, started_at, connected_at, ended_at, duration_seconds,
+                               end_reason, transcription_state, summary_language, created_at, updated_at, finalised_at)
+       VALUES (COALESCE($12::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'en', $5, $5, $11) RETURNING call_id`,
+      [groupId, caller.user_id, callee.user_id, status, start,
+        seconds !== null ? start : null,
+        new Date(new Date(start).getTime() + (seconds || 30) * 1000).toISOString(),
+        seconds, extra.end_reason || (status === "ENDED" ? "hangup" : status === "NO_ANSWER" ? "no_answer" : null),
+        extra.transcription_state || null, extra.transcription_state ? start : null, extra.id || null],
+    ).then((r) => r.rows[0].call_id);
+
+    // A fixed id, so a picture can open this call's record directly (doc/manual/smart-comms.md).
+    const truckCall = await call(withNadege, brice, nadege, "ENDED", at("09:12"), 252, { transcription_state: "CERTIFIED", id: TRUCK_CALL_ID });
+    const lines = [
+      ["caller", "Nadège, the telex release is in. I have a truck from Transports Wouri for Thursday at seven."],
+      ["callee", "Good. Make sure the driver has the delivery order, and tell the client the time."],
+      ["caller", "I will send the client the time this morning, and the delivery order goes with the driver."],
+      ["callee", "And ask Serge to confirm the deposit is in before the truck leaves."],
+    ];
+    for (const [i, [side, text]] of lines.entries())
+      await live.query(
+        `INSERT INTO comms_call_transcript (call_id, side, part_index, text, language, provider, certified, created_at)
+         VALUES ($1, $2, $3, $4, 'en', 'groq', true, $5)`,
+        [truckCall, side, Math.floor(i / 2) + 1, text, at("09:17")],
+      );
+    await live.query(
+      `INSERT INTO comms_call_summary (call_id, summary_text, key_points, follow_ups, language, provenance, draft_status, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, 'en', 'groq', 'PENDING_REVIEW', $5, $5)`,
+      [truckCall, TRUCK_SUMMARY.text, JSON.stringify(TRUCK_SUMMARY.keyPoints), JSON.stringify(TRUCK_SUMMARY.followUps(day)), at("09:18")],
+    );
+    await call(withCarine, carine, brice, "NO_ANSWER", at("16:40", -1), null);
+    const dutyCall = await call(withSerge, serge, brice, "ENDED", at("11:05", -1), 134, { transcription_state: "CERTIFIED" });
+    await live.query(
+      `INSERT INTO comms_call_summary (call_id, summary_text, key_points, follow_ups, language, provenance, draft_status, created_at, updated_at)
+       VALUES ($1, $2, '[]'::jsonb, '[]'::jsonb, 'en', 'groq', 'SENT', $3, $3)`,
+      [dutyCall, "Serge confirmed the customs duties for the Kribi file will be paid this afternoon.", at("11:10", -1)],
+    );
+    await call(withNadege, nadege, brice, "DECLINED", at("16:05", -2), null, { end_reason: "declined" });
+
+    // ── Mail: Nadège's own mailbox, and the team's operations address ──
+    const mailbox = async (email, name, owner, kind, lastSync) => (await live.query(
+      `INSERT INTO email_connection (email_address, provider, display_name, imap_host, imap_port, imap_secure, smtp_host, smtp_port,
+                                     smtp_secure, auth_user, status, last_sync_at, last_success_at, owner_user_id, is_default, kind,
+                                     visibility, created_at, updated_at)
+       VALUES ($1::text, 'imap_smtp', $2, 'mail.smartls.test', 993, true, 'mail.smartls.test', 465, true, $1::text, 'CONNECTED', $3, $3, $4, $5, $6, $7, $3, $3)
+       RETURNING email_connection_id`,
+      [email, name, lastSync, owner ? owner.user_id : null, kind === "PERSONAL", kind, kind === "PERSONAL" ? "PRIVATE" : "TEAM"],
+    )).rows[0].email_connection_id;
+    const mine = await mailbox(emailOf("nadege"), "Nadège Tchouameni", nadege, "PERSONAL", at("09:55"));
+    const ops = await mailbox("operations@smartls.test", "Operations", null, "SHARED", at("09:50"));
+    for (const [p, r] of [[nadege, "MANAGER"], [brice, "AGENT"], [carine, "AGENT"], [josiane, "MANAGER"]])
+      await live.query(
+        "INSERT INTO email_connection_member (email_connection_id, user_id, member_role, granted_by, granted_at) VALUES ($1, $2, $3, $4, $5)",
+        [ops, p.user_id, r, josiane.user_id, at("09:00", -10)],
+      );
+    let n = 0;
+    const thread = async (conn, subject, { stream = "HUMAN", reason = null, messages, readBy = [], starredBy = [] }) => {
+      n += 1;
+      const first = messages[0].at;
+      const last = messages[messages.length - 1].at;
+      const parts = [...new Set(messages.flatMap((m) => [m.from, ...(m.to ? [m.to] : [])]))];
+      const t = (await live.query(
+        `INSERT INTO email_thread (email_connection_id, thread_key, subject, participants, message_count, has_attachment, stream,
+                                   stream_reason, first_message_at, last_message_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, false, $6, $7, $8, $9, $8, $9) RETURNING email_thread_id`,
+        [conn, `film-${n}`, subject, parts, messages.length, stream, reason, first, last],
+      )).rows[0].email_thread_id;
+      for (const [i, m] of messages.entries()) {
+        const id = (await live.query(
+          `INSERT INTO email_message (email_thread_id, email_connection_id, external_message_id, message_id_header, direction, folder,
+                                      provider_folder, from_address, from_name, to_address, subject, body_html, body_text, body_preview,
+                                      received_at, created_at, has_attachment, auth_verdict, sent_via, origin_user_id)
+           VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, false, $15, $16, $17) RETURNING email_message_id`,
+          [t, conn, `<film-${n}-${i}@smartls.test>`, m.out ? "OUT" : "IN", m.out ? "SENT" : m.folder || "INBOX", m.out ? "Sent" : "INBOX",
+            m.from, m.fromName, m.to ? [m.to] : null, i ? `Re: ${subject}` : subject,
+            m.body.split("\n\n").map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join(""), m.body, m.body.slice(0, 140), m.at,
+            m.out ? null : m.verdict || "VERIFIED", m.out ? "PRAXIS" : null, m.out ? nadege.user_id : null],
+        )).rows[0].email_message_id;
+        for (const p of readBy) await live.query("INSERT INTO email_message_state (email_message_id, user_id, is_read, read_at) VALUES ($1, $2, true, $3) ON CONFLICT DO NOTHING", [id, p.user_id, m.at]);
+        if (i === messages.length - 1)
+          for (const p of starredBy) await live.query(
+            "INSERT INTO email_message_state (email_message_id, user_id, is_read, is_starred) VALUES ($1, $2, true, true) ON CONFLICT (email_message_id, user_id) DO UPDATE SET is_starred = true",
+            [id, p.user_id],
+          );
+      }
+      return t;
+    };
+    const client = "Estelle Ngo Bikai";
+    const clientAt = "estelle.ngobikai@mont-febe.test";
+    await thread(mine, "Deposit invoice: please confirm before Friday", { messages: [
+      { from: clientAt, fromName: client, to: emailOf("nadege"), at: at("09:32"),
+        body: "Good morning Nadège,\n\nWe have received the deposit invoice for the Kribi container. Can you confirm the amount of 3 781 500 XAF before Friday, so that our finance team can pay it?\n\nThank you,\nEstelle Ngo Bikai\nPurchasing, Brasseries Mont Fébé" },
+    ] });
+    await thread(mine, "Container pickup confirmed: Douala to Bassa", { readBy: [nadege], starredBy: [nadege], messages: [
+      { from: "operations@transit-wouri.test", fromName: "Transit Wouri", to: emailOf("nadege"), at: at("08:15"),
+        body: "Hello,\n\nWe confirm the pickup of container MSCU4471820 on Thursday at 07:00 at the Douala terminal, for delivery to Bassa.\n\nThe driver will carry the delivery order.\n\nTransit Wouri, Operations" },
+    ] });
+    await thread(mine, "Kribi container: telex release", { readBy: [nadege], messages: [
+      { out: true, from: emailOf("nadege"), fromName: "Nadège Tchouameni", to: "docs@oceanline.test", at: at("16:20", -1),
+        body: "Hello,\n\nCould you send the telex release for the Kribi container today? Our client wants to collect on Thursday.\n\nBest regards,\nNadège Tchouameni" },
+      { from: "docs@oceanline.test", fromName: "Ocean Line Documentation", to: emailOf("nadege"), at: at("08:58"),
+        body: "Dear Nadège,\n\nPlease find the telex release confirmed for the container. It is effective at the terminal from today.\n\nOcean Line Documentation" },
+    ] });
+    await thread(mine, "Customs declaration DLA-IMP-2026-0142: documents received", { readBy: [nadege], messages: [
+      { from: "declarations@customs-broker.test", fromName: "Customs Broker Desk", to: emailOf("nadege"), at: at("15:02", -1),
+        body: "Good afternoon,\n\nWe have received the commercial invoice and the packing list for declaration DLA-IMP-2026-0142. The inspection is booked for tomorrow at 11:00.\n\nCustoms Broker Desk" },
+    ] });
+    await thread(mine, "Vessel arrival notice: MSC KRIBI, ETA 03/12/2026", { stream: "SYSTEM", reason: "The sending system marked it as automated.", messages: [
+      { from: "no-reply@carrier-notices.test", fromName: "Carrier Notices", to: emailOf("nadege"), at: at("06:00"),
+        body: "Automated notice. Vessel MSC KRIBI, voyage 248E, is expected at Douala on 03/12/2026 at 14:00." },
+    ] });
+    await thread(mine, "Week's arrivals", { readBy: [nadege], messages: [
+      { out: true, from: emailOf("nadege"), fromName: "Nadège Tchouameni", to: emailOf("patrick"), at: at("08:19"),
+        body: "Patrick,\n\nHere are this week's arrivals: two containers at Douala on Wednesday and the Kribi container on Thursday.\n\nNadège" },
+    ] });
+    await thread(ops, "Booking request: two 40ft containers to Ngaoundéré", { messages: [
+      { from: "logistics@sodecoton-sample.test", fromName: "Paul Abanda", to: "operations@smartls.test", at: at("09:10"),
+        body: "Hello,\n\nWe need two 40ft containers moved from Douala to Ngaoundéré next week. Can you send us a quote?\n\nPaul Abanda" },
+    ] });
+    await live.query("COMMIT");
+    }
+    // A picture taken earlier opened these conversations and that mail, which read them; put back
+    // what is unread at 10:00, so every retake shows the same morning.
+    const pair = async (a, b) => (await live.query(
+      `SELECT g.group_id FROM comms_group g
+         JOIN comms_member x ON x.group_id = g.group_id AND x.user_id = $1
+         JOIN comms_member y ON y.group_id = g.group_id AND y.user_id = $2
+        WHERE g.kind = 'DIRECT' LIMIT 1`, [a.user_id, b.user_id])).rows[0].group_id;
+    const unread = (groupId, who, since) => live.query("UPDATE comms_member SET last_read_at = $3 WHERE group_id = $1 AND user_id = $2", [groupId, who.user_id, since]);
+    // The folders a first sync would have found, so the folder rail is not empty.
+    for (const address of [emailOf("nadege"), "operations@smartls.test"])
+      for (const [canonical, pathName] of [["INBOX", "INBOX"], ["SENT", "Sent"], ["DRAFTS", "Drafts"], ["ARCHIVE", "Archive"], ["SPAM", "Junk"], ["TRASH", "Trash"]])
+        await live.query(
+          `INSERT INTO email_folder (email_connection_id, canonical, provider_path, display_name, is_syncable, last_sync_at)
+           SELECT email_connection_id, $2, $3, $3, true, last_sync_at FROM email_connection WHERE email_address = $1::text
+           ON CONFLICT DO NOTHING`,
+          [address, canonical, pathName],
+        );
+    const kribiId = (await live.query("SELECT group_id FROM comms_group WHERE name = 'Kribi Imports' LIMIT 1")).rows[0].group_id;
+    await unread(kribiId, brice, at("09:30"));
+    await unread(await pair(brice, serge), brice, at("08:00", -1));
+    await unread(await pair(brice, carine), brice, at("14:12", -1));
+    await live.query(
+      `DELETE FROM email_message_state s USING email_message m, email_thread t
+        WHERE s.email_message_id = m.email_message_id AND m.email_thread_id = t.email_thread_id
+          AND t.thread_key IN ('film-1', 'film-7')`,
+    );
+  } catch (e) {
+    await live.query("ROLLBACK");
+    throw e;
+  } finally {
+    await live.end();
+  }
+
+  // ── Client Inbox, in TEST ──
+  const test = await tenantClient(SLUG, "sandbox");
+  try {
+    const seeded = await test.query("SELECT 1 FROM client_message LIMIT 1");
+    if (seeded.rows[0]) {
+      // Opened in an earlier picture: unread again, as at 10:00.
+      await test.query(
+        `UPDATE client_message SET staff_read_at = NULL WHERE direction = 'CLIENT' AND created_at >= $1 AND created_at < $2`,
+        [at("08:00"), at("10:00")],
+      );
+      return;
+    }
+    const brice = (await test.query("SELECT user_id, full_name, email FROM app_user WHERE lower(email::text) = lower($1)", [emailOf("brice")])).rows[0];
+    const files = (await test.query(
+      `SELECT d.dossier_id, d.ref, d.client_id, c.name FROM dossier d JOIN client_master c ON c.client_id = d.client_id
+        WHERE d.ref IS NOT NULL ORDER BY d.created_at LIMIT 3`,
+    )).rows;
+    if (files.length < 3 || !brice) return;
+    await test.query("UPDATE client_master SET relationship_manager_user_id = $1 WHERE client_id = ANY($2::uuid[])", [brice.user_id, [files[0].client_id, files[1].client_id]]);
+    const msg = (f, dossier, direction, body, when, read = true) => test.query(
+      `INSERT INTO client_message (client_id, dossier_id, direction, body, author_user_id, author_email, created_at, staff_read_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [f.client_id, dossier ? f.dossier_id : null, direction, body, direction === "STAFF" ? brice.user_id : null,
+        direction === "CLIENT" ? `${f.contact}@${f.name.toLowerCase().split(/[^a-z]+/)[0]}.test` : brice.email,
+        when, read ? when : null],
+    );
+    const [a, b, c] = files;
+    // The person at each client who writes (an invented name, as the cast is).
+    [a.contact, b.contact, c.contact] = ["m.eyenga", "p.abanda", "s.mbida"];
+    await msg(a, true, "CLIENT", `Good morning. When will the container on ${a.ref} be delivered? Our warehouse needs a day's notice.`, at("08:40", 0), false);
+    await msg(a, true, "CLIENT", "Also, can the driver call our gatekeeper 30 minutes before arriving?", at("09:15", 0), false);
+    await msg(b, false, "CLIENT", "Hello, please send us the latest statement of account.", at("15:30", -1));
+    await msg(b, false, "STAFF", "Good afternoon. The statement is attached to your portal under Documents.", at("16:05", -1));
+    await msg(c, true, "CLIENT", `Is the customs inspection for ${c.ref} done?`, at("09:52", 0), false);
+  } finally {
+    await test.end();
+  }
+}
+
+/**
+ * Put back, before each picture or take, what this machine's background jobs change on their own.
+ * The sample mailboxes (ensureCommsData) point at an invented mail host, so every scheduled sync on
+ * the filming copy fails and, three failures on, Email Setup shows them as Not Working. They are
+ * marked connected and freshly synced again: a picture shows a working mailbox, as a tenant's is.
+ */
+async function steady({ day = WORKSPACE_DAY, anchor = new Date(`${day}T10:00:00+01:00`) } = {}) {
+  const live = await tenantClient(SLUG, "live");
+  try {
+    await live.query(
+      `UPDATE email_connection
+          SET status = 'CONNECTED', last_error = NULL, consecutive_failures = 0, last_failure_at = NULL,
+              last_failure_reason = NULL, last_success_at = now(), last_sync_at = $1
+        WHERE imap_host = 'mail.smartls.test'`,
+      // Health is judged on the server's clock (last_success_at); what a person reads is the picture's.
+      [new Date(anchor.getTime() - 5 * 60000).toISOString()],
+    );
+  } finally {
+    await live.end();
+  }
+}
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

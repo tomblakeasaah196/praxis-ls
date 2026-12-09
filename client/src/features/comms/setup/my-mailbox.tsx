@@ -71,7 +71,7 @@ import { ErrorState } from "@/components/ui/states";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ChevronIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
 import { PageHeader } from "@/components/data-list";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -91,7 +91,7 @@ import {
   type SmtpSignInValue,
 } from "@/lib/smtp-sign-in";
 import * as api from "@/lib/mail-api";
-import { HealthPill } from "./health-pill";
+import { HealthPill, StatusPill } from "./health-pill";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { reportActionError } from "@/lib/action-error";
@@ -196,12 +196,20 @@ function ConnectWizard({
       open
       onClose={onClose}
       size="lg"
-      title={tr("Connect your mailbox")}
-      description={`${tr("Step")} ${step} ${tr("of")} 3 — ${step === 1 ? tr("your address") : step === 2 ? tr("server settings") : tr("check it works")}`}
+      title={tr("Connect My Mailbox")}
     >
+      {/* Where they are, in the body where it is read (audit S9): it was the
+          dialog's description, which sits behind the ⓘ. */}
+      <p className="mb-3 text-sm font-medium text-muted-foreground" aria-live="polite">
+        {step === 1
+          ? tr("Step 1 of 3: your address")
+          : step === 2
+            ? tr("Step 2 of 3: server settings")
+            : tr("Step 3 of 3: check it works")}
+      </p>
       {step === 1 && (
         <div className="space-y-3">
-          <Field label={tr("Your Work Email Address")} required hint={tr("The professional address your company gave you.")}>
+          <Field label={tr("Your Work Email Address")} required>
             <Input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -210,10 +218,12 @@ function ConnectWizard({
             />
           </Field>
           <div className="rounded-lg border border-border bg-card/40 p-3">
-            <div className="text-sm font-medium">{tr("How is your company email hosted?")}</div>
-            <p className="micro mt-1 text-muted-foreground">
-              {tr("If you are not sure, try cPanel first. It is what most company mail in the region runs on.")}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <div className="text-sm font-medium">{tr("How is your company email hosted?")}</div>
+              <InfoHint label={tr("About how your email is hosted")}>
+                {tr("If you are not sure, try cPanel first. It is what most company mail in the region runs on.")}
+              </InfoHint>
+            </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" onClick={useCpanel} disabled={!email || busy} loading={busy}>
                 {tr("My company uses cPanel")}
@@ -248,13 +258,13 @@ function ConnectWizard({
             <Field label={tr("SMTP Port")} required>
               <Input value={String(f.smtp_port)} onChange={set("smtp_port")} inputMode="numeric" />
             </Field>
-            <Field label={tr("Username")} required hint={tr("On cPanel this is your full email address.")}>
+            <Field label={tr("Username")} required about={tr("On cPanel this is your full email address.")}>
               <Input value={f.auth_user} onChange={set("auth_user")} placeholder={email} />
             </Field>
             <Field label={tr("Password")} required>
               <Input value={f.password} onChange={set("password")} type="password" autoComplete="off" />
             </Field>
-            <Field label={tr("Display Name")} hint={tr("What recipients see beside your address.")}>
+            <Field label={tr("Display Name")} about={tr("What recipients see beside your address.")}>
               <Input value={f.display_name} onChange={set("display_name")} placeholder="Ada Lovelace" />
             </Field>
           </div>
@@ -279,7 +289,7 @@ function ConnectWizard({
           )}
           <div className="flex items-center justify-between pt-1">
             <Button type="button" variant="outline" onClick={() => setStep(1)} disabled={busy}>{tr("Back")}</Button>
-            <Button type="submit" loading={busy} disabled={busy || !smtpSignInReady(smtpAuth)}>{tr("Connect and test")}</Button>
+            <Button type="submit" loading={busy} disabled={busy || !smtpSignInReady(smtpAuth)}>{tr("Connect and Test")}</Button>
           </div>
         </form>
       )}
@@ -288,16 +298,16 @@ function ConnectWizard({
         <div className="space-y-3">
           {result?.status === "CONNECTED" ? (
             <div className="rounded-lg border border-[rgb(var(--ok))]/40 bg-[rgb(var(--ok))]/5 px-3 py-3">
-              <div className="text-sm font-medium">{tr("Connected —")} {result.email_address}</div>
+              <div className="text-sm font-medium">{tv("Connected: {{address}}", { address: result.email_address })}</div>
               <p className="micro mt-1 text-muted-foreground">
-                {tr("Your mail will start appearing in the Mailbox tab within a minute or two.")}
+                {tr("Your mail will start appearing in Mail within a minute or two.")}
               </p>
             </div>
           ) : (
             <>
-              <ErrorState message={tr("Connected the settings, but the mail server refused them. Nothing is syncing yet.")} />
+              <ErrorState message={tr("The settings were saved, but the mail server refused them. Nothing is syncing yet.")} />
               <SmtpErrorGuide err={{ message: (result as { last_error?: string })?.last_error || "" }} />
-              <Button type="button" variant="outline" onClick={() => setStep(2)}>{tr("Change the settings")}</Button>
+              <Button type="button" variant="outline" onClick={() => setStep(2)}>{tr("Change the Settings")}</Button>
             </>
           )}
           <div className="flex justify-end">
@@ -308,9 +318,6 @@ function ConnectWizard({
     </Modal>
   );
 }
-
-const tone = (s?: string | null): Tone =>
-  String(s).toUpperCase() === "CONNECTED" ? "ok" : String(s).toUpperCase() === "PENDING" ? "warn" : "bad";
 
 /* ── One personal mailbox ────────────────────────────────────────────────── */
 
@@ -349,15 +356,15 @@ function PersonalMailboxCard({
                 that is not says what state it is in instead. */}
             {mailbox.status === "CONNECTED"
               ? <HealthPill health={mailbox.health} showReason />
-              : <Pill tone={tone(mailbox.status)}>{mailbox.status}</Pill>}
+              : <StatusPill status={mailbox.status} />}
             {mailbox.is_default && canChooseDefault && <Pill tone="mute">{tr("Default")}</Pill>}
           </div>
           <p className="micro mt-1 text-muted-foreground">
-            {mailbox.display_name ? `${tr("Sending as")} “${mailbox.display_name}”. ` : ""}
+            {mailbox.display_name ? `${tv("Sending as “{{name}}”.", { name: mailbox.display_name })} ` : ""}
             {/* With the time: "15 Oct 2026" could not say whether the last
                 good sync was a minute ago or this morning. */}
             {mailbox.last_success_at
-              ? `${tr("Last synced")} ${dateTimeFmt(mailbox.last_success_at)}.`
+              ? tv("Last synced {{time}}.", { time: dateTimeFmt(mailbox.last_success_at) })
               : tr("Not synced yet.")}
           </p>
           {mailbox.last_error && (
@@ -414,7 +421,7 @@ function PersonalMailboxCard({
               falsy check: an answer with no verdict in it is not a pause. */}
           {paused && (
             <p className="micro text-muted-foreground">
-              {`${tr("Sending paused until")} ${dateFmt(allowance.data?.retryAt || undefined)}`}
+              {tv("Sending paused until {{date}}", { date: dateFmt(allowance.data?.retryAt || undefined) })}
             </p>
           )}
         </div>
@@ -628,7 +635,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
             {tr("Connect your work address and you can read and answer it here, with every message attached to the client or shipment it belongs to.")}
           </p>
           {mayConnect && (
-            <Button className="mt-4" onClick={() => setChooser(true)}>{tr("Connect my mailbox")}</Button>
+            <Button className="mt-4" onClick={() => setChooser(true)}>{tr("Connect My Mailbox")}</Button>
           )}
         </div>
       )}
@@ -654,7 +661,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
 
       {shared.length > 0 && (
         <div>
-          <h3 className="text-sm font-medium">{tr("Shared mailboxes you can work")}</h3>
+          <h3 className="text-sm font-medium">{tr("Shared Mailboxes You Can Work")}</h3>
           <ul className="mt-2 space-y-2">
             {shared.map((m) => (
               <li key={m.email_connection_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
@@ -669,7 +676,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
                 <span className="ml-auto flex items-center gap-2">
                   {m.access_role === "MANAGER" && mayAdminister && (
                     <Button size="sm" variant="outline" onClick={() => setManagedMailbox(m)}>
-                      {tr("Manage members")}
+                      {tr("People")}
                     </Button>
                   )}
                   {!m.is_default && (
@@ -696,7 +703,7 @@ export function MyMailboxTab({ notice }: { notice?: React.ReactNode } = {}) {
       <ConnectMethodModal
         open={chooser}
         scope={{ kind: "personal" }}
-        title={personals.length > 0 ? tr("Add a Mailbox") : undefined}
+        title={personals.length > 0 ? tr("Add Mailbox") : tr("Connect My Mailbox")}
         offerDefault={personals.length > 0}
         onClose={() => setChooser(false)}
         onChooseSmtp={(makeDefaultChoice) => { setChooser(false); setWizardDefault(makeDefaultChoice); setWizard(true); }}

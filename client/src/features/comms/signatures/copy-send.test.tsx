@@ -87,6 +87,22 @@ describe("Copy Signature, beside the downloads", () => {
   });
 });
 
+describe("My Signature's staff record (audit S18)", () => {
+  it("says no staff record is linked only when none is", async () => {
+    renderScreen(<DesignerTab />);
+    expect(await screen.findByText("No staff record linked")).toBeInTheDocument();
+  });
+
+  it("shows the real error when the staff record cannot be read", async () => {
+    api.getMyEmployee.mockRejectedValue(new Error("The server could not be reached."));
+    renderScreen(<DesignerTab />);
+    // A plain Error carries no server words, so it reads as the generic
+    // failure; what matters is that it is not "No staff record linked".
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    expect(screen.queryByText("No staff record linked")).toBeNull();
+  });
+});
+
 describe("a colleague's signature, from the staff list", () => {
   it("Copy puts THEIR whole signature on the clipboard", async () => {
     renderScreen(<BatchTab />);

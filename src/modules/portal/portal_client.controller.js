@@ -172,7 +172,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function threadOf(v) {
   if (v === undefined || v === null || v === "" || v === "general") return "general";
   if (UUID.test(String(v))) return String(v);
-  throw new AppError("VALIDATION_ERROR", "thread must be 'general' or a shipment id", 422);
+  // Said to a person: a hand-edited or cut-off link reaches this, and "thread
+  // must be 'general' or a shipment id" was what the Client inbox showed them.
+  throw new AppError("VALIDATION_ERROR", "This link does not open a conversation. Open the client from the list instead.", 422);
 }
 /** An id from the URL, checked before it reaches a uuid column. */
 function uuidOf(v, name) {

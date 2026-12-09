@@ -133,20 +133,32 @@ export function ComposerToolbar({
            * button) on close, so the editor is refocused from the same place
            * Bold refocuses it from.
            */
+          // Read before the dialog takes focus. With nothing selected a link
+          // has no text to sit on, and `setLink` alone added nothing at all
+          // (audit M18): the address itself becomes the text.
+          const nothingSelected = editor.state.selection.empty;
           void (async () => {
             const url = await prompt({
-              title: tr("Add a Link"),
+              title: tr("Add Link"),
               label: tr("Link To"),
               type: "url",
               placeholder: "https://",
-              hint: tr("The selected text becomes the link."),
-              confirmLabel: tr("Add link"),
+              hint: nothingSelected ? undefined : tr("The selected text becomes the link."),
+              confirmLabel: tr("Add Link"),
               validate: (v) =>
                 /^(https?:\/\/|mailto:)/i.test(v.trim())
                   ? null
                   : tr("Start with https:// or mailto:"),
             });
-            if (url) chain().setLink({ href: url }).run();
+            if (!url) return;
+            const href = url.trim();
+            if (nothingSelected) {
+              chain()
+                .insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] })
+                .run();
+            } else {
+              chain().setLink({ href }).run();
+            }
           })();
         }}
       >

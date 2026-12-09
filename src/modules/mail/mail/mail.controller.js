@@ -28,6 +28,24 @@ const mailGrants = (req) => {
   return req.identityDb((c) => identityCache.getGrants(c, { role_ids: u.role_ids, module: "MOD-72" }));
 };
 /**
+ * Is the tenant's `mail.ai` switch on? The same row `requireFeature("mail.ai")`
+ * reads on every assist route, so what is offered and what is allowed agree.
+ * Fails closed: an unreadable switch hides the AI buttons, it does not offer
+ * buttons that would then be refused.
+ */
+const mailAiOn = async (req) => {
+  const db = req.tenantDb || req.identityDb;
+  if (typeof db !== "function") return false;
+  try {
+    return await db(async (c) => {
+      const { rows } = await c.query("SELECT state FROM feature_state WHERE feature_key = 'mail.ai'");
+      return Boolean(rows[0] && rows[0].state === "on");
+    });
+  } catch {
+    return false; // an unreadable switch hides the AI buttons
+  }
+};
+/**
  * May this caller ADMINISTER company mail? The CEO, or a role holding MOD-72 at
  * Approve (owner's decision, 8 Dec 2026). Edit/Work is deliberately not enough.
  * Fails closed: no user, no grants, no administrator.
@@ -294,8 +312,12 @@ module.exports = {
    */
   me: asyncHandler(async (req, res) => {
     const u = req.user || {};
+    // Smart Comms audit M4: Summarise, Write With AI and Dictate are drawn only
+    // while the tenant's `mail.ai` switch is on. Off, the buttons are not drawn
+    // at all (owner, 09/12/2026), so the client needs the switch, not a refusal.
+    const mail_ai = await mailAiOn(req);
     if (u.is_ceo === true) {
-      return res.json({ data: { can_view: true, can_create: true, can_edit: true, can_administer: true, is_ceo: true } });
+      return res.json({ data: { can_view: true, can_create: true, can_edit: true, can_administer: true, is_ceo: true, mail_ai } });
     }
     const grants = await mailGrants(req);
     const has = (col) => grants.some((g) => g[col] === true);
@@ -306,6 +328,7 @@ module.exports = {
         // Approve and nothing less: the Company Mail tab is drawn from this flag
         // and every endpoint behind it is gated on the same column.
         can_edit: has("can_update"), can_administer: has("can_approve"), is_ceo: false,
+        mail_ai,
       },
     });
   }),
@@ -320,7 +343,6 @@ module.exports = {
   threadStar: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.star(c, actor(req), req.params.id, req.body?.on !== false)) })),
   threadMove: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.move(c, actor(req), req.params.id, req.body.folder)) })),
   threadStream: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.setStream(c, actor(req), req.params.id, req.body.stream)) })),
-  threadLabel: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.applyLabel(c, actor(req), req.params.id, req.body.label_id, req.body.on !== false)) })),
   threadBulk: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.bulk(c, actor(req), req.body)) })),
 
   /* ── H-1: deletion ────────────────────────────────────────────────────── */
@@ -328,7 +350,7 @@ module.exports = {
     data: await req.identityDb((c) => threads.remove(c, actor(req), req.params.id)),
   })),
   folderEmpty: asyncHandler(async (req, res) => res.json({
-    data: await req.identityDb((c) => threads.emptyFolder(c, actor(req), req.body.folder)),
+    data: await req.identityDb((c) => threads.emptyFolder(c, actor(req), req.body.folder, req.body.connection_id)),
   })),
 
   /**
@@ -373,9 +395,6 @@ module.exports = {
     res.send(buffer);
   }),
   mailFolders: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.folders(c, actor(req), req.query.connection_id)) })),
-  mailLabels: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.labels(c, actor(req))) })),
-  createLabel: asyncHandler(async (req, res) => res.status(201).json({ data: await req.identityDb((c) => threads.createLabel(c, actor(req), req.body)) })),
-  deleteLabel: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.deleteLabel(c, actor(req), req.params.id)) })),
 
   // ── PR-0: mailbox administration ──
   // Every handler runs on req.identityDb for the same reason the engine does:

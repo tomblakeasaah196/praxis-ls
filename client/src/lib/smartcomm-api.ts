@@ -3,7 +3,7 @@
  * `comms_group`s (DEPARTMENT / PROJECT / DOSSIER / DIRECT / CLIENT) with
  * messages, members, unread + pin.
  */
-import { tenant, uploadFile, tenantObjectUrl, tenantBlob } from "./api-client";
+import { tenant, uploadFile, tenantObjectUrl, tenantBlob, download } from "./api-client";
 
 export type ChannelKind =
   "DEPARTMENT" | "PROJECT" | "DOSSIER" | "DIRECT" | "CLIENT";
@@ -165,6 +165,9 @@ export type CommMessage = {
   created_at?: string | null;
   /** The sender's id for an optimistic send; a retry with it is the same message. */
   client_ref?: string | null;
+  /** The sender's name, from the server (thread read, and a list row's last
+   *  message): the colleague list is one page and cannot name everyone. */
+  sender_name?: string | null;
   /** Present on the thread read; absent on the bare row a post returns. */
   attachments?: CommAttachment[];
   reactions?: { emoji: string; count: number; users?: string[] }[];
@@ -235,6 +238,21 @@ export type Channel = {
   /** This row's place in the list's order, as the server wrote it. Passed back
    *  as `after` it starts the next page after this row (channel-pages.ts). */
   list_cursor?: string | null;
+  /** One channel's read only: the reader's place in it. `can_manage` is the
+   *  server's answer to "may I rename this group and change who is in it"
+   *  (the person who made it), by the rule the writes enforce. */
+  my_role?: "OWNER" | "ADMIN" | "MEMBER" | null;
+  can_manage?: boolean;
+  created_by?: string | null;
+};
+
+/** One person in a conversation, for the conversation menu. */
+export type ChannelMember = {
+  user_id: string;
+  full_name?: string | null;
+  email?: string | null;
+  avatar_ref?: string | null;
+  member_role?: "OWNER" | "ADMIN" | "MEMBER" | null;
 };
 
 export type Colleague = {
@@ -475,6 +493,15 @@ export const transcribeMedia = (mediaId: string, language?: "en" | "fr") =>
     { method: "POST", body: language ? { language } : {} },
   );
 
+/**
+ * Download a document sent in chat (audit K1). Through chat, not the Vault:
+ * anyone in the conversation may have its files, Vault or not, and the server
+ * checks the conversation. A refusal throws with the server's own sentence, so
+ * the caller can show it with `errMsg`.
+ */
+export const downloadChatFile = (vaultId: string, filename: string) =>
+  download(`/tenant/smartcomm/files/${vaultId}`, filename);
+
 export const promoteMedia = (mediaId: string, body: { doc_type?: string; entity_ref?: string } = {}) =>
   tenant<{ media_id: string; vault_id: string; already: boolean }>(
     `/smartcomm/media/${mediaId}/promote`,
@@ -546,8 +573,38 @@ export const clearChannelDraft = (id: string) =>
 
 export const markRead = (id: string) =>
   tenant<{ ok: boolean }>(`/smartcomm/channels/${id}/read`, { method: "POST" });
-export const listColleagues = () =>
-  tenant<Colleague[]>("/smartcomm/colleagues");
+/**
+ * Colleagues, searched and paged on the server (audit K2): `q` matches a name
+ * or an email across everyone, `offset` is the next page. The reader is never
+ * in their own list.
+ */
+export const listColleagues = (opts: { q?: string; offset?: number; limit?: number } = {}) => {
+  const p = new URLSearchParams();
+  if (opts.q && opts.q.trim()) p.set("q", opts.q.trim());
+  if (opts.offset) p.set("offset", String(opts.offset));
+  if (opts.limit) p.set("limit", String(opts.limit));
+  const qs = p.toString();
+  return tenant<Colleague[]>(`/smartcomm/colleagues${qs ? `?${qs}` : ""}`);
+};
+
+/* ── The conversation menu (audit K4) ─────────────────────────────────────
+ * Pin and mute are the reader's own. Leave is anyone's, in a group. Rename,
+ * add and remove are for the person who made the group, which the server
+ * checks; `Channel.can_manage` says so in advance. */
+export const pinChannel = (id: string, pinned: boolean) =>
+  tenant(`/smartcomm/channels/${id}/pin`, { method: "POST", body: { pinned } });
+export const muteChannel = (id: string, muted: boolean) =>
+  tenant(`/smartcomm/channels/${id}/mute`, { method: "POST", body: { muted } });
+export const leaveChannel = (id: string) =>
+  tenant<{ left: boolean }>(`/smartcomm/channels/${id}/leave`, { method: "POST" });
+export const renameChannel = (id: string, name: string) =>
+  tenant<Channel>(`/smartcomm/channels/${id}`, { method: "PATCH", body: { name } });
+export const listMembers = (id: string) =>
+  tenant<ChannelMember[]>(`/smartcomm/channels/${id}/members`);
+export const addMember = (id: string, userId: string) =>
+  tenant(`/smartcomm/channels/${id}/members`, { method: "POST", body: { user_id: userId } });
+export const removeMember = (id: string, userId: string) =>
+  tenant<{ removed: boolean }>(`/smartcomm/channels/${id}/members/${userId}`, { method: "DELETE" });
 
 /* Personal, tenant-scoped snippets. */
 export type QuickPhrase = { quick_reply_id: string; label: string; body: string };

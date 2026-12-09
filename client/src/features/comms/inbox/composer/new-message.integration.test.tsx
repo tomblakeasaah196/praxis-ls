@@ -61,7 +61,7 @@ describe("NewMessageDialog", () => {
       routes: { [MINE]: [] },
     });
     expect(await screen.findByText("No mailbox connected")).toBeInTheDocument();
-    expect(screen.getByText(/Connect your mailbox under Comms → Setup/)).toBeInTheDocument();
+    expect(screen.getByText(/Connect your mailbox in the Email Setup tab/)).toBeInTheDocument();
     expect(screen.queryByTestId("composer")).not.toBeInTheDocument();
   });
 

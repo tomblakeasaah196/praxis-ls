@@ -243,15 +243,15 @@ router.get("/zoho-preset", requirePermission(M, "view"), c.zoho);
  *
  * Action mapping, same discipline as above:
  *
- *   view    listing conversations, opening one, listing folders and labels.
- *   edit    read state, stars, moves, stream corrections, labelling, and bulk
+ *   view    listing conversations, opening one, listing folders, and the
+ *           reader's own read state on one conversation.
+ *   edit    stars, moves, stream corrections, and bulk
  *           forms of all of those. They change how mail is organised, not what
  *           correspondence exists.
  *   delete  removing correspondence for good: one conversation, a folder, or the
  *           bulk `delete` op, which needs `edit` as well (see /threads/bulk).
- *   create  making a label — it is a new object the user owns.
  *
- * Read state, stars and labels are PER USER, so every handler takes the actor.
+ * Read state and stars are PER USER, so every handler takes the actor.
  * Which conversations a caller may see at all is decided a second time inside
  * the repo, by the same access predicate the mailbox grants drive: MOD-72 says
  * whether you may touch mail, the grants say whose mail.
@@ -271,9 +271,9 @@ router.get("/zoho-preset", requirePermission(M, "view"), c.zoho);
  *
  * Static paths BEFORE `/threads/:id`, or Express matches "folders" as an id. */
 router.get("/folders", core, requirePermission(M, "view"), c.mailFolders);
-router.get("/labels", core, requirePermission(M, "view"), c.mailLabels);
-router.post("/labels", core, requirePermission(M, "create"), v.label, c.createLabel);
-router.delete("/labels/:id", core, requirePermission(M, "edit"), c.deleteLabel);
+/* Labels left Mail on 09/12/2026 (owner, Smart Comms audit M7): nothing made
+ * one and none could be taken off, yet Filter and "Label as" offered them. The
+ * routes went with the screens; the `email_label` tables are left as they are. */
 
 /* §5.6.3 "always show images from this sender", per user. `edit`, like read
  * state and stars: it changes how this person's mail behaves, not what
@@ -312,11 +312,14 @@ router.post("/folders/empty", core, requirePermission(M, "delete"), v.folderEmpt
 router.get("/attachments/:attachmentId/download", core, requirePermission(M, "view"),
   requireVisibleAttachment("attachmentId"), c.downloadAttachment);
 router.get("/threads/:id", core, requirePermission(M, "view"), requireVisibleThread(), c.threadGet);
-router.post("/threads/:id/read", core, requirePermission(M, "edit"), requireVisibleThread(), v.threadFlag, c.threadRead);
+/* Read state is the READER's own (`email_message_state` is keyed by user), so
+ * marking a conversation read or unread is allowed at `view` (Smart Comms audit
+ * M3): a read-only reader opening an unread email was refused with "No
+ * permission for MOD-72.edit". It changes nobody else's view of the mail. */
+router.post("/threads/:id/read", core, requirePermission(M, "view"), requireVisibleThread(), v.threadFlag, c.threadRead);
 router.post("/threads/:id/star", core, requirePermission(M, "edit"), requireVisibleThread(), v.threadFlag, c.threadStar);
 router.post("/threads/:id/move", core, requirePermission(M, "edit"), requireVisibleThread(), v.threadMove, c.threadMove);
 router.post("/threads/:id/stream", core, requirePermission(M, "edit"), requireVisibleThread(), v.threadStream, c.threadStream);
-router.post("/threads/:id/label", core, requirePermission(M, "edit"), requireVisibleThread(), v.labelApply, c.threadLabel);
 
 /* ── Engine: messages (pre-PR-1A) ─────────────────────────────────────────
  *

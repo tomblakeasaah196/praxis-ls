@@ -8,7 +8,7 @@
  */
 import * as React from "react";
 import { reportActionError } from "@/lib/action-error";
-import { tr } from "@/lib/i18n";
+import i18n, { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 
 /**
@@ -27,7 +27,7 @@ export function useMailboxOps(onChanged: () => void) {
     setFailure(null);
     try {
       const r = await api.testConnection(id);
-      setNote({ id, ok: r.ok, text: r.ok ? tr("Connection OK") : r.error || tr("failed") });
+      setNote({ id, ok: r.ok, text: r.ok ? tr("Connection OK") : r.error || tr("The test failed.") });
       if (!r.ok) setFailure({ code: r.code, message: r.error });
       onChanged();
     } catch (e) {
@@ -46,7 +46,7 @@ export function useMailboxOps(onChanged: () => void) {
       setNote({
         id,
         ok: !r.error,
-        text: r.error ? r.error : `${tr("Synced")}: ${r.inserted ?? 0} ${tr("new")}`,
+        text: r.error ? r.error : tv("Synced: {{n}} new", { n: r.inserted ?? 0 }),
       });
       onChanged();
     } catch (e) {
@@ -57,4 +57,13 @@ export function useMailboxOps(onChanged: () => void) {
   }
 
   return { busyId, note, failure, test, sync };
+}
+
+/**
+ * A catalogue slot's or a section's name in the reader's language. The
+ * catalogue carries both (`label_en`, `label_fr`) and the screens printed the
+ * English one in the French build too (audit S14).
+ */
+export function localLabel(entry: { label_en: string; label_fr?: string | null }): string {
+  return (i18n.language?.startsWith("fr") && entry.label_fr) || entry.label_en;
 }

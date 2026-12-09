@@ -32,7 +32,8 @@ import * as React from "react";
 import { dateTimeFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/datetime-field";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { InfoHint } from "@/components/ui/info-hint";
 import { useCan } from "@/lib/route-access";
 // The choice type and the payload function live in `schedule-payload.ts` — a
 // module exporting both a component and a plain function loses fast refresh for
@@ -80,16 +81,16 @@ export function SchedulePicker({
         {value.kind !== "NOW" && (
           <span className="text-xs text-muted-foreground">
             {value.kind === "MORNING"
-              ? `${tr("Going out at 09:00 in")} ${recipientTimezone || tr("their timezone")}`
-              : `${tr("Going out")} ${dateTimeFmt(value.iso)}`}
+              ? tv("Going out at 09:00 in {{zone}}", { zone: recipientTimezone || tr("their timezone") })
+              : tv("Going out {{when}}", { when: dateTimeFmt(value.iso) })}
           </span>
         )}
         <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-          {value.kind === "NOW" ? tr("Send later") : tr("Change")}
+          {value.kind === "NOW" ? tr("Send Later") : tr("Change the Time")}
         </Button>
         {value.kind !== "NOW" && (
           <Button size="sm" variant="ghost" onClick={() => onChange({ kind: "NOW" })}>
-            {tr("Send now instead")}
+            {tr("Send Now Instead")}
           </Button>
         )}
       </div>
@@ -100,11 +101,12 @@ export function SchedulePicker({
     <div className="space-y-2 rounded-lg border border-border bg-card/40 px-3 py-2">
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs">
-          <span className="block text-muted-foreground">{tr("At a time")}</span>
+          {/* The visible name and the announced one are the same words (M14). */}
+          <span className="block text-muted-foreground">{tr("Send At")}</span>
           <DateTimeField
             value={at}
             onChange={setAt}
-            aria-label={tr("Send at")}
+            aria-label={tr("Send At")}
             className="mt-0.5 h-8 text-xs"
           />
         </label>
@@ -117,7 +119,7 @@ export function SchedulePicker({
         </Button>
       </div>
 
-      <div>
+      <div className="flex items-center gap-1.5">
         {/* Offered whether or not we know the timezone yet, and NOT disabled:
             the composer often does not have the party's record loaded, and a
             greyed button would claim a fact we have not checked. The server
@@ -129,13 +131,14 @@ export function SchedulePicker({
           variant="outline"
           onClick={() => { onChange({ kind: "MORNING" }); setOpen(false); }}
         >
-          {tr("Their morning (09:00)")}
+          {tr("Their Morning (09:00)")}
         </Button>
-        <p className="mt-1 text-xs text-muted-foreground">
+        {/* Behind the ⓘ, a sibling of the button it explains (audit M16). */}
+        <InfoHint label={tr("About their morning")}>
           {recipientTimezone
-            ? `${tr("09:00 in")} ${recipientTimezone}, ${tr("on their next working morning.")}`
+            ? tv("09:00 in {{zone}}, on their next working morning.", { zone: recipientTimezone })
             : tr("09:00 where they are. If we have no timezone on file for them, the send is refused and says so. We will not guess one.")}
-        </p>
+        </InfoHint>
       </div>
 
       <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>

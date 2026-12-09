@@ -73,7 +73,7 @@ export function IncomingRing({
           size="icon"
           className="h-8 w-8 md:hidden"
           onClick={() => setFull((v) => !v)}
-          aria-label={full ? tr("Smaller") : tr("Full screen")}
+          aria-label={full ? tr("Smaller") : tr("Full Screen")}
           icon={null}
         >
           {full ? <MinimizeIcon width={16} height={16} /> : <ExpandIcon width={16} height={16} />}
@@ -86,7 +86,7 @@ export function IncomingRing({
 
       {soundBlocked && (
         <Button variant="outline" size="sm" onClick={onEnableSound} icon={null} className="self-start">
-          {tr("Tap to enable ring sound")}
+          {tr("Tap to Enable Ring Sound")}
         </Button>
       )}
 
@@ -100,7 +100,7 @@ export function IncomingRing({
       </div>
       {recordingEnabled && onAcceptWithoutRecording && (
         <Button variant="outline" size="sm" onClick={onAcceptWithoutRecording} icon={null}>
-          {tr("Answer without recording")}
+          {tr("Answer Without Recording")}
         </Button>
       )}
     </section>

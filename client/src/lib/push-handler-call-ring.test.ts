@@ -186,7 +186,7 @@ describe("a ring push (A14, step 5)", () => {
     const w = worker();
     await w.push(ring({ expires_at: new Date(Date.now() - 1_000).toISOString() }));
     const [n] = w.shown();
-    expect(n.title).toBe("Missed call — Bruno Kamga");
+    expect(n.title).toBe("Missed call: Bruno Kamga");
     expect(n.options.requireInteraction).toBe(false);
     expect(n.options.actions).toBeUndefined();
   });
@@ -218,7 +218,7 @@ describe("a cancel push (A7, step 6)", () => {
     const w = worker({ language: "fr" });
     await w.push(ring());
     await w.push(cancel("missed"));
-    expect(w.shown()[0].title).toBe("Appel manqué — Bruno Kamga");
+    expect(w.shown()[0].title).toBe("Appel manqué: Bruno Kamga");
   });
 
   it("declined and ended read as ended", async () => {
@@ -244,7 +244,7 @@ describe("a cancel push (A7, step 6)", () => {
     await w.push(ring());
     const shown = w.shown();
     expect(shown).toHaveLength(1);
-    expect(shown[0].title).toBe("Missed call — Bruno Kamga");
+    expect(shown[0].title).toBe("Missed call: Bruno Kamga");
     expect(shown[0].options.requireInteraction).toBe(false);
   });
 

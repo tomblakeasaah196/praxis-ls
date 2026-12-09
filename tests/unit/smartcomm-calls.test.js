@@ -217,7 +217,7 @@ describe("dial (createCall)", () => {
     const store = makeStore();
     await expect(
       inTenant(() => service.createCall(makeClient({ store, members: [] }), { groupId: G1, actor: { user_id: U1 } })),
-    ).rejects.toThrow(/not a member/i);
+    ).rejects.toThrow(/not in this conversation/i);
   });
 
   test("a group channel has no partner, so the icon does not render there", async () => {
@@ -712,6 +712,8 @@ describe("rings on every device (PR-4)", () => {
       await service.ringCancel(makeClient({ store }), { callId: call.call_id, outcome: "missed" });
       const payload = push().mock.calls[0][1];
       expect(payload.title).toMatch(/^Missed call/);
+      // A colon, not a dash: a lock screen reads the title aloud (audit C10).
+      expect(payload.title).not.toMatch(/—/);
       expect(payload.ttl).toBeGreaterThanOrEqual(3600);
     });
   });

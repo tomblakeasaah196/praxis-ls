@@ -82,7 +82,10 @@ describe("conversion previews and never creates", () => {
 
   test.each([
     ["lead", "MOD-20"], ["quote_request", "MOD-20"], ["enquiry", "MOD-25"],
-    ["ticket", "MOD-25"], ["task", "MOD-72"], ["purchase_requisition", "MOD-56"],
+    // Audit M5: the module each create is really gated on. A ticket needs no
+    // grant (support.routes), a task is My Workspace's, a purchase request is
+    // Procurement's (MOD-56 was the General Ledger).
+    ["ticket", null], ["task", "MOD-00A"], ["purchase_requisition", "MOD-62"],
   ])("%s is a declared target owned by %s", async (target, module) => {
     const out = await convert.preview(fakeClient(thread()), "t-1", target);
     expect(out.target_module).toBe(module);

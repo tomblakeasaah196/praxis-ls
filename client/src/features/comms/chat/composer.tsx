@@ -348,9 +348,12 @@ export function Composer({
       onSent();
       return true;
     } catch (e) {
+      // An edit that failed is not a send that failed (audit K18).
       toast.error(
         errMsg(e) ||
-          tr("Couldn't send that message. Your draft is still here."),
+          (editingMessage
+            ? tr("Couldn't save your edit. Your words are still here.")
+            : tr("Couldn't send that message. Your draft is still here.")),
       );
       return false;
     } finally {

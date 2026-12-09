@@ -83,7 +83,23 @@ function tokenise(q) {
   return out;
 }
 
-/** A date operator's value: `2026-08-19`, or `7d` / `24h` as a relative window. */
+/** A calendar day at midnight UTC, or null when the parts are not a real day (31/02). */
+function calendarDay(year, month, day) {
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? d : null;
+}
+
+/**
+ * A date operator's value. Exactly three shapes, and nothing else is a date:
+ *
+ *   13/07/2026   day first, as this product writes every date (CLAUDE.md rule 2)
+ *   2026-07-13   ISO, the wire format, for anyone pasting one
+ *   7d / 24h / 2w   a relative window
+ *
+ * It used to hand the value to `new Date()`, which reads `03/07/2026` month
+ * first: `after:03/07/2026` searched from 7 March, and `before:13/07/2026` (no
+ * 13th month) was searched as a word and found nothing (Smart Comms audit M2).
+ */
 function parseDate(raw) {
   const v = String(raw || "").trim();
   const rel = /^(\d+)([dhw])$/i.exec(v);
@@ -92,8 +108,11 @@ function parseDate(raw) {
     const ms = { d: 86400000, h: 3600000, w: 604800000 }[rel[2].toLowerCase()];
     return new Date(Date.now() - n * ms);
   }
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? null : d;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (iso) return calendarDay(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
+  if (dmy) return calendarDay(Number(dmy[3]), Number(dmy[2]), Number(dmy[1]));
+  return null;
 }
 
 /**
@@ -105,7 +124,7 @@ function parseDate(raw) {
  */
 function parseQuery(q) {
   const filters = {
-    from: [], to: [], subject: [], folder: null, label: null, client: null,
+    from: [], to: [], subject: [], folder: null, client: null,
     unread: null, starred: null, hasAttachment: null, stream: null, vip: null,
     before: null, after: null,
   };
@@ -139,7 +158,6 @@ function parseQuery(q) {
         if (FOLDERS.has(f)) filters.folder = f; else { terms.push(value); tsqTerms.push({ text: value, quoted: false }); }
         break;
       }
-      case "label": filters.label = val; break;
       case "client": filters.client = val; break;
       case "stream": {
         const s = val.toUpperCase();

@@ -119,7 +119,7 @@ export function DeviceRingCard({
       state: status.soundBlocked ? tr("Silent until you tap the page") : tr("Ready"),
       fix: status.soundBlocked ? (
         <Button size="sm" variant="outline" icon={null} onClick={() => { unlockAudio(); void refresh(); }}>
-          {tr("Tap to enable ring sound")}
+          {tr("Tap to Enable Ring Sound")}
         </Button>
       ) : undefined,
     },

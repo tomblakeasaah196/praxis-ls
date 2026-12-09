@@ -42,7 +42,7 @@ import { Panel } from "@/components/ui/panel";
 import { ChevronIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { reportActionError } from "@/lib/action-error";
+import { localLabel } from "./use-mailbox-ops";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 
@@ -82,6 +82,18 @@ function Address({ address, mixed, fallback }: { address: string | null; mixed?:
 }
 
 /**
+ * What a line is set to company-wide, as the picker spells a choice: "" is
+ * the default address. An entity's own binding is not this picker's.
+ */
+function bindingValue(p: api.SendPoint): string {
+  const b = (p.bindings || []).find((x) => !x.entity_id);
+  if (!b) return "";
+  if (b.email_identity_id) return `identity:${b.email_identity_id}`;
+  if (b.email_connection_id) return `mailbox:${b.email_connection_id}`;
+  return "";
+}
+
+/**
  * One picker for both scopes: a single line, or every line in a section.
  *
  * `points` is what Save writes to. One entry is a line; several is a section,
@@ -98,7 +110,16 @@ function BindModal({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const [choice, setChoice] = React.useState("");
+  /*
+   * Opens on what the lines are set to NOW (audit S2). It always opened on
+   * "Default address", so Save pressed without touching it unset the address.
+   * A section whose lines differ has no one current value: Save then waits
+   * for a choice, rather than flattening them all to the first thing shown.
+   */
+  const current = Array.from(new Set(points.map(bindingValue)));
+  const mixed = current.length > 1;
+  const [choice, setChoice] = React.useState(mixed ? "" : current[0] || "");
+  const [touched, setTouched] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
 
@@ -107,6 +128,16 @@ function BindModal({
    * address here routes a send point at a sender whose mail will fail at the
    * flush, hours after the choice looked fine. */
   const sendable = mailboxes.filter((m) => m.status === "CONNECTED");
+  /* The mailbox a line is set to, when it is no longer connected: still shown,
+   * so the picker opens on the truth and not on a different address. */
+  const boundBox = !mixed && current[0]?.startsWith("mailbox:")
+    ? (() => {
+        const id = current[0].slice("mailbox:".length);
+        if (sendable.some((m) => m.email_connection_id === id)) return null;
+        const b = points[0].bindings.find((x) => !x.entity_id && x.email_connection_id === id);
+        return { id, address: b?.connection_address || id };
+      })()
+    : null;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -126,7 +157,8 @@ function BindModal({
         }
       }
       onDone(); onClose();
-    } catch (err) { setError(err); reportActionError(err); onDone(); }
+    // Said once, in the dialog (audit S16).
+    } catch (err) { setError(err); onDone(); }
     finally { setBusy(false); }
   }
 
@@ -134,8 +166,20 @@ function BindModal({
     <Modal open onClose={onClose} title={title}>
       <form className="space-y-3" onSubmit={submit}>
         <Field label={tr("Send From")}>
-          <Select value={choice} onChange={(e) => setChoice(e.target.value)}>
-            <option value="">{tr("Default address")}</option>
+          <Select
+            value={choice}
+            onChange={(e) => {
+              setChoice(e.target.value === "__default" ? "" : e.target.value);
+              setTouched(true);
+            }}
+          >
+            {mixed && !touched && <option value="" disabled>{tr("Several addresses: choose one")}</option>}
+            <option value={mixed && !touched ? "__default" : ""}>{tr("Default address")}</option>
+            {boundBox && (
+              <option value={`mailbox:${boundBox.id}`}>
+                {tv("{{address}} (not connected)", { address: boundBox.address })}
+              </option>
+            )}
             {senders.length > 0 && (
               <optgroup label={tr("System Senders")}>
                 {senders.map((s) => (
@@ -149,8 +193,7 @@ function BindModal({
               <optgroup label={tr("Shared Mailboxes")}>
                 {sendable.map((m) => (
                   <option key={m.email_connection_id} value={`mailbox:${m.email_connection_id}`}>
-                    {m.email_address}
-                    {m.catalogue_label ? ` (${m.catalogue_label})` : ""}
+                    {m.catalogue_label ? `${m.email_address} (${m.catalogue_label})` : m.email_address}
                   </option>
                 ))}
               </optgroup>
@@ -167,7 +210,7 @@ function BindModal({
         {error != null && <ErrorState message={errMsg(error)} />}
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>{tr("Cancel")}</Button>
-          <Button type="submit" loading={busy} disabled={busy}>{tr("Save")}</Button>
+          <Button type="submit" loading={busy} disabled={busy || (mixed && !touched)}>{tr("Save")}</Button>
         </div>
       </form>
     </Modal>
@@ -229,8 +272,8 @@ export function SendPointsSection() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  aria-label={`${tr("Change")} ${label}`}
-                  onClick={() => setEditing({ title: label, points: all })}
+                  aria-label={tv("Change {{name}}", { name: label })}
+                  onClick={() => setEditing({ title: tv("Change {{name}}", { name: label }), points: all })}
                 >
                   {tr("Change")}
                 </Button>
@@ -239,14 +282,14 @@ export function SendPointsSection() {
                 <ul id={panelId} className="border-t border-border bg-card/40">
                   {lines.map((r) => (
                     <li key={r.send_point_key} className="flex flex-wrap items-center gap-3 py-2 pl-9 pr-3">
-                      <span className="min-w-0 flex-1 truncate text-sm">{r.label_en}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm">{localLabel(r)}</span>
                       <Address address={r.resolved.from_address || null} fallback={isDefault(r)} />
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
-                        aria-label={`${tr("Change")} ${r.label_en}`}
-                        onClick={() => setEditing({ title: r.label_en, points: [r] })}
+                        aria-label={tv("Change {{name}}", { name: localLabel(r) })}
+                        onClick={() => setEditing({ title: tv("Change {{name}}", { name: localLabel(r) }), points: [r] })}
                       >
                         {tr("Change")}
                       </Button>

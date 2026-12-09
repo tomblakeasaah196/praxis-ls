@@ -27,7 +27,6 @@ import { tr } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useFieldHighlight } from "@/lib/use-url-tab";
-import { reportActionError } from "@/lib/action-error";
 import { InfoHint } from "@/components/ui/info-hint";
 import { copyRich } from "@/lib/copy-rich";
 import { useSeen } from "@/lib/use-seen";
@@ -90,7 +89,7 @@ function LivePreview({
 
       <div className="lux-card space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold">{tr("Live preview")}</h2>
+          <h2 className="text-sm font-semibold">{tr("Live Preview")}</h2>
           <Segmented
             label={tr("Signature language")}
             value={lang}
@@ -131,8 +130,11 @@ export function DesignerTab() {
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const { data: me, error, reload } = useResource(() => api.getSignatureProfile(), []);
-  const { data: mine, reload: reloadMine } = useResource(
-    () => api.getMyEmployee().catch(() => ({ linked: false, employee: null })),
+  /* Not caught (audit S18): `/employees/mine` answers `linked: false` for an
+   * account with no staff record, so a THROW is a real failure. Catching it
+   * here turned every error into "No staff record linked". */
+  const { data: mine, error: mineError, reload: reloadMine } = useResource(
+    () => api.getMyEmployee(),
     [],
   );
 
@@ -165,7 +167,7 @@ export function DesignerTab() {
       // happen.
       reloadCard();
     } catch (err) {
-      reportActionError(err);
+      // Said once, in the section (audit S16).
       setSaveError(errMsg(err));
     } finally {
       setBusy(false);
@@ -182,7 +184,6 @@ export function DesignerTab() {
       reloadMine();
       reloadCard();
     } catch (err) {
-      reportActionError(err);
       setSaveError(errMsg(err));
     } finally {
       setBusy(false);
@@ -197,7 +198,6 @@ export function DesignerTab() {
       if (!(await copyRich(sig.html, sig.text))) throw new Error(tr("The browser refused to copy"));
       toast.success(tr("Signature copied: paste it into Outlook or Gmail signature settings"));
     } catch (err) {
-      reportActionError(err);
       toast.error(errMsg(err));
     } finally {
       setBusy(false);
@@ -210,7 +210,6 @@ export function DesignerTab() {
       await api.downloadSignaturePng({ language: lang, scale });
       toast.success(tr("Signature downloaded"));
     } catch (err) {
-      reportActionError(err);
       toast.error(errMsg(err));
     } finally {
       setBusy(false);
@@ -227,32 +226,34 @@ export function DesignerTab() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-4">
         <div className="lux-card space-y-3 p-4">
-          <h2 className="text-sm font-semibold">{tr("Your details")}</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-sm font-semibold">{tr("Your Details")}</h2>
+            <InfoHint label={tr("About your details")}>
+              {tr("Name and job title come from HR. A change there reaches your next email on its own.")}
+            </InfoHint>
+          </div>
 
           <dl className="space-y-1 text-sm">
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{tr("Name")}</dt>
               <dd className="text-right font-medium">
-                {person.employee_full_name || person.user_full_name || "—"}
+                {person.employee_full_name || person.user_full_name || tr("Not set")}
               </dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">{tr("Job title")}</dt>
-              <dd className="text-right font-medium">{person.job_title || "—"}</dd>
+              <dt className="text-muted-foreground">{tr("Job Title")}</dt>
+              <dd className="text-right font-medium">{person.job_title || tr("Not set")}</dd>
             </div>
           </dl>
-          <p className="text-xs text-muted-foreground">
-            {tr(
-              "Name and job title come from HR. A change there reaches your next email on its own.",
-            )}
-          </p>
         </div>
 
         <div className="lux-card space-y-3 p-4">
-          <h2 className="text-sm font-semibold">{tr("What you can set")}</h2>
+          <h2 className="text-sm font-semibold">{tr("What You Can Set")}</h2>
           {saveError && <ErrorState message={saveError} />}
 
-          {linked ? (
+          {mineError ? (
+            <ErrorState message={mineError} />
+          ) : linked ? (
             <div
               key={PHONES.map((f) => (staff ? staff[f.key] : "") || "").join("|")}
               className="grid gap-3"
@@ -299,7 +300,7 @@ export function DesignerTab() {
                       disabled={busy}
                       onClick={() => saveProfile({ [f.key]: null })}
                     >
-                      {tr("Use my staff record")}
+                      {tr("Use My Staff Record")}
                     </Button>
                   </li>
                 ))}
@@ -333,10 +334,10 @@ export function DesignerTab() {
 
         <div className="lux-card space-y-3 p-4">
           <div className="flex items-center gap-1.5">
-            <h2 className="text-sm font-semibold">{tr("Use Outside Praxis")}</h2>
-            <InfoHint label={tr("About using the signature outside Praxis")}>
+            <h2 className="text-sm font-semibold">{tr("Use Outside the App")}</h2>
+            <InfoHint label={tr("About using the signature outside the app")}>
               {tr(
-                "Mail sent from Praxis carries this signature already. Copy Signature takes the card and both notices, for pasting into Outlook or Gmail signature settings. A PNG is the card alone, without the notices.",
+                "Mail you send from the app carries this signature already. Copy Signature takes the card and both notices, for pasting into Outlook or Gmail signature settings. A PNG is the card alone, without the notices.",
               )}
             </InfoHint>
           </div>

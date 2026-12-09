@@ -47,7 +47,7 @@ import { useCan } from "@/lib/route-access";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { Dialog } from "@/components/ui/dialog";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import type { Attachment, Label, MailFolder, MailStream, Message, ThreadDetail } from "@/lib/mail-api";
+import type { Attachment, MailFolder, MailStream, Message, ThreadDetail } from "@/lib/mail-api";
 import {
   attachmentObjectUrl,
   downloadAttachment,
@@ -61,6 +61,7 @@ import {
 import { useObjectUrl } from "../chat/use-object-url";
 import { NewMessageDialog } from "./composer/new-message";
 import { ThreadSummary } from "./work/assist";
+import { useMailAi } from "./use-mail-ai";
 import { BindingChip } from "./work/binding";
 import { ConvertDialog } from "./work/convert";
 import { VerdictBanner, VerdictIcon } from "./work/guardrails";
@@ -376,7 +377,7 @@ function MessageBody({
   attachments: Attachment[] | null;
   trustedSenders: Set<string>;
   onTrust: (sender: string) => Promise<void>;
-  onMailto: (m: Mailto) => void;
+  onMailto?: (m: Mailto) => void;
   onRepaired: (messageId: string, html: string) => void;
 }) {
   const [asked, setAsked] = React.useState(false);
@@ -620,7 +621,7 @@ function MessageBlock({
   palette: EmailPalette;
   trustedSenders: Set<string>;
   onTrust: (sender: string) => Promise<void>;
-  onMailto: (m: Mailto) => void;
+  onMailto?: (m: Mailto) => void;
   onRepaired: (messageId: string, html: string) => void;
 }) {
   const [open, setOpen] = React.useState(defaultOpen);
@@ -697,11 +698,11 @@ function MessageBlock({
             {/* Outlook's "View message source" and Gmail's "Show original":
                 the message as the server holds it, read live, never stored. */}
             <MoreMenu label={tr("Message actions")} className="shrink-0">
-              <DropdownItem onSelect={() => setSource(true)}>{tr("View source")}</DropdownItem>
+              <DropdownItem onSelect={() => setSource(true)}>{tr("Message Source")}</DropdownItem>
               <DropdownItem
                 onSelect={() => { downloadMessageSource(message.email_message_id, emlName(message.subject)).catch(() => setSource(true)); }}
               >
-                {tr("Download original")}
+                {tr("Download Original")}
               </DropdownItem>
             </MoreMenu>
           </div>
@@ -779,11 +780,9 @@ export function ThreadView({
   thread,
   loading,
   error,
-  labels,
   folder,
   onMove,
   onStream,
-  onLabel,
   onToggleRead,
   onDelete,
   onReplied,
@@ -793,19 +792,17 @@ export function ThreadView({
   thread: ThreadDetail | null;
   loading: boolean;
   error?: string | null;
-  labels: Label[];
   /**
    * Which folder is being read. Decides whether Archive and each "Move to" are
    * offered — moving a conversation to the folder it is already in is a no-op
    * dressed as an action, which is the rule `ThreadList`'s BULK list already
-   * applies to the same four verbs. Undefined while reading a saved view or a
-   * label, which cut across folders: everything is then offered, because there
-   * is no current folder for anything to be a no-op in.
+   * applies to the same four verbs. Undefined while reading a saved view,
+   * which cuts across folders: everything is then offered, because there is no
+   * current folder for anything to be a no-op in.
    */
   folder?: MailFolder;
   onMove: (folder: MailFolder) => void;
   onStream: (stream: MailStream) => void;
-  onLabel: (labelId: string) => void;
   onToggleRead: (read: boolean) => void;
   /**
    * Delete this conversation for ever. Absent = not offered.
@@ -834,6 +831,8 @@ export function ThreadView({
   // MOD-72: a reply or forward is `create` (POST /mail/thread/:id/reply,
   // /mail/send); deleting for ever is `delete` (DELETE /mail/threads/:id).
   const can = useCan("MOD-72");
+  // Summarise is drawn only while the tenant's Mail AI is on (audit M4).
+  const mailAi = useMailAi();
   const [replying, setReplying] = React.useState<null | "REPLY" | "REPLY_ALL" | "FORWARD">(null);
   React.useEffect(() => { setReplying(null); }, [thread?.email_thread_id]);
 
@@ -902,7 +901,7 @@ export function ThreadView({
     return (
       <div className="flex h-full items-center justify-center p-8 text-center">
         <p className="max-w-reading text-sm text-muted-foreground">
-          {tr("Choose a conversation to read it. Everything here is scoped to you: what you have read, what you have starred, and the labels you made.")}
+          {tr("Choose a conversation to read it.")}
         </p>
       </div>
     );
@@ -1049,8 +1048,9 @@ export function ThreadView({
           </>
           )}
 
-          {/* Archive, Mark Read, Move, Label and Notices are POST
-              /mail/threads/:id/move|read|label|stream, all MOD-72 `edit`. */}
+          {/* Archive, Move and Notices are POST /mail/threads/:id/move|stream,
+              MOD-72 `edit`. Mark Read is the reader's own state and is allowed
+              at `view` (audit M3), so it is drawn for every reader. */}
           {can("edit") && folder !== "ARCHIVE" && (
             <StripIcon
               label={tr("Archive")}
@@ -1060,24 +1060,24 @@ export function ThreadView({
               <ArchiveIcon width={18} height={18} />
             </StripIcon>
           )}
-          {can("edit") && (
+          <StripIcon
+            label={thread.unread_count > 0 ? tr("Mark Read") : tr("Mark Unread")}
+            disabled={busy}
+            onClick={() => onToggleRead(thread.unread_count > 0)}
+          >
+            {thread.unread_count > 0
+              ? <MailOpenIcon width={18} height={18} />
+              : <MailIcon width={18} height={18} />}
+          </StripIcon>
+          {mailAi && (
             <StripIcon
-              label={thread.unread_count > 0 ? tr("Mark Read") : tr("Mark Unread")}
-              disabled={busy}
-              onClick={() => onToggleRead(thread.unread_count > 0)}
+              label={tr("Summarise")}
+              disabled={summarising}
+              onClick={() => setSummarising(true)}
             >
-              {thread.unread_count > 0
-                ? <MailOpenIcon width={18} height={18} />
-                : <MailIcon width={18} height={18} />}
+              <SparklesIcon width={18} height={18} />
             </StripIcon>
           )}
-          <StripIcon
-            label={tr("Summarise")}
-            disabled={summarising}
-            onClick={() => setSummarising(true)}
-          >
-            <SparklesIcon width={18} height={18} />
-          </StripIcon>
 
           {/* Everything a reader does once in a while, most-used first and the
               irreversible one last behind a separator — more-menu.tsx's own
@@ -1095,15 +1095,6 @@ export function ThreadView({
                     {`${tr("Move to")} ${tr(f.charAt(0) + f.slice(1).toLowerCase())}`}
                   </DropdownItem>
                 ))}
-                {labels.length > 0 && <DropdownSeparator />}
-                {labels.map((l) => (
-                  <DropdownItem
-                    key={l.email_label_id}
-                    onSelect={() => onLabel(l.email_label_id)}
-                  >
-                    {`${tr("Label as")} ${l.name}`}
-                  </DropdownItem>
-                ))}
                 <DropdownSeparator />
                 <DropdownItem
                   onSelect={() => onStream(thread.stream === "SYSTEM" ? "HUMAN" : "SYSTEM")}
@@ -1116,13 +1107,13 @@ export function ThreadView({
                     with POST /mail/threads/:id/convert, MOD-72 `create`. */}
                 <DropdownSeparator />
                 <DropdownItem onSelect={() => setLinking(true)}>
-                  {thread.entity_ref ? tr("Change the linked record") : tr("Link to a file or client")}
+                  {thread.entity_ref ? tr("Change the Linked Record") : tr("Link to a File or Client")}
                 </DropdownItem>
               </>
             )}
             {!thread.entity_ref && can("create") && (
               <DropdownItem onSelect={() => setConverting(true)}>
-                {tr("Turn into a record")}
+                {tr("Turn Into a Record")}
               </DropdownItem>
             )}
             {onDelete && can("delete") && (
@@ -1150,7 +1141,7 @@ export function ThreadView({
       <div className="min-h-0 min-w-0 flex-1 space-y-2 overflow-y-auto p-3">
         {/* Asked for, never generated on open: a model call per conversation
             opened would be a bill nobody chose. */}
-        {summarising && (
+        {summarising && mailAi && (
           <ThreadSummary
             threadId={thread.email_thread_id}
             onClose={() => setSummarising(false)}
@@ -1165,7 +1156,9 @@ export function ThreadView({
             palette={palette}
             trustedSenders={trustedSenders}
             onTrust={onTrust}
-            onMailto={setMailto}
+            // A `mailto:` opens the composer, which is `create`. A reader
+            // without it is not offered a composer they cannot send from (M12).
+            onMailto={can("create") ? setMailto : undefined}
             onRepaired={onRepaired}
           />
         ))}
@@ -1215,7 +1208,7 @@ export function ThreadView({
         <Dialog
           open
           onClose={() => setLinking(false)}
-          title={tr("Link to a File or Client")}
+          title={thread.entity_ref ? tr("Change the Linked Record") : tr("Link to a File or Client")}
           footer={<Button variant="outline" onClick={() => setLinking(false)}>{tr("Close")}</Button>}
         >
           <BindingChip
@@ -1237,7 +1230,7 @@ export function ThreadView({
 
       {/* A `mailto:` link inside a message, as Outlook and Gmail handle one:
           their own composer, from the mailbox this conversation is on. */}
-      {mailto && (
+      {mailto && can("create") && (
         <NewMessageDialog
           open
           onClose={() => setMailto(null)}

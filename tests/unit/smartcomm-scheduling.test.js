@@ -31,8 +31,8 @@ describe("durable scheduled chat", () => {
     // Sandbox (Test) IS allowed now — training rehearses there — so it fails on
     // the next gate (membership) rather than being rejected outright.
     repo.findMember.mockResolvedValue(null);
-    await expect(schedule.create(client(), { ...args, env: "sandbox" })).rejects.toThrow(/member/);
-    await expect(schedule.create(client(), { ...args, env: "live" })).rejects.toThrow(/member/);
+    await expect(schedule.create(client(), { ...args, env: "sandbox" })).rejects.toThrow(/not in this conversation/);
+    await expect(schedule.create(client(), { ...args, env: "live" })).rejects.toThrow(/not in this conversation/);
     expect(queue.insert).not.toHaveBeenCalled();
   });
   test("a lost-response retry recovers a schedule even after its send time has passed", async () => {
@@ -69,7 +69,7 @@ describe("durable scheduled chat", () => {
     const c = client();
     queue.claim.mockResolvedValue({ group_id: "group", sender_user_id: "sender" });
     queue.sender.mockResolvedValue(null);
-    await expect(comms.postMessage(c, { scheduleId: "scheduled" })).rejects.toThrow(/permission/);
+    await expect(comms.postMessage(c, { scheduleId: "scheduled" })).rejects.toThrow(/can no longer post in this conversation/);
     expect(c.query).toHaveBeenCalledWith("ROLLBACK");
     expect(repo.insertMessage).not.toHaveBeenCalled();
     expect(queue.sent).not.toHaveBeenCalled();
@@ -129,7 +129,7 @@ describe("personal quick phrases and edits", () => {
   test("a former member cannot edit their old message", async () => {
     repo.getMessage.mockResolvedValue({ sender_user_id: "sender", group_id: "group" });
     repo.findMember.mockResolvedValue(null);
-    await expect(comms.editMessage(client(), { messageId: "m", actor, body: "edit" })).rejects.toThrow(/member/);
+    await expect(comms.editMessage(client(), { messageId: "m", actor, body: "edit" })).rejects.toThrow(/not in this conversation/);
     expect(repo.editMessage).not.toHaveBeenCalled();
   });
 });

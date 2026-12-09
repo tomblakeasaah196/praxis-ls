@@ -20,7 +20,7 @@ import { renderScreen } from "@/test/screen-harness";
 type Call = { path: string; method?: string; body?: unknown };
 const calls = vi.hoisted(() => [] as Call[]);
 const uploads = vi.hoisted(() => [] as { path: string; name: string; type: string; fields?: Record<string, unknown> }[]);
-const access = vi.hoisted(() => ({ smartComms: true }));
+const access = vi.hoisted(() => ({ smartComms: true, actions: null as null | Record<string, string[]> }));
 
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
@@ -39,7 +39,13 @@ vi.mock("@/lib/api-client", async () => {
 });
 vi.mock("@/lib/route-access", async () => {
   const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
-  return { ...actual, useCanUseModule: (key: string) => (key === "MOD-64T" ? access.smartComms : true) };
+  return {
+    ...actual,
+    useCanUseModule: (key: string) => (key === "MOD-64T" ? access.smartComms : true),
+    // No `actions` is "every grant", as an unresolved shell answers.
+    useCan: (mod: string) => (action: string, other?: string) =>
+      !access.actions || (access.actions[other || mod] || []).includes(action),
+  };
 });
 vi.mock("@/features/comms/chat/voice-recorder", () => ({
   VoiceRecorder: ({ onRecorded, disabled }: { onRecorded: (r: unknown) => void; disabled?: boolean }) => (
@@ -72,6 +78,7 @@ beforeEach(() => {
   calls.length = 0;
   uploads.length = 0;
   access.smartComms = true;
+  access.actions = null;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -85,8 +92,8 @@ describe("the client chat's reply box", () => {
     expect(screen.queryByText("Attach a photo or PDF")).toBeNull();
     expect(screen.queryByText("Paste a file")).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Add to the reply" }));
-    for (const tool of ["Photo or document", "Share a location", "Emoji", "Quick replies"]) {
+    await user.click(screen.getByRole("button", { name: "Add to the Reply" }));
+    for (const tool of ["Photo or Document", "Share a Location", "Emoji", "Quick Replies"]) {
       expect(await screen.findByRole("button", { name: tool })).toBeInTheDocument();
     }
   });
@@ -95,16 +102,16 @@ describe("the client chat's reply box", () => {
     access.smartComms = false;
     const user = userEvent.setup();
     mount();
-    await user.click(await screen.findByRole("button", { name: "Add to the reply" }));
-    expect(await screen.findByRole("button", { name: "Share a location" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Quick replies" })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Add to the Reply" }));
+    expect(await screen.findByRole("button", { name: "Share a Location" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quick Replies" })).toBeNull();
   });
 
   it("puts a quick reply in the box", async () => {
     const user = userEvent.setup();
     mount();
-    await user.click(await screen.findByRole("button", { name: "Add to the reply" }));
-    await user.click(await screen.findByRole("button", { name: "Quick replies" }));
+    await user.click(await screen.findByRole("button", { name: "Add to the Reply" }));
+    await user.click(await screen.findByRole("button", { name: "Quick Replies" }));
     await user.click(await screen.findByText("Docs received"));
     expect(screen.getByRole("textbox")).toHaveValue("Thank you, we have your documents.");
   });
@@ -156,14 +163,14 @@ describe("the client chat's reply box", () => {
     });
     const user = userEvent.setup();
     mount();
-    await user.click(await screen.findByRole("button", { name: "Add to the reply" }));
-    await user.click(await screen.findByRole("button", { name: "Share a location" }));
+    await user.click(await screen.findByRole("button", { name: "Add to the Reply" }));
+    await user.click(await screen.findByRole("button", { name: "Share a Location" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("4.04350, 9.69660")).toBeInTheDocument();
     expect(within(dialog).getByText("± 12 m")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(/Name of the Place/), "Warehouse B, gate 3");
-    await user.click(within(dialog).getByRole("button", { name: /Send location/ }));
+    await user.click(within(dialog).getByRole("button", { name: /Send Location/ }));
 
     expect(posts()).toEqual([
       {
@@ -181,11 +188,11 @@ describe("the client chat's reply box", () => {
     });
     const user = userEvent.setup();
     mount();
-    await user.click(await screen.findByRole("button", { name: "Add to the reply" }));
-    await user.click(await screen.findByRole("button", { name: "Share a location" }));
+    await user.click(await screen.findByRole("button", { name: "Add to the Reply" }));
+    await user.click(await screen.findByRole("button", { name: "Share a Location" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Location is blocked for this site");
-    expect(within(dialog).getByRole("button", { name: /Send location/ })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: /Send Location/ })).toBeDisabled();
   });
 });
 
@@ -278,6 +285,71 @@ describe("the client conversation, as a client's Messages tab shows it", () => {
     const panel = screen.getByRole("complementary", { name: "Conversation Info" });
     expect(await within(panel).findByText("Account Manager")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers the reply box and Send by Email only to a role that may answer (MOD-64C edit)", async () => {
+    access.actions = { "MOD-64C": ["view"], "MOD-20": ["view"] };
+    talk();
+    expect(await screen.findByText("It left this morning.")).toBeInTheDocument();
+    // Read-only: the conversation, and nothing that would be refused.
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add to the Reply" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send by Email" })).toBeNull();
+    // Reading still tells the client it was seen: that is `view`.
+    await waitFor(() => expect(calls.some((c) => c.path === "/portal/chat/read" && c.method === "POST")).toBe(true));
+  });
+
+  it("offers Send by Email to a role that may answer", async () => {
+    access.actions = { "MOD-64C": ["view", "edit"] };
+    talk();
+    expect(await screen.findByRole("textbox")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Send by Email" }).length).toBeGreaterThan(0);
+  });
+
+  it("offers File on a quote request only with Sales at edit (MOD-20)", async () => {
+    const withPhoto = {
+      ...TALK,
+      "/portal/chat/messages": {
+        thread: "general", dossier_ref: null, has_more: false,
+        messages: [
+          {
+            message_id: "m9", direction: "CLIENT", body: "", created_at: "2026-09-28T12:00:00Z",
+            author: { name: "Jean Mballa", email: "jean@acme.cm" }, seen: null, milestone: null, location: null,
+            attachments: [{ attachment_id: "a1", kind: "FILE", name: "invoice.pdf", mime_type: "application/pdf", size: 2048, width: null, height: null, duration_ms: null }],
+          },
+        ],
+      },
+    };
+    access.actions = { "MOD-64C": ["view", "edit"], "MOD-20": ["view"] };
+    const first = renderScreen(<ClientChatPanel clientId="c1" />, { routes: withPhoto });
+    expect(await screen.findByRole("button", { name: "invoice.pdf" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "File on a quote request" })).toBeNull();
+    first.unmount();
+
+    access.actions = { "MOD-64C": ["view", "edit"], "MOD-20": ["view", "edit"] };
+    renderScreen(<ClientChatPanel clientId="c1" />, { routes: withPhoto });
+    expect(await screen.findByRole("button", { name: "File on a quote request" })).toBeInTheDocument();
+  });
+
+  it("opens a photo when it is pressed, rather than downloading it", async () => {
+    const user = userEvent.setup();
+    const withPhoto = {
+      ...TALK,
+      "/portal/chat/messages": {
+        thread: "general", dossier_ref: null, has_more: false,
+        messages: [
+          {
+            message_id: "m8", direction: "CLIENT", body: "", created_at: "2026-09-28T12:00:00Z",
+            author: { name: "Jean Mballa", email: "jean@acme.cm" }, seen: null, milestone: null, location: null,
+            attachments: [{ attachment_id: "p1", kind: "IMAGE", name: "truck.jpg", mime_type: "image/jpeg", size: 2048, width: 800, height: 600, duration_ms: null }],
+          },
+        ],
+      },
+    };
+    renderScreen(<ClientChatPanel clientId="c1" />, { routes: withPhoto });
+    await user.click(await screen.findByRole("button", { name: "Open Photo" }));
+    const dialog = await screen.findByRole("dialog", { name: "truck.jpg" });
+    expect(within(dialog).getByRole("button", { name: "Download" })).toBeInTheDocument();
   });
 
   it("drops the hint from the message box once the box is clicked into, as Chat's does", async () => {

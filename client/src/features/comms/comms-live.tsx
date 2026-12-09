@@ -35,6 +35,7 @@ import {
   clearTranscriptionIssue, setAudioRoute, setAudioOutput,
 } from "./call/call-session";
 import { transcriptionReasonSentence } from "./call/call-labels";
+import { dialErrorToast, endedToast } from "./call/call-toasts";
 import { parseSummaryLink } from "./call/ring-surface";
 import { CallOverlay } from "./call/call-overlay";
 import { ActiveCallBar } from "./call/active-call-bar";
@@ -196,25 +197,10 @@ export function CommsLive() {
     if (call.phase !== "ended" || !call.call) return;
     if (toastedCall.current === call.call.call_id) return;
     toastedCall.current = call.call.call_id;
-    const name = call.peerName || "";
-    const r = call.endedReason;
     const iWasCaller = myUserId() === call.call.caller_id;
-    if (r === "answered_elsewhere") {
-      toast.info(tr("Answered on another device"));
-    } else if (r === "no_answer") {
-      if (iWasCaller) toast.info(tv("No answer", {}));
-      else toast.info(tv("Missed call: {{name}}", { name }));
-    } else if (r === "cancelled") {
-      toast.info(tr("Call cancelled"));
-    } else if (r === "declined") {
-      toast.info(tr("Call declined"));
-    } else if (r === "ice_failed" || r === "busy") {
-      toast.error(tr("Could not connect the call"));
-    } else if (r === "disconnected") {
-      toast.info(tr("The call was lost: the connection ended"));
-    } else {
-      toast.info(tr("Call ended"));
-    }
+    const line = endedToast(call.endedReason, iWasCaller, call.peerName || "");
+    if (line.tone === "error") toast.error(line.text);
+    else toast.info(line.text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [call.phase, call.call?.call_id]);
 
@@ -244,10 +230,9 @@ export function CommsLive() {
 
   /* ── Dial failures the user should hear (busy, no mic, …) ────────────── */
   React.useEffect(() => {
-    if (call.phase !== "idle" || !call.lastError) return;
-    if (toastedError.current === call.lastError) return;
-    toastedError.current = call.lastError;
-    toast.error(call.lastError);
+    const next = dialErrorToast(toastedError.current, call.phase, call.lastError);
+    toastedError.current = next.remember;
+    if (next.show && call.lastError) toast.error(call.lastError);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [call.phase, call.lastError]);
 
@@ -345,7 +330,7 @@ export function CommsLive() {
             {tr("That call has already ended")}
           </p>
           <Button variant="outline" size="sm" className="shrink-0" onClick={() => void redial()} icon={null}>
-            {tr("Call again")}
+            {tr("Call Again")}
           </Button>
           <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={dismissRedial} aria-label={tr("Dismiss")} icon={null}>
             <XIcon width={14} height={14} />

@@ -39,7 +39,7 @@ const nameOf = (p: { name: string | null; email: string }) => p.name || p.email;
 /**
  * One line per outcome, the people beside it:
  *   Emailed to Elisha Godwin · 10:42 · by Tom
- *   Read in the portal by Paul — no email needed
+ *   Read in the portal by Paul: no email needed
  *   Not emailed: never signed in (Awa)
  */
 export function deliveryLines(people: DeliveryPerson[] | undefined | null): string[] {
@@ -70,7 +70,7 @@ export function deliveryLines(people: DeliveryPerson[] | undefined | null): stri
     lines.push([tv("Emailed to {{who}}", { who: auto.map(nameOf).join(", ") }), auto[0].at ? dateTimeFmt(auto[0].at) : null].filter(Boolean).join(" · "));
   }
   const read = list.filter((p) => p.state === "READ");
-  if (read.length) lines.push(tv("Read in the portal by {{who}} — no email needed", { who: read.map(nameOf).join(", ") }));
+  if (read.length) lines.push(tv("Read in the portal by {{who}}: no email needed", { who: read.map(nameOf).join(", ") }));
   const pending = list.filter((p) => p.state === "PENDING");
   if (pending.length) lines.push(tv("Email on its way to {{who}} if still unread", { who: pending.map(nameOf).join(", ") }));
   for (const state of Object.keys(NOT_EMAILED) as DeliveryState[]) {

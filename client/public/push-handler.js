@@ -141,7 +141,7 @@ async function closeExpiredRings() {
 }
 
 function missedTitle(d, words) {
-  return d && d.caller_name ? `${words.missed} — ${d.caller_name}` : words.missed;
+  return d && d.caller_name ? `${words.missed}: ${d.caller_name}` : words.missed;
 }
 
 /** A quiet line in place of the ring (same tag, so it replaces it). */

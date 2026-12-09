@@ -33,6 +33,7 @@ import { dateTimeFmt } from "@/lib/format";
 import * as api from "@/lib/mail-api";
 import type { ExtraRecipient } from "./recipient-field";
 import { canWriteFrom } from "./can-write-from";
+import { useCan } from "@/lib/route-access";
 
 /** "17:34" today, a date and time otherwise. */
 function whenFailed(iso: string | null | undefined): string {
@@ -53,6 +54,8 @@ function whenFailed(iso: string | null | undefined): string {
 export function SyncWarning({ mailbox, onRetried }: { mailbox: api.Mailbox; onRetried?: () => void }) {
   const [busy, setBusy] = React.useState(false);
   const [failed, setFailed] = React.useState<string | null>(null);
+  // Retrying is POST /mail/connections/:id/sync, MOD-72 `edit` (audit M12).
+  const can = useCan("MOD-72");
   if (mailbox.status !== "ERROR") return null;
   const reason = mailbox.last_error || mailbox.last_failure_reason || tr("No reason was given.");
   const at = whenFailed(mailbox.last_failure_at || mailbox.last_sync_at);
@@ -72,7 +75,7 @@ export function SyncWarning({ mailbox, onRetried }: { mailbox: api.Mailbox; onRe
   return (
     <Callout
       tone="warn"
-      action={mailbox.kind === "PERSONAL" ? (
+      action={mailbox.kind === "PERSONAL" && can("edit") ? (
         <Button size="sm" variant="outline" disabled={busy} onClick={() => void retry()}>
           {busy ? tr("Syncing…") : tr("Retry Sync")}
         </Button>
@@ -189,7 +192,7 @@ export function NewMessageDialog({
       open
       onClose={onClose}
       size="lg"
-      title={title || (draft ? tr("Continue this draft") : tr("New Message"))}
+      title={title || (draft ? tr("Continue This Draft") : tr("New Message"))}
     >
       <div className="space-y-3">
         {conns.error && <ErrorState message={conns.error} />}
@@ -199,7 +202,7 @@ export function NewMessageDialog({
              yet. It names the screen that fixes it rather than saying "no
              connections", which is a fact about our schema, not about them. */
           <Callout tone="warn" title={tr("No mailbox connected")}>
-            {tr("Connect your mailbox under Comms → Setup, then send from here.")}
+            {tr("Connect your mailbox in the Email Setup tab, then send from here.")}
           </Callout>
         )}
 

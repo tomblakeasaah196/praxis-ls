@@ -70,6 +70,19 @@ const CAST = Object.freeze({
     place_of_work: "Douala, Akwa",
     gender: "MALE", civility: "MR",
   },
+  // The administrator (Smart Comms chapter, 09/12/2026): Company Mail needs Approve on Mail, which no
+  // shipped role carries, so the ground gives her that as her own extra access, as a tenant would.
+  josiane: {
+    full_name: "Josiane Ekambi",
+    job_title: "Systems Administrator",
+    department: "Administration",
+    roles: ["SUPER_ADMIN"],
+    reports_to: "patrick",
+    hired_on: "2020-02-03",
+    mobile: "+237 670 52 18 66",
+    place_of_work: "Douala, Akwa",
+    gender: "FEMALE", civility: "MS",
+  },
 });
 
 /** An email as the ground makes it: nadege.tchouameni@smartls.test (accents dropped). */

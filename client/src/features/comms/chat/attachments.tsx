@@ -23,7 +23,7 @@ import { tr } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
 import { Dialog } from "@/components/ui/dialog";
 import * as api from "@/lib/smartcomm-api";
-import { downloadVaultDoc } from "@/lib/vault-file";
+import { errMsg } from "@/lib/use-resource";
 import type { CommAttachment } from "@/lib/smartcomm-api";
 import { useObjectUrl, useNearViewport } from "./use-object-url";
 import { VoiceNote, type BubbleTone } from "./voice-note";
@@ -162,13 +162,16 @@ function DocumentAttachment({ attachment }: { attachment: CommAttachment }) {
         a.remove();
         URL.revokeObjectURL(url);
       } else if (attachment.vault_id) {
-        // The vault has its own gated download, with its own not-rendered-yet and
-        // no-longer-there messages. Reusing it keeps one answer to "the file
-        // is missing" rather than two that disagree.
-        await downloadVaultDoc(attachment.vault_id, name);
+        // Through CHAT, not the Vault (audit K1; owner decision 09/12/2026):
+        // anyone in the conversation may have its files, Vault or not. The
+        // Vault's own download refused a person with Chat and no Vault, and
+        // from TEST it looked in the TEST Vault for a file chat keeps in LIVE.
+        await api.downloadChatFile(attachment.vault_id, name);
       }
-    } catch {
-      toast.error(tr("Couldn't download that file."));
+    } catch (e) {
+      // The server's own sentence ("That file is not in a conversation you are
+      // in."), not one line for every cause.
+      toast.error(errMsg(e) || tr("Couldn't download that file."));
     } finally {
       setBusy(false);
     }
@@ -251,7 +254,7 @@ export function Attachments({
                       : "text-micro text-primary-ink underline-offset-2 hover:underline"
                   }
                 >
-                  {tr("Save to vault")}
+                  {tr("Save to Vault")}
                 </button>
               )}
               {a.promoted_vault_id && (
@@ -262,7 +265,7 @@ export function Attachments({
                       : "block text-micro text-muted-foreground"
                   }
                 >
-                  {tr("Saved to the vault")}
+                  {tr("Saved to the Vault")}
                 </span>
               )}
             </div>

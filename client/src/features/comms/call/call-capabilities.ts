@@ -89,6 +89,6 @@ export function processorsSentence(p: CallProcessing | null): string {
       ? tv("Summary: {{first}}, or {{second}} as a last resort.", { first: s1.name, second: s2.name })
       : tv("Summary: {{first}}.", { first: s1.name }));
   }
-  if (p.network.length) out.push(tr("Connection set-up: Google (STUN)."));
+  if (p.network.length) out.push(tr("Google helps the two devices find each other."));
   return out.join(" ");
 }

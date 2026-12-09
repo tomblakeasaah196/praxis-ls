@@ -7,13 +7,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { axe } from "jest-axe";
-import { renderScreen, apiClientMock, authContextMock } from "@/test/screen-harness";
+import { renderScreen, apiClientMock, authContextMock, apiError } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { CallsListPage } from "./calls-list";
-import { CallRecordPage } from "./call-record";
+import { CallRecordPage, CallRecordModal } from "./call-record";
 
 const ME = "11111111-1111-1111-1111-111111111111";
 const THEM = "22222222-2222-2222-2222-222222222222";
@@ -105,7 +107,7 @@ describe("a call's page", () => {
     expect(screen.getByDisplayValue("30/09/2026")).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Key point 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove follow-up 1" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Send to conversation/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Send to Conversation/ })).toBeTruthy();
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -120,7 +122,7 @@ describe("a call's page", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: /^Discard$/ }));
     expect(await screen.findByText("Discard this summary?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep It" }));
     await waitFor(() => expect(screen.queryByText("Discard this summary?")).toBeNull());
     expect(screen.getByDisplayValue("You confirmed the delivery for Friday.")).toBeTruthy();
   });
@@ -135,7 +137,7 @@ describe("a call's page", () => {
     });
     expect(await screen.findByRole("heading", { name: "Call with Awa Diallo" })).toBeTruthy();
     expect(screen.getByText(/The caller reviews and sends the summary/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Send to conversation/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Send to Conversation/ })).toBeNull();
   });
 
   it("an old call now marked NO_RECORDING still opens the draft it has", async () => {
@@ -169,7 +171,7 @@ describe("a call's page", () => {
         "/smartcomm/calls/c1": row({ recording_enabled: true, draft_status: "PENDING_REVIEW" }),
       },
     });
-    const link = await screen.findByRole("link", { name: "Open the conversation" });
+    const link = await screen.findByRole("link", { name: "Open the Conversation" });
     expect(link.getAttribute("href")).toBe("/comms?channel=g1&summary=c1");
   });
 
@@ -195,10 +197,10 @@ describe("a call's page", () => {
         "/smartcomm/calls/c1": row({ recording_enabled: true, transcription_state: "TRANSCRIPTION_FAILED", draft_status: "PENDING_REVIEW" }),
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Show transcript" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show Transcript" }));
     expect(await screen.findByText("Some minutes of this call could not be transcribed:")).toBeTruthy();
     expect(screen.getByText(/Caller · 02:00–04:00/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Re-run part 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Re-run Part 2" })).toBeTruthy();
   });
 
   it("a call with no recording says so, and offers no transcript", async () => {
@@ -208,7 +210,7 @@ describe("a call's page", () => {
     });
     expect(await screen.findByText("This call was not recorded, so there is no summary.")).toBeTruthy();
     expect(screen.getAllByText("Not Recorded").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Show transcript" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Transcript" })).toBeNull();
   });
 
   it("a call answered without recording says that, not just 'not recorded' (PR-6, F7)", async () => {
@@ -221,6 +223,199 @@ describe("a call's page", () => {
       },
     });
     expect(await screen.findByText("This call was answered without recording, so there is no summary.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Show transcript" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Transcript" })).toBeNull();
+  });
+  it("a call nobody answered says so once, with no transcript and nothing transcribing (C1)", async () => {
+    renderScreen(<CallRecordPage />, {
+      ...at,
+      routes: {
+        // Were the editor drawn, this empty view would read "Transcribing the call…".
+        "/smartcomm/calls/c1/summary": { ...summaryView(), summary: null, transcription_state: "PENDING" },
+        "/smartcomm/calls/c1": row({
+          status: "NO_ANSWER", end_reason: "no_answer", connected_at: null, duration_seconds: 0,
+          transcription_state: null, recording_enabled: true,
+        }),
+      },
+    });
+    expect(await screen.findByText("Nobody answered, so nothing was recorded.")).toBeTruthy();
+    expect(screen.queryByText("Transcribing the call…")).toBeNull();
+    expect(screen.queryByText("Transcript")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Transcript" })).toBeNull();
+  });
+
+  it("a declined call reads as declined to the person who declined it (C1)", async () => {
+    renderScreen(<CallRecordPage />, {
+      ...at,
+      routes: {
+        "/smartcomm/calls/c1": row({
+          caller_id: THEM, callee_id: ME, status: "DECLINED", end_reason: "declined", connected_at: null,
+          duration_seconds: 0, transcription_state: null, recording_enabled: true,
+        }),
+      },
+    });
+    expect(await screen.findByText("You declined this call, so nothing was recorded.")).toBeTruthy();
+    expect(screen.queryByText(/The caller reviews and sends/)).toBeNull();
+  });
+
+  it("the person called reads that the summary was sent, once it was (C8)", async () => {
+    renderScreen(<CallRecordPage />, {
+      ...at,
+      routes: {
+        "/smartcomm/calls/c1": row({ caller_id: THEM, callee_id: ME, recording_enabled: true, draft_status: "SENT" }),
+      },
+    });
+    expect(await screen.findByText("The summary was sent to your conversation.")).toBeTruthy();
+    expect(screen.queryByText(/The caller reviews and sends/)).toBeNull();
+  });
+
+  it("on a phone the sheet carries the date, the length and the outcome (C8)", async () => {
+    renderScreen(<CallRecordModal id="c1" title="Bruno Kamga" onClose={() => {}} />, {
+      routes: {
+        "/smartcomm/calls/c1/summary": summaryView(),
+        "/smartcomm/calls/c1": row({ recording_enabled: true }),
+      },
+    });
+    expect(await screen.findByText(/24 Sept? 2026.*5:12 · Ended · You called/)).toBeTruthy();
+  });
+
+  it("a summary that cannot be read says so instead of transcribing for ever (C6)", async () => {
+    renderScreen(<CallRecordPage />, {
+      ...at,
+      routes: {
+        "/smartcomm/calls/c1/summary": apiError(403, "You were not on this call."),
+        "/smartcomm/calls/c1": row({ recording_enabled: true }),
+      },
+    });
+    expect(await screen.findByText("You were not on this call.")).toBeTruthy();
+    expect(screen.queryByText("Transcribing the call…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try Again" })).toBeTruthy();
+    // No draft, so no line about where its words came from.
+    expect(screen.queryByText("Transcribed from the call recording")).toBeNull();
+  });
+
+  it("no draft yet: no provenance line over an empty panel (C6)", async () => {
+    renderScreen(<CallRecordPage />, {
+      ...at,
+      routes: {
+        "/smartcomm/calls/c1/summary": { ...summaryView(), summary: null, transcription_state: "PROCESSING" },
+        "/smartcomm/calls/c1": row({ recording_enabled: true, transcription_state: "PROCESSING" }),
+      },
+    });
+    expect(await screen.findByText("Transcribing the call…")).toBeTruthy();
+    expect(screen.queryByText("Transcribed from the call recording")).toBeNull();
+  });
+
+  it("a failed send shows the server's reason, not a generic retry (C4)", async () => {
+    renderScreen(<CallRecordPage />, {
+      ...at,
+      routes: {
+        "/smartcomm/calls/c1/summary/send": apiError(409, "This summary has already been sent."),
+        "/smartcomm/calls/c1/summary": summaryView(),
+        "/smartcomm/calls/c1": row({ recording_enabled: true }),
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Send to Conversation/ }));
+    expect(await screen.findByText("This summary has already been sent.")).toBeTruthy();
+    expect(screen.queryByText(/Try again/)).toBeNull();
+  });
+
+  it("an emptied key point is left out rather than greying Send (C5)", async () => {
+    renderScreen(<CallRecordPage />, {
+      ...at,
+      routes: {
+        "/smartcomm/calls/c1/summary": summaryView(),
+        "/smartcomm/calls/c1": row({ recording_enabled: true }),
+      },
+    });
+    const point = await screen.findByRole("textbox", { name: "Key point 1" });
+    fireEvent.change(point, { target: { value: "" } });
+    expect((screen.getByRole("button", { name: /Send to Conversation/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("switching language with unsent edits asks first, and keeps them on no (C3)", async () => {
+    renderScreen(<CallRecordPage />, {
+      ...at,
+      routes: {
+        "/smartcomm/calls/c1/summary/regenerate": { call_id: "c1", language: "fr", queued: true },
+        "/smartcomm/calls/c1/summary": summaryView(),
+        "/smartcomm/calls/c1": row({ recording_enabled: true }),
+      },
+    });
+    const text = await screen.findByDisplayValue("You confirmed the delivery for Friday.");
+    fireEvent.change(text, { target: { value: "My own words." } });
+    fireEvent.click(screen.getByRole("radio", { name: "French" }));
+    expect(await screen.findByText("Rewrite the summary in French?")).toBeTruthy();
+    expect(screen.getByText("Your changes to this draft are replaced.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep My Changes" }));
+    await waitFor(() => expect(screen.queryByText("Rewrite the summary in French?")).toBeNull());
+    expect(screen.getByDisplayValue("My own words.")).toBeTruthy();
+    expect(screen.queryByText("Rewriting…")).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "French" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rewrite It" }));
+    expect(await screen.findByText("Rewriting…")).toBeTruthy();
+  });
+
+  it("a clean draft switches language without asking (C3)", async () => {
+    renderScreen(<CallRecordPage />, {
+      ...at,
+      routes: {
+        "/smartcomm/calls/c1/summary/regenerate": { call_id: "c1", language: "fr", queued: true },
+        "/smartcomm/calls/c1/summary": summaryView(),
+        "/smartcomm/calls/c1": row({ recording_enabled: true }),
+      },
+    });
+    await screen.findByDisplayValue("You confirmed the delivery for Friday.");
+    fireEvent.click(screen.getByRole("radio", { name: "French" }));
+    expect(await screen.findByText("Rewriting…")).toBeTruthy();
+    expect(screen.queryByText("Rewrite the summary in French?")).toBeNull();
+  });
+});
+
+describe("re-running a failed part (C2)", () => {
+  const at = { path: "/comms/calls/c1", pattern: "/comms/calls/:callId" };
+  const transcript = {
+    call_id: "c1", state: "TRANSCRIPTION_FAILED", reason: null, certified: true, provenance: "groq",
+    text: "", parts: [],
+    sides: [
+      { side: "caller", label: "Caller", name: "Awa Diallo", provider: "groq", certified: true, text: "[en] hello",
+        parts: [{ part_index: 1, text: "hello", language: "en", provider: "groq", certified: true }] },
+      { side: "callee", label: "Callee", name: null, provider: null, certified: false, text: null, parts: [] },
+    ],
+    recording: [{ side: "caller", part_index: 2, status: "FAILED", duration_seconds: 120, provider: null, purged: false }],
+    gaps: [{ side: "caller", from_s: 120, to_s: 240, parts: [2] }],
+  };
+  const routes = {
+    "/smartcomm/calls/c1/transcript": transcript,
+    "/smartcomm/calls/c1/summary": summaryView(),
+    "/smartcomm/calls/c1": row({ recording_enabled: true, transcription_state: "TRANSCRIPTION_FAILED" }),
+  };
+  const withGrants = (actions: Record<string, string[]>) => (
+    <ShellContext.Provider
+      value={{
+        access: { modules: ["MOD-64V", "MOD-70"], groups: [], byGroup: {}, isCeo: false, version: "v", actions },
+        ready: true,
+        resolved: true,
+        prefs: EMPTY_SHELL_PREFS,
+        setPrefs: () => {},
+        grantNotice: null,
+        dismissGrantNotice: () => {},
+      }}
+    >
+      <CallRecordPage />
+    </ShellContext.Provider>
+  );
+
+  it("is not offered to a role that only reads Settings", async () => {
+    renderScreen(withGrants({ "MOD-70": ["view"] }), { ...at, routes });
+    fireEvent.click(await screen.findByRole("button", { name: "Show Transcript" }));
+    expect(await screen.findByText("Some minutes of this call could not be transcribed:")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Re-run Part 2" })).toBeNull();
+  });
+
+  it("is offered to a settings editor who was on the call", async () => {
+    renderScreen(withGrants({ "MOD-70": ["view", "edit"] }), { ...at, routes });
+    fireEvent.click(await screen.findByRole("button", { name: "Show Transcript" }));
+    expect(await screen.findByRole("button", { name: "Re-run Part 2" })).toBeTruthy();
   });
 });

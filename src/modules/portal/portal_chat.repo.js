@@ -22,6 +22,19 @@ async function clientDossier(client, { clientId, dossierId }) {
   return rows[0] || null;
 }
 
+/**
+ * The client's name, for the header of a conversation opened by a link: a
+ * client past the end of the Client inbox's list is not in the rows it read,
+ * and the header said "Conversation" over a "?" avatar.
+ */
+async function clientName(client, { clientId }) {
+  const { rows } = await client.query(
+    "SELECT COALESCE(cm.name, cm.legal_name) AS name FROM client_master cm WHERE cm.client_id = $1",
+    [clientId],
+  );
+  return rows[0] ? rows[0].name || null : null;
+}
+
 /** A stage of that shipment the client can see — the only kind a message may name. */
 async function clientMilestone(client, { dossierId, milestoneId }) {
   const { rows } = await client.query(
@@ -280,18 +293,36 @@ async function staffAudience(client, { clientId, dossier }) {
  * an answer first, with who looks after the client and who owns the file — so
  * the service can offer All, Waiting and Mine from this one read.
  *
- * A conversation is listed when it moved in the last six months OR a client
- * message in it is still unread by the team, however old: the bound keeps the
- * list to what is current, and must never be what hides a question nobody
- * answered. An older, answered conversation is one click away on the client's
- * own Messages tab, and a new message brings it straight back.
+ * WAITING is "the client spoke last" (owner, 09/12/2026): the client messages
+ * that came after the team's last reply in that conversation. Opening it does
+ * not answer it; a reply does. It used to be "a client message nobody on the
+ * team has opened", so one look cleared it for everyone and "every client has
+ * an answer" could be said over a question nobody answered. `unread` is still
+ * read, separately: it is the count on the row and on each conversation's tab.
+ *
+ * A conversation is listed when it moved in the last six months OR it is
+ * waiting or unread, however old: the bound keeps the list to what is
+ * current, and must never be what hides a question nobody answered. An older,
+ * answered conversation is one click away on the client's own Messages tab,
+ * and a new message brings it straight back.
  */
 async function inbox(client, { limit = 300 } = {}) {
   const { rows } = await client.query(
-    `WITH waiting AS (
-       SELECT m.client_id, m.dossier_id, COUNT(*)::int AS unread, MIN(m.created_at) AS waiting_since
+    `WITH replied AS (
+       SELECT m.client_id, COALESCE(m.dossier_id::text, 'general') AS thread, MAX(m.created_at) AS at
          FROM client_message m
-        WHERE m.direction = 'CLIENT' AND m.staff_read_at IS NULL
+        WHERE m.direction = 'STAFF'
+        GROUP BY m.client_id, COALESCE(m.dossier_id::text, 'general')
+     ), waiting AS (
+       SELECT m.client_id, m.dossier_id,
+              COUNT(*) FILTER (WHERE r.at IS NULL OR m.created_at > r.at)::int AS waiting,
+              MIN(m.created_at) FILTER (WHERE r.at IS NULL OR m.created_at > r.at) AS waiting_since,
+              COUNT(*) FILTER (WHERE m.staff_read_at IS NULL)::int AS unread
+         FROM client_message m
+         LEFT JOIN replied r
+                ON r.client_id = m.client_id AND r.thread = COALESCE(m.dossier_id::text, 'general')
+        WHERE m.direction = 'CLIENT'
+          AND (m.staff_read_at IS NULL OR r.at IS NULL OR m.created_at > r.at)
         GROUP BY m.client_id, m.dossier_id
      ), last AS (
        SELECT DISTINCT ON (m.client_id, m.dossier_id)
@@ -307,7 +338,7 @@ async function inbox(client, { limit = 300 } = {}) {
                          AND COALESCE(w0.dossier_id::text, 'general') = COALESCE(m.dossier_id::text, 'general'))
         ORDER BY m.client_id, m.dossier_id, m.created_at DESC
      )
-     SELECT l.*, COALESCE(w.unread, 0) AS unread, w.waiting_since,
+     SELECT l.*, COALESCE(w.unread, 0) AS unread, COALESCE(w.waiting, 0) AS waiting, w.waiting_since,
             COALESCE(cm.name, cm.legal_name) AS client_name,
             d.ref AS dossier_ref, d.owner_ops_id, d.owner_sales_id,
             cm.relationship_manager_user_id AS manager_user_id,
@@ -320,7 +351,7 @@ async function inbox(client, { limit = 300 } = {}) {
        LEFT JOIN dossier_visible d ON d.dossier_id = l.dossier_id
        LEFT JOIN app_user mu ON mu.user_id = cm.relationship_manager_user_id
        LEFT JOIN employee me ON me.employee_id = mu.employee_id
-      ORDER BY (COALESCE(w.unread, 0) > 0) DESC, l.created_at DESC
+      ORDER BY (COALESCE(w.waiting, 0) > 0) DESC, (COALESCE(w.unread, 0) > 0) DESC, l.created_at DESC
       LIMIT $1`,
     [limit],
   );
@@ -351,6 +382,6 @@ async function milestoneQuestions(client, { clientId, dossierId }) {
 
 module.exports = {
   milestoneQuestions,
-  threadKey, clientDossier, clientMilestone, threads, unreadTotal, messages, insertMessage,
+  threadKey, clientDossier, clientName, clientMilestone, threads, unreadTotal, messages, insertMessage,
   insertAttachment, markRead, markStaffRead, staffThreads, attachment, staffAudience, inbox,
 };

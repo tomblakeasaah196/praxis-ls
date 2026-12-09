@@ -50,19 +50,19 @@ const AWA = { user_id: "u-awa", name: "Awa Ndiaye" };
 const ITEMS: InboxItem[] = [
   {
     client_id: "c1", client_name: "Acme Trading", thread: SHIP, dossier_id: SHIP, dossier_ref: "PRX-1",
-    unread: 2, waiting_since: "2026-09-28T09:58:00Z",
+    unread: 2, waiting: 2, waiting_since: "2026-09-28T09:58:00Z",
     last: { direction: "CLIENT", preview: "Is it out of port?", kind: "TEXT", at: "2026-09-28T12:00:00Z" },
     manager: AWA, mine: true,
   },
   {
     client_id: "c1", client_name: "Acme Trading", thread: "general", dossier_id: null, dossier_ref: null,
-    unread: 1, waiting_since: "2026-09-27T12:00:00Z",
+    unread: 1, waiting: 1, waiting_since: "2026-09-27T12:00:00Z",
     last: { direction: "CLIENT", preview: "And the invoice?", kind: "TEXT", at: "2026-09-27T12:00:00Z" },
     manager: AWA, mine: true,
   },
   {
     client_id: "c2", client_name: "Bois du Sud", thread: "general", dossier_id: null, dossier_ref: null,
-    unread: 1, waiting_since: "2026-09-26T12:00:00Z",
+    unread: 1, waiting: 1, waiting_since: "2026-09-26T12:00:00Z",
     last: {
       direction: "CLIENT", preview: null, kind: "LOCATION", at: "2026-09-26T12:00:00Z",
       author: { name: "Jean Mballa", email: "jean@boisdusud.cm" },
@@ -71,13 +71,13 @@ const ITEMS: InboxItem[] = [
   },
   {
     client_id: "c1", client_name: "Acme Trading", thread: SHIP2, dossier_id: SHIP2, dossier_ref: "PRX-2",
-    unread: 0, waiting_since: null,
+    unread: 0, waiting: 0, waiting_since: null,
     last: { direction: "STAFF", preview: "Delivered this morning", kind: "TEXT", at: "2026-09-29T12:00:00Z" },
     manager: AWA, mine: true,
   },
   {
     client_id: "c3", client_name: "Cargo Nord", thread: "general", dossier_id: null, dossier_ref: null,
-    unread: 0, waiting_since: null,
+    unread: 0, waiting: 0, waiting_since: null,
     last: { direction: "STAFF", preview: "Thank you", kind: "TEXT", at: "2026-09-20T12:00:00Z" },
     manager: null, mine: true,
   },
@@ -146,7 +146,7 @@ describe("Waiting, Mine and All", () => {
     mount();
     await screen.findByRole("button", { name: /Acme Trading/ });
     expect(screen.getByRole("radio", { name: /Waiting/ })).toBeChecked();
-    // Cargo Nord has nothing unread, so it is not waiting.
+    // Cargo Nord had the last word from the team, so it is not waiting.
     expect(screen.queryByRole("button", { name: /Cargo Nord/ })).toBeNull();
     // Clients, not the server's count of conversations (3 / 4 / 5).
     expect(screen.getByRole("radio", { name: /Waiting/ })).toHaveTextContent("2");
@@ -171,7 +171,29 @@ describe("Waiting, Mine and All", () => {
   it("says so when nothing is waiting", async () => {
     mount(undefined, { ...ROUTES, "/portal/chat/inbox": { filter: "all", counts: { all: 0, waiting: 0, mine: 0 }, items: [] } });
     expect(await screen.findByText("Nothing waiting: every client has an answer")).toBeInTheDocument();
-    expect(screen.getByText("Pick a conversation to start.")).toBeInTheDocument();
+    expect(screen.getByText("Pick a client to open their conversation.")).toBeInTheDocument();
+  });
+
+  it("keeps a client on Waiting once opened, until the team replies (owner, 09/12/2026)", async () => {
+    // Someone on the team opened Cargo Nord's question and did not answer it:
+    // nothing unread, but the client spoke last.
+    const opened = ITEMS.map((i) =>
+      i.client_id === "c3"
+        ? { ...i, unread: 0, waiting: 1, last: { direction: "CLIENT" as const, preview: "Any news?", kind: "TEXT", at: "2026-09-30T12:00:00Z" } }
+        : i,
+    );
+    mount(undefined, { ...ROUTES, "/portal/chat/inbox": { ...INBOX, items: opened } });
+    expect(await screen.findByRole("button", { name: /Cargo Nord/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Waiting/ })).toHaveTextContent("3");
+    // Its row carries no unread count: the two are different things.
+    expect(within(row(/Cargo Nord/)).queryByText("1")).toBeNull();
+  });
+
+  it("does not count an unread message the team has since answered as waiting", async () => {
+    const answered = ITEMS.map((i) => (i.client_id === "c2" ? { ...i, waiting: 0 } : i));
+    mount(undefined, { ...ROUTES, "/portal/chat/inbox": { ...INBOX, items: answered } });
+    await screen.findByRole("button", { name: /Acme Trading/ });
+    expect(screen.queryByRole("button", { name: /Bois du Sud/ })).toBeNull();
   });
 
   it("says when the list stops short of everything", async () => {
@@ -230,6 +252,16 @@ describe("the open conversation", () => {
     await waitFor(() => expect(calls).toContain(`/portal/chat/messages?client_id=c1&thread=${SHIP2}`));
   });
 
+  it("names a client opened by a link that is past the end of the list", async () => {
+    const routes = {
+      ...ROUTES,
+      "/portal/chat/messages": { ...(ROUTES["/portal/chat/messages"] as object), client_name: "Delta Freight" },
+    };
+    mount("/comms/clients?client=c9&thread=general", routes);
+    expect(await screen.findByRole("heading", { name: "Delta Freight" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Conversation" })).toBeNull();
+  });
+
   it("closes from the header's Back, which is how a phone returns to the list", async () => {
     const user = userEvent.setup();
     mount();
@@ -237,7 +269,7 @@ describe("the open conversation", () => {
     await screen.findByRole("heading", { name: "Acme Trading" });
     await user.click(screen.getByRole("button", { name: "Back to clients" }));
     expect(screen.queryByRole("heading", { name: "Acme Trading" })).toBeNull();
-    expect(screen.getByText("Pick a conversation to start.")).toBeInTheDocument();
+    expect(screen.getByText("Pick a client to open their conversation.")).toBeInTheDocument();
   });
 });
 

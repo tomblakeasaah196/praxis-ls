@@ -17,6 +17,11 @@ export type InboxItem = {
   dossier_id: string | null;
   dossier_ref: string | null;
   unread: number;
+  /**
+   * Client messages since the team's last reply: the client spoke last and
+   * nobody has answered (owner, 09/12/2026). Opening it does not change it.
+   */
+  waiting: number;
   waiting_since: string | null;
   last: {
     direction: "CLIENT" | "STAFF";
@@ -36,6 +41,8 @@ export type ClientRow = {
   client_name: string;
   /** Unread client messages across every conversation of this client. */
   unread: number;
+  /** Client messages nobody on the team has answered yet, across them all. */
+  waiting: number;
   /** The latest message in any of them. */
   last: InboxItem["last"];
   manager: InboxItem["manager"];
@@ -48,8 +55,8 @@ export type ClientRow = {
 /**
  * Fold the server's conversations into one row per client.
  *
- * The rows keep the server's order, which is the conversations with unread
- * client messages first and then the most recent: a client takes the place of
+ * The rows keep the server's order, which is the conversations waiting for an
+ * answer first and then the most recent: a client takes the place of
  * its FIRST conversation in that order, so a client with something waiting
  * still sorts above one without.
  *
@@ -70,6 +77,7 @@ export function groupByClient(items: InboxItem[]): ClientRow[] {
         client_id: i.client_id,
         client_name: i.client_name,
         unread: i.unread || 0,
+        waiting: i.waiting || 0,
         last: i.last,
         manager: i.manager,
         mine: i.mine,
@@ -78,6 +86,7 @@ export function groupByClient(items: InboxItem[]): ClientRow[] {
       continue;
     }
     row.unread += i.unread || 0;
+    row.waiting += i.waiting || 0;
     row.mine = row.mine || i.mine;
     if (!row.manager) row.manager = i.manager;
     if (new Date(i.last.at).getTime() > new Date(row.last.at).getTime()) row.last = i.last;

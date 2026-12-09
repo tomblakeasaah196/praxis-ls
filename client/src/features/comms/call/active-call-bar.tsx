@@ -8,7 +8,7 @@
  * Solid, token-coloured, and small enough to leave the page usable: bottom
  * centre on a phone, bottom right on a desktop.
  */
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
 import type { Phase } from "./call-session";
@@ -40,7 +40,7 @@ export function ActiveCallBar({
     : phase === "connecting" ? tr("Connecting…") : tr("Calling…");
   return (
     <section
-      aria-label={`${tr("Voice call")} — ${who}`}
+      aria-label={tv("Voice call with {{name}}", { name: who })}
       data-call-surface="bar"
       className="fixed inset-x-2 bottom-2 z-[66] flex flex-col rounded-2xl border border-border bg-background px-3 py-2 text-foreground shadow-[var(--shadow-l)] md:inset-x-auto md:bottom-4 md:right-4 md:w-[420px]"
     >
@@ -54,7 +54,7 @@ export function ActiveCallBar({
           type="button"
           onClick={onExpand}
           className="min-w-0 flex-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={tr("Open the call")}
+          aria-label={tr("Open the Call")}
         >
           <span className="block truncate text-sm font-semibold">{who}</span>
           <span className="block font-mono text-xs tabular-nums text-muted-foreground">{status}</span>
@@ -70,10 +70,10 @@ export function ActiveCallBar({
             {tr("Conversation")}
           </Button>
         )}
-        <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onExpand} aria-label={tr("Open the call")} icon={null}>
+        <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onExpand} aria-label={tr("Open the Call")} icon={null}>
           <ExpandIcon width={16} height={16} />
         </Button>
-        <Button variant="destructive" size="icon" className="h-9 w-9" onClick={onHangup} aria-label={tr("End call")} icon={null}>
+        <Button variant="destructive" size="icon" className="h-9 w-9" onClick={onHangup} aria-label={tr("End Call")} icon={null}>
           <PhoneDownIcon width={16} height={16} />
         </Button>
       </div>

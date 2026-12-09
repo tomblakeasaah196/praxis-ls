@@ -40,7 +40,8 @@ export function CallsListPage() {
       key: "duration_seconds",
       label: tr("Duration"),
       className: "num",
-      render: (r) => callDuration(r.duration_seconds) || "—",
+      // A call nobody answered has no duration: the cell stays empty (no dash, rule six).
+      render: (r) => callDuration(r.duration_seconds) || "",
     },
     { key: "status", label: tr("Outcome"), render: (r) => callOutcome(r, r.caller_id === me) },
     {
@@ -68,7 +69,7 @@ export function CallsListPage() {
       description={tr("Your calls, newest first. Open one to review its summary and transcript.")}
       action={
         <AccessLink to="/settings/calls" className="text-sm text-primary-ink hover:underline">
-          {tr("Call settings")}
+          {tr("Call Settings")}
         </AccessLink>
       }
       columns={columns}

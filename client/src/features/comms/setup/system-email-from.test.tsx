@@ -157,6 +157,26 @@ describe("System Email: Test", () => {
   });
 });
 
+describe("System Email: Save, then Test (audit S7)", () => {
+  it("says it saved", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: /^save/i }));
+    expect(await screen.findByText("System email saved.")).toBeInTheDocument();
+  });
+
+  it("waits for Save while there are changes: Test tests what was saved, not what was typed", async () => {
+    const user = await open();
+    expect(screen.getByRole("button", { name: /^test$/i })).toBeEnabled();
+    await user.type(screen.getByPlaceholderText("smtp.provider.com"), "x");
+    expect(screen.getByRole("button", { name: /^test$/i })).toBeDisabled();
+    expect(screen.getByText("Save first, then test.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^save/i }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^test$/i })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /^test$/i }));
+    expect(testEmail).toHaveBeenCalled();
+  });
+});
+
 describe("senderFieldsFrom", () => {
   it("keeps a saved bare From and marks it as the operator's own", () => {
     expect(senderFieldsFrom({ ...ZOHO, from: "billing@example.com" })).toMatchObject({

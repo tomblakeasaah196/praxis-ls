@@ -43,7 +43,7 @@
  *   bottom, so mark-read is called only then. The composer keeps focus.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
@@ -59,8 +59,9 @@ import { chatCallLabel } from "./call/call-labels";
 import { useImmersive } from "@/lib/immersive";
 import { ThreadCallStrip } from "./call/thread-call-strip";
 import { useCallCapabilities } from "./call/call-capabilities";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useBranding } from "@/app/branding/branding-context";
+import { PeoplePicker } from "./chat/people-picker";
+import { ConversationMenu } from "./chat/conversation-menu";
 import * as api from "@/lib/smartcomm-api";
 import { channelTitle } from "./channel-title";
 import { isRefusedChannel } from "./refused-channel";
@@ -140,7 +141,7 @@ function Avatar({
     return (
       <img
         src={src}
-        alt={name || "avatar"}
+        alt={name || tr("Profile photo")}
         className={cn("shrink-0 rounded-full object-cover", AVATAR_SIZES[size])}
       />
     );
@@ -160,12 +161,13 @@ function Avatar({
 function fmtRelative(iso?: string | null) {
   if (!iso) return "";
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return "now";
-  if (mins < 60) return `${mins}m`;
+  // Through tv(), so French reads "5 min" and "3 j" rather than "5m" and "3d".
+  if (mins < 1) return tr("now");
+  if (mins < 60) return tv("{{n}}m", { n: mins });
   const h = Math.floor(mins / 60);
-  if (h < 24) return `${h}h`;
+  if (h < 24) return tv("{{n}}h", { n: h });
   const d = Math.floor(h / 24);
-  if (d < 7) return `${d}d`;
+  if (d < 7) return tv("{{n}}d", { n: d });
   // en-GB, not the workstation locale — "11 Sep", never "Sep 11".
   return new Date(iso).toLocaleDateString("en-GB", {
     month: "short",
@@ -182,27 +184,26 @@ function fmtRelative(iso?: string | null) {
  * answers it, and no way to make a group of one by mistake.
  */
 function NewChatModal({
-  colleagues,
   onClose,
   onCreated,
 }: {
-  colleagues: api.Colleague[];
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
   const [name, setName] = React.useState("");
-  const [selected, setSelected] = React.useState<string[]>([]);
-  const [find, setFind] = React.useState("");
+  /* The people picked, with their names: a later search may no longer show
+     them, and a direct message is named after its person. */
+  const [picked, setPicked] = React.useState<api.Colleague[]>([]);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const toggle = (id: string) =>
-    setSelected((s) =>
-      s.includes(id) ? s.filter((x) => x !== id) : [...s, id],
+  const toggle = (person: api.Colleague) =>
+    setPicked((list) =>
+      list.some((p) => p.user_id === person.user_id)
+        ? list.filter((p) => p.user_id !== person.user_id)
+        : [...list, person],
     );
+  const selected = picked.map((p) => p.user_id);
   const group = selected.length > 1;
-  const shown = colleagues.filter((c) =>
-    `${c.full_name || ""} ${c.email || ""}`.toLowerCase().includes(find.trim().toLowerCase()),
-  );
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -211,9 +212,7 @@ function NewChatModal({
       const body = group
         ? { name: name.trim(), kind: "DEPARTMENT" as const, member_ids: selected }
         : {
-            name:
-              colleagues.find((c) => c.user_id === selected[0])?.full_name ||
-              "Direct message",
+            name: picked[0]?.full_name || picked[0]?.email || tr("Direct message"),
             kind: "DIRECT" as const,
             member_ids: selected.slice(0, 1),
           };
@@ -231,42 +230,18 @@ function NewChatModal({
     <Modal open onClose={onClose} title={tr("New Conversation")}>
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("People")}>
-          <div className="space-y-2">
-            {colleagues.length > 8 && (
-              <Input
-                value={find}
-                onChange={(e) => setFind(e.target.value)}
-                placeholder={tr("Search colleagues…")}
-                aria-label={tr("Search colleagues")}
-              />
-            )}
-            <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
-              {shown.map((c) => (
-                <div
-                  key={c.user_id}
-                  className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-accent"
-                >
-                  <Checkbox
-                    checked={selected.includes(c.user_id)}
-                    onCheckedChange={() => toggle(c.user_id)}
-                    label={
-                      <span className="flex min-w-0 items-center gap-2">
-                        <Avatar name={c.full_name} src={c.avatar_ref} size="sm" />
-                        <span className="min-w-0 truncate">{c.full_name || c.email}</span>
-                      </span>
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
+          <PeoplePicker
+            selected={picked}
+            onToggle={toggle}
+            avatar={(c) => <Avatar name={c.full_name} src={c.avatar_ref} size="sm" />}
+          />
         </Field>
         {group && (
           <Field label={tr("Group Name")} required>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ops: Douala corridor"
+              placeholder={tr("Ops: Douala corridor")}
             />
           </Field>
         )}
@@ -281,7 +256,7 @@ function NewChatModal({
             {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!canSubmit || busy}>
-            {group ? tr("Start group") : tr("Start chat")}
+            {group ? tr("Start Group") : tr("Start Chat")}
           </Button>
         </div>
       </form>
@@ -327,7 +302,7 @@ function MuteIcon() {
  */
 function channelPreview(c: api.Channel): string {
   const lm = c.last_message;
-  if (!lm) return "No messages yet";
+  if (!lm) return tr("No messages yet");
   if (lm.body) return lm.body;
   if (lm.has_voice_note) return tr("Voice note");
   if (lm.has_erp) return tr("Shared a record");
@@ -337,7 +312,7 @@ function channelPreview(c: api.Channel): string {
   if (lm.first_media_kind === "VIDEO") return tr("Video");
   if ((lm.attachment_count || 0) > 0) return tr("Attachment");
   if (lm.media_vault_id) return tr("Attachment");
-  return "No messages yet";
+  return tr("No messages yet");
 }
 
 function ChannelRow({
@@ -423,13 +398,15 @@ function ChannelRow({
               />
             )}
             <span className="truncate">{channelTitle(c)}</span>
+            {/* Set from the conversation menu (Pin, Mute). Named for a screen
+                reader, which cannot see the glyph. */}
             {c.is_pinned && (
-              <span className="shrink-0 text-primary-ink">
+              <span role="img" aria-label={tr("Pinned")} title={tr("Pinned")} className="shrink-0 text-primary-ink" data-mark="pinned">
                 <PinIcon />
               </span>
             )}
             {c.is_muted && (
-              <span className="shrink-0 text-muted-foreground">
+              <span role="img" aria-label={tr("Muted")} title={tr("Muted")} className="shrink-0 text-muted-foreground" data-mark="muted">
                 <MuteIcon />
               </span>
             )}
@@ -525,7 +502,6 @@ export function TeamChatPage() {
     "";
   const [params, setParams] = useSearchParams();
   const activeId = params.get("channel");
-  const colleagues = useResource(() => api.listColleagues(), []);
   const [creating, setCreating] = React.useState(false);
   const [q, setQ] = React.useState("");
   /* The reader's conversations, a page at a time, and a search across all of
@@ -545,13 +521,10 @@ export function TeamChatPage() {
    *  reloads on it, to draw the call line. */
   const [callTick, setCallTick] = React.useState(0);
 
-  const nameOf = React.useMemo(() => {
-    const m: Record<string, string> = {};
-    (colleagues.data || []).forEach((c) => {
-      m[c.user_id] = c.full_name || c.email;
-    });
-    return m;
-  }, [colleagues.data]);
+  /* Names come from the server with what they name (audit K2): a list row's
+     last message carries its sender's name, a thread's messages theirs. The
+     page used to load fifty colleagues and look everyone up in them, so the
+     fifty-first person's messages read "Someone". */
 
   const all = channels.rows;
   const unreadTotal = all.reduce((s, c) => s + (c.unread || 0), 0);
@@ -696,7 +669,7 @@ export function TeamChatPage() {
                   type="button"
                   onClick={() => setCreating(true)}
                   title={tr("New Conversation")}
-                  aria-label={tr("New conversation")}
+                  aria-label={tr("New Conversation")}
                   className="chat-new-btn inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-3.5"
                 >
                   <PlusIcon width={16} height={16} />
@@ -710,6 +683,7 @@ export function TeamChatPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={tr("Search conversations…")}
+              aria-label={tr("Search conversations")}
             />
           </div>
           <div
@@ -747,7 +721,7 @@ export function TeamChatPage() {
                       active={activeId === c.group_id}
                       meId={meId}
                       senderName={
-                        isMine ? tr("You") : senderId ? nameOf[senderId] || null : null
+                        isMine ? tr("You") : senderId ? c.last_message?.sender_name || null : null
                       }
                       onClick={() => select(c.group_id)}
                     />
@@ -827,12 +801,22 @@ export function TeamChatPage() {
               key={activeId}
               channelId={activeId}
               meId={meId}
-              nameOf={nameOf}
               channels={known}
               onBack={() => {
                 const n = new URLSearchParams(params);
                 n.delete("channel");
                 setParams(n);
+              }}
+              onLeft={() => {
+                // Left the group: close it (Back must not walk into it again)
+                // and drop it from the list.
+                setParams((prev) => {
+                  const n = new URLSearchParams(prev);
+                  n.delete("channel");
+                  n.delete("summary");
+                  return n;
+                }, { replace: true });
+                reloadRef.current();
               }}
               onSent={() => reloadRef.current()}
               onActivity={() =>
@@ -853,7 +837,6 @@ export function TeamChatPage() {
 
       {creating && (
         <NewChatModal
-          colleagues={colleagues.data || []}
           onClose={() => setCreating(false)}
           onCreated={(id) => {
             channels.reload();
@@ -868,9 +851,9 @@ export function TeamChatPage() {
 function Thread({
   channelId,
   meId,
-  nameOf,
   channels,
   onBack,
+  onLeft,
   onSent,
   onActivity,
   callTick = 0,
@@ -879,10 +862,11 @@ function Thread({
 }: {
   channelId: string;
   meId: string;
-  nameOf: Record<string, string>;
   /** Every channel the viewer is in — the forward picker's options. */
   channels: api.Channel[];
   onBack: () => void;
+  /** The reader left this group from its menu. */
+  onLeft: () => void;
   onSent: () => void;
   /** The reader sent something here: move this chat to the top now. */
   onActivity?: () => void;
@@ -1071,10 +1055,12 @@ function Thread({
           // (buildTimeline drops it then), so it never blinks.
           reloadRef.current();
           onSentRef.current();
-        } catch {
-          /* @silent:network — said on the bubble itself: "Not sent", with Retry */
+        } catch (e) {
+          // Said on the bubble itself: "Not sent", WHY (audit K18: it said
+          // only "Not sent", so a refusal read like a dropped network), and Retry.
+          const reason = errMsg(e);
           setPending((list) =>
-            list.map((x) => (x.client_ref === p.client_ref ? { ...x, state: "FAILED" } : x)),
+            list.map((x) => (x.client_ref === p.client_ref ? { ...x, state: "FAILED", reason } : x)),
           );
         }
       });
@@ -1095,7 +1081,7 @@ function Thread({
       const item = pendingRef.current.find((x) => x.client_ref === ref);
       if (!item) return;
       forceFollow.current = true;
-      setPending((list) => list.map((x) => (x.client_ref === ref ? { ...x, state: "SENDING" } : x)));
+      setPending((list) => list.map((x) => (x.client_ref === ref ? { ...x, state: "SENDING", reason: undefined } : x)));
       transmit(item);
     },
     [transmit],
@@ -1185,11 +1171,23 @@ function Thread({
     "comms:transcript": () => thread.reload(),
     "channel:typing": (p: { user_id?: string }) => {
       if (!p?.user_id || p.user_id === meId) return;
-      setTypingName(nameOf[p.user_id] || "Someone");
+      setTypingName(namesRef.current.get(p.user_id) || tr("Someone"));
       if (typingTimer.current) window.clearTimeout(typingTimer.current);
       typingTimer.current = window.setTimeout(() => setTypingName(null), 3000);
     },
   });
+
+  /* Who is who in this conversation, from the server's own payload (audit K2):
+   * the senders on the pages held, and a direct conversation's other person.
+   * Read through a ref by the typing handler, which the socket keeps. */
+  const names = React.useMemo(() => {
+    const m = new Map<string, string>();
+    for (const x of msgs) if (x.sender_user_id && x.sender_name) m.set(x.sender_user_id, x.sender_name);
+    if (ch.data?.partner_user_id && ch.data.partner_name) m.set(ch.data.partner_user_id, ch.data.partner_name);
+    return m;
+  }, [msgs, ch.data?.partner_user_id, ch.data?.partner_name]);
+  const namesRef = React.useRef(names);
+  namesRef.current = names;
 
   /* Through a ref, not the prop: `onSent` is an inline arrow in the parent, so
    * depending on it would re-mark-read on every parent render, and the reload
@@ -1327,7 +1325,7 @@ function Thread({
             the one line a person reads to know whom they are talking to. */}
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">
-            {channelTitle(ch.data) || "Conversation"}
+            {channelTitle(ch.data) || tr("Conversation")}
           </div>
           {ch.data?.kind === "DIRECT" && ch.data.partner_user_id && (
             <PartnerPresence
@@ -1339,7 +1337,9 @@ function Thread({
               info panel held that the header did not. */}
           {ch.data && ch.data.kind !== "DIRECT" && ch.data.member_count != null && (
             <span className="text-[11px] text-muted-foreground">
-              {ch.data.member_count} {ch.data.member_count === 1 ? tr("member") : tr("members")}
+              {ch.data.member_count === 1
+                ? tv("{{n}} member", { n: ch.data.member_count })
+                : tv("{{n}} members", { n: ch.data.member_count })}
             </span>
           )}
         </div>
@@ -1359,6 +1359,19 @@ function Thread({
           >
             <PhoneIcon width={18} height={18} />
           </button>
+        )}
+        {/* The conversation menu (audit K4): pin, mute and leave for anyone,
+            rename and who is in it for the person who made the group. */}
+        {ch.data && (
+          <ConversationMenu
+            channel={ch.data}
+            meId={meId}
+            onChanged={() => {
+              detail.reload();
+              onSent();
+            }}
+            onLeft={onLeft}
+          />
         )}
       </div>
 
@@ -1460,6 +1473,7 @@ function Thread({
                     links={linkPreviews}
                     pending={{
                       state: item.pending.state,
+                      reason: item.pending.reason,
                       onRetry: () => retrySend(item.pending.client_ref),
                       onDiscard: () =>
                         setPending((list) => list.filter((x) => x.client_ref !== item.pending.client_ref)),
@@ -1470,7 +1484,11 @@ function Thread({
                     message={item.message}
                     mine={!!meId && item.message.sender_user_id === meId}
                     meId={meId}
-                    senderName={item.message.sender_user_id ? nameOf[item.message.sender_user_id] || tr("Someone") : null}
+                    senderName={
+                      item.message.sender_user_id
+                        ? item.message.sender_name || names.get(item.message.sender_user_id) || tr("Someone")
+                        : null
+                    }
                     repliedTo={item.message.reply_to_message_id ? byId.get(item.message.reply_to_message_id) || null : null}
                     onEdit={(message) => { if (!composerBusy.current) setEditingMessage(message); }}
                     onReply={(message) => { if (!composerBusy.current) setReplyTo(message); }}
@@ -1491,7 +1509,8 @@ function Thread({
           </>
         ) : (
           <div className="flex h-full items-center justify-center micro">
-            {tr("No messages yet: say hello.")}
+            {/* "Say hello" only to someone who can (audit K16). */}
+            {can("create") ? tr("No messages yet: say hello.") : tr("No messages yet.")}
           </div>
         )}
       </div>
@@ -1506,7 +1525,7 @@ function Thread({
 
       {typingName && (
         <div className="px-4 pb-1 text-[11px] italic text-muted-foreground">
-          {typingName} {tr("is typing…")}
+          {tv("{{name}} is typing…", { name: typingName })}
         </div>
       )}
 
@@ -1537,7 +1556,9 @@ function Thread({
             ? {
               message_id: replyTo.message_id,
               body: replyTo.body,
-              sender: replyTo.sender_user_id ? nameOf[replyTo.sender_user_id] : null,
+              sender: replyTo.sender_user_id
+                ? replyTo.sender_name || names.get(replyTo.sender_user_id) || null
+                : null,
             }
             : null
         }
@@ -1546,6 +1567,13 @@ function Thread({
         onSent={() => { thread.reload(); onSent(); }}
         onQueue={queueSend}
       />
+      )}
+      {/* A role that may read and not write is told so, once, where the box
+          would be (audit K16): an empty space said nothing about why. */}
+      {!can("create") && (
+        <p role="note" className="border-t border-border px-4 py-3 text-center text-xs text-muted-foreground">
+          {tr("You can read this conversation but not write in it.")}
+        </p>
       )}
 
       <MessageInfoDialog message={infoFor} onClose={() => setInfoFor(null)} />

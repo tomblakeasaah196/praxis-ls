@@ -87,10 +87,9 @@ describe("every thread read path carries the visibility predicate", () => {
     expectVisibilityApplied(c.sql());
   });
 
-  test("applyLabel — labelling is a write gated by a read", async () => {
-    const c = recorder();
-    await repo.applyLabel(c, "user-1", "t1", "l1", true);
-    expectVisibilityApplied(c.sql());
+  // applyLabel went with labels (Smart Comms audit M7).
+  test("labels are gone from the repo", () => {
+    expect(repo.applyLabel).toBeUndefined();
   });
 
   test("timelineByEntity — the CRM timeline, outside the mailbox", async () => {

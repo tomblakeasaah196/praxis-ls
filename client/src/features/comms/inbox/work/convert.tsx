@@ -36,17 +36,27 @@ import { Select } from "@/components/ui/modal";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { reportActionError } from "@/lib/action-error";
 import { fieldLabel, smartCell } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
+import { moduleName } from "@/lib/access-api";
 import * as api from "@/lib/mail-api";
 
-const TARGETS: { value: api.ConvertTarget; label: string }[] = [
-  { value: "lead", label: "A New Lead" },
-  { value: "quote_request", label: "A Quote Request" },
-  { value: "enquiry", label: "An Enquiry" },
-  { value: "ticket", label: "A Support Ticket" },
-  { value: "task", label: "A Task" },
-  { value: "purchase_requisition", label: "A Purchase Requisition" },
+/**
+ * The six targets, each with the module whose `create` the record is made
+ * under: the same map as `convert.service.TARGETS`, which is what the server
+ * reports back as `target_module`. Here so the list offers only what this
+ * person may create, BEFORE a preview is asked for (audit M5). A ticket needs
+ * no grant: every signed-in person may raise one.
+ *
+ * `area` names where it is made when no module does.
+ */
+const TARGETS: { value: api.ConvertTarget; label: string; module: string | null; area?: string }[] = [
+  { value: "lead", label: "A New Lead", module: "MOD-20" },
+  { value: "quote_request", label: "A Quote Request", module: "MOD-20" },
+  { value: "enquiry", label: "An Enquiry", module: "MOD-25" },
+  { value: "ticket", label: "A Support Ticket", module: null, area: "Support" },
+  { value: "task", label: "A Task", module: "MOD-00A" },
+  { value: "purchase_requisition", label: "A Purchase Request", module: "MOD-62" },
 ];
 
 /** Where the operator lands to actually create it, carrying the prefill. */
@@ -75,14 +85,19 @@ export function ConvertDialog({
   /** Fires after the thread has been told what it became, so the chip refreshes. */
   onConverted: () => void;
 }) {
-  const [target, setTarget] = React.useState<api.ConvertTarget>("lead");
-  const [preview, setPreview] = React.useState<api.ConvertPreview | null>(null);
-  const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
   // Attaching records what the thread became: POST /mail/threads/:id/converted,
   // MOD-72 `edit`. A new record is created in the module the preview names,
   // under that module's `create`.
   const can = useCan("MOD-72");
+  // Only what this person may create (audit M5). Every option used to be
+  // offered, and the refusal came on the form's Save.
+  const offered = TARGETS.filter((t) => t.module === null || can("create", t.module));
+  const [target, setTarget] = React.useState<api.ConvertTarget>(offered[0]?.value ?? "ticket");
+  const [preview, setPreview] = React.useState<api.ConvertPreview | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const chosen = TARGETS.find((t) => t.value === target);
+  const where = chosen?.module ? moduleName(chosen.module, chosen.module) : tr(chosen?.area || "Support");
 
   React.useEffect(() => {
     let live = true;
@@ -115,10 +130,10 @@ export function ConvertDialog({
   // The thread learns what it became when the target module reports back.
   // Recording it optimistically here would leave a thread claiming a lead that
   // the operator abandoned on the next screen.
-  const createButton = preview && can("create", preview.target_module) ? (
+  const createButton = preview && (preview.target_module === null || can("create", preview.target_module)) ? (
     <Link to={createHref(threadId, preview)} onClick={onClose}>
       <Button size="sm" variant={attachFirst ? "outline" : "default"}>
-        {tr("Create a new one")}
+        {tr("Create a New One")}
       </Button>
     </Link>
   ) : null;
@@ -128,8 +143,10 @@ export function ConvertDialog({
       open
       onClose={onClose}
       size="lg"
-      title={tr("Turn this into a record")}
-      description={tr("This opens the owning module with the details filled in. Nothing is created until you save it there.")}
+      /* The same name as the menu item that opens it (audit M14). Where it is
+         made is named, not keyed, and sits behind the ⓘ (M5, M16). */
+      title={tr("Turn Into a Record")}
+      description={tv("This opens {{module}} with the details filled in. Nothing is created until you save it there.", { module: where })}
     >
       <div className="space-y-3">
         <Select
@@ -137,7 +154,7 @@ export function ConvertDialog({
           onChange={(e) => setTarget(e.target.value as api.ConvertTarget)}
           aria-label={tr("What this should become")}
         >
-          {TARGETS.map((t) => (
+          {offered.map((t) => (
             <option key={t.value} value={t.value}>{tr(t.label)}</option>
           ))}
         </Select>
@@ -147,10 +164,6 @@ export function ConvertDialog({
 
         {preview && !loading && (
           <>
-            <p className="text-xs text-muted-foreground">
-              {tr("Created in")} <span className="font-medium">{preview.target_module}</span>, {tr("under that module's rights and numbering.")}
-            </p>
-
             {/* Duplicates FIRST when the server says so. The order is the
                 control — see the header. */}
             {attachFirst && dups.length > 0 && (
@@ -178,7 +191,7 @@ export function ConvertDialog({
                         variant={attachFirst ? "default" : "outline"}
                         onClick={() => attach(d.id)}
                       >
-                        {tr("Attach to this")}
+                        {tr("Attach to This")}
                       </Button>
                     )}
                   </li>

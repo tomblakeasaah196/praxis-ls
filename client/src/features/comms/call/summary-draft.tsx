@@ -25,8 +25,9 @@ import { TrashIcon } from "@/components/ui/icons";
 import { Textarea } from "@/components/ui/textarea";
 import { Segmented } from "@/components/ui/segmented";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import * as api from "@/lib/smartcomm-api";
-import { EMPTY, summaryDraftReducer } from "./summary-draft-state";
+import { EMPTY, isEditable, reasonOf, sendablePayload, summaryDraftReducer } from "./summary-draft-state";
 import { provenanceLabel } from "./call-provenance";
 import { gapsSentence, transcriptionReasonSentence } from "./call-labels";
 
@@ -52,9 +53,10 @@ export function CallSummaryEditor({
     try {
       const view = await api.getCallSummary(callId);
       dispatch({ type: "loaded", view });
-    } catch {
-      /* @silent:parse — the draft may still be being written; the poll below
-         retries, and the page shows the transcription state meanwhile. */
+    } catch (e) {
+      // A draft still being written is a 200 with no summary, so an error
+      // here is a real one: say it, rather than "Transcribing…" for ever (C6).
+      dispatch({ type: "loadFailed", message: reasonOf(e, tr("The summary could not be loaded.")) });
     } finally {
       setLoading(false);
     }
@@ -112,34 +114,45 @@ export function CallSummaryEditor({
   }, [loading, state.status, load]);
 
   const regenerate = async (language: "en" | "fr") => {
+    if (!isEditable(state) || state.regenerating) return;
+    // A rewrite replaces the prose. Unsent edits are the caller's own words,
+    // so they are not thrown away without asking (audit C3).
+    if (state.dirty) {
+      const ok = await confirm({
+        title: language === "fr" ? tr("Rewrite the summary in French?") : tr("Rewrite the summary in English?"),
+        body: tr("Your changes to this draft are replaced."),
+        confirmLabel: tr("Rewrite It"),
+        cancelLabel: tr("Keep My Changes"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     dispatch({ type: "regenerate", language });
     try {
       await api.regenerateCallSummary(callId, language);
       rewriteTo.current = language;
-    } catch {
-      dispatch({ type: "error", message: tr("Could not rewrite the summary. Try again.") });
+    } catch (e) {
+      dispatch({ type: "error", message: reasonOf(e, tr("Could not rewrite the summary. Try again.")) });
     }
   };
 
-  const validation = callSummary.schema.safeParse({
-    summary: state.text,
-    key_points: state.points,
-    follow_ups: state.followUps,
-  });
+  const payload = sendablePayload(state);
+  const validation = callSummary.schema.safeParse(payload);
 
   const send = async () => {
+    if (!isEditable(state) || state.regenerating) return;
     dispatch({ type: "send" });
     try {
       const out = await api.sendCallSummary(callId, {
-        summary_text: state.text,
-        key_points: state.points,
-        follow_ups: state.followUps,
+        summary_text: payload.summary,
+        key_points: payload.key_points,
+        follow_ups: payload.follow_ups,
       });
       dispatch({ type: "sent", isUpdate: out.is_update });
       toast.success(tr("Summary sent to the conversation"));
       onChanged?.();
-    } catch {
-      dispatch({ type: "error", message: tr("Could not send the summary. Try again.") });
+    } catch (e) {
+      dispatch({ type: "error", message: reasonOf(e, tr("Could not send the summary. Try again.")) });
     }
   };
 
@@ -147,8 +160,8 @@ export function CallSummaryEditor({
     const ok = await confirm({
       title: tr("Discard this summary?"),
       body: tr("The draft is kept on the call but can no longer be sent."),
-      confirmLabel: tr("Discard summary"),
-      cancelLabel: tr("Keep it"),
+      confirmLabel: tr("Discard Summary"),
+      cancelLabel: tr("Keep It"),
       destructive: true,
     });
     if (!ok) return;
@@ -157,8 +170,8 @@ export function CallSummaryEditor({
       await api.discardCallSummary(callId);
       dispatch({ type: "discarded" });
       onChanged?.();
-    } catch {
-      dispatch({ type: "error", message: tr("Could not discard the draft. Try again.") });
+    } catch (e) {
+      dispatch({ type: "error", message: reasonOf(e, tr("Could not discard the draft. Try again.")) });
     }
   };
 
@@ -166,7 +179,27 @@ export function CallSummaryEditor({
 
   return (
     <div className="space-y-3">
-      <p className="text-micro text-muted-foreground">{provenanceLabel(state.provenance)}</p>
+      {state.hasDraft && (
+        <p className="text-micro text-muted-foreground">{provenanceLabel(state.provenance)}</p>
+      )}
+
+      {state.status === "failed" && (
+        <Callout tone="bad">
+          <p>{state.error}</p>
+          <Button
+            className="mt-2"
+            size="sm"
+            variant="outline"
+            icon={null}
+            onClick={() => {
+              setLoading(true);
+              void load();
+            }}
+          >
+            {tr("Try Again")}
+          </Button>
+        </Callout>
+      )}
 
       {state.status === "waiting" && (
         <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -209,7 +242,7 @@ export function CallSummaryEditor({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-micro text-muted-foreground">{tr("Rewrite in:")}</span>
             <Segmented<"en" | "fr">
-              label={tr("Summary language")}
+              label={tr("Summary Language")}
               value={state.language}
               options={[
                 { value: "en", label: tr("English"), disabled: state.regenerating },
@@ -223,40 +256,47 @@ export function CallSummaryEditor({
           </div>
 
           {state.points.length > 0 && (
-            <fieldset className="space-y-2">
-              <legend className="text-xs font-medium text-muted-foreground">{tr("Key points")}</legend>
-              {state.points.map((p, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <Input
-                    aria-label={tv("Key point {{n}}", { n: i + 1 })}
-                    value={p.text}
-                    maxLength={callSummary.LIMITS.textMax}
-                    onChange={(e) => dispatch({
-                      type: "edit",
-                      points: state.points.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)),
-                    })}
-                  />
-                  <span className="shrink-0 text-micro text-muted-foreground">
-                    {p.raised_by === "caller" ? tr("you") : tr("them")}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    icon={null}
-                    aria-label={tv("Remove key point {{n}}", { n: i + 1 })}
-                    onClick={() => dispatch({ type: "edit", points: state.points.filter((_, j) => j !== i) })}
-                  >
-                    <TrashIcon width={16} height={16} />
-                  </Button>
-                </div>
-              ))}
-              <p className="text-micro text-muted-foreground">{tr("Quoted as spoken: these are never translated.")}</p>
+            <fieldset>
+              {/* The ⓘ is a sibling of the legend, never inside it, or its name
+                  joins the group's (FRONTEND_GUIDE §3.17); the float keeps the
+                  two on one line. */}
+              <legend className="float-left mr-1 text-xs font-medium text-muted-foreground">{tr("Key Points")}</legend>
+              <InfoHint label={tr("About key points")}>
+                {tr("Quoted as spoken: these are never translated.")}
+              </InfoHint>
+              <div className="clear-left space-y-2 pt-2">
+                {state.points.map((p, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Input
+                      aria-label={tv("Key point {{n}}", { n: i + 1 })}
+                      value={p.text}
+                      maxLength={callSummary.LIMITS.textMax}
+                      onChange={(e) => dispatch({
+                        type: "edit",
+                        points: state.points.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)),
+                      })}
+                    />
+                    <span className="shrink-0 text-micro text-muted-foreground">
+                      {p.raised_by === "caller" ? tr("you") : tr("them")}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      icon={null}
+                      aria-label={tv("Remove key point {{n}}", { n: i + 1 })}
+                      onClick={() => dispatch({ type: "edit", points: state.points.filter((_, j) => j !== i) })}
+                    >
+                      <TrashIcon width={16} height={16} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
             </fieldset>
           )}
 
           {state.followUps.length > 0 && (
             <fieldset className="space-y-2">
-              <legend className="text-xs font-medium text-muted-foreground">{tr("Follow-ups")}</legend>
+              <legend className="text-xs font-medium text-muted-foreground">{tr("Follow-Ups")}</legend>
               {state.followUps.map((f, i) => {
                 const update = (patch: Partial<typeof f>) => dispatch({
                   type: "edit",
@@ -302,6 +342,9 @@ export function CallSummaryEditor({
           )}
 
           {state.error && <Callout tone="bad">{state.error}</Callout>}
+          {!payload.summary.trim() && (
+            <p className="text-xs text-muted-foreground">{tr("Write a summary to send it.")}</p>
+          )}
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
@@ -317,7 +360,7 @@ export function CallSummaryEditor({
               disabled={state.status === "sending" || state.regenerating || !validation.success}
               loading={state.status === "sending"}
             >
-              {state.updateAvailable ? tr("Post updated summary") : tr("Send to conversation")}
+              {state.updateAvailable ? tr("Post Updated Summary") : tr("Send to Conversation")}
             </Button>
           </div>
         </>

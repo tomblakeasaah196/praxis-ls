@@ -404,11 +404,9 @@ const schemas = {
     // was no deletion path anywhere, so Trash accumulated forever and §9.6's
     // "deletion of an archived message is blocked in the service layer" was
     // vacuous. The block is real now; see thread.service.remove.
-    op: z.enum(["read", "unread", "star", "unstar", "move", "label", "unlabel", "delete"]),
+    op: z.enum(["read", "unread", "star", "unstar", "move", "delete"]),
     folder: z.enum(["INBOX", "SENT", "DRAFTS", "SPAM", "ARCHIVE", "TRASH"]).optional(),
-    label_id: z.string().guid().optional(),
-  }).refine((v) => v.op !== "move" || Boolean(v.folder), { message: "move needs a folder" })
-    .refine((v) => !["label", "unlabel"].includes(v.op) || Boolean(v.label_id), { message: "label needs a label_id" }),
+  }).refine((v) => v.op !== "move" || Boolean(v.folder), { message: "Choose a folder to move them to." }),
 
   threadMove: z.object({
     folder: z.enum(["INBOX", "SENT", "DRAFTS", "SPAM", "ARCHIVE", "TRASH"]),
@@ -417,23 +415,17 @@ const schemas = {
   // H-1. Only TRASH and SPAM, enumerated here as well as in the service:
   // "empty INBOX" is not a feature anyone asked for and is precisely the sort
   // of thing that reaches production as a mistyped parameter.
+  // Audit M1: one mailbox, named. Without it the folder was emptied in every
+  // mailbox the caller could open, shared ones included, while the screen
+  // showed one.
   folderEmpty: z.object({
     folder: z.enum(["TRASH", "SPAM"]),
+    connection_id: z.string().guid({ message: "Choose the mailbox to empty." }),
   }),
 
   threadFlag: z.object({ on: z.coerce.boolean().default(true) }),
 
   threadStream: z.object({ stream: z.enum(["HUMAN", "SYSTEM"]) }),
-
-  label: z.object({
-    name: z.string().trim().min(1).max(64),
-    colour: z.string().trim().max(32).nullable().optional(),
-  }),
-
-  labelApply: z.object({
-    label_id: z.string().guid(),
-    on: z.coerce.boolean().default(true),
-  }),
 
   /** §5.6.3 "always show images from this sender". Lowercased: one sender, one row. */
   imageTrust: z.object({
@@ -646,7 +638,7 @@ module.exports = {
   undoWindow: mw("undoWindow"), UNDO_CHOICES,
   threadBulk: mw("threadBulk"), threadMove: mw("threadMove"), threadFlag: mw("threadFlag"),
   folderEmpty: mw("folderEmpty"),
-  threadStream: mw("threadStream"), label: mw("label"), labelApply: mw("labelApply"),
+  threadStream: mw("threadStream"),
   imageTrust: mw("imageTrust"),
   draft: mw("draft"), send: mw("send"),
   attachmentUpload, attachmentFromVault: mw("attachmentFromVault"),

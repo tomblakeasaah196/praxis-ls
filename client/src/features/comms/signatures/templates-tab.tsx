@@ -51,11 +51,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
 import { useDeepLinkEdit, useFieldHighlight } from "@/lib/use-url-tab";
 import { useToast } from "@/components/ui/toast";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
 import { errMsg, useResource } from "@/lib/use-resource";
-import { reportActionError } from "@/lib/action-error";
 import { companyLayout, companyLayouts } from "./layouts";
 
 /**
@@ -117,7 +116,6 @@ function MottoModal({
       onSaved();
       onClose();
     } catch (err) {
-      reportActionError(err);
       setError(errMsg(err));
     } finally {
       setBusy(false);
@@ -128,7 +126,7 @@ function MottoModal({
     <Modal
       open
       onClose={onClose}
-      title={tr("Motto")}
+      title={tr("Edit Motto")}
       description={tr(
         "The line in the script face across the bottom of the card. Leave a language blank to show no motto there.",
       )}
@@ -156,7 +154,7 @@ function MottoModal({
             {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={busy}>
-            {tr("Save motto")}
+            {tr("Save Motto")}
           </Button>
         </div>
       </form>
@@ -210,7 +208,6 @@ function NoticesModal({
       onSaved();
       onClose();
     } catch (err) {
-      reportActionError(err);
       setError(errMsg(err));
     } finally {
       setBusy(false);
@@ -221,7 +218,7 @@ function NoticesModal({
     <Modal
       open
       onClose={onClose}
-      title={tr("Notices")}
+      title={tr("Edit Notices")}
       description={tr(
         "Printed as text under the card. Start with a label and a colon to set it in bold. A language left blank uses the other one.",
       )}
@@ -316,7 +313,6 @@ function AddressesModal({ onClose, onSaved }: { onClose: () => void; onSaved: ()
       onSaved();
       onClose();
     } catch (err) {
-      reportActionError(err);
       setError(errMsg(err));
     } finally {
       setBusy(false);
@@ -327,7 +323,7 @@ function AddressesModal({ onClose, onSaved }: { onClose: () => void; onSaved: ()
     <Modal
       open
       onClose={onClose}
-      title={tr("Signature Addresses")}
+      title={tr("Choose Addresses")}
       description={tr(
         "From the company's addresses in Master Data. Labels show only when the signature carries more than one. A blank label on the registered office reads Head Office.",
       )}
@@ -415,10 +411,10 @@ export function TemplatesTab() {
     const tpl = layouts.find((t) => t.signature_template_id === id);
     if (!tpl || tpl.signature_template_id === current?.signature_template_id) return;
     const ok = await confirm({
-      title: `${tr("Use")} “${tpl.name}” ${tr("for every signature?")}`,
+      title: tv("Use “{{name}}” for every signature?", { name: tpl.name }),
       body: tr("Everyone's signature changes to this layout on their next email. The motto carries over."),
-      confirmLabel: tr("Use this layout"),
-      cancelLabel: tr("Keep the current one"),
+      confirmLabel: tr("Use This Layout"),
+      cancelLabel: tr("Keep the Current One"),
     });
     if (!ok) return;
     setBusy(true);
@@ -427,7 +423,7 @@ export function TemplatesTab() {
       toast.success(tr("Signature layout updated"));
       reload();
     } catch (err) {
-      reportActionError(err);
+      // Said once (audit S16): it was this toast AND the shell's banner.
       toast.error(errMsg(err));
     } finally {
       setBusy(false);

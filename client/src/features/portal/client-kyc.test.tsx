@@ -145,7 +145,7 @@ describe("what each team message's email did (D8)", () => {
       { email: "new@goum.cm", name: "Awa", state: "NEVER_SIGNED_IN" },
     ]);
     expect(lines[0]).toBe(`Emailed to Elisha Godwin · ${dateTimeFmt("2026-09-30T10:42:00Z")} · by Tom`);
-    expect(lines).toContain("Read in the portal by Paul — no email needed");
+    expect(lines).toContain("Read in the portal by Paul: no email needed");
     expect(lines).toContain("Not emailed: never signed in (Awa)");
   });
 

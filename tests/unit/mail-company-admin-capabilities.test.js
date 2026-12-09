@@ -69,6 +69,31 @@ describe("GET /mail/me", () => {
     const { data } = await call(ctl.me, { user: ada({ is_ceo: true }) });
     expect(data).toMatchObject({ can_administer: true, is_ceo: true });
   });
+
+  /* Audit M4: Summarise, Write With AI and Dictate are drawn only while the
+   * tenant's mail.ai switch is on, so /mail/me carries the switch. */
+  test.each([
+    ["on", true],
+    ["off", false],
+  ])("mail_ai follows the tenant's switch (%s)", async (state, expected) => {
+    identityCache.getGrants.mockResolvedValue([WORK]);
+    const query = jest.fn(async () => ({ rows: [{ state }] }));
+    const data = await new Promise((resolve, reject) => {
+      const req = {
+        user: ada(), params: {}, query: {}, body: {},
+        identityDb: (fn) => fn({}), tenantDb: (fn) => fn({ query }), tenant: { slug: "t" },
+      };
+      ctl.me(req, { status: () => null, json: (b) => resolve(b.data) }, reject);
+    });
+    expect(data.mail_ai).toBe(expected);
+    expect(query.mock.calls[0][0]).toMatch(/feature_key = 'mail\.ai'/);
+  });
+
+  test("an unreadable switch hides the AI rather than offering it", async () => {
+    identityCache.getGrants.mockResolvedValue([WORK]);
+    const { data } = await call(ctl.me, { user: ada() });
+    expect(data.mail_ai).toBe(false);
+  });
 });
 
 describe("GET /mail/mailboxes", () => {

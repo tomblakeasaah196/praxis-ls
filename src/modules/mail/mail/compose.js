@@ -533,7 +533,7 @@ function sanitizeQuote(fragment) {
  */
 function serialize(doc, opts = {}) {
   if (!doc || typeof doc !== "object" || (doc.type && doc.type !== "doc")) {
-    throw new AppError("VALIDATION_ERROR", "Expected a TipTap document", 422);
+    throw new AppError("VALIDATION_ERROR", "The message could not be read. Write it again and send.", 422);
   }
   const ctx = { cids: new Set(), warnings: new Set() };
 

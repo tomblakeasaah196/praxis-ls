@@ -183,3 +183,79 @@ describe("provenance labels", () => {
     expect(provenanceLabel("browser-live")).toMatch(/unverified/);
   });
 });
+
+describe("after an error (audit C5, C6)", () => {
+  it("a rewrite asked for after a failed send goes through, so it shows", () => {
+    let s = loaded();
+    s = summaryDraftReducer(s, { type: "send" });
+    s = summaryDraftReducer(s, { type: "error", message: "Could not send" });
+    expect(s.status).toBe("error");
+    s = summaryDraftReducer(s, { type: "regenerate", language: "fr" });
+    expect(s.regenerating).toBe(true);
+    expect(s.status).toBe("ready");
+    expect(s.error).toBeNull();
+  });
+
+  it("a send or a discard can be tried again from an error", () => {
+    const failed = summaryDraftReducer(loaded(), { type: "error", message: "x" });
+    expect(summaryDraftReducer(failed, { type: "send" }).status).toBe("sending");
+    expect(summaryDraftReducer(failed, { type: "discard" }).status).toBe("sending");
+  });
+
+  it("a draft that cannot be read is a failure, not 'transcribing'", () => {
+    const s = summaryDraftReducer(EMPTY, { type: "loadFailed", message: "You were not on this call." });
+    expect(s.status).toBe("failed");
+    expect(s.error).toBe("You were not on this call.");
+    // A good read afterwards replaces it.
+    expect(summaryDraftReducer(s, { type: "loaded", view: view() }).status).toBe("ready");
+  });
+
+  it("a failed refresh never takes a draft being edited away", () => {
+    const editing = summaryDraftReducer(loaded(), { type: "edit", text: "Mine." });
+    const after = summaryDraftReducer(editing, { type: "loadFailed", message: "x" });
+    expect(after).toBe(editing);
+  });
+
+  it("only a real draft has a provenance to show", () => {
+    expect(EMPTY.hasDraft).toBe(false);
+    expect(loaded(view({ summary: null })).hasDraft).toBe(false);
+    expect(loaded().hasDraft).toBe(true);
+    expect(loaded(view({}, { draft_status: "SENT" })).hasDraft).toBe(true);
+  });
+
+  it("emptied key points and follow-ups are left out of what is sent", async () => {
+    const { sendablePayload } = await import("./summary-draft-state");
+    const p = sendablePayload({
+      text: "Prose.",
+      points: [{ text: " ", raised_by: "caller" }, { text: "Kept", raised_by: "callee" }],
+      followUps: [{ text: "", owner: "caller", due: null }],
+    });
+    expect(p.key_points).toEqual([{ text: "Kept", raised_by: "callee" }]);
+    expect(p.follow_ups).toEqual([]);
+  });
+});
+
+describe("the words a call reads in", () => {
+  it("a summary with no AI words says so plainly (C16)", async () => {
+    const { provenanceLabel } = await import("./call-provenance");
+    expect(provenanceLabel("transcript-only")).not.toMatch(/provider/);
+  });
+
+  it("the minutes with no transcript name who can re-run them (C2)", async () => {
+    const { gapsSentence } = await import("./call-labels");
+    expect(gapsSentence([{ side: "caller", from_s: 120, to_s: 240, parts: [2] }]))
+      .toMatch(/a settings administrator who was on this call can re-run those minutes/i);
+  });
+
+  it("a call that never connected has one line, per outcome (C1)", async () => {
+    const { notConnectedSentence } = await import("./call-labels");
+    expect(notConnectedSentence({ status: "NO_ANSWER", connected_at: null }, true)).toBe("Nobody answered, so nothing was recorded.");
+    expect(notConnectedSentence({ status: "CANCELLED", connected_at: null }, false)).toBe("You missed this call, so nothing was recorded.");
+    expect(notConnectedSentence({ status: "BUSY", connected_at: null }, true)).toBe("The line was busy, so nothing was recorded.");
+    expect(notConnectedSentence({ status: "FAILED", connected_at: null }, true)).toBe("The call could not connect, so nothing was recorded.");
+    // Connected, or still going: nothing to say.
+    expect(notConnectedSentence({ status: "FAILED", connected_at: "2026-09-24T13:00:10Z" }, true)).toBeNull();
+    expect(notConnectedSentence({ status: "ENDED", connected_at: null }, true)).toBeNull();
+    expect(notConnectedSentence({ status: "RINGING", connected_at: null }, true)).toBeNull();
+  });
+});

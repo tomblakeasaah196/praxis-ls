@@ -368,11 +368,11 @@ describe("the team's side", () => {
 describe("the Client inbox", () => {
   const ROWS = [
     // Waiting: Acme wrote on a shipment and nobody has read it.
-    { client_id: "c1", client_name: "Acme Trading", dossier_id: SHIP.dossier_id, dossier_ref: "PRX-1", body: "Is it out of port?", direction: "CLIENT", created_at: "2026-09-28T10:00:00Z", has_location: false, attachment_kind: null, unread: 2, waiting_since: "2026-09-28T09:58:00Z", owner_ops_id: "ops-1", owner_sales_id: "sales-1", manager_user_id: "am-1", manager_name: "Awa Ndiaye" },
+    { client_id: "c1", client_name: "Acme Trading", dossier_id: SHIP.dossier_id, dossier_ref: "PRX-1", body: "Is it out of port?", direction: "CLIENT", created_at: "2026-09-28T10:00:00Z", has_location: false, attachment_kind: null, unread: 2, waiting: 2, waiting_since: "2026-09-28T09:58:00Z", owner_ops_id: "ops-1", owner_sales_id: "sales-1", manager_user_id: "am-1", manager_name: "Awa Ndiaye" },
     // Answered: our photo was the last word in Acme's General.
-    { client_id: "c1", client_name: "Acme Trading", dossier_id: null, dossier_ref: null, body: "", direction: "STAFF", created_at: "2026-09-27T16:00:00Z", has_location: false, attachment_kind: "IMAGE", unread: 0, waiting_since: null, owner_ops_id: null, owner_sales_id: null, manager_user_id: "am-1", manager_name: "Awa Ndiaye" },
+    { client_id: "c1", client_name: "Acme Trading", dossier_id: null, dossier_ref: null, body: "", direction: "STAFF", created_at: "2026-09-27T16:00:00Z", has_location: false, attachment_kind: "IMAGE", unread: 0, waiting: 0, waiting_since: null, owner_ops_id: null, owner_sales_id: null, manager_user_id: "am-1", manager_name: "Awa Ndiaye" },
     // Nobody looks after Bois du Sud yet; its pin is waiting.
-    { client_id: "c2", client_name: "Bois du Sud", dossier_id: null, dossier_ref: null, body: null, direction: "CLIENT", created_at: "2026-09-26T08:00:00Z", has_location: true, attachment_kind: null, unread: 1, waiting_since: "2026-09-26T08:00:00Z", owner_ops_id: null, owner_sales_id: null, manager_user_id: null, manager_name: null },
+    { client_id: "c2", client_name: "Bois du Sud", dossier_id: null, dossier_ref: null, body: null, direction: "CLIENT", created_at: "2026-09-26T08:00:00Z", has_location: true, attachment_kind: null, unread: 1, waiting: 1, waiting_since: "2026-09-26T08:00:00Z", owner_ops_id: null, owner_sales_id: null, manager_user_id: null, manager_name: null },
   ];
 
   beforeEach(() => {
@@ -397,7 +397,24 @@ describe("the Client inbox", () => {
     const waiting = await chat.staffInbox(client, { filter: "waiting", actor: { user_id: "am-1" } });
     expect(waiting.counts).toEqual({ all: 3, waiting: 2, mine: 2 });
     expect(waiting.items.map((i) => i.client_id)).toEqual(["c1", "c2"]);
-    expect(waiting.items.every((i) => i.unread > 0)).toBe(true);
+    expect(waiting.items.every((i) => i.waiting > 0)).toBe(true);
+  });
+
+  it("makes Waiting the conversations where the client spoke last, read or not", async () => {
+    mockRepo.inbox = async () => [
+      // Opened by a colleague, never answered: still waiting (owner, 09/12/2026).
+      { ...ROWS[0], unread: 0, waiting: 2 },
+      // Answered, then the client's thanks came in and nobody has opened it:
+      // unread, and the client spoke last, so waiting too.
+      { ...ROWS[1], direction: "CLIENT", unread: 1, waiting: 1 },
+      // Unread but answered since (an old question someone replied to on the
+      // phone without opening it here): not waiting.
+      { ...ROWS[2], unread: 1, waiting: 0 },
+    ];
+    const out = await chat.staffInbox(client, { filter: "waiting", actor: { user_id: "am-1" } });
+    expect(out.items.map((i) => `${i.client_id}:${i.thread}`)).toEqual([`c1:${SHIP.dossier_id}`, "c1:general"]);
+    expect(out.items[0]).toMatchObject({ unread: 0, waiting: 2 });
+    expect(out.counts.waiting).toBe(2);
   });
 
   it("makes Mine the clients I look after and the files I own", async () => {

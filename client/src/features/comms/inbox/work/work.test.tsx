@@ -160,17 +160,17 @@ describe("the pre-send bar", () => {
 describe("scheduled send offers two shapes and no third", () => {
   it("there is no 'best time to send'", async () => {
     renderScreen(<SchedulePicker value={{ kind: "NOW" }} onChange={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Send later" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send Later" }));
     // Q32 removed the open-rate data that would be needed to know it. A button
     // here would be a hardcoded 10am wearing the word "optimal".
     expect(screen.queryByText(/best time/i)).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Send at")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Their morning/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Send At")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Their Morning/ })).toBeInTheDocument();
   });
 
   it("it promises not to guess a timezone", async () => {
     renderScreen(<SchedulePicker value={{ kind: "NOW" }} onChange={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Send later" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send Later" }));
     expect(screen.getByText(/We will not guess one/)).toBeInTheDocument();
   });
 

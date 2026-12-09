@@ -288,8 +288,9 @@ test.describe("Smart Mail on a phone", () => {
     const reply = dialog.getByRole("button", { name: "Reply", exact: true });
     await reply.waitFor();
 
+    // Summarise is drawn only when Mail's AI is on (decision of 09/12/2026); the fake API has it off.
     const tops = await Promise.all(
-      ["Reply", "More reply options", "Archive", "Summarise", "Conversation actions"].map(
+      ["Reply", "More reply options", "Archive", "Conversation actions"].map(
         async (name) => (await dialog.getByRole("button", { name, exact: true }).boundingBox())!.y,
       ),
     );

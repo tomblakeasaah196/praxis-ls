@@ -56,7 +56,7 @@ export function ClientChatTools({
         setOpen(next);
         if (next) setPanel("menu");
       }}
-      label={tr("Add to the reply")}
+      label={tr("Add to the Reply")}
       side="top"
       align="start"
       className="max-h-[min(32rem,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
@@ -64,7 +64,7 @@ export function ClientChatTools({
         <button
           type="button"
           disabled={disabled}
-          aria-label={tr("Add to the reply")}
+          aria-label={tr("Add to the Reply")}
           title={tr("Add to the Reply")}
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         >
@@ -75,7 +75,7 @@ export function ClientChatTools({
       {panel !== "menu" && (
         <div className="border-b border-border px-2 py-1">
           <Button size="sm" variant="ghost" onClick={() => setPanel("menu")}>
-            {tr("Back to tools")}
+            {tr("Back to Tools")}
           </Button>
         </div>
       )}
@@ -92,7 +92,7 @@ export function ClientChatTools({
             }}
           >
             <ImageIcon />
-            {tr("Photo or document")}
+            {tr("Photo or Document")}
           </button>
           <button
             type="button"
@@ -103,7 +103,7 @@ export function ClientChatTools({
             }}
           >
             <MapPinIcon />
-            {tr("Share a location")}
+            {tr("Share a Location")}
           </button>
           <button type="button" className={ITEM} onClick={() => setPanel("emoji")}>
             <SmileIcon />
@@ -112,7 +112,7 @@ export function ClientChatTools({
           {phrases ? (
             <button type="button" className={ITEM} onClick={() => setPanel("phrases")}>
               <ZapIcon />
-              {tr("Quick replies")}
+              {tr("Quick Replies")}
             </button>
           ) : null}
         </div>
@@ -192,7 +192,7 @@ export function ShareLocationDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={tr("Share a location")}
+      title={tr("Share a Location")}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -204,7 +204,7 @@ export function ShareLocationDialog({
             loading={busy}
             icon={<SendIcon />}
           >
-            {tr("Send location")}
+            {tr("Send Location")}
           </Button>
         </>
       }
@@ -231,8 +231,8 @@ export function ShareLocationDialog({
               {tr("This position is approximate. On a computer it can be several kilometres out, so name the place below.")}
             </p>
           ) : null}
-          <Field label={tr("Name of the Place")} hint={tr("Optional — e.g. Warehouse B, gate 3")}>
-            <Input value={label} maxLength={200} onChange={(e) => setLabel(e.target.value)} />
+          <Field label={tr("Name of the Place")}>
+            <Input value={label} maxLength={200} placeholder={tr("Optional: Warehouse B, gate 3")} onChange={(e) => setLabel(e.target.value)} />
           </Field>
         </div>
       )}

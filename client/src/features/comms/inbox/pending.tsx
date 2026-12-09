@@ -53,7 +53,8 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
 import { dateTimeFmt, fmtRelative } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { InfoHint } from "@/components/ui/info-hint";
 import { useCan } from "@/lib/route-access";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -135,8 +136,9 @@ export function DraftList({ onOpen }: { onOpen: (draft: api.Draft) => void }) {
           </p>
         </div>
       ),
-      confirmLabel: tr("Discard draft"),
-      cancelLabel: tr("Keep editing"),
+      confirmLabel: tr("Discard Draft"),
+      // Asked from the Drafts list, where nothing is being edited (audit M14).
+      cancelLabel: tr("Keep It"),
       destructive: true,
     });
     if (!ok) return;
@@ -359,13 +361,19 @@ export function OutboxList() {
               who={(e.payload?.to || []).join(", ") || "—"}
               when={
                 e.status === "HELD"
-                  ? `${tr("Goes out")} ${dateTimeFmt(e.release_at)}`
-                  : `${tr("Queued")} ${fmtRelative(e.created_at)}`
+                  ? tv("Goes out {{when}}", { when: dateTimeFmt(e.release_at) })
+                  : tv("Queued {{when}}", { when: fmtRelative(e.created_at) })
               }
-              tone={<Pill tone={s.tone}>{tr(s.label)}</Pill>}
+              tone={
+                /* What the status means, behind the ⓘ beside it, rather than
+                   the same sentence printed under every row (audit M16). */
+                <span className="inline-flex items-center gap-1">
+                  <Pill tone={s.tone}>{tr(s.label)}</Pill>
+                  {s.why && <InfoHint label={tr("About this status")}>{tr(s.why)}</InfoHint>}
+                </span>
+              }
               meta={
                 <>
-                  {s.why && <p className="mt-1 text-xs text-muted-foreground">{tr(s.why)}</p>}
                   {/* The server's own words. A failure paraphrased into
                       "something went wrong" is a failure nobody can fix — this
                       is where "550 sender not authorised" has to reach the
@@ -416,7 +424,7 @@ export function OutboxList() {
                       disabled={busy === e.email_send_queue_id}
                       onClick={() => retry(e)}
                     >
-                      {tr("Send again")}
+                      {tr("Send Again")}
                     </Button>
                   )}
                 </>

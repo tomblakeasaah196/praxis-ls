@@ -172,7 +172,7 @@ async function callSettings(client) {
 
 async function assertMember(client, groupId, userId) {
   const m = await require("./smartcomm.repo").findMember(client, groupId, userId);
-  if (!m) throw new AppError("NOT_A_MEMBER", "You are not a member of this channel", 403);
+  if (!m) throw new AppError("NOT_A_MEMBER", "You are not in this conversation.", 403);
   return m;
 }
 
@@ -943,7 +943,7 @@ async function ringPush(client, { callId, alert = 0, tenantSlug = null, tenantMe
 const CANCEL_TITLES = Object.freeze({
   answered: () => "Answered on another device",
   declined: () => "Call ended",
-  missed: (name) => (name ? `Missed call — ${name}` : "Missed call"),
+  missed: (name) => (name ? `Missed call: ${name}` : "Missed call"),
   ended: () => "Call ended",
 });
 

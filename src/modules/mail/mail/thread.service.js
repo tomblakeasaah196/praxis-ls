@@ -41,7 +41,6 @@ function queryFrom(q = {}) {
     connectionId: q.connection_id || undefined,
     folder: (q.folder || f.folder || undefined) && String(q.folder || f.folder).toUpperCase(),
     stream: (q.stream || f.stream || undefined) && String(q.stream || f.stream).toUpperCase(),
-    label: q.label || f.label || undefined,
     entityRef: q.entity_ref || undefined,
     // One address on the thread, exactly (14760): a candidate's mail trail is
     // "every conversation with marie@… in a mailbox I can read". An exact
@@ -85,7 +84,7 @@ const list = async (client, actor, q = {}) =>
 
 async function get(client, actor, threadId) {
   const t = await repo.getThread(client, actor.user_id, threadId);
-  if (!t) throw new AppError("NOT_FOUND", "conversation not found", 404);
+  if (!t) throw new AppError("NOT_FOUND", "This conversation is no longer here.", 404);
   const [withLabel] = await attachLabels(client, actor, [t]);
   // Whose remote images load without asking, per message, for THIS reader.
   return imageTrust.annotate(client, actor, withLabel);
@@ -97,7 +96,7 @@ async function get(client, actor, threadId) {
  */
 async function markRead(client, actor, threadId, isRead = true) {
   const thread = await repo.getThread(client, actor.user_id, threadId);
-  if (!thread) throw new AppError("NOT_FOUND", "conversation not found", 404);
+  if (!thread) throw new AppError("NOT_FOUND", "This conversation is no longer here.", 404);
   const touched = await repo.setThreadRead(client, actor.user_id, threadId, isRead);
 
   if (isRead) {
@@ -123,10 +122,10 @@ const star = (client, actor, threadId, on = true) =>
 async function move(client, actor, threadId, folder) {
   const target = String(folder || "").toUpperCase();
   if (!search.FOLDERS.has(target)) {
-    throw new AppError("VALIDATION_ERROR", `folder must be one of ${[...search.FOLDERS].join(", ")}`, 422);
+    throw new AppError("VALIDATION_ERROR", "Choose a folder to move it to.", 422);
   }
   const thread = await repo.getThread(client, actor.user_id, threadId);
-  if (!thread) throw new AppError("NOT_FOUND", "conversation not found", 404);
+  if (!thread) throw new AppError("NOT_FOUND", "This conversation is no longer here.", 404);
   await access.assertCanRead(client, thread.email_connection_id, actor.user_id);
 
   // The destination row must exist before the messages point at it, or the rail
@@ -192,11 +191,16 @@ async function propagateToServer(client, thread, fn, requires = null) {
  * single bad id reports itself instead of failing the batch — a bulk archive
  * that silently does nothing is worse than one that says which two failed.
  */
-async function bulk(client, actor, { ids = [], op, folder = null, label_id = null } = {}) {
-  if (!Array.isArray(ids) || !ids.length) throw new AppError("VALIDATION_ERROR", "ids are required", 422);
+async function bulk(client, actor, { ids = [], op, folder = null } = {}) {
+  if (!Array.isArray(ids) || !ids.length) throw new AppError("VALIDATION_ERROR", "Choose at least one conversation.", 422);
   if (ids.length > 500) throw new AppError("TOO_MANY", "Up to 500 conversations at a time.", 422);
   const done = [];
   const failed = [];
+  // Delete only (audit M8): how many MESSAGES went, and how many were kept
+  // because they are sealed into the compliance archive. The confirm promises
+  // the kept ones are reported; these are the numbers it reports.
+  let deletedMessages = 0;
+  let retained = 0;
   for (const id of ids) {
     try {
       switch (op) {
@@ -205,15 +209,27 @@ async function bulk(client, actor, { ids = [], op, folder = null, label_id = nul
         case "star": await star(client, actor, id, true); break;
         case "unstar": await star(client, actor, id, false); break;
         case "move": await move(client, actor, id, folder); break;
-        case "label": await repo.applyLabel(client, actor.user_id, id, label_id, true); break;
-        case "unlabel": await repo.applyLabel(client, actor.user_id, id, label_id, false); break;
-        case "delete": await remove(client, actor, id); break;
+        case "delete": {
+          const out = await remove(client, actor, id);
+          deletedMessages += out.deleted;
+          retained += out.retained_archived;
+          break;
+        }
         default: throw new AppError("VALIDATION_ERROR", `unknown bulk op '${op}'`, 422);
       }
       done.push(id);
     } catch (err) {
+      // A conversation whose every message is sealed is kept, not failed: the
+      // archive refusing it is the archive working, and it is counted as kept.
+      if (op === "delete" && err.code === "ARCHIVED_RETENTION") {
+        retained += (err.details && err.details.retained_archived) || 1;
+        continue;
+      }
       failed.push({ email_thread_id: id, error: err.message });
     }
+  }
+  if (op === "delete") {
+    return { op, succeeded: done.length, deleted_messages: deletedMessages, retained_archived: retained, failed };
   }
   return { op, succeeded: done.length, failed };
 }
@@ -227,37 +243,20 @@ async function bulk(client, actor, { ids = [], op, folder = null, label_id = nul
 async function setStream(client, actor, threadId, stream) {
   const target = String(stream || "").toUpperCase();
   if (target !== "HUMAN" && target !== "SYSTEM") {
-    throw new AppError("VALIDATION_ERROR", "stream must be HUMAN or SYSTEM", 422);
+    throw new AppError("VALIDATION_ERROR", "Choose Inbox or Notices.", 422);
   }
   const thread = await repo.getThreadById(client, threadId);
-  if (!thread) throw new AppError("NOT_FOUND", "conversation not found", 404);
+  if (!thread) throw new AppError("NOT_FOUND", "This conversation is no longer here.", 404);
   await access.assertCanRead(client, thread.email_connection_id, actor.user_id);
   const row = await repo.updateThread(client, threadId, {
     stream: target,
-    stream_reason: `Moved to ${target === "HUMAN" ? "the main inbox" : "the system stream"} by a person.`,
+    stream_reason: `Moved to ${target === "HUMAN" ? "Inbox" : "Notices"} by a person.`,
   });
   await emitEvent(client, {
     eventTypeKey: "email.stream.corrected", moduleKey: MODULE, entityRef: ref(threadId),
     actorUserId: actor.user_id || null, payload: { stream: target, was: thread.stream },
   }).catch(() => { /* @silent:storage */ });
   return row;
-}
-
-/**
- * Put a label on a conversation, or take it off.
- *
- * Labels are PERSONAL: `email_label.owner_user_id` scopes them, and the repo
- * query joins on that owner, so one person cannot tag a conversation with
- * another person's label — nor see that they did. The repo also re-checks that
- * the conversation is one the caller may read, which is why this returns a
- * boolean rather than a row: a false means "nothing matched", which covers both
- * "not your label" and "not your conversation" without telling the caller which.
- */
-async function applyLabel(client, actor, threadId, labelId, on = true) {
-  if (!labelId) throw new AppError("VALIDATION_ERROR", "label_id is required", 422);
-  const changed = await repo.applyLabel(client, actor.user_id, threadId, labelId, on);
-  if (!changed && on) throw new AppError("NOT_FOUND", "conversation or label not found", 404);
-  return { email_thread_id: threadId, email_label_id: labelId, applied: on };
 }
 
 /**
@@ -298,9 +297,6 @@ async function folders(client, actor, connectionId) {
   ]);
   return { folders: list, streams, connection_id: scope };
 }
-const labels = (client, actor) => repo.listLabels(client, actor.user_id);
-const createLabel = (client, actor, body) => repo.createLabel(client, actor.user_id, body);
-const deleteLabel = (client, actor, id) => repo.deleteLabel(client, actor.user_id, id);
 const timeline = (client, actor, { entity_ref, client_id, limit } = {}) =>
   repo.timelineByEntity(client, entity_ref || `client:${client_id}`, { limit, userId: actor && actor.user_id });
 
@@ -334,7 +330,7 @@ const timeline = (client, actor, { entity_ref, client_id, limit } = {}) =>
 /** Messages this caller may see on the thread, with the sealed ones identified. */
 async function deletionPlan(client, actor, threadId) {
   const thread = await repo.headIfVisible(client, actor.user_id, threadId);
-  if (!thread) throw new AppError("NOT_FOUND", "conversation not found", 404);
+  if (!thread) throw new AppError("NOT_FOUND", "This conversation is no longer here.", 404);
   const full = await repo.getThread(client, actor.user_id, threadId);
   const ids = ((full && full.messages) || []).map((m) => m.email_message_id);
   const sealed = ids.length ? await repo.archivedMessageIds(client, ids) : [];
@@ -370,6 +366,7 @@ async function remove(client, actor, threadId) {
         ? "Every message on this conversation is sealed into the compliance archive and cannot be deleted."
         : "The messages on this conversation are sealed into the compliance archive and cannot be deleted.",
       409,
+      { retained_archived: sealed.length },
     );
   }
 
@@ -431,15 +428,27 @@ async function remove(client, actor, threadId) {
  */
 const EMPTIABLE = new Set(["TRASH", "SPAM"]);
 
-async function emptyFolder(client, actor, folder) {
+async function emptyFolder(client, actor, folder, connectionId) {
   const target = String(folder || "").toUpperCase();
   if (!EMPTIABLE.has(target)) {
     throw new AppError("VALIDATION_ERROR", "Only Trash and Spam can be emptied.", 422);
   }
-  const rows = await repo.messagesInFolder(client, actor.user_id, target);
+  // Audit M1: one mailbox, the one on screen. With no mailbox named this used
+  // to empty the folder in every mailbox the caller could open, shared ones
+  // included. A mailbox they cannot open is refused, not emptied as nothing.
+  if (!connectionId) {
+    throw new AppError("VALIDATION_ERROR", "Choose the mailbox to empty.", 422);
+  }
+  await access.assertCanRead(client, connectionId, actor.user_id);
+  const rows = await repo.messagesInFolder(client, actor.user_id, target, connectionId);
   const threadIds = [...new Set(rows.map((r) => r.email_thread_id))];
 
+  // Counted in MESSAGES (`deleted`, `retained_archived`) and in CONVERSATIONS
+  // (`threads_deleted`), each named, so the screen can say which it is
+  // reporting (audit M8). A conversation whose every message is sealed is
+  // refused as a whole by `remove`, which says how many it kept.
   let deleted = 0;
+  let threadsDeleted = 0;
   let retained = 0;
   const failed = [];
   for (const id of threadIds) {
@@ -447,11 +456,12 @@ async function emptyFolder(client, actor, folder) {
       const out = await remove(client, actor, id);
       deleted += out.deleted;
       retained += out.retained_archived;
+      if (out.thread_removed) threadsDeleted += 1;
     } catch (err) {
       // One thread under retention must not abort the other 400. The count of
       // what stayed is reported; the archive's refusal is not a failure of the
       // operation, it is the operation working.
-      if (err.code === "ARCHIVED_RETENTION") retained += 1;
+      if (err.code === "ARCHIVED_RETENTION") retained += (err.details && err.details.retained_archived) || 1;
       else failed.push({ email_thread_id: id, error: err.message });
     }
   }
@@ -462,15 +472,21 @@ async function emptyFolder(client, actor, folder) {
     moduleKey: MODULE,
     entityRef: `email_folder:${target}`,
     isSensitive: true,
-    metadata: { folder: target, threads: threadIds.length, deleted, retained_archived: retained },
+    metadata: {
+      folder: target, connection_id: connectionId, threads: threadIds.length,
+      deleted, threads_deleted: threadsDeleted, retained_archived: retained,
+    },
   }).catch(() => { /* @silent:storage */ });
 
-  return { folder: target, threads: threadIds.length, deleted, retained_archived: retained, failed };
+  return {
+    folder: target, connection_id: connectionId, threads: threadIds.length,
+    deleted, threads_deleted: threadsDeleted, retained_archived: retained, failed,
+  };
 }
 
 module.exports = {
-  MODULE, queryFrom, list, get, markRead, star, move, bulk, setStream, applyLabel,
-  folders, labels, createLabel, deleteLabel, timeline,
+  MODULE, queryFrom, list, get, markRead, star, move, bulk, setStream,
+  folders, timeline,
   remove, emptyFolder,
   // Exported for the capability gate's test — it is the one place that decides
   // whether an operation reaches the mail server at all (§3.5).

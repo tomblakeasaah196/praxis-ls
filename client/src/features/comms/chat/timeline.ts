@@ -66,6 +66,8 @@ export function orderChannels(channels: Channel[], bumped: Record<string, string
 export type PendingSend = QueuedSend & {
   created_at: string;
   state: "SENDING" | "FAILED";
+  /** Why a FAILED send failed, in the server's words (audit K18). */
+  reason?: string;
 };
 
 function attachmentOf(a: PostedAttachment): CommAttachment {
@@ -143,8 +145,14 @@ export function buildTimeline(
   return out;
 }
 
-/** "11:58", the same as the bubbles: a time has no day in it to get wrong. */
+/**
+ * "14:02", the same as the bubbles. Pinned to en-GB and 24 hours (audit K15):
+ * with the workstation's locale, a US machine read "02:02 PM" beside a call
+ * line that said "14:02".
+ */
 export function timeShort(iso?: string | null): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
 }

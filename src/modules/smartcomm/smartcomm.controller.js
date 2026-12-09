@@ -57,6 +57,8 @@ module.exports = {
   createChannel: C((c, req) => service.createChannel(c, { data: req.body, actor: actor(req) })),
   getChannel: A((c, req) => service.getChannel(c, { id: req.params.id, actor: actor(req) })),
   archive: A((c, req) => service.setArchived(c, { id: req.params.id, archived: req.body.archived === true, actor: actor(req) })),
+  rename: A((c, req) => service.renameChannel(c, { id: req.params.id, name: req.body.name, actor: actor(req) })),
+  leave: A((c, req) => service.leaveChannel(c, { groupId: req.params.id, actor: actor(req) })),
   members: A((c, req) => service.listMembers(c, { groupId: req.params.id, actor: req.user })),
   addMember: C((c, req) => service.addMember(c, { groupId: req.params.id, userId: req.body.user_id, memberRole: req.body.member_role, actor: actor(req) })),
   removeMember: A((c, req) => service.removeMember(c, { groupId: req.params.id, userId: req.params.userId, actor: actor(req) })),
@@ -131,6 +133,9 @@ module.exports = {
   post: C((c, req) => service.postMessage(c, {
     groupId: req.params.id, body: req.body.body, mediaVaultId: req.body.media_vault_id,
     replyTo: req.body.reply_to, attachments: req.body.attachments, actor: actor(req),
+    // A person's own attachments: each file must be one chat already showed
+    // them (see postMessage), because members download files without the Vault.
+    fromPerson: true,
     // The sender's id for an optimistic send: a retry returns the stored message.
     clientRef: req.body.client_ref || null,
     // Sent from a person's keystrokes, so the preview work is queued NOW rather
@@ -157,7 +162,7 @@ module.exports = {
   createQuickReply: C((c, req) => service.createQuickReply(c, { data: req.body, actor: actor(req) })),
   updateQuickReply: A((c, req) => service.updateQuickReply(c, { id: req.params.id, patch: req.body, actor: actor(req) })),
   deleteQuickReply: A((c, req) => service.deleteQuickReply(c, { id: req.params.id, actor: actor(req) })),
-  colleagues: A((c, req) => service.colleagues(c, req.query)),
+  colleagues: A((c, req) => service.colleagues(c, req.query, actor(req))),
 
   // ── Media ──
   /**
@@ -310,6 +315,27 @@ module.exports = {
     // `inline` for a photo or a clip the bubble plays in place; the filename is
     // still offered so "save as" does not produce a uuid.
     res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(media.original_name || "attachment")}"`);
+    res.send(buffer);
+  }),
+
+  /**
+   * A document sent in chat, for anyone in the conversation (audit K1, owner
+   * decision 09/12/2026), Vault or not. On the chat connection (live in both
+   * modes), which is where a chat upload's Vault row was written: the Vault's
+   * own download follows the LIVE/TEST chip and could not find it from TEST.
+   * The headers are the Vault download's: the type from what is stored, never
+   * sniffed, and the name the message showed.
+   */
+  chatFile: asyncHandler(async (req, res) => {
+    const { doc, buffer, filename } = await commsDb(req, (c) => service.chatFile(c, {
+      vaultId: req.params.vaultId, actor: actor(req),
+    }));
+    const vaultHttp = require("../vault/document_vault/document_vault.controller");
+    const meta = vaultHttp.fileMeta(doc);
+    res.setHeader("Content-Type", meta.contentType);
+    res.setHeader("Content-Disposition", vaultHttp.disposition(filename || meta.filename));
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(buffer);
   }),
 

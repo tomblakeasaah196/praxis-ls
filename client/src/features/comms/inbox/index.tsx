@@ -30,8 +30,9 @@
  * go. Anything that can genuinely be refused waits for the answer.
  */
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PencilIcon, SearchIcon, XIcon } from "@/components/ui/icons";
@@ -49,6 +50,7 @@ import { ThreadList } from "./thread-list";
 import { ThreadFilter } from "./thread-filter";
 import { ThreadView } from "./thread-view";
 import { DraftList, OutboxList } from "./pending";
+import { deletionNote } from "./deletion-note";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
@@ -65,7 +67,6 @@ function emptyHintFor(sel: RailSelection, query: string): string {
   if (sel.view === "STARRED") return tr("Nothing in this folder is starred.");
   if (sel.view === "UNREAD") return tr("Everything in this folder is read.");
   if (sel.view === "ATTACHMENT") return tr("No conversation in this folder carries a file.");
-  if (sel.label) return `${tr("Nothing carries the label")} “${sel.label}” ${tr("yet.")}`;
   if (sel.stream === "SYSTEM") return tr("No automated mail. Carrier notices and system reports will collect here.");
   if (sel.stream === "HUMAN") return tr("No mail from people yet.");
   if (sel.folder === "SENT") return tr("Nothing sent from this mailbox yet.");
@@ -79,6 +80,7 @@ export function InboxPage() {
   const mailboxes = useResource(() => api.myMailboxes(), []);
   // Setting a mailbox up is Email Setup's (MOD-64S), its own switch.
   const canOpen = useCanOpenRoute();
+  const navigate = useNavigate();
   // Writing a new email is POST /mail/send (or a draft), `create` on MOD-72.
   const can = useCan("MOD-72");
   const [sel, setSel] = React.useState<RailSelection>({ folder: "INBOX", stream: "HUMAN" });
@@ -163,7 +165,6 @@ export function InboxPage() {
     () => (connectionId ? api.listFolders(connectionId) : Promise.resolve(null)),
     [connectionId],
   );
-  const labels = useResource(() => api.listLabels(), []);
   /* What is still waiting to go, for the rail's Outbox count. Re-read with the
    * rest after a send, which is when it changes. */
   const outbox = useResource(() => api.listOutbox(), []);
@@ -180,13 +181,12 @@ export function InboxPage() {
         connection_id: connectionId,
         folder: sel.folder,
         stream: sel.stream,
-        label: sel.label,
         starred: sel.view === "STARRED" || undefined,
         unread: sel.view === "UNREAD" || undefined,
         has_attachment: sel.view === "ATTACHMENT" || undefined,
         limit,
       }),
-    [applied, connectionId, sel.folder, sel.stream, sel.label, sel.view, limit],
+    [applied, connectionId, sel.folder, sel.stream, sel.view, limit],
   );
 
   const thread = useResource(
@@ -200,10 +200,9 @@ export function InboxPage() {
     setFlags({});
     threads.reload();
     folders.reload();
-    labels.reload();
     outbox.reload();
     if (openId) thread.reload();
-  }, [threads, folders, labels, outbox, thread, openId]);
+  }, [threads, folders, outbox, thread, openId]);
   const reloadRef = React.useRef(reload);
   reloadRef.current = reload;
   React.useEffect(() => {
@@ -222,7 +221,7 @@ export function InboxPage() {
     setBulkFailures([]);
     setNote(null);
     setLimit(PAGE);
-  }, [applied, connectionId, sel.folder, sel.stream, sel.label, sel.view, sel.pending]);
+  }, [applied, connectionId, sel.folder, sel.stream, sel.view, sel.pending]);
 
   const rows = React.useMemo(
     () =>
@@ -302,10 +301,12 @@ export function InboxPage() {
     if (op === "delete") {
       const n = selected.size;
       const ok = await confirm({
-        title: `${tr("Delete")} ${n} ${n === 1 ? tr("conversation") : tr("conversations")} ${tr("for ever?")}`,
+        title: n === 1
+          ? tr("Delete 1 conversation for ever?")
+          : tv("Delete {{n}} conversations for ever?", { n }),
         body: tr("This cannot be undone. Anything sealed into the compliance archive is kept and will be reported."),
-        confirmLabel: n === 1 ? tr("Delete conversation") : `${tr("Delete")} ${n}`,
-        cancelLabel: tr("Keep them"),
+        confirmLabel: n === 1 ? tr("Delete Conversation") : tv("Delete {{n}} Conversations", { n }),
+        cancelLabel: tr("Keep Them"),
         destructive: true,
       });
       if (!ok) return;
@@ -317,7 +318,9 @@ export function InboxPage() {
       const res = await api.bulkThreads({ ids: [...selected], op, folder });
       setBulkFailures(res.failed || []);
       setSelected(new Set());
-      if (op === "delete") setNote(`${res.succeeded} ${tr("deleted.")}`);
+      if (op === "delete") {
+        setNote(deletionNote({ conversations: res.succeeded, kept: res.retained_archived || 0 }));
+      }
       reload();
     } catch (err) {
       reportActionError(err);
@@ -331,8 +334,8 @@ export function InboxPage() {
     const ok = await confirm({
       title: tr("Delete this conversation for ever?"),
       body: tr("This cannot be undone. Anything sealed into the compliance archive is kept."),
-      confirmLabel: tr("Delete conversation"),
-      cancelLabel: tr("Keep it"),
+      confirmLabel: tr("Delete Conversation"),
+      cancelLabel: tr("Keep It"),
       destructive: true,
     });
     if (!ok) return;
@@ -340,10 +343,12 @@ export function InboxPage() {
     setNote(null);
     try {
       const res = await api.deleteThread(id);
+      // Whole: one conversation went. Part of it kept: say how many messages
+      // went and how many stayed, because the conversation is still there.
       setNote(
-        res.retained_archived
-          ? `${res.deleted} ${tr("deleted.")} ${res.retained_archived} ${tr("kept: sealed into the compliance archive.")}`
-          : `${res.deleted} ${tr("deleted.")}`,
+        res.thread_removed
+          ? deletionNote({ conversations: 1 })
+          : deletionNote({ messages: res.deleted, kept: res.retained_archived }),
       );
       // Only drop the open thread when the row itself went. A conversation
       // holding sealed messages survives, and closing the pane on it would say
@@ -366,23 +371,25 @@ export function InboxPage() {
    * their correspondence is gone when it is not.
    */
   async function emptyFolder(folder: "TRASH" | "SPAM") {
+    // Only the mailbox on screen, and the question names it (audit M1): this
+    // used to empty the folder in every mailbox the person could open.
+    if (!connectionId) return;
+    const address = boxes.find((b) => b.email_connection_id === connectionId)?.email_address || "";
     const ok = await confirm({
-      title: folder === "TRASH" ? tr("Empty the bin?") : tr("Empty spam?"),
+      title: folder === "TRASH"
+        ? tv("Empty Trash for {{address}}?", { address })
+        : tv("Empty Spam for {{address}}?", { address }),
       body: tr("Every conversation in it is deleted for ever. This cannot be undone. Anything sealed into the compliance archive is kept."),
-      confirmLabel: folder === "TRASH" ? tr("Empty the bin") : tr("Empty spam"),
-      cancelLabel: tr("Leave it"),
+      confirmLabel: folder === "TRASH" ? tr("Empty Trash") : tr("Empty Spam"),
+      cancelLabel: tr("Leave It"),
       destructive: true,
     });
     if (!ok) return;
     setBusy(true);
     setNote(null);
     try {
-      const res = await api.emptyFolder(folder);
-      setNote(
-        res.retained_archived
-          ? `${res.deleted} ${tr("deleted.")} ${res.retained_archived} ${tr("kept: sealed into the compliance archive.")}`
-          : `${res.deleted} ${tr("deleted.")}`,
-      );
+      const res = await api.emptyFolder(folder, connectionId);
+      setNote(deletionNote({ conversations: res.threads_deleted ?? 0, kept: res.retained_archived }));
       setBulkFailures(res.failed || []);
       reload();
     } catch (err) {
@@ -401,8 +408,9 @@ export function InboxPage() {
           message={tr("No mailbox is connected to your account yet.")}
           action={
             canOpen("/comms/setup") && (
-              <Button size="sm" onClick={() => { window.location.href = "/comms/setup"; }}>
-                {tr("Set up my mailbox")}
+              // In place, not a full reload of the app (audit M15).
+              <Button size="sm" onClick={() => navigate("/comms/setup")}>
+                {tr("Set Up My Mailbox")}
               </Button>
             )
           }
@@ -605,17 +613,16 @@ export function InboxPage() {
               folder={sel.folder}
               filter={
                 <ThreadFilter
-                  value={{ view: sel.view, label: sel.label }}
-                  labels={labels.data || []}
+                  value={{ view: sel.view }}
                   onChange={(next) => {
-                    setSel((cur) => ({ ...cur, view: next.view, label: next.label }));
+                    setSel((cur) => ({ ...cur, view: next.view }));
                     setOpenId(null);
                   }}
                 />
               }
               onEmptyFolder={
                 // POST /mail/folders/empty is MOD-72 `delete`.
-                (sel.folder === "TRASH" || sel.folder === "SPAM") && can("delete")
+                (sel.folder === "TRASH" || sel.folder === "SPAM") && can("delete") && connectionId
                   ? () => emptyFolder(sel.folder as "TRASH" | "SPAM")
                   : undefined
               }
@@ -629,7 +636,6 @@ export function InboxPage() {
               thread={thread.data ?? null}
               loading={thread.loading}
               error={thread.error}
-              labels={labels.data || []}
               /* The same value the list gets, for the same reason: it decides
                  which of Archive and the "Move to" items are real actions
                  rather than no-ops. */
@@ -641,9 +647,6 @@ export function InboxPage() {
               }
               onStream={(stream) =>
                 openId && run(() => api.setThreadStream(openId, stream))
-              }
-              onLabel={(labelId) =>
-                openId && run(() => api.setThreadLabel(openId, labelId, true))
               }
               onToggleRead={(read) =>
                 openId && run(() => api.setThreadRead(openId, read))

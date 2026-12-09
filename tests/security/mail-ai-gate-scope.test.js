@@ -129,14 +129,14 @@ describe("AI off — the AI surface is still refused", () => {
     const res = await request(app).post(p).send({});
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("FEATURE_DISABLED");
-    expect(res.body.error.message).toContain("mail.ai");
+    expect(res.body.error.details.feature).toBe("mail.ai");
   });
 
   test("OCR extraction keeps its AI floor — refused before it would reach a vision vendor", async () => {
     const res = await request(app).post("/mail/assist/ocr/att-1").send({});
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("FEATURE_DISABLED");
-    expect(res.body.error.message).toContain("mail.ai");
+    expect(res.body.error.details.feature).toBe("mail.ai");
   });
 
   test("the gate refuses before it costs a query — no permission lookup after it", async () => {
@@ -161,7 +161,7 @@ describe("AI on — the gate passes, and OCR keeps its own flag", () => {
     const res = await request(app).post("/mail/assist/ocr/att-1").send({});
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("FEATURE_DISABLED");
-    expect(res.body.error.message).toContain("mail.ocr");
+    expect(res.body.error.details.feature).toBe("mail.ocr");
   });
 
   test("inbox reads are unaffected when AI is on, as when it is off", async () => {

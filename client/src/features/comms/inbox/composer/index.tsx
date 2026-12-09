@@ -63,6 +63,7 @@ import { useFromMailbox } from "./use-from-mailbox";
 import { UndoSendToast, type UndoState } from "./undo-toast";
 import { useSendOutcome } from "./use-send-outcome";
 import { AssistToolbar } from "../work/assist";
+import { useMailAi } from "../use-mail-ai";
 import { GuardrailBar } from "../work/guardrails";
 import { useGuardrails } from "../work/use-guardrails";
 import { useThreadLock } from "../work/use-thread-lock";
@@ -241,6 +242,8 @@ export function Composer({
    * missing. `dragging` only draws the ring; the drop handler does the work. */
   const [dragging, setDragging] = React.useState(false);
   // The AI tools are shut until asked for; see the one button on the toolbar.
+  // With Mail AI off for the tenant they are not drawn at all (audit M4).
+  const mailAi = useMailAi();
   const [aiOpen, setAiOpen] = React.useState(false);
   const [voiceOpen, setVoiceOpen] = React.useState(false);
   /* The last subject the assistant wrote into the field. While the field still
@@ -540,8 +543,8 @@ export function Composer({
     const ok = await confirm({
       title: tr("Discard this draft?"),
       body: tr("It is deleted, along with anything attached to it. This cannot be undone."),
-      confirmLabel: tr("Discard draft"),
-      cancelLabel: tr("Keep editing"),
+      confirmLabel: tr("Discard Draft"),
+      cancelLabel: tr("Keep Editing"),
       destructive: true,
     });
     if (!ok) { touch(); return; }
@@ -924,6 +927,8 @@ export function Composer({
                 controls a person writing two lines scrolled past. 🎤 opens the
                 same panel straight on dictation, so speaking a reply is one
                 tap, not two. */}
+            {mailAi && (
+            <>
             <button
               type="button"
               aria-label={tr("Dictate")}
@@ -956,6 +961,8 @@ export function Composer({
               <SparklesIcon width={16} height={16} />
               <span className="hidden sm:inline">{tr("Write With AI")}</span>
             </button>
+            </>
+            )}
             {slots["composer.toolbar.right"]}
           </>
         }
@@ -1034,7 +1041,7 @@ export function Composer({
 
       {/* §8. Everything it produces lands in THIS editor. Nothing is sent, and
           nothing is written to a record. */}
-      {aiOpen && (
+      {aiOpen && mailAi && (
         <div id="composer-ai" className="px-3 pt-2">
           <AssistToolbar
             threadId={threadId}

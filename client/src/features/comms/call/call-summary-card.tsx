@@ -94,7 +94,7 @@ function TranscriptPanel({ callId, onClose }: { callId: string; onClose: () => v
               .map((s) => (
                 <div key={s.side}>
                   <p className="text-micro font-medium text-foreground">
-                    {s.name || (s.side === "caller" ? tr("Caller") : tr("Callee"))}
+                    {s.name || (s.side === "caller" ? tr("Caller") : tr("Person Called"))}
                   </p>
                   <p className="whitespace-pre-wrap text-xs text-muted-foreground">{s.text}</p>
                 </div>
@@ -131,7 +131,7 @@ export function CallSummaryCardView({
   if (!card || !id) {
     return (
       <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-        {label || tr("Call summary")}: {tr("this record is no longer available")}
+        {label || tr("Call Summary")}: {tr("this record is no longer available")}
       </div>
     );
   }
@@ -142,7 +142,7 @@ export function CallSummaryCardView({
   return (
     <div className="rounded-xl border border-border bg-card px-3 py-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-foreground">{tr("Call summary")}</p>
+        <p className="text-xs font-semibold text-foreground">{tr("Call Summary")}</p>
         <p className="text-micro text-muted-foreground">
           {[when, dur].filter(Boolean).join(" · ")}
         </p>
@@ -157,7 +157,7 @@ export function CallSummaryCardView({
             <li key={`kp-${i}`} className="text-xs text-foreground">
               • {p.text}{" "}
               <span className="text-micro text-muted-foreground">
-                ({p.raised_by === "caller" ? card.caller_name || tr("Caller") : card.callee_name || tr("Callee")})
+                ({p.raised_by === "caller" ? card.caller_name || tr("Caller") : card.callee_name || tr("Person Called")})
               </span>
             </li>
           ))}
@@ -166,11 +166,13 @@ export function CallSummaryCardView({
 
       {card.follow_ups.length > 0 && (
         <div className="mt-2">
-          <p className="text-micro font-medium text-muted-foreground">{tr("Follow-ups")}</p>
+          <p className="text-micro font-medium text-muted-foreground">{tr("Follow-Ups")}</p>
           <ul className="space-y-0.5">
             {card.follow_ups.map((f, i) => (
               <li key={`fu-${i}`} className="text-xs text-foreground">
                 • {f.text}
+                {/* Who does it was chosen in the draft and never shown (C14). */}
+                {` · ${f.owner === "callee" ? card.callee_name || tr("Person Called") : card.caller_name || tr("Caller")}`}
                 {f.due ? ` · ${dateDmy(f.due)}` : ""}
               </li>
             ))}
@@ -189,7 +191,7 @@ export function CallSummaryCardView({
         onClick={() => setShowTranscript((v) => !v)}
         className="mt-2 text-micro text-primary-ink underline-offset-2 hover:underline"
       >
-        {showTranscript ? tr("Hide transcript") : tr("Show transcript")}
+        {showTranscript ? tr("Hide Transcript") : tr("Show Transcript")}
       </button>
       {showTranscript && <TranscriptPanel callId={id} onClose={() => setShowTranscript(false)} />}
     </div>

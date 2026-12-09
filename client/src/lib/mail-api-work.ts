@@ -153,7 +153,8 @@ export type Duplicate = { id: string; name?: string | null; score?: number; [k: 
  */
 export type ConvertPreview = {
   target: ConvertTarget;
-  target_module: string;
+  /** Null when no grant governs the create (a support ticket: anyone signed in). */
+  target_module: string | null;
   target_route: string;
   prefill: Record<string, unknown>;
   duplicates: Duplicate[];

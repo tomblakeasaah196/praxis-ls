@@ -34,7 +34,7 @@ describe("the conversation", () => {
 
   it("a person the server could not name is the caller or the callee", () => {
     render(<TranscriptConversation turns={[{ side: "callee", name: null, at_s: 0, text: "Hello", exact: true }]} />);
-    expect(screen.getByText("Callee")).toBeInTheDocument();
+    expect(screen.getByText("Person Called")).toBeInTheDocument();
   });
 
   it("a stretch with no transcript says so, and until when", () => {

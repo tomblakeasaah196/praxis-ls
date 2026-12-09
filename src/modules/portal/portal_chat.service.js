@@ -382,6 +382,8 @@ async function staffMessages(c, { clientId, thread, before = null }) {
   return {
     thread: key,
     dossier_ref: dossier ? dossier.ref : null,
+    // Who the conversation is with, for a header opened by a link (I4).
+    client_name: await repo.clientName(c, { clientId }),
     has_more: rows.length === PAGE,
     messages: views,
   };
@@ -541,6 +543,8 @@ async function staffInbox(c, { filter = "all", actor = {} }) {
     dossier_id: r.dossier_id || null,
     dossier_ref: r.dossier_ref || null,
     unread: Number(r.unread || 0),
+    // Client messages since the team's last reply: the client spoke last.
+    waiting: Number(r.waiting || 0),
     waiting_since: r.waiting_since || null,
     last: {
       direction: r.direction,
@@ -556,7 +560,9 @@ async function staffInbox(c, { filter = "all", actor = {} }) {
     manager: r.manager_user_id ? { user_id: r.manager_user_id, name: r.manager_name || null } : null,
     mine: !!me && (r.manager_user_id === me || r.owner_ops_id === me || r.owner_sales_id === me),
   }));
-  const keep = { all: () => true, waiting: (i) => i.unread > 0, mine: (i) => i.mine };
+  // Waiting is "the client spoke last" (owner, 09/12/2026), not "unread":
+  // opening a conversation does not answer it, a reply does.
+  const keep = { all: () => true, waiting: (i) => i.waiting > 0, mine: (i) => i.mine };
   return {
     filter: f,
     counts: { all: all.length, waiting: all.filter(keep.waiting).length, mine: all.filter(keep.mine).length },

@@ -190,7 +190,7 @@ describe("Zoho is noticed while the address is typed", () => {
     });
 
     await user.click(await screen.findByRole("button", { name: /new shared mailbox/i }));
-    await user.click(await screen.findByRole("button", { name: /Use a custom domain \(SMTP\)/i }));
+    await user.click(await screen.findByRole("button", { name: /Use Your Own Mail Server/i }));
     expect(await screen.findByLabelText(/IMAP Host/i)).toBeInTheDocument();
     await user.type(screen.getByPlaceholderText(/@yourcompany\.cm/), "ops@smartlsgroup.com");
 
@@ -210,7 +210,7 @@ describe("Zoho is noticed while the address is typed", () => {
     });
 
     await user.click(await screen.findByRole("button", { name: /Connect my mailbox/i }));
-    await user.click(await screen.findByRole("button", { name: /Use a custom domain \(SMTP\)/i }));
+    await user.click(await screen.findByRole("button", { name: /Use Your Own Mail Server/i }));
     await user.type(await screen.findByPlaceholderText("you@yourcompany.cm"), "tom@smartlsgroup.com");
 
     expect(await screen.findByLabelText(/^Email Address/i, {}, { timeout: 3000 })).toHaveValue("tom@smartlsgroup.com");
@@ -228,7 +228,7 @@ describe("Zoho is noticed while the address is typed", () => {
     });
 
     await user.click(await screen.findByRole("button", { name: /new shared mailbox/i }));
-    await user.click(await screen.findByRole("button", { name: /Use a custom domain \(SMTP\)/i }));
+    await user.click(await screen.findByRole("button", { name: /Use Your Own Mail Server/i }));
     await user.type(await screen.findByPlaceholderText(/@yourcompany\.cm/), "ops@smartls.cm");
     await new Promise((r) => setTimeout(r, 900));
     expect(screen.getByLabelText(/IMAP Host/i)).toBeInTheDocument();

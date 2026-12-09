@@ -12,7 +12,7 @@ function validateTime(data) {
   catch { throw new AppError("VALIDATION_ERROR", "Choose a valid timezone", 422); }
 }
 async function member(c, groupId, userId) {
-  if (!await comms.findMember(c, groupId, userId)) throw new AppError("NOT_A_MEMBER", "You are not a member of this channel", 403);
+  if (!await comms.findMember(c, groupId, userId)) throw new AppError("NOT_A_MEMBER", "You are not in this conversation.", 403);
 }
 async function validateAttachments(c, groupId, attachments, replyTo) {
   for (const a of attachments || []) {

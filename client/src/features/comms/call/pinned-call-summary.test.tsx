@@ -59,14 +59,14 @@ describe("the draft pinned above the composer (O3)", () => {
     const { container } = renderScreen(
       <PinnedCallSummary drafts={[draft()]} openCallId={null} onOpenChange={onOpenChange} onChanged={() => {}} />,
     );
-    const region = screen.getByRole("region", { name: "Call summary: Review & send" });
+    const region = screen.getByRole("region", { name: "Call Summary: Review & Send" });
     expect(region.textContent).toMatch(/24 Sept? 2026/);
     expect(region.textContent).toContain("10:12");
-    const open = screen.getByRole("button", { name: "Review & send" });
+    const open = screen.getByRole("button", { name: "Review & Send" });
     expect(open.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(open);
     expect(onOpenChange).toHaveBeenCalledWith("c1");
-    expect(screen.queryByRole("button", { name: /Send to conversation/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Send to Conversation/ })).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -78,11 +78,11 @@ describe("the draft pinned above the composer (O3)", () => {
     expect(await screen.findByDisplayValue("You agreed the Friday delivery.")).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Key point 1" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Follow-up 1" })).toBeTruthy();
-    expect(screen.getByRole("radiogroup", { name: "Summary language" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Summary Language" })).toBeTruthy();
     expect(screen.getByText(/Not transcribed: 04:00 to 06:00 on their side/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Send to conversation/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Send to Conversation/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Discard$/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open the call record" }).getAttribute("href")).toBe("/comms/calls/c1");
+    expect(screen.getByRole("link", { name: "Open the Call Record" }).getAttribute("href")).toBe("/comms/calls/c1");
     expect(screen.getByRole("button", { name: "Hide" }).getAttribute("aria-expanded")).toBe("true");
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -92,7 +92,7 @@ describe("the draft pinned above the composer (O3)", () => {
       <PinnedCallSummary drafts={[draft(), draft({ call_id: "c0" }), draft({ call_id: "c-1" })]} openCallId={null} onOpenChange={() => {}} onChanged={() => {}} />,
     );
     expect(screen.getByText(/2 more waiting/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "All calls" }).getAttribute("href")).toBe("/comms/calls");
+    expect(screen.getByRole("link", { name: "All Calls" }).getAttribute("href")).toBe("/comms/calls");
   });
 
   it("nothing waiting, nothing pinned", () => {

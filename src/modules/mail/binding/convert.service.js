@@ -49,13 +49,18 @@ const TARGETS = {
   lead: { module: "MOD-20", route: "/sales/leads/new", party: "client", label_en: "Lead", label_fr: "Piste" },
   quote_request: { module: "MOD-20", route: "/sales/quote-requests/new", party: "client", label_en: "Quote request", label_fr: "Demande de devis" },
   enquiry: { module: "MOD-25", route: "/sales/enquiries/new", party: "client", label_en: "Contact enquiry", label_fr: "Demande de contact" },
-  ticket: { module: "MOD-25", route: "/support/tickets/new", party: null, label_en: "Support ticket", label_fr: "Ticket" },
+  // Support tickets are open to every signed-in person (support.routes asks no
+  // grant), so no module governs the create. It said MOD-25 (General
+  // Enquiries), which hid the option from people who may raise a ticket.
+  ticket: { module: null, route: "/support/tickets/new", party: null, label_en: "Support ticket", label_fr: "Ticket" },
   // Tasks live in the workspace hub (`/workspace/tasks`) — there is no
   // `/workflow` route, so the old path fell through to the catch-all and home.
-  task: { module: "MOD-72", route: "/workspace/tasks/new", party: null, label_en: "Task", label_fr: "Tâche" },
+  // Created under My Workspace's grant (MOD-00A, workspace.routes), not mail's.
+  task: { module: "MOD-00A", route: "/workspace/tasks/new", party: null, label_en: "Task", label_fr: "Tâche" },
   // Named for the hub tab that owns the list (`purchase-requests`), for the
-  // same reason: `/procurement/requisitions/new` matched nothing.
-  purchase_requisition: { module: "MOD-56", route: "/procurement/purchase-requests/new", party: "supplier", label_en: "Purchase requisition", label_fr: "Demande d'achat" },
+  // same reason: `/procurement/requisitions/new` matched nothing. MOD-62 is
+  // what purchase_request.routes asks; MOD-56 was the General Ledger.
+  purchase_requisition: { module: "MOD-62", route: "/procurement/purchase-requests/new", party: "supplier", label_en: "Purchase request", label_fr: "Demande d'achat" },
 };
 
 /** "Camrail SARL" is a company; "Thierry Mbarga" is not. */
@@ -87,7 +92,7 @@ async function threadFacts(client, threadId) {
     [threadId],
   );
   const t = rows[0];
-  if (!t) throw new AppError("NOT_FOUND", "thread not found", 404);
+  if (!t) throw new AppError("NOT_FOUND", "This conversation is no longer here.", 404);
 
   const email = (t.from_address && String(t.from_address).toLowerCase())
     || (Array.isArray(t.participants) ? t.participants[0] : null)
@@ -116,7 +121,7 @@ async function threadFacts(client, threadId) {
  */
 async function preview(client, threadId, target) {
   const spec = TARGETS[target];
-  if (!spec) throw new AppError("VALIDATION_ERROR", `unknown conversion target "${target}"`, 422);
+  if (!spec) throw new AppError("VALIDATION_ERROR", "Choose what to turn this email into.", 422);
 
   const facts = await threadFacts(client, threadId);
 
@@ -175,7 +180,7 @@ async function preview(client, threadId, target) {
  */
 async function recordConversion(client, threadId, entityRef, actor = {}) {
   if (!entityRef || !String(entityRef).includes(":")) {
-    throw new AppError("VALIDATION_ERROR", "entity_ref is required, as kind:id", 422);
+    throw new AppError("VALIDATION_ERROR", "Choose the record this email became.", 422);
   }
   const { rows } = await client.query(
     `UPDATE email_thread
@@ -189,7 +194,7 @@ async function recordConversion(client, threadId, entityRef, actor = {}) {
       RETURNING email_thread_id, entity_ref, converted_entity_ref, converted_by`,
     [threadId, entityRef, actor.user_id || null],
   );
-  if (!rows[0]) throw new AppError("NOT_FOUND", "thread not found", 404);
+  if (!rows[0]) throw new AppError("NOT_FOUND", "This conversation is no longer here.", 404);
 
   await emitEvent(client, {
     eventTypeKey: "email.thread.converted", moduleKey: M,

@@ -43,7 +43,7 @@ export function PinnedCallSummary({
 
   return (
     <section
-      aria-label={tr("Call summary: Review & send")}
+      aria-label={tr("Call Summary: Review & Send")}
       className="flex min-h-0 flex-col border-t border-border bg-card px-3 py-2"
     >
       {/* The section may shrink (min-h-0) so on a short screen the editor
@@ -51,7 +51,7 @@ export function PinnedCallSummary({
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <PhoneIcon width={16} height={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-foreground">{tr("Call summary: Review & send")}</p>
+          <p className="truncate text-sm font-semibold text-foreground">{tr("Call Summary: Review & Send")}</p>
           <p className="truncate text-micro text-muted-foreground">
             {meta}
             {draft.provenance ? ` · ${provenanceLabel(draft.provenance)}` : ""}
@@ -64,7 +64,7 @@ export function PinnedCallSummary({
         </div>
         {others > 0 && (
           <AccessLink to="/comms/calls" className="shrink-0 text-micro text-primary-ink hover:underline">
-            {tr("All calls")}
+            {tr("All Calls")}
           </AccessLink>
         )}
         <Button
@@ -75,7 +75,7 @@ export function PinnedCallSummary({
           aria-controls={regionId}
           onClick={() => onOpenChange(open ? null : draft.call_id)}
         >
-          {open ? tr("Hide") : tr("Review & send")}
+          {open ? tr("Hide") : tr("Review & Send")}
         </Button>
       </div>
       {open && (
@@ -86,7 +86,7 @@ export function PinnedCallSummary({
           <CallSummaryEditor callId={draft.call_id} onChanged={onChanged} refreshKey={refreshKey} />
           <p className="mt-3 text-micro">
             <AccessLink to={`/comms/calls/${draft.call_id}`} className="text-primary-ink hover:underline">
-              {tr("Open the call record")}
+              {tr("Open the Call Record")}
             </AccessLink>
           </p>
         </div>

@@ -25,7 +25,7 @@ export function TranscriptConversation({ turns, compact = false }: {
   return (
     <ol className={cn("list-none", compact ? "space-y-2" : "space-y-3")} data-transcript="conversation">
       {turns.map((t, i) => {
-        const who = t.name || (t.side === "caller" ? tr("Caller") : tr("Callee"));
+        const who = t.name || (t.side === "caller" ? tr("Caller") : tr("Person Called"));
         return (
           <li key={`${t.side}-${t.at_s}-${i}`} className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3">
             <time className={cn("pt-0.5 font-mono tabular-nums text-muted-foreground", compact ? "text-micro" : "text-xs")}>

@@ -148,10 +148,6 @@ async function listThreads(client, userId, q = {}) {
     where.push(`EXISTS (SELECT 1 FROM email_message m2 WHERE m2.email_thread_id = t.email_thread_id AND m2.folder = ${add(q.folder)})`);
   }
   if (q.hasAttachment) where.push("t.has_attachment");
-  if (q.label) {
-    where.push(`EXISTS (SELECT 1 FROM email_thread_label tl JOIN email_label l USING (email_label_id)
-                         WHERE tl.email_thread_id = t.email_thread_id AND l.owner_user_id = $1 AND l.name = ${add(q.label)})`);
-  }
   if (q.before) where.push(`t.last_message_at < ${add(q.before)}`);
   if (q.after) where.push(`t.last_message_at > ${add(q.after)}`);
   if (q.from && q.from.length) {
@@ -220,6 +216,10 @@ async function listThreads(client, userId, q = {}) {
               WHERE m9.email_thread_id = t.email_thread_id ORDER BY m9.received_at DESC LIMIT 1) AS preview,
             (SELECT m10.from_address FROM email_message m10
               WHERE m10.email_thread_id = t.email_thread_id ORDER BY m10.received_at DESC LIMIT 1) AS last_from,
+            -- The name the other side signs with, so the list reads "Estelle Ngo Bikai", not "estelle.ngobikai".
+            (SELECT m11.from_name FROM email_message m11
+              WHERE m11.email_thread_id = t.email_thread_id AND m11.direction = 'IN' AND m11.from_name IS NOT NULL
+              ORDER BY m11.received_at DESC LIMIT 1) AS last_from_name,
             ${TRIAGE_COLUMNS.trim()}
        FROM email_thread t
        JOIN email_connection c ON c.email_connection_id = t.email_connection_id
@@ -929,45 +929,6 @@ const setFolderError = (client, folderId, message) =>
     [folderId, String(message || "").slice(0, 500)],
   );
 
-/* ── Labels ───────────────────────────────────────────────────────────────── */
-
-const listLabels = (client, userId) =>
-  client.query(
-    `SELECT l.*, (SELECT count(*) FROM email_thread_label tl WHERE tl.email_label_id = l.email_label_id)::int AS thread_count
-       FROM email_label l WHERE l.owner_user_id = $1 ORDER BY l.name`,
-    [userId],
-  ).then((r) => r.rows);
-
-const createLabel = (client, userId, { name, colour }) =>
-  client.query(
-    `INSERT INTO email_label (owner_user_id, name, colour) VALUES ($1,$2,$3)
-     ON CONFLICT (owner_user_id, name) DO UPDATE SET colour = EXCLUDED.colour RETURNING *`,
-    [userId, name, colour || null],
-  ).then((r) => r.rows[0]);
-
-const deleteLabel = (client, userId, id) =>
-  client.query("DELETE FROM email_label WHERE email_label_id = $1 AND owner_user_id = $2 RETURNING email_label_id", [id, userId])
-    .then((r) => r.rows[0] || null);
-
-const applyLabel = (client, userId, threadId, labelId, on = true) =>
-  on
-    ? client.query(
-        `INSERT INTO email_thread_label (email_thread_id, email_label_id)
-         SELECT $2, $3 WHERE EXISTS (SELECT 1 FROM email_label WHERE email_label_id = $3 AND owner_user_id = $1)
-           AND EXISTS (SELECT 1 FROM email_thread t
-                        JOIN email_connection c ON c.email_connection_id = t.email_connection_id
-                       WHERE t.email_thread_id = $2 AND t.email_connection_id IN ${accessible(1)}
-                         AND ${vis(1)})
-         ON CONFLICT DO NOTHING RETURNING email_thread_id`,
-        [userId, threadId, labelId],
-      ).then((r) => r.rows.length > 0)
-    : client.query(
-        `DELETE FROM email_thread_label tl USING email_label l
-          WHERE tl.email_label_id = l.email_label_id AND l.owner_user_id = $1
-            AND tl.email_thread_id = $2 AND tl.email_label_id = $3 RETURNING tl.email_thread_id`,
-        [userId, threadId, labelId],
-      ).then((r) => r.rows.length > 0);
-
 /* ── Classification inputs ────────────────────────────────────────────────── */
 
 const streamRules = (client) =>
@@ -1184,17 +1145,22 @@ const deleteThreadMessages = (client, userId, threadId, { skipIds = [] } = {}) =
     [userId, threadId, skipIds],
   ).then((r) => r.rows);
 
-/** Every message the caller may see in one folder — the empty-trash read. */
-const messagesInFolder = (client, userId, folder) =>
+/**
+ * Every message the caller may see in one folder of ONE mailbox: the
+ * empty-trash read. The mailbox is required (audit M1): this used to read the
+ * folder across every mailbox the caller could open.
+ */
+const messagesInFolder = (client, userId, folder, connectionId) =>
   client.query(
     `SELECT m.email_message_id, m.email_thread_id, m.external_message_id, m.provider_folder
        FROM email_message m
        JOIN email_thread t ON t.email_thread_id = m.email_thread_id
        JOIN email_connection c ON c.email_connection_id = t.email_connection_id
       WHERE m.folder = $2
+        AND t.email_connection_id = $3
         AND t.email_connection_id IN ${accessible(1)}
         AND ${vis(1)}`,
-    [userId, folder],
+    [userId, folder, connectionId],
   ).then((r) => r.rows);
 
 module.exports = {
@@ -1206,7 +1172,6 @@ module.exports = {
   markReadForOwner, messagesForServer, setMessageLocation, findMessageByExternal, relocateMessage,
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, joinConversation,
-  listLabels, createLabel, deleteLabel, applyLabel,
   streamRules, knownParty, timelineByEntity,
   headIfVisible, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,
