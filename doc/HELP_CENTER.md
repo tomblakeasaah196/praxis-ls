@@ -816,7 +816,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 |---|---|---|---|---|
 | Getting Started | PR 1 | PR 1 | `p1-first-steps`, `p2-secure-sign-in` (re-filmed 07/12/2026, moments added) | |
 | My Workspace | PR 761 | PR 761 | to come: Part 1 (Today, Tasks, Calendar, Analytics), Part 2 (My HR, My Signature, Notifications); My Security links `p2-secure-sign-in` | 08/12/2026 |
-| Control Tower | `control-tower.md` | 11 pictures | Part 1 of the Monitor videos | 09/12/2026 |
+| Control Tower | `control-tower.md` | 11 pictures | `mt1-control-tower` (Part 1 of the Monitor videos, 4:46) | 09/12/2026 |
 | Smart Comms | `smart-comms.md` | 13 pictures | `sc1-chat-and-calls` (Chat and Calls), `sc2-mail-and-setup` (Mail, Client Inbox and Email Setup) | 09/12/2026 |
 | Praxis AI | `praxis-ai.md` | 8 pictures | to come: Part 1 (the panel from any screen), Part 2 (the page, conversations, the answer panel, confirming a change) | 09/12/2026 |
 | Sales & CRM | | | | |
@@ -833,7 +833,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Governance & Security | | | | |
 | AI Control | | | | |
 | Settings & Admin | | | | |
-| Support & Feedback | `support-feedback.md` | 4 pictures | Part 2 of the Monitor videos | 09/12/2026 |
+| Support & Feedback | `support-feedback.md` | 4 pictures | `mt2-support` (Part 2 of the Monitor videos, 4:08) | 09/12/2026 |
 
 ## 14 · Found while writing PR 0
 

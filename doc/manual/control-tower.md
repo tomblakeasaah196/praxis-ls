@@ -36,6 +36,8 @@ On a phone, the top of the screen is the same, and the filters fold into one lin
 
 ![The top of the Control Tower on a phone](shot:ct-overview-phone)
 
+[Watch: your network at a glance](video:mt1-control-tower@00:32)
+
 ## Filter Operations {#ct-filters screen=/}
 
 The filters decide which operations files the map and **Live Shipments** show. They do not change the
@@ -71,6 +73,10 @@ Status**, **Dates** and **Results**. Press **Apply Filters**. **Clear** empties 
 
 ![The filters on a phone](shot:ct-filters-phone)
 
+[Watch: filtering the tower](video:mt1-control-tower@01:04)
+
+[Watch: the filters on a phone](video:mt1-control-tower@03:59)
+
 ## Live Shipment Map {#ct-map screen=/}
 
 The map draws every open file that moves: a line per leg, from where it starts to where it goes, coloured
@@ -105,6 +111,8 @@ place to another, the stage it is at and when it is due, and a bar of its milest
 When a leg has no verified place, the itinerary says so: "One leg has no verified location, so it is
 not drawn on the map." Fix the place in the file.
 
+[Watch: the map and one file's itinerary](video:mt1-control-tower@01:38)
+
 ## Not on the Map {#ct-not-on-map screen=/}
 
 Some open files cannot be drawn: work done in one place, such as warehousing, customs brokerage or
@@ -122,6 +130,8 @@ instead, so nothing open is missed.
 
 Press a file to select it on the map, as in [Follow One File](#ct-itinerary). When every open file can be
 drawn, the panel is not shown.
+
+[Watch: what is not on the map](video:mt1-control-tower@02:20)
 
 ## Your KPI Band {#ct-kpi-band screen=/}
 
@@ -143,12 +153,16 @@ Four headline figures sit under the map, chosen for your role. Press one to see 
 **Restore Role Default** puts back the figures chosen for your role. **Clear My Choice** forgets yours.
 A figure marked **Locked by your role** cannot be taken out. Only figures your role can read are offered.
 
+[Watch: choosing your figures](video:mt1-control-tower@02:42)
+
 ## Briefing {#ct-briefing screen=/}
 
 **Briefing**, under your figures, is what is waiting: active operations files, what awaits approval,
 open compliance flags and unposted journals. Each is a link to its list, and shows only when there is
 something to count and you can open the list. **Nothing is waiting on you.** shows when there is
 nothing.
+
+[Watch: the Briefing and the activity](video:mt1-control-tower@03:12)
 
 ## Applications {#ct-applications screen=/}
 
@@ -178,6 +192,8 @@ nothing to click by mistake.
 5. Press **Exit Meeting View** or `Esc` to come back.
 
 **Read-Only View** at the bottom means nothing can be changed from Meeting View.
+
+[Watch: Meeting View](video:mt1-control-tower@03:31)
 
 ## Getting Started {#ct-getting-started screen=/}
 

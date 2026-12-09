@@ -133,7 +133,7 @@ module.exports = {
           { fr: "Une image vaut mieux qu'une longue explication. Il ajoute une capture d'écran dans «Screenshots».",
             en: "A picture beats a long explanation. He adds a screenshot in Screenshots.",
             do: async (s) => {
-              const pick = raise(s).locator("label").filter({ has: s.page.locator('input[type="file"]') }).first();
+              const pick = raise(s).getByText("Choose a file", { exact: true }).first();
               await s.hover(pick);
               const [chooser] = await Promise.all([s.page.waitForEvent("filechooser"), pick.click()]);
               await chooser.setFiles(SHOT);
@@ -155,7 +155,7 @@ module.exports = {
       name: "Les tickets de l'entreprise",
       en: "Your company's tickets",
       shots: [{
-        kind: "desktop", as: "brice", start: "/support", ground: fresh,
+        kind: "desktop", as: "brice", start: "/support", env: "sandbox", ground: fresh,
         lines: [
           { fr: "«Support & Feedback», dans «Monitor», liste tous les tickets de l'entreprise, les plus récents en haut.",
             en: "Support & Feedback, under Monitor, lists every ticket of the company, newest first.",
@@ -185,7 +185,7 @@ module.exports = {
       name: "Lire et répondre",
       en: "Reading and answering",
       shots: [{
-        kind: "desktop", as: "brice", start: "/support", ground: fresh,
+        kind: "desktop", as: "brice", start: "/support", env: "sandbox", ground: fresh,
         lines: [
           { fr: "Il ouvre son ticket sur la facture proforma.",
             en: "He opens his ticket about the proforma.",
@@ -210,7 +210,7 @@ module.exports = {
       name: "Praxis vous répond",
       en: "Praxis answers you",
       shots: [{
-        kind: "desktop", as: "brice", start: "/support", ground: () => ground.ensureSupportData(() => {}, { anchor: anchor(), extra: [WAITING] }),
+        kind: "desktop", as: "brice", start: "/support", env: "sandbox", ground: () => ground.ensureSupportData(() => {}, { anchor: anchor(), extra: [WAITING] }),
         lines: [
           { fr: "Son nouveau ticket est «New» : envoyé, pas encore ouvert par l'équipe Praxis.",
             en: "His new ticket is New: sent, not yet opened by the Praxis team.",
@@ -243,7 +243,7 @@ module.exports = {
       name: "Noter la résolution",
       en: "Rating the fix",
       shots: [{
-        kind: "desktop", as: "brice", start: "/support", ground: fresh,
+        kind: "desktop", as: "brice", start: "/support", env: "sandbox", ground: fresh,
         lines: [
           { fr: "Un ticket réglé attend sa note : «Rate the Fix». Deux secondes, et l'équipe sait ce qu'elle doit améliorer.",
             en: "A settled ticket waits for its rating: “Rate the Fix”. Two seconds, and the team knows what to improve.",
@@ -270,7 +270,7 @@ module.exports = {
       name: "Les autres portes",
       en: "The other doors",
       shots: [{
-        kind: "desktop", as: "brice", start: "/workspace", ground: fresh,
+        kind: "desktop", as: "brice", start: "/workspace", env: "sandbox", ground: fresh,
         lines: [
           { fr: "«Report a Problem» est partout. Dans le menu de son compte, en haut à droite.",
             en: "Report a Problem is everywhere. In his account menu, top right.",
@@ -294,7 +294,7 @@ module.exports = {
       name: "Sur téléphone",
       en: "On the phone",
       shots: [{
-        kind: "phone", as: "brice", start: "/support", ground: fresh,
+        kind: "phone", as: "brice", start: "/support", env: "sandbox", ground: fresh,
         label: { eyebrow: "Sur téléphone · On the phone", title: "Brice Mbarga", subtitle: "Report a Problem" },
         lines: [
           { fr: "Sur son téléphone, il touche sa photo en haut, puis «Report a Problem».",

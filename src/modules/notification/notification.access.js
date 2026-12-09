@@ -46,7 +46,9 @@ async function gateForActor(client, actor) {
 
 /** The arrays for a set of readable module keys. Exported for the tests. */
 function gateFor(modules) {
-  const held = new Set((modules || []).map((k) => String(k).toUpperCase()));
+  // A module every signed-in person holds is held here too, or the bell hides
+  // what the shell offers (permission.repo.js OPEN_TO_EVERYONE).
+  const held = new Set([...(modules || []), ...(permissionRepo.OPEN_TO_EVERYONE || [])].map((k) => String(k).toUpperCase()));
   const routes = [];
   const allowed = [];
   for (const s of routeModel().byLength) {

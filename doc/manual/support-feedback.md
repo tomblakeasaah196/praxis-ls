@@ -25,6 +25,10 @@ sooner it is fixed.
 | On a phone | Press your picture at the top right, then **Report a Problem**. Help, under **Quick actions**, ends with it too |
 | [Support & Feedback](/support) | Press **Report a Problem** at the top of the page |
 
+[Watch: Report a Problem from your account menu and from Help](video:mt2-support@03:16)
+
+[Watch: Report a Problem on a phone](video:mt2-support@03:31)
+
 ### Send a Ticket {#sf-send}
 
 1. On the screen where the problem is, press **Report a Problem**. The window opens over that screen.
@@ -70,6 +74,8 @@ to explain where you were.
 | No image on the clipboard. Copy one with Ctrl+C first, or choose a file. | There was no picture to paste. | Copy a picture of the screen first, then press **Paste an image** again. |
 | **Send to Praxis** cannot be pressed | The summary is shorter than three characters, or a screenshot is still uploading. | Finish the summary, or wait for **Upload complete**. |
 
+[Watch: sending a ticket with a screenshot](video:mt2-support@00:30)
+
 ## Your Company's Tickets {#sf-tickets screen=/support}
 
 [Support & Feedback](/support) lists every ticket your company has sent, newest first, with who raised
@@ -93,6 +99,8 @@ person who raised it.
 
 Tickets are your company's real tickets in LIVE and in TEST alike.
 
+[Watch: your company's tickets](video:mt2-support@01:28)
+
 ### Statuses {#sf-statuses}
 
 | Status | What it means | Are you told? |
@@ -107,6 +115,8 @@ The person who raised the ticket is told in their notifications ([Notifications]
 and by email or on their phone when they chose to be. Every reply from Praxis is told the same way:
 "Praxis replied to your ticket". Press the notification to open the ticket.
 
+[Watch: Praxis answers you](video:mt2-support@02:24)
+
 ### Read and Answer a Ticket {#sf-thread}
 
 1. Open [Support & Feedback](/support) and press a ticket. It opens over the list.
@@ -120,6 +130,8 @@ and by email or on their phone when they chose to be. Every reply from Praxis is
 **No replies yet. When the Praxis team answers, it appears here, and in your notifications.** shows
 until the first answer.
 
+[Watch: reading and answering a ticket](video:mt2-support@01:58)
+
 ### Rate the Fix {#sf-rate}
 
 When a ticket is **Resolved** or **Declined**, tell the Praxis team how well it was handled. It takes
@@ -128,6 +140,8 @@ two seconds and it tells the team what to do better.
 1. Press **Rate the Fix**, on the ticket's row or at the bottom of the ticket.
 2. **Rate This Resolution** opens. Press the stars, from one to five. ![Rating the fix](shot:sf-rate)
 3. Press **Submit Rating**. The stars show in **Rating**.
+
+[Watch: rating the fix](video:mt2-support@02:58)
 
 #### Messages You May See
 

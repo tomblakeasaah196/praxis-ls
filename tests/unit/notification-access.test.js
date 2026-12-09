@@ -41,6 +41,12 @@ describe("notifications follow the reader's access", () => {
     expect(shown(mailOnly, "/help")).toBe(true);
   });
 
+  it("keeps Praxis's answer to a ticket: Support & Feedback is everyone's (owner, 09/12/2026)", () => {
+    // MOD-74 held by no role: the bell hid "Praxis replied to your ticket" from
+    // everyone but the CEO while the shell offered the page to all.
+    expect(shown(mailOnly, "/support?ticket=1a02c394")).toBe(true);
+  });
+
   it("hides another area's record the same way", () => {
     expect(shown(mailOnly, "/finance/invoices/42")).toBe(false);
   });
