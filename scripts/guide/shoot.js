@@ -497,6 +497,8 @@ async function main() {
     await ground.ensureCast({ log: console.warn });
     await ground.ensureSandboxData(console.warn);
     await ground.ensureWorkspaceData(console.warn);
+    // A filming leaves replies, reactions and a sent summary behind; a picture shows the sample as seeded.
+    await ground.resetCommsTakes(console.warn);
     await ground.ensureCommsData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));

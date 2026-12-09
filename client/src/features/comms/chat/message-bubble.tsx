@@ -171,6 +171,10 @@ export function MessageBubble({
   const can = useCan("MOD-64T");
 
   const attachments = message.attachments || [];
+  // A posted call summary's body is the summary in plain words, for the chat
+  // list, search and notifications. The card above already shows it, so the
+  // bubble printed it twice (met while filming Smart Comms, 09/12/2026).
+  const cardSaysIt = attachments.some((a) => a.attachment_kind === "CALL" && !!a.call_card);
   const deleted = !!message.deleted_at;
   const tick: TickState | null = pending
     ? pending.state
@@ -425,7 +429,7 @@ export function MessageBubble({
           ) : (
             <>
               {attachments.length > 0 && (
-                <div className={cn(message.body && "mb-1.5")}>
+                <div className={cn(message.body && !cardSaysIt && "mb-1.5")}>
                   <Attachments
                     attachments={attachments}
                     // Save to Vault files the photo as a document everyone with
@@ -442,7 +446,7 @@ export function MessageBubble({
               )}
               {/* mine={false}: the ground is a tinted surface, not a solid accent
                   fill, so text and links take the surface (primary-ink) styling. */}
-              {message.body && <MessageText body={message.body} mine={false} />}
+              {message.body && !cardSaysIt && <MessageText body={message.body} mine={false} />}
               {message.link_urls?.length ? (
                 <LinkCards urls={message.link_urls} links={links} tone="surface" />
               ) : null}

@@ -32,6 +32,8 @@ conversation with them.
 
 On a phone, the list fills the screen; pressing a conversation opens it, and **Back to chats** returns.
 
+[Watch: a tour of Chat](video:sc1-chat-and-calls@00:29)
+
 ### Read and Answer a Conversation {#sc-chat-read}
 
 1. Open [Smart Comms · Chat](/comms) and press a conversation. Its messages open beside the list, and
@@ -54,6 +56,8 @@ On a phone, the list fills the screen; pressing a conversation opens it, and **B
 When new messages arrive while you are reading older ones, a button says **1 new message, jump to the
 latest**; press it to go to the bottom.
 
+[Watch: answering a conversation](video:sc1-chat-and-calls@01:04)
+
 ### Send a File, a Record or a Voice Note {#sc-chat-attach needs="MOD-64T create"}
 
 1. In a conversation, press **Add to Message**.
@@ -72,6 +76,8 @@ latest**; press it to go to the bottom.
 Everyone in the conversation can open and download its files. Someone who leaves the conversation
 can no longer open them.
 
+[Watch: a file, a record or a voice note](video:sc1-chat-and-calls@01:59)
+
 ### Act on a Message {#sc-chat-message}
 
 Point at a message and press **Message actions** (on a phone, press and hold it):
@@ -87,6 +93,8 @@ Point at a message and press **Message actions** (on a phone, press and hold it)
 
 A file in a message can also be saved to the Vault from its own menu.
 
+[Watch: replying to one message and reacting](video:sc1-chat-and-calls@01:32)
+
 ### Start a Conversation {#sc-chat-new needs="MOD-64T create"}
 
 1. Open [Smart Comms · Chat](/comms) and press **New**.
@@ -94,6 +102,8 @@ A file in a message can also be saved to the Vault from its own menu.
 3. For a direct conversation, press **Start Chat**. If you already have one with that person, it opens.
 4. For a group, add more people, type a **Group Name** such as Ops: Douala corridor, and press
    **Start Group**. You are its creator.
+
+[Watch: starting a conversation](video:sc1-chat-and-calls@02:28)
 
 ### Manage a Group {#sc-chat-group}
 
@@ -129,6 +139,8 @@ A direct conversation has only **Pin** and **Mute**: it has no name and cannot b
 | Muted: you will not be notified. | Notifications from it are off. | Press **Unmute** to turn them back on. |
 
 
+[Watch: the group's menu](video:sc1-chat-and-calls@02:12)
+
 ## Calls {#sc-calls screen=/comms/calls}
 
 You can call a colleague over the internet from your direct conversation with them. Calls are recorded
@@ -149,6 +161,8 @@ When someone calls you, the call rings with **Answer**, **Answer Without Recordi
 your browser blocked the sound, press **Tap to Enable Ring Sound**. **Call Settings** on the Calls page
 lets your device ring even when Praxis is not open on screen.
 
+[Watch: calling a colleague](video:sc1-chat-and-calls@02:58)
+
 ### Review and Send a Call Summary {#sc-calls-summary}
 
 After a recorded call, the caller gets a summary to review: what was said, the key points and the
@@ -168,6 +182,8 @@ follow-ups. Nothing reaches the conversation until the caller sends it.
 
 **Show Transcript** shows every word of the call, side by side. When the certified transcript arrives
 after you sent a summary, **Post Updated Summary** sends a new one.
+
+[Watch: reviewing and sending a call summary](video:sc1-chat-and-calls@03:13)
 
 ### The Calls List {#sc-calls-list}
 
@@ -201,6 +217,8 @@ after you sent a summary, **Post Updated Summary** sends a new one.
 | Could not send the summary. Try again. | The summary did not reach Praxis. | Press **Send to Conversation** again. |
 
 
+[Watch: the Calls list and a call's record](video:sc1-chat-and-calls@03:56)
+
 ## Mail {#sc-mail screen=/comms/mail}
 
 Mail is your work email inside Praxis: your own mailbox and the team mailboxes you were given, with each
@@ -220,6 +238,8 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | **Select all conversations** | Ticks every conversation on the page, to act on them together |
 | A conversation | The sender's name, how long ago, the subject, its first words, and a star. Bold is unread |
 
+[Watch: choosing a mailbox and its folders](video:sc2-mail-and-setup@00:27)
+
 ### Read a Conversation {#sc-mail-read}
 
 1. Open [Smart Comms · Mail](/comms/mail) and press a conversation. Its messages open beside the list.
@@ -238,6 +258,8 @@ message tied to the client or operations file it is about. It shows the mailboxe
 
 **Summarise** appears only when your administrator has turned on Mail's AI.
 
+[Watch: reading and answering an email](video:sc2-mail-and-setup@00:39)
+
 ### Write an Email {#sc-mail-compose needs="MOD-72 create"}
 
 1. Open [Smart Comms · Mail](/comms/mail) and press **Compose**, or **Reply** in a conversation.
@@ -245,6 +267,8 @@ message tied to the client or operations file it is about. It shows the mailboxe
 3. Fill in **To**, the subject and your message. Your signature is added for you.
 4. Attach files if you need to.
 5. Send. For a few seconds you can still undo it; after that it leaves.
+
+[Watch: writing a new email and searching](video:sc2-mail-and-setup@01:39)
 
 ### Act on Several Conversations {#sc-mail-bulk needs="MOD-72 edit"}
 
@@ -266,6 +290,8 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | The mail server no longer has the original of this message. | It was deleted on the server. | Nothing: the copy in Praxis stays readable. |
 
 
+[Watch: archiving and moving a conversation](video:sc2-mail-and-setup@01:11)
+
 ## Client Inbox {#sc-client-inbox screen=/comms/clients}
 
 The Client Inbox is where your clients' messages from their portal arrive, and where you answer them.
@@ -279,6 +305,8 @@ Each client has a general conversation and one per operations file they wrote ab
 | A client | The client's name, how long ago, who wrote and their first words, and a count of messages you have not read |
 
 A client stays under **Waiting** until someone answers it: opening the conversation is not enough.
+
+[Watch: the Client Inbox and its tabs](video:sc2-mail-and-setup@01:47)
 
 ### Answer a Client {#sc-client-answer needs="MOD-64C edit"}
 
@@ -301,28 +329,36 @@ A client stays under **Waiting** until someone answers it: opening the conversat
 | Showing the most recent conversations. Older ones are on each client's Messages tab. | The list shows recent conversations only. | Open the client's record for older ones. |
 
 
+[Watch: answering a client](video:sc2-mail-and-setup@02:04)
+
 ## Email Setup {#sc-setup screen=/comms/setup}
 
 Email Setup connects your mailbox, shows the team mailboxes you can work, and builds your email
 signature. An administrator also manages the company's mailboxes here. If your role has no Mail, Email
 Setup shows only **My Signature**.
 
+[Watch: connecting your mailbox](video:sc2-mail-and-setup@02:46)
+
 ### Connect Your Mailbox {#sc-setup-mine needs="MOD-72 create"}
 
 ![My Mailbox](shot:sc-setup)
 
 1. Open [Smart Comms · Email Setup](/comms/setup) and press **Connect My Mailbox**.
-2. Type **Your Work Email Address**.
-3. Say how your company email is hosted: **My company uses cPanel**, **Work it out for me**, or **I will
-   type the settings**. A Google or Microsoft address signs in with Google or Microsoft instead of a
-   password.
-4. Check the **Incoming Server (IMAP)** and **Outgoing Server (SMTP)**, type your **Password** and press
+2. Choose where your company's email is: **Sign In with Microsoft** (Microsoft 365 or Outlook), **Sign In
+   with Zoho** (Zoho Mail), or **Use Your Own Mail Server** (cPanel, a host or an SMTP relay). A route
+   your company has not switched on says so and cannot be pressed.
+3. With Microsoft or Zoho, you sign in with them: no password is typed in Praxis.
+4. With your own mail server, type **Your Work Email Address**, then say how it is hosted: **My company
+   uses cPanel**, **Work it out for me**, or **I will type the settings**.
+5. Check the **Incoming Server (IMAP)** and **Outgoing Server (SMTP)**, type your **Password** and press
    **Connect and Test**. Your mail starts appearing in Mail within a minute or two.
 
 Each mailbox you connected has **Mailbox actions**: **Test**, **Sync Now**, **Edit Settings**, **Make
 Default** (the one mail is sent from) and **Disconnect**. **Shared Mailboxes You Can Work** lists the
 team mailboxes you were given, with what you may do in each: **Read only**, **Can send** or
 **Manager**. A manager sees **People**, to add or remove who works the mailbox.
+
+[Watch: the shared mailboxes you work](video:sc2-mail-and-setup@03:20)
 
 ### Manage the Company's Mailboxes {#sc-setup-company needs="MOD-72 approve"}
 
@@ -336,6 +372,8 @@ team mailboxes you were given, with what you may do in each: **Read only**, **Ca
    Now**, **Edit Settings**, **Limits**, **Hand Over** and **Retire**.
 4. **Sending Addresses** says which address each part of Praxis sends from, such as **Documents** or
    **Operations**. Press **Change** to choose another.
+
+[Watch: the company's mailboxes](video:sc2-mail-and-setup@03:32)
 
 ### Set Up Your Signature {#sc-setup-signature}
 
@@ -537,3 +575,5 @@ marks:
   2: heading "What You Can Set" | Your phones
   3: heading "Live Preview" | How it looks
 ```
+
+[Watch: setting up your signature](video:sc2-mail-and-setup@03:59)

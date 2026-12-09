@@ -816,7 +816,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 |---|---|---|---|---|
 | Getting Started | PR 1 | PR 1 | `p1-first-steps`, `p2-secure-sign-in` (re-filmed 07/12/2026, moments added) | |
 | My Workspace | PR 761 | PR 761 | to come: Part 1 (Today, Tasks, Calendar, Analytics), Part 2 (My HR, My Signature, Notifications); My Security links `p2-secure-sign-in` | 08/12/2026 |
-| Smart Comms | `smart-comms.md` | 13 pictures | to come: Part 1 (Chat and Calls), Part 2 (Mail, Client Inbox and Email Setup) | 09/12/2026 |
+| Smart Comms | `smart-comms.md` | 13 pictures | `sc1-chat-and-calls` (Chat and Calls), `sc2-mail-and-setup` (Mail, Client Inbox and Email Setup) | 09/12/2026 |
 | Sales & CRM | | | | |
 | Commercial | | | | |
 | Procurement | | | | |

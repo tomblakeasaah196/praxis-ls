@@ -1288,6 +1288,9 @@ async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY, anchor
          JOIN comms_member y ON y.group_id = g.group_id AND y.user_id = $2
         WHERE g.kind = 'DIRECT' LIMIT 1`, [a.user_id, b.user_id])).rows[0].group_id;
     const unread = (groupId, who, since) => live.query("UPDATE comms_member SET last_read_at = $3 WHERE group_id = $1 AND user_id = $2", [groupId, who.user_id, since]);
+    // A team mailbox's mail is seen by everyone it is shared with: the product writes its threads as TEAM
+    // (triage/visibility.initialFor), and a thread laid down here took the column's default, PRIVATE.
+    await live.query("UPDATE email_thread SET visibility = 'TEAM' WHERE visibility = 'PRIVATE' AND email_connection_id IN (SELECT email_connection_id FROM email_connection WHERE imap_host = 'mail.smartls.test' AND kind = 'SHARED')");
     // The folders a first sync would have found, so the folder rail is not empty.
     for (const address of [emailOf("nadege"), "operations@smartls.test"])
       for (const [canonical, pathName] of [["INBOX", "INBOX"], ["SENT", "Sent"], ["DRAFTS", "Drafts"], ["ARCHIVE", "Archive"], ["SPAM", "Junk"], ["TRASH", "Trash"]])

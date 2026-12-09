@@ -16,6 +16,8 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Introduction, part 2: Se connecter en toute sécurité (passkey, Quick PIN, lock screen, two-step) | `p2-secure-sign-in.js` | Re-filmed 07/12/2026, 5:46, 9 chapters; manifest in `doc/manual/videos/`, sent to JBS Praxis to upload in Help Videos (§5) |
 | My Workspace, part 1: Votre journée et votre travail (Today, Tasks, Calendar, Analytics) | `ws1-your-day.js` | Filmed 08/12/2026, 9:14, 9 chapters; manifest in `doc/manual/videos/`, 30 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | My Workspace, part 2: Vos RH, votre signature et vos notifications (My HR, My Signature, Notifications) | `ws2-your-hr.js` | Filmed 08/12/2026, 9:35, 10 chapters; manifest in `doc/manual/videos/`, 34 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Smart Comms, part 1: Vos conversations et vos appels (Chat, groups, Calls and their summaries) | `sc1-chat-and-calls.js` | Filmed 09/12/2026; manifest in `doc/manual/videos/`, moments in Smart Comms' chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Smart Comms, part 2: Votre courrier, vos clients et votre messagerie (Mail, Client Inbox, Email Setup, My Signature) | `sc2-mail-and-setup.js` | Filmed 09/12/2026; manifest in `doc/manual/videos/`, moments in Smart Comms' chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -355,6 +357,9 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 08/12/2026 | `scripts/video/ground.js` | Issuing a contract from the ground wrote a year of NaN: its clients read a `date` column as a JavaScript date, where the server's pools keep "2021-06-14" | Fixed the same day: the ground loads `pg-date-types` as the server does |
 | 08/12/2026 | `scripts/video/ground.js` | Brice's Attendance said "of 6 expected" for a week of five and an empty On Site column: the seed wrote days without his work week, without punches, and without the link from a day to its punch the reconciler leaves | Fixed the same day: `ensureMyHrData` gives him a Monday to Friday week, punches at a work site, and links each day to its punch |
 | 07/12/2026 | `scripts/video/requirements.txt` | The English voice stopped with "No virtual environment found": misaki downloads spaCy's English model on first use with `uv pip install` outside the venv | Fixed the same day: the model is pinned in the requirements |
+| 09/12/2026 | Smart Comms, a posted call summary | The summary showed twice: in its card, then again as plain text under the card, because the message also carries it as its body for the chat list, search and notifications | Fixed the same day: the bubble draws the body only when there is no card to show it (`message-bubble.tsx`); `call-summary-bubble.test.tsx` |
+| 09/12/2026 | `scripts/video/ground.js` | The shared mailbox operations@ read "Nothing here" to its own members: the ground wrote its conversation with the column default, PRIVATE, where the product writes a team mailbox's mail as TEAM | Fixed the same day: the ground sets TEAM on a shared mailbox's sample threads, as `triage/visibility.initialFor` does |
+| 09/12/2026 | `scripts/video/ground.js` | A second take began where the first ended: a reply, a reaction, a summary already sent, a new conversation and a draft were still there | Fixed the same day: `resetCommsTakes` puts every Smart Comms sample back before a shot |
 
 ## 8 · Where the work stands
 
@@ -472,6 +477,7 @@ pictures were retaken.
   so the rename re-films the shots that show the menu and moves the chapter with it.
 - [x] 08/12/2026 · My Workspace, part 1 (`ws1-your-day.js`), with its manifest and the chapter's `video:` moments.
 - [x] 08/12/2026 · My Workspace, part 2 (`ws2-your-hr.js`), with its manifest and the chapter's `video:` moments.
+- [x] 09/12/2026 · Smart Comms, parts 1 and 2 (`sc1-chat-and-calls.js`, `sc2-mail-and-setup.js`), with their manifests and the chapter's `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).
