@@ -76,20 +76,8 @@ const { AppError } = require("../../../utils/errors");
  * module would throw away whatever they were typing to deliver news that cannot
  * expose anything.
  */
-/**
- * Modules every signed-in person may open, whatever their role.
- *
- * MOD-74, Support & Feedback (owner's decision, 09/12/2026). Its API has been
- * ungated from the start (`support.routes.js`, `feature: null`): reaching
- * Praxis about a problem must never be switched off. But the screen was gated
- * on MOD-74, which only the CEO held, so an Operations or Finance person could
- * send a ticket from the rail and then never see it again: the list, the
- * thread and the bell's "Praxis replied" link all ended on "is not part of
- * your access". Granting it here, rather than in a seed per role, means a role
- * created tomorrow holds it too, and the ribbon still places it from the
- * catalogue under its verb.
- */
-const OPEN_TO_EVERYONE = ["MOD-74"];
+/** Modules every signed-in person may open, whatever their role: see permission.repo.js. */
+const { OPEN_TO_EVERYONE } = repo;
 
 async function navAccess(client, user) {
   const catalogue = await catalogueRepo.listModules();
