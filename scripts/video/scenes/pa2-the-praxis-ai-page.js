@@ -42,21 +42,6 @@ const ask = (s) => s.page.getByRole("textbox", { name: "Ask Praxis" });
 const rail = (s) => s.page.getByRole("complementary", { name: "Spaces and conversations" });
 const conversation = (s, title) => rail(s).getByRole("button", { name: new RegExp(`^${title.slice(0, 30).replace(/[?.()]/g, "\\$&")}`) }).first();
 const answer = (s) => s.page.getByRole("main");
-/** The conversation about what customers owe, opened off camera when a shot starts on it. */
-const openAsked = async (s) => {
-  await conversation(s, ASKED).click();
-  await answer(s).getByRole("heading", { name: "Invoiced by Status" }).waitFor({ state: "visible", timeout: 20000 });
-  await s.wait(0.8);
-};
-/** A new conversation in `mode`, the question typed and sent. */
-const newIn = async (s, mode, q) => {
-  await s.click(button(s, "New Conversation"));
-  await s.wait(0.5);
-  await s.click(s.page.getByRole("radio", { name: mode }));
-  await s.type(ask(s), q, { delay: 28 });
-  await s.wait(0.3);
-  await s.key("Enter");
-};
 
 module.exports = {
   id: "pa2-the-praxis-ai-page",

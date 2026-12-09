@@ -23,7 +23,7 @@
 const ground = require("../ground");
 const aiGround = require("../ai-ground");
 const { emailOf } = require("../cast");
-const { soft, bring, button, heading } = require("../helpers");
+const { soft, bring, button } = require("../helpers");
 
 const PEOPLE = [emailOf("serge")];
 const QUESTION = aiGround.SCENES.find((s) => s.mode === "ask").question;
