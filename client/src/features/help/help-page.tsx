@@ -14,6 +14,8 @@ import * as React from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/data-list";
+import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
 import { ScreenError } from "@/components/connection/screen-error";
@@ -111,6 +113,12 @@ function HomeView({
         description={tr(
           "Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.",
         )}
+        action={
+          // @access:open reporting a problem to Praxis needs a session and no grant (support.routes.js is ungated).
+          <Button variant="outline" onClick={() => openRaiseTicket()}>
+            {tr("Report a Problem")}
+          </Button>
+        }
       />
 
       <form

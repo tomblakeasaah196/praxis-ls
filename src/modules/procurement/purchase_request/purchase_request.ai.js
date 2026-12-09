@@ -1,10 +1,11 @@
 "use strict";
 const service = require("./purchase_request.service");
+const { scopedList } = require("../../../services/ai/caller-scope");
 const validator = require("./purchase_request.validator");
 module.exports = {
   entity: "purchase_request", module_key: "MOD-62", screens: [],
   reads: [
-    { key: "list_purchase_requests", service: service.list, permission: { module: "MOD-62", action: "view" }, describe: "List purchase requests." },
+    { key: "list_purchase_requests", service: scopedList(service.list), permission: { module: "MOD-62", action: "view" }, describe: "List purchase requests." },
     { key: "get_purchase_request", service: service.get, permission: { module: "MOD-62", action: "view" }, describe: "Get a purchase request by id." },
   ],
   writes: [

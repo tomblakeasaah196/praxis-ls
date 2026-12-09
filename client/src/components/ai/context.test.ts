@@ -134,8 +134,8 @@ describe("groupConversations", () => {
     expect(groups.map((g) => g.heading)).toEqual([
       "Today",
       "Yesterday",
-      "Previous 7 days",
-      "Previous 30 days",
+      "Previous 7 Days",
+      "Previous 30 Days",
       "Older",
     ]);
   });

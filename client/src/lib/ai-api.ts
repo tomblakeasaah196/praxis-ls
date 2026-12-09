@@ -17,7 +17,8 @@ export type AiOption = { value: unknown; label: string };
 export type AiFieldMeta = {
   label: string;
   required?: boolean;
-  widget: "select" | "number" | "text" | "boolean" | "array";
+  /** `date` and `datetime` are drawn as the day-first DateField / DateTimeField. */
+  widget: "select" | "number" | "text" | "boolean" | "array" | "date" | "datetime";
   ref?: string;
   options?: AiOption[];
   /** For `array` widgets: the fields of each repeatable row. */
@@ -149,6 +150,9 @@ export type AiHistoryMessage = {
   trace?: string[] | null;
   /** Figures, charts and tables the answer showed (14830); null before then. */
   visuals?: AiVisuals | null;
+  /** Changes this answer prepared that are still waiting to be confirmed. */
+  actions?: AiActionRun[];
+  batch_id?: string | null;
   created_at: string;
 };
 export type AiHistory = {
@@ -248,7 +252,9 @@ export const clearAiHistory = () =>
  * `scope` and `mode` to that schema is all that is needed to start honouring
  * them. `scope` is an area key from `AREAS` (`app/layout/areas.ts`), or `all`.
  */
-export type AskOptions = { scope?: string; mode?: string };
+/** The screen behind the drawer, sent while its "Viewing" chip is on. */
+export type AskScreen = { route: string; title: string };
+export type AskOptions = { scope?: string; mode?: string; screen?: AskScreen };
 
 /**
  * How long a NON-STREAMING ask may take before the client gives up (audit G2).
@@ -307,6 +313,7 @@ export const askPraxis = async (
         conversation_id: conversationId,
         scope: opts?.scope,
         mode: opts?.mode,
+        screen: opts?.screen,
       },
     });
   } finally {
@@ -339,7 +346,7 @@ export const askPraxis = async (
 export type AiFailure = { kind: "provider" | "transient"; message: string };
 
 const PROVIDER_ADVICE =
-  "The AI has no working chat provider right now — an administrator can check the credentials under AI Control → Vendors.";
+  "Praxis AI cannot answer right now: no AI provider is working. A Praxis administrator fixes it in the admin console, under Integrations, AI providers. Trying again will not help until then.";
 
 export function classifyAiFailure(input: {
   /** The vendor that answered, from the `done` event or `AskResult`. */
@@ -441,6 +448,7 @@ export async function* askPraxisStream(
         conversation_id: conversationId,
         scope: opts?.scope,
         mode: opts?.mode,
+        screen: opts?.screen,
       }),
       signal,
     });
@@ -616,6 +624,23 @@ export async function downloadAnswerTable(messageId: string, n: number, title?: 
     {},
     // @date-format:filename ISO day in a filename: "/" is not legal there, and ISO sorts.
     `${safe}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  );
+}
+
+/**
+ * A Canvas draft as a Word document in the company's look: its logo, name,
+ * colour and font, with a footer saying when it was prepared. The server
+ * builds it from the same branding as the Excel downloads.
+ */
+export async function downloadAiDocument(
+  title: string,
+  markdown: string,
+  filename: string,
+): Promise<void> {
+  await downloadPost(
+    "/tenant/ai/export/document",
+    { title: title.slice(0, 200), markdown },
+    filename,
   );
 }
 

@@ -18,6 +18,8 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | My Workspace, part 2: Vos RH, votre signature et vos notifications (My HR, My Signature, Notifications) | `ws2-your-hr.js` | Filmed 08/12/2026, 9:35, 10 chapters; manifest in `doc/manual/videos/`, 34 moments in My Workspace's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Smart Comms, part 1: Vos conversations et vos appels (Chat, groups, Calls and their summaries) | `sc1-chat-and-calls.js` | Filmed 09/12/2026; manifest in `doc/manual/videos/`, moments in Smart Comms' chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Smart Comms, part 2: Votre courrier, vos clients et votre messagerie (Mail, Client Inbox, Email Setup, My Signature) | `sc2-mail-and-setup.js` | Filmed 09/12/2026; manifest in `doc/manual/videos/`, moments in Smart Comms' chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Monitor, part 1: La Tour de contrôle (Control Tower: filters, map, Not on the Map, KPI band, Briefing, Meeting View, phone) | `mt1-control-tower.js` | Filmed 09/12/2026, 4:46, 10 chapters; manifest in `doc/manual/videos/`, moments in Control Tower's chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Monitor, part 2: Signaler un problème (Report a Problem, the tickets, Praxis's answer, Rate the Fix, phone) | `mt2-support.js` | Filmed 09/12/2026, 4:08, 9 chapters; manifest in `doc/manual/videos/`, moments in Support & Feedback's chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -118,6 +120,13 @@ Add people in `cast.js`, never in a scene, so the next video meets the same coll
 Nadège is the newest colleague (hired 02/11/2026): she is invited, not given a password, so a video can
 show her accepting the invitation. Everyone else has the filming password (`VIDEO_PASSWORD`, default in
 `ground.js`).
+
+**Praxis AI's answers.** The filming copy has no AI provider, and a live model would answer differently at
+every take. `scripts/video/ai-ground.js` asks Serge's questions through the real assistant in TEST with
+only the model's choices scripted: the reads, the figures, the charts, the stored conversation and the
+prepared change are the product's own, and each answer's words are built from the numbers the reads
+returned. It stops if the TEST receivables no longer match the scenes. `npm run guide:shots` runs it before
+the Praxis AI pictures.
 
 ## 4 · Filming
 
@@ -360,6 +369,14 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 09/12/2026 | Smart Comms, a posted call summary | The summary showed twice: in its card, then again as plain text under the card, because the message also carries it as its body for the chat list, search and notifications | Fixed the same day: the bubble draws the body only when there is no card to show it (`message-bubble.tsx`); `call-summary-bubble.test.tsx` |
 | 09/12/2026 | `scripts/video/ground.js` | The shared mailbox operations@ read "Nothing here" to its own members: the ground wrote its conversation with the column default, PRIVATE, where the product writes a team mailbox's mail as TEAM | Fixed the same day: the ground sets TEAM on a shared mailbox's sample threads, as `triage/visibility.initialFor` does |
 | 09/12/2026 | `scripts/video/ground.js` | A second take began where the first ended: a reply, a reaction, a summary already sent, a new conversation and a draft were still there | Fixed the same day: `resetCommsTakes` puts every Smart Comms sample back before a shot |
+| 09/12/2026 | Praxis AI, a change to confirm | Praxis prepared a purchase request for the Finance Manager, whose role cannot raise one; he checked every field, pressed **Confirm**, and was refused with `You do not have permission to run "create_purchase_request" (requires MOD-62 create).` | Fixed the same day: a change is prepared only when the role allows it, and the model is told to say so (`orchestrator.service.js`, `action-authz.js` `allows`); the refusal reads "Your role does not allow this. Ask your administrator if you need it."; `ai-write-permission.test.js` |
+| 09/12/2026 | Praxis AI, a change to confirm | A due date showed as "2026-12-11T10:00" in a plain box, and an empty yes-or-no choice as an em dash: the server marked the field a date-time, and the card had never learned to draw one | Fixed the same day: `DateField` and `DateTimeField`, day first, in the card (`action-form.tsx`); `action-form.test.tsx` |
+| 09/12/2026 | Search, ⌘K | A whole question typed into search put **Ask Praxis AI about** it under every page, tab and help section that shared a word with it, at the bottom of the list | Fixed the same day: a question puts it first, so `Enter` asks Praxis (`command-palette.tsx`); `command-palette.test.tsx` |
+| 09/12/2026 | Praxis AI panel, on a phone | The panel opened with a **New Conversation** tooltip over its header, there until the first tap: the question box is left unfocused on a phone so as not to raise the keyboard, and the dialog then focused its first button | Fixed the same day: on a phone the panel itself takes focus (`praxis-drawer.tsx`); `praxis-drawer.test.tsx` |
+| 09/12/2026 | Praxis AI, confirm card | A task's **Due At** showed `2026-12-11T10:00` in a plain box and **Priority** read `HIGH`: the task validator spells its date as a pattern, which the card did not read as a date, and choices showed their stored code | Fixed the same day: a date pattern draws a date field, a choice reads in words (`action-fields.js`); `ai-action-fields-dates.test.js` |
+| 09/12/2026 | Praxis AI page, answer panel | Picking the conversation the page had reopened by itself greyed out the panel's **Table** and **Sources** for good, and the panel's Table never counted the answer's own Table page, so it said "No tables in this answer" beside one | Fixed the same day (`workspace.tsx`, `answer-pages.tsx`); `workspace-pane.test.tsx`, `answer-pages.test.tsx` |
+| 09/12/2026 | The notification bell, Support & Feedback | Praxis's answer to a ticket ("Praxis replied to your ticket", "Praxis is working on your ticket") was written to the raiser's notifications but never shown: the bell hides a row about a module its reader cannot open, and it read the grants without the list of modules open to everyone, where #813 had put Support & Feedback. Only the CEO saw answers | Fixed the same day: `OPEN_TO_EVERYONE` lives beside `visibleModuleKeys` in `permission.repo.js` and the bell's gate holds it (`notification.access.js`); `tests/unit/notification-access.test.js` |
+| 09/12/2026 | `scripts/video/scenes` | Fields drawn by `Field` carry no `<label for>`, so `getByLabel` waited for ever; the dropzone's "Choose a file" is not a label around the input | Fixed the same day: the Monitor scenes find a field by its role and name, and press the dropzone's own words |
 
 ## 8 · Where the work stands
 
@@ -472,12 +489,13 @@ pictures were retaken.
   manifests committed, Getting Started's `video:` moments added. The files are JBS Praxis's to upload in
   **Help Videos**.
 - [ ] The account menu mixes cases: **My security**, **My appearance**, **Install app**, **Share the app**,
-  **Lock screen** and **Sign out** beside **Send Feedback** and **Reload App** (`client/src/lib/i18n-dict.ts`,
+  **Lock screen** and **Sign out** beside **Report a Problem** and **Reload App** (`client/src/lib/i18n-dict.ts`,
   `app-shell.tsx`). Seen while filming, left for its own PR: both videos and Getting Started say these names,
   so the rename re-films the shots that show the menu and moves the chapter with it.
 - [x] 08/12/2026 · My Workspace, part 1 (`ws1-your-day.js`), with its manifest and the chapter's `video:` moments.
 - [x] 08/12/2026 · My Workspace, part 2 (`ws2-your-hr.js`), with its manifest and the chapter's `video:` moments.
 - [x] 09/12/2026 · Smart Comms, parts 1 and 2 (`sc1-chat-and-calls.js`, `sc2-mail-and-setup.js`), with their manifests and the chapter's `video:` moments.
+- [x] 09/12/2026 · Monitor, parts 1 and 2 (`mt1-control-tower.js`, `mt2-support.js`), with their manifests and the two chapters' `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

@@ -77,9 +77,30 @@ function rowsOf(result) {
 }
 
 /** "employment_type" → "Employment type": what the model may say to a person. */
+/**
+ * A column key as a person reads it in a table header: Title Case, because a
+ * column header is chrome (CLAUDE.md, the sixth rule), with the abbreviations
+ * this product's columns carry kept in capitals. "total_ttc" printed as
+ * "Total ttc" and "vat_total" as "Vat total" on every AI answer table until
+ * the Help Center audit of 09/12/2026.
+ */
+const ABBREVIATIONS = new Set([
+  "ht", "ttc", "vat", "tva", "id", "niu", "rccm", "fx", "po", "pr", "grn", "kpi", "eta", "etd", "ata", "atd",
+  "bl", "awb", "hs", "imo", "iban", "swift", "bic", "url", "sku", "uom", "xaf", "eur", "usd", "ohada", "sla", "pdf", "otp",
+]);
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "per", "the", "to", "vs"]);
+
 function labelOf(key) {
-  const s = String(key).replace(/_/g, " ").replace(/\s+/g, " ").trim();
-  return s ? s[0].toUpperCase() + s.slice(1) : String(key);
+  const words = String(key).replace(/_/g, " ").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  if (!words.length) return String(key);
+  return words
+    .map((w, i) => {
+      const lower = w.toLowerCase();
+      if (ABBREVIATIONS.has(lower)) return lower.toUpperCase();
+      if (i > 0 && i < words.length - 1 && SMALL_WORDS.has(lower)) return lower;
+      return w[0].toUpperCase() + w.slice(1);
+    })
+    .join(" ");
 }
 
 function toNumber(v) {

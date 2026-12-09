@@ -175,6 +175,9 @@ export function gatingModulesForPath(pathname: string): string[] {
 export function canOpenRoute(access: NavAccess, pathname: string): boolean {
   const wanted = gatingModulesForPath(pathname);
   if (wanted.length === 0) return true;
+  // Switched off for the whole organisation: nobody opens it, the CEO included.
+  const off = new Set((access.off ?? []).map((k) => k.toUpperCase()));
+  if (off.size && wanted.every((m) => off.has(m.toUpperCase()))) return false;
   if (access.isCeo) return true;
   const held = new Set(access.modules.map((k) => String(k).toUpperCase()));
   return wanted.some((m) => held.has(m.toUpperCase()));

@@ -112,18 +112,39 @@ const TOWER_FROM = `
   LEFT JOIN geo_place gp_o ON gp_o.geo_place_id = d.pol_place_id
   LEFT JOIN geo_place gp_d ON gp_d.geo_place_id = d.pod_place_id`;
 
+/**
+ * The next page starts after this row. `created_at` arrives from pg as a JS
+ * Date, and the cursor used to be `${created_at}.${id}`: a Date prints as
+ * "Wed Dec 09 2026 10:00:00 GMT+0000 (Coordinated Universal Time)", which
+ * Postgres refuses as a timestamptz, and the error was swallowed, so Next page
+ * drew an empty tower with every count at 0. ISO text, and a separator that
+ * neither an ISO time (which has dots) nor a uuid contains.
+ */
+const CURSOR_SEP = "~";
+function cursorOf(row) {
+  const at = row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at || "");
+  return `${at}${CURSOR_SEP}${row.dossier_id || ""}`;
+}
+function parseCursor(cursor) {
+  if (!cursor) return null;
+  const [at, id] = String(cursor).split(CURSOR_SEP);
+  if (!at || !id || Number.isNaN(Date.parse(at))) return null;
+  return { at, id };
+}
+
 async function controlTower(client, options = {}) {
   const {
     limit = 50, cursor = null, serviceTypeId = null, territory = null, mode = null,
     dateField = "created", from = null, to = null, includeCompleted = false,
-    layer = null, verified = null,
+    layer = null, verified = null, viewer = null,
   } = options;
   const params = [];
   const where = [];
   const add = (v) => { params.push(v); return "$" + params.length; };
   if (!includeCompleted) where.push("d.status IN ('OPEN','IN_PROGRESS')");
   if (serviceTypeId) where.push("d.service_type_id = " + add(serviceTypeId));
-  if (territory) where.push("st.territory = " + add(territory));
+  // Case and spaces folded: a person types "cm" for the territory CM.
+  if (territory) where.push("upper(trim(st.territory)) = upper(trim(" + add(territory) + "))");
   if (mode) where.push(MODE_EXPR + " = " + add(String(mode).toUpperCase()));
   // The two layers partition the result set, which is what makes the tower's
   // "12 moving / 3 at a facility" counts add up to the page.
@@ -134,7 +155,12 @@ async function controlTower(client, options = {}) {
   const dateExpr = { created: "d.created_at", updated: "d.updated_at", arrival: "d.eta", delivery: "d.promised_delivery_date" }[dateField] || "d.created_at";
   if (from) where.push(dateExpr + " >= " + add(from));
   if (to) where.push(dateExpr + " < (" + add(to) + "::date + INTERVAL '1 day')");
-  if (cursor) { const [at, id] = String(cursor).split("."); if (at && id) { where.push("(d.created_at, d.dossier_id) < (" + add(at) + "::timestamptz, " + add(id) + "::uuid)"); } }
+  // The counts describe the whole filtered set, whatever page is on screen
+  // (doc/CONTROL_TOWER.md, "Three layers"), so they are built before the cursor.
+  const countFilter = where.length ? "WHERE " + where.join(" AND ") : "";
+  const countParams = params.slice(0);
+  const after = parseCursor(cursor);
+  if (after) where.push("(d.created_at, d.dossier_id) < (" + add(after.at) + "::timestamptz, " + add(after.id) + "::uuid)");
   const filter = where.length ? "WHERE " + where.join(" AND ") : "";
   const pageLimit = Math.max(1, Math.min(Number(limit) || 50, 100));
 
@@ -152,9 +178,10 @@ async function controlTower(client, options = {}) {
    * would say "2 files need a location" on page one of eleven, which is worse
    * than saying nothing.
    *
-   * The cursor predicate is deliberately NOT excluded — paging forward narrows
-   * the counts alongside the list, so the numbers describe what is on screen and
-   * after it rather than silently disagreeing with the pager.
+   * The cursor predicate is EXCLUDED (09/12/2026). It used to narrow the counts
+   * as the reader paged forward, so Next page changed "12 need a location" to
+   * "4" with nothing fixed, and the hero's count of files in motion dropped with
+   * every page. The counts are the filtered set's; the pager moves the list.
    */
   const ops = await one(
     "SELECT COUNT(*) FILTER (WHERE d.status IN ('OPEN','IN_PROGRESS'))::int AS active, " +
@@ -163,9 +190,13 @@ async function controlTower(client, options = {}) {
       `COUNT(*) FILTER (WHERE ${IS_MOVEMENT_EXPR})::int AS movement, ` +
       `COUNT(*) FILTER (WHERE NOT ${IS_MOVEMENT_EXPR})::int AS activity, ` +
       `COUNT(*) FILTER (WHERE ${NEEDS_LOCATION_EXPR})::int AS needs_location ` +
-      TOWER_FROM + " " + filter,
-    params.slice(0),
+      TOWER_FROM + " " + countFilter,
+    countParams,
   );
+  // Every open file, whatever the filter: the hero and the briefing greet the
+  // reader with the company's picture, and filtering the map to Air must not
+  // change "12 operations files in motion" to 3.
+  const all = await one("SELECT COUNT(*)::int AS active FROM dossier_visible d WHERE d.status IN ('OPEN','IN_PROGRESS')");
   // Progress comes from the milestone engine (milestone_instance, 0310) — done
   // stages over total stages for the dossier. Dossiers with no milestone template
   // instantiated yield total=0, which maps to a NULL progress below rather than
@@ -211,7 +242,20 @@ async function controlTower(client, options = {}) {
       filter + " ORDER BY d.created_at DESC, d.dossier_id DESC LIMIT $" + (params.length + 1),
     [...params, pageLimit + 1],
   );
-  const appr = await one("SELECT COUNT(*)::int AS awaiting FROM approval_task WHERE status = 'PENDING'");
+  // Approvals waiting on THIS reader (owner, 09/12/2026): the hero says "N
+  // awaiting your approval", and it counted every pending task in the company.
+  // The same eligibility as My Workspace's approvals and the decision route: a
+  // task for a role, a person or a module the reader does not hold is not
+  // theirs; the CEO sees all. No viewer (the AI's read) keeps the company count.
+  const appr = viewer && viewer.isCeo !== true
+    ? await one(
+      "SELECT COUNT(*)::int AS awaiting FROM approval_task at WHERE at.status = 'PENDING' " +
+        "AND (at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($1::uuid[])) " +
+        "AND (at.assigned_user_id IS NULL OR at.assigned_user_id = $2) " +
+        "AND (at.module_key IS NULL OR at.module_key = ANY($3::citext[]))",
+      [viewer.roleIds || [], viewer.userId || null, viewer.moduleKeys || []],
+    )
+    : await one("SELECT COUNT(*)::int AS awaiting FROM approval_task WHERE status = 'PENDING'");
 
   const hasMore = shipments.length > pageLimit;
   const pageRows = hasMore ? shipments.slice(0, pageLimit) : shipments;
@@ -226,6 +270,7 @@ async function controlTower(client, options = {}) {
 
   return {
     operation_files: {
+      total_active: all.active || 0,
       active: ops.active || 0,
       open: ops.open || 0,
       in_progress: ops.in_progress || 0,
@@ -234,7 +279,7 @@ async function controlTower(client, options = {}) {
       needs_location: ops.needs_location || 0,
     },
     approvals_awaiting: appr.awaiting || 0,
-    page: { limit: pageLimit, has_more: hasMore, next_cursor: hasMore && last ? `${last.created_at || ""}.${last.dossier_id || ""}` : null },
+    page: { limit: pageLimit, has_more: hasMore, next_cursor: hasMore && last ? cursorOf(last) : null },
     live_shipments: pageRows.map((s) => {
       const total = Number(s.milestone_total) || 0;
       const done = Number(s.milestone_done) || 0;
@@ -307,4 +352,4 @@ async function gettingStartedCounts(c) {
   return rows[0];
 }
 
-module.exports = { kpis, controlTower, gettingStartedCounts, TOWER_FROM, NEEDS_LOCATION_EXPR, IS_MOVEMENT_EXPR };
+module.exports = { kpis, controlTower, cursorOf, parseCursor, gettingStartedCounts, TOWER_FROM, NEEDS_LOCATION_EXPR, IS_MOVEMENT_EXPR };

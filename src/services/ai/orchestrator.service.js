@@ -198,6 +198,12 @@ const WRITE_PROPOSED_NOTE =
   "Prepared for the user as an action card. It runs only when they confirm it; do not propose it again in this turn. " +
   "In your reply, say in one sentence what you prepared and that it is waiting for their confirmation.";
 
+const WRITE_REFUSED_NOTE = JSON.stringify({
+  error:
+    "Not prepared: this person's role does not allow this change. Tell them so in one sentence, and that their administrator can give " +
+    "their role this permission. Do not prepare it again, and do not offer a way around it.",
+});
+
 /** The dataset label a read is shown under: `list_employees` → "Employees". */
 const readLabel = (def) => labelOf(String(def.action_key || "").replace(/^(list|get|fetch|effective|search)_/, ""));
 
@@ -1072,7 +1078,21 @@ const SYSTEM_RULES =
  * `full` string. The caller sends `full` as the system message and passes
  * `staticPrefix` to llm as the cacheable prefix.
  */
-function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", mode, hits = [], now = new Date() }) {
+/**
+ * The screen the person is looking at, when they asked from the drawer with its
+ * "Viewing: <screen>" chip on (owner, 09/12/2026). Without it "summarise this" or
+ * "what is overdue here" reached the model with no screen at all, while the chip
+ * promised otherwise. The title is the screen registry's, so the model reads the
+ * name the person reads. Bounded and stripped of quotes: it came from the client.
+ */
+function screenDirective(screen) {
+  if (!screen || !screen.route || !screen.title) return "";
+  const title = String(screen.title).replace(/["\r\n]/g, " ").slice(0, 120);
+  const route = String(screen.route).replace(/["\s]/g, "").slice(0, 200);
+  return `\n\nTHE PERSON IS LOOKING AT the "${title}" screen (${route}). When they say "this", "here" or "this screen", they mean it: read that screen's records to answer.`;
+}
+
+function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", mode, screen = null, hits = [], now = new Date() }) {
   const dynamic =
     // In the per-turn tail, never in SYSTEM_RULES: a date in the static prefix
     // would change the cached bytes every day.
@@ -1082,6 +1102,7 @@ function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsB
     feedbackBlock +
     prefsBlock +
     modeDirective(mode) +
+    screenDirective(screen) +
     "\n\nCONTEXT:\n" +
     // REASONING-class redaction (audit A1): the CONTEXT is the caller's own
     // authorised data — retrieval already filtered it by the confidentiality
@@ -1093,12 +1114,12 @@ function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsB
   return { staticPrefix: SYSTEM_RULES, dynamic, full: SYSTEM_RULES + dynamic };
 }
 
-async function ask({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, skipRetrieval = false, maskedKeys, allowWrites = true }) {
+async function ask({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, screen = null, skipRetrieval = false, maskedKeys, allowWrites = true }) {
   // Governance gate (AI_ARCHITECTURE §6): feature enabled + user granted + budget
   // not hard-capped. Nothing hits a model when the gate is closed.
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: feature });
   if (!gate.allowed) {
-    return { answer: `The AI assistant is unavailable: ${gate.reason}.`, actions: [], blocked: true, gate };
+    return { answer: `Praxis AI is unavailable: ${gate.reason}.`, actions: [], blocked: true, gate };
   }
   // Tenant-facing grounding (audit A3/A4): a wider block than the old six chunks,
   // with the knowledge base holding its own reserved slots, and NO codebase chunks
@@ -1138,7 +1159,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // `staticPrefix` is the cacheable rules block passed to llm as `cachePrefix`.
   // The CONTEXT inside it is redacted REASONING-class (audit A1) — see the note
   // on buildSystemPrompt.
-  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, hits });
+  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits });
 
   // ── Conversation memory ──────────────────────────────────────────────────
   // Until 2026-08-01 this array was just [system, user] on every call, so the
@@ -1185,7 +1206,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // The chosen Space biases tool selection toward that area (audit D1): a scope
   // word in the scoring text lifts its module's tools without the user naming
   // them in the question. "all" adds nothing, as intended.
-  const contextText = [scope && scope !== "all" ? scope : "", message, ...history.turns.map((m) => m.content || "")].join(" ");
+  const contextText = [scope && scope !== "all" ? scope : "", screen && screen.title ? screen.title : "", message, ...history.turns.map((m) => m.content || "")].join(" ");
   const offered = selectTools(tools, contextText);
   // One id for every model call this question makes, so AI Control can show
   // what the question cost (ledger `turn_id`).
@@ -1440,7 +1461,7 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
   // Re-check the governance gate at execution time (feature may have been turned
   // off or the budget hard-capped between propose and confirm).
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: "assistant" });
-  if (!gate.allowed) throw new Error(`AI action blocked: ${gate.reason}`);
+  if (!gate.allowed) throw new Error(`Praxis AI could not make this change: ${gate.reason}.`);
 
   const fn = registry && registry[run.action_key];
   if (!fn) throw new Error(`no executor registered for ${run.action_key}`);
@@ -1612,7 +1633,7 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
  */
 async function confirmBatch({ client, user, batchId, registry, allowed }) {
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: "assistant" });
-  if (!gate.allowed) throw new Error(`AI action blocked: ${gate.reason}`);
+  if (!gate.allowed) throw new Error(`Praxis AI could not make this change: ${gate.reason}.`);
 
   const { rows } = await client.query(
     "SELECT action_run_id FROM ai_action_run WHERE batch_id=$1 AND user_id=$2 AND status='AWAITING_CONFIRM' ORDER BY created_at",
@@ -1832,6 +1853,14 @@ async function executeRound(ctx, current) {
       continue;
     }
     if (def.is_write) {
+      // A change this person's role may not make is not prepared: a card they
+      // fill in and confirm, only to be refused at the end, is the harm the
+      // chapter promises away ("Praxis prepares only a change your role may
+      // make. When it may not, it says so." Praxis AI audit A28).
+      if (!(await actionAuthz.allows(client, user, def))) {
+        answer(c, WRITE_REFUSED_NOTE);
+        continue;
+      }
       writeCalls.push({ call: c, def });
       answer(c, WRITE_PROPOSED_NOTE);
       continue;
@@ -1982,10 +2011,10 @@ async function recordUsage(client, { user, conversationId, res, feature, callTyp
  * complete). Only the INITIAL model call streams, because that is the one the
  * user stares at while waiting.
  */
-async function* askStream({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, maskedKeys, allowWrites = true }) {
+async function* askStream({ client, user, conversationId, message, allowed, registry, feature = "assistant", mode, scope, screen = null, maskedKeys, allowWrites = true }) {
   const gate = await governance.canUseFeature(client, { userId: user.user_id, featureKey: feature });
   if (!gate.allowed) {
-    yield { type: "error", message: `The AI assistant is unavailable: ${gate.reason}.` };
+    yield { type: "error", message: `Praxis AI is unavailable: ${gate.reason}.` };
     yield { type: "done" };
     return;
   }
@@ -2020,7 +2049,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   // Same shared builder as ask() (audit B5) — no second copy of the rules to
   // drift, the static prefix is cacheable via `cachePrefix` below, and the
   // CONTEXT is redacted REASONING-class (audit A1) inside buildSystemPrompt.
-  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, hits });
+  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits });
 
   // ── Conversation memory (same as non-streaming) ──
   const resolvedId = await history_.resolveId(client, { user, conversationId });
@@ -2038,7 +2067,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   // The chosen Space biases tool selection toward that area (audit D1): a scope
   // word in the scoring text lifts its module's tools without the user naming
   // them in the question. "all" adds nothing, as intended.
-  const contextText = [scope && scope !== "all" ? scope : "", message, ...history.turns.map((m) => m.content || "")].join(" ");
+  const contextText = [scope && scope !== "all" ? scope : "", screen && screen.title ? screen.title : "", message, ...history.turns.map((m) => m.content || "")].join(" ");
   const offered = selectTools(tools, contextText);
   const turnId = crypto.randomUUID();
   const ctx = await turnContext({ client, user, registry, tools, maskedKeys, allowWrites, followUps: (history.followUpsShown || 0) < 2 });
@@ -2319,6 +2348,7 @@ module.exports = {
   confirmBatch,
   loadTools,
   modeDirective,
+  screenDirective,
   // Exported for unit tests (audit D2/D3/D4): per-user learning-signal scoping,
   // the structured-summary prompt, and token-boundary tool selection are
   // behaviours worth pinning directly.
@@ -2339,6 +2369,9 @@ module.exports = {
   // This is the gate that decides whether a bad value is reported next to the
   // field NOW or surfaces as an opaque failure after the user has confirmed.
   validatePayload,
+  // Exported for the propose-time permission test (Praxis AI audit A28): a
+  // change the role may not make is never turned into a card.
+  executeRound,
   // The ONE place a model call is metered (see its header). The Help Center's
   // cited answer (src/modules/help/help-answer.js) meters through it too, so its
   // spend counts against the same budget and its health lands in the same rows.

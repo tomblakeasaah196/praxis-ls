@@ -96,6 +96,25 @@ async function listMessages(client, conversationId, limit = 200) {
 }
 
 /**
+ * The changes Praxis prepared in this conversation that are still waiting for
+ * the person: never confirmed and never refused. Only the caller's own.
+ *
+ * Reopening a conversation used to read the messages alone, so a prepared
+ * change vanished from the screen the moment its author left and came back,
+ * and could never be confirmed (Help Center audit, 09/12/2026).
+ */
+async function listPendingActions(client, conversationId, userId) {
+  if (!conversationId) return [];
+  const { rows } = await client.query(
+    "SELECT action_run_id, action_key, proposed_payload, status, validation_error, batch_id, created_at FROM ai_action_run " +
+      "WHERE conversation_id = $1 AND user_id = $2 AND status IN ('AWAITING_CONFIRM','VALIDATION_FAILED') " +
+      "ORDER BY created_at ASC, action_run_id ASC",
+    [conversationId, userId],
+  );
+  return rows;
+}
+
+/**
  * The row shape the history rail renders, shared by the list and the single-row
  * read back.
  *
@@ -110,7 +129,11 @@ async function listMessages(client, conversationId, limit = 200) {
 const CONVERSATION_ROW = `
   SELECT c.conversation_id,
          COALESCE(NULLIF(c.title, ''),
-           (SELECT LEFT(m2.content, 80) FROM ai_message m2
+           -- Cut at the last whole word, with an ellipsis: LEFT(…, 80) alone named a
+           -- thread "…at 8 500 XAF a roll for th" (Help Center audit, 09/12/2026).
+           (SELECT CASE WHEN length(m2.content) <= 80 THEN m2.content
+                        ELSE regexp_replace(LEFT(m2.content, 80), '[[:space:]]+[^[:space:]]*$', '') || '…' END
+              FROM ai_message m2
              WHERE m2.conversation_id = c.conversation_id AND m2.role = 'user'
                AND m2.content IS NOT NULL AND m2.content <> ''
              ORDER BY m2.created_at ASC, m2.ai_message_id ASC LIMIT 1)) AS title,
@@ -128,7 +151,7 @@ const CONVERSATION_GROUP =
 /**
  * The user's conversations for the history sidebar.
  *
- * Title falls back to the first user message (trimmed to 80 chars) when none was
+ * Title falls back to the first user message (cut at a word, within 80 chars) when none was
  * stored, so a thread is always identifiable. `last_at` is the most recent
  * message time (not created_at), so an old thread the user just returned to sorts
  * to the top. Empty threads (a `clear` with no follow-up question) are hidden.
@@ -484,6 +507,7 @@ async function setSummary(client, conversationId, { summary, throughMessageId })
 }
 
 module.exports = {
+  listPendingActions,
   currentConversation,
   recentMessages,
   listMessages,

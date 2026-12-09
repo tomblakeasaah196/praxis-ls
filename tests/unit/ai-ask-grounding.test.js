@@ -169,7 +169,7 @@ describe("ask() returns grounding derived from the reads it ran", () => {
     expect(res.trace).toEqual([
       expect.stringMatching(/passages recalled/),
       expect.stringMatching(
-        /^Read final invoices: failed, You do not have permission/,
+        /^Read final invoices: failed, Your role does not allow this/,
       ),
     ]);
   });

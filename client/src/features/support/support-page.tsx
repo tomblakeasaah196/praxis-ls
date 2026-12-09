@@ -34,6 +34,7 @@ import {
   STATUS_LABEL,
   STATUS_TONE,
   isResolved,
+  raiserOf,
   type Ticket,
 } from "./support-api";
 import { TicketThreadModal } from "./ticket-thread";
@@ -71,7 +72,7 @@ function CsatModal({
     <Modal
       open
       onClose={onClose}
-      title="Rate this resolution"
+      title={tr("Rate This Resolution")}
       description={ticket.title}
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -101,7 +102,7 @@ function CsatModal({
             Cancel
           </Button>
           <Button type="submit" loading={busy}>
-            Submit rating
+            {tr("Submit Rating")}
           </Button>
         </div>
       </form>
@@ -120,10 +121,11 @@ const inFilter = (t: Ticket, f: StatusFilter) =>
   f === "ALL" ||
   (f === "OPEN" ? !isResolved(t.status) : t.status === f);
 
-/** Title, details and type, folded so "facture" finds "Facturé". */
+/** Title, details, type and who raised it, folded so "facture" finds
+ *  "Facturé" and "brice" finds Brice's tickets. */
 const matches = (t: Ticket, q: string) =>
   !q ||
-  fold([t.title, t.body, KIND_LABEL[t.kind] || t.kind].join(" ")).includes(q);
+  fold([t.title, t.body, KIND_LABEL[t.kind] || t.kind, raiserOf(t)].join(" ")).includes(q);
 
 export function SupportPage() {
   const { rows, error, loading, reload } = useList<Ticket>("/support/tickets");
@@ -206,6 +208,11 @@ export function SupportPage() {
       ),
     },
     {
+      key: "raised_by",
+      label: "Raised By",
+      render: (r) => raiserOf(r) || "—",
+    },
+    {
       key: "created_at",
       label: "Raised",
       render: (r) => dateFmt(r.created_at),
@@ -227,7 +234,7 @@ export function SupportPage() {
           return (
             <RowActions>
               <Button size="sm" variant="outline" onClick={() => setRating(r)}>
-                Rate
+                {tr("Rate the Fix")}
               </Button>
             </RowActions>
           );
@@ -240,10 +247,10 @@ export function SupportPage() {
     <section className={pageShell.wide}>
       <PageHeader
         title="Support & Feedback"
-        description="Reach the Praxis team directly. Raise a ticket with a screenshot, and carry the conversation to the end."
+        description="Report a problem to the Praxis team with a screenshot, follow their answer, and rate the fix. Every ticket of your company is listed here."
         action={
           // @access:open a ticket to Praxis needs a session and no grant: every signed-in person may raise one.
-          <Button onClick={() => openRaiseTicket()}>Raise a ticket</Button>
+          <Button onClick={() => openRaiseTicket()}>{tr("Report a Problem")}</Button>
         }
       />
       <KpiRow>
@@ -263,12 +270,12 @@ export function SupportPage() {
           ariaLabel={tr("Show open tickets")}
         />
         <KpiTile
-          label={tr("Shipped")}
+          label={tr("Resolved")}
           value={num(count("SHIPPED"))}
           tone={status === "SHIPPED" ? "ok" : "accent"}
           active={status === "SHIPPED"}
           onClick={() => pick("SHIPPED")}
-          ariaLabel={tr("Show shipped tickets")}
+          ariaLabel={tr("Show resolved tickets")}
         />
         <KpiTile
           label={tr("Declined")}
@@ -314,7 +321,7 @@ export function SupportPage() {
               }
             : {
                 title: "No tickets yet",
-                hint: "Raise a ticket to reach the Praxis team: support, a bug, a feature request, or anything in between.",
+                hint: "Press Report a Problem to reach the Praxis team.",
               }
         }
       />
@@ -323,6 +330,10 @@ export function SupportPage() {
           ticketId={thread}
           onClose={() => setThread(null)}
           onChanged={reload}
+          onRate={(t) => {
+            setThread(null);
+            setRating(t);
+          }}
         />
       )}
       {rating && (

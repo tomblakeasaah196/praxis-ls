@@ -166,6 +166,35 @@ describe("navAccess — the shell agrees with the enforcement path", () => {
   });
 });
 
+describe("navAccess: Support & Feedback is everyone's", () => {
+  // Owner's decision, 09/12/2026. The support API is ungated, so the screen
+  // must be too: a person who sends a ticket has to be able to follow it.
+  const withSupport = [
+    ...CATALOGUE,
+    { module_key: "MOD-74", group_key: "monitor", name: "Support & Feedback", sort_order: 74 },
+  ];
+
+  it("gives every signed-in person MOD-74, with no grant row for it", async () => {
+    const svc = load({ granted: ["MOD-29"], catalogue: withSupport });
+    const out = await svc.navAccess(CLIENT, { role_ids: ["r1"] });
+    expect(out.modules).toEqual(["MOD-29", "MOD-74"]);
+    expect(out.byGroup.monitor).toEqual(["MOD-74"]);
+    expect(out.groups).toEqual(["fulfill", "monitor"]);
+  });
+
+  it("gives it to a person with no role at all", async () => {
+    const svc = load({ granted: [], catalogue: withSupport });
+    const out = await svc.navAccess(CLIENT, { role_ids: [] });
+    expect(out.modules).toEqual(["MOD-74"]);
+  });
+
+  it("adds no key the catalogue does not know", async () => {
+    const svc = load({ granted: ["MOD-29"] });
+    const out = await svc.navAccess(CLIENT, { role_ids: ["r1"] });
+    expect(out.modules).toEqual(["MOD-29"]);
+  });
+});
+
 describe("navAccess — `version` is the client's cache key", () => {
   const forRoles = (granted) =>
     load({ granted }).navAccess(CLIENT, { role_ids: ["r1"] });

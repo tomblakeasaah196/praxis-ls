@@ -87,7 +87,7 @@
   },
   "ws-monitor": {
     "spec": "9e378a083f28a8a2",
-    "source": "6d9f6a371ecf4602",
+    "source": "5de2353f1853c183",
     "devices": [
       "desktop"
     ]
@@ -266,7 +266,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "6fa203fe3b1b32f6",
+    "source": "0efba644f8259cf1",
     "devices": [
       "desktop",
       "phone"

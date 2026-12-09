@@ -20,6 +20,7 @@
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
+import { dateDmy } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
@@ -141,10 +142,11 @@ export function TowerFilters({ value, page, onChange }: Props) {
     setSheetOpen(false);
   }
 
-  const completion =
-    draft.include_completed === undefined
-      ? ""
-      : String(draft.include_completed);
+  // Two answers, because the server has two: open files only (the default,
+  // and what "no value" has always meant there), or completed ones too. The
+  // blank option used to read "Open and completed" while showing open files
+  // only, and "Open only" gave the very same list.
+  const completion = draft.include_completed ? "true" : "";
 
   // Count of APPLIED filters (value) — for the compact bar badge & pager.
   const appliedCount = React.useMemo(() => {
@@ -184,9 +186,8 @@ export function TowerFilters({ value, page, onChange }: Props) {
           String(v.verified),
       );
     if (v.from || v.to)
-      chips.push([v.from ?? "…", v.to ?? "…"].join(" → "));
-    if (v.include_completed !== undefined)
-      chips.push(v.include_completed ? "Incl. completed" : "Open only");
+      chips.push([v.from ? dateDmy(v.from) : "…", v.to ? dateDmy(v.to) : "…"].join(" → "));
+    if (v.include_completed) chips.push(tr("Including Completed"));
     return chips;
   }, [value, serviceTypes]);
 
@@ -212,9 +213,8 @@ export function TowerFilters({ value, page, onChange }: Props) {
           String(draft.verified),
       );
     if (draft.from || draft.to)
-      chips.push([draft.from ?? "…", draft.to ?? "…"].join(" → "));
-    if (draft.include_completed !== undefined)
-      chips.push(draft.include_completed ? "Incl. completed" : "Open only");
+      chips.push([draft.from ? dateDmy(draft.from) : "…", draft.to ? dateDmy(draft.to) : "…"].join(" → "));
+    if (draft.include_completed) chips.push(tr("Including Completed"));
     return chips;
   }, [draft, serviceTypes]);
 
@@ -230,7 +230,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
               variant="outline"
               onClick={() => onChange({ ...value, cursor: null })}
             >
-              First page
+              {tr("First Page")}
             </Button>
           )}
           {page.has_more && page.next_cursor && (
@@ -240,7 +240,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
               variant="outline"
               onClick={() => onChange({ ...value, cursor: page.next_cursor })}
             >
-              Next page
+              {tr("Next Page")}
             </Button>
           )}
         </div>
@@ -282,7 +282,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
             set("service_type_id", event.target.value || undefined)
           }
         >
-          <option value="">All service types</option>
+          <option value="">{tr("All Service Types")}</option>
           {(serviceTypes ?? []).map((service) => (
             <option
               key={service.service_type_id}
@@ -377,9 +377,8 @@ export function TowerFilters({ value, page, onChange }: Props) {
             )
           }
         >
-          <option value="">Open and completed</option>
-          <option value="false">Open only</option>
-          <option value="true">Include completed</option>
+          <option value="">{tr("Open Only")}</option>
+          <option value="true">{tr("Include Completed")}</option>
         </Select>
       </Field>
 
@@ -413,11 +412,6 @@ export function TowerFilters({ value, page, onChange }: Props) {
             {appliedCount > 0 && (
               <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold leading-none text-primary-foreground">
                 {appliedCount}
-              </span>
-            )}
-            {appliedCount === 0 && (
-              <span className="hidden text-xs text-muted-foreground sm:inline">
-                — all operations
               </span>
             )}
           </div>
@@ -519,11 +513,8 @@ export function TowerFilters({ value, page, onChange }: Props) {
         <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-foreground">
-              Filter operations
+              {tr("Filter Operations")}
             </h2>
-            <p className="micro mt-0.5 text-muted-foreground">
-              Filters are applied on the server and keep the result page stable.
-            </p>
             {appliedCount > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {appliedChips.slice(0, 4).map((label) => (
@@ -547,7 +538,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
               Reset
             </Button>
             <Button type="button" size="sm" onClick={apply}>
-              ✓ Apply filters
+              {tr("Apply Filters")}
             </Button>
           </div>
         </div>
@@ -564,7 +555,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
         title="Filters"
         description={
           appliedCount
-            ? `${appliedCount} active — ${appliedChips.slice(0, 3).join(" • ")}`
+            ? `${appliedCount} active: ${appliedChips.slice(0, 3).join(" • ")}`
             : "Refine the operations shown in the Control Tower."
         }
         size="lg"
@@ -582,16 +573,14 @@ export function TowerFilters({ value, page, onChange }: Props) {
               Clear
             </Button>
             <Button type="button" onClick={applyFromSheet}>
-              Apply {draftActive.length ? `· ${draftActive.length}` : ""} filters
+              {tr("Apply Filters")}
+              {draftActive.length ? ` · ${draftActive.length}` : ""}
             </Button>
           </>
         }
       >
         {/* Grouped sections — large tap targets, iOS-style grouping, not a 10-field wall */}
         <div className="space-y-6">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Changes take effect when you tap Apply.
-          </p>
 
           <div className="rounded-xl border bg-card">
             <div className="border-b px-4 py-2.5">
@@ -638,7 +627,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
 
           <div className="rounded-xl border bg-card">
             <div className="border-b px-4 py-2.5">
-              <h3 className="text-sm font-semibold text-foreground">Place &amp; status</h3>
+              <h3 className="text-sm font-semibold text-foreground">{tr("Place & Status")}</h3>
               <p className="text-xs text-muted-foreground">Where and in what state.</p>
             </div>
             <div className="grid gap-4 p-4 sm:grid-cols-2">
@@ -656,7 +645,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
                     set("service_type_id", e.target.value || undefined)
                   }
                 >
-                  <option value="">All service types</option>
+                  <option value="">{tr("All Service Types")}</option>
                   {(serviceTypes ?? []).map((s) => (
                     <option key={s.service_type_id} value={s.service_type_id}>
                       {s.name_en || s.name_fr || s.key}
@@ -693,9 +682,8 @@ export function TowerFilters({ value, page, onChange }: Props) {
                     )
                   }
                 >
-                  <option value="">Open and completed</option>
-                  <option value="false">Open only</option>
-                  <option value="true">Include completed</option>
+                  <option value="">{tr("Open Only")}</option>
+                  <option value="true">{tr("Include Completed")}</option>
                 </Select>
               </Field>
             </div>

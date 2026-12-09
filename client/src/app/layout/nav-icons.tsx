@@ -189,7 +189,7 @@ export const LogoutIcon = (p: IP) => (
   </svg>
 );
 export const AREA_ICON: Record<string, (p: IP) => React.JSX.Element> = {
-  Overview: TowerIcon,
+  Monitor: TowerIcon,
   Commercial: CommercialIcon,
   "Sales & CRM": SalesIcon,
   Operations: OperationsIcon,

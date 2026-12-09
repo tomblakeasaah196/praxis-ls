@@ -76,6 +76,9 @@ const { AppError } = require("../../../utils/errors");
  * module would throw away whatever they were typing to deliver news that cannot
  * expose anything.
  */
+/** Modules every signed-in person may open, whatever their role: see permission.repo.js. */
+const { OPEN_TO_EVERYONE } = repo;
+
 async function navAccess(client, user) {
   const catalogue = await catalogueRepo.listModules();
 
@@ -88,6 +91,14 @@ async function navAccess(client, user) {
     : await repo.visibleModuleKeys(client, user.role_ids || []);
 
   const visible = new Set(modules.map((k) => String(k).toUpperCase()));
+  // A module every signed-in person holds, whatever their role, because its
+  // API is ungated and the way to it must never be behind a grant (see
+  // OPEN_TO_EVERYONE). Only when the catalogue knows it, so it is placed under
+  // its verb like any other key.
+  for (const m of catalogue) {
+    const key = String(m.module_key).toUpperCase();
+    if (OPEN_TO_EVERYONE.includes(key)) visible.add(key);
+  }
 
   // The CEO branch mirrors the one above: rbac.js lets the CEO through every
   // action whatever the permission table holds, so reading grant rows would tell

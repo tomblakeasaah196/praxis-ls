@@ -3,8 +3,8 @@
  * ticket by its words.
  *
  * Support ticket 08/12 asked for exactly this: "please let us filter", by open
- * and shipped, "probably using KPI cards", plus a search by name. The cards
- * partition the list (Open + Shipped + Declined = Total), so a card's figure is
+ * and shipped (Resolved since 09/12), "probably using KPI cards", plus a search
+ * by name. The cards partition the list (Open + Resolved + Declined = Total), so a card's figure is
  * always the number of rows it leaves on screen.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -24,12 +24,14 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { SupportPage } from "./support-page";
 
-const ticket = (id: string, title: string, status: string, kind = "BUG") => ({
+const ticket = (id: string, title: string, status: string, kind = "BUG", by = "Brice Ngono") => ({
   ticket_id: id,
   kind,
   title,
   body: null,
   status,
+  raised_by_email: "brice@example.test",
+  raised_by_name: by,
   csat: null,
   created_at: "2026-12-08T10:00:00.000Z",
 });
@@ -38,7 +40,7 @@ const TICKETS = [
   ticket("t1", "Mails not sending from info", "SHIPPED"),
   ticket("t2", "Leg stays on a greyed button", "NEW"),
   ticket("t3", "Customer name on the Control Tower", "IN_PROGRESS", "FEATURE"),
-  ticket("t4", "Facturé twice", "DECLINED", "BILLING"),
+  ticket("t4", "Facturé twice", "DECLINED", "BILLING", "Serge Mbida"),
 ];
 
 function renderPage() {
@@ -65,7 +67,7 @@ describe("SupportPage filters", () => {
     const total = screen.getByRole("button", { name: "Show all tickets" });
     expect(total).toHaveTextContent("4");
     expect(screen.getByRole("button", { name: "Show open tickets" })).toHaveTextContent("2");
-    expect(screen.getByRole("button", { name: "Show shipped tickets" })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: "Show resolved tickets" })).toHaveTextContent("1");
     expect(screen.getByRole("button", { name: "Show declined tickets" })).toHaveTextContent("1");
     expect(total).toHaveAttribute("aria-pressed", "true");
   });
@@ -84,10 +86,10 @@ describe("SupportPage filters", () => {
       expect.stringContaining("Customer name on the Control Tower"),
     ]);
 
-    await user.click(screen.getByRole("button", { name: "Show shipped tickets" }));
+    await user.click(screen.getByRole("button", { name: "Show resolved tickets" }));
     expect(titles()).toEqual([expect.stringContaining("Mails not sending from info")]);
 
-    await user.click(screen.getByRole("button", { name: "Show shipped tickets" }));
+    await user.click(screen.getByRole("button", { name: "Show resolved tickets" }));
     expect(titles()).toHaveLength(4);
   });
 
@@ -98,6 +100,24 @@ describe("SupportPage filters", () => {
 
     await user.type(screen.getByRole("searchbox", { name: "Search tickets" }), "FACTURE");
     expect(titles()).toEqual([expect.stringContaining("Facturé twice")]);
+  });
+
+  it("says who raised each ticket, and finds a ticket by who raised it", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findAllByText("Mails not sending from info");
+    expect(screen.getByRole("columnheader", { name: "Raised By" })).toBeInTheDocument();
+
+    await user.type(screen.getByRole("searchbox", { name: "Search tickets" }), "serge");
+    expect(titles()).toEqual([expect.stringContaining("Facturé twice")]);
+  });
+
+  it("names the statuses in plain words: Resolved, not Shipped", async () => {
+    renderPage();
+    await screen.findAllByText("Mails not sending from info");
+    expect(screen.queryByText("Shipped")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Resolved").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("In Progress").length).toBeGreaterThan(0);
   });
 
   it("says nothing matched and offers the way back", async () => {

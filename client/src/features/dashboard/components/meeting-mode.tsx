@@ -21,6 +21,7 @@
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { tr } from "@/lib/i18n";
 import { Pill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
 import { MapLegend } from "./map-legend";
@@ -111,7 +112,7 @@ export function MeetingMode({
       <header className="flex flex-none flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-heading font-semibold leading-tight tracking-tight">
-            Operations meeting
+            {tr("Operations Meeting")}
           </h1>
           <p className="mt-1 text-label text-muted-foreground">
             {filterSummary}
@@ -128,7 +129,7 @@ export function MeetingMode({
             aria-pressed={auto}
             onClick={() => setAuto((v) => !v)}
           >
-            {auto ? "Pause auto-refresh" : "Auto-refresh every 2 min"}
+            {auto ? tr("Pause Auto-Refresh") : tr("Auto-Refresh Every 2 Min")}
           </Button>
           <Button
             type="button"
@@ -139,10 +140,10 @@ export function MeetingMode({
               setRefreshedAt(new Date());
             }}
           >
-            Refresh now
+            {tr("Refresh Now")}
           </Button>
           <Button ref={closeRef} type="button" size="sm" onClick={onClose}>
-            Exit meeting view
+            {tr("Exit Meeting View")}
           </Button>
         </div>
       </header>
@@ -186,7 +187,7 @@ export function MeetingMode({
           activityCount={activityCount}
           unresolvedCount={unresolvedCount}
         />
-        <Pill tone="mute">Read-only view</Pill>
+        <Pill tone="mute">{tr("Read-Only View")}</Pill>
       </footer>
     </ScreenOverlay>
   );

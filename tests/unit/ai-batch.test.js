@@ -91,6 +91,6 @@ describe("AI batch confirm (grouped, halt-on-failure)", () => {
     };
     await expect(
       orchestrator.confirmBatch({ client, user, batchId: "b1", registry }),
-    ).rejects.toThrow(/blocked/i);
+    ).rejects.toThrow(/could not make this change: it is switched off for your company/i);
   });
 });

@@ -183,10 +183,12 @@ export function KpiPicker({
         </div>
       }
     >
-      {loading || !catalog ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
-      ) : error ? (
+      {/* The error first: a failed catalogue leaves `catalog` null, so testing
+          `!catalog` first showed "Loading…" for ever. */}
+      {error ? (
         <p role="alert" className="text-sm text-[rgb(var(--bad))]">{error}</p>
+      ) : loading || !catalog ? (
+        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
       ) : (
         <>
           {/* ── slots ─────────────────────────────────────────────────────── */}
