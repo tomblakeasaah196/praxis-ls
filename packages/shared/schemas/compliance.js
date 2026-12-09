@@ -1,0 +1,74 @@
+"use strict";
+/**
+ * Compliance flags (Vault › Compliance Flags, MOD-65): the forms on the screen.
+ *
+ *   run             Run checks: all rules, or a subset.
+ *   waive           Waive a flag: the reason is required, because a waiver is
+ *                   a person deciding a gap is acceptable and the audit trail
+ *                   is the whole point of it.
+ *   documentRequest Request on a card: which documents, from which connected
+ *                   mailbox, to whom (a contact on file or any address typed),
+ *                   and the words of the email.
+ *   chase           Chase again, in the same conversation.
+ *   approveReceived Approve a file that came back by email, with the fields
+ *                   its document type is filed with (clientPortal.acceptDocument).
+ *   sendBack        Send a file back, with the reason the party will read.
+ *
+ * Shape only. Whether a document type applies to the party, or a mailbox may
+ * be sent from, is the service's to decide.
+ */
+const { z } = require("zod");
+const { uuid, blankToUndefined } = require("./common");
+const { acceptDocument } = require("./client-portal");
+
+const email = z.string().trim().toLowerCase().email("Not an email address.");
+
+const run = z.object({ rules: z.array(z.string()).optional() });
+
+const waive = z
+  .object({
+    reason: z.string().trim().min(3, "Say why this is being waived.").max(1000),
+  })
+  .strict();
+
+const LANGUAGES = ["en", "fr"];
+
+const documentRequest = z
+  .object({
+    document_type_ids: z.array(uuid).min(1, "Pick at least one document.").max(20),
+    connection_id: uuid,
+    to: z.array(email).min(1, "Add at least one recipient.").max(10),
+    cc: z.array(email).max(10).optional().default([]),
+    language: z.enum(LANGUAGES).optional().default("en"),
+    subject: blankToUndefined(z.string().trim().max(200)),
+    intro: blankToUndefined(z.string().trim().max(4000)),
+  })
+  .strict();
+
+const chase = z
+  .object({
+    intro: blankToUndefined(z.string().trim().max(4000)),
+  })
+  .strict();
+
+const approveReceived = z
+  .object({
+    document_type_id: uuid,
+    document: acceptDocument.optional().nullable(),
+  })
+  .strict();
+
+const sendBack = z
+  .object({
+    reason: z.string().trim().min(3, "Tell them what is wrong so they can fix it.").max(1000),
+  })
+  .strict();
+
+// Named `exports.x =` assignments, NOT `module.exports = { x }` — see index.js.
+exports.LANGUAGES = LANGUAGES;
+exports.run = run;
+exports.waive = waive;
+exports.documentRequest = documentRequest;
+exports.chase = chase;
+exports.approveReceived = approveReceived;
+exports.sendBack = sendBack;

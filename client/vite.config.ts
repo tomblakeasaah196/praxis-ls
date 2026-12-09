@@ -170,6 +170,14 @@ export default defineConfig({
         // and it would have been paid on the metered mobile connections this
         // PWA is built for.
         globPatterns: ["**/*.{js,css,html,svg}"],
+        // The entry chunk carries the whole en/fr string dictionary, and on
+        // 09/12/2026 it crossed Workbox's 2 MiB default by 678 bytes. Past the
+        // limit the plugin does not quietly skip the file: it fails the build,
+        // so every PR that added a translated string would go red in
+        // docker-build. 3 MiB keeps the app shell precached exactly as before.
+        // The real fix is loading the French dictionary on demand, which takes
+        // it out of the entry chunk; when that lands this can come back down.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Fonts are cached on first use instead. A family is written to the
         // cache the first time text is actually rendered in it, so the offline
         // promise still holds for the fonts a user has in force (audit F17) —

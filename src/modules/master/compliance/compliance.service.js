@@ -58,6 +58,15 @@ async function categoryCodeFor(client, c, party) {
  *  ENHANCED-only document type doesn't apply to an ordinary party.) */
 const tierFor = (party) => (String(party.risk_tier || "").toUpperCase() === "HIGH" ? "ENHANCED" : "BASIC");
 
+/** The live waivers on one record: { rule_key, document_type_id }. */
+async function liveWaivers(client, entityRef) {
+  const { rows } = await client.query(
+    "SELECT rule_key, document_type_id FROM compliance_waiver WHERE entity_ref = $1 AND revoked_at IS NULL",
+    [entityRef],
+  );
+  return rows;
+}
+
 /** Gather everything the rules need and evaluate. Pure result, no writes. */
 async function evaluateParty(client, { kind, partyId }) {
   const c = cfg(kind);
@@ -86,12 +95,16 @@ async function evaluateParty(client, { kind, partyId }) {
   // verification POST consults answer the same question from the same rows.
   const missingActivationFields = await masterConfig.missingActivationFields(client, { appliesTo: c.appliesTo, kind, party });
 
+  // Waivers a person recorded, with a reason, on the Compliance Flags screen.
+  // The engine skips what they cover, so a waived flag stays closed.
+  const waivers = await liveWaivers(client, `${kind}:${partyId}`);
+
   // Category, country and KYC tier drive document applicability (§3.2); the
   // party's registration/AVL status drives the onboarding-vs-risk rollup (§3.3).
   const result = rules.evaluate({
     appliesTo: c.appliesTo, party, documents, docTypes, banks, creditStatus,
     category, country: party.country_code || party.tax_residency_country || null, tier: tierFor(party),
-    missingActivationFields,
+    missingActivationFields, waivers,
   });
   return { ...result, party, missing_activation_fields: missingActivationFields };
 }
@@ -124,7 +137,7 @@ async function activationDocTypes(client, { kind, partyId }) {
 /** Open (unresolved) flags for one entity_ref. */
 async function openFlags(client, entityRef) {
   const { rows } = await client.query(
-    "SELECT flag_id, rule_key, severity, message, created_at FROM compliance_flag WHERE entity_ref = $1 AND resolved_at IS NULL ORDER BY created_at DESC",
+    "SELECT flag_id, rule_key, severity, message, document_type_id, created_at FROM compliance_flag WHERE entity_ref = $1 AND resolved_at IS NULL ORDER BY created_at DESC",
     [entityRef],
   );
   return rows;
@@ -149,11 +162,16 @@ async function reconcileFlags(client, entityRef, desired) {
     }
   }
   for (const d of desired) {
-    if (!openByKey.has(flagKey(d))) {
+    const existing = openByKey.get(flagKey(d));
+    if (!existing) {
       await client.query(
-        "INSERT INTO compliance_flag (rule_key, entity_ref, severity, message) VALUES ($1, $2, $3, $4)",
-        [d.rule_key, entityRef, d.severity, d.message],
+        "INSERT INTO compliance_flag (rule_key, entity_ref, severity, message, document_type_id) VALUES ($1, $2, $3, $4, $5)",
+        [d.rule_key, entityRef, d.severity, d.message, d.document_type_id || null],
       );
+    } else if (d.document_type_id && !existing.document_type_id) {
+      // A flag raised before flags carried their document type learns it here,
+      // without losing its created_at.
+      await client.query("UPDATE compliance_flag SET document_type_id = $2 WHERE flag_id = $1", [existing.flag_id, d.document_type_id]);
     }
   }
 }
@@ -312,4 +330,4 @@ async function enforceAllowed(client, { kind, partyId, action = null, override =
   return gate;
 }
 
-module.exports = { KIND, evaluateParty, activationDocTypes, sync, glParity, openFlags, reconcileFlags, gateDecision, assertAllowed, enforceAllowed, logOverride };
+module.exports = { KIND, liveWaivers, evaluateParty, activationDocTypes, sync, glParity, openFlags, reconcileFlags, gateDecision, assertAllowed, enforceAllowed, logOverride };

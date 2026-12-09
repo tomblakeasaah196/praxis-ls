@@ -25,12 +25,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (818)
+## All codes (820)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
 | `2FA_NOT_IMPLEMENTED` | 501 | 1× | — |
-| `ACCEPT_FIELDS_REQUIRED` | 422 | 1× | — |
+| `ACCEPT_FIELDS_REQUIRED` | 422 | 2× | — |
 | `ACCOUNT_MANAGER_INACTIVE` | 422 | 1× | — |
 | `ACCOUNT_MISMATCH` | 422 | 1× | — |
 | `ACCOUNT_NOT_CASH_CAPABLE` | 422 | 1× | — |
@@ -50,7 +50,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_CLIENT` | 409 | 1× | — |
 | `ALREADY_CLOCKED_IN` | 409 | 3× | — |
 | `ALREADY_CLOSED` | 422 | 3× | — |
-| `ALREADY_DECIDED` | 409, 422 | 3× | — |
+| `ALREADY_DECIDED` | 409, 422 | 5× | — |
 | `ALREADY_DECLINED` | 409 | 1× | — |
 | `ALREADY_DELIVERED` | — | 1× | — |
 | `ALREADY_DISOWNED` | 409 | 2× | — |
@@ -102,7 +102,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_CUSTOM_FIELD` | 422 | 5× | — |
 | `BAD_DATE` | 422 | 1× | — |
 | `BAD_DECISION` | 422 | 2× | — |
-| `BAD_DOC_TYPE` | 422 | 3× | — |
+| `BAD_DOC_TYPE` | 422 | 5× | — |
 | `BAD_FEE_ACCOUNT` | 422 | 1× | — |
 | `BAD_FILE` | 400, 422 | 23× | — |
 | `BAD_FILE_TYPE` | 422 | 15× | — |
@@ -123,7 +123,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_ORIGINAL` | 422 | 1× | — |
 | `BAD_OTP_SUBJECT` | 422 | 1× | — |
 | `BAD_PARENT` | 422, 500 | 3× | — |
-| `BAD_PARTY_KIND` | 422 | 9× | — |
+| `BAD_PARTY_KIND` | 422 | 11× | — |
 | `BAD_PORTAL` | 422 | 1× | — |
 | `BAD_PRINCIPAL` | 422 | 2× | — |
 | `BAD_PROOF_METHOD` | 500 | 1× | — |
@@ -273,6 +273,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FILE_REQUIRED` | 422 | 4× | — |
 | `FILE_TOO_LARGE` | 413 | 7× | — |
 | `FIXED_PARITY` | 422 | 3× | — |
+| `FLAG_CLOSED` | 409 | 1× | — |
 | `FORBIDDEN` | 403 | 7× | `PERMISSION_DENIED` |
 | `FULLY_DISBURSED` | 422 | 1× | — |
 | `FULLY_PAID` | 422 | 2× | — |
@@ -416,6 +417,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NEEDS_MAPPING` | 409 | 1× | — |
 | `NEGATIVE_STOCK` | 422 | 1× | — |
 | `NEXT_STEP_REQUIRED` | — | 1× | — |
+| `NOTHING_OUTSTANDING` | 409 | 1× | — |
 | `NOTHING_PUBLISHED` | 422 | 1× | — |
 | `NOTHING_TO_BILL` | 422 | 1× | — |
 | `NOTHING_TO_DISPATCH` | 409 | 1× | — |
@@ -448,7 +450,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 860× | — |
+| `NOT_FOUND` | 404, 422 | 866× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
@@ -510,7 +512,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ITEMS` | 422 | 2× | — |
 | `NO_JOURNAL` | 422 | 1× | — |
 | `NO_LINES` | 422 | 11× | — |
-| `NO_MAILBOX` | 422 | 1× | — |
+| `NO_MAILBOX` | 409, 422 | 3× | — |
 | `NO_MODULE` | 422 | 2× | — |
 | `NO_NAME_STAMP` | 422 | 1× | — |
 | `NO_NETWORK` | 422 | 2× | — |
@@ -649,7 +651,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTE_REQUEST_NOT_FOUND` | 422 | 1× | — |
 | `QUOTE_REQUEST_OTHER_CLIENT` | 422 | 1× | — |
 | `RATE_LIMITED` | 429 | 1× | — |
-| `REASON_REQUIRED` | 422 | 10× | — |
+| `REASON_REQUIRED` | 422 | 11× | — |
 | `REAUTH_REQUIRED` | 403 | 2× | — |
 | `RECIPIENT_NOT_ALLOWED` | — | 1× | — |
 | `RECIPIENT_REJECTED` | 422 | 2× | — |

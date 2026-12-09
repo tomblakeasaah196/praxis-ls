@@ -1804,12 +1804,16 @@
       "route": "/vault/compliance-flags",
       "area": "vault",
       "module_key": "MOD-65",
-      "purpose": "Compliance checks raised against records.",
+      "purpose": "Compliance checks raised against records, one card per client, supplier or record: upload or request a missing document by email from a connected mailbox, approve what comes back, or waive a flag with a reason.",
       "actions": [
         "list_compliance_flags",
+        "compliance_board",
         "compliance_rules",
+        "compliance_waivers",
         "run_compliance_check",
-        "resolve_compliance_flag"
+        "waive_compliance_flag",
+        "revoke_compliance_waiver",
+        "approve_received_document"
       ],
       "title_fr": "Alertes de conformité"
     },

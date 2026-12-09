@@ -134,6 +134,7 @@ describe("§8.7 the unreconciled wet-signature control", () => {
     let jobStatus = "PRINTED";
 
     const complianceRepo = {
+      liveWaiversByRule: jest.fn(async () => []),
       clearOpenByRule: jest.fn(async () => { flags.length = 0; }),
       scan: jest.fn(async (_client, ruleKey) => {
         if (ruleKey !== RULE) return [];

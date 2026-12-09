@@ -1,7 +1,11 @@
 /**
- * Vault — compliance flags raised against dossiers and documents.
+ * Vault › Compliance Flags (MOD-65).
  *
- * Split out of `features/vault/pages.tsx` in Phase 4 (audit F7).
+ * One card per client, supplier or record, worst first, with its problems in
+ * plain words and one action each: Upload or Request a missing document, Open
+ * the record for anything else, Waive with a reason when it does not apply. An
+ * email request's replies come back to the card to approve or send back.
+ * Server side: src/modules/vault/compliance_flag/.
  */
 
 import { pageShell } from "@/lib/layout";
@@ -12,96 +16,70 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
-import {
-  errMsg,
-  useList,
-  useListPaged,
-  useRefresh,
-  type Row,
-} from "@/lib/use-resource";
+import { errMsg, useList, useListPaged, useResource } from "@/lib/use-resource";
 import { Pagination } from "@/components/ui/pagination";
-import { cell, smartCell } from "@/lib/format";
-import { StatusPill } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
 import { Segmented } from "@/components/ui/segmented";
+import { Select } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { AccessLink } from "@/components/ui/access-link";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
+import { useCan } from "@/lib/route-access";
+import { dateFmt } from "@/lib/format";
+import { tr, tv } from "@/lib/i18n";
+import { AddDocumentModal } from "@/features/masterdata/party-360";
+import {
+  getBoard,
+  revokeWaiver,
+  syncParty,
+  type BoardCard,
+  type Waiver,
+} from "@/lib/compliance-api";
+import { ComplianceCard } from "./compliance-card";
+import { SEVERITY_LABEL, severityTone } from "./compliance-severity";
+import { RequestDocumentsDialog } from "./compliance-request-dialog";
 
-const SEVERITY_FILTERS = [
-  { value: "", label: "All" },
-  { value: "RED", label: "Red" },
-  { value: "WARN", label: "Warning" },
-  { value: "INFO", label: "Info" },
-  { value: "ESCALATED", label: "Escalated" },
-  { value: "SOFT_BLOCK_RECOMMENDATION", label: "Soft Block" },
-  { value: "HARD_BLOCK", label: "Hard Block" },
+const PAGE_SIZE = 20;
+
+const AREA_LABEL: Record<string, string> = {
+  all: "All",
+  documents: "Documents",
+  parties: "Parties",
+  finance: "Finance",
+  signatures: "Signatures",
+};
+
+const SEVERITY_OPTIONS = [
+  { value: "all", label: "Any Severity" },
+  ...["HARD_BLOCK", "ESCALATED", "RED", "SOFT_BLOCK_RECOMMENDATION", "WARN", "INFO"].map((s) => ({
+    value: s,
+    label: SEVERITY_LABEL[s],
+  })),
 ];
-const PAGE_SIZE = 25;
+
+type Section = "flags" | "waived" | "rules";
 
 export function ComplianceFlagsPage() {
-  const [tab, setTab] = React.useState<"flags" | "rules">("flags");
-  const reload = useRefresh();
-  const [severity, setSeverity] = React.useState("");
-  const [includeResolved, setIncludeResolved] = React.useState(false);
-  const [page, setPage] = React.useState(0);
+  const [section, setSection] = React.useState<Section>("flags");
+  const can = useCan("MOD-65");
+  const toast = useToast();
   const [running, setRunning] = React.useState(false);
-  const [summary, setSummary] = React.useState<string | null>(null);
-  const [rowBusy, setRowBusy] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
-
-  // Filters are applied by the server before the page limit, so older flags do
-  // not disappear behind the first page. The catalogue remains an ordinary
-  // list because it is small and never changes with the flag filters.
-  React.useEffect(() => {
-    setPage(0);
-  }, [severity, includeResolved]);
-  const {
-    rows: flags,
-    error: flagsError,
-    total: flagsTotal,
-  } = useListPaged<Row>("/compliance", {
-    page,
-    pageSize: PAGE_SIZE,
-    severity: severity || undefined,
-    include_resolved: includeResolved ? "true" : undefined,
-  });
-  React.useEffect(() => {
-    // Resolving the last flag on the last page should land on the page before it.
-    if (flags?.length === 0 && page > 0) setPage(page - 1);
-  }, [flags, page]);
-  const { rows: rules, error: rulesError } = useList<Row>(
-    "/compliance/catalogue",
-  );
-
-  const error = actionError ?? flagsError ?? rulesError;
-  const setError = setActionError;
+  const [nonce, setNonce] = React.useState(0);
+  const bump = React.useCallback(() => setNonce((n) => n + 1), []);
 
   async function runChecks() {
     setRunning(true);
-    setError(null);
-    setSummary(null);
     try {
-      const res = await tenant<Row>("/compliance/run", {
-        method: "POST",
-        body: {},
-      });
-      const s =
-        (res && typeof res === "object" ? (res as Row).summary : null) ?? res;
-      setSummary(typeof s === "string" ? s : smartCell(s));
-      reload();
+      const res = await tenant<{ summary?: unknown }>("/compliance/run", { method: "POST", body: {} });
+      const s = res && typeof res === "object" ? res.summary : null;
+      toast.success(typeof s === "string" ? s : tr("Checks finished."));
+      bump();
     } catch (e) {
-      setError(errMsg(e));
+      toast.error(errMsg(e));
     } finally {
       setRunning(false);
-    }
-  }
-  async function resolve(id: string) {
-    setRowBusy(id);
-    try {
-      await tenant(`/compliance/${id}/resolve`, { method: "POST", body: {} });
-      reload();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setRowBusy(null);
     }
   }
 
@@ -110,21 +88,22 @@ export function ComplianceFlagsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Vault & Compliance" to="/vault" />}
         title="Compliance Flags"
-        description="Run the rule scans and clear the flags they raise."
+        description="Everything the compliance checks found, one card per client, supplier or record. Upload or request a missing document, open the record to fix the rest, or waive a flag with a reason."
         action={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Segmented
               label="Compliance section"
-              value={tab}
-              onChange={setTab}
+              value={section}
+              onChange={setSection}
               options={[
-                { value: "flags", label: "Flags" },
-                { value: "rules", label: "Rules" },
+                { value: "flags", label: tr("Flags") },
+                { value: "waived", label: tr("Waived") },
+                { value: "rules", label: tr("Rules") },
               ]}
             />
-            {tab === "flags" && (
+            {section === "flags" && can("edit") && (
               <Button onClick={runChecks} loading={running}>
-                Run checks
+                {tr("Run Checks")}
               </Button>
             )}
           </div>
@@ -132,132 +111,273 @@ export function ComplianceFlagsPage() {
       />
       <HubTabs />
 
-      {summary && (
-        <div className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-foreground">
-          Last run: {summary}
-        </div>
-      )}
-      {error && (
-        <div className="mb-3">
-          <ErrorState message={error} />
-        </div>
-      )}
-
-      {tab === "flags" ? (
-        <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <Chips
-              label="Filter flags by severity"
-              value={severity}
-              options={SEVERITY_FILTERS}
-              onChange={setSeverity}
-            />
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={includeResolved}
-                onChange={(e) => setIncludeResolved(e.target.checked)}
-              />
-              Include resolved
-            </label>
-          </div>
-          {flags === null ? (
-            <SkeletonTable />
-          ) : flags.length === 0 ? (
-            <EmptyState
-              title={
-                flagsTotal > 0
-                  ? "No flags on this page"
-                  : severity
-                    ? "No flags match"
-                    : includeResolved
-                      ? "No flags to show"
-                      : "No open flags"
-              }
-              hint={
-                severity
-                  ? "Try another severity."
-                  : "Run the checks to scan for compliance issues."
-              }
-            />
-          ) : (
-            <>
-              <div className="space-y-2">
-                {flags.map((f) => {
-                  const id = String(f.compliance_flag_id ?? f.flag_id);
-                  const resolved = f.resolved_at || f.is_resolved;
-                  return (
-                    <div
-                      key={id}
-                      className="lux-card flex items-center gap-3 p-3"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {cell(f.rule_key)}
-                          </p>
-                          <StatusPill status={String(f.severity || "—")} />
-                          {resolved ? (
-                            <span className="text-xs text-muted-foreground">
-                              resolved
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {cell(f.message)} · {cell(f.entity_ref)}
-                        </p>
-                      </div>
-                      {!resolved && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          loading={rowBusy === id}
-                          onClick={() => resolve(id)}
-                        >
-                          Resolve
-                        </Button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <Pagination
-                page={page}
-                pageSize={PAGE_SIZE}
-                total={flagsTotal}
-                onPageChange={setPage}
-                className="flex-col items-start sm:flex-row sm:items-center"
-              />
-            </>
-          )}
-        </>
-      ) : rules === null ? (
-        <SkeletonTable />
+      {section === "flags" ? (
+        <FlagsBoard nonce={nonce} onChanged={bump} />
+      ) : section === "waived" ? (
+        <WaivedList canRevoke={can("edit")} />
       ) : (
-        <div className="space-y-2">
-          {(rules || []).map((r) => (
-            <div
-              key={String(r.rule_key)}
-              className="lux-card flex items-center gap-3 p-3"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {cell(r.rule_key)}
-                  </p>
-                  <StatusPill status={String(r.severity || "—")} />
-                </div>
-                <p className="truncate text-xs text-muted-foreground">
-                  {cell(r.describe)}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
+        <RulesList />
       )}
-
     </section>
   );
 }
 
-/* ═══════════════════════════════════ DOCUMENTS ═══════════════════════════════════ */
+/* ── Flags ─────────────────────────────────────────────────────────────── */
+
+function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void }) {
+  const can = useCan("MOD-65");
+  const canParty = useCan("MOD-03");
+  const toast = useToast();
+  const [area, setArea] = React.useState("all");
+  const [severity, setSeverity] = React.useState("all");
+  const [search, setSearch] = React.useState("");
+  const [q, setQ] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  const [requesting, setRequesting] = React.useState<{ card: BoardCard; typeId?: string } | null>(null);
+  const [uploading, setUploading] = React.useState<{ card: BoardCard; typeId: string | null } | null>(null);
+
+  // Typing filters after a pause, not on every key.
+  React.useEffect(() => {
+    const t = setTimeout(() => setQ(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  React.useEffect(() => setPage(0), [area, severity, q]);
+
+  const board = useResource(
+    () =>
+      getBoard({
+        area: area === "all" ? undefined : area,
+        severity: severity === "all" ? undefined : severity,
+        q: q || undefined,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
+      }),
+    [area, severity, q, page, nonce],
+  );
+  // An empty answer of any shape is an empty board, never a crash.
+  const data = board.data
+    ? {
+        cards: board.data.cards ?? [],
+        total: board.data.total ?? 0,
+        counts: board.data.counts,
+        document_types: board.data.document_types ?? [],
+      }
+    : null;
+  const shown = data ? data.cards.length : null;
+  const refresh = React.useCallback(() => {
+    board.reload();
+    onChanged();
+  }, [board, onChanged]);
+
+  React.useEffect(() => {
+    // Clearing the last card on the last page lands on the page before it.
+    if (shown === 0 && page > 0) setPage(page - 1);
+  }, [shown, page]);
+
+  const filtered = area !== "all" || severity !== "all" || !!q;
+  const uploadKind = uploading?.card.party_kind ?? "client";
+  const mayUpload = (kind: string | null) =>
+    canParty("create", kind === "supplier" ? "MOD-04" : "MOD-03");
+  const mayAttach = (kind: string | null) =>
+    canParty("edit", kind === "supplier" ? "MOD-04" : "MOD-03") && canParty("create", "MOD-64");
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Chips
+          label="Filter by area"
+          value={area}
+          onChange={setArea}
+          options={(["all", "documents", "parties", "finance", "signatures"] as const).map((a) => ({
+            value: a,
+            label: tr(AREA_LABEL[a]),
+            count: data?.counts?.[a],
+          }))}
+        />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Input
+            type="search"
+            aria-label={tr("Search by name")}
+            placeholder={tr("Search by name")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-9 w-56"
+          />
+          <Select
+            aria-label={tr("Severity")}
+            value={severity}
+            onValueChange={setSeverity}
+            className="h-9 w-40"
+            options={SEVERITY_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))}
+          />
+        </div>
+      </div>
+
+      {board.error ? (
+        <ErrorState message={board.error} />
+      ) : !data ? (
+        <SkeletonTable />
+      ) : data.cards.length === 0 ? (
+        <EmptyState
+          title={filtered ? tr("Nothing matches these filters") : tr("Nothing open")}
+          hint={filtered ? tr("Clear a filter to see more.") : tr("Every check that ran came back clean.")}
+        />
+      ) : (
+        <>
+          <div className="space-y-3">
+            {data.cards.map((card) => (
+              <ComplianceCard
+                key={card.entity_ref}
+                card={card}
+                documentTypes={data.document_types}
+                may={{ edit: can("edit"), upload: mayUpload(card.party_kind) }}
+                onChanged={refresh}
+                onRequest={(c, typeId) => setRequesting({ card: c, typeId })}
+                onUpload={(c, typeId) => setUploading({ card: c, typeId })}
+              />
+            ))}
+          </div>
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={data.total}
+            onPageChange={setPage}
+            className="flex-col items-start sm:flex-row sm:items-center"
+          />
+        </>
+      )}
+
+      {requesting && requesting.card.party_kind && requesting.card.party_id && (
+        <RequestDocumentsDialog
+          kind={requesting.card.party_kind}
+          partyId={requesting.card.party_id}
+          onlyTypeId={requesting.typeId}
+          onClose={() => setRequesting(null)}
+          onSent={refresh}
+        />
+      )}
+      {uploading && uploading.card.party_kind && uploading.card.party_id && (
+        <AddDocumentModal
+          kind={uploadKind}
+          partyId={uploading.card.party_id}
+          isClient={uploadKind === "client"}
+          initialTypeId={uploading.typeId ?? undefined}
+          typeOptions={(data?.document_types ?? [])
+            .filter((t) => t.applies_to === "BOTH" || t.applies_to === "ALL" || t.applies_to === uploadKind.toUpperCase())
+            .map((t) => ({ value: t.document_type_id, label: t.name }))}
+          canAttach={mayAttach(uploadKind)}
+          onClose={() => setUploading(null)}
+          onAdded={async (fileAttached) => {
+            const { card } = uploading;
+            toast.success(fileAttached ? tr("Document added: scan attached.") : tr("Document added."));
+            // The party's flags follow its documents; recompute now rather
+            // than on the next 360 open.
+            try {
+              if (card.party_kind && card.party_id) await syncParty(card.party_kind, card.party_id);
+            } finally {
+              refresh();
+            }
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/* ── Waived ────────────────────────────────────────────────────────────── */
+
+function WaivedList({ canRevoke }: { canRevoke: boolean }) {
+  const [page, setPage] = React.useState(0);
+  const toast = useToast();
+  const [confirm, confirmEl] = useConfirm();
+  const { rows, error, total, reload } = useListPaged<Waiver>("/compliance/waivers", {
+    page,
+    pageSize: PAGE_SIZE,
+  });
+
+  async function revoke(w: Waiver) {
+    const ok = await confirm({
+      title: tv("Revoke the waiver on {{what}}?", { what: w.title }),
+      body: tr("The flag comes back on the next check if the problem is still there."),
+      confirmLabel: tr("Revoke Waiver"),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await revokeWaiver(w.waiver_id);
+      toast.success(tr("Waiver revoked."));
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  }
+
+  if (error) return <ErrorState message={error} />;
+  if (rows === null) return <SkeletonTable />;
+  if (rows.length === 0)
+    return <EmptyState title={tr("No waivers")} hint={tr("A waived flag is listed here with its reason.")} />;
+
+  return (
+    <>
+      <ul className="lux-card divide-y divide-border">
+        {rows.map((w) => (
+          <li key={w.waiver_id} className="flex flex-wrap items-start gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm">
+                <span className="font-medium text-foreground">{w.title}</span>
+                {w.problem && <span className="text-muted-foreground"> {w.problem}</span>}
+                <span className="text-muted-foreground"> · </span>
+                {w.url ? (
+                  <AccessLink to={w.url} whenDenied="text" className="text-foreground underline-offset-2 hover:underline">
+                    {w.name}
+                  </AccessLink>
+                ) : (
+                  <span className="text-foreground">{w.name}</span>
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                “{w.reason}” · {[w.waived_by_name, dateFmt(w.waived_at)].filter(Boolean).join(", ")}
+              </p>
+            </div>
+            {canRevoke && (
+              <Button size="sm" variant="ghost" onClick={() => revoke(w)}>
+                {tr("Revoke")}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Pagination
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        onPageChange={setPage}
+        className="flex-col items-start sm:flex-row sm:items-center"
+      />
+      {confirmEl}
+    </>
+  );
+}
+
+/* ── Rules ─────────────────────────────────────────────────────────────── */
+
+type Rule = { rule_key: string; severity?: string | null; describe?: string | null };
+
+function RulesList() {
+  const { rows, error } = useList<Rule>("/compliance/catalogue");
+  if (error) return <ErrorState message={error} />;
+  if (rows === null) return <SkeletonTable />;
+  return (
+    <ul className="lux-card divide-y divide-border">
+      {rows.map((r) => {
+        const sev = String(r.severity || "INFO");
+        return (
+          <li key={r.rule_key} className="flex items-center gap-3 px-4 py-2.5">
+            <span className="min-w-0 flex-1 text-sm text-foreground">{r.describe || r.rule_key}</span>
+            <Pill tone={severityTone(sev)}>{tr(SEVERITY_LABEL[sev] ?? sev)}</Pill>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

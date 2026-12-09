@@ -1,0 +1,282 @@
+/**
+ * Request, chase, approve and send back: the actions on a Compliance Flags
+ * card for a client or supplier whose documents are missing.
+ *
+ * WHY THIS IS NOT "Request from client" ON THE 360
+ *
+ * That one asks through the PORTAL, and the portal emails only people at the
+ * client who have signed in at least once, so a new client's request reached
+ * nobody, and a supplier has no portal at all. This one is an EMAIL, sent from
+ * a mailbox the tenant connected, to whoever the person picks (a contact on
+ * file or any address typed). For a client it ALSO opens the portal requests,
+ * so a client who prefers the portal finds them there.
+ *
+ * THE REPLY COMES BACK TO THE CARD
+ *
+ * Every email sent for a request (the first and each chase) keeps its
+ * Message-ID on the request. When the mailbox syncs, a reply that references
+ * one of them is recognised (compliance_request.intake) and each attachment on
+ * it becomes a SUGGESTION on the card, matched to the document it most likely
+ * is. Nothing is filed until a person approves it there; approving files it as
+ * a verified party document, through the same path the 360 and the portal
+ * accept use, and the party's flags move in the same request.
+ *
+ * TWO SCHEMAS
+ *
+ * Mail lives in identity storage (always LIVE); the request, the flags and the
+ * party live in the request's schema (LIVE or TEST). So each action runs its
+ * steps on the right one, in order: prepare on the tenant schema, send on the
+ * identity one, record on the tenant schema. A TEST send is held in the
+ * sandbox sink by the outbox and delivered to nobody, exactly like a send from
+ * Smart Comms in TEST.
+ */
+"use strict";
+
+const repo = require("./compliance_request.repo");
+const flagRepo = require("./compliance_flag.repo");
+const labels = require("./compliance_flag.labels");
+const mail = require("./compliance_request.mail");
+const events = require("./compliance_flag.events");
+const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { AppError } = require("../../../utils/errors");
+const { atomically } = require("../../../shared/db/tx");
+const { clientPortal } = require("@praxis/shared");
+
+const outbox = () => require("../../mail/mail/outbox.service");
+const mailRepo = () => require("../../mail/mail/mail.repo");
+const mailboxes = () => require("../../mail/mail/mailbox.service");
+const portalService = () => require("../../portal/portal_client.service");
+const portalRepo = () => require("../../portal/portal_client.repo");
+const partyCompliance = () => require("../../master/compliance/compliance.service");
+const nested = () => require("../../master/_shared/nested");
+
+const KINDS = new Set(["client", "supplier"]);
+const appliesTo = (type, kind) => type.applies_to === "BOTH" || type.applies_to === kind.toUpperCase();
+
+function assertKind(kind) {
+  if (!KINDS.has(kind)) throw new AppError("BAD_PARTY_KIND", "Documents can be requested from a client or a supplier", 422);
+}
+
+async function loadParty(c, kind, partyId) {
+  assertKind(kind);
+  const party = await repo.party(c, kind, partyId);
+  if (!party) throw new AppError("NOT_FOUND", `That ${kind} was not found`, 404);
+  return party;
+}
+
+const partyName = (p) => p.name || p.legal_name || "your company";
+
+/** The document flags open on a party, each with its type resolved. */
+async function gapsOf(c, entityRef) {
+  const types = await flagRepo.documentTypes(c);
+  const byId = new Map(types.map((t) => [t.document_type_id, t]));
+  const byName = new Map(types.map((t) => [t.name, t]));
+  const out = new Map();
+  for (const f of await repo.documentGaps(c, entityRef)) {
+    const type = (f.document_type_id && byId.get(f.document_type_id)) || byName.get(labels.documentNameFrom(f.message));
+    if (!type || out.has(type.document_type_id)) continue;
+    out.set(type.document_type_id, { ...type, problem: labels.present(f, { documentName: type.name }).problem });
+  }
+  return { gaps: [...out.values()], types, byId };
+}
+
+/**
+ * What the Request dialog opens with: the party's documents in question
+ * (each one already asked for is marked), its contacts with an email, the
+ * language to write in, and the default words in both languages.
+ */
+async function options(c, { kind, partyId }) {
+  const party = await loadParty(c, kind, partyId);
+  const entityRef = `${kind}:${partyId}`;
+  const { gaps } = await gapsOf(c, entityRef);
+  const asked = new Set((await repo.openRequestsFor(c, [entityRef])).flatMap((r) => r.document_type_ids || []));
+  const people = await repo.contacts(c, kind, partyId);
+  if (party.email && !people.some((p) => String(p.email).toLowerCase() === String(party.email).toLowerCase())) {
+    people.push({ contact_id: null, name: partyName(party), title: null, email: party.email, is_primary: people.length === 0, language: null });
+  }
+  const language = mail.lang(party.preferred_language || (people[0] && people[0].language));
+  return {
+    party: { kind, party_id: partyId, name: partyName(party) },
+    language,
+    documents: gaps.map((g) => ({ document_type_id: g.document_type_id, name: g.name, problem: g.problem, requested: asked.has(g.document_type_id) })),
+    contacts: people,
+    defaults: Object.fromEntries(["en", "fr"].map((l) => [l, { subject: mail.WORDS[l].subject(partyName(party)), intro: mail.defaultIntro(l) }])),
+  };
+}
+
+/** The mailboxes this person may send from (identity side). */
+const senderMailboxes = async (c, actor) =>
+  (await mailboxes().listForUser(c, actor.user_id))
+    .filter((m) => m.status !== "ARCHIVED" && m.access_role !== "VIEWER")
+    .map((m) => ({ email_connection_id: m.email_connection_id, email_address: m.email_address, display_name: m.display_name, kind: m.kind, is_default: m.is_default }));
+
+/** Step 1 of Request (tenant schema): check it, and write the email. */
+async function prepareRequest(c, { kind, partyId, input }) {
+  const party = await loadParty(c, kind, partyId);
+  const types = await repo.documentTypesByIds(c, input.document_type_ids);
+  const bad = input.document_type_ids.filter((id) => !types.some((t) => t.document_type_id === id && appliesTo(t, kind)));
+  if (bad.length) throw new AppError("BAD_DOC_TYPE", `Pick ${kind} document types from the list`, 422, { document_type_ids: bad });
+  const ordered = input.document_type_ids.map((id) => types.find((t) => t.document_type_id === id));
+  const portal = kind === "client" && (await repo.clientHasPortalUsers(c, partyId));
+  const email = mail.requestEmail({
+    partyName: partyName(party), documents: ordered.map((t) => t.name), language: input.language,
+    intro: input.intro, subject: input.subject, portal,
+  });
+  return { party, kind, partyId, entityRef: `${kind}:${partyId}`, types: ordered, email };
+}
+
+/** Step 2, shared by request, chase and send-back (identity schema): queue the email. */
+async function queueEmail(c, actor, { connectionId, to, cc = [], email, env, slug, reply = null, sendPoint }) {
+  const conn = await mailRepo().getConnection(c, connectionId);
+  if (!conn) throw new AppError("NOT_FOUND", "That mailbox is no longer connected", 404);
+  const thread = reply ? await repo.sentThread(c, reply.messageIds) : null;
+  const queued = await outbox().send(c, actor, {
+    connectionId, to, cc, subject: email.subject, html: email.html, text: email.text,
+    environment: env, slug, sendPoint,
+    ...(reply ? {
+      in_reply_to: reply.messageIds[reply.messageIds.length - 1],
+      references: reply.messageIds,
+      email_thread_id: thread ? thread.email_thread_id : null,
+    } : {}),
+  });
+  return { ...queued, from_address: conn.email_address };
+}
+
+/** Step 3 of Request (tenant schema): open the portal requests and record it. */
+async function recordRequest(c, { plan, input, queued, actor }) {
+  let clientRequestIds = [];
+  if (plan.kind === "client") {
+    // The portal half, for a client who prefers to upload there. A type
+    // already open in the portal is not asked twice (that endpoint refuses it).
+    const open = await portalRepo().openRequestTypes(c, plan.partyId);
+    const items = plan.types.filter((t) => !open.has(t.document_type_id)).map((t) => ({ document_type_id: t.document_type_id }));
+    if (items.length) {
+      const rows = await portalService().requestDocuments(c, { clientId: plan.partyId, items, actor });
+      clientRequestIds = rows.map((r) => r.client_request_id);
+    }
+  }
+  const requestedBy = await resolveActorId(c, actor.user_id);
+  const row = await repo.insertRequest(c, {
+    entity_ref: plan.entityRef, party_kind: plan.kind, party_id: plan.partyId,
+    document_type_ids: plan.types.map((t) => t.document_type_id),
+    email_connection_id: input.connection_id, from_address: queued.from_address,
+    to_addresses: input.to, cc_addresses: input.cc || [], subject: plan.email.subject, language: input.language,
+    note: input.intro || null, message_ids: queued.message_id_header ? [queued.message_id_header] : [],
+    client_request_ids: clientRequestIds, requested_by: requestedBy,
+  });
+  await audit(c, {
+    actorUserId: actor.user_id || null, action: events.DOCS_REQUESTED, moduleKey: events.MODULE, entityRef: plan.entityRef,
+    after: { request_id: row.request_id, documents: plan.types.map((t) => t.name), to: input.to, from: queued.from_address },
+  });
+  await emitEvent(c, {
+    eventTypeKey: events.DOCS_REQUESTED, moduleKey: events.MODULE, entityRef: plan.entityRef, actorUserId: actor.user_id || null,
+    payload: { request_id: row.request_id, documents: plan.types.length },
+  });
+  return { request_id: row.request_id, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode, portal_requests: clientRequestIds.length };
+}
+
+/**
+ * Request on a card. `db` is `{ tenantDb, identityDb }` from the request, so
+ * each step runs on its own schema (see the header).
+ */
+async function request(db, { kind, partyId, input, actor, env, slug }) {
+  const plan = await db.tenantDb((c) => prepareRequest(c, { kind, partyId, input }));
+  const queued = await db.identityDb((c) => queueEmail(c, actor, {
+    connectionId: input.connection_id, to: input.to, cc: input.cc, email: plan.email, env, slug, sendPoint: "compliance.request",
+  }));
+  return db.tenantDb((c) => recordRequest(c, { plan, input, queued, actor }));
+}
+
+/** Chase again, in the same conversation, for what is still outstanding. */
+async function chase(db, { requestId, input = {}, actor, env, slug }) {
+  const plan = await db.tenantDb(async (c) => {
+    const req = await repo.requestById(c, requestId);
+    if (!req || req.status === "CLOSED") throw new AppError("NOT_FOUND", "That request is closed", 404);
+    if (!req.email_connection_id) throw new AppError("NO_MAILBOX", "The mailbox this request was sent from is no longer connected", 409);
+    const { gaps } = await gapsOf(c, req.entity_ref);
+    const still = gaps.filter((g) => (req.document_type_ids || []).includes(g.document_type_id));
+    if (!still.length) throw new AppError("NOTHING_OUTSTANDING", "Everything this request asked for is on file", 409);
+    const portal = req.party_kind === "client" && (await repo.clientHasPortalUsers(c, req.party_id));
+    return { req, email: mail.chaseEmail({ subject: req.subject, documents: still.map((g) => g.name), language: req.language, intro: input.intro, portal }) };
+  });
+  const queued = await db.identityDb((c) => queueEmail(c, actor, {
+    connectionId: plan.req.email_connection_id, to: plan.req.to_addresses, cc: plan.req.cc_addresses, email: plan.email, env, slug,
+    reply: { messageIds: plan.req.message_ids }, sendPoint: "compliance.chase",
+  }));
+  return db.tenantDb(async (c) => {
+    if (queued.message_id_header) await repo.addSent(c, requestId, { messageId: queued.message_id_header, chase: true });
+    await audit(c, { actorUserId: actor.user_id || null, action: "compliance.documents_chased", moduleKey: events.MODULE, entityRef: plan.req.entity_ref, after: { request_id: requestId } });
+    return { request_id: requestId, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode };
+  });
+}
+
+/**
+ * Approve a file that came back: it is filed as the party's VERIFIED document
+ * of the type picked (the suggestion, or what the person changed it to), the
+ * vault copy is verified, a portal request for the same document is closed,
+ * and the party's flags are recomputed in the same request.
+ */
+async function approve(c, { receivedId, input, actor }) {
+  const got = await repo.receivedById(c, receivedId);
+  if (!got) throw new AppError("NOT_FOUND", "That file was not found", 404);
+  if (got.status !== "PENDING") throw new AppError("ALREADY_DECIDED", "This file has already been dealt with", 409);
+  const [type] = await repo.documentTypesByIds(c, [input.document_type_id]);
+  if (!type || !appliesTo(type, got.party_kind)) throw new AppError("BAD_DOC_TYPE", `Pick a ${got.party_kind} document type from the list`, 422);
+  const missing = clientPortal.missingAcceptFields(type, input.document);
+  if (missing.length) {
+    throw new AppError(
+      "ACCEPT_FIELDS_REQUIRED",
+      `${type.name} is filed with its ${missing.map((k) => (k === "expires_on" ? "expiry date" : "issuing authority")).join(" and ")}`,
+      422,
+      Object.fromEntries(missing.map((k) => [`document.${k}`, ["Required for this document type"]])),
+    );
+  }
+  const reviewer = await resolveActorId(c, actor.user_id);
+  return atomically(c, async () => {
+    const filed = await nested().fileVerifiedDocument(c, {
+      kind: got.party_kind, parentId: got.party_id, documentTypeId: type.document_type_id, vaultId: got.vault_id,
+      fields: clientPortal.acceptFieldsFor(type).asks ? input.document || {} : {},
+      actor: { ...actor, user_id: reviewer },
+    });
+    await repo.verifyVault(c, { vaultId: got.vault_id, partyKind: got.party_kind, partyId: got.party_id, verifiedBy: reviewer });
+    await repo.decideReceived(c, receivedId, { status: "APPROVED", documentTypeId: type.document_type_id, filedDocumentId: filed.document_id, decidedBy: reviewer });
+    if (got.party_kind === "client") await repo.closePortalRequestsFor(c, { clientId: got.party_id, documentTypeId: type.document_type_id, reviewedBy: reviewer });
+    await partyCompliance().sync(c, { kind: got.party_kind, partyId: got.party_id });
+    await repo.closeIfDone(c, got.request_id);
+    await audit(c, {
+      actorUserId: actor.user_id || null, action: events.DOC_APPROVED, moduleKey: events.MODULE, entityRef: got.entity_ref,
+      after: { received_id: receivedId, document_type_id: type.document_type_id, document_id: filed.document_id, file: got.filename },
+    });
+    return { received_id: receivedId, document_id: filed.document_id, document_name: type.name };
+  });
+}
+
+/** Send a file back, with the reason, as a reply in the same conversation. */
+async function sendBack(db, { receivedId, input, actor, env, slug }) {
+  const plan = await db.tenantDb(async (c) => {
+    const got = await repo.receivedById(c, receivedId);
+    if (!got) throw new AppError("NOT_FOUND", "That file was not found", 404);
+    if (got.status !== "PENDING") throw new AppError("ALREADY_DECIDED", "This file has already been dealt with", 409);
+    const req = await repo.requestById(c, got.request_id);
+    if (!req.email_connection_id) throw new AppError("NO_MAILBOX", "The mailbox this request was sent from is no longer connected", 409);
+    return { got, req, email: mail.sendBackEmail({ subject: req.subject, filename: got.filename || "the file", reason: input.reason, language: req.language }) };
+  });
+  // To the person who sent the file, and whoever the request went to.
+  const to = [...new Set([plan.got.from_address, ...(plan.req.to_addresses || [])].filter(Boolean).map((a) => String(a).toLowerCase()))];
+  const queued = await db.identityDb((c) => queueEmail(c, actor, {
+    connectionId: plan.req.email_connection_id, to, cc: plan.req.cc_addresses, email: plan.email, env, slug,
+    reply: { messageIds: plan.req.message_ids }, sendPoint: "compliance.send_back",
+  }));
+  return db.tenantDb(async (c) => {
+    const decidedBy = await resolveActorId(c, actor.user_id);
+    await repo.decideReceived(c, receivedId, { status: "SENT_BACK", note: input.reason, decidedBy });
+    if (queued.message_id_header) await repo.addSent(c, plan.req.request_id, { messageId: queued.message_id_header });
+    await audit(c, {
+      actorUserId: actor.user_id || null, action: events.DOC_SENT_BACK, moduleKey: events.MODULE, entityRef: plan.got.entity_ref,
+      after: { received_id: receivedId, file: plan.got.filename, reason: input.reason },
+    });
+    return { received_id: receivedId, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode };
+  });
+}
+
+module.exports = { options, senderMailboxes, prepareRequest, recordRequest, request, chase, approve, sendBack };
