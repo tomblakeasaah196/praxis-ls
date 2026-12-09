@@ -17,7 +17,8 @@ export type AiOption = { value: unknown; label: string };
 export type AiFieldMeta = {
   label: string;
   required?: boolean;
-  widget: "select" | "number" | "text" | "boolean" | "array";
+  /** `date` and `datetime` are drawn as the day-first DateField / DateTimeField. */
+  widget: "select" | "number" | "text" | "boolean" | "array" | "date" | "datetime";
   ref?: string;
   options?: AiOption[];
   /** For `array` widgets: the fields of each repeatable row. */

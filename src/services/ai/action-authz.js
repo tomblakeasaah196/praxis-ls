@@ -101,9 +101,12 @@ function deny(actionKey, reason, required) {
     "AI actions refused for want of a permission.");
   logger.warn({ ai_action: actionKey, required_permission: required || null, reason },
     "AI action denied");
+  // The person reads this (a refused Confirm, or the model passing it on), so
+  // it says what happened in their words. The action key and the module code
+  // are for the log line above, not for them (Praxis AI audit A28).
   return new AppError(
     "AI_ACTION_FORBIDDEN",
-    `You do not have permission to run "${actionKey}" (${reason}).`,
+    "Your role does not allow this. Ask your administrator if you need it.",
     403,
   );
 }
@@ -142,29 +145,31 @@ function deny(actionKey, reason, required) {
  * @param {{action_key: string, required_permission: string|null}} def
  * @returns {Promise<true>} or throws AppError 403
  */
-async function assertAllowed(client, user, def) {
-  const actionKey = (def && def.action_key) || "unknown";
-
-  if (!user) throw deny(actionKey, "not authenticated", null);
+/**
+ * Why this caller may not run `def`, or null when they may. No logging and no
+ * counting: `assertAllowed` does that for a refusal that is acted on, and
+ * `allows` asks without one (a proposal checked before it is offered).
+ */
+async function refusal(client, user, def) {
+  if (!user) return { reason: "not authenticated" };
 
   // CEO bypass, matching rbac.js. PRD §3: the CEO sees everything by design.
-  if (user.is_ceo) return true;
+  if (user.is_ceo) return null;
 
   if (def && def.required_permission === SIGNED_IN) {
     // A write can never be open to everyone signed in: the registrar does not
     // store it, and a row edited by hand to say so is refused here.
-    if (def.is_write === true) throw deny(actionKey, "a change cannot be open to everyone", SIGNED_IN);
-    if (!user.user_id) throw deny(actionKey, "not authenticated", SIGNED_IN);
-    return true;
+    if (def.is_write === true) return { reason: "a change cannot be open to everyone", required: SIGNED_IN };
+    if (!user.user_id) return { reason: "not authenticated", required: SIGNED_IN };
+    return null;
   }
 
   const req = parseRequirement(def && def.required_permission);
   if (!req) {
-    throw deny(
-      actionKey,
-      "this action declares no required permission, so it cannot be authorised",
-      def && def.required_permission,
-    );
+    return {
+      reason: "this action declares no required permission, so it cannot be authorised",
+      required: def && def.required_permission,
+    };
   }
 
   const grants = await identityCache.getGrants(client, {
@@ -172,9 +177,21 @@ async function assertAllowed(client, user, def) {
     module: req.moduleKey,
   });
   if (!grants.some((g) => g[req.column] === true)) {
-    throw deny(actionKey, `requires ${req.moduleKey} ${req.action}`, def.required_permission);
+    return { reason: `requires ${req.moduleKey} ${req.action}`, required: def.required_permission };
   }
+  return null;
+}
+
+async function assertAllowed(client, user, def) {
+  const actionKey = (def && def.action_key) || "unknown";
+  const no = await refusal(client, user, def);
+  if (no) throw deny(actionKey, no.reason, no.required);
   return true;
+}
+
+/** May this caller run `def`? Asked quietly, before a change is offered to them. */
+async function allows(client, user, def) {
+  return !(await refusal(client, user, def));
 }
 
 /**
@@ -215,4 +232,4 @@ async function filterAllowed(client, user, defs) {
   return out;
 }
 
-module.exports = { assertAllowed, filterAllowed, parseRequirement, COLUMN, SIGNED_IN };
+module.exports = { assertAllowed, allows, filterAllowed, parseRequirement, COLUMN, SIGNED_IN };

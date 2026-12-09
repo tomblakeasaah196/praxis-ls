@@ -57,6 +57,12 @@ Numbers are referred to in the PR as A1, A2, …
 | A25 | A change Praxis prepared disappears when its author leaves the conversation and comes back, and can never be confirmed: history read the messages alone | `assistant.service.js` `history`, `thread.ts` |
 | A26 | A long first question titles its conversation mid-word ("…a roll for th"), and the title over the conversation ignores a rename | `assistant.repo.js`, `workspace.tsx` |
 | A27 | Chrome in sentence case: **New conversation**, **Pin to top**, "Previous 7 days" and "Previous 30 days"; and the action form's placeholder carries an em dash | `history-rail.tsx`, `thread.ts`, `action-form.tsx` |
+| A28 | Praxis prepares a change the person's role cannot make (a purchase request for a Finance Manager), and the refusal comes only at **Confirm**, as `You do not have permission to run "create_purchase_request" (requires MOD-62 create).` Found while filming | `orchestrator.service.js` `executeRound`, `action-authz.js` |
+| A29 | The confirm card shows a date as "2026-12-11T10:00" in a plain box, and an empty yes-or-no choice as an em dash. Found while filming | `action-form.tsx` |
+| A30 | A question typed in ⌘K puts **Ask Praxis AI about** it last, under unrelated pages, tabs and help. Found while filming | `command-palette.tsx` |
+| A31 | On a phone the Praxis AI panel opens with a **New Conversation** tooltip over its header. Found while filming | `praxis-drawer.tsx` |
+| A32 | The confirm card shows a task's due date as `2026-12-11T10:00` in a text box, and choices as codes (`HIGH`). Found while filming | `action-fields.js` |
+| A33 | The answer panel's **Table** and **Sources** grey out after picking the conversation already open, and its Table ignores the answer's own Table page. Found while filming | `workspace.tsx`, `answer-pages.tsx` |
 
 On the filming copy the assistant's catalogue had never been synced (two actions of 596); `node
 scripts/ai/sync-actions.js --tenant=smartls` fills it, and a deploy runs it with `--all`.

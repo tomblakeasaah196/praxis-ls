@@ -67,6 +67,16 @@ function balanceOf(rs, invoice) {
   return { ageing, received, owed, receivedOn: last };
 }
 
+/** The task the Act scene prepares, by its title, so a confirmed take can be found and taken away. */
+const TASK_TITLE = (name) => `Call ${name} about the balance on SBX-INV-0001`;
+
+/** The coming Friday (next week's when today is Friday or later in the week), as YYYY-MM-DD. */
+function friday(now = new Date()) {
+  const d = new Date(now.getTime());
+  d.setDate(d.getDate() + (((5 - d.getDay() + 7) % 7) || 7));
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
+
 /**
  * A scene: the question as Serge types it, the answer mode and Space he picked, the screen he is
  * on, and the model's side of the turn as a function of what has come back so far.
@@ -174,24 +184,36 @@ const SCENES = [
     },
   },
   {
-    // Act: a change prepared for Serge to check and confirm. Left waiting, as a person would find it.
-    question: "Raise a purchase request for 20 rolls of stretch film at 8 500 XAF a roll for the Douala warehouse.",
+    // Act: a change prepared for Serge to check and confirm, one his role may make (a purchase
+    // request was the first choice, and is refused to a Finance Manager: Praxis AI audit A28).
+    // Left waiting, as a person would find it.
+    question: "Create a task for me to call the customer on Friday at 10:00 about the balance on SBX-INV-0001.",
     mode: "act",
-    scope: "procurement",
+    scope: "finance",
     screen: null,
-    brain(step) {
-      if (step === 1)
+    brain(step, rs) {
+      if (step === 1) return say("", [call("list_final_invoices", {}), call("list_clients", {}), call("receivables_ageing", {}), call("list_receipts", {})]);
+      const listed = (bySource(rs, "Final invoices").sample || []).find((r) => r.doc_number === "SBX-INV-0001");
+      // The list carries no customer: the invoice itself does, as in the Draft scene.
+      if (step === 2) return say("", [call("get_final_invoice", { id: listed.invoice_id })]);
+      const inv = rs.find((r) => r && r.doc_number === "SBX-INV-0001" && Array.isArray(r.lines));
+      const client = (bySource(rs, "Clients").sample || []).find((c) => c.client_id === inv.client_id);
+      const { owed } = balanceOf(rs, inv);
+      const due = friday();
+      if (step === 3)
         return say(
-          "I have prepared the purchase request: 20 rolls of stretch film at 8 500 XAF each, **170 000 XAF** in all, for the warehouse. Check the values below and press **Confirm** to save it. Nothing is saved until you do.",
+          `I have prepared the task: call ${client.name} on ${day(due)} at 10:00 about the **${xaf(owed)} XAF** still open on ` +
+            `**${inv.doc_number}**. Check it below and press **Confirm** to save it. Nothing is saved until you do.`,
           [
-            call("create_purchase_request", {
-              department: "Warehouse",
-              justification: "Stretch film for wrapping pallets at the Douala warehouse.",
-              lines: [{ label: "Stretch film roll, 500 mm", qty: 20, unit_price: 8500 }],
+            call("create_task", {
+              title: TASK_TITLE(client.name),
+              description: `${xaf(owed)} XAF is still open on ${inv.doc_number}. Ask when the balance will be paid, and for the payment reference.`,
+              priority: "HIGH",
+              due_at: `${due}T10:00`,
             }),
           ],
         );
-      return say("The purchase request is ready for you to confirm.");
+      return say("The task is ready for you to confirm.");
     },
   },
 ];
@@ -234,7 +256,12 @@ async function testClient() {
   return c;
 }
 
-async function ensureAiConversations(log = console.warn) {
+/**
+ * Serge's TEST conversations, cleared and asked again. `only` names the modes to ask (the videos ask
+ * the others on camera, and a second copy of the same question in the list would be a take showing);
+ * left out, all three are asked, as the Help Center pictures want.
+ */
+async function ensureAiConversations(log = console.warn, { only } = {}) {
   ground.guard();
   const llm = require("../../src/services/ai/llm.service");
   const service = require("../../src/modules/ai/assistant/assistant.service");
@@ -247,7 +274,10 @@ async function ensureAiConversations(log = console.warn) {
     await c.query(`DELETE FROM ai_action_run WHERE conversation_id IN (${mine})`, [user.user_id]);
     await c.query(`DELETE FROM ai_conversation WHERE user_id = $1`, [user.user_id]);
 
-    for (const scene of SCENES) {
+    // A task a take confirmed on camera, gone with it, so the next take prepares it afresh.
+    await c.query(`DELETE FROM task WHERE created_by = $1 AND title LIKE $2`, [user.user_id, TASK_TITLE("%")]);
+
+    for (const scene of SCENES.filter((s) => !only || only.includes(s.mode))) {
       let step = 0;
       llm.chat = async ({ messages }) => scene.brain(++step, results(messages));
       const { conversation_id } = await service.clearHistory(c, { user });
@@ -270,7 +300,7 @@ async function ensureAiConversations(log = console.warn) {
   }
 }
 
-module.exports = { ensureAiConversations, SCENES, ASKER };
+module.exports = { ensureAiConversations, SCENES, ASKER, results };
 
 if (require.main === module) {
   require("dotenv").config();

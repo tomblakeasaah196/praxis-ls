@@ -10,7 +10,7 @@ import { MemoryRouter } from "react-router-dom";
 import * as React from "react";
 import { ToastProvider } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AnswerPages } from "./answer-pages";
+import { AnswerPages, visualTablesAsText } from "./answer-pages";
 import type { AiVisuals } from "@/lib/ai-api";
 
 vi.mock("@/lib/ai-api", async (orig) => ({
@@ -129,5 +129,29 @@ describe("arrange: no chart sits beside an empty half of the page", () => {
     const { arrange } = await import("./answer-pages");
     const placed = arrange([c("h", "horizontal_bar"), c("d", "donut"), c("l", "line"), c("b", "bar"), c("s", "stacked_bar")]);
     expect(placed.map((p) => `${p.chart.id}:${p.span ? "full" : "half"}`)).toEqual(["h:full", "d:half", "b:half", "l:full", "s:full"]);
+  });
+});
+
+describe("the answer panel reads an answer's Table page", () => {
+  it("turns a data table into the panel's rows, cells written as the Table page writes them", () => {
+    const [t] = visualTablesAsText([
+      {
+        n: 1,
+        title: "Final Invoices",
+        columns: [
+          { key: "doc_number", label: "Doc Number", type: "text" },
+          { key: "total_ttc", label: "Total TTC", type: "number" },
+          { key: "due", label: "Payment Due On", type: "date" },
+        ],
+        rows: [{ doc_number: "SBX-INV-0001", total_ttc: 21847500, due: "2026-12-03" }],
+        total: 1,
+        complete: true,
+      },
+    ]);
+    expect(t.title).toBe("Final Invoices");
+    expect(t.header).toEqual(["Doc Number", "Total TTC", "Payment Due On"]);
+    expect(t.rows[0][0]).toBe("SBX-INV-0001");
+    expect(t.rows[0][2]).toBe("03 Dec 2026");
+    expect(visualTablesAsText(undefined)).toEqual([]);
   });
 });

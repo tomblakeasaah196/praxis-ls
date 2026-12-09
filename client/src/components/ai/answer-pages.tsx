@@ -31,6 +31,7 @@ import { useToast } from "@/components/ui/toast";
 import { amount, dateFmt, dateTimeFmt, moneyCompact, num } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { downloadAnswerTable, type AiChart, type AiVisuals, type AiVisualTable } from "@/lib/ai-api";
+import type { AiTable } from "@/components/ai/grounding";
 
 const CURRENCY = /^[A-Z]{3}$/;
 
@@ -65,6 +66,21 @@ function cellText(v: unknown, type: string): string {
   if (type === "datetime") return dateTimeFmt(String(v));
   if (type === "boolean") return v === true || v === "true" ? "Yes" : "No";
   return String(v);
+}
+
+/**
+ * An answer's Table page as the answer panel's tables, cells written exactly as
+ * the Table page writes them. The panel used to read only tables typed into the
+ * answer's text, so an answer whose table came as data said "No tables in this
+ * answer" beside the very table it was showing (found filming Praxis AI,
+ * 09/12/2026).
+ */
+export function visualTablesAsText(tables: AiVisualTable[] | undefined): AiTable[] {
+  return (tables ?? []).map((t) => ({
+    title: t.title,
+    header: t.columns.map((c) => c.label),
+    rows: t.rows.map((r) => t.columns.map((c) => cellText(r[c.key], c.type))),
+  }));
 }
 
 /**
