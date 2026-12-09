@@ -47,8 +47,9 @@ sooner it is fixed.
    date`. It needs at least three characters.
 4. In **Details**, say what happened, what you expected, and the record it happened on, such as a file
    number.
-5. Add **Screenshots**: drag images onto it, press it to choose them, or copy a picture of your screen
-   and press **Paste an image**, then `Ctrl+V` when it reads **Press Ctrl+V now**. Up to 5 images, 10 MB
+5. Add **Screenshots**: drag images onto the box, press **Choose a file**, or copy a picture of your
+   screen and press the clipboard button under the box (**Paste an image**), then `Ctrl+V` when it
+   reads **Press Ctrl+V now**. Up to 5 images, 10 MB
    each. Each one shows its percentage, then **Upload complete**.
 6. Press **Send to Praxis**. **Ticket sent. Praxis answers in the ticket and in your notifications.**
    shows for a few seconds. Press **Open** in it to go straight to your ticket.
@@ -57,7 +58,7 @@ The screen you were on, and the last error Praxis met on it, are sent with the t
 to explain where you were.
 
 > **Tip:** A screenshot saves a long explanation. On Windows, `Windows+Shift+S` copies a part of the
-> screen; then press **Paste an image**.
+> screen; then press the clipboard button (**Paste an image**).
 
 #### Messages You May See
 
@@ -152,14 +153,14 @@ as: brice
 do:
   - click: main header button:has-text("Report a Problem")
   - wait: dialog "Report a Problem"
-  - select: label "Type" = Bug: something's broken
-  - fill: label "Summary" = The Excel export of invoices is empty
-  - fill: label "Details" = On Finance, Invoices, Export to Excel gives a file with the column names and no rows.
+  - select: combobox "Type" = Bug: something's broken
+  - fill: textbox "Summary" = The container number disappears after I save a file
+  - fill: textbox "Details" = On Operations Files, I type the container number and press Save. When I open the file again, it is empty.
 crop: modal
 marks:
-  1: label "Type" | What kind of ticket
-  2: label "Summary" | One line
-  3: label "Details" | What happened and where
+  1: combobox "Type" | What kind of ticket
+  2: textbox "Summary" | One line
+  3: textbox "Details" | What happened and where
   4: text "Screenshots" | A picture of what you see
   5: button "Send to Praxis" | Sends it
 ```
@@ -167,12 +168,13 @@ marks:
 ```shot sf-list
 open: /support
 as: brice
+device: desktop
 crop: viewport
 marks:
   1: main header button:has-text("Report a Problem") | A new ticket
   2: button "Show open tickets" | Only what is still open
   3: searchbox "Search tickets" | Finds a ticket
-  4: text "Raised By" | Who sent it
+  4: table :text-is("Raised By") | Who sent it
   5: button "Rate the Fix" | Rate a resolved ticket
 ```
 
@@ -185,9 +187,9 @@ do:
   - wait: dialog "The proforma PDF prints the wrong due date"
 crop: modal
 marks:
-  1: text "Praxis Team" | An answer from Praxis
+  1: [role="dialog"] p:has-text("Praxis Team") | An answer from Praxis
   2: text "You" | Your own message
-  3: label "Reply" | Your answer
+  3: textbox "Reply" | Your answer
   4: button "Send Reply" | Sends it
 ```
 

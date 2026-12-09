@@ -392,12 +392,12 @@ marks:
 open: /
 as: serge
 do:
-  - click: button "Notifications"
+  - click: button[aria-label^="Notifications"]
   - wait: dialog "Notifications"
 crop: viewport
 sources: client/src/components/notification-bell.tsx
 marks:
-  1: button "Notifications" | The bell
+  1: button[aria-label^="Notifications"] | The bell
   2: link "View all notifications" | Every notification
 ```
 
@@ -444,6 +444,6 @@ marks:
   1: label "Search Help" | Search the whole guide
   2: button "Ask" | A short answer, with its sources
   3: region "For This Screen" | The guide for the screen you are on
-  4: region "Video Moments" | The videos filmed on this screen
-  5: link "Open Help Center" | Every chapter
+  4: link "Open Help Center" | Every chapter
+  5: [role="dialog"] button:has-text("Report a Problem") | Tell the Praxis team
 ```

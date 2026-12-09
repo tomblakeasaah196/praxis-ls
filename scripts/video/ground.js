@@ -1415,7 +1415,7 @@ async function platformClient() {
   return platform;
 }
 
-async function ensureSupportData(log = console.warn, { day = WORKSPACE_DAY, anchor = new Date(`${day}T10:00:00+01:00`) } = {}) {
+async function ensureSupportData(log = console.warn, { day = WORKSPACE_DAY, anchor = new Date(`${day}T10:00:00+01:00`), extra = [] } = {}) {
   const when = (d) => new Date(anchor.getTime() + d * 86400 * 1000).toISOString();
   const emails = ["patrick", "nadege", "brice", "carine", "serge"].map(emailOf);
   const platform = await platformClient();
@@ -1427,7 +1427,7 @@ async function ensureSupportData(log = console.warn, { day = WORKSPACE_DAY, anch
       "DELETE FROM platform.support_ticket WHERE tenant_id = $1 AND lower(raised_by_email::text) = ANY($2)",
       [tenant.tenant_id, emails.map((e) => e.toLowerCase())],
     );
-    for (const t of SUPPORT_TICKETS) {
+    for (const t of [...SUPPORT_TICKETS, ...extra]) {
       const { rows } = await platform.query(
         `INSERT INTO platform.support_ticket (tenant_id, raised_by_email, kind, title, body, status, csat, context, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ticket_id`,
@@ -1460,7 +1460,7 @@ async function ensureSupportData(log = console.warn, { day = WORKSPACE_DAY, anch
   } finally {
     await live.end();
   }
-  log(`support: ${SUPPORT_TICKETS.length} sample tickets`);
+  log(`support: ${SUPPORT_TICKETS.length + extra.length} sample tickets`);
 }
 
 /**

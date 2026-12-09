@@ -66,7 +66,7 @@ When there are more files than one page holds, a line under the filters says how
 such as "Showing up to 50 operations." Press **Next Page** for the next files, and **First Page** to come back.
 
 On a phone, press **Filters**. The filters open over the screen in four groups: **Transport**, **Place &
-Status**, **Dates** and **Results**. Press **Apply Filters**. **Reset** clears them, and **Next** and
+Status**, **Dates** and **Results**. Press **Apply Filters**. **Clear** empties them, and **Next** and
 **First** change page.
 
 ![The filters on a phone](shot:ct-filters-phone)
@@ -233,9 +233,9 @@ as: nadege
 device: desktop
 crop: [aria-label="Control Tower filters"]
 marks:
-  1: label "Transport Mode" | How the file moves
-  2: label "Date Field" | Which date From and To look at
-  3: label "Completion" | Open files only, or finished ones too
+  1: combobox "Transport Mode" | How the file moves
+  2: combobox "Date Field" | Which date From and To look at
+  3: combobox "Completion" | Open files only, or finished ones too
   4: button "Apply Filters" | Shows what you chose
   5: button "Reset" | Shows everything again
 ```
@@ -249,7 +249,7 @@ do:
   - wait: dialog "Filters"
 crop: viewport
 marks:
-  1: label "Transport Mode" | How the file moves
+  1: combobox "Transport Mode" | How the file moves
   2: button "Apply Filters" | Shows what you chose
 ```
 
@@ -258,8 +258,6 @@ open: /
 as: nadege
 device: desktop
 do:
-  - scroll: heading "Live Shipments"
-  - scroll: li > button[aria-pressed]
 crop: viewport
 marks:
   1: heading "Live Shipment Map" | Every open file that moves
@@ -275,13 +273,11 @@ device: desktop
 do:
   - click: li > button[aria-pressed]
   - wait: [aria-label^="Itinerary for"]
-  - scroll: link "Open the operations file"
 crop: viewport
 marks:
   1: [aria-label^="Itinerary for"] h2 | The file you picked
-  2: link "Open the operations file" | The whole file
-  3: button "Close itinerary" | Back to the list
-  4: button "Clear Selection" | Shows every line again
+  2: button "Close itinerary" | Back to the list
+  3: button "Clear Selection" | Shows every line again
 ```
 
 ```shot ct-not-on-map
