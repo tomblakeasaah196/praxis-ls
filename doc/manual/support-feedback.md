@@ -1,0 +1,207 @@
+---
+title: Support & Feedback
+area: support
+summary: Report a problem to the Praxis team from any screen, follow its answer, reply and rate the fix.
+covers: client/src/features/support, client/src/features/help/help-panel.tsx, client/src/features/help/help-page.tsx, src/modules/dashboard/support
+---
+
+Support & Feedback is how anyone in your company reaches the Praxis team: something that is not working,
+a question, or an idea to make Praxis better. You report it from the screen where it happens, with a
+picture of what you see, and the team answers in the ticket. Everyone signed in can report a problem, and
+everyone sees every ticket of the company, with who raised it.
+
+Report a problem as soon as you meet it, from the screen where it happens. The sooner Praxis knows, the
+sooner it is fixed.
+
+## Report a Problem {#sf-report}
+
+**Report a Problem** is on every screen:
+
+| Where | How |
+|---|---|
+| The rail, on the left | Press **Report a Problem** |
+| Your account menu | Press your name at the top right, then **Report a Problem** |
+| Help | Press **Report a Problem** at the bottom of Help, or at the top of the [Help Center](/help) |
+| On a phone | Press your picture at the top right, then **Report a Problem**. Help, under **Quick actions**, ends with it too |
+| [Support & Feedback](/support) | Press **Report a Problem** at the top of the page |
+
+### Send a Ticket {#sf-send}
+
+1. On the screen where the problem is, press **Report a Problem**. The window opens over that screen.
+   ![Reporting a problem](shot:sf-report)
+2. Pick its **Type**:
+
+   | Type | Use it for |
+   |---|---|
+   | **Support: I need help** | A question, or something you cannot find how to do |
+   | **Bug: something's broken** | Something that does not work as it should |
+   | **Feature: I'd like an improvement** | An idea that would make your work easier |
+   | **Urgent: this is blocking us now** | Something that stops your work right now |
+   | **Billing & Account** | Your subscription, your invoices from Praxis, your company's account |
+   | **Security & Access** | Signing in, passwords, who can see what |
+   | **Data & Import** | Data that looks wrong, or an import that fails |
+   | **Communication & Notifications** | Mail, chat, calls, alerts |
+   | **Something Else** | Anything else |
+
+3. Type a **Summary**: one line that says what is wrong, such as `The proforma PDF prints the wrong due
+   date`. It needs at least three characters.
+4. In **Details**, say what happened, what you expected, and the record it happened on, such as a file
+   number.
+5. Add **Screenshots**: drag images onto the box, press **Choose a file**, or copy a picture of your
+   screen and press the clipboard button under the box (**Paste an image**), then `Ctrl+V` when it
+   reads **Press Ctrl+V now**. Up to 5 images, 10 MB
+   each. Each one shows its percentage, then **Upload complete**.
+6. Press **Send to Praxis**. **Ticket sent. Praxis answers in the ticket and in your notifications.**
+   shows for a few seconds. Press **Open** in it to go straight to your ticket.
+
+The screen you were on, and the last error Praxis met on it, are sent with the ticket, so you do not need
+to explain where you were.
+
+> **Tip:** A screenshot saves a long explanation. On Windows, `Windows+Shift+S` copies a part of the
+> screen; then press the clipboard button (**Paste an image**).
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Ticket sent. Praxis answers in the ticket and in your notifications. | Your ticket reached the Praxis team. | Nothing. Press **Open** to see it. |
+| That file is 12.4 MB. The limit here is 10.0 MB. | The image is too large. | Take a smaller screenshot, or crop it. |
+| That file type isn't accepted here: choose a file instead. | Only images can be sent: PNG, JPEG, WebP or GIF. | Send a screenshot of the document instead. |
+| No image on the clipboard. Copy one with Ctrl+C first, or choose a file. | There was no picture to paste. | Copy a picture of the screen first, then press **Paste an image** again. |
+| **Send to Praxis** cannot be pressed | The summary is shorter than three characters, or a screenshot is still uploading. | Finish the summary, or wait for **Upload complete**. |
+
+## Your Company's Tickets {#sf-tickets screen=/support}
+
+[Support & Feedback](/support) lists every ticket your company has sent, newest first, with who raised
+it. Open it from **Monitor**, then **Support & Feedback**.
+
+![Support & Feedback](shot:sf-list)
+
+| Column | What it shows |
+|---|---|
+| **Ticket** | Its summary, with the first words of its details under it |
+| **Type** | What kind of ticket it is, such as **Bug** or **Feature** |
+| **Status** | Where it is ([Statuses](#sf-statuses)) |
+| **Raised By** | Who sent it |
+| **Raised** | The day it was sent |
+| **Rating** | Your company's rating of the fix, in stars, or **Rate the Fix** once it is resolved |
+
+The four figures above the list count the tickets: **Total Tickets**, **Open** (everything not yet
+resolved or declined), **Resolved** and **Declined**. Press a figure to show only those tickets, and press
+it again to show them all. **Search tickets** finds a ticket by its summary, its details, its type or the
+person who raised it.
+
+Tickets are your company's real tickets in LIVE and in TEST alike.
+
+### Statuses {#sf-statuses}
+
+| Status | What it means | Are you told? |
+|---|---|---|
+| **New** | Sent. The Praxis team has not opened it yet | |
+| **Received** | The Praxis team has read it and it is in their queue | |
+| **In Progress** | The Praxis team is working on it | Yes: "Praxis is working on your ticket" |
+| **Resolved** | Fixed, or answered | Yes: "Your ticket is resolved" |
+| **Declined** | The Praxis team will not do it. The reason is in the ticket | Yes: "Your ticket was declined" |
+
+The person who raised the ticket is told in their notifications ([Notifications](#gs-notifications)),
+and by email or on their phone when they chose to be. Every reply from Praxis is told the same way:
+"Praxis replied to your ticket". Press the notification to open the ticket.
+
+### Read and Answer a Ticket {#sf-thread}
+
+1. Open [Support & Feedback](/support) and press a ticket. It opens over the list.
+   ![A ticket and its answers](shot:sf-thread)
+2. Read it from the top: the ticket as it was sent, then every answer, oldest first. Each message says
+   who wrote it: **Praxis Team**, **You**, or the colleague's name, with the day and time.
+3. Press a screenshot to see it full size.
+4. To answer, type in **Reply**. Add **Screenshots (optional)** the same way as in a new ticket.
+5. Press **Send Reply**. Your answer is added to the ticket and the Praxis team sees it.
+
+**No replies yet. When the Praxis team answers, it appears here, and in your notifications.** shows
+until the first answer.
+
+### Rate the Fix {#sf-rate}
+
+When a ticket is **Resolved** or **Declined**, tell the Praxis team how well it was handled. It takes
+two seconds and it tells the team what to do better.
+
+1. Press **Rate the Fix**, on the ticket's row or at the bottom of the ticket.
+2. **Rate This Resolution** opens. Press the stars, from one to five. ![Rating the fix](shot:sf-rate)
+3. Press **Submit Rating**. The stars show in **Rating**.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No tickets yet | Nobody in your company has sent a ticket. | Press **Report a Problem** to send the first. |
+| No ticket matches that | No ticket matches the figure or the words you chose. | Press **Clear Filters**. |
+| No replies yet. When the Praxis team answers, it appears here, and in your notifications. | The Praxis team has not answered yet. | Nothing. You are told when it does. |
+| Praxis replied to your ticket | A notification: the Praxis team answered. | Press it to read the answer. |
+| Praxis is working on your ticket | A notification: the ticket is **In Progress**. | Nothing. |
+| Your ticket is resolved | A notification: it is fixed or answered. | Check it, then press **Rate the Fix**. |
+| Your ticket was declined | A notification: Praxis will not do it, and says why in the ticket. | Read the reason. Reply if something is missing. |
+
+#### Related
+
+- [Help](#gs-help)
+- [Notifications](#gs-notifications)
+- [The Control Tower](#ct-overview)
+
+```shot sf-report
+open: /support
+as: brice
+do:
+  - click: main header button:has-text("Report a Problem")
+  - wait: dialog "Report a Problem"
+  - select: combobox "Type" = Bug: something's broken
+  - fill: textbox "Summary" = The container number disappears after I save a file
+  - fill: textbox "Details" = On Operations Files, I type the container number and press Save. When I open the file again, it is empty.
+crop: modal
+marks:
+  1: combobox "Type" | What kind of ticket
+  2: textbox "Summary" | One line
+  3: textbox "Details" | What happened and where
+  4: text "Screenshots" | A picture of what you see
+  5: button "Send to Praxis" | Sends it
+```
+
+```shot sf-list
+open: /support
+as: brice
+device: desktop
+crop: viewport
+marks:
+  1: main header button:has-text("Report a Problem") | A new ticket
+  2: button "Show open tickets" | Only what is still open
+  3: searchbox "Search tickets" | Finds a ticket
+  4: table :text-is("Raised By") | Who sent it
+  5: button "Rate the Fix" | Rate a resolved ticket
+```
+
+```shot sf-thread
+open: /support
+as: brice
+device: desktop
+do:
+  - click: text "The proforma PDF prints the wrong due date"
+  - wait: dialog "The proforma PDF prints the wrong due date"
+crop: modal
+marks:
+  1: [role="dialog"] p:has-text("Praxis Team") | An answer from Praxis
+  2: text "You" | Your own message
+  3: textbox "Reply" | Your answer
+  4: button "Send Reply" | Sends it
+```
+
+```shot sf-rate
+open: /support
+as: brice
+do:
+  - click: button "Rate the Fix"
+  - wait: dialog "Rate This Resolution"
+  - click: button "4 stars"
+crop: modal
+marks:
+  1: button "5 stars" | One to five stars
+  2: button "Submit Rating" | Saves it
+```

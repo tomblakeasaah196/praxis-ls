@@ -85,14 +85,36 @@ async function get(id) {
   };
 }
 
+/**
+ * The status moves the person who raised the ticket is told about (owner's
+ * decision, 09/12/2026): work has started, it is fixed, or it will not be
+ * done. Until then only a written reply notified anyone, so a ticket moved to
+ * SHIPPED with no reply left its raiser waiting on a problem already fixed.
+ * NEW and TRIAGED are Praxis's own sorting and stay quiet. The words are the
+ * ones the tenant's screen uses (SHIPPED reads "Resolved" there).
+ */
+const STATUS_NOTICE = {
+  IN_PROGRESS: { title: "Praxis is working on your ticket", body: "We have started on it." },
+  SHIPPED: { title: "Your ticket is resolved", body: "Open it to see the fix, and rate it." },
+  DECLINED: { title: "Your ticket was declined", body: "Open it to read why." },
+};
+
 async function setStatus(id, status, actorId) {
   if (!STATUSES.includes(status)) { const e = new Error("invalid status"); e.status = 422; throw e; }
+  const { rows: before } = await platformDb.query(
+    "SELECT status FROM platform.support_ticket WHERE ticket_id = $1",
+    [id],
+  );
   const { rows } = await platformDb.query(
     "UPDATE platform.support_ticket SET status = $2 WHERE ticket_id = $1 RETURNING *",
     [id, status],
   );
   if (!rows[0]) { const e = new Error("ticket not found"); e.status = 404; throw e; }
   await audit(actorId, rows[0].tenant_id, "support.status_changed", id, { status });
+  const notice = STATUS_NOTICE[status];
+  if (notice && before[0] && before[0].status !== status) {
+    await notifyRaiser(rows[0], `${rows[0].title}. ${notice.body}`, notice.title);
+  }
   return rows[0];
 }
 
@@ -145,7 +167,7 @@ async function reply(id, { body, isInternal = false, attachmentIds = null, autho
  * to help. The reply row and the audit are the record; the notification is the
  * courtesy.
  */
-async function notifyRaiser(ticket, body) {
+async function notifyRaiser(ticket, body, title = "Praxis replied to your ticket") {
   if (!ticket.raised_by_email) return;
   try {
     const { rows } = await platformDb.query(
@@ -170,7 +192,7 @@ async function notifyRaiser(ticket, body) {
       if (!user) return;
       await notifications.notify(client, {
         userId: user.user_id,
-        title: "Praxis replied to your ticket",
+        title,
         body: excerpt,
         entityRef: `support_ticket:${ticket.ticket_id}`,
         category: "comms",

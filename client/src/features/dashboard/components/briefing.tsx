@@ -12,6 +12,7 @@
  * awaiting approval": a briefing lists what needs doing, not what does not.
  */
 import { AccessLink } from "@/components/ui/access-link";
+import { tr } from "@/lib/i18n";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
@@ -82,8 +83,10 @@ export function Briefing({
         </svg>
       </span>
       <div className="min-w-0">
+        {/* "Briefing", not "Praxis briefing": the vendor's name does not
+            belong on a white-label tenant's front screen (09/12/2026). */}
         <h2 className="text-micro uppercase text-muted-foreground">
-          Praxis briefing
+          {tr("Briefing")}
         </h2>
         {facts.length ? (
           <ul className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1.5">

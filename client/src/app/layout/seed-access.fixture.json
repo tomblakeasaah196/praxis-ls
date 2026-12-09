@@ -232,6 +232,7 @@
       "MOD-64V",
       "MOD-65",
       "MOD-66",
+      "MOD-74",
       "MOD-78"
     ],
     "groups": [
@@ -244,6 +245,7 @@
     "byGroup": {
       "monitor": [
         "MOD-00A",
+        "MOD-74",
         "MOD-78",
         "MOD-64T",
         "MOD-64C",
@@ -358,6 +360,7 @@
       "MOD-64V",
       "MOD-65",
       "MOD-66",
+      "MOD-74",
       "MOD-78"
     ],
     "groups": [
@@ -371,6 +374,7 @@
     "byGroup": {
       "monitor": [
         "MOD-00A",
+        "MOD-74",
         "MOD-78",
         "MOD-64T",
         "MOD-64V",

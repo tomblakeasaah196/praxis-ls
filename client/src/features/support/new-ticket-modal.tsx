@@ -1,5 +1,7 @@
 /**
- * "Raise a ticket" — the tenant→Praxis entry point (PRD §11.2).
+ * "Report a Problem" — the tenant→Praxis entry point (PRD §11.2). One name
+ * on every door (rail, account menu, page, Help), owner's decision of
+ * 09/12/2026: "Feedback" did not read as the way to report a bug.
  *
  * LIVES OUTSIDE the Support page on purpose: the icon rail and the touch
  * cluster open it from ANY screen (the whole point of the revamp — feedback
@@ -161,8 +163,8 @@ export function NewTicketModal({
     <Modal
       open
       onClose={onClose}
-      title={tr("Raise a ticket")}
-      description="Reach the Praxis team directly: ask for help, report a bug, or request a feature."
+      title={tr("Report a Problem")}
+      description="Reach the Praxis team directly: report something that is not working, ask for help, or suggest an improvement. The screen you were on is sent with it."
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Type")} required>
@@ -198,7 +200,7 @@ export function NewTicketModal({
           onPick={cappedPick}
           accept="image/png,image/jpeg,image/webp,image/gif"
           label={tr("Screenshots")}
-          hint={`Show us the screen — up to ${MAX_SCREENSHOTS} images, 10 MB each.`}
+          hint={`Up to ${MAX_SCREENSHOTS} images, 10 MB each.`}
           multiple
           disabled={upload.items.length >= MAX_SCREENSHOTS}
           onPaste

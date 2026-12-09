@@ -12,6 +12,7 @@
  */
 import { useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
+import { tr } from "@/lib/i18n";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -46,6 +47,8 @@ export function TowerHero({
   const subline = [
     showFiles &&
       `${activeFiles} operations file${activeFiles === 1 ? "" : "s"} in motion.`,
+    // The reader's own approvals since 09/12/2026 (the server counts only
+    // tasks for their roles, themselves and their modules).
     showApprovals && `${approvals} awaiting your approval.`,
   ]
     .filter(Boolean)
@@ -82,16 +85,18 @@ export function TowerHero({
 
       {/* Each button only for someone who can open where it goes. Both were
           drawn for every role, so a warehouse clerk's first screen offered
-          "New invoice" and answered with a refusal. */}
+          "New invoice" and answered with a refusal. Named for where they go
+          (09/12/2026): they open the lists, and were called "New operations
+          file" and "New invoice", which promised a form they never opened. */}
       <div className="flex flex-wrap gap-2">
         {canOpen("/operations/files") && (
           <Button onClick={() => navigate("/operations/files")}>
-            New operations file
+            {tr("Operations Files")}
           </Button>
         )}
         {canOpen("/finance/invoices") && (
           <Button variant="outline" onClick={() => navigate("/finance/invoices")}>
-            New invoice
+            {tr("Invoices")}
           </Button>
         )}
       </div>

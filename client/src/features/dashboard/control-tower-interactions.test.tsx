@@ -273,7 +273,7 @@ describe("selecting a file", () => {
       await screen.findByRole("button", { name: /close itinerary/i }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Live shipments" }),
+      await screen.findByRole("heading", { name: "Live Shipments" }),
     ).toBeInTheDocument();
   });
 
@@ -297,7 +297,7 @@ describe("selecting a file", () => {
     });
     await user.click(clear);
     expect(
-      await screen.findByRole("heading", { name: "Live shipments" }),
+      await screen.findByRole("heading", { name: "Live Shipments" }),
     ).toBeInTheDocument();
   });
 });
@@ -317,7 +317,7 @@ describe("the map's own semantics", () => {
     renderTower([UNRESOLVED_FILE]);
     // Nothing plottable, so the map says so rather than inventing a lane.
     expect(
-      await screen.findByText(/need a verified origin and destination/),
+      await screen.findByText(/needs a verified origin and destination/),
     ).toBeInTheDocument();
   });
 
@@ -341,7 +341,7 @@ describe("the map's own semantics", () => {
     );
     // …and moving is not choosing: the list is still there.
     expect(
-      screen.getByRole("heading", { name: "Live shipments" }),
+      screen.getByRole("heading", { name: "Live Shipments" }),
     ).toBeInTheDocument();
   });
 
@@ -365,7 +365,7 @@ describe("the map's own semantics", () => {
     await screen.findByRole("heading", { name: "SBX-OPS-2026-0142" });
     await user.keyboard("{Escape}");
     expect(
-      await screen.findByRole("heading", { name: "Live shipments" }),
+      await screen.findByRole("heading", { name: "Live Shipments" }),
     ).toBeInTheDocument();
   });
 
@@ -429,7 +429,7 @@ describe("full screen", () => {
   it("enters and exits, and says which state it is in", async () => {
     const user = userEvent.setup();
     renderTower();
-    const enter = await screen.findByRole("button", { name: "Full screen" });
+    const enter = await screen.findByRole("button", { name: "Full Screen" });
     expect(enter).toHaveAttribute("aria-pressed", "false");
     await user.click(enter);
 
@@ -442,7 +442,7 @@ describe("full screen", () => {
     ).toBeInTheDocument();
 
     await user.click(
-      within(dialog).getByRole("button", { name: "Exit full screen" }),
+      within(dialog).getByRole("button", { name: "Exit Full Screen" }),
     );
     expect(
       screen.queryByRole("dialog", { name: /full screen/i }),
@@ -456,7 +456,7 @@ describe("full screen", () => {
       await screen.findByRole("button", { name: /SBX-OPS-2026-0142/ }),
     );
     await user.click(
-      await screen.findByRole("button", { name: "Full screen" }),
+      await screen.findByRole("button", { name: "Full Screen" }),
     );
     await screen.findByRole("dialog", { name: /full screen/i });
 
@@ -491,7 +491,7 @@ describe("full screen", () => {
  */
 describe("the overlays cover the app and fit inside it", () => {
   const overlays: [string, RegExp, RegExp][] = [
-    ["full screen", /^Full screen$/, /full screen/i],
+    ["full screen", /^Full Screen$/, /full screen/i],
     ["meeting view", /meeting view/i, /operations meeting/i],
   ];
 
@@ -600,7 +600,7 @@ describe("meeting view", () => {
     expect(within(dialog).getByText(/facility only/)).toBeInTheDocument();
     // Read-only is stated, not implied: the person driving a projector is talking,
     // not watching their cursor.
-    expect(within(dialog).getByText("Read-only view")).toBeInTheDocument();
+    expect(within(dialog).getByText("Read-Only View")).toBeInTheDocument();
   });
 
   it("says what is filtered, so the room knows what it is looking at", async () => {
@@ -661,7 +661,7 @@ describe("what is not on the map", () => {
     renderTower([SEA_FILE, WAREHOUSE_FILE, UNRESOLVED_FILE]);
     // Scoped to the panel's own landmark: both files also appear in the live
     // shipments list above it, so an unscoped query reads the wrong panel's order.
-    const panel = await screen.findByRole("region", { name: "Not on the map" });
+    const panel = await screen.findByRole("region", { name: "Not on the Map" });
     expect(await within(panel).findByText("1 to fix")).toBeInTheDocument();
     // The unresolved file is an exception to fix; the warehouse is a note.
     const rows = within(panel).getAllByRole("button", {
@@ -672,16 +672,16 @@ describe("what is not on the map", () => {
 
   it("is absent when everything is drawable", async () => {
     renderTower([SEA_FILE]);
-    await screen.findByRole("heading", { name: "Live shipments" });
+    await screen.findByRole("heading", { name: "Live Shipments" });
     expect(
-      screen.queryByRole("region", { name: "Not on the map" }),
+      screen.queryByRole("region", { name: "Not on the Map" }),
     ).not.toBeInTheDocument();
   });
 
   it("selecting from it opens the same itinerary panel", async () => {
     const user = userEvent.setup();
     renderTower([SEA_FILE, WAREHOUSE_FILE]);
-    const panel = await screen.findByRole("region", { name: "Not on the map" });
+    const panel = await screen.findByRole("region", { name: "Not on the Map" });
     await user.click(
       within(panel).getByRole("button", { name: /SBX-OPS-2026-0300/ }),
     );

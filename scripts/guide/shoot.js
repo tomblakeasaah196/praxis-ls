@@ -500,6 +500,8 @@ async function main() {
     // A filming leaves replies, reactions and a sent summary behind; a picture shows the sample as seeded.
     await ground.resetCommsTakes(console.warn);
     await ground.ensureCommsData(console.warn);
+    // Support & Feedback's sample tickets, put back as seeded (a take may have added a reply or a rating).
+    await ground.ensureSupportData(console.warn);
     // Praxis AI's conversations: real reads of the TEST data, the model's side scripted (scripts/video/ai-ground.js).
     if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
   }

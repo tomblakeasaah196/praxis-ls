@@ -19,6 +19,7 @@
  * because one is a thing to fix and the other is a thing to note.
  */
 import { AccessLink } from "@/components/ui/access-link";
+import { tr } from "@/lib/i18n";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
@@ -112,13 +113,13 @@ export function OperationalActivityPanel({
     // panels are separate destinations rather than one undifferentiated blob.
     <Card
       role="region"
-      aria-label="Not on the map"
+      aria-label={tr("Not on the Map")}
       className="flex min-w-0 flex-col"
     >
       <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-title font-semibold leading-none tracking-tight">
-            Not on the map
+            {tr("Not on the Map")}
           </h2>
           <p className="mt-1 text-micro normal-case text-muted-foreground">
             Facility work, and files whose location is not verified yet.

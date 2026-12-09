@@ -1,0 +1,32 @@
+{
+  "sf-list": {
+    "spec": "d47ddc88c9ff6eb6",
+    "source": "162043542b9881b3",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "sf-rate": {
+    "spec": "bbc5941321fb8f51",
+    "source": "162043542b9881b3",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "sf-report": {
+    "spec": "68953e6fa861b9fc",
+    "source": "162043542b9881b3",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "sf-thread": {
+    "spec": "4e49c59d427ac2af",
+    "source": "162043542b9881b3",
+    "devices": [
+      "desktop"
+    ]
+  }
+}

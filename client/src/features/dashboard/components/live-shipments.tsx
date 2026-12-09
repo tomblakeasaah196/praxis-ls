@@ -12,6 +12,7 @@
  * and "not started" are different facts and a 0%-width bar asserts the wrong one.
  */
 import { Card } from "@/components/ui/card";
+import { tr } from "@/lib/i18n";
 import { EmptyState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
@@ -142,10 +143,12 @@ export function LiveShipments({
     <Card className="flex min-w-0 flex-col">
       <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
         <h2 className="text-title font-semibold leading-none tracking-tight">
-          Live shipments
+          {tr("Live Shipments")}
         </h2>
+        {/* The files on this page of the list: the hero's count is every open
+            file, so this one says "shown" rather than "active". */}
         <Pill tone={shipments.length ? "ok" : "mute"}>
-          {`${shipments.length} active`}
+          {`${shipments.length} shown`}
         </Pill>
       </div>
       {shipments.length ? (
@@ -169,7 +172,7 @@ export function LiveShipments({
         <div className="p-4">
           <EmptyState
             title="No live shipments"
-            hint="Create an operations file to start tracking one."
+            hint="Open operations files appear here. If filters are set, press Reset."
             className="border-0 p-6"
           />
         </div>

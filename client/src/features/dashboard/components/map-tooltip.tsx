@@ -16,7 +16,6 @@
  * classic tooltip flicker, where moving toward the card leaves the lane, which
  * hides the card, which returns the hover to the lane.
  */
-import { dateFmt } from "@/lib/format";
 import { Pill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
 import { MODE_ICON, MODE_LABEL } from "../mode-icons";
@@ -94,7 +93,9 @@ export function MapTooltip({
       )}
       {eta && (
         <p className="text-micro normal-case text-muted-foreground">
-          Due {dateFmt(eta)}
+          {/* Already a date as the reader reads it (model.ts formats it once);
+              formatting it again turned a French "27 juil. 2026" into "—". */}
+          Due {eta}
         </p>
       )}
 
