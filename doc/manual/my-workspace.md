@@ -22,7 +22,7 @@ your job, rather than the work of one department. My Workspace is one of them.
 | [My Workspace](/workspace) | Your own work and your own account: this chapter |
 | [Praxis AI](/ai) | Ask the assistant about your company's work, in your own words |
 | [Smart Comms](/comms) | Chat with your colleagues: direct messages and groups, with files and voice notes |
-| [Support & Feedback](/support) | Ask for help with Praxis, or tell us what would make it better |
+| [Support & Feedback](/support) | Report a problem to the Praxis team, follow its answer and rate the fix |
 
 An area your company has not given you does not appear in the row. On a phone, press **Monitor** in the
 bar at the bottom, then the area you want ([On a Phone](#gs-find-your-way-phone)).

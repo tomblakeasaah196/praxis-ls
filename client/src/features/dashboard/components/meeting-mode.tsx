@@ -129,7 +129,7 @@ export function MeetingMode({
             aria-pressed={auto}
             onClick={() => setAuto((v) => !v)}
           >
-            {auto ? "Pause auto-refresh" : "Auto-refresh every 2 min"}
+            {auto ? tr("Pause Auto-Refresh") : tr("Auto-Refresh Every 2 Min")}
           </Button>
           <Button
             type="button"
@@ -140,7 +140,7 @@ export function MeetingMode({
               setRefreshedAt(new Date());
             }}
           >
-            Refresh now
+            {tr("Refresh Now")}
           </Button>
           <Button ref={closeRef} type="button" size="sm" onClick={onClose}>
             {tr("Exit Meeting View")}

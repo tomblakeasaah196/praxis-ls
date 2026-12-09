@@ -816,6 +816,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 |---|---|---|---|---|
 | Getting Started | PR 1 | PR 1 | `p1-first-steps`, `p2-secure-sign-in` (re-filmed 07/12/2026, moments added) | |
 | My Workspace | PR 761 | PR 761 | to come: Part 1 (Today, Tasks, Calendar, Analytics), Part 2 (My HR, My Signature, Notifications); My Security links `p2-secure-sign-in` | 08/12/2026 |
+| Control Tower | `control-tower.md` | 11 pictures | Part 1 of the Monitor videos | 09/12/2026 |
 | Smart Comms | `smart-comms.md` | 13 pictures | `sc1-chat-and-calls` (Chat and Calls), `sc2-mail-and-setup` (Mail, Client Inbox and Email Setup) | 09/12/2026 |
 | Sales & CRM | | | | |
 | Commercial | | | | |
@@ -831,7 +832,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Governance & Security | | | | |
 | AI Control | | | | |
 | Settings & Admin | | | | |
-| Support & Feedback | | | | |
+| Support & Feedback | `support-feedback.md` | 4 pictures | Part 2 of the Monitor videos | 09/12/2026 |
 
 ## 14 · Found while writing PR 0
 
@@ -947,3 +948,8 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   and client messages (`ensureCommsData`) and Josiane Ekambi, the administrator who runs the company's
   mail. Its mailboxes point at an invented mail host, so `ground.steady()` marks them connected again
   before each picture: on a filming copy every scheduled sync of them fails. Two videos follow.
+- 09/12/2026 · JBS Praxis with the Monitor chat · Control Tower and Support & Feedback chapters. Decided in
+  its questions: Support & Feedback opens for everyone signed in and lists every ticket of the company with
+  who raised it; the statuses read New, Received, In Progress, Resolved and Declined; the raiser is told of
+  In Progress, Resolved, Declined and every reply; one name, **Report a Problem**, on every door, Help
+  included; the hero's approvals are the reader's own; two videos, one per area.

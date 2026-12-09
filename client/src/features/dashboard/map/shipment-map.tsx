@@ -638,7 +638,7 @@ export function ShipmentMap({
             variant="ghost"
             onClick={() => onSelect(null)}
           >
-            Clear selection
+            {tr("Clear Selection")}
           </Button>
         )}
         {!presenting && (
@@ -650,7 +650,7 @@ export function ShipmentMap({
             aria-pressed={fullScreen}
             onClick={() => setFullScreen((v) => !v)}
           >
-            {fullScreen ? "Exit full screen" : "Full screen"}
+            {fullScreen ? tr("Exit Full Screen") : tr("Full Screen")}
           </Button>
         )}
       </div>

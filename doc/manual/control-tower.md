@@ -1,0 +1,349 @@
+---
+title: Control Tower
+area: tower
+summary: Your home screen: the files in motion on a map, the ones that need a location, your headline figures, your briefing and Meeting View.
+covers: client/src/features/dashboard, src/modules/dashboard/dashboard
+---
+
+The Control Tower is the first screen you see after you sign in. It shows your operations network at a
+glance: every open operations file on a map and in a list, the files that cannot be drawn yet, your
+headline figures, what is waiting on you, and your latest actions. Operations teams run their morning
+meeting from it; everyone else uses it as a home page.
+
+What you see depends on what your company gave you access to: a figure, a button or a panel about a
+module you cannot open is not shown.
+
+## Your Network {#ct-overview screen=/}
+
+The top of the screen greets you and says which data you are looking at: **live** in LIVE, **test** in
+TEST ([LIVE and TEST](#gs-live-test)).
+
+![The top of the Control Tower](shot:ct-overview)
+
+| Part | What it shows |
+|---|---|
+| The greeting | Good morning, good afternoon or good evening, with your first name |
+| Your network, live or test | Which data the screen shows. In TEST the word is orange |
+| The line under it | How many operations files are in motion, and how many tasks are awaiting your approval. Each count shows only when you can open what it counts. The approvals are your own: the ones waiting for your role, for you by name, or for a module you approve |
+| **Operations Files** | Opens [Operations · Files](/operations/files), the full list |
+| **Invoices** | Opens [Finance · Invoices](/finance/invoices) |
+| **Meeting View** | The tower full screen, for a meeting ([Meeting View](#ct-meeting-view)) |
+
+A card may ask you to add a passkey, a quicker way to sign in. Press **Not now** to hide it, or follow it
+([Quicker Ways In](#gs-quicker-ways)).
+
+On a phone, the top of the screen is the same, and the filters fold into one line under it.
+
+![The top of the Control Tower on a phone](shot:ct-overview-phone)
+
+## Filter Operations {#ct-filters screen=/}
+
+The filters decide which operations files the map and **Live Shipments** show. They do not change the
+count at the top, which is always every file in motion.
+
+![The filters](shot:ct-filters)
+
+| Filter | What it does |
+|---|---|
+| **Transport Mode** | **All Modes**, **Air**, **Sea**, **Land**, **Rail**, or **No Transport** for work that moves nothing, such as warehousing or customs brokerage |
+| **Territory** | A country code, such as `CM` |
+| **Service Type** | One of your company's service types, or **All Service Types** |
+| **Date Field** | Which date **From** and **To** look at: **Created Date**, **Updated Date**, **Planned Arrival** or **Planned Delivery** |
+| **From** and **To** | The window of dates, day first, such as `01/12/2026` |
+| **Layer** | **Everything**, **On the Move** (files with a route to draw) or **At a Facility** (work done in one place) |
+| **Location** | **Any Location**, **Verified Only**, or **Needs a Location** for files whose place is not verified yet |
+| **Completion** | **Open Only**, or **Include Completed** to bring back finished files |
+| **Page Size** | How many files one page shows: 25, 50 or 100 rows |
+
+### Filter the Tower {#ct-filter}
+
+1. Change one filter or several. Nothing moves yet.
+2. Press **Apply Filters**. The map and the list change. The filters you set show as small labels beside
+   **Filter Operations**, such as **Sea** or **Including Completed**.
+3. To show everything again, press **Reset**.
+
+When there are more files than one page holds, a line under the filters says how many a page shows,
+such as "Showing up to 50 operations." Press **Next Page** for the next files, and **First Page** to come back.
+
+On a phone, press **Filters**. The filters open over the screen in four groups: **Transport**, **Place &
+Status**, **Dates** and **Results**. Press **Apply Filters**. **Reset** clears them, and **Next** and
+**First** change page.
+
+![The filters on a phone](shot:ct-filters-phone)
+
+## Live Shipment Map {#ct-map screen=/}
+
+The map draws every open file that moves: a line per leg, from where it starts to where it goes, coloured
+by how it travels. **Live Shipments**, beside it, lists the same files.
+
+![The map and Live Shipments](shot:ct-map)
+
+| Part | What it shows |
+|---|---|
+| **Live Shipment Map** | Under the title, how many legs are drawn across how many open files |
+| The lines | One per leg. Sea, road, air and rail each have their own colour and icon in the legend under the map |
+| A marker | A place. Its shape is the kind of place: a ship for a seaport, a plane for an airport, rooftops for a city, a warehouse for a terminal or a depot |
+| A hollow marker | A point near the real address, used as a stand-in on the map. The file keeps the exact address |
+| **Updated** | When the map was last read. It reads again by itself |
+| **Full Screen** | The map alone, over the whole screen. Press **Exit Full Screen** or `Esc` to come back |
+| **Live Shipments** | The open files on this page, with how many are shown beside the title, such as "12 shown" |
+
+Each row of **Live Shipments** shows the file's reference and status, the client, the route from one
+place to another, the stage it is at and when it is due, and a bar of its milestones done.
+
+> **Tip:** With the map selected, move between files with the arrow keys and press `Enter` to open one.
+
+### Follow One File {#ct-itinerary}
+
+1. Press a file in **Live Shipments**, or its line on the map. The map zooms to it and the other lines
+   fade. **1 selected** shows under the map's title.
+2. Its itinerary opens in place of the list: each leg, from where to where, with its dates, who carries
+   it and its notes. ![One file's itinerary](shot:ct-itinerary)
+3. To see the whole file, press **Open the operations file**.
+4. To go back to the list, press **Close**, **Clear Selection** or `Esc`.
+
+When a leg has no verified place, the itinerary says so: "One leg has no verified location, so it is
+not drawn on the map." Fix the place in the file.
+
+## Not on the Map {#ct-not-on-map screen=/}
+
+Some open files cannot be drawn: work done in one place, such as warehousing, customs brokerage or
+business representation, and files whose place is not verified yet. They are listed under the map
+instead, so nothing open is missed.
+
+![Files that are not on the map](shot:ct-not-on-map)
+
+| Part | What it shows |
+|---|---|
+| A file | Its reference, its service, the facility and the stage it is at |
+| **Needs a Location** | The file names a place that is not verified, so it cannot be drawn. These come first |
+| A count, such as "3 to fix" | How many files need a location |
+| **Fix locations in Operations** | Opens [Operations · Files](/operations/files) to verify them |
+
+Press a file to select it on the map, as in [Follow One File](#ct-itinerary). When every open file can be
+drawn, the panel is not shown.
+
+## Your KPI Band {#ct-kpi-band screen=/}
+
+Four headline figures sit under the map, chosen for your role. Press one to see what it counts.
+
+![Your KPI band](shot:ct-kpi-band)
+
+1. Press a figure. A window opens with the figures behind it and a table of what it counts.
+2. Press the button at the bottom of the window to open the full list, when you can open it.
+
+### Choose Your Four Figures {#ct-kpi-edit}
+
+1. Press **Edit Tiles** under the figures. **Your KPI Band** opens. ![Choosing your figures](shot:ct-kpi-picker)
+2. Your four places are at the top, left to right. Press `←` or `→` to move a figure, and `✕` to take it
+   out.
+3. Type in **Search metrics…** to find a figure, and press it to add it.
+4. Press **Apply**. The band changes for you only.
+
+**Restore Role Default** puts back the figures chosen for your role. **Clear My Choice** forgets yours.
+A figure marked **Locked by your role** cannot be taken out. Only figures your role can read are offered.
+
+## Briefing {#ct-briefing screen=/}
+
+**Briefing**, under your figures, is what is waiting: active operations files, what awaits approval,
+open compliance flags and unposted journals. Each is a link to its list, and shows only when there is
+something to count and you can open the list. **Nothing is waiting on you.** shows when there is
+nothing.
+
+## Applications {#ct-applications screen=/}
+
+**Applications** holds a card for each area you can open. Press a card to open the area, or a page
+named on it to go straight there. **More** shows the rest, and **Less** hides them again. **Browse
+everything** opens search ([Search With ⌘K](#gs-search)).
+
+![Briefing and Applications](shot:ct-briefing)
+
+## Recent Activity {#ct-recent-activity screen=/}
+
+**Recent Activity** is your own latest actions in Praxis: what you created, changed, approved or
+exported. Use the arrows under it to see older ones. **No activity yet** shows until you have done
+something.
+
+## Meeting View {#ct-meeting-view screen=/}
+
+Meeting View shows the tower full screen for a meeting: the map large, the headline counts above it and
+nothing to click by mistake.
+
+1. Press **Meeting View**. **Operations Meeting** opens over the screen. ![Meeting View](shot:ct-meeting)
+2. Read the counts across the top: **Active Files**, **Moving**, **At a Facility**, **Need a Location** and,
+   when you can open the approvals, **Approvals Waiting**. The filters you set are shown in one line.
+3. Press a file's line on the map to show its itinerary beside it.
+4. Press **Auto-Refresh Every 2 Min** to keep the screen current through the meeting, and **Pause
+   Auto-Refresh** to stop. **Refresh Now** reads it again at once.
+5. Press **Exit Meeting View** or `Esc` to come back.
+
+**Read-Only View** at the bottom means nothing can be changed from Meeting View.
+
+## Getting Started {#ct-getting-started screen=/}
+
+In LIVE, before your company's first operations file, the map and the list have nothing to show. A
+**Getting started** list takes their place: the steps that get your workspace ready, each marked **Done**
+or **To do**. Press a step to do it. The list goes away once the first file is open. TEST has its sample
+data from the start.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No live shipments | No open file matches the filters. | Press **Reset**. |
+| No routes to plot | None of the files shown has a route to draw. | Look under the map, or press **Reset**. |
+| No structured itinerary | The file has no legs yet. | Press **Open the operations file** and add its legs. |
+| Everything is on the map | Every open file's places are verified. | Nothing. |
+| Nothing is waiting on you. | No count in your briefing. | Nothing. |
+| No activity yet | You have not done anything in Praxis yet. | Nothing. |
+| Test data: the Control Tower is in TEST. | You are in TEST: the files are sample data. | Switch to LIVE for your real work ([LIVE and TEST](#gs-live-test)). |
+| N hidden | Some figures you chose are not available here. | Press **Edit Tiles** to choose others. |
+
+#### Related
+
+- [Operations · Files](/operations/files)
+- [Report a Problem](#sf-report)
+- [LIVE and TEST](#gs-live-test)
+
+```shot ct-overview
+open: /
+as: nadege
+device: desktop
+crop: viewport
+marks:
+  1: h1 | Your network, and what is in motion
+  2: button "Operations Files" | The full list of files
+  3: [aria-label="Control Tower filters"] | Narrow what the tower shows
+  4: button "Meeting View" | The tower for a meeting
+```
+
+```shot ct-overview-phone
+open: /
+as: nadege
+device: phone
+crop: viewport
+marks:
+  1: h1 | Your network, and what is in motion
+  2: [aria-label="Control Tower filters summary"] | The filters, in one line
+```
+
+```shot ct-filters
+open: /
+as: nadege
+device: desktop
+crop: [aria-label="Control Tower filters"]
+marks:
+  1: label "Transport Mode" | How the file moves
+  2: label "Date Field" | Which date From and To look at
+  3: label "Completion" | Open files only, or finished ones too
+  4: button "Apply Filters" | Shows what you chose
+  5: button "Reset" | Shows everything again
+```
+
+```shot ct-filters-phone
+open: /
+as: nadege
+device: phone
+do:
+  - click: [aria-label="Control Tower filters summary"] button[aria-haspopup="dialog"]
+  - wait: dialog "Filters"
+crop: viewport
+marks:
+  1: label "Transport Mode" | How the file moves
+  2: button "Apply Filters" | Shows what you chose
+```
+
+```shot ct-map
+open: /
+as: nadege
+device: desktop
+do:
+  - scroll: heading "Live Shipments"
+  - scroll: li > button[aria-pressed]
+crop: viewport
+marks:
+  1: heading "Live Shipment Map" | Every open file that moves
+  2: button "Full Screen" | The map alone, full screen
+  3: heading "Live Shipments" | The same files, as a list
+  4: li > button[aria-pressed] | Press a file to follow it
+```
+
+```shot ct-itinerary
+open: /
+as: nadege
+device: desktop
+do:
+  - click: li > button[aria-pressed]
+  - wait: [aria-label^="Itinerary for"]
+  - scroll: link "Open the operations file"
+crop: viewport
+marks:
+  1: [aria-label^="Itinerary for"] h2 | The file you picked
+  2: link "Open the operations file" | The whole file
+  3: button "Close itinerary" | Back to the list
+  4: button "Clear Selection" | Shows every line again
+```
+
+```shot ct-not-on-map
+open: /
+as: nadege
+device: desktop
+do:
+  - scroll: region "Not on the Map"
+crop: [aria-label="Not on the Map"]
+marks:
+  1: heading "Not on the Map" | Open files with no route to draw
+```
+
+```shot ct-kpi-band
+open: /
+as: nadege
+device: desktop
+do:
+  - scroll: button "Edit Tiles"
+crop: section[aria-label="Headline metrics"]
+marks:
+  1: section[aria-label="Headline metrics"] button[aria-haspopup="dialog"] | Press a figure for what it counts
+  2: button "Edit Tiles" | Choose your four figures
+```
+
+```shot ct-kpi-picker
+open: /
+as: nadege
+device: desktop
+do:
+  - click: button "Edit Tiles"
+  - wait: dialog "Your KPI Band"
+crop: modal
+marks:
+  1: input[placeholder^="Search metrics"] | Find a figure
+  2: button "Restore Role Default" | Your role's figures
+  3: button "Apply" | Saves your choice
+```
+
+```shot ct-briefing
+open: /
+as: nadege
+device: desktop
+do:
+  - scroll: [id="ct-apps"]
+crop: viewport
+marks:
+  1: heading "Briefing" | What is waiting
+  2: [id="ct-apps"] | An area per card
+```
+
+```shot ct-meeting
+open: /
+as: nadege
+device: desktop
+do:
+  - click: button "Meeting View"
+  - wait: button "Exit Meeting View"
+crop: viewport
+marks:
+  1: heading "Operations Meeting" | The tower for a meeting
+  2: button "Auto-Refresh Every 2 Min" | Keeps it current
+  3: button "Refresh Now" | Reads it again at once
+  4: button "Exit Meeting View" | Back to the tower
+```

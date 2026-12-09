@@ -116,13 +116,13 @@ company gave you access to: an area you cannot open is not shown.
 |---|---|
 | The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact** |
 | The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Finance** |
-| The rail | On the left: back and forward, the areas you keep at hand, **Search**, **Feedback**, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
+| The rail | On the left: back and forward, the areas you keep at hand, **Report a Problem**, **Search**, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
 | **Search** | Finds any page, record or action ([Search With ⌘K](#gs-search)) |
 | **Clock In** | Records the start of your working day, when your company uses it |
 | **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
 | **FR** | Shows Praxis in French. Press **EN** to come back to English |
 | **Notifications** | What happened that concerns you ([Notifications](#gs-notifications)) |
-| Your name | Your account: My security, locking the screen and signing out |
+| Your name | Your account: My security, **Report a Problem**, locking the screen and signing out |
 
 [Watch: a tour of the workspace](video:p1-first-steps@04:38)
 
@@ -252,6 +252,8 @@ a step and do it at the same time.
 4. Press a screen's name in a step to open that screen. A button at the bottom of the screen takes you
    back to the step you were reading.
 5. Press **Open Help Center** for the whole guide.
+6. When something does not work, press **Report a Problem** at the bottom of Help to tell the Praxis
+   team, with a picture of the screen ([Report a Problem](#sf-report)).
 
 When your company has Praxis AI on, **Ask** sits beside **Search Help**. Type a question and press
 **Ask**, or `Enter`: the **Answer** is a few sentences written from the guide and the videos you can

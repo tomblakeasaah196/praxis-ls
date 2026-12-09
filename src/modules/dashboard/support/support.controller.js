@@ -56,7 +56,7 @@ async function namesFor(req, emails) {
   }
 }
 
-const nameOf = (names, email) => (email ? names.get(String(email).toLowerCase()) || null : null);
+const nameOf = (names, address) => (address ? names.get(String(address).toLowerCase()) || null : null);
 
 module.exports = {
   create: asyncHandler(async (req, res) =>

@@ -500,6 +500,8 @@ async function main() {
     // A filming leaves replies, reactions and a sent summary behind; a picture shows the sample as seeded.
     await ground.resetCommsTakes(console.warn);
     await ground.ensureCommsData(console.warn);
+    // Support & Feedback's sample tickets, put back as seeded (a take may have added a reply or a rating).
+    await ground.ensureSupportData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

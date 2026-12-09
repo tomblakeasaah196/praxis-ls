@@ -230,7 +230,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
               variant="outline"
               onClick={() => onChange({ ...value, cursor: null })}
             >
-              First page
+              {tr("First Page")}
             </Button>
           )}
           {page.has_more && page.next_cursor && (
@@ -240,7 +240,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
               variant="outline"
               onClick={() => onChange({ ...value, cursor: page.next_cursor })}
             >
-              Next page
+              {tr("Next Page")}
             </Button>
           )}
         </div>
