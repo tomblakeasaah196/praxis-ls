@@ -305,6 +305,21 @@ describe("actions and recents", () => {
     expect(heard).toEqual([{ prompt: "overdue invoices this month" }]);
   });
 
+  it("puts Ask Praxis AI first when what was typed is a question", async () => {
+    open(shell(["MOD-78", "MOD-51"]));
+    await type("which invoices are overdue?");
+    const groups = within(dialog()).getAllByRole("group");
+    expect(groups[0]).toHaveAccessibleName("Actions");
+    expect(within(groups[0]).getAllByRole("button")[0]).toHaveTextContent(/Ask Praxis AI about/);
+  });
+
+  it("keeps the actions last for a search that is not a question", async () => {
+    open(shell(["MOD-78", "MOD-51"]));
+    await type("invoices");
+    const groups = within(dialog()).getAllByRole("group");
+    expect(groups[groups.length - 1]).toHaveAccessibleName("Actions");
+  });
+
   it("remembers what was searched and offers it next time", async () => {
     const first = open(shell(["MOD-27"]));
     await type("devis");

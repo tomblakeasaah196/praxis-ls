@@ -74,6 +74,7 @@ import {
   PraxisMarkLarge,
 } from "@/components/ai/icons";
 import { PlusIcon } from "@/components/ui/icons";
+import { visualTablesAsText } from "@/components/ai/answer-pages";
 import { AiHistoryRail } from "./history-rail";
 import { AiRightPane, EMPTY_PANE, type PaneState } from "./right-pane";
 
@@ -189,7 +190,9 @@ export function AiWorkspace() {
     for (let i = thread.turns.length - 1; i >= 0; i--) {
       const t = thread.turns[i];
       if (t.role !== "assistant" || t.failed) continue;
-      for (const table of extractTables(t.text)) {
+      // The answer's Table page too, not only tables typed into its text: those
+      // come as data, and the panel said "No tables in this answer" beside one.
+      for (const table of [...extractTables(t.text), ...visualTablesAsText(t.visuals?.tables)]) {
         const key = `${table.title}|${table.header.join("|")}|${table.rows.length}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -437,11 +440,17 @@ export function AiWorkspace() {
                 scope={composer.scope}
                 onScope={(key) => setComposer((c) => ({ ...c, scope: key }))}
                 onOpen={(id) => {
-                  thread.openConversation(id);
-                  setPane(EMPTY_PANE);
                   // Over the page, the rail has done its job once a
                   // conversation is picked: get out of the way of it.
                   if (!railsBeside()) setLayout((l) => ({ ...l, left: false }));
+                  // The one already open is not reloaded, so the panel must
+                  // not be emptied either: nothing would fill it again, and
+                  // picking the conversation the page had reopened by itself
+                  // left its Sources and Table greyed out (found filming
+                  // Praxis AI, 09/12/2026).
+                  if (id === thread.conversationId) return;
+                  thread.openConversation(id);
+                  setPane(EMPTY_PANE);
                   setPinned(null);
                 }}
                 onNew={() => {

@@ -38,11 +38,16 @@ it. It starts a new conversation each time you open it. Your past conversations 
 
 1. On a computer, press **Praxis AI** in the bar on the left of the screen.
    On a phone, press **Quick actions**, the round button above the bar, then **Praxis AI**.
-2. You can also press `Ctrl` `K` (`⌘` `K` on a Mac), type your question, and choose
-   **Ask Praxis AI…**. The panel opens with your question already asked.
+2. You can also press `Ctrl` `K` (`⌘` `K` on a Mac) and type your question. When what you type is a
+   question, **Ask Praxis AI about** it comes first in the list: press `Enter`, and the panel opens
+   with your question already asked.
 
 The panel closes with **Close** or the `Esc` key. Opening Help closes it, and the other way round: only
 one panel is open at a time.
+
+[Watch: opening the panel](video:pa1-ask-from-any-screen@00:33)
+
+[Watch: asking from search](video:pa1-ask-from-any-screen@02:19)
 
 ### Ask a Question {#ai-drawer-ask}
 
@@ -55,6 +60,10 @@ one panel is open at a time.
 
 > **Tip:** The more exact the question, the better the answer. "Which invoices for SODECOTON are
 > overdue?" gives a shorter list than "What is overdue?".
+
+[Watch: asking a question](video:pa1-ask-from-any-screen@01:26)
+
+[Watch: Praxis AI on a phone](video:pa1-ask-from-any-screen@02:46)
 
 ## The Praxis AI Page {#ai-page screen=/ai needs="MOD-78 view"}
 
@@ -76,6 +85,8 @@ read a long answer, its tables and its drafts side by side. Open it from **Praxi
 
 On a phone, the list of conversations is hidden until you press the menu button at the top left, and
 the answer panel opens over the conversation.
+
+[Watch: the Praxis AI page](video:pa2-the-praxis-ai-page@00:31)
 
 ### Choose What Praxis Does {#ai-modes}
 
@@ -121,6 +132,8 @@ Under every answer:
 | **Ask again** | Asks the same question again, for a fresh answer |
 | **Open in canvas**, **Open the tables** | Opens the draft or the tables in the answer panel, on the Praxis AI page |
 
+[Watch: reading an answer](video:pa2-the-praxis-ai-page@01:08)
+
 ### Manage Your Conversations {#ai-manage}
 
 1. On the [Praxis AI](/ai) page, point at a conversation in the list and press its menu.
@@ -140,6 +153,8 @@ prepared but you never confirmed. Changes you did confirm are kept: they are the
 > **Important:** A conversation erased permanently cannot be brought back, by you or by your administrator.
 
 Your conversations are yours: nobody else in your company sees them in their list.
+
+[Watch: managing your conversations](video:pa2-the-praxis-ai-page@01:37)
 
 ## The Answer Panel {#ai-panel screen=/ai needs="MOD-78 view"}
 
@@ -169,24 +184,29 @@ A tab with nothing in it yet says so. **Close panel** hides the panel; **Open in
 > **Tip:** The draft uses the figures Praxis read. Check the amounts and the dates against the record
 > before you send it.
 
+[Watch: writing a draft](video:pa2-the-praxis-ai-page@02:08)
+
 ## Confirm a Change {#ai-confirm screen=/ai needs="MOD-78 create or MOD-78 edit"}
 
-Praxis can prepare a change for you, such as a purchase request, a leave request or a task. It never
+Praxis can prepare a change for you, such as a task, a calendar event or an invoice draft. It never
 makes the change itself: it fills in a card for you to check, and nothing is saved until you press
 **Confirm**. The change is made as you, with your permissions, and is recorded under your name.
 
 1. Choose **Act** as the answer mode, and say what you want done, such as
-   `Raise a purchase request for 20 rolls of stretch film at 8 500 XAF a roll for the Douala warehouse.`
+   `Create a task for me to call the customer on Friday at 10:00 about the balance on SBX-INV-0001.`
 2. Praxis answers with a card, **Praxis wants to** and the change it prepared, with the values filled in.
    ![A change waiting to be confirmed](shot:ai-confirm)
 3. Check every value. Change any that are wrong, and fill in any it could not: the card counts the
-   required fields left, and says **Ready** when there are none.
+   required fields left, and says **Ready** when there are none. A date reads day first, as everywhere
+   in Praxis.
 4. Press **Confirm**. The change is saved, and the card says so.
 
 To leave the change unmade, do nothing: an unconfirmed card changes nothing, and stays in the
 conversation until you delete it.
 
-Praxis prepares only a change your role may make. When it may not, it says so.
+Praxis prepares only a change your role may make. When it may not, it says so, and prepares nothing.
+
+[Watch: confirming a change](video:pa2-the-praxis-ai-page@02:47)
 
 #### Messages You May See
 
@@ -197,6 +217,7 @@ Praxis prepares only a change your role may make. When it may not, it says so.
 | Praxis AI is unavailable: the plan's AI spend limit for this month has been reached | Your company's plan allows no more Praxis AI this month | Ask your administrator |
 | Praxis AI is unavailable: your plan's limits could not be checked just now | Praxis could not check your plan | Try again in a minute; if it keeps happening, tell your administrator |
 | Praxis AI could not make this change: … | The change was refused, for the reason given | Correct the value it names, and press **Confirm** again |
+| Your role does not allow this. Ask your administrator if you need it. | Your role does not include this change | Ask your administrator to add it to your role |
 | Could not open that conversation. | The conversation was deleted, or the link is not yours | Choose another in the list |
 | Could not prepare the Word document. | The document could not be made | Press **Download as Word** again; if it keeps failing, use **Copy** |
 | Could not record your feedback. | Your **Good answer** or **Bad answer** was not saved | Press it again |
@@ -312,12 +333,13 @@ open: /ai
 as: serge
 device: desktop
 do:
-  - click: text "Raise a purchase request for 20 rolls of stretch film at 8 500 XAF a roll for…"
+  - click: text "Create a task for me to call the customer on Friday at 10:00 about the balance…"
   - wait: button "Confirm"
+  - scroll: text "Praxis wants to create task"
 crop: viewport
 marks:
-  1: text "Department" | A value Praxis filled in: check it
-  2: text "Requested By" | A value it left for you
-  3: text "Ready" | No required value is missing
-  4: button "Confirm" | Saves the change, as you
+  1: text "Praxis wants to create task" | The change Praxis prepared
+  2: textbox "Title *" | A value Praxis filled in: check it
+  3: textbox "Due At" | A date, day first
+  4: combobox "Priority" | A choice, filled in too
 ```

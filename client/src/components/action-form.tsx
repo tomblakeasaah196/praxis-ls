@@ -9,6 +9,8 @@
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
+import { DateTimeField } from "@/components/ui/datetime-field";
 import {
   fetchActionOptions,
   type AiActionRun,
@@ -136,6 +138,22 @@ function Field({
     );
   }
 
+  // A date reads and is typed day first, as on every other screen: the server
+  // has said which fields are dates since action-fields.js learned to, and the
+  // card drew them as a plain box showing "2026-12-11T10:00" (Praxis AI audit A29).
+  if (m.widget === "date" || m.widget === "datetime") {
+    return (
+      <div>
+        {label}
+        {m.widget === "date" ? (
+          <DateField id={id} value={str.slice(0, 10)} onChange={(iso) => onChange(iso)} />
+        ) : (
+          <DateTimeField id={id} value={str.slice(0, 16)} onChange={(iso) => onChange(iso)} />
+        )}
+      </div>
+    );
+  }
+
   if (m.widget === "boolean") {
     return (
       <div>
@@ -146,7 +164,7 @@ function Field({
           onChange={(e) => onChange(e.target.value)}
           className={inputCls}
         >
-          <option value="">—</option>
+          <option value="">Select…</option>
           <option value="true">Yes</option>
           <option value="false">No</option>
         </select>

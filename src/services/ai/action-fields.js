@@ -73,6 +73,32 @@ function humanize(key) {
 }
 
 /**
+ * How an enum value reads in the card: "IN_PROGRESS" as "In Progress", as the
+ * screens say it, never the stored code (the card showed Priority "HIGH"; Praxis
+ * AI audit A29). A value that is not a code is shown as it is.
+ */
+function optionLabel(v) {
+  const s = String(v);
+  if (!/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/.test(s)) return s;
+  // Title Case, as a status reads on the screens ("In Progress", "To Do").
+  return s.toLowerCase().split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+}
+
+/**
+ * A string pattern that is a date: "date" when it stops at the day, "datetime"
+ * when it goes on to a time (even an optional one), null when it is not a date.
+ */
+function datePattern(pattern) {
+  if (typeof pattern !== "string") return null;
+  const B = String.fromCharCode(92);
+  const day = "^" + B + "d{4}-" + B + "d{2}-" + B + "d{2}";
+  if (!pattern.startsWith(day)) return null;
+  const rest = pattern.slice(day.length);
+  if (rest === "$") return "date";
+  return /:/.test(rest) ? "datetime" : null;
+}
+
+/**
  * Per-field UI hints for one action's payload schema. Widget is `select` for
  * enums (options carried inline) and for reference fields (options fetched from
  * `ref` via /ai/options), `number` for numeric fields, else `text`.
@@ -95,7 +121,7 @@ function buildFieldMeta(schema, availableReads) {
     }
     if (prop && prop.type === "object") continue;
     if (Array.isArray(prop.enum) && prop.enum.length) {
-      meta[key] = { ...base, widget: "select", options: prop.enum.map((v) => ({ value: v, label: String(v) })) };
+      meta[key] = { ...base, widget: "select", options: prop.enum.map((v) => ({ value: v, label: optionLabel(v) })) };
     } else if (prop.type === "boolean") {
       meta[key] = { ...base, widget: "boolean" };
     } else if (prop.type === "number" || prop.type === "integer") {
@@ -111,11 +137,13 @@ function buildFieldMeta(schema, availableReads) {
     } else if (isRefField(key)) {
       const ref = resolveRef(key, availableReads);
       meta[key] = ref ? { ...base, widget: "select", ref } : { ...base, widget: "text" };
-    } else if (prop.format === "date" || prop.format === "date-time") {
+    } else if (prop.format === "date" || prop.format === "date-time" || datePattern(prop.pattern)) {
       // A real date input, now that the schema says so. Previously every date
       // was a free-text box the user could type anything into — and the model's
-      // pre-fill was the only thing keeping the format plausible.
-      meta[key] = { ...base, widget: prop.format === "date" ? "date" : "datetime" };
+      // pre-fill was the only thing keeping the format plausible. A validator
+      // that spells its date as a regex (tasks' `due_at`) says so too: the
+      // card showed "2026-12-11T10:00" in a plain box (Praxis AI audit A29).
+      meta[key] = { ...base, widget: prop.format === "date" || datePattern(prop.pattern) === "date" ? "date" : "datetime" };
     } else {
       meta[key] = {
         ...base,
@@ -156,4 +184,4 @@ function rowsToOptions(data, limit = 100) {
   });
 }
 
-module.exports = { buildFieldMeta, resolveRef, rowsToOptions, isRefField };
+module.exports = { buildFieldMeta, datePattern, optionLabel, resolveRef, rowsToOptions, isRefField };

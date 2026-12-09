@@ -216,6 +216,17 @@ export function PraxisDrawer() {
         */}
         <RadixDialog.Content
           aria-describedby={undefined}
+          // On a phone the question box is not focused on open (it would raise
+          // the keyboard over the suggestions, composer.tsx), so Radix put focus
+          // on the first button, New Conversation, and its tooltip covered the
+          // panel's header until the first tap (found filming Praxis AI, 09/12/2026).
+          // The panel itself takes focus there instead; a computer still gets
+          // the caret in the question box.
+          onOpenAutoFocus={(e) => {
+            if (window.matchMedia?.("(min-width: 768px)").matches) return;
+            e.preventDefault();
+            (e.currentTarget as HTMLElement | null)?.focus?.();
+          }}
           style={{ width: `min(${width}px, 100vw)` }}
           className="fixed bottom-0 right-0 top-[var(--titlebar-h)] z-50 flex flex-col border-l border-t border-border bg-card shadow-2xl outline-none data-[state=open]:animate-fade-in"
         >

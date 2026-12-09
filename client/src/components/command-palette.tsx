@@ -375,7 +375,14 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
       }
     }
 
-    out.push({ key: "actions", heading: tr("Actions"), rows: actions });
+    // A question ("How much do our customers owe us?") is asked, not looked
+    // up: its actions, Ask Praxis AI first among them, open the list, so Enter
+    // asks Praxis. Before, a whole question put it under every page and tab
+    // that shared a word with it (Praxis AI audit A30).
+    const asking = /\?\s*$/.test(q.trim()) || q.trim().split(/\s+/).length >= 6;
+    const actionSection = { key: "actions", heading: tr("Actions"), rows: asking ? [...actions].reverse() : actions };
+    if (asking) out.unshift(actionSection);
+    else out.push(actionSection);
     return out;
   }, [pendingTab, records, q, recent, actions, groups, canOpen, holds, go, fr, t]);
 

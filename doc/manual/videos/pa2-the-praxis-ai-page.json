@@ -1,0 +1,482 @@
+{
+  "schema": 1,
+  "slug": "pa2-the-praxis-ai-page",
+  "title": {
+    "fr": "Praxis AI, partie 2 : la page Praxis AI, les brouillons et les modifications",
+    "en": "Praxis AI, Part 2: The Praxis AI Page"
+  },
+  "series": "Praxis AI",
+  "part": 2,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 269.58,
+  "file": "Praxis-LS-08-Praxis-AI-2-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-08-Praxis-AI-2-FR-EN.en.vtt",
+    "fr": "Praxis-LS-08-Praxis-AI-2-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-08-Praxis-AI-2-FR-EN.jpg",
+  "routes": [
+    "/ai"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 31.81
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "La page Praxis AI",
+        "en": "The Praxis AI page"
+      },
+      "start": 31.81,
+      "end": 68.42
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Lire une réponse",
+        "en": "Reading an answer"
+      },
+      "start": 68.42,
+      "end": 97.76
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Gérer vos conversations",
+        "en": "Managing your conversations"
+      },
+      "start": 97.76,
+      "end": 128.72
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Rédiger un brouillon",
+        "en": "Writing a draft"
+      },
+      "start": 128.72,
+      "end": 167.92
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Confirmer une modification",
+        "en": "Confirming a change"
+      },
+      "start": 167.92,
+      "end": 209.84
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On the phone"
+      },
+      "start": 209.84,
+      "end": 230.08
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 230.08,
+      "end": 269.58
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 3.45,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la deuxième vidéo sur «Praxis AI».",
+      "en": "Welcome to the second video about Praxis AI."
+    },
+    {
+      "start": 4.15,
+      "end": 13.65,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous y voyons la page «Praxis AI», où vos conversations sont gardées, et ce qu'une réponse peut produire : un tableau, un brouillon, une modification à confirmer.",
+      "en": "We look at the Praxis AI page, where your conversations are kept, and what an answer can produce: a table, a draft, a change to confirm."
+    },
+    {
+      "start": 14.35,
+      "end": 18.72,
+      "chapter": 1,
+      "route": null,
+      "fr": "La première partie montre comment poser une question depuis n'importe quel écran.",
+      "en": "Part one shows how to ask from any screen."
+    },
+    {
+      "start": 19.42,
+      "end": 23.49,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 24.19,
+      "end": 31.36,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Serge Ndzana, responsable financier, dans l'environnement de test. Les personnes et les données sont fictives.",
+      "en": "We follow Serge Ndzana, the Finance Manager, in TEST. The people and data are fictional."
+    },
+    {
+      "start": 32.17,
+      "end": 38.7,
+      "chapter": 2,
+      "route": "/ai",
+      "fr": "La page «Praxis AI» est dans «Monitor». Elle garde toutes les conversations de Serge avec Praxis.",
+      "en": "The Praxis AI page is under Monitor. It keeps all of Serge's conversations with Praxis."
+    },
+    {
+      "start": 39.41,
+      "end": 45.44,
+      "chapter": 2,
+      "route": "/ai",
+      "fr": "«New Conversation» en commence une. «Search conversations» en retrouve une par un mot de son titre.",
+      "en": "New Conversation starts one. Search conversations finds one by a word in its title."
+    },
+    {
+      "start": 46.14,
+      "end": 50.81,
+      "chapter": 2,
+      "route": "/ai",
+      "fr": "«Spaces» : «All My Work», puis un espace par domaine que son rôle peut ouvrir.",
+      "en": "Spaces: All My Work, then one Space per area his role can open."
+    },
+    {
+      "start": 51.52,
+      "end": 56.49,
+      "chapter": 2,
+      "route": "/ai",
+      "fr": "Un espace regroupe ses conversations, et oriente Praxis vers les fiches de ce domaine.",
+      "en": "A Space keeps its conversations together, and points Praxis at that area's records."
+    },
+    {
+      "start": 57.19,
+      "end": 63.27,
+      "chapter": 2,
+      "route": "/ai",
+      "fr": "Ses conversations sont rangées par date, la plus récente en haut. «Archived» garde celles qu'il a mises de côté.",
+      "en": "His conversations are sorted by date, newest first. Archived keeps the ones he put away."
+    },
+    {
+      "start": 63.98,
+      "end": 67.95,
+      "chapter": 2,
+      "route": "/ai",
+      "fr": "Ses conversations sont à lui : personne d'autre ne les voit dans sa liste.",
+      "en": "His conversations are his: nobody else sees them in their list."
+    },
+    {
+      "start": 68.78,
+      "end": 72.4,
+      "chapter": 3,
+      "route": "/ai",
+      "fr": "Il rouvre la question posée plus tôt, sur ce que les clients doivent.",
+      "en": "He reopens the question he asked earlier, about what customers owe."
+    },
+    {
+      "start": 73.1,
+      "end": 78.49,
+      "chapter": 3,
+      "route": "/ai",
+      "fr": "«Trace», au-dessus de la réponse, montre ce que Praxis a lu pour répondre, étape par étape.",
+      "en": "Trace, above the answer, shows what Praxis read to answer, step by step."
+    },
+    {
+      "start": 79.2,
+      "end": 84.51,
+      "chapter": 3,
+      "route": "/ai",
+      "fr": "Une réponse qui repose sur des chiffres s'ouvre sur «Overview» : les chiffres clés, puis un graphique.",
+      "en": "An answer that rests on figures opens on its Overview: the headline figures, then a chart."
+    },
+    {
+      "start": 85.21,
+      "end": 87.73,
+      "chapter": 3,
+      "route": "/ai",
+      "fr": "Pointez une part du graphique pour lire sa valeur.",
+      "en": "Point at a part of the chart to read its value."
+    },
+    {
+      "start": 88.44,
+      "end": 91.71,
+      "chapter": 3,
+      "route": "/ai",
+      "fr": "L'onglet «Table» montre les lignes derrière les chiffres.",
+      "en": "The Table tab shows the rows behind the figures."
+    },
+    {
+      "start": 92.41,
+      "end": 97.31,
+      "chapter": 3,
+      "route": "/ai",
+      "fr": "«Download Excel» télécharge le tableau avec toutes ses lignes, pas seulement celles affichées.",
+      "en": "Download Excel downloads the table with all its rows, not only the ones shown."
+    },
+    {
+      "start": 98.11,
+      "end": 100.86,
+      "chapter": 4,
+      "route": "/ai",
+      "fr": "Chaque conversation a son menu, au bout de sa ligne.",
+      "en": "Each conversation has its menu, at the end of its row."
+    },
+    {
+      "start": 101.58,
+      "end": 105.41,
+      "chapter": 4,
+      "route": "/ai",
+      "fr": "«Pin to Top» la garde en haut, sous «Pinned». Serge l'épingle.",
+      "en": "Pin to Top keeps it at the top, under Pinned. Serge pins it."
+    },
+    {
+      "start": 106.12,
+      "end": 110.75,
+      "chapter": 4,
+      "route": "/ai",
+      "fr": "«Rename» lui donne un titre à lui. «Archive» la range sous «Archived».",
+      "en": "Rename gives it a title of his own. Archive puts it away under Archived."
+    },
+    {
+      "start": 111.46,
+      "end": 114.94,
+      "chapter": 4,
+      "route": "/ai",
+      "fr": "«Delete» la retire de son historique, après confirmation.",
+      "en": "Delete removes it from his history, once he confirms."
+    },
+    {
+      "start": 115.64,
+      "end": 124.98,
+      "chapter": 4,
+      "route": "/ai",
+      "fr": "«Also erase it permanently» détruit aussi ses mots, sans retour possible. Les modifications déjà confirmées restent : elles sont la trace de ce qui a été fait.",
+      "en": "Also erase it permanently destroys its words too, with no way back. Changes already confirmed stay: they are the record of what was done."
+    },
+    {
+      "start": 125.7,
+      "end": 128.26,
+      "chapter": 4,
+      "route": "/ai",
+      "fr": "Serge la garde : il appuie sur «Cancel».",
+      "en": "Serge keeps it: he presses Cancel."
+    },
+    {
+      "start": 129.07,
+      "end": 133.73,
+      "chapter": 5,
+      "route": "/ai",
+      "fr": "Pour un courrier, Serge commence une nouvelle conversation et choisit le mode «Draft».",
+      "en": "For a letter, Serge starts a new conversation and chooses the Draft mode."
+    },
+    {
+      "start": 134.43,
+      "end": 139.07,
+      "chapter": 5,
+      "route": "/ai",
+      "fr": "Il demande un rappel de paiement pour la facture SBX-INV-0001.",
+      "en": "He asks for a payment reminder for invoice SBX-INV-0001."
+    },
+    {
+      "start": 139.78,
+      "end": 144.49,
+      "chapter": 5,
+      "route": "/ai",
+      "fr": "Praxis lit la facture, le client et le paiement déjà reçu, puis écrit le rappel.",
+      "en": "Praxis reads the invoice, the customer and the payment already received, then writes the reminder."
+    },
+    {
+      "start": 145.2,
+      "end": 149.32,
+      "chapter": 5,
+      "route": "/ai",
+      "fr": "Un long brouillon s'ouvre dans le «Canvas», à droite, comme un document à part.",
+      "en": "A long draft opens in the Canvas, on the right, as a document of its own."
+    },
+    {
+      "start": 150.02,
+      "end": 155.46,
+      "chapter": 5,
+      "route": "/ai",
+      "fr": "Le solde tient compte du paiement reçu. Vérifiez toujours les montants et les dates avant d'envoyer.",
+      "en": "The balance allows for the payment received. Always check the amounts and dates before you send it."
+    },
+    {
+      "start": 156.18,
+      "end": 163.37,
+      "chapter": 5,
+      "route": "/ai",
+      "fr": "«Copy» le colle dans un e-mail. «Download as Word» en fait un document Word, au nom et au logo de votre entreprise.",
+      "en": "Copy pastes it into an email. Download as Word makes it a Word document, with your company's name and logo."
+    },
+    {
+      "start": 164.07,
+      "end": 167.47,
+      "chapter": 5,
+      "route": "/ai",
+      "fr": "Pour le changer, il suffit de demander : plus court, ou en français.",
+      "en": "To change it, just ask: shorter, or in French."
+    },
+    {
+      "start": 168.28,
+      "end": 175.36,
+      "chapter": 6,
+      "route": "/ai",
+      "fr": "Le mode «Act» prépare une modification. Praxis ne la fait jamais lui-même : Serge la vérifie et la confirme.",
+      "en": "The Act mode prepares a change. Praxis never makes it itself: Serge checks it and confirms it."
+    },
+    {
+      "start": 176.07,
+      "end": 180.69,
+      "chapter": 6,
+      "route": "/ai",
+      "fr": "Il demande une tâche : rappeler le client vendredi à dix heures, au sujet du solde.",
+      "en": "He asks for a task: call the customer on Friday at ten, about the balance."
+    },
+    {
+      "start": 181.39,
+      "end": 187.69,
+      "chapter": 6,
+      "route": "/ai",
+      "fr": "Praxis lit la facture et le client, puis répond avec une carte : «Praxis wants to», et les valeurs déjà remplies.",
+      "en": "Praxis reads the invoice and the customer, then answers with a card: Praxis wants to, and the values filled in."
+    },
+    {
+      "start": 188.4,
+      "end": 192.08,
+      "chapter": 6,
+      "route": "/ai",
+      "fr": "Il vérifie chaque valeur : le titre, puis l'échéance, jour d'abord.",
+      "en": "He checks every value: the title, then the due date, day first."
+    },
+    {
+      "start": 192.79,
+      "end": 198.16,
+      "chapter": 6,
+      "route": "/ai",
+      "fr": "«Ready» : il ne manque aucune valeur obligatoire. Rien n'est enregistré avant «Confirm».",
+      "en": "Ready: no required value is missing. Nothing is saved before Confirm."
+    },
+    {
+      "start": 198.87,
+      "end": 204.24,
+      "chapter": 6,
+      "route": "/ai",
+      "fr": "Il appuie sur «Confirm». La tâche est créée en son nom, avec ses droits, et la carte le dit.",
+      "en": "He presses Confirm. The task is created in his name, with his permissions, and the card says so."
+    },
+    {
+      "start": 204.94,
+      "end": 209.39,
+      "chapter": 6,
+      "route": "/ai",
+      "fr": "Praxis ne prépare que ce que votre rôle permet. Quand il ne peut pas, il vous le dit.",
+      "en": "Praxis prepares only what your role allows. When it cannot, it tells you so."
+    },
+    {
+      "start": 210.21,
+      "end": 214.77,
+      "chapter": 7,
+      "route": "/ai",
+      "fr": "Sur téléphone, la page montre la conversation en cours, sur toute la largeur.",
+      "en": "On a phone, the page shows the current conversation, across the whole width."
+    },
+    {
+      "start": 215.48,
+      "end": 218.81,
+      "chapter": 7,
+      "route": "/ai",
+      "fr": "Le bouton en haut à gauche ouvre la liste des conversations.",
+      "en": "The button at the top left opens the list of conversations."
+    },
+    {
+      "start": 219.52,
+      "end": 221.59,
+      "chapter": 7,
+      "route": "/ai",
+      "fr": "Il touche sa question sur les factures.",
+      "en": "He taps his question about the invoices."
+    },
+    {
+      "start": 222.29,
+      "end": 226.39,
+      "chapter": 7,
+      "route": "/ai",
+      "fr": "Le bouton à droite ouvre le panneau des réponses, par-dessus la conversation.",
+      "en": "The button on the right opens the answer panel, over the conversation."
+    },
+    {
+      "start": 227.1,
+      "end": 229.63,
+      "chapter": 7,
+      "route": "/ai",
+      "fr": "Ses onglets sont les mêmes que sur l'ordinateur.",
+      "en": "Its tabs are the same as on the computer."
+    },
+    {
+      "start": 230.43,
+      "end": 233.31,
+      "chapter": 8,
+      "route": null,
+      "fr": "Voilà pour la deuxième partie de «Praxis AI».",
+      "en": "That wraps up part two of Praxis AI."
+    },
+    {
+      "start": 234.01,
+      "end": 242.95,
+      "chapter": 8,
+      "route": null,
+      "fr": "La page «Praxis AI» garde vos conversations, par espace et par date. Leur menu les épingle, les renomme, les archive ou les supprime.",
+      "en": "The Praxis AI page keeps your conversations, by Space and by date. Their menu pins, renames, archives or deletes them."
+    },
+    {
+      "start": 243.65,
+      "end": 250.98,
+      "chapter": 8,
+      "route": null,
+      "fr": "Une réponse s'ouvre sur ses chiffres, avec ses lignes dans «Table». Un brouillon s'ouvre dans le «Canvas», et se télécharge en Word.",
+      "en": "An answer opens on its figures, with its rows under Table. A draft opens in the Canvas, and downloads as Word."
+    },
+    {
+      "start": 251.68,
+      "end": 257.1,
+      "chapter": 8,
+      "route": null,
+      "fr": "Une modification n'est jamais faite sans vous : vous la vérifiez, et vous appuyez sur «Confirm».",
+      "en": "A change is never made without you: you check it, and you press Confirm."
+    },
+    {
+      "start": 257.8,
+      "end": 266.97,
+      "chapter": 8,
+      "route": null,
+      "fr": "Une question ? «Help», en bas à gauche, la recherche avec Contrôle et K, et le «Help Center» vous répondent, avec le passage de la vidéo qui le montre.",
+      "en": "A question? Help, bottom left, search with Control and K, and the Help Center answer you, with the moment of the video that shows it."
+    },
+    {
+      "start": 267.67,
+      "end": 269.13,
+      "chapter": 8,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

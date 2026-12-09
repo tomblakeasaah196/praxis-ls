@@ -198,6 +198,12 @@ const WRITE_PROPOSED_NOTE =
   "Prepared for the user as an action card. It runs only when they confirm it; do not propose it again in this turn. " +
   "In your reply, say in one sentence what you prepared and that it is waiting for their confirmation.";
 
+const WRITE_REFUSED_NOTE = JSON.stringify({
+  error:
+    "Not prepared: this person's role does not allow this change. Tell them so in one sentence, and that their administrator can give " +
+    "their role this permission. Do not prepare it again, and do not offer a way around it.",
+});
+
 /** The dataset label a read is shown under: `list_employees` → "Employees". */
 const readLabel = (def) => labelOf(String(def.action_key || "").replace(/^(list|get|fetch|effective|search)_/, ""));
 
@@ -1847,6 +1853,14 @@ async function executeRound(ctx, current) {
       continue;
     }
     if (def.is_write) {
+      // A change this person's role may not make is not prepared: a card they
+      // fill in and confirm, only to be refused at the end, is the harm the
+      // chapter promises away ("Praxis prepares only a change your role may
+      // make. When it may not, it says so." Praxis AI audit A28).
+      if (!(await actionAuthz.allows(client, user, def))) {
+        answer(c, WRITE_REFUSED_NOTE);
+        continue;
+      }
       writeCalls.push({ call: c, def });
       answer(c, WRITE_PROPOSED_NOTE);
       continue;
@@ -2355,6 +2369,9 @@ module.exports = {
   // This is the gate that decides whether a bad value is reported next to the
   // field NOW or surfaces as an opaque failure after the user has confirmed.
   validatePayload,
+  // Exported for the propose-time permission test (Praxis AI audit A28): a
+  // change the role may not make is never turned into a card.
+  executeRound,
   // The ONE place a model call is metered (see its header). The Help Center's
   // cited answer (src/modules/help/help-answer.js) meters through it too, so its
   // spend counts against the same budget and its health lands in the same rows.
