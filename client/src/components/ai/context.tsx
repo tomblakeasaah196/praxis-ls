@@ -30,6 +30,8 @@ import { useLocation } from "react-router-dom";
 import { useShell } from "@/app/layout/shell-context";
 import { buildRibbon, iconForArea } from "@/app/layout/ribbon-model";
 import { screenByRoute, type Screen } from "@/app/screen-registry";
+import registry from "@/app/screen-registry.json";
+import { AREAS } from "@/app/layout/areas";
 import type { IP } from "./icons";
 
 /* ────────────────────────────── scopes ────────────────────────────── */
@@ -72,7 +74,8 @@ export function useAiScopes(): AiScope[] {
     const seen = new Set<string>();
     const scopes: AiScope[] = [ALL_SCOPE];
     for (const area of areas) {
-      if (seen.has(area.key)) continue;
+      // Praxis AI is where you ask, not something to ask about (audit A10).
+      if (area.key === "ai" || seen.has(area.key)) continue;
       seen.add(area.key);
       scopes.push({
         key: area.key,
@@ -161,7 +164,11 @@ export function useScreenContext(): ScreenContext | null {
       screenByRoute(pathname) ??
       // One level up, so a hub's tab (/finance/receivables) still resolves when
       // only the hub itself is registered.
-      screenByRoute(pathname.replace(/\/[^/]+$/, ""));
+      screenByRoute(pathname.replace(/\/[^/]+$/, "")) ??
+      // A hub's own page (/finance, /operations) is in `hubs[]`, not `screens[]`,
+      // so the drawer opened over Finance used to know no screen at all: no
+      // chip, the generic starters, All My Work (audit A3, 09/12/2026).
+      hubScreen(pathname);
     if (!screen || screen.public) return null;
     return {
       route: screen.route,
@@ -171,6 +178,15 @@ export function useScreenContext(): ScreenContext | null {
       area: screen.area,
     };
   }, [pathname]);
+}
+
+/** A hub's own page as a screen: the hub's title, and the area whose base it is. */
+function hubScreen(pathname: string): Screen | undefined {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  const hub = (registry.hubs as { route: string; title: string }[]).find((h) => h.route === path);
+  const area = AREAS.find((a) => a.basePath === path);
+  if (!hub || !area) return undefined;
+  return { id: `hub:${hub.route}`, title: hub.title, route: hub.route, area: area.key, module_key: null, purpose: "", actions: [] };
 }
 
 /* ───────────────────────── suggestions ───────────────────────── */
@@ -198,11 +214,11 @@ const AREA_STARTERS: Record<string, Suggestion[]> = {
       prompt: "What's overdue in receivables, and who should I chase first?",
     },
     {
-      label: "Cash position",
+      label: "Cash Position",
       prompt: "What's my cash position this week against what's due out?",
     },
     {
-      label: "Explain a variance",
+      label: "Explain a Variance",
       prompt: "Which invoices moved most against last month, and why?",
     },
   ],
@@ -213,95 +229,95 @@ const AREA_STARTERS: Record<string, Suggestion[]> = {
         "Which operations files are blocked, and what is blocking each one?",
     },
     {
-      label: "Files at risk",
+      label: "Files at Risk",
       prompt:
         "Which open operations files are at risk of missing their milestone dates?",
     },
     {
-      label: "Today's movements",
+      label: "Today's Movements",
       prompt: "Summarise today's transit orders and delivery notes.",
     },
   ],
   procurement: [
     {
-      label: "Awaiting approval",
+      label: "Awaiting Approval",
       prompt: "Which purchase requests are waiting on me, and for how long?",
     },
     {
-      label: "Supplier invoices",
+      label: "Supplier Invoices",
       prompt: "Which supplier invoices are unmatched against goods received?",
     },
     {
-      label: "Spend by supplier",
+      label: "Spend by Supplier",
       prompt: "Break down this month's committed spend by supplier.",
     },
   ],
   sales: [
     {
-      label: "Pipeline health",
+      label: "Pipeline Health",
       prompt:
         "How is the pipeline moving this month, and where is it stalling?",
     },
     {
-      label: "Stale requests",
+      label: "Stale Requests",
       prompt: "Which open requests have had no activity in the last two weeks?",
     },
     {
-      label: "Draft a follow-up",
+      label: "Draft a Follow-Up",
       prompt: "Draft a follow-up note for my oldest open quotation.",
     },
   ],
   commercial: [
     {
-      label: "Margin check",
+      label: "Margin Check",
       prompt: "Which quotations are priced below our target margin?",
     },
     {
-      label: "Pricing variance",
+      label: "Pricing Variance",
       prompt: "Where has quoted pricing drifted from the tariff this month?",
     },
   ],
   costing: [
     {
-      label: "Cost overruns",
+      label: "Cost Overruns",
       prompt: "Which files are running over their costing estimate?",
     },
     {
-      label: "Open cash requests",
+      label: "Open Cash Requests",
       prompt: "What cash requests are open, and what are they for?",
     },
   ],
   hr: [
     { label: "Who's out?", prompt: "Who is on leave or absent this week?" },
     {
-      label: "Contracts expiring",
+      label: "Contracts Expiring",
       prompt: "Which employee contracts expire in the next 60 days?",
     },
   ],
   wms: [
     {
-      label: "Stock exceptions",
+      label: "Stock Exceptions",
       prompt: "Where is stock short, over, or sitting in the wrong location?",
     },
     {
-      label: "Inbound today",
+      label: "Inbound Today",
       prompt:
         "What is due inbound today and what has been received against it?",
     },
   ],
   fleet: [
     {
-      label: "Compliance due",
+      label: "Compliance Due",
       prompt: "Which vehicles have compliance documents expiring soon?",
     },
     {
-      label: "Open work orders",
+      label: "Open Work Orders",
       prompt: "What maintenance work orders are open and how old are they?",
     },
   ],
   vault: [
     {
-      label: "Expiring documents",
+      label: "Expiring Documents",
       prompt: "Which compliance documents expire in the next 30 days?",
     },
   ],
@@ -354,15 +370,15 @@ export const DESK_STARTERS: Suggestion[] = [
     prompt: "What across my desk needs my attention today, in priority order?",
   },
   {
-    label: "Overdue receivables",
+    label: "Overdue Receivables",
     prompt: "What's overdue in receivables, and who should I chase first?",
   },
   {
-    label: "Open operations files",
+    label: "Open Operations Files",
     prompt: "Summarise my open operations files and flag the ones at risk.",
   },
   {
-    label: "Waiting on my approval",
+    label: "Waiting on My Approval",
     prompt:
       "What is waiting on my approval, and how long has each been waiting?",
   },

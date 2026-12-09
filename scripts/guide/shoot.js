@@ -500,6 +500,8 @@ async function main() {
     // A filming leaves replies, reactions and a sent summary behind; a picture shows the sample as seeded.
     await ground.resetCommsTakes(console.warn);
     await ground.ensureCommsData(console.warn);
+    // Praxis AI's conversations: real reads of the TEST data, the model's side scripted (scripts/video/ai-ground.js).
+    if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

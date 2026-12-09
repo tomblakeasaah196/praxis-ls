@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2099,
+  "route_count": 2100,
   "tiers": {
     "public": 96,
     "self-scoped": 161,
     "pick-list": 14,
-    "gated": 1828
+    "gated": 1829
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -7723,6 +7723,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/ai/batches/:batchId/confirm": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/ai/export/document": {
       "auth": true,
       "rbac": true,
       "validated": false,

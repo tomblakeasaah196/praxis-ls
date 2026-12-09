@@ -24,16 +24,16 @@ const executors = new Map(Object.entries(registry));
 
 // `allowWrites`: create or edit on MOD-78 (Praxis AI). False means the
 // assistant answers but prepares no changes (assistant.controller).
-const ask = (client, { user, message, conversationId, allowed, mode, scope, allowWrites }) =>
-  orchestrator.ask({ client, user, message, conversationId, allowed, registry, mode, scope, allowWrites });
+const ask = (client, { user, message, conversationId, allowed, mode, scope, screen, allowWrites }) =>
+  orchestrator.ask({ client, user, message, conversationId, allowed, registry, mode, scope, screen, allowWrites });
 
 /**
  * Streaming ask — returns an async generator of SSE events. The controller
  * pipes these to the response as `text/event-stream`. The registry is the same
  * shared executor map; nothing about streaming changes what can be executed.
  */
-const askStream = (client, { user, message, conversationId, allowed, mode, scope, allowWrites }) =>
-  orchestrator.askStream({ client, user, message, conversationId, allowed, registry, mode, scope, allowWrites });
+const askStream = (client, { user, message, conversationId, allowed, mode, scope, screen, allowWrites }) =>
+  orchestrator.askStream({ client, user, message, conversationId, allowed, registry, mode, scope, screen, allowWrites });
 
 const confirm = (client, { user, actionRunId, payload, allowed }) =>
   orchestrator.confirmAction({ client, user, actionRunId, registry, payload, allowed });
@@ -75,7 +75,42 @@ async function history(client, { user, conversationId, limit }) {
   if (id && !(await repo.conversationBelongsToUser(client, id, user.user_id))) id = null;
   if (!id) id = await repo.currentConversation(client, user.user_id);
   const messages = await repo.listMessages(client, id, limit || 200);
+  await attachPendingActions(client, id, user, messages);
   return { conversation_id: id, messages };
+}
+
+/**
+ * Put each change still waiting for the person back on the answer that
+ * proposed it, in the shape the live answer streamed (`actions`, `batch_id`),
+ * so the card and its Confirm come back with the conversation. A proposal is
+ * written just before its answer is stored, so it belongs to the first answer
+ * stored at or after it.
+ */
+async function attachPendingActions(client, conversationId, user, messages) {
+  const pending = await repo.listPendingActions(client, conversationId, user.user_id);
+  if (!pending.length) return;
+  const { buildFieldMeta } = require("../../../services/ai/action-fields");
+  const tools = await orchestrator.loadTools(client);
+  const defs = new Map(tools.map((t) => [t.action_key, t]));
+  const reads = new Set(tools.filter((t) => !t.is_write).map((t) => t.action_key));
+  const answers = messages.filter((m) => m.role === "assistant");
+  for (const run of pending) {
+    const def = defs.get(run.action_key);
+    if (!def) continue; // switched off since: the card would offer what cannot run
+    const at = new Date(run.created_at).getTime();
+    const home = answers.find((m) => new Date(m.created_at).getTime() >= at) || answers[answers.length - 1];
+    if (!home) continue;
+    (home.actions = home.actions || []).push({
+      action_run_id: run.action_run_id,
+      action_key: run.action_key,
+      payload: run.proposed_payload || {},
+      requires_confirmation: def.requires_confirmation,
+      validation_errors: run.validation_error ? String(run.validation_error).split("; ") : [],
+      schema: def.payload_schema,
+      field_meta: buildFieldMeta(def.payload_schema, reads),
+    });
+    if (run.batch_id) home.batch_id = run.batch_id;
+  }
 }
 
 /** The caller's threads for the history sidebar (metadata only, pinned first). */

@@ -115,7 +115,7 @@ describe("the row overflow menu (J5)", () => {
     const user = userEvent.setup();
     mount();
     const menu = await openMenu(user, "Douala customs file");
-    for (const name of ["Pin to top", "Rename", "Archive", "Delete"]) {
+    for (const name of ["Pin to Top", "Rename", "Archive", "Delete"]) {
       expect(within(menu).getByRole("menuitem", { name })).toBeTruthy();
     }
   });
@@ -131,7 +131,7 @@ describe("the row overflow menu (J5)", () => {
     const user = userEvent.setup();
     const props = mount();
     await user.click(
-      within(await openMenu(user, "Douala customs file")).getByRole("menuitem", { name: "Pin to top" }),
+      within(await openMenu(user, "Douala customs file")).getByRole("menuitem", { name: "Pin to Top" }),
     );
     expect(props.onPatch).toHaveBeenCalledWith("c1", { pinned: true });
   });

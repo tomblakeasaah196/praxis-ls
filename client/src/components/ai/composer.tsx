@@ -52,6 +52,8 @@ import {
 } from "./context";
 import { MicIcon, PraxisMark, ScopeIcon } from "./icons";
 import { useDictation } from "./speech";
+import { useToast } from "@/components/ui/toast";
+import type { AskScreen } from "@/lib/ai-api";
 
 /** Send — an upward arrow in a filled disc, matching the reference ERP. */
 function SendArrow() {
@@ -74,6 +76,14 @@ function SendArrow() {
 
 export type ComposerValue = { scope: string; mode: AiMode };
 
+/** What a send carries: the composer's value and, while the "Viewing" chip is
+ *  on, the screen it names (owner, 09/12/2026: the chip used to promise context
+ *  that was never sent). */
+export type ComposerSend = ComposerValue & { screen?: AskScreen };
+
+/** The chip's screen as the assistant receives it. */
+export const askScreen = (s: ScreenContext): AskScreen => ({ route: s.route, title: s.label });
+
 export function AiComposer({
   onSend,
   busy,
@@ -85,7 +95,7 @@ export function AiComposer({
   placeholder = "Ask Praxis anything…",
   className,
 }: {
-  onSend: (text: string, opts: ComposerValue) => void;
+  onSend: (text: string, opts: ComposerSend) => void;
   busy?: boolean;
   size?: "hero" | "compact";
   /** Scope + mode, owned by the surface so they survive expand-to-page. */
@@ -103,7 +113,8 @@ export function AiComposer({
   const scopes = useAiScopes();
   const scope = scopeByKey(scopes, value.scope);
   const ref = React.useRef<HTMLTextAreaElement>(null);
-  const dictation = useDictation(setText);
+  const toast = useToast();
+  const dictation = useDictation(setText, (why) => toast.error(why));
 
   // A new screen means a new subject: re-arm the chip the user may have
   // dismissed for the last one. Dismissing "Viewing: Receivables" is a statement
@@ -141,7 +152,7 @@ export function AiComposer({
     if (!q || busy) return;
     if (dictation.listening) dictation.stop();
     setText("");
-    onSend(q, value);
+    onSend(q, screen && contextOn ? { ...value, screen: askScreen(screen) } : value);
   }
 
   const canSend = !!text.trim() && !busy;
@@ -222,6 +233,14 @@ export function AiComposer({
             onChange={(m) => onValueChange({ ...value, mode: m })}
             compact={!hero}
           />
+          {/* On a phone the row of four chips does not fit, and it used to
+              simply vanish, leaving no way to change the mode (audit A7). */}
+          {!hero && (
+            <ModeChipCompact
+              value={value.mode}
+              onChange={(m) => onValueChange({ ...value, mode: m })}
+            />
+          )}
 
           <span className="flex-1" />
 

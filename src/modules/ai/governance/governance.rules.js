@@ -73,7 +73,7 @@ function capState(spentXaf, caps = {}) {
 
 /** canUse({ flag, budgetState }) → { allowed, reason }. */
 function canUse({ flag, budgetState }) {
-  if (!flag || !flag.is_enabled) return { allowed: false, reason: "feature disabled for this tenant" };
+  if (!flag || !flag.is_enabled) return { allowed: false, reason: "it is switched off for your company" };
   if (budgetState === "BLOCK") return { allowed: false, reason: "this month's AI budget is used up" };
   return { allowed: true, reason: budgetState === "WARN" ? "over 80% of this month's AI budget" : "ok" };
 }

@@ -250,6 +250,23 @@ const num = (v) => {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** An x value as a person reads it: 2026-03 → Mar 2026, 2026-Q1 → Q1 2026, 2026-03-05 → 05/03/2026. */
+/**
+ * A status as a person reads it. An answer's chart and table printed the stored
+ * code ("APPROVED_LOCKED", "DRAFT") where every screen says "Approved" and
+ * "Draft" (Help Center audit, 09/12/2026). Only a column that holds a code is
+ * touched, by its name, so a client called "CIMENCAM" keeps its capitals; and
+ * only the words shown, never the value a filter or the Excel replay matches on.
+ * "_LOCKED" is how a record is stored once it can no longer change, not a word
+ * anyone uses for it.
+ */
+const CODE_COLUMN = /(^|_)(status|state|stage|type|kind|method|priority|mode|category)$/;
+function humanCode(column, v) {
+  if (typeof v !== "string" || !CODE_COLUMN.test(String(column))) return v;
+  if (!/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/.test(v)) return v;
+  const words = v.replace(/_LOCKED$/, "").toLowerCase().replace(/_/g, " ");
+  return words[0].toUpperCase() + words.slice(1);
+}
+
 function humanX(v) {
   if (v === null || v === undefined || v === "") return "(none)";
   if (v instanceof Date) v = v.toISOString().slice(0, 10);
@@ -358,7 +375,7 @@ class AnswerVisuals {
     }
     const keys = ser.map((s, i) => ({ key: `s${i}`, column: s.column, label: String(s.label || labelOf(s.column)).slice(0, 40) }));
     let points = ds.rows.map((r) => ({
-      x: humanX(r[x]),
+      x: humanX(humanCode(x, r[x])),
       ...Object.fromEntries(keys.map((k) => [k.key, num(r[k.column])])),
     }));
     const time = kind === "line" || kind === "area";
@@ -401,7 +418,7 @@ class AnswerVisuals {
     const got = select(this.data, { dataset: ds.id, filters, sort_by: sortBy, descending });
     if (got.error) throw new Error(got.error);
     const typeOf = (k) => (ds.columns.find((c) => c.key === k) || {}).type;
-    const matched = got.rows.map((r) => Object.fromEntries(cols.map((c) => [c, rawCell(r[c], typeOf(c))])));
+    const matched = got.rows.map((r) => Object.fromEntries(cols.map((c) => [c, humanCode(c, rawCell(r[c], typeOf(c)))])));
     const n = this.tables.length + 1;
     this.tables.push({
       n,

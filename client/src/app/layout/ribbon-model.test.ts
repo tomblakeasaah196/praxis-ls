@@ -18,7 +18,8 @@
 import { describe, it, expect } from "vitest";
 import { AREAS } from "./areas";
 import { buildRibbon, iconForArea, locate } from "./ribbon-model";
-import type { NavAccess } from "@/lib/nav-access";
+import { AI_MODULE, withSwitchedOff, type NavAccess } from "@/lib/nav-access";
+import { canOpenRoute } from "@/lib/route-access";
 
 function grant(byGroup: Record<string, string[]>): NavAccess {
   return {
@@ -132,8 +133,20 @@ describe("Praxis AI is a role permission (MOD-78, 3 Dec 2026)", () => {
     expect(monitorAreas({ monitor: ["MOD-00A", "MOD-64T", "MOD-74"] })).not.toContain("ai");
   });
 
-  it("is offered, under Overview, to a role that holds it", () => {
+  it("is offered, under Monitor, to a role that holds it", () => {
     expect(monitorAreas({ monitor: ["MOD-00A", "MOD-78"] })).toContain("ai");
+  });
+
+  // Owner, 09/12/2026: with the company's assistant off, Praxis AI was still in
+  // the Monitor row and pressing it went silently to Control Tower.
+  it("is not offered to anyone when the company has the assistant off", () => {
+    const off = withSwitchedOff(grant({ monitor: ["MOD-00A", "MOD-78"] }), [AI_MODULE]);
+    expect((buildRibbon(off).find((f) => f.key === "monitor")?.areas ?? []).map((a) => a.area.key)).not.toContain("ai");
+    expect(canOpenRoute(off, "/ai")).toBe(false);
+    // Not even the CEO, whose bypass opens every role-gated page.
+    expect(canOpenRoute(withSwitchedOff({ ...grant({}), isCeo: true }, [AI_MODULE]), "/ai")).toBe(false);
+    // Everything else stays as it was.
+    expect(canOpenRoute(off, "/workspace/tasks")).toBe(true);
   });
 });
 
@@ -148,7 +161,7 @@ describe("an area lands under exactly one verb", () => {
   it("files each area where a person would look for it", () => {
     expect(placement()).toEqual({
       // `ai` is the assistant's workspace, gated on MOD-78 (Praxis AI), which
-      // sits in the monitor group, so it files under Overview. Its admin
+      // sits in the monitor group, so it files under Monitor. Its admin
       // counterpart, `ai-control` (MOD-70), stays in `configure`. The split is
       // deliberate: use the assistant here, set its budget there.
       monitor: ["tower", "workspace", "ai", "comms", "support"],

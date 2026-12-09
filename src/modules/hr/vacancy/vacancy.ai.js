@@ -2,6 +2,7 @@
 "use strict";
 
 const service = require("./vacancy.service");
+const { scopedList } = require("../../../services/ai/caller-scope");
 const validator = require("./vacancy.validator");
 const careersLink = require("../careers/careers.link");
 
@@ -11,7 +12,7 @@ module.exports = {
   screens: ["recruitment"],
 
   reads: [
-    { key: "list_vacancies", service: service.list, permission: { module: "MOD-11", action: "view" }, describe: "List job vacancies." },
+    { key: "list_vacancies", service: scopedList(service.list), permission: { module: "MOD-11", action: "view" }, describe: "List job vacancies." },
     { key: "get_vacancy", service: service.get, permission: { module: "MOD-11", action: "view" }, describe: "Get one vacancy by id." },
     { key: "list_applicants", service: service.listApplicants, permission: { module: "MOD-11", action: "view" }, describe: "List applicants for a vacancy." },
     /* No `origin` to pass — there is no request here — which is exactly why the

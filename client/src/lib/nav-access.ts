@@ -54,7 +54,41 @@ export type NavAccess = {
   /** The CEO bypass the enforcement path applies, so the shell agrees with it. */
   isCeo: boolean;
   version: string;
+  /**
+   * Modules switched off for the whole ORGANISATION, which no role opens, the
+   * CEO's included. Set by the shell (`withSwitchedOff`), never by the API: today
+   * Praxis AI (MOD-78) when the company has the assistant off, so the ribbon, the
+   * phone's sheets and ⌘K stop offering a page that would send them home.
+   */
+  off?: string[];
 };
+
+/** Praxis AI's own line. Off with the company's assistant switch. */
+export const AI_MODULE = "MOD-78";
+
+/**
+ * `access` with `keys` switched off for the organisation: gone from what the
+ * role reads (so the ribbon drops the area) and listed in `off` (so the CEO's
+ * bypass does not bring it back). Returns the same object when nothing changes,
+ * so a memo keyed on it does not churn.
+ */
+export function withSwitchedOff(access: NavAccess, keys: string[]): NavAccess {
+  if (!keys.length) return access;
+  const gone = new Set(keys.map((k) => k.toUpperCase()));
+  const keep = (k: string) => !gone.has(String(k).toUpperCase());
+  const byGroup: Record<string, string[]> = {};
+  for (const [verb, list] of Object.entries(access.byGroup ?? {})) byGroup[verb] = list.filter(keep);
+  const actions = access.actions
+    ? Object.fromEntries(Object.entries(access.actions).filter(([k]) => keep(k)))
+    : undefined;
+  return {
+    ...access,
+    modules: access.modules.filter(keep),
+    byGroup,
+    ...(actions ? { actions } : {}),
+    off: [...new Set([...(access.off ?? []), ...gone])],
+  };
+}
 
 /**
  * What the shell renders before the answer arrives, and if it never does.

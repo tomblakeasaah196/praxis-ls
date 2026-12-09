@@ -49,7 +49,44 @@ function setSpeaking(id: string | null) {
   for (const l of listeners) l(id);
 }
 
-export function useSpeech() {
+/**
+ * What a failed dictation or read-aloud means, in words a person can act on,
+ * or null when nothing went wrong that they need to hear about. Both used to
+ * end silently: the microphone light went out and nobody said why (audit A12).
+ */
+export function speechFailure(code: string | undefined): string | null {
+  switch (code) {
+    case undefined:
+    case "aborted":
+    case "interrupted":
+    case "canceled":
+      return null; // stopped on purpose, by the person or by a newer request
+    case "not-allowed":
+    case "service-not-allowed":
+      return "The microphone is blocked for this site. Allow it in the browser's site settings, then try again.";
+    case "no-speech":
+      return "No speech was heard. Tap the microphone and speak again.";
+    case "audio-capture":
+      return "No microphone was found on this device.";
+    case "network":
+      return "Dictation could not reach the browser's speech service. Check the connection and try again.";
+    case "language-not-supported":
+    case "language-unavailable":
+      return "This browser cannot dictate or read aloud in the page's language.";
+    case "synthesis-unavailable":
+    case "synthesis-failed":
+    case "audio-busy":
+      return "This device could not read the answer aloud. Try again in a moment.";
+    case "start-failed":
+      return "Dictation could not start. Try again in a moment.";
+    default:
+      return `The browser stopped the speech feature (${code}).`;
+  }
+}
+
+export function useSpeech(onError?: (message: string) => void) {
+  const fail = React.useRef(onError);
+  fail.current = onError;
   const supported =
     typeof window !== "undefined" && "speechSynthesis" in window;
   const [current, setCurrent] = React.useState<string | null>(speaking);
@@ -81,7 +118,11 @@ export function useSpeech() {
       const u = new SpeechSynthesisUtterance(speakable(text));
       u.rate = 1.05; // Default reads slightly ponderously for operational prose.
       u.onend = () => setSpeaking(null);
-      u.onerror = () => setSpeaking(null);
+      u.onerror = (e) => {
+        setSpeaking(null);
+        const why = speechFailure((e as { error?: string }).error);
+        if (why) fail.current?.(why);
+      };
       setSpeaking(id);
       window.speechSynthesis.speak(u);
     },
@@ -140,7 +181,12 @@ export function recognitionCtor(): (new () => RecognitionLike) | null {
  * deltas — the composer owns the input value, and a delta protocol between two
  * components that both think they own a string is how you get duplicated words.
  */
-export function useDictation(onText: (text: string) => void) {
+export function useDictation(
+  onText: (text: string) => void,
+  onError?: (message: string) => void,
+) {
+  const fail = React.useRef(onError);
+  fail.current = onError;
   const supported = recognitionCtor() !== null;
   const [listening, setListening] = React.useState(false);
   const ref = React.useRef<RecognitionLike | null>(null);
@@ -174,14 +220,23 @@ export function useDictation(onText: (text: string) => void) {
       sink.current((settled + interim).trimStart());
     };
     rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
+    rec.onerror = (e) => {
+      setListening(false);
+      const why = speechFailure(e.error);
+      if (why) fail.current?.(why);
+    };
     try {
       rec.start();
       setListening(true);
-    } catch {
-      // Already started, or the permission prompt was dismissed. Either way the
-      // honest state is "not listening".
+    } catch (e) {
+      // Already started, or the browser refused outright. Either way the
+      // honest state is "not listening", and the person is told why.
       setListening(false);
+      const blocked = (e as { name?: string }).name === "NotAllowedError";
+      fail.current?.(
+        speechFailure(blocked ? "not-allowed" : "start-failed") ??
+          "Dictation could not start.",
+      );
     }
   }, []);
 

@@ -236,3 +236,25 @@ test("the strict spellings of 'nothing' reach the engine as absent", async () =>
   expect(out.tables[0].total).toBe(30);
   expect(out.tables[0].columns.length).toBeGreaterThan(0);
 });
+
+// Help Center audit, 09/12/2026: a donut of invoices by status was labelled
+// "APPROVED_LOCKED" and "DRAFT", where the screens say "Approved" and "Draft".
+describe("a status reads as the screens print it", () => {
+  test("in a chart and a table, and only in a column that holds a code", async () => {
+    const data = new D.TurnData({ hiddenKeys: [] });
+    data.ingest({
+      source: "list_final_invoices",
+      label: "Final invoices",
+      data: [
+        { doc_number: "SBX-INV-0001", status: "APPROVED_LOCKED", client: "CIMENCAM", total_ttc: "100" },
+        { doc_number: "SBX-INV-0002", status: "DRAFT", client: "SODECOTON", total_ttc: "50" },
+      ],
+    });
+    const v = new V.AnswerVisuals({ data });
+    await v.run(call("show_table", { title: "Invoices", dataset: "d1", columns: ["doc_number", "status", "client"], filters: [{ column: "status", op: "eq", value: "APPROVED_LOCKED" }], sort_by: "", order: "default" }), { canOpen: open });
+    expect(v.toJSON().tables[0].rows).toEqual([{ doc_number: "SBX-INV-0001", status: "Approved", client: "CIMENCAM" }]);
+    data.ingest({ source: "agg", label: "By status", data: [{ status: "APPROVED_LOCKED", n: 1 }, { status: "DRAFT", n: 1 }] });
+    await v.run(call("show_chart", { title: "By Status", dataset: "d2", kind: "donut", x: "status", series: [{ column: "n", label: "Invoices" }], unit: null }), { canOpen: open });
+    expect(v.toJSON().charts[0].points.map((p) => p.x)).toEqual(["Approved", "Draft"]);
+  });
+});
