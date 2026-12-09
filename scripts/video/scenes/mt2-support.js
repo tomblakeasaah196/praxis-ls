@@ -22,7 +22,7 @@ const os = require("node:os");
 const path = require("node:path");
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring } = require("../helpers");
+const { soft } = require("../helpers");
 
 const PEOPLE = ["brice"].map(emailOf);
 
@@ -44,7 +44,6 @@ const snap = async (s) => {
   fs.writeFileSync(SHOT, await s.page.screenshot({ type: "png" }));
 };
 
-const into = (s, loc, block = "center") => bring(s, loc, block);
 const raise = (s) => s.page.getByRole("dialog", { name: "Report a Problem" }).last();
 const row = (s, title) => s.page.getByText(title, { exact: true }).first();
 
@@ -119,7 +118,7 @@ module.exports = {
           { fr: "Dans «Type», il choisit «Bug», car quelque chose ne marche pas.",
             en: "In Type, he picks Bug, because something does not work.",
             do: async (s) => {
-              const type = raise(s).getByLabel("Type", { exact: true });
+              const type = raise(s).getByRole("combobox", { name: "Type", exact: true });
               await s.hover(type);
               await type.selectOption({ label: "Bug: something's broken" });
             } },
@@ -127,10 +126,10 @@ module.exports = {
             en: "Urgent is when work is blocked right now. Feature is an idea for an improvement." },
           { fr: "Dans «Summary», une ligne qui dit le problème.",
             en: "In Summary, one line that says what is wrong.",
-            do: (s) => s.type(raise(s).getByLabel("Summary", { exact: true }), PROBLEM, { delay: 30 }) },
+            do: (s) => s.type(raise(s).getByRole("textbox", { name: "Summary", exact: true }), PROBLEM, { delay: 30 }) },
           { fr: "Dans «Details», ce qui s'est passé, et ce qu'il attendait.",
             en: "In Details, what happened, and what he expected.",
-            do: (s) => s.type(raise(s).getByLabel("Details", { exact: true }), DETAILS, { delay: 18 }) },
+            do: (s) => s.type(raise(s).getByRole("textbox", { name: "Details", exact: true }), DETAILS, { delay: 18 }) },
           { fr: "Une image vaut mieux qu'une longue explication. Il ajoute une capture d'écran dans «Screenshots».",
             en: "A picture beats a long explanation. He adds a screenshot in Screenshots.",
             do: async (s) => {
@@ -199,7 +198,7 @@ module.exports = {
             do: (s) => soft(s, s.page.getByRole("dialog").last().getByText("You", { exact: true }).first()) },
           { fr: "Pour répondre, il écrit dans «Reply». Il peut aussi joindre des captures.",
             en: "To answer, he writes in Reply. He can attach screenshots too.",
-            do: (s) => s.type(s.page.getByRole("dialog").last().getByLabel("Reply", { exact: true }), REPLY, { delay: 30 }) },
+            do: (s) => s.type(s.page.getByRole("dialog").last().getByRole("textbox", { name: "Reply", exact: true }), REPLY, { delay: 30 }) },
           { fr: "Il appuie sur «Send Reply». Sa réponse s'ajoute au fil, et l'équipe Praxis la voit.",
             en: "He presses “Send Reply”. His answer is added to the thread, and the Praxis team sees it.",
             do: async (s) => { await s.click(s.page.getByRole("button", { name: "Send Reply", exact: true })); await s.wait(1.5); } },
@@ -309,7 +308,7 @@ module.exports = {
             } },
           { fr: "La même fenêtre. Il écrit son résumé.",
             en: "The same window. He writes his summary.",
-            do: (s) => s.type(raise(s).getByLabel("Summary", { exact: true }), "The proof of delivery photo will not open", { delay: 40 }) },
+            do: (s) => s.type(raise(s).getByRole("textbox", { name: "Summary", exact: true }), "The proof of delivery photo will not open", { delay: 40 }) },
           { fr: "Il peut joindre une capture prise avec son téléphone, puis il touche «Send to Praxis».",
             en: "He can attach a screenshot taken on his phone, then he taps “Send to Praxis”.",
             do: async (s) => { await s.wait(0.6); await s.click(raise(s).getByRole("button", { name: "Send to Praxis", exact: true })); await s.wait(1.4); } },
