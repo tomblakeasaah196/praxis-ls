@@ -1,0 +1,532 @@
+{
+  "schema": 1,
+  "slug": "mt1-control-tower",
+  "title": {
+    "fr": "Monitor, partie 1 : la Tour de contrôle",
+    "en": "Monitor, Part 1: the Control Tower"
+  },
+  "series": "Monitor",
+  "part": 1,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 286.4,
+  "file": "Praxis-LS-07-Control-Tower-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-07-Control-Tower-FR-EN.en.vtt",
+    "fr": "Praxis-LS-07-Control-Tower-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-07-Control-Tower-FR-EN.jpg",
+  "routes": [
+    "/"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 32.09
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Votre réseau",
+        "en": "Your network"
+      },
+      "start": 32.09,
+      "end": 64.71
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Filtrer les opérations",
+        "en": "Filtering operations"
+      },
+      "start": 64.71,
+      "end": 98.02
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "La carte et les expéditions",
+        "en": "The map and live shipments"
+      },
+      "start": 98.02,
+      "end": 140.22
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Hors de la carte",
+        "en": "Not on the map"
+      },
+      "start": 140.22,
+      "end": 162.9
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Vos indicateurs",
+        "en": "Your figures"
+      },
+      "start": 162.9,
+      "end": 192.87
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Briefing et activité",
+        "en": "Briefing and activity"
+      },
+      "start": 192.87,
+      "end": 211.57
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "La vue réunion",
+        "en": "Meeting View"
+      },
+      "start": 211.57,
+      "end": 239.38
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On the phone"
+      },
+      "start": 239.38,
+      "end": 255.73
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 255.73,
+      "end": 286.4
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 6.03,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la première vidéo sur «Monitor» : la «Control Tower», votre écran d'accueil.",
+      "en": "Welcome to the first video about Monitor: the Control Tower, your home screen."
+    },
+    {
+      "start": 6.73,
+      "end": 12.12,
+      "chapter": 1,
+      "route": null,
+      "fr": "Elle montre vos opérations d'un coup d'œil : les dossiers en mouvement, sur une carte et dans une liste.",
+      "en": "It shows your operations at a glance: the files in motion, on a map and in a list."
+    },
+    {
+      "start": 12.82,
+      "end": 18.32,
+      "chapter": 1,
+      "route": null,
+      "fr": "La deuxième partie présente «Support & Feedback», pour signaler un problème à l'équipe Praxis.",
+      "en": "Part two covers Support & Feedback, to report a problem to the Praxis team."
+    },
+    {
+      "start": 19.02,
+      "end": 23.09,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 23.79,
+      "end": 31.64,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Nadège Tchouameni, responsable des opérations, qui prépare sa réunion du matin. Les personnes et les données sont fictives.",
+      "en": "We follow Nadège Tchouameni, the Operations Manager, preparing her morning meeting. The people and data are fictional."
+    },
+    {
+      "start": 32.44,
+      "end": 37.48,
+      "chapter": 2,
+      "route": "/",
+      "fr": "Après la connexion, la «Control Tower» s'ouvre. Elle salue Nadège par son prénom.",
+      "en": "After signing in, the Control Tower opens. It greets Nadège by her first name."
+    },
+    {
+      "start": 38.19,
+      "end": 44.88,
+      "chapter": 2,
+      "route": "/",
+      "fr": "Le titre dit quelles données elle regarde : «test» ici, en orange, car elle est en «TEST», avec les données d'exemple.",
+      "en": "The title says which data she is looking at: test here, in orange, because she is in TEST, with the sample data."
+    },
+    {
+      "start": 45.58,
+      "end": 51.31,
+      "chapter": 2,
+      "route": "/",
+      "fr": "Dessous : combien de dossiers d'opérations sont en mouvement, et combien de tâches attendent son approbation.",
+      "en": "Below it: how many operations files are in motion, and how many tasks await her approval."
+    },
+    {
+      "start": 52.02,
+      "end": 56.57,
+      "chapter": 2,
+      "route": "/",
+      "fr": "Ce sont ses propres approbations : celles de son rôle, et celles qui lui sont adressées.",
+      "en": "These are her own approvals: those for her role, and those addressed to her."
+    },
+    {
+      "start": 57.27,
+      "end": 64.25,
+      "chapter": 2,
+      "route": "/",
+      "fr": "«Operations Files» ouvre la liste complète des dossiers. Un bouton n'apparaît que si votre rôle peut ouvrir sa page.",
+      "en": "“Operations Files” opens the full list of files. A button shows only if your role can open its page."
+    },
+    {
+      "start": 65.07,
+      "end": 69.2,
+      "chapter": 3,
+      "route": "/",
+      "fr": "«Filter Operations» choisit les dossiers que la carte et la liste montrent.",
+      "en": "“Filter Operations” chooses the files the map and the list show."
+    },
+    {
+      "start": 69.9,
+      "end": 76.29,
+      "chapter": 3,
+      "route": "/",
+      "fr": "Par mode de transport, territoire, type de service, dates, couche, localisation, et dossiers terminés ou non.",
+      "en": "By transport mode, territory, service type, dates, layer, location, and whether files are completed."
+    },
+    {
+      "start": 77,
+      "end": 80.21,
+      "chapter": 3,
+      "route": "/",
+      "fr": "Nadège choisit «Sea», pour ne voir que le maritime.",
+      "en": "Nadège picks Sea, to see only sea freight."
+    },
+    {
+      "start": 80.92,
+      "end": 84.27,
+      "chapter": 3,
+      "route": "/",
+      "fr": "Rien ne bouge encore. Elle appuie sur «Apply Filters».",
+      "en": "Nothing moves yet. She presses “Apply Filters”."
+    },
+    {
+      "start": 84.97,
+      "end": 91.95,
+      "chapter": 3,
+      "route": "/",
+      "fr": "La carte et la liste changent, et le filtre s'affiche à côté du titre. Le chiffre du haut, lui, compte toujours tous les dossiers.",
+      "en": "The map and the list change, and the filter shows beside the title. The count at the top still counts every file."
+    },
+    {
+      "start": 92.66,
+      "end": 97.55,
+      "chapter": 3,
+      "route": "/",
+      "fr": "«Reset» remet tout. Quand il y a plus d'une page, «Next Page» montre la suite.",
+      "en": "“Reset” shows everything again. When there is more than one page, “Next Page” shows the rest."
+    },
+    {
+      "start": 98.37,
+      "end": 105.09,
+      "chapter": 4,
+      "route": "/",
+      "fr": "Plus bas, «Live Shipment Map» trace chaque dossier ouvert qui se déplace : une ligne par étape, d'une couleur par mode.",
+      "en": "Further down, the Live Shipment Map draws every open file that moves: one line per leg, one colour per mode."
+    },
+    {
+      "start": 105.79,
+      "end": 111.14,
+      "chapter": 4,
+      "route": "/",
+      "fr": "La forme d'un repère dit le genre de lieu : un navire pour un port, un avion pour un aéroport.",
+      "en": "A marker's shape says the kind of place: a ship for a seaport, a plane for an airport."
+    },
+    {
+      "start": 111.86,
+      "end": 118.46,
+      "chapter": 4,
+      "route": "/",
+      "fr": "À côté, «Live Shipments» liste les mêmes dossiers : référence, statut, client, trajet, étape et échéance.",
+      "en": "Beside it, Live Shipments lists the same files: reference, status, client, route, stage and due date."
+    },
+    {
+      "start": 119.17,
+      "end": 124.29,
+      "chapter": 4,
+      "route": "/",
+      "fr": "Elle appuie sur un dossier. La carte zoome dessus, et son itinéraire remplace la liste.",
+      "en": "She presses a file. The map zooms to it, and its itinerary takes the list's place."
+    },
+    {
+      "start": 124.99,
+      "end": 128.03,
+      "chapter": 4,
+      "route": "/",
+      "fr": "Chaque étape : d'où, vers où, ses dates et qui la transporte.",
+      "en": "Each leg: from where, to where, its dates and who carries it."
+    },
+    {
+      "start": 128.74,
+      "end": 133.77,
+      "chapter": 4,
+      "route": "/",
+      "fr": "«Open the operations file» ouvre le dossier entier. «Clear Selection» revient à la liste.",
+      "en": "“Open the operations file” opens the whole file. “Clear Selection” goes back to the list."
+    },
+    {
+      "start": 134.47,
+      "end": 139.77,
+      "chapter": 4,
+      "route": "/",
+      "fr": "«Full Screen» met la carte seule sur tout l'écran. «Exit Full Screen» ou Échap revient.",
+      "en": "“Full Screen” puts the map alone on the whole screen. “Exit Full Screen” or Escape comes back."
+    },
+    {
+      "start": 140.58,
+      "end": 146,
+      "chapter": 5,
+      "route": "/",
+      "fr": "Certains dossiers ouverts ne se dessinent pas. Ils sont listés sous la carte, dans «Not on the Map».",
+      "en": "Some open files cannot be drawn. They are listed under the map, in Not on the Map."
+    },
+    {
+      "start": 146.71,
+      "end": 151.7,
+      "chapter": 5,
+      "route": "/",
+      "fr": "Le travail fait sur place, comme l'entreposage ou le dédouanement, ne trace aucun trajet.",
+      "en": "Work done in one place, such as warehousing or customs clearance, draws no route."
+    },
+    {
+      "start": 152.4,
+      "end": 157.74,
+      "chapter": 5,
+      "route": "/",
+      "fr": "«Needs a Location» : le dossier cite un lieu pas encore vérifié. Ceux-là passent en premier.",
+      "en": "“Needs a Location”: the file names a place that is not verified yet. Those come first."
+    },
+    {
+      "start": 158.44,
+      "end": 162.44,
+      "chapter": 5,
+      "route": "/",
+      "fr": "«Fix locations in Operations» ouvre les dossiers pour les corriger.",
+      "en": "“Fix locations in Operations” opens the files to fix them."
+    },
+    {
+      "start": 163.25,
+      "end": 166.29,
+      "chapter": 6,
+      "route": "/",
+      "fr": "Quatre chiffres clés, choisis pour son rôle, suivent la carte.",
+      "en": "Four headline figures, chosen for her role, follow the map."
+    },
+    {
+      "start": 167,
+      "end": 171.01,
+      "chapter": 6,
+      "route": "/",
+      "fr": "Elle appuie sur un chiffre : une fenêtre montre ce qu'il compte, ligne par ligne.",
+      "en": "She presses a figure: a window shows what it counts, line by line."
+    },
+    {
+      "start": 171.73,
+      "end": 175.64,
+      "chapter": 6,
+      "route": "/",
+      "fr": "Le bouton du bas ouvre la liste complète. Elle ferme avec Échap.",
+      "en": "The button at the bottom opens the full list. She closes it with Escape."
+    },
+    {
+      "start": 176.34,
+      "end": 179.43,
+      "chapter": 6,
+      "route": "/",
+      "fr": "«Edit Tiles» choisit ses quatre chiffres, pour elle seule.",
+      "en": "“Edit Tiles” chooses her four figures, for her alone."
+    },
+    {
+      "start": 180.13,
+      "end": 185.77,
+      "chapter": 6,
+      "route": "/",
+      "fr": "Ses quatre places sont en haut. Elle cherche un chiffre dans «Search metrics», et l'ajoute en appuyant dessus.",
+      "en": "Her four places are at the top. She looks for a figure in “Search metrics”, and adds it by pressing it."
+    },
+    {
+      "start": 186.48,
+      "end": 192.41,
+      "chapter": 6,
+      "route": "/",
+      "fr": "«Apply» enregistre son choix. «Restore Role Default» remet ceux de son rôle. Ici, elle annule.",
+      "en": "“Apply” saves her choice. “Restore Role Default” puts back her role's. Here, she cancels."
+    },
+    {
+      "start": 193.22,
+      "end": 199.75,
+      "chapter": 7,
+      "route": "/",
+      "fr": "«Briefing» dit ce qui l'attend : dossiers actifs, approbations, alertes de conformité. Chaque ligne ouvre sa liste.",
+      "en": "Briefing says what is waiting: active files, approvals, compliance flags. Each line opens its list."
+    },
+    {
+      "start": 200.45,
+      "end": 205.45,
+      "chapter": 7,
+      "route": "/",
+      "fr": "«Applications» a une carte par domaine qu'elle peut ouvrir. «More» montre les autres.",
+      "en": "Applications has a card for each area she can open. More shows the rest."
+    },
+    {
+      "start": 206.16,
+      "end": 211.11,
+      "chapter": 7,
+      "route": "/",
+      "fr": "«Recent Activity» rappelle ses propres actions : ce qu'elle a créé, changé ou approuvé.",
+      "en": "Recent Activity recalls her own actions: what she created, changed or approved."
+    },
+    {
+      "start": 211.92,
+      "end": 215.33,
+      "chapter": 8,
+      "route": "/",
+      "fr": "Pour la réunion du matin, Nadège appuie sur «Meeting View».",
+      "en": "For the morning meeting, Nadège presses “Meeting View”."
+    },
+    {
+      "start": 216.04,
+      "end": 220.34,
+      "chapter": 8,
+      "route": "/",
+      "fr": "«Operations Meeting» remplit l'écran : la carte en grand, et les chiffres en haut.",
+      "en": "Operations Meeting fills the screen: the map large, and the figures at the top."
+    },
+    {
+      "start": 221.05,
+      "end": 224.58,
+      "chapter": 8,
+      "route": "/",
+      "fr": "Dossiers actifs, en mouvement, dans une installation, et à localiser.",
+      "en": "Active files, moving, at a facility, and needing a location."
+    },
+    {
+      "start": 225.28,
+      "end": 231.65,
+      "chapter": 8,
+      "route": "/",
+      "fr": "«Auto-Refresh Every 2 Min» garde l'écran à jour pendant la réunion. «Refresh Now» relit tout de suite.",
+      "en": "“Auto-Refresh Every 2 Min” keeps the screen current through the meeting. “Refresh Now” reads it again at once."
+    },
+    {
+      "start": 232.36,
+      "end": 235.76,
+      "chapter": 8,
+      "route": "/",
+      "fr": "«Read-Only View» : rien ne peut être modifié par erreur ici.",
+      "en": "“Read-Only View”: nothing can be changed by mistake here."
+    },
+    {
+      "start": 236.47,
+      "end": 238.92,
+      "chapter": 8,
+      "route": "/",
+      "fr": "«Exit Meeting View» revient à la tour.",
+      "en": "“Exit Meeting View” goes back to the tower."
+    },
+    {
+      "start": 239.74,
+      "end": 242.78,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Sur son téléphone, la tour commence de la même façon.",
+      "en": "On her phone, the tower starts the same way."
+    },
+    {
+      "start": 243.48,
+      "end": 246.4,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Les filtres tiennent sur une ligne. Elle touche «Filters».",
+      "en": "The filters fit on one line. She taps Filters."
+    },
+    {
+      "start": 247.1,
+      "end": 251.2,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Ils s'ouvrent en quatre groupes : transport, lieu et statut, dates, résultats.",
+      "en": "They open in four groups: transport, place and status, dates, results."
+    },
+    {
+      "start": 251.92,
+      "end": 255.28,
+      "chapter": 9,
+      "route": "/",
+      "fr": "Elle ferme, et descend vers la carte et la liste, l'une sous l'autre.",
+      "en": "She closes them, and scrolls down to the map and the list, one under the other."
+    },
+    {
+      "start": 256.08,
+      "end": 258.23,
+      "chapter": 10,
+      "route": null,
+      "fr": "Voilà pour la «Control Tower».",
+      "en": "That wraps up the Control Tower."
+    },
+    {
+      "start": 258.93,
+      "end": 264.42,
+      "chapter": 10,
+      "route": null,
+      "fr": "Vos dossiers en mouvement sur la carte, ceux qui ne s'y dessinent pas, vos chiffres, et ce qui vous attend.",
+      "en": "Your files in motion on the map, the ones that cannot be drawn, your figures, and what is waiting for you."
+    },
+    {
+      "start": 265.12,
+      "end": 268.36,
+      "chapter": 10,
+      "route": null,
+      "fr": "«Meeting View» la met en grand pour la réunion du matin.",
+      "en": "Meeting View puts it full screen for the morning meeting."
+    },
+    {
+      "start": 269.06,
+      "end": 276.22,
+      "chapter": 10,
+      "route": null,
+      "fr": "La deuxième partie présente «Support & Feedback» : quelque chose ne marche pas ? «Report a Problem», sur chaque écran.",
+      "en": "Part two covers Support & Feedback: something not working? Report a Problem, on every screen."
+    },
+    {
+      "start": 276.92,
+      "end": 283.79,
+      "chapter": 10,
+      "route": null,
+      "fr": "Une question ? «Help», en bas à gauche, la recherche avec Contrôle et K, et le «Help Center» vous répondent.",
+      "en": "A question? Help, bottom left, search with Control and K, and the Help Center answer you."
+    },
+    {
+      "start": 284.49,
+      "end": 285.95,
+      "chapter": 10,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

@@ -169,4 +169,24 @@ async function upsertGrant(client, g) {
   return rows[0];
 }
 
-module.exports = { ...base, listAll, upsertGrant, visibleModuleKeys, grantedActions, WRITE_ACTIONS };
+/**
+ * Modules every signed-in person may open, whatever their role.
+ *
+ * MOD-74, Support & Feedback (owner's decision, 09/12/2026). Its API has been
+ * ungated from the start (`support.routes.js`, `feature: null`): reaching
+ * Praxis about a problem must never be switched off. But the screen was gated
+ * on MOD-74, which only the CEO held, so an Operations or Finance person could
+ * send a ticket from the rail and then never see it again: the list, the
+ * thread and the bell's "Praxis replied" link all ended on "is not part of
+ * your access". Granting it here, rather than in a seed per role, means a role
+ * created tomorrow holds it too, and the ribbon still places it from the
+ * catalogue under its verb.
+ *
+ * It lives here, beside `visibleModuleKeys`, because more than the shell reads
+ * grants: the bell hides a notification about a module its reader cannot open
+ * (notification.access.js), and while this list sat in permission.service only,
+ * the bell hid "Praxis replied to your ticket" from everyone but the CEO.
+ */
+const OPEN_TO_EVERYONE = ["MOD-74"];
+
+module.exports = { ...base, listAll, upsertGrant, visibleModuleKeys, grantedActions, WRITE_ACTIONS, OPEN_TO_EVERYONE };

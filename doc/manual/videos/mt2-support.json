@@ -1,0 +1,486 @@
+{
+  "schema": 1,
+  "slug": "mt2-support",
+  "title": {
+    "fr": "Monitor, partie 2 : signaler un problème",
+    "en": "Monitor, Part 2: Support & Feedback"
+  },
+  "series": "Monitor",
+  "part": 2,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 247.59,
+  "file": "Praxis-LS-08-Support-Feedback-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-08-Support-Feedback-FR-EN.en.vtt",
+    "fr": "Praxis-LS-08-Support-Feedback-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-08-Support-Feedback-FR-EN.jpg",
+  "audience": "all",
+  "routes": [
+    "/operations/files",
+    "/support",
+    "/workspace"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 30.09
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Signaler un problème",
+        "en": "Reporting a problem"
+      },
+      "start": 30.09,
+      "end": 88.85
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Les tickets de l'entreprise",
+        "en": "Your company's tickets"
+      },
+      "start": 88.85,
+      "end": 118.41
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Lire et répondre",
+        "en": "Reading and answering"
+      },
+      "start": 118.41,
+      "end": 144.86
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Praxis vous répond",
+        "en": "Praxis answers you"
+      },
+      "start": 144.86,
+      "end": 178.85
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Noter la résolution",
+        "en": "Rating the fix"
+      },
+      "start": 178.85,
+      "end": 196.67
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Les autres portes",
+        "en": "The other doors"
+      },
+      "start": 196.67,
+      "end": 210.87
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On the phone"
+      },
+      "start": 210.87,
+      "end": 224.38
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 224.38,
+      "end": 247.59
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 4.56,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la deuxième vidéo sur «Monitor» : «Support & Feedback».",
+      "en": "Welcome to the second video about Monitor: Support & Feedback."
+    },
+    {
+      "start": 5.26,
+      "end": 12.73,
+      "chapter": 1,
+      "route": null,
+      "fr": "Quelque chose ne marche pas ? Signalez-le tout de suite, depuis l'écran où cela arrive. Plus tôt Praxis le sait, plus tôt c'est corrigé.",
+      "en": "Something not working? Report it right away, from the screen where it happens. The sooner Praxis knows, the sooner it is fixed."
+    },
+    {
+      "start": 13.43,
+      "end": 17.9,
+      "chapter": 1,
+      "route": null,
+      "fr": "Tout le monde peut signaler un problème, et tout le monde voit les tickets de l'entreprise.",
+      "en": "Everyone can report a problem, and everyone sees the company's tickets."
+    },
+    {
+      "start": 18.6,
+      "end": 22.67,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 23.37,
+      "end": 29.64,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Brice Mbarga, responsable des opérations d'import. Les personnes et les données sont fictives.",
+      "en": "We follow Brice Mbarga, the Import Operations Lead. The people and data are fictional."
+    },
+    {
+      "start": 30.44,
+      "end": 35.51,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "Brice est sur «Operations Files». Le numéro de conteneur qu'il a saisi a disparu.",
+      "en": "Brice is on Operations Files. The container number he typed has disappeared."
+    },
+    {
+      "start": 36.21,
+      "end": 41.08,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "Il ne cherche pas qui appeler : il appuie sur «Report a Problem», dans la barre de gauche.",
+      "en": "He does not look for someone to call: he presses “Report a Problem”, in the bar on the left."
+    },
+    {
+      "start": 41.78,
+      "end": 45.85,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "La fenêtre s'ouvre par-dessus l'écran. L'écran où il est part avec le ticket.",
+      "en": "The window opens over the screen. The screen he is on is sent with the ticket."
+    },
+    {
+      "start": 46.57,
+      "end": 50.74,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "Dans «Type», il choisit «Bug», car quelque chose ne marche pas.",
+      "en": "In Type, he picks Bug, because something does not work."
+    },
+    {
+      "start": 51.45,
+      "end": 56.71,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "«Urgent», c'est quand le travail est bloqué maintenant. «Feature», c'est une idée d'amélioration.",
+      "en": "Urgent is when work is blocked right now. Feature is an idea for an improvement."
+    },
+    {
+      "start": 57.42,
+      "end": 60.13,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "Dans «Summary», une ligne qui dit le problème.",
+      "en": "In Summary, one line that says what is wrong."
+    },
+    {
+      "start": 60.84,
+      "end": 64.27,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "Dans «Details», ce qui s'est passé, et ce qu'il attendait.",
+      "en": "In Details, what happened, and what he expected."
+    },
+    {
+      "start": 64.97,
+      "end": 70.34,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "Une image vaut mieux qu'une longue explication. Il ajoute une capture d'écran dans «Screenshots».",
+      "en": "A picture beats a long explanation. He adds a screenshot in Screenshots."
+    },
+    {
+      "start": 71.04,
+      "end": 78.24,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "L'aperçu apparaît, avec son pourcentage, puis «Upload complete». On peut aussi coller une image avec «Paste an image».",
+      "en": "The preview appears, with its percentage, then “Upload complete”. You can also paste an image with “Paste an image”."
+    },
+    {
+      "start": 78.95,
+      "end": 81.3,
+      "chapter": 2,
+      "route": "/operations/files",
+      "fr": "Il appuie sur «Send to Praxis».",
+      "en": "He presses “Send to Praxis”."
+    },
+    {
+      "start": 82,
+      "end": 88.4,
+      "chapter": 2,
+      "route": "/support",
+      "fr": "Un message confirme l'envoi : Praxis répond dans le ticket et dans ses notifications. «Open» ouvre le ticket.",
+      "en": "A message confirms it was sent: Praxis answers in the ticket and in his notifications. “Open” opens the ticket."
+    },
+    {
+      "start": 89.21,
+      "end": 95.18,
+      "chapter": 3,
+      "route": "/support",
+      "fr": "«Support & Feedback», dans «Monitor», liste tous les tickets de l'entreprise, les plus récents en haut.",
+      "en": "Support & Feedback, under Monitor, lists every ticket of the company, newest first."
+    },
+    {
+      "start": 95.88,
+      "end": 100.58,
+      "chapter": 3,
+      "route": "/support",
+      "fr": "Pour chacun : le résumé, le type, le statut, qui l'a envoyé, le jour, et la note.",
+      "en": "For each: the summary, the type, the status, who sent it, the day, and the rating."
+    },
+    {
+      "start": 101.28,
+      "end": 106.57,
+      "chapter": 3,
+      "route": "/support",
+      "fr": "Les statuts : «New», «Received», «In Progress», «Resolved» et «Declined».",
+      "en": "The statuses: New, Received, In Progress, Resolved and Declined."
+    },
+    {
+      "start": 107.28,
+      "end": 112.55,
+      "chapter": 3,
+      "route": "/support",
+      "fr": "Les chiffres du haut filtrent la liste. Il appuie sur «Open» : seulement ce qui n'est pas encore réglé.",
+      "en": "The figures at the top filter the list. He presses Open: only what is not settled yet."
+    },
+    {
+      "start": 113.26,
+      "end": 117.96,
+      "chapter": 3,
+      "route": "/support",
+      "fr": "Il appuie encore pour tout revoir, et cherche «proforma» dans «Search tickets».",
+      "en": "He presses it again to see everything, and searches for proforma in “Search tickets”."
+    },
+    {
+      "start": 118.76,
+      "end": 121.37,
+      "chapter": 4,
+      "route": "/support",
+      "fr": "Il ouvre son ticket sur la facture proforma.",
+      "en": "He opens his ticket about the proforma."
+    },
+    {
+      "start": 122.17,
+      "end": 128.14,
+      "chapter": 4,
+      "route": "/support",
+      "fr": "Tout le fil est là : le ticket tel qu'il l'a envoyé, puis chaque réponse, de la plus ancienne à la plus récente.",
+      "en": "The whole thread is there: the ticket as he sent it, then every answer, oldest first."
+    },
+    {
+      "start": 128.85,
+      "end": 133.48,
+      "chapter": 4,
+      "route": "/support",
+      "fr": "Chaque message dit qui l'a écrit : «Praxis Team», «You», ou le nom d'un collègue.",
+      "en": "Each message says who wrote it: “Praxis Team”, “You”, or a colleague's name."
+    },
+    {
+      "start": 134.18,
+      "end": 138.49,
+      "chapter": 4,
+      "route": "/support",
+      "fr": "Pour répondre, il écrit dans «Reply». Il peut aussi joindre des captures.",
+      "en": "To answer, he writes in Reply. He can attach screenshots too."
+    },
+    {
+      "start": 139.2,
+      "end": 144.41,
+      "chapter": 4,
+      "route": "/support",
+      "fr": "Il appuie sur «Send Reply». Sa réponse s'ajoute au fil, et l'équipe Praxis la voit.",
+      "en": "He presses “Send Reply”. His answer is added to the thread, and the Praxis team sees it."
+    },
+    {
+      "start": 145.22,
+      "end": 149.56,
+      "chapter": 5,
+      "route": "/support",
+      "fr": "Son nouveau ticket est «New» : envoyé, pas encore ouvert par l'équipe Praxis.",
+      "en": "His new ticket is New: sent, not yet opened by the Praxis team."
+    },
+    {
+      "start": 150.26,
+      "end": 153.42,
+      "chapter": 5,
+      "route": "/support",
+      "fr": "L'équipe Praxis le lit, répond, et le passe «In Progress».",
+      "en": "The Praxis team reads it, answers, and moves it to In Progress."
+    },
+    {
+      "start": 154.29,
+      "end": 157.81,
+      "chapter": 5,
+      "route": "/support",
+      "fr": "La cloche des notifications de Brice le signale. Il l'ouvre.",
+      "en": "Brice's notification bell tells him. He opens it."
+    },
+    {
+      "start": 158.52,
+      "end": 164.49,
+      "chapter": 5,
+      "route": "/support",
+      "fr": "«Praxis is working on your ticket», et «Praxis replied to your ticket». Il appuie sur la réponse.",
+      "en": "“Praxis is working on your ticket”, and “Praxis replied to your ticket”. He presses the answer."
+    },
+    {
+      "start": 165.2,
+      "end": 171.52,
+      "chapter": 5,
+      "route": "/support",
+      "fr": "Le ticket s'ouvre sur la réponse. Il reçoit aussi un email, ou une alerte sur son téléphone, s'il l'a choisi.",
+      "en": "The ticket opens on the answer. He also gets an email, or an alert on his phone, if he chose to."
+    },
+    {
+      "start": 172.23,
+      "end": 178.4,
+      "chapter": 5,
+      "route": "/support",
+      "fr": "Il est prévenu aussi quand le ticket passe «Resolved» ou «Declined». «Declined» dit toujours pourquoi.",
+      "en": "He is told too when the ticket becomes Resolved or Declined. Declined always says why."
+    },
+    {
+      "start": 179.22,
+      "end": 184.78,
+      "chapter": 6,
+      "route": "/support",
+      "fr": "Un ticket réglé attend sa note : «Rate the Fix». Deux secondes, et l'équipe sait ce qu'elle doit améliorer.",
+      "en": "A settled ticket waits for its rating: “Rate the Fix”. Two seconds, and the team knows what to improve."
+    },
+    {
+      "start": 185.48,
+      "end": 188.75,
+      "chapter": 6,
+      "route": "/support",
+      "fr": "Il appuie dessus. «Rate This Resolution» s'ouvre.",
+      "en": "He presses it. Rate This Resolution opens."
+    },
+    {
+      "start": 189.46,
+      "end": 192.95,
+      "chapter": 6,
+      "route": "/support",
+      "fr": "Il choisit cinq étoiles, et appuie sur «Submit Rating».",
+      "en": "He picks five stars, and presses “Submit Rating”."
+    },
+    {
+      "start": 193.64,
+      "end": 196.21,
+      "chapter": 6,
+      "route": "/support",
+      "fr": "Les étoiles s'affichent dans la colonne «Rating».",
+      "en": "The stars show in the Rating column."
+    },
+    {
+      "start": 197.03,
+      "end": 201.25,
+      "chapter": 7,
+      "route": "/workspace",
+      "fr": "«Report a Problem» est partout. Dans le menu de son compte, en haut à droite.",
+      "en": "Report a Problem is everywhere. In his account menu, top right."
+    },
+    {
+      "start": 201.94,
+      "end": 205.52,
+      "chapter": 7,
+      "route": "/workspace",
+      "fr": "Et au bas de «Help», qu'il ouvre avec le point d'interrogation.",
+      "en": "And at the bottom of Help, which he opens with the question mark."
+    },
+    {
+      "start": 206.23,
+      "end": 210.42,
+      "chapter": 7,
+      "route": "/workspace",
+      "fr": "Quand l'aide ne suffit pas, le même bouton envoie le problème à l'équipe Praxis.",
+      "en": "When help is not enough, the same button sends the problem to the Praxis team."
+    },
+    {
+      "start": 211.23,
+      "end": 215.13,
+      "chapter": 8,
+      "route": "/support",
+      "fr": "Sur son téléphone, il touche sa photo en haut, puis «Report a Problem».",
+      "en": "On his phone, he taps his picture at the top, then Report a Problem."
+    },
+    {
+      "start": 215.83,
+      "end": 218.14,
+      "chapter": 8,
+      "route": "/support",
+      "fr": "La même fenêtre. Il écrit son résumé.",
+      "en": "The same window. He writes his summary."
+    },
+    {
+      "start": 218.86,
+      "end": 223.93,
+      "chapter": 8,
+      "route": "/support",
+      "fr": "Il peut joindre une capture prise avec son téléphone, puis il touche «Send to Praxis».",
+      "en": "He can attach a screenshot taken on his phone, then he taps “Send to Praxis”."
+    },
+    {
+      "start": 224.73,
+      "end": 227.2,
+      "chapter": 9,
+      "route": null,
+      "fr": "Voilà pour «Support & Feedback».",
+      "en": "That wraps up Support & Feedback."
+    },
+    {
+      "start": 227.9,
+      "end": 233.4,
+      "chapter": 9,
+      "route": null,
+      "fr": "Quelque chose ne marche pas ? «Report a Problem», depuis l'écran où cela arrive, avec une capture.",
+      "en": "Something not working? Report a Problem, from the screen where it happens, with a screenshot."
+    },
+    {
+      "start": 234.1,
+      "end": 240.01,
+      "chapter": 9,
+      "route": null,
+      "fr": "Suivez la réponse dans le ticket et dans vos notifications, répondez si besoin, et notez la résolution.",
+      "en": "Follow the answer in the ticket and in your notifications, reply if needed, and rate the fix."
+    },
+    {
+      "start": 240.71,
+      "end": 244.98,
+      "chapter": 9,
+      "route": null,
+      "fr": "La première partie présente la «Control Tower», votre écran d'accueil.",
+      "en": "Part one covers the Control Tower, your home screen."
+    },
+    {
+      "start": 245.68,
+      "end": 247.14,
+      "chapter": 9,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}
