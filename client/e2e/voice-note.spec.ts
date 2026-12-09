@@ -131,7 +131,7 @@ async function recordAndSend(page: Page) {
   await expect(mic).toBeVisible({ timeout: 20_000 });
   await mic.click();
   await page.waitForTimeout(2200);
-  await page.getByRole("button", { name: "Stop and attach the recording" }).click();
+  await page.getByRole("button", { name: "Stop and send" }).click();
   await expect(page.getByRole("button", { name: /Play voice note/ })).toBeVisible({
     timeout: 20_000,
   });

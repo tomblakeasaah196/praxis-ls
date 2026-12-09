@@ -904,23 +904,34 @@ async function resetMyHrTakes(log = console.warn, { day = WORKSPACE_DAY } = {}) 
  * her own extra access, as a tenant would for the person who runs its mail.
  */
 const TRUCK_CALL_ID = "5c0a11ed-7e1e-4c00-8a11-0000000c0101";
+/** The truck call's summary as the transcription wrote it: what a take that edits and sends it is put back to. */
+const TRUCK_SUMMARY = {
+  text: "The telex release for the Kribi container has arrived. A truck is booked for Thursday at 07:00, and the client is to be told the time.",
+  keyPoints: [
+    { text: "I have a truck from Transports Wouri for Thursday at seven.", raised_by: "caller" },
+    { text: "Make sure the driver has the delivery order.", raised_by: "callee" },
+  ],
+  followUps: (day) => [
+    { text: "I will send the client the time this morning.", owner: "caller", due: day },
+    { text: "Ask Serge to confirm the deposit is in before the truck leaves.", owner: "caller", due: null },
+  ],
+};
 
-/** The day the comms morning is on now (the Kribi group is made three days before it), as YYYY-MM-DD. */
-async function commsDay(c) {
+/**
+ * The moment the comms morning is "now" for: 10:00 on the day it was loaded for, or wherever a video moved it.
+ * The Kribi group is made at 08:30 three days before, so the anchor is read back from it.
+ */
+async function commsAnchor(c) {
   const { rows } = await c.query(
-    "SELECT to_char((created_at AT TIME ZONE 'Africa/Douala') + interval '3 days', 'YYYY-MM-DD') AS d FROM comms_group WHERE name = 'Kribi Imports' LIMIT 1",
+    "SELECT created_at + interval '3 days 1 hour 30 minutes' AS at FROM comms_group WHERE name = 'Kribi Imports' LIMIT 1",
   );
-  return rows[0] ? rows[0].d : null;
+  return rows[0] ? new Date(rows[0].at) : null;
 }
 
-/** Move every time of the comms morning (live chat, calls and mail; TEST client messages) onto `day`. */
-async function moveCommsMorning(live, people, day) {
-  const from = await commsDay(live);
-  if (!from || from === day) return;
-  const days = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
-  const by = (col) => `${col} = ${col} + make_interval(days => $2)`;
+/** The sample conversations of the comms morning: the Kribi group and the five direct ones. */
+async function commsGroups(live, people) {
   const { brice, nadege, carine, serge, patrick } = people;
-  const groups = (await live.query(
+  return (await live.query(
     `SELECT g.group_id FROM comms_group g WHERE g.name = 'Kribi Imports'
      UNION
      SELECT g.group_id FROM comms_group g
@@ -928,46 +939,127 @@ async function moveCommsMorning(live, people, day) {
       WHERE g.kind = 'DIRECT' AND (x.user_id, y.user_id) IN (($1::uuid, $2::uuid), ($3::uuid, $1::uuid), ($4::uuid, $1::uuid), ($5::uuid, $2::uuid))`,
     [brice.user_id, nadege.user_id, carine.user_id, serge.user_id, patrick.user_id],
   )).rows.map((r) => r.group_id);
+}
+
+/**
+ * Move every time of the comms morning (live chat, calls and mail; TEST client messages) so that its
+ * 10:00 falls on `anchor`. A picture puts it on 01/12/2026; a video, filmed on the real clock, on a few
+ * minutes ago, so "12m" in a list and the times in a conversation agree with the clock on screen.
+ */
+async function moveCommsMorning(live, people, anchor) {
+  const from = await commsAnchor(live);
+  if (!from) return;
+  const secs = Math.round((anchor.getTime() - from.getTime()) / 1000);
+  if (Math.abs(secs) < 30) return;
+  const by = (col) => `${col} = ${col} + make_interval(secs => $2)`;
+  const groups = await commsGroups(live, people);
   const calls = "SELECT call_id FROM comms_call WHERE group_id = ANY($1)";
   const mail = "SELECT email_connection_id FROM email_connection WHERE imap_host = 'mail.smartls.test'";
-  await live.query(`UPDATE comms_group SET ${by("created_at")}, ${by("updated_at")} WHERE group_id = ANY($1)`, [groups, days]);
-  await live.query(`UPDATE comms_member SET ${by("joined_at")}, ${by("last_read_at")}, ${by("last_delivered_at")} WHERE group_id = ANY($1)`, [groups, days]);
-  await live.query(`UPDATE comms_message SET ${by("created_at")} WHERE group_id = ANY($1)`, [groups, days]);
+  await live.query(`UPDATE comms_group SET ${by("created_at")}, ${by("updated_at")} WHERE group_id = ANY($1)`, [groups, secs]);
+  await live.query(`UPDATE comms_member SET ${by("joined_at")}, ${by("last_read_at")}, ${by("last_delivered_at")} WHERE group_id = ANY($1)`, [groups, secs]);
+  await live.query(`UPDATE comms_message SET ${by("created_at")} WHERE group_id = ANY($1)`, [groups, secs]);
   await live.query(
     `UPDATE comms_call SET ${["started_at", "connected_at", "ended_at", "created_at", "updated_at", "finalised_at"].map(by).join(", ")} WHERE group_id = ANY($1)`,
-    [groups, days],
+    [groups, secs],
   );
-  await live.query(`UPDATE comms_call_summary SET ${by("created_at")}, ${by("updated_at")} WHERE call_id IN (${calls})`, [groups, days]);
-  await live.query(`UPDATE comms_call_transcript SET ${by("created_at")} WHERE call_id IN (${calls})`, [groups, days]);
+  await live.query(`UPDATE comms_call_summary SET ${by("created_at")}, ${by("updated_at")} WHERE call_id IN (${calls})`, [groups, secs]);
+  await live.query(`UPDATE comms_call_transcript SET ${by("created_at")} WHERE call_id IN (${calls})`, [groups, secs]);
+  // The follow-up due "this morning" is due on the anchor's day.
+  await live.query(
+    `UPDATE comms_call_summary SET follow_ups = jsonb_set(follow_ups, '{0,due}', to_jsonb(to_char($2::timestamptz AT TIME ZONE 'Africa/Douala', 'YYYY-MM-DD')))
+      WHERE call_id = $1 AND jsonb_array_length(follow_ups) > 0`,
+    [TRUCK_CALL_ID, anchor.toISOString()],
+  );
   await live.query(
     `UPDATE email_thread SET ${["first_message_at", "last_message_at", "created_at", "updated_at"].map(by).join(", ")}
       WHERE email_connection_id IN (${mail}) AND $1::int IS NOT NULL`,
-    [0, days],
+    [0, secs],
   );
-  await live.query(`UPDATE email_message SET ${by("received_at")}, ${by("created_at")} WHERE email_connection_id IN (${mail}) AND $1::int IS NOT NULL`, [0, days]);
+  await live.query(`UPDATE email_message SET ${by("received_at")}, ${by("created_at")} WHERE email_connection_id IN (${mail}) AND $1::int IS NOT NULL`, [0, secs]);
   await live.query(
     `UPDATE email_message_state SET ${by("read_at")}
       WHERE email_message_id IN (SELECT email_message_id FROM email_message WHERE email_connection_id IN (${mail})) AND $1::int IS NOT NULL`,
-    [0, days],
+    [0, secs],
   );
   const test = await tenantClient(SLUG, "sandbox");
   try {
     await test.query(
       `UPDATE client_message SET ${by("created_at")}, ${by("staff_read_at")}
-        WHERE created_at >= ($1::date - 2) AND created_at < ($1::date + 1) AND author_email::text LIKE '%.test'`,
-      [from, days],
+        WHERE created_at >= $1::timestamptz - interval '3 days' AND created_at <= $1::timestamptz AND author_email::text LIKE '%.test'`,
+      [from.toISOString(), secs],
     );
   } finally {
     await test.end();
   }
 }
 
-async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY } = {}) {
+/**
+ * Take away what a video's takes did to the comms morning, before it is moved again: every message sent
+ * after the morning's 10:00 in its conversations (a reply, the posted call summary), a direct
+ * conversation Brice opened with Patrick, the call summary back to waiting for review, and the TEST
+ * client replies. Mail is read-only in the takes and comes back unread through ensureCommsData.
+ */
+async function resetCommsTakes(log = console.warn) {
+  const live = await tenantClient(SLUG, "live");
+  let from = null;
+  try {
+    const people = {};
+    for (const key of ["brice", "nadege", "carine", "serge", "patrick"])
+      people[key] = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = lower($1)", [emailOf(key)])).rows[0];
+    from = await commsAnchor(live);
+    if (!from) return;
+    const groups = await commsGroups(live, people);
+    await live.query("BEGIN");
+    await live.query(
+      `UPDATE comms_call_summary SET draft_status = 'PENDING_REVIEW', sent_message_id = NULL, update_message_id = NULL, update_available = false,
+              summary_text = $2, key_points = $3, follow_ups = $4, language = 'en'
+        WHERE call_id = $1`,
+      [TRUCK_CALL_ID, TRUCK_SUMMARY.text, JSON.stringify(TRUCK_SUMMARY.keyPoints),
+        JSON.stringify(TRUCK_SUMMARY.followUps(new Date(from.getTime() + 3600 * 1000).toISOString().slice(0, 10)))],
+    );
+    const gone = await live.query("DELETE FROM comms_message WHERE group_id = ANY($1) AND created_at > $2", [groups, from.toISOString()]);
+    // Brice and Patrick have no conversation in the morning: one a take started goes, with what is in it.
+    const opened = (await live.query(
+      `SELECT g.group_id FROM comms_group g
+         JOIN comms_member x ON x.group_id = g.group_id AND x.user_id = $1
+         JOIN comms_member y ON y.group_id = g.group_id AND y.user_id = $2
+        WHERE g.kind = 'DIRECT'`,
+      [people.brice.user_id, people.patrick.user_id],
+    )).rows.map((r) => r.group_id);
+    if (opened.length) {
+      await live.query("DELETE FROM comms_message WHERE group_id = ANY($1)", [opened]);
+      await live.query("DELETE FROM comms_member WHERE group_id = ANY($1)", [opened]);
+      await live.query("DELETE FROM comms_group WHERE group_id = ANY($1)", [opened]);
+    }
+    await live.query("UPDATE comms_member SET is_muted = false WHERE group_id = ANY($1)", [groups]);
+    await live.query("DELETE FROM comms_reaction WHERE message_id IN (SELECT message_id FROM comms_message WHERE group_id = ANY($1))", [groups]);
+    // A reply typed and closed is kept as a draft: the morning has none.
+    await live.query("DELETE FROM email_draft WHERE email_connection_id IN (SELECT email_connection_id FROM email_connection WHERE imap_host = 'mail.smartls.test')");
+    await live.query("COMMIT");
+    log(`comms takes undone: ${gone.rowCount} message(s), ${opened.length} conversation(s)`);
+  } catch (e) {
+    await live.query("ROLLBACK").catch(() => null);
+    throw e;
+  } finally {
+    await live.end();
+  }
+  const test = await tenantClient(SLUG, "sandbox");
+  try {
+    // An answer typed in a take: the morning's own answer is the day before its 10:00.
+    // A reply sent from the screen carries its author's user, not an address.
+    await test.query("DELETE FROM client_message WHERE direction = 'STAFF' AND created_at > $1", [from.toISOString()]);
+  } finally {
+    await test.end();
+  }
+}
+
+async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY, anchor = new Date(`${day}T10:00:00+01:00`) } = {}) {
+  // A time of the morning, `hhmm` on the anchor's day (10:00 is the anchor), `offset` days before or after.
   const at = (hhmm, offset = 0) => {
-    const d = new Date(`${day}T${hhmm}:00+01:00`);
-    d.setUTCDate(d.getUTCDate() + offset);
-    return d.toISOString();
+    const [h, m] = hhmm.split(":").map(Number);
+    return new Date(anchor.getTime() + ((h * 60 + m - 600) * 60 + offset * 86400) * 1000).toISOString();
   };
+  day = new Date(anchor.getTime() + 3600 * 1000).toISOString().slice(0, 10);
   const live = await tenantClient(SLUG, "live");
   const people = {};
   try {
@@ -1002,9 +1094,9 @@ async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY } = {})
     await live.query("SET search_path = live, public");
 
     const seeded = await live.query("SELECT 1 FROM comms_group WHERE name = 'Kribi Imports' LIMIT 1");
-    // Loaded for another day (pictures are 01/12/2026, a video is filmed on the real date): move the
-    // whole morning, every time in it, by the days between, so "Today" is the day asked for.
-    if (seeded.rows[0]) await moveCommsMorning(live, people, day);
+    // Loaded for another moment (pictures are 10:00 on 01/12/2026, a video is filmed on the real clock):
+    // move the whole morning, every time in it, so its 10:00 is the anchor asked for.
+    if (seeded.rows[0]) await moveCommsMorning(live, people, anchor);
     if (!seeded.rows[0]) {
     log("LIVE data: a morning of chat, calls and mail for the cast");
     await live.query("BEGIN"); // all of it or none, so a failed load is simply run again
@@ -1095,17 +1187,7 @@ async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY } = {})
     await live.query(
       `INSERT INTO comms_call_summary (call_id, summary_text, key_points, follow_ups, language, provenance, draft_status, created_at, updated_at)
        VALUES ($1, $2, $3, $4, 'en', 'groq', 'PENDING_REVIEW', $5, $5)`,
-      [truckCall,
-        "The telex release for the Kribi container has arrived. A truck is booked for Thursday at 07:00, and the client is to be told the time.",
-        JSON.stringify([
-          { text: "I have a truck from Transports Wouri for Thursday at seven.", raised_by: "caller" },
-          { text: "Make sure the driver has the delivery order.", raised_by: "callee" },
-        ]),
-        JSON.stringify([
-          { text: "I will send the client the time this morning.", owner: "caller", due: day },
-          { text: "Ask Serge to confirm the deposit is in before the truck leaves.", owner: "caller", due: null },
-        ]),
-        at("09:18")],
+      [truckCall, TRUCK_SUMMARY.text, JSON.stringify(TRUCK_SUMMARY.keyPoints), JSON.stringify(TRUCK_SUMMARY.followUps(day)), at("09:18")],
     );
     await call(withCarine, carine, brice, "NO_ANSWER", at("16:40", -1), null);
     const dutyCall = await call(withSerge, serge, brice, "ENDED", at("11:05", -1), 134, { transcription_state: "CERTIFIED" });
@@ -1239,7 +1321,7 @@ async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY } = {})
       // Opened in an earlier picture: unread again, as at 10:00.
       await test.query(
         `UPDATE client_message SET staff_read_at = NULL WHERE direction = 'CLIENT' AND created_at >= $1 AND created_at < $2`,
-        [at("00:00"), at("10:00")],
+        [at("08:00"), at("10:00")],
       );
       return;
     }
@@ -1276,7 +1358,7 @@ async function ensureCommsData(log = console.warn, { day = WORKSPACE_DAY } = {})
  * the filming copy fails and, three failures on, Email Setup shows them as Not Working. They are
  * marked connected and freshly synced again: a picture shows a working mailbox, as a tenant's is.
  */
-async function steady({ day = WORKSPACE_DAY } = {}) {
+async function steady({ day = WORKSPACE_DAY, anchor = new Date(`${day}T10:00:00+01:00`) } = {}) {
   const live = await tenantClient(SLUG, "live");
   try {
     await live.query(
@@ -1285,11 +1367,11 @@ async function steady({ day = WORKSPACE_DAY } = {}) {
               last_failure_reason = NULL, last_success_at = now(), last_sync_at = $1
         WHERE imap_host = 'mail.smartls.test'`,
       // Health is judged on the server's clock (last_success_at); what a person reads is the picture's.
-      [`${day}T09:55:00+01:00`],
+      [new Date(anchor.getTime() - 5 * 60000).toISOString()],
     );
   } finally {
     await live.end();
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureCommsData, steady, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
