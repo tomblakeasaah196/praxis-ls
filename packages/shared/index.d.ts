@@ -438,6 +438,30 @@ export declare namespace clientPortal {
   >;
 }
 
+/**
+ * Compliance flags (Vault › Compliance Flags). See schemas/compliance.js.
+ */
+export declare namespace compliance {
+  const LANGUAGES: readonly ["en", "fr"];
+  const run: z.ZodType<{ rules?: string[] }, unknown>;
+  const waive: z.ZodType<{ reason: string }, { reason: string }>;
+  type DocumentRequest = {
+    document_type_ids: string[];
+    connection_id: string;
+    to: string[];
+    cc: string[];
+    language: "en" | "fr";
+    subject?: string;
+    intro?: string;
+  };
+  const documentRequest: z.ZodType<DocumentRequest, unknown>;
+  const chase: z.ZodType<{ intro?: string }, unknown>;
+  const approveReceived: z.ZodType<
+    { document_type_id: string; document?: clientPortal.AcceptDocument | null }, unknown
+  >;
+  const sendBack: z.ZodType<{ reason: string }, { reason: string }>;
+}
+
 /** The shared identity/terms fields of a supplier payload; see ClientBaseShape. */
 type SupplierBaseShape = {
   entity_id: Blankable<string>;

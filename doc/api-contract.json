@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2099,
+  "route_count": 2109,
   "tiers": {
     "public": 96,
     "self-scoped": 161,
     "pick-list": 14,
-    "gated": 1828
+    "gated": 1838
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -2014,7 +2014,25 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/compliance/board": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/compliance/catalogue": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/compliance/parties/:kind/:partyId/request-options": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/compliance/waivers": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8385,10 +8403,52 @@
     "POST /api/tenant/compliance/:id/resolve": {
       "auth": true,
       "rbac": true,
+      "validated": true,
+      "tier": "gated"
+    },
+    "POST /api/tenant/compliance/:id/waive": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/compliance/parties/:kind/:partyId/requests": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/compliance/parties/:kind/:partyId/sync": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/compliance/received/:id/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/compliance/received/:id/send-back": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/compliance/requests/:id/chase": {
+      "auth": true,
+      "rbac": true,
       "validated": false,
       "tier": "gated"
     },
     "POST /api/tenant/compliance/run": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/compliance/waivers/:id/revoke": {
       "auth": true,
       "rbac": true,
       "validated": false,

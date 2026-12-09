@@ -560,7 +560,7 @@ function RowMenu({
  * not registering the document — so the row can still be added file-less and the
  * scan attached from its row later.
  */
-function AddDocumentModal({
+export function AddDocumentModal({
   kind,
   partyId,
   isClient,
@@ -568,6 +568,7 @@ function AddDocumentModal({
   canAttach,
   onClose,
   onAdded,
+  initialTypeId,
 }: {
   kind: api.PartyKind;
   partyId: string;
@@ -578,8 +579,12 @@ function AddDocumentModal({
   canAttach: boolean;
   onClose: () => void;
   onAdded: (fileAttached: boolean) => void;
+  /** The type to open on: Upload on a Compliance Flags card knows which document is missing. */
+  initialTypeId?: string;
 }) {
-  const [values, setValues] = React.useState<Record<string, string>>({});
+  const [values, setValues] = React.useState<Record<string, string>>(
+    initialTypeId ? { document_type_id: initialTypeId } : {},
+  );
   const [file, setFile] = React.useState<File | null>(null);
   const [fileError, setFileError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);

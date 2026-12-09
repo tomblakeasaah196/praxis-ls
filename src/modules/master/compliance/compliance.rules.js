@@ -237,6 +237,18 @@ function canVerify({ appliesTo, party, documents, docTypes, category, country, t
 }
 
 /**
+ * Whether a flag is covered by a live waiver. A waiver names a rule and, for a
+ * document flag, the document type; a waiver with no type covers the rule for
+ * the whole record. Pure, shared with the batch checker's own skip.
+ */
+function isWaived(flag, waivers = []) {
+  return (waivers || []).some((w) =>
+    w && w.rule_key === flag.rule_key
+    && (!w.document_type_id || w.document_type_id === (flag.document_type_id || null)));
+}
+const withoutWaived = (flags, waivers) => (waivers && waivers.length ? flags.filter((f) => !isWaived(f, waivers)) : flags);
+
+/**
  * Evaluate a party.
  *
  * `category` (its client_type/supplier_type code), `country` (its country_code,
@@ -256,7 +268,7 @@ function canVerify({ appliesTo, party, documents, docTypes, category, country, t
 function evaluate({
   appliesTo, party = {}, documents = [], docTypes = [], banks = [], creditStatus = null,
   category = null, country = null, tier = null, today, expiryWarnDays = DEFAULT_EXPIRY_WARN_DAYS,
-  missingActivationFields = [],
+  missingActivationFields = [], waivers = [],
 }) {
   const t = today ? parseDate(today) || new Date() : new Date();
   const ctx = { appliesTo, category, country: country || party.country_code || party.tax_residency_country, tier: tier || party.kyc_tier };
@@ -279,6 +291,7 @@ function evaluate({
       rule_key: "party.doc_missing",
       severity: activation ? dt.default_severity || "WARN" : advisorySeverity(dt.default_severity),
       message: `Missing ${dt.name || "document"}`,
+      document_type_id: dt.document_type_id || null,
       ...(activation ? { onboarding: true } : { advisory: true }),
     });
   }
@@ -299,22 +312,23 @@ function evaluate({
   // Per-document: expiry, rejection, and the digital-scan gate.
   for (const d of documents || []) {
     const name = (typeById.get(d.document_type_id) || {}).name || "document";
+    const typeId = d.document_type_id || null;
     if (d.expires_on) {
       const du = daysUntil(d.expires_on, t);
-      if (du !== null && du < 0) flags.push({ rule_key: "party.doc_expired", severity: "ESCALATED", message: `${name} expired` });
-      else if (du !== null && du <= expiryWarnDays) flags.push({ rule_key: "party.doc_expiring", severity: "WARN", message: `${name} expires in ${du}d` });
+      if (du !== null && du < 0) flags.push({ rule_key: "party.doc_expired", document_type_id: typeId, severity: "ESCALATED", message: `${name} expired` });
+      else if (du !== null && du <= expiryWarnDays) flags.push({ rule_key: "party.doc_expiring", document_type_id: typeId, severity: "WARN", message: `${name} expires in ${du}d` });
     }
     if (d.scan_status === "REJECTED" || d.verification_status === "REJECTED") {
-      flags.push({ rule_key: "party.doc_rejected", severity: "ESCALATED", message: `${name} rejected` });
+      flags.push({ rule_key: "party.doc_rejected", document_type_id: typeId, severity: "ESCALATED", message: `${name} rejected` });
     } else if (!d.vault_id) {
       // Paper-only: allowed to exist, but WARN now / ESCALATED past the SLA. The
       // pending-scan WARN is an onboarding gap (get it uploaded); an OVERDUE scan
       // is a real failure and escalates regardless of status.
       const du = daysUntil(d.scan_due_on, t);
       if (d.scan_due_on && du !== null && du < 0) {
-        flags.push({ rule_key: "party.scan_overdue", severity: "ESCALATED", message: `${name} digital scan overdue` });
+        flags.push({ rule_key: "party.scan_overdue", document_type_id: typeId, severity: "ESCALATED", message: `${name} digital scan overdue` });
       } else {
-        flags.push({ rule_key: "party.scan_pending", severity: "WARN", message: `${name} awaiting digital scan`, onboarding: true });
+        flags.push({ rule_key: "party.scan_pending", document_type_id: typeId, severity: "WARN", message: `${name} awaiting digital scan`, onboarding: true });
       }
     }
   }
@@ -345,7 +359,9 @@ function evaluate({
   if (!party.legal_name) flags.push({ rule_key: "party.missing_legal_name", severity: "INFO", message: "Legal name not set", onboarding: true });
 
   // A live party's gaps are stored and shown at the severity they roll up at.
-  const shown = capLiveGaps(flags, party);
+  // A flag a person waived, with a reason, is neither raised nor rolled up, so
+  // it stays closed rather than coming back at the next sync.
+  const shown = capLiveGaps(withoutWaived(flags, waivers), party);
   return {
     flags: shown,
     compliance_state: stateForParty(shown, party),
@@ -372,4 +388,5 @@ module.exports = {
   mandatoryTypes,
   canVerify,
   evaluate,
+  isWaived,
 };

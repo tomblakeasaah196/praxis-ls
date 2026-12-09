@@ -281,15 +281,8 @@ function Overview() {
                           <Pill tone={sevTone(f.severity)}>
                             {f.severity || "INFO"}
                           </Pill>
-                          <span className="min-w-0">
-                            <span className="num block truncate text-foreground">
-                              {f.rule_key}
-                            </span>
-                            {f.message && (
-                              <span className="micro block truncate">
-                                {f.message}
-                              </span>
-                            )}
+                          <span className="block min-w-0 truncate text-foreground">
+                            {f.message || f.rule_key}
                           </span>
                         </span>
                         <span className="num shrink-0 text-muted-foreground">

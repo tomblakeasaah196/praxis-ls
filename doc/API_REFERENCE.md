@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2099 |
+| Routes | 2109 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2099 mounted routes, grouped by path prefix.
+All 2109 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -676,9 +676,19 @@ All 2099 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/compliance/` | — |
-| POST | `/api/tenant/compliance/:id/resolve` | — |
+| POST | `/api/tenant/compliance/:id/resolve` | yes |
+| POST | `/api/tenant/compliance/:id/waive` | — |
+| GET | `/api/tenant/compliance/board` | — |
 | GET | `/api/tenant/compliance/catalogue` | — |
+| GET | `/api/tenant/compliance/parties/:kind/:partyId/request-options` | — |
+| POST | `/api/tenant/compliance/parties/:kind/:partyId/requests` | — |
+| POST | `/api/tenant/compliance/parties/:kind/:partyId/sync` | — |
+| POST | `/api/tenant/compliance/received/:id/approve` | — |
+| POST | `/api/tenant/compliance/received/:id/send-back` | — |
+| POST | `/api/tenant/compliance/requests/:id/chase` | — |
 | POST | `/api/tenant/compliance/run` | — |
+| GET | `/api/tenant/compliance/waivers` | — |
+| POST | `/api/tenant/compliance/waivers/:id/revoke` | — |
 
 ### `tenant/contracts`
 

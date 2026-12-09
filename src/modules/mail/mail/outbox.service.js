@@ -442,6 +442,9 @@ async function send(client, actor, input = {}) {
 
   return {
     email_send_queue_id: row.email_send_queue_id,
+    // The Message-ID this message will carry. A caller that needs to recognise
+    // the reply (a document request on Compliance Flags) keeps it.
+    message_id_header: messageId,
     release_at: row.release_at,
     // A scheduled message has no undo window — it has a whole schedule to
     // cancel within, and reporting 20 here would have the composer show a

@@ -51,6 +51,7 @@ const threadRepo = require("./thread.repo");
 const triageHooks = require("../triage/ingest-hooks");
 const followupService = require("../triage/followup.service");
 const intake = require("../binding/intake.service");
+const complianceIntake = require("../../vault/compliance_flag/compliance_request.intake");
 const semantic = require("../assist/semantic.service");
 const ocrQueue = require("../assist/ocr.enqueue");
 
@@ -1270,6 +1271,15 @@ async function syncConnection(client, id, ctx = {}) {
           await intake.suggestForMessage(client, {
             messageId: row.email_message_id, threadId: row.thread_id, subject: m.subject,
           }).catch(() => { /* @silent:storage the attachment row is the outcome */ });
+          // A reply to a document request from Compliance Flags: each file
+          // becomes a suggestion on the party's card, for a person to approve.
+          // Advisory, like the line above: it never costs the message.
+          if (row.direction !== "OUT") {
+            await complianceIntake.onInbound(client, {
+              messageId: row.email_message_id, threadId: row.thread_id,
+              inReplyTo: m.inReplyTo, references: m.references, from: m.from,
+            }).catch((err) => logger.warn({ err }, "[mail] compliance reply not matched"));
+          }
           // PR-4 §8.6 — queue field extraction for anything that already looks
           // like a supplier invoice, receipt, PO, proof of payment or cheque.
           // NOT during a backfill: `last_sync_at` is null exactly once per

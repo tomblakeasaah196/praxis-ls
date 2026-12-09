@@ -23,6 +23,7 @@ const expenseRate = require("./schemas/expense-rate");
 const access = require("./schemas/access");
 const moduleNames = require("./data/modules");
 const clientPortal = require("./schemas/client-portal");
+const compliance = require("./schemas/compliance");
 const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
 const entityRoute = require("./rules/entity-route");
@@ -106,6 +107,10 @@ exports.expenseRate = expenseRate;
 // and "Send by email" on a team message. Shared because the Accept dialog must
 // ask for exactly the fields the API refuses an accept without.
 exports.clientPortal = clientPortal;
+// Compliance flags (Vault › Compliance Flags): Waive with a reason, Request by
+// email, Approve and Send back a file that came back. Shared because each
+// dialog must refuse what the API refuses, in the same words.
+exports.compliance = compliance;
 // entity_ref → the screen that shows it. Shared because the API stamps
 // `notification.link_url` from it at write time and the client resolves it
 // again at draw time for every row written before that column existed.
