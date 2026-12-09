@@ -56,6 +56,33 @@ test("the rules block exists in exactly ONE place (no duplicated string)", () =>
 });
 
 test("both ask() and askStream() build from the shared builder", () => {
-  const callSites = SRC.split("buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, hits })").length - 1;
+  const callSites = SRC.split("buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits })").length - 1;
   expect(callSites).toBe(2);
+});
+
+// Help Center audit A2 (09/12/2026): the drawer showed "Viewing: Finance" and
+// sent nothing of it, so "what is overdue here?" was answered without knowing
+// where "here" was. The screen now travels with the question.
+describe("the screen the person is looking at", () => {
+  const screen = { route: "/finance/receivables", title: "Receivables" };
+
+  test("goes into the per-turn tail, never the cached prefix", () => {
+    const p = orch.buildSystemPrompt({ user: { display_name: "Ada" }, mode: "ask", screen, hits: [] });
+    expect(p.staticPrefix).not.toContain("Receivables");
+    expect(p.full).toContain(orch.screenDirective(screen).trim());
+    expect(orch.screenDirective(screen)).toMatch(/"Receivables" screen \(\/finance\/receivables\)/);
+  });
+
+  test("adds nothing when no screen was sent", () => {
+    expect(orch.screenDirective(null)).toBe("");
+    const p = orch.buildSystemPrompt({ user: { display_name: "Ada" }, mode: "ask", hits: [] });
+    expect(p.full).not.toContain("LOOKING AT");
+  });
+
+  test("is accepted by the ask schema only as a route and a title", () => {
+    const { schemas } = require("../../src/modules/ai/assistant/assistant.validator");
+    expect(schemas.ask.safeParse({ message: "What is overdue?", screen }).success).toBe(true);
+    expect(schemas.ask.safeParse({ message: "x", screen: { route: "https://evil.example", title: "x" } }).success).toBe(false);
+    expect(schemas.ask.safeParse({ message: "x", screen: { ...screen, extra: 1 } }).success).toBe(false);
+  });
 });

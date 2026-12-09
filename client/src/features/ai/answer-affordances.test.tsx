@@ -19,8 +19,16 @@ import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ToastProvider } from "@/components/ui/toast";
+import { ApiError } from "@/lib/api-client";
 import { useSpeech } from "@/components/ai/speech";
 import { AiRightPane, EMPTY_PANE, type PaneState } from "./right-pane";
+
+const { downloadAiDocument } = vi.hoisted(() => ({ downloadAiDocument: vi.fn() }));
+vi.mock("@/lib/ai-api", async (original) => ({
+  ...(await original<typeof import("@/lib/ai-api")>()),
+  downloadAiDocument,
+}));
 
 /* ───────────────────────────── listen aloud ───────────────────────────── */
 
@@ -142,16 +150,7 @@ describe("listen-aloud reads prose, not markup (G3)", () => {
   });
 });
 
-/* ────────────────────── open in canvas → Markdown ────────────────────── */
-
-/** jsdom's Blob predates `.text()`; FileReader is what it does have. */
-const readBlob = (b: Blob) =>
-  new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(r.error);
-    r.readAsText(b);
-  });
+/* ────────────────────── open in canvas → Word ────────────────────── */
 
 const paneWith = (artifact: { title: string; text: string }): PaneState => ({
   ...EMPTY_PANE,
@@ -162,83 +161,53 @@ const paneWith = (artifact: { title: string; text: string }): PaneState => ({
 function mountPane(state: PaneState) {
   return render(
     <MemoryRouter>
-      <TooltipProvider>
-        <AiRightPane state={state} onChange={() => {}} onClose={() => {}} />
-      </TooltipProvider>
+      <ToastProvider>
+        <TooltipProvider>
+          <AiRightPane state={state} onChange={() => {}} onClose={() => {}} />
+        </TooltipProvider>
+      </ToastProvider>
     </MemoryRouter>,
   );
 }
 
-/** The anchor the component built for this download. */
-const lastAnchor = (): HTMLAnchorElement | null => {
-  const spy = HTMLAnchorElement.prototype.click as unknown as {
-    mock?: { contexts?: unknown[]; instances?: unknown[] };
-  };
-  const ctx = spy.mock?.contexts ?? spy.mock?.instances ?? [];
-  const last = ctx[ctx.length - 1];
-  return last instanceof HTMLAnchorElement ? last : null;
-};
-
-describe("open-in-canvas downloads real Markdown (G3)", () => {
-  let clicked: HTMLAnchorElement | null = null;
-  let revoked: string[] = [];
-  let blobs: Blob[] = [];
-
+// The Canvas used to save a .md file, which nobody this product serves opens.
+// It now asks the server for a Word document in the company's look (audit A21,
+// owner's decision 09/12/2026); the server side is tests/unit/ai-canvas-docx.
+describe("open-in-canvas downloads a Word document (A21)", () => {
+  // Braces, not an arrow returning the mock: Vitest runs a function returned
+  // from beforeEach as the test's cleanup, which would call the download again.
   beforeEach(() => {
-    clicked = null;
-    revoked = [];
-    blobs = [];
-    vi.spyOn(URL, "createObjectURL").mockImplementation((b: Blob | MediaSource) => {
-      if (b instanceof Blob) blobs.push(b);
-      return "blob:fake";
-    });
-    vi.spyOn(URL, "revokeObjectURL").mockImplementation((u: string) => {
-      revoked.push(u);
-    });
-    // jsdom does not navigate on anchor.click(), so the element under test is
-    // whichever anchor the component built. `mockImplementation` receives no
-    // arguments here, so the anchor is read from the spy's call context via
-    // `instances` rather than by aliasing `this`.
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    downloadAiDocument.mockReset().mockResolvedValue(undefined);
   });
 
-  afterEach(() => vi.restoreAllMocks());
-
-  it("saves a .md file named after the draft", async () => {
-    const user = userEvent.setup();
-    mountPane(paneWith({ title: "Reminder — SBX-2026-0001", text: "# Reminder\n\nPlease settle." }));
-    await user.click(screen.getByRole("button", { name: /download/i }));
-
-    clicked = lastAnchor();
-    expect(clicked).not.toBeNull();
-    // A draft saved as `draft.txt` is the silent regression here: it opens in
-    // the wrong app and loses its formatting, and nothing throws.
-    expect(clicked!.download).toMatch(/\.md$/);
-    expect(clicked!.download).not.toBe(".md");
-    expect(blobs[0].type).toContain("text/markdown");
-  });
-
-  it("writes the draft's own text, not the rendered HTML", async () => {
+  it("sends the draft's own text, not the rendered HTML, and names the file after it", async () => {
     const user = userEvent.setup();
     const text = "# Reminder\n\n| Invoice | Amount |\n| --- | --- |\n| SBX-1 | 100 |";
-    mountPane(paneWith({ title: "Reminder", text }));
-    await user.click(screen.getByRole("button", { name: /download/i }));
-    // jsdom's Blob has no `.text()`, so read it the way a browser without it
-    // would — the assertion is about the bytes, not the convenience method.
-    await expect(readBlob(blobs[0])).resolves.toBe(text);
-  });
-
-  it("releases the object URL — a canvas is opened many times a session", async () => {
-    const user = userEvent.setup();
-    mountPane(paneWith({ title: "Memo", text: "body" }));
-    await user.click(screen.getByRole("button", { name: /download/i }));
-    expect(revoked).toContain("blob:fake");
+    mountPane(paneWith({ title: "Reminder SBX-2026-0001", text }));
+    await user.click(screen.getByRole("button", { name: /download the draft as a word document/i }));
+    expect(downloadAiDocument).toHaveBeenCalledWith(
+      "Reminder SBX-2026-0001",
+      text,
+      "reminder-sbx-2026-0001.docx",
+    );
   });
 
   it("falls back to a usable filename when the title has nothing to slug", async () => {
     const user = userEvent.setup();
-    mountPane(paneWith({ title: "—", text: "body" }));
-    await user.click(screen.getByRole("button", { name: /download/i }));
-    expect(lastAnchor()!.download).toBe("draft.md");
+    mountPane(paneWith({ title: "!!", text: "body" }));
+    await user.click(screen.getByRole("button", { name: /word document/i }));
+    expect(downloadAiDocument.mock.calls[0][2]).toBe("draft.docx");
+  });
+
+  it("says so when the document cannot be prepared, rather than doing nothing", async () => {
+    downloadAiDocument.mockImplementation(async () => {
+      throw new ApiError("BAD_GATEWAY", "The server is not answering.", 502);
+    });
+    const user = userEvent.setup();
+    mountPane(paneWith({ title: "Memo", text: "body" }));
+    await user.click(screen.getByRole("button", { name: /word document/i }));
+    expect(
+      await screen.findByText(/^Could not prepare the Word document\. The server is not answering\./),
+    ).toBeInTheDocument();
   });
 });

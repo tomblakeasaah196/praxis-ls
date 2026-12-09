@@ -216,7 +216,7 @@ async function alertAdmins(client, budget) {
 
 /**
  * The words a person sees when the budget stops the assistant. They follow
- * "The AI assistant is unavailable: " (orchestrator), so they start lower-case
+ * "Praxis AI is unavailable: " (orchestrator), so they start lower-case
  * and carry no closing full stop. They say what happened, when it ends and who
  * can end it sooner, by name when there are few enough to name.
  */
@@ -301,7 +301,7 @@ async function canUseFeature(client, { featureKey, onDate = null }) {
       await entitlement.guard(tenantId, "ai_spend_xaf", { action: `ai.${featureKey}` });
     } catch (err) {
       // Both cases are a refusal, and the REASON is surfaced verbatim by the
-      // orchestrator ("The AI assistant is unavailable: <reason>"), so the two
+      // orchestrator ("Praxis AI is unavailable: <reason>"), so the two
       // must read differently to a user: one is "buy more", the other is "not
       // your fault, try again".
       if (err && err.code === "ENTITLEMENT_EXCEEDED") {
@@ -320,7 +320,7 @@ async function canUseFeature(client, { featureKey, onDate = null }) {
         // `guard`, so this only shapes the message.
         return {
           allowed: false,
-          reason: "plan limits cannot be verified right now — this is a platform fault, please retry shortly",
+          reason: "your plan's limits could not be checked just now. Try again in a minute; if it keeps happening, tell your administrator",
           feature_key: featureKey,
           budget_state: budget.state,
           spent_xaf: budget.spent_xaf,

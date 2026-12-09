@@ -32,7 +32,7 @@
  * (`role="tablist"` + arrow keys), so nothing is given up for it.
  */
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { cn } from "@/lib/cn";
 import { Markdown, renderInline } from "@/components/markdown";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -48,7 +48,8 @@ import {
   TableIcon,
 } from "@/components/ai/icons";
 import type { AiSource, AiTable } from "@/components/ai/grounding";
-import { downloadAiTables } from "@/lib/ai-api";
+import { downloadAiDocument, downloadAiTables } from "@/lib/ai-api";
+import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
 import type { TurnOutput } from "@/components/ai/turn";
 
@@ -125,7 +126,7 @@ export function AiRightPane({
             return (
               <Tooltip
                 key={value}
-                content={can ? label : `${label} — nothing here yet`}
+                content={can ? label : `${label}: nothing here yet`}
               >
                 <button
                   type="button"
@@ -218,6 +219,8 @@ function CanvasView({
   artifact: { title: string; text: string } | null;
 }) {
   const [copied, setCopied] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const toast = useToast();
   if (!artifact) {
     return (
       <PaneEmpty
@@ -238,17 +241,22 @@ function CanvasView({
     }
   }
 
-  function download() {
-    if (!artifact) return;
-    const blob = new Blob([artifact.text], {
-      type: "text/markdown;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${slug(artifact.title) || "draft"}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+  // A Word document in the company's look, not a .md file nobody here opens
+  // (audit A21). Built on the server, where the branding is.
+  async function download() {
+    if (!artifact || saving) return;
+    setSaving(true);
+    try {
+      await downloadAiDocument(
+        artifact.title,
+        artifact.text,
+        `${slug(artifact.title) || "draft"}.docx`,
+      );
+    } catch (e) {
+      toast.error(`Could not prepare the Word document. ${errMsg(e)}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -267,12 +275,13 @@ function CanvasView({
             {copied ? <CheckIcon width={14} height={14} /> : <CopyIcon />}
           </button>
         </Tooltip>
-        <Tooltip content="Download as Markdown">
+        <Tooltip content={saving ? "Preparing…" : "Download as Word"}>
           <button
             type="button"
             onClick={download}
-            aria-label="Download the draft"
-            className="tap-24 grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            disabled={saving}
+            aria-label="Download the draft as a Word document"
+            className="tap-24 grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
           >
             <DownloadIcon width={14} height={14} />
           </button>
@@ -565,12 +574,7 @@ function RecordView({ source }: { source: AiSource | null }) {
   }
 
   const external = source.kind === "external";
-  // Longest registry match, so /finance/invoices/8f2c resolves to Invoices.
-  const screen = !external
-    ? (screenByRoute(source.href) ??
-      screenByRoute(source.href.replace(/\/[^/]+$/, "")) ??
-      undefined)
-    : undefined;
+  const screen = !external ? screenFor(source.href) : undefined;
 
   return (
     <div className="px-4 py-4">
@@ -586,26 +590,19 @@ function RecordView({ source }: { source: AiSource | null }) {
             <h3 className="break-words font-display text-title font-semibold leading-tight">
               {source.label}
             </h3>
-            <p className="micro mt-1 font-mono text-muted-foreground">
-              {source.href}
-            </p>
           </div>
         </div>
 
         {screen && (
           <dl className="mt-4 space-y-2.5 border-t border-border pt-3">
+            {/* The screen's name only. Its registry `purpose` was printed here
+                too, and that is a note written for developers and the search
+                index, not for the person reading an answer (audit A11); the
+                raw address went for the same reason. */}
             <div>
-              <dt className="micro text-muted-foreground">Lives on</dt>
+              <dt className="micro text-muted-foreground">Lives On</dt>
               <dd className="text-sm text-foreground">{screen.title}</dd>
             </div>
-            {screen.purpose && (
-              <div>
-                <dt className="micro text-muted-foreground">
-                  What that screen is for
-                </dt>
-                <dd className="text-sm text-foreground">{screen.purpose}</dd>
-              </div>
-            )}
           </dl>
         )}
 
@@ -620,17 +617,32 @@ function RecordView({ source }: { source: AiSource | null }) {
               Open reference
             </a>
           ) : (
-            <Link
+            // Asks first, like every link into another area (rule seven): a
+            // citation can name a screen this reader's role does not hold.
+            <AccessLink
               to={source.href}
               className="btn-primary inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium"
             >
-              Open {screen?.title ?? "record"}
-            </Link>
+              Open {screen?.title ?? "Record"}
+            </AccessLink>
           )}
         </div>
       </div>
     </div>
   );
+}
+
+/** The screen a citation lives on: its own route, or its parent's, so
+ *  /finance/invoices/8f2c resolves to Invoices. */
+function screenFor(href: string) {
+  const path = href.split(/[?#]/)[0];
+  return (
+    screenByRoute(path) ?? screenByRoute(path.replace(/\/[^/]+$/, "")) ?? undefined
+  );
+}
+
+function screenTitle(href: string): string | undefined {
+  return screenFor(href)?.title;
 }
 
 /**
@@ -689,9 +701,15 @@ function SourcesView({
                 <span className="block truncate text-sm text-foreground">
                   {s.label}
                 </span>
-                <span className="micro block truncate font-mono text-muted-foreground">
-                  {s.href}
-                </span>
+                {(() => {
+                  // Where it lives, by name, unless the label already says it.
+                  const where = s.kind !== "external" && screenTitle(s.href);
+                  return where && where !== s.label ? (
+                    <span className="micro block truncate text-muted-foreground">
+                      {where}
+                    </span>
+                  ) : null;
+                })()}
               </span>
             </button>
           </li>

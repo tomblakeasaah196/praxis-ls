@@ -35,6 +35,8 @@ import { ActionForm } from "@/components/action-form";
 import { Tooltip } from "@/components/ui/tooltip";
 import { CheckIcon } from "@/components/ui/icons";
 import { submitAiFeedback } from "@/lib/ai-api";
+import { useToast } from "@/components/ui/toast";
+import { errMsg } from "@/lib/use-resource";
 import {
   artifactTitle,
   documentBody,
@@ -60,6 +62,7 @@ import {
 import { useSpeech } from "./speech";
 import { AnswerPages } from "./answer-pages";
 import { AI_MODES } from "./context";
+import { AREAS } from "@/app/layout/areas";
 import type { AiTurn } from "./thread";
 import type { AiActionRun } from "@/lib/ai-api";
 
@@ -171,7 +174,8 @@ function UserTurn({ turn }: { turn: AiTurn }) {
       {qualified && (
         <div className="micro text-muted-foreground">
           {[
-            scoped ? turn.scope : null,
+            // The area's name, never its key: "wms" was printed here (audit A9).
+            scoped ? (AREAS.find((a) => a.key === turn.scope)?.label ?? turn.scope) : null,
             mode && mode.value !== "ask" ? mode.label : null,
           ]
             .filter(Boolean)
@@ -318,18 +322,9 @@ function AssistantTurn({
               <RetryIcon width={12} height={12} /> Try again
             </button>
             {/* A misconfigured vendor chain and a dropped connection look the
-                same from here — an error and a retry button — and they are not
-                the same at all: retrying fixes one and can never fix the other.
-                The button stays on both (a credential lookup can hiccup, and
-                taking away the only control is its own insult); this line is
-                what stops somebody pressing it twenty times for a credential
-                only an administrator can change. Audit G4. */}
-            {turn.failureKind === "provider" && (
-              <span className="text-micro text-muted-foreground">
-                Retrying will not help until a Praxis administrator fixes the
-                AI provider key in the admin console.
-              </span>
-            )}
+                same from here, and retrying fixes only one of them (audit G4).
+                The button stays on both; the message itself now says when
+                trying again will not help, so it is not said twice (A13). */}
           </div>
         )}
       </div>
@@ -541,7 +536,28 @@ function TurnToolbar({
 }) {
   const [copied, setCopied] = React.useState(false);
   const [vote, setVote] = React.useState<"up" | "down" | null>(null);
-  const speech = useSpeech();
+  const toast = useToast();
+
+  /**
+   * Record a vote against THIS answer: its stored id, its conversation and the
+   * question it answered. It was sent with none of them (`conversationId` was
+   * never on a turn), so a bad answer could not be traced back to what was
+   * asked (audit A6). A failure says so: the vote is undone and a toast names it.
+   */
+  function record(next: "up" | "down") {
+    submitAiFeedback({
+      conversation_id: turn.conversationId || undefined,
+      message_id: turn.messageId || undefined,
+      question: turn.question,
+      answer: turn.text,
+      vote: next,
+      action_keys: turn.actions?.map((a) => a.action_key),
+    }).catch((e) => {
+      setVote(null);
+      toast.error(`Could not record your feedback. ${errMsg(e)}`);
+    });
+  }
+  const speech = useSpeech((why) => toast.error(why));
   const speaking = speech.speakingId === turn.id;
 
   async function copy() {
@@ -611,14 +627,7 @@ function TurnToolbar({
         onClick={() => {
           const next = vote === "up" ? null : "up";
           setVote(next);
-          if (next) {
-            submitAiFeedback({
-              conversation_id: (turn as any).conversationId,
-              answer: turn.text,
-              vote: next,
-              action_keys: turn.actions?.map((a) => a.action_key),
-            }).catch(() => {}); // fire-and-forget — feedback failure is silent
-          }
+          if (next) record(next);
         }}
       >
         <ThumbUpIcon />
@@ -629,14 +638,7 @@ function TurnToolbar({
         onClick={() => {
           const next = vote === "down" ? null : "down";
           setVote(next);
-          if (next) {
-            submitAiFeedback({
-              conversation_id: (turn as any).conversationId,
-              answer: turn.text,
-              vote: next,
-              action_keys: turn.actions?.map((a) => a.action_key),
-            }).catch(() => {}); // fire-and-forget — feedback failure is silent
-          }
+          if (next) record(next);
         }}
       >
         <ThumbDownIcon />

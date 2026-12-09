@@ -14,7 +14,13 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/app/auth/auth-context";
-import { fetchNavAccess, NO_ACCESS, type NavAccess } from "@/lib/nav-access";
+import {
+  AI_MODULE,
+  fetchNavAccess,
+  NO_ACCESS,
+  withSwitchedOff,
+  type NavAccess,
+} from "@/lib/nav-access";
 import {
   accessSignature,
   classifyAccessChange,
@@ -287,9 +293,18 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // The company's assistant switch withdraws Praxis AI from everything the shell
+  // offers (owner, 09/12/2026): with it off, the Monitor row, the phone's sheet and
+  // ⌘K stopped offering a page that sent the reader home without a word.
+  const aiOn = user?.ai_enabled === true;
+  const offered = React.useMemo(
+    () => (aiOn ? access : withSwitchedOff(access, [AI_MODULE])),
+    [access, aiOn],
+  );
+
   const value = React.useMemo(
     () => ({
-      access,
+      access: offered,
       ready,
       resolved,
       prefs,
@@ -297,7 +312,7 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
       grantNotice,
       dismissGrantNotice,
     }),
-    [access, ready, resolved, prefs, setPrefs, grantNotice, dismissGrantNotice],
+    [offered, ready, resolved, prefs, setPrefs, grantNotice, dismissGrantNotice],
   );
   return (
     <ShellContext.Provider value={value}>{children}</ShellContext.Provider>

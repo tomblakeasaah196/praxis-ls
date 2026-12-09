@@ -19,6 +19,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ToastProvider } from "@/components/ui/toast";
 import { AiTurnView } from "@/components/ai/turn";
 import { AiRightPane, EMPTY_PANE, type PaneState } from "./right-pane";
 import type { AiTurn } from "@/components/ai/thread";
@@ -36,7 +37,9 @@ const turn = (extra: Partial<AiTurn> = {}): AiTurn =>
 function mount(ui: React.ReactNode) {
   return render(
     <MemoryRouter>
-      <TooltipProvider>{ui}</TooltipProvider>
+      <ToastProvider>
+        <TooltipProvider>{ui}</TooltipProvider>
+      </ToastProvider>
     </MemoryRouter>,
   );
 }
@@ -176,7 +179,11 @@ describe("the right pane's Sources and Record tabs", () => {
     // The href is the SCREEN, not a record route — the app is hub-routed and a
     // record-suffixed path would land on the catch-all redirect to "/".
     expect(screen.getByText("Invoices · 2")).toBeInTheDocument();
-    expect(screen.getByText("Lives on")).toBeInTheDocument();
+    expect(screen.getByText("Lives On")).toBeInTheDocument();
+    // Neither the raw address nor the registry's developer note is printed
+    // (audit A11): a person reads the screen's name and an Open button.
+    expect(screen.queryByText("/finance/invoices")).toBeNull();
+    expect(screen.queryByText(/What that screen is for/)).toBeNull();
     expect(screen.getByRole("link", { name: /^Open / })).toHaveAttribute(
       "href",
       "/finance/invoices",

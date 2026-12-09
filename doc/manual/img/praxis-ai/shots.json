@@ -1,0 +1,52 @@
+{
+  "ai-answer": {
+    "spec": "3f7d98cd2670b63f",
+    "source": "728a4ccf6c676c41",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ai-answer-table": {
+    "spec": "3e81f66aaddac159",
+    "source": "728a4ccf6c676c41",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ai-canvas": {
+    "spec": "1dd767829dd9f445",
+    "source": "728a4ccf6c676c41",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ai-confirm": {
+    "spec": "6b4c5f7c3797ee3a",
+    "source": "728a4ccf6c676c41",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ai-drawer": {
+    "spec": "be11e9be1233c3d6",
+    "source": "9e44c767f856556b",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "ai-menu": {
+    "spec": "a59863e5c63383e5",
+    "source": "728a4ccf6c676c41",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "ai-page": {
+    "spec": "0d6251dc5d651099",
+    "source": "728a4ccf6c676c41",
+    "devices": [
+      "desktop"
+    ]
+  }
+}

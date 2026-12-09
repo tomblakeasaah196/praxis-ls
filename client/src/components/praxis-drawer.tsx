@@ -27,7 +27,7 @@
  * conversations live on the full page, which is where browsing them belongs and
  * where there is room to do it. The drawer is for the question you have now.
  *
- * THE MIDDLE BUTTON IS THE HINGE. Header controls are New chat · Expand · Close,
+ * THE MIDDLE BUTTON IS THE HINGE. Header controls are New conversation · Expand · Close,
  * and the middle one carries the current thread into `/ai`, so "this needs more
  * room" costs one click and loses nothing.
  *
@@ -43,7 +43,7 @@ import { useAiEnabled } from "@/components/ai-actions";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { Tooltip } from "@/components/ui/tooltip";
 import { XIcon } from "@/components/ui/icons";
-import { AiComposer, type ComposerValue } from "@/components/ai/composer";
+import { AiComposer, askScreen, type ComposerValue } from "@/components/ai/composer";
 import { AiThinking, AiTurnView } from "@/components/ai/turn";
 import { useAiThread } from "@/components/ai/thread";
 import {
@@ -203,7 +203,7 @@ export function PraxisDrawer() {
           hands the page the title bar but the OS still paints the caption
           buttons over its right end — the same right end this drawer is pinned
           to. So the drawer's header ran underneath them, and the three
-          controls that header carries (New chat, Expand, Close) sat behind
+          controls that header carries (New conversation, Expand, Close) sat behind
           minimise, maximise and close. Clicking the drawer's close button
           closed the application.
 
@@ -337,7 +337,10 @@ function DrawerBody({
           <DrawerEmptyState
             screen={screen}
             suggestions={suggestions}
-            onPick={(prompt) => thread.send(prompt, composer)}
+            // A starter is written about the screen behind, so it is asked with it.
+            onPick={(prompt) =>
+              thread.send(prompt, screen ? { ...composer, screen: askScreen(screen) } : composer)
+            }
           />
         ) : (
           thread.turns.map((t, i) => (
@@ -386,7 +389,7 @@ function DrawerBody({
         {/* The standing reassurance. It is short, it is always there, and it is
             the sentence that lets somebody use this on live financial data. */}
         <p className="micro mt-2 text-center text-muted-foreground">
-          Praxis acts with your permissions only — writes always ask first.
+          Praxis acts with your permissions only. Changes always ask first.
         </p>
       </div>
     </>
@@ -421,7 +424,7 @@ function DrawerHeader({
           which is the one people reach for and the one the design is built
           around. Close stays last, where a close button always is. */}
       <div className="flex shrink-0 items-center gap-0.5">
-        <Tooltip content="New chat">
+        <Tooltip content="New Conversation">
           <button
             type="button"
             onClick={onNew}
@@ -486,7 +489,7 @@ function DrawerEmptyState({
         <p className="pt-1 text-sm text-foreground">
           {screen ? (
             <>
-              Ask about <span className="font-semibold">{screen.label}</span> —
+              Ask about <span className="font-semibold">{screen.label}</span>,
               or anything else on your desk.
             </>
           ) : (
@@ -494,8 +497,7 @@ function DrawerEmptyState({
           )}
         </p>
         <p className="micro text-muted-foreground">
-          I only read and act within your permissions. This is a fresh thread;
-          past conversations are on the full page.
+          Past conversations are on the full page.
         </p>
       </div>
 

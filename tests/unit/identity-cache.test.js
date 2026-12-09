@@ -195,6 +195,79 @@ describe("identity cache (TC-C4)", () => {
     });
   });
 
+  // Help Center audit, 09/12/2026. TEST's role table carries different ids
+  // from LIVE's, and a person's role_ids are LIVE ids, so a grant read through
+  // a TEST business connection matched nothing: Praxis AI refused everyone but
+  // the CEO in TEST, and the empty answer, cached under a key that names no
+  // schema, then refused the same person in LIVE for 30 seconds.
+  describe("grants are identity data, read from LIVE even through a TEST connection", () => {
+    const ENV = Symbol.for("praxis.conn.env");
+    const TENANT = Symbol.for("praxis.conn.tenant");
+    let liveClient;
+    let opened;
+
+    function mockRegistry({ meta = { slug: "smartls" }, fail = false } = {}) {
+      opened = [];
+      jest.doMock("../../src/services/tenant/registry.service", () => ({
+        ENV,
+        tenantIdOf: (c) => (c && c[TENANT]) || null,
+        resolveById: async () => {
+          if (fail) throw new Error("platform database unavailable");
+          return meta;
+        },
+        withTenantConnection: async (m, env, fn) => {
+          opened.push(env);
+          return fn(liveClient);
+        },
+      }));
+    }
+
+    const sandboxClient = () => {
+      const c = makeClient([]); // TEST's permission table: nothing under LIVE ids
+      c[ENV] = "sandbox";
+      c[TENANT] = "t-1";
+      return c;
+    };
+
+    it("answers from LIVE, and the TEST copy is never read", async () => {
+      mockRegistry();
+      liveClient = makeClient([{ can_read: true }]);
+      const test = sandboxClient();
+      const grants = await cache.getGrants(test, { role_ids: ["live-role"], module: "MOD-52" });
+      expect(grants).toEqual([{ can_read: true }]);
+      expect(opened).toEqual(["live"]);
+      expect(test.count).toBe(0);
+    });
+
+    it("caches only what LIVE said, so a TEST lookup cannot refuse anyone in LIVE", async () => {
+      mockRegistry();
+      liveClient = makeClient([{ can_read: true }]);
+      await cache.getGrants(sandboxClient(), { role_ids: ["live-role"], module: "MOD-52" });
+      // The ordinary permission check, on a LIVE connection, meets the cached
+      // value: the person's real grant, not an empty list.
+      const onLive = makeClient([]);
+      onLive[ENV] = "live";
+      expect(await cache.getGrants(onLive, { role_ids: ["live-role"], module: "MOD-52" })).toEqual([{ can_read: true }]);
+    });
+
+    it("a LIVE connection is used as it is, with no second connection", async () => {
+      mockRegistry();
+      const live = makeClient([{ can_read: true }]);
+      live[ENV] = "live";
+      await cache.getGrants(live, { role_ids: ["r1"], module: "MOD-52" });
+      expect(live.count).toBe(1);
+      expect(opened).toEqual([]);
+    });
+
+    it("refuses for this call, says so, and caches nothing when LIVE cannot be reached", async () => {
+      mockRegistry({ fail: true });
+      liveClient = makeClient([{ can_read: true }]);
+      expect(await cache.getGrants(sandboxClient(), { role_ids: ["r1"], module: "MOD-52" })).toEqual([]);
+      expect(mockLogger.warn).toHaveBeenCalled();
+      expect(keysMatching(":grants:")).toEqual([]);
+    });
+  });
+
   describe("tenant namespacing (PERF S9)", () => {
     it("gives two tenants separate keys for identical inputs", async () => {
       const client = makeClient([{ can_read: true }]);

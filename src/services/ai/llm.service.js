@@ -632,15 +632,28 @@ async function* callVendorStream(vendor, { messages, tools, temperature, maxToke
   yield { delta: "", done: true, toolCalls, text, usage, provider: vendor.vendor, model: vendor.model || null, finishReason: finishReason || "length" };
 }
 
+/** A vendor's name as an administrator reads it in the admin console. */
+const VENDOR_LABEL = { anthropic: "Claude", gemini: "Gemini", openai: "OpenAI", deepseek: "DeepSeek", groq: "Groq", embeddings: "Embeddings" };
+
+/**
+ * What a person reads when the chain ran out on a configuration error. It said
+ * the key "was refused" when no key was saved at all, and named the vendor by its
+ * code ("anthropic"); a configuration error is either, and says so (audit A13,
+ * 09/12/2026). It also says a retry will not help, which the client used to add
+ * as a second line under the same message.
+ */
+function configText(name) {
+  const label = VENDOR_LABEL[name] || name;
+  return `Praxis AI cannot answer right now: the ${label} key is missing or was refused, and no other AI provider answered. A Praxis administrator fixes it in the admin console, under Integrations, AI providers. Trying again will not help until then.`;
+}
+
 const STUB = {
   provider: null,
   model: null,
-  text: "The AI assistant is not connected yet. A Praxis administrator connects it in the admin console, under Integrations, AI providers.",
+  text: "Praxis AI is not connected yet. A Praxis administrator connects it in the admin console, under Integrations, AI providers.",
   toolCalls: [],
   usage: {},
 };
-
-const VENDOR_LABEL = { anthropic: "Claude", gemini: "Gemini", openai: "OpenAI", deepseek: "DeepSeek" };
 
 /**
  * The vendor's own words for a failed call, short and on one line: the
@@ -897,7 +910,7 @@ async function chat({ client, messages, tools, temperature = 0.2, vendorName, fa
   events.push({ kind: KINDS.PROVIDER_EXHAUSTED, detail: { chain, config_error: configError || null, last_error: lastError, failures } });
   reportFailures(failures, { probe });
   if (configError) {
-    return { ...STUB, provider: null, health: events, spent, text: `The AI providers are unavailable: the "${configError}" key was refused and no fallback answered. A Praxis administrator should check it in the admin console, under Integrations, AI providers.` };
+    return { ...STUB, provider: null, health: events, spent, text: configText(configError) };
   }
   if (lastError) return { ...STUB, health: events, spent, text: failedText(failures) };
   return { ...STUB, health: events, spent };
@@ -997,7 +1010,7 @@ async function* chatStream({ client, messages, tools, temperature = 0.2, vendorN
   // Chain exhausted — emit a single terminal chunk. A configuration error gets a
   // clearer message than the generic "no provider configured" stub.
   const text = configError
-    ? `The AI providers are unavailable: the "${configError}" key was refused and no fallback answered. A Praxis administrator should check it in the admin console, under Integrations, AI providers.`
+    ? configText(configError)
     : lastError
       ? failedText(failures)
       : STUB.text;

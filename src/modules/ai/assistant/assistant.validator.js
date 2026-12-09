@@ -31,6 +31,16 @@ const schemas = {
     // because the area list lives in the client.
     mode: z.enum(["ask", "draft", "analyse", "act"]).optional(),
     scope: z.string().max(64).optional(),
+    // The screen behind the drawer, while its "Viewing: <screen>" chip is on
+    // (owner, 09/12/2026: "summarise this" must mean that screen). The route and
+    // the title the screen registry gives it: what the person sees, nothing more.
+    screen: z
+      .object({
+        route: z.string().min(1).max(200).regex(/^\//),
+        title: z.string().min(1).max(120),
+      })
+      .strict()
+      .optional(),
   }),
   // ── Conversation management (audit J1-J3) ────────────────────────────────
   //
@@ -85,6 +95,11 @@ const schemas = {
   // The Excel download of one table of an answer. Everything it needs is in
   // the path (the answer and the table number); the body must be empty.
   exportAnswerTable: z.object({}).strict(),
+  exportDocument: z.object({
+    title: z.string().max(200).optional(),
+    // A draft the person is reading: a long memo or report, not a dataset.
+    markdown: z.string().min(1).max(200000),
+  }).strict(),
   exportTables: z.object({
     tables: z
       .array(

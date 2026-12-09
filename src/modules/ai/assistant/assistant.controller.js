@@ -4,6 +4,7 @@
 const service = require("./assistant.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { buildTablesWorkbook } = require("./assistant.export");
+const { buildCanvasDocument } = require("./assistant.docx");
 const { resolveContext, exportFilename } = require("../../../services/spreadsheet");
 const { readPermissions } = require("../../../middleware/rbac");
 const { logger } = require("../../../config/logger");
@@ -46,6 +47,30 @@ const exportTables = asyncHandler(async (req, res) => {
   });
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="${exportFilename({ base: "praxis-ai", env: req.env, extension: "xlsx" })}"`);
+  res.setHeader("Content-Length", buf.length);
+  res.send(buf);
+});
+
+/**
+ * A Canvas draft → .docx in the company's look (Help Center audit A21). Same
+ * branding source as the Excel exports, so the logo and colours match.
+ */
+const exportDocument = asyncHandler(async (req, res) => {
+  const buf = await req.tenantDb(async (client) => {
+    const context = await resolveContext(client, {
+      title: req.body.title || "Praxis AI Draft",
+      actor: user(req),
+    });
+    return buildCanvasDocument(req.body.markdown, context, {
+      title: req.body.title,
+      askedBy: req.user && (req.user.full_name || req.user.username),
+    });
+  });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="${exportFilename({ base: req.body.title || "praxis-ai-draft", env: req.env, extension: "docx" })}"`,
+  );
   res.setHeader("Content-Length", buf.length);
   res.send(buf);
 });
@@ -112,6 +137,7 @@ const ask = asyncHandler(async (req, res) => {
       allowed: req.aiAllowed || ["normal"],
       mode: req.body.mode,
       scope: req.body.scope,
+      screen: req.body.screen,
       allowWrites: writes,
     }),
   );
@@ -182,6 +208,7 @@ const askStream = async (req, res) => {
         allowed: req.aiAllowed || ["normal"],
         mode: req.body.mode,
         scope: req.body.scope,
+        screen: req.body.screen,
         allowWrites: writes,
       });
       for await (const event of stream) {
@@ -339,6 +366,7 @@ module.exports = {
   clearHistory,
   options,
   exportTables,
+  exportDocument,
   exportAnswerTable,
   feedback,
 };

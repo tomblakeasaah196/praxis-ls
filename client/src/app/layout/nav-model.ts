@@ -21,7 +21,7 @@ export type NavGroup = { heading: string; items: NavItem[]; prefix?: string };
 
 export const NAV: NavGroup[] = [
   {
-    heading: "Overview",
+    heading: "Monitor",
     prefix: "/",
     items: [
       { to: "/", label: "Control Tower" },
