@@ -31,6 +31,7 @@
  * keeps overlapping lanes legible; it is NOT a claim about the sailed track.
  */
 import * as React from "react";
+import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
@@ -339,7 +340,7 @@ export function ShipmentMap({
         role="img"
         aria-label={
           laneCount
-            ? `Live shipment map — ${counts.sea} sea, ${counts.road} road and ${counts.air} air legs across ${fileCount} operations ${fileCount === 1 ? "file" : "files"}`
+            ? `Live shipment map: ${counts.sea} sea, ${counts.road} road and ${counts.air} air legs across ${fileCount} operations ${fileCount === 1 ? "file" : "files"}`
             : "Live shipment map: no plottable routes"
         }
       >
@@ -361,8 +362,8 @@ export function ShipmentMap({
             textAnchor="middle"
             className="fill-muted-foreground text-[11px]"
           >
-            No plottable routes — open files need a verified origin and
-            destination.
+            No plottable routes. A file needs a verified origin and
+            destination to be drawn.
           </text>
         ) : (
           <>
@@ -620,7 +621,7 @@ export function ShipmentMap({
     <div className="pointer-events-none absolute inset-x-4 top-4 z-[2] flex items-start justify-between gap-4">
       <div className="min-w-0">
         <h2 className="text-title font-semibold leading-tight tracking-tight">
-          Live shipment map
+          {tr("Live Shipment Map")}
         </h2>
         <p className="mt-0.5 text-label text-muted-foreground">
           {laneCount

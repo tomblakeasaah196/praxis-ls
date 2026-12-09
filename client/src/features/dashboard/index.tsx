@@ -41,6 +41,8 @@ import { ErrorState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { tokenStore } from "@/lib/token-store";
 import { Button } from "@/components/ui/button";
+import { tr } from "@/lib/i18n";
+import { dateDmy } from "@/lib/format";
 import { AppLauncher } from "./components/app-launcher";
 import { Briefing } from "./components/briefing";
 import { ItineraryPanel } from "./components/itinerary-panel";
@@ -76,17 +78,27 @@ const OPERATIONS_ROUTE = "/operations/files";
 
 /** The filters in force, in words. Meeting mode shows it so the room knows what
  *  it is looking at rather than assuming "everything". */
+/** The mode as the filter names it ("Land", "No Transport"), not its code. */
+const MODE_WORD: Record<string, string> = {
+  AIR: "air",
+  SEA: "sea",
+  LAND: "land",
+  RAIL: "rail",
+  OTHER: "no transport",
+};
+
 function summariseFilters(f: ControlTowerFilters): string {
   const parts = [
-    f.mode && `${f.mode.toLowerCase()} only`,
+    f.mode && `${MODE_WORD[f.mode] ?? f.mode.toLowerCase()} only`,
     f.layer === "MOVEMENT" && "moving files only",
     f.layer === "ACTIVITY" && "facility work only",
     f.verified === "UNVERIFIED" && "unverified locations only",
     f.verified === "VERIFIED" && "verified locations only",
     f.territory && `territory ${f.territory}`,
     f.service_type_id && "one service type",
-    f.from && `from ${f.from}`,
-    f.to && `to ${f.to}`,
+    // Day-first, as every date a person reads (CLAUDE.md, the second rule).
+    f.from && `from ${dateDmy(f.from)}`,
+    f.to && `to ${dateDmy(f.to)}`,
     f.include_completed && "including completed",
   ].filter(Boolean) as string[];
   return parts.length
@@ -126,7 +138,22 @@ export function DashboardPage() {
   const isTest = tokenStore.getEnv() !== "live";
   // Meeting 6, 3.9: an empty LIVE gets a go-live checklist instead of a wall
   // of zeros. Never asked for in TEST (and the server refuses it there too).
-  const gettingStarted = useGettingStarted(!isTest);
+  const checklist = useGettingStarted(!isTest);
+  // Only a checklist this reader can act on replaces the tower. A role that
+  // can open none of its steps (a driver, a cashier) used to get an empty
+  // panel AND lose the band and the briefing, so its first screen was a
+  // greeting and the launcher (found writing the Help chapter).
+  const gettingStarted =
+    checklist && checklist.items.some((i) => canOpen(i.to)) ? checklist : null;
+
+  // A file selected before a filter or page change that no longer holds it is
+  // not selected any more: left set, it greyed out every lane on the map with
+  // nothing highlighted and "1 selected" in the header (found writing the Help
+  // chapter).
+  const stale = !!(selected && data && !data.refreshing && !data.byId[selected]);
+  React.useEffect(() => {
+    if (stale) setSelected(null);
+  }, [stale]);
 
   if (loading) return <PageSkeleton tiles={4} rows={5} cols={5} />;
   if (error) return <ErrorState message={error} />;
@@ -178,7 +205,7 @@ export function DashboardPage() {
           drilldown without this page having to declare them. */}
       <TowerHero
         firstName={firstName}
-        activeFiles={data.activeFiles}
+        activeFiles={data.totalActiveFiles}
         approvals={data.approvals}
         isTest={isTest}
       />
@@ -213,11 +240,14 @@ export function DashboardPage() {
               variant="outline"
               onClick={() => setMeeting(true)}
             >
-              Meeting view
+              {tr("Meeting View")}
             </Button>
           </div>
 
-          <div className="mb-4 grid gap-3 lg:mb-5 lg:gap-4 xl:grid-cols-[1.62fr_1fr]">
+          <div
+            aria-busy={data.refreshing || undefined}
+            className={`mb-4 grid gap-3 lg:mb-5 lg:gap-4 xl:grid-cols-[1.62fr_1fr] ${data.refreshing ? "opacity-60" : ""}`}
+          >
             {map}
             {/*
             The right column answers whichever question is live: the itinerary of
@@ -280,7 +310,7 @@ export function DashboardPage() {
 
       {!gettingStarted && (
         <Briefing
-          activeFiles={data.activeFiles}
+          activeFiles={data.totalActiveFiles}
           approvals={data.approvals}
           complianceFlags={data.complianceFlags}
           unpostedJournals={data.unpostedJournals}

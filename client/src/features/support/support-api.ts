@@ -39,7 +39,10 @@ export type TicketAttachment = {
 export type TicketReply = {
   reply_id: string;
   author_side: "TENANT" | "PRAXIS";
+  /** The writer's email on the organisation's side; Praxis's own label otherwise. */
   author_label?: string | null;
+  /** The organisation's writer by name, when the server could read it. */
+  author_name?: string | null;
   body: string;
   is_internal: boolean;
   created_at: string;
@@ -52,6 +55,10 @@ export type Ticket = {
   title: string;
   body?: string | null;
   status: TicketStatus;
+  /** Who raised it. Every person sees every ticket of their organisation
+   *  (owner, 09/12/2026), so the list and the thread say whose it is. */
+  raised_by_email?: string | null;
+  raised_by_name?: string | null;
   csat?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
@@ -109,11 +116,18 @@ export const KIND_TONE: Record<TicketKind, "ok" | "warn" | "bad" | "blue" | "ora
   REQUEST: "mute",
 };
 
+/**
+ * The words a person reads, which are not the codes (owner, 09/12/2026).
+ * SHIPPED is Praxis's word for "the fix is out", and to people who ship
+ * containers all day it read as a shipment; TRIAGED is Praxis's sorting step,
+ * which to the person who wrote in means only that it was received. The codes,
+ * the console and the database are unchanged.
+ */
 export const STATUS_LABEL: Record<TicketStatus, string> = {
   NEW: "New",
-  TRIAGED: "Triaged",
-  IN_PROGRESS: "In progress",
-  SHIPPED: "Shipped",
+  TRIAGED: "Received",
+  IN_PROGRESS: "In Progress",
+  SHIPPED: "Resolved",
   DECLINED: "Declined",
 };
 
@@ -126,6 +140,10 @@ export const STATUS_TONE: Record<TicketStatus, "ok" | "warn" | "bad" | "blue" | 
 };
 
 export const isResolved = (s: TicketStatus) => s === "SHIPPED" || s === "DECLINED";
+
+/** Who raised a ticket, as a person reads it: the name, else the email. */
+export const raiserOf = (t: Pick<Ticket, "raised_by_name" | "raised_by_email">) =>
+  t.raised_by_name || t.raised_by_email || "";
 
 export type TicketContext = Record<string, unknown>;
 

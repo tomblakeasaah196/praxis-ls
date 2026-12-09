@@ -39,9 +39,12 @@ import {
   KIND_TONE,
   STATUS_LABEL,
   STATUS_TONE,
+  isResolved,
+  type Ticket,
   type TicketAttachment,
   type TicketReply,
 } from "./support-api";
+import { useAuth } from "@/app/auth/auth-context";
 
 const MAX_REPLY_IMAGES = 5;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -88,7 +91,7 @@ function AttachmentImage({ att }: { att: TicketAttachment }) {
       type="button"
       onClick={() => window.open(url, "_blank", "noopener")}
       className="block rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      aria-label={`${tr("Open image")} — ${att.file_name}`}
+      aria-label={`${tr("Open image")}: ${att.file_name}`}
       title={att.file_name}
     >
       <img
@@ -111,11 +114,28 @@ function AttachmentRow({ atts }: { atts: TicketAttachment[] }) {
   );
 }
 
-function ReplyCard({ reply, isOwn }: { reply: TicketReply; isOwn: boolean }) {
+/**
+ * Who wrote a message, as the reader reads it. Every person sees every ticket
+ * of their company (owner, 09/12/2026), so "You" is only ever the reader: a
+ * colleague is named. It used to be `author_side === "TENANT"`, which made
+ * every message from the company "You", whoever wrote it.
+ */
+function writerOf(
+  side: "TENANT" | "PRAXIS",
+  email: string | null | undefined,
+  name: string | null | undefined,
+  me: string | null | undefined,
+): string {
+  if (side === "PRAXIS") return tr("Praxis Team");
+  if (email && me && email.toLowerCase() === me.toLowerCase()) return tr("You");
+  return name || email || tr("Your Team");
+}
+
+function ReplyCard({ reply, me }: { reply: TicketReply; me: string | null | undefined }) {
   return (
     <div className="rounded-lg border border-border p-3">
       <p className="micro mb-1 flex items-center gap-2">
-        {reply.author_side === "PRAXIS" ? "Praxis team" : isOwn ? tr("You") : "Your team"}
+        {writerOf(reply.author_side, reply.author_label, reply.author_name, me)}
         <span className="ml-auto">{dateTimeFmt(reply.created_at)}</span>
       </p>
       <div className="text-sm text-foreground">
@@ -130,11 +150,16 @@ export function TicketThreadModal({
   ticketId,
   onClose,
   onChanged,
+  onRate,
 }: {
   ticketId: string;
   onClose: () => void;
   onChanged: () => void;
+  /** A resolved ticket not yet rated offers Rate here too, where the answer is read. */
+  onRate?: (ticket: Ticket) => void;
 }) {
+  const { user } = useAuth();
+  const me = (user as { email?: string | null } | null)?.email;
   const data = useResource(() => getTicket(ticketId), [ticketId]);
   const [body, setBody] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -208,9 +233,16 @@ export function TicketThreadModal({
         ) : null
       }
       footer={
-        <Button onClick={send} loading={busy} disabled={busy || !body.trim() || uploading}>
-          {tr("Send reply")}
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {t && onRate && isResolved(t.status) && !t.csat ? (
+            <Button variant="outline" onClick={() => onRate(t)}>
+              {tr("Rate the Fix")}
+            </Button>
+          ) : null}
+          <Button onClick={send} loading={busy} disabled={busy || !body.trim() || uploading}>
+            {tr("Send Reply")}
+          </Button>
+        </div>
       }
     >
       {data.error ? (
@@ -219,19 +251,26 @@ export function TicketThreadModal({
         <SkeletonTable rows={3} cols={1} />
       ) : (
         <div className="space-y-3">
-          {t.body ? (
+          {/* The ticket as it was sent. Drawn when it has details OR
+              screenshots: a ticket sent with a summary and a screenshot and
+              no details used to lose its screenshots here entirely. */}
+          {t.body || (t.attachments && t.attachments.length) ? (
             <div className="rounded-lg border border-border p-3">
-              <p className="micro mb-1">{tr("You")}</p>
-              <div className="text-sm text-foreground">
-                <Markdown text={t.body} />
-              </div>
+              <p className="micro mb-1">
+                {writerOf("TENANT", t.raised_by_email, t.raised_by_name, me)}
+              </p>
+              {t.body ? (
+                <div className="text-sm text-foreground">
+                  <Markdown text={t.body} />
+                </div>
+              ) : null}
               <AttachmentRow atts={t.attachments || []} />
             </div>
           ) : null}
 
           {t.replies && t.replies.length > 0 ? (
             t.replies.map((r) => (
-              <ReplyCard key={r.reply_id} reply={r} isOwn={r.author_side === "TENANT"} />
+              <ReplyCard key={r.reply_id} reply={r} me={me} />
             ))
           ) : (
             <p className="micro text-muted-foreground">

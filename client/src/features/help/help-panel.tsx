@@ -21,6 +21,8 @@ import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Link, useLocation } from "react-router-dom";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
 import { LoadingRow } from "@/components/ui/states";
 import { tr, tv } from "@/lib/i18n";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -209,7 +211,10 @@ function PanelBody({
           />
         )}
       </div>
-      <footer className="border-t border-border px-4 py-3">
+      {/* The next step when the guide does not answer (owner, 09/12/2026):
+          report it to Praxis from here, the screen in view attached, rather
+          than leaving the person stuck in Help with nowhere to go. */}
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
         <Link
           to="/help"
           onClick={() => onFollow?.()}
@@ -217,6 +222,16 @@ function PanelBody({
         >
           {tr("Open Help Center")}
         </Link>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            onFollow?.();
+            openRaiseTicket();
+          }}
+        >
+          {tr("Report a Problem")}
+        </Button>
       </footer>
     </>
   );

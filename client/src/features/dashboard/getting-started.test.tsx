@@ -123,7 +123,7 @@ describe("Getting started", () => {
       { routes: { "/dashboard/control-tower": { operation_files: { active: 4 } } } },
     );
     expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Meeting view" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Meeting View" })).not.toBeInTheDocument();
     expect(screen.queryByText(/operations files? in motion/)).not.toBeInTheDocument();
   });
 
@@ -132,7 +132,7 @@ describe("Getting started", () => {
       routes: { "/dashboard/getting-started": CHECKLIST, "/dashboard/control-tower": {} },
     });
     expect(await screen.findByRole("heading", { name: "Getting started" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Meeting view" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Meeting View" })).not.toBeInTheDocument();
   });
 
   it("TEST never shows it", async () => {
@@ -140,7 +140,7 @@ describe("Getting started", () => {
     renderScreen(<DashboardPage />, {
       routes: { "/dashboard/getting-started": CHECKLIST, "/dashboard/control-tower": {} },
     });
-    expect(await screen.findByRole("button", { name: "Meeting view" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Meeting View" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Getting started" })).not.toBeInTheDocument();
   });
 });

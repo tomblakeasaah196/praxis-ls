@@ -14,6 +14,9 @@
  * keeps the rail shortcut from being a second, drifting copy of the form.
  */
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
+import { tr } from "@/lib/i18n";
+import { useOptionalToast } from "@/components/ui/toast";
 import { NewTicketModal } from "./new-ticket-modal";
 import {
   RAISE_TICKET_EVENT,
@@ -22,6 +25,30 @@ import {
 
 export function GlobalRaiseTicket() {
   const [open, setOpen] = React.useState(false);
+  const toast = useOptionalToast();
+  const navigate = useNavigate();
+
+  /**
+   * Say it was sent, and where it is. The form used to close and say nothing,
+   * so a person who reported a problem from the rail could not tell whether it
+   * had gone, nor find it again. "Open" goes where the bell's reply will go:
+   * the ticket's thread on the Support page.
+   */
+  const created = React.useCallback(
+    (id?: string | null) => {
+      announceSupportChanged();
+      toast?.info(tr("Ticket sent. Praxis answers in the ticket and in your notifications."), {
+        duration: 8000,
+        open: id
+          ? {
+              label: tr("Open"),
+              onOpen: () => navigate(`/support?ticket=${encodeURIComponent(id)}`),
+            }
+          : undefined,
+      });
+    },
+    [toast, navigate],
+  );
 
   React.useEffect(() => {
     const h = () => setOpen(true);
@@ -33,7 +60,7 @@ export function GlobalRaiseTicket() {
   return (
     <NewTicketModal
       onClose={() => setOpen(false)}
-      onCreated={announceSupportChanged}
+      onCreated={created}
     />
   );
 }

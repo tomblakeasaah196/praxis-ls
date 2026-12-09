@@ -25,6 +25,39 @@ const email = (req) => (req.user ? req.user.email : null);
  */
 const attachmentIds = (req) => req.body.attachment_ids || [];
 
+/**
+ * Who wrote it, by name. A ticket and its replies carry the writer's EMAIL
+ * (they live in the platform database, which knows no tenant's people); the
+ * names are this organisation's own, read once per request from its identity
+ * schema. Every person sees every ticket of their organisation (owner's
+ * decision, 09/12/2026), so a list that does not say whose a ticket is lets
+ * two people report the same problem twice, and a thread that calls every
+ * colleague "You" reads as if the reader wrote it.
+ *
+ * A name that cannot be read (a person since removed, the identity schema
+ * unreachable) is simply absent: the screen falls back to the email.
+ */
+async function namesFor(req, emails) {
+  const wanted = [...new Set(emails.filter(Boolean).map((e) => String(e).toLowerCase()))];
+  if (!wanted.length || !req.identityDb) return new Map();
+  try {
+    const rows = await req.identityDb(async (c) => {
+      const r = await c.query(
+        "SELECT lower(email) AS email, full_name FROM app_user WHERE lower(email) = ANY($1::text[])",
+        [wanted],
+      );
+      return r.rows;
+    });
+    return new Map(rows.filter((r) => r.full_name).map((r) => [r.email, r.full_name]));
+  } catch {
+    /* @silent:storage a missing name costs the screen the email instead of the
+       name, never the ticket the person opened. */
+    return new Map();
+  }
+}
+
+const nameOf = (names, email) => (email ? names.get(String(email).toLowerCase()) || null : null);
+
 module.exports = {
   create: asyncHandler(async (req, res) =>
     res.status(201).json({
@@ -37,12 +70,28 @@ module.exports = {
       }),
     }),
   ),
-  list: asyncHandler(async (req, res) =>
-    res.json({ data: await service.list(tenantId(req), { status: req.query.status }) }),
-  ),
-  get: asyncHandler(async (req, res) =>
-    res.json({ data: await service.get(tenantId(req), req.params.id) }),
-  ),
+  list: asyncHandler(async (req, res) => {
+    const rows = await service.list(tenantId(req), { status: req.query.status });
+    const names = await namesFor(req, rows.map((r) => r.raised_by_email));
+    res.json({ data: rows.map((r) => ({ ...r, raised_by_name: nameOf(names, r.raised_by_email) })) });
+  }),
+  get: asyncHandler(async (req, res) => {
+    const t = await service.get(tenantId(req), req.params.id);
+    const names = await namesFor(req, [
+      t.raised_by_email,
+      ...t.replies.filter((r) => r.author_side === "TENANT").map((r) => r.author_label),
+    ]);
+    res.json({
+      data: {
+        ...t,
+        raised_by_name: nameOf(names, t.raised_by_email),
+        replies: t.replies.map((r) => ({
+          ...r,
+          author_name: r.author_side === "TENANT" ? nameOf(names, r.author_label) : null,
+        })),
+      },
+    });
+  }),
   reply: asyncHandler(async (req, res) =>
     res.status(201).json({
       data: await service.reply(tenantId(req), email(req), req.params.id, {

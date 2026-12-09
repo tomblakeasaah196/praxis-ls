@@ -44,7 +44,7 @@ describe("useQuickActions", () => {
     // top-to-bottom, so it sits above the Praxis AI icon — the one entry that
     // must never be two taps deep, ungated like Help.
     expect(screen.getAllByRole("listitem").map((n) => n.textContent)).toEqual([
-      "Feedback",
+      "Report a Problem",
       "Praxis AI",
       "Messages",
       "Help",

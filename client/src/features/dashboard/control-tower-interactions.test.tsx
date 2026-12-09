@@ -273,7 +273,7 @@ describe("selecting a file", () => {
       await screen.findByRole("button", { name: /close itinerary/i }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Live shipments" }),
+      await screen.findByRole("heading", { name: "Live Shipments" }),
     ).toBeInTheDocument();
   });
 
@@ -297,7 +297,7 @@ describe("selecting a file", () => {
     });
     await user.click(clear);
     expect(
-      await screen.findByRole("heading", { name: "Live shipments" }),
+      await screen.findByRole("heading", { name: "Live Shipments" }),
     ).toBeInTheDocument();
   });
 });
@@ -317,7 +317,7 @@ describe("the map's own semantics", () => {
     renderTower([UNRESOLVED_FILE]);
     // Nothing plottable, so the map says so rather than inventing a lane.
     expect(
-      await screen.findByText(/need a verified origin and destination/),
+      await screen.findByText(/needs a verified origin and destination/),
     ).toBeInTheDocument();
   });
 
@@ -341,7 +341,7 @@ describe("the map's own semantics", () => {
     );
     // …and moving is not choosing: the list is still there.
     expect(
-      screen.getByRole("heading", { name: "Live shipments" }),
+      screen.getByRole("heading", { name: "Live Shipments" }),
     ).toBeInTheDocument();
   });
 
@@ -365,7 +365,7 @@ describe("the map's own semantics", () => {
     await screen.findByRole("heading", { name: "SBX-OPS-2026-0142" });
     await user.keyboard("{Escape}");
     expect(
-      await screen.findByRole("heading", { name: "Live shipments" }),
+      await screen.findByRole("heading", { name: "Live Shipments" }),
     ).toBeInTheDocument();
   });
 
@@ -600,7 +600,7 @@ describe("meeting view", () => {
     expect(within(dialog).getByText(/facility only/)).toBeInTheDocument();
     // Read-only is stated, not implied: the person driving a projector is talking,
     // not watching their cursor.
-    expect(within(dialog).getByText("Read-only view")).toBeInTheDocument();
+    expect(within(dialog).getByText("Read-Only View")).toBeInTheDocument();
   });
 
   it("says what is filtered, so the room knows what it is looking at", async () => {
@@ -672,7 +672,7 @@ describe("what is not on the map", () => {
 
   it("is absent when everything is drawable", async () => {
     renderTower([SEA_FILE]);
-    await screen.findByRole("heading", { name: "Live shipments" });
+    await screen.findByRole("heading", { name: "Live Shipments" });
     expect(
       screen.queryByRole("region", { name: "Not on the map" }),
     ).not.toBeInTheDocument();

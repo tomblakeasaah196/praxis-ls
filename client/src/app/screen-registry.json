@@ -27,7 +27,8 @@
         "go_live_checklist",
         "control_tower"
       ],
-      "title_fr": "Tableau de bord"
+      "title_fr": "Tableau de bord",
+      "synonyms": ["control tower", "home", "map", "live shipments", "tour de contrôle", "accueil", "carte"]
     },
     {
       "id": "security_users",
@@ -2047,9 +2048,10 @@
       "route": "/support",
       "area": "support",
       "module_key": "MOD-74",
-      "purpose": "Raise a support request or send product feedback.",
+      "purpose": "Report a problem to the Praxis team (Report a Problem, from the rail, the account menu, Help or this page), with screenshots and the screen attached; follow every ticket of the company with who raised it, read Praxis's replies, reply, and rate the fix. Statuses read New, Received, In Progress, Resolved, Declined. Open to every signed-in person: reaching Praxis is never behind a grant.",
       "actions": [],
-      "title_fr": "Support & retours"
+      "title_fr": "Support & retours",
+      "synonyms": ["report a problem", "bug", "ticket", "tickets", "anomaly", "feedback", "signaler un problème", "anomalie", "réclamation", "assistance"]
     },
     {
       "id": "help",

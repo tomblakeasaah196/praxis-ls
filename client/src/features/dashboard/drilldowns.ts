@@ -14,7 +14,7 @@
  * it, `escHtml` is gone, and the whole class of bug goes with it.
  */
 import type { Tone } from "@/components/ui/pill";
-import { dateFmt, enumLabel } from "@/lib/format";
+import { dateFmt, enumLabel, friendlyModule } from "@/lib/format";
 import { daysBetween, grouped, isLockedFinal, str, type Row } from "./model";
 
 export type DrillCell = string | { text: string; tone: Tone };
@@ -310,7 +310,7 @@ export function buildFleetDrill(vehicles: Row[] | null): Drill {
         str(v.registration) || str(v.vehicle_id).slice(0, 8),
         str(v.category) || "—",
         {
-          text: str(v.status) || "—",
+          text: enumLabel(str(v.status)),
           tone: (str(v.status).toUpperCase() === "ACTIVE"
             ? "blue"
             : "mute") as Tone,
@@ -392,7 +392,7 @@ export function buildNeedsLocationDrill(shipments: Row[] | null): Drill {
         str(d.ref) || str(d.dossier_id).slice(0, 8),
         str(d.origin) || "—",
         str(d.destination) || "—",
-        str(d.status) || "—",
+        enumLabel(str(d.status)),
       ],
     })),
     cta: { label: "Open Operations Files", to: KPI_ROUTE.needs_location },
@@ -417,7 +417,7 @@ export function buildApprovalsDrill(rows: Row[] | null): Drill {
       key: str(r.task_id) || str(r.entity_ref),
       cells: [
         str(r.entity_ref) || str(r.workflow_id).slice(0, 8) || "—",
-        str(r.module_key) || "—",
+        r.module_key ? friendlyModule(str(r.module_key)) : "—",
         dateFmt(r.created_at),
       ],
     })),
@@ -450,7 +450,7 @@ export function buildComplianceDrill(rows: Row[] | null): Drill {
       key: str(r.flag_id) || String(r.id ?? ""),
       cells: [
         str(r.title) || str(r.note).slice(0, 48) || str(r.flag_id).slice(0, 8) || "—",
-        { text: str(r.severity).toUpperCase() || "—", tone: sevTone(str(r.severity).toUpperCase()) },
+        { text: enumLabel(str(r.severity).toUpperCase()), tone: sevTone(str(r.severity).toUpperCase()) },
         dateFmt(r.created_at),
       ],
     })),
@@ -487,7 +487,7 @@ export function buildProformasDrill(rows: Row[] | null, currency: string, author
       key: str(r.advance_id) || str(r.doc_number),
       cells: [
         str(r.doc_number) || str(r.advance_id).slice(0, 8),
-        str(r.status) || "—",
+        enumLabel(str(r.status)),
         grouped(Number(r.total_ttc ?? r.amount) || 0),
       ],
     })),
@@ -520,7 +520,7 @@ export function buildJournalsDrill(rows: Row[] | null): Drill {
       cells: [
         str(r.entry_number) || str(r.journal_entry_id).slice(0, 8) || "—",
         dateFmt(r.posted_date ?? r.created_at),
-        str(r.status) || "—",
+        enumLabel(str(r.status).toUpperCase()),
       ],
     })),
     cta: { label: "Open Journals", to: KPI_ROUTE.journals_unposted },
@@ -1044,7 +1044,7 @@ export function buildPayrollDrill(
         key: str(r.payroll_run_id) || str(r.period_code),
         cells: [
           str(r.period_code) || str(r.payroll_run_id).slice(0, 8) || "—",
-          { text: status, tone: payrollStatusTone(status) },
+          { text: enumLabel(status), tone: payrollStatusTone(status) },
           dateFmt(r.updated_at ?? r.created_at),
         ],
       };
