@@ -100,7 +100,9 @@ function counterparties(t: Thread): string {
   const all = Array.isArray(t.participants) ? t.participants : [];
   const others = all.filter((p) => p !== mine);
   const list = others.length ? others : all;
-  if (!list.length) return t.last_from || "—";
+  // One person on the other side, and their mail carried a name: show the name.
+  if (others.length <= 1 && t.last_from_name) return t.last_from_name;
+  if (!list.length) return t.last_from || "";
   const names = list.map((a) => a.split("@")[0]);
   return names.length <= 2
     ? names.join(", ")

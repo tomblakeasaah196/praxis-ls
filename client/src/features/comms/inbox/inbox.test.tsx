@@ -112,6 +112,12 @@ describe("the conversation list", () => {
     expect(screen.queryByText(/billing/)).not.toBeInTheDocument();
   });
 
+  it("names the other side by the name their mail carried, not the start of their address", () => {
+    render(<ListHarness threads={[thread({ last_from_name: "Estelle Ngo Bikai" })]} />);
+    expect(screen.getByText("Estelle Ngo Bikai", { selector: "span" })).toBeInTheDocument();
+    expect(screen.queryByText("client", { selector: "span" })).not.toBeInTheDocument();
+  });
+
   it("falls back to the participant list when we are the only party", () => {
     render(
       <ListHarness

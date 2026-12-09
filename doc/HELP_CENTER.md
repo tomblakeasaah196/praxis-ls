@@ -816,6 +816,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 |---|---|---|---|---|
 | Getting Started | PR 1 | PR 1 | `p1-first-steps`, `p2-secure-sign-in` (re-filmed 07/12/2026, moments added) | |
 | My Workspace | PR 761 | PR 761 | to come: Part 1 (Today, Tasks, Calendar, Analytics), Part 2 (My HR, My Signature, Notifications); My Security links `p2-secure-sign-in` | 08/12/2026 |
+| Smart Comms | `smart-comms.md` | 13 pictures | to come: Part 1 (Chat and Calls), Part 2 (Mail, Client Inbox and Email Setup) | 09/12/2026 |
 | Sales & CRM | | | | |
 | Commercial | | | | |
 | Procurement | | | | |
@@ -940,3 +941,9 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   `client/src/features`: the Blockages fix would have staled 11 pictures instead of 40, PR 759 24 instead
   of 40, PR 779 23 instead of 44. `guide:shots` now refuses a picture that ends on another screen than it
   opens. Every `shots.json` was rehashed in the same PR, with no picture retaken: no screen changed.
+- 09/12/2026 · JBS Praxis with the Smart Comms chat · Smart Comms written and pictured
+  (`doc/manual/smart-comms.md`): Chat, Calls, Mail, Client Inbox and Email Setup. Audit and the seven
+  answers in `doc/SMART_COMMS_AUDIT_2026-12-09.md`. The filming copy gains a morning of chat, calls, mail
+  and client messages (`ensureCommsData`) and Josiane Ekambi, the administrator who runs the company's
+  mail. Its mailboxes point at an invented mail host, so `ground.steady()` marks them connected again
+  before each picture: on a filming copy every scheduled sync of them fails. Two videos follow.

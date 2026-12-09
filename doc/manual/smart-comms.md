@@ -1,0 +1,539 @@
+---
+title: Smart Comms
+area: comms
+summary: Chat and call your colleagues, read and answer your work mail, answer your clients, and set up your mailbox and signature.
+covers: client/src/features/comms, client/src/components/mail, client/src/features/settings/device-ring-card.tsx
+---
+
+Smart Comms is where your company talks: to each other in **Chat** and **Calls**, to the outside world in
+**Mail**, and to your clients in the **Client Inbox**. **Email Setup** connects your mailbox and builds
+your email signature. Everyone sees the tabs their role allows, so you may not have all five.
+
+Chat, Calls and Mail are always your real conversations, whether the switch at the top says **LIVE** or
+**TEST**: a colleague is the same colleague in both. The Client Inbox and Email Setup follow the switch,
+so in **TEST** they show the sample clients and the test settings.
+
+## Chat {#sc-chat screen=/comms}
+
+Chat is your company's own messaging: a direct conversation with one colleague, or a group with several.
+You can send text, files, records from Praxis and voice notes, and call a colleague from your direct
+conversation with them.
+
+![Chat, with your conversations on the left](shot:sc-chat)
+
+| Part | What it shows |
+|---|---|
+| The tabs | **Chat**, **Mail**, **Client Inbox**, **Calls** and **Email Setup**: the ones your role can open |
+| **Chats** | Your conversations, newest first. The number beside the title counts the ones with messages you have not read |
+| **New** | Starts a direct conversation or a group ([Start a Conversation](#sc-chat-new)) |
+| **Search conversations** | Finds a conversation by a person's name, the group's name or a word in its messages |
+| A conversation | The person or group, the time of the last message, its first words, and a count of what you have not read. A pin marks one you pinned; **Muted** marks one you muted. A dot before a colleague's name means they are online now |
+| **Missed voice call** | The last thing in that conversation was a call nobody answered. A call you made reads **Outgoing voice call** with its length, such as 4 min |
+
+On a phone, the list fills the screen; pressing a conversation opens it, and **Back to chats** returns.
+
+### Read and Answer a Conversation {#sc-chat-read}
+
+1. Open [Smart Comms · Chat](/comms) and press a conversation. Its messages open beside the list, and
+   they are marked read for you. ![A group conversation](shot:sc-chat-thread)
+2. Type in **Write a message** and send.
+3. To answer one message in particular, point at it and press **Reply to this message**. Your answer
+   shows the message it replies to above it, as in the picture.
+4. To react, point at a message and press one of the six faces. Press it again to take it back.
+
+| In a message | What it means |
+|---|---|
+| The time, such as `09:41` | When it was sent. Days are separated by **Today**, **Yesterday** or the date, such as `29 Nov 2026` |
+| One tick | Sent |
+| Two ticks | Delivered to everyone in the conversation |
+| Two coloured ticks, **Read** | Everyone has read it |
+| **(edited)** | It was changed after it was sent |
+| **This message was deleted** | Its writer deleted it for everyone |
+| **Not sent** with **Retry** | It did not leave your device. Press **Retry** |
+
+When new messages arrive while you are reading older ones, a button says **1 new message, jump to the
+latest**; press it to go to the bottom.
+
+### Send a File, a Record or a Voice Note {#sc-chat-attach needs="MOD-64T create"}
+
+1. In a conversation, press **Add to Message**.
+2. Choose what to add:
+
+   | Choice | What it does |
+   |---|---|
+   | **Attach File** | A document or a picture from your device. A picture shows a preview before you send |
+   | **Attach Record** | A card for a record in Praxis, such as an invoice or an operations file. Type at least two characters of its number, reference or client to search, then press it. The card opens the record for anyone allowed to see it |
+   | **Insert Emoji** | An emoji in your text |
+
+3. Add words if you want, and send.
+4. For a voice note, press **Record a voice note**, speak, then send it. A voice note can be transcribed
+   so it can be read.
+
+Everyone in the conversation can open and download its files. Someone who leaves the conversation
+can no longer open them.
+
+### Act on a Message {#sc-chat-message}
+
+Point at a message and press **Message actions** (on a phone, press and hold it):
+
+| Action | What it does |
+|---|---|
+| **Reply** | Answers that message ([Read and Answer a Conversation](#sc-chat-read)) |
+| **Forward** | Sends it to another conversation. Choose the conversation and press **Forward** |
+| **Star** / **Remove Star** | Keeps it in your starred messages, for you only |
+| **Message Info** | Who it was **Delivered To** and **Read By**, and who is still **Waiting** |
+| {needs="MOD-64T edit"} **Edit** | Changes your own message. It then shows **(edited)** |
+| {needs="MOD-64T edit"} **Delete** | Deletes your own message for everyone, after you confirm with **Delete Message** |
+
+A file in a message can also be saved to the Vault from its own menu.
+
+### Start a Conversation {#sc-chat-new needs="MOD-64T create"}
+
+1. Open [Smart Comms · Chat](/comms) and press **New**.
+2. Search for a colleague by name or job title and press them.
+3. For a direct conversation, press **Start Chat**. If you already have one with that person, it opens.
+4. For a group, add more people, type a **Group Name** such as Ops: Douala corridor, and press
+   **Start Group**. You are its creator.
+
+### Manage a Group {#sc-chat-group}
+
+Press **Conversation Options** at the top right of a conversation.
+![The menu of a group](shot:sc-chat-menu)
+
+| Choice | Who has it | What it does |
+|---|---|---|
+| **Pin** / **Unpin** | Everyone | Keeps the conversation at the top of your list, for you only |
+| **Mute** / **Unmute** | Everyone | Stops or restarts notifications from it, for you only. Messages still arrive |
+| **Rename Group** | The group's creator | Gives the group a new **Group Name** |
+| **Add People** | The group's creator | Adds colleagues. They see the conversation and its earlier messages |
+| **Remove People** | The group's creator | Takes someone out. They no longer see the conversation or its files |
+| **Leave Group** | Everyone in a group | Takes you out, after you confirm. The group stops appearing in your chats |
+
+A direct conversation has only **Pin** and **Mute**: it has no name and cannot be left.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No conversations yet | You have not chatted with anyone. | Press **New**. |
+| No conversations match. | Nothing matches your search. | Change or clear the search. |
+| No messages yet: say hello. | The conversation is new. | Write the first message. |
+| You can read this conversation but not write in it. | Your role lets you read Chat but not send. | Ask your administrator if you need to write. |
+| Couldn't send that message. Your draft is still here. | The message did not reach Praxis. | Check your connection and send again. |
+| Couldn't save your edit. Your words are still here. | Your change did not reach Praxis. | Try again. |
+| Couldn't delete that message. | The deletion did not go through. | Try again. |
+| That file type isn't accepted here: choose a file instead. | What you pasted or dropped is not a file Chat takes. | Use **Attach File**. |
+| Group renamed. | The new name is saved. | Nothing. |
+| You left the group. | You are out of the group. | Nothing. Ask its creator to add you back if you need it. |
+| You are not in this conversation. | You were removed from it, or you left it. | Ask the group's creator to add you. |
+| Muted: you will not be notified. | Notifications from it are off. | Press **Unmute** to turn them back on. |
+
+
+## Calls {#sc-calls screen=/comms/calls}
+
+You can call a colleague over the internet from your direct conversation with them. Calls are recorded
+when both sides allow it, so a summary can be written for you. **Calls** lists every call you made or
+received.
+
+### Call a Colleague {#sc-calls-start needs="MOD-64V create"}
+
+1. Open your direct conversation with them in [Smart Comms · Chat](/comms).
+2. Press **Start a voice call** at the top. Their device rings; yours shows **Calling…**.
+   ![A direct conversation with a call and its summary](shot:sc-chat-call)
+3. During the call: **Mute** or **Unmute** your microphone, **Yard noise filter** to quieten a noisy place,
+   **Minimise Call** to keep using Praxis, and **End Call** to hang up. A call ends by itself at 30
+   minutes; **1 minute left** shows before that.
+4. When it ends, the call appears in the conversation, such as **Outgoing voice call** with its length.
+
+When someone calls you, the call rings with **Answer**, **Answer Without Recording** and **Decline**. If
+your browser blocked the sound, press **Tap to Enable Ring Sound**. **Call Settings** on the Calls page
+lets your device ring even when Praxis is not open on screen.
+
+### Review and Send a Call Summary {#sc-calls-summary}
+
+After a recorded call, the caller gets a summary to review: what was said, the key points and the
+follow-ups. Nothing reaches the conversation until the caller sends it.
+
+1. In the conversation, press **Review & Send** on **Call Summary: Review & Send**. Or open the call in
+   [Smart Comms · Calls](/comms/calls). ![A call's record, with its summary to review](shot:sc-call-record)
+2. Read and correct the **Summary**.
+3. To have it in the other language, press **English** or **French** beside **Rewrite in:**. Your own
+   changes are replaced, after you confirm with **Rewrite It**.
+4. Check the **Key Points**. They are quoted as spoken and are never translated. Remove one you do not
+   want.
+5. Check the **Follow-Ups**: for each, who does it (**You** or **Them**) and a due date, typed as
+   `dd/mm/yyyy`.
+6. Press **Send to Conversation**. The summary is posted in the conversation for you both.
+   **Discard** drops it instead, after you confirm with **Discard Summary**.
+
+**Show Transcript** shows every word of the call, side by side. When the certified transcript arrives
+after you sent a summary, **Post Updated Summary** sends a new one.
+
+### The Calls List {#sc-calls-list}
+
+![Your calls](shot:sc-calls)
+
+| Column | What it shows |
+|---|---|
+| **With** | The colleague. Press the name to open the call's record |
+| **When** | The day and time, such as `01 Dec 2026, 09:12` |
+| **Duration** | How long it lasted, such as `4:12`. Empty for a call nobody answered |
+| **Outcome** | **Ended**, **Missed**, **No answer**, **Declined**, **Cancelled**, **Busy**, **Connection failed** or **Ended at the time limit** |
+| **Summary** | **Summary to Review** (yours to send), **Summary Sent**, **Update Available**, **Transcribing…**, **Not Recorded** or **Transcript Failed** |
+
+**Call Settings** opens the settings for ringing on this device.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No calls yet | You have not made or received a call. | Start one from a direct conversation. |
+| No answer | Nobody answered within a minute. | Try later, or write to them. |
+| Call declined | They declined the call. | Write to them. |
+| That person is already on a call | Their line is busy. | Try again later. |
+| Could not connect the call | The call could not be set up. | Check your connection and try again. |
+| The call was lost: the connection ended | The internet connection dropped. | Call again. |
+| Answered on another device | You answered on another phone or computer. | Nothing. |
+| Their device looks offline: it may not ring until they open the app | Their phone or computer has not been seen recently. | Wait, or write to them. |
+| This call was not recorded, so there is no summary. | Someone answered without recording. | Nothing. |
+| The transcript could not be produced, so there is no summary. | The recording could not be turned into words. | Nothing: the call itself is listed. |
+| Summary sent to the conversation | Your summary is posted. | Nothing. |
+| Could not send the summary. Try again. | The summary did not reach Praxis. | Press **Send to Conversation** again. |
+
+
+## Mail {#sc-mail screen=/comms/mail}
+
+Mail is your work email inside Praxis: your own mailbox and the team mailboxes you were given, with each
+message tied to the client or operations file it is about. It shows the mailboxes connected in
+[Email Setup](#sc-setup).
+
+![Mail](shot:sc-mail)
+
+| Part | What it does |
+|---|---|
+| **Compose** | Writes a new email ([Write an Email](#sc-mail-compose)) |
+| **Search mail** | Finds mail by words, a sender or a subject, such as `from:maersk has:attachment demurrage` |
+| **Mailbox** | Which mailbox you are reading: your own, or a team mailbox such as operations@ |
+| The folders | **Inbox**, **Notices**, **Drafts**, **Sent**, **Archive**, **Spam** and **Trash**, as your mail server has them, with a count of unread mail |
+| **Notices** | Automatic mail, such as arrival notices and system messages, kept out of your **Inbox** |
+| **Filter** | Shows **All Mail**, or only **Unread**, **Starred** or **With Attachments** |
+| **Select all conversations** | Ticks every conversation on the page, to act on them together |
+| A conversation | The sender's name, how long ago, the subject, its first words, and a star. Bold is unread |
+
+### Read a Conversation {#sc-mail-read}
+
+1. Open [Smart Comms · Mail](/comms/mail) and press a conversation. Its messages open beside the list.
+   ![A conversation in Mail](shot:sc-mail-thread)
+2. A tick in a shield, **Verified Sender**, means the sender's address checked out. An unverified sender's
+   pictures are held back until you press **Show Images**.
+3. Older messages of a long conversation are folded: press **Show the earlier messages**.
+
+| Button | What it does |
+|---|---|
+| **Reply** | Answers the sender. **More reply options** has **Reply All** and **Forward** |
+| **Archive** | Moves it out of the **Inbox** into **Archive** |
+| **Mark Unread** / **Mark Read** | Marks it for you, without changing it for your colleagues |
+| **Conversation actions** | **Move to** a folder, **Move to Notices** or **Not a notice: move to Inbox**, **Link to a File or Client**, **Change the Linked Record**, **Turn Into a Record** (such as a task), and **Delete for ever** in **Trash** |
+| **Message actions** | On one message: **Message Source** and **Download Original** |
+
+**Summarise** appears only when your administrator has turned on Mail's AI.
+
+### Write an Email {#sc-mail-compose needs="MOD-72 create"}
+
+1. Open [Smart Comms · Mail](/comms/mail) and press **Compose**, or **Reply** in a conversation.
+2. Choose **Send From** when you can send from more than one mailbox.
+3. Fill in **To**, the subject and your message. Your signature is added for you.
+4. Attach files if you need to.
+5. Send. For a few seconds you can still undo it; after that it leaves.
+
+### Act on Several Conversations {#sc-mail-bulk needs="MOD-72 edit"}
+
+1. Tick the conversations, or **Select all conversations**.
+2. Choose what to do with them, such as **Archive**, **Mark Read** or a folder.
+3. In **Spam** or **Trash**, **Empty Spam** and **Empty Trash** delete everything in that folder for ever.
+   The confirmation says what will be deleted before anything is.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Choose a conversation to read it. | No conversation is open. | Press one in the list. |
+| Nothing here | The folder or filter is empty. | Choose another folder, or clear the filter. |
+| No folders yet. They appear after the mailbox's first sync. | The mailbox was just connected. | Wait a minute. |
+| Some folders did not sync | Praxis could not read some of your mail server's folders. | Open [Email Setup](#sc-setup-mine) and press **Sync Now**. |
+| Images are held back: this sender could not be verified. | The address could not be checked. | Press **Show Images** only if you trust the sender. |
+| 1 conversation could not be updated: | One of the ticked conversations did not change. | Try again for that one. |
+| The mail server no longer has the original of this message. | It was deleted on the server. | Nothing: the copy in Praxis stays readable. |
+
+
+## Client Inbox {#sc-client-inbox screen=/comms/clients}
+
+The Client Inbox is where your clients' messages from their portal arrive, and where you answer them.
+Each client has a general conversation and one per operations file they wrote about.
+
+![The Client Inbox](shot:sc-client-inbox)
+
+| Part | What it shows |
+|---|---|
+| **Show** | **Waiting**: clients who spoke last and are waiting for an answer. **Mine**: the clients you look after and the files you own. **All**: every client conversation. Each shows a count |
+| A client | The client's name, how long ago, who wrote and their first words, and a count of messages you have not read |
+
+A client stays under **Waiting** until someone answers it: opening the conversation is not enough.
+
+### Answer a Client {#sc-client-answer needs="MOD-64C edit"}
+
+1. Open [Smart Comms · Client Inbox](/comms/clients) and press a client.
+   ![A client's conversation](shot:sc-client-conversation)
+2. Choose the conversation: **General**, or the file they wrote about, such as `SBX-2026-0001`.
+3. Type in **Reply to the client…** and send. **Add to the Reply** attaches a file, and **Record a voice
+   note** records one.
+4. Your answer appears in their portal, and the client leaves **Waiting**.
+
+**Conversation Info** shows the client's **Account manager** and who is told about their messages.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Nothing waiting: every client has an answer | No client is waiting. | Nothing, or press **All**. |
+| No conversations | No client has written yet. | Nothing. |
+| No account manager | Nobody looks after this client. | Ask your administrator to set one in the client's record. |
+| Showing the most recent conversations. Older ones are on each client's Messages tab. | The list shows recent conversations only. | Open the client's record for older ones. |
+
+
+## Email Setup {#sc-setup screen=/comms/setup}
+
+Email Setup connects your mailbox, shows the team mailboxes you can work, and builds your email
+signature. An administrator also manages the company's mailboxes here. If your role has no Mail, Email
+Setup shows only **My Signature**.
+
+### Connect Your Mailbox {#sc-setup-mine needs="MOD-72 create"}
+
+![My Mailbox](shot:sc-setup)
+
+1. Open [Smart Comms · Email Setup](/comms/setup) and press **Connect My Mailbox**.
+2. Type **Your Work Email Address**.
+3. Say how your company email is hosted: **My company uses cPanel**, **Work it out for me**, or **I will
+   type the settings**. A Google or Microsoft address signs in with Google or Microsoft instead of a
+   password.
+4. Check the **Incoming Server (IMAP)** and **Outgoing Server (SMTP)**, type your **Password** and press
+   **Connect and Test**. Your mail starts appearing in Mail within a minute or two.
+
+Each mailbox you connected has **Mailbox actions**: **Test**, **Sync Now**, **Edit Settings**, **Make
+Default** (the one mail is sent from) and **Disconnect**. **Shared Mailboxes You Can Work** lists the
+team mailboxes you were given, with what you may do in each: **Read only**, **Can send** or
+**Manager**. A manager sees **People**, to add or remove who works the mailbox.
+
+### Manage the Company's Mailboxes {#sc-setup-company needs="MOD-72 approve"}
+
+1. Open [Smart Comms · Email Setup](/comms/setup) and press **Company Mail**.
+   ![Company Mail](shot:sc-setup-company)
+2. **Not Set Up Yet** suggests the team addresses a logistics company usually runs, such as operations@
+   and billing@. Press one, or **New Shared Mailbox**, to set one up with its **Display Name**,
+   **Department** and server settings, then **Create and Test**.
+3. **Mailboxes** lists every mailbox with its **Status** (**Healthy**, **Needs a Look** or **Not
+   Working**, with the reason) and how many **People** work it. **Mailbox actions** has **Test**, **Sync
+   Now**, **Edit Settings**, **Limits**, **Hand Over** and **Retire**.
+4. **Sending Addresses** says which address each part of Praxis sends from, such as **Documents** or
+   **Operations**. Press **Change** to choose another.
+
+### Set Up Your Signature {#sc-setup-signature}
+
+![My Signature](shot:sc-signature)
+
+1. Open [Smart Comms · Email Setup](/comms/setup) and go to **My Signature**.
+2. **Your Details** come from HR: your name and job title. A change there reaches your next email by
+   itself.
+3. Under **What You Can Set**, type your **Desk Phone**, **Mobile** and **WhatsApp**. They are saved to
+   your staff record.
+4. **Some details are missing** lists what your signature lacks, each with a link to where it is filled
+   in.
+5. **Live Preview** shows the signature in **English** or **French**.
+6. Mail sent from Praxis carries it already. To use it in Outlook or Gmail, press **Copy Signature** and
+   paste it in their signature settings, or download a PNG picture of the card in one of three sizes.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| You have not connected your mailbox yet | No mailbox of yours is in Praxis. | [Connect Your Mailbox](#sc-setup-mine). |
+| Not synced yet. | The mailbox was just connected. | Wait a minute, or press **Sync Now**. |
+| Failing to connect: | Praxis cannot reach your mail server. The reason follows, such as a wrong host name or port. | Press **Edit Settings** and check them, or ask your administrator. |
+| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. | The password was refused. | Press **Edit Settings** and type the password again. |
+| Saved, but the test failed: | The settings are kept, but the test did not pass. | Check the reason, change the settings and **Test** again. |
+| Nobody has been added yet. Only the owner can see this mailbox. | Nobody works this team mailbox yet. | Add people with **Add Someone**. |
+
+
+#### Related
+
+- [New Task From an Email](#ws-task-from-mail): a task made from a conversation in Mail.
+- [Notifications](#ws-notifications): where a missed call or a new message is announced.
+- [Tasks](#ws-tasks): where that task is worked.
+
+```shot sc-chat
+open: /comms
+as: brice
+crop: viewport
+marks:
+  1: navigation "Comms sections" | The tabs of Smart Comms
+  2: button "New Conversation" | Starts a conversation
+  3: textbox "Search conversations" | Finds a conversation
+  4: text "Kribi Imports" | A pinned group with unread messages
+  5: text "Missed voice call" | A call nobody answered
+```
+
+```shot sc-chat-thread
+open: /comms
+as: brice
+device: desktop
+do:
+  - click: text "Kribi Imports"
+  - wait: textbox "Write a message"
+crop: viewport
+marks:
+  1: button "Conversation Options" | The conversation's menu
+  2: text "Duties are paid. The receipt is in the file." 2 | A reply quotes what it answers
+  3: button "Add to Message" | Files, records and emoji
+  4: textbox "Write a message" | Your message
+  5: button "Record a voice note" | A voice note
+```
+
+```shot sc-chat-menu
+open: /comms
+as: brice
+device: desktop
+do:
+  - click: text "Kribi Imports"
+  - click: button "Conversation Options"
+  - wait: menuitem "Rename Group"
+crop: viewport
+marks:
+  1: menuitem "Unpin" | For you only
+  2: menuitem "Rename Group" | The group's creator
+  3: menuitem "Leave Group" | Anyone in the group
+```
+
+```shot sc-chat-call
+open: /comms
+as: brice
+device: desktop
+do:
+  - click: text "Nadège Tchouameni"
+  - wait: button "Review & Send"
+crop: viewport
+marks:
+  1: button "Start a voice call" | Calls this colleague
+  2: region "Call Summary: Review & Send" | The summary waiting for you
+  3: button "Review & Send" | Opens it to review
+```
+
+```shot sc-call-record
+open: /comms/calls/5c0a11ed-7e1e-4c00-8a11-0000000c0101
+as: brice
+device: desktop
+marks:
+  1: link "Open the Conversation" | Back to the conversation
+  2: textbox "Summary" | What the call was about
+  3: radio "French" | Rewrites it in the other language
+  4: group "Key Points" | Quoted as spoken
+  5: group "Follow-Ups" | Who does what, by when
+```
+
+```shot sc-calls
+open: /comms/calls
+as: brice
+device: desktop
+marks:
+  1: link "Call Settings" | Ringing on this device
+  2: cell "Summary to Review" | A summary for you to send
+  3: cell "Missed" | A call nobody answered
+  4: button "Serge Ndzana" | Opens the call's record
+```
+
+```shot sc-mail
+open: /comms/mail
+as: nadege
+device: desktop
+crop: viewport
+marks:
+  1: button "Compose" | A new email
+  2: combobox "Mailbox" | Which mailbox you read
+  3: [aria-label="Mail folders"] button:has-text("Notices") | Automatic mail, kept apart
+  4: button "Filter" | Unread, starred, VIP or with a file
+  5: text "Estelle Ngo Bikai" | An unread conversation
+```
+
+```shot sc-mail-thread
+open: /comms/mail
+as: nadege
+device: desktop
+do:
+  - click: text "Estelle Ngo Bikai"
+  - wait: button "Mark Unread"
+crop: viewport
+marks:
+  1: button "Reply" | Answers the sender
+  2: button "More reply options" | Reply All and Forward
+  3: button "Archive" 2 | Out of the Inbox
+  4: button "Conversation actions" | Move, link or turn into a record
+  5: img "Verified Sender" | The address checked out
+```
+
+```shot sc-client-inbox
+open: /comms/clients
+as: brice
+marks:
+  1: radio "Waiting 2" | Waiting, Mine or All
+  2: text "Brasseries du Cameroun SA" | A client waiting for an answer
+```
+
+```shot sc-client-conversation
+open: /comms/clients
+as: brice
+device: desktop
+do:
+  - click: text "Brasseries du Cameroun SA"
+  - wait: button "Add to the Reply"
+crop: viewport
+marks:
+  1: button "Conversation Info" | Their account manager
+  2: tab "General" | General, or one file
+  3: button "Add to the Reply" | A file in your answer
+  4: textbox "Reply to the client…" | Your answer
+```
+
+```shot sc-setup
+open: /comms/setup
+as: josiane
+device: desktop
+crop: viewport
+marks:
+  1: navigation "Email setup sections" | Your own, or the company's
+  2: button "Connect My Mailbox" | Connects your mailbox
+  3: heading "Shared Mailboxes You Can Work" | Team mailboxes you were given
+```
+
+```shot sc-setup-company
+open: /comms/setup
+as: josiane
+device: desktop
+do:
+  - click: button "Company Mail"
+  - wait: button "New Shared Mailbox"
+crop: viewport
+marks:
+  1: button "New Shared Mailbox" | A team address
+  2: text "Not Set Up Yet" | Addresses you may want
+  3: cell "Healthy" | How each mailbox is doing
+  4: heading "Sending Addresses" | Who sends from where
+```
+
+```shot sc-signature
+open: /comms/setup
+as: brice
+device: desktop
+marks:
+  1: heading "Your Details" | From HR
+  2: heading "What You Can Set" | Your phones
+  3: heading "Live Preview" | How it looks
+```

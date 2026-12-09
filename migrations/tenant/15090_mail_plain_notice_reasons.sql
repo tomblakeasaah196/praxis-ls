@@ -57,3 +57,7 @@ UPDATE email_thread t
    SET stream_reason = w.new_reason
   FROM reword w
  WHERE t.stream_reason = w.old_reason;
+
+-- DOWN
+-- The old sentences are only wording; to restore them, run the two UPDATEs above with old_reason and
+-- new_reason swapped in the VALUES list.

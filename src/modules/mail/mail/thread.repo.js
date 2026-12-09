@@ -216,6 +216,10 @@ async function listThreads(client, userId, q = {}) {
               WHERE m9.email_thread_id = t.email_thread_id ORDER BY m9.received_at DESC LIMIT 1) AS preview,
             (SELECT m10.from_address FROM email_message m10
               WHERE m10.email_thread_id = t.email_thread_id ORDER BY m10.received_at DESC LIMIT 1) AS last_from,
+            -- The name the other side signs with, so the list reads "Estelle Ngo Bikai", not "estelle.ngobikai".
+            (SELECT m11.from_name FROM email_message m11
+              WHERE m11.email_thread_id = t.email_thread_id AND m11.direction = 'IN' AND m11.from_name IS NOT NULL
+              ORDER BY m11.received_at DESC LIMIT 1) AS last_from_name,
             ${TRIAGE_COLUMNS.trim()}
        FROM email_thread t
        JOIN email_connection c ON c.email_connection_id = t.email_connection_id

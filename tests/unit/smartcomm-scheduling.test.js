@@ -31,8 +31,8 @@ describe("durable scheduled chat", () => {
     // Sandbox (Test) IS allowed now — training rehearses there — so it fails on
     // the next gate (membership) rather than being rejected outright.
     repo.findMember.mockResolvedValue(null);
-    await expect(schedule.create(client(), { ...args, env: "sandbox" })).rejects.toThrow(/member/);
-    await expect(schedule.create(client(), { ...args, env: "live" })).rejects.toThrow(/member/);
+    await expect(schedule.create(client(), { ...args, env: "sandbox" })).rejects.toThrow(/not in this conversation/);
+    await expect(schedule.create(client(), { ...args, env: "live" })).rejects.toThrow(/not in this conversation/);
     expect(queue.insert).not.toHaveBeenCalled();
   });
   test("a lost-response retry recovers a schedule even after its send time has passed", async () => {

@@ -1948,6 +1948,8 @@
         "search_comms",
         "create_comms_channel",
         "post_comms_message",
+        "rename_comms_group",
+        "leave_comms_group",
         "list_mail_connections",
         "list_mail_thread",
         "client_mail_timeline",

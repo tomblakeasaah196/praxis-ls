@@ -845,6 +845,8 @@ export type Thread = {
   is_starred: boolean;
   preview?: string | null;
   last_from?: string | null;
+  /** The display name on the latest incoming message, when it carried one. */
+  last_from_name?: string | null;
 
   /* ── PR-5 · How the thread is being WORKED ────────────────────────────────
    *

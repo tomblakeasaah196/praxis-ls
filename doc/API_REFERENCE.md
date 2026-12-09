@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2095 |
+| Routes | 2099 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2095 mounted routes, grouped by path prefix.
+All 2099 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1381,9 +1381,6 @@ All 2095 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/mail/intake/:id/file` | — |
 | POST | `/api/tenant/mail/intake/:id/reject` | — |
 | GET | `/api/tenant/mail/intake/chase/:clientId` | — |
-| GET | `/api/tenant/mail/labels` | — |
-| POST | `/api/tenant/mail/labels` | — |
-| DELETE | `/api/tenant/mail/labels/:id` | — |
 | GET | `/api/tenant/mail/mailboxes` | — |
 | GET | `/api/tenant/mail/mailboxes/:id/allowance` | — |
 | POST | `/api/tenant/mail/mailboxes/:id/archive` | — |
@@ -1471,7 +1468,6 @@ All 2095 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/mail/threads/:id/converted` | — |
 | POST | `/api/tenant/mail/threads/:id/followup` | — |
 | GET | `/api/tenant/mail/threads/:id/intake` | — |
-| POST | `/api/tenant/mail/threads/:id/label` | — |
 | DELETE | `/api/tenant/mail/threads/:id/lock` | — |
 | POST | `/api/tenant/mail/threads/:id/lock` | — |
 | POST | `/api/tenant/mail/threads/:id/move` | — |
@@ -1570,6 +1566,8 @@ All 2095 mounted routes, grouped by path prefix.
 | PUT | `/api/tenant/milestones/assumptions/:serviceTypeId` | — |
 | GET | `/api/tenant/milestones/attribution` | — |
 | GET | `/api/tenant/milestones/dossier/:dossierId` | — |
+| GET | `/api/tenant/milestones/dossier/:dossierId/commitment` | — |
+| PUT | `/api/tenant/milestones/dossier/:dossierId/committed-date` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/recalculate` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/stages` | — |
 | POST | `/api/tenant/milestones/instantiate` | — |
@@ -1665,6 +1663,9 @@ All 2095 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/operations/:id/documents` | — |
 | GET | `/api/tenant/operations/:id/itinerary` | — |
 | PUT | `/api/tenant/operations/:id/itinerary` | — |
+| POST | `/api/tenant/operations/:id/itinerary/legs` | — |
+| DELETE | `/api/tenant/operations/:id/itinerary/legs/:legId` | — |
+| PATCH | `/api/tenant/operations/:id/itinerary/legs/:legId` | — |
 | POST | `/api/tenant/operations/:id/marks/revert` | — |
 | POST | `/api/tenant/operations/:id/promote` | — |
 | GET | `/api/tenant/operations/:id/shipment-details` | — |
@@ -2395,11 +2396,13 @@ All 2095 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/channels` | — |
 | POST | `/api/tenant/smartcomm/channels` | — |
 | GET | `/api/tenant/smartcomm/channels/:id` | — |
+| PATCH | `/api/tenant/smartcomm/channels/:id` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/archive` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/certify` | — |
 | DELETE | `/api/tenant/smartcomm/channels/:id/draft` | — |
 | GET | `/api/tenant/smartcomm/channels/:id/draft` | — |
 | PUT | `/api/tenant/smartcomm/channels/:id/draft` | — |
+| POST | `/api/tenant/smartcomm/channels/:id/leave` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/media` | — |
 | GET | `/api/tenant/smartcomm/channels/:id/members` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/members` | — |
@@ -2430,6 +2433,7 @@ All 2095 mounted routes, grouped by path prefix.
 | PUT | `/api/tenant/smartcomm/diagnostics/runs/:id/steps/:key` | — |
 | GET | `/api/tenant/smartcomm/erp/:kind/:id` | — |
 | GET | `/api/tenant/smartcomm/erp/search` | — |
+| GET | `/api/tenant/smartcomm/files/:vaultId` | — |
 | GET | `/api/tenant/smartcomm/links/image` | — |
 | POST | `/api/tenant/smartcomm/links/preview` | — |
 | GET | `/api/tenant/smartcomm/media/:mediaId` | — |

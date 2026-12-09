@@ -217,7 +217,7 @@ describe("dial (createCall)", () => {
     const store = makeStore();
     await expect(
       inTenant(() => service.createCall(makeClient({ store, members: [] }), { groupId: G1, actor: { user_id: U1 } })),
-    ).rejects.toThrow(/not a member/i);
+    ).rejects.toThrow(/not in this conversation/i);
   });
 
   test("a group channel has no partner, so the icon does not render there", async () => {

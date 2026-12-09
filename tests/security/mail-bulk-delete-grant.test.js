@@ -18,7 +18,7 @@
 
 jest.mock("../../src/middleware/feature-gate", () => ({
   ...jest.requireActual("../../src/middleware/feature-gate"),
-  // The flag is somebody else's gate (mail-feature-gating.test.js pins that the
+  // The flag is somebody else's gate (mail-feature-gating.test.js pins it on
   // route carries it); here it only has to let the request through.
   requireFeature: () => (_req, _res, next) => next(),
 }));
