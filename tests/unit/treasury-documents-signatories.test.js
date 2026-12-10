@@ -117,8 +117,11 @@ describe("Treasury Documents & Signatories — service logic", () => {
     expect(ribItemBefore).toBeDefined();
     expect(ribItemBefore.ok).toBe(false);
 
+    // A year from today: a RIB counts only until it expires, so a fixed date
+    // here (it was 2027-01-01) fails the test once that day passes.
+    const inAYear = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
     const readinessAfter = treasury360.buildReadiness(bankAcc, [
-      { document_type: "BANK_RIB", expiry_date: "2027-01-01" },
+      { document_type: "BANK_RIB", expiry_date: inAYear },
     ]);
     const ribItemAfter = readinessAfter.items.find((i) => i.key === "bank_rib");
     expect(ribItemAfter.ok).toBe(true);
