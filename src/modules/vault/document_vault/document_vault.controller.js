@@ -186,6 +186,22 @@ module.exports = {
     });
   }),
 
+  // The retired Archive route, kept until its sunset for a tab still on an
+  // older build: it now does what Remove does for that one document (to the
+  // Trash, same grant check), and a refusal answers as an error, as Archive did.
+  removeOne: asyncHandler(async (req, res) => {
+    const allowed = await removerFor(req);
+    const out = await req.tenantDb((c) =>
+      trash.removeFromLibrary(c, { ids: [req.params.id], actor: req.user || { user_id: null }, allowed: allowed(c) }),
+    );
+    if (!out.removed.length) {
+      const why = out.refused[0] || { code: "FAILED", message: "That document could not be removed." };
+      const status = { FORBIDDEN: 403, NOT_FOUND: 404 }[why.code] || 409;
+      throw new AppError(why.code, why.message, status);
+    }
+    res.json({ data: { removed: true, id: req.params.id, kind: out.removed[0].kind } });
+  }),
+
   // Restore (DOC-15): for whoever may remove that document (owner answer 6).
   // The route asks only for the Library; the kind is in the row.
   restore: asyncHandler(async (req, res) => {

@@ -305,3 +305,40 @@ describe("legal records, for the Remove confirm", () => {
     expect(legalRecord({ doc_type: "CLIENT_DOCUMENT" })).toBeNull();
   });
 });
+
+describe("the retired Archive route (DELETE /documents/:id), kept until its sunset", () => {
+  const controller = require("../../src/modules/vault/document_vault/document_vault.controller");
+  const routes = require("../../src/modules/vault/document_vault/document_vault.routes");
+
+  /** A CEO's request: grants short-circuit, so only the Trash code runs. */
+  const reqFor = (c, id) => ({
+    params: { id },
+    user: { user_id: "u-1", is_ceo: true },
+    identityDb: async (fn) => fn({ query: jest.fn() }),
+    tenantDb: async (fn) => fn(c),
+  });
+  const run = (handler, req) =>
+    new Promise((resolve, reject) => {
+      const res = { json: (body) => resolve(body) };
+      handler(req, res, (err) => (err ? reject(err) : resolve(undefined)));
+    });
+
+  test("is still served, deprecated, with Remove as its replacement", () => {
+    const layer = routes.router.stack.find((l) => l.route && l.route.path === "/:id" && l.route.methods.delete);
+    expect(layer).toBeTruthy();
+    expect(layer.route.stack.map((s) => s.name)).toContain("deprecationHeaders");
+  });
+
+  test("does what Remove does for that one document: it goes to the Trash", async () => {
+    const c = fakeClient([[/SELECT doc_id, status, trashed_at FROM document_vault/, { rows: [{ doc_id: "v-5", status: "VERIFIED", trashed_at: null }] }]]);
+    const body = await run(controller.removeOne, reqFor(c, "v-5"));
+    expect(body).toEqual({ data: { removed: true, id: "v-5", kind: "library" } });
+    expect(c.calls.some((x) => /SET trashed_at = now\(\)/.test(x.sql))).toBe(true);
+    expect(c.calls.some((x) => /status = 'ARCHIVED'/.test(x.sql))).toBe(false);
+  });
+
+  test("a refusal answers as an error, as Archive did", async () => {
+    const c = fakeClient([[/SELECT doc_id, status, trashed_at FROM document_vault/, { rows: [] }]]);
+    await expect(run(controller.removeOne, reqFor(c, "nope"))).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+  });
+});
