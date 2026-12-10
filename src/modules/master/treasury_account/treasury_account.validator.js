@@ -127,14 +127,6 @@ const schemas = {
     reason: z.string().min(1).max(500),
   }),
 
-  gatewayUpsert: z.object({
-    provider: z.string().min(1).max(64),
-    active: z.boolean().optional(),
-    role: z.string().max(64).optional().nullable(),
-    credentials: z.union([z.string().min(1).max(8000), z.record(z.string(), z.any())]).optional(),
-  }),
-  gatewayActive: z.object({ active: z.boolean() }),
-  gatewayRole:   z.object({ role: z.string().min(1).max(64) }),
   // The 360's movement drill-ins (GET /:id/lines). `period` is named, not a
   // date: the server works out "this month" the same way the tile's sum does.
   linesQuery: z.object({
@@ -168,6 +160,5 @@ module.exports = {
   attachDocumentScan: mw("attachDocumentScan"),
   authorisationLetter: mw("authorisationLetter"),
   createSignatory: mw("createSignatory"), updateSignatory: mw("updateSignatory"),
-  gatewayUpsert: mw("gatewayUpsert"), gatewayActive: mw("gatewayActive"), gatewayRole: mw("gatewayRole"),
   schemas,
 };

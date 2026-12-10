@@ -8,7 +8,7 @@ import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { PageHeader } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import {
   fetchLogin,
   saveLogin,
@@ -89,17 +89,20 @@ export function LoginEditor() {
   }
 
   return (
-    <section className={cn(pageShell.reading, "pb-24")}>
+    // Full desktop width (SET-15): the two cards sit side by side from `lg`,
+    // and the save bar spans the page instead of a 672px strip in the middle.
+    <section className={cn(pageShell.wide, "pb-24")}>
       <PageHeader
         eyebrow={<HubCrumb area="Settings" to="/settings" />}
         title="Login Screen"
         description="Configure the signed-out door: no code, no redeploy."
       />
+      <HubTabs />
 
       {!loaded ? (
         <p className="mt-6 text-sm text-muted-foreground">{tr("Loading…")}</p>
       ) : (
-        <div className="mt-6 flex flex-col gap-5">
+        <div className="mt-2 grid items-start gap-5 lg:grid-cols-2">
           <SettingsCard
             title={tr("Copy")}
             desc="Headline and supporting line shown on the sign-in screen."
@@ -184,11 +187,13 @@ export function LoginEditor() {
 
           {msg && (
             <p
-              className={
+              role={msg.kind === "err" ? "alert" : "status"}
+              className={cn(
+                "lg:col-span-2",
                 msg.kind === "ok"
                   ? "rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
-                  : "rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-              }
+                  : "rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive",
+              )}
             >
               {msg.text}
             </p>
@@ -197,7 +202,7 @@ export function LoginEditor() {
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/90 p-3 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-end gap-3">
+        <div className="mx-auto flex w-full max-w-wide items-center justify-end gap-3">
           <Button loading={busy} onClick={onSave} disabled={!loaded}>
             {busy ? "Saving…" : "Save changes"}
           </Button>

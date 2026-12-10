@@ -110,7 +110,9 @@ function areas() {
   const start = src.indexOf("export const AREAS");
   const body = src.slice(start);
   const out = [];
-  const areaRe = /\{\s*key:\s*"([^"]+)",\s*label:\s*"([^"]+)",\s*basePath:\s*"([^"]*)"(?:,\s*to:\s*"([^"]*)")?\s*,\s*sections:\s*\[([\s\S]*?)\]\s*,?\s*\}/g;
+  // `family` is optional, as in packages/shared/guide/areas.js: an area that
+  // names its ribbon row (Settings, Help) must still be read as a hub.
+  const areaRe = /\{\s*key:\s*"([^"]+)",\s*label:\s*"([^"]+)",\s*basePath:\s*"([^"]*)"(?:,\s*to:\s*"([^"]*)")?(?:,\s*family:\s*"[^"]*")?\s*,\s*sections:\s*\[([\s\S]*?)\]\s*,?\s*\}/g;
   let m;
   while ((m = areaRe.exec(body))) {
     const [, key, label, basePath, to, sectionsSrc] = m;

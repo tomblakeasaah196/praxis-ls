@@ -207,16 +207,4 @@ module.exports = {
     res.json({ data });
   }),
 
-  // Payment gateways (2.3)
-  listGateways: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.listGateways(c)) })),
-  getGateway:   asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.getGateway(c, req.params.provider)) })),
-  upsertGateway: asyncHandler(async (req, res) => {
-    const b = req.body;
-    res.status(201).json({ data: await req.tenantDb((c) => service.upsertGateway(c, {
-      provider: b.provider, active: b.active, role: b.role, credentials: b.credentials, actor: actor(req),
-    })) });
-  }),
-  setGatewayActive: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.setGatewayActive(c, { provider: req.params.provider, active: req.body.active === true, actor: actor(req) })) })),
-  setGatewayRole:   asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.setGatewayRole(c, { provider: req.params.provider, role: req.body.role, actor: actor(req) })) })),
-  deleteGateway:    asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.deleteGateway(c, { provider: req.params.provider, actor: actor(req) })) })),
 };

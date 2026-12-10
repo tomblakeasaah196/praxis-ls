@@ -75,12 +75,13 @@ export type Area = {
   basePath: string;
   /** Where the area's own landing page is. Defaults to `basePath`. */
   to?: string;
-  /** The family an area OPEN TO EVERYONE sits in. An area is normally placed by
-   *  the vote of its screens' modules (ribbon-model.ts), and an area with no
-   *  gated screen has no vote and is dropped. This places one that is meant to
-   *  be there for every signed-in person (the Help Center). Never set it on a
-   *  gated area: its modules decide. Written after `to` and before
-   *  `sections`, the order packages/shared/guide/areas.js reads. */
+  /** The family an area sits in when its modules do not decide it. An area is
+   *  normally placed by the vote of its screens' modules (ribbon-model.ts).
+   *  This places one with no gated screen, meant for every signed-in person
+   *  (the Help Center), and settles a TIE for a gated one whose tabs are spread
+   *  evenly across families (Settings & Admin: Configure, Engage and Monitor
+   *  one module each). It never outvotes a majority. Written after `to` and
+   *  before `sections`, the order packages/shared/guide/areas.js reads. */
   family?: string;
   sections: AreaSection[];
 };
@@ -363,20 +364,19 @@ export const AREAS: Area[] = [
     key: "settings",
     label: "Settings & Admin",
     basePath: "/settings",
-    // The Settings hub is a card grid over two dozen editors, and a ribbon row
-    // holding two dozen items is a list, not a row. These are the ones an
-    // administrator opens repeatedly; the card grid at /settings remains the
-    // complete index and is reachable from the area itself.
+    family: "configure",
+    // Exactly eight tabs, in the agreed order (SET-01, 10/12/2026), laid out
+    // like Control: one tab bar, each tab a full page. Everything the old card
+    // grid held has a home elsewhere or was removed on purpose
+    // (features/settings/settings-hub.tsx says where each went).
     sections: [
-      { key: "appearance", label: "Appearance", to: "/appearance" },
-      { key: "numbering", label: "Numbering" },
-      { key: "document-templates", label: "Templates" },
-      // Custom fields is hidden from the UI (see HIDDEN_CARDS in
-      // features/settings/settings-hub.tsx). Dropping it here too keeps the
-      // ribbon row and the card grid telling the same story — the route and
-      // its screen are untouched and still open directly.
-      { key: "scheduled-reports", label: "Scheduled Reports" },
-      { key: "api-keys", label: "API Keys" },
+      { key: "appearance", label: "Appearance" },
+      { key: "login", label: "Login Screen" },
+      { key: "pwa", label: "App & PWA" },
+      { key: "website", label: "Website Pages" },
+      { key: "numbering", label: "Document Numbering" },
+      { key: "document-templates", label: "Document Templates" },
+      { key: "calls", label: "Calls" },
       { key: "catalogue", label: "Module Catalogue" },
     ],
   },

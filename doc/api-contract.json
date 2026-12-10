@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 142,
-  "route_count": 2129,
+  "route_count": 2120,
   "tiers": {
     "public": 97,
     "self-scoped": 163,
     "pick-list": 14,
-    "gated": 1855
+    "gated": 1846
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -269,6 +269,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/documents/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/documents/:id/forever": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -556,12 +562,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "DELETE /api/tenant/payment-gateways/:provider": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "DELETE /api/tenant/permissions/:id": {
       "auth": true,
       "rbac": true,
@@ -581,12 +581,6 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/reports/saved/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "DELETE /api/tenant/reports/scheduled/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -4069,18 +4063,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/payment-gateways/": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/payment-gateways/:provider": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/payroll/": {
       "auth": true,
       "rbac": true,
@@ -5211,12 +5193,6 @@
       "tier": "gated"
     },
     "GET /api/tenant/reports/saved/:id/run": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/reports/scheduled": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -7074,18 +7050,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "PATCH /api/tenant/payment-gateways/:provider/active": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "PATCH /api/tenant/payment-gateways/:provider/role": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "PATCH /api/tenant/payroll/advances/:advanceId": {
       "auth": true,
       "rbac": true,
@@ -7123,12 +7087,6 @@
       "tier": "gated"
     },
     "PATCH /api/tenant/rate-providers/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "PATCH /api/tenant/reports/scheduled/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8826,6 +8784,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/documents/:id/restore": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/drivers/": {
       "auth": true,
       "rbac": true,
@@ -10176,12 +10140,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "POST /api/tenant/payment-gateways/": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "POST /api/tenant/payroll/": {
       "auth": true,
       "rbac": true,
@@ -11083,18 +11041,6 @@
       "tier": "gated"
     },
     "POST /api/tenant/reports/saved": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/reports/scheduled": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/reports/scheduled/run-due": {
       "auth": true,
       "rbac": true,
       "validated": false,

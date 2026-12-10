@@ -511,7 +511,7 @@ function StepForm({
 
 const ELSEWHERE: { to: string; label: string; desc: string }[] = [
   { to: "/comms/clients", label: "Client conversations", desc: "Every client's portal chat, those waiting for an answer first" },
-  { to: "/appearance", label: "How the portal looks", desc: "Your logo and colours, used on the portal too" },
+  { to: "/settings/appearance", label: "How the portal looks", desc: "Your logo and colours, used on the portal too" },
   { to: "/settings/catalogue", label: "Portal features on your plan", desc: "Which portals and features are switched on" },
   { to: "/settings/portal-access", label: "Investor & auditor access", desc: "The other two portals, and who can open them" },
 ];

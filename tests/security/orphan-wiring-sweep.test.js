@@ -102,7 +102,7 @@ describe("every registered worker has a producer", () => {
     // written down.
     const unticked = schedulers.filter((n) => !recurring.includes(`"${n}"`));
     expect(unticked).toEqual([]);
-    expect(schedulers).toContain("scheduled-report-scheduler");
+    expect(schedulers).toContain("tax-obligation-scheduler");
   });
 });
 

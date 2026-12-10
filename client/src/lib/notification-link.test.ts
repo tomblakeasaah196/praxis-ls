@@ -59,9 +59,13 @@ describe("the router parse this test depends on", () => {
     expect(ROUTES).toContain("/costing/costing/:costingId");
   });
 
-  it("rejects the two paths that were actually broken", () => {
+  it("rejects the path that was actually broken", () => {
     expect(isRouted("/costing/costings/abc")).toBe(false);
-    expect(isRouted("/settings/notifications")).toBe(false);
+    // The other one was /settings/notifications. Since Settings became a
+    // tabbed hub (SET-01, 10/12/2026), /settings/:section answers every
+    // section name and lands an unknown one on the first tab, as Control
+    // does, so that address opens a page now rather than a dead end.
+    expect(isRouted("/settings/notifications")).toBe(true);
   });
 });
 

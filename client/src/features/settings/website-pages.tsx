@@ -37,7 +37,7 @@ import { FormButtons } from "@/components/ui/form-buttons";
 import { Modal, ConfirmDialog, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { WebsiteNav } from "./website-nav";
 import { useList, useRefresh, errMsg } from "@/lib/use-resource";
 import { tr } from "@/lib/i18n";
@@ -192,7 +192,12 @@ export function WebsitePagesPage() {
       title={tr("Website pages")}
       description="The pages of your public site: what they are called, whether they are live, and what is on them."
       width="wide"
-      tabs={<WebsiteNav />}
+      tabs={
+        <>
+          <HubTabs />
+          <WebsiteNav />
+        </>
+      }
       action={can("edit") && <Button onClick={() => setCreating(true)}>{tr("New page")}</Button>}
       toolbar={
         /* The commercial switch, stated rather than enforced. This screen is

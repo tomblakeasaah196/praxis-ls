@@ -618,39 +618,6 @@ export const SPECS: ScreenSpec[] = [
     ],
   },
   {
-    path: "settings/business-policies",
-    area: "Settings",
-    title: "Business policies",
-    purpose:
-      "Privacy, refund, QMS, terms and similar policy documents. No backend endpoint yet — BE dev to build.",
-    module: "—",
-    status: "none",
-    columns: ["Policy", "Version", "Effective", "Updated"],
-    actions: ["New policy"],
-  },
-  {
-    path: "settings/custom-fields",
-    area: "Settings",
-    title: "Custom fields",
-    purpose:
-      "Per-entity custom field definitions. No backend endpoint yet — BE dev to build.",
-    module: "—",
-    status: "none",
-    columns: ["Entity", "Field", "Type", "Required", "Default"],
-    actions: ["New field"],
-  },
-  {
-    path: "settings/factory-languages",
-    area: "Settings",
-    title: "Factory languages",
-    purpose:
-      "No-code translation manager for factory screens (FR/EN). No backend endpoint yet — BE dev to build.",
-    module: "—",
-    status: "none",
-    columns: ["Key", "Screen", "FR", "EN"],
-    actions: ["Add translation"],
-  },
-  {
     path: "settings/document-templates",
     area: "Settings",
     title: "Document templates",
@@ -660,16 +627,6 @@ export const SPECS: ScreenSpec[] = [
     status: "none",
     columns: ["Template", "Type", "Entity", "Updated"],
     actions: ["New template"],
-  },
-  {
-    path: "settings/help-center",
-    area: "Settings",
-    title: "Help center",
-    purpose:
-      "In-app guides and FAQs. No backend endpoint yet — BE dev to build (or static content).",
-    module: "—",
-    status: "none",
-    columns: ["Guide", "Category", "Updated"],
   },
   {
     path: "portal/access",

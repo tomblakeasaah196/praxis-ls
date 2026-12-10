@@ -18,6 +18,7 @@ import { fetchModules, type Module } from "@/lib/rbac";
 import { errMsg } from "@/lib/use-resource";
 import { Chips } from "@/components/ui/chips";
 import { Stat } from "@/components/ui/stat";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 
 /** "security" → "Security", "master_data" → "Master data". */
 function groupLabel(key: string): string {
@@ -93,6 +94,7 @@ export function ModuleCataloguePage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
+        eyebrow={<HubCrumb area="Settings" to="/settings" />}
         title="Module Catalogue"
         description="Every MOD-xx the platform knows about: the same list role access is set on. Read-only."
         action={
@@ -101,6 +103,7 @@ export function ModuleCataloguePage() {
           </AccessLink>
         }
       />
+      <HubTabs />
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Stat

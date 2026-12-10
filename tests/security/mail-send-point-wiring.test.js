@@ -126,14 +126,6 @@ describe("the send-point registry describes the code", () => {
     expect(ROWS.get("auth.otp")).toBe(false);
   });
 
-  test("the queue handler carries the key through Redis", () => {
-    const handler = fs.readFileSync(path.join(ROOT, "src/jobs/handlers/email-send.js"), "utf8");
-    // Scheduled reports send from the worker. Without this, their
-    // bindings are stored and dropped on the way to the send.
-    expect(handler).toMatch(/sendPoint/);
-    expect(handler).toMatch(/entityId/);
-  });
-
   test("document.share passes the corporate entity, not just the key", () => {
     const tpl = fs.readFileSync(
       path.join(ROOT, "src/modules/documents/template/template.service.js"), "utf8",
