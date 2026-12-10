@@ -506,3 +506,26 @@ describe("CALL-01 (11/12/2026): what LIVE run fbcec780 found", () => {
     expect(s.detail.checks.map((c) => c.label)).toEqual(["Summary via Gemini", "Summary via Claude"]);
   });
 });
+
+describe("CALL-01: transcripts in the forms providers write them score as what they are", () => {
+  const outputs = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "src", "modules", "smartcomm", "diagnostics-fixtures", "provider-outputs.json"), "utf8"));
+  test.each(outputs.samples.map((s) => [s.language, s.provider, s.form, s]))("%s via %s (%s) is a full match", (_l, _p, _f, sample) => {
+    const clip = ref.clips.find((c) => c.language === sample.language);
+    expect(diag.wordMatch(clip.text, sample.text)).toBe(1);
+  });
+  test("before the fix the French forms scored below the old 85% mark", () => {
+    const fr = ref.clips.find((c) => c.language === "fr");
+    const gem = outputs.samples.find((s) => s.language === "fr" && s.provider === "gemini");
+    // The pre-CALL-01 scorer: words only, no folding.
+    const raw = (t) => String(t).toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}\s']/gu, " ").replace(/'/g, " ").split(/\s+/).filter(Boolean);
+    const a = raw(fr.text);
+    const b = raw(gem.text);
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i += 1) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j += 1) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    expect(1 - prev[b.length] / a.length).toBeLessThan(0.92);
+  });
+});
