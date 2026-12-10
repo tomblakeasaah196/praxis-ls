@@ -24,11 +24,14 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { fuzzyMatches } from "@/lib/fuzzy-match";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/modal";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { InfoHint } from "@/components/ui/info-hint";
+import { EmptyState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
@@ -122,6 +125,7 @@ export function AccessEditor({
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const [bulk, setBulk] = React.useState<AccessLevel>("view");
   const [busy, setBusy] = React.useState(false);
+  const [query, setQuery] = React.useState("");
   const [confirm, confirmDialog] = useConfirm();
   const toast = useToast();
 
@@ -129,6 +133,27 @@ export function AccessEditor({
     () => FAMILIES.map((f) => ({ ...f, rows: rows.filter((r) => r.group_key === f.key) })),
     [rows],
   );
+
+  // The Modules view, narrowed by the search: a module is found by its name
+  // (shown and catalogue), its family, or the words behind its ⓘ, with a typo
+  // forgiven at 80% alike. A family with nothing left is not drawn.
+  const shown = React.useMemo(
+    () =>
+      byFamily
+        .map((f) => ({
+          ...f,
+          rows: f.rows.filter((r) =>
+            fuzzyMatches(query, [moduleName(r.module_key, r.name), r.name, f.label, moduleAbout(r.module_key)]),
+          ),
+        }))
+        .filter((f) => f.rows.length),
+    [byFamily, query],
+  );
+
+  const search = (text: string) => {
+    setQuery(text);
+    if (text.trim()) setView("modules");
+  };
 
   async function write(target: AccessTarget, level: AccessLevel, done: string) {
     setBusy(true);
@@ -178,15 +203,31 @@ export function AccessEditor({
     <div className="space-y-4">
       {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          label={tr("Access view")}
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "families", label: tr("Families") },
-            { value: "modules", label: tr("Modules") },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented
+            label={tr("Access view")}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "families", label: tr("Families") },
+              { value: "modules", label: tr("Modules") },
+            ]}
+          />
+          <Input
+            type="search"
+            aria-label={tr("Search modules")}
+            placeholder={tr("Search modules")}
+            value={query}
+            onChange={(e) => search(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                search("");
+              }
+            }}
+            className="w-full sm:w-64"
+          />
+        </div>
         {!readOnly && (
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={withdrawAll} disabled={busy}>
@@ -261,9 +302,17 @@ export function AccessEditor({
               </InfoHint>
             </div>
           )}
-          {byFamily
-            .filter((f) => f.rows.length)
-            .map((f) => {
+          {!shown.length && (
+            <EmptyState
+              title={tr("No module matches this search.")}
+              action={
+                <Button variant="outline" size="sm" onClick={() => search("")}>
+                  {tr("Clear Search")}
+                </Button>
+              }
+            />
+          )}
+          {shown.map((f) => {
               const all = f.rows.every((r) => picked.has(r.module_key));
               const some = f.rows.some((r) => picked.has(r.module_key));
               return (

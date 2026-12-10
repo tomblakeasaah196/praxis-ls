@@ -94,3 +94,37 @@ describe("Give All and Withdraw All", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 });
+
+describe("Search modules (10/12/2026)", () => {
+  it("jumps to Modules and narrows the list, forgiving a typo", async () => {
+    setup();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search modules" }), "invoces");
+    expect(screen.getByRole("radio", { name: "Modules" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Finance: Invoices" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Operations: Files" })).not.toBeInTheDocument();
+  });
+
+  it("ticks only the matches when a family is ticked during a search", async () => {
+    const onSet = setup();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search modules" }), "invoices");
+    const family = screen.getByRole("checkbox", { name: "Transact" });
+    await userEvent.click(family);
+    const visible = screen
+      .getAllByRole("checkbox")
+      .filter((c) => c !== family)
+      .map((c) => c.getAttribute("aria-checked") ?? String((c as HTMLInputElement).checked));
+    expect(visible.every((v) => v === "true")).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Set Selected" }));
+    const [[target]] = onSet.mock.calls as unknown as [[{ modules: string[] }]];
+    expect(target.modules).toContain("MOD-51");
+    expect(target.modules).not.toContain("MOD-29");
+  });
+
+  it("says so when nothing matches, and clears in one click", async () => {
+    setup();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search modules" }), "zzzzqqq");
+    expect(screen.getByText("No module matches this search.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear Search" }));
+    expect(screen.getByRole("checkbox", { name: "Operations: Files" })).toBeInTheDocument();
+  });
+});
