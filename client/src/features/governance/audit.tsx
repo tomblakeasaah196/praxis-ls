@@ -29,7 +29,7 @@ import { tenantKey } from "@/lib/query-client";
 import { SearchField } from "@/features/workspace/search-field";
 import { NativeSelect } from "@/components/ui/select";
 import { moduleNames } from "@praxis/shared";
-import { auditAction, auditRecordNoun } from "@/lib/audit-action";
+import { auditAction, auditRecordNoun, auditWho } from "@/lib/audit-action";
 import { RowActions } from "@/components/ui/row-actions";
 import { AuditDetailModal } from "@/components/audit/audit-detail-modal";
 import { shell, shortId } from "./shared";
@@ -90,7 +90,7 @@ function logPath(q: string, period: Period, before: string | null): string {
   return `/audit?${p.toString()}`;
 }
 
-/** "Vault & Compliance: Documents & Signatures", never "MOD-64". */
+/** "Library: Documents & Signatures", never "MOD-64": the area as the menu names it today. */
 function moduleLabel(key: string | null | undefined, action: string, lang: string): string {
   const text = key ? moduleNames.moduleText(String(key).toUpperCase()) : null;
   if (text) return lang.startsWith("fr") ? text.name_fr || text.name : text.name;
@@ -441,7 +441,10 @@ export function AuditPage() {
     {
       key: "actor_name",
       label: "Who",
-      render: (r) => r.actor_name || r.actor_name_snapshot || tr("Someone"),
+      render: (r) => {
+        const who = auditWho(r);
+        return who === "System" ? tr("System") : who === "Someone" ? tr("Someone") : who;
+      },
     },
     {
       key: "action",
