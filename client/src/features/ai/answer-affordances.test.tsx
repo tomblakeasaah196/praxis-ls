@@ -152,7 +152,7 @@ describe("listen-aloud reads prose, not markup (G3)", () => {
 
 /* ────────────────────── open in canvas → Word ────────────────────── */
 
-const paneWith = (artifact: { title: string; text: string }): PaneState => ({
+const paneWith = (artifact: { title: string; text: string; messageId?: string | null }): PaneState => ({
   ...EMPTY_PANE,
   tab: "canvas",
   output: { tables: [], artifact },
@@ -171,43 +171,58 @@ function mountPane(state: PaneState) {
 }
 
 // The Canvas used to save a .md file, which nobody this product serves opens.
-// It now asks the server for a Word document in the company's look (audit A21,
-// owner's decision 09/12/2026); the server side is tests/unit/ai-canvas-docx.
-describe("open-in-canvas downloads a Word document (A21)", () => {
+// It asks the server for a report in the company's document look (audit A21),
+// in Word or PDF from one menu (AI-06); the server side is tests/unit/ai-report.
+describe("open-in-canvas downloads a report in Word or PDF (A21, AI-06)", () => {
   // Braces, not an arrow returning the mock: Vitest runs a function returned
   // from beforeEach as the test's cleanup, which would call the download again.
   beforeEach(() => {
     downloadAiDocument.mockReset().mockResolvedValue(undefined);
   });
 
-  it("sends the draft's own text, not the rendered HTML, and names the file after it", async () => {
+  async function pick(format: "Word" | "PDF") {
     const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /download the report/i }));
+    await user.click(await screen.findByRole("menuitem", { name: format }));
+  }
+
+  it("sends the draft's own text and the answer it came from, and names the file after it", async () => {
     const text = "# Reminder\n\n| Invoice | Amount |\n| --- | --- |\n| SBX-1 | 100 |";
-    mountPane(paneWith({ title: "Reminder SBX-2026-0001", text }));
-    await user.click(screen.getByRole("button", { name: /download the draft as a word document/i }));
-    expect(downloadAiDocument).toHaveBeenCalledWith(
-      "Reminder SBX-2026-0001",
-      text,
-      "reminder-sbx-2026-0001.docx",
-    );
+    mountPane(paneWith({ title: "Reminder SBX-2026-0001", text, messageId: "m-1" }));
+    await pick("Word");
+    expect(downloadAiDocument).toHaveBeenCalledWith({
+      title: "Reminder SBX-2026-0001",
+      markdown: text,
+      messageId: "m-1",
+      format: "docx",
+      filename: "reminder-sbx-2026-0001.docx",
+    });
+  });
+
+  it("offers the same report as a PDF", async () => {
+    mountPane(paneWith({ title: "Memo", text: "body" }));
+    await pick("PDF");
+    expect(downloadAiDocument.mock.calls[0][0]).toMatchObject({
+      format: "pdf",
+      filename: "memo.pdf",
+      messageId: null,
+    });
   });
 
   it("falls back to a usable filename when the title has nothing to slug", async () => {
-    const user = userEvent.setup();
     mountPane(paneWith({ title: "!!", text: "body" }));
-    await user.click(screen.getByRole("button", { name: /word document/i }));
-    expect(downloadAiDocument.mock.calls[0][2]).toBe("draft.docx");
+    await pick("Word");
+    expect(downloadAiDocument.mock.calls[0][0].filename).toBe("report.docx");
   });
 
-  it("says so when the document cannot be prepared, rather than doing nothing", async () => {
+  it("says so when the report cannot be prepared, rather than doing nothing", async () => {
     downloadAiDocument.mockImplementation(async () => {
       throw new ApiError("BAD_GATEWAY", "The server is not answering.", 502);
     });
-    const user = userEvent.setup();
     mountPane(paneWith({ title: "Memo", text: "body" }));
-    await user.click(screen.getByRole("button", { name: /word document/i }));
+    await pick("PDF");
     expect(
-      await screen.findByText(/^Could not prepare the Word document\. The server is not answering\./),
+      await screen.findByText(/^Could not prepare the report\. The server is not answering\./),
     ).toBeInTheDocument();
   });
 });

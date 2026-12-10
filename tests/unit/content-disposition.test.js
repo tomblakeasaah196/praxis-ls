@@ -13,12 +13,12 @@
 
 const http = require("http");
 
-jest.mock("../../src/modules/ai/assistant/assistant.docx", () => ({
-  buildCanvasDocument: jest.fn(async () => Buffer.from("docx")),
+jest.mock("../../src/modules/documents/template/template.service", () => ({
+  reportFile: jest.fn(async () => Buffer.from("report")),
 }));
 jest.mock("../../src/services/spreadsheet", () => {
   const actual = jest.requireActual("../../src/services/spreadsheet");
-  return { ...actual, resolveContext: jest.fn(async () => ({})) };
+  return { ...actual, resolveContext: jest.fn(async () => ({ tenant: {}, entity: {}, timezone: "Africa/Douala", env: "live" })) };
 });
 jest.mock("../../src/modules/vault/document_vault/document_vault.service", () => ({
   fetchBytes: jest.fn(async () => ({ buffer: Buffer.from("file") })),
@@ -80,10 +80,11 @@ describe("contentDisposition", () => {
 describe("Praxis AI Word export (fault d8e69a56)", () => {
   const controller = require("../../src/modules/ai/assistant/assistant.controller");
 
-  test("a draft titled with an em dash downloads under its own name", async () => {
+  test("a report titled with an em dash and accents downloads under its own name", async () => {
     const res = fakeRes();
     const req = {
-      body: { title: "Rapport — août", markdown: "# Hello" },
+      // The file is named by the REPORT's title, which a heading gives (AI-06).
+      body: { title: "Rapport — août", markdown: "# Rapport — août\n\nLes dossiers en cours." },
       env: "live",
       user: { user_id: "u1", full_name: "Test Person" },
       tenantDb: (fn) => fn({}),
@@ -92,6 +93,20 @@ describe("Praxis AI Word export (fault d8e69a56)", () => {
     expect(failure).toBeNull();
     expect(res.send).toHaveBeenCalled();
     expect(starName(res.headers["content-disposition"])).toMatch(/^Rapport-—-août-\d{4}-\d{2}-\d{2}\.docx$/);
+  });
+
+  test("the PDF choice downloads a PDF under the same name", async () => {
+    const res = fakeRes();
+    const req = {
+      body: { markdown: "# Rapport d’activité, été\n\nTexte.", format: "pdf" },
+      env: "live",
+      user: { user_id: "u1", full_name: "Test Person" },
+      tenantDb: (fn) => fn({}),
+    };
+    const failure = await run(controller.exportDocument, req, res);
+    expect(failure).toBeNull();
+    expect(res.headers["content-type"]).toBe("application/pdf");
+    expect(starName(res.headers["content-disposition"])).toMatch(/^Rapport-d’activité,-été-\d{4}-\d{2}-\d{2}\.pdf$/);
   });
 });
 

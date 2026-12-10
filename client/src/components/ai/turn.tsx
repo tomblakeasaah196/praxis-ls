@@ -85,7 +85,12 @@ export type TurnOutput = {
   /** Every table in the answer, in order, each labelled by its own heading. */
   tables: AiTable[];
   /** The answer as a document, when it is long enough to be one. */
-  artifact: { title: string; text: string } | null;
+  artifact: {
+    title: string;
+    text: string;
+    /** The stored answer it came from, so the report reads its records again. */
+    messageId?: string | null;
+  } | null;
 };
 
 export function outputFor(turn: AiTurn): TurnOutput {
@@ -97,7 +102,11 @@ export function outputFor(turn: AiTurn): TurnOutput {
     // still shows the whole reply — the hand-over sentence and the "would you
     // like me to…" offer belong there, and only there.
     artifact: isLongForm(turn.text)
-      ? { title: artifactTitle(turn.text), text: documentBody(turn.text) }
+      ? {
+          title: artifactTitle(turn.text),
+          text: documentBody(turn.text),
+          messageId: turn.messageId ?? null,
+        }
       : null,
   };
 }

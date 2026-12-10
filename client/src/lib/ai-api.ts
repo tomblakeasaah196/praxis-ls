@@ -638,19 +638,27 @@ export async function downloadAnswerTable(messageId: string, n: number, title?: 
 }
 
 /**
- * A Canvas draft as a Word document in the company's look: its logo, name,
- * colour and font, with a footer saying when it was prepared. The server
- * builds it from the same branding as the Excel downloads.
+ * A Canvas draft as a report in the company's document look, Word or PDF
+ * (AI-06). With the answer's `messageId` the server reads that answer's tables
+ * and figures again, so the report's records and totals are the data's, not
+ * the prose's. The server names the file from the report's own title.
  */
-export async function downloadAiDocument(
-  title: string,
-  markdown: string,
-  filename: string,
-): Promise<void> {
+export async function downloadAiDocument(args: {
+  title: string;
+  markdown: string;
+  messageId?: string | null;
+  format: "docx" | "pdf";
+  filename: string;
+}): Promise<void> {
   await downloadPost(
     "/tenant/ai/export/document",
-    { title: title.slice(0, 200), markdown },
-    filename,
+    {
+      title: args.title.slice(0, 200),
+      markdown: args.markdown,
+      format: args.format,
+      ...(args.messageId ? { message_id: args.messageId } : {}),
+    },
+    args.filename,
   );
 }
 

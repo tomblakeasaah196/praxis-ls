@@ -200,10 +200,92 @@ async function answerTable(client, { user, messageId, n }) {
   return { ...data, question, answered_at: msg.created_at, figures: (msg.visuals && msg.visuals.figures) || [] };
 }
 
+/** The most rows of one table a report prints; the Excel download has them all. */
+const REPORT_ROWS = 500;
+
+/**
+ * RPT-20261210-7F3K: the day in the company's zone and four characters nobody
+ * will misread. Printed in the document block so a printed report can be
+ * named on the phone; nothing is stored against it (owner, 10/12/2026).
+ */
+function reportReference(now, timeZone) {
+  const { ALPHABET } = require("../../../services/documents/operation-reference");
+  let parts;
+  try {
+    // @date-format:parts the day's digits for the reference, never displayed as a date.
+    parts = new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  } catch {
+    /* @silent:parse an unknown zone: the UTC day still makes a reference */
+    parts = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now); // @date-format:parts reference digits only
+  }
+  const p = (type) => (parts.find((x) => x.type === type) || {}).value || "";
+  const bytes = require("crypto").randomBytes(4);
+  const tail = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
+  return `RPT-${p("year")}${p("month")}${p("day")}-${tail}`;
+}
+
+/**
+ * The Canvas as a report, in Word or PDF (AI-06).
+ *
+ * The canvas TEXT is the model's words. The RECORDS and the FIGURES are not:
+ * when the answer showed a table, the model was told not to repeat its rows, so
+ * they are read again here from the stored answer, with the reader's rights as
+ * they stand now (the same replay as the Excel download), and its headline
+ * figures are the ones the server computed. The report's KPI row and totals
+ * come from those, never from a number in the prose (the "13 of 14" fault).
+ *
+ * `message_id` is optional: a draft with no stored answer behind it still
+ * downloads, as its text alone.
+ */
+async function exportReport(client, { user, body }) {
+  const { reportLayout } = require("../../../services/documents/templates/ai-report");
+  const { resolveContext } = require("../../../services/spreadsheet");
+  const templates = require("../../documents/template/template.service");
+  const tables = [];
+  let figures = [];
+  if (body.message_id) {
+    const msg = await repo.answerForUser(client, body.message_id, user.user_id);
+    if (!msg) throw new AppError("NOT_FOUND", "That answer is not one of yours.", 404);
+    const visuals = msg.visuals || {};
+    figures = Array.isArray(visuals.figures) ? visuals.figures : [];
+    const { replayTable } = require("../../../services/ai/answer-replay");
+    const governance = require("../governance/governance.service");
+    for (const table of Array.isArray(visuals.tables) ? visuals.tables : []) {
+      try {
+        tables.push(await replayTable(client, { user, registry, table, onLive: governance.onLedger, ceiling: REPORT_ROWS }));
+      } catch (err) {
+        // A table that cannot be read again (no record of how it was read, or
+        // a read this person may no longer run) is left out of the report: the
+        // draft still downloads, as the Excel download would refuse that table.
+        if (!(err instanceof AppError) || ![403, 404].includes(err.status)) throw err;
+      }
+    }
+  }
+  const context = await resolveContext(client, { actor: user });
+  const now = new Date();
+  const layout = reportLayout({
+    markdown: body.markdown,
+    title: body.title,
+    tables,
+    figures,
+    reference: reportReference(now, context.timezone),
+    generatedAt: now,
+    timezone: context.timezone,
+    preparedBy: user.full_name || user.display_name || user.username || "",
+    preparedFor: (context.entity && context.entity.legal_name) || context.tenant.name || "",
+    test: context.env === "sandbox",
+  });
+  const format = body.format === "pdf" ? "pdf" : "docx";
+  const buffer = await templates.reportFile(client, { layout, format, fonts: { body: context.tenant.fontBody, display: context.tenant.fontDisplay } });
+  return { buffer, title: layout.title, format };
+}
+
 module.exports = {
   ask,
   askStream,
   answerTable,
+  exportReport,
+  reportReference,
   confirm,
   confirmBatch,
   history,

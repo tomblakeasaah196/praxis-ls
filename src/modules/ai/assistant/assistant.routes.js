@@ -81,9 +81,11 @@ router.post("/export/tables", validate("exportTables"), c.exportTables);
 // (answer-replay.js). POST because it builds a file; the answer must be in one
 // of the caller's own conversations.
 router.post("/answers/:id/tables/:n/export", validate("exportAnswerTable"), c.exportAnswerTable);
-// Word download of a Canvas draft, in the company's look. POST because the
-// draft IS the payload (it lives in the page, not in a table). Reads only the
-// company's branding, so auth + the feature gate are the whole access story.
+// Word or PDF download of a Canvas draft, as a report in the company's
+// document look (AI-06). POST because the draft IS the payload. When it names
+// the answer it came from (message_id), that answer must be one of the
+// caller's own, and its tables are read again with the caller's rights, like
+// the Excel download above; otherwise it reads only the company's branding.
 router.post("/export/document", validate("exportDocument"), c.exportDocument);
 
 module.exports = { basePath: "/ai", feature: "ai.assistant.backend", router, MODULE, WRITE_GRANTS };
