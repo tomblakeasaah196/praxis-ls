@@ -237,13 +237,15 @@ describe("pillar admin routes", () => {
     expect(groups).toBeLessThan(byId);
   });
 
-  it("gates reads on view and every write on edit", () => {
+  it("gates reads on view and every write on edit, under the Website permission", () => {
+    // The pillars are website pages, so they stay on MOD-29 (WEBSITE) when the
+    // service types themselves moved to MOD-79 (USR-02, 10/12/2026).
     // From the section comment, not the path string: slicing at the path
     // starts *inside* router.get(, so the verb token is already behind us.
     const block = src.slice(src.indexOf("── Pillars (12755)"), src.indexOf('"/:id/web"'));
-    expect(block).toMatch(/router\.get\([\s\S]*?requirePermission\(MODULE, "view"\)/);
+    expect(block).toMatch(/router\.get\([\s\S]*?requirePermission\(WEBSITE, "view"\)/);
     for (const verb of ["post", "patch", "delete"]) {
-      expect(block).toMatch(new RegExp(`router\\.${verb}\\([\\s\\S]*?requirePermission\\(MODULE, "edit"\\)`));
+      expect(block).toMatch(new RegExp(`router\\.${verb}\\([\\s\\S]*?requirePermission\\(WEBSITE, "edit"\\)`));
     }
   });
 

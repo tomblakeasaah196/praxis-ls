@@ -41,5 +41,16 @@ router.put("/:id/next-step", requirePermission(MODULE, "edit"), validator.nextSt
 router.post("/:id/next-step/done", requirePermission(MODULE, "edit"), validator.done, controller.done);
 router.post("/:id/archive", requirePermission(MODULE, "approve"), validator.archive, controller.archive);
 router.post("/:id/reopen", requirePermission(MODULE, "edit"), validator.reopen, controller.reopen);
-router.post("/:id/make-client", requirePermission(MODULE, "edit"), validator.makeClient, controller.makeClient);
+// Making a client CREATES a client record, so it asks for the client grant too
+// (USR-03, 10/12/2026): before, any lead editor could add a client without
+// holding Clients create, which is how a role that is view only on clients
+// still added them. An accepted quotation makes its client by itself
+// (quote_request.win.js) and is not gated here: winning the deal is the act.
+router.post(
+  "/:id/make-client",
+  requirePermission(MODULE, "edit"),
+  requirePermission("MOD-03", "create"),
+  validator.makeClient,
+  controller.makeClient,
+);
 module.exports = { basePath: "/leads", feature: null, router };

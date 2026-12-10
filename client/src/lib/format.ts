@@ -472,6 +472,8 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-75": "Governance & approvals",
   // Praxis AI as a role permission (owner decision 3 Dec 2026, 0134).
   "MOD-78": "Praxis AI",
+  // Service Types left MOD-29 for a key of their own (USR-02, 0144).
+  "MOD-79": "Service Types",
 };
 
 /**

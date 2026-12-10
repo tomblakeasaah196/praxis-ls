@@ -35,6 +35,8 @@ import {
 } from "./shared";
 import { useCan } from "@/lib/route-access";
 import { PersonPage } from "./person-access";
+import { RoleChips, sameRoles } from "./role-chips";
+import { useAuth } from "@/app/auth/auth-context";
 
 /** What "Provision account" on an employee record hands over: the person to
  *  create the login for, resolved server-side from their employee row. Passed as
@@ -78,12 +80,44 @@ function UserForm({
    */
   const [invite, setInvite] = React.useState(true);
   const [status, setStatus] = React.useState(user?.status || "ACTIVE");
-  // Roles are chosen here only when the account is CREATED, so a new person
-  // has access from their first sign-in. Afterwards they live on the person's
-  // page with everything else about their access, signing authorities
-  // included (4 Dec 2026): this dialog edits who the person is, not what they
-  // can do.
+  // Roles are chosen here when the account is created AND when it is edited
+  // (USR-01, owner 10/12/2026: "Edit User" was where people looked for them).
+  // The person's Access page keeps its own picker for the rest of their access.
+  // Both draw RoleChips and save through the same PATCH /users/:id, so the
+  // server's role rules (no self-change, no granting what you do not hold, the
+  // last CEO keeps the role) are the only ones there are.
   const [roleIds, setRoleIds] = React.useState<string[]>([]);
+  // What the person holds now, from the detail endpoint (the list omits it).
+  // null while loading: until it arrives the roles cannot be shown or saved.
+  const [heldRoleIds, setHeldRoleIds] = React.useState<string[] | null>(
+    editing ? null : [],
+  );
+  const { user: me } = useAuth();
+  const self = editing && me?.user_id === user?.user_id;
+  const ceoRoleIds = React.useMemo(
+    () => new Set(roles.filter((r) => r.code === "CEO").map((r) => r.role_id)),
+    [roles],
+  );
+  // The CEO's roles are protected: a CEO passes every check, so the chips
+  // would mean nothing, and taking the role away is the one change that can
+  // strand a company. Your own roles are someone else's to change.
+  const targetIsCeo = editing && (heldRoleIds || []).some((id) => ceoRoleIds.has(id));
+  const rolesLocked = self || targetIsCeo;
+  React.useEffect(() => {
+    if (!editing || !user) return;
+    let live = true;
+    tenant<User>(`/users/${user.user_id}`)
+      .then((u) => {
+        if (!live) return;
+        const ids = u.role_ids || [];
+        setHeldRoleIds(ids);
+        setRoleIds(ids);
+      })
+      .catch((e) => live && setError(errMsg(e)));
+    return () => {
+      live = false;
+    };
+  }, [editing, user]);
   const [employeeId, setEmployeeId] = React.useState(
     user?.employee_id || seed?.employee_id || "",
   );
@@ -98,10 +132,6 @@ function UserForm({
 
   // The list endpoint omits role_ids; the detail endpoint carries them. Current
   // capabilities come from a separate endpoint (identity data, own writer).
-  const toggleRole = (id: string) =>
-    setRoleIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -116,6 +146,11 @@ function UserForm({
             email,
             username: username || null,
             employee_id: employeeId || null,
+            // Only a real change is sent, and never for a locked person: the
+            // same field and the same rules as Save Roles on their page.
+            ...(!rolesLocked && heldRoleIds && !sameRoles(roleIds, heldRoleIds)
+              ? { role_ids: roleIds }
+              : {}),
           },
         });
         // Status is a separate endpoint (audited transition, not a field patch).
@@ -182,7 +217,7 @@ function UserForm({
       title={editing ? "Edit User" : "New User"}
       description={
         editing
-          ? "Who this person is. What they can do is on their page."
+          ? "Who this person is and their roles. Extra access, branches and signing authorities are on their page."
           : "The user signs in with this email and password. Roles decide what they can reach."
       }
     >
@@ -305,35 +340,31 @@ function UserForm({
           )}
         </div>
 
-        {!editing && (
         <Field
           label={tr("Roles")}
           /* @prose:keep roles ADD UP; reading this as an intersection grants
              more than was meant. It is the one thing the chip row cannot show. */
           hint="Access is the union of every assigned role's grants."
         >
-          <div className="flex flex-wrap gap-1.5 rounded-lg border p-2">
-            {roles.length === 0 && (
-              <span className="micro">
-                No roles defined yet. Create one on the Roles tab.
-              </span>
-            )}
-            {roles.map((r) => {
-              const on = roleIds.includes(r.role_id);
-              return (
-                <button
-                  key={r.role_id}
-                  type="button"
-                  onClick={() => toggleRole(r.role_id)}
-                  className={`chip ${on ? "on" : ""}`}
-                >
-                  {r.name}
-                </button>
-              );
-            })}
-          </div>
+          {roles.length === 0 ? (
+            <p className="micro">No roles defined yet. Create one on the Roles tab.</p>
+          ) : editing && heldRoleIds === null ? (
+            <p className="micro" role="status">{tr("Loading roles…")}</p>
+          ) : (
+            <RoleChips
+              roles={roles}
+              value={roleIds}
+              onChange={setRoleIds}
+              disabled={rolesLocked}
+            />
+          )}
         </Field>
-
+        {rolesLocked && (
+          <Callout tone="info">
+            {targetIsCeo
+              ? tr("The CEO passes every check, so their roles are not changed here.")
+              : tr("Nobody can change their own roles. Ask another administrator.")}
+          </Callout>
         )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">

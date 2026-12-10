@@ -44,6 +44,8 @@
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
+import { Callout } from "@/components/ui/callout";
+import { dateFmt } from "@/lib/format";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
@@ -1578,8 +1580,17 @@ function Thread({
         refreshKey={summaryTick}
       />
 
-      {can("create") && (
+      {ch.data?.kind === "AUDITOR" && ch.data.auditor_ended ? (
+        <div className="border-t border-border px-4 py-3">
+          <Callout tone="info">
+            {ch.data.auditor_until
+              ? tv("This auditor's access ended on {{date}}. The conversation is kept, read only.", { date: dateFmt(ch.data.auditor_until) })
+              : tr("This auditor's access has ended. The conversation is kept, read only.")}
+          </Callout>
+        </div>
+      ) : can("create") && (
       <Composer
+        noRecords={ch.data?.kind === "AUDITOR"}
         channelId={channelId}
         editingMessage={editingMessage}
         onBusyChange={(busy) => { composerBusy.current = busy; }}

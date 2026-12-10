@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2115 |
+| Routes | 2125 |
 | Modules mounted | 141 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2115 mounted routes, grouped by path prefix.
+All 2125 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1801,6 +1801,13 @@ All 2115 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/portal/auditor/audit-log` | — |
+| GET | `/api/tenant/portal/auditor/conversations` | — |
+| POST | `/api/tenant/portal/auditor/conversations` | — |
+| GET | `/api/tenant/portal/auditor/conversations/:groupId/files/:attachmentId` | — |
+| GET | `/api/tenant/portal/auditor/conversations/:groupId/messages` | — |
+| POST | `/api/tenant/portal/auditor/conversations/:groupId/messages` | — |
+| POST | `/api/tenant/portal/auditor/conversations/:groupId/read` | — |
+| GET | `/api/tenant/portal/auditor/people` | — |
 | POST | `/api/tenant/portal/auth/accept` | — |
 | POST | `/api/tenant/portal/auth/code` | — |
 | POST | `/api/tenant/portal/auth/code/verify` | — |
@@ -1930,6 +1937,9 @@ All 2115 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/portals/access` | — |
 | POST | `/api/tenant/portals/access` | — |
+| GET | `/api/tenant/portals/access/:id/conversations` | — |
+| GET | `/api/tenant/portals/access/:id/conversations/:groupId/files/:attachmentId` | — |
+| GET | `/api/tenant/portals/access/:id/conversations/:groupId/messages` | — |
 | POST | `/api/tenant/portals/access/:id/revoke` | — |
 | POST | `/api/tenant/portals/access/:id/team` | — |
 | GET | `/api/tenant/portals/access/check` | — |

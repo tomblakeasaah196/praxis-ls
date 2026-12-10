@@ -166,8 +166,8 @@ const MODULE_NAMES = {
   "MOD-29": M(
     ["Operations: Files", "Opérations: Dossiers"],
     [
-      "Operations files, the service types they use, and the public website pages.",
-      "Les dossiers d'opérations, leurs types de service, et les pages du site web public.",
+      "Operations files and the public website pages.",
+      "Les dossiers d'opérations et les pages du site web public.",
     ],
   ),
   "MOD-30": M(
@@ -247,6 +247,15 @@ const MODULE_NAMES = {
   ),
   "MOD-03": M(["Master Data: Clients", "Données de base: Clients"], ["Client records and their contacts.", "Les fiches clients et leurs contacts."]),
   "MOD-04": M(["Master Data: Suppliers", "Données de base: Fournisseurs"], ["Supplier and partner records.", "Les fiches fournisseurs et partenaires."]),
+  // Its own key since 10/12/2026 (USR-02): it rode MOD-29, so anyone who could
+  // work on a file could also change the service types every file is built on.
+  "MOD-79": M(
+    ["Master Data: Service Types", "Données de base: Types de service"],
+    [
+      "The service types files, costings and quotes are built on, and the form each one asks for.",
+      "Les types de service sur lesquels reposent les dossiers, les coûts et les devis, et le formulaire de chacun.",
+    ],
+  ),
   "MOD-05": M(["Master Data: Financial Dictionary", "Données de base: Dictionnaire financier"], ["The cost and revenue items used across the product.", "Les rubriques de coûts et de produits utilisées partout."]),
   "MOD-05B": M(
     ["Master Data: Financial Dictionary Recycle Bin", "Données de base: Corbeille du dictionnaire financier"],

@@ -10,7 +10,9 @@
  *                         GET  /portal/client/documents          (CLIENT grant)
  *                         GET  /portal/client/documents/:id/download (CLIENT grant)
  *                         GET  /portal/auditor/audit-log (AUDITOR grant: the full
- *                              Audit Log, read-only, and nothing else; SET-19)
+ *                              Audit Log, read-only; SET-19)
+ *                         GET/POST /portal/auditor/conversations[...] (AUDITOR
+ *                              grant: their "(Auditor)" conversations with staff)
  *   STAFF (MOD-67)        GET  /portal/users
  *                         POST /portal/users
  *                         POST /portal/users/invite
@@ -153,13 +155,23 @@ router.get("/client/tickets", portalAuth("CLIENT"), OPS, c.tickets);
 router.get("/client/tickets/:id", portalAuth("CLIENT"), OPS, c.ticket);
 router.post("/client/tickets", portalAuth("CLIENT"), OPS, v.raiseTicket, c.raiseTicket);
 router.post("/client/tickets/:id/replies", portalAuth("CLIENT"), OPS, v.replyTicket, c.replyTicket);
-// The auditor's whole portal (SET-19, owner 10/12/2026): "For now let them
-// see the full Audit Log. Full." It is the staff Audit Log's own reader
-// (Control > Audit Log), so the two can never disagree: the same search, the
-// same period, the same names and labels, the same Load More. It is a GET and
-// the ONLY route an AUDITOR grant opens: an auditor writes nothing, and
-// tests/unit/portal-auditor.test.js reads this router to prove it.
+// The auditor's portal (SET-19, owner 10/12/2026): "For now let them see the
+// full Audit Log. Full." It is the staff Audit Log's own reader (Control >
+// Audit Log), so the two can never disagree: the same search, the same period,
+// the same names and labels, the same Load More.
 router.get("/auditor/audit-log", portalAuth("AUDITOR"), auditLog.list);
+// And their questions to staff, in Smart Comms (owner answer: the data room
+// becomes "(Auditor)" conversations). The only thing an auditor writes is a
+// message in their own conversation; tests/unit/portal-auditor.test.js reads
+// this router and holds the AUDITOR routes to exactly this list.
+const auditorChat = require("../portal/portal_auditor.controller");
+router.get("/auditor/people", portalAuth("AUDITOR"), auditorChat.people);
+router.get("/auditor/conversations", portalAuth("AUDITOR"), auditorChat.conversations);
+router.post("/auditor/conversations", portalAuth("AUDITOR"), v.auditorStart, auditorChat.start);
+router.get("/auditor/conversations/:groupId/messages", portalAuth("AUDITOR"), auditorChat.messages);
+router.post("/auditor/conversations/:groupId/messages", portalAuth("AUDITOR"), singleFile("file"), v.auditorSend, auditorChat.send);
+router.post("/auditor/conversations/:groupId/read", portalAuth("AUDITOR"), v.empty, auditorChat.read);
+router.get("/auditor/conversations/:groupId/files/:attachmentId", portalAuth("AUDITOR"), auditorChat.file);
 // Client portal — onboarding command centre, secure messaging + certified
 // PDF export, and self-service quoting (PRD §11.1). All scoped to the grant's
 // client_id (controller `clientId(req)`); `export` is a static path so it is

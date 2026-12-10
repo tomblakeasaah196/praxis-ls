@@ -36,6 +36,7 @@ import { QuotationsPage } from "./screens/offers";
 import { QuotationPage } from "./screens/quotation";
 import { AccountPage } from "./screens/account";
 import { AuditorTerminal } from "./screens/terminals";
+import { AuditorMessagesPage } from "./screens/auditor-messages";
 
 export function PortalApp() {
   useLang();
@@ -91,8 +92,11 @@ function SignedIn() {
             </Routes>
           ) : (
             <Routes>
-              {/* The one other portal is the auditor's: the Audit Log (SET-19). */}
+              {/* The one other portal is the auditor's: the Audit Log, and their
+                  questions to staff in Smart Comms (SET-19). */}
               <Route index element={<AuditorTerminal />} />
+              <Route path="messages" element={<AuditorMessagesPage />} />
+              <Route path="messages/:groupId" element={<AuditorMessagesPage />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="*" element={<Navigate to="/portal" replace />} />
             </Routes>

@@ -26,6 +26,7 @@ const disown = vi.fn(async (id: string) => ({ signature_id: id }));
 const sealBoard = vi.fn(async () => ({ companies: [], people: [] }));
 const sealRules = vi.fn(async (): Promise<Record<string, Record<string, boolean>>> => ({}));
 const setSealRules = vi.fn(async (_v: unknown) => ({}));
+const previewSeal = vi.fn(async (..._a: unknown[]) => ({ image: "data:image/png;base64,AAAA", background_removed: true }));
 vi.mock("@/lib/my-signature-api", async () => {
   const real = await vi.importActual<typeof import("@/lib/my-signature-api")>("@/lib/my-signature-api");
   return {
@@ -37,6 +38,7 @@ vi.mock("@/lib/my-signature-api", async () => {
     getSealBoard: () => sealBoard(),
     getSealRules: () => sealRules(),
     setSealRules: (v: unknown) => setSealRules(v),
+    previewSeal: (...a: unknown[]) => previewSeal(...a),
   };
 });
 
@@ -192,5 +194,35 @@ describe("My Signature", () => {
     expect(await screen.findByText("Signatures are not turned on for your company.")).toBeInTheDocument();
     expect(screen.queryByText(/Feature 'signatures'/)).not.toBeInTheDocument();
     expect(screen.queryByText("Signing History")).not.toBeInTheDocument();
+  });
+
+  it("prints a long legal name in full, never cut off (SIG-02)", async () => {
+    const LONG = "Smart Logistics Solutions Cameroun Société Anonyme avec Conseil d'Administration";
+    overview.mockResolvedValue({ signature: null, name_stamp: null, seals: [], can_manage_seals: true });
+    sealBoard.mockResolvedValueOnce({
+      companies: [{ entity_id: "e-1", legal_name: LONG, seal: null, holders: [] }],
+      people: [],
+    } as never);
+    renderPage();
+    const heading = await screen.findByRole("heading", { name: LONG });
+    expect(heading).not.toHaveClass("truncate");
+  });
+
+  it("shows a picked seal as it will be saved, and says when the background stays (SIG-01)", async () => {
+    const user = userEvent.setup();
+    overview.mockResolvedValue({ signature: null, name_stamp: null, seals: [], can_manage_seals: true });
+    sealBoard.mockResolvedValueOnce({
+      companies: [{ entity_id: "e-1", legal_name: "Smart LS", seal: null, holders: [] }],
+      people: [],
+    } as never);
+    previewSeal.mockResolvedValueOnce({ image: "data:image/png;base64,BBBB", background_removed: false });
+    renderPage();
+    const section = (await screen.findByRole("heading", { name: "Smart LS" })).closest("section") as HTMLElement;
+    const input = section.querySelector("input[type=file]") as HTMLInputElement;
+    await user.upload(input, new File([new Uint8Array([137, 80, 78, 71])], "seal.png", { type: "image/png" }));
+    expect(await within(section).findByText("Will Be Saved As")).toBeInTheDocument();
+    await waitFor(() => expect(previewSeal).toHaveBeenCalled());
+    expect(previewSeal.mock.calls[0][0]).toBe("e-1");
+    expect(await within(section).findByText(/background is not one plain colour/i)).toBeInTheDocument();
   });
 });

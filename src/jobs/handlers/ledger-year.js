@@ -3,7 +3,7 @@
  * tenant environment (PAY-02).
  *
  * On 10/12/2026 neither LIVE nor TEST had a single accounting period, so every
- * posting failed, payroll included. Migration 15240 opened 2027 and opens a new
+ * posting failed, payroll included. Migration 15260 opened 2027 and opens a new
  * company's first year; this job makes sure no January ever arrives without
  * its months again (owner, 10/12/2026: "automatically every December").
  *
@@ -14,7 +14,7 @@
  * Never a year before the company's books start: a company whose books start
  * in 2027 is not given 2026 by a job run in December 2026.
  *
- * `ledger_open_year` (15240) is idempotent and never overlaps a period the
+ * `ledger_open_year` (15260) is idempotent and never overlaps a period the
  * company already has, so running this every day changes nothing on the days
  * it has nothing to do.
  *
@@ -25,12 +25,12 @@
 const registry = require("../../services/tenant/registry.service");
 const { logger } = require("../../config/logger");
 
-/** No company's books start before this (owner, 10/12/2026; 15240 agrees). */
+/** No company's books start before this (owner, 10/12/2026; 15260 agrees). */
 const FIRST_BOOKS_YEAR = 2027;
 
 /**
  * The years to open for a company whose books start in `startYear` (null: it
- * has no period at all, which 15240 should have made impossible, and which
+ * has no period at all, which 15260 should have made impossible, and which
  * would refuse every payroll), on `today`. Pure.
  */
 function yearsDue(startYear, today = new Date()) {

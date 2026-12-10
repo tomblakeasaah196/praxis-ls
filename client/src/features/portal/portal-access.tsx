@@ -45,6 +45,7 @@ import { errMsg, useList, useRefresh, type Row } from "@/lib/use-resource";
 import { cell, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { InviteSheet, peoplePath, type People } from "./client-portal-people";
+import { AuditorConversations } from "./auditor-conversations";
 
 type Portal = "CLIENT" | "AUDITOR";
 type View = "ALL" | Portal;
@@ -93,6 +94,8 @@ export function PortalAccessPage() {
   const [addingAuditor, setAddingAuditor] = React.useState(false);
   const [addingClient, setAddingClient] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
+  /** The auditor whose Smart Comms conversations are open, read only (SET-19). */
+  const [reading, setReading] = React.useState<Login | null>(null);
 
   const clientName = React.useMemo(
     () => new Map((clients || []).map((c) => [String(c.client_id), cell(c.name ?? c.legal_name)])),
@@ -225,6 +228,9 @@ export function PortalAccessPage() {
           {tr("Resend Invitation")}
         </Button>
         <MoreMenu label={tv("Actions for {{name}}", { name: l.name || l.email })}>
+          {l.portal === "AUDITOR" && (
+            <DropdownItem onSelect={() => setReading(l)}>{tr("Read Conversations")}</DropdownItem>
+          )}
           <DropdownItem destructive disabled={busy === l.id} onSelect={() => void remove(l)}>
             {tr("Remove Access")}
           </DropdownItem>
@@ -237,7 +243,7 @@ export function PortalAccessPage() {
       <PageHeader
         title={tr("Portal Access")}
         description={tr(
-          "Everyone outside the company who can sign in: client contacts, who follow their shipments and invoices, and auditors, who read the full Audit Log until their last day of access.",
+          "Everyone outside the company who can sign in: client contacts, who follow their shipments and invoices, and auditors, who read the full Audit Log and ask your staff questions in Smart Comms until their last day of access.",
         )}
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -345,6 +351,9 @@ export function PortalAccessPage() {
 
       <AddAuditor open={addingAuditor} onClose={() => setAddingAuditor(false)} onSaved={reload} />
       <AddClientLogin open={addingClient} onClose={() => setAddingClient(false)} onSaved={reload} />
+      {reading && (
+        <AuditorConversations open onClose={() => setReading(null)} grantId={reading.id} who={reading.name || reading.email} />
+      )}
       {confirmDialog}
     </section>
   );
@@ -413,7 +422,7 @@ function AddAuditor({ open, onClose, onSaved }: { open: boolean; onClose: () => 
       open={open}
       onClose={onClose}
       title={tr("Add Auditor")}
-      description={tr("An auditor reads the full Audit Log, read-only, and nothing else, until the last day of access.")}
+      description={tr("An auditor reads the full Audit Log and can ask any member of staff a question in Smart Comms, until the last day of access.")}
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
           <Button variant="outline" onClick={onClose} disabled={busy} className="w-full sm:w-auto">

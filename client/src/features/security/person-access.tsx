@@ -50,6 +50,7 @@ import {
 import { AccessEditor } from "./access-editor";
 import { type Capability, type Role, type Session, type User, shell } from "./shared";
 import { SessionHistory } from "./session-history";
+import { RoleChips } from "./role-chips";
 import { useSessionHistory } from "./use-session-history";
 
 function Chips<T>({
@@ -299,17 +300,7 @@ export function PersonPage({
           >
             {tr("Roles")}
           </Heading>
-          <Chips
-            items={roles}
-            isOn={(r) => roleIds.includes(r.role_id)}
-            label={(r) => r.name}
-            disabled={!mayRoles}
-            onToggle={(r) =>
-              setRoleIds((ids) =>
-                ids.includes(r.role_id) ? ids.filter((x) => x !== r.role_id) : [...ids, r.role_id],
-              )
-            }
-          />
+          <RoleChips roles={roles} value={roleIds} onChange={setRoleIds} disabled={!mayRoles} aria-label={tr("Roles")} />
         </section>
 
         {!data.is_ceo && (

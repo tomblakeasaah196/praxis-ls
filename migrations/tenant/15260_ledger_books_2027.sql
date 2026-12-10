@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB — 15240 The books exist: OHADA journals and the 2027 months for
+-- TENANT DB — 15260 The books exist: OHADA journals and the 2027 months for
 -- every company (PAY-02, owner decision of 10/12/2026: "the books start in
 -- 2027, not 2026").
 --

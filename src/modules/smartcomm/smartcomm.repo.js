@@ -82,6 +82,16 @@ const MISSED_CALLS_SQL =
  * "Timothée" on a page the reader has not loaded.
  */
 const ACTIVITY_SQL = "GREATEST(lmt.created_at, lc.started_at, g.created_at)";
+/**
+ * An auditor's conversation (SET-19): whether the auditor's access has ended,
+ * which makes it read only, and until when it runs. NULL for any other kind.
+ */
+const AUDITOR_SQL =
+  "(SELECT (NOT pa.is_active OR (pa.expires_at IS NOT NULL AND pa.expires_at <= now())) " +
+  "   FROM comms_auditor_thread aut JOIN portal_access pa ON pa.portal_access_id = aut.portal_access_id " +
+  "  WHERE aut.group_id = g.group_id) AS auditor_ended, " +
+  "(SELECT pa.expires_at FROM comms_auditor_thread aut JOIN portal_access pa ON pa.portal_access_id = aut.portal_access_id " +
+  "  WHERE aut.group_id = g.group_id) AS auditor_until";
 const LIST_CURSOR_RE = /^([01])\|(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6})\|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const escapeLike = (s) => String(s).replace(/[\\%_]/g, (m) => `\\${m}`);
 const firstOf = (v) => (Array.isArray(v) ? v[0] : v);
@@ -117,11 +127,15 @@ async function listChannelsForUser(client, userId, q = {}) {
   const { rows } = await client.query(
     "SELECT g.*, m.is_pinned, m.is_muted, m.last_read_at, " +
       "  (SELECT COUNT(*)::int FROM comms_message x WHERE x.group_id = g.group_id AND x.deleted_at IS NULL " +
-      "     AND (m.last_read_at IS NULL OR x.created_at > m.last_read_at) AND x.sender_user_id <> $1) " +
+      "     AND (m.last_read_at IS NULL OR x.created_at > m.last_read_at) " +
+      // An auditor's message has no sender_user_id (SET-19): `<> $1` is NULL for
+      // it, and it would never count as unread.
+      "     AND (x.sender_user_id <> $1 OR x.sender_portal_access_id IS NOT NULL)) " +
       "   + " + MISSED_CALLS_SQL + " AS unread, " +
       "  " + MISSED_CALLS_SQL + " AS missed_calls, " +
       "  " + PARTNER_SQL + ", " +
       "  " + ACTIVITY_SQL + " AS last_activity_at, " +
+      AUDITOR_SQL + ", " +
       "  m.is_pinned::int::text || '|' || to_char(" + ACTIVITY_SQL + " AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US') " +
       "    || '|' || g.group_id::text AS list_cursor, " +
       "  CASE WHEN lc.call_id IS NULL THEN NULL ELSE json_build_object(" +
@@ -193,7 +207,12 @@ async function getChannelEnriched(client, id, viewerId = null) {
     my_role: mine ? mine.member_role : null,
     can_manage: !!mine && g.kind !== "DIRECT" && isManager(g, mine),
   };
-  return { ...g, member_count: members, message_count: messages, last_message: last, ...partner, ...own };
+  let auditor = { auditor_ended: null, auditor_until: null };
+  if (g.kind === "AUDITOR") {
+    const { rows } = await client.query("SELECT " + AUDITOR_SQL + " FROM comms_group g WHERE g.group_id = $1", [id]);
+    if (rows[0]) auditor = rows[0];
+  }
+  return { ...g, member_count: members, message_count: messages, last_message: last, ...partner, ...own, ...auditor };
 }
 /**
  * Who may rename a group and change who is in it: the person who made it
@@ -497,7 +516,8 @@ async function unreadCountForUser(client, userId) {
   return (await client.query(
     "SELECT g.group_id, (COUNT(x.message_id)::int + " + MISSED_CALLS_SQL + ") AS unread " +
       "FROM comms_member m JOIN comms_group g ON g.group_id = m.group_id " +
-      "LEFT JOIN comms_message x ON x.group_id = g.group_id AND x.deleted_at IS NULL AND x.sender_user_id <> $1 " +
+      "LEFT JOIN comms_message x ON x.group_id = g.group_id AND x.deleted_at IS NULL " +
+      "  AND (x.sender_user_id <> $1 OR x.sender_portal_access_id IS NOT NULL) " +
       "  AND (m.last_read_at IS NULL OR x.created_at > m.last_read_at) " +
       "WHERE m.user_id = $1 GROUP BY g.group_id, m.last_read_at", [userId])).rows;
 }

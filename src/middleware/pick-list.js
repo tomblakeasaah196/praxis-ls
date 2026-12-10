@@ -161,7 +161,7 @@ const PICK_LISTS = Object.freeze({
     shape: ["owner_id", "code", "name", "name_fr", "is_internal", "description", "sort_order", "is_system", "is_active"],
   },
   "service-types": {
-    module: "MOD-29",
+    module: "MOD-79",
     routes: ["GET /service-types"],
     shape: ["service_type_id", "key", "name_fr", "name_en", "territory", "transport_mode", "is_system", "is_active"],
   },

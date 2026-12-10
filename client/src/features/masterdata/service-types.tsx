@@ -5,10 +5,9 @@
  *
  * Master Data hub tab — the taxonomy IS master data (0310_operations.sql:7,
  * "services as DATA, not code"). The backend module lives at
- * `src/modules/operations/service_type/` because it rides MOD-29 with the
- * dossier (see service_type.events.js for why re-keying would 403 non-CEO users
- * until the platform.feature_catalogue re-seed); this frontend regrouping puts
- * the screen where the concept belongs without touching that gate.
+ * `src/modules/operations/service_type/`; its permission is MOD-79 "Master
+ * Data: Service Types" (USR-02, see service_type.events.js), and this
+ * frontend regrouping puts the screen where the concept belongs.
  *
  * PATTERN. SplitPane list-with-360, same shape as client-360.tsx: search rail
  * on the left, per-service dossier on the right. The dossier is a full 360°
@@ -43,7 +42,7 @@ import { useCan } from "@/lib/route-access";
 const shell = pageShell.wide;
 
 export function ServiceTypesPage() {
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-79");
   const [includeInactive, setIncludeInactive] = React.useState(false);
   const list = useResource(
     () => api.listServiceTypes({ includeInactive }),

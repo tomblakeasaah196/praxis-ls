@@ -18,7 +18,8 @@
  *
  * The screen is `master/service-types` — the taxonomy lives in the Master Data
  * hub in the UI; the backend module stays under `operations` because it rides
- * MOD-29 with the dossier (see service_type.events.js for why).
+ * MOD-79 (Master Data: Service Types, USR-02); the website reads stay MOD-29
+ * (see service_type.events.js).
  */
 const service = require("./service_type.service");
 const dossier360 = require("./service_type_360.service");
@@ -49,14 +50,14 @@ async function websiteServices(c) {
 }
 
 /**
- * The Commercial tab reads are declared on MOD-09 `view`, not MOD-29.
+ * The Commercial tab reads are declared on MOD-09 `view`, not MOD-79.
  *
  * On the HTTP path each of the eleven money blocks is gated on the module that
  * owns it, and finance visibility (a Treasury read, MOD-09) is the OR that
  * unlocks all of them — see service_type_commercial.service.js. The AI
  * executor has one `required_permission` per action and no request to resolve
  * eleven grants against, so the honest mapping is the single grant that would
- * open every block anyway. Declaring these on MOD-29 instead would hand the
+ * open every block anyway. Declaring these on MOD-79 instead would hand the
  * assistant's every caller the invoice and supplier-invoice figures that the
  * screen refuses them, which is the exact bypass action-authz.js was written
  * to close.
@@ -87,17 +88,17 @@ async function quoteCards(c) {
 
 module.exports = {
   entity: "service_type",
-  module_key: "MOD-29",
+  module_key: "MOD-79",
   screens: ["master/service-types"],
   reads: [
     {
       key: "list_service_types",
-      service: service.list, permission: { module: "MOD-29", action: "view" },
+      service: service.list, permission: { module: "MOD-79", action: "view" },
       describe: "List the service taxonomy, with milestone-template coverage per service type, each service's quote-form card (transport_mode: SEA / AIR / RAIL / ROAD / STORAGE / CUSTOMS / OTHER) and the Incoterms it offers.",
     },
     {
       key: "list_service_quote_cards",
-      service: (c) => quoteCards(c), permission: { module: "MOD-29", action: "view" },
+      service: (c) => quoteCards(c), permission: { module: "MOD-79", action: "view" },
       describe: "Where each active service type lands on the quote request wizard (website, client portal, desk): its card (mode), its flow (IMPORT / EXPORT / END_TO_END / INLAND / HINTERLAND, from territory; null shows the service by name), the Incoterms it offers, and any pair of services sharing one card and one flow (collisions) that Service types warns about.",
     },
     {
@@ -116,7 +117,7 @@ module.exports = {
     },
     {
       key: "get_service_type",
-      service: service.get, permission: { module: "MOD-29", action: "view" },
+      service: service.get, permission: { module: "MOD-79", action: "view" },
       describe: "Get a service type by id.",
     },
     {
@@ -126,7 +127,7 @@ module.exports = {
       // read does not carry a request context to resolve MOD-09 grants against
       // — a caller who needs the money should open the screen.
       key: "get_service_type_360",
-      service: (c, p) => dossier360.dossier(c, (p && p.service_type_id) || p, { canSeeFinancials: false }), permission: { module: "MOD-29", action: "view" },
+      service: (c, p) => dossier360.dossier(c, (p && p.service_type_id) || p, { canSeeFinancials: false }), permission: { module: "MOD-79", action: "view" },
       describe: "Full 360 for one service type: milestone templates and their stages, applicable financial dictionary items, recent operations files and margin simulations, and the money rollup (billed / planned / actual — masked without finance visibility).",
     },
     {

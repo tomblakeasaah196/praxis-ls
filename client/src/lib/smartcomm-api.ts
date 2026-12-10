@@ -6,7 +6,7 @@
 import { tenant, uploadFile, tenantObjectUrl, tenantBlob, download } from "./api-client";
 
 export type ChannelKind =
-  "DEPARTMENT" | "PROJECT" | "DOSSIER" | "DIRECT" | "CLIENT";
+  "DEPARTMENT" | "PROJECT" | "DOSSIER" | "DIRECT" | "CLIENT" | "AUDITOR";
 
 /** What a chat attachment points at. See migration 13794. */
 export type AttachmentKind = "VAULT" | "MEDIA" | "ERP" | "CALL";
@@ -244,6 +244,11 @@ export type Channel = {
   my_role?: "OWNER" | "ADMIN" | "MEMBER" | null;
   can_manage?: boolean;
   created_by?: string | null;
+  /** An auditor's conversation (kind AUDITOR, SET-19): true once the auditor's
+   *  access has ended, which makes it read only. Null for any other kind. */
+  auditor_ended?: boolean | null;
+  /** The auditor's last day of access, ISO. */
+  auditor_until?: string | null;
 };
 
 /** One person in a conversation, for the conversation menu. */

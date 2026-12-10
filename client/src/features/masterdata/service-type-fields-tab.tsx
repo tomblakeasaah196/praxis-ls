@@ -128,7 +128,7 @@ function ContainerCapture({
   captures: boolean;
   mode: "GROUPED" | "PER_BOX";
   onSaved: () => void;
-  /** PUT /service-types/:id/containers is MOD-29 edit. Without it the card shows the setting and cannot change it. */
+  /** PUT /service-types/:id/containers is MOD-79 edit. Without it the card shows the setting and cannot change it. */
   canEdit: boolean;
 }) {
   const [busy, setBusy] = React.useState(false);
@@ -434,9 +434,9 @@ export function ServiceTypeFieldsTab({
   );
 
   const set = detail.data;
-  // Every write on this tab is MOD-29 `edit` (service_type.routes.js: field-sets,
+  // Every write on this tab is MOD-79 `edit` (service_type.routes.js: field-sets,
   // fields, publish, containers).
-  const mayEdit = useCan("MOD-29")("edit");
+  const mayEdit = useCan("MOD-79")("edit");
   const editable = !!set && !set.is_active && mayEdit;
   const optionsField =
     (set?.fields || []).find((f) => f.service_type_field_id === optionsFor) ||

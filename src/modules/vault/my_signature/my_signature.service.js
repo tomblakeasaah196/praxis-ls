@@ -32,7 +32,7 @@ const crypto = require("crypto");
 const argon2 = require("argon2");
 const repo = require("./my_signature.repo");
 const imagePipeline = require("../../../services/image-pipeline.service");
-const { normalizeSignature, fromDataUrl } = require("../../../services/signatures/mark-normalize");
+const { normalizeSignature, normalizeSeal, fromDataUrl } = require("../../../services/signatures/mark-normalize");
 const brandLogo = require("../../../services/brand-logo.service");
 const emailService = require("../../../services/email.service");
 const sessionStore = require("../../../shared/cache/session-store");
@@ -280,10 +280,44 @@ async function sealBoard(client) {
   };
 }
 
+/**
+ * A seal with its background made transparent (SIG-01), the colours as
+ * scanned. `removed` is false when the background was not one plain colour and
+ * the image is kept as uploaded. An unreadable type is passed through for
+ * processMark to refuse with the right message.
+ */
+async function cleanedSeal(file) {
+  if (!file || !Buffer.isBuffer(file.buffer) || !file.buffer.length) return { file, removed: false };
+  if (!ACCEPTED.has(String(file.mimetype || "").toLowerCase())) return { file, removed: false };
+  const { buffer, removed } = await normalizeSeal(file.buffer);
+  return {
+    file: { ...file, buffer, mimetype: "image/png", originalname: "seal.png", size: buffer.length },
+    removed,
+  };
+}
+
+/**
+ * What a seal will look like once saved, without saving it: the same
+ * processing as setSeal, returned as a data URL for the preview the owner asked
+ * to see before he saves (SIG-01). Nothing is stored and nothing is audited.
+ */
+async function previewSeal(client, { entityId, file }) {
+  const entity = await repo.entityExists(client, entityId);
+  if (!entity) throw new AppError("NOT_FOUND", "Company not found", 404);
+  if (!file || !file.buffer || !file.buffer.length) throw new AppError("BAD_FILE", "Choose an image to upload.", 400);
+  if (!ACCEPTED.has(String(file.mimetype || "").toLowerCase())) {
+    throw new AppError("UNSUPPORTED_IMAGE", "Upload a PNG, JPEG or WebP image.", 415);
+  }
+  const cleaned = await cleanedSeal(file);
+  return { image: `data:image/png;base64,${cleaned.file.buffer.toString("base64")}`, background_removed: cleaned.removed };
+}
+
 async function setSeal(client, { entityId, file, actor, proofMethod, ip, slug }) {
   const entity = await repo.entityExists(client, entityId);
   if (!entity) throw new AppError("NOT_FOUND", "Company not found", 404);
-  const processed = await processMark(file, { slug, segmentId: "seal-" + entityId, prefix: "seal" });
+  // Seals saved before SIG-01 are not touched: only a NEW upload is cleaned.
+  const cleaned = await cleanedSeal(file);
+  const processed = await processMark(cleaned.file, { slug, segmentId: "seal-" + entityId, prefix: "seal" });
   const row = await repo.replaceSeal(client, { entityId, ...processed, uploadedBy: actor.user_id });
   await audit(client, {
     actorUserId: actor.user_id, action: "company_seal.set", moduleKey: MODULE, entityRef: sealRef(entityId),
@@ -372,5 +406,5 @@ async function afterDisown(client, { user, signature, ip, origin }) {
 
 module.exports = {
   KINDS, MAX_MARK_BYTES, markRef, kindOf,
-  overview, forSigning, applyOptions, setMark, removeMark, sealBoard, setSeal, setHolders, afterDisown,
+  overview, forSigning, applyOptions, setMark, removeMark, sealBoard, setSeal, previewSeal, setHolders, afterDisown,
 };

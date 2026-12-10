@@ -6,13 +6,15 @@
  * Three properties, each read off the mounted router rather than off a list
  * that could drift from it:
  *
- *   1. An AUDITOR grant opens exactly one route, GET /auditor/audit-log, and
- *      that route is the staff Audit Log's own reader. Nothing else: no
- *      statements, no trial balance, no data room, no client data.
- *   2. An auditor writes nothing. Every route behind portalAuth("AUDITOR") is
- *      a GET, and the routes open to ANY portal login (their own account: who
- *      they are, their name, devices, notifications) are pinned by name, so a
- *      new one is a decision someone makes here, not an accident.
+ *   1. An AUDITOR grant opens the Audit Log, read with the staff Audit Log's
+ *      own reader, and their "(Auditor)" conversations with staff in Smart
+ *      Comms (owner answer, same day: the data room becomes a conversation).
+ *      Nothing else: no statements, no trial balance, no client data.
+ *   2. The only thing an auditor writes is a message in their own
+ *      conversation (and opening one, and a read mark). The list is pinned by
+ *      name, and so are the routes open to ANY portal login (their own
+ *      account: who they are, their name, devices, notifications), so a new
+ *      one is a decision someone makes here, not an accident.
  *   3. The investor portal is gone: no route asks for an INVESTOR grant.
  *
  * Why the router and not a request: portalAuth decides by grant, and a CLIENT
@@ -41,17 +43,28 @@ const sig = (r) => `${r.method} ${r.path}`;
 describe("an auditor's login", () => {
   const auditor = routes.filter((r) => r.grant === "AUDITOR");
 
-  it("opens the full Audit Log and nothing else", () => {
-    expect(auditor.map(sig)).toEqual(["GET /auditor/audit-log"]);
+  it("opens the full Audit Log and their own conversations, nothing else", () => {
+    expect(auditor.map(sig).sort()).toEqual([
+      "GET /auditor/audit-log",
+      "GET /auditor/conversations",
+      "GET /auditor/conversations/:groupId/files/:attachmentId",
+      "GET /auditor/conversations/:groupId/messages",
+      "GET /auditor/people",
+      "POST /auditor/conversations",
+      "POST /auditor/conversations/:groupId/messages",
+      "POST /auditor/conversations/:groupId/read",
+    ]);
   });
 
-  it("reads it with the staff Audit Log's own reader, so the two never disagree", () => {
-    const [route] = auditor;
+  it("reads the Audit Log with the staff Audit Log's own reader, so the two never disagree", () => {
+    const route = auditor.find((r) => r.path === "/auditor/audit-log");
     expect(route.handlers[route.handlers.length - 1]).toBe(auditLog.list);
   });
 
-  it("writes nothing", () => {
-    for (const r of auditor) expect(r.method).toBe("GET");
+  it("writes only into their own conversations", () => {
+    for (const r of auditor.filter((x) => x.method !== "GET")) {
+      expect(r.path.startsWith("/auditor/conversations")).toBe(true);
+    }
   });
 
   it("reaches no client route", () => {

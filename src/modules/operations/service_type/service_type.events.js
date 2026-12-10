@@ -2,16 +2,22 @@
 /**
  * Service taxonomy (sea import, air import, hinterland transit…).
  *
- * MODULE KEY: rides **MOD-29** (operations file), like `geo_place`. Two reasons:
- * a module_key absent from `platform.feature_catalogue` has grants for nobody,
- * so a brand-new key would 403 every non-CEO user until the catalogue was
- * re-seeded; and the taxonomy is the dossier's own classification, so "you can
- * manage operation files, you can manage the service types they use" is a
- * coherent rule. Revisit if service-type administration ever needs to be
- * separable from day-to-day dossier work.
+ * MODULE KEY: **MOD-79 "Master Data: Service Types"** since 10/12/2026 (USR-02).
+ * It rode MOD-29 (operations files) until then, so anyone who could work on a
+ * file could also create and change the service types every costing, form and
+ * document of that type is built from. The owner's rule: not every operations
+ * person edits Service Types. At start only the CEO and Super Admin hold it in
+ * full and every other role reads (platform 0144, tenant 15250, seed 909992),
+ * so nobody who could OPEN a service type yesterday is refused today.
+ *
+ * The Website tab of a service type (its public page, pillars and quote
+ * routing) stays on MOD-29, as WEBSITE below: that is the website's own
+ * permission (insights, pages), held by the people who run the site, and
+ * moving it would take the site away from them.
  */
 module.exports = {
-  MODULE: "MOD-29",
+  MODULE: "MOD-79",
+  WEBSITE: "MOD-29",
   CREATED: "service_type.created",
   UPDATED: "service_type.updated",
   ARCHIVED: "service_type.archived",

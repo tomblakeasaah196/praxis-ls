@@ -1,5 +1,5 @@
 /**
- * Service taxonomy (MOD-29, PRD/transcript §11.3 "services as DATA, not code").
+ * Service taxonomy (MOD-79, Master Data: Service Types; PRD/transcript §11.3 "services as DATA, not code").
  *
  * Until 2026-08-01 this table had NO module at all — it was referenced by ten
  * others but the only thing that ever inserted a row was the sandbox seed, so a

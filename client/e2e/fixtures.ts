@@ -146,6 +146,7 @@ const NAV_ACCESS = (() => {
       "MOD-09",
       "MOD-10",
       "MOD-63",
+      "MOD-79",
       "MOD-64",
       "MOD-65",
       "MOD-66",

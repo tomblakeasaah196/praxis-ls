@@ -504,6 +504,9 @@ export function LeadRecordView({
   const can = useCan("MOD-20");
   const canMeet = useCan("MOD-21");
   const canQuote = useCan("MOD-27");
+  // Make Client creates a client record, so it asks Clients `create` as well
+  // as the lead's `edit` (lead.routes.js, USR-03).
+  const canAddClient = useCan("MOD-03")("create");
   const quote = useStartQuotation();
   const [dialog, setDialog] = React.useState<Dialogs>(null);
   const [doneTask, setDoneTask] = React.useState<string | null>(null);
@@ -627,7 +630,7 @@ export function LeadRecordView({
             {canEdit ? (
               <MoreMenu label={tr("Company Actions")}>
                 <DropdownItem onSelect={() => setDialog("edit")}>{tr("Edit")}</DropdownItem>
-                {!l.client_id && !archived ? <DropdownItem onSelect={() => setDialog("client")}>{tr("Make Client")}</DropdownItem> : null}
+                {!l.client_id && !archived && canAddClient ? <DropdownItem onSelect={() => setDialog("client")}>{tr("Make Client")}</DropdownItem> : null}
                 {archived ? (
                   <DropdownItem onSelect={() => setDialog("reopen")}>{tr("Reopen")}</DropdownItem>
                 ) : can("approve") ? (

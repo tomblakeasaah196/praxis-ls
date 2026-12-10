@@ -357,7 +357,7 @@ BEGIN
     ('VT','Ventes',v_ent1),('AC','Achats',v_ent1),('BQ','Banque',v_ent1),('PAIE','Paie',v_ent1),('OD','Opérations diverses',v_ent1),
     ('VT','Ventes',v_ent2),('AC','Achats',v_ent2),('BQ','Banque',v_ent2),('PAIE','Paie',v_ent2),('OD','Opérations diverses',v_ent2)
     ON CONFLICT (entity_id,code) DO NOTHING;
-  -- 15240 already opened each company's monthly periods (its trigger fires on
+  -- 15260 already opened each company's monthly periods (its trigger fires on
   -- the INSERTs above). The demo's money path posts on TODAY's date, so the
   -- current year is added only where no month of it exists yet: never a
   -- yearly period on top of the monthly ones.

@@ -140,6 +140,15 @@ Press **Conversation Options** at the top right of a conversation.
 
 A direct conversation has only **Pin** and **Mute**: it has no name and cannot be left.
 
+#### A Question From an Auditor
+
+An auditor your company has invited can ask you a question by name. It arrives as a conversation
+called "(Auditor)" followed by their name, and only you see it. Answer it like any conversation: you
+can write, send a file and record a voice note. Records, calls and locations cannot be sent to an
+auditor, and the conversation cannot be left. Your CEO and the people who manage **Portal Access**
+can read every auditor conversation from the auditor's line there, with **Read Conversations**.
+When the auditor's access ends, the conversation stays in your list, read only.
+
 #### Messages You May See
 
 | Message | What it means | What to do |
@@ -156,6 +165,7 @@ A direct conversation has only **Pin** and **Mute**: it has no name and cannot b
 | You left the group. | You are out of the group. | Nothing. Ask its creator to add you back if you need it. |
 | You are not in this conversation. | You were removed from it, or you left it. | Ask the group's creator to add you. |
 | Muted: you will not be notified. | Notifications from it are off. | Press **Unmute** to turn them back on. |
+| This auditor's access has ended. The conversation is kept, read only. | The auditor can no longer sign in. | Nothing. What was said stays on record. |
 
 
 [Watch: the group's menu](video:sc1-chat-and-calls@02:12)
