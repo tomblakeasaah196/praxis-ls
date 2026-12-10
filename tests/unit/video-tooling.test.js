@@ -310,3 +310,63 @@ describe("the ground switches Praxis AI on", () => {
     expect(body).toMatch(/"ai\.assistant", "ai\.assistant\.backend"/);
   });
 });
+
+describe("filming drops the clock reminder window (10/12/2026)", () => {
+  // The reminder follows the REAL time of day on the server, so after the start
+  // time "Time to Clock In" covered every picture and every scene. Both filming
+  // browsers drop it through ONE helper; the app and real people keep it.
+  const { CLOCK_STATE_ROUTE, withoutReminder, dropClockReminder } = require("../../scripts/video/quiet-reminder");
+  const due = () => ({ kind: "CLOCK_IN", due_at: "2026-12-10T07:00:00.000Z", snooze_minutes: [], snoozed_until: null });
+
+  it("matches the clock's own read and nothing next to it", () => {
+    expect(CLOCK_STATE_ROUTE.test("http://smartls.praxisls.com/api/tenant/attendance/me")).toBe(true);
+    expect(CLOCK_STATE_ROUTE.test("http://smartls.praxisls.com/api/tenant/attendance/me?device=abc")).toBe(true);
+    expect(CLOCK_STATE_ROUTE.test("http://smartls.praxisls.com/api/tenant/attendance/mentions")).toBe(false);
+    expect(CLOCK_STATE_ROUTE.test("http://smartls.praxisls.com/api/tenant/attendance/reminder/snooze")).toBe(false);
+  });
+
+  it("empties the reminder, bare or wrapped in data, and keeps the rest of the answer", () => {
+    expect(withoutReminder({ data: { linked: true, open: null, reminder: due() } })).toEqual({ data: { linked: true, open: null, reminder: null } });
+    expect(withoutReminder({ linked: true, reminder: due() })).toEqual({ linked: true, reminder: null });
+    expect(withoutReminder({ data: { linked: false } })).toEqual({ data: { linked: false } });
+    expect(withoutReminder(null)).toBeNull();
+  });
+
+  it("answers the filming browser's read with no reminder, and passes a non-JSON answer through", async () => {
+    let handler = null;
+    const context = { route: async (pattern, fn) => { expect(pattern).toBe(CLOCK_STATE_ROUTE); handler = fn; } };
+    await dropClockReminder(context);
+    expect(typeof handler).toBe("function");
+
+    const sent = [];
+    const res = { json: async () => ({ data: { linked: true, reminder: due() } }) };
+    await handler({ fetch: async () => res, fulfill: async (o) => sent.push(o) });
+    expect(sent[0]).toEqual({ response: res, json: { data: { linked: true, reminder: null } } });
+
+    const html = { json: async () => { throw new SyntaxError("not json"); } };
+    await handler({ fetch: async () => html, fulfill: async (o) => sent.push(o) });
+    expect(sent[1]).toEqual({ response: html });
+  });
+
+  it("is installed by both the Help pictures and the training videos, before their first page", () => {
+    const root = path.join(__dirname, "..", "..", "scripts");
+    for (const [file, before] of [["guide/shoot.js", "context.newPage()"], ["video/film.js", "context.newPage()"]]) {
+      const src = fs.readFileSync(path.join(root, file), "utf8");
+      expect(src).toMatch(/require\("(\.\.\/video|\.)\/quiet-reminder"\)/);
+      const call = src.indexOf("await dropClockReminder(context)");
+      expect(call).toBeGreaterThan(-1);
+      // The route must be on the context before the page that would read /attendance/me opens.
+      expect(src.indexOf(before, call)).toBeGreaterThan(call);
+      // No second, hand-written copy of the filter left behind.
+      expect(src).not.toMatch(/o\.reminder = null/);
+    }
+  });
+
+  it("lives in the filming tooling only, never in the app or the server", () => {
+    const { spawnSync } = require("node:child_process");
+    const r = spawnSync("git", ["grep", "-l", "quiet-reminder", "--", "src", "client/src"], { cwd: path.join(__dirname, "..", ".."), encoding: "utf8" });
+    // git grep exits 1 when nothing matches, which is the answer wanted here.
+    expect(r.status).toBe(1);
+    expect(r.stdout.trim()).toBe("");
+  });
+});
