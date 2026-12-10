@@ -309,7 +309,78 @@ d("purge: a person with no sign-in (real Postgres)", () => {
     await service.cancel(adminId, req.purge_id, null);
   });
 
-  test("shared mailbox access is counted, handed over when a colleague is named and ended when not", async () => {
+  /** An employee holding a matricule from the real sequence, as a hire would. */
+  const mkNumbered = async (name) => {
+    const repo = require("../../src/modules/master/employees/employees.repo");
+    const staffNo = await repo.allocateStaffNo(pool, { entity_id: null });
+    const { rows: [e] } = await pool.query(
+      "INSERT INTO employee (full_name, status, staff_no, email) VALUES ($1, 'ACTIVE', $2, $3) RETURNING employee_id",
+      [name, staffNo, `${name.toLowerCase().replace(/ /g, ".")}-${tag}@example.test`],
+    );
+    made.employees.push(e.employee_id);
+    return { id: e.employee_id, staffNo };
+  };
+  const nextNumber = async () => require("../../src/modules/master/employees/employees.repo").allocateStaffNo(pool, { entity_id: null });
+
+  test("a person already set Terminated by a purge, with only system-made rows, can be deleted, and the last matricule goes back to the pool", async () => {
+    const { id, staffNo } = await mkNumbered("Lena Alreadygone");
+    // The old flow: a punch counted, so the person was set Terminated, and the log has the run.
+    const { rows: [punch] } = await pool.query("INSERT INTO attendance_log (employee_id, clock_in_at) VALUES ($1, now()) RETURNING attendance_id", [id]);
+    const { req: first, done: terminated } = await removePerson(id);
+    expect(terminated.result.account).toMatchObject({ employee: "terminated" });
+    await pool.query("DELETE FROM attendance_log WHERE attendance_id = $1", [punch.attendance_id]);
+    // What is left is what the system made.
+    const lt = await leaveType();
+    for (const day of ["2026-12-01", "2026-12-02"]) await absentDay(id, day);
+    await pool.query("INSERT INTO leave_ledger (employee_id, leave_type_id, period_year, period_month, kind, days, note) VALUES ($1, $2, 2026, 12, 'ACCRUAL', 1.5, 'Accrual 12/2026')", [id, lt]);
+    const { rows: [now] } = await pool.query("SELECT status, is_active, terminated_on FROM employee WHERE employee_id = $1", [id]);
+    expect(now).toMatchObject({ status: "TERMINATED", is_active: false });
+
+    // Search does not care about status.
+    const hits = await service.search(SLUG, { type: "person", q: "Lena Alreadygone" });
+    expect(hits.find((h) => h.id === id)).toMatchObject({ has_login: false, status: "TERMINATED", staff_no: staffNo });
+
+    // The termination the purge set is not history.
+    const preview = await service.preview(SLUG, { type: "person", id });
+    expect(preview.employee.mode).toBe("delete");
+    expect(preview.employee.history).toEqual([]);
+    expect(preview.employee.sentences.join(" ")).toContain(`Their staff number ${staffNo} goes back to the pool`);
+
+    const { req: second, done } = await removePerson(id);
+    expect(done.status).toBe("executed");
+    expect(done.result.outcome.employee.staff_no).toMatch(/returned to the pool/);
+    expect(await exists("employee", "employee_id", id)).toBe(false);
+    const { rows: left } = await pool.query("SELECT 1 FROM attendance_day WHERE employee_id = $1 UNION ALL SELECT 1 FROM leave_ledger WHERE employee_id = $1", [id]);
+    expect(left).toHaveLength(0);
+    const { rows: logs } = await pool.query("SELECT purge_id FROM purge_log WHERE purge_id = ANY($1::uuid[]) AND kind = 'person'", [[first.purge_id, second.purge_id]]);
+    expect(logs).toHaveLength(2);
+
+    // The next hire gets the freed number.
+    expect(await nextNumber()).toBe(staffNo);
+    await pool.query("UPDATE employee_number_sequence SET next_no = next_no - 1 WHERE sequence_key = '*'");
+  });
+
+  test("a matricule that is not the last one issued becomes a gap: free in the unique index, not handed out by the sequence", async () => {
+    const early = await mkNumbered("Gus Earlynumber");
+    const later = await mkNumbered("Hal Laternumber");
+
+    const preview = await service.preview(SLUG, { type: "person", id: early.id });
+    expect(preview.employee.mode).toBe("delete");
+    expect(preview.employee.sentences.join(" ")).toContain(`Their staff number ${early.staffNo} becomes free, but later numbers are already in use`);
+
+    const { done } = await removePerson(early.id);
+    expect(done.result.outcome.employee.staff_no).toMatch(/a gap in the series/);
+    // The sequence went on: the next number is not the gap, and is not the later one either.
+    const next = await nextNumber();
+    expect(next).not.toBe(early.staffNo);
+    expect(next).not.toBe(later.staffNo);
+    // And the freed number can be set by hand on a new employee.
+    const { rows: [again] } = await pool.query("INSERT INTO employee (full_name, status, staff_no) VALUES ('Ivy Byhand', 'ACTIVE', $1) RETURNING employee_id", [early.staffNo]);
+    made.employees.push(again.employee_id);
+    expect(again.employee_id).toBeTruthy();
+  });
+
+  test("shared mailbox access is counted,handed over when a colleague is named and ended when not", async () => {
     const leaver = await mkUser("Sam Sharedbox");
     const heir = await mkUser("Hana Heir");
     const { rows: [shared] } = await pool.query(
