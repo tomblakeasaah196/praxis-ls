@@ -16,9 +16,12 @@
  *           carries the file; a LIVE document is referenced as it always was,
  *           with nothing copied.
  *
- * One connection, one transaction, rolled back. The connection is re-pinned
- * between the schemas the way `req.tenantDb` / `req.identityDb` do it, one
- * call after the other.
+ * One connection, re-pinned between the schemas the way `req.tenantDb` /
+ * `req.identityDb` do it, one call after the other. Each test is one
+ * transaction, rolled back, except the full Request: a request is not one
+ * transaction in production either (the outbox treats its event and signature
+ * as best effort, and a failure there must not undo the queue), so that test
+ * runs as production does and removes what it wrote.
  *
  * Runs only with DATABASE_URL pointing at a provisioned tenant; self-skips
  * otherwise, like every suite in this directory.
@@ -34,7 +37,8 @@ d("TEST requests and attachments across the LIVE and TEST schemas (real schema)"
   const slug = process.env.TEST_TENANT_SLUG || "citenant";
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
 
-  const pinTo = (schema) => c.query(`SET LOCAL search_path = ${schema}, public`);
+  let inTx = false;
+  const pinTo = (schema) => c.query(`SET ${inTx ? "LOCAL " : ""}search_path = ${schema}, public`);
   // The shape of req.tenantDb / req.identityDb for a request made in TEST.
   const db = {
     env: "sandbox",
@@ -53,9 +57,14 @@ d("TEST requests and attachments across the LIVE and TEST schemas (real schema)"
   });
   beforeEach(async () => {
     await c.query("BEGIN");
+    inTx = true;
     await pinTo("live");
   });
-  afterEach(() => c.query("ROLLBACK"));
+  afterEach(async () => {
+    if (inTx) await c.query("ROLLBACK");
+    inTx = false;
+    await pinTo("live");
+  });
 
   /** A client and a document type in TEST, a mailbox in LIVE only. */
   async function fixture() {
@@ -93,7 +102,25 @@ d("TEST requests and attachments across the LIVE and TEST schemas (real schema)"
 
   test("DOC-07: a request made in TEST is saved in TEST, and its email is queued on LIVE as a test", async () => {
     const requests = require("../../src/modules/vault/compliance_flag/compliance_request.service");
+    // As production runs it: no transaction around the whole request.
+    await c.query("ROLLBACK");
+    inTx = false;
     const { clientId, typeId, connectionId } = await fixture();
+    try {
+      await requestedInTest(requests, { clientId, typeId, connectionId });
+    } finally {
+      await pinTo("sandbox");
+      await c.query("DELETE FROM compliance_doc_request WHERE entity_ref = $1", [`client:${clientId}`]);
+      await c.query("DELETE FROM client_request WHERE client_id = $1", [clientId]);
+      await c.query("DELETE FROM client_master WHERE client_id = $1", [clientId]);
+      await c.query("DELETE FROM party_document_type WHERE document_type_id = $1", [typeId]);
+      await pinTo("live");
+      await c.query("DELETE FROM email_send_queue WHERE email_connection_id = $1", [connectionId]);
+      await c.query("DELETE FROM email_connection WHERE email_connection_id = $1", [connectionId]);
+    }
+  });
+
+  async function requestedInTest(requests, { clientId, typeId, connectionId }) {
     const out = await requests.request(db, {
       kind: "client", partyId: clientId, env: "sandbox", slug, actor: {},
       input: { document_type_ids: [typeId], connection_id: connectionId, to: ["awa@example.test"], cc: [], language: "en" },
@@ -118,7 +145,7 @@ d("TEST requests and attachments across the LIVE and TEST schemas (real schema)"
     expect(queued.payload.messageId).toBe(saved.message_ids[0]);
     // Nothing of the request was written to LIVE.
     expect((await one("SELECT count(*)::int AS n FROM compliance_doc_request WHERE request_id = $1", [out.request_id])).n).toBe(0);
-  });
+  }
 
   test("DOC-07: a request whose email cannot be queued leaves nothing behind", async () => {
     const requests = require("../../src/modules/vault/compliance_flag/compliance_request.service");
