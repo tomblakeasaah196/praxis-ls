@@ -5,7 +5,7 @@
 -- My Signature goes, and Certified Signing through a third-party provider was
 -- never used, so its platform data is wiped. The tenant half (the envelope
 -- tables, the events, the CERTIFIED card and the tenant's own provider key) is
--- tenant migration 15170.
+-- tenant migration 15190.
 --
 --   feature_catalogue / plan_feature  the `signatures.qes` switch (seed 9115).
 --                                     plan_feature first: it references the
