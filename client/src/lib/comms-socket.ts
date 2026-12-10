@@ -24,6 +24,7 @@ import { io, type Socket } from "socket.io-client";
 import { tokenStore } from "./token-store";
 import { tryRefresh } from "./api-client";
 import { reportClientError } from "./error-reporting";
+import { REAL_OUTAGE_MS } from "./connection";
 
 let socket: Socket | null = null;
 let authRetries = 0;
@@ -46,11 +47,23 @@ const AUTH_ERRORS = new Set(["INVALID_TOKEN", "AUTH_REQUIRED"]);
 const SOCKET_FAILURES_BEFORE_REPORT = 3;
 let socketFailures = 0;
 let socketReported = false;
+/** When the current run of failures began; reset when the socket connects. */
+let failingSince: number | null = null;
 
 function noteConnectError(err: Error & { description?: unknown; type?: string; data?: unknown }): void {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
   socketFailures += 1;
+  if (failingSince === null) failingSince = Date.now();
   if (socketReported || socketFailures < SOCKET_FAILURES_BEFORE_REPORT) return;
+  // Three quick failures are what an update going live looks like: the server
+  // restarts and socket.io's retries land on it while it is down (fault
+  // b871b40a, 10/12/2026). Only a run that lasts as long as a real outage is
+  // reported (owner's decision, see REAL_OUTAGE_MS); a shorter one is noted
+  // in the console and ends when the socket connects.
+  if (Date.now() - failingSince < REAL_OUTAGE_MS) {
+    console.info(`[comms-socket] live connection retrying (${socketFailures} attempts so far)`);
+    return;
+  }
   socketReported = true;
   const description =
     typeof err.description === "object" && err.description
@@ -104,6 +117,7 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
     s.on("connect", () => {
       authRetries = 0;
       socketFailures = 0;
+      failingSince = null;
     });
     s.on("connect_error", (err: Error) => {
       if (!AUTH_ERRORS.has(err?.message)) noteConnectError(err);
@@ -126,6 +140,7 @@ export function disconnectCommsSocket() {
   clearTimeout(authRetryTimer);
   authRetries = 0;
   socketFailures = 0;
+  failingSince = null;
   if (socket) {
     socket.disconnect();
     socket = null;

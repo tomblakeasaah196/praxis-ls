@@ -258,6 +258,14 @@ describe("an unreachable spell", () => {
     expect(out[0].detail.failed_requests).toBe(2);
   });
 
+  it("is not reported when it is only an update going live (8 s, fault 14fbebaa)", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    reportUnreachable();
+    vi.setSystemTime(Date.now() + 8_000);
+    reportReachable();
+    expect(await sent()).toHaveLength(0);
+  });
+
   it("is not reported when the device itself was offline", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });

@@ -80,7 +80,7 @@ const dossier = (code: string) => {
 const ROUTES = {
   "/currencies": LIST,
   "/currencies/rates": [],
-  "/currencies/sync-status": { data: { key_configured: true, scheduler_enabled: true, last_run: null } },
+  "/currencies/sync-status": { key_configured: true, scheduler_enabled: true, last_run: null },
   "/currencies/XAF/360": dossier("XAF"),
   "/currencies/USD/360": dossier("USD"),
 };

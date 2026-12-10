@@ -100,3 +100,39 @@ test("with nothing configured at all, it still says so plainly", async () => {
   const res = await llm.chat({ client: {}, messages: [{ role: "user", content: "hi" }] });
   expect(res.text).toMatch(/not connected yet/);
 });
+
+/* Fault 79317dda (10/12/2026): Gemini took over a turn Claude had started and
+ * refused it, "Function call is missing a thought_signature", because the
+ * placeholder was only sent to a model NAMED gemini-3 or later. A model set
+ * under a versionless alias got none. */
+describe("which Gemini models get the placeholder on another vendor's calls", () => {
+  const platform = require("../../src/services/platform/ai-vendor.service");
+  const claudeCall = [
+    { role: "user", content: "Who should this go to?" },
+    { role: "assistant", content: null, tool_calls: [{ id: "toolu_1", type: "function", function: { name: "find_assignee", arguments: "{}" } }] },
+    { role: "tool", tool_call_id: "toolu_1", content: "{\"rows\":1}" },
+  ];
+  async function sentFor(model) {
+    platform.getConfig.mockImplementation(async (name) => (name === "gemini"
+      ? { vendor: "gemini", api_key: "k", endpoint_url: "https://gemini.example/v1beta/openai", model, is_active: true }
+      : null));
+    axios.post.mockResolvedValueOnce({ data: { choices: [{ message: { content: "Ada." }, finish_reason: "stop" }], usage: {} } });
+    await llm.chat({ client: {}, messages: claudeCall });
+    const sig = axios.post.mock.calls[0][1].messages[1].tool_calls[0].extra_content;
+    return sig && sig.google ? sig.google.thought_signature : undefined;
+  }
+
+  test.each(["gemini-flash-latest", "gemini-pro-latest", "models/gemini-flash-latest", "gemini-3-flash", "gemini-3.1-pro"])(
+    "%s gets it",
+    async (model) => {
+      expect(await sentFor(model)).toBe("skip_thought_signature_validator");
+    },
+  );
+
+  test.each(["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-pro", "models/gemini-2.5-pro"])(
+    "%s does not (it refuses the placeholder)",
+    async (model) => {
+      expect(await sentFor(model)).toBeUndefined();
+    },
+  );
+});

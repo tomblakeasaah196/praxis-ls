@@ -9,6 +9,7 @@ const { resolveContext, exportFilename } = require("../../../services/spreadshee
 const { readPermissions } = require("../../../middleware/rbac");
 const { logger } = require("../../../config/logger");
 const { capture } = require("../../../shared/observability/capture");
+const { contentDisposition } = require("../../../shared/http/content-disposition");
 const user = (req) => req.user || { user_id: null };
 
 /**
@@ -69,7 +70,7 @@ const exportDocument = asyncHandler(async (req, res) => {
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
   res.setHeader(
     "Content-Disposition",
-    `attachment; filename="${exportFilename({ base: req.body.title || "praxis-ai-draft", env: req.env, extension: "docx" })}"`,
+    contentDisposition(exportFilename({ base: req.body.title || "praxis-ai-draft", env: req.env, extension: "docx" })),
   );
   res.setHeader("Content-Length", buf.length);
   res.send(buf);

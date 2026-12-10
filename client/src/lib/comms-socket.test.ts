@@ -118,12 +118,15 @@ describe("a live connection that keeps failing to connect", () => {
   });
 
   it("is reported once, with socket.io's own reason, and not for an auth refusal", () => {
+    // Failures are timed: only a run as long as a real outage (30 s) is a
+    // fault, so the clock moves past it before the report is expected.
     getCommsSocket();
     const s = sockets[0];
     s.fire("connect_error", new Error("INVALID_TOKEN"));
     s.fire("connect_error", Object.assign(new Error("websocket error"), { type: "TransportError" }));
     s.fire("connect_error", new Error("websocket error"));
     expect(reportMock).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + 31_000);
     s.fire("connect_error", new Error("websocket error"));
     for (let i = 0; i < 5; i++) s.fire("connect_error", new Error("websocket error"));
     expect(reportMock).toHaveBeenCalledTimes(1);

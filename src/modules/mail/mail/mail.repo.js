@@ -205,9 +205,21 @@ async function listSyncable(client) {
 }
 
 /** Find a connection by mailbox address + provider (OAuth reconnect / upsert). */
+/**
+ * The connection for an address, the one still in use first.
+ *
+ * An address can have any number of ARCHIVED rows (retiring a mailbox releases
+ * its address, 13776) beside the one that is not. With no ORDER BY, Postgres
+ * was free to hand back an archived row, so `connect` saw "retired, free to
+ * reconnect", inserted, and hit `ux_email_connection_address_live`: a 23505 and
+ * "A record with these values already exists" instead of the sentence naming
+ * the mailbox (fault 35cbfe2c, 10/12/2026).
+ */
 async function findByAddress(client, emailAddress, provider) {
   return (await client.query(
-    "SELECT * FROM email_connection WHERE email_address = $1 AND provider = $2",
+    `SELECT * FROM email_connection WHERE email_address = $1 AND provider = $2
+      ORDER BY (status = 'ARCHIVED') ASC, created_at DESC
+      LIMIT 1`,
     [emailAddress, provider],
   )).rows[0] || null;
 }

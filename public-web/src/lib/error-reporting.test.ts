@@ -118,7 +118,9 @@ describe("a stale chunk after a deploy", () => {
     }
     expect(reload).toHaveBeenCalledTimes(1);
     const out = await sent();
-    expect(out.map((r) => r.name)).toEqual(expect.arrayContaining(["StaleChunk", "ChunkLoadFailed"]));
+    // The reload itself is not a fault (fault 47a11d6a, owner's decision of
+    // 10/12/2026); the reload that did not help is.
+    expect(out.map((r) => r.name)).toEqual(["ChunkLoadFailed"]);
   });
 });
 

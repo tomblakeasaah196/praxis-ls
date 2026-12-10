@@ -51,7 +51,7 @@ const PARITY = { base: "XAF", quote: "EUR", rate: 1 / 655.957, authority: "BEAC"
 
 const routes = {
   "/currencies": LIST,
-  "/currencies/sync-status": { data: { key_configured: true, scheduler_enabled: true, base: "XAF", last_run: null } },
+  "/currencies/sync-status": { key_configured: true, scheduler_enabled: true, base: "XAF", last_run: null },
   "/currencies/XAF/360": {
     currency: LIST[0], base: "XAF", is_base: true, catalogue: null, countries: [],
     rate_history: [], rate_history_total: 0, latest_rate: null, last_sync: null, overrides: [], usage: [], usage_total: 0,

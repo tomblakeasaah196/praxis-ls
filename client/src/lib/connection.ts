@@ -100,7 +100,16 @@ let installed = false;
  * Left out by the owner's noise list: a spell during which the DEVICE said it
  * was offline (their wifi, not our server), and blips too short to notice.
  */
-const MIN_SPELL_MS = 5_000;
+/**
+ * Shorter than this is an update going live, not an outage (owner's decision,
+ * 10/12/2026, faults 14fbebaa and b871b40a): every deploy restarts the server,
+ * open tabs lose it for a few seconds (8 s in the last one recorded), and the
+ * app recovers by itself. Twenty-two of those were open as faults. A spell this
+ * short is written to the browser's own console and opens no fault; a longer
+ * one is reported exactly as before.
+ */
+export const REAL_OUTAGE_MS = 30_000;
+const MIN_SPELL_MS = REAL_OUTAGE_MS;
 let spell: { lastStatus: number | null; deviceOffline: boolean; failures: number } = {
   lastStatus: null,
   deviceOffline: false,
@@ -113,7 +122,10 @@ function reportSpell(since: number | null): void {
     spell = { lastStatus: null, deviceOffline: false, failures: 0 };
     if (!since || s.deviceOffline) return;
     const ms = Date.now() - since;
-    if (ms < MIN_SPELL_MS) return;
+    if (ms < MIN_SPELL_MS) {
+      console.info(`[connection] the server was out of reach for ${Math.round(ms / 1000)} s and came back`);
+      return;
+    }
     const gateway = s.lastStatus !== null;
     reportClientError({
       kind: "unreachable",

@@ -17,6 +17,7 @@ const googleOAuth = require("./providers/googleOAuth");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const documentVault = require("../../vault/document_vault/document_vault.service");
 const { config } = require("../../../config/env");
+const { contentDisposition } = require("../../../shared/http/content-disposition");
 const actor = (req) => req.user || { user_id: null };
 /**
  * The caller's MOD-72 grant row(s), resolved from the same identity cache the route
@@ -225,7 +226,7 @@ module.exports = {
   messageSource: asyncHandler(async (req, res) => {
     const { buffer, filename } = await req.identityDb((c) => body.getSource(c, req.params.id));
     res.setHeader("Content-Type", "message/rfc822");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename.replace(/[\r\n"]/g, "")}"`);
+    res.setHeader("Content-Disposition", contentDisposition(filename, { fallback: "message.eml" }));
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, no-store");
     res.send(buffer);
@@ -401,9 +402,8 @@ module.exports = {
     const att = req.mailAttachment;
     if (!att || !att.vault_id) throw new AppError("NOT_FOUND", "attachment not found", 404);
     const { buffer } = await req.identityDb((c) => documentVault.fetchBytes(c, att.vault_id));
-    const filename = String(att.filename || "attachment").replace(/[\r\n"]/g, "");
     res.setHeader("Content-Type", att.content_type || "application/octet-stream");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Content-Disposition", contentDisposition(att.filename, { fallback: "attachment" }));
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(buffer);
   }),

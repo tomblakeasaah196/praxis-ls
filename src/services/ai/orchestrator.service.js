@@ -144,6 +144,10 @@ const NARRATION_TURNS = 5;
  */
 const MAX_TOOL_ROUNDS = 8;
 
+/** What the model is told when it announced an action and did not take it. */
+const STALL_NUDGE =
+  "Proceed NOW: if this needs an action, call the function in THIS reply; otherwise give the answer directly. Do not just say you will.";
+
 /**
  * How many times a turn may call the SAME read with the SAME arguments before
  * the model is cut off and made to answer.
@@ -1082,19 +1086,20 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // "I'll create it now") but emits no tool call, forcing the user to type
   // "continue". When that happens, nudge it ONCE to actually act in this turn.
   // The nudge message is not persisted — only the real question + final answer.
+  // The exchange the retry answered, kept for the rest of the turn when the
+  // retry is taken (see `nudgeExchange`).
+  let nudgeTail = [];
   if (!res.toolCalls.length && isStall(res.text || "")) {
+    const exchange = nudgeExchange(res);
     const retry = await chatOnce({
-      messages: [
-        ...messages,
-        { role: "assistant", content: res.text || "", _claude: res.raw },
-        { role: "user", content: "Proceed NOW: if this needs an action, call the function in THIS reply; otherwise give the answer directly. Do not just say you will." },
-      ],
+      messages: [...messages, ...exchange],
       tools: offeredTools,
     });
     await meter(retry);
     if (retry.toolCalls.length || (retry.text && retry.text.trim())) {
       res = retry;
       nudged = true;
+      nudgeTail = exchange;
     }
   }
 
@@ -1125,7 +1130,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
    * model gets one final pass to explain itself, and the turn ends on the action
    * card awaiting a human.
    */
-  const convo = [...messages];
+  const convo = [...messages, ...nudgeTail];
   let lastRound = 0;
   let usedTools = false;
   // Is the reply that holds the answer already in `convo` (it came with tool
@@ -1622,6 +1627,25 @@ const OVERVIEW_NOTE =
 const OVERVIEW_ROUNDS = 3;
 
 /** Did this turn read records (more than one row) and draw nothing to show them? */
+/**
+ * The stalled reply and the nudge that answered it, as the model saw them.
+ *
+ * FAULT 79317dda (10/12/2026): "Invalid `signature` in `thinking` block. The
+ * block is bound to a different conversation." Claude's thinking is bound to
+ * the exact conversation it was written after. The nudge retry is written
+ * after [question, stalled reply, nudge], but the tool loop used to start
+ * again from [question] alone and replay the retry's thinking there, so the
+ * next round was refused, and so was the fallback. Once the retry is taken,
+ * this exchange stays in the conversation for the rest of the turn. It is
+ * never stored: only the question and the final answer are.
+ */
+function nudgeExchange(stalled) {
+  return [
+    { role: "assistant", content: stalled.text || "", _claude: stalled.raw },
+    { role: "user", content: STALL_NUDGE },
+  ];
+}
+
 function wantsOverview(ctx, answer) {
   if (!answer || !ctx.registry) return false;
   // A turn holding a proposed change ends on its action card, not on charts.
@@ -2001,16 +2025,14 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
 
   // ── Anti-stall (same rule as ask) ──
   let nudged = false;
+  let nudgeTail = [];
   if (!current.toolCalls.length && isStall(current.text || "")) {
+    const exchange = nudgeExchange(current);
     const retry = await llm.chat({
       client,
       effort,
       cacheTail: true,
-      messages: [
-        ...messages,
-        { role: "assistant", content: current.text || "", _claude: current.raw },
-        { role: "user", content: "Proceed NOW: if this needs an action, call the function in THIS reply; otherwise give the answer directly. Do not just say you will." },
-      ],
+      messages: [...messages, ...exchange],
       tools: offeredTools,
     });
     await meter(retry);
@@ -2024,6 +2046,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
       provider = retry.provider || provider;
       model = retry.model || model;
       nudged = true;
+      nudgeTail = exchange;
     }
   }
 
@@ -2046,7 +2069,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
    * so that extra call is made only when the turn is cut short (out of rounds,
    * stuck re-reading, or holding a proposal for the person to confirm).
    */
-  const convo = [...messages];
+  const convo = [...messages, ...nudgeTail];
   let usedTools = false;
   // Is the reply that holds the answer already in `convo` (it came with tool
   // calls, which were run and logged)? The Overview pass replays it if not.

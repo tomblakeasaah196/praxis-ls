@@ -1681,10 +1681,10 @@ export function CurrenciesPage() {
   // Sync-status drives the freshness banner (audit #6). The old unused
   // `/currencies/rates` prefetch (audit #10) was removed — the page never
   // rendered it; the dossier owns rate history.
-  const status = useResource<SyncStatus | null>(
-    () => tenant<{ data: SyncStatus }>("/currencies/sync-status").then((r) => r.data),
-    [],
-  );
+  // `tenant()` already unwraps the `{ data }` envelope. Unwrapping it again
+  // handed React Query `undefined` ("data is undefined", faults of 09/12/2026),
+  // so this banner never loaded.
+  const status = useResource<SyncStatus | null>(() => tenant<SyncStatus>("/currencies/sync-status"), []);
   const [selId, setSelId] = React.useState<string | null>(null);
   const [q, setQ] = React.useState("");
   const [addOpen, setAddOpen] = React.useState(false);

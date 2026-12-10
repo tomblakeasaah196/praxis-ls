@@ -60,7 +60,7 @@ const EUR_DOSSIER = {
 function routes() {
   return {
     "/currencies": LIST,
-    "/currencies/sync-status": { data: { key_configured: true, scheduler_enabled: true, base: "XAF", last_run: null } },
+    "/currencies/sync-status": { key_configured: true, scheduler_enabled: true, base: "XAF", last_run: null },
     "/currencies/XAF/360": { ...EUR_DOSSIER, currency: LIST[0], is_base: true, countries: [], rate_history: [], rate_history_total: 0, latest_rate: null, last_sync: null },
     "/currencies/EUR/360": EUR_DOSSIER,
   };

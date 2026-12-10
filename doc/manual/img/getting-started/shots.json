@@ -23,7 +23,7 @@
   },
   "gs-forgotten-password": {
     "spec": "9407f724f43cba70",
-    "source": "0f1e3c43cbe9d58e",
+    "source": "4a2ad9521bdd4a3a",
     "devices": [
       "desktop",
       "phone"
@@ -39,7 +39,7 @@
   },
   "gs-invitation": {
     "spec": "eb8fbe0849495b45",
-    "source": "fd5580aec0481e74",
+    "source": "cf6d9e685b8d792e",
     "devices": [
       "desktop",
       "phone"
@@ -55,7 +55,7 @@
   },
   "gs-lock-screen": {
     "spec": "2ab6d8a2ed7b4368",
-    "source": "30b06046af2f9495",
+    "source": "ec3ef367fdc91666",
     "devices": [
       "desktop",
       "phone"
@@ -79,7 +79,7 @@
   },
   "gs-sign-in": {
     "spec": "516cfb0c5bd9ea69",
-    "source": "0f1e3c43cbe9d58e",
+    "source": "4a2ad9521bdd4a3a",
     "devices": [
       "desktop",
       "phone"
@@ -87,7 +87,7 @@
   },
   "gs-two-step": {
     "spec": "adc9915de1964621",
-    "source": "0f1e3c43cbe9d58e",
+    "source": "4a2ad9521bdd4a3a",
     "devices": [
       "desktop",
       "phone"

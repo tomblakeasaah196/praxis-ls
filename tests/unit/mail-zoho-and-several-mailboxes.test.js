@@ -451,3 +451,33 @@ describe("one person's mailboxes stay invisible to another", () => {
     expect(params).toEqual(["amina"]);
   });
 });
+
+/* ── Fault 35cbfe2c (10/12/2026): 23505 on ux_email_connection_address_live ── */
+
+describe("connecting an address that is already connected says so", () => {
+  test("the lookup asks for the live row before any retired one", async () => {
+    // An address may have several ARCHIVED rows beside its live one; with no
+    // order Postgres handed back an archived row, the check passed, and the
+    // INSERT hit the index. Checked on Postgres 16: the old query returns the
+    // archived row first for exactly that data.
+    const realRepo = jest.requireActual("../../src/modules/mail/mail/mail.repo");
+    const q = jest.fn(async () => ({ rows: [] }));
+    await realRepo.findByAddress({ query: q }, "ops@example.com", "imap_smtp");
+    const [sql, params] = q.mock.calls[0];
+    expect(sql).toMatch(/ORDER BY \(status = 'ARCHIVED'\) ASC/);
+    expect(sql).toMatch(/LIMIT 1/);
+    expect(params).toEqual(["ops@example.com", "imap_smtp"]);
+  });
+
+  test("a second save of the same address at once (the index refuses it) names the mailbox, not a raw 23505", async () => {
+    const dup = Object.assign(new Error("duplicate key value violates unique constraint"), {
+      code: "23505", constraint: "ux_email_connection_address_live",
+    });
+    mailRepo.insertConnection.mockRejectedValueOnce(dup);
+    await expect(service.connect(client, { ...ZOHO_FORM, actor: { user_id: "tom" } })).rejects.toMatchObject({
+      code: "MAILBOX_ADDRESS_IN_USE",
+      status: 409,
+      message: expect.stringContaining(ZOHO_FORM.email_address),
+    });
+  });
+});
