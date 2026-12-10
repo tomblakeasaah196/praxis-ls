@@ -195,12 +195,35 @@ async function assertDocumentAccess(docClient, identityClient, docId, user, acti
   // (MOD-64 edit) for anything that is neither personal nor mail.
   const reach = await library.reachFor(identityClient, user, action);
   if (await repo.isReadable(docClient, reach, docId)) return doc;
+  throw denied(doc);
+}
 
-  throw new AppError(
-    "PERMISSION_DENIED",
-    `No permission to read this document (${doc.doc_type || "untyped"}: needs ${moduleKeyForDocType(doc.doc_type)})`,
-    403,
-  );
+const denied = (doc) => new AppError(
+  "PERMISSION_DENIED",
+  `No permission to read this document (${doc.doc_type || "untyped"}: needs ${moduleKeyForDocType(doc.doc_type)})`,
+  403,
+);
+
+/**
+ * The same rule as `assertDocumentAccess`, in two steps, for a caller that
+ * must not nest one pinned connection inside the other: `readerReach` on the
+ * identity schema first, then `assertDocumentReach` on the document's schema.
+ *
+ * `req.tenantDb` and `req.identityDb` share ONE connection and re-pin its
+ * search_path, so a nested pair hands both callbacks the same client, pointed
+ * at whichever schema was pinned last. Mail attaching a document from the TEST
+ * vault (DOC-12) reads the grants on LIVE, then the document on TEST, one
+ * after the other.
+ */
+const readerReach = (identityClient, user, action = "view") => library.reachFor(identityClient, user, action);
+
+async function assertDocumentReach(docClient, reach, docId, user) {
+  if (!user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
+  const doc = await repo.get(docClient, docId);
+  if (!doc) return null;
+  if (user.is_ceo) return doc;
+  if (reach && (await repo.isReadable(docClient, reach, docId))) return doc;
+  throw denied(doc);
 }
 
 /** A library row as the screen reads it: a name a person recognises, its area, a file name to save it as. */
@@ -447,4 +470,4 @@ async function archiveDocument(client, { id, actor = {} }) {
 }
 
 module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf,
-  recordAccess, activityPage, docActivity, assertDocumentAccess, createDocument, archiveDocument, resolveStatus, hasBytes };
+  recordAccess, activityPage, docActivity, assertDocumentAccess, readerReach, assertDocumentReach, createDocument, archiveDocument, resolveStatus, hasBytes };

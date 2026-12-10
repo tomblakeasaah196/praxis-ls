@@ -535,7 +535,19 @@ export function useResource<T>(
    * old BP — nothing had changed its query key, and 30 s had not passed. The
    * cached copy still renders at once; the fresh one replaces it when it lands.
    */
-  opts: { fresh?: boolean } = {},
+  opts: {
+    fresh?: boolean;
+    /**
+     * Re-fetch every `poll` ms while the tab is VISIBLE, keeping the current
+     * data on screen while it does (no skeleton, no flicker). For a screen
+     * that changes under an operator who is looking at it, with nothing to
+     * press: Compliance Flags, where a client's emailed reply lands with the
+     * mailbox sync (every 60 s) and used to need a reload (DOC-08). Paused
+     * while the tab is hidden, like the bell's poll; coming back to the tab
+     * re-fetches through the client's `refetchOnWindowFocus`.
+     */
+    poll?: number;
+  } = {},
 ) {
   const qc = useQueryClient();
   // The fetcher closes over render-scope values, so it must not be frozen into
@@ -556,6 +568,7 @@ export function useResource<T>(
     queryKey: key,
     queryFn: () => fnRef.current(),
     ...(opts.fresh ? { staleTime: 0, refetchOnMount: "always" as const } : {}),
+    ...(opts.poll ? { refetchInterval: opts.poll, refetchIntervalInBackground: false } : {}),
   });
 
   const reload = React.useCallback(() => {

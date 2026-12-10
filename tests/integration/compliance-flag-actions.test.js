@@ -126,11 +126,15 @@ d("Compliance flags: one card, a waiver that holds, a request answered by email"
     expect(plan.email.subject).toBe(`Documents requis : Flags trial ${stamp}`);
     expect(plan.email.text).toContain(`- ${rccm.name}`);
     const messageId = `<request-${stamp}@example.test>`;
+    // Saved first (nothing queued yet), then recorded with what the outbox returned.
+    const row = await requests.saveRequest(c, { plan, input, actor: {} });
     const saved = await requests.recordRequest(c, {
-      plan, input, actor: {},
+      plan, requestId: row.request_id, input, actor: {},
       queued: { message_id_header: messageId, from_address: `compliance-${stamp}@example.test`, release_at: new Date(), undo_seconds: 0 },
     });
-    expect(saved.request_id).toBeTruthy();
+    expect(saved.request_id).toBe(row.request_id);
+    expect(await one("SELECT message_ids, from_address::text AS from_address FROM compliance_doc_request WHERE request_id = $1", [row.request_id]))
+      .toEqual({ message_ids: [messageId], from_address: `compliance-${stamp}@example.test` });
     // The portal half: the RCCM is open for the client there too.
     expect(saved.portal_requests + (await one(
       "SELECT count(*)::int AS n FROM client_request WHERE client_id = $1 AND party_document_type_id = $2 AND status = 'OPEN'",

@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
-import { Callout } from "@/components/ui/callout";
+import { useToast } from "@/components/ui/toast";
+import { downloadVaultDoc } from "@/lib/vault-file";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
@@ -81,8 +82,7 @@ export function TemplateStudioPage() {
   const [html, setHtml] = React.useState<string>("");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  /** The outcome of `generate()` — see the note there. */
-  const [notice, setNotice] = React.useState<string | null>(null);
+  const toast = useToast();
   const [dirty, setDirty] = React.useState(false);
 
   const list = React.useMemo(() => templates.data || [], [templates.data]);
@@ -179,9 +179,8 @@ export function TemplateStudioPage() {
   async function generate() {
     setBusy("gen");
     setError(null);
-    setNotice(null);
     try {
-      const out = await tenant<{ verify?: string }>(
+      const out = await tenant<{ doc_id: string; filename?: string }>(
         `/document-templates/${docType}/generate`,
         {
           method: "POST",
@@ -191,14 +190,12 @@ export function TemplateStudioPage() {
           },
         },
       );
-      // Both branches were `alert()`, so "it worked" and "it failed" arrived in
-      // the same unbranded OS box. The verdict now lands on the page: a Callout
-      // for the success — carrying the verification URL, which people copy and
-      // which was unselectable inside an alert — and the existing error state
-      // for the failure.
-      setNotice(
-        "PDF generated & vaulted." + (out.verify ? ` Verify: ${out.verify}` : ""),
-      );
+      // DOC-11: the PDF itself, saved under its document number. This used to
+      // say "PDF generated & vaulted" and give the person nothing: it read a
+      // `verify` field the server never sends and ignored the id it does. A
+      // failure to fetch the file lands in the error state like any other.
+      await downloadVaultDoc(out.doc_id, out.filename || `${docType}.pdf`);
+      toast.success(tr("PDF downloaded"));
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -235,20 +232,6 @@ export function TemplateStudioPage() {
       {error && (
         <div className="mb-3">
           <ErrorState message={error} />
-        </div>
-      )}
-      {notice && (
-        <div className="mb-3">
-          <Callout
-            tone="ok"
-            action={
-              <Button size="sm" variant="ghost" onClick={() => setNotice(null)}>
-                Dismiss
-              </Button>
-            }
-          >
-            {notice}
-          </Callout>
         </div>
       )}
 

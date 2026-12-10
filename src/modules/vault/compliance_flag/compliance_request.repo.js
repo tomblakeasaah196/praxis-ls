@@ -141,6 +141,37 @@ async function insertRequest(client, r) {
   return rows[0];
 }
 
+/**
+ * The first email of a request was queued: record what it went out as.
+ *
+ * The row is saved BEFORE the email is queued (compliance_request.service
+ * `request`), so a request that cannot be saved never sends anything; this
+ * fills in what only the queue knows.
+ */
+async function recordFirstSend(client, id, { fromAddress, messageId, clientRequestIds = [] }) {
+  await client.query(
+    `UPDATE compliance_doc_request
+        SET from_address = $2,
+            message_ids = CASE WHEN $3::text IS NULL THEN message_ids ELSE array_append(message_ids, $3::text) END,
+            client_request_ids = $4${UUIDS},
+            last_sent_at = now()
+      WHERE request_id = $1`,
+    [id, fromAddress || null, messageId || null, clientRequestIds],
+  );
+}
+
+/**
+ * Take back a request whose email could not be queued. Only one that never
+ * sent anything: a row carrying a Message-ID is a conversation that exists.
+ */
+async function deleteUnsentRequest(client, id) {
+  const { rowCount } = await client.query(
+    "DELETE FROM compliance_doc_request WHERE request_id = $1 AND cardinality(message_ids) = 0",
+    [id],
+  );
+  return rowCount > 0;
+}
+
 async function requestById(client, id) {
   const { rows } = await client.query(
     `SELECT request_id, entity_ref, party_kind, party_id::text AS party_id, document_type_ids, email_connection_id,
@@ -314,6 +345,6 @@ async function closeIfDone(client, requestId) {
 module.exports = {
   openRequestsFor, pendingReceivedFor, portalSubmittedFor,
   party, contacts, documentGaps, documentTypesByIds, clientHasPortalUsers,
-  insertRequest, requestById, addSent, closeRequest, requestAnswered, markAnswered, sentThread, bindThread,
+  insertRequest, recordFirstSend, deleteUnsentRequest, requestById, addSent, closeRequest, requestAnswered, markAnswered, sentThread, bindThread,
   messageAttachments, insertReceived, receivedById, decideReceived, verifyVault, closePortalRequestsFor, closeIfDone,
 };
