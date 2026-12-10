@@ -10,6 +10,20 @@ lifecycle, numbering, approval, §7 secrets), `doc/DB_ARCHITECTURE.md` (database
 `doc/SMART_MAIL_ENGINEERING_GUIDE.md` (the mail engine this programme's inbound path leans on),
 `doc/ERROR_HANDLING.md` (`AppError` codes).
 
+> **SET-02, Configure review, 10/12/2026: Certified Signing and the Document Signatures settings page
+> were removed.** The owner's decision: every signature feature except My Signature goes, and
+> Certified Signing (QES via SignWell) was never used. Gone: the `qes` and `qes_public` modules, the
+> provider adapter (`src/services/qes/`), the poll and quota jobs and their env (`QES_POLL_CRON`,
+> `QES_QUOTA_CRON`), the platform console's provider card, the `CERTIFIED` card, the
+> `signatures.qes` flag, the sender's "require certified" box, `GET /signatures/presets` and
+> `/settings/signatures` (it redirects to `/workspace/my-signature`). Tenant migration 15190 drops
+> `signature_usage_ledger` and `qes_envelope` and wipes the rest; platform seed 9190 removes the
+> flag and the provider's platform settings. Kept: My Signature, signing requests and chains, the
+> public signing page (draw, **upload a picture of a signature**, or print and sign), paper
+> reconciliation, verification and the signature core. The seal rules (`stamp_defaults`) are edited
+> on My Signature (**Seal Rules**); the other policy values keep their stored values, with no screen.
+> Sections below that describe the removed parts are kept as history.
+
 **Audience.** An engineer or an AI agent implementing one PR chapter end to end without needing to
 re-derive a decision. Every chapter is self-contained: migrations, backend, frontend, contracts,
 acceptance criteria, tests, rollout, ordered task list.
@@ -678,6 +692,11 @@ Coverage: `jest.config.js` gates on **functions at 13%**, deliberately (see its 
 raise it as a side effect of this programme; do not let these modules drag it down.
 
 ### 3.11 Where the tenant configures this
+
+> **Removed in SET-02 (10/12/2026).** The page below no longer exists; `/settings/signatures`
+> redirects to My Signature, where **Seal Rules** edits `stamp_defaults` for holders of MOD-70
+> `edit`. The per-document-type menus, step-up, scan notification and retention keep their stored
+> values (seeded in 10773 and later migrations) with no editor. See the note at the top.
 
 One new settings page: **`/settings/signatures`**, a card on the existing settings hub
 (`client/src/features/settings/settings-hub.tsx`), sitting beside *Document templates* and *Email
@@ -1907,7 +1926,10 @@ email teaches people to filter you. Reminders stop on any settlement and on requ
 
 ---
 
-## 7. PR-4 — Tier 3: the QES adapter and billing · **DELIVERED**
+## 7. PR-4 — Tier 3: the QES adapter and billing · **REMOVED (SET-02, 10/12/2026)**
+
+> Delivered, never used, then removed with its data by owner decision. See the note at the top of
+> this guide. Kept as history only: none of the files this chapter names exists any more.
 
 **Ships:** the provider-agnostic interface, the SignWell adapter, envelope lifecycle, evidence
 mirroring, metering and rebilling. **SignWell only** — no DocuSign code (Q14).

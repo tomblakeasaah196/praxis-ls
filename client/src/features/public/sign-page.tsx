@@ -19,14 +19,18 @@
  *    PROVED (§1.3(d)). Presenting a typed name as though the system had
  *    verified it is the thing this wording exists to avoid.
  * 3. THE CARDS ARE THE VAULT'S CARDS. `SignatureCardGrid` is imported from
- *    `features/vault/signature-cards` — the same component the sender and
- *    Settings → Signatures render. Blocked cards show DISABLED with a reason
+ *    `features/vault/signature-cards` — the same component the sender
+ *    renders. Blocked cards show DISABLED with a reason
  *    rather than hidden, so a counterparty told "you can sign this by hand"
  *    sees why that option is greyed out instead of wondering if the page is
  *    broken.
  * 4. NOTHING SIGNS WITHOUT A VERIFIED CODE. Every completion path passes
  *    through the OTP (Q1, §1.5(b)) — the button does not exist until the code
  *    is verified, and the server refuses regardless of what the button does.
+ *
+ * Three ways to sign (SET-02, 10/12/2026): the stamp, the DRAWN card, which
+ * takes a drawing OR an uploaded picture of a signature (the same mark by two
+ * routes, through the upload engine and `mark-picture.ts`), and print and sign.
  *
  * Language: FR by default, EN on `?lang=en` (§3.14), resolved by the API.
  */
@@ -40,9 +44,12 @@ import { Input } from "@/components/ui/input";
 import { Callout } from "@/components/ui/callout";
 import { OtpInput } from "@/components/ui/otp-input";
 import { Spinner } from "@/components/ui/states";
+import { FilePicker } from "@/components/ui/image-upload";
 import { SignatureCardGrid, type SignatureMenu } from "@/features/vault/signature-cards";
 import { errMsg } from "@/lib/use-resource";
+import { useUpload } from "@/lib/use-upload";
 import { SignaturePad } from "./signature-pad";
+import { markFromPicture } from "./mark-picture";
 
 type Lang = "fr" | "en";
 
@@ -115,11 +122,6 @@ const COPY = {
     done: "Signé. Merci.",
     doneNote:
       "Une copie et un certificat d'exécution sont envoyés à l'expéditeur. Vous pouvez fermer cette page.",
-    certified: "Envoyé pour signature certifiée.",
-    certifiedNote:
-      "Le prestataire de certification vous enverra un lien sécurisé. Votre identité y sera vérifiée ; cette demande se clôture à sa confirmation. Vous pouvez fermer cette page.",
-    certifiedCardNote:
-      "Le prestataire de certification vérifie votre identité : aucun code n'est nécessaire ici.",
     declined: "Refus enregistré.",
     declinedNote: "L'expéditeur en a été informé avec le motif que vous avez indiqué.",
     unavailable: "Ce lien de signature n'est pas valide",
@@ -127,6 +129,13 @@ const COPY = {
       "Il a peut-être expiré, ou le document a déjà été signé. Contactez directement l'expéditeur.",
     drawNote: "Signez dans le cadre ci-dessous.",
     clear: "Effacer",
+    uploadPicture: "Importer une image de ma signature",
+    uploadAnother: "Importer une autre image",
+    drawInstead: "Dessiner à la place",
+    pictureAlt: "Votre signature",
+    preparing: "Préparation de l'image",
+    pictureReady: "Image prête. Elle est envoyée quand vous signez.",
+    pictureFailed: "Cette image ne peut pas être utilisée. Essayez une autre image, ou dessinez votre signature.",
     attemptsLeft: "essai(s) restant(s)",
     working: "Un instant…",
   },
@@ -159,11 +168,6 @@ const COPY = {
     done: "Signed. Thank you.",
     doneNote:
       "A copy and a certificate of completion go to the sender. You can close this page.",
-    certified: "Sent for certified signature.",
-    certifiedNote:
-      "The certification provider will email you a secure link. Your identity is verified there, and this request settles on their confirmation. You can close this page.",
-    certifiedCardNote:
-      "The certification provider verifies your identity: no code is needed here.",
     declined: "Decline recorded.",
     declinedNote: "The sender has been told, with the reason you gave.",
     unavailable: "This signing link is not valid",
@@ -171,6 +175,13 @@ const COPY = {
       "It may have expired, or the document may already be signed. Please contact the sender directly.",
     drawNote: "Sign inside the box below.",
     clear: "Clear",
+    uploadPicture: "Upload a picture of my signature",
+    uploadAnother: "Upload another picture",
+    drawInstead: "Draw instead",
+    pictureAlt: "Your signature",
+    preparing: "Preparing the picture",
+    pictureReady: "Picture ready. It is sent when you sign.",
+    pictureFailed: "This picture cannot be used. Try another picture, or draw your signature.",
     attemptsLeft: "attempt(s) left",
     working: "One moment…",
   },
@@ -193,7 +204,7 @@ export function SignPage() {
   const [gone, setGone] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [outcome, setOutcome] = React.useState<"SIGNED" | "CERTIFIED" | "DECLINED" | null>(null);
+  const [outcome, setOutcome] = React.useState<"SIGNED" | "DECLINED" | null>(null);
 
   const [name, setName] = React.useState("");
   const [role, setRole] = React.useState("");
@@ -201,6 +212,22 @@ export function SignPage() {
   const [verified, setVerified] = React.useState(false);
   const [preset, setPreset] = React.useState<string | null>(null);
   const [mark, setMark] = React.useState<string | null>(null);
+  /*
+   * The picture route to the DRAWN card's mark. The engine gives it the
+   * preview, the compression and the progress; `send` turns the compressed
+   * file into the mark locally, because the bytes leave with the signature
+   * itself, not before it. Profile `brand`: a signature is never tonally
+   * corrected.
+   */
+  const picture = useUpload<string>({
+    profile: "brand",
+    send: async (file, ctx) => {
+      const out = await markFromPicture(file, ctx.onProgress);
+      setMark(out);
+      return out;
+    },
+  });
+  const pictureItem = picture.items[0] ?? null;
   const [declining, setDeclining] = React.useState(false);
   const [declineReason, setDeclineReason] = React.useState("");
   const [declineNote, setDeclineNote] = React.useState("");
@@ -262,7 +289,7 @@ export function SignPage() {
 
   const sign = () =>
     act(async () => {
-      const r = await tenant<{ certified?: boolean }>(
+      await tenant(
         `/public/sign/${encodeURIComponent(token)}/complete`,
         {
           method: "POST",
@@ -274,15 +301,15 @@ export function SignPage() {
             full_name: name.trim(),
             party_role: role.trim(),
             ...(mark ? { mark_image_b64: mark } : {}),
+            // A picture goes through the server's clean-up engine; a drawing
+            // is already ink on nothing.
+            ...(mark && pictureItem ? { mark_source: "UPLOADED" } : {}),
             lang,
           },
           auth: false,
         },
       );
-      // The certified card settles on the provider's side, not here — the
-      // answer is "sent", with the provider's email as the next step, and the
-      // outcome page says so instead of "signed" (which it is not, yet).
-      setOutcome(r && r.certified ? "CERTIFIED" : "SIGNED");
+      setOutcome("SIGNED");
     });
 
   const decline = () =>
@@ -297,13 +324,16 @@ export function SignPage() {
 
   const chosen = data?.menu.cards.find((k) => k.preset_code === preset) || null;
   const needsMark = chosen?.visual_mark === "DRAWN";
-  // The certified card is verified by the provider, not by a code — so the
-  // code is a requirement for the digital cards and a non-starter for it
-  // (guide §6.6: CERTIFIED "does its own identity check").
-  const chosenIsCertified = chosen?.assurance_level === "QES";
+  const pictureBusy = picture.busy;
   const canSign = Boolean(
-    preset && name.trim() && (chosenIsCertified || verified) && (!needsMark || mark) && !busy,
+    preset && name.trim() && verified && (!needsMark || mark) && !busy && !pictureBusy,
   );
+
+  /** Back to the pad: the picture and the mark it made both go. */
+  const drawInstead = () => {
+    picture.reset();
+    setMark(null);
+  };
 
   if (gone) {
     return (
@@ -322,9 +352,8 @@ export function SignPage() {
     );
   }
   if (outcome) {
-    const title = outcome === "SIGNED" ? c.done : outcome === "CERTIFIED" ? c.certified : c.declined;
-    const note =
-      outcome === "SIGNED" ? c.doneNote : outcome === "CERTIFIED" ? c.certifiedNote : c.declinedNote;
+    const title = outcome === "SIGNED" ? c.done : c.declined;
+    const note = outcome === "SIGNED" ? c.doneNote : c.declinedNote;
     return (
       <Frame brandName={brand.branding.name} title={c.title}>
         <Callout tone={outcome === "DECLINED" ? "warn" : "ok"} title={title}>
@@ -384,60 +413,95 @@ export function SignPage() {
 
       <section className="mt-6 space-y-3">
         <h2 className="text-title font-semibold">{c.method}</h2>
-        {/* Rule 3 — the vault's own grid, blocked cards included.
-            Above the code on purpose: the CERTIFIED card proves the signer
-            through the provider, not a code, so the method must be reachable
-            without one (guide §6.6). */}
+        {/* Rule 3 — the vault's own grid, blocked cards included. */}
         <SignatureCardGrid menu={data.menu} value={preset} onChange={setPreset} />
         {needsMark ? (
-          <div>
-            <p className="text-sm text-muted-foreground">{c.drawNote}</p>
-            <SignaturePad onChange={setMark} clearLabel={c.clear} />
+          <div className="space-y-2">
+            {pictureItem ? (
+              <>
+                {pictureItem.previewUrl ? (
+                  <img
+                    src={pictureItem.previewUrl}
+                    alt={c.pictureAlt}
+                    className="h-28 max-w-full rounded-lg border border-border bg-background object-contain p-2"
+                  />
+                ) : null}
+                <p
+                  className={
+                    pictureItem.state === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"
+                  }
+                  aria-live="polite"
+                >
+                  {pictureItem.state === "error"
+                    ? c.pictureFailed
+                    : pictureItem.state === "success"
+                      ? c.pictureReady
+                      : `${c.preparing} ${Math.round(pictureItem.percent)}%`}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">{c.drawNote}</p>
+                <SignaturePad onChange={setMark} clearLabel={c.clear} />
+              </>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <FilePicker
+                variant="inline"
+                accept="image/png,image/jpeg"
+                disabled={busy || pictureBusy}
+                trigger={pictureItem ? c.uploadAnother : c.uploadPicture}
+                onPick={(files) => {
+                  picture.reset();
+                  setMark(null);
+                  void picture.pick(files);
+                }}
+              />
+              {pictureItem ? (
+                <Button variant="ghost" size="sm" onClick={drawInstead} disabled={pictureBusy}>
+                  {c.drawInstead}
+                </Button>
+              ) : null}
+            </div>
           </div>
         ) : null}
       </section>
 
-      {chosenIsCertified ? (
-        <Callout tone="info" className="mt-6">
-          {c.certifiedCardNote}
-        </Callout>
-      ) : (
-        /* Rule 4 — nothing digital signs without the code. */
-        <section className="mt-6 space-y-3">
-          {!data.otp || !verified ? (
-            <>
-              {data.otp ? (
-                <p className="text-sm">
-                  {c.codeSent} <span className="font-mono">{data.otp.sent_to}</span>
-                </p>
+      {/* Rule 4 — nothing digital signs without the code. */}
+      <section className="mt-6 space-y-3">
+        {!data.otp || !verified ? (
+          <>
+            {data.otp ? (
+              <p className="text-sm">
+                {c.codeSent} <span className="font-mono">{data.otp.sent_to}</span>
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant={data.otp ? "outline" : "default"} onClick={sendCode} loading={busy}>
+                {data.otp ? c.resend : c.sendCode}
+              </Button>
+              {data.otp && data.otp.resends_remaining === 0 ? (
+                <span className="text-xs text-muted-foreground">{data.otp.cooldown_until ?? ""}</span>
               ) : null}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant={data.otp ? "outline" : "default"} onClick={sendCode} loading={busy}>
-                  {data.otp ? c.resend : c.sendCode}
-                </Button>
-                {data.otp && data.otp.resends_remaining === 0 ? (
-                  <span className="text-xs text-muted-foreground">{data.otp.cooldown_until ?? ""}</span>
-                ) : null}
-              </div>
-              {data.otp ? (
-                <Field label={c.codeLabel}>
-                  <OtpInput value={code} onChange={setCode} onComplete={checkCode} />
-                  <div className="mt-2 flex items-center gap-3">
-                    <Button onClick={checkCode} loading={busy} disabled={code.length !== 6}>
-                      {c.verify}
-                    </Button>
-                    <span className="text-xs text-muted-foreground">
-                      {data.otp.attempts_remaining} {c.attemptsLeft}
-                    </span>
-                  </div>
-                </Field>
-              ) : null}
-            </>
-          ) : (
-            <Callout tone="ok" title={c.verified}>{data.signer.email_masked}</Callout>
-          )}
-        </section>
-      )}
+            </div>
+            {data.otp ? (
+              <Field label={c.codeLabel}>
+                <OtpInput value={code} onChange={setCode} onComplete={checkCode} />
+                <div className="mt-2 flex items-center gap-3">
+                  <Button onClick={checkCode} loading={busy} disabled={code.length !== 6}>
+                    {c.verify}
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    {data.otp.attempts_remaining} {c.attemptsLeft}
+                  </span>
+                </div>
+              </Field>
+            ) : null}
+          </>
+        ) : (
+          <Callout tone="ok" title={c.verified}>{data.signer.email_masked}</Callout>
+        )}
+      </section>
 
       {error ? <Callout tone="bad" className="mt-4">{error}</Callout> : null}
 

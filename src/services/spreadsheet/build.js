@@ -192,7 +192,7 @@ function firstFamily(stack) {
   // comment already said — so it is a value a tenant admin can store once and
   // every export afterwards pays for.
   //
-  // Same remedy as signatures/verify-link.js and vault/qes/qes.service.js: the
+  // Same remedy as signatures/verify-link.js: the
   // pattern GOES rather than being fenced.
   const QUOTES = "\"'";
   const family = String(stack).split(",")[0];

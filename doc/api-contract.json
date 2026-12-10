@@ -1,13 +1,13 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 144,
-  "route_count": 2123,
+  "modules_mounted": 142,
+  "route_count": 2129,
   "tiers": {
-    "public": 98,
-    "self-scoped": 161,
+    "public": 97,
+    "self-scoped": 163,
     "pick-list": 14,
-    "gated": 1850
+    "gated": 1855
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -1528,6 +1528,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/approval-chains": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/approvals": {
       "auth": true,
       "rbac": true,
@@ -1575,6 +1581,12 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "GET /api/tenant/attendance/charges": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "GET /api/tenant/attendance/days": {
       "auth": true,
@@ -2472,6 +2484,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/documents/:id/download": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/documents/:id/preview": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -5439,12 +5457,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/signatures/presets": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/signatures/print-jobs/:id/barcode": {
       "auth": true,
       "rbac": true,
@@ -5456,18 +5468,6 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
-    },
-    "GET /api/tenant/signatures/qes/quote": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/signatures/qes/usage": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
     },
     "GET /api/tenant/signatures/reasons": {
       "auth": true,
@@ -6384,6 +6384,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/workflows/:id/versions": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/workspace/": {
       "auth": true,
       "rbac": false,
@@ -6811,6 +6817,12 @@
       "tier": "gated"
     },
     "PATCH /api/tenant/equipment/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/tenant/event-types/:key/approval": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8033,6 +8045,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "POST /api/tenant/attendance/reminder/snooze": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "POST /api/tenant/attendance/undo-clock-out": {
       "auth": true,
@@ -9420,6 +9438,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/leave/evidence": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/leave/holidays": {
       "auth": true,
       "rbac": true,
@@ -9433,6 +9457,12 @@
       "tier": "self-scoped"
     },
     "POST /api/tenant/leave/mine/:id/cancel": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/leave/mine/evidence": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -10678,12 +10708,6 @@
       "auth": false,
       "rbac": false,
       "validated": true,
-      "tier": "public"
-    },
-    "POST /api/tenant/public/qes/:provider/webhook": {
-      "auth": false,
-      "rbac": false,
-      "validated": false,
       "tier": "public"
     },
     "POST /api/tenant/public/quotations/:token/accept": {
@@ -12360,6 +12384,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/tenant/attendance/charges": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/auth/2fa/frequency": {
       "auth": true,
       "rbac": false,
@@ -12757,6 +12787,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/users/:id/extras": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/workflows/:id/steps": {
       "auth": true,
       "rbac": true,
       "validated": false,

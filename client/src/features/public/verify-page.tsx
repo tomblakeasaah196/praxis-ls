@@ -18,7 +18,7 @@
  *    whoever holds March's paper.
  * 2. THE CARDS ARE THE VAULT'S CARDS. `SignatureCard` is imported from
  *    `features/vault/signature-cards` — the same component the sender, the
- *    signing page and Settings → Signatures render. A second grid here is how
+ *    signing page and this page render. A second grid here is how
  *    a tenant ends up renaming a card in one place and not the other.
  * 3. NOTHING IS RENDERED THAT THE SERVER DID NOT RESOLVE. No doc-type
  *    branching, no fallback that dumps whatever fields came back. An

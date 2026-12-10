@@ -50,15 +50,14 @@ const create = z
     parties: z.array(party).min(1).max(10),
     message: z.string().max(2000).optional(),
     /*
-     * Funnel level 3 — TWO BOOLEANS, not a menu (§1.5(a)).
+     * Funnel level 3 — ONE BOOLEAN, not a menu (§1.5(a)).
      *
      * Every digital card is AES_OTP, so STAMP and DRAWN differ in appearance
      * and never in legal weight: a sender choosing between them is picking a
      * LOOK on the signer's behalf, which is the one choice the signer was
-     * meant to make. The only sender decisions that change the EVIDENCE are
-     * these two.
+     * meant to make. The only sender decision that changes the EVIDENCE is
+     * this one.
      */
-    require_certified: z.boolean().optional(),
     allow_paper: z.boolean().optional(),
     expires_in_days: z.number().int().min(1).max(365).optional(),
     lang: z.enum(["fr", "en"]).optional(),

@@ -126,16 +126,13 @@ describe("the cash request and its receipt are registered doc types", () => {
     expect(DOC_TYPES.CASH_PAYMENT_RECEIPT.module).toBe("costing/cash_request");
   });
 
-  test("both are signable and wet-signable, and neither is certified", () => {
+  test("both are signable and wet-signable", () => {
     for (const dt of ["CASH_REQUEST", "CASH_PAYMENT_RECEIPT"]) {
       const p = signaturePolicyFor(dt);
       expect(p.signable).toBe(true);
       // Money changes hands at a window, sometimes against paper — unlike a
       // costing, which never leaves the building.
       expect(p.allowsWet).toBe(true);
-      // Certification is bought per envelope and is for documents a stranger
-      // relies on. Both of these are internal treasury paper.
-      expect(p.allowsQes).toBe(false);
     }
   });
 

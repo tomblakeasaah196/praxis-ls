@@ -60,32 +60,20 @@ const lang = (v) => (String(v || "").toLowerCase().startsWith("en") ? "en" : "fr
 /**
  * Resolve what the sender may narrow the tenant menu to.
  *
- * The sender gets TWO BOOLEANS, not a menu. §1.5(a): every digital card is
+ * The sender gets ONE BOOLEAN, not a menu. §1.5(a): every digital card is
  * AES_OTP, so STAMP and DRAWN differ in APPEARANCE and never in legal weight —
  * a sender picking between them is choosing a look on the signer's behalf,
  * which is precisely the choice the signer was meant to make. The only sender
- * decisions that change the EVIDENCE are whether third-party certification is
- * required and whether paper is acceptable.
+ * decision that changes the EVIDENCE is whether paper is acceptable.
  *
- * Stored RESOLVED rather than as the booleans: the booleans are an input, and
+ * Stored RESOLVED rather than as the boolean: the boolean is an input, and
  * storing an input means re-deriving the answer at every read against a tenant
  * menu that may have changed underneath it.
  */
-async function resolveAllowedPresets(client, { docType, requireCertified = false, allowPaper = true, language = "fr" }) {
+async function resolveAllowedPresets(client, { docType, allowPaper = true, language = "fr" }) {
   const menu = await presets.resolveMenu(client, { docType, language });
   let codes = menu.cards.map((c) => c.preset_code);
 
-  if (requireCertified) {
-    codes = codes.filter((c) => c === "CERTIFIED");
-    if (!codes.length) {
-      throw new AppError(
-        "CERTIFIED_NOT_AVAILABLE",
-        "A certified signature was required, but it is not available for this document type or is not switched on.",
-        422,
-        { doc_type: docType },
-      );
-    }
-  }
   if (!allowPaper) codes = codes.filter((c) => c !== "PRINT_SIGN");
 
   if (!codes.length) {
@@ -113,7 +101,7 @@ async function resolveAllowedPresets(client, { docType, requireCertified = false
 async function create(client, opts) {
   const {
     entityRef, docType, parties = [], message = null,
-    requireCertified = false, allowPaper = true, expiresInDays = DEFAULT_EXPIRY_DAYS,
+    allowPaper = true, expiresInDays = DEFAULT_EXPIRY_DAYS,
     actor = {}, doc = null, language = "fr",
   } = opts;
 
@@ -133,7 +121,7 @@ async function create(client, opts) {
   const { hash, version } = canonical.build(docType, liveDoc);
 
   const allowedPresets = await resolveAllowedPresets(client, {
-    docType, requireCertified, allowPaper, language,
+    docType, allowPaper, language,
   });
 
   // The friendly half of rule 4. `uq_sigparty_one_override` is the half that
@@ -527,18 +515,6 @@ async function decline(client, { request, party, reason, actor = {} }) {
 
 /**
  * Void a request the sender no longer wants. Signatures already taken survive.
- *
- * In-flight certified envelopes are cancelled with the request (guide §7.4
- * step 7): the provider's document and its signable link go, and the ledger
- * row stays — non-refundable once issued, because the provider consumed the
- * quota whatever we do. Best-effort on purpose: a provider that will not take
- * the cancel must not hold the void hostage, and the poll backstop reports
- * whatever mismatch remains.
- *
- * Lazy require: the qes service requires THIS service (the chain advance it
- * triggers goes through here), and a top-level cycle would leave one side's
- * exports undefined at load time — the same load-order trap the certificate
- * renderer below already avoids.
  */
 async function voidRequest(client, { id, reason = null, actor = {} }) {
   const request = await repo.getRequest(client, id);
@@ -548,14 +524,6 @@ async function voidRequest(client, { id, reason = null, actor = {} }) {
   if (!voided) {
     throw new AppError("NOT_VOIDABLE", `A ${request.status} request cannot be voided.`, 409,
       { status: request.status });
-  }
-
-  try {
-    const qesService = require("../qes/qes.service");
-    await qesService.cancelForRequest(client, { requestId: id, actor });
-  } catch (err) {
-    // The void already happened; the envelopes are the alarm, not the finding.
-    logger.warn({ err: err && err.message, request_id: id }, "could not cancel QES envelopes on void");
   }
 
   await audit(client, {

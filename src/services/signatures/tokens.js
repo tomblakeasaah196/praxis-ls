@@ -86,7 +86,7 @@ function mintVerifyCode() {
 /** The URL the QR encodes. Short by design — see the header.
  *
  *  The trailing-slash trim is a LOOP, not `replace(/\/+$/, "")` — the last live
- *  copy of the pattern `verify-link.normaliseBase` and `qes.service` both record
+ *  copy of the pattern `verify-link.normaliseBase` records
  *  removing (CodeQL js/polynomial-redos). A quantifier anchored at the end of a
  *  string makes the engine re-scan from every start position when the match
  *  ultimately fails, which is quadratic in the length of the run: measured in

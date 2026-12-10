@@ -36,26 +36,6 @@ async function geoapify(cfg) {
   return { results: data && Array.isArray(data.results) ? data.results.length : 0 };
 }
 
-/**
- * SignWell (certified signatures, SIGNATURE_ENGINEERING_GUIDE §7.2): one
- * read-only GET /me with the X-Api-Key header. It proves the key
- * authenticates, and returns the account name and plan tier — the one thing
- * a wrong key's error never says, which is WHICH account the key is for.
- */
-async function signwell(cfg) {
-  let base = String(cfg.base_url || "https://www.signwell.com/api/v1");
-  while (base.endsWith("/")) base = base.slice(0, -1);
-  const { data } = await axios.get(`${base}/me`, {
-    headers: { "X-Api-Key": cfg.api_key, Accept: "application/json" }, timeout: 15000,
-  });
-  const account = (data && (data.account || data.workspace)) || {};
-  return {
-    account: account.name || null,
-    plan_tier: account.plan_tier || null,
-    note: "key authenticates — envelopes issued on the platform account",
-  };
-}
-
 /** A failure before any SMTP reply: DNS, TCP, TLS or the greeting. */
 const UNREACHABLE_CODES = new Set(["ETIMEDOUT", "ECONNECTION", "ECONNREFUSED", "ESOCKET", "EDNS", "ENOTFOUND", "EHOSTUNREACH", "ENETUNREACH", "ECONNRESET"]);
 function isUnreachable(err) {
@@ -506,4 +486,4 @@ async function cloudflareDns(cfg) {
   return { zone: zoneName, records: list.length, proxied: proxied.length ? proxied.join(", ") : "none yet" };
 }
 
-module.exports = { s3, geoapify, smtp, vapid, signwell, alertWebhook, alertEmail, backupStorage, backupKey, microsoftGraph, googleGmail, turn, cloudflareDns };
+module.exports = { s3, geoapify, smtp, vapid, alertWebhook, alertEmail, backupStorage, backupKey, microsoftGraph, googleGmail, turn, cloudflareDns };

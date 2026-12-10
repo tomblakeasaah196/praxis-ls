@@ -6,7 +6,6 @@ const { signaturePolicyFor } = require("../../src/modules/vault/document_vault/d
 const CATALOGUE = [
   { preset_code: "STAMP", label_en: "Digital stamp", label_fr: "Cachet numérique", blurb_en: "b", blurb_fr: "b", assurance_level: "AES_OTP", visual_mark: "STAMP", assurance_rank: 2, tier_label: "1", is_active: true, sort_order: 10 },
   { preset_code: "DRAWN", label_en: "Draw", label_fr: "Dessiner", blurb_en: "b", blurb_fr: "b", assurance_level: "AES_OTP", visual_mark: "DRAWN", assurance_rank: 2, tier_label: "2", is_active: true, sort_order: 20 },
-  { preset_code: "CERTIFIED", label_en: "Certified", label_fr: "Certifiée", blurb_en: "b", blurb_fr: "b", assurance_level: "QES", visual_mark: "PROVIDER", assurance_rank: 3, tier_label: "3", is_active: true, sort_order: 30 },
   { preset_code: "PRINT_SIGN", label_en: "Print", label_fr: "Imprimer", blurb_en: "b", blurb_fr: "b", assurance_level: "WET", visual_mark: "INK", assurance_rank: 2, tier_label: "4", is_active: true, sort_order: 40 },
 ];
 
@@ -60,13 +59,6 @@ describe("the eligibility funnel — §3.4", () => {
     }));
   });
 
-  test("level 3: requireCertified collapses the menu to CERTIFIED alone", async () => {
-    const client = makeClient({ allowed: ["STAMP", "DRAWN", "CERTIFIED"], flagsOn: ["signatures.qes"] });
-    const menu = await presets.resolveMenu(client, { docType: "FINAL_INVOICE", requireCertified: true });
-    expect(menu.cards.map((c) => c.preset_code)).toEqual(["CERTIFIED"]);
-    expect(menu.blocked.map((b) => b.reason)).toContain("CERTIFIED_REQUIRED");
-  });
-
   test("level 3: allowPaper=false drops PRINT_SIGN and leaves the rest", async () => {
     const client = makeClient({ allowed: ["STAMP", "DRAWN", "PRINT_SIGN"], flagsOn: ["signatures.wet"] });
     const menu = await presets.resolveMenu(client, { docType: "DELIVERY_NOTE", allowPaper: false });
@@ -76,18 +68,21 @@ describe("the eligibility funnel — §3.4", () => {
     }));
   });
 
-  test("requireCertified with no certified card fails AT DISPATCH, not at signing", async () => {
-    // The sender must learn this now — not the counterparty, on opening a link
+  test("an empty menu fails AT DISPATCH, not at signing", async () => {
+    // The sender must learn this now, not the counterparty, on opening a link
     // that offers them nothing they can do.
-    const client = makeClient({ allowed: ["STAMP"] });
-    await expect(presets.resolveMenu(client, { docType: "FINAL_INVOICE", requireCertified: true }))
-      .rejects.toMatchObject({ code: "CERTIFIED_NOT_AVAILABLE" });
-  });
-
-  test("an empty menu is a configuration error with a route to fix it", async () => {
     const client = makeClient({ allowed: [] });
     await expect(presets.resolveMenu(client, { docType: "FINAL_INVOICE" }))
-      .rejects.toMatchObject({ code: "EMPTY_SIGNATURE_MENU", details: { settings_route: "/settings/signatures" } });
+      .rejects.toMatchObject({ code: "EMPTY_SIGNATURE_MENU", details: { doc_type: "FINAL_INVOICE" } });
+  });
+
+  test("certified signing is gone: no CERTIFIED card is ever offered (SET-02)", async () => {
+    // A stale policy row that still names CERTIFIED must not bring it back.
+    const client = makeClient({ allowed: ["STAMP", "CERTIFIED"] });
+    const menu = await presets.resolveMenu(client, { docType: "FINAL_INVOICE" });
+    expect(menu.cards.map((c) => c.preset_code)).toEqual(["STAMP"]);
+    expect(presets.CARD_FLAG.CERTIFIED).toBeUndefined();
+    expect(presets.CEILING_CARD.CERTIFIED).toBeUndefined();
   });
 
   test("an unsignable doc type is refused outright", async () => {
@@ -116,15 +111,15 @@ describe("assertAllowed — the server-side gate", () => {
   });
 
   test("rejects one that is not, and says WHY it was removed", () => {
-    const menu = { cards: [{ preset_code: "STAMP" }], blocked: [{ preset_code: "CERTIFIED", reason: "FEATURE_OFF" }] };
-    expect(() => presets.assertAllowed(menu, "CERTIFIED")).toThrow(/FEATURE_OFF/);
+    const menu = { cards: [{ preset_code: "STAMP" }], blocked: [{ preset_code: "PRINT_SIGN", reason: "FEATURE_OFF" }] };
+    expect(() => presets.assertAllowed(menu, "PRINT_SIGN")).toThrow(/FEATURE_OFF/);
     expect(() => presets.assertAllowed(menu, "DRAWN")).toThrow(/NOT_IN_MENU/);
   });
 });
 
 describe("the doc-type ceiling", () => {
   test("an unregistered type is not signable — the conservative default", () => {
-    expect(signaturePolicyFor("SOMETHING_NEW")).toEqual({ signable: false, allowsQes: false, allowsWet: false });
+    expect(signaturePolicyFor("SOMETHING_NEW")).toEqual({ signable: false, allowsWet: false });
   });
 
   /**
@@ -140,18 +135,12 @@ describe("the doc-type ceiling", () => {
     (probe) => {
       const ceiling = signaturePolicyFor(probe);
       expect(typeof ceiling).toBe("object");
-      expect(ceiling).toEqual({ signable: false, allowsQes: false, allowsWet: false });
+      expect(ceiling).toEqual({ signable: false, allowsWet: false });
     },
   );
 
   test("the employment contract is the one type that may not be wet-signed", () => {
     expect(signaturePolicyFor("EMPLOYMENT_CONTRACT").allowsWet).toBe(false);
     expect(signaturePolicyFor("DELIVERY_NOTE").allowsWet).toBe(true);
-  });
-
-  test("QES is off for the high-volume operational documents that would rack up fees", () => {
-    expect(signaturePolicyFor("DELIVERY_NOTE").allowsQes).toBe(false);
-    expect(signaturePolicyFor("TRANSIT_ORDER").allowsQes).toBe(false);
-    expect(signaturePolicyFor("EMPLOYMENT_CONTRACT").allowsQes).toBe(true);
   });
 });

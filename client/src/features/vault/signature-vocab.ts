@@ -2,8 +2,8 @@
  * Signature vocabulary — the words the three signature surfaces share.
  *
  * Separate from `signature-cards.tsx` so that file exports components only:
- * mixing constants into a component module breaks React Fast Refresh, and both
- * the vault page and the settings page need these strings.
+ * mixing constants into a component module breaks React Fast Refresh, and the
+ * vault page, My Signature and the signing page all need these strings.
  *
  * Everything here translates a stored enum into something a person can act on.
  * The enums themselves (AES_OTP, NOT_ENABLED_BY_TENANT) must never reach a
@@ -39,8 +39,7 @@ const dict = (entries: Record<string, string>): Record<string, string> =>
 export const BLOCKED_REASON: Record<string, string> = dict({
   NOT_AVAILABLE_FOR_DOC_TYPE: "Not available for this kind of document",
   FEATURE_OFF: "Not switched on for this workspace yet",
-  NOT_ENABLED_BY_TENANT: "Turned off at Settings → Signatures",
-  CERTIFIED_REQUIRED: "The sender required a certified signature",
+  NOT_ENABLED_BY_TENANT: "Not offered for this kind of document",
   PAPER_NOT_ALLOWED: "The sender did not allow signing on paper",
   NOT_IN_MENU: "Not available for this document",
 });
@@ -54,7 +53,6 @@ export const ASSURANCE_WORDS: Record<string, string> = dict({
   // confirmation on the same session — never shown as a fresh confirmation.
   AES_PASSKEY_WINDOW: "Within a 5-minute signing window opened by a fingerprint or face",
   AES_OTP_WINDOW: "Within a 5-minute signing window opened by an emailed code",
-  QES: "Identity checked by an independent provider",
   WET: "Signed by hand, then matched back to this record",
 });
 

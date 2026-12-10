@@ -123,6 +123,27 @@ export const setSeal = (
     signal,
   });
 
+/**
+ * Seal rules (`signature_policy.stamp_defaults`): per document type, whether it
+ * must carry the company seal and which of the two ticks start ticked. Read
+ * and written through Settings (MOD-70), the permission that manages seals.
+ * Moved here from the Document Signatures settings page when that page went
+ * (SET-02, 10/12/2026).
+ */
+export type SealRule = { require_seal?: boolean; name_stamp?: boolean; company_seal?: boolean };
+export type SealRules = Record<string, SealRule>;
+
+const SEAL_RULES = "/settings/signature_policy/stamp_defaults";
+
+export const getSealRules = async (): Promise<SealRules> => {
+  const row = await tenant<{ value?: unknown } | null>(SEAL_RULES);
+  const v = row && row.value;
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as SealRules) : {};
+};
+
+export const setSealRules = (value: SealRules) =>
+  tenant<unknown>(SEAL_RULES, { method: "PUT", body: { value } });
+
 export const setSealHolders = (entityId: string, userIds: string[]) =>
   tenant<{ added: string[]; removed: string[] }>(`/my-signature/seals/${entityId}/holders`, {
     method: "PUT",
