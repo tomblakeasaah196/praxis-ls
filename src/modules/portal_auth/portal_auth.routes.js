@@ -170,7 +170,7 @@ router.get("/auditor/conversations", portalAuth("AUDITOR"), auditorChat.conversa
 router.post("/auditor/conversations", portalAuth("AUDITOR"), v.auditorStart, auditorChat.start);
 router.get("/auditor/conversations/:groupId/messages", portalAuth("AUDITOR"), auditorChat.messages);
 router.post("/auditor/conversations/:groupId/messages", portalAuth("AUDITOR"), singleFile("file"), v.auditorSend, auditorChat.send);
-router.post("/auditor/conversations/:groupId/read", portalAuth("AUDITOR"), auditorChat.read);
+router.post("/auditor/conversations/:groupId/read", portalAuth("AUDITOR"), v.empty, auditorChat.read);
 router.get("/auditor/conversations/:groupId/files/:attachmentId", portalAuth("AUDITOR"), auditorChat.file);
 // Client portal — onboarding command centre, secure messaging + certified
 // PDF export, and self-service quoting (PRD §11.1). All scoped to the grant's
