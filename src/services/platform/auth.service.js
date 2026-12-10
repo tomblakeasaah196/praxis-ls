@@ -304,7 +304,10 @@ async function refresh({ refreshToken }) {
 
   if (!s) throw new AppError("SESSION_REVOKED", "This session no longer exists", 401);
   if (s.killed_at) throw new AppError("SESSION_REVOKED", "This session has been ended", 401);
-  if (new Date(s.expires_at) <= new Date()) {
+  // Date.now(), not `new Date()`: the same instant, and the one clock a test
+  // can hold still (platform-refresh-grace pins it; `new Date()` ignored that,
+  // and the suite failed once its fixed date fell seven days behind).
+  if (Date.parse(s.expires_at) <= Date.now()) {
     throw new AppError("SESSION_REVOKED", "This session has expired", 401);
   }
   // A second window renewing with the same token moments after the first: hand

@@ -14,6 +14,9 @@ async function viewerOf(req) {
     moduleKeys: user.user_id && user.is_ceo !== true
       ? await req.identityDb((c) => identityCache.getApprovableModules(c, user.role_ids || []))
       : [],
+    grants: user.user_id && user.is_ceo !== true
+      ? await req.identityDb((c) => identityCache.getDecisionGrants(c, user.role_ids || []))
+      : [],
   };
 }
 

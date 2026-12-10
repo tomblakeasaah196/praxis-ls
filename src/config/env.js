@@ -626,6 +626,9 @@ const Schema = z.object({
   // the same reason: a start time is promised to the minute. 0 disables the
   // sweep, so nobody is reminded and no shift is closed automatically.
   ATTENDANCE_REMINDER_EVERY_MS: z.coerce.number().int().min(0).default(60000),
+  // Approval reminders (15190): 24 hours to the deciders, 48 to the CEO. Every
+  // 15 minutes; 0 disables the sweep and nobody is reminded.
+  APPROVAL_REMINDER_EVERY_MS: z.coerce.number().int().min(0).default(900000),
   // Régie d'avance aging (KB §6.8 step 4): reclassify advances past their
   // policy window from 581 to a receivable on the holder (4211). 06:00 UTC —
   // it POSTS to the ledger, so it runs before the working day starts rather

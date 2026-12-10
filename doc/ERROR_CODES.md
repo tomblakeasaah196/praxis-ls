@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (845)
+## All codes (846)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -214,6 +214,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DATE_BEFORE_OPENING` | 422 | 1× | — |
 | `DATE_REQUIRED` | 422 | 1× | — |
 | `DEBOURS_ALWAYS_HT` | — | 1× | — |
+| `DECIDE_ON_RECORD` | 422 | 1× | — |
 | `DEFAULT_OUT_OF_SCOPE` | — | 1× | — |
 | `DEVICE_REVOKED` | 422 | 1× | — |
 | `DIAGNOSTICS_BAD_SIGNAL` | 409 | 1× | — |

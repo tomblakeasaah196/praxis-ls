@@ -125,3 +125,58 @@ describe("onOutcome", () => {
     expect(service.notify).not.toHaveBeenCalled();
   });
 });
+
+describe("delivery is the same solid contract for every approval notification", () => {
+  const sandbox = { [Symbol.for("praxis.conn.env")]: "sandbox" };
+
+  test("an approver's push is high urgency, one banner per record, emails when no device, waits for commit, opens the approval", async () => {
+    repo.roleRecipients.mockResolvedValue(["a"]);
+    await na.onTaskOpened(sandbox, { entityRef: "costing:c-1", roleId: "r1", taskId: "t-9" });
+    expect(service.notify.mock.calls[0][1]).toMatchObject({
+      urgency: "high",
+      pushTag: "approval:costing:c-1",
+      renotify: true,
+      emailFallback: true,
+      confirmCommitted: true,
+      url: "/approvals?focus=t-9",
+      ctx: { env: "sandbox" },
+    });
+  });
+
+  test("a line manager step tells only that person, with the same contract", async () => {
+    await na.onTaskOpened(client, { entityRef: "leave_allowance:l-1", roleId: null, userId: "mgr", taskId: "t-1" });
+    expect(repo.roleRecipients).not.toHaveBeenCalled();
+    expect(service.notify).toHaveBeenCalledTimes(1);
+    expect(service.notify.mock.calls[0][1]).toMatchObject({ userId: "mgr", urgency: "high", ctx: { env: "live" } });
+  });
+
+  test("the requester's outcome travels the same way, approved or rejected", async () => {
+    repo.requesterFor.mockResolvedValue("req");
+    await na.onOutcome(client, { entityRef: "costing:c-1", approved: true, actorUserId: "boss" });
+    await na.onOutcome(client, { entityRef: "costing:c-1", approved: false, actorUserId: "boss", note: "Too high" });
+    for (const call of service.notify.mock.calls) {
+      expect(call[1]).toMatchObject({
+        userId: "req", urgency: "high", pushTag: "approval:costing:c-1", renotify: true,
+        emailFallback: true, confirmCommitted: true,
+      });
+    }
+  });
+});
+
+describe("onStep: the requester hears each step, quietly", () => {
+  test("in-app only, and names who has it now", async () => {
+    repo.requesterFor.mockResolvedValue("asker");
+    const db = { query: jest.fn(async (sql) => (/FROM (live\.)?role WHERE/.test(sql) ? { rows: [{ name: "CEO" }] } : { rows: [] })) };
+    expect(await na.onStep(db, { entityRef: "costing:c-1", actorUserId: "boss", nextRoleId: "r-ceo" })).toBe(1);
+    const n = service.notify.mock.calls[0][1];
+    expect(n).toMatchObject({ userId: "asker", eventTypeKey: "approval.step", title: "Approval step done", inAppOnly: true });
+    expect(n.body).toMatch(/passed a step and is now with the CEO\.$/);
+    expect(n.urgency).toBeUndefined(); // never a push
+  });
+
+  test("not to the person who just acted", async () => {
+    repo.requesterFor.mockResolvedValue("boss");
+    expect(await na.onStep({}, { entityRef: "costing:c-1", actorUserId: "boss" })).toBe(0);
+    expect(service.notify).not.toHaveBeenCalled();
+  });
+});

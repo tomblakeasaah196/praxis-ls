@@ -167,6 +167,7 @@ module.exports = {
         userId: u.user_id,
         roleIds: u.role_ids || [],
         moduleKeys: await req.identityDb((c) => identityCache.getApprovableModules(c, u.role_ids || [])),
+        grants: await req.identityDb((c) => identityCache.getDecisionGrants(c, u.role_ids || [])),
       };
     const rows = await req.tenantDb((c) => service.listApprovals(c, req.query, viewer));
     // What the queue needs to ask the right question: is this the caller's own

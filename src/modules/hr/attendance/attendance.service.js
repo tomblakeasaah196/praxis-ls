@@ -10,6 +10,7 @@
  */
 "use strict";
 
+const decisions = require("../../../services/workflow/decisions");
 const { makeService } = require("../../../shared/crud/resource");
 const { logger } = require("../../../config/logger");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -1013,6 +1014,15 @@ module.exports = {
     });
     const entityRef = `attendance:${row.attendance_id}`;
     await emitEvent(client, { eventTypeKey: events.CLOCKED_IN, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null, payload: { within_geofence: geo.within, work_site_id: geo.work_site_id } });
+    // A punch held for a manager is a decision waiting: on the Approvals list
+    // and in Awaiting Me, and the managers told. Nobody was, so a held punch
+    // sat until somebody happened to open the attendance screen.
+    if (row.review_status === "PENDING") {
+      await decisions.open(client, {
+        entityRef, moduleKey: events.MODULE, label: "Held punch",
+        requestedBy: actor.user_id || null, url: "/hr/attendance",
+      });
+    }
     if (geo.within === false) {
       await emitEvent(client, { eventTypeKey: events.OFFSITE, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null, payload: { distance_m: geo.distance_m } });
     }
@@ -1355,6 +1365,8 @@ module.exports = {
       reviewed_at: new Date(),
     });
     const entityRef = `attendance:${id}`;
+    // Off the list; the employee told the outcome (with the reason for a refusal).
+    await decisions.settle(client, entityRef, { approved: decision === "APPROVED", actor, note });
     await emitEvent(client, {
       eventTypeKey: events.REVIEWED, moduleKey: events.MODULE, entityRef,
       actorUserId: actor.user_id || null,

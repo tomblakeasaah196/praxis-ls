@@ -77,10 +77,13 @@ async function tellHr(client, { row, typeName = null, actor = {} }) {
     const everyone = await notifRepo.recipientsWithPermission(client, MODULE, "approve");
     if (!everyone.length) return 0;
     // Whoever the chain just told ("Approval needed") is not told twice.
+    // user_role is identity data, in the live schema in TEST too.
+    const { identityPrefix } = require("../../../shared/db/identity-schema");
+    const idp = await identityPrefix(client);
     const { rows: chain } = await client.query(
       `SELECT DISTINCT ur.user_id
          FROM approval_task at
-         JOIN user_role ur ON ur.role_id = at.assigned_role_id
+         JOIN ${idp}user_role ur ON ur.role_id = at.assigned_role_id
         WHERE at.entity_ref = $1 AND at.status = 'PENDING'`,
       [entityRef],
     );
@@ -106,9 +109,10 @@ async function tellHr(client, { row, typeName = null, actor = {} }) {
       entityRef,
       category: categoryFor(EVENT),
       priority: "NORMAL",
-      // The queued delivery runs in THIS connection's environment: nothing
-      // from TEST may push or email anyone (notify-events.js).
-      ctx: { env: client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
+      // The approval push contract (high urgency, one banner per request, email
+      // when no device took it), and the queued delivery in THIS connection's
+      // environment (notify-approvals.delivery).
+      ...require("../../../services/workflow/notify-approvals").delivery(client, entityRef),
     });
   } catch (err) {
     logger.warn({ err }, "[leave] could not tell HR about a new request");

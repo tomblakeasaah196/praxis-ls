@@ -313,6 +313,31 @@ async function getUserScopeIds(client, userId) {
  * (roles, module) — a per-role-set key would be a third cache shape to
  * invalidate correctly, which is how stale RBAC happens.
  */
+/**
+ * Every "<module>:<action>" a set of roles may decide with, for the approvals a
+ * module decides on its own screen with a grant other than `approve` (a portal
+ * payment proof is `edit`, a dossier reconciliation `validate`). The Approvals
+ * list and Awaiting Me show such a row to holders of THAT grant, which is who
+ * the decision route lets through.
+ */
+async function getDecisionGrants(client, roleIds = []) {
+  if (!roleIds || !roleIds.length) return [];
+  const { rows } = await client.query(
+    `SELECT module_key, can_approve, can_update, can_validate, can_create, can_disburse
+       FROM permission WHERE role_id = ANY($1::uuid[])`,
+    [roleIds],
+  );
+  const out = new Set();
+  for (const r of rows) {
+    if (r.can_approve) out.add(`${r.module_key}:approve`);
+    if (r.can_update) out.add(`${r.module_key}:edit`);
+    if (r.can_validate) out.add(`${r.module_key}:validate`);
+    if (r.can_create) out.add(`${r.module_key}:create`);
+    if (r.can_disburse) out.add(`${r.module_key}:disburse`);
+  }
+  return [...out];
+}
+
 async function getApprovableModules(client, roleIds = []) {
   if (!roleIds || !roleIds.length) return [];
   const { rows } = await client.query(
@@ -592,6 +617,7 @@ async function invalidateGrants({ allTenants = false } = {}) {
 }
 
 module.exports = {
+  getDecisionGrants,
   getAuthUser,
   getGrants,
   getUserScopeIds,

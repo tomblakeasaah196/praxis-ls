@@ -309,3 +309,46 @@ describe("quiet hours: in-app only for the people named in silentFor (calls audi
     expect(mockSendToUser.mock.calls.map((c) => c[1].user_id)).toEqual(["u-1"]);
   });
 });
+
+describe("approvals: a quiet step, and a push that waits for the decision to be saved", () => {
+  test("inAppOnly writes the bell and sends nothing that reaches a phone or an inbox", async () => {
+    mockGetTenant.mockReturnValue("smartls");
+    mockResolveBySlug.mockResolvedValue({ slug: "smartls", db_name: "praxis_smartls" });
+    const row = await svc.notify(client, {
+      userId: "u-1", eventTypeKey: "approval.step", title: "Approval step done", category: "approvals", inAppOnly: true,
+    });
+    expect(row).toMatchObject({ notification_id: "n-1" });
+    expect(repo.insertForUser).toHaveBeenCalledTimes(1);
+    expect(mockEnqueue).not.toHaveBeenCalled();
+    expect(mockSendToUser).not.toHaveBeenCalled();
+    expect(mockEmailSend).not.toHaveBeenCalled();
+  });
+
+  test("inAppOnly never silences a security notice", async () => {
+    await svc.notify(client, {
+      userId: "u-1", eventTypeKey: "security.login.new_device", title: "New sign-in", category: "security", inAppOnly: true,
+    });
+    expect(mockSendToUser).toHaveBeenCalled();
+  });
+
+  test("confirmCommitted queues the push a moment later, carrying the row it must find", async () => {
+    mockGetTenant.mockReturnValue("smartls");
+    mockResolveBySlug.mockResolvedValue({ slug: "smartls", db_name: "praxis_smartls" });
+    await svc.notify(client, {
+      userId: "u-1", eventTypeKey: "approval.pending", title: "Approval needed", category: "approvals", confirmCommitted: true,
+    });
+    expect(mockEnqueue).toHaveBeenCalledTimes(1);
+    const [, , data, opts] = mockEnqueue.mock.calls[0];
+    expect(data.notification.confirmNotificationId).toBe("n-1");
+    expect(opts.delay).toBeGreaterThan(0);
+  });
+
+  test("without confirmCommitted nothing is delayed", async () => {
+    mockGetTenant.mockReturnValue("smartls");
+    mockResolveBySlug.mockResolvedValue({ slug: "smartls", db_name: "praxis_smartls" });
+    await svc.notify(client, { userId: "u-1", eventTypeKey: "comms.message_posted", title: "Msg" });
+    const [, , data, opts] = mockEnqueue.mock.calls[0];
+    expect(data.notification.confirmNotificationId).toBeNull();
+    expect(opts.delay).toBeUndefined();
+  });
+});

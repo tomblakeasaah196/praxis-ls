@@ -214,6 +214,8 @@ const PROCESSORS = [
   // quiet, but it would still read everything first.
   { name: "attendance-reminder", concurrency: 1, handler: require("./handlers/attendance-reminder") },
   { name: "attendance-reminder-scheduler", concurrency: 1, handler: require("./handlers/attendance-reminder-scheduler") },
+  { name: "approval-reminder", concurrency: 1, handler: require("./handlers/approval-reminder") },
+  { name: "approval-reminder-scheduler", concurrency: 1, handler: require("./handlers/approval-reminder-scheduler") },
   // Contract term + probation warnings (MOD-12, 0700). concurrency 1: two
   // passes over one tenant would each emit the warning before the other's
   // event landed to suppress it, and the point of the dedupe is that a manager
@@ -825,6 +827,21 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ every: clockReminderEvery }, "clock reminder scheduler registered");
+  }
+
+  // Approval reminders (15190): 24 hours to whoever can decide, 48 hours to the
+  // CEO, each once per approval. An interval, so the promise holds to within a
+  // quarter of an hour whatever time the approval opened.
+  const approvalReminderEvery = config.APPROVAL_REMINDER_EVERY_MS;
+  if (!approvalReminderEvery) {
+    logger.info("approval reminder sweep disabled (APPROVAL_REMINDER_EVERY_MS=0)");
+  } else {
+    await enqueue("approval-reminder-scheduler", "tick", {}, {
+      repeat: { every: approvalReminderEvery },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ every: approvalReminderEvery }, "approval reminder scheduler registered");
   }
 
   // Contract term + probation warnings (MOD-12, 0700). 07:00 local — these are

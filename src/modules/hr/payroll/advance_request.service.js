@@ -33,6 +33,8 @@
  * not a second signature on the employee's undertaking.
  */
 "use strict";
+const decisions = require("../../../services/workflow/decisions");
+const { delivery: approvalDelivery } = require("../../../services/workflow/notify-approvals");
 const repo = require("./advance_request.repo");
 const advances = require("./salary_advance.service");
 const doc = require("./advance_request.document");
@@ -99,6 +101,9 @@ async function tellHr(client, r) {
       body: `${Number(r.amount).toLocaleString("fr-FR")} ${r.currency || "XAF"} over ${r.instalments} month${Number(r.instalments) === 1 ? "" : "s"}, signed. It needs your approval.`,
       entityRef: ref(r.salary_advance_request_id),
       url: "/hr/payroll?tab=deductions",
+      // The approval push contract: high urgency, one banner per request,
+      // email when no device took it (notify-approvals.delivery).
+      ...approvalDelivery(client, ref(r.salary_advance_request_id)),
     });
   } catch (err) {
     logger.warn({ err: err && err.message, request_id: r.salary_advance_request_id }, "advance request: HR could not be notified");
@@ -119,6 +124,7 @@ async function tellEmployee(client, r, { eventTypeKey, title, body }) {
       body,
       entityRef: ref(r.salary_advance_request_id),
       url: "/workspace/my-hr?tab=pay",
+      ...approvalDelivery(client, ref(r.salary_advance_request_id)),
     });
   } catch (err) {
     logger.warn({ err: err && err.message, request_id: r.salary_advance_request_id }, "advance request: the employee could not be notified");
@@ -272,6 +278,12 @@ async function signMine(client, { id, marks = null, addNameStamp = false, proof,
       eventTypeKey: EVENTS.REQUESTED, moduleKey: MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
       payload: { amount: Number(r.amount), instalments: r.instalments },
     });
+    // On the Approvals list and in Awaiting Me until HR decides it. HR is told
+    // by tellHr below, after the commit, in this module's own words.
+    await decisions.open(client, {
+      entityRef: ref(id), moduleKey: MODULE, label: "Salary advance request",
+      requestedBy: actor.user_id || null, amountXaf: Number(r.amount) || null, notify: false,
+    });
     await audit(client, {
       actorUserId: await resolveActorId(client, actor.user_id), action: EVENTS.REQUESTED, moduleKey: MODULE,
       entityRef: ref(id), before: { status: r.status }, after: { status: "REQUESTED" },
@@ -290,6 +302,7 @@ async function cancelMine(client, { id, actor = {} }) {
     const moved = await repo.transition(client, id, { from: OPEN, patch: { status: "CANCELLED" } });
     if (!moved) throw new AppError("INVALID_TRANSITION", "HR decided this request while you were withdrawing it", 409);
     if (r.status === "REQUESTED") await voidAgreement(client, id, { actor, reason: "Withdrawn by the employee" });
+    await decisions.cancel(client, ref(id));
     await audit(client, {
       actorUserId: await resolveActorId(client, actor.user_id), action: EVENTS.CANCELLED, moduleKey: MODULE,
       entityRef: ref(id), before: { status: r.status }, after: { status: "CANCELLED" },
@@ -368,6 +381,8 @@ async function approve(client, { id, actor = {} }) {
       eventTypeKey: EVENTS.APPROVED, moduleKey: MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
       payload: { salary_advance_id: plan.salary_advance_id },
     });
+    // Off the Approvals list. The employee is told by tellEmployee below.
+    await decisions.settle(client, ref(id), { approved: true, actor, notifyRequester: false });
     await audit(client, {
       actorUserId: decidedBy, action: EVENTS.APPROVED, moduleKey: MODULE, entityRef: ref(id),
       before: { status: "REQUESTED" }, after: { status: "APPROVED", salary_advance_id: plan.salary_advance_id },
@@ -403,6 +418,7 @@ async function decline(client, { id, reason, actor = {} }) {
       eventTypeKey: EVENTS.DECLINED, moduleKey: MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
       payload: { reason: why },
     });
+    await decisions.settle(client, ref(id), { approved: false, actor, note: why, notifyRequester: false });
     await audit(client, {
       actorUserId: decidedBy, action: EVENTS.DECLINED, moduleKey: MODULE, entityRef: ref(id),
       before: { status: r.status }, after: { status: "DECLINED", decline_reason: why },

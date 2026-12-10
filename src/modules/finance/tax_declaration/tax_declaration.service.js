@@ -11,6 +11,7 @@ const { incomeStatement, balanceSheet } = require("../financial_statement/financ
 const rules = require("./tax_declaration.rules");
 const repo = require("./tax_declaration.repo");
 const events = require("./tax_declaration.events");
+const decisions = require("../../../services/workflow/decisions");
 const payrollRepo = require("../../hr/payroll/payroll.repo");
 const { getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit } = require("../../../shared/events/emit");
@@ -114,6 +115,13 @@ async function fileDeclaration(client, { entityId, kind, periodCode, from, to, d
   const amount_due = amountDueFor(kind, dataset);
   const row = await repo.upsertDeclaration(client, { entity_id: entityId, kind, period_code: periodCode, computed_dataset: dataset, amount_due, status: "COMPUTED", due_on: dueOn });
   await emitEvent(client, { eventTypeKey: "tax_declaration.computed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + row.tax_declaration_id, actorUserId: actor.user_id || null });
+  // A computed declaration waits on an approver: on the Approvals list and in
+  // Awaiting Me, and the approvers told. A recompute keeps the one task.
+  await decisions.open(client, {
+    entityRef: "tax_declaration:" + row.tax_declaration_id, moduleKey: events.MODULE,
+    label: "Tax declaration", requestedBy: actor.user_id || null,
+    amountXaf: Number(row.amount_due) || null,
+  });
   await audit(client, { actorUserId: actor.user_id || null, action: "tax_declaration.computed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + row.tax_declaration_id, after: row });
   return row;
 }
@@ -135,6 +143,7 @@ async function approveDeclarationCore(client, { id, actor = {} }) {
   if (!before) throw new AppError("NOT_FOUND", "Tax declaration not found", 404);
   if (before.status !== "COMPUTED") throw new AppError("BAD_STATE", "Only a COMPUTED declaration can be approved (was " + before.status + ")", 409);
   const row = await repo.setStatus(client, id, { status: "APPROVED" });
+  await decisions.settle(client, "tax_declaration:" + id, { approved: true, actor });
   await audit(client, { actorUserId: actor.user_id || null, action: "tax_declaration.approved", moduleKey: events.MODULE, entityRef: "tax_declaration:" + id, before, after: row });
   return row;
 }
@@ -147,6 +156,8 @@ async function submitDeclaration(client, { id, filedRef = null, actor = {} }) {
     throw new AppError("BAD_STATE", "Only a COMPUTED/APPROVED declaration can be filed (was " + before.status + ")", 409);
   }
   const row = await repo.setStatus(client, id, { status: "FILED", filed_on: new Date().toISOString().slice(0, 10), filed_ref: filedRef });
+  // Filed straight from Computed is decided too: nothing about it waits.
+  await decisions.settle(client, "tax_declaration:" + id, { approved: true, actor });
   await emitEvent(client, { eventTypeKey: "tax_declaration.filed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + id, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: "tax_declaration.filed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + id, before, after: row });
   return row;

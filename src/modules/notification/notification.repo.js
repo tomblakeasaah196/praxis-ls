@@ -206,28 +206,55 @@ const PERMISSION_COLUMN = {
   edit: "can_update", update: "can_update",
   delete: "can_delete",
   approve: "can_approve",
+  validate: "can_validate",
 };
 /** Active users whose roles grant `action` permission on `moduleKey` — i.e. the
  *  people entitled to that action, who should be told when it happens. */
 async function recipientsWithPermission(client, moduleKey, action = "view") {
   if (!moduleKey) return [];
   const col = PERMISSION_COLUMN[action] || "can_read";
+  // People, roles and grants are identity data, in the live schema whatever
+  // mode the request runs in: on a TEST client the unqualified tables are the
+  // sandbox's empty copies, and everyone told "by permission" in TEST was
+  // nobody (the same trap roleRecipients fell into, APR-02).
+  const { identityPrefix } = require("../../shared/db/identity-schema");
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT DISTINCT u.user_id
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN permission p  ON p.role_id  = ur.role_id
+       FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
+       JOIN ${id}permission p  ON p.role_id  = ur.role_id
       WHERE u.status = 'ACTIVE' AND p.module_key = $1 AND p.${col} = true`,
     [moduleKey],
   );
   return rows.map((r) => r.user_id);
 }
 
-/** The user who first triggered an entity's event chain — used as the
- *  "requester" to notify when their item is approved/rejected. Earliest
- *  event_log actor for the entity_ref, or null. */
+/** The person who asked for a decision on this record: told when it is
+ *  approved or rejected, and kept from deciding it (maker-checker). A record
+ *  with several chains in turn (a cash request: requested, then validated,
+ *  then approved) has ONE requester, the person who asked the first time:
+ *  the approver whose decision opened the next leg did not ask for it.
+ *
+ *  The approval itself says, since 15190 (`approval_task.requested_by`, set
+ *  from whoever submitted when the chain opened). Before that the answer was
+ *  the earliest attributed event_log actor, which is still the fallback for a
+ *  record with no approval yet, or one raised before the column existed.
+ *  Migrations run before the app starts, so the column is there on every
+ *  tenant the code serves; the catch is for repository doubles in tests. */
 async function requesterFor(client, entityRef) {
   if (!entityRef) return null;
+  try {
+    const own = await client.query(
+      `SELECT requested_by FROM approval_task
+        WHERE entity_ref = $1 AND requested_by IS NOT NULL
+        ORDER BY created_at ASC LIMIT 1`,
+      [entityRef],
+    );
+    if (own && own.rows && own.rows[0] && own.rows[0].requested_by) return own.rows[0].requested_by;
+  } catch {
+    /* @silent:storage no requested_by column yet (pre-15190): the event log answers. */
+  }
   const { rows } = await client.query(
     `SELECT actor_user_id FROM event_log
       WHERE entity_ref = $1 AND actor_user_id IS NOT NULL

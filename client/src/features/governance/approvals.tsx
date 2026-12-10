@@ -45,6 +45,11 @@ type ApprovalTask = {
   raised_by_me?: boolean | null;
   can_override?: boolean | null;
   assigned_to_me?: boolean | null;
+  /** Decided on the record's own screen (a salary advance, a held punch): on
+   *  the list so nobody misses it, opened rather than decided here. */
+  decided_on_record?: boolean | null;
+  /** Where Open goes when the record's type has no page of its own. */
+  open_url?: string | null;
 };
 const LEAVE_KIND: Record<string, string> = {
   leave: "Leave",
@@ -135,7 +140,9 @@ export function ApprovalsPage() {
       key: "stage",
       label: "Stage",
       render: (r) =>
-        r.step_kind ? (
+        r.decided_on_record ? (
+          <Pill tone="blue">{tr("On Its Screen")}</Pill>
+        ) : r.step_kind ? (
           <span className="flex flex-wrap items-center gap-1.5">
             <Pill tone="blue">
               {tr(enumLabel(r.step_kind))}
@@ -171,6 +178,22 @@ export function ApprovalsPage() {
       label: "",
       render: (r) => {
         const id = idOf(r);
+        // Decided where its evidence and rules are (owner, 10/12/2026): the row
+        // opens the record. AccessLink draws nothing for someone who cannot.
+        if (r.decided_on_record) {
+          const target = r.open_url ? { url: r.open_url } : entityRoute.linkFor(r.entity_ref ?? null);
+          if (!target) return null;
+          return (
+            <RowActions>
+              <AccessLink
+                to={target.url}
+                className="btn-surface inline-flex h-8 items-center rounded-lg px-3 text-[13px] no-underline"
+              >
+                {tr("Open")}
+              </AccessLink>
+            </RowActions>
+          );
+        }
         // A step the chain gave this person by name (their report's line
         // manager) is theirs whatever their grants; the server agrees.
         if (!r.assigned_to_me && !can("approve", r.module_key || "MOD-67")) return null;
@@ -213,7 +236,7 @@ export function ApprovalsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Approvals")}
-        description="Items routed to you by workflow, waiting on your validation or approval."
+        description="Everything waiting on your decision: approval chains, decided here, and requests decided on their own screen, which Open takes you to."
       />
       <HubTabs />
       <KpiRow>
@@ -224,7 +247,7 @@ export function ApprovalsPage() {
         />
         <KpiTile
           label="To Approve"
-          value={num(list.filter((r) => r.step_kind === "APPROVE").length)}
+          value={num(list.filter((r) => r.step_kind === "APPROVE" || r.decided_on_record).length)}
         />
       </KpiRow>
       {actError && (

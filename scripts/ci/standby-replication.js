@@ -70,12 +70,23 @@ async function waitInStep(dbs, { minutes = 15, quiet = false } = {}) {
   const until = Date.now() + minutes * 60_000;
   for (;;) {
     const states = [];
+    const absent = [];
     let allGood = true;
     for (const db of dbs) {
       const s = await agent.measure(db);
       if (s.subscribed && s.tablesReady === s.tablesTotal) {
         const gaps = await agent.pickUpNewTables(db);
-        if (gaps.absent.length) throw new Error(`${db}: tables missing on the copy: ${gaps.absent.join(", ")}`);
+        // A table published on main and not yet on the copy is one whose
+        // CREATE is still on its way down the stream: step 3 ends with the
+        // sandbox pass, so the last table it creates is checked milliseconds
+        // after it was made. That is "not caught up yet", like lag, and only
+        // a failure if it is still missing when the step's time runs out.
+        // (Thrown at once, it failed PRs on whichever table came last, and
+        // passed main only when the stream happened to be quick.)
+        if (gaps.absent.length) {
+          allGood = false;
+          absent.push(`${db}: ${gaps.absent.join(", ")}`);
+        }
         if (gaps.toAdd.length) allGood = false;
         if (s.deferred) {
           const d = await agent.applyDeferred(db);
@@ -88,7 +99,10 @@ async function waitInStep(dbs, { minutes = 15, quiet = false } = {}) {
     }
     if (!quiet) say(states.join("; "));
     if (allGood) return;
-    if (Date.now() > until) throw new Error(`the copy did not reach step within ${minutes} minutes: ${states.join("; ")}`);
+    if (Date.now() > until) {
+      if (absent.length) throw new Error(`tables missing on the copy after ${minutes} minutes: ${absent.join("; ")}`);
+      throw new Error(`the copy did not reach step within ${minutes} minutes: ${states.join("; ")}`);
+    }
     await sleep(5000);
   }
 }

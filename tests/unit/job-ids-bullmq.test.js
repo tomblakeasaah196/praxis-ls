@@ -52,6 +52,32 @@ describe("the clock reminder scheduler", () => {
   });
 });
 
+describe("the approval reminder scheduler", () => {
+  it("enqueues one sweep per tenant environment, TEST included, with ids BullMQ accepts", async () => {
+    jest.resetModules();
+    const calls = [];
+    jest.doMock("../../src/services/tenant/registry.service", () => ({
+      listActiveTenants: async () => [{ db_name: "tenant_smartls", sandbox_schema: "sandbox" }, { db_name: "tenant_other" }],
+    }));
+    jest.doMock("../../src/jobs/queue-producer", () => ({
+      enqueue: async (queue, name, data, opts) => calls.push({ queue, name, data, opts }),
+    }));
+    const scheduler = require("../../src/jobs/handlers/approval-reminder-scheduler");
+    await scheduler();
+    expect(calls.map((c) => `${c.data.tenantMeta.db_name}/${c.data.env}`)).toEqual([
+      "tenant_smartls/live", "tenant_smartls/sandbox", "tenant_other/live",
+    ]);
+    for (const c of calls) {
+      expect(c.queue).toBe("approval-reminder");
+      expect(c.opts.attempts).toBe(1);
+      expect(() => validate(c.opts.jobId)).not.toThrow();
+    }
+    expect(new Set(calls.map((c) => c.opts.jobId)).size).toBe(3);
+    jest.dontMock("../../src/services/tenant/registry.service");
+    jest.dontMock("../../src/jobs/queue-producer");
+  });
+});
+
 describe("every jobId template under src/jobs", () => {
   const root = path.resolve(__dirname, "../../src/jobs");
   const files = [];
