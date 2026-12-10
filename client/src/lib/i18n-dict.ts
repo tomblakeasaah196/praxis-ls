@@ -5612,6 +5612,14 @@ export const en = {
     "No activity yet": "No activity yet",
     "Nothing opened yet": "Nothing opened yet",
     "PDF, image, text or Office file · up to 25 MB": "PDF, image, text or Office file · up to 25 MB",
+    // ── The preview window (components/vault-preview-dialog.tsx, DOC-05) ──
+    "Preparing the preview…": "Preparing the preview…",
+    "This file is too large to preview. Use Download to open it.": "This file is too large to preview. Use Download to open it.",
+    "The preview is busy. Try again in a minute, or use Download.": "The preview is busy. Try again in a minute, or use Download.",
+    "This file type can't be shown here. Use Download to open it.": "This file type can't be shown here. Use Download to open it.",
+    "Only the start of this sheet is shown, and the layout is approximate. Download for the original.":
+      "Only the start of this sheet is shown, and the layout is approximate. Download for the original.",
+    "Layout is approximate here. Download for the original.": "Layout is approximate here. Download for the original.",
 
     // ── The verification portal card (vault hub) ──────────────────────────
     // The portal itself lives on the tenant's public website (public-web);
@@ -12325,6 +12333,18 @@ export const fr: Dict = {
     "No activity yet": "Aucune activité pour l’instant",
     "Nothing opened yet": "Rien d’ouvert pour l’instant",
     "PDF, image, text or Office file · up to 25 MB": "PDF, image, texte ou fichier Office · 25 Mo maximum",
+    // ── The preview window (components/vault-preview-dialog.tsx, DOC-05) ──
+    "Preparing the preview…": "Préparation de l’aperçu…",
+    "This file is too large to preview. Use Download to open it.":
+      "Ce fichier est trop volumineux pour l’aperçu. Utilisez Télécharger pour l’ouvrir.",
+    "The preview is busy. Try again in a minute, or use Download.":
+      "L’aperçu est occupé. Réessayez dans une minute, ou utilisez Télécharger.",
+    "This file type can't be shown here. Use Download to open it.":
+      "Ce type de fichier ne peut pas être affiché ici. Utilisez Télécharger pour l’ouvrir.",
+    "Only the start of this sheet is shown, and the layout is approximate. Download for the original.":
+      "Seul le début de cette feuille est affiché, et la mise en page est approximative. Téléchargez l’original.",
+    "Layout is approximate here. Download for the original.":
+      "La mise en page est approximative ici. Téléchargez l’original.",
 
     // ── The verification portal card (vault hub) ──────────────────────────
     "Verification Portal": "Portail de vérification",

@@ -9,6 +9,7 @@ const COST_PROOF_TYPES = [
 const path = require("path");
 const service = require("./document_vault.service");
 const library = require("./document_vault.library");
+const preview = require("./document_vault.preview");
 const { DOC_TYPES } = require("./document_vault.types");
 const outbox = require("./attachment_outbox.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
@@ -203,6 +204,35 @@ module.exports = {
     try {
       await req.tenantDb((c) =>
         service.recordAccess(c, { docId: req.params.id, userId: req.user && req.user.user_id, action: req.query.as === "download" ? "DOWNLOADED" : "OPENED" }));
+    } catch (err) {
+      logger.warn({ err, doc_id: req.params.id }, "[document_vault] access not recorded");
+    }
+  }),
+
+  // What the preview window shows (DOC-05, document_vault.preview.js): the
+  // file itself when the browser draws it, an Office file converted to PDF on
+  // this server, or JSON saying it is a light HTML preview or a download. The
+  // route has run the same access check as download. Logged as OPENED, as the
+  // viewers' `?as=open` download always was.
+  preview: asyncHandler(async (req, res) => {
+    const doc = await req.tenantDb((c) => preview.loadDocument(c, req.params.id));
+    if (!doc) throw new AppError("NOT_FOUND", "Document not found", 404);
+    const out = await preview.previewDocument(doc, { slug: req.tenant && req.tenant.slug });
+    res.setHeader("X-Praxis-Preview", out.kind);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    if (out.kind === "native" || out.kind === "pdf") {
+      const meta = fileMeta(doc);
+      const name = out.kind === "pdf" ? meta.filename.replace(/\.[A-Za-z0-9]{1,8}$/, ".pdf") : meta.filename;
+      res.setHeader("Content-Type", out.kind === "pdf" ? "application/pdf" : out.contentType);
+      res.setHeader("Content-Disposition", `inline; filename="${name}"`);
+      res.send(out.buffer);
+    } else {
+      res.json({ data: { kind: out.kind, html: out.html, truncated: out.truncated, reason: out.reason } });
+    }
+    try {
+      await req.tenantDb((c) =>
+        service.recordAccess(c, { docId: req.params.id, userId: req.user && req.user.user_id, action: "OPENED" }));
     } catch (err) {
       logger.warn({ err, doc_id: req.params.id }, "[document_vault] access not recorded");
     }

@@ -108,6 +108,60 @@ export async function downloadVaultDoc(id: string, filename: string): Promise<vo
 }
 
 /**
+ * What the preview window shows for a vaulted document (DOC-05). The server
+ * decides, because only it knows what the stored bytes are and only it has
+ * LibreOffice (document_vault.preview.js):
+ *
+ *   file      bytes the browser draws: the stored PDF, image or text, or an
+ *             Office file converted to PDF on the server;
+ *   html      the light preview of a Word file or a sheet, already sanitised;
+ *             shown in a sandboxed frame, its layout approximate;
+ *   download  nothing to show; `reason` says why.
+ */
+export type VaultPreview =
+  | { kind: "file"; blob: Blob; converted: boolean }
+  | { kind: "html"; html: string; truncated: boolean }
+  | { kind: "download"; reason: string };
+
+export async function fetchVaultPreview(id: string): Promise<VaultPreview> {
+  const token = tokenStore.getAccess();
+  const res = await fetch(`/api/tenant/documents/${id}/preview`, {
+    headers: {
+      "X-Praxis-Env": tokenStore.getEnv(),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!res.ok) {
+    let message =
+      res.status === 409
+        ? "This document hasn't been rendered yet."
+        : res.status === 404
+          ? "That file is no longer in the vault."
+          : "The preview could not be opened.";
+    // A 422 carries the one sentence the server wrote for it ("This file
+    // could not be read.") and a 403 says whose grant it needs.
+    if (res.status === 422 || res.status === 403) {
+      try {
+        const body = await res.json();
+        if (body?.error?.message) message = String(body.error.message);
+      } catch {
+        /* @silent:parse not JSON: keep the generic sentence */
+      }
+    }
+    throw new ApiError("PREVIEW_FAILED", message, res.status);
+  }
+  const kind = res.headers.get("X-Praxis-Preview");
+  if (kind === "html" || kind === "download") {
+    const body = (await res.json()) as { data?: { html?: string; truncated?: boolean; reason?: string } };
+    const data = body.data ?? {};
+    return kind === "html"
+      ? { kind: "html", html: String(data.html ?? ""), truncated: Boolean(data.truncated) }
+      : { kind: "download", reason: String(data.reason ?? "type") };
+  }
+  return { kind: "file", blob: await res.blob(), converted: kind === "pdf" };
+}
+
+/**
  * Shared auth-gated fetch of a vaulted document's bytes. `as` tells the
  * library's activity log what the person did: looked at it (every viewer) or
  * pressed Download.

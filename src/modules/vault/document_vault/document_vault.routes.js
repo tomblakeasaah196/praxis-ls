@@ -69,6 +69,9 @@ router.get("/types", requirePermission(MODULE, "view"), controller.types);
 router.get("/:id/versions", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.versions);
 router.get("/:id", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.get);
 router.get("/:id/download", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.download);
+// The preview window (DOC-05): the same two checks as download, because a
+// preview IS the file. An Office file comes back as a PDF converted here.
+router.get("/:id/preview", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.preview);
 // Writes: upload a document and soft-delete (archive).
 //
 // `singleFile` must run BEFORE the validator: multipart bodies are parsed by

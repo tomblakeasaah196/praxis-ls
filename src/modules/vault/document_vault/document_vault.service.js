@@ -23,6 +23,10 @@ const EXT = {
   "application/vnd.ms-excel": "xls",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  // DOC-05: PowerPoint is previewed now, so it keeps its extension instead of
+  // being stored as `.bin`.
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/vnd.ms-powerpoint": "ppt",
   // A client's voice note in the portal chat (14170). The chat sniffs these
   // itself; here they only choose the stored extension.
   "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/aac": "aac",
