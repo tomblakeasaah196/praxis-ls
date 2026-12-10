@@ -67,6 +67,20 @@ async function timezoneOf(client) {
   return "Africa/Douala";
 }
 
+/**
+ * Does this company charge for lateness and absence at all?
+ *
+ * ONE switch, above the house rules, because some companies do not deduct and
+ * must not be forced to: an employer who switches it off keeps every rule
+ * written and every past charge as it was; only days reconciled from now on
+ * stop costing money. It ships OFF, so a setting nobody has written reads as
+ * "no charges" and nothing is charged until HR turns it on.
+ */
+async function chargesEnabled(client) {
+  const v = await getSetting(client, "hr", "attendance_charges", null);
+  return !!(v && v.enabled === true);
+}
+
 /** The active rule of a kind, or null. First by code, so the choice is stable. */
 async function activeRule(client, kind) {
   const { rows } = await client.query(
@@ -96,13 +110,16 @@ function workingDaysInMonth(year, month, decide) {
  *              still in progress has no absences, only people who have not
  *              arrived yet, and charging them at 09:00 would be nonsense.
  */
-async function reconcileDate(client, { date = null, actor = {}, employeeIds = null } = {}) {
+async function reconcileDate(client, { date = null, actor = {}, employeeIds = null, quiet = false } = {}) {
   const timeZone = await timezoneOf(client);
   const day = date || defaultDate(timeZone);
-  const [latenessRule, absenceRule] = await Promise.all([
-    activeRule(client, "LATENESS"),
-    activeRule(client, "ABSENCE"),
-  ]);
+  // The company-wide switch (owner decision, 10 Dec 2026). Off, no house rule
+  // is applied to a day: it still reads Late or Absent with the minutes, but
+  // costs nothing and raises no query about a charge that does not exist.
+  const charging = await chargesEnabled(client);
+  const [latenessRule, absenceRule] = charging
+    ? await Promise.all([activeRule(client, "LATENESS"), activeRule(client, "ABSENCE")])
+    : [null, null];
 
   const parsed = leaveRules.parseDate(day);
   if (!parsed) throw new Error(`reconcileDate: unusable date ${day}`);
@@ -248,7 +265,9 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
     }
   }
 
-  await audit(client, {
+  // A punch refreshes its own person's day (quiet): the punch is already in
+  // the ledger, and a second entry per clock-in would be noise nobody reads.
+  if (!quiet) await audit(client, {
     actorUserId: actorId,
     action: "attendance.reconciled",
     moduleKey: MODULE,
@@ -543,4 +562,4 @@ async function chargesFor(client, { from, to }) {
   return rows;
 }
 
-module.exports = { reconcileDate, missingDates, correctDay, setJustified, daysFor, chargesFor, workingDaysInMonth, timezoneOf, DAYS_LIMIT, MAX_EMPLOYEE_IDS };
+module.exports = { chargesEnabled, reconcileDate, missingDates, correctDay, setJustified, daysFor, chargesFor, workingDaysInMonth, timezoneOf, DAYS_LIMIT, MAX_EMPLOYEE_IDS };

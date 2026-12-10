@@ -618,6 +618,10 @@ const Schema = z.object({
   // picker implies. Set to 0 to disable the sweep — tasks and events still
   // work, they simply never announce themselves.
   WORKSPACE_REMINDER_EVERY_MS: z.coerce.number().int().min(0).default(60000),
+  // Clock reminders and the automatic clock-out (MOD-14, 15120). An interval for
+  // the same reason: a start time is promised to the minute. 0 disables the
+  // sweep, so nobody is reminded and no shift is closed automatically.
+  ATTENDANCE_REMINDER_EVERY_MS: z.coerce.number().int().min(0).default(60000),
   // Régie d'avance aging (KB §6.8 step 4): reclassify advances past their
   // policy window from 581 to a receivable on the holder (4211). 06:00 UTC —
   // it POSTS to the ledger, so it runs before the working day starts rather

@@ -52,6 +52,13 @@ export default tseslint.config(
       // Shares the client's rule implementation — see the index.cjs note on why
       // a second copy of a gate is a gate that drifts.
       "praxis/no-raw-upload": "error",
+
+      /**
+       * ONE ON/OFF SWITCH. A hand-rolled one drew its knob outside its track on
+       * AI Control; use <Switch> from components/ui/switch. See
+       * client/eslint-local-rules/no-hand-rolled-switch.cjs.
+       */
+      "praxis/no-hand-rolled-switch": "error",
     },
   },
   // THE BAN IS NOT TYPESCRIPT-ONLY.

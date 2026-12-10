@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (820)
+## All codes (821)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -345,6 +345,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_QTY` | 422 | 3× | — |
 | `INVALID_RESET_TOKEN` | 400 | 1× | — |
 | `INVALID_ROTATION` | 422 | 1× | — |
+| `INVALID_SNOOZE` | 422 | 1× | — |
 | `INVALID_SORT` | — | 2× | — |
 | `INVALID_STATE` | 422 | 1× | — |
 | `INVALID_SUBSCRIPTION` | 422 | 2× | — |
@@ -518,7 +519,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_NETWORK` | 422 | 2× | — |
 | `NO_ONE_IN_SCOPE` | 422 | 1× | — |
 | `NO_OPEN_PERIOD` | 422 | 1× | — |
-| `NO_OPEN_SHIFT` | 404 | 1× | — |
+| `NO_OPEN_SHIFT` | 404, 409 | 2× | — |
 | `NO_ORIGIN` | 422 | 1× | — |
 | `NO_OWNER` | 422 | 1× | — |
 | `NO_PARENT` | 422 | 1× | — |
