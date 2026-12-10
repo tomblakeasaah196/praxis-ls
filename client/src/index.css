@@ -740,6 +740,15 @@
     background: rgb(var(--brand-blue) / 0.12);
   }
 
+  /* A checked ground behind a seal or a mark, so a transparent background
+     reads as transparent instead of as white (SIG-01). Two surface tokens, so
+     it follows the theme and the tenant's palette. */
+  .seal-checker {
+    background-color: var(--card);
+    background-image: conic-gradient(var(--muted) 25%, var(--card) 0 50%, var(--muted) 0 75%, var(--card) 0);
+    background-size: 12px 12px;
+  }
+
   /* Filter chips (Lovable) — surface pill, orange-tinted when active. Tint
      tracks --primary via color-mix so tenant re-branding recolours them. */
   .chips {

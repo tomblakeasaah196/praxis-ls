@@ -248,14 +248,51 @@ function SealUpload({
     }
   }
 
-  const preview = item?.previewUrl || company.seal?.image || null;
+  // SIG-01: a picked seal is shown twice before it is saved, as uploaded and
+  // as it will be saved (background removed by the server, colours as
+  // scanned), on a checked ground so the transparency can be seen.
+  // Asked once the engine has prepared the file, so the bytes previewed are
+  // the bytes Save will send.
+  const pickedFile = item && item.state !== "success" ? item.prepared : null;
+  const cleaned = useQuery({
+    queryKey: ["my-signature", "seal-preview", company.entity_id, item?.id ?? null],
+    queryFn: ({ signal }) => api.previewSeal(company.entity_id, pickedFile as File, signal),
+    enabled: Boolean(pickedFile),
+    staleTime: Infinity,
+    retry: false,
+  });
+  const alt = `${tr("Company Seal")} ${company.legal_name}`;
+  const current = company.seal?.image || null;
   return (
     <div className="flex flex-col gap-2">
-      {preview ? (
-        <img src={preview} alt={`${tr("Company Seal")} ${company.legal_name}`} className="h-24 w-24 rounded-md border bg-background object-contain p-1" />
+      {item && item.state !== "success" && item.previewUrl ? (
+        <div className="flex flex-wrap gap-3">
+          <figure className="flex flex-col gap-1">
+            <img src={item.previewUrl} alt={alt} className="h-24 w-24 rounded-md border bg-background object-contain p-1" />
+            <figcaption className="micro">{tr("As Uploaded")}</figcaption>
+          </figure>
+          <figure className="flex flex-col gap-1">
+            {cleaned.data ? (
+              <img src={cleaned.data.image} alt={alt} className="seal-checker h-24 w-24 rounded-md border object-contain p-1" />
+            ) : (
+              <div className="seal-checker flex h-24 w-24 items-center justify-center rounded-md border" role="status">
+                <span className="micro">{cleaned.isError ? "" : tr("Preparing…")}</span>
+              </div>
+            )}
+            <figcaption className="micro">{tr("Will Be Saved As")}</figcaption>
+          </figure>
+        </div>
+      ) : current ? (
+        <img src={current} alt={alt} className="seal-checker h-24 w-24 rounded-md border object-contain p-1" />
       ) : (
         <p className="text-sm text-muted-foreground">{tr("No seal yet.")}</p>
       )}
+      {cleaned.data && !cleaned.data.background_removed && (
+        <Callout tone="warn">
+          {tr("The background is not one plain colour, so it will be kept. Scan the stamp on white paper to print it without one.")}
+        </Callout>
+      )}
+      {cleaned.isError && <Callout tone="bad">{message(cleaned.error)}</Callout>}
       {item && item.state !== "idle" && <UploadProgress state={item.state} percent={item.percent} error={item.error} />}
       <div className="flex flex-wrap gap-2">
         <FilePicker
@@ -355,9 +392,11 @@ function CompanySeals({ userId, confirmSign }: { userId: string; confirmSign: Re
       ) : (
         <div className="flex flex-col divide-y">
           {board.data.companies.map((c) => (
-            <section key={c.entity_id} className="grid gap-4 py-4 first:pt-0 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+            <section key={c.entity_id} className="grid gap-4 py-4 first:pt-0 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
               <div className="flex min-w-0 flex-col gap-2">
-                <h3 className="truncate font-medium">{c.legal_name}</h3>
+                {/* The full legal name, wrapped: a group's companies often share
+                    their first words, so a cut-off name is a guess (SIG-02). */}
+                <h3 className="font-medium [overflow-wrap:anywhere]">{c.legal_name}</h3>
                 <SealUpload company={c} userId={userId} confirmSign={confirmSign} onChanged={refresh} />
               </div>
               <SealHolders company={c} people={board.data.people} onChanged={refresh} />

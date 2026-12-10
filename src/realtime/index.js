@@ -28,6 +28,10 @@
 const jwt = require("jsonwebtoken");
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
+const appBuild = require("../shared/http/app-build");
+// Long enough for the other replicas' sockets to have reconnected after a
+// rolling restart, short enough to stay inside the owner's 5 to 10 seconds.
+const ANNOUNCE_DELAY_MS = 3000;
 const registry = require("../services/tenant/registry.service");
 const identityCache = require("../shared/cache/identity-cache");
 const { envFor } = require("../middleware/tenant-context");
@@ -207,8 +211,31 @@ function initSocket(httpServer) {
 
   io.use(authenticate);
 
+  // APP-01: and once, a few seconds after this process starts, to EVERY
+  // connected app, through the redis adapter, so an app still held by another
+  // process hears of the release too. Unref'd: it must never hold a shutdown.
+  const announced = appBuild.currentBuild();
+  if (announced) {
+    const t = setTimeout(() => {
+      try {
+        if (io) io.emit("app:build", { build: announced });
+      } catch (err) {
+        logger.warn({ err }, "could not announce the app build");
+      }
+    }, ANNOUNCE_DELAY_MS);
+    if (typeof t.unref === "function") t.unref();
+  }
+
   io.on("connection", (socket) => {
     const { tenantSlug, userId, tenant } = socket.data;
+
+    // APP-01: which build this server serves. Every app reconnects within
+    // seconds of a deploy (the old process is gone), so this is how an open
+    // app learns of a release without waiting for its five-minute poll. The
+    // app compares it with its own and, when they differ, asks its service
+    // worker to fetch the new build; the banner follows. Nothing reloads.
+    const build = appBuild.currentBuild();
+    if (build) socket.emit("app:build", { build });
 
     // The tenant mail room (inbound-mail events) and the user's own room for
     // their env. Joined here, not on request, so there is no client-supplied

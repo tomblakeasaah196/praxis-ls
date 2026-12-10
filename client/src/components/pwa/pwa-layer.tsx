@@ -9,6 +9,7 @@ import { InstallBanner } from "./install-banner";
 import { OpenInBrowserBar } from "./open-in-browser-bar";
 import { isOutsiderPath } from "@/lib/installed-window";
 import { PwaUpdater } from "./pwa-updater";
+import { BuildWatcher } from "./build-watcher";
 import { OfflineIndicator } from "./offline-indicator";
 import { PushSync } from "./push-sync";
 import { PushEnrolmentBanner } from "./push-enrolment-banner";
@@ -38,6 +39,9 @@ export function PwaLayer() {
       <ConnectionWatcher />
       <OfflineIndicator />
       <PwaUpdater />
+      {/* APP-01: hears a release over the live connection within seconds and
+          starts the update check; the banner above then appears. */}
+      <BuildWatcher />
       <InstallBanner />
       {/* Re-registers this device's push subscription on every boot. A
           subscription the browser silently rotated is a phone that has stopped

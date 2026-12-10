@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 // The layer's children have their own suites; here only WHICH of them mount matters.
 vi.mock("./install-banner", () => ({ InstallBanner: () => <div data-testid="install-banner" /> }));
 vi.mock("./pwa-updater", () => ({ PwaUpdater: () => <div data-testid="pwa-updater" /> }));
+vi.mock("./build-watcher", () => ({ BuildWatcher: () => null }));
 vi.mock("./offline-indicator", () => ({ OfflineIndicator: () => <div data-testid="offline-indicator" /> }));
 vi.mock("./push-sync", () => ({ PushSync: () => null }));
 vi.mock("./push-enrolment-banner", () => ({ PushEnrolmentBanner: () => <div data-testid="push-banner" /> }));

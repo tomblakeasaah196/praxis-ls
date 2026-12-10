@@ -123,6 +123,20 @@ export const setSeal = (
     signal,
   });
 
+/** What a seal will look like once saved: its background removed (SIG-01). */
+export type SealPreview = { image: string; background_removed: boolean };
+
+/**
+ * The seal as it will be saved, without saving it: the server runs the same
+ * background removal it runs on Save and returns the result. No proof, nothing
+ * stored. Sent through the upload path like the save, so the bytes previewed
+ * are the bytes that will be sent.
+ */
+export const previewSeal = (entityId: string, file: File, signal?: AbortSignal) =>
+  uploadFile<{ data: SealPreview }>(`/tenant/my-signature/seals/${entityId}/preview`, file, { signal }).then(
+    (r) => r.data,
+  );
+
 /**
  * Seal rules (`signature_policy.stamp_defaults`): per document type, whether it
  * must carry the company seal and which of the two ticks start ticked. Read

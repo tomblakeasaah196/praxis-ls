@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (841)
+## All codes (842)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -106,7 +106,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_DECISION` | 422 | 2× | — |
 | `BAD_DOC_TYPE` | 422 | 5× | — |
 | `BAD_FEE_ACCOUNT` | 422 | 1× | — |
-| `BAD_FILE` | 400, 422 | 24× | — |
+| `BAD_FILE` | 400, 422 | 26× | — |
 | `BAD_FILE_TYPE` | 422 | 15× | — |
 | `BAD_FONT` | 422 | 3× | — |
 | `BAD_HEADERS` | 422 | 1× | — |
@@ -253,6 +253,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_MESSAGE` | 422 | 4× | — |
 | `EMPTY_PAGE` | 422 | 1× | — |
 | `EMPTY_RECONCILIATION` | 422 | 1× | — |
+| `EMPTY_SEAL` | 422 | 1× | — |
 | `EMPTY_SET` | 422 | 1× | — |
 | `EMPTY_SIGNATURE` | 422 | 2× | — |
 | `EMPTY_SIGNATURE_MENU` | 422 | 2× | — |
@@ -455,7 +456,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 872× | — |
+| `NOT_FOUND` | 404, 422 | 873× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -627,7 +628,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PRIMARY_DEACTIVATION_BLOCKED` | 422 | 1× | — |
 | `PRIMARY_HOST` | — | 1× | — |
 | `PRINT_CODE_EXHAUSTED` | 500 | 1× | — |
-| `PRIVILEGED_TARGET` | 403 | 1× | — |
+| `PRIVILEGED_TARGET` | 403 | 2× | — |
 | `PROFILE_ENTITY_MISMATCH` | 422 | 1× | — |
 | `PROFILE_SOURCE_KIND_MISMATCH` | 422 | 1× | — |
 | `PROOF_REQUIRED` | 422 | 1× | — |
@@ -845,7 +846,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_STEP_REFERENCE` | 422 | 1× | — |
 | `UNKNOWN_TREASURY_ACCOUNT` | 404 | 1× | — |
 | `UNSUPPORTED_FORMAT` | 422 | 2× | — |
-| `UNSUPPORTED_IMAGE` | 400, 415 | 8× | — |
+| `UNSUPPORTED_IMAGE` | 400, 415 | 9× | — |
 | `UNVERIFIED_PLACE` | — | 1× | — |
 | `USER_INACTIVE` | 401 | 5× | — |
 | `USER_NOT_ACTIVE` | 422 | 1× | — |

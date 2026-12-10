@@ -27,6 +27,12 @@ const setSeal = z.object({
   original_name: z.string().max(200).optional(),
 }).strict();
 
+// The preview carries only the picture (multipart, or a data URL), never a proof.
+const previewSeal = z.object({
+  data_url: z.string().max(8_000_000).optional(),
+  original_name: z.string().max(200).optional(),
+}).strict();
+
 const setHolders = z.object({ user_ids: z.array(z.string().uuid()).max(500) }).strict();
 
 const disown = z.object({}).strict();
@@ -39,7 +45,7 @@ const historyQuery = z.object({
 
 const applyQuery = z.object({ doc_type: z.string().min(1).max(64).optional() });
 
-const schemas = { setMark, removeMark, setSeal, setHolders, disown, historyQuery, applyQuery };
+const schemas = { setMark, removeMark, setSeal, previewSeal, setHolders, disown, historyQuery, applyQuery };
 
 const body = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body || {});
@@ -70,6 +76,7 @@ module.exports = {
   setMark: body("setMark"),
   removeMark: body("removeMark"),
   setSeal: body("setSeal"),
+  previewSeal: body("previewSeal"),
   setHolders: body("setHolders"),
   disown: body("disown"),
   historyQuery: query("historyQuery"),

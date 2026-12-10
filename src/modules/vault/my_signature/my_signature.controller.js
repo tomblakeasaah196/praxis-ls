@@ -113,6 +113,15 @@ module.exports = {
     res.status(201).json({ data });
   }),
 
+  // SIG-01: what the seal will look like once saved. No proof: nothing is
+  // stored, and the save that follows asks for it as before.
+  previewSeal: asyncHandler(async (req, res) => {
+    const file = readUpload(req);
+    if (!file) throw new AppError("BAD_FILE", "Choose an image to upload.", 400);
+    const data = await req.identityDb((c) => service.previewSeal(c, { entityId: req.params.entityId, file }));
+    res.json({ data });
+  }),
+
   setHolders: asyncHandler(async (req, res) => {
     const data = await req.identityDb((c) => service.setHolders(c, {
       entityId: req.params.entityId, userIds: req.body.user_ids, actor: req.user || {}, ip: req.ip,

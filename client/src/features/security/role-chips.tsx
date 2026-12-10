@@ -9,7 +9,6 @@
  * role (app_user.service `assertMayChangeRoles`). A second save path would be a
  * second copy of those rules, and the one that drifts is the one nobody tests.
  */
-import * as React from "react";
 import type { Role } from "./shared";
 
 export function RoleChips({
