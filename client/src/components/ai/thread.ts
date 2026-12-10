@@ -43,6 +43,7 @@ import {
   type AiSourceLike,
   type AiVisuals,
 } from "@/lib/ai-api";
+import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { reportClientError } from "@/lib/error-reporting";
 import type { AiMode } from "./context";
@@ -136,10 +137,24 @@ export type UseAiThread = {
     id: string,
     opts?: { purge?: boolean },
   ) => Promise<void>;
-  confirmAction: (run: AiActionRun, payload: Record<string, unknown>) => void;
+  /** Rejects with the server's error, so the card can mark the field it names. */
+  confirmAction: (run: AiActionRun, payload: Record<string, unknown>) => Promise<void>;
   confirming: string | null;
   doneActions: Record<string, boolean>;
 };
+
+/**
+ * The chat's line when Confirm is refused. A refusal that names fields is
+ * marked on the card, so the line points there rather than repeating keys the
+ * person was never shown; a clash keeps the server's own sentence, which names
+ * the place and the button that books over it.
+ */
+function confirmFailText(e: unknown): string {
+  if (e instanceof ApiError && e.status === 422 && e.fields && Object.keys(e.fields).length) {
+    return "Some values need fixing. I have marked them on the card.";
+  }
+  return errMsg(e);
+}
 
 export function useAiThread(
   start: ThreadStart,
@@ -607,7 +622,7 @@ export function useAiThread(
   const confirmAction = React.useCallback(
     (run: AiActionRun, payload: Record<string, unknown>) => {
       setConfirming(run.action_run_id);
-      confirmAiAction(run.action_run_id, payload)
+      return confirmAiAction(run.action_run_id, payload)
         .then((r) => {
           setDoneActions((s) => ({ ...s, [run.action_run_id]: true }));
           // The recap + auto-proposed next actions. `next_actions` is the snooze
@@ -627,12 +642,15 @@ export function useAiThread(
             ]);
           }
         })
-        .catch((e) =>
+        .catch((e) => {
           setTurns((t) => [
             ...t,
-            { id: nextId(), role: "assistant", text: errMsg(e), failed: true },
-          ]),
-        )
+            { id: nextId(), role: "assistant", text: confirmFailText(e), failed: true },
+          ]);
+          // Re-thrown for the card: it marks the fields the error names, or
+          // offers "Book it anyway" on a clash. The line above is the chat's half.
+          throw e;
+        })
         .finally(() => setConfirming(null));
     },
     [],

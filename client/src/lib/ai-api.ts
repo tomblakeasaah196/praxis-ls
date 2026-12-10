@@ -4,6 +4,7 @@
  * write actions come back AWAITING_CONFIRM and are executed (permission-
  * inheriting) via confirm. This is the per-screen surface, not a general chat.
  */
+import type { PayloadSchema } from "@praxis/shared/rules/ai-payload-check";
 import { tenant, downloadPost } from "./api-client";
 
 /** One selectable option for a reference dropdown, sourced from a list-read. */
@@ -18,7 +19,16 @@ export type AiFieldMeta = {
   label: string;
   required?: boolean;
   /** `date` and `datetime` are drawn as the day-first DateField / DateTimeField. */
-  widget: "select" | "number" | "text" | "boolean" | "array" | "date" | "datetime";
+  widget:
+    | "select"
+    | "number"
+    | "text"
+    | "boolean"
+    | "array"
+    | "date"
+    | "datetime"
+    /** A repeat rule, offered as the screens' Does Not Repeat / Daily / Weekly… */
+    | "recurrence";
   ref?: string;
   options?: AiOption[];
   /** For `array` widgets: the fields of each repeatable row. */
@@ -32,7 +42,7 @@ export type AiActionRun = {
   requires_confirmation?: boolean;
   validation_errors?: string[];
   /** JSON-schema of the payload (types + required), for the interactive form. */
-  schema?: { properties?: Record<string, unknown>; required?: string[] };
+  schema?: PayloadSchema;
   /** Per-field render hints (dropdowns, refs, labels). */
   field_meta?: Record<string, AiFieldMeta>;
 };

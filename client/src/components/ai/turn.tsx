@@ -121,7 +121,7 @@ export function AiTurnView({
   isLast: boolean;
   busy?: boolean;
   onRetry?: (turn: AiTurn) => void;
-  onConfirmAction: (run: AiActionRun, payload: Record<string, unknown>) => void;
+  onConfirmAction: (run: AiActionRun, payload: Record<string, unknown>) => void | Promise<unknown>;
   confirming: string | null;
   doneActions: Record<string, boolean>;
   /** Absent in the drawer, which has no canvas — the button hides rather than
@@ -202,7 +202,7 @@ function AssistantTurn({
   isLast: boolean;
   busy?: boolean;
   onRetry?: (turn: AiTurn) => void;
-  onConfirmAction: (run: AiActionRun, payload: Record<string, unknown>) => void;
+  onConfirmAction: (run: AiActionRun, payload: Record<string, unknown>) => void | Promise<unknown>;
   confirming: string | null;
   doneActions: Record<string, boolean>;
   onOpenCanvas?: (turn: AiTurn, output: TurnOutput) => void;
@@ -395,7 +395,7 @@ function ActionCard({
 }: {
   action: AiActionRun;
   busy?: boolean;
-  onConfirm: (payload: Record<string, unknown>) => void;
+  onConfirm: (payload: Record<string, unknown>) => void | Promise<unknown>;
 }) {
   return (
     <div className="overflow-hidden rounded-lg border border-warn/35 bg-warn-fill/[0.06]">
