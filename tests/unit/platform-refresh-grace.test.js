@@ -16,7 +16,12 @@ const jwt = require("jsonwebtoken");
 
 const mockSessions = new Map();
 const mockUser = { platform_user_id: "11111111-1111-4111-8111-111111111111", email: "a@example.test", full_name: "A", role: "PLATFORM_ROOT_ADMIN", is_active: true };
-let mockClock = Date.parse("2026-12-03T15:00:00Z");
+// The clock starts at the real time this file loads, on a whole second. It
+// was once pinned to 3 Dec 2026, and the sessions built from it expire seven
+// days later: any clock the code read besides the mocked Date.now (a bare
+// `new Date()`, jsonwebtoken's own) then failed the suite from 10 Dec on.
+const START = Math.floor(Date.now() / 1000) * 1000;
+let mockClock = START;
 
 jest.mock("../../src/services/platform/db", () => {
   const crypto = require("crypto");
@@ -72,7 +77,7 @@ const { config } = require("../../src/config/env");
 const realNow = Date.now;
 beforeEach(() => {
   mockSessions.clear();
-  mockClock = Date.parse("2026-12-03T15:00:00Z");
+  mockClock = START;
   Date.now = () => mockClock;
 });
 afterAll(() => {
