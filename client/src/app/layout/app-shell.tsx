@@ -116,7 +116,6 @@ import { ActionErrorBanner } from "@/components/action-error-banner";
 import { AccessBanner } from "@/app/layout/access-banner";
 import { RouteAccessGate } from "@/app/layout/route-access-gate";
 import { useCanOpenRoute } from "@/lib/route-access";
-import { useAiEnabled } from "@/components/ai-actions";
 import { cn } from "@/lib/cn";
 import { useImageFallback } from "@/lib/use-image-fallback";
 import { useIsImmersive, useImmersiveViewport } from "@/lib/immersive";
@@ -131,23 +130,21 @@ import { useIsImmersive, useImmersiveViewport } from "@/lib/immersive";
  * instruction on 17 Nov 2026 was to hide what a person cannot use, and the
  * drawer was the last piece of navigation that did not.
  *
- * AI Control is also dropped when AI is off for the tenant: it is a no-op
- * surface without AI provisioned. Any group left empty is dropped with it.
+ * AI Control used to be dropped here when AI is off for the tenant; it is a
+ * tab of Control since the Configure round (10/12/2026), and ControlHub drops
+ * it there. Any group left empty is dropped.
  * While access is unresolved `canOpen` answers yes, so the drawer never opens
  * empty on a first sign-in.
  */
 function useVisibleNav(): NavGroup[] {
-  const aiEnabled = useAiEnabled();
   const canOpen = useCanOpenRoute();
   return React.useMemo(
     () =>
       NAV.map((g) => ({
         ...g,
-        items: g.items.filter(
-          (it) => (aiEnabled || it.to !== "/ai-control") && canOpen(it.to),
-        ),
+        items: g.items.filter((it) => canOpen(it.to)),
       })).filter((g) => g.items.length > 0),
-    [aiEnabled, canOpen],
+    [canOpen],
   );
 }
 

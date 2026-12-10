@@ -197,14 +197,14 @@ async function alertAdmins(client, budget) {
             priority: "HIGH",
             title: "Praxis AI has stopped: this month's AI budget is used up",
             body: `${spent} Praxis AI starts again on ${again}, or raise the budget in AI Control, Settings.`,
-            url: "/ai-control/settings",
+            url: "/control/ai?settings=open",
           }
         : {
             eventTypeKey: events.BUDGET_WARNED,
             category: "system",
             title: "Praxis AI has used 80% of this month's AI budget",
             body: `${spent} At 100% Praxis AI stops until ${again} or until the budget is raised.`,
-            url: "/ai-control/overview",
+            url: "/control/ai",
           });
       return true;
     });
@@ -224,7 +224,8 @@ async function budgetUsedUpReason(client, budget) {
   const again = dmy(monthOf(budget.month_start).next);
   let who = "an administrator";
   try {
-    const admins = await onLedger(client, (c) => repo.budgetAdmins(c, { action: "edit" }));
+    // Raising the cap is `approve` on MOD-70 since 10/12/2026 (AI-01).
+    const admins = await onLedger(client, (c) => repo.budgetAdmins(c, { action: "approve" }));
     const names = admins.map((a) => a.full_name || a.email).filter(Boolean);
     if (names.length > 0 && names.length <= 3) {
       who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;

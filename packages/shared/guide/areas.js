@@ -46,7 +46,7 @@ function stripComments(src) {
 
 /**
  * @param {string} source  the text of areas.ts
- * @returns {{key: string, label: string, basePath: string, route: string,
+ * @returns {{key: string, label: string, basePath: string, route: string, family?: string,
  *            sections: {key: string, label: string, route: string, to?: string}[]}[]}
  */
 function parseAreas(source) {
@@ -55,10 +55,10 @@ function parseAreas(source) {
   if (start < 0) return [];
   const body = src.slice(start);
   const out = [];
-  const areaRe = /\{\s*key:\s*"([^"]+)",\s*label:\s*"([^"]+)",\s*basePath:\s*"([^"]*)"(?:,\s*to:\s*"([^"]*)")?\s*,\s*sections:\s*\[([\s\S]*?)\]\s*,?\s*\}/g;
+  const areaRe = /\{\s*key:\s*"([^"]+)",\s*label:\s*"([^"]+)",\s*basePath:\s*"([^"]*)"(?:,\s*to:\s*"([^"]*)")?(?:,\s*family:\s*"([^"]*)")?\s*,\s*sections:\s*\[([\s\S]*?)\]\s*,?\s*\}/g;
   let m;
   while ((m = areaRe.exec(body))) {
-    const [, key, label, basePath, to, sectionsSrc] = m;
+    const [, key, label, basePath, to, family, sectionsSrc] = m;
     const sections = [];
     const secRe = /\{\s*key:\s*"([^"]+)",\s*label:\s*"([^"]+)"(?:,\s*to:\s*"([^"]+)")?\s*\}/g;
     let s;
@@ -69,6 +69,8 @@ function parseAreas(source) {
     }
     const area = { key, label, basePath, route: to || basePath || "/", sections };
     if (to) area.to = to;
+    // An area open to everyone names its family (areas.ts `family`).
+    if (family) area.family = family;
     out.push(area);
   }
   return out;

@@ -28,6 +28,7 @@ export const NAV: NavGroup[] = [
       { to: "/workspace", label: "My Workspace" },
       { to: "/ai", label: "Praxis AI" },
       { to: "/support", label: "Support & Feedback" },
+      { to: "/help", label: "Help Center" },
     ],
   },
   {
@@ -81,9 +82,14 @@ export const NAV: NavGroup[] = [
     items: [{ to: "/master", label: "Master Data" }],
   },
   {
-    heading: "Vault",
-    prefix: "/vault",
-    items: [{ to: "/vault", label: "Vault & Compliance" }],
+    heading: "Library",
+    prefix: "/library",
+    items: [{ to: "/library", label: "Library" }],
+  },
+  {
+    heading: "Control",
+    prefix: "/control",
+    items: [{ to: "/control", label: "Control" }],
   },
   {
     heading: "Comms",
@@ -92,11 +98,6 @@ export const NAV: NavGroup[] = [
       { to: "/comms", label: "Smart Comms" },
       { to: "/comms/mail", label: "Mailbox" },
     ],
-  },
-  {
-    heading: "Governance & Security",
-    prefix: "/governance",
-    items: [{ to: "/governance", label: "Governance & Security" }],
   },
   {
     heading: "Settings & Admin",

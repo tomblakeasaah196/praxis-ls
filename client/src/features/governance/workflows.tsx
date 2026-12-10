@@ -524,7 +524,7 @@ export function WorkflowsPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
+        eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Workflows")}
         description="Validate and approve chains, bound to the events they route."
         action={can("create") && <Button onClick={() => setCreating(true)}>New workflow</Button>}

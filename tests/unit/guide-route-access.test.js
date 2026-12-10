@@ -93,8 +93,8 @@ describe("own account and record-granted pages (server twin)", () => {
     expect(canOpen(finance, "/notifications")).toBe(true);
   });
 
-  it("still refuses Governance & Security", () => {
-    for (const p of ["/governance/users", "/governance/roles", "/governance", "/governance/workflows", "/governance/approvals"]) {
+  it("still refuses Control", () => {
+    for (const p of ["/control/users", "/control/roles", "/control/approval-chains", "/control/approvals", "/control/audit"]) {
       expect(canOpen(finance, p)).toBe(false);
     }
   });

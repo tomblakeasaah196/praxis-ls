@@ -52,7 +52,7 @@ function open(access: Partial<NavAccess>, resolved = true) {
     >
       <UsersPage />
     </ShellContext.Provider>,
-    { path: "/governance/users", routes: { "/users": [USER], "/roles": [] } },
+    { path: "/control/users", routes: { "/users": [USER], "/roles": [] } },
   );
 }
 

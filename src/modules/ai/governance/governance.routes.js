@@ -2,7 +2,8 @@
  * AI Governance / AI Control (AI_ARCHITECTURE §6). Admin surface for the AI
  * subsystem: this month's spend against the cap, the cap itself, and the AI
  * feature switches. Gated by auth + the ai.assistant.backend feature; reads
- * need MOD-70 (Settings) view, writes MOD-70 edit.
+ * need MOD-70 (Settings) view, writes MOD-70 approve (the owner, 10/12/2026:
+ * the budget and the switches are for Approve and above, AI-01).
  *
  * The per-person access grants (/grants) are gone (3 Dec 2026): who may use
  * Praxis AI is the MOD-78 line in role permissions.
@@ -19,14 +20,14 @@ const router = express.Router();
 router.use(authMiddleware);
 
 router.get("/features", requirePermission(MODULE, "view"), controller.listFeatures);
-router.patch("/features/:key", requirePermission(MODULE, "edit"), validator.setFeature, controller.setFeature);
+router.patch("/features/:key", requirePermission(MODULE, "approve"), validator.setFeature, controller.setFeature);
 
 // AI Control's Overview: this month's spend against the cap, per person and
 // per question, in CFA.
 router.get("/overview", requirePermission(MODULE, "view"), controller.overview);
 router.get("/budget", requirePermission(MODULE, "view"), controller.budget);
 // The monthly cap: one number, the 80% warning follows from it.
-router.post("/budget", requirePermission(MODULE, "edit"), validator.setBudget, controller.setBudget);
+router.post("/budget", requirePermission(MODULE, "approve"), validator.setBudget, controller.setBudget);
 router.get("/can-use", requirePermission(MODULE, "view"), controller.canUse);
 router.get("/usage", requirePermission(MODULE, "view"), controller.usage);
 // AI health (audit H2). Same MOD-70 view gate as the rest of AI Control — the

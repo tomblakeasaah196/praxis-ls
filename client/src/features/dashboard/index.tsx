@@ -184,7 +184,7 @@ export function DashboardPage() {
       tone: data.needsLocation > 0 ? "warn" : "ok",
     },
     // The approvals count only for someone who can open the approvals queue.
-    ...(canOpen("/governance/approvals")
+    ...(canOpen("/control/approvals")
       ? [
           {
             label: t("dash.approvalsWaiting"),

@@ -86,7 +86,7 @@ export function ComplianceFlagsPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Vault & Compliance" to="/vault" />}
+        eyebrow={<HubCrumb area="Control" to="/control" />}
         title="Compliance Flags"
         description="Everything the compliance checks found, one card per client, supplier or record. Upload or request a missing document, open the record to fix the rest, or waive a flag with a reason."
         action={

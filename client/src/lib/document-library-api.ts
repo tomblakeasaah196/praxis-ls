@@ -1,5 +1,5 @@
 /**
- * The Documents library (Vault & Compliance · Documents, doc/DOCUMENT_LIBRARY.md).
+ * The Documents library (Library · Documents, doc/DOCUMENT_LIBRARY.md).
  *
  * The server lists only what the reader may open and names each row from its
  * record; this module is its client: the tiles, the type list, a file's
@@ -51,6 +51,8 @@ export type LibraryRow = {
   expires: string | null;
   uploaded_by: string | null;
   signed: boolean;
+  /** `<prefix>:<record id>`: the record this file is about. */
+  entity_ref: string | null;
   doc_type: string | null;
   doc_type_ref_id: string | null;
   dossier_id: string | null;

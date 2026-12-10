@@ -167,7 +167,7 @@ async function dueOnLibrary(client) {
     expiresOn: r.expires_on,
     daysLeft: Number(r.days_left),
     step: Number(r.step),
-    url: `/vault/documents?focus=${encodeURIComponent(r.doc_id)}`,
+    url: `/library/documents?focus=${encodeURIComponent(r.doc_id)}`,
     alsoTell: r.uploaded_by ? [r.uploaded_by] : [],
   }));
 }

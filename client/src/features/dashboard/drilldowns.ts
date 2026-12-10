@@ -49,8 +49,8 @@ export const KPI_ROUTE: Record<string, string> = {
   proformas_open: "/finance/proformas",
   journals_unposted: "/finance/journals",
   files_active: "/operations/files",
-  approvals_awaiting: "/governance/approvals",
-  compliance_open: "/vault/compliance-flags",
+  approvals_awaiting: "/control/approvals",
+  compliance_open: "/control/compliance-flags",
   needs_location: "/operations/files",
   // Human Capital (PR-4) — the module hubs the tiles drill into.
   headcount: "/hr/employees",

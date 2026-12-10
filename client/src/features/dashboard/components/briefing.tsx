@@ -45,13 +45,13 @@ export function Briefing({
       n: approvals,
       one: "awaiting approval",
       many: "awaiting approval",
-      to: "/governance/approvals",
+      to: "/control/approvals",
     },
     {
       n: complianceFlags,
       one: "open compliance flag",
       many: "open compliance flags",
-      to: "/vault/compliance-flags",
+      to: "/control/compliance-flags",
     },
     {
       n: unpostedJournals,

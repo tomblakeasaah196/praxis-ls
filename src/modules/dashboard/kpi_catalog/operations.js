@@ -73,7 +73,7 @@ const ENTRIES = [
     badgeKey: "dash.complianceOpenBadge",
     tone: "bad",
     icon: "compliance",
-    drillTo: "/vault/compliance-flags",
+    drillTo: "/control/compliance-flags",
     sensitive_field: null,
   },
   {

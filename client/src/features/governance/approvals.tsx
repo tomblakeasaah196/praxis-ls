@@ -223,7 +223,7 @@ export function ApprovalsPage() {
     <section className={pageShell.wide}>
       {promptDialog}
       <PageHeader
-        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
+        eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Approvals")}
         description="Items routed to you by workflow, waiting on your validation or approval."
       />

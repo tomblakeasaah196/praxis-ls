@@ -1,5 +1,5 @@
 /**
- * Vault & Compliance · Documents: the document library (doc/DOCUMENT_LIBRARY.md).
+ * Library · Documents: the document library (doc/DOCUMENT_LIBRARY.md).
  *
  * The server lists only what this reader may open (the document's own module
  * grant, their own payslip or contract, what they uploaded, MOD-64 edit for
@@ -405,6 +405,15 @@ export function DocumentsPage() {
     setSelected(rows[0]);
   }, [rows, selected, focusId, activity]);
 
+  // Search by reference (CFG-03): typing a document's number opens it, on a
+  // phone too. The server already put the exact match first.
+  React.useEffect(() => {
+    const ref = search.trim().toLowerCase();
+    const top = rows?.[0];
+    if (!ref || !top?.number || String(top.number).toLowerCase() !== ref) return;
+    setSelected((cur) => (cur?.doc_id === top.doc_id ? cur : top));
+  }, [rows, search]);
+
   const clearAll = () => {
     setArea("");
     setQ("");
@@ -437,7 +446,7 @@ export function DocumentsPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Vault & Compliance" to="/vault" />}
+        eyebrow={<HubCrumb area="Library" to="/library" />}
         title={tr("Documents")}
         action={can("create") ? <Button onClick={openUpload}>{tr("Upload Documents")}</Button> : undefined}
       />

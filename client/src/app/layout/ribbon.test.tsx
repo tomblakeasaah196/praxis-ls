@@ -391,6 +391,8 @@ describe("row B is the hub's tabs, in the chrome", () => {
       "My Workspace",
       "Praxis AI",
       "Support & Feedback",
+      // Everyone may read the Help Center, so it needs no grant (SET-11).
+      "Help Center",
     ]);
   });
 
