@@ -62,8 +62,9 @@ function requireDocumentPermission(action) {
 
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/tiles", requirePermission(MODULE, "view"), controller.tiles);
-// Who opened, downloaded, uploaded or archived what: the vault administrators.
-router.get("/activity", requirePermission(MODULE, "edit"), controller.activity);
+// Who opened, downloaded, uploaded or archived what: the vault administrators,
+// MOD-64 approve (DOC-06: edit is the grant everyone holds to upload).
+router.get("/activity", requirePermission(MODULE, "approve"), controller.activity);
 router.get("/:id/activity", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.docActivity);
 router.get("/types", requirePermission(MODULE, "view"), controller.types);
 router.get("/:id/versions", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.versions);

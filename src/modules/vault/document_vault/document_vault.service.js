@@ -323,6 +323,8 @@ async function createDocument(client, opts) {
   const {
     entityRef = null, docType = null, dataUrl, file = null, fileContext = null, folderRef = null,
     dossierId = null, docTypeRefId = null, clientId = null, originalName = null,
+    // A mail attachment filed under the supplier its sender belongs to (DOC-04).
+    supplierId = null,
     // Stricter rules for one caller, rather than tightened for all. An
     // operations file accepts what legacy accepted — 5 MB, PDF/PNG/JPG, content
     // sniffed — while the HR and finance paths keep the 25 MB and the wider
@@ -417,6 +419,7 @@ async function createDocument(client, opts) {
     // 0669: the typed filing. `doc_type` (text) stays populated from the
     // registry code so every existing reader keeps working.
     doc_type_ref_id: docTypeRefId, client_id: clientId,
+    ...(supplierId ? { supplier_id: supplierId } : {}),
     original_name: originalName,
     title, area, tags: tags || [], expires_on: expiresOn, replaces_doc_id: replacesDocId,
     ...(versionNo ? { version_no: versionNo } : {}),

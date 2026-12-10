@@ -74,13 +74,13 @@ function isTransient(code, raw) {
 const AUTH_MESSAGE = {
   shared:
     "Sending (SMTP) was refused: the mail server rejected this mailbox's sign-in. "
-    + "The same username and password are used for receiving and for sending — if your "
+    + "The same username and password are used for receiving and for sending. If your "
     + "outgoing server needs its own sign-in (a relay such as SMTP2GO, SES or SendGrid does), "
     + "edit the mailbox and choose \"Use different credentials\" for sending.",
   separate:
     "Sending (SMTP) was refused: the mail server rejected the SEPARATE sending credentials "
-    + "on this mailbox. The IMAP password was not offered here, so receiving is unaffected — "
-    + "check the SMTP username and password on the mailbox.",
+    + "on this mailbox. The IMAP password was not offered here, so receiving is unaffected. "
+    + "Check the SMTP username and password on the mailbox.",
 };
 
 function mapSmtpError(err, { separateSmtpCredentials = false } = {}) {
@@ -103,7 +103,7 @@ function mapSmtpError(err, { separateSmtpCredentials = false } = {}) {
       "The mail server rejected the sender address. "
         + "The \"From\" address must be a real mailbox on a domain with valid "
         + "MX/SPF/DKIM records and usually has to match the login you connected with. "
-        + "This is the mailbox's SMTP setup — not Praxis.",
+        + "This is the mailbox's SMTP setup and not Praxis.",
       422,
       details,
     );
@@ -120,7 +120,7 @@ function mapSmtpError(err, { separateSmtpCredentials = false } = {}) {
   if (isTransient(code, raw)) {
     return new AppError(
       "SMTP_SEND_FAILED",
-      "The mail server deferred the message. This is usually temporary — try again shortly.",
+      "The mail server deferred the message. This is usually temporary: try again shortly.",
       502,
       details,
     );
@@ -231,10 +231,38 @@ function isImapAuthFailure(err) {
  */
 const SIGN_IN_REFUSED_MARK = "the mail server rejected this mailbox's sign-in";
 
+/**
+ * Two refusals that are NOT a wrong password, each said in one sentence of its
+ * own (tracker MAIL-01). Zoho answers both as a failed sign-in, and the
+ * connect window used to answer both with three guesses and "check the
+ * username and password", which sent people to retype a password that was
+ * right.
+ *
+ *   - IMAP switched off. Zoho's words: "You are yet to enable IMAP for your
+ *     account". Switched on per user by a Zoho administrator (Users, the user,
+ *     Mailbox Actions, IMAP Access) or by the user (Settings, Mail Accounts,
+ *     IMAP Access).
+ *   - A password that must be changed at first sign-in. A new Zoho account,
+ *     or one an administrator reset, refuses every mail program until the
+ *     person signs in to Zoho Mail in a browser and sets their own.
+ *
+ * Retrying either can never help, so each sentence also counts as a refused
+ * sign-in for the sync brake (isSignInRefusal).
+ */
+const IMAP_DISABLED_SNIFF = /yet to enable imap|imap (access )?(is )?(disabled|not enabled|turned off)/i;
+const PASSWORD_CHANGE_SNIFF = /(change|reset|update) (your |the )?password|password (has )?expired|must change|first (time )?(login|sign[- ]?in)/i;
+const IMAP_DISABLED_MESSAGE =
+  "Zoho has IMAP switched off for this address: switch it on in Zoho Mail under Settings, Mail Accounts, "
+  + "IMAP Access, or ask your Zoho administrator to tick IMAP Access under Users, this user, Mailbox Actions.";
+const PASSWORD_CHANGE_MESSAGE =
+  "The mail server wants this password changed before any mail program may sign in: sign in to your mail "
+  + "in a browser once, set a new password there, then connect here with the new one.";
+
 /** Is this stored failure reason a refused sign-in? */
 function isSignInRefusal(text) {
   const t = String(text || "");
-  return t.includes(SIGN_IN_REFUSED_MARK) || IMAP_AUTH_SNIFF.test(t);
+  return t.includes(SIGN_IN_REFUSED_MARK) || IMAP_AUTH_SNIFF.test(t)
+    || t.includes(IMAP_DISABLED_MESSAGE) || t.includes(PASSWORD_CHANGE_MESSAGE);
 }
 
 function describeImapFailure(err, where) {
@@ -242,6 +270,13 @@ function describeImapFailure(err, where) {
   // What the server said, when imapflow kept it apart from the message.
   const said = err && typeof err.response === "string" && err.response.trim() ? err.response.trim() : "";
   const raw = said && !message.includes(said) && /^command failed$/i.test(message.trim()) ? said : message;
+  // The cause is known: say it, and only it (MAIL-01). Read from everything
+  // the server said, because imapflow keeps the words in more than one place.
+  const heard = `${message} ${said} ${(err && err.responseText) || ""}`;
+  if (IMAP_DISABLED_SNIFF.test(heard)) return { message: IMAP_DISABLED_MESSAGE, code: "IMAP_AUTH_FAILED", cause: "imap_disabled" };
+  if (isImapAuthFailure(err) && PASSWORD_CHANGE_SNIFF.test(heard)) {
+    return { message: PASSWORD_CHANGE_MESSAGE, code: "IMAP_AUTH_FAILED", cause: "password_change" };
+  }
   if (!isImapAuthFailure(err)) {
     if (where && where.host && isImapUnreachable(err, raw)) {
       const reason = (err && err.code) || raw.slice(0, 80);
@@ -259,7 +294,7 @@ function describeImapFailure(err, where) {
     message:
       `Receiving (IMAP) was refused: ${SIGN_IN_REFUSED_MARK} `
       + `(${raw.slice(0, 120)}). This is the mailbox password, not any separate sending `
-      + "credential — check the username and password on the mailbox.",
+      + "credential. Check the username and password on the mailbox.",
     code: "IMAP_AUTH_FAILED",
   };
 }
@@ -297,10 +332,17 @@ function withZohoAdvice(result, conn) {
   if (!result || result.ok) return result;
   if (result.code !== "IMAP_AUTH_FAILED" && result.code !== "SMTP_AUTH_FAILED") return result;
   if (!isZohoMailbox(conn)) return result;
+  // A refusal whose cause is already named needs no list of guesses in front
+  // of it (MAIL-01): the sentence IS the advice.
+  const text = String(result.error || "");
+  if (text.includes(IMAP_DISABLED_MESSAGE) || text.includes(PASSWORD_CHANGE_MESSAGE)) {
+    return { ...result, provider_hint: "zoho" };
+  }
   return { ...result, error: `${ZOHO_SIGN_IN_ADVICE} ${result.error || ""}`.trim(), provider_hint: "zoho" };
 }
 
 module.exports = {
+  IMAP_DISABLED_MESSAGE, PASSWORD_CHANGE_MESSAGE,
   ZOHO_SIGN_IN_ADVICE,
   isZohoMailbox,
   withZohoAdvice,

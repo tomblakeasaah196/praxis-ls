@@ -28,6 +28,7 @@
 const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { logger } = require("../../../config/logger");
+const { decorativeSql } = require("../mail/decorative");
 
 const M = "MOD-72";
 
@@ -100,6 +101,8 @@ async function suggestForMessage(client, { messageId, threadId, subject = null }
     `SELECT a.email_attachment_id, a.filename, a.vault_id
        FROM email_attachment a
       WHERE a.email_message_id = $1
+        -- A signature logo is not a document to file (DOC-01).
+        AND NOT ${decorativeSql("a")}
         AND NOT EXISTS (SELECT 1 FROM email_attachment_classification k
                          WHERE k.email_attachment_id = a.email_attachment_id)`,
     [messageId],

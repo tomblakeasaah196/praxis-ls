@@ -12,7 +12,7 @@
  *     the people who work with that record: the register's module grant;
  *   · anything else is on the library, with document_vault.expires_on. Its
  *     reminder goes to whoever uploaded it and the vault administrators
- *     (MOD-64 edit), who are the readers a library file always has.
+ *     (MOD-64 approve, DOC-06), who are the readers a library file always has.
  *
  * Only the current file of each kind is watched: an archived or replaced file,
  * an inactive register row, or a register row with a later one of the same
@@ -162,7 +162,8 @@ async function dueOnLibrary(client) {
   return rows.map((r) => ({
     entityRef: `document_vault:${r.doc_id}`,
     module: events.MODULE,
-    action: "edit",
+    // The vault administrators: approve, not edit, which everyone holds to upload (DOC-06).
+    action: "approve",
     name: r.name,
     expiresOn: r.expires_on,
     daysLeft: Number(r.days_left),

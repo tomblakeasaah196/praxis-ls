@@ -296,6 +296,52 @@ describe("a refused Zoho sign-in is said in plain words", () => {
     expect(r.error).toMatch(/^Zoho refused the sign-in/);
   });
 
+  // MAIL-01 (Configure review 09/12/2026): when Zoho SAYS why, the window says
+  // that one cause in one sentence, not three guesses and "check the password".
+  const zohoSaid = (words) => {
+    const err = new Error("Command failed");
+    err.authenticationFailed = true;
+    err.response = words;
+    return err;
+  };
+
+  test("IMAP switched off is named in one sentence with where to switch it on", () => {
+    const d = errors.describeImapFailure(zohoSaid("NO [ALERT] You are yet to enable IMAP for your account. Please contact your administrator (Failure)"));
+    expect(d.message).toBe(errors.IMAP_DISABLED_MESSAGE);
+    expect(d.message.match(/[.!?](\s|$)/g)).toHaveLength(1);
+    expect(d.message).toMatch(/Settings, Mail Accounts, IMAP Access/);
+    expect(d.message).toMatch(/Users, this user, Mailbox Actions/);
+    expect(d.message).not.toMatch(/password|—/i);
+
+    const r = errors.withZohoAdvice({ ok: false, code: d.code, error: d.message }, { imap_host: "imappro.zoho.com" });
+    expect(r.error).toBe(errors.IMAP_DISABLED_MESSAGE);
+    expect(r.provider_hint).toBe("zoho");
+    expect(errors.isSignInRefusal(r.error)).toBe(true);
+  });
+
+  test("a password that must be changed at first sign-in gets its own sentence", () => {
+    const d = errors.describeImapFailure(zohoSaid("NO [ALERT] Please change your password to continue (Failure)"));
+    expect(d.message).toBe(errors.PASSWORD_CHANGE_MESSAGE);
+    expect(d.message.match(/[.!?](\s|$)/g)).toHaveLength(1);
+    const r = errors.withZohoAdvice({ ok: false, code: d.code, error: d.message }, { imap_host: "imappro.zoho.com" });
+    expect(r.error).toBe(errors.PASSWORD_CHANGE_MESSAGE);
+    expect(errors.isSignInRefusal(r.error)).toBe(true);
+  });
+
+  test("a plain wrong password still reads as one, without a dash", () => {
+    const d = errors.describeImapFailure(zohoSaid("NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)"));
+    expect(d.code).toBe("IMAP_AUTH_FAILED");
+    expect(d.message).toMatch(/Check the username and password/);
+    expect(d.message).not.toMatch(/—/);
+  });
+
+  test("no server error sentence in the map carries an em dash", () => {
+    const src = require("fs").readFileSync(require.resolve("../../src/modules/mail/mail/smtp-error.map.js"), "utf8");
+    const code = src.split(/\r?\n/).filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l)).join(" ");
+    const strings = code.match(/"[^"]*"|`[^`]*`/g) || [];
+    expect(strings.filter((t) => t.includes("—"))).toEqual([]);
+  });
+
   test("other hosts and other failures are left exactly as they were", () => {
     expect(errors.withZohoAdvice(refusedImap, { imap_host: "mail.smartls.cm" })).toBe(refusedImap);
     const unreachable = { ok: false, code: "IMAP_UNREACHABLE", error: "x" };

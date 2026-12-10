@@ -46,6 +46,7 @@
 
 const { enqueue } = require("../../../jobs/queue");
 const { logger } = require("../../../config/logger");
+const { decorativeSql } = require("../mail/decorative");
 const ocr = require("./ocr.service");
 
 /** Its own switch — see rule 3 in the header. Fails closed. */
@@ -80,6 +81,8 @@ async function forMessage(client, { messageId, subject, ctx = {}, isFirstSync = 
          FROM email_attachment a
         WHERE a.email_message_id = $1
           AND a.vault_id IS NOT NULL
+          -- A signature logo has no fields to read (DOC-01).
+          AND NOT ${decorativeSql("a")}
           AND NOT EXISTS (
             SELECT 1 FROM attachment_extraction e
              WHERE e.email_attachment_id = a.email_attachment_id)`,
