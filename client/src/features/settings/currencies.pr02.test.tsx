@@ -72,7 +72,7 @@ function usdDossier(extra: Record<string, unknown> = {}) {
 function routes(syncStatus: unknown, extra: Record<string, unknown> = {}) {
   return {
     "/currencies": LIST,
-    "/currencies/sync-status": { data: syncStatus },
+    "/currencies/sync-status": syncStatus,
     "/currencies/XAF/360": { ...usdDossier(), currency: LIST[0], is_base: true, rate_history: [], rate_history_total: 0, rate_history_has_more: false, latest_rate: null, last_sync: null, overrides: [] },
     "/currencies/USD/360": usdDossier(),
     ...extra,

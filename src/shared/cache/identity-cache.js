@@ -156,13 +156,62 @@ function safeRedis() {
 }
 
 /**
+ * How long one cache command may take before the database answers instead.
+ * Redis answers in well under a millisecond on the same host; this is only
+ * ever reached when it is not answering at all.
+ */
+const CACHE_WAIT_MS = 250;
+/** After a command times out, how long every lookup skips Redis altogether. */
+const CACHE_PAUSE_MS = 5_000;
+let pausedUntil = 0;
+
+/**
+ * FAULTS 10/12/2026 (TenantConnectionHeld): GET /api/tenant/search and
+ * GET /api/tenant/smartcomm/calls/ringing each held a tenant database
+ * connection for over 2 minutes.
+ *
+ * Every lookup here runs INSIDE `req.identityDb`, so it holds the request's
+ * connection while it waits for Redis. The shared client is built with
+ * `maxRetriesPerRequest: null` (BullMQ needs it), which means a command sent
+ * while Redis is reconnecting waits in ioredis's offline queue with no limit
+ * at all. A search asks for the grants of every module it covers, one after
+ * another, so it was the request most likely to be caught; a pool of 10 can
+ * afford very few of those. The `.catch(() => null)` on each call never ran,
+ * because nothing ever rejected.
+ *
+ * So a READ path gets a client whose commands give up after CACHE_WAIT_MS and
+ * fall through to the database, exactly as a Redis error already did, and the
+ * next CACHE_PAUSE_MS of lookups skip Redis instead of each paying the wait.
+ * Invalidations (`invalidateUser`, `invalidateGrants`, `bumpScopeVersion`)
+ * keep the plain client: they must land, and they are rare.
+ */
+function readRedis() {
+  if (Date.now() < pausedUntil) return null;
+  const redis = safeRedis();
+  if (!redis) return null;
+  const bounded = (cmd) => (...args) => {
+    let timer = null;
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        pausedUntil = Date.now() + CACHE_PAUSE_MS;
+        logger.warn({ cmd, wait_ms: CACHE_WAIT_MS }, "[identity-cache] Redis did not answer in time; reading from the database");
+        reject(new Error(`redis ${cmd} timed out`));
+      }, CACHE_WAIT_MS);
+      if (timer.unref) timer.unref();
+    });
+    return Promise.race([Promise.resolve().then(() => redis[cmd](...args)), late]).finally(() => clearTimeout(timer));
+  };
+  return { get: bounded("get"), mget: bounded("mget"), set: bounded("set") };
+}
+
+/**
  * Resolve the authenticated principal for a JWT `sub` (user_id): identity,
  * status, the role_ids they hold, and whether any held role is the seeded
  * 'CEO' role (role.code = 'CEO' — CEO bypasses RBAC checks by design, PRD §3).
  */
 async function getAuthUser(client, userId) {
   if (!userId) return null;
-  const redis = trusts(userScope(userId)) ? safeRedis() : null;
+  const redis = trusts(userScope(userId)) ? readRedis() : null;
   const key = authKey(userId);
 
   if (redis) {
@@ -205,7 +254,7 @@ async function getAuthUser(client, userId) {
  */
 async function getGrants(client, { role_ids, module }) {
   if (!role_ids || role_ids.length === 0) return [];
-  const redis = trusts(tenantNs()) ? safeRedis() : null;
+  const redis = trusts(tenantNs()) ? readRedis() : null;
   const gen = redis ? await grantsGeneration(redis) : null;
   const key = gen ? grantsKey(gen, role_ids, module) : null;
 
@@ -285,7 +334,7 @@ async function onIdentity(client, fn) {
  * have scope rows get actually confined to them. See doc/WORK_DONE.md.
  */
 async function getUserScopeIds(client, userId) {
-  const redis = trusts(userScope(userId)) ? safeRedis() : null;
+  const redis = trusts(userScope(userId)) ? readRedis() : null;
   const key = scopeKey(userId);
 
   if (redis) {
@@ -415,7 +464,7 @@ async function bumpScopeVersion() {
 async function getUserScopeClosure(client, userId) {
   if (!userId) return [];
 
-  const redis = safeRedis();
+  const redis = readRedis();
   let key = null;
   if (redis) {
     const version = await scopeVersion(redis);
@@ -477,7 +526,7 @@ async function getUserScopeClosure(client, userId) {
  */
 async function getUserCapabilities(client, userId) {
   if (!userId) return { capabilities: [], is_line_manager: false };
-  const redis = trusts(userScope(userId)) ? safeRedis() : null;
+  const redis = trusts(userScope(userId)) ? readRedis() : null;
   const key = capsKey(userId);
 
   if (redis) {
@@ -524,7 +573,7 @@ async function getUserCapabilities(client, userId) {
  */
 async function getMaskedFieldKeys(client, userId) {
   if (!userId) return [];
-  const redis = trusts(tenantNs()) ? safeRedis() : null;
+  const redis = trusts(tenantNs()) ? readRedis() : null;
   const gen = redis ? await grantsGeneration(redis) : null;
   const key = gen ? `identity:${tenantNs()}:grants3:fields:${gen}:${userId}` : null;
   if (key) {

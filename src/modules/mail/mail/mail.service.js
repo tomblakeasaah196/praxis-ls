@@ -598,15 +598,16 @@ async function connect(client, rawInput = {}) {
   // this only says out loud what it is about to refuse. An ARCHIVED row does not
   // count — retiring a mailbox releases its address, which is the whole point of
   // that migration.
+  const addressInUse = (taken) => new AppError(
+    "MAILBOX_ADDRESS_IN_USE",
+    `${email_address} is already connected to this company. Open it from Comms → Setup to edit or disconnect it, or retire it first if you want to connect it afresh.`,
+    409,
+    { email_address, email_connection_id: taken ? taken.email_connection_id : null },
+  );
   const taken = await repo.findByAddress(client, email_address, provider);
-  if (taken && taken.status !== "ARCHIVED") {
-    throw new AppError(
-      "MAILBOX_ADDRESS_IN_USE",
-      `${email_address} is already connected to this company. Open it from Comms → Setup to edit or disconnect it, or retire it first if you want to connect it afresh.`,
-      409,
-      { email_address, email_connection_id: taken.email_connection_id },
-    );
-  }
+  if (taken && taken.status !== "ARCHIVED") throw addressInUse(taken);
+  // The same address sent twice at once (a double click) passes the check above
+  // twice, and the index refuses the second INSERT: said the same way.
   const conn = await repo.insertConnection(client, {
     email_address, provider, display_name: display_name || null,
     imap_host: input.imap_host || null, imap_port: input.imap_port || null,
@@ -629,6 +630,11 @@ async function connect(client, rawInput = {}) {
     // be, even briefly.
     kind,
     status: "PENDING",
+  }).catch((err) => {
+    // No second read here: if a caller wrapped this in a transaction, the
+    // failed INSERT has aborted it, and the sentence needs only the address.
+    if (err && err.code === "23505" && err.constraint === "ux_email_connection_address_live") throw addressInUse(null);
+    throw err;
   });
   const secret_key = secretKeyFor(conn.email_connection_id);
   if (password) {

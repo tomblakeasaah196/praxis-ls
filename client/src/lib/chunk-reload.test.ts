@@ -129,10 +129,12 @@ describe("withChunkReload", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("reports the reload before it happens, and reports when a reload did not help", async () => {
+  it("does not open a fault for the reload itself, and reports when a reload did not help", async () => {
+    // Fault 47a11d6a (10/12/2026): every update produced one of these, and the
+    // reload is the cure. Owner's decision: only a real failure is a fault.
     withChunkReload(() => Promise.reject(STALE))();
     await Promise.resolve();
-    expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ kind: "chunk", name: "StaleChunk", severity: "notice" }));
+    expect(reportMock).not.toHaveBeenCalledWith(expect.objectContaining({ name: "StaleChunk" }));
     await withChunkReload(() => Promise.reject(STALE))().catch(() => undefined /* @silent:teardown — the rejection is asserted below */);
     expect(reportMock).toHaveBeenLastCalledWith(expect.objectContaining({ name: "ChunkLoadFailed", severity: "error" }));
   });

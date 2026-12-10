@@ -250,25 +250,21 @@ export function recoverChunk<T>(err: unknown): Promise<T> {
  */
 function reportChunk(err: unknown, tried: boolean): void {
   const detail = { error: (err instanceof Error ? err.message : String(err)).slice(0, 200) };
-  reportClientError(
-    tried
-      ? {
-          kind: "chunk",
-          name: "ChunkLoadFailed",
-          message: "A page's code would not load, even after a reload",
-          severity: "error",
-          fatal: false,
-          detail,
-        }
-      : {
-          kind: "chunk",
-          name: "StaleChunk",
-          message: "Stale build after a deploy: reloading to fetch the new one",
-          severity: "notice",
-          fatal: false,
-          detail,
-        },
-  );
+  if (!tried) {
+    // Not a fault (owner's decision, 10/12/2026, fault 47a11d6a): a page opened
+    // before an update asks for code the update replaced, and the reload that
+    // follows is the whole cure. A reload that did not help is the fault.
+    console.info(`[chunk-reload] a newer version is live: reloading (${detail.error.slice(0, 120)})`);
+    return;
+  }
+  reportClientError({
+    kind: "chunk",
+    name: "ChunkLoadFailed",
+    message: "A page's code would not load, even after a reload",
+    severity: "error",
+    fatal: false,
+    detail,
+  });
 }
 
 /** Test seam. */

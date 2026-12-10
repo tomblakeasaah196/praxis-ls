@@ -135,8 +135,19 @@ export function FingerprintIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
+/**
+ * Fault 12e339a0 (10/12/2026): someone typed something that is not an email
+ * address three times, the forms are `noValidate`, so it went to the server,
+ * and the answer on screen was "Invalid input". The shape is checked here
+ * first, and said under the field.
+ */
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_HELP = "Enter your full email address, like you@company.com.";
+const looksLikeEmail = (value: string) => EMAIL_SHAPE.test(value.trim());
+
 function friendly(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.code === "VALIDATION_ERROR" && err.fields && "email" in err.fields) return EMAIL_HELP;
     switch (err.code) {
       case "INVALID_CREDENTIALS":
         return "That email or password doesn't match. Try again.";
@@ -234,6 +245,8 @@ export function SignInPanel({
   const [showKeypad, setShowKeypad] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Said under the email field itself, not with the form's other errors.
+  const [emailError, setEmailError] = React.useState<string | null>(null);
   const [passkeyBusy, setPasskeyBusy] = React.useState(false);
   const [signedInEmail, setSignedInEmail] = React.useState<string>("");
   const [offerBusy, setOfferBusy] = React.useState(false);
@@ -312,6 +325,16 @@ export function SignInPanel({
 
   function clearErrors() {
     setError(null);
+    setEmailError(null);
+  }
+
+  /** False, with the reason said, when `target` is not an email address. */
+  function emailReady(target: string): boolean {
+    if (looksLikeEmail(target)) return true;
+    // A remembered account has no email field on screen: say it with the rest.
+    if (remembered) setError(EMAIL_HELP);
+    else setEmailError(EMAIL_HELP);
+    return false;
   }
 
   function chooseRoute(r: Route) {
@@ -339,8 +362,9 @@ export function SignInPanel({
     e.preventDefault();
     const target = (remembered ? rememberedEmail : email).trim();
     if (!target || !password) return;
-    setBusy(true);
     clearErrors();
+    if (!emailReady(target)) return;
+    setBusy(true);
     try {
       const { pending2fa } = await login(target, password);
       if (pending2fa) {
@@ -377,8 +401,9 @@ export function SignInPanel({
 
   async function onForgot(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     clearErrors();
+    if (!emailReady((email || rememberedEmail).trim())) return;
+    setBusy(true);
     try {
       await tenant("/auth/forgot-password", {
         method: "POST",
@@ -452,6 +477,7 @@ export function SignInPanel({
       setError(`PIN must be ${PIN_LENGTH} digits.`);
       return;
     }
+    if (!emailReady(target)) return;
     setBusy(true);
     clearErrors();
     try {
@@ -646,10 +672,20 @@ export function SignInPanel({
                 autoComplete="username"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setEmailError(null);
+                }}
                 placeholder="you@company.com"
+                aria-invalid={emailError ? true : undefined}
+                aria-describedby={emailError ? `lm-email-${mode}-error` : undefined}
               />
             </div>
+            {emailError && (
+              <p id={`lm-email-${mode}-error`} className="login-error" role="alert">
+                {emailError}
+              </p>
+            )}
           </div>
         )}
         {!withEmail && (
@@ -876,10 +912,20 @@ export function SignInPanel({
                     autoComplete="username"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setEmailError(null);
+                    }}
                     placeholder="you@company.com"
+                    aria-invalid={emailError ? true : undefined}
+                    aria-describedby={emailError ? `lm-pin-email-${mode}-error` : undefined}
                   />
                 </div>
+                {emailError && (
+                  <p id={`lm-pin-email-${mode}-error`} className="login-error" role="alert">
+                    {emailError}
+                  </p>
+                )}
               </div>
               {pinBlock(false)}
               <p className="login-note">Your Quick PIN works on every device. No PIN yet? Sign in with your password, then set one up in My security.</p>
@@ -938,10 +984,20 @@ export function SignInPanel({
                 // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
                 value={email || rememberedEmail}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setEmailError(null);
+                }}
                 placeholder="you@company.com"
+                aria-invalid={emailError ? true : undefined}
+                aria-describedby={emailError ? `lm-forgot-email-${mode}-error` : undefined}
               />
             </div>
+            {emailError && (
+              <p id={`lm-forgot-email-${mode}-error`} className="login-error" role="alert">
+                {emailError}
+              </p>
+            )}
           </div>
           {error && (
             <p className="login-error" role="alert">

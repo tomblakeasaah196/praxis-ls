@@ -108,15 +108,11 @@ export function withChunkReload<T>(load: () => Promise<T>): () => Promise<T> {
       } catch {
         throw err;
       }
-      // Sent before the reload: sendBeacon survives the page going away.
-      reportClientError({
-        kind: "chunk",
-        name: "StaleChunk",
-        message: "Stale build after a deploy: reloading to fetch the new one",
-        severity: "notice",
-        fatal: false,
-        detail: { error: message.slice(0, 200) },
-      });
+      // Not a fault (owner's decision, 10/12/2026, fault 47a11d6a): a tab
+      // opened before an update asks for code the update replaced, and this
+      // reload is the whole cure. What IS a fault, a reload that did not help,
+      // is reported above as ChunkLoadFailed.
+      console.info(`[chunk-reload] a newer version is live: reloading (${message.slice(0, 120)})`);
       window.location.reload();
       // Never settles: the page is going away. Resolving or rejecting here would
       // let React render either the screen or the error boundary in the moments

@@ -493,8 +493,21 @@ const finishToolCall = (tc) => ({
  * itself still goes back with its own signature, untouched.
  */
 const GEMINI_UNSIGNED = "skip_thought_signature_validator";
-/** Gemini 3 or later: `gemini-3-flash`, `gemini-3.1-pro`, `gemini-10-...`. */
-const needsGeminiSignature = (model) => /^(models\/)?gemini-([3-9]|\d{2,})(\b|[.-])/i.test(String(model || ""));
+/**
+ * Every Gemini model EXCEPT one named as 1.x or 2.x.
+ *
+ * FAULT 79317dda (10/12/2026): this used to ask the opposite question, "is the
+ * name gemini-3 or later?", so a model configured under an alias that names no
+ * version (`gemini-flash-latest`, `gemini-pro-latest`, which Google points at
+ * the current generation) got no placeholder, and Gemini refused to take over
+ * a turn Claude had started: "Function call is missing a thought_signature".
+ * The models known NOT to want the placeholder are the old ones, and those are
+ * always named with their version, so that is the list to keep.
+ */
+const needsGeminiSignature = (model) => {
+  const name = String(model || "").replace(/^models\//i, "");
+  return /^gemini-/i.test(name) && !/^gemini-[12](\b|[.-])/i.test(name);
+};
 function signForGemini(m) {
   if (!m || m.role !== "assistant" || !Array.isArray(m.tool_calls) || !m.tool_calls.length) return m;
   return {
