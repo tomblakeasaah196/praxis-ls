@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB — 15190 Certified signing (QES) leaves the product.
+-- TENANT DB — 15200 Certified signing (QES) leaves the product.
 --
 -- Configure review, tracker SET-02 (10/12/2026). The owner's decision: every
 -- signature feature except My Signature goes, and Certified Signing through a

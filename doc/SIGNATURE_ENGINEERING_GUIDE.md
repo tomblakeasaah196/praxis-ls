@@ -16,7 +16,7 @@ lifecycle, numbering, approval, §7 secrets), `doc/DB_ARCHITECTURE.md` (database
 > provider adapter (`src/services/qes/`), the poll and quota jobs and their env (`QES_POLL_CRON`,
 > `QES_QUOTA_CRON`), the platform console's provider card, the `CERTIFIED` card, the
 > `signatures.qes` flag, the sender's "require certified" box, `GET /signatures/presets` and
-> `/settings/signatures` (it redirects to `/workspace/my-signature`). Tenant migration 15190 drops
+> `/settings/signatures` (it redirects to `/workspace/my-signature`). Tenant migration 15200 drops
 > `signature_usage_ledger` and `qes_envelope` and wipes the rest; platform seed 9190 removes the
 > flag and the provider's platform settings. Kept: My Signature, signing requests and chains, the
 > public signing page (draw, **upload a picture of a signature**, or print and sign), paper
