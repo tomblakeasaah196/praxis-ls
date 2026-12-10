@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 142,
-  "route_count": 2120,
+  "route_count": 2124,
   "tiers": {
     "public": 97,
     "self-scoped": 163,
     "pick-list": 14,
-    "gated": 1846
+    "gated": 1850
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -3209,6 +3209,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/leads/settings": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/leave/": {
       "auth": true,
       "rbac": true,
@@ -4988,6 +4994,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/quotations/from-costing/:costingId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/quotations/settings": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12456,6 +12468,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/tenant/leads/settings": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/mail/business-hours": {
       "auth": true,
       "rbac": true,
@@ -12577,6 +12595,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/permissions/level": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/quotations/settings": {
       "auth": true,
       "rbac": true,
       "validated": false,

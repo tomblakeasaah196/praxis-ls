@@ -169,7 +169,28 @@ function workingDaysFrom(from, days = 3) {
   return d;
 }
 
+/**
+ * The margin setting (`commercial.quotation`) as "Create quotation from a
+ * costing" reads it (SET-08, owner decision 10/12/2026): a switch and a
+ * percentage. A row saved before the switch existed carries only the
+ * percentage, and reads as ON when that percentage is above 0, so no tenant's
+ * pricing moves on deploy and no migration is needed. OFF prices services at
+ * cost (the same as 0 % before), and the percentage is kept for when it is
+ * switched back on.
+ */
+function marginSettingOf(value) {
+  const v = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const n = Number(v.target_margin_percent);
+  const percent = Number.isFinite(n) && n >= 0 && n < 100 ? n : 0;
+  const enabled = typeof v.enabled === "boolean" ? v.enabled : percent > 0;
+  return { enabled, target_margin_percent: percent };
+}
+
+/** The margin a costing is priced at: the percentage when ON, 0 when OFF. */
+const appliedMargin = (setting) => (setting.enabled ? setting.target_margin_percent : 0);
+
 module.exports = {
+  marginSettingOf, appliedMargin,
   NEXT, assertTransition, computeTotals, COSTING_QUOTABLE, normaliseFamilyOrder,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, OUTPUTS,
   assertLanguage, assertOutput, assertParty, languagesOf, pickLanguage, printedKeys, linkState, answerable,

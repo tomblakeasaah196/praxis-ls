@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2120 |
+| Routes | 2124 |
 | Modules mounted | 142 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2120 mounted routes, grouped by path prefix.
+All 2124 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1314,6 +1314,8 @@ All 2120 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/leads/:id/reopen` | — |
 | POST | `/api/tenant/leads/clients/:clientId/row` | — |
 | GET | `/api/tenant/leads/duplicates` | — |
+| GET | `/api/tenant/leads/settings` | — |
+| PUT | `/api/tenant/leads/settings` | — |
 
 ### `tenant/leave`
 
@@ -2074,6 +2076,8 @@ All 2120 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/quotations/decline-reasons` | — |
 | GET | `/api/tenant/quotations/from-costing/:costingId` | — |
 | POST | `/api/tenant/quotations/from-costing/:costingId` | — |
+| GET | `/api/tenant/quotations/settings` | — |
+| PUT | `/api/tenant/quotations/settings` | — |
 | GET | `/api/tenant/quotations/templates` | — |
 | POST | `/api/tenant/quotations/templates` | — |
 | GET | `/api/tenant/quotations/templates/:templateId` | — |

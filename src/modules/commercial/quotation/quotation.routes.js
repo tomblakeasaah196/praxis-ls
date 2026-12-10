@@ -28,6 +28,12 @@ router.post("/templates", requirePermission(MODULE, "edit"), validator.template,
 router.get("/templates/:templateId", requirePermission(MODULE, "view"), controller.template);
 router.patch("/templates/:templateId", requirePermission(MODULE, "edit"), validator.templatePatch, controller.updateTemplate);
 router.get("/templates/:templateId/preview", requirePermission(MODULE, "view"), validator.renderQuery, controller.previewTemplate);
+// The Quotations page's settings button (SET-08): the default margin "Create
+// quotation from a costing" applies. Declared before "/:id" so "settings" never
+// parses as a quotation id. Anyone who may open quotations reads it (the
+// editor's under-target warning needs it); only an approver changes it.
+router.get("/settings", requirePermission(MODULE, "view"), controller.settings);
+router.put("/settings", requirePermission(MODULE, "approve"), validator.settings, controller.saveSettings);
 // The reasons a client declines for, in both languages (the same list the link offers).
 router.get("/decline-reasons", requirePermission(MODULE, "view"), controller.declineReasons);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);

@@ -353,7 +353,7 @@ describe("the gate", () => {
 
   it("fails on a routed screen with no entry", () => {
     const r = reg();
-    r.screens = r.screens.filter((s) => s.route !== "/settings/commercial");
+    r.screens = r.screens.filter((s) => s.route !== "/hr/employees/import");
     expect(rules({ registry: r })).toContain("route");
   });
 

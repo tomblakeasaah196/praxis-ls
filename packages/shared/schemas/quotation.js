@@ -10,8 +10,9 @@
  *   familyOrder         the order a document prints its client families in
  *                       (G2): heading keys, a CLIENT_HEADING code or
  *                       "custom:<text>".
- *   commercialSettings  Settings › Commercial: the target margin a quotation
- *                       priced from a costing applies to its services.
+ *   commercialSettings  the Quotations page's settings: whether a quotation
+ *                       priced from a costing applies a margin to its
+ *                       services, and at what percentage.
  *   decline             a client declining in the portal (G4) — a reason from
  *                       the signature programme's DECLINE list, and their words.
  *   COSTING_QUOTABLE    the costing statuses "Create quotation" is offered on;
@@ -47,7 +48,16 @@ const targetMargin = z
   .min(0, "The margin cannot be negative.")
   .lt(100, "The margin must be below 100 %.");
 
-const commercialSettings = z.object({ target_margin_percent: targetMargin }).strict();
+/**
+ * The default margin (SET-08, owner decision 10/12/2026), kept by the
+ * Quotations page's settings button: ON prices services at the percentage,
+ * OFF applies no margin. The percentage is kept while OFF, so switching it
+ * back on restores it. A row stored before `enabled` existed reads as ON when
+ * its percentage is above 0 (quotation.rules marginSettingOf), and the
+ * settings store still accepts that older shape (`commercialSettingsStored`).
+ */
+const commercialSettings = z.object({ enabled: z.boolean(), target_margin_percent: targetMargin }).strict();
+const commercialSettingsStored = commercialSettings.partial({ enabled: true });
 
 const decline = z
   .object({
@@ -205,7 +215,7 @@ const draftSections = z
   .strict();
 
 module.exports = {
-  COSTING_QUOTABLE, familyOrder, fromCosting, targetMargin, commercialSettings, decline,
+  COSTING_QUOTABLE, familyOrder, fromCosting, targetMargin, commercialSettings, commercialSettingsStored, decline,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, OUTPUTS, MAX_STORIES,
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
   send, revise, share, recordAcceptance, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,

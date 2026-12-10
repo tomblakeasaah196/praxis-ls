@@ -55,7 +55,10 @@ export type FromCostingPreview = {
     currency: string;
     status: string;
   };
+  /** The margin applied to services: the default margin when it is ON, 0 when it is OFF. */
   target_margin_percent: number;
+  /** The Quotations page's default margin is switched ON (SET-08). */
+  margin_enabled?: boolean;
   lines: FromCostingLine[];
   own_costs: { label: string; qty: number; unit_cost: number; amount: number }[];
   /** The services billed against what we pay out of pocket (G1). */
@@ -85,6 +88,18 @@ export type QuotationRow = {
   family_order: string[] | null;
   created_at: string;
 };
+
+/**
+ * The Quotations page's settings (SET-08): the default margin "Create quotation
+ * from a costing" applies, ON or OFF. Read with MOD-27 `view`, saved with
+ * `approve`; the body is `@praxis/shared` quotation.commercialSettings.
+ */
+export type QuotationSettings = { enabled: boolean; target_margin_percent: number };
+export const getQuotationSettings = () => tenant<QuotationSettings>("/quotations/settings");
+export const saveQuotationSettings = (body: QuotationSettings) =>
+  tenant<QuotationSettings>("/quotations/settings", { method: "PUT", body });
+/** The margin the editor's under-target warning compares with: the percentage when ON, else 0. */
+export const appliedMargin = (s: QuotationSettings | null | undefined) => (s && s.enabled ? s.target_margin_percent : 0);
 
 export const quotationFromCostingPreview = (costingId: string) =>
   tenant<FromCostingPreview>(`/quotations/from-costing/${encodeURIComponent(costingId)}`);

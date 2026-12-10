@@ -38,6 +38,12 @@ module.exports = {
     });
   }),
 
+  /** The default sales owner (SET-09): read with `view`, saved with `approve` (the routes). */
+  settings: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.readSettings(c)) })),
+  saveSettings: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.saveSettings(c, { data: req.body, actor: actor(req) })) }),
+  ),
+
   /** "Already here?" while the capture form is typed. */
   duplicates: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.duplicates(c, req.validatedQuery)) }),

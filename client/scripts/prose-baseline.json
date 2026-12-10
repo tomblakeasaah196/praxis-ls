@@ -184,7 +184,6 @@
     "client/src/features/security/users.tsx": 3,
     "client/src/features/settings/bank-accounts.tsx": 4,
     "client/src/features/settings/calls-page.tsx": 5,
-    "client/src/features/settings/commercial-settings.tsx": 1,
     "client/src/features/settings/currencies.tsx": 8,
     "client/src/features/settings/deliverability-panel.tsx": 1,
     "client/src/features/settings/document-templates.tsx": 3,

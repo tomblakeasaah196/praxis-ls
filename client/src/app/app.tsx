@@ -446,12 +446,6 @@ const WebsiteInsightEditorPage = lazyNamed(
   () => import("@/features/settings/website-insight-editor"),
   "WebsiteInsightEditorPage",
 );
-// Settings › Commercial (meeting 6, G1): the target margin a quotation priced
-// straight from a costing applies to its services.
-const CommercialSettingsPage = lazyNamed(
-  () => import("@/features/settings/commercial-settings"),
-  "CommercialSettingsPage",
-);
 const DeliverabilityPage = lazyNamed(
   () => import("@/features/settings/deliverability-panel"),
   "DeliverabilityPage",
@@ -953,9 +947,12 @@ export function App() {
               <Route path="comms" element={<CommsHub />} />
               <Route path="comms/calls/:callId" element={<CommsHub />} />
               <Route path="comms/:section" element={<CommsHub />} />
+              {/* Settings › Commercial moved to the pages it governs (SET-08,
+                  SET-09): the default margin to the Quotations page's settings
+                  button, the default sales owner to the Leads page's. */}
               <Route
                 path="settings/commercial"
-                element={<CommercialSettingsPage />}
+                element={<KeepQueryRedirect to="/sales/quotations?settings=open" />}
               />
               {/* The second My HR page, merged into the first: it held the
                   payslip PDFs, so it opens on Pay. */}

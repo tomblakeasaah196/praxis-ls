@@ -8,6 +8,11 @@
  *
  * A row opens the editor at /sales/quotations/<id>. An old `?focus=<id>` link
  * (a notification, an email, the AI) goes there too.
+ *
+ * The settings button beside New Quotation (SET-08) opens the default margin
+ * "Create quotation from a costing" applies, for an approver only (MOD-27
+ * `approve`). `?settings=open` opens it too: the costing's quotation dialog and
+ * the old Settings › Commercial address link here.
  */
 import * as React from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
@@ -30,6 +35,8 @@ import { useResource } from "@/lib/use-resource";
 import { listQuotationPage, quotationHref, type QuotationListRow } from "@/lib/quotation-api";
 import { stageLabel } from "@/lib/lead-api";
 import { useStartQuotation } from "@/features/sales/new-quotation";
+import { PageSettingsButton } from "@/components/page-settings-button";
+import { QuotationSettingsDialog } from "./quotation-settings";
 import { STATUS_CHIPS, statusLabel, statusTone } from "./quotation-words";
 
 const PAGE = 50;
@@ -45,6 +52,18 @@ export function QuotationsPage() {
 function QuotationsList() {
   const navigate = useNavigate();
   const can = useCan("MOD-27");
+  const [params, setParams] = useSearchParams();
+  const settingsOpen = can("approve") && params.get("settings") === "open";
+  const setSettingsOpen = (on: boolean) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (on) p.set("settings", "open");
+        else p.delete("settings");
+        return p;
+      },
+      { replace: true },
+    );
   const [status, setStatus] = React.useState("");
   const [q, setQ] = React.useState("");
   const [term, setTerm] = React.useState("");
@@ -103,6 +122,7 @@ function QuotationsList() {
             {tr("Templates")}
           </AccessLink>
           {newButton}
+          {can("approve") && <PageSettingsButton label={tr("Quotation Settings")} onClick={() => setSettingsOpen(true)} />}
         </div>
       }
       tabs={<HubTabs />}
@@ -145,6 +165,7 @@ function QuotationsList() {
       pagination={data ? { page, pageSize: PAGE, total: data.total, hasMore: (page + 1) * PAGE < data.total, onPageChange: setPage } : undefined}
     >
       <NewQuotationDialog open={creating} onClose={() => setCreating(false)} />
+      <QuotationSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </ListPage>
   );
 }

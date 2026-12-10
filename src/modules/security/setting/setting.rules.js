@@ -53,19 +53,22 @@ function assertValue(section, key, value) {
       throw new AppError("BAD_VALUE", "a setting value must be a JSON object (or a list for policy/tier settings)", 422);
     }
   }
-  // Settings › Commercial (meeting 6, PR 4): the target margin a quotation
-  // priced from a costing applies. The shared definition — the form refuses
-  // exactly what this refuses — because priceForMargin divides by (1 − m/100)
-  // and a 100 % "margin" is a division by zero on someone's quotation.
+  // The default margin a quotation priced from a costing applies (meeting 6,
+  // PR 4; a switch and a percentage since SET-08, kept by the Quotations
+  // page's settings button). The shared definition, with `enabled` optional so
+  // a row saved before the switch existed still validates. priceForMargin
+  // divides by (1 − m/100), and a 100 % "margin" is a division by zero on
+  // someone's quotation.
   if (section === "commercial" && key === "quotation") {
-    const parsed = require("@praxis/shared").quotation.commercialSettings.safeParse(value);
+    const parsed = require("@praxis/shared").quotation.commercialSettingsStored.safeParse(value);
     if (!parsed.success) {
-      throw new AppError("BAD_MARGIN", "commercial.quotation.target_margin_percent must be a number from 0 to below 100", 422);
+      throw new AppError("BAD_MARGIN", "commercial.quotation must be { enabled: true or false, target_margin_percent: a number from 0 to below 100 }", 422);
     }
   }
-  // Settings & Admin › the default sales owner (lean revamp PR 2): who owns a
-  // website lead no existing company row claims. The shared definition, so the
-  // settings form refuses exactly what this refuses.
+  // The default sales owner (lean revamp PR 2; the Leads page's settings
+  // button since SET-09): who owns a website lead no existing company row
+  // claims. The shared definition, so the dialog refuses exactly what this
+  // refuses.
   if (section === "sales" && key === "default_owner") {
     const parsed = require("@praxis/shared").lead.defaultOwnerSetting.safeParse(value);
     if (!parsed.success) {
