@@ -27,6 +27,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useCan } from "@/lib/route-access";
+import { useLiveNotifications } from "@/lib/use-live-notifications";
 import { dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { AddDocumentModal } from "@/features/masterdata/party-360";
@@ -42,6 +43,20 @@ import { SEVERITY_LABEL, severityTone } from "./compliance-severity";
 import { RequestDocumentsDialog } from "./compliance-request-dialog";
 
 const PAGE_SIZE = 20;
+
+/**
+ * How often the board re-reads itself while it is on screen (DOC-08). A
+ * client's reply arrives with the mailbox sync, which runs every 60 s; the
+ * board used to stay as it was until somebody reloaded the page.
+ */
+const BOARD_POLL_MS = 60_000;
+/** What changes a card: a reply came back, or somebody acted on one. */
+const BOARD_EVENTS = new Set([
+  "compliance.documents_received",
+  "compliance.documents_requested",
+  "compliance.document_approved",
+  "compliance.document_sent_back",
+]);
 
 const AREA_LABEL: Record<string, string> = {
   all: "All",
@@ -153,6 +168,19 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
         offset: page * PAGE_SIZE,
       }),
     [area, severity, q, page, nonce],
+    // Keeps the current cards on screen while it re-reads: no skeleton, no flicker.
+    { poll: BOARD_POLL_MS },
+  );
+  // The person who asked is told the moment a reply is filed; the board moves
+  // with the toast rather than a minute later.
+  const reloadBoard = board.reload;
+  useLiveNotifications(
+    React.useCallback(
+      (n) => {
+        if (n.event_type_key && BOARD_EVENTS.has(n.event_type_key)) reloadBoard();
+      },
+      [reloadBoard],
+    ),
   );
   // An empty answer of any shape is an empty board, never a crash.
   const data = board.data

@@ -26,6 +26,7 @@
 const repo = require("./outbox.repo");
 const outbox = require("./outbox.service");
 const documentVault = require("../../vault/document_vault/document_vault.service");
+const { contentTypeForPath } = require("../../vault/document_vault/document_vault.mime");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent, resolveActorId } = require("../../../shared/events/emit");
 
@@ -65,7 +66,7 @@ const newContentId = () =>
  * be posted to a third party, and a file whose name says PDF and whose bytes say
  * something else is how a tenant's domain ends up on a blocklist.
  */
-async function upload(client, actor, input = {}) {
+async function upload(client, actor, input = {}, { source = "upload" } = {}) {
   const draft = await assertOwnDraft(client, actor, input.email_draft_id);
 
   const file = input.file;
@@ -109,7 +110,7 @@ async function upload(client, actor, input = {}) {
   await emitEvent(client, {
     eventTypeKey: "email.attachment.added", moduleKey: MODULE,
     entityRef: `email_draft:${draft.email_draft_id}`, actorUserId: actor.user_id || null,
-    payload: { filename, bytes: file.buffer.length, source: "upload" },
+    payload: { filename, bytes: file.buffer.length, source },
   }).catch(() => { /* @silent:storage the attachment row is the outcome */ });
 
   return { ...row, total_bytes: room.total_bytes, offer_secure_link: room.offer_secure_link };
@@ -171,6 +172,64 @@ async function fromVault(client, actor, input = {}) {
   return { ...row, total_bytes: room.total_bytes, offer_secure_link: room.offer_secure_link };
 }
 
+/**
+ * TEST: the document to attach is in the TEST vault, not the LIVE one (DOC-12).
+ *
+ * Mail is identity data and lives in LIVE, so `fromVault` looks the id up
+ * there. A document made in TEST (a payslip, an invoice: anything the
+ * template engine renders for "send by email") is vaulted in the TEST schema,
+ * so the lookup found nothing and the composer said "document not found" with
+ * nothing attached.
+ *
+ * Called by the controller BEFORE it enters the identity schema, never nested
+ * inside it (the two share one connection; see document_vault.service
+ * `assertDocumentReach`). Returns null whenever the ordinary path applies: the
+ * request is not in TEST, or the id IS in the LIVE vault (a file received by
+ * mail, which lives there). Otherwise it applies the vault's own access rule
+ * to the TEST row (grants read on LIVE, the document on TEST) and returns its
+ * bytes for `fromTestVault` to stage.
+ *
+ * @param {{ tenantDb: Function, identityDb: Function, env: string }} db
+ * @returns {Promise<null | { doc: object, buffer: Buffer }>}
+ */
+async function readTestDocument(db, actor, vaultId) {
+  if (db.env !== "sandbox" || !vaultId) return null;
+  const live = await db.identityDb(async (c) => {
+    if (await documentVault.get(c, vaultId)) return { inLive: true };
+    return { inLive: false, reach: await documentVault.readerReach(c, actor, "view") };
+  });
+  if (live.inLive) return null;
+  return db.tenantDb(async (c) => {
+    const doc = await documentVault.assertDocumentReach(c, live.reach, vaultId, actor);
+    // Not in TEST either: `fromVault` gives the honest 404.
+    if (!doc) return null;
+    const { buffer } = await documentVault.fetchBytes(c, vaultId);
+    return { doc, buffer };
+  });
+}
+
+/**
+ * Stage a TEST vault document on the draft as an upload would: a mail-owned
+ * copy under the draft, in the LIVE vault where every attachment of a draft
+ * lives, so the message in the test sink carries the file. LIVE never comes
+ * here (it references the same vault_id and copies nothing).
+ */
+async function fromTestVault(client, actor, input = {}, { doc, buffer }) {
+  const filename = String(input.filename || doc.original_name || doc.filename || "").trim()
+    || require("path").basename(String(doc.storage_path || "document"));
+  return upload(client, actor, {
+    email_draft_id: input.email_draft_id,
+    disposition: input.disposition,
+    slug: input.slug,
+    file: {
+      buffer,
+      originalname: filename,
+      mimetype: doc.content_type || contentTypeForPath(doc.storage_path),
+      size: buffer.length,
+    },
+  }, { source: "test_vault" });
+}
+
 async function list(client, actor, draftId) {
   await assertOwnDraft(client, actor, draftId);
   const rows = await repo.listDraftAttachments(client, draftId);
@@ -199,4 +258,4 @@ async function remove(client, actor, draftId, attachmentId) {
   return { email_attachment_id: attachmentId, removed: true };
 }
 
-module.exports = { upload, fromVault, list, remove, newContentId, assertOwnDraft };
+module.exports = { upload, fromVault, readTestDocument, fromTestVault, list, remove, newContentId, assertOwnDraft };
