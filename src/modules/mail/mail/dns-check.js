@@ -25,10 +25,40 @@ const dns = require("dns/promises");
 /** DNS codes that mean "no such record" rather than "could not look up". */
 const NO_RECORD = new Set(["ENOTFOUND", "ENODATA", "NXDOMAIN"]);
 
-const DKIM_SELECTORS = [
-  "default", "dkim", "google", "selector1", "selector2", "s1", "s2", "k1",
-  "mail", "smtp", "email", "cpanel", "x",
+/**
+ * Where providers publish their DKIM key. A DKIM Fail must mean we looked where
+ * the domain's provider puts it: the first list had no `zmail`, so every Zoho
+ * domain read Fail with a valid key published (smartlsgroup.com, 10/12/2026).
+ */
+const PROVIDER_SELECTORS = [
+  { match: /zoho|zillum/i, selectors: ["zmail", "zoho"] },
+  { match: /google|gmail/i, selectors: ["google"] },
+  { match: /outlook|office365|microsoft/i, selectors: ["selector1", "selector2"] },
+  { match: /sendgrid/i, selectors: ["s1", "s2", "smtpapi"] },
+  { match: /mandrill|mailchimp|mcsv\.net/i, selectors: ["k1", "k2", "k3", "mandrill"] },
+  { match: /proton/i, selectors: ["protonmail", "protonmail2", "protonmail3"] },
+  { match: /fastmail|messagingengine/i, selectors: ["fm1", "fm2", "fm3"] },
+  { match: /icloud|me\.com/i, selectors: ["sig1"] },
+  { match: /brevo|sendinblue/i, selectors: ["brevo", "mail"] },
+  { match: /zendesk/i, selectors: ["zendesk1", "zendesk2"] },
+  { match: /mxroute|mxvault/i, selectors: ["mxvault", "x"] },
 ];
+
+const DKIM_SELECTORS = [...new Set([
+  ...PROVIDER_SELECTORS.flatMap((p) => p.selectors),
+  "default", "dkim", "mail", "smtp", "email", "cpanel", "x",
+])];
+
+/**
+ * Every selector, the ones of the provider behind `hosts` (the mailbox's IMAP
+ * or SMTP host, or its provider name) first, so the one that answers is named
+ * after the provider when a domain publishes several.
+ */
+function selectorsFor(hosts = []) {
+  const said = (Array.isArray(hosts) ? hosts : [hosts]).filter(Boolean).join(" ");
+  const first = PROVIDER_SELECTORS.filter((p) => p.match.test(said)).flatMap((p) => p.selectors);
+  return [...new Set([...first, ...DKIM_SELECTORS])];
+}
 
 /** Known relays → SPF include + where DKIM gets enabled (their dashboard). */
 const RELAYS = [
@@ -107,7 +137,11 @@ async function checkSpf(domain, smtpHost) {
       try {
         const pr = await readTxt(parent);
         if (pr.found) { txts = pr.txts; where = parent; }
-      } catch { /* parent check is best-effort */ }
+      } catch (err) {
+        // We could not look where the record most often is, so "missing"
+        // would be a guess: say the check did not complete.
+        return { ok: null, error: err.code || err.message, hint: `SPF on ${parent} could not be read right now. Verify again in a moment.` };
+      }
     }
   }
 
@@ -128,10 +162,11 @@ async function checkSpf(domain, smtpHost) {
   };
 }
 
-async function checkDkim(domain, smtpHost) {
-  const relay = relayFor(smtpHost);
+async function checkDkim(domain, smtpHost, hosts = []) {
+  const relay = relayFor(smtpHost) || relayFor((hosts || []).filter(Boolean).join(" "));
+  const selectors = selectorsFor([smtpHost, ...(hosts || [])]);
   const results = await Promise.allSettled(
-    DKIM_SELECTORS.map(async (sel) => {
+    selectors.map(async (sel) => {
       const r = await readTxt(`${sel}._domainkey.${domain}`);
       return r.found ? { sel, txts: r.txts } : null;
     }),
@@ -142,13 +177,13 @@ async function checkDkim(domain, smtpHost) {
     return { ok: true, selector: sel, record: txts.map((t) => t.join("")).join("") };
   }
   const failures = results.filter((r) => r.status === "rejected");
-  if (failures.length === DKIM_SELECTORS.length) {
+  if (failures.length === selectors.length) {
     const first = failures[0].reason;
     return { ok: null, error: (first && (first.code || first.message)) || "lookup failed", hint: "DKIM check couldn't complete right now — tick the box below once your provider has published the key." };
   }
   const hint = relay && relay.dkimHint
     ? relay.dkimHint
-    : `No DKIM key found under the common selectors. Enable DKIM at your mail provider, or publish a TXT record at <selector>._domainkey.${domain} with the key your provider gives you (template: v=DKIM1; k=rsa; p=<public key>).`;
+    : `No DKIM key found under ${selectors.length} known selectors (${selectors.slice(0, 4).join(", ")} and others). Enable DKIM at your mail provider, or publish a TXT record at <selector>._domainkey.${domain} with the key your provider gives you (template: v=DKIM1; k=rsa; p=<public key>).`;
   return { ok: false, selector: null, record: null, hint };
 }
 
@@ -157,7 +192,7 @@ async function checkDkim(domain, smtpHost) {
  * verdicts described in the header; `done` is true only when all three passed
  * an automated check.
  */
-async function checkDomain(domain, { smtpHost = null } = {}) {
+async function checkDomain(domain, { smtpHost = null, hosts = [] } = {}) {
   const clean = String(domain || "").trim().toLowerCase();
   if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(clean)) {
     throw new Error("Not a domain name");
@@ -165,7 +200,7 @@ async function checkDomain(domain, { smtpHost = null } = {}) {
   const [mx, spf, dkim] = await Promise.all([
     checkMx(clean),
     checkSpf(clean, smtpHost),
-    checkDkim(clean, smtpHost),
+    checkDkim(clean, smtpHost, hosts),
   ]);
   return {
     domain: clean,
@@ -177,4 +212,4 @@ async function checkDomain(domain, { smtpHost = null } = {}) {
   };
 }
 
-module.exports = { checkDomain, DKIM_SELECTORS };
+module.exports = { checkDomain, selectorsFor, DKIM_SELECTORS, PROVIDER_SELECTORS };

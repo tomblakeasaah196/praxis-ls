@@ -1,5 +1,7 @@
 "use strict";
 
+const { isProviderDomain } = require("./provider-domains");
+
 const insertCheck = (client, row) =>
   client.query(
     `INSERT INTO domain_health_check (domain, record, selector, verdict, value, suggestion, checked_at)
@@ -29,17 +31,42 @@ const previous = (client, domain, record) =>
     [domain, record],
   ).then((r) => r.rows[0] || null);
 
-async function sendingDomains(client) {
+/**
+ * The domains this tenant sends from TODAY, each with the hosts that say which
+ * provider carries its mail (for that provider's DKIM selector).
+ *
+ * In use means an identity that is active and not archived, and is not the
+ * Praxis fallback (nmail.praxisls.com is Praxis's domain, not the tenant's),
+ * and a mailbox connection that is neither archived nor disabled. The first
+ * version took every from_address ever written, so a domain the tenant left
+ * months ago went on being judged, and read "failing", on the console.
+ *
+ * A provider's own domain (gmail.com, outlook.com, x.onmicrosoft.com) is left
+ * out: the tenant cannot publish a record on it (provider-domains.js).
+ */
+async function sendingTargets(client) {
   const { rows } = await client.query(
-    `SELECT DISTINCT lower(split_part(from_address, '@', 2)) AS domain
+    `SELECT lower(split_part(from_address, '@', 2)) AS domain, smtp_host, NULL::text AS imap_host, NULL::text AS provider
        FROM email_identity
-      WHERE from_address LIKE '%@%'
-     UNION
-     SELECT DISTINCT lower(split_part(email_address, '@', 2))
+      WHERE from_address LIKE '%@%' AND is_active = true AND archived_at IS NULL AND is_fallback = false
+     UNION ALL
+     SELECT lower(split_part(email_address, '@', 2)), smtp_host, imap_host, provider
        FROM email_connection
-      WHERE email_address LIKE '%@%' AND status <> 'ARCHIVED'`,
+      WHERE email_address LIKE '%@%' AND status NOT IN ('ARCHIVED', 'DISABLED')`,
   );
-  return rows.map((r) => r.domain).filter(Boolean);
+  const byDomain = new Map();
+  for (const r of rows) {
+    if (!r.domain || isProviderDomain(r.domain)) continue;
+    const t = byDomain.get(r.domain) || { domain: r.domain, smtpHost: null, hosts: [] };
+    if (!t.smtpHost && r.smtp_host) t.smtpHost = r.smtp_host;
+    for (const h of [r.smtp_host, r.imap_host, r.provider]) if (h && !t.hosts.includes(h)) t.hosts.push(h);
+    byDomain.set(r.domain, t);
+  }
+  return [...byDomain.values()].sort((x, y) => x.domain.localeCompare(y.domain));
+}
+
+async function sendingDomains(client) {
+  return (await sendingTargets(client)).map((t) => t.domain);
 }
 
 const sendingIp = async (client) => {
@@ -49,4 +76,4 @@ const sendingIp = async (client) => {
   return (rows[0] && rows[0].smtp_host) || null;
 };
 
-module.exports = { insertCheck, latestByDomain, history, previous, sendingDomains, sendingIp };
+module.exports = { insertCheck, latestByDomain, history, previous, sendingDomains, sendingTargets, sendingIp };

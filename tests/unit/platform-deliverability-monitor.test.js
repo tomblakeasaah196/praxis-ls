@@ -126,6 +126,7 @@ describe("overview: every LIVE tenant, one at a time", () => {
     deliverability.dashboard.mockResolvedValue([
       { domain: "acme.cm", record: "SPF", verdict: "PASS", value: "v=spf1", checked_at: "2026-12-10T05:00:00.000Z" },
     ]);
+    repo.sendingDomains.mockResolvedValue(["acme.cm"]);
     const out = await monitor.overview({ listTenants: async () => [T("acme"), T("broken"), T("zeta")], withTenant });
 
     expect(out.tenants.map((t) => [t.slug, t.ok])).toEqual([["acme", true], ["broken", false], ["zeta", true]]);
@@ -155,20 +156,60 @@ describe("overview: every LIVE tenant, one at a time", () => {
 /* ── 3. The shape ─────────────────────────────────────────────────────────── */
 
 describe("shape", () => {
+  const NOW = Date.parse("2026-12-10T06:00:00.000Z");
+
   test("one failing record fails the domain, and the newest check is the domain's", () => {
     const [d] = monitor.shape([
       { domain: "acme.cm", record: "SPF", verdict: "PASS", checked_at: "2026-12-10T05:00:00.000Z" },
       { domain: "acme.cm", record: "DKIM", verdict: "FAIL", suggestion: "Publish the selector", checked_at: "2026-12-10T05:01:00.000Z" },
-      { domain: "acme.cm", record: "RBL", verdict: "UNKNOWN", checked_at: "2026-12-09T05:00:00.000Z" },
-    ]);
+    ], ["acme.cm"], NOW);
     expect(d.verdict).toBe("FAIL");
     expect(d.last_checked_at).toBe("2026-12-10T05:01:00.000Z");
     expect(d.records.DKIM).toEqual(expect.objectContaining({ verdict: "FAIL", suggestion: "Publish the selector" }));
+    expect(monitor.failingNow(d)).toBe(true);
   });
 
   test("a sending domain never checked is listed as never checked, not left out", () => {
-    const out = monitor.shape([], ["Acme.CM"]);
-    expect(out).toEqual([{ domain: "acme.cm", verdict: null, last_checked_at: null, records: {} }]);
+    const out = monitor.shape([], ["Acme.CM"], NOW);
+    expect(out).toEqual([{ domain: "acme.cm", verdict: null, last_checked_at: null, stale: false, hosted: true, records: {} }]);
+  });
+
+  /* The false alarms LIVE showed on 10/12/2026: domains left months ago, and a
+   * reverse DNS row from an earlier run, both judged as current. */
+  test("a domain the tenant no longer sends from is not listed, whatever its old rows say", () => {
+    const out = monitor.shape([
+      { domain: "smartlsgroup.com", record: "DKIM", verdict: "PASS", checked_at: "2026-12-10T05:00:00.000Z" },
+      { domain: "okveggies.com.ng", record: "SPF", verdict: "FAIL", checked_at: "2026-09-14T05:00:00.000Z" },
+    ], ["smartlsgroup.com"], NOW);
+    expect(out.map((d) => d.domain)).toEqual(["smartlsgroup.com"]);
+  });
+
+  test("a record left over from an earlier run is not part of the current answer", () => {
+    const [d] = monitor.shape([
+      { domain: "acme.cm", record: "SPF", verdict: "PASS", checked_at: "2026-12-10T05:00:00.000Z" },
+      { domain: "acme.cm", record: "RBL", verdict: "UNKNOWN", checked_at: "2026-12-09T05:00:00.000Z" },
+    ], ["acme.cm"], NOW);
+    expect(d.records.RBL).toBeUndefined();
+    expect(d.verdict).toBe("PASS");
+    expect(d.hosted).toBe(true);
+  });
+
+  test("an old verdict is stale and does not count as failing now", () => {
+    const [d] = monitor.shape([
+      { domain: "acme.cm", record: "SPF", verdict: "FAIL", checked_at: "2026-11-20T05:00:00.000Z" },
+    ], ["acme.cm"], NOW);
+    expect(d.stale).toBe(true);
+    expect(d.verdict).toBe("FAIL");
+    expect(monitor.failingNow(d)).toBe(false);
+  });
+
+  test("an own server's reverse DNS and blocklists are part of the answer", () => {
+    const [d] = monitor.shape([
+      { domain: "acme.cm", record: "SPF", verdict: "PASS", checked_at: "2026-12-10T05:00:00.000Z" },
+      { domain: "acme.cm", record: "PTR", verdict: "PASS", checked_at: "2026-12-10T05:00:02.000Z" },
+    ], ["acme.cm"], NOW);
+    expect(d.hosted).toBe(false);
+    expect(d.records.PTR.verdict).toBe("PASS");
   });
 
   test("the overview passes the tenant's sending domains through", async () => {

@@ -511,6 +511,10 @@ export type DeliverabilityDomain = {
   /** The worst record's verdict; null when the domain was never checked. */
   verdict: DeliverabilityVerdict | null;
   last_checked_at: string | null;
+  /** The newest check is days old: its verdict is history, not counted as failing. */
+  stale: boolean;
+  /** Sent through a provider's servers: reverse DNS and blocklists are the provider's, not checked. */
+  hosted: boolean;
   records: Partial<Record<DeliverabilityRecordKey, DeliverabilityRecordState>>;
 };
 
@@ -526,7 +530,7 @@ export type DeliverabilityTenant = {
 
 export type DeliverabilityOverview = {
   tenants: DeliverabilityTenant[];
-  totals: { tenants: number; unreadable: number; domains: number; failing: number; never_checked: number };
+  totals: { tenants: number; unreadable: number; domains: number; failing: number; stale: number; never_checked: number };
   read_at: string;
 };
 
