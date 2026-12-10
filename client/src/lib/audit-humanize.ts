@@ -299,6 +299,122 @@ const SPECIALS: Record<string, SpecialText> = {
     text: "You converted a client into a supplier",
     kind: "create",
   },
+  // ── Every remaining action the server writes (lead check, 10/12/2026) ──
+  // Each fell to the generic layer ("You did disconnected on a mailbox").
+  // audit-action.coverage.test.ts reads every action in src and fails on
+  // any that still would. States a system records (a budget reached, a
+  // probation ending) are sentences without "You".
+  "ai.budget.reached": { text: "The AI budget for the month was reached", kind: "money" },
+  "ai.budget.warned": { text: "The AI budget is close to its monthly limit", kind: "money" },
+  "ai.usage.recorded": { text: "AI usage was recorded", kind: "generic" },
+  "appraisal.reward": { text: "You awarded an appraisal reward", kind: "money" },
+  "approval.ceo_override": { text: "You overrode an approval as CEO", kind: "approve", sensitive: true },
+  "attendance.clock_out_undone": { text: "You undid a clock-out", kind: "update" },
+  "attendance.held_for_review": { text: "An attendance record was held for review", kind: "update" },
+  "attendance.untrusted_device": { text: "You clocked in from an untrusted device", kind: "security", sensitive: true },
+  "audit_room.answered": { text: "You answered an auditor's request", kind: "send" },
+  "audit_room.requested": { text: "An auditor requested a document", kind: "create" },
+  "auth.2fa_recovery_code_used": { text: "You used a two-factor recovery code", kind: "security", sensitive: true },
+  "auth.2fa_reset": { text: "You reset two-factor authentication", kind: "security", sensitive: true },
+  "cash_request.closed_short": { text: "You closed a cash request for less than requested", kind: "update" },
+  "client.also_notify_set": { text: "You set who else hears about a client", kind: "update" },
+  "supplier.also_notify_set": { text: "You set who else hears about a supplier", kind: "update" },
+  "client.cloned_from_origin": { text: "You copied a client's details from the record it came from", kind: "create" },
+  "supplier.cloned_from_origin": { text: "You copied a supplier's details from the record it came from", kind: "create" },
+  "client.compliance_override": { text: "You overrode a client's compliance check", kind: "security", sensitive: true },
+  "supplier.compliance_override": { text: "You overrode a supplier's compliance check", kind: "security", sensitive: true },
+  "comms.call_part_rerun": { text: "You ran part of a call summary again", kind: "update" },
+  "comms.call_summary_sent": { text: "You sent a call summary", kind: "send" },
+  "comms.member_left": { text: "You left a channel", kind: "update" },
+  "company_seal.holders": { text: "You changed who holds the company seal", kind: "security", sensitive: true },
+  "compliance.document_sent_back": { text: "You sent a document back for correction", kind: "reject" },
+  "contact_enquiry.routed_to_lead": { text: "You turned an enquiry into a lead", kind: "create" },
+  "currency.base_set": { text: "You set the base currency", kind: "update" },
+  "cycle_count.discrepancy_found": { text: "A stock count found a discrepancy", kind: "update" },
+  "debt.drawdown": { text: "You drew down on a debt", kind: "money" },
+  "document_signature.disowned.lockout": { text: "Signing was locked after a signature was disowned", kind: "security", sensitive: true },
+  "document_signature.otp_sent": { text: "A signing code was sent", kind: "send" },
+  "document_signature.reconcile_review": { text: "A paper signature was sent for review", kind: "update" },
+  "document_signature.scan_anomaly": { text: "A signature check found something unusual", kind: "security", sensitive: true },
+  "document_signature.scanned": { text: "A signed document's QR code was checked", kind: "view" },
+  "document_signature.scanned_new_ip": { text: "A signed document was checked from a new address", kind: "security" },
+  "document_signature.signed": { text: "You signed a document", kind: "approve" },
+  "document_vault.deleted_for_good": { text: "You deleted a document for good", kind: "delete" },
+  "entity.document_expiring": { text: "A corporate entity's document is about to expire", kind: "generic" },
+  "entity.tax_obligation_overdue": { text: "A tax obligation is overdue", kind: "generic" },
+  "entity.tax_obligation_reminder": { text: "A tax obligation is coming due", kind: "generic" },
+  "event_type.approval_needed_set": { text: "You set whether an event needs approval", kind: "update" },
+  "final_invoice.pricing_override": { text: "You overrode the pricing on an invoice", kind: "money", sensitive: true },
+  "goods_received.sent_to_warehouse": { text: "You sent a goods receipt to the warehouse", kind: "send" },
+  "hr_contract.probation_ending": { text: "A probation period is ending", kind: "generic" },
+  "inventory.moved": { text: "You moved stock", kind: "update" },
+  "leave.adjusted": { text: "You adjusted a leave balance", kind: "update" },
+  "mail.breakglass.read": { text: "You read a mailbox with emergency access", kind: "security", sensitive: true },
+  "mailbox.handover": { text: "You handed over a mailbox", kind: "update" },
+  "milestone.sla_breach_forecast": { text: "A milestone is forecast to miss its deadline", kind: "generic" },
+  "qes.quota_low": { text: "Qualified signatures are running low", kind: "generic" },
+  "quotation.accepted_in_portal": { text: "A client accepted a quotation in the portal", kind: "approve" },
+  "quotation.accepted_on_link": { text: "A client accepted a quotation from its link", kind: "approve" },
+  "quotation.created_from_costing": { text: "You created a quotation from a costing", kind: "create" },
+  "quotation.declined_by_client": { text: "A client declined a quotation", kind: "reject" },
+  "reconciliation.matcher_run": { text: "You ran the reconciliation matcher", kind: "update" },
+  "reconciliation.settlement_due": { text: "A settlement fell due on a reconciliation", kind: "money" },
+  "regie.unaged": { text: "You cleared the ageing on a cash advance", kind: "update" },
+  "regie.write_off": { text: "You wrote off a cash advance", kind: "money" },
+  "report.schedule.ran": { text: "A scheduled report ran", kind: "send" },
+  "signature.cache.invalidated": { text: "The signature cache was cleared", kind: "update" },
+  "site.document_withdrawn": { text: "You withdrew a document from a site", kind: "delete" },
+  "sop.new_version": { text: "You started a new version of an SOP", kind: "create" },
+  "training.attendee_left": { text: "An attendee left a training", kind: "update" },
+  "reconciliation.statement_sent": { text: "You sent a reconciliation statement", kind: "send" },
+  "task.dependency_overridden": { text: "You overrode a task's dependency", kind: "update" },
+  "transit_order.lodged": { text: "You lodged a transit order", kind: "send" },
+  "advance.aged_unjustified": { text: "An advance has gone unjustified for too long", kind: "generic" },
+  "appraisal.self_rated": { text: "You completed a self-assessment on an appraisal", kind: "update" },
+  "auth.2fa_frequency_changed": { text: "You changed how often two-factor authentication is asked", kind: "security", sensitive: true },
+  "auth.token_refreshed": { text: "A sign-in token was refreshed", kind: "security" },
+  "calendar_event.participant_responded": { text: "A participant responded to a calendar event", kind: "update" },
+  "cash_request.partially_disbursed": { text: "You paid out part of a cash request", kind: "money" },
+  "client.bank_revealed": { text: "You revealed a client's bank details", kind: "security", sensitive: true },
+  "supplier.bank_revealed": { text: "You revealed a supplier's bank details", kind: "security", sensitive: true },
+  "comms.call_ended": { text: "A call ended", kind: "generic" },
+  "comms.call_records_erased": { text: "You erased call records", kind: "delete", sensitive: true },
+  "comms.call_started": { text: "You started a call", kind: "create" },
+  "comms.call_summary_drafted": { text: "A call summary was drafted", kind: "create" },
+  "comms.call_transcribed": { text: "A call was transcribed", kind: "update" },
+  "comms.call_transcription_failed": { text: "A call transcription failed", kind: "generic" },
+  "comms.channel_renamed": { text: "You renamed a channel", kind: "update" },
+  "comms.member_added": { text: "You added a member to a channel", kind: "update" },
+  "company_profile.share_opened": { text: "A shared company profile was opened", kind: "view" },
+  "contact_enquiry.response_failed": { text: "A reply to an enquiry could not be sent", kind: "generic" },
+  "currency.base_rebased": { text: "You changed the base currency", kind: "update", sensitive: true },
+  "document_signature.scanned_returned": { text: "A signed paper copy was scanned back in", kind: "update" },
+  "document_signature.signing_paused": { text: "You paused signing on a document", kind: "update" },
+  "document_signature.stale_detected": { text: "A signature request went stale", kind: "generic" },
+  "document_signature.window.signed": { text: "You signed a document in a signing window", kind: "approve" },
+  "meeting.dictation_failed": { text: "A meeting dictation could not be transcribed", kind: "generic" },
+  "meeting.dictation_queued": { text: "A meeting dictation was queued", kind: "update" },
+  "meeting.dictation_transcribed": { text: "A meeting dictation was transcribed", kind: "update" },
+  "meeting.discovery_captured": { text: "You captured discovery notes on a meeting", kind: "update" },
+  "qes.envelope_completed": { text: "A qualified signature envelope was completed", kind: "approve" },
+  "qes.envelope_declined": { text: "A qualified signature envelope was declined", kind: "reject" },
+  "qes.envelope_failed": { text: "A qualified signature envelope failed", kind: "generic" },
+  "quotation.accept_started": { text: "A client started accepting a quotation", kind: "update" },
+  "quotation.mail_failed": { text: "A quotation email could not be sent", kind: "generic" },
+  "reconciliation.proof_owed": { text: "A proof is owed on a reconciliation", kind: "generic" },
+  "reconciliation.unaccounted_mapped": { text: "You mapped an unaccounted item on a reconciliation", kind: "update" },
+  "salary_advance.evidence_attached": { text: "You attached evidence to a salary advance", kind: "update" },
+  "service_type_web.media_added": { text: "You added media to a service type's web page", kind: "update" },
+  "service_type_web.profile_unpublished": { text: "You unpublished a service type's web page", kind: "delete" },
+  "training.attendance_settled": { text: "You settled attendance on a training", kind: "update" },
+  "training.attendee_joined": { text: "An attendee joined a training", kind: "update" },
+  "treasury_account.primary_set": { text: "You made a treasury account the primary one", kind: "update" },
+  "treasury_account.verification_invalidated": { text: "A treasury account's verification was cleared", kind: "security" },
+  "portal.onboarding_template_step_added": { text: "You added a step to the portal onboarding template", kind: "update" },
+  "outbound.line_added": { text: "You added a line to an outbound shipment", kind: "update" },
+  "payroll.config_saved": { text: "You saved the payroll settings", kind: "update" },
+  "quote_request.stage_moved": { text: "You moved a quote request to another stage", kind: "update" },
+  "vacancy.deleted_permanently": { text: "You deleted a vacancy for good", kind: "delete" },
 };
 
 // God-Mode is always sensitive and always says the same thing at the
@@ -312,6 +428,16 @@ function godmodeSpecial(
       text: "You ran a God-Mode action",
       kind: "security",
       sensitive: true,
+    };
+  }
+  // The AI orchestrator writes `ai.action.<action key>` when a person confirms
+  // an action the assistant proposed. The key names the action in words.
+  if (action.startsWith("ai.action.")) {
+    const what = action.slice("ai.action.".length).replace(/[._]/g, " ").trim();
+    return {
+      text: what ? `You confirmed a Praxis AI action: ${what}` : "You confirmed a Praxis AI action",
+      kind: "approve",
+      sensitive: false,
     };
   }
   return null;
@@ -382,6 +508,124 @@ const VERBS: Record<string, { past: string; kind: Kind }> = {
   // the dedicated composition below, since "status_changed" as a whole is
   // not a key in this table.
   changed: { past: "changed", kind: "update" },
+  // Every other verb the server writes (lead check, 10/12/2026). A past with
+  // "{n}" places the object inside it: "moved a client document to the Trash".
+  accepted: { past: "accepted", kind: "approve" },
+  acknowledged: { past: "acknowledged", kind: "update" },
+  added: { past: "added", kind: "create" },
+  adjusted: { past: "adjusted", kind: "update" },
+  advanced: { past: "advanced", kind: "update" },
+  allocated: { past: "allocated", kind: "money" },
+  amended: { past: "amended", kind: "update" },
+  answered: { past: "answered", kind: "send" },
+  assigned: { past: "assigned", kind: "update" },
+  attested: { past: "attested", kind: "approve" },
+  bound: { past: "linked", kind: "update" },
+  built: { past: "built", kind: "create" },
+  cancelled: { past: "cancelled", kind: "delete" },
+  canceled: { past: "cancelled", kind: "delete" },
+  closed: { past: "closed", kind: "update" },
+  completed: { past: "completed", kind: "approve" },
+  computed: { past: "computed", kind: "update" },
+  confirmed: { past: "confirmed", kind: "approve" },
+  declined: { past: "declined", kind: "reject" },
+  decided: { past: "decided on", kind: "approve" },
+  delivered: { past: "delivered", kind: "update" },
+  depreciated: { past: "depreciated", kind: "money" },
+  discarded: { past: "discarded", kind: "delete" },
+  disbursed: { past: "paid out", kind: "money" },
+  disconnected: { past: "disconnected", kind: "delete" },
+  disowned: { past: "disowned", kind: "reject" },
+  dispatched: { past: "dispatched", kind: "send" },
+  disposed: { past: "disposed of", kind: "delete" },
+  disputed: { past: "disputed", kind: "reject" },
+  drafted: { past: "drafted", kind: "create" },
+  emailed: { past: "emailed", kind: "send" },
+  emptied: { past: "emptied", kind: "delete" },
+  filed: { past: "filed", kind: "update" },
+  generated: { past: "generated", kind: "create" },
+  ignored: { past: "set aside", kind: "update" },
+  imported: { past: "imported", kind: "create" },
+  invalidated: { past: "cleared", kind: "update" },
+  issued: { past: "issued", kind: "create" },
+  justified: { past: "justified", kind: "update" },
+  killed: { past: "ended", kind: "security" },
+  lifted: { past: "lifted", kind: "update" },
+  lost: { past: "marked {n} as lost", kind: "reject" },
+  mailed: { past: "emailed", kind: "send" },
+  matched: { past: "matched", kind: "update" },
+  merged: { past: "merged", kind: "update" },
+  moved: { past: "moved", kind: "update" },
+  normalized: { past: "cleaned up", kind: "update" },
+  nudged: { past: "nudged", kind: "send" },
+  opened: { past: "opened", kind: "create" },
+  overridden: { past: "overrode", kind: "security" },
+  pinged: { past: "pinged", kind: "send" },
+  pinned: { past: "pinned", kind: "update" },
+  printed: { past: "printed", kind: "export" },
+  queried: { past: "queried", kind: "update" },
+  quoted: { past: "quoted", kind: "money" },
+  raised: { past: "raised", kind: "create" },
+  ran: { past: "ran", kind: "update" },
+  reached: { past: "reached", kind: "update" },
+  reactivated: { past: "reactivated", kind: "create" },
+  read: { past: "read", kind: "view" },
+  rebaselined: { past: "re-planned", kind: "update" },
+  reconciled: { past: "reconciled", kind: "money" },
+  recoded: { past: "recoded", kind: "update" },
+  recorded: { past: "recorded", kind: "create" },
+  recovered: { past: "recovered", kind: "money" },
+  refreshed: { past: "refreshed", kind: "update" },
+  registered: { past: "registered", kind: "create" },
+  released: { past: "released", kind: "update" },
+  reminded: { past: "sent a reminder for", kind: "send" },
+  removed: { past: "removed", kind: "delete" },
+  rendered: { past: "generated", kind: "create" },
+  renewed: { past: "renewed", kind: "update" },
+  reopened: { past: "reopened", kind: "update" },
+  repaid: { past: "repaid", kind: "money" },
+  replied: { past: "replied to", kind: "send" },
+  requested: { past: "requested", kind: "create" },
+  rescheduled: { past: "rescheduled", kind: "update" },
+  reset: { past: "reset", kind: "security" },
+  resolved: { past: "resolved", kind: "approve" },
+  responded: { past: "responded to", kind: "send" },
+  retired: { past: "retired", kind: "update" },
+  reversed: { past: "reversed", kind: "update" },
+  reviewed: { past: "reviewed", kind: "approve" },
+  revised: { past: "revised", kind: "update" },
+  rotated: { past: "rotated", kind: "security" },
+  saved: { past: "saved", kind: "update" },
+  scanned: { past: "scanned", kind: "view" },
+  set: { past: "set", kind: "update" },
+  settled: { past: "settled", kind: "money" },
+  shared: { past: "shared", kind: "send" },
+  signed: { past: "signed", kind: "approve" },
+  submitted: { past: "submitted", kind: "send" },
+  superseded: { past: "replaced", kind: "update" },
+  synced: { past: "synced", kind: "update" },
+  toggled: { past: "switched", kind: "update" },
+  trashed: { past: "moved {n} to the Trash", kind: "delete" },
+  unbound: { past: "unlinked", kind: "update" },
+  unpinned: { past: "unpinned", kind: "update" },
+  unpublished: { past: "unpublished", kind: "delete" },
+  unshared: { past: "stopped sharing", kind: "update" },
+  unverified: { past: "removed the verification from", kind: "update" },
+  validated: { past: "validated", kind: "approve" },
+  voided: { past: "voided", kind: "delete" },
+  waived: { past: "waived", kind: "approve" },
+  warned: { past: "warned about", kind: "generic" },
+  withdrawn: { past: "withdrew", kind: "delete" },
+  won: { past: "marked {n} as won", kind: "approve" },
+};
+
+// States a scheduler records about a record. "{n}" is the noun.
+const STATES: Record<string, string> = {
+  expiring: "{n} is about to expire",
+  expired: "{n} expired",
+  overdue: "{n} is overdue",
+  at_risk: "{n} is at risk",
+  reminder_due: "a reminder is due on {n}",
 };
 
 // ── Nouns from entity_ref ────────────────────────────────────────────────
@@ -467,6 +711,84 @@ const NOUN_ARTICLE: Record<string, string> = {
   supplier_document: "a supplier document",
   approval: "an approval",
   workflow: "an approval chain",
+  task: "a task",
+  milestone: "a milestone",
+  audit_room: "the auditor data room",
+  breakglass: "a mailbox",
+  business_hours: "the business hours",
+  holidays: "the holidays",
+  hr_query: "an HR query",
+  hr_sanction: "an HR sanction",
+  journal: "a journal entry",
+  ocr: "a scanned document",
+  q_ticket: "a client query",
+  qes: "qualified signatures",
+  regie: "a cash advance",
+  sop: "an SOP",
+  rate: "an exchange rate",
+  thread: "an email thread",
+  tile: "a dashboard tile",
+  schedule: "a report schedule",
+  window: "a signing window",
+  cache: "the signature cache",
+  license: "a driving licence",
+  insurance: "a vehicle's insurance",
+  visite_technique: "a vehicle's roadworthiness test",
+  usage: "AI usage",
+  vendor: "an AI vendor",
+  budget: "the AI budget",
+  catalogue: "a mail catalogue entry",
+  domain: "a mail domain",
+  folder: "a mail folder",
+  send_point: "a send point",
+  guardrail: "a mail guardrail",
+  mailbox: "a mailbox",
+  email_connection: "a mailbox",
+  goods_received: "a goods receipt",
+  bank_statement: "a bank statement",
+  bank_statement_line: "a bank statement line",
+  cash_count: "a cash count",
+  cash_request: "a cash request",
+  advance: "an advance",
+  salary_advance: "a salary advance",
+  transit_order: "a transit order",
+  delivery_note: "a delivery note",
+  tax_declaration: "a tax declaration",
+  tax_obligation: "a tax obligation",
+  statement_profile: "a statement profile",
+  signature_mark: "a signature mark",
+  email_signature: "an email signature",
+  company_seal: "the company seal",
+  company_profile: "the company profile",
+  onboarding: "an onboarding",
+  margin_simulation: "a margin simulation",
+  quote_request: "a quote request",
+  reconciliation: "a reconciliation",
+  working_calendar: "the working calendar",
+  public_holiday: "a public holiday",
+  workflow_step: "an approval chain step",
+  service_type_field: "a service type field",
+  service_type: "a service type",
+  dictionary_item: "a dictionary item",
+  payment_proof: "a payment proof",
+  leave_allowance: "a leave allowance",
+  event_type: "an event type",
+  invoice_bundle: "an invoice bundle",
+  appraisal: "an appraisal",
+  appraisal_review: "an appraisal review",
+  asset: "an asset",
+  insight: "an insight",
+  report: "a report",
+  session: "a session",
+  debt: "a debt",
+  cost: "a cost",
+  period: "an accounting period",
+  payroll: "a payroll",
+  currency: "a currency",
+  cycle_count: "a stock count",
+  calendar_event: "a calendar event",
+  client_request: "a client request",
+  client_message: "a client message",
 };
 
 /** "document_vault" → "Document", for a Record column with no record name: the noun without its article. */
@@ -548,9 +870,13 @@ export function humanize(row: AuditFeedRow): {
     nounFromRef(row.entity_ref) ||
     (midSeg ? NOUN_ARTICLE[midSeg.toLowerCase()] : null);
 
+  // A past with "{n}" places the object inside it ("moved {n} to the Trash").
+  const say = (past: string, object: string) =>
+    past.includes("{n}") ? `You ${past.replace("{n}", object)}` : `You ${past} ${object}`;
+
   if (verb && noun) {
     return {
-      text: `You ${verb.past} ${noun}`,
+      text: say(verb.past, noun),
       kind: verb.kind,
       sensitive: false,
     };
@@ -564,10 +890,37 @@ export function humanize(row: AuditFeedRow): {
       ? `${ARTICLE_FOR(midSeg)} ${midSeg.replace(/_/g, " ")}`
       : null;
     return {
-      text: fallbackNoun
-        ? `You ${verb.past} ${fallbackNoun}`
-        : `You ${verb.past} something`,
+      text: say(verb.past, fallbackNoun || "something"),
       kind: verb.kind,
+      sensitive: false,
+    };
+  }
+
+  // 3a. A state the system records about a record, not something a person
+  // did: "A document is about to expire", "A milestone is overdue". These are
+  // written by schedulers, so the sentence has no "You".
+  const state = STATES[lastSeg.toLowerCase()];
+  if (state) {
+    const stateNoun =
+      nounFromRef(row.entity_ref) ||
+      (midSeg ? NOUN_ARTICLE[midSeg.toLowerCase()] : null) ||
+      (midSeg ? `${ARTICLE_FOR(midSeg)} ${midSeg.replace(/_/g, " ")}` : "a record");
+    const text = state.replace("{n}", stateNoun);
+    return { text: text.charAt(0).toUpperCase() + text.slice(1), kind: "generic", sensitive: false };
+  }
+
+  // 3a'. "<field>_set": "client.account_manager_set" reads "You set a
+  // client's account manager", the same shape as "<field>_changed" below.
+  const setMatch = /^(.+)_set$/.exec(lastSeg.toLowerCase());
+  if (setMatch) {
+    const field = setMatch[1].replace(/_/g, " ");
+    const setNoun =
+      nounFromRef(row.entity_ref) ||
+      (midSeg ? NOUN_ARTICLE[midSeg.toLowerCase()] : null) ||
+      (midSeg ? `${ARTICLE_FOR(midSeg)} ${midSeg.replace(/_/g, " ")}` : null);
+    return {
+      text: setNoun ? `You set ${setNoun}'s ${field}` : `You set the ${field}`,
+      kind: "update",
       sensitive: false,
     };
   }
