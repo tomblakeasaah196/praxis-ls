@@ -42,8 +42,12 @@ function canonical(value) {
 
 async function deleteAll(c, plan) {
   const removed = {};
-  for (const phase of PHASES) {
-    let pending = plan.nodes.filter((n) => n.phase === phase).reverse();
+  // A party's files point at the party itself (document_vault.client_id), so
+  // they cannot wait for the documents to go first: one pass takes both, and
+  // the retry below finds the order.
+  const phases = plan.party ? [["doc", "file"], ["journal"]] : PHASES.map((x) => [x]);
+  for (const phase of phases) {
+    let pending = plan.nodes.filter((n) => phase.includes(n.phase)).reverse();
     let pass = 0;
     while (pending.length) {
       pass += 1;
@@ -100,10 +104,27 @@ async function run(c, plan, meta, opts = {}) {
     unlinked: plan.unlink.map((u) => ({ key: u.key, table: u.table, column: u.column, was: u.value })),
   };
 
+  // Two rows that both go but point at each other (a company that is both
+  // client and supplier): one link is cleared first, or neither could go.
+  for (const d of plan.detach || []) {
+    await c.query(
+      `UPDATE ${catalogue.ident(d.table)} SET ${catalogue.ident(d.column)} = NULL WHERE ${catalogue.ident(d.pk)} = $1`,
+      [d.id],
+    );
+  }
+
   // Links on records that stay: the database clears SET NULL ones itself.
   const unlinked = [];
   for (const u of plan.unlink) {
-    if (u.by === "purge") {
+    if (u.by === "purge" && u.table === "email_archive") {
+      // A sealed message: its archive row stays, with its hashes, and only
+      // stops pointing at the message (15170). Only the purge door allows it.
+      await c.query(
+        `UPDATE email_archive SET email_message_id = NULL, detached_at = now(), detached_by_purge = $2
+          WHERE email_archive_id = $1`,
+        [u.id, meta.ref],
+      );
+    } else if (u.by === "purge") {
       await c.query(
         `UPDATE ${catalogue.ident(u.table)} SET ${catalogue.ident(u.column)} = NULL WHERE ${catalogue.ident(u.pk)} = $1`,
         [u.id],
@@ -134,14 +155,14 @@ async function run(c, plan, meta, opts = {}) {
     await c.query(
       `INSERT INTO purge_log
          (purge_id, ref, kind, root_type, root_id, root_label, reason, actor_name, actor_email, actor_ip,
-          approval, counts, numbers, journal, files, unlinked, snapshot, snapshot_sha256)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+          approval, counts, numbers, journal, files, unlinked, snapshot, snapshot_sha256, item)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
       [
         meta.purge_id, meta.ref, meta.kind || "record", plan.root.type, plan.root.id, rootLabel(plan),
         meta.reason, meta.actor.name, meta.actor.email, meta.actor.ip || null,
         JSON.stringify(meta.approval || {}), JSON.stringify(counts), JSON.stringify([...numbers]),
         JSON.stringify(journal), JSON.stringify(files), JSON.stringify(unlinked),
-        JSON.stringify(snapshot), sha,
+        JSON.stringify(snapshot), sha, meta.item || 0,
       ],
     );
   }
@@ -163,4 +184,26 @@ function rootLabel(plan) {
   return `${r.what}${r.number ? " " + r.number : ""}`;
 }
 
-module.exports = { run, canonical, rootLabel };
+/**
+ * The log line of an item that another item of the same request already
+ * removed (a lead that went with its client): nothing of its own to remove,
+ * but it was asked for, so it is logged, and says where it went.
+ */
+async function logCovered(c, plan, meta, coveredBy) {
+  const snapshot = { rows: [], unlinked: [], covered_by: coveredBy };
+  const sha = crypto.createHash("sha256").update(canonical(snapshot)).digest("hex");
+  await c.query(
+    `INSERT INTO purge_log
+       (purge_id, ref, kind, root_type, root_id, root_label, reason, actor_name, actor_email, actor_ip,
+        approval, counts, numbers, journal, files, unlinked, snapshot, snapshot_sha256, item)
+     VALUES ($1,$2,'record',$3,$4,$5,$6,$7,$8,$9,$10,'{}','[]','[]','[]','[]',$11,$12,$13)`,
+    [
+      meta.purge_id, meta.ref, plan.root.type, plan.root.id, `${rootLabel(plan)} (removed with ${coveredBy})`,
+      meta.reason, meta.actor.name, meta.actor.email, meta.actor.ip || null,
+      JSON.stringify(meta.approval || {}), JSON.stringify(snapshot), sha, meta.item || 0,
+    ],
+  );
+  return { counts: {}, total: 0, numbers: [], journal: [], files: [], unlinked: [], snapshot, snapshot_sha256: sha };
+}
+
+module.exports = { run, logCovered, canonical, rootLabel };

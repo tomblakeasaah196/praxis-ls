@@ -41,6 +41,7 @@ const storage = require("../../storage.service");
 const planner = require("./plan");
 const executor = require("./execute");
 const person = require("./person");
+const batch = require("./batch");
 const mail = require("./purge-mail");
 const { TYPES } = require("./types");
 
@@ -95,18 +96,23 @@ async function withLive(meta, fn) {
 
 function types() {
   return [
-    ...Object.entries(TYPES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, label: t.label, kind: "record" })),
+    ...Object.entries(TYPES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, label: t.label, kind: "record", party: !!t.party })),
     { key: "person", label: "Person", kind: "person", categories: person.CATEGORIES },
   ];
 }
 
-/** The plan for a selection: a record's impact tree, or a person's handover (PRG-03). */
+/**
+ * The plan for a selection: a record's impact tree, a person's handover
+ * (PRG-03), or several clients, suppliers and leads at once (PRG-07).
+ */
 function planFor(c, sel) {
   if (sel.type === "person") return person.build(c, { id: sel.id, handover: sel.handover || {} });
+  if (batch.isBatch(sel)) return batch.build(c, batch.selectionOf(sel));
   return planner.build(c, { type: sel.type, id: sel.id, exclude: sel.exclude || [], include: sel.include || [] });
 }
 
 function runnerFor(plan) {
+  if (plan.kind === "batch") return batch.run;
   return plan.kind === "person" ? person.run : executor.run;
 }
 
@@ -132,6 +138,7 @@ async function preview(slug, selection) {
 }
 
 async function dryRun(c, plan) {
+  if (plan.kind === "batch") return batch.dryRun(c, plan);
   if (plan.blockers.length) return { ok: false, skipped: true };
   await c.query("SAVEPOINT purge_dry_run");
   try {
@@ -196,14 +203,14 @@ function approvalLink(token) {
   return `${consoleUrl()}/#/purge/approve/${token}`;
 }
 
-async function createRequest(actorId, { slug, type, id, exclude = [], include = [], handover = {}, reason }, ip) {
+async function createRequest(actorId, { slug, type, id, exclude = [], include = [], handover = {}, items, mail: mailChoice, reason }, ip) {
   if (!reason || String(reason).trim().length < 10) {
     throw new AppError("PURGE_REASON_REQUIRED", "Write the reason in a full sentence (at least 10 characters).", 422);
   }
   const actor = await platformUser(actorId);
   const { meta, tenant } = await tenantOf(slug);
   const { plan, ceo } = await withLive(meta, async (c) => {
-    const p = await planFor(c, { type, id, exclude, include, handover });
+    const p = await planFor(c, { type, id, exclude, include, handover, items, mail: mailChoice });
     p.dry_run = await dryRun(c, p);
     return { plan: p, ceo: await ceoOf(c) };
   });
@@ -214,6 +221,10 @@ async function createRequest(actorId, { slug, type, id, exclude = [], include = 
     throw new AppError("PURGE_DRY_RUN_FAILED", plan.dry_run.message || "The dry run failed.", 409);
   }
 
+  const isBatch = plan.kind === "batch";
+  const root = isBatch
+    ? { type: "batch", id: plan.items[0].id, label: plan.root.what, selection: batch.selectionOf({ type, id, exclude, include, items, mail: mailChoice }) }
+    : { type, id, label: executor.rootLabel(plan), selection: { exclude, include, handover: plan.handover || undefined } };
   const token = crypto.randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + APPROVAL_HOURS * 3600 * 1000);
   const { rows } = await platformDb.query(
@@ -224,8 +235,8 @@ async function createRequest(actorId, { slug, type, id, exclude = [], include = 
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
      RETURNING *`,
     [
-      newRef(), tenant.tenant_id, type, id, executor.rootLabel(plan),
-      JSON.stringify({ exclude, include, handover: plan.handover || undefined }), JSON.stringify(plan), plan.hash, String(reason).trim(),
+      newRef(), tenant.tenant_id, root.type, root.id, root.label,
+      JSON.stringify(root.selection), JSON.stringify(plan), plan.hash, String(reason).trim(),
       actor.platform_user_id, actor.full_name || actor.email, actor.email,
       ceo ? ceo.user_id : null, ceo ? ceo.full_name : null, ceo ? ceo.email : null,
       ceo && ceo.email ? sha256(token) : null, ceo && ceo.email ? expires.toISOString() : null,
@@ -314,6 +325,9 @@ async function approvalView(token) {
     summary: mail.countsText(plan.counts),
     kind: r.kind,
     documents: (plan.kind === "person" ? [] : plan.nodes || []).filter((n) => ["root", "child", "related"].includes(n.via)).map((n) => ({ what: n.what, number: n.number, status: n.status })),
+    // Several records (PRG-07): one section each, and what happens to their emails.
+    items: plan.kind === "batch" ? mail.batchItems(plan) : undefined,
+    mail: plan.kind === "batch" ? { ...plan.mail, sentence: mail.mailSentence(plan.mail) } : undefined,
     categories: plan.employee
       ? [{ label: "Employee Record", count: 1, outcome: plan.employee.sentences.join(" ") }]
       : (plan.categories || []).map((cat) => ({ label: cat.label, count: cat.count, outcome: cat.outcome })),
@@ -471,7 +485,9 @@ async function run(actorId, purgeId, { password, code, acknowledge_sent: ackSent
   try {
     result = await withLive(meta, async (c) => {
       const selection = r.selection || {};
-      const plan = await planFor(c, { type: r.root_type, id: r.root_id, exclude: selection.exclude || [], include: selection.include || [], handover: selection.handover || {} });
+      const plan = r.root_type === "batch"
+        ? await batch.build(c, selection)
+        : await planFor(c, { type: r.root_type, id: r.root_id, exclude: selection.exclude || [], include: selection.include || [], handover: selection.handover || {} });
       if (plan.hash !== r.plan_hash) {
         throw new AppError("PURGE_PLAN_CHANGED", "The records changed since the CEO approved this purge. Cancel it and ask again, so the CEO approves what would really be deleted.", 409);
       }
@@ -515,23 +531,37 @@ async function run(actorId, purgeId, { password, code, acknowledge_sent: ackSent
   return { ...publicRequest({ ...r, status: "executed", result: summary, quarantine_until: until }), result: summary };
 }
 
-/** The platform's own copy of the log. Insert only; a retry is harmless (UNIQUE purge_id). */
+/**
+ * The platform's own copy of the log, one line per item (a request of several
+ * clients, suppliers and leads has several). Insert only; a retry is harmless
+ * (UNIQUE purge_id, item).
+ */
 async function mirror(r, tenant, actor, approval, result, files) {
+  const lines = result.lines || [{
+    item: 0, root_type: r.root_type, root_id: r.root_id, root_label: r.root_label, counts: result.counts,
+    numbers: result.numbers, journal: result.journal, files, unlinked: result.unlinked,
+    snapshot: result.snapshot, snapshot_sha256: result.snapshot_sha256,
+  }];
+  // A line's files, as the quarantine left them.
+  const quarantined = new Map((files || []).map((f) => [f.doc_id, f]));
   try {
-    await platformDb.query(
-      `INSERT INTO platform.purge_log
-         (purge_id, ref, tenant_id, tenant_slug, env, kind, root_type, root_id, root_label, reason,
-          actor_id, actor_name, actor_email, actor_ip, approval, counts, numbers, journal, files, unlinked,
-          snapshot, snapshot_sha256)
-       VALUES ($1,$2,$3,$4,'live',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
-       ON CONFLICT (purge_id) DO NOTHING`,
-      [
-        r.purge_id, r.ref, tenant.tenant_id, tenant.slug, r.kind || "record", r.root_type, r.root_id, r.root_label, r.reason,
-        r.executed_by || null, actor.name, actor.email, actor.ip || null, JSON.stringify(approval),
-        JSON.stringify(result.counts), JSON.stringify(result.numbers), JSON.stringify(result.journal),
-        JSON.stringify(files), JSON.stringify(result.unlinked), JSON.stringify(result.snapshot), result.snapshot_sha256,
-      ],
-    );
+    for (const l of lines) {
+      const lineFiles = result.lines ? (l.files || []).map((f) => quarantined.get(f.doc_id) || f) : l.files;
+      await platformDb.query(
+        `INSERT INTO platform.purge_log
+           (purge_id, ref, tenant_id, tenant_slug, env, kind, root_type, root_id, root_label, reason,
+            actor_id, actor_name, actor_email, actor_ip, approval, counts, numbers, journal, files, unlinked,
+            snapshot, snapshot_sha256, item)
+         VALUES ($1,$2,$3,$4,'live',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+         ON CONFLICT (purge_id, item) DO NOTHING`,
+        [
+          r.purge_id, r.ref, tenant.tenant_id, tenant.slug, r.kind || "record", l.root_type, l.root_id, l.root_label, r.reason,
+          r.executed_by || null, actor.name, actor.email, actor.ip || null, JSON.stringify(approval),
+          JSON.stringify(l.counts), JSON.stringify(l.numbers), JSON.stringify(l.journal),
+          JSON.stringify(lineFiles || []), JSON.stringify(l.unlinked), JSON.stringify(l.snapshot), l.snapshot_sha256, l.item || 0,
+        ],
+      );
+    }
     return true;
   } catch (err) {
     // The tenant's own purge_log already holds every byte of this; the daily
@@ -633,10 +663,14 @@ async function sweep() {
     try {
       const { tenant } = await tenantById(r.tenant_id);
       const { meta } = await tenantOf(tenant.slug);
-      const row = await withLive(meta, async (c) => (await c.query("SELECT * FROM purge_log WHERE purge_id = $1", [r.purge_id])).rows[0]);
-      if (!row) continue;
-      const ok = await mirror(r, tenant, { name: row.actor_name, email: row.actor_email, ip: row.actor_ip }, row.approval,
-        { counts: row.counts, numbers: row.numbers, journal: row.journal, unlinked: row.unlinked, snapshot: row.snapshot, snapshot_sha256: row.snapshot_sha256 }, row.files);
+      const rows = await withLive(meta, async (c) => (await c.query("SELECT * FROM purge_log WHERE purge_id = $1 ORDER BY item", [r.purge_id])).rows);
+      if (!rows.length) continue;
+      const row = rows[0];
+      const lines = rows.map((x) => ({
+        item: x.item || 0, root_type: x.root_type, root_id: x.root_id, root_label: x.root_label, counts: x.counts,
+        numbers: x.numbers, journal: x.journal, files: x.files, unlinked: x.unlinked, snapshot: x.snapshot, snapshot_sha256: x.snapshot_sha256,
+      }));
+      const ok = await mirror(r, tenant, { name: row.actor_name, email: row.actor_email, ip: row.actor_ip }, row.approval, { lines }, []);
       if (ok) result.mirrored += 1;
     } catch (err) {
       logger.warn({ err, ref: r.ref }, "[purge] log copy retry failed");
@@ -720,10 +754,11 @@ async function listLog({ slug, limit = 50 }) {
   return rows;
 }
 
+/** A purge's log: its one line, or for a request of several records, every line under the first. */
 async function getLog(purgeId) {
-  const { rows } = await platformDb.query("SELECT * FROM platform.purge_log WHERE purge_id = $1", [purgeId]);
+  const { rows } = await platformDb.query("SELECT * FROM platform.purge_log WHERE purge_id = $1 ORDER BY item", [purgeId]);
   if (!rows[0]) throw new AppError("NOT_FOUND", "No log for that purge", 404);
-  return rows[0];
+  return rows.length === 1 ? rows[0] : { ...rows[0], lines: rows };
 }
 
 /** A quarantined file, while it is still kept. */

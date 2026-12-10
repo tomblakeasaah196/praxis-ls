@@ -5,11 +5,14 @@
  *
  * Read-only unless `onToggle` / `onHandover` are given (New Purge passes them;
  * a request's page does not, because the CEO approved exactly this plan).
+ *
+ * Several test clients, suppliers and leads at once (PRG-07): what happens to
+ * their emails, then one section per record with what stops it, if anything.
  */
 import type { ReactNode } from "react";
 import { Card, InfoHint, Pill } from "@/components/ui";
 import { Callout, KeyValue } from "@/components/blocks";
-import { statusLabel, type AttachedRow, type Candidate, type Category, type Colleague, type Handover, type Plan, type PlanNode } from "@/lib/purge";
+import { mailCountsText, MAIL_LABEL, statusLabel, type AttachedRow, type BatchItem, type Candidate, type Category, type Colleague, type Handover, type Plan, type PlanNode } from "@/lib/purge";
 
 const VIA_LABEL: Record<string, string> = {
   root: "The Record",
@@ -19,12 +22,15 @@ const VIA_LABEL: Record<string, string> = {
   cascade: "Removed With Their Parent",
   journal: "Journal Entries",
   file: "Files",
+  mail: "Emails",
 };
-const VIA_ORDER = ["root", "child", "related", "journal", "file", "owned", "cascade"];
+const VIA_ORDER = ["root", "child", "related", "journal", "file", "mail", "owned", "cascade"];
 
 const TABLE_LABEL: Record<string, string> = {
   dossier: "Operation File", costing: "Costing", quotation: "Quotation", invoice: "Invoice",
   journal_entry: "Journal Entry", journal_line: "Journal Line", document_vault: "File",
+  client_master: "Client", supplier_master: "Supplier", lead: "Lead", email_thread: "Email Conversation",
+  email_message: "Email", email_attachment: "Email Attachment", email_send_log: "Sent Email Record",
 };
 const pretty = (t: string) => TABLE_LABEL[t] || t.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 
@@ -41,16 +47,20 @@ function nodeLine(n: PlanNode): ReactNode {
 export function PlanView({
   plan,
   onToggle,
+  onToggleItem,
   onHandover,
   handover,
   colleagues,
 }: {
   plan: Plan;
   onToggle?: (c: Candidate) => void;
+  /** Several records: a child or related record of one item (un)ticked. */
+  onToggleItem?: (itemKey: string, c: Candidate) => void;
   onHandover?: (key: keyof Handover, userId: string | null) => void;
   handover?: Handover;
   colleagues?: Colleague[];
 }) {
+  if (plan.kind === "batch") return <BatchPlan plan={plan} onToggleItem={onToggleItem} />;
   return (
     <div className="stack" style={{ gap: 16 }}>
       {plan.blockers.length > 0 && (
@@ -139,6 +149,102 @@ function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) 
         </Card>
       )}
     </>
+  );
+}
+
+/** Several records in one request: the emails, the totals, then one section per record. */
+function BatchPlan({ plan, onToggleItem }: { plan: Plan; onToggleItem?: (itemKey: string, c: Candidate) => void }) {
+  const items = plan.items || [];
+  const failed = new Map((plan.dry_run?.items || []).filter((x) => !x.ok).map((x) => [x.key, x.message || ""]));
+  const blocked = items.filter((it) => it.plan.blockers.length > 0 || failed.has(it.key));
+  const mail = plan.mail;
+  const mailText = mailCountsText(mail);
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      {blocked.length > 0 && (
+        <Callout tone="bad">
+          <b>{blocked.length === 1 ? "One record cannot be purged." : `${blocked.length} records cannot be purged.`}</b>
+          <div style={{ marginTop: 4 }}>
+            Untick {blocked.length === 1 ? "it" : "them"} to send the rest: {blocked.map((it) => it.label).join(", ")}.
+          </div>
+        </Callout>
+      )}
+      {plan.warnings.length > 0 && (
+        <Callout tone="warn">
+          <b>The client already has some of this.</b>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+            {plan.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
+          </ul>
+        </Callout>
+      )}
+      {plan.dry_run && !plan.dry_run.skipped && plan.dry_run.ok && (
+        <Callout tone="ok">Dry run passed: the database accepted the whole purge, then it was rolled back.</Callout>
+      )}
+      <Card title={`What Goes (${plan.total})`}>
+        <KeyValue
+          items={[
+            ["Records", String(items.length)],
+            ["Rows in Total", String(plan.total)],
+            [
+              "Emails",
+              mail && mailText
+                ? `${mailText}: ${mail.choice === "unlink" ? "kept in the mailbox, unlinked" : "deleted with them"}`
+                : "None linked",
+            ],
+            ["Choice", mail ? MAIL_LABEL[mail.choice] : MAIL_LABEL.delete],
+          ]}
+        />
+      </Card>
+      {items.map((it) => (
+        <ItemSection key={it.key} item={it} failure={failed.get(it.key)} onToggle={onToggleItem ? (c) => onToggleItem(it.key, c) : undefined} />
+      ))}
+    </div>
+  );
+}
+
+function ItemSection({ item, failure, onToggle }: { item: BatchItem; failure?: string; onToggle?: (c: Candidate) => void }) {
+  const p = item.plan;
+  if (item.covered_by) {
+    return (
+      <Card title={item.label}>
+        <div className="dim">Removed with {item.covered_by}, so nothing more to do for it. It still gets its own line in the log.</div>
+      </Card>
+    );
+  }
+  const candidates = p.candidates || [];
+  return (
+    <Card title={`${item.label} (${p.total})`}>
+      <div className="stack" style={{ gap: 12 }}>
+        {p.blockers.length > 0 && (
+          <Callout tone="bad">
+            <b>This one cannot be purged.</b>
+            <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+              {p.blockers.map((b) => <li key={b.code + b.message}>{b.message}</li>)}
+            </ul>
+          </Callout>
+        )}
+        {failure && <Callout tone="bad">Dry run failed for this one: {failure}</Callout>}
+        {candidates.length > 0 && (
+          <div className="stack" style={{ gap: 6 }}>
+            {candidates.map((c) => (
+              <label key={c.key} className="row" style={{ gap: 10, alignItems: "center" }}>
+                <input type="checkbox" checked={c.ticked} disabled={!onToggle} onChange={() => onToggle?.(c)} />
+                <span style={{ fontWeight: 600 }}>{c.what}</span>
+                {c.number && <span className="mono">{c.number}</span>}
+                {c.status && <Pill tone="mute">{statusLabel(c.status)}</Pill>}
+                <span className="muted" style={{ fontSize: 12.5 }}>{c.why}</span>
+              </label>
+            ))}
+          </div>
+        )}
+        <div className="dim">{summarise(p.nodes) || "Nothing"}</div>
+        {p.unlink.length > 0 && (
+          <div className="dim">
+            <b>Kept, Link Cleared:</b> {summariseUnlink(p.unlink)}
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }
 

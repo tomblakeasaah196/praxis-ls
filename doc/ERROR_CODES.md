@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (840)
+## All codes (842)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -636,8 +636,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PUBLISHED_SET` | — | 1× | — |
 | `PURGE_ACK_REQUIRED` | 409 | 1× | — |
 | `PURGE_BAD_DECISION` | 422 | 1× | — |
-| `PURGE_BAD_TYPE` | 422 | 2× | — |
-| `PURGE_BLOCKED` | 409 | 3× | — |
+| `PURGE_BAD_TYPE` | 422 | 3× | — |
+| `PURGE_BLOCKED` | 409 | 4× | — |
 | `PURGE_CODE_EXPIRED` | 403 | 1× | — |
 | `PURGE_CODE_INVALID` | 403 | 2× | — |
 | `PURGE_CODE_LIMIT` | 429 | 1× | — |
@@ -649,10 +649,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PURGE_NAME_REQUIRED` | 422 | 2× | — |
 | `PURGE_NOT_FOUND` | — | 1× | — |
 | `PURGE_NO_CEO` | 409 | 1× | — |
+| `PURGE_NO_ITEMS` | 422 | 1× | — |
 | `PURGE_PLAN_CHANGED` | — | 1× | — |
 | `PURGE_REASON_REQUIRED` | 422 | 1× | — |
 | `PURGE_REFUSED` | 409 | 1× | — |
 | `PURGE_STATE` | 409 | 8× | — |
+| `PURGE_TOO_MANY` | 422 | 1× | — |
 | `QES_CANCEL_REFUSED` | 409 | 1× | — |
 | `QES_LEDGER_FAILED` | 500 | 1× | — |
 | `QES_NOT_CONFIGURED` | 409 | 4× | — |

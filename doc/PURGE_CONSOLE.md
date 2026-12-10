@@ -111,6 +111,57 @@ Which one is decided at the preview and again when the purge runs, and the
 plan's hash covers it. The approval flow, the log (kind `person`) and the
 receipts are the same.
 
+## Test clients, suppliers and leads (PRG-07)
+
+Client, Supplier and Lead are kinds in **New Purge**, for test data entered
+before an organisation went live. Owner's decisions of 10/12/2026:
+
+- **Several at once, one approval.** Search any of the three types and
+  **Add** records; the list survives a switch between them (not a change of
+  organisation). The whole list is ONE request: one CEO approval, one password
+  and code, one transaction. Each record keeps its own section in the preview,
+  its own dry run and its own `purge_log` line (`item` 0, 1, 2 ...; migrations
+  `tenant/15170` and `platform/0143`). `root_type` of such a request is `batch`
+  and its label reads "3 clients, 1 supplier and 7 leads".
+- **Everything connected goes.** Contacts, addresses, bank accounts and
+  owners (cascades); aliases, verified domains, change requests and compliance
+  document requests (`party_kind`/`party_id`, no foreign key); portal access and
+  the portal sign-ins only this client's access opened; Library documents
+  (`document_vault.client_id` / `supplier_id` / `entity_ref`) with their stored
+  files; the client's operation files, quotations, invoices and leads with what
+  hangs off each (costings, quotations of a lead, lead activity, meetings, quote
+  requests, contact enquiries); notifications, reminders, flags, waivers, tasks
+  and calendar events filed against any of them (`PARTY_OWNED`, `LOOSE` and
+  `BY_REF` in `plan.js`). Rows that only name the party (an inventory item it
+  owns, an expense rate) are kept and their link is cleared, and the preview
+  says so under **Kept, Link Cleared**.
+- **Both a client and a supplier.** Search shows **Also a Supplier** / **Also a
+  Client**, and the preview offers the other side, unticked. Add both to take
+  the company out in one go; the link between them is cleared first.
+- **Overlap.** Records are planned clients first, then suppliers, then leads,
+  each from what the earlier ones do not already remove. A lead added with its
+  client is removed once, with the client, and its own log line says so.
+- **Emails, one choice per request.** **Delete Their Emails Too** (default):
+  the email threads bound to any record of the tree (`email_thread.entity_ref`
+  or `converted_entity_ref`), or whose attachments the Library filed under the
+  party, go with their messages, attachments and files, and so does Praxis's own
+  record of what it sent about them. **Keep the Emails, Unlink Them**: they stay
+  in the mailbox, and their link to what goes is cleared, as is the Library
+  filing of their attachments. The preview counts the conversations, emails
+  and attachments; the CEO's approval email states the choice.
+- **Sealed messages.** Every message is sealed in `email_archive` on ingest and
+  on send. Its row is never deleted: a purge DETACHES it (`email_message_id`
+  set to NULL, `detached_at` and `detached_by_purge` stamped), keeping its
+  hashes, so `GET /mail/triage/archive/verify` still verifies the chain and
+  counts the row as detached rather than missing. A trigger refuses any other
+  change, and refuses a detach outside a purge (`purge_door_open`).
+- **Only test data.** A record is refused, in plain words naming it, when
+  anything in its tree is posted in the accounts (a journal entry, an
+  `entry_id`, a journal line pointing at it), has a payment (a payment table,
+  `amount_paid`), or is an invoice that was issued to the client. The preview
+  names the refused record, and the request cannot be sent until it is
+  removed from the list; the rest can go.
+
 ## What is kept
 
 - **The log, forever.** The tenant's `purge_log` is written in the purge's own
@@ -140,7 +191,8 @@ CEO with a copy to every active Root Admin.
 | Plan for a record | `src/services/platform/purge/plan.js`, `types.js`, `catalogue.js` |
 | Plan and run for a person | `src/services/platform/purge/person.js` |
 | Run for a record | `src/services/platform/purge/execute.js` |
+| Several records in one request (PRG-07) | `src/services/platform/purge/batch.js` |
 | Flow, approval, code, quarantine, sweep | `src/services/platform/purge/purge.service.js` |
 | API | `src/modules/platform/purge/` (`/api/platform/purge/*`, public `/api/platform/purge-approval/:token`) |
 | Screens | `platform-console/src/features/purge/` |
-| Tests | `tests/integration/purge-engine.test.js`, `tests/integration/purge-console.test.js`, `tests/unit/purge-console.test.js` |
+| Tests | `tests/integration/purge-engine.test.js`, `tests/integration/purge-console.test.js`, `tests/integration/purge-parties.test.js`, `tests/unit/purge-console.test.js` |
