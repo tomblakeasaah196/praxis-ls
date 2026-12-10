@@ -57,3 +57,14 @@ ALTER TABLE approval_task
 
 CREATE INDEX IF NOT EXISTS ix_approval_task_pending_age
   ON approval_task (created_at) WHERE status = 'PENDING';
+
+-- DOWN
+-- DROP INDEX IF EXISTS ix_approval_task_pending_age;
+-- DROP INDEX IF EXISTS ix_approval_task_requested_by;
+-- ALTER TABLE approval_task
+--   DROP COLUMN IF EXISTS escalated_at,
+--   DROP COLUMN IF EXISTS reminded_at,
+--   DROP COLUMN IF EXISTS open_url,
+--   DROP COLUMN IF EXISTS decide_action,
+--   DROP COLUMN IF EXISTS decision_label,
+--   DROP COLUMN IF EXISTS requested_by;

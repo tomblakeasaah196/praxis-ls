@@ -253,7 +253,7 @@ async function requesterFor(client, entityRef) {
     );
     if (own && own.rows && own.rows[0] && own.rows[0].requested_by) return own.rows[0].requested_by;
   } catch {
-    /* @silent:expected no requested_by column yet (pre-15190): the event log answers. */
+    /* @silent:storage no requested_by column yet (pre-15190): the event log answers. */
   }
   const { rows } = await client.query(
     `SELECT actor_user_id FROM event_log
