@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (839)
+## All codes (840)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -452,7 +452,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 874× | — |
+| `NOT_FOUND` | 404, 422 | 875× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
@@ -464,7 +464,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_PRICED_BY_QUOTATION` | — | 1× | — |
 | `NOT_PUBLISHED` | 422 | 1× | — |
 | `NOT_QUERIED` | 422 | 1× | — |
-| `NOT_READY` | 409 | 3× | — |
+| `NOT_READY` | 409 | 4× | — |
 | `NOT_RELEASED` | 422 | 1× | — |
 | `NOT_REPRINTABLE` | 409 | 1× | — |
 | `NOT_REVERSIBLE` | 422 | 1× | — |
@@ -618,6 +618,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PREFIX_TAKEN` | 422 | 1× | — |
 | `PRESET_NOT_ALLOWED` | 422 | 3× | — |
 | `PREVIEW_UNAVAILABLE` | 422 | 1× | — |
+| `PREVIEW_UNREADABLE` | 422 | 2× | — |
 | `PRICING_ALWAYS_ON` | 422 | 1× | — |
 | `PRIMARY_DEACTIVATION_BLOCKED` | 422 | 1× | — |
 | `PRIMARY_HOST` | — | 1× | — |

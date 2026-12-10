@@ -45,6 +45,13 @@ const MIME_BY_EXT = {
   csv: "text/csv",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  // DOC-05: the rest of Office, so a download is described as what it is.
+  // None of these is ever framed as is: the preview converts them to PDF first
+  // (document_vault.preview.js), and a browser handed one downloads it.
+  doc: "application/msword",
+  xls: "application/vnd.ms-excel",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ppt: "application/vnd.ms-powerpoint",
 };
 
 const EXT_BY_MIME = Object.fromEntries(

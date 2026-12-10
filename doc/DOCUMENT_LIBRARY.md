@@ -63,8 +63,22 @@ A file uploaded to the library names its area (`document_vault.area`), and that 
 
 ## 5. Preview
 
-The preview dialog shows PDF, images and plain text. Office files (Word, Excel) and anything else
-are downloaded.
+The preview dialog asks `GET /documents/:id/preview`, which runs the same access check as download
+(DOC-05, `document_vault.preview.js`):
+
+- PDF, images and plain text are shown as themselves.
+- Word, Excel, CSV and PowerPoint, the old binary formats included, are converted to PDF by
+  LibreOffice on our own server (`src/services/office-preview/soffice.js`; nothing leaves the
+  server). The PDF is cached in object storage under `tenant_<slug>/vault/previews/<content_hash>.pdf`,
+  so the second look is instant and a new version gets a new preview. One conversion at a time,
+  six waiting at most, 60 seconds each, files up to 25 MB.
+- Where LibreOffice is missing (a developer PC) or its queue is full, a `.docx` is shown as
+  sanitised HTML (mammoth) and an `.xlsx` or `.csv` as a plain table, capped at 500 rows and 50
+  columns, in a sandboxed frame.
+- Anything else, or a file over the cap, says so and points at Download. A file nothing can read
+  is a 422: "This file could not be read."
+
+CI's image build runs a real conversion inside the image (`scripts/ci/office-preview-probe.js`).
 
 ## 6. Finding a document
 

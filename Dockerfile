@@ -156,6 +156,26 @@ ENV VITE_BUILD_SHA=$BUILD_SHA
 RUN npm run build --prefix public-web
 
 FROM base AS runtime
+# LibreOffice, for the Library's preview of Word, Excel, CSV and PowerPoint
+# files (DOC-05, src/services/office-preview/soffice.js). The owner chose it
+# over a browser-side viewer and over any Google or Microsoft service: it lays
+# the page out as Office does, it reads the old binary formats (.doc, .xls,
+# .ppt) too, and the file never leaves this server.
+#
+# RUNTIME ONLY, not `base`: the API converts, inside the preview request, and
+# nothing else does. The worker and the build stages would carry several
+# hundred MB for nothing. Writer, Calc and Impress rather than the
+# `libreoffice` metapackage, which adds Base, Math, Draw and a Postgres
+# connector that a conversion to PDF never loads.
+#
+# font-liberation and font-carlito are metric-compatible with Arial, Times New
+# Roman, Courier New and Calibri. Without them LibreOffice substitutes a font
+# of different widths, every line breaks somewhere else, and a one-page letter
+# previews as two. Installed in their own layer, after the base, so a
+# dependency change does not refetch them.
+RUN apk add --no-cache \
+      libreoffice-writer libreoffice-calc libreoffice-impress \
+      font-liberation font-carlito
 # `--chown` on every COPY rather than a `chown -R` afterwards: same ownership,
 # but `chown -R` rewrites every file into a new layer, so each image carried the
 # whole of /app (node_modules included) twice. See SEC-L1 below.
