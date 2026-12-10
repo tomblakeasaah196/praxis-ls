@@ -68,7 +68,10 @@ let accessCheck;
 beforeEach(() => {
   // The one rule, decided in the service: `reader` may open the document,
   // `outsider` holds the vault grant but not the record's.
-  accessCheck = jest.spyOn(service, "assertDocumentAccess").mockImplementation(async (_d, _i, _id, user) => {
+  // Grants first (on LIVE), then the document (in this environment), never
+  // nested: `reach` carries the action the route asked for.
+  jest.spyOn(service, "readerReach").mockImplementation(async (_i, _user, action) => ({ action }));
+  accessCheck = jest.spyOn(service, "assertDocumentReach").mockImplementation(async (_d, _reach, _id, user) => {
     if (user.user_id === "outsider") {
       throw new AppError("PERMISSION_DENIED", "No permission to read this document (EMPLOYMENT_CONTRACT: needs MOD-15)", 403);
     }
@@ -102,7 +105,7 @@ describe("GET /documents/:id/preview: who may see it", () => {
     jest.spyOn(service, "namedDocument").mockResolvedValue(null);
     await request(app()).get(`/documents/${DOC_ID}/download`).set("x-test-user", "reader");
     await request(app()).get(`/documents/${DOC_ID}/preview`).set("x-test-user", "reader");
-    const calls = accessCheck.mock.calls.map((c) => [c[2], c[3].user_id, c[4]]);
+    const calls = accessCheck.mock.calls.map((c) => [c[2], c[3].user_id, c[1].action]);
     expect(calls).toEqual([[DOC_ID, "reader", "view"], [DOC_ID, "reader", "view"]]);
   });
 
