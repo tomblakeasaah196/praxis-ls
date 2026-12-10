@@ -15,13 +15,13 @@
  */
 
 const mockStalled = { commands: 0 };
-const never = () => {
+const mockNever = () => {
   mockStalled.commands += 1;
   return new Promise(() => {});
 };
 
 jest.mock("../../src/config/redis", () => ({
-  getClient: () => ({ get: never, set: never, mget: never, incr: never, del: never, scan: never }),
+  getClient: () => ({ get: mockNever, set: mockNever, mget: mockNever, incr: mockNever, del: mockNever, scan: mockNever }),
 }));
 jest.mock("../../src/config/logger", () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },

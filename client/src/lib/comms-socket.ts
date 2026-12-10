@@ -140,6 +140,7 @@ export function disconnectCommsSocket() {
   clearTimeout(authRetryTimer);
   authRetries = 0;
   socketFailures = 0;
+  failingSince = null;
   if (socket) {
     socket.disconnect();
     socket = null;

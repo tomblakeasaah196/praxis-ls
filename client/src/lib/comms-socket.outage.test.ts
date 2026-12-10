@@ -32,6 +32,9 @@ const timeout = () => Object.assign(new Error("timeout"), { type: "TransportErro
 describe("the live connection failing to connect", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
+    // A fresh module and socket per test: the module remembers it reported.
+    vi.resetModules();
+    handlers.clear();
     vi.spyOn(console, "info").mockImplementation(() => {});
     reportMock.mockClear();
   });
@@ -60,5 +63,20 @@ describe("the live connection failing to connect", () => {
     fire("connect_error", timeout());
     expect(reportMock).toHaveBeenCalledTimes(1);
     expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ kind: "socket", name: "SocketConnectError" }));
+  });
+
+  it("starts the clock again after a sign-out, so an old run of failures is not counted", async () => {
+    const { getCommsSocket, disconnectCommsSocket } = await import("./comms-socket");
+    getCommsSocket();
+    fire("connect_error", timeout());
+    vi.setSystemTime(Date.now() + 60_000);
+    disconnectCommsSocket();
+
+    // Signed in again: three quick failures are a restart, not an outage.
+    getCommsSocket();
+    fire("connect_error", timeout());
+    fire("connect_error", timeout());
+    fire("connect_error", timeout());
+    expect(reportMock).not.toHaveBeenCalled();
   });
 });
